@@ -232,6 +232,10 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
+# What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "time", "words", "life", "microbes")
+
+
 def three_files(three, sources):
     """The files of three.js that the pages import, with everything those files import themselves."""
     found, queue = set(), ["build/three.module.js"]
@@ -304,13 +308,9 @@ def build(a):
         for src, dst in models:
             shutil.copy(src, dst)
     shutil.copy(a.atlas / "planets.js", atlas)
-    for js in (HERE / "atlas").glob("*.js"):
-        shutil.copy(js, atlas)
-    shutil.copy(HERE / "atlas" / "milkyway.jpg", atlas)
+    for js in PARTS:
+        shutil.copy(HERE / "atlas" / f"{js}.js", atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    for kit in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
-        if (HERE / "atlas" / kit).is_dir():
-            shutil.copytree(HERE / "atlas" / kit, atlas / kit)
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
@@ -321,9 +321,9 @@ def build(a):
     shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
 
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
-    solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
+    solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
-        shutil.copytree(solar, a.out / "solar")
+        shutil.copytree(solar, a.out / "solar", ignore=shutil.ignore_patterns("*.js"))     # the data; world/ draws it
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
@@ -343,15 +343,13 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
-    # The walks are drawn by the viewer on AIVERSE (examples/world/build.sh); without it the pages have none
-    walks = {}
-    if a.world:
-        shutil.copytree(a.world, a.out / "world")
-        if a.animals:
-            shutil.copy(HERE / "world" / "fauna.json", a.out / "world")
-            shutil.copytree(a.animals, a.out / "world" / "animals")
-        walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"]} for c in cards
-                 if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
+    # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
+    shutil.copytree(a.world, a.out / "world")
+    if a.animals:
+        shutil.copy(HERE / "world" / "fauna.json", a.out / "world")
+        shutil.copytree(a.animals, a.out / "world" / "animals")
+    walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"]} for c in cards
+             if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
@@ -369,7 +367,7 @@ def build(a):
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
              "places": (places / "places.js").exists(),
-             "herds": bool(a.world and a.animals), "world": bool(a.world),                       # the one scene on AIVERSE (site/scene.js)
+             "herds": bool(a.animals),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
@@ -442,7 +440,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
-    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the site has no walk")
+    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--animals", type=Path, help="models of the herds for the viewer on AIVERSE (tools/world/herd.mjs)")
     ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
@@ -451,6 +449,8 @@ def main():
     if a.atlas:
         if not a.three:
             ap.error("--three is needed to build")
+        if not a.world:
+            ap.error("--world is needed to build")
         build(a)
     elif not a.publish:
         ap.error("give --atlas to build, --publish to push, or both")
