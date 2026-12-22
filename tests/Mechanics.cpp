@@ -122,6 +122,39 @@ void warmth() {
     CHECK(mc::check(ball(70,.02),w).find("heat")->verdict==mc::Verdict::fail);
 }
 
+// The heat balance the plans are chosen by (bodyplan::warmthReserve) on living animals in their winters.
+void balance() {
+    using N=bp::Niche; using F=bp::Form; using C=bp::Cover;
+    const auto reserve=[](N n,F f,C c,double kg,int winterC) {
+        bp::Environment e;
+        e.temperature_C=winterC; e.swing_C=0;
+        auto s=bp::setting(n,e);
+        s.massMg=bp::I(kg*1e6);
+        bp::Option o;
+        o.form=f; o.cover=c;
+        return double(bp::warmthReserve(s,o))/1000;
+    };
+    const double chickadee=reserve(N::flyer,F::legged,C::feathers,.011,-15), fox=reserve(N::predator,F::legged,C::fur,3.5,-30),
+        penguin=reserve(N::swimmer,F::flippered,C::feathers,1.1,12), porpoise=reserve(N::swimmer,F::flippered,C::skin,50,5),
+        elephant=reserve(N::grazer,F::legged,C::skin,3000,10);
+    say("heat made over heat lost: chickadee at -15 C %.2f, arctic fox at -30 C %.2f, little penguin %.2f, porpoise %.2f, elephant %.2f",chickadee,fox,penguin,porpoise,elephant);
+    for (double x:{chickadee,fox,penguin,porpoise,elephant}) CHECK(x>1.2);
+    // What nobody has seen: a warm scaled or shelled fish of 2 kg, a small seal without fur, a furred beetle.
+    CHECK(reserve(N::swimmer,F::legged,C::scales,2,7)<1);
+    CHECK(reserve(N::swimmer,F::legged,C::shell,2,7)<1);
+    CHECK(reserve(N::swimmer,F::flippered,C::skin,2,7)<1);
+    CHECK(reserve(N::crawler,F::legged,C::fur,8e-5,7)<1);
+    // The table a planet offers holds only bodies that stay warm there, and never runs dry.
+    for (int T:{-40,-15,15,40}) for (int g:{400,1000,2300}) for (auto n:bp::niches) {
+        bp::Environment e;
+        e.temperature_C=T; e.gravity_mg=g; e.swing_C=10;
+        const auto s=bp::setting(n,e);
+        const auto all=bp::options(s);
+        CHECK(!all.empty());
+        for (const auto& o:all) CHECK(bp::staysWarm(s,o));
+    }
+}
+
 // Bakes a plan after `change` has worked on its parts.
 template <class Change>
 bake::Result body(bp::Niche n,const bp::Environment& e,Change change) {
@@ -176,6 +209,28 @@ void bodies() {
         }
         say("Earth %s, mesh over plan:%s",bp::name(n),all.substr(0,400).c_str());
         CHECK(good);
+    }
+    // Those the coldest seas and air leave: the finished bodies stay warm too. Chitin flyers stand on any number of legs.
+    bp::Environment cold, light;
+    cold.temperature_C=-10; cold.swing_C=10;
+    light.gravity_mg=600; light.oxygen_permille=300;
+    for (const auto& e:{earth,cold,light}) for (auto n:{bp::Niche::flyer,bp::Niche::swimmer}) {
+        std::set<std::string> seen;
+        for (const auto& o:bp::design(n,e).options) {
+            const bool chitin=n==bp::Niche::flyer && o.cover==bp::Cover::chitin;
+            if (!chitin && o.thermo!=bp::Thermo::endotherm) continue;
+            if (!seen.insert(std::string(bp::name(o.form))+bp::name(o.cover)+(chitin ? std::to_string(o.legPairs) : "")).second) continue;
+            const auto p=bp::develop(n,e,o);
+            bake::Options b;
+            b.blend=true;
+            b.gravity=double(e.gravity_mg)/1000;
+            b.judge=bake::judge(p,e);
+            const auto r=bake::bakeAt(mo::buildPlan(mo::parseTraits(bp::vector(p)),7),b,1);
+            for (const char* id:{"cold","cuticle","buckling"}) if (const auto* c=r.mechanics->find(id)) {
+                if (c->verdict==V::fail) say("%s %s %s, %d legs: %s %.2f",bp::name(n),bp::name(o.form),bp::name(o.cover),2*o.legPairs,id,c->margin());
+                CHECK(c->verdict!=V::fail);
+            }
+        }
     }
     const auto refused=[&](const char* what,const bake::Result& r,const char* id) {
         const auto* c=r.mechanics->find(id);
@@ -235,6 +290,7 @@ int main(int argc,char** argv) try {
     flyers();
     bones();
     warmth();
+    balance();
     bodies();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<out;
     std::puts("mechanics: ok");

@@ -85,7 +85,7 @@ enum class Wings { none, flapping, gliding };
 struct Body {
     Medium medium=Medium::land;
     Wings wings=Wings::none;
-    bool exoskeleton=false, endotherm=true, hydrostatic=false;
+    bool exoskeleton=false, endotherm=true, hydrostatic=false, feathered=false;
     double mass=0;             // of the mesh, kg
     double plannedMass=0;      // of the plan, kg; 0 = unknown
     double volume=0;           // m3
@@ -200,6 +200,19 @@ inline double flightPower(double mass,double beat) { return mass*kFlightMuscle*s
 // ---- heat ---------------------------------------------------------------------------------------
 inline double basal(double mass) { return 3.4*std::pow(mass,.75); }   // W, Kleiber
 inline constexpr double kBodyC=38, kSustained=7;                      // x basal (Peterson et al. 1990)
+// The most heat a body makes in the cold, W. Small birds make more than seven times Kleiber's
+// basal rate: summit metabolism 0.83 g^0.626 ml O2/min (Swanson & Garland 2009).
+inline double sustained(const Body& b) {
+    const double all=kSustained*basal(b.mass);
+    return b.feathered ? std::max(all,.279*std::pow(1000*b.mass,.626)) : all;
+}
+// The heat a coat lets through out of the wind, W/K: living mammals 0.91 g^0.56 and birds
+// 0.83 g^0.51 ml O2/h/K (Fristoe et al. 2015). The mesh knows the coat only as it is drawn,
+// and small animals fluff theirs up thicker than that.
+inline double coatConductance(const Body& b) {
+    const double g=1000*b.mass;
+    return b.feathered ? 4.64e-3*std::pow(g,.51) : 5.09e-3*std::pow(g,.56);
+}
 // Heat through the skin at still effort, W: tissue, cover and boundary layer in series.
 inline double heatLoss(const Body& b,const World& w,double airC,double cover) {
     const double d=6*b.volume/std::max(b.skinArea,1e-9);              // thickness of the body
@@ -273,8 +286,10 @@ inline Report check(const Body& b,const World& w) {
     }
     if (b.endotherm && b.skinArea>0) {
         const double B=basal(b.mass);
-        const double cold=heatLoss(b,w,b.medium==Medium::water ? std::max(w.winterC,-2.) : w.winterC,b.insulation);
-        add("cold",std::max(cold,0.),kSustained*B,2,"W","heat lost in the coldest month against seven times the basal metabolism");
+        const bool wet=b.medium==Medium::water;
+        double cold=heatLoss(b,w,wet ? std::max(w.winterC,-2.) : w.winterC,b.insulation);
+        if (!wet && b.insulation>0) cold=std::min(cold,coatConductance(b)*(kBodyC-w.winterC));
+        add("cold",std::max(cold,0.),sustained(b),2,"W","heat lost in the coldest month against seven times the basal metabolism");
         // Warm month: twice the basal heat has to leave through a thin coat, up to twice basal by evaporation.
         const double warm=2*w.meanC-w.winterC;
         const double dry=heatLoss(b,w,warm,b.medium==Medium::water ? b.insulation : std::min(b.insulation,.003));
