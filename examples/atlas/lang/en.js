@@ -1,4 +1,6 @@
 GENESIS_LANG({
+"Кольца вблизи":"The rings up close",
+"Погружение: температура, давление и ветер измерены там, где под числом стоит «измерено», глубже это расчёт. Высоты облаков взяты из статей, их формы нарисованы.":"The dive: temperature, pressure and wind are measured where the label says so, deeper they are calculated. Cloud heights come from papers, cloud shapes are drawn.",
 "Погружение":"Dive",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Past blocks of ice in the rings, then through haze and clouds to where the gas glows red-hot.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Through clouds of ammonia and water, with lightning, to where the gas glows red-hot.",

@@ -1,4 +1,6 @@
 GENESIS_LANG({
+"Кольца вблизи":"Os anéis de perto",
+"Погружение: температура, давление и ветер измерены там, где под числом стоит «измерено», глубже это расчёт. Высоты облаков взяты из статей, их формы нарисованы.":"Mergulho: temperatura, pressão e vento são medidos onde a legenda indica; mais fundo são cálculo. As alturas das nuvens vêm de artigos, suas formas são desenhadas.",
 "Погружение":"Mergulho",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Junto a blocos de gelo nos anéis e depois, através da névoa e das nuvens, até onde o gás está em brasa.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Através de nuvens de amônia e de água, com relâmpagos, até onde o gás está em brasa.",
