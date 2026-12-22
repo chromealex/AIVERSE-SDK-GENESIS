@@ -23,6 +23,7 @@
 #include "Swarm.h"
 #include "Vents.h"
 #include "Undersea.h"
+#include "WetLens.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
@@ -82,7 +83,7 @@ class World {
 
     /// The ground alone, half the size, for the marches of the layers; under water in full and with its normals.
     void groundPass(int w, int h, const std::vector<int>& bodies) {
-        const int hw=dive.on() ? w : std::max(1,w/2), hh=dive.on() ? h : std::max(1,h/2);
+        const int hw=submerged ? w : std::max(1,w/2), hh=submerged ? h : std::max(1,h/2);
         if (hw!=depthW || hh!=depthH) {
             for (auto* t:{&groundDepth,&groundSheet,&groundMarks}) if (t->valid()) dev->destroyTexture(*t);
             gfx::TextureDesc t; t.width=hw; t.height=hh; t.filter=gfx::Filter::Nearest; t.renderTarget=true;
@@ -93,7 +94,7 @@ class World {
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=groundSheet; p.colors[0].clearColor[3]=60000; p.colors[1].texture=groundMarks; p.depth.texture=groundDepth;
         if (!dev->beginRenderTargets(p)) return;
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) ground.sheet(*dev,views[std::size_t(i)],clip,dive.on() && i==dive.body());
+        for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body());
         for (const auto& l:layers) for (int i:bodies) l->sheet(*dev,views[std::size_t(i)].frame,clip);
         dev->endPass();
         for (auto& v:views) { v.frame.groundDepth=groundDepth; v.frame.groundSheet=groundSheet; v.frame.groundMarks=groundMarks; v.frame.groundWidth=hw; v.frame.groundHeight=hh; }
@@ -147,7 +148,7 @@ public:
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
-    Undersea* undersea=nullptr;
+    Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
     double jd=2461397.5, seconds=0, altitude=0, over=0, share=0;
@@ -308,7 +309,7 @@ public:
 
     /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
     void smooth(float history) {
-        if (history==history_) return; history_=history; char text[512];
+        if (history==history_) return; history_=history; char text[640];
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
             {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},
@@ -316,10 +317,11 @@ public:
         prisma.configure(Json::parse(text),Json());
     }
     float history_=-1;
+    WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
         dev=&d;
-        if (!renderer.init(d) || !prisma.init(d)) return false;
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d)) return false;
 smooth(.9f);
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
@@ -446,7 +448,25 @@ smooth(.9f);
         if (bed>Dive::kShallow) return false;
         dive.start(i,to,-clampd(depth,.35,-bed-.4),heading,look,splash); dirty=true; return true;
     }
-    /// Back into the air over the same place.
+    /// The camera that circles a point takes over, from where the free one is.
+    void surfaced() {
+        const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius; dive.leave(); dirty=true;
+        if (!dive.air() || dive.height()<2) { course.start(worlds,i,Spot{dive.direction(),2.2,dive.heading(),1.2}); return; }
+        const double tilt=clampd(dive.pitch()+kPi/2,0,1.38), high=std::max(.5,dive.height()-floorAt(i,dive.direction())); const auto t=dive.axes();
+        const Vec up=dive.direction(), ahead=normalize(cross(up,t.right));
+        course.start(worlds,i,Spot{normalize(up+ahead*(high*std::tan(tilt)/R)),high/std::cos(tilt),dive.heading(),tilt});
+    }
+    /// Keys: the camera goes where it looks. Over a sea it leaves the point it circled; from there the way is open under the water.
+    bool stroke(double ahead, double aside, bool fast) {
+        if (dive.on()) { dive.stroke(ahead,aside,fast); dirty=true; return true; }
+        const View v=course.view(); const int i=v.body;
+        if ((ahead==0 && aside==0) || course.flying() || i>=int(space.bodies.size()) || !extra[std::size_t(i)].sea || altitude>3000 || !undersea || foot.on() || aged>=0) return false;
+        const Axes a=space.axes(i,jd); const Vec eye=a.in(v.eye), up=normalize(eye), back=a.in(v.axes.z), right=a.in(v.axes.x), level=cross(up,right);
+        const Vec east=normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},up)), north=cross(up,east);
+        if (bedAt(i,up)>Dive::kShallow) return false;
+        later.on=false; dive.start(i,up,length(eye)-space.bodies[std::size_t(i)].radius,std::atan2(dot(level,east),dot(level,north)),std::asin(clampd(-dot(back,up),-1,1)),false);
+        dive.stroke(ahead,aside,fast); return dirty=true;
+    }
     Swarm::Found circling(double x, double y, double far) const {
         const std::size_t b=std::size_t(hostOf(course.body())); if (!swarm || b>=views.size() || (!satellites && space.bodies[b].id=="earth")) return {};
         return swarm->pick(views[b].frame,x,y,far);
@@ -496,8 +516,7 @@ smooth(.9f);
         fine_=steps_.size(); if (all) { steps_.clear(); fine_=0; }
     }
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, nod_=0, renewed_=0;
-    void surfaced() { dive.leave(); course.start(worlds,dive.body(),Spot{dive.direction(),2.2,dive.heading(),1.2}); dirty=true; }
-    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0; } later;
+    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
         if (dive.on()) surfaced(); stand();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
@@ -510,10 +529,11 @@ smooth(.9f);
         if (f<0 && altitude<Dive::kTouch && s.distance*std::exp(f)<Dive::kTouch && plunge(.35,s.heading,clampd(s.tilt-kPi/2,-1.5,.2),true)) return;
         if (fingers) course.zoom(worlds,std::exp(f)); else course.wheel(f);
     }
-    /// The finest ground there before a dive to a named depth.
-    void waitForBed() {
+    /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
+    void waitForBed(double dt) {
         if (!later.on || course.body()!=later.body) return;
-        if (!ground.has(later.body) || share<.98 || frames<3) return;
+        if (!ground.has(later.body) || frames<3) return;
+        later.waited+=std::min(dt,.5); if (share<.98 && later.waited<4) return;
         later.on=false; plunge(later.depth,later.heading,later.look,false);
     }
 
@@ -616,14 +636,16 @@ smooth(.9f);
             const bool has=!globe || ground.has(to); expected=has || to!=goal ? 0 : expected+dt; goal=to;
             course.ready(has || expected>15);
         }
-        course.step(worlds,dt); waitForBed();
-        if (dive.on() && !dive.step(dt,bedAt(dive.body(),dive.direction()))) { surfaced(); course.step(worlds,0); }
+        course.step(worlds,dt); waitForBed(dt);
+        if (dive.on() && !dive.step(dt,space.bodies[std::size_t(dive.body())].radius,[&](Vec d) { return bedAt(dive.body(),d); })) { surfaced(); course.step(worlds,0); }
         if (foot.on()) stride(dt);
         View look=course.view();
         if (dive.on()) {
-            const Axes a=space.axes(dive.body(),jd); const auto t=dive.axes();
-            look=View{}; look.body=dive.body(); look.eye=a.out(dive.eye(space.bodies[std::size_t(dive.body())].radius)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)};
+            const Axes a=space.axes(dive.body(),jd); const auto t=dive.axes(); const View before=look;
+            look=View{}; look.body=dive.body(); look.eye=a.out(dive.eye(space.bodies[std::size_t(dive.body())].radius)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1];
         }
+        submerged=dive.on() && dive.height()<(sea && seaOf==dive.body() && std::fabs(dive.height())<30 ? sea->heightAt(dive.eye(space.bodies[std::size_t(dive.body())].radius)) : 0);
+        lens_.step(submerged,dt); if (lens_.wet()) dirty=true;
         if (foot.on()) {
             const Axes a=space.axes(foot.body(),jd); const auto t=foot.axes();
             look=View{}; look.body=foot.body(); look.eye=a.out(foot.direction()*(space.bodies[std::size_t(foot.body())].radius+foot.height()+drop_)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)};
@@ -639,7 +661,7 @@ smooth(.9f);
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
-        const double R=space.bodies[std::size_t(near)].radius, solid=dive.on() ? bedAt(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
+        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? bedAt(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
         altitude=length(to[std::size_t(near)])-R-solid;
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
@@ -654,8 +676,8 @@ smooth(.9f);
         double nearest=altitude;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
-        const double unit=clampd(nearest*.2,.002,dive.on() ? .06 : 1e12)/kNear;
-        if (dive.on()) altitude=dive.height();
+        const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
+        if (submerged) altitude=dive.height();
         const Vec up=own.out(dir), n0=own.y-up*dot(own.y,up), north=length(n0)>1e-6 ? normalize(n0) : own.x, east=cross(north,up);
         const Axes scene{east,up,north*-1};
         const auto toScene=[&](Vec v) { return float3{float(dot(scene.x,v)),float(dot(scene.y,v)),float(dot(scene.z,v))}; };
@@ -776,7 +798,7 @@ smooth(.9f);
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
-            if (px>30 && x.globe && int(i)!=aged) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v,dive.on() && int(i)==near ? 260 : 1e30);
+            if (px>30 && x.globe && int(i)!=aged) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v,submerged && int(i)==near ? 260 : 1e30);
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
@@ -788,7 +810,7 @@ smooth(.9f);
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=std::max({front.frame.sunColor.x,front.frame.sunColor.y,front.frame.sunColor.z});
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
-        const bool shadows=!dive.on() && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
+        const bool shadows=!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
         renderer.setShadowQuality(shadows ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
@@ -811,7 +833,7 @@ smooth(.9f);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
         signs(look,e.body,e.at,unit,w,h);
-        if (dive.on()) labels.clear();
+        if (submerged) labels.clear();
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
@@ -852,20 +874,22 @@ smooth(.9f);
                 const auto k=std::size_t(i.body); const auto& v=views[k];
                 if (!rings || !rings->has(i.body)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
                 ground.drawSea(d,renderer,v);
-                if (extra[k].airy && v.frame.pixels>3 && !(dive.on() && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
+                if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) l->blend(d,v.frame);
             }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
+        const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,w,h);
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         dev->endPass();
+        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         ground.trim(*dev,900);
         ++frames; pageFrame(1);
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
-    bool open(const Layer& l) const { return !dive.on() || &l!=clouds; }
+    bool open(const Layer& l) const { return !submerged || &l!=clouds; }
     /// A body under a pixel keeps its light and grows to a pixel.
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
@@ -993,7 +1017,7 @@ EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->wheel(f,false); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->wheel(std::log(f),true); }
 EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
 /// Sticks: shares of a full stroke and seconds. Under water the same two hands swim and look.
-EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->dive.on()) app->dive.swim(y,x,5.3*dt,app->space.bodies[std::size_t(app->dive.body())].radius); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->stroke(y,x,false)) return; if (app->foot.on()) app->step(y,x,y>.9); else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->dive.on()) app->surfaced(); app->stand(); app->course.rise(); app->dirty=true; }
@@ -1059,28 +1083,29 @@ EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->di
 // ---- under water. depth: metres; heading and look in degrees, look up from the level; nothing happens where there is no sea.
 EMSCRIPTEN_KEEPALIVE void world_dive(int body, double lat, double lon, double depth, double heading, double look) { app->sinkTo(body,planet::direction(lat,lon),depth,heading*kPi/180,look*kPi/180); }
 EMSCRIPTEN_KEEPALIVE void world_sink(double to) { if (app->dive.on()) app->dive.sink(to); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_swim(double ahead, double aside, double metres) { if (app->dive.on()) app->dive.swim(ahead,aside,metres,app->space.bodies[std::size_t(app->dive.body())].radius); app->dirty=true; }
+/// Keys held: ahead and aside -1..1, until the next call. 0 where there is no sea to fly over.
+EMSCRIPTEN_KEEPALIVE int world_stroke(double ahead, double aside, int fast) { return app->stroke(ahead,aside,fast!=0); }
 /// Flight into a giant, where the eyes look, and back out: seconds of flight this frame, below zero backwards; aside: to the right.
 EMSCRIPTEN_KEEPALIVE void world_cruise(double ahead, double aside) { if (!app->dive.on()) app->course.cruise(ahead,aside); app->dirty=true; }
 /// What lives in the seas of a body, lines of SeaKinds.h; measured temperature of its surface, C = value*scale+low.
 EMSCRIPTEN_KEEPALIVE void world_lives(int body, const char* text) { app->lives(body,text); }
 EMSCRIPTEN_KEEPALIVE void world_surface(int body, int w, int h, const std::uint8_t* t, double scale, double low) { app->surface(body,w,h,t,scale,low); }
 /// A model of examples/atlas/sea after inflate and its picture; size 0: it could not be loaded.
-EMSCRIPTEN_KEEPALIVE void world_model(const char* file, const std::uint8_t* bytes, int size, int w, int h, const std::uint8_t* rgba) {
+EMSCRIPTEN_KEEPALIVE void world_model(const char* file, const std::uint8_t* bytes, int size, int w, int h, const std::uint8_t* rgba, int rw, int rh, const std::uint8_t* relief) {
     if (!app->undersea) return;
-    if (size>0) app->undersea->model(*app->device(),file,bytes,std::size_t(size),w,h,rgba); else app->undersea->lost(file);
+    if (size>0) app->undersea->model(*app->device(),file,bytes,std::size_t(size),w,h,rgba,{rw,rh,rw>0 ? relief : nullptr}); else app->undersea->lost(file);
     app->dirty=true;
 }
 /// under water, depth, height of the bed, pressure in Pa, C, share of daylight, temperature measured, level 0..1, look, heading, lat, lon
 EMSCRIPTEN_KEEPALIVE const double* world_under() {
-    static double s[12]; const auto& d=app->dive; s[0]=d.on(); if (!d.on() || !app->undersea) return s;
+    static double s[12]; const auto& d=app->dive; s[0]=app->submerged; if (!app->submerged || !app->undersea) return s;
     const auto r=app->undersea->reading();
     s[1]=-d.height(); s[2]=d.bed(); s[3]=r.pressurePa; s[4]=r.temperatureC; s[5]=r.light; s[6]=r.measured; s[7]=d.level(); s[8]=d.pitch()*180/kPi; s[9]=d.heading()*180/kPi; s[10]=planet::latitude(d.direction()); s[11]=planet::longitude(d.direction());
     return s;
 }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
-    static std::string o; o.clear(); if (!app->undersea || !app->dive.on()) return o.c_str();
+    static std::string o; o.clear(); if (!app->undersea || !app->submerged) return o.c_str();
     for (const auto& q:app->undersea->life().seen()) o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\n";
     return o.c_str();
 }
