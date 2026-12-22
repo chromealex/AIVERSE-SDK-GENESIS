@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Cities: the Netherlands and Flanders have narrow houses of dark brick with stepped gables to the street (drawn, the map gives only outlines and heights).
 - World viewer on AIVERSE: [black smokers smoke](docs/volcanoes.md#дым-и-объёмный-vfx-движка): billowing plumes from the engine's own gas solver, hot water that bends light, chimneys after NOAA's pictures, and the life of each place on them: Rimicaris swarms, Ridgeia, Vulcanolepas, mussels, crabs, Sclerolinum (six new models). Every volcano has its own floor: rust, ash with boulders, blocks of pumice, white mats. The cards now stand within reach of the lamp.
 - Cities: the World Trade Center in New York as a whole place: the memorial with water falling into its two pools, the museum, the Oculus, the site of the last tower; shop fronts, entrances and letters on the Empire State and the Chrysler ([docs/landmarks.md](docs/landmarks.md#место-целиком)); an eighteenth stuff, plates of smooth limestone.
 - Cities: three more whole places after photographs ([docs/landmarks.md](docs/landmarks.md#место-целиком)): in Tokyo the temple Zojo-ji with its gate and court, and Tokyo Tower with the house at its foot; in Amsterdam the Westerkerk made anew on its square; in Lagos the National Arts Theatre made anew with its grounds.
