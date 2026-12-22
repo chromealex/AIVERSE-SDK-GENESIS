@@ -56,6 +56,7 @@ target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
+add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -530,6 +531,8 @@ add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+# Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
+add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
 # Animals of the living planets: packed bodies, lands and names (docs/globe.md).
 add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).

@@ -54,6 +54,7 @@ function materialsOf(g, b, lib) {
 const KINDS = `vec3 kinds(float g){ vec3 w; w.x=1.-smoothstep(.16,.32,g); w.z=smoothstep(.64,.80,g); w.y=1.-w.x-w.z; w=max(w-.02,0.); return w/(w.x+w.y+w.z); }`;
 const GLSL = () => KINDS + (Macro() ? Macro().GLSL(4) : "") + `
 uniform vec3 uGndPal[9],uGndMf; uniform ivec3 uGndMb; uniform float uGndMc; uniform int uGndSnow; vec3 gndHue;
+#define GROUND_SNOW (uGndMc*uMacro)
 uniform vec3 uGndQ,uGndU,uGndV,uGndFoot; uniform float uGndSpan,uGndR; uniform highp sampler2DArray uPatch; uniform vec4 uLayer[${MOST}]; uniform ivec3 uCoat[3]; uniform float uStone[${MOST}],uSkyM[${MOST}],uMacro;
 uniform vec3 uT1,uT2,uT3; uniform mat2 uJ,uJi; uniform ivec3 uLb[5]; uniform vec3 uLf[5];
 const vec3 LS=vec3(${STEPS.map(v => v.toFixed(4)).join()});
@@ -87,13 +88,13 @@ void grains(int i,vec2 m,vec2 dx,vec2 dy,float z,vec2 dz,float side,float px,flo
   much*=uGndMc*uMacro*(1.-smoothstep(.003,.006,px)); if(much<=0.) return; vec3 X=uT1, Y=uT2, Z=uT3, f=uGndMf; ivec3 b=uGndMb; vec2 p=uJi*m, gx=uJi*dx, gy=uJi*dy, o=f.xy; ivec2 c=b.xy;
   if(side>.5){ vec2 xg=vec2(dx.x/uJ[0][0],dz.x), xh=vec2(dy.x/uJ[0][0],dz.y), yg=vec2(dx.y/uJ[1][1],dz.x), yh=vec2(dy.y/uJ[1][1],dz.y); float t=abs(gx.x*gy.y-gx.y*gy.x), a=abs(xg.x*xh.y-xg.y*xh.x), e=abs(yg.x*yh.y-yg.y*yh.x);   // the plane the pixel covers most of: seen in another the grains become streaks
     if(a>t&&a>=e){ p=vec2(m.x/uJ[0][0],z); gx=xg; gy=xh; o=f.xz; c=b.xz; Y=uT3; Z=uT2; } else if(e>t){ p=vec2(m.y/uJ[1][1],z); gx=yg; gy=yh; o=f.yz; c=b.yz; X=uT2; Y=uT3; Z=uT1; } }
-  if(dot(N,Z)<0.) Z=-Z; p+=o; vec2 n=floor(p/${GenesisMacroEngine.block}.); p-=n*${GenesisMacroEngine.block}.; mat3 R=mat3(X,Y,Z); vec3 V=normalize(-vP), h=N*R, a=alb; float rough=uMcT[i].y, l=1.; macroSkin(i,c+ivec2(n),p,gx,gy,i==3?1.:1.-smoothstep(.00005,.00012,px),normalize(V*R),normalize(sun*R),a,h,rough,l);
+  if(dot(N,Z)<0.) Z=-Z; p+=o; vec2 n=floor(p/${GenesisMacroEngine.block}.); p-=n*${GenesisMacroEngine.block}.; mat3 R=mat3(X,Y,Z); vec3 V=normalize(-vP), h=N*R, a=alb; float rough=uMcT[i].y, l=1.; macroSkin(i,c+ivec2(n),p,gx,gy,1.,normalize(V*R),normalize(sun*R),a,h,rough,l);
   float flat0=max(dot(N,sun),0.); N=normalize(mix(N,R*h,much)); N=normalize(N+sun*max(0.,flat0*.32-dot(N,sun))*much*.9);   // sand passes light on: a side turned from the star gets it from the neighbouring grains
   alb=mix(alb,a,much); lit*=mix(1.,l,much); ` : ""}}
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
 void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){
   float d=length(vP), px=d*uPixel, white=uGndMc>0.?smoothstep(.95,.99,mat):0., land=smoothstep(.36,.42,mat)*(1.-smoothstep(.86,.93,mat)); if(uMacro<=0.||land+white<=0.||px>.22) return;
-  vec3 k=1.-smoothstep(vec3(.05,.005,.00035),vec3(.22,.018,.0013),vec3(px)); k.z*=uMacro; k*=vec3(uMacro,uMacro,1.); k.z*=1.-.8*uGndMc*(1.-smoothstep(.00005,.00012,px)); gndHue=vec3(1);   // where the grains of macro.js stand, the picture of grains steps back
+  vec3 k=1.-smoothstep(vec3(.05,.005,.00035),vec3(.22,.018,.0013),vec3(px)); k.z*=uMacro; k*=vec3(uMacro,uMacro,1.); k.z*=1.-.85*uGndMc; gndHue=vec3(1);   // where the grains of macro.js stand, the picture of grains steps back
 
   vec3 vS=footing(vT); vec2 m=vec2(dot(vS,uT1),dot(vS,uT2)), dx=dFdx(m), dy=dFdy(m); float z=dot(vP,uT3); vec2 dz=vec2(dFdx(z),dFdy(z));
   float broad=smoothstep(.02,.08,abs(dx.x*dy.y-dx.y*dy.x)/(px*px)); k*=broad;   // the skirt under the edge of a tile has no width on the ground: drawn as sharp as it asks for, it was a row of dark dots
@@ -275,7 +276,8 @@ class Ground {
     const b = this.packs.pop() || gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, SIDE * SIDE * 16, gl.STREAM_READ); gl.readPixels(x, y, SIDE, SIDE, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.waiting.push({ b, s, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) });
   }
   collect() { const gl = this.v.gl; while (this.waiting.length) { const q = this.waiting[0]; if (gl.getSyncParameter(q.sync, gl.SYNC_STATUS) !== gl.SIGNALED) { this.v.fading = true; break; } this.waiting.shift(); gl.deleteSync(q.sync); const a = this.back = this.back || new Float32Array(SIDE * SIDE * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.packs.push(q.b); if (this.slots.get(q.s.id) === q.s) this.know(q.s, a); } }
-  know(s, a) { let n = 0, h = 0; for (let k = 0; k < s.n; k++) { const p = (s.ids[k] & 1023) * 4; if (s.rnd[k] >= a[p + 3]) continue; s.ids[n] = s.ids[k]; s.r[n] = s.r[k]; s.shape[n] = s.shape[k]; s.px[n * 2] = s.px[k * 2]; s.px[n * 2 + 1] = s.px[k * 2 + 1]; s.up[n] = a[p]; h += a[p]; n++; } s.n = n; if (n) s.h = h / n; s.known = true; s.born = this.v.instant ? -9 : this.v.time; this.young = true; }
+  know(s, a) { let n = 0, h = 0; const sites = (window.GenesisLayers || {}).sites, bare = sites && sites.bare ? sites.bare(s.t, this.v.R) : null;   // no boulder under the feet of a craft (sites.js)
+    for (let k = 0; k < s.n; k++) { const p = (s.ids[k] & 1023) * 4; if (s.rnd[k] >= a[p + 3] || bare && bare(s.px[k * 2], s.px[k * 2 + 1], s.r[k])) continue; s.ids[n] = s.ids[k]; s.r[n] = s.r[k]; s.shape[n] = s.shape[k]; s.px[n * 2] = s.px[k * 2]; s.px[n * 2 + 1] = s.px[k * 2 + 1]; s.up[n] = a[p]; h += a[p]; n++; } s.n = n; if (n) s.h = h / n; s.known = true; s.born = this.v.instant ? -9 : this.v.time; this.young = true; }
   // How far the top of a stone stands above the ground at a direction from the middle of the planet: the eye stays out of it.
   top(dir) {
     if (!this.on) return 0; const R = this.v.R; let best = 0; for (const s of this.slots.values()) { if (!s.known || !s.n) continue; const t = s.t, w = dot(dir, FACES[t.face][0]); if (w <= 0) continue; const u = (dot(dir, t.U) / w + 1) / t.span - t.x, y = (dot(dir, t.V) / w + 1) / t.span - t.y; if (u < -.03 || u > 1.03 || y < -.03 || y > 1.03) continue; const l = Math.hypot(...t.q0), side = R * t.span / l;
