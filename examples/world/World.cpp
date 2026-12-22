@@ -149,7 +149,7 @@ public:
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
-    Fall fall; Holes holes; bool pits=false;      // pits: the layer of black holes stands
+    Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
     Undersea* undersea=nullptr;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
@@ -273,7 +273,7 @@ public:
             }
             b.fit=q["fit"].toDouble();
             if (b.look==Body::Hole) {
-                if (!pits && !(pits=holes.init(*dev,lean ? 16 : 26))) pageFail(holes.error().c_str());
+                if (!pits && !(pits=holes.init(*dev,lean ? 18 : 30))) pageFail(holes.error().c_str());
                 HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.watts=q["watts"].toDouble();
                 h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
                 holes.add(int(space.bodies.size()),h);
@@ -833,11 +833,13 @@ smooth(.9f);
             if (fall.on()) holes.watch(fall.r(),fall.v()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
-            holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,seconds);
+            swirl+=dt*(fall.on() ? fall.tempo()*fall.rate() : holes.pace(pit));
+            holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
         }
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
         signs(look,e.body,e.at,unit,w,h);
         if (dive.on()) labels.clear();
+        if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
@@ -872,7 +874,7 @@ smooth(.9f);
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
             const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
-            stars.draw(d,jittered.camera,w,h,dark,holes.on());
+            if (!holes.on() || beacon<0) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (ours>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });

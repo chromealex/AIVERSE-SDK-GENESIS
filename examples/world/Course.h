@@ -526,9 +526,8 @@ public:
         a.closest=a.craft ? b.radius*.02 : .02;
         if(b.parent>=0 && space.bodies[std::size_t(b.parent)].look!=world::Body::Star) a.host=b.parent;
         if(b.look==world::Body::Hole) {
-            // The hole is met low over its gas, a quiet one with its star beside it.
-            a.closest=b.radius*.5; a.side=course::unit(Vec{.55,.2,.8}); const int with=space.companion(i);
-            if(with>=0 && b.fit<4) { const Vec s=course::unit(a.axes.in(space.from(i,with,date)))*-1; a.side=course::rotate(s,course::unit(cross(s,std::fabs(s.y)<.9 ? Vec{0,1,0} : Vec{1,0,0})),.09); a.side=course::rotate(a.side,{0,1,0},.27); }
+            // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
+            a.closest=b.radius*.5; a.side=b.fit<5 ? course::rotate(a.axes.in(course::kGalaxyCentre)*-1,{0,1,0},.1) : course::unit(Vec{.55,.2,.8});
         }
         int star=i; while(star>=0 && space.bodies[std::size_t(star)].look!=world::Body::Star) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
