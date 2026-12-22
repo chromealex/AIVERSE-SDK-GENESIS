@@ -11,7 +11,7 @@
 | `examples/craft/index.json` | какие тела есть; пишет `tools/craft/build.py --index` |
 | `examples/craft/craft.js`, `craft.css` | метки, полёт, карточка, загрузка и отрисовка моделей |
 | `examples/craft/models/<model>.glb` | модели, метры, +Y вверх, +Z вперёд, начало координат на грунте |
-| `tools/craft/venus.py`, `far.py`, `near.py` | эти модели в Blender: словарь `CRAFT = {имя: функция}`, детали из `tools/reproduce/lunar/hardware/kit.py` |
+| `tools/craft/venus.py`, `far.py`, `near.py`, `more.py` | эти модели в Blender: словарь `CRAFT = {имя: функция}`, детали из `tools/reproduce/lunar/hardware/kit.py` |
 | `tools/craft/build.py` | `python3 tools/craft/build.py venus [модель …]` собирает GLB |
 | `tests/craft_data.py` | проверка данных: поля, ссылки, модели, переводы |
 

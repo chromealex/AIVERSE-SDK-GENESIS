@@ -307,13 +307,16 @@ library: only the standard library, so it builds for wasm as it is.
 - The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
   Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Beds of rock with their cliffs lie only where there is air (over 100 Pa), in both viewers: without water, wind and air craters
+  grind everything to rubble. On the Moon, Ceres and Mercury they looked like contour lines on a map.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
 - For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
   polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
   names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
   may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
-  takes about 110 ms of one core instead of 45.
+  takes 30-45 ms of one core, for it gives the slope together with the height (`Place::east`, `north`); a survey that leaves
+  them out is asked for four places more at every point.
 - Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
   on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
