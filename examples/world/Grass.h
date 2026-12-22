@@ -82,7 +82,7 @@ public:
 private:
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
         struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16]; } u{}; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
-        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) { sunFrame_(); air_.bind(dev,4); } dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
+        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,4); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         std::size_t at=0;
         for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? 2 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
