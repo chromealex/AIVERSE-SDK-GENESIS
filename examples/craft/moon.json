@@ -1235,15 +1235,22 @@
    "at": {
     "lat": 9.3864,
     "lon": 21.4806,
-    "errorKm": 0.0044,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 14.5,
+    "wideM": 14.5,
+    "deepM": 2.17,
+    "heading": 0
+   }
   },
   {
    "id": "ranger-7",
@@ -1264,15 +1271,22 @@
    "at": {
     "lat": -10.634,
     "lon": -20.677,
-    "errorKm": 0.0048,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 14.5,
+    "wideM": 14.5,
+    "deepM": 2.17,
+    "heading": 0
+   }
   },
   {
    "id": "ranger-8",
@@ -1293,15 +1307,22 @@
    "at": {
     "lat": 2.6377,
     "lon": 24.788,
-    "errorKm": 0.0046,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 15,
+    "wideM": 13.5,
+    "deepM": 2.02,
+    "heading": 80
+   }
   },
   {
    "id": "ranger-9",
@@ -1322,15 +1343,22 @@
    "at": {
     "lat": -12.8281,
     "lon": -2.3884,
-    "errorKm": 0.0058,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 14.5,
+    "wideM": 14.5,
+    "deepM": 2.17,
+    "heading": 0
+   }
   },
   {
    "id": "apollo-13-sivb",
@@ -1350,15 +1378,23 @@
    "at": {
     "lat": -2.555,
     "lon": -27.8875,
-    "errorKm": 0.0098,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 35,
+    "wideM": 35,
+    "deepM": 5.25,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "apollo-14-sivb",
@@ -1378,15 +1414,23 @@
    "at": {
     "lat": -8.181,
     "lon": -26.0305,
-    "errorKm": 0.0045,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 35,
+    "wideM": 35,
+    "deepM": 5.25,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "apollo-15-sivb",
@@ -1406,15 +1450,23 @@
    "at": {
     "lat": -1.2897,
     "lon": -11.8245,
-    "errorKm": 0.0038,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 35,
+    "wideM": 35,
+    "deepM": 5.25,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "apollo-16-sivb",
@@ -1434,15 +1486,23 @@
    "at": {
     "lat": 1.9213,
     "lon": -24.6231,
-    "errorKm": 0.0112,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://asu.elsevierpure.com/en/publications/ranger-and-apollo-s-ivb-spacecraft-impact-craters/"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 35,
+    "wideM": 35,
+    "deepM": 5.25,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "apollo-17-sivb",
@@ -1462,15 +1522,23 @@
    "at": {
     "lat": -4.1681,
     "lon": -12.3307,
-    "errorKm": 0.0056,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://meetingorganizer.copernicus.org/EPSC-DPS2011/EPSC-DPS2011-1601.pdf"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 30,
+    "wideM": 25,
+    "deepM": 3.75,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "grail-a",
@@ -1491,15 +1559,23 @@
    "at": {
     "lat": 75.6088,
     "lon": -26.594,
-    "errorKm": 0.0107,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/596"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 5,
+    "wideM": 5,
+    "deepM": 0.75,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "grail-b",
@@ -1520,15 +1596,23 @@
    "at": {
     "lat": 75.6508,
     "lon": -26.8341,
-    "errorKm": 0.0122,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/596"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 5,
+    "wideM": 5,
+    "deepM": 0.75,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "ladee",
@@ -1549,15 +1633,22 @@
    "at": {
     "lat": 11.8493,
     "lon": -93.2493,
-    "errorKm": 0.0067,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://www.nasa.gov/solar-system/nasas-lro-spacecraft-captures-images-of-ladees-impact-crater"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 3,
+    "wideM": 2.6,
+    "deepM": 0.39,
+    "heading": -60
+   }
   },
   {
    "id": "apollo-12-lmas",
@@ -1578,15 +1669,22 @@
    "at": {
     "lat": -3.9195,
     "lon": -21.1721,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 9,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://www.planetary.org/articles/0207-finding-spacecraft-impacts-on-the-moon"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 25,
+    "wideM": 2.5,
+    "deepM": 0.35,
+    "heading": 110
+   }
   },
   {
    "id": "surveyor-3-retrorocket",
@@ -1606,15 +1704,21 @@
    "at": {
     "lat": -3.0086,
     "lon": -23.4184,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 2,
+    "wideM": 2,
+    "deepM": 0.3,
+    "heading": 0
+   }
   },
   {
    "id": "surveyor-5-retrorocket",
@@ -1634,15 +1738,21 @@
    "at": {
     "lat": 1.4464,
     "lon": 23.1982,
-    "errorKm": 0.0075,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 2,
+    "wideM": 2,
+    "deepM": 0.3,
+    "heading": 0
+   }
   },
   {
    "id": "surveyor-6-retrorocket",
@@ -1662,15 +1772,21 @@
    "at": {
     "lat": 0.4862,
     "lon": -1.4187,
-    "errorKm": 0.0065,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 2,
+    "wideM": 2,
+    "deepM": 0.3,
+    "heading": 0
+   }
   },
   {
    "id": "chang-e-4",
@@ -1746,15 +1862,23 @@
    "at": {
     "lat": 32.5953,
     "lon": 19.3495,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://www.space.com/beresheet-moon-lander-crash-site-photos.html"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 8,
+    "wideM": 4,
+    "deepM": 0.25,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "longjiang-2",
@@ -1775,15 +1899,22 @@
    "at": {
     "lat": 16.6956,
     "lon": 159.517,
-    "errorKm": 0.0071,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/1132"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 5,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 45
+   }
   },
   {
    "id": "vikram-1",
@@ -1804,15 +1935,21 @@
    "at": {
     "lat": -70.8811,
     "lon": 22.7834,
-    "errorKm": 0.0091,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_lander",
+   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 5,
+    "wideM": 4,
+    "deepM": 0.3,
+    "heading": 0
+   }
   },
   {
    "id": "chang-e-5-t1-booster",
@@ -1832,15 +1969,22 @@
    "at": {
     "lat": 5.2269,
     "lon": -125.5152,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/1261"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 28,
+    "wideM": 18,
+    "deepM": 2.2,
+    "heading": 90
+   }
   },
   {
    "id": "hakuto-r-1",
@@ -1861,15 +2005,22 @@
    "at": {
     "lat": 47.58,
     "lon": 44.0938,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_lander",
+   "viewM": 8,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/1302"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 6,
+    "wideM": 6,
+    "deepM": 0.4,
+    "heading": 0
+   }
   },
   {
    "id": "vikram-2",
@@ -1917,15 +2068,22 @@
    "at": {
     "lat": -57.8651,
     "lon": 61.3588,
-    "errorKm": 0.0185,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/1311"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 10,
+    "wideM": 10,
+    "deepM": 1.2,
+    "heading": 0
+   }
   },
   {
    "id": "slim",
@@ -2029,15 +2187,22 @@
    "at": {
     "lat": -84.678,
     "lon": -48.6937,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://arxiv.org/pdf/1103.1687"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 20,
+    "wideM": 20,
+    "deepM": 2.5,
+    "heading": 0
+   }
   },
   {
    "id": "blue-ghost-1",
@@ -2115,15 +2280,23 @@
    "at": {
     "lat": 60.4445,
     "lon": -4.588,
-    "errorKm": 0.01,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_lander",
+   "viewM": 8,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://www.nasa.gov/missions/lro/nasas-lro-views-ispace-hakuto-r-mission-2-moon-lander-impact-site"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
+   "crater": {
+    "longM": 5,
+    "wideM": 5,
+    "deepM": 0.35,
+    "heading": 0,
+    "dark": true
+   }
   },
   {
    "id": "falcon-9-2025-stage",
@@ -2143,15 +2316,22 @@
    "at": {
     "lat": 19.473,
     "lon": -93.286,
-    "errorKm": 0.03,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": "impact",
-   "viewM": 12,
+   "model": "wreck_stage",
+   "viewM": 14,
    "sources": [
-    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
+    "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
+    "https://lroc.im-ldi.com/images/1499"
    ],
-   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 18,
+    "wideM": 18,
+    "deepM": 2.8,
+    "heading": 180
+   }
   },
   {
    "id": "luna-2",
@@ -2172,15 +2352,22 @@
    "at": {
     "lat": 30,
     "lon": 0,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
-    "https://science.nasa.gov/wp-content/uploads/2023/09/DSC_monograph24.pdf#page=35"
-   ]
+    "https://science.nasa.gov/wp-content/uploads/2023/09/DSC_monograph24.pdf#page=35",
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+   ],
+   "crater": {
+    "longM": 15,
+    "wideM": 15,
+    "deepM": 2.25,
+    "heading": 0
+   }
   },
   {
    "id": "ranger-4",
@@ -2201,15 +2388,22 @@
    "at": {
     "lat": -15.5,
     "lon": -130.7,
-    "errorKm": 0.0,
+    "errorKm": 50,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
-    "https://science.nasa.gov/mission/ranger-4/"
-   ]
+    "https://science.nasa.gov/mission/ranger-4/",
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+   ],
+   "crater": {
+    "longM": 14,
+    "wideM": 14,
+    "deepM": 2.1,
+    "heading": 0
+   }
   },
   {
    "id": "luna-5",
@@ -2230,15 +2424,21 @@
    "at": {
     "lat": -1.35,
     "lon": -25.48,
-    "errorKm": 0.0,
+    "errorKm": 300,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 18,
+    "wideM": 18,
+    "deepM": 2.7,
+    "heading": 0
+   }
   },
   {
    "id": "luna-7",
@@ -2259,15 +2459,21 @@
    "at": {
     "lat": 9,
     "lon": -49,
-    "errorKm": 0.0,
+    "errorKm": 50,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_lander",
+   "viewM": 8,
+   "modelNote": "Упал сравнительно медленно, поэтому обломки показаны крупными. Их вид условный.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 7,
+    "wideM": 7,
+    "deepM": 0.35,
+    "heading": 0
+   }
   },
   {
    "id": "luna-8",
@@ -2288,15 +2494,21 @@
    "at": {
     "lat": 9.1,
     "lon": -63.3,
-    "errorKm": 0.0,
+    "errorKm": 50,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_lander",
+   "viewM": 8,
+   "modelNote": "Упал сравнительно медленно, поэтому обломки показаны крупными. Их вид условный.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 6,
+    "wideM": 6,
+    "deepM": 0.3,
+    "heading": 0
+   }
   },
   {
    "id": "luna-9",
@@ -2317,15 +2529,17 @@
    "at": {
     "lat": 7.02907,
     "lon": -64.32867,
-    "errorKm": 0.0,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "luna_9",
+   "viewM": 2.2,
+   "modelNote": "Место вероятное: станцию нашли на снимках в 2026 году, это ещё не подтверждено. Мелкие детали модели условные.",
    "sources": [
-    "https://www.nature.com/articles/s44453-025-00020-x"
-   ]
+    "https://www.nature.com/articles/s44453-025-00020-x",
+    "https://en.wikipedia.org/wiki/Luna_9"
+   ],
+   "sizeM": 1.6
   },
   {
    "id": "surveyor-2",
@@ -2345,15 +2559,21 @@
    "at": {
     "lat": 5.5,
     "lon": -12,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 17,
+    "wideM": 17,
+    "deepM": 2.55,
+    "heading": 0
+   }
   },
   {
    "id": "lunar-orbiter-1",
@@ -2374,15 +2594,21 @@
    "at": {
     "lat": 6.35,
     "lon": 160.71,
-    "errorKm": 0.0,
+    "errorKm": 40,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 12,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 90
+   }
   },
   {
    "id": "luna-13",
@@ -2403,15 +2629,17 @@
    "at": {
     "lat": 18.87,
     "lon": -62.05,
-    "errorKm": 0.0,
+    "errorKm": 10,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "luna_13",
+   "viewM": 3.2,
+   "modelNote": "Станцию на снимках не нашли, место известно по её радиосигналу. Мелкие детали модели условные.",
    "sources": [
-    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html",
+    "https://en.wikipedia.org/wiki/Luna_13"
+   ],
+   "sizeM": 3.2
   },
   {
    "id": "lunar-orbiter-3",
@@ -2432,15 +2660,21 @@
    "at": {
     "lat": 14.3,
     "lon": -92.7,
-    "errorKm": 0.0,
+    "errorKm": 150,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 12,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 90
+   }
   },
   {
    "id": "lunar-orbiter-2",
@@ -2461,15 +2695,21 @@
    "at": {
     "lat": 3,
     "lon": 119.1,
-    "errorKm": 0.0,
+    "errorKm": 640,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 12,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 90
+   }
   },
   {
    "id": "lunar-orbiter-5",
@@ -2490,15 +2730,21 @@
    "at": {
     "lat": -2.79,
     "lon": -83.04,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 12,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 0
+   }
   },
   {
    "id": "luna-15",
@@ -2519,15 +2765,21 @@
    "at": {
     "lat": 17,
     "lon": 60,
-    "errorKm": 0.0,
+    "errorKm": 300,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_lander",
+   "viewM": 8,
+   "modelNote": "Упал сравнительно медленно, поэтому обломки показаны крупными. Их вид условный.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 5,
+    "wideM": 5,
+    "deepM": 0.25,
+    "heading": 0
+   }
   },
   {
    "id": "apollo-14-lmas",
@@ -2547,16 +2799,23 @@
    "found": "Взлётная ступень, которую направили обратно на поверхность, когда экипаж вернулся на орбиту.",
    "at": {
     "lat": -3.42,
-    "lon": -19.67,
-    "errorKm": 0.0,
+    "lon": -19.637,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_stage",
+   "viewM": 9,
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
    "sources": [
-    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
-   ]
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
+    "https://www.planetary.org/articles/0207-finding-spacecraft-impacts-on-the-moon"
+   ],
+   "crater": {
+    "longM": 25,
+    "wideM": 2.5,
+    "deepM": 0.35,
+    "heading": 300
+   }
   },
   {
    "id": "apollo-15-lmas",
@@ -2577,15 +2836,22 @@
    "at": {
     "lat": 26.36,
     "lon": 0.25,
-    "errorKm": 0.0,
+    "errorKm": 10,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_stage",
+   "viewM": 9,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
-    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
-   ]
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+   ],
+   "crater": {
+    "longM": 25,
+    "wideM": 2.5,
+    "deepM": 0.38,
+    "heading": 280
+   }
   },
   {
    "id": "luna-18",
@@ -2606,15 +2872,21 @@
    "at": {
     "lat": 3.76,
     "lon": 56.66,
-    "errorKm": 0.0,
+    "errorKm": 10,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_lander",
+   "viewM": 8,
+   "modelNote": "Упал сравнительно медленно, поэтому обломки показаны крупными. Их вид условный.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 4,
+    "wideM": 4,
+    "deepM": 0.2,
+    "heading": 0
+   }
   },
   {
    "id": "apollo-16-pfs2",
@@ -2635,15 +2907,21 @@
    "at": {
     "lat": 10.16,
     "lon": 111.9,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 6,
+    "wideM": 2,
+    "deepM": 0.3,
+    "heading": 90
+   }
   },
   {
    "id": "apollo-17-lmas",
@@ -2664,15 +2942,22 @@
    "at": {
     "lat": 19.97,
     "lon": 30.49,
-    "errorKm": 0.0,
+    "errorKm": 10,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_stage",
+   "viewM": 9,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
-    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
-   ]
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+   ],
+   "crater": {
+    "longM": 25,
+    "wideM": 2.5,
+    "deepM": 0.38,
+    "heading": 280
+   }
   },
   {
    "id": "hiten",
@@ -2693,15 +2978,21 @@
    "at": {
     "lat": -34,
     "lon": 55.3,
-    "errorKm": 0.0,
+    "errorKm": 12,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 10,
+    "wideM": 3,
+    "deepM": 0.45,
+    "heading": 0
+   }
   },
   {
    "id": "lunar-prospector",
@@ -2722,15 +3013,21 @@
    "at": {
     "lat": -87.7,
     "lon": 42,
-    "errorKm": 0.0,
+    "errorKm": 10,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 8,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 180
+   }
   },
   {
    "id": "smart-1",
@@ -2751,14 +3048,22 @@
    "at": {
     "lat": -34.262,
     "lon": -46.193,
-    "errorKm": 0.0,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "wreck_small",
+   "viewM": 2,
    "sources": [
-    "https://www.esa.int/media/smart-1-s-crash-site"
-   ]
+    "https://www.esa.int/media/smart-1-s-crash-site",
+    "https://www.planetary.org/articles/0207-finding-spacecraft-impacts-on-the-moon"
+   ],
+   "modelNote": "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.",
+   "crater": {
+    "longM": 20,
+    "wideM": 4,
+    "deepM": 0.5,
+    "heading": 185
+   }
   },
   {
    "id": "chandrayaan-1-mip",
@@ -2779,15 +3084,21 @@
    "at": {
     "lat": -89,
     "lon": -30,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 3,
+    "wideM": 3,
+    "deepM": 0.45,
+    "heading": 0
+   }
   },
   {
    "id": "okina",
@@ -2808,15 +3119,21 @@
    "at": {
     "lat": 28.213,
     "lon": -159.033,
-    "errorKm": 0.0,
+    "errorKm": 3,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_small",
+   "viewM": 2,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 6,
+    "wideM": 2.5,
+    "deepM": 0.38,
+    "heading": 0
+   }
   },
   {
    "id": "chang-e-1",
@@ -2835,17 +3152,24 @@
    "fate": "Работа закончилась при падении.",
    "found": "Орбитальный аппарат, закончивший работу на поверхности.",
    "at": {
-    "lat": -1.5,
-    "lon": 52.36,
-    "errorKm": 0.0,
+    "lat": -1.66,
+    "lon": 52.27,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
    "sources": [
-    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html",
+    "https://www.planetary.org/articles/0207-finding-spacecraft-impacts-on-the-moon"
+   ],
+   "crater": {
+    "longM": 20,
+    "wideM": 5,
+    "deepM": 0.6,
+    "heading": 0
+   }
   },
   {
    "id": "kaguya",
@@ -2866,15 +3190,22 @@
    "at": {
     "lat": -65.5,
     "lon": 80.4,
-    "errorKm": 0.0,
+    "errorKm": 5,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
-    "https://science.nasa.gov/mission/kaguya/"
-   ]
+    "https://science.nasa.gov/mission/kaguya/",
+    "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+   ],
+   "crater": {
+    "longM": 25,
+    "wideM": 6,
+    "deepM": 0.7,
+    "heading": 0
+   }
   },
   {
    "id": "lcross-ssc",
@@ -2895,15 +3226,21 @@
    "at": {
     "lat": -84.719,
     "lon": -49.61,
-    "errorKm": 0.0,
+    "errorKm": 1,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 14,
+    "wideM": 14,
+    "deepM": 2.1,
+    "heading": 0
+   }
   },
   {
    "id": "yutu-2",
@@ -2952,17 +3289,18 @@
    "fate": "Потерян. Аппарат ошибся в высоте и остался без топлива.",
    "found": "Исследовательский ровер, погибший при спуске вместе с носителем.",
    "at": {
-    "lat": 47.58,
-    "lon": 44.0938,
-    "errorKm": 0.0,
+    "lat": 47.580231,
+    "lon": 44.094044,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "rashid",
+   "viewM": 2.2,
+   "modelNote": "Погиб вместе с посадочным аппаратом. Вид обломков и место среди них условные.",
    "sources": [
     "https://www.nasa.gov/wp-content/uploads/2023/01/fy-2023-report-of-the-president.pdf#page=227"
-   ]
+   ],
+   "sizeM": 2
   },
   {
    "id": "sora-q-m1",
@@ -2981,17 +3319,18 @@
    "fate": "Потерян. Аппарат ошибся в высоте и остался без топлива.",
    "found": "Маленький робот с камерой, который раскрывается и катится по грунту.",
    "at": {
-    "lat": 47.58,
-    "lon": 44.0938,
-    "errorKm": 0.0,
+    "lat": 47.579802,
+    "lon": 44.094069,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_ball",
+   "viewM": 0.4,
+   "modelNote": "Погиб вместе с посадочным аппаратом. Вид обломков и место среди них условные.",
    "sources": [
     "https://www.nasa.gov/wp-content/uploads/2023/01/fy-2023-report-of-the-president.pdf#page=227"
-   ]
+   ],
+   "sizeM": 0.3
   },
   {
    "id": "pragyan",
@@ -3038,17 +3377,19 @@
    "fate": "Программа выполнена.",
    "found": "Маленький прыгающий робот, передававший данные с поверхности.",
    "at": {
-    "lat": -13.316,
-    "lon": 25.251,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -13.315703,
+    "lon": 25.250797,
+    "errorKm": 0,
+    "heading": 130
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "lev_1",
+   "viewM": 0.7,
+   "modelNote": "Опустился рядом со SLIM. Точное место и поворот условные.",
    "sources": [
-    "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25"
-   ]
+    "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25",
+    "https://www.jaxa.jp/projects/files/youtube/ml_slim_lev1_lev2/jaxa_doc02_20240125.pdf"
+   ],
+   "sizeM": 0.45
   },
   {
    "id": "lev-2",
@@ -3066,17 +3407,19 @@
    "fate": "Программа выполнена.",
    "found": "Маленький робот с камерой, который раскрывается и катится по грунту.",
    "at": {
-    "lat": -13.316,
-    "lon": 25.251,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -13.315868,
+    "lon": 25.251153,
+    "errorKm": 0,
+    "heading": 215
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "lev_2",
+   "viewM": 0.25,
+   "modelNote": "Опустился рядом со SLIM. Точное место и поворот условные.",
    "sources": [
-    "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25"
-   ]
+    "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25",
+    "https://www.ihub-tansa.jaxa.jp/english/LEV2_en.html"
+   ],
+   "sizeM": 0.12
   },
   {
    "id": "chang-e-6-rover",
@@ -3094,17 +3437,18 @@
    "fate": "Программа выполнена.",
    "found": "Маленький ровер, доставленный на обратную сторону аппаратом для забора грунта.",
    "at": {
-    "lat": -41.6383,
-    "lon": -153.9857,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -41.638498,
+    "lon": -153.985523,
+    "errorKm": 0,
+    "heading": 325
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "jinchan",
+   "viewM": 0.8,
+   "modelNote": "Размеры ровера не публиковали, они взяты с фотографий. Место рядом с посадочным аппаратом условное.",
    "sources": [
     "https://english.news.cn/20240613/060c80d212fe4c1dbcabcdab5669b1cd/c.html"
-   ]
+   ],
+   "sizeM": 0.5
   },
   {
    "id": "mapp",
@@ -3122,17 +3466,19 @@
    "fate": "Не выгружен. «Афина» села на бок.",
    "found": "Небольшой ровер, летевший на аппарате «Афина».",
    "at": {
-    "lat": -84.7906,
-    "lon": 29.19567,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -84.790435,
+    "lon": 29.19676,
+    "errorKm": 0,
+    "heading": 40
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "mapp",
+   "viewM": 0.9,
+   "modelNote": "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.",
    "sources": [
-    "https://www.lunaroutpost.com/post/lunar-voyage-1-update"
-   ]
+    "https://www.lunaroutpost.com/post/lunar-voyage-1-update",
+    "https://www.space.com/the-universe/moon/lunar-outposts-mapp-rover-set-for-lunar-south-pole-landing-and-groundbreaking-resource-sale"
+   ],
+   "sizeM": 0.45
   },
   {
    "id": "yaoki",
@@ -3150,17 +3496,19 @@
    "fate": "Не выгружен. «Афина» села на бок.",
    "found": "Небольшой ровер, летевший на аппарате «Афина».",
    "at": {
-    "lat": -84.7906,
-    "lon": 29.19567,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -84.790429,
+    "lon": 29.195125,
+    "errorKm": 0,
+    "heading": 20
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "yaoki",
+   "viewM": 0.32,
+   "modelNote": "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.",
    "sources": [
-    "https://dymon.co.jp/en/news/yaoki_on_the_moon_20250307/"
-   ]
+    "https://dymon.co.jp/en/news/yaoki_on_the_moon_20250307/",
+    "https://en.wikipedia.org/wiki/Yaoki"
+   ],
+   "sizeM": 0.15
   },
   {
    "id": "grace",
@@ -3178,17 +3526,18 @@
    "fate": "Не выгружен. «Афина» села на бок.",
    "found": "Прыгающий аппарат с ракетным двигателем, летевший на «Афине» для коротких перелётов.",
    "at": {
-    "lat": -84.7906,
-    "lon": 29.19567,
-    "errorKm": 0.0,
-    "heading": 0
+    "lat": -84.790452,
+    "lon": 29.193491,
+    "errorKm": 0,
+    "heading": 10
    },
-   "model": null,
-   "viewM": 8,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "grace",
+   "viewM": 1.3,
+   "modelNote": "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.",
    "sources": [
     "https://www.intuitivemachines.com/missions/lunar/im-2-mission"
-   ]
+   ],
+   "sizeM": 0.8
   },
   {
    "id": "tenacious",
@@ -3207,17 +3556,19 @@
    "fate": "Потерян. Лазерный дальномер слишком поздно выдал высоту.",
    "found": "Исследовательский ровер, погибший при спуске вместе с носителем.",
    "at": {
-    "lat": 60.4445,
-    "lon": -4.588,
-    "errorKm": 0.0,
+    "lat": 60.444698,
+    "lon": -4.588401,
+    "errorKm": 0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "tenacious",
+   "viewM": 2,
+   "modelNote": "Погиб вместе с посадочным аппаратом. Вид обломков и место среди них условные.",
    "sources": [
-    "https://www.ispace-inc.com/mission-2/"
-   ]
+    "https://www.ispace-inc.com/mission-2/",
+    "https://ispace-inc.com/news-en/?p=5593"
+   ],
+   "sizeM": 2
   },
   {
    "id": "surveyor-4",
@@ -3238,15 +3589,21 @@
    "at": {
     "lat": 0.5,
     "lon": -1.5,
-    "errorKm": 0.0,
+    "errorKm": 30,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_lander",
+   "viewM": 8,
+   "modelNote": "Неизвестно, взорвался он при спуске или упал целым. Обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 4,
+    "wideM": 4,
+    "deepM": 0.2,
+    "heading": 0
+   }
   },
   {
    "id": "chang-e-5-ascent",
@@ -3267,15 +3624,21 @@
    "at": {
     "lat": -30,
     "lon": 0,
-    "errorKm": 0.0,
+    "errorKm": 60,
     "heading": 0
    },
-   "model": null,
-   "viewM": 600,
-   "modelNote": "Место примерное: точных координат нет.",
+   "model": "wreck_probe",
+   "viewM": 6,
+   "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
-   ]
+   ],
+   "crater": {
+    "longM": 15,
+    "wideM": 4,
+    "deepM": 0.6,
+    "heading": 270
+   }
   }
  ]
 }

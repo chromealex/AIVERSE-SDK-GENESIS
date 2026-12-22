@@ -24,9 +24,20 @@ about(same.tones.filter(t => t[1] === 0).sort((a, b) => Math.abs(a[0] - 3090) - 
 const is = (w, s, kind, key) => { const p = S.pick(w, s); ok(p.kind === kind && (!key || p.key === key), `${w.id} ${JSON.stringify(s)}: ${p.kind} ${p.key}, not ${kind} ${key || ""}`); ok(p.title && p.text && S.KINDS[p.kind], w.id + " has no words"); ok(!/[{}]|NaN|undefined|Infinity/.test(p.text), p.text);
   ok((kind === "none") === !p.layers.length, w.id + ": silence plays nothing"); for (const l of p.layers) { ok(l.gain > 0 && l.gain < 1.7, w.id + " gain " + l.gain); if (l.file) ok(p.credit && p.link, w.id + " without a source"); } return p; };
 const up = { orbit: true, altitude: 1e8 }, low = { altitude: 2, sea: false };
-is(world("sun"), up, "data", "star"); is(world("earth"), up, "data", "earth"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
+is(world("sun"), up, "data", "star"); is(world("earth"), up, "none"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
 is(world("mars"), up, "none"); is(world("mars"), low, "record", "mars-wind"); ok(S.pick(world("mars"), low, "mars-rover").key === "mars-rover", "the choice on Mars");
 is(world("venus"), low, "model", "wind"); is(world("titan"), low, "model", "wind"); is(world("earth"), low, "model", "wind"); is(world("earth"), { altitude: 2, sea: true }, "model", "sea"); is(world("earth"), { altitude: -40, dive: { depthM: 40, pressurePa: 5e5 } }, "model", "deep");
+// The Earth's radio only beside a satellite, fainter with every step away; other worlds quietly.
+const iss = { id: "iss", kind: "craft", parent: "earth", set: "solar" }, loud = d => { const p = S.pick(world("earth"), { orbit: false, altitude: 4.2e5, craft: d }); return p.layers.length ? p.layers[0].gain : 0; };
+is(iss, { orbit: true, altitude: 480, distance: 480 }, "data", "earth"); is(world("earth"), { orbit: false, altitude: 4.2e5, craft: 60 }, "data", "earth"); is(world("earth"), { orbit: false, altitude: 4.2e5 }, "none");
+let was = loud(10); ok(was === loud(900) && was < .5, "beside a satellite " + was); for (const d of [2e3, 1e4, 4e4, 7e4]) { const k = loud(d); ok(k < was && k > 0, "fades at " + d); was = k; } ok(was < .05 && loud(1.2e5) === 0, "gone far off: " + was);
+for (const id of ["sun", "jupiter", "saturn", "io", "titan"]) ok(S.pick(world(id), up).layers[0].gain < .5, id + " is a quiet background");
+// The same from both viewers: the common scene gives the distance to a craft as the altitude, the older one has craft as guests.
+const scene = (craft, distance, altitude) => S.place({ engine: true, state: () => ({ craft, distance, altitude: craft ? distance : altitude, orbit: false }), view: { state: () => ({ craft, distance, altitude }) } });
+ok(S.pick(world("earth"), scene("hubble", 40, 5.4e5)).key === "earth", "scene: beside Hubble"); ok(S.pick(world("earth"), scene(null, 5e5, 5e5)).kind === "none", "scene: empty orbit"); ok(S.pick(world("earth"), scene("flight-4ca7b5", 90, 1.1e4)).key === "wind", "scene: beside an airliner");
+ok(S.pick(world("mars"), scene("odyssey", 12, 4e5)).kind === "none", "scene: beside an orbiter of Mars"); ok(S.pick(world("mars"), scene("curiosity", 8, 2)).kind === "record", "scene: beside a rover");
+const guest = (held, dist) => { const v = { state: () => ({ orbit: false, altitude: 5e5 }) }; v.live = { cam: { dist }, guest: { held, unit: 1 } }; return S.pick(world("earth"), S.place(v)); };
+ok(guest({ group: "orbit" }, 30).key === "earth" && guest({ group: "orbit" }, 4e5).kind === "none" && guest(null, 30).kind === "none", "the older viewer: a guest in orbit");
 is(world("moon"), up, "none"); is(world("moon"), low, "none"); is(world("io"), low, "none"); is(world("triton"), low, "none"); is(world("jupiter"), { altitude: -5e4, dive: { pressurePa: 3e5, temperatureC: -40, windMs: 100 } }, "model", "dive");
 is(far, up, "model"); is(far, { altitude: 2, sea: true }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
 // The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.

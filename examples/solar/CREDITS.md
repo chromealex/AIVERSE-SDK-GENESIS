@@ -1,13 +1,20 @@
 # Источники карт, орбит и имён
 
-Сайт публикует этот файл вместе с данными. Как всё собрано: `docs/solar.md`.
+Наша собственная работа на сайте: код под PolyForm Noncommercial 1.0.0, модели, картинки и тексты под CC BY-NC 4.0. Продавать их нельзя, за коммерческим разрешением обращайтесь через [GitHub](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues). Граница по папкам: [LICENSE](https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/LICENSE). Чужие работы ниже остаются на своих условиях.
+
+Сайт публикует этот файл вместе с данными. Как всё собрано: `docs/solar.md`. Полный список для SDK: [NOTICE](../../NOTICE).
+
+Файлы с пометкой CC BY-SA и ODbL
+и после наших правок остаются под той же лицензией. Названия и логотипы GENESIS и AIVERSE лицензией не отдаются.
+
+## Солнечная система
 
 | Что | Откуда и кто | Условия |
 | --- | --- | --- |
 | Меркурий, Луна, Ио, Европа, Ганимед, Каллисто, Мимас, Энцелад, Тефия, Диона, Рея, Титан, Япет, Тритон, Плутон, Харон, Церера: мозаики и высоты | USGS Astrogeology, NASA, JPL, APL, SwRI, DLR | общественное достояние |
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
-| `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
-| `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | свободно с указанием автора |
+| `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech и карте Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
+| `saturn/rings.png` | прозрачность: покрытие Беты Центавра кольцами 18.08.2008, Cassini UVIS, NASA PDS, Ring-Moon Systems Node, [COUVIS_8001](https://pds-rings.seti.org/cassini/uvis/) (Colwell et al., 2010, Astron. J. 140, 1569); оттенок: мозаика [PIA08389](https://science.nasa.gov/photojournal/expanse-of-ice/), NASA / JPL / Space Science Institute, ослаблен; яркость задана нами по плотности кольца | свободно, с указанием источника |
 | `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
 | `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
@@ -30,7 +37,7 @@
 | Карты Амальтеи, Фивы, Иды, Протея и малых спутников Сатурна, Гипериона | ItzImcool, 2024–2026; у спутников Сатурна по снимкам NASA / JPL-Caltech / Space Science Institute, у Протея NASA / JPL | CC BY 4.0 |
 | Карта Лютеции | ItzImcool, 2024, ESA 2010 MPS for OSIRIS Team MPS / UPD / LAM / IAA / RSSD / INTA / UPM / DASP / IDA | CC BY-SA 4.0, наш `lutetia/color.jpg` тоже |
 | Что изменено в формах и картах неправильных тел | швы сшиты, грубые формы скруглены, частые прорежены в Blender; карты переведены в серый, подкрашены, выровнена яркость | |
-| `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | как SDK |
+| `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | CC BY-NC 4.0 |
 | `orbits.json`: спутники, карликовые планеты, астероиды, кометы | NASA / JPL SSD, собрано в @johnmorrisdotca/wakusei-planets (MIT) | числа |
 | `small/`: все астероиды и кометы | NASA / JPL Small-Body Database, <https://ssd.jpl.nasa.gov/tools/sbdb_query.html>, по наблюдениям, собранным в Центре малых планет МАС; дата снимка в `small/small.json` | с указанием источника |
 | `main.bin` | Minor Planet Center, International Astronomical Union, MPCORB от 21.10.2026. Свежая копия: <https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT>. Заголовок каталога: `MPCORB-header.txt` | условия в заголовке |
@@ -38,14 +45,50 @@
 | `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender; крылья и нутро трубы «Хаббла» и мелкая фактура обшивки (`skin.webp`) сделаны для GENESIS | свободно, с указанием NASA |
 | `examples/craft/models`: Messenger, Cassini, Galileo, Voyager, Pioneer, Ulysses, Dawn, NEAR, OSIRIS-REx, Rosetta, Deep Impact, Deep Space 1, Stardust, Parker, STEREO, SOHO, ACE, Wind, DSCOVR, Kepler, Spitzer, Juno | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены `tools/craft/nasa.mjs` | свободно, с указанием NASA |
 | `examples/craft/models`: Perseverance, Curiosity, Spirit и Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS, MAVEN | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, поверхность дорисована `tools/craft/mars_skin.py` | свободно, с указанием NASA |
-| `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | как SDK |
+| `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | CC BY-NC 4.0 |
 | `examples/craft/<тело>.json`: траектории `path` | JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, `tools/craft/paths.py` | с указанием источника |
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
-| `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | имена |
+| `names.json` | названия из [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`tools/solar/names.txt`); большая часть русских имён задана нами | CC0 1.0 |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
 
 ## Ночное небо
 
 - Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.
+- Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
+- Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
+
+## Земля
+
+| Что | Откуда и кто | Условия |
+| --- | --- | --- |
+| Леса, травы, льды, цвет суши (`earth-cover.jpg`, `earth-color.jpg`, `earth-photo.jpg`) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium; усреднено и перекрашено | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Высоты суши и дна | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS): 3DEP, SRTM, GMTED2010 (USGS), ETOPO1 (NOAA), ArcticDEM, EU-DEM, Kartverket, Geoscience Australia, LINZ, offene Daten Österreichs, Environment Agency, Канада, INEGI | с указанием источников, полностью в [NOTICE](../../NOTICE) |
+| Высоты ледников | produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | с этой подписью и условиями из [NOTICE](../../NOTICE) |
+| Берега | Natural Earth | общественное достояние |
+| Температура моря | NOAA OISST v2.1 | общественное достояние |
+| Города, дороги, рельсы, планы знаменитых зданий | © OpenStreetMap contributors, Overture Maps Foundation; дома также Microsoft, Google, Esri Community Maps contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), готовые клетки на сайте тоже |
+| Огни городов | Black Marble, NASA Earth Observatory | общественное достояние |
+| Самолёты | [adsb.lol](https://adsb.lol) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), файл `aircraft.bin` тоже |
+| Тела людей на улицах | основа [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 |
+
+## Луна, Марс и Венера
+
+| Что | Откуда и кто | Условия |
+| --- | --- | --- |
+| Цвет и рельеф Луны | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/): NASA's Scientific Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LROC WAC, LOLA; SLDEM2015: NASA/GSFC/MIT, JAXA/SELENE; LOLA 118 м: USGS Astrogeology | с указанием источника |
+| Места аппаратов и пути астронавтов | NASA/GSFC/Arizona State University (LROC) | с указанием источника |
+| Пути луноходов | числа из публикаций, список в `docs/lunar-sites.md`; для «Юйту» и «Юйту-2» прочитаны по картам Phil Stooke, сами карты не копировались | числа |
+| Астронавт и посадочная ступень | NASA 3D Resources, астронавт: DigitalSpace Corporation | свободно, с указанием NASA |
+| Рельеф и цвет Марса, рельеф Венеры | MGS MOLA, Viking, Magellan: NASA, JPL, USGS Astrogeology | общественное достояние |
+| Пути марсоходов и вертолёта | NASA/JPL-Caltech | с указанием источника |
+
+## Звуки, каталог, программы
+
+- Звуки: [свой список](../site/sound/CREDITS.md).
+- Каталог экзопланет: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/), Caltech, по договору с NASA.
+- Программы на сайте: [three.js](https://threejs.org) (MIT), [GSAP](https://gsap.com/standard-license) (© GreenSock, бесплатная лицензия, не открытый код), meshoptimizer (MIT, Arseny Kapoulkine), движок AIVERSE (MIT).
+- Шрифт: Geologica (SIL Open Font License 1.1), с Google Fonts.
+
+NASA, ESA и другие авторы этот проект не одобряли и за него не отвечают.
