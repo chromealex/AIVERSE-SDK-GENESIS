@@ -93,6 +93,7 @@ body.diving{overflow:hidden}`;document.head.append(css);
     const clock=window.GenesisDaytime&&window.GenesisDaytime.mount(document.body,{open:true,view:()=>view});   // the time of day, when the page has daytime.js
     const lamp=window.GenesisLamp&&window.GenesisLamp.mount(document.body,{view:()=>view});   // a searchlight for the dark side, lamp.js
     if(window.GenesisDetail)window.GenesisDetail.mount(document.body,{alone:true,view:()=>view,idle:()=>bar.hidden});   // how sharp the ground is by now
+    if(window.GenesisThermometer)window.GenesisThermometer.mount(document.body,{alone:true,view:()=>view,idle:()=>bar.hidden||!view||view.state().orbit});   // how warm it is there
     const set=on=>{
       if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
       box.classList.toggle('dive',on);document.body.classList.toggle('diving',on);header.style.zIndex=on?60:stay;
