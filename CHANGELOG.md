@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [wrecks on the sea floor](docs/places.md#на-aiverse) (`examples/world/Wrecks.h`): 24 ships, submarines and aircraft in true size at their place, on a bed brought to the measured depth (`Seabed::deeps`), marks of all 68 places. A layer with its checks; the page does not use it yet.
 - [Places of known disasters](docs/places.md) on the site's Earth: 68 marks with cards and a flight, and 24 wrecks to dive to at their true place and depth (the Titanic in four parts, Britannic, Lusitania, Estonia, Endurance, Bismarck, Yorktown, Yamato, the submarines Scorpion, K-129, Komsomolets and others). `sea.js` takes measured depths (`view.places.deeps`) and can show the water thin and lit (`sea.veil`).
 - Planet viewer: the programs of the stones are built while the planet is far and the pictures of the ground go to the video card one a frame, so the first descent does not stop there (`warm` in the layers' contract of `orbit.js`). Not measured on a real video card yet.
 - Asteroids, small moons and comet 67P: [macro down to 4 cm](docs/solar.md) on all 36 bodies (`examples/solar/rock.js`), gravel, pebbles, grains and stones with shadows; before, the descent ended at 2 % of the radius (Vesta 3 km). Ceres: the camera near the ground stood in the wrong place where the land is above 20 km (`orbit.js`).

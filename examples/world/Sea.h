@@ -75,7 +75,11 @@ public:
         air_.bind(dev,8); dev.setUniforms(0,&u_,sizeof(u_));
     }
     /// Water over the eye, m; daylight lost per metre of depth and light lost per metre of a ray, at 620, 545 and 465 nm.
-    double depth() const { return u_.kd.w; }
+    double depth() const { return over_; }
+    /// 0 the sea as it is, 1 water made thin and lit from above, to see a whole wreck in it. A drawing: say so beside the picture.
+    void thin(double k) { thin_=std::clamp(k,0.,1.); }
+    /// The depth whose light is drawn: depth(), less where the water is thin.
+    double litDepth() const { return u_.kd.w; }
     Vec lossDown() const { return {u_.kd.x,u_.kd.y,u_.kd.z}; }
     Vec lossAlong() const { return {u_.lost.x,u_.lost.y,u_.lost.z}; }
     const SeaModel& model() const { return model_; }
@@ -196,6 +200,12 @@ private:
         // Deep down only light of 475 nm is left. An eye sees azure there and not the blue lamp of a screen, so some of the green stays.
         const double over=std::max(wave-high,0.0); const float blue=mix(0,2), way=float(std::max(over,1.0));
         u_.kd={std::min(mix(0,0),blue+3.f/way),std::min(mix(0,1),blue+.55f/way),blue,float(over)}; u_.lost={mix(1,0),mix(1,1),mix(1,2),under_ ? 1.f : 0.f};
+        over_=over;
+        if (thin_>0) {
+            const double k=thin_; const auto to=[&](float a, double b) { return float(std::exp(std::lerp(std::log(std::max(double(a),1e-9)),std::log(b),k))); };
+            u_.kd={float(u_.kd.x*(1-k)+1e-5),float(u_.kd.y*(1-k)+1e-5),float(u_.kd.z*(1-k)+1e-5),over>61 ? to(u_.kd.w,61) : u_.kd.w};      // below 60 m no waves play on the bed
+            u_.lost={to(u_.lost.x,.0135),to(u_.lost.y,.0068),to(u_.lost.z,.0054),u_.lost.w};
+        }
         u_.more={f.groundSheet.valid() ? 1.f : 0.f,f.groundMarks.valid() ? 1.f : 0.f,float(high<2e5 ? 1 : 0),waves_.windy() ? 1.f : 0.f};
         sunHigh_=planet::dot(up,sun);
     }
@@ -217,6 +227,7 @@ private:
     struct Level { std::vector<float> height; std::vector<std::pair<std::int64_t,std::int64_t>> of; std::int64_t x=0, y=0; int next=0; };
     struct { float clip[16]; float lens[4]; float4 x, y, z; float depth[4]; float4 up, a, b, sun, grid, size, bed[kLevels], kd, lost, more; } u_{};
     SeaAir air_; Heights heights_; bool phone_=false, instant_=false, shown_=false, foamy_=false, under_=false;
+    double thin_=0, over_=0;
     int body_=-1, sectors_=512, blocks_=16, rings_=8, drawn_=0; double skyFor_=-9, sunHigh_=0;
     SeaModel model_; Waves waves_; Vec origin_{}; std::array<Level,kLevels> level_;
     gfx::TextureHandle bed_, sky_, foam_, none_; gfx::BufferHandle grid_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipeline_;

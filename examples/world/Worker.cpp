@@ -3,6 +3,7 @@
 #include "../planet/Heights.h"
 #include "Meadow.h"
 #include "Sheet.h"
+#include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include <algorithm>
 #include <cstdlib>
@@ -49,11 +50,18 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
 }
 /// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
 EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
-    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    planet::Surface* top=bodies[std::size_t(body)].get();
+    if (auto* bed=dynamic_cast<planet::Seabed*>(top)) top=&bed->land();
+    auto* ground=dynamic_cast<planet::Ground*>(top); if (!ground) return 0;
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
     ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
+}
+/// Measured depths, four numbers each: the direction and metres (Wrecks::deeps). Before the tiles are asked for.
+EMSCRIPTEN_KEEPALIVE void world_deeps(int body, const double* q, int n) {
+    auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get()); if (!bed) return;
+    std::vector<planet::Seabed::Deep> d; for (int i=0;i<n;++i,q+=4) d.push_back({{q[0],q[1],q[2]},q[3]}); bed->deeps(std::move(d));
 }
 /// Names of files a tile still waits for, one a line; empty: it may be filled.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {

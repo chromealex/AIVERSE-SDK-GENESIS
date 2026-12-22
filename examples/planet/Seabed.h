@@ -35,19 +35,31 @@ public:
     Seabed(std::unique_ptr<Surface> land, Model model) : land_(std::move(land)), m_(std::move(model)), R_(land_->radius()), sea_(land_->sea()) {}
 
     const Surface& land() const { return *land_; }
+    Surface& land() { return *land_; }
+    /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
+    struct Deep { Vec at; double metres=0; };
+    void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
     double radius() const override { return R_; }
     double sea() const override { return sea_; }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction);
-        const double h=land_->height(d,step), z=sea_-h;
+        double h=land_->height(d,step);
+        const double calm=sound(d,h), z=sea_-h;
         if (!(z>0)) return h;
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
-        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),step).add[0];
+        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),step).add[0];
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
+        bool sounded=false;
+        for (const auto& d:deeps_) sounded|=length(tile.at(.5,.5)-d.at)*R_<kSounded+tile.side(R_);
+        calm_.clear();          // empty: no measured depth near this tile
+        if (sounded) {
+            calm_.resize(std::size_t(row*row));
+            for (int j=0;j<row;++j) for (int i=0;i<row;++i) calm_[std::size_t(j*row+i)]=float(sound(tile.at(double(i-1)/n,double(j-1)/n),height[j*row+i]));
+        }
         double low=1e30;
         for (int i=0;i<row*row;++i) low=std::min(low,height[i]);
         if (!(low<sea_)) return;
@@ -56,16 +68,16 @@ public:
         const Frame<Real> f=frame(tile);
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             Three<Real> P, up;
-            Real z, w;
+            Real z, w, c(0);
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
-                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d));
+                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); if (sounded) c[l]=calm_[std::size_t(j*row+i)];
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             if (!any(z>Real(0))) { s={}; continue; }
-            s=shape<Real>(f,P,up,z,w,step);
+            s=shape<Real>(f,P,up,z,w,c,step);
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<row) height[j*row+g*kLanes+l]+=double(s.add[l]);
         }
         edges(tile,n,step,height);
@@ -97,11 +109,26 @@ private:
     std::unique_ptr<Surface> land_;
     Model m_;
     double R_, sea_;
+    std::vector<Deep> deeps_;
+    static constexpr double kSounded=12000;
+    mutable std::vector<float> calm_;
     template<class F> struct Shape { F add{0}, reef{0}, rocky{0}, stone{0}, tint{0}, hollow{0}; };
     mutable std::vector<Shape<Real>> shapes_;
     mutable std::vector<double> heights_;
     mutable std::vector<Cover> covers_;
 
+    // Brings the height at a place to the measured depths near it; 1: level mud under a wreck, no hills or rock. The shore keeps its place,
+    // but fine heights know a bay as dry land where a ship lies: there is water.
+    double sound(Vec d, double& h) const {
+        double calm=0;
+        for (const auto& q:deeps_) {
+            const double a=length(d-q.at)*R_;
+            if (a>kSounded) continue;
+            const double w=ramp(kSounded,1500,a)*lerp(ramp(.25,.9,(sea_-h)/q.metres),1.,ramp(2500,1500,a));
+            h=lerp(h,sea_-q.metres,w); calm=std::max(calm,ramp(2600,900,a));
+        }
+        return calm;
+    }
     double look(const std::vector<std::uint8_t>& map, Vec d) const {
         if (map.empty()) return 0;
         const int w=m_.width, h=w/2;
@@ -178,11 +205,11 @@ private:
     }
 
     // ----- the forms ---------------------------------------------------------------------------------------------------
-    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, double step) const {
+    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& calm, double step) const {
         const F unit(1), zero(0), z=most(depth,zero), on=smooth(.4,7,z), far=smooth(60,900,z);
         const F broad=value(f,4,P,m_.seed+901u), patchy=value(f,7,P,m_.seed+902u);
         Shape<F> o;
-        o.rocky=clamp01(smooth(120,900,z)*F(.60)+smooth(.05,.55,broad+patchy*F(.45))*mix(F(.55),F(.35),far));
+        o.rocky=clamp01(smooth(120,900,z)*F(.60)+smooth(.05,.55,broad+patchy*F(.45))*mix(F(.55),F(.35),far))*(unit-calm);
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
         const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)), plain=any(loose>F(.05));
@@ -190,7 +217,7 @@ private:
         for (int k=2;k<sizes-1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
-            const F w=F(shown)*on;
+            const F w=F(shown)*on*mix(unit,F(ramp(9,1.5,l)*.6),calm);
             const auto& from=f.plain[std::size_t(k)].c;
             const Three<F> x=lattice<F>(f.plain[std::size_t(k)],k,P), n=turned(k,up);
             const F nz=noise<false>(from,x,m_.seed+910u+unsigned(k)).v;
@@ -247,13 +274,14 @@ private:
         static const Frame<Exact> whole{};
         const auto flush=[&] {
             Three<Exact> u;
-            Exact z, w;
+            Exact z, w, c(0);
             for (int l=0;l<kLanes;++l) {
                 const std::size_t k=std::size_t(l<have ? l : 0);
                 const double base=bases_[k];
                 u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]);
+                if (!calm_.empty()) c[l]=double(calm_[std::size_t(to[k])]);
             }
-            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,step);
+            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,c,step);
             for (int l=0;l<have;++l) height[to[std::size_t(l)]]=std::floor((bases_[std::size_t(l)]+s.add[l])*1048576+.5)/1048576;
             have=0;
         };

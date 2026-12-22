@@ -3,15 +3,20 @@
 //   genesis_undersea_check OUT.jpg MAPS LIFE LAT LON DEPTH PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS]
 // MAPS and LIFE: folders tools/world/undersea.py unpacked. DEPTH: of the eye, metres; b2.5 is 2.5 m over the bed. PITCH: degrees above the
 // horizon. FLY=n in the environment: n frames before it, as a viewer draws them, with the longest one told; PHONE=1: the phone's choices.
+// WRECK="titanic 0" in the environment, from examples/places: the eye stands where its part 0 is looked at from, LAT to HEADING count for
+// nothing; NEAR=.2: that much of the way to it; ROUND=20: degrees around it from there; THIN=1: Sea::thin().
 //   genesis_undersea_check --find MAPS LAT LON FROM TO      places near by with a bed so deep; ROCK=.3: rocky ones, WIDE=20: degrees around
 #include "CloudAir.h"
 #include "Undersea.h"
+#include "Wrecks.h"
+#include "Air.h"
 #include <EGL/egl.h>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <sstream>
 #include <thread>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb_image_write/stb_image_write.h"
@@ -93,19 +98,35 @@ int main(int argc, char** argv) {
     std::vector<std::unique_ptr<gp::Surface>> each; for (int i=0;i<4;++i) { each.push_back(planet(argv[2])); if (!each.back()) { std::fprintf(stderr,"no maps\n"); return 1; } }
     const auto& surface=*each[0]; const auto* seabed=dynamic_cast<const gp::Seabed*>(&surface);
     if (!seabed) { std::fprintf(stderr,"no sea\n"); return 1; }
-    const double rad=gp::kPi/180, R=surface.radius(), pitch=arg(7,0)*rad, heading=arg(8,0)*rad, high=arg(9,50)*rad, sunTo=arg(10,0)*rad;
-    const Vec up=gp::direction(std::atof(argv[4]),std::atof(argv[5])), east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
-    const double floor=surface.height(up,.02), alt=argv[6][0]=='b' ? floor+std::atof(argv[6]+1) : -std::atof(argv[6]);
+    // The wrecks and their measured depths, before the ground is asked for anything.
+    gw::CloudAir::Block scene{}; gw::CloudAir air;
+    gw::Wrecks wrecks({gw::airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); }}); wrecks.normals(true);
+    std::string wreck; int part=0; if (const char* w=std::getenv("WRECK")) { std::istringstream in(w); in>>wreck>>part; }
+    if (!wreck.empty()) {
+        const auto t=read("examples/places/earth.json"); wrecks.add(3,surface.radius(),surface.sea(),{reinterpret_cast<const char*>(t.data()),t.size()});
+        for (const auto& s:each) dynamic_cast<gp::Seabed&>(*s).deeps(wrecks.deeps());
+        wrecks.askModel=[&](const std::string& n) { const auto b=read("examples/places/models/"+n+".glb"); if (!wrecks.model(*dev,n,b.data(),b.size())) std::fprintf(stderr,"no model %s\n",n.c_str()); };
+    }
+    const double rad=gp::kPi/180, R=surface.radius(); double pitch=arg(7,0)*rad, heading=arg(8,0)*rad; const double high=arg(9,50)*rad, sunTo=arg(10,0)*rad;
+    Vec up=gp::direction(std::atof(argv[4]),std::atof(argv[5])), at, look; double stand=0;
+    if (!wreck.empty()) {
+        dev->beginFrame(16,16); const bool there=wrecks.view(wreck,part,at,look); dev->endFrame(); if (!there) { std::fprintf(stderr,"no wreck %s\n",wreck.c_str()); return 1; }
+        if (const char* a=std::getenv("NEAR")) at=at+(look-at)*std::atof(a);
+        if (const char* a=std::getenv("ROUND")) { const Vec u=gp::normalize(look), d=at-look; const double k=std::atof(a)*rad; at=look+d*std::cos(k)+gp::cross(u,d)*std::sin(k)+u*(gp::dot(u,d)*(1-std::cos(k))); }
+        up=gp::normalize(at); stand=gp::length(at)-R; const Vec e=gp::normalize(gp::cross(Vec{0,1,0},up)), n=gp::cross(up,e), to=look-at; heading=std::atan2(gp::dot(to,e),gp::dot(to,n)); pitch=std::asin(gp::dot(gp::normalize(to),up));
+    }
+    const Vec east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
+    const double floor=surface.height(up,.02), alt=!wreck.empty() ? std::max(stand,floor+.5) : argv[6][0]=='b' ? floor+std::atof(argv[6]+1) : -std::atof(argv[6]);
     if (alt>-.3 || alt<floor+.2) { std::fprintf(stderr,"the bed lies at %.1f m\n",floor); return 1; }
     const bool earth=std::string(argv[2]).find("earth")!=std::string::npos, phone=std::getenv("PHONE")!=nullptr;
     gw::SeaModel model; model.radius=R;
     { const auto t=read(std::string(argv[2])+"/globe.json"); const std::string_view g(reinterpret_cast<const char*>(t.data()),t.size()); const auto at=g.find("\"locked\""); model.locked=at!=g.npos && g.substr(at,14).find("true")!=g.npos; }
     gw::Frame f; f.body=3; f.width=int(arg(11,960)); f.height=int(arg(12,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : .3; f.seconds=arg(13,20);
-    gw::CloudAir air; gw::AirModel am; am.ozone=true;
+    gw::AirModel am; am.ozone=true;
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec d, double step) { return surface.height(d,std::max(step,.5)); },phone);
     gw::Undersea under(sea,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
-    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3);
+    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t)); if (!wreck.empty()) under.torch(8);
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
     const auto model3d=[&](const std::string& file) {
@@ -124,7 +145,7 @@ int main(int argc, char** argv) {
     const Vec sun=up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high); f.sun=f.toSceneAxis(sun);
 
     dev->beginFrame(f.width,f.height);
-    if (!sea.init(*dev) || !under.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),under.error().c_str()); return 1; }
+    if (!sea.init(*dev) || !under.init(*dev) || !wrecks.init(*dev)) { std::fprintf(stderr,"%s%s%s\n",sea.error().c_str(),under.error().c_str(),wrecks.error().c_str()); return 1; }
     air.init(*dev); air.set(am,R);
     // The ground: the sheet as the viewer gives it, and its own light.
     std::vector<gp::Tile> list; for (int face=0;face<6;++face) tiles({face,0,0,0},f.eye,R+floor,260,list);
@@ -156,10 +177,11 @@ int main(int argc, char** argv) {
     const auto ground=[&](gfx::PipelineHandle p) { dev->setPipeline(p); air.bind(*dev,0); dev->setUniforms(3,&g,sizeof(g)); dev->setIndexBuffer(grid); for (const auto& b:buffers) { dev->setVertexBuffer(b); dev->drawIndexed(std::uint32_t(k.size())); } };
     double own=0, ownMost=0;
     const auto frame=[&](const gw::Frame& now) {
-        air.prepare(*dev,now,gw::Lens::of(now));
-        gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); dev->endPass();
+        air.prepare(*dev,now,gw::Lens::of(now)); scene=air.block();
+        { const auto e=now.toSceneAxis(now.eye), s=now.toSceneAxis(sun); scene.eye={e.x,e.y,e.z,float(alt)}; scene.to={s.x,s.y,s.z,.0047f}; }
+        gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); wrecks.sheet(*dev,now,now.camera.proj(float(now.width)/float(now.height),false)*now.camera.view()); dev->endPass();
         sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
-        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
+        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); wrecks.opaque(*dev,now); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
     for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
     frame(f);
@@ -169,6 +191,7 @@ int main(int argc, char** argv) {
     dev->captureTexture(shot,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); }); dev->endFrame();
     const auto r=under.reading();
     std::printf("%s ready %.2f, %.1f s, %d tiles of life %.0f ms each%s, %.0f m, %.0f kPa, %.1f C, light %.2g%s%s\n",argv[1],under.ready(),std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),bedCount,beds/std::max(bedCount,1),fly ? (", longest frame "+std::to_string(int(worst))+" ms; of this layer "+std::to_string(own/(fly+1))+" ms, longest "+std::to_string(ownMost)).c_str() : "",r.depthM,r.pressurePa/1000,r.temperatureC,r.light,dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    if (!wreck.empty()) std::printf("  %d hulls, ready %.2f, nearest %.1f m\n",wrecks.hulls(),wrecks.ready(),wrecks.nearest(3,f.eye,0));
     int shown=0; for (const auto& s:under.life().seen()) if (++shown<9) std::printf("  %s %s %.1f m\n",s.kind->name.c_str(),s.kind->latin.c_str(),s.distance);
     return saved ? 0 : 1;
 }
