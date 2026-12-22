@@ -18,6 +18,7 @@ namespace genesis::world {
 
 class Swarm final : public Layer {
 public:
+    int every=1;                        // of a large list a phone draws only one point in so many
     struct Row { float a, e, incline, node, periapsis, anomaly, motion, kind; };    // radii of the body; radians; radians a day; the kind and .99 of its brightness 0..1
     struct Found { int list=-1, index=-1; double altitudeKm=0, periodMin=0, inclineDeg=0; float x=0, y=0; int kind=0; };
     static constexpr int kKinds=10;     // active, starlink, navigation, geostationary, retired, rocket, debris; moons: inner, prograde, retrograde
@@ -52,11 +53,11 @@ public:
             const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); std::memcpy(u.clip,clip.m,sizeof u.clip);
             for (int i=0;i<3;++i) { const Vec r=still_(f.body,f.julianDay,f.turn[i]); u.turn[i][0]=float(r.x); u.turn[i][1]=float(r.y); u.turn[i][2]=float(r.z); }
             const Vec e=still_(f.body,f.julianDay,f.eye); u.eye[0]=float(e.x/f.radius); u.eye[1]=float(e.y/f.radius); u.eye[2]=float(e.z/f.radius); u.eye[3]=float(f.radius/f.unit);
-            u.more[0]=float(f.width)/float(f.height); u.more[1]=2.f/float(f.height)*std::max(1.f,float(f.height)/1000.f); u.more[2]=float(strength);
-            u.days[0]=float(f.julianDay-l.epoch); u.days[1]=float(l.j2);
+            u.more[0]=float(f.width)/float(f.height); u.more[1]=2.f/float(f.height)*std::max(1.f,float(f.height)/1000.f); u.more[2]=float(strength*std::clamp(f.height/900.,.4,1.));
+            const std::size_t step=l.rows.size()>5000 ? std::size_t(every) : 1; u.more[3]=float(step); u.days[0]=float(f.julianDay-l.epoch); u.days[1]=float(l.j2);
             for (int k=0;k<kKinds;++k) for (int c=0;c<4;++c) u.tint[k][c]=c==3 && !(kinds_>>k&1) ? 0 : kTint[k][c];
             if (!begun) { dev.setPipeline(pipe_); begun=true; }
-            dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,l.sheet); dev.draw(std::uint32_t(l.rows.size()*3));
+            dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,l.sheet); dev.draw(std::uint32_t(l.rows.size()/step*3));
         }
     }
     /// x, y and `far`: shares of the picture, of its height for far.
@@ -64,7 +65,7 @@ public:
         Found best; if (seen(f)<=0) return best;
         const auto view=f.camera.view(); const double th=std::tan(f.camera.fovY*.5), asp=double(f.width)/f.height;
         Vec row[3]; for (int i=0;i<3;++i) row[i]=still_(f.body,f.julianDay,f.turn[i]); const Vec eye=still_(f.body,f.julianDay,f.eye)*(1/f.radius);
-        for (std::size_t n=0;n<lists_.size();++n) if (const List& l=lists_[n];l.body==f.body) for (std::size_t i=0;i<l.rows.size();++i) {
+        for (std::size_t n=0;n<lists_.size();++n) if (const List& l=lists_[n];l.body==f.body) for (std::size_t i=0;i<l.rows.size();i+=l.rows.size()>5000 ? std::size_t(every) : 1) {
             const Row& r=l.rows[i]; if (!(kinds_>>int(r.kind)&1)) continue;
             const Vec at=place(r,f.julianDay-l.epoch,l.j2), d=at-eye;
             const auto c=view.transformPoint({float(planet::dot(row[0],d)),float(planet::dot(row[1],d)),float(planet::dot(row[2],d))}); if (c.z>=0) continue;
@@ -101,13 +102,14 @@ private:
     static constexpr const char* kVertex=R"(
 layout(std140) uniform U0 { mat4 uClip; vec4 uTurn[3]; vec4 uEye; vec4 uMore; vec4 uDays; vec4 uTint[10]; };
 uniform highp sampler2D tex0; out vec2 vQ; out vec4 vC;
-void main(){ int n=gl_VertexID/3, k=gl_VertexID%3; ivec2 at=ivec2((n&511)*2,n>>9); vec4 a=texelFetch(tex0,at,0), b=texelFetch(tex0,at+ivec2(1,0),0); vec4 tint=uTint[int(b.w)]; float big=fract(b.w)/.99;
+void main(){ int n=gl_VertexID/3*int(uMore.w), k=gl_VertexID%3; ivec2 at=ivec2((n&511)*2,n>>9); vec4 a=texelFetch(tex0,at,0), b=texelFetch(tex0,at+ivec2(1,0),0); vec4 tint=uTint[int(b.w)]; float big=fract(b.w)/.99;
   float A=a.x, e=a.y, p=1.-e*e, T=uDays.x, ci=cos(a.z), j=1.5*uDays.y/(A*A*p*p)*b.z, N=a.w-j*ci*T, w=b.x+j*(2.-2.5*(1.-ci*ci))*T;
   // Whole days and the rest apart: a float loses the turns of a month.
   float D=floor(T), M=mod(b.y+mod(mod(b.z,6.2831853)*D,6.2831853)+b.z*(T-D)+3.1415927,6.2831853)-3.1415927, E=e<.8?M+e*sin(M):(M<0.?-3.:3.); for(int i=0;i<6;i++) E-=(E-e*sin(E)-M)/(1.-e*cos(E));
   float x=A*(cos(E)-e), y=A*sqrt(p)*sin(E), P=x*cos(w)-y*sin(w), Q=x*sin(w)+y*cos(w); vec3 d=vec3(P*cos(N)-Q*ci*sin(N),P*sin(N)+Q*ci*cos(N),Q*sin(a.z))-uEye.xyz;
   vec3 s=vec3(dot(uTurn[0].xyz,d),dot(uTurn[1].xyz,d),dot(uTurn[2].xyz,d))*uEye.w; vec4 c=uClip*vec4(place(s),1.); if(tint.a<=0.) c=vec4(0.,0.,-2.,1.);
-  vec2 q=vec2(k==1?3.46:k==2?-3.46:0.,k==0?4.:-2.)*.5; float size=1.1+.7*big; gl_Position=vec4(c.xy+q*size*uMore.y*vec2(1./uMore.x,1.)*c.w,c.zw); vQ=q; vC=vec4(tint.rgb,tint.a*(.45+.55*big)*uMore.z); }
+  vec2 q=vec2(k==1?3.46:k==2?-3.46:0.,k==0?4.:-2.)*.5; float size=.8+.55*big, by=dot(uEye.xyz,normalize(d)), over=mix(.3,1.,smoothstep(.95,1.04,sqrt(max(dot(uEye.xyz,uEye.xyz)-by*by,0.))));       // pale before the planet, or it would hide under them
+  gl_Position=vec4(c.xy+q*size*uMore.y*vec2(1./uMore.x,1.)*c.w,c.zw); vQ=q; vC=vec4(tint.rgb,tint.a*(.45+.55*big)*uMore.z*over); }
 )";
     static constexpr const char* kFragment="in vec2 vQ; in vec4 vC; layout(location=0) out vec4 o; void main(){ float k=(1.-smoothstep(.35,1.,length(vQ)))*vC.a; if(k<=0.) discard; o=vec4(rtsEncodeScene(vC.rgb*k*.8),k*.6); }\n";
 };

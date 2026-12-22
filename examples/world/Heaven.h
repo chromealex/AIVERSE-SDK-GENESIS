@@ -144,7 +144,7 @@ void main() {
     }
     static Dome dome(const Frame& f, float3 right, float3 up, float3 back) {
         Dome d{};
-        const float th=std::tan(f.camera.fovY*.5f), sx=f.camera.lensShift.x+f.camera.jitter.x, sy=f.camera.lensShift.y+f.camera.jitter.y;
+        const float th=std::tan(f.camera.fovY*.5f), sx=-f.camera.lensShift.x-f.camera.jitter.x, sy=-f.camera.lensShift.y-f.camera.jitter.y;       // the ray of a pixel: back from the shifted picture
         put(d.right,right,sx); put(d.up,up,sy); put(d.back,back,th*float(f.width)/float(f.height)); d.pole[3]=th;
         return d;
     }

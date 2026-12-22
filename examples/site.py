@@ -103,7 +103,7 @@ def leaf(data):
     return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
 
 
-LIVE = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
+STROLLS = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
 
 
 def walkers(data):
@@ -347,8 +347,8 @@ def build(a):
     walks = {}
     if a.world:
         shutil.copytree(a.world, a.out / "world")
-        walks = {c["slug"]: {"slug": c["slug"], "live": LIVE[c["slug"]], "cast": c["cast"]} for c in cards
-                 if c.get("cast") and c["slug"] in LIVE and (a.world / "walk" / f"{LIVE[c['slug']]}.json").exists()}
+        walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"]} for c in cards
+                 if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world

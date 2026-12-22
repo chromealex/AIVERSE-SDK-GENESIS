@@ -59,6 +59,8 @@ window.GenesisScene = async (canvas, o) => {
     sink(level) { view.sink(level); }, dive(q) { view.dive(q); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
   };
+  // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
+  const tales = {}; scene.age = async (t, base) => { const s = base ? await (tales[base] = tales[base] || window.GenesisTime.story(base)) : null; if (t == null) { if (scene.aged) view.age(scene.aged[0], null, scene.aged[1]); scene.aged = null; } else { scene.aged = [s, base]; view.age(s, t, base); } };
   return scene;
 };
 })();

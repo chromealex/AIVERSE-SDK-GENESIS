@@ -30,6 +30,7 @@ struct Name {
 
 class Sky {
 public:
+    double keep=1;                              // the share of the stars a phone draws, the brightest
     enum Picture { MilkyWay, Galaxy };
     static constexpr double kPc=3.0857e16;
 
@@ -106,7 +107,7 @@ public:
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
-            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,c.count);
+            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*keep)));
         };
         cloud(near_,u.more[3]); cloud(giants_,float(out*night*9));
         if(!indices_.empty()) {
