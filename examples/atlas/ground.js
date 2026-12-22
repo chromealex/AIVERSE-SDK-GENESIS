@@ -59,14 +59,14 @@ vec3 footing(vec2 t){ vec3 d=(uGndU*t.x+uGndV*t.y)*uGndSpan, q=uGndQ+d; float l0
 mat2 planeJ(int p){ return p==0?uJ:p==1?mat2(uJ[0][0],0,0,1):mat2(uJ[1][1],0,0,1); }
 vec2 cellsAt(int p,int l,vec2 m,float s){ vec3 f=uLf[l]; return p==0?f.xy+uJi*m/s:p==1?f.xz+vec2(m.x/uJ[0][0],m.y)/s:f.yz+vec2(m.x/uJ[1][1],m.y)/s; }
 ivec2 cellOf(int p,int l){ ivec3 b=uLb[l]; return p==0?b.xy:p==1?b.xz:b.yz; }
-void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,out vec3 shape,out vec3 look){
-  shape=vec3(0); look=vec3(0); mat2 J=planeJ(p); vec3 q=vec3(0), hand=vec3(0), fine=vec3(0), qs=vec3(0);
-  vec2 x=cellsAt(p,0,m,LS.x); for(int i=0;i<3;i++) if(w[i]>0.) lay(uCoat[0][i],1.,cellOf(p,0),x,J,LS.x,dx,dy,w[i],true,shape,look);
-  shape*=k.x; { vec3 even=vec3(.5,0,0); for(int i=0;i<3;i++) even.yz+=w[i]*vec2(uStone[uCoat[0][i]],uSkyM[uCoat[0][i]]); look=mix(even,look,k.x); }
-  if(k.y>0.){ x=cellsAt(p,1,m,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=qs=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,qs,q); shape+=w[i]*k.y*qs*.8; hand+=w[i]*vec3(q.x-.5,0.,q.z-.9); } look.x+=hand.x*k.y*.8; look.z+=hand.z*k.y; }
+// The three sizes in one plane, k how much of each. shape: slopes, those of the two larger sizes only when all is asked for; look: what they change.
+void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,inout vec3 look,out vec2 slope){
+  mat2 J=planeJ(p); vec3 q, s, shape=vec3(0); vec2 x;
+  if(k.x>0.){ x=cellsAt(p,0,m,LS.x); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[0][i],1.,cellOf(p,0),x,J,LS.x,dx,dy,1.,true,s,q); shape+=w[i]*k.x*s; look+=w[i]*k.x*(q-vec3(.5,uStone[uCoat[0][i]],uSkyM[uCoat[0][i]])); } }
+  if(k.y>0.){ x=cellsAt(p,1,m,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=s=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,s,q); shape+=w[i]*k.y*s*.8; look+=w[i]*k.y*vec3((q.x-.5)*.8,0.,q.z-.9); } }
   if(!all) shape=vec3(0);
-  if(k.z>0.){ x=cellsAt(p,2,m,LS.z); for(int i=0;i<3;i++) if(w[i]>0.){ q=qs=vec3(0); lay(uCoat[2][i],1.,cellOf(p,2),x,J,LS.z,dx,dy,1.,true,qs,q); shape+=w[i]*k.z*qs*vec3(.8,.8,1.); fine+=w[i]*vec3(q.x-.5,0.,q.z-.78); } look.x+=fine.x*k.z*.75; look.z+=fine.z*k.z*.8; }
-}
+  if(k.z>0.){ x=cellsAt(p,2,m,LS.z); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[2][i],1.,cellOf(p,2),x,J,LS.z,dx,dy,1.,true,s,q); shape+=w[i]*k.z*s*.8; look+=w[i]*k.z*vec3((q.x-.5)*.75,0.,(q.z-.78)*.8); } }
+  slope=shape.xy; }
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
 void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){
   float d=length(vP), px=d*uPixel, land=smoothstep(.36,.42,mat)*(1.-smoothstep(.86,.93,mat)); if(uMacro<=0.||land<=0.||px>.22) return;
@@ -74,13 +74,14 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   vec3 vS=footing(vT); vec2 m=vec2(dot(vS,uT1),dot(vS,uT2)), dx=dFdx(m), dy=dFdy(m); float z=dot(vP,uT3); vec2 dz=vec2(dFdx(z),dFdy(z));
   float g=(mat-.44)/.34;
   vec3 w=kinds(g);
-  float wall=clamp((mat-.785)/.05,0.,1.); vec3 shape=vec3(0), look=vec3(0), s, l, tilt=vec3(0); w=mix(w,vec3(0,0,1),wall);
-  if(wall<1.){ coat(0,m,dx,dy,w,k,false,s,l); look=l*(1.-wall); tilt+=(uT1*s.x+uT2*s.y)*(1.-wall); }   // the relief of the two larger sizes is in the ground itself: RELIEF
-  if(wall>0.){ float a=abs(dot(N,uT2)), b=abs(dot(N,uT1)), e=smoothstep(.40,.60,b/(a+b+1e-4));
-    if(e<1.){ coat(1,vec2(m.x,z),vec2(dx.x,dz.x),vec2(dy.x,dz.y),w,k,true,s,l); look+=l*wall*(1.-e); tilt+=(uT1*s.x+uT3*s.y)*wall*(1.-e); }
-    if(e>0.){ coat(2,vec2(m.y,z),vec2(dx.y,dz.x),vec2(dy.y,dz.y),w,k,true,s,l); look+=l*wall*e; tilt+=(uT2*s.x+uT3*s.y)*wall*e; } }
+  // A steep slope takes everything from the side; the sides of stones and plates on level ground only the grains.
+  float wall=clamp((mat-.785)/.05,0.,1.), side=max(wall,smoothstep(.22,.42,1.-dot(N,uT3))); vec3 tilt=vec3(0), kt=k*vec3(1.-wall,1.-wall,1.-side), ks=k*vec3(wall,wall,side); vec2 s; w=mix(w,vec3(0,0,1),wall);
+  vec3 mean=vec3(.5,0,0); for(int i=0;i<3;i++) mean.yz+=w[i]*vec2(uStone[uCoat[0][i]],uSkyM[uCoat[0][i]]); vec3 look=mean;
+  if(wall<1.){ coat(0,m,dx,dy,w,kt,false,look,s); tilt+=uT1*s.x+uT2*s.y; }   // the relief of the two larger sizes is in the ground itself: RELIEF
+  if(side>0.){ float a=abs(dot(N,uT2)), b=abs(dot(N,uT1)), e=smoothstep(.40,.60,b/(a+b+1e-4));
+    if(e<1.){ coat(1,vec2(m.x,z),vec2(dx.x,dz.x),vec2(dy.x,dz.y),w,ks*(1.-e),true,look,s); tilt+=uT1*s.x+uT3*s.y; }
+    if(e>0.){ coat(2,vec2(m.y,z),vec2(dx.y,dz.x),vec2(dy.y,dz.y),w,ks*e,true,look,s); tilt+=uT2*s.x+uT3*s.y; } }
   tilt-=N*dot(tilt,N); N=normalize(N-tilt*land);
-  vec3 mean=vec3(0); for(int i=0;i<3;i++) mean+=w[i]*vec3(0.,uStone[uCoat[0][i]],uSkyM[uCoat[0][i]]);
   vec3 hue=mix(vec3(1),uHue,clamp(look.y,0.,1.))/mix(vec3(1),uHue,mean.y);
   alb*=mix(vec3(1),clamp(look.x*2.,.25,2.4)*hue,land); ao*=mix(1.,clamp(look.z/max(mean.z,.3),.12,1.25),land);
 }`;
@@ -172,7 +173,7 @@ class Ground {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, v.mobile ? 4 : 8);
       if (this.deep) gl.deleteTexture(this.deep); { const w = Math.sqrt(deeps[0].length); this.deep = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.deep); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 8, gl.R16F, w, w, deeps.length); deeps.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, w, 1, gl.RED, gl.FLOAT, d)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       const id = n => n ? need.indexOf(n) : -1, G = g.ground; this.high = new Float32Array([b.loose, b.plain, b.bare, ...b.hand].flatMap(n => n ? [table[n].side, table[n].deep, table[n].middle, id(n) | high.indexOf(n) << 4] : [1, 0, 0, -1])); this.layers = new Float32Array(36); this.stone = new Float32Array(9); this.sky = new Float32Array(9); need.forEach((n, i) => { const t = table[n]; this.layers.set([t.side, t.deep, t.middle, i], i * 4); this.stone[i] = t.stone; this.sky[i] = t.sky; });
-      this.coat = new Int32Array([[b.loose, b.plain, b.bare], b.hand, b.fine].flat().map(id)); this.skin = [id("rock"), id("crystal")]; const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11, r = lum(G.rock) / Math.max(lum(G.soil), .01), keep = Math.min(1.25, Math.max(.62, r)) / Math.max(r, .01); this.colour = G.rock.map((c, i) => c * .62 + .38 * G.soil[i] * r); this.hue = this.colour.map((c, i) => c / Math.max(G.soil[i], .01) * keep);
+      this.coat = new Int32Array([[b.loose, b.plain, b.bare], b.hand, b.fine].flat().map(id)); this.skin = [id("rock"), id("crystal")]; const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11, r = lum(G.rock) / Math.max(lum(G.soil), .01), keep = Math.min(1.25, Math.max(.62, r)) / Math.max(r, .01); this.colour = G.rock.map((c, i) => c * .5 + .5 * G.soil[i] * r); this.hue = this.colour.map((c, i) => c / Math.max(G.soil[i], .01) * keep);
       const w = b.stones, sum = w.reduce((a, c) => a + c, 0); this.mix = []; w.forEach((n, k) => { for (let i = 0; i < Math.round(n / sum * 16); i++) this.mix.push(k * 4 + i % 4); }); this.drop(); this.since = v.time; this.ready = true; v.forget(.5); v.still = false; v.wake();
     } catch (e) { console.warn("ground.js: no details of the ground:", e.message); }
   }

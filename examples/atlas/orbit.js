@@ -232,7 +232,8 @@ void main(){
   { float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+uAirless*.8*smoothstep(400.,9000.,uTexel); hx*=ex; hy*=ex; }   // shaded relief: seen from space, heights are drawn steeper, as on a map
   vec3 n,m; vec3 o=offs(t,n); vec3 ou=offs(t+vec2(1./${INNER}.,0),m), ov=offs(t+vec2(0,1./${INNER}.),m);
   vec3 du=(ou-o)*uR+n*hx, dv=(ov-o)*uR+n*hy; vec3 N=normalize(cross(du,dv)); if(dot(N,n)<0.) N=-N;
-  float lap=(hAt(p+ivec2(1,0)).x+hAt(p-ivec2(1,0)).x+hAt(p+ivec2(0,1)).x+hAt(p-ivec2(0,1)).x-4.*c.x)+(hAt(p+ivec2(1,0)).y+hAt(p-ivec2(1,0)).y+hAt(p+ivec2(0,1)).y+hAt(p-ivec2(0,1)).y-4.*c.y);
+  float lap=(hAt(p+ivec2(1,0)).x+hAt(p-ivec2(1,0)).x+hAt(p+ivec2(0,1)).x+hAt(p-ivec2(0,1)).x-4.*c.x)*smoothstep(.02,.2,uTexel)+   // finer than that they are only the last digits of a float
+    (hAt(p+ivec2(1,0)).y+hAt(p-ivec2(1,0)).y+hAt(p+ivec2(0,1)).y+hAt(p-ivec2(0,1)).y-4.*c.y);
   float curv=clamp(-lap/uTexel*2.2,-1.,1.);
   vec4 A=texelFetch(uA,p,0),B=texelFetch(uB,p,0),C=texelFetch(uC,p,0);
   vec3 P=o*uR; float up=dot(N,n), steep=1.-up;
