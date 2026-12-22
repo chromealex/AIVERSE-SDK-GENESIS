@@ -4,6 +4,7 @@
 #include "Ground.h"
 #include "Json.h"
 #include "Moonlet.h"
+#include "Plumes.h"
 #include "Rock.h"
 #include "Scars.h"
 #include "Seabed.h"
@@ -92,9 +93,10 @@ std::unique_ptr<Surface> open(Maps m) {
     }
     if (!f.whole()) return nullptr;
     if (!l.sea) {
-        auto dry=std::make_unique<Ground>(l,std::move(f));
-        if (l.icy || dry->slabby()) return dry;
-        return std::make_unique<Drifts>(std::move(dry),l.pressurePa>100);
+        auto dry=std::make_unique<Ground>(l,std::move(f)); const bool plain=l.icy || dry->slabby();
+        auto land=Vented::over(std::move(dry),g.word("name"));
+        if (plain) return land;
+        return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;

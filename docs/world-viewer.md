@@ -386,6 +386,11 @@ EGL_PLATFORM=surfaceless ./star_check examples/world/sun/spots.bin sun.jpg -17 1
 
 Форма, лава, дым и курильщики: [volcanoes.md](volcanoes.md), слой `examples/world/Vents.h`.
 
+## Выбросы на спутниках
+
+Гейзеры Энцелада, зонты и лава Ио, столбы Тритона, кольцо E и неподтверждённые выбросы Европы: [plumes.md](plumes.md), слой `examples/world/Plumes.h`.
+Выбросы Европы включает `view.plumes(true)`.
+
 ## Животные
 
 Живут по таблице `examples/world/fauna.json`: у тела список видов, их земли (широты и долготы), местность (доли леса, травы, льда,

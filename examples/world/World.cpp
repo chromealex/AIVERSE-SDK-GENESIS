@@ -36,6 +36,7 @@
 #include "Vents.h"
 #include "Fountains.h"
 #include "Smokes.h"
+#include "Plumes.h"
 #include "Undersea.h"
 #include "WetLens.h"
 #include "Wrecks.h"
@@ -200,7 +201,7 @@ public:
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
-    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
+    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Plumes* plumes=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
@@ -289,6 +290,18 @@ public:
         return false;
     }
     double open_=1;                             // what the clouds around the camera leave of the sky: 0 deep in a giant or under the cover of a Venus
+    /// Named places of the body the camera is at: x, y in shares of the page, strength, metres from the eye; strength 0: not in sight.
+    struct Placed { Vec dir; float x=0, y=0, strength=0, metres=0; };
+    std::vector<Placed> spots; int spotsOf=-1;
+    void point(const Frame& f, int w, int h) {
+        for (auto& s:spots) {
+            s.strength=0; if (f.body!=spotsOf || f.pixels<60) continue;
+            double up=0; ground.height(f.body,s.dir,f.radius,up); const Vec at=s.dir*(f.radius+up), way=at-f.eye; const double d=planet::length(way), far=planet::length(f.eye);
+            const auto v=f.camera.view().transformPoint(f.toScene(at)); if (v.z>=0) continue;
+            const double t=std::tan(f.camera.fovY*.5), slant=-planet::dot(way,s.dir)/d;       // over the horizon it goes, and out where one stands at it
+            s.x=float(.5+.5*(v.x/(-v.z*t*w/h)+f.camera.lensShift.x)); s.y=float(.5-.5*(v.y/(-v.z*t)+f.camera.lensShift.y)); s.metres=float(d); if (s.x<0 || s.x>1 || s.y<0 || s.y>1) continue;
+            s.strength=float(course::smooth(60,140,f.pixels)*course::smooth(.0,.06,slant)*(far>f.radius ? 1 : 0)*course::smooth(300,900,d)); }
+    }
     /// Marks and orbits of the craft of the body at hand. Behind it, under the horizon or filling the picture: no mark.
     void signs(const View& look, int body, Vec eye, double unit, int w, int h) {
         using course::smooth;
@@ -345,7 +358,7 @@ public:
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
-    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
+    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
         const Json j=Json::parse(text); const int first=int(space.bodies.size());
@@ -384,6 +397,7 @@ public:
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
             e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : b.look==Body::Star ? 1.5 : 1.03; e.sea=q["sea"].boolean(); e.pictured=q["photo"].boolean(); e.mapped=q["mapped"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
+            if (plumes) { plumes->add(int(space.bodies.size())-1,b.id); if (plumes->has(int(space.bodies.size())-1)) e.uneven=Plumes::reach(b.id); }     // they stand out far beyond the ball
             if (q.has("air")) air(e,q["air"]);
             if (q.has("soil")) { const auto c=vec(q["soil"]); e.soil=float3{float(c.x),float(c.y),float(c.z)}; }
             e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
@@ -494,6 +508,9 @@ public:
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
+        // Eruptions of moons and the ring they feed, over the rings of ice.
+        auto e=std::make_unique<Plumes>([this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); },lean,[this] { bindSun(renderer); });
+        if (plumes=e.get(); !add(std::move(e))) plumes=nullptr;
         // After the rings: seen from within, they lie behind the air.
         auto o=std::make_unique<Swarm>([this](int b, double day, Vec v) { const auto& q=space.bodies[std::size_t(b)]; const Vec h=space.still(q).in(space.axes(b,day).out(v)); return Vec{h.z,h.x,h.y}; });
         if (swarm=o.get(); !add(std::move(o))) swarm=nullptr;
@@ -1293,7 +1310,10 @@ public:
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
             if (open_<1) for (auto& l:labels) if (l.body!=near) l.strength*=float(open_);
         }
-        signs(look,e.body,e.at,unit,outW,outH);
+        // A far world behind a mountain of this one: no word and no dot of it over the slope.
+        if (space.bodies[std::size_t(near)].look==Body::Globe && altitude<3e4)
+            std::erase_if(labels,[&](const Name& l) { return l.body>=0 && l.body!=near && behindHill(near,to[std::size_t(near)],space.from(near,l.body,jd)); });
+        signs(look,e.body,e.at,unit,outW,outH); point(front.frame,outW,outH);
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
@@ -1599,6 +1619,9 @@ EMSCRIPTEN_KEEPALIVE const float* world_marks(int* count) {
     for (const auto& s:app->marked()) o.insert(o.end(),{float(s.body),float(s.card),s.x,s.y,s.strength,float(s.rank)});
     *count=int(app->marked().size()); return o.data();
 }
+/// Named places on a body, rows of latitude and longitude in degrees; then where they are in the picture, rows of x, y, strength, metres.
+EMSCRIPTEN_KEEPALIVE void world_spots(int body, const double* rows, int count) { app->spotsOf=body; app->spots.clear(); for (int i=0;i<count;++i) app->spots.push_back({planet::direction(rows[2*i],rows[2*i+1])}); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE const float* world_spotted() { static std::vector<float> o; o.assign(1,0); for (const auto& s:app->spots) o.insert(o.end(),{s.x,s.y,s.strength,s.metres}); return o.data()+1; }
 /// Points on orbits round a body (Swarm.h): the number of the list. Then the kinds that are drawn, and the one at a place of the picture:
 /// list, index, height in km, period in min, inclination in degrees, x, y, kind; list -1: none.
 EMSCRIPTEN_KEEPALIVE int world_swarm(int body, const float* rows, int count, double epoch, double j2) { app->dirty=true; return app->swarm ? app->swarm->put(*app->device(),body,rows,count,epoch,j2) : -1; }
@@ -1607,6 +1630,8 @@ EMSCRIPTEN_KEEPALIVE void world_swarm_kinds(int bits) { if (app->swarm) app->swa
 EMSCRIPTEN_KEEPALIVE const double* world_swarm_pick(double x, double y, double far) {
     static double s[8]; const auto f=app->circling(x,y,far); s[0]=f.list; s[1]=f.index; s[2]=f.altitudeKm; s[3]=f.periodMin; s[4]=f.inclineDeg; s[5]=f.x; s[6]=f.y; s[7]=f.kind; return s;
 }
+/// The plumes of Europa, which nobody has confirmed; off until somebody asks for them.
+EMSCRIPTEN_KEEPALIVE void world_plumes(int possible) { if (app->plumes) app->plumes->possible(possible!=0); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->dirty=true; }
 // ---- under water. depth: metres; heading and look in degrees, look up from the level; nothing happens where there is no sea.
 /// The place whose card is open: the trail of a meteor is shown only then; an empty name: none. 1: it has one.
@@ -1666,7 +1691,7 @@ EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.h
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
-    static double s[25]; const auto& p=app->course.spot();
+    static double s[26]; const auto& p=app->course.spot();
     const Vec d=app->beside() || app->foot.on() || app->dive.on() || app->raft.on() ? app->eyeOver : normalize(p.direction);      // the way round a craft is not a place
     s[0]=app->hostOf(app->course.body()); s[1]=planet::latitude(d); s[2]=planet::longitude(d); s[3]=p.distance; s[4]=p.tilt*180/kPi; s[5]=p.heading*180/kPi;
     if (app->foot.on()) { s[3]=app->foot.height(); s[4]=90+app->foot.pitch()*180/kPi; s[5]=app->foot.heading()*180/kPi; }
@@ -1677,6 +1702,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
     s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
     s[22]=app->cloudPace(near); s[23]=app->overSea(); s[24]=app->low_;
+    s[25]=app->home_!=app->aged && app->extra[std::size_t(app->home_)].sea ? std::max(0.,-app->bedAt(app->home_,d)) : 0;      // depth of the sea at the place the coordinates name, m
     return s;
 }
 }

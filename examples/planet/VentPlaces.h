@@ -2,6 +2,7 @@
 // Where the mouths, chimneys and lobes of lava of a volcano stand, to the centimetre: worked out by the worker that has the ground
 // and sent to the viewer's layer (examples/world/Vents.h) as bytes. No renderer.
 #include "Ground.h"
+#include "Plumes.h"
 #include "Seabed.h"
 #include <cstring>
 #include <string_view>
