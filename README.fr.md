@@ -60,4 +60,4 @@ void experiment() {
 
 ## Limites et licences
 
-Testé sur Linux, macOS et Windows. Les corps ont des clips de marche, course, nage et vol. Le photoréalisme dépend du modèle source et de l’éclairage. Les 30 modèles sources sont sous CC0. Le code du SDK est distribué sous licence Apache-2.0 ([LICENSE](LICENSE)). Le volet de recherche Virtual Earth a été séparé du SDK et gelé.
+Testé sur Linux, macOS et Windows. Les corps ont des clips de marche, course, nage et vol. Le photoréalisme dépend du modèle source et de l’éclairage. Les 30 modèles sources sont sous CC0. Le SDK est distribué sous licence Apache-2.0 : vous pouvez vendre les jeux créés avec lui. Le site, sa scène, ses modèles et ses images sont réservés à un usage non commercial (PolyForm Noncommercial 1.0.0, CC BY-NC 4.0). [LICENSE](LICENSE) indique ce qui couvre chaque dossier ; pour une autorisation commerciale, ouvrez une [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues). Les cartes, données et modèles de tiers gardent leurs propres conditions : [NOTICE](NOTICE). La licence ne couvre pas les noms et logos GENESIS et AIVERSE. Le volet de recherche Virtual Earth a été séparé du SDK et gelé.

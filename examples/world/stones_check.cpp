@@ -1,5 +1,6 @@
 // Stills of the ground and its stones on a headless GLES 3 context: what World.cpp and its workers do, in one thread.
 //   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
+// AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Macro.h"
@@ -72,7 +73,7 @@ int aiverseMain(int argc, char** argv) {
     const auto& surface=*bodies[std::size_t(at)];
     const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
     const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
-    const double R=surface.radius(), floor=std::max(surface.height(up,.02),surface.sea());
+    const double R=surface.radius(), floor=std::max(surface.height(up,.0015),surface.sea());
 
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
@@ -89,22 +90,24 @@ int aiverseMain(int argc, char** argv) {
     f.eye=up*(R+floor+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
     f.camera.setPose({0,0,0},turn); f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
-    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float g=std::getenv("GAIN") ? float(std::atof(std::getenv("GAIN"))) : 1.f; f.sunColor={.85f*g,.84f*g,.82f*g}; }
-    const auto json=aiverse::Json::parse(std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"));
-    // What lies on it, as the page fetches it, and the shader of single grains.
-    if (json["ground"].isObject()) {
-        const std::string dir="examples/world/materials/";
-        for (const auto& n:macro.add(f.body,json.dump(),file(dir+"layers.json"))) {
-            std::uint8_t* sheet[2]; int w=0, h=0; for (int k=0;k<2;++k) { const auto s=file(dir+n+(k ? "_look.webp" : "_form.webp")); sheet[k]=WebPDecodeRGBA(bytes(s),s.size(),&w,&h); }
-            if (sheet[0] && sheet[1]) macro.give(*dev,f.body,n,sheet[0],sheet[1]);
+    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
+    const auto globe=std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
+    gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
+    if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
+        for (const auto& name : macro.add(0,globe,file(from/"layers.json"))) {
+            std::uint8_t* sheet[2]; for (int k=0;k<2;++k) { int w=0, h=0; const auto data=file(from/(name+(k ? "_look.webp" : "_form.webp"))); sheet[k]=WebPDecodeRGBA(bytes(data),data.size(),&w,&h); }
+            if (sheet[0] && sheet[1]) macro.give(*dev,0,name,sheet[0],sheet[1]);
             WebPFree(sheet[0]); WebPFree(sheet[1]);
         }
+        while (!ground.warm(*dev,!std::getenv("FULL"))) {}
+        if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     }
-    for (int i=0;i<5000 && !ground.warm(*dev,std::getenv("LEAN")!=nullptr) && !ground.failed();++i) dev->endFrame(), dev->beginFrame(f.width,f.height);
-    if (ground.failed()) { std::fprintf(stderr,"close: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     const auto lens=gw::Lens::of(f);
     gw::AirModel air; air.rayleighPermille=air.miePermille=0;
-    v.air.airy=std::getenv("AIR")!=nullptr; if (v.air.airy) air=gw::AirModel{};
+    v.air.airy=std::getenv("AIR")!=nullptr; if (v.air.airy) {
+        const auto& a=json["air"]; air.rayleighPermille=a["rayleighPermille"].toDouble(1000); air.miePermille=a["miePermille"].toDouble(1000); air.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); air.mieHeightM=a["mieHeightM"].toDouble(1200);
+        for (int i=0;i<3;++i) { air.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000); air.groundPermille[i]=a["ground"][std::size_t(i)].toDouble(0); }
+    }
     sheets.set(air,R); sheets.prepare(*dev,f,lens);
     v.air.sheets=&sheets; v.air.block=sheets.block(); auto& b=v.air.block;
     b.sun={f.sunColor.x*float(pl::kPi),f.sunColor.y*float(pl::kPi),f.sunColor.z*float(pl::kPi),0};
