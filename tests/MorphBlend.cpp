@@ -73,22 +73,50 @@ int main(int argc, char** argv) try {
             if (ms >= 5000*timeScale())
                 std::cerr << "morph_blend: " << name << " seed " << seed << " meshed in " << ms << " ms\n";
             CHECK(ms < 5000*timeScale());
-            // Game anatomy: same stations, radii only grow; arthropods and birds keep their legs.
+            // Game anatomy: the plan's parts keep their order, legs their length and thickness of shank;
+            // eyes face each other across the skull; a furred quadruped stands level and gets ears.
             const auto fleshed = mo::fleshOut(plan);
-            CHECK(fleshed.parts.size() == plan.parts.size());
-            double grown = 1;
-            for (size_t i = 0; i < plan.parts.size(); ++i) {
-                const auto& a = plan.parts[i];
+            const std::string kind = name;
+            CHECK(fleshed.parts.size() >= plan.parts.size());
+            auto axis = [](const mo::Part& p) {
+                double l = 0;
+                for (size_t k = 0; k + 1 < p.points.size(); ++k) l += mo::norm(mo::sub(p.points[k + 1], p.points[k]));
+                return l;
+            };
+            std::vector<mo::Vec3> eyes;
+            double low = INFINITY, high = -INFINITY;
+            int ears = 0;
+            for (size_t i = 0; i < fleshed.parts.size(); ++i) {
                 const auto& b = fleshed.parts[i];
-                CHECK(a.points == b.points && a.radii.size() == b.radii.size());
-                for (size_t k = 0; k < a.radii.size(); ++k)
-                    for (int c = 0; c < 2; ++c) {
-                        CHECK(b.radii[k][size_t(c)] >= a.radii[k][size_t(c)]);
-                        if (a.role == "limb" && a.radii[k][size_t(c)] > 0) grown = std::max(grown, b.radii[k][size_t(c)]/a.radii[k][size_t(c)]);
-                    }
+                CHECK(b.points.size() == b.radii.size());
+                for (const auto& r : b.radii) CHECK(r[0] > 0 && r[1] > 0);
+                if (b.role == "sensor") eyes.push_back(b.points.back());
+                if (i >= plan.parts.size()) { CHECK(b.role == "flap" && fleshed.parts[size_t(b.parent)].role == "head"); ++ears; continue; }
+                const auto& a = plan.parts[i];
+                CHECK(a.role == b.role && a.parent == b.parent);
+                if (a.role != "limb") continue;
+                CHECK(std::fabs(axis(b) - axis(a)) < 1e-9*axis(a) + 1e-12);
+                if (kind == "arthropod" || kind == "bird") CHECK(a.points == b.points && a.radii == b.radii);
+                low = std::min(low, b.points.back()[1]), high = std::max(high, b.points.back()[1]);
             }
-            if (std::string(name) == "arthropod" || std::string(name) == "bird") CHECK(grown == 1);
-            if (std::string(name) == "quadruped" || std::string(name) == "hexapod") CHECK(grown > 1.05);
+            if (eyes.size() == 2 && kind != "medusa" && kind != "cephalopod")
+                CHECK(std::fabs(eyes[0][0] + eyes[1][0]) < 1e-9 && std::fabs(eyes[0][1] - eyes[1][1]) < 1e-9 && std::fabs(eyes[0][0]) > 0);
+            CHECK(ears == (kind == "quadruped" || kind == "hexapod" ? 2 : 0));
+            if (ears) CHECK(high - low < .02*axis(fleshed.parts.front()));
+            // The muscles fuse into the same closed skin.
+            mo::BlendOptions fo;
+            fo.flesh = mo::muscles(fleshed);
+            fo.sheets = true;
+            fo.cells = 120;
+            CHECK(fo.flesh.empty() == !(kind == "quadruped" || kind == "hexapod"));
+            const auto fm = mo::meshBlend(fleshed, fo);
+            std::map<std::pair<int, int>, int> fused;
+            for (int f = 0; f < fm.gridFaces; ++f)
+                for (int k = 0; k < 3; ++k) {
+                    const int a = fm.faces[size_t(f)][size_t(k)], b = fm.faces[size_t(f)][size_t((k + 1)%3)];
+                    ++fused[{std::min(a, b), std::max(a, b)}];
+                }
+            for (const auto& [e, n] : fused) CHECK(n == 2);
             // Levels of detail over the same vertex table.
             o.anatomy = true;
             o.lods = true;

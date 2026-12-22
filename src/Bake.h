@@ -141,7 +141,10 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     mo::PartMesh pm;
     mo::CrownInfo crown;
     if (o.blend) {
-        auto t=mo::meshBlend(plan);
+        mo::BlendOptions b;
+        if (o.anatomy) { b.flesh=mo::muscles(plan); b.sheets=true; }
+        if (!b.flesh.empty()) b.cells=120;   // a muzzle and a hock need a finer grid than a tube
+        auto t=mo::meshBlend(plan,b);
         pm.positions=std::move(t.positions); pm.faces=std::move(t.faces); pm.faceParts=std::move(t.owners);
     } else if (o.loft) {
         auto t=mo::meshLoft(plan);
@@ -359,7 +362,7 @@ inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/8\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/9\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
         "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
         "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);

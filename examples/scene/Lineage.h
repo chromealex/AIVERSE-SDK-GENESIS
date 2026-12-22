@@ -25,7 +25,7 @@ namespace aiverse::genesis::scene {
 
 // Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
 inline constexpr const char* kLoftVersion="loft/3";
-inline constexpr const char* kBakeVersion="genesis-bake/8";   // 8: combed coats, eyes and body marks of MorphCoat.h, named coat materials
+inline constexpr const char* kBakeVersion="genesis-bake/9";   // 9: posed and sculpted bodies (MorphSculpt.h); 8: combed coats, eyes and body marks of MorphCoat.h, named coat materials
 
 struct Breed {
     bodyplan::Niche niche=bodyplan::Niche::grazer;

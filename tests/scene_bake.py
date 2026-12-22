@@ -84,7 +84,7 @@ def main():
     for want in ("Jump", "Climb", "Dig", "Paddle", "Fear", "Threat", "Curious"):
         assert want in clips, (want, clips)
     meta = json.load(open(glb + ".json"))
-    assert meta["version"] == "genesis-bake/8"
+    assert meta["version"] == "genesis-bake/9"
     ladder = [g["name"] for g in meta["gaits"]]
     assert ladder[0] == "Walk" and len(ladder) >= 2, ladder
     for a, b in zip(ladder, ladder[1:]):
