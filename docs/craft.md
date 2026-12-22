@@ -11,7 +11,7 @@
 | `examples/craft/index.json` | какие тела есть; пишет `tools/craft/build.py --index` |
 | `examples/craft/craft.js`, `craft.css` | метки, полёт, карточка, загрузка и отрисовка моделей |
 | `examples/craft/models/<model>.glb` | модели, метры, +Y вверх, +Z вперёд, начало координат на грунте |
-| `tools/craft/<тело>.py` | эти модели в Blender: словарь `CRAFT = {имя: функция}`, детали из `tools/reproduce/lunar/hardware/kit.py` |
+| `tools/craft/venus.py`, `far.py`, `near.py` | эти модели в Blender: словарь `CRAFT = {имя: функция}`, детали из `tools/reproduce/lunar/hardware/kit.py` |
 | `tools/craft/build.py` | `python3 tools/craft/build.py venus [модель …]` собирает GLB |
 | `tests/craft_data.py` | проверка данных: поля, ссылки, модели, переводы |
 
@@ -27,7 +27,7 @@
 | `kind` | `lander`, `rover`, `helicopter`, `balloon`, `probe` (зонд в атмосфере), `impactor`, `sample` (забрал грунт), `orbiter`, `flyby` |
 | `launch`, `arrival`, `end` | `ГГГГ-ММ-ДД`; `end: null` — работает сейчас; для неизвестного дня можно `ГГГГ-ММ` или `ГГГГ` |
 | `worked` | сколько проработал, словами: `127 минут на поверхности` |
-| `state` | `stands` (стоит на месте), `wreck` (разбился), `gone` (разрушен или сгорел), `unknown`, `active`, `left` (улетел) |
+| `state` | `stands` (стоит на месте), `wreck` (разбился), `gone` (разрушен или сгорел), `unknown`, `active`, `left` (улетел), `silent` (молчит, но на орбите) |
 | `fate` | что с ним сейчас, одно-два предложения. Чего не знаем, так и пишем |
 | `found` | что узнал, одно-три предложения |
 | `at` | `{"lat", "lon", "errorKm", "heading", "altitudeKm"}`: восточная долгота, `errorKm` — радиус ошибки места (`0`, если точно; обязателен), `altitudeKm` — для висящих в воздухе. Места нет — `at: null`, тогда аппарат есть только в списке |
@@ -36,9 +36,10 @@
 | `path` | настоящий путь вместо условной орбиты, оси ICRF J2000, центр тела: `{"jd", "els": [a км, e, i, Ω, ω, M]}` (углы в градусах) или `{"jd", "line": [x, y, z км, vx, vy, vz км/с]}` для пролёта. Нужен `pole: [ra, dec]` в корне файла |
 | `drift` | для аэростата: `{"lat", "lon"}` конца пути, рисуется точками от `at` |
 | `parts` | другие части аппарата на том же теле: список `{"name", "model", "lat", "lon"}` |
-| `live` | id действующего аппарата в `examples/solar/live`; место и модель рисует `probe.js`, карточка отсюда |
+| `live` | id аппарата в слое орбит: действующего в `examples/solar/live`; место и модель рисует `probe.js`, карточка отсюда |
 | `model` | имя GLB без расширения, или `null` |
 | `sizeM` | наибольший размер аппарата, метры |
+| `viewM` | с какого размера считать подлёт, если тонкие антенны намного длиннее корпуса |
 | `modelNote` | что в модели условно, если это важно |
 | `sources` | ссылки, хотя бы одна |
 

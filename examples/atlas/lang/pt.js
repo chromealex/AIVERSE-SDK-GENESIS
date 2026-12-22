@@ -2074,3 +2074,35 @@ GENESIS_LANG({
 "Первый межпланетный аппарат под солнечным парусом: квадрат плёнки 14 на 14 метров, которую толкает свет.":"A primeira nave interplanetária com vela solar: um quadrado de filme de 14 por 14 metros empurrado pela luz.",
 "Небольшой аппарат японских университетов. Должен был проверить, как обычные компьютеры переносят дальний космос. Данных о Венере нет.":"Uma pequena nave de universidades japonesas. Devia testar como computadores comuns suportam o espaço profundo. Não há dados sobre Vênus."
 });
+
+// ---- spacecraft of the Earth and the Moon (examples/craft) ----
+GENESIS_LANG({
+"Молчит, но летит":"Em silêncio, mas em órbita",
+"Россия":"Rússia",
+"Южная Корея":"Coreia do Sul",
+"шесть лет":"seis anos",
+"Первый спутник на солнечных батареях. По его пути узнали, что Земля слегка похожа на грушу, а воздух наверху плотнее, чем думали.":"O primeiro satélite com células solares. Seu caminho mostrou que a Terra tem leve forma de pera e que o ar lá em cima é mais denso do que se pensava.",
+"Замолчал в мае 1964 года, но до сих пор на орбите: это самая старая вещь человека в космосе. Продержится ещё около двух веков.":"Silenciou em maio de 1964, mas continua em órbita: é o objeto humano mais antigo no espaço. Ficará lá por mais uns dois séculos.",
+"Помог измерить возраст Вселенной и увидеть первые галактики.":"Ajudou a medir a idade do Universo e a ver as primeiras galáxias.",
+"Работает на одном гироскопе. Его пять раз чинили астронавты.":"Funciona com um único giroscópio. Astronautas o consertaram cinco vezes.",
+"Показала, как тело человека переносит долгую невесомость, и готовит к дальним полётам.":"Mostrou como o corpo humano suporta a longa ausência de peso e prepara voos distantes.",
+"Люди живут на ней без перерыва с ноября 2000 года.":"Pessoas vivem a bordo sem interrupção desde novembro de 2000.",
+"Видит рентгеновские лучи: остатки взорвавшихся звёзд, вспышки у чёрной дыры в центре Галактики, горячий газ между галактиками.":"Vê raios X: restos de estrelas que explodiram, erupções perto do buraco negro no centro da Galáxia, gás quente entre galáxias.",
+"Работает с 1999 года, хотя был рассчитан на пять лет. Уходит от Земли на треть пути до Луны, чтобы пояса радиации не мешали.":"Trabalha desde 1999, embora projetado para cinco anos. Afasta-se um terço do caminho até a Lua para evitar os cinturões de radiação.",
+"Три рентгеновских телескопа рядом. Измерил, как быстро вращается сверхмассивная чёрная дыра, и увидел выброс вещества у чужой звезды.":"Três telescópios de raios X lado a lado. Mediu a rapidez com que gira um buraco negro supermassivo e viu outra estrela expelir matéria.",
+"Работает больше 26 лет. Топлива, по оценке, хватит примерно до 2030 года.":"Em operação há mais de 26 anos. Estima-se que o combustível dure até cerca de 2030.",
+"На станции впервые вырастили рис от зерна до зерна в невесомости и охладили атомы почти до абсолютного нуля.":"Na estação cultivou-se pela primeira vez arroz de semente a semente sem peso e resfriaram-se átomos quase ao zero absoluto.",
+"На борту люди. 25 ноября 2026 года пришёл «Шэньчжоу-24», на нём прилетел и первый гость из Пакистана.":"Há pessoas a bordo. Em 25 de novembro de 2026 chegou a Shenzhou 24, com o primeiro convidado do Paquistão.",
+"Показана с кораблём «Шэньчжоу» впереди и грузовым «Тяньчжоу» сзади. Мелкие детали условные.":"Mostrada com uma nave Shenzhou à frente e um cargueiro Tianzhou atrás. Os detalhes pequenos são ilustrativos.",
+"Цвета плёнок и мелкие детали условные.":"As cores das mantas e os detalhes pequenos são ilustrativos.",
+"Проволочные антенны длиной по 20 и 25 метров показаны короче.":"As antenas de fio, de 20 e 25 metros, aparecem mais curtas.",
+"Снял Луну так подробно, что видны следы астронавтов, и измерил её рельеф лазером.":"Fotografou a Lua com tanto detalhe que se veem as trilhas dos astronautas e mediu seu relevo com laser.",
+"Работает с 2009 года, хотя был рассчитан на год.":"Trabalha desde 2009, embora planejado para um ano.",
+"Первым летал вокруг точки, где уравновешены притяжение Земли и Луны. Вместе с близнецом изучает, как солнечный ветер обтекает Луну.":"O primeiro a voar em torno de um ponto onde se equilibram as atrações da Terra e da Lua. Com o gêmeo, estuda como o vento solar contorna a Lua.",
+"Начинал как спутник Земли в проекте THEMIS, потом на остатках топлива ушёл к Луне. Работает.":"Começou como satélite da Terra no projeto THEMIS e depois foi à Lua com o combustível restante. Em operação.",
+"Летит навстречу близнецу P1, поэтому вдвоём они видят Луну и солнечный ветер сразу с двух сторон.":"Voa no sentido contrário ao gêmeo P1; juntos veem a Lua e o vento solar de dois lados ao mesmo tempo.",
+"Его камера различает на Луне предметы в четверть метра. Нашёл воду в грунте и радаром увидел признаки льда в вечно тёмных кратерах.":"Sua câmera distingue na Lua objetos de um quarto de metro. Encontrou água no solo, e seu radar viu sinais de gelo em crateras sempre escuras.",
+"Посадочный аппарат «Викрам» разбился в 2019 году, а орбитальный работает.":"O módulo de pouso Vikram caiu em 2019, mas o orbitador continua em operação.",
+"Первый корейский аппарат у Луны. Камера ShadowCam снимает дно кратеров, куда никогда не светит Солнце.":"A primeira nave coreana na Lua. Sua câmera ShadowCam fotografa o fundo de crateras onde o Sol nunca bate.",
+"Работу продлили до 2027 года. Летает по вытянутой орбите, которая почти не требует топлива.":"A missão foi prorrogada até 2027. Voa em uma órbita alongada que quase não exige combustível."
+});
