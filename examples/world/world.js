@@ -65,7 +65,7 @@ function other(q, infos) {
 // Dust over Mars in a clear season: optical depth .45 (Lemmon et al. 2015, Icarus 251, 96: .3 to 1 away from storms). Without it shadows there are black.
 // From space it stays as it was: the map was taken through this dust already.
 const DUST = 14200;
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.overcast && g.air && g.air.ground) { const y = c => .3 * c[0] + .59 * c[1] + .11 * c[2], c = g.air.ground, k = .24 / Math.max(y(c), 1e-3) / Math.max(.05, y(g.ground.soil)); b.air.glow = c.map(v => v * k); } if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille, miePermille: DUST }); };
 
@@ -328,6 +328,8 @@ async function mount(canvas, o) {
     others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet', gas: numbers of a planet without a ground}. Its look is computed: pages say so
     scene, crafts, lost: null, drawn: false,
     stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
+    /// A check: sights of 960 that fall through the ground in the last frame. There must be none, whatever is loading.
+    holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 23); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
         sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
@@ -395,7 +397,7 @@ async function mount(canvas, o) {
     flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
     /// To an airliner and on beside it. False when it is not in the last snapshot.
     follow(icao, fly = true) { return !!this.flight(icao) && !!heapText('flight-' + icao, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
-    sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors' },
+    sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors', ice: 'Вид льда вблизи расчётный: снимков с такого расстояния нет' },
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
