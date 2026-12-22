@@ -430,7 +430,7 @@ void main(){
         if(wsum>0.) tc/=wsum; }
       if(wide>0.){ float t=hit(cam,d,uRg+mix(uDeck.x,uDeck.y,.6)).x; if(t>0.&&t<min(tEnd,1e29)){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover;
           float od=sheet(x,cv,foot,8); vec3 side=uSun-n*mu; float rise=od-sheet(x+side*9000.,cv,max(foot,3000.),6);   // what stands between this place and the star
-          float R=od*.12/(1.+od*.12), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
+          float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
           float a=R*mix(1.,1.25,1.-nv); a=min(a,.985); float t2=1.-a; vec3 S2=light*a*1.08; Sc=mix(Sc,S2,wide); Tc=mix(Tc,t2,wide); tc=mix(tc>0.?tc:t,t,wide); } else if(wide>=1.) { Sc=vec3(0); Tc=1.; } }
       vec2 h=hit(cam,d,uRg+uDeck.y*1.55); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<tEnd&&h.y>0.){ vec3 p=cam+d*tt, n=normalize(p); float ci=coverAt(n,0.).y; float e=texture(uFluff,p*vec3(1,2.5,1)/9e5).g*.7+texture(uFluff,p.yzx*vec3(1,1,3.)/2.7e5).g*.5; ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*uCover; if(uClear.w>0.) ci*=smoothstep(uClear.w*.6,uClear.w*3.,length(p-uClear.xyz)); float mu=dot(n,uSun);
         ci*=min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=uSunE*transAt(length(p),mu)*smoothstep(-.1,.0,mu)*.20; if(rc>uRg+uDeck.y*1.5){ Sc=l*a+Sc*(1.-a); tc=mix(tc,tt,a); } else Sc+=Tc*l*a; Tc*=1.-a; } }
@@ -481,8 +481,8 @@ class View {
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("float render targets are not available");
     gl.getExtension("OES_texture_float_linear"); this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    this.maxTiles = this.mobile ? 150 : 420; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
-    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1;
+    this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
+    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
     this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("mesh", MESH_VS, MESH_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
     this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
     this.buffers(); this.interact(this.o.interactive);
@@ -727,7 +727,7 @@ class View {
   // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
   select(ahead = 1) {
     const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = this.g.heightM[1] * 1.15 + 400, rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200, horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
-    const fr = this.planes, k = this.focal / this.sharp * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
+    const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { t.out = true; return true; }
@@ -752,6 +752,7 @@ class View {
     // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
     this.ahead = 0; if (!this.pending && !this.instant && this.live < this.maxTiles * .8 && this.beat < .03) { const next = this.select(1.9)[1]; this.ahead = next.length; for (const t of next) { if (performance.now() > deadline || baked >= Math.max(1, this.room >> 1)) break; this.ready(t); baked++; this.ahead--; } }
     if (this.live > this.maxTiles) { const all = []; const walk = t => { if (t.kids) { t.kids.forEach(walk); if (t.kids.every(k => k.used < this.tick - 30 || (this.live > this.maxTiles * 1.5 && k.used < this.tick))) all.push(t); } }; this.roots.forEach(walk); all.sort((a, b) => Math.max(...a.kids.map(k => k.used)) - Math.max(...b.kids.map(k => k.used))); for (const t of all) { if (this.live < this.maxTiles * .85) break; if (t.kids) { t.kids.forEach(k => this.release(k)); t.kids = null; } } }
+    if (!this.instant) this.ease = mix(this.ease, clamp(Math.sqrt(this.live / this.maxTiles), 1, 1.7), .02); else this.ease = 1;   // memory is finite: past the limit tiles are a little coarser
     this.baked = baked; return sel[0];
   }
 
@@ -824,10 +825,12 @@ class View {
     gl.bindFramebuffer(gl.FRAMEBUFFER, n[1]); gl.enable(gl.DEPTH_TEST); this.use(n[0]); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (n[0] === "plant") this.tex("uShadow", this.shadowT); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.DEPTH_TEST);
   }
   pace(dt) {
-    if (dt > 1 || dt < .002) return; const b = this.beat = mix(this.beat, Math.min(dt, .25), dt > this.beat ? .3 : .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 8);
-    if (this.trial && --this.trial.left === 0) { if (b > this.trial.beat * .9 && b < .045) { this.scale = this.trial.scale; this.hold = 900; } this.trial = null; return; }   // fewer pixels did not help: the screen itself is slow
-    if (this.hold > 0) this.hold--; else if (this.trial) return; else if (b > .024 && this.scale > .4) { this.trial = { scale: this.scale, beat: b, left: 14 }; this.scale = Math.max(.4, this.scale * clamp(Math.sqrt(.016 / b), .6, .9)); this.good = 0; this.top = this.trial.scale; }
-    else if (b < .0185 && this.scale < 1) { if (++this.good > (this.scale * 1.12 >= this.top ? 1200 : 240)) { this.scale = Math.min(1, this.scale * 1.12); this.good = 0; } } else this.good = 0;
+    if (dt > 1 || dt < .002 || this.frames < 90) return; const late = dt > this.beat * 1.7; this.lates = late ? (this.lates || 0) + 1 : 0; if (late && this.lates < 4) return;   // one slow frame is a hitch, four in a row are a load
+    const b = this.beat = mix(this.beat, Math.min(dt, .25), .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 8); this.since++;
+    if (this.trial) { if (--this.trial.left) return; if (b > this.trial.beat * .9 && b < .045) { this.scale = this.trial.scale; this.hold = 900; } this.trial = null; return; }   // fewer pixels did not help: the screen itself is slow
+    if (this.hold > 0) { this.hold--; return; }
+    if (b > .024 && this.scale > .4) { if (this.since < 150) this.top = this.scale; this.trial = { scale: this.scale, beat: b, left: 20 }; this.scale = Math.max(.4, this.scale * clamp(Math.sqrt(.0165 / b), .65, .9)); this.good = 0; }
+    else if (b < .0195 && this.scale < 1) { if (++this.good > (this.scale * 1.05 > this.top * .95 ? 1200 : 40)) { const next = Math.min(1, this.scale * 1.2); this.scale = this.scale < this.top * .95 && next > this.top * .95 && this.top < 1 ? this.top * .95 : next; if (next > this.top) this.top = 1; this.good = 0; this.since = 0; } } else this.good = 0;
   }
   loop(now) {
     this.raf = 0; if (this.dead || !this.visible || document.hidden) return;
