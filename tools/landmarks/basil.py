@@ -7,7 +7,7 @@ import shapely
 
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 import russian
-from russian import (DARK, GOLD, WHITE, Skin, cross, crown, foot, kokoshnik, lobes, neck, slit, spikes, tent, valance, zigzag)
+from russian import (fresh, DARK, GOLD, WHITE, Skin, cross, crown, foot, kokoshnik, lobes, neck, slit, spikes, tent, valance, zigzag)
 
 # The bricks are painted, and so are the joints between them.
 BRICK, GREEN, ROOF = srgb('#9e4936'), srgb('#2f7a5c'), srgb('#3d6350')
@@ -435,7 +435,7 @@ def bell(B):
 
 
 def build(B):
-    add = B.add; B.add = lambda p, n, uv, f, stuff, color, gloss=1.: add(p, n, uv, f, stuff, color, .4 if stuff == 'brick' else gloss)
+    fresh(B)
     [podium(B, at, r) for at, r in ((N, 4.05), (S, 4.05), (E, 4.05), (W, 4.42))]; centre(B); big(B, N, 'N'); big(B, S, 'S'); big(B, E, 'E'); west(B, W)
     for at, k in ((NW, 'NW'), (NE, 'NE'), (SE, 'SE'), (SW, 'SW')):
         small(B, at, k)

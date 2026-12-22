@@ -6,9 +6,9 @@ import numpy as np
 from facade import *
 from kit import Frame, arc, arch, grow, keel, rect, ring, srgb, wall
 from gum import icon
-from russian import cross, onion, slit, tent
+from russian import fresh, cross, onion, slit, tent
 
-RED, WHITE, GREEN, GOLD, TILE = srgb('#b4604d'), srgb('#d9d3c6'), srgb('#5d9a89'), srgb('#e0b04a'), srgb('#33513a')
+RED, WHITE, GREEN, GOLD, TILE = srgb('#b4604d'), srgb('#d9d3c6'), srgb('#557f73'), srgb('#e0b04a'), srgb('#33513a')
 box4 = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
@@ -42,7 +42,7 @@ def window(B, f, x, y, w, h, z=0., deep=.3):
 def mosaic(B, f, x, y, w, h, z):
     """Our Lady of Kazan on gold in a border of eyes and flowers."""
     n = B.round(20, 8); o = keel(w, h * .42, n, x, y + h * .58, .3); full = [(x + w / 2, y)] + o + [(x - w / 2, y)]; k = .74; q = keel(w * k, h * .36, n, x, y + h * .56, .3); inner = [(x + w * k / 2, y + h * .2)] + q + [(x - w * k / 2, y + h * .2)]
-    B.slab(f, full, z - .1, z, 'paint', srgb('#46281f')); B.face(f, full if not B.fine(.12) else [((a - x) * .95 + x, (b - y) * .97 + y + h * .012) for a, b in full], (), z + .01, 'paint', srgb('#28443a')); B.face(f, inner, (), z + .02, 'gold', srgb('#a98f4a'))
+    B.slab(f, full, z - .1, z, 'paint', srgb('#46281f')); B.face(f, full if not B.fine(.12) else [((a - x) * .95 + x, (b - y) * .97 + y + h * .012) for a, b in full], (), z + .01, 'paint', srgb('#28443a')); B.face(f, inner, (), z + .02, 'paint', srgb('#a88a40'))
     if B.fine(.12):
         path = [np.array(v) for v in ([(x + w * .435, y + h * (.2 + .08 * i)) for i in range(5)] + [(x + (a - x) * .87, b - h * .025) for a, b in keel(w, h * .42, 12, x, y + h * .58, .3)[1:-1]] + [(x - w * .435, y + h * (.52 - .08 * i)) for i in range(5)])]
         dots = path + [np.array((x + w * u, y + h * .1)) for u in (-.36, -.12, .12, .36)]
@@ -129,9 +129,9 @@ def gallery(B, a, b, porch=None):
         o = [(x - s * .37, 1.9), (x + s * .37, 1.9)] + [(x + s * .37 * math.cos(t), 2.8 + 1.05 * math.sin(t)) for t in np.linspace(0, math.pi, B.round(18, 6))]; holes.append(o); B.sides(f, o, -.5, 0, 'plaster', WHITE, True); B.face(f, o, (), -.5, 'glass', srgb('#22342c')); big = [(x + s * .46 * math.cos(t), 2.8 + 1.4 * math.sin(t)) for t in np.linspace(0, math.pi, B.round(18, 6))]; B.hood(f, big, o[2:], 0, .14, 'plaster', WHITE)
         if B.fine(.08):
             for u in np.linspace(-.3, .3, 9):
-                B.box(f, x + u * s - .03, x + u * s + .03, 1.9, 2.8 + 1.05 * math.sqrt(max(1 - (u / .37) ** 2, 0)), -.42, -.38, 'iron', srgb('#6f7f3a'))
+                B.box(f, x + u * s - .03, x + u * s + .03, 1.9, 2.8 + 1.05 * math.sqrt(max(1 - (u / .37) ** 2, 0)), -.42, -.38, 'iron', srgb('#4c5a34'))
             for y in (2.3, 2.8, 3.3):
-                B.box(f, x - s * .33, x + s * .33, y - .03, y + .03, -.42, -.38, 'iron', srgb('#6f7f3a'))
+                B.box(f, x - s * .33, x + s * .33, y - .03, y + .03, -.42, -.38, 'iron', srgb('#4c5a34'))
         if B.fine(.2):
             for u in (-.28, -.09, .1, .29):      # sunk squares under the window
                 B.slab(f, rect(s * .16, .62, x + u * s, .95), 0, .1, 'plaster', WHITE); B.face(f, rect(s * .1, .4, x + u * s, 1.06), (), .12, 'plaster', RED)
@@ -141,6 +141,7 @@ def gallery(B, a, b, porch=None):
 
 
 def build(B):
+    fresh(B)
     main = box4(-4.4, 7., -7.2, 3.4); cube(B, main, 9.2, 3, 4.6, west=3, rise=2.25); z = tiers(B, -4.4, 7., -7.2, 3.4, 10.3, ((2, 2.5, .95), (3, 1.7, 2.2))); B.lathe((1.3, -1.9), [(3.6, z - .8), (2.5, z + .1), (2., z + .3)], B.round(24, 8), 'plaster', WHITE); head(B, 1.3, -1.9, z + .5, 1.85, 3.9, 2.1, 2.8, crown=2.5)
     side = box4(1., 8.3, 3.4, 10.9); cube(B, side, 6.2, 3, rise=1.8); z = tiers(B, 1., 8.3, 3.4, 10.9, 7.1, ((2, 1.5, .9),)); head(B, 4.65, 7.15, z + .5, .85, 2.4, 1.15, 1.8, 'seam', GREEN, True)
     south = box4(1.7, 7., -12.8, -7.2); cube(B, south, 5.8, 2, rise=1.8); z = tiers(B, 1.7, 7., -12.8, -7.2, 6.7, ((2, 1.2, .8),)); head(B, 4.35, -10., z + .3, .75, 2.1, 1., 1.6, 'seam', GREEN, True)
@@ -152,11 +153,11 @@ def build(B):
     p = [(-13.5, -4.7), (-11.8, -4.7), (-11.8, -1.1), (-13.5, -1.1)]; f, l = wall(p[3], p[0]); o = arch(1.9, 1.9, 0, .8, B.round(16, 6)); B.face(f, rect(l, 4.4), [o], 0, 'plaster', RED); B.sides(f, o, -1.2, 0, 'plaster', WHITE, True); B.face(f, o, (), -1.2, 'wood', srgb('#38492f')); B.hood(f, arch(2.7, 1.9, 0, .8, B.round(16, 6))[2:], o[2:], 0, .14, 'plaster', WHITE); [B.box(f, u - .28, u + .28, .8, 4.4, 0, .22, 'plaster', WHITE) for u in (-1.5, 1.5)]
     for a, b in ((p[0], p[1]), (p[2], p[3])):
         g, w = wall(a, b); B.face(g, rect(w, 4.4), (), 0, 'plaster', RED)
-    g = f.move(0, 4.4, .1); n = B.round(20, 8); k0, k1 = keel(4.1, 2.5, n, tip=.3), keel(3.5, 2.05, n, tip=.3); B.sides(g, k0, -5.5, .2, 'seam', GREEN, closed=False); B.hood(g, k0, k1, 0, .24, 'gold', GOLD); B.face(g, k1, (), 0, 'plaster', RED); B.slab(g, rect(.8, 1.0, 0, .35), 0, .1, 'plaster', WHITE)
+    g = f.move(0, 4.4, .1); n = B.round(20, 8); k0, k1 = keel(4.1, 2.5, n, tip=.3), keel(3.5, 2.05, n, tip=.3); B.sides(g, k0, -5.5, .2, 'seam', GREEN, closed=False); B.hood(g, k0, k1, 0, .24, 'paint', srgb('#c0953a')); B.face(g, k1, (), 0, 'plaster', RED); B.slab(g, rect(.8, 1.0, 0, .35), 0, .1, 'plaster', WHITE)
     if B.fine(.12):      # Christ over the door, the lace of the gable, the wrought canopy with its lamps
         icon(B, g.move(0, 0, .1), 0, .43, .62, .84); e = keel(4.2, 2.56, 40, tip=.3)
         for a, b in zip(e, e[1:]):
-            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = (0 - m[0], .6 - m[1]); q = .24 / math.hypot(*d); B.face(g, [b, a, (m[0] + d[0] * q, m[1] + d[1] * q)], (), .26, 'gold', GOLD)
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = (0 - m[0], .6 - m[1]); q = .24 / math.hypot(*d); B.face(g, [b, a, (m[0] + d[0] * q, m[1] + d[1] * q)], (), .26, 'paint', srgb('#c0953a'))
         c = g.move(0, -1.75, .1); [B.hood(c, arc(r, 0, math.pi, 20), arc(r - .07, 0, math.pi, 20), .0, w, 'iron', srgb('#23302a')) for r, w in ((1.35, .8), (1., .1))]
         [B.hood(c, arc(.12, 0, math.pi, 8, 1.14 * math.cos(t), 1.14 * math.sin(t) - .03), arc(.08, 0, math.pi, 8, 1.14 * math.cos(t), 1.14 * math.sin(t) - .03), .02, .08, 'iron', srgb('#8d8f88')) for t in np.linspace(.2, math.pi - .2, 9)]; B.lathe(c(0, 1.12, .12)[:2], [(.0, c(0, 0, 0)[2] + .95), (.2, c(0, 0, 0)[2] + 1.05), (.2, c(0, 0, 0)[2] + 1.2), (0, c(0, 0, 0)[2] + 1.3)], 8, 'gold', GOLD)
     for i in range(5):

@@ -220,7 +220,7 @@ def strip(B, f, w, high, seed=0):
 def icon(B, f, x, y, w, h, mother=False):
     """A sacred picture in flat pieces of colour: the ground of gold, a halo, a robe, a face."""
     n = 14; el = lambda a, b, u, v: [(u + a * math.cos(t), v + b * math.sin(t)) for t in np.linspace(0, 2 * math.pi, n + 1)[:-1]]; z = .02
-    for o, c, m in ((arch(w, h - w / 2, x, y, 12), '#c7a14a', 'gold'), (el(w * .36, w * .36, x, y + h * .60), '#e6bf55', 'gold'), ([(x - w * .44, y), (x + w * .44, y), (x + w * .36, y + h * .30), (x + w * .12, y + h * .44), (x - w * .12, y + h * .44), (x - w * .36, y + h * .30)], '#5d2026' if mother else '#3a3f5e', 'paint'), (el(w * .22, w * .27, x, y + h * .59), '#5d2026' if mother else '#3b2417', 'paint'), (el(w * .135, w * .19, x - (.02 * w if mother else 0), y + h * .575), '#b58763', 'paint')):
+    for o, c, m in ((arch(w, h - w / 2, x, y, 12), '#b08d42', 'paint'), (el(w * .36, w * .36, x, y + h * .60), '#cda54a', 'paint'), ([(x - w * .44, y), (x + w * .44, y), (x + w * .36, y + h * .30), (x + w * .12, y + h * .44), (x - w * .12, y + h * .44), (x - w * .36, y + h * .30)], '#5d2026' if mother else '#3a3f5e', 'paint'), (el(w * .22, w * .27, x, y + h * .59), '#5d2026' if mother else '#3b2417', 'paint'), (el(w * .135, w * .19, x - (.02 * w if mother else 0), y + h * .575), '#b58763', 'paint')):
         B.face(f, o, (), z, m, srgb(c)); z += .012
     if mother:
         for o, c in ((el(w * .13, w * .13, x + w * .24, y + h * .40), '#e6bf55'), (el(w * .07, w * .09, x + w * .235, y + h * .40), '#b58763'), ([(x + w * .10, y + h * .06), (x + w * .36, y + h * .06), (x + w * .32, y + h * .30), (x + w * .15, y + h * .30)], '#a8622f')):
@@ -274,19 +274,6 @@ def flank(B, f, w, high, out, seed=0):
         rustic(B, q, -1.15, 1.15, .55, 4.7)
     if NIGHT(f):
         [lights(B, q, [(e * 1.15, .4 + 5.1, .05), (e * 1.15, high, .05)]) for e in (-1, 1)]; lights(B, q, [(-1.6, high + .05, .6), (0, high + 1.55, .6), (1.6, high + .05, .6)]); lights(B, f, [(-w / 2, 5.5, .44), (w / 2, 5.5, .44)])
-
-
-def loft(B, p, z0, z1):
-    """The storey more of a block: a row of small arches between two belts."""
-    for a, b in zip(p, p[1:] + p[:1]):
-        f, l = wall(a, b); n = max(2, int(l / 1.7)); s = l / n; h = z1 - z0; holes = [opening(B, f, -l / 2 + (k + .5) * s, z0 + h * .26, s * .56, h * .46, PALE, True, .4, .1, (1, 2), 'ashlar', bars=srgb('#6a5a48')) for k in range(n)]; B.face(f, rect(l, h, 0, z0), holes, 0, 'ashlar', STONE)
-        B.box(f, -l / 2 - .1, l / 2 + .1, z0, z0 + .4, 0, .35, 'plaster', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, z1 - .5, z1, 0, .8, 'plaster', PALE); B.box(f, -l / 2 - .1, l / 2 + .1, z1 - .95, z1 - .75, 0, .3, 'plaster', PALE)
-        if abs(f.z[0]) > .9 and f.z[0] < 0 or abs(f.z[1]) > .9:
-            garland(B, f(-l / 2, z1 + .06, .7), f(l / 2, z1 + .06, .7)); garland(B, f(-l / 2, z0 + .45, .3), f(l / 2, z0 + .45, .3))
-        if B.fine(.25):
-            for x in np.arange(-l / 2 + .3, l / 2, .6):
-                B.box(f, x - .12, x + .12, z1 - .75, z1 - .5, 0, .5, 'plaster', PALE)
-    B.face(Frame((0, 0, z1), (1, 0, 0), (0, 1, 0)), p, (), 0, 'seam', ROOF)
 
 
 def steep(B, a, b, z0, z1, inset, crest=True):
