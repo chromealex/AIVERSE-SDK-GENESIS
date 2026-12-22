@@ -419,6 +419,7 @@ void main() {
     float open=mix(0.3,1.0,clamp(v_open,0.0,1.0));
     vec3 around=mix(ground,v_sky,0.5+0.5*dot(N,up));
     vec3 c=base*(1.0-metal)*(v_sun*nl*shade*mix(1.0,open,0.3)+around*open)+F*spec*v_sun*nl*shade+Fe*env*open*(1.0-0.6*rough);
+    c+=(base*(1.0-metal)+f0*0.5)*torchOn(v_pos,N,N,t_sun.w)+torchShine(v_pos*t_sun.w,N,mix(200.0,12.0,rough));
     c+=f.g*v_look.w*vec3(1.0,0.80,0.52)*1.1+base*v_look.w*vec3(0.012,0.014,0.020)*(1.0+0.6*dot(N,up));      // lit windows, light of the stars
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }

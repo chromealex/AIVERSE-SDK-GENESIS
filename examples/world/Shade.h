@@ -1,6 +1,7 @@
 #pragma once
 // Live shadows of the sun for everything the world viewer draws with shaders of its own: nested maps in one sheet, each some four times
 // wider than the last. The finest has a texel of about a pixel at the place looked at, the widest reaches as far as shadows are to be seen.
+// In the dark the same sheet holds what the searchlight sees: one map from the lamp, torchShade().
 // The engine's one map stays for its own models: they come over from it, and it gets the ground and the layers when a model stands near.
 #include "Layer.h"
 #include "Volume.h"
@@ -19,8 +20,28 @@ float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),lo,hi),0).r);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
+#define TORCH_SHADE
+// The same for the searchlight: 1 where it is seen from. u_sunFar: below zero, near and far ends of its map, width of a texel at one unit.
+float torchShade(vec3 p,vec3 n) {
+    if(u_sunFar.x>-0.5)return 1.0;
+    float w=dot(vec4(u_lightViewProj[0].w,u_lightViewProj[1].w,u_lightViewProj[2].w,u_lightViewProj[3].w),vec4(p,1.0));
+    vec4 q=u_lightViewProj*vec4(p+n*w*u_sunFar.w*1.6,1.0);
+    if(q.w<=u_sunFar.y)return 1.0;
+    vec2 at=q.xy/q.w; if(max(abs(at.x),abs(at.y))>=0.995)return 1.0;
+    if(u_shadow.x>0.5)at.y=-at.y;
+    ivec2 side=textureSize(tex0,0);
+    float d=q.z/q.w*u_shadow.y+u_shadow.z-u_sunFar.y*u_sunFar.z/(u_sunFar.z-u_sunFar.y)*u_sunFar.w*1.5/q.w,lit=0.0;
+    vec2 m=(at*0.5+0.5)*vec2(side)-0.5;
+    for(int j=0;j<4;++j)lit+=0.25*sunCompare(m+(vec2(float(j&1),float(j>>1))-0.5)*1.5,d,ivec2(0),side-1);
+    return lit;
+}
+// Light of the searchlight on a white wall with its shadows. p: place in the scene, metre: metres in its unit, flat_: the surface without its relief.
+vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
+    if(aTorch.x<=0.0)return vec3(0.0);
+    vec3 l=torchLight(p*metre,n); return l.x>0.0?l*torchShade(p,flat_):l;
+}
 float sunShade(vec3 p,vec3 n) {
-    if(u_quality.y<0.5)return 1.0;
+    if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
     float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)),sum=0.0,left=1.0;
     int c=int(u_sunFar.x+0.5); ivec2 side=textureSize(tex0,0); if(c>0)side/=2;
     for(int i=0;i<max(c,1);++i) {
@@ -66,7 +87,7 @@ public:
 
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here.
     void look(const Frame& f, float3 way, bool on) {
-        live_=drawn_=false; on_=on && sheet_.valid(); if (!on_) return;
+        live_=drawn_=lamp_=false; on_=on && sheet_.valid(); if (!on_) return;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
         x_=planet::normalize(planet::cross(pole,sun)); y_=planet::cross(sun,x_); z_=sun;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
@@ -88,6 +109,18 @@ public:
         const float w=float(unit_/deep_)*(zero_ ? .5f : 1.f); row(2,sz_*-w,float(mid_/unit_)*w+(zero_ ? .5f : 0.f)); row(3,{0,0,0},1);
         live_=true;
     }
+    /// Instead of it, in the dark: the map of the searchlight, as fine as the whole sheet. `within`: metres at which things still throw shadows.
+    bool lamp(const Frame& f, double within) {
+        using aiverse::render::length; live_=drawn_=lamp_=false; if (!f.torch.on() || !sheet_.valid()) return false;
+        const auto& t=f.torch; unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
+        const double tan=Torch::kCone*1.04; within_=std::max(within,double(t.reach)*1.5); near_=float(std::max(double(length(t.at))*.6,double(t.reach)*.01)/unit_); far_=float(within_/unit_); wide_=float(2*tan/(side_*2));
+        const float3 at=t.at*float(1/unit_), up=std::fabs(t.to.y)>.9f ? float3{0,0,-1} : float3{0,1,0};
+        base_=mat4::perspective(float(2*std::atan(tan)),1,near_,far_,zero_)*mat4::lookAt(at,at+t.to,up);
+        z_=f.toBodyAxis(t.to); x_=planet::normalize(planet::cross(std::fabs(z_.z)>.9 ? Vec{1,0,0} : Vec{0,0,1},z_)); y_=planet::cross(z_,x_);
+        const Vec o=f.toBodyAxis(t.at); cx_[0]=planet::dot(x_,o); cy_[0]=planet::dot(y_,o); half_[0]=tan*1.42*within_;
+        return live_=lamp_=true;
+    }
+    double within() const { return within_; }
     bool live() const { return live_; }
     double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
     double widest() const { return half_[count_-1]; }
@@ -99,6 +132,10 @@ public:
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
         gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev.beginPass(p);
+        if (lamp_) {
+            dev.setViewport({0,0,side_*2,side_*2});
+            f.sunClip=base_; f.column={0,half_[0],within_*wide_*.3,cx_[0],cy_[0],x_,y_,true,z_}; cast(f); f.column={}; drawn_=true; return;
+        }
         const bool flip=dev.info().renderTargetFlipY; const mat4 m=renderer_.lightViewProj();
         for (int i=0;i<count_;++i) {
             const int line=flip ? i>>1 : 1-(i>>1); dev.setViewport({(i&1)*side_,line*side_,side_,side_});
@@ -123,7 +160,8 @@ public:
             renderer_.bindCustomSunFrame(&frame_); if (frame_.size<kFar+16) { drawn_=false; return; }
             float l[kLevels][4]{}; for (int i=0;i<count_;++i) { l[i][0]=float(cx_[i]/unit_); l[i][1]=float(cy_[i]/unit_); l[i][2]=float(unit_/half_[i]); }
             const float more[4]={float(count_),2.f/float(side_)*1.5f,0,0}; auto* to=frame_.bytes.data();
-            std::memcpy(to+kLight,base_.m,64); std::memcpy(to+kFarMatrix,l,64); std::memcpy(to+kFar,more,16);
+            const float seen[4]={-1,near_,far_,wide_};
+            std::memcpy(to+kLight,base_.m,64); std::memcpy(to+kFarMatrix,l,64); std::memcpy(to+kFar,lamp_ ? seen : more,16);
         }
         dev_->setUniforms(1,frame_.bytes.data(),frame_.size); dev_->setTexture(0,sheet_);
     }
@@ -137,7 +175,7 @@ private:
         return m;
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
-    int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false;
+    int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };
 

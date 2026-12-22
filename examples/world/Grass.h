@@ -145,7 +145,7 @@ void main(){
   vec3 H=normalize(V+L); float shine=0.05*pow(max(dot(N,H),0.0),18.0)*tall;
   vec3 base=v_col*(0.55+0.6*v_look.y);
   vec3 c=base*(v_sun*shade*(max(nl,0.0)*0.85+through)*deep+v_sky*(0.35+0.65*tall)*(0.6+0.4*N.y))+v_sun*shade*shine;
-  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.25)*deep;
+  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.25)*deep*torchShade(v_pos,up);
   o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
 )";
     std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1, thin_=1; double most_=1e9;

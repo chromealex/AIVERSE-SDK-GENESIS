@@ -284,7 +284,7 @@ void main(){
   vec3 bounce=h_bounce.rgb*(v_sun*h_bounce.w*0.75+v_sky), round=mix(bounce,v_sky,smoothstep(0.0,1.0,up))*ao;
   vec3 R=reflect(-V,N), mirror=mix(bounce,v_sky,smoothstep(-0.2,0.3,R.y))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao;
   vec3 c=base*(v_sun*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky+v_sun*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun*spec*shade+mirror;
-  if(aTorch.x>0.0) c+=base*torchLight(v_pos*h_misc.w,N)*ao;
+  if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
 )";

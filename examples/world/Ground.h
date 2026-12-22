@@ -125,12 +125,12 @@ void main() {
 #ifdef NEAR
     if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
 #endif
-    if(aTorch.x>0.0)c+=base*torchLight(v_pos*g_offset.w,n)*open;
+    if(aTorch.x>0.0)c+=base*torchOn(v_pos,n,up,g_offset.w)*open;
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
         float nv0=max(dot(up,v),0.02),f=0.02+0.6*pow(1.0-nv0,5.0);
         vec3 deep=mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-below*0.035));
-        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade+deep*torchLight(v_pos*g_offset.w,up)+torchShine(v_pos*g_offset.w,up,60.0);
+        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade+deep*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
         c=mix(c,w,sea);
     }
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);

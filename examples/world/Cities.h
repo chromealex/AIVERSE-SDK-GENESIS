@@ -599,7 +599,7 @@ void main(){
     rub=mix(1.,smoothstep(.0,.55,look.a)*.35+.65,near*(kind>60.&&kind<110.?1.:.4)); }
   float shade=sunShade(P/uClip.w,up); vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*4.2;                   // light of the lamps on the ground
-  vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e);
+  vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e+torchOn(P/uClip.w,gn,up,uClip.w));
   if(wet){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(up,h),0.); r=vec3(.010,.022,.022)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
@@ -649,7 +649,7 @@ void main(){
   float kindOf=floor(v_paint.w*255.+.5); if(body&&kindOf<4.5){ float w=max(foot*1.2,.004), k=kindOf, van=step(2.5,k), side=smoothstep(.55,.75,abs(v_side.y)), h=v_at.z; float line=max(max(seam(v_at.x,mix(.78,1.55,van),w),seam(v_at.x,mix(-.18,.55,van),w)),seam(v_at.x,mix(-1.02,-.9,van),w))*step(.34,h)*step(h,mix(.98,2.1,van));
     float lid=seam(abs(v_at.y),.66,w)*step(.95,v_at.x)*step(v_at.x,1.95)*(1.-van); base*=1.-.8*clamp(line*side+lid*(1.-side),0.,1.)*(1.-smoothstep(.02,.07,foot)); base=mix(vec3(.028),base,mix(1.,smoothstep(.27,.29,h),side)); float dirt=smoothstep(.75,.25,h)*(.25+.5*seed); base=mix(base,vec3(.13,.115,.095),dirt*.55); base=mix(base,base*.8+vec3(.02),.25*seed); }
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n), open=mix(.35,1.,smoothstep(.05,1.1,v_at.z)); vec3 low=v_sky*.20+v_sun*max(mu,0.)*.10;
-  vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+low*(1.-dot(n,up))*.5*open; light+=vec3(1.,.66,.36)*night*.14;
+  vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+low*(1.-dot(n,up))*.5*open; light+=vec3(1.,.66,.36)*night*.14+torchOn(v_pos,n,n,cMore.x);
   vec3 re=reflect(-v,n); float facing=clamp(dot(n,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=glass?max(fr*1.3,.08):body?min(fr*1.25+.035,1.):shiny?.35:.01, sharp=glass?1500.:body?500.:60.;
   // Houses stand around: only what looks steeply up sees the open sky.
   float sees=smoothstep(.05,.45,dot(re,up)); vec3 seen=mix(mix(low*.7,v_sky*.55+v_sun*max(mu,0.)*.10,smoothstep(-.16,-.02,dot(re,up))),v_sky*1.35,sees); float hot=pow(max(dot(re,aTo.xyz),0.),sharp)*shade;
@@ -771,7 +771,7 @@ void main(){
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+(v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*open;
   light+=vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2);
-  light+=vec3(1.,.74,.5)*night*.03;
+  light+=vec3(1.,.74,.5)*night*.03+torchOn(v_pos,n,relief?normalize(v_n):n,hOffset.w);
   vec3 c=base*light+mirror+glow; o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
 };
