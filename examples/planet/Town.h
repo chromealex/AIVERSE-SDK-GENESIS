@@ -42,6 +42,7 @@ struct House_ {
     Color wall{}, top{};                    // square root of the linear reflectance once finish() is done
     std::uint8_t seed=0; std::uint32_t name=0;      // name: the same for both halves of a house cut by the border
     float area=0;                           // m2
+    std::uint8_t dome=0;                    // the skin of a dome: 0 seams, 1 twisted stripes, 2 diamonds, 3 zigzags, 4 broad ribs; times 32: the second colour
     std::uint8_t bare=0;                    // 1: a wall without windows, 2: a rampart with merlons
     Point middle;
 };
@@ -173,6 +174,9 @@ inline void park(Cell& c) {
     std::vector<std::uint8_t> full(std::size_t(N)*N,0);     // houses, and where other streets run
     const auto at=[&](double x, double y) -> std::uint8_t* { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i<0 || j<0 || i>=N || j>=N ? nullptr : &full[std::size_t(j)*N+std::size_t(i)]; };
     for (const auto& h:c.houses) if (h.low<3) for (const auto& r:h.rings) for (std::size_t i=0;i<r.size();++i) { const Point a=r[i], b=r[(i+1)%r.size()]; const int n=1+int(std::hypot(b.x-a.x,b.y-a.y)*q); for (int k=0;k<=n;++k) if (auto* v=at(a.x+double(b.x-a.x)*k/n,a.y+double(b.y-a.y)*k/n)) *v=1; }
+    // Nobody parks on a square.
+    for (const auto& a:c.patches) if (a.kind==Plaza) for (int j=0;j<N;++j) { std::vector<double> x; const double y=(j+.5)/q; for (const auto& r:a.rings) for (std::size_t i=0,k=r.size()-1;i<r.size();k=i++) if ((r[i].y>y)!=(r[k].y>y)) x.push_back(double(r[k].x-r[i].x)*(y-r[i].y)/(r[k].y-r[i].y)+r[i].x);
+        std::sort(x.begin(),x.end()); for (std::size_t i=0;i+1<x.size();i+=2) for (int k=std::max(int(x[i]*q),0);k<=std::min(int(x[i+1]*q),N-1);++k) full[std::size_t(j)*N+std::size_t(k)]=1; }
     std::unordered_map<std::uint64_t,int> met; const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
     for (const auto& r:c.roads) if (r.way<=Pedestrian) for (const auto& p:r.line) ++met[id(p)];
     std::vector<Point> corners; for (const auto& r:c.roads) if (r.way<=Pedestrian) for (const auto& p:r.line) if (met[id(p)]>1) corners.push_back(p);
@@ -277,8 +281,8 @@ inline void domes(Cell& c) {
             std::size_t j=i+1; float top=c.houses[list[i]].height; for (;j<list.size() && c.houses[list[j]].low<=top+1.7f;++j) top=std::max(top,c.houses[list[j]].height);
             if (j-i>=6) {
                 std::size_t wide=list[i]; for (std::size_t k=i;k<j;++k) if (c.houses[list[k]].area>c.houses[wide].area) wide=list[k];
-                const float low=c.houses[list[i]].low; House_ d=c.houses[wide]; const double less=std::sqrt(.80); for (auto& p:d.rings[0]) p={std::int32_t(std::lround(d.middle.x+(p.x-d.middle.x)*less)),std::int32_t(std::lround(d.middle.y+(p.y-d.middle.y)*less))};
-                d.rings.resize(1); d.roof=top-low>1.15*std::sqrt(d.area/3.14) ? Onion : Dome; d.low=low; d.height=top; d.roofHeight=top-low; for (std::size_t k=i;k<j && !d.hasRoof;++k) if (const auto& o=c.houses[list[k]]; o.hasRoof || o.hasWall) { d.hasRoof=true; d.top=o.hasRoof ? o.top : o.wall; }
+                const float low=c.houses[list[i]].low; House_ d=c.houses[wide];
+                d.rings.resize(1); { const double r=std::sqrt(d.area*.80/planet::kPi)/unit; const Point o=d.middle; d.rings[0].clear(); for (int k=0;k<28;++k) { const double a=k*planet::kPi/14; d.rings[0].push_back({std::int32_t(std::lround(o.x+std::cos(a)*r)),std::int32_t(std::lround(o.y+std::sin(a)*r))}); } } d.roof=top-low>1.15*std::sqrt(d.area/3.14) ? Onion : Dome; d.low=low; d.height=top; d.roofHeight=top-low; for (std::size_t k=i;k<j && !d.hasRoof;++k) if (const auto& o=c.houses[list[k]]; o.hasRoof || o.hasWall) { d.hasRoof=true; d.top=o.hasRoof ? o.top : o.wall; }
                 for (std::size_t k=0;k<c.houses.size();++k) if (const auto& h=c.houses[k]; h.part && std::hypot(h.middle.x-d.middle.x,h.middle.y-d.middle.y)*unit<1.6 && h.low>=low-.1f && h.height<=top+.1f) gone[k]=1;
                 made.push_back(std::move(d));
             }
@@ -348,7 +352,7 @@ inline void finish(Cell& c) {
     const auto sizeOf=[](float a) { return a<60 ? 0 : a<180 ? 1 : a<700 ? 2 : 3; };
     std::array<std::vector<Known>,10> known;
     for (std::size_t k=0;k<c.houses.size();++k) {
-        auto& h=c.houses[k]; h.seed=h.name ? std::uint8_t(mix(h.name)) : std::uint8_t(mix(std::uint32_t(h.middle.x*73856093)^std::uint32_t(h.middle.y*19349663)));
+        auto& h=c.houses[k]; h.seed=h.name ? std::uint8_t(mix(h.name)) : std::uint8_t(mix(std::uint32_t(h.middle.x)*73856093u^std::uint32_t(h.middle.y)*19349663u));
         if (!h.measured && h.counted && h.floors>0) h.height=h.floors*(h.use==Flats || h.use==Unknown ? way.storey : storey(h.use))+(h.use==House ? .5f : 1.2f);
         if (!h.part && h.height>0) known[h.use].push_back({h.middle,h.height,sizeOf(h.area)});
     }
@@ -440,7 +444,7 @@ inline void finish(Cell& c) {
     struct Known_ { double lat, lon, round; std::uint32_t wall, top, domes[5]; };
     static constexpr Known_ kKnown[]={{55.75252,37.62309,34,0xa5533e,0x3f7a5a,{0x2f6f4d,0xb8432f,0x3c6fa6,0xc9a23c,0x5f9a4a}}};
     for (const auto& w:kKnown) { const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; if (c.z!=14 || x<-4000 || y<-4000 || x>kUnit+4000 || y>kUnit+4000) continue; int dome=0;
-        for (auto& h:c.houses) if (std::hypot(h.middle.x-x,h.middle.y-y)*unit<w.round) { if (!h.hasWall) h.wall=paint(rich(hex(chance(mix(std::uint32_t(h.middle.x^h.middle.y)+std::uint32_t(h.low*10)))<.22f && h.height-h.low<2 ? 0xe4ddd0 : w.wall))); if (!h.hasRoof) h.top=paint(rich(hex(h.roof==Onion || h.roof==Dome ? w.domes[dome++%5] : w.top))); } }
+        for (auto& h:c.houses) if (std::hypot(h.middle.x-x,h.middle.y-y)*unit<w.round) { if (!h.hasWall) h.wall=paint(rich(hex(chance(mix(std::uint32_t(h.middle.x^h.middle.y)+std::uint32_t(h.low*10)))<.22f && h.height-h.low<2 ? 0xe4ddd0 : w.wall))); const bool top=h.roof==Onion || h.roof==Dome; if (!h.hasWall) h.stuff=Brick; if (!h.hasRoof || top) h.top=paint(rich(hex(top ? w.domes[dome%5] : w.top))); if (top) { static constexpr std::uint8_t skins[5]={1|1<<5,2|2<<5,1|0<<5,2|2<<5,3|0<<5}; h.dome=skins[dome++%5]; } } }
     bare(c);
     // Lamps stand where the map has them; streets without any get their own, 32 m apart in two rows.
     std::vector<std::uint8_t> lit(65*65,0);
@@ -884,10 +888,10 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             // Chimneys on the party walls.
             for (const double e:{-1.,1.}) for (const double q:{-.45,.45}) { const P2 v=place(e*(half-.45),q*wide), t=place(e*(half-1.6),q*wide); if (wide>3 && inside(v.x,v.y) && inside(t.x,t.y)) chimney(v,-ay,ax,std::min(1.7,wide*.3),top-.4,1.9); }
         } else if (roof==Dome || roof==Onion || roof==Pyramid) {
-            const int rows=roof==Pyramid ? 1 : 7; const auto n=out.size(); std::vector<std::uint32_t> last;
+            const int rows=roof==Pyramid ? 1 : detail==2 ? 6 : 14; const int skin=roof==Pyramid ? 4 : 7; if (skin==7) form[2]=h.dome; const auto n=out.size(); std::vector<std::uint32_t> last;
             for (int k=0;k<=rows;++k) {
                 const double t=double(k)/rows, s=roof==Pyramid ? 1-t : roof==Dome ? std::cos(t*planet::kPi/2) : t<.7 ? 1+.22*std::sin(t/.7*planet::kPi)-t*.75 : (1-t)/.3*.33, y=roof==Dome ? std::sin(t*planet::kPi/2) : t;
-                std::vector<std::uint32_t> now; for (std::size_t i=0;i<=n;++i) { const P2 p=out[i%n], e=out[(i+1)%n], b=out[(i+n-1)%n]; const auto q=corner(mid.x+(p.x-mid.x)*s,mid.y+(p.y-mid.y)*s); const double dx=e.x-b.x, dy=e.y-b.y, l=std::max(std::hypot(dx,dy),1e-9); const double flat=roof==Dome ? y : roof==Pyramid ? wide/std::hypot(wide,rise) : t*.4; now.push_back(put(q,floor+eaves+rise*y,eaves+rise*y,planet::normalize(axis(dy/l,-dx/l)*(1-flat*.9)+q.up*flat),4,double(i),t)); }
+                std::vector<std::uint32_t> now; for (std::size_t i=0;i<=n;++i) { const P2 p=out[i%n], e=out[(i+1)%n], b=out[(i+n-1)%n]; const auto q=corner(mid.x+(p.x-mid.x)*s,mid.y+(p.y-mid.y)*s); const double dx=e.x-b.x, dy=e.y-b.y, l=std::max(std::hypot(dx,dy),1e-9); const double flat=roof==Dome ? y : roof==Pyramid ? wide/std::hypot(wide,rise) : t*.4; now.push_back(put(q,floor+eaves+rise*y,eaves+rise*y,planet::normalize(axis(dy/l,-dx/l)*(1-flat*.9)+q.up*flat),skin,skin==7 ? double(i)/double(n) : double(i),t)); }
                 if (k) for (std::size_t i=0;i<n;++i) { tri(last[i],now[i+1],last[i+1]); tri(last[i],now[i],now[i+1]); }
                 last=std::move(now);
             }

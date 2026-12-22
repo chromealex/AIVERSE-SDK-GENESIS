@@ -107,19 +107,25 @@ def wheels(o, axles, r, width, twin=()):
     return parts
 
 
-def lamps(front, rear, width, zf, zr, tall=.10, wide=.34, plate=True, grille=(.26, .16)):
+def lamps(front, rear, width, zf, zr, tall=.15, wide=.40, plate=True, grille=(.26, .16)):
     o = []
     for s in (-1, 1):
         y = s * (width / 2 - .10 - wide / 2)
-        o += [block(front - .30, front - .035, y - wide / 2, y + wide / 2, zf - tall / 2, zf + tall / 2, 'white', .03), block(rear + .02, rear + .24, y - wide / 2, y + wide / 2, zr - tall * .7, zr + tall * .7, 'red', .03)]
+        lens = zf - .05
+        o += [block(front - .34, front - .022, y - wide / 2, y + wide / 2, lens - tall / 2, lens + tall / 2, 'hole', .04), block(front - .30, front - .012, y - wide * .40, y + wide * .12, lens - tall * .34, lens + tall * .34, 'white', .03), block(front - .30, front - .016, y + wide * .18 * s - .03, y + wide * .18 * s + .05, lens - tall * .3, lens + tall * .3, 'rim', .01),
+              block(rear + .005, rear + .26, y - wide / 2, y + wide / 2, zr - tall * .62, zr + tall * .62, 'red', .03), block(rear + .001, rear + .1, y - wide * .3, y + wide * .1, zr - tall * .2, zr + tall * .1, 'white', .01),
+              block(front - .12, front + .012, y - .10, y + .10, .30, .38, 'rim', .02)]
     o += [block(front - .10, front + .016, -width * .30, width * .30, grille[0], grille[0] + grille[1], 'trim', .02), block(rear - .014, rear + .1, -width * .36, width * .36, .26, .38, 'trim', .02)]
+    if grille[0] < .4:
+        o += [block(front - .10, front + .010, -width * .22, width * .22, zf - .14, zf - .01, 'hole', .02), *[block(front - .02, front + .018, -width * .21, width * .21, zf - .12 + .04 * k, zf - .112 + .04 * k, 'rim', 0) for k in range(3)]]
     if plate:
         o += [block(front, front + .03, -.26, .26, grille[0] + .02, grille[0] + .13, 'plate', 0), block(rear - .03, rear, -.26, .26, zr - .20, zr - .09, 'plate', 0)]
     return o
 
 
 def mirrors(x, width, z):
-    return [block(x - .06, x + .06, s * (width / 2 + .07) - .09, s * (width / 2 + .07) + .09, z, z + .13, 'paint', .03) for s in (-1, 1)]
+    handles = [block(x - .98 - d, x - .80 - d, s * (width / 2 + .012) - .016, s * (width / 2 + .012) + .016, z - .11, z - .085, 'trim', .006) for s in (-1, 1) for d in ((0, .92) if x < .9 else (0,))]
+    return handles + [block(x - .06, x + .06, s * (width / 2 + .07) - .09, s * (width / 2 + .07) + .09, z, z + .13, 'paint', .03) for s in (-1, 1)]
 
 
 def hatch():

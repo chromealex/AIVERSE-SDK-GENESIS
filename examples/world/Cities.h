@@ -609,20 +609,20 @@ void main(){ CarOne c=cOne[gl_InstanceID]; vec3 m=metres(a_pos,a_high); v_at=m; 
     static constexpr const char* kCar=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_side; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_paint; in vec4 v_color;
 layout(location=0) out vec4 o_color;
-float seam(float x,float at,float w){ return 1.-smoothstep(.004,.004+w,abs(x-at)); }
+float seam(float x,float at,float w){ return 1.-smoothstep(.005,.005+w,abs(x-at)); }
 void main(){
   vec3 up=sUp.xyz, n=normalize(v_n), v=-normalize(v_pos); if(dot(n,v)<0.) n=-n; float foot=length(v_pos)*cMore.x*cMore.y, mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, a=v_color.a*255., seed=fract(dot(v_paint.rgb,vec3(17.3,31.7,53.9))+v_paint.w*7.);
   bool body=a>228., glass=a>175.&&a<=228., shiny=a>125.&&a<=175., white=a>37.&&a<=75., red=a<=37.; vec3 base=v_color.rgb*v_color.rgb; if(body) base=v_paint.rgb*v_paint.rgb;
   // Gaps of the doors and the bonnet, the sill in plastic, dust from the road.
   float kindOf=floor(v_paint.w*255.+.5); if(body&&kindOf<4.5){ float w=max(foot*1.2,.004), k=kindOf, van=step(2.5,k), side=smoothstep(.55,.75,abs(v_side.y)), h=v_at.z; float line=max(max(seam(v_at.x,mix(.78,1.55,van),w),seam(v_at.x,mix(-.18,.55,van),w)),seam(v_at.x,mix(-1.02,-.9,van),w))*step(.34,h)*step(h,mix(.98,2.1,van));
-    float lid=seam(abs(v_at.y),.66,w)*step(.95,v_at.x)*step(v_at.x,1.95)*(1.-van); base*=1.-.8*clamp(line*side+lid*(1.-side),0.,1.)*(1.-smoothstep(.01,.04,foot)); base=mix(vec3(.028),base,mix(1.,smoothstep(.27,.29,h),side)); float dirt=smoothstep(.75,.25,h)*(.25+.5*seed); base=mix(base,vec3(.13,.115,.095),dirt*.55); base=mix(base,base*.8+vec3(.02),.25*seed); }
+    float lid=seam(abs(v_at.y),.66,w)*step(.95,v_at.x)*step(v_at.x,1.95)*(1.-van); base*=1.-.8*clamp(line*side+lid*(1.-side),0.,1.)*(1.-smoothstep(.02,.07,foot)); base=mix(vec3(.028),base,mix(1.,smoothstep(.27,.29,h),side)); float dirt=smoothstep(.75,.25,h)*(.25+.5*seed); base=mix(base,vec3(.13,.115,.095),dirt*.55); base=mix(base,base*.8+vec3(.02),.25*seed); }
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n), open=mix(.35,1.,smoothstep(.05,1.1,v_at.z)); vec3 low=v_sky*.20+v_sun*max(mu,0.)*.10;
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+low*(1.-dot(n,up))*.5*open; light+=vec3(1.,.66,.36)*night*.14;
-  vec3 re=reflect(-v,n); float facing=clamp(dot(n,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=glass?max(fr*1.3,.08):body?fr*.9+.01:shiny?.35:.01, sharp=glass?1500.:body?500.:60.;
+  vec3 re=reflect(-v,n); float facing=clamp(dot(n,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=glass?max(fr*1.3,.08):body?min(fr*1.25+.035,1.):shiny?.35:.01, sharp=glass?1500.:body?500.:60.;
   // Houses stand around: only what looks steeply up sees the open sky.
-  float sees=smoothstep(.05,.45,dot(re,up)); vec3 seen=mix(low*1.1+v_sky*.10,v_sky*1.15,sees); float hot=pow(max(dot(re,aTo.xyz),0.),sharp)*shade;
+  float sees=smoothstep(.05,.45,dot(re,up)); vec3 seen=mix(mix(low*.7,v_sky*.55+v_sun*max(mu,0.)*.10,smoothstep(-.16,-.02,dot(re,up))),v_sky*1.35,sees); float hot=pow(max(dot(re,aTo.xyz),0.),sharp)*shade;
   vec3 c=base*light*(glass?.35:1.)+seen*f*open+v_sun*hot*f*(glass?18.:body?9.:2.)+vec3(1.,.7,.4)*night*f*.5*pow(max(dot(re,up),0.),6.);
-  if(white) c=base*light*.35+seen*.25+(kindOf>4.5&&kindOf<6.5?vec3(1.,.70,.38)*3.2*night:vec3(0.)); if(red) c=base*light+seen*.06+(kindOf>6.5?vec3(1.,.06,.02)*mix(.9,2.2,night):vec3(0.));
+  if(white) c=(kindOf<4.5?base*light*.55+vec3(.5)*seen+v_sun*hot*.6:base*light*.35+seen*.25)+(kindOf>4.5&&kindOf<6.5?vec3(1.,.70,.38)*3.2*night:vec3(0.)); if(red) c=base*light+seen*.06+(kindOf>6.5?vec3(1.,.06,.02)*mix(.9,2.2,night):vec3(0.));
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
     static constexpr const char* kHouseVertex=R"(
@@ -664,14 +664,19 @@ void main(){
       // The front is a relief .9 m deep whose outermost things lie on the wall of the map: the eye's ray runs into it.
       vec3 side=normalize(cross(up,n)), wall=n; float vz=max(dot(v,n),.16), near=1.-smoothstep(.05,.16,foot); vec2 run=vec2(dot(v,side),dot(v,up))/vz/vec2(W,H)*near, uv=v_way-run*.45; bool trade=use==4||use==3||((use==1||use==0)&&seed>(front<1.5?.3:.55)&&floors>2.5); float d=.45;
       if(foot<.05){ float last=0., gap=0., steps=mix(34.,12.,smoothstep(.15,.7,vz)); d=0.; for(int i=0;i<34;i++){ if(float(i)>=steps) break; vec2 q=v_way-run*d; float at=.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),vec2(gx.x,-gx.y),vec2(gy.x,-gy.y)).b; at=max(at,0.); if(at<=d){ float k=clamp(gap/max(gap+d-at,1e-4),0.,1.); d=mix(last,d,k); break; } gap=at-d; last=d; d+=.9/steps; } d=min(d,.9); uv=v_way-run*d; }
-      vec2 id=floor(uv); float calm=smoothstep(.35,.9,max(fw.x,fw.y)), layer=module(id,front,floors,seed,trade); vec3 at=vec3(uv.x,-uv.y,layer); vec2 dx=vec2(gx.x,-gx.y), dy=vec2(gy.x,-gy.y);
+      vec2 id=floor(uv); float calm=smoothstep(.35,.9,max(fw.x,fw.y)), layer=module(id,front,floors,seed,trade); vec3 at=vec3(uv.x,-uv.y,layer); float melt=1.+1.6*smoothstep(.16,.45,max(fw.x,fw.y)); vec2 dx=vec2(gx.x,-gx.y)*melt, dy=vec2(gy.x,-gy.y)*melt;      // far off the windows run together before they make stripes
       vec4 look=textureGrad(tex6,at,dx,dy), form=textureGrad(tex7,at,dx,dy); vec3 k=look.rgb*look.rgb; base=mix(k,base*k/.6,look.a);
       vec3 t=vec3(form.rg*2.-1.,0.); t.z=sqrt(max(1.-dot(t.xy,t.xy),.04)); n=normalize(side*t.x+up*t.y+wall*t.z);
       // What juts out throws its shadow on what lies behind.
       float dark=1., sz=dot(aTo.xyz,wall); if(foot<.03&&sz>.05){ vec2 sun=vec2(dot(aTo.xyz,side),dot(aTo.xyz,up))/max(sz,.12)/vec2(W,H); for(int i=1;i<=7;i++){ float e=d*(1.-float(i)/8.); vec2 q=uv+sun*(d-e); float h=max(.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),dx,dy).b,0.); dark=min(dark,smoothstep(-.03,.03,h-e+.02)); } dark=mix(dark,1.,smoothstep(.015,.03,foot)); }
       hidden=dark;
       // Weather: rain draws dust down from under the sills, splashes climb from the pavement, no two bays aged alike.
-      float dry=grain(vec2(m.x*2.6,m.y*.22)+seed*31.,4096.), spot=grain(m*.31+seed*17.,4096.); base*=1.-(front>6.5&&front<7.5?.06:.26)*smoothstep(.45,.95,dry)*(.4+.6*fract(uv.y))*(1.-smoothstep(.3,1.5,foot)); base*=.86+.28*mix(spot,.5,smoothstep(1.,4.,foot)); if(look.a>.5) n=normalize(mix(wall,n,.6)); base*=1.-.30*smoothstep(1.4,0.,v_tall)*(.5+.5*spot);
+      float dry=grain(vec2(m.x*2.6,m.y*.22)+seed*31.,4096.), spot=grain(m*.31+seed*17.,4096.); base*=1.-(front>6.5&&front<7.5?.06:.46)*smoothstep(.45,.95,dry)*(.4+.6*fract(uv.y))*(1.-smoothstep(.3,1.5,foot)); base*=.86+.28*mix(spot,.5,smoothstep(1.,4.,foot)); if(look.a>.5) n=normalize(mix(wall,n,.6)); base*=1.-.46*smoothstep(1.7,0.,v_tall+.8*(spot-.5));
+      if(front<6.5||front>7.5){      // plaster and stone age: hairline cracks, patches of repair, here and there the brick shows
+        float age=fract(seed*53.), thin=1.-smoothstep(.006,.03,foot); float cr=abs(grain(m*.55+seed*71.,4096.)+.30*grain(m*2.9,4096.)+.12*grain(m*11.,4096.)-.70); base*=1.-.6*look.a*thin*smoothstep(.010+foot*.3,.0,cr*.5)*step(.35,age);
+        float mend=smoothstep(.71,.725,grain(m*.23+seed*13.,4096.)); base*=mix(vec3(1.),vec3(1.10,1.08,1.05)*.92,mend*look.a*(1.-smoothstep(.1,.5,foot)));
+        float bare=smoothstep(.735,.75,grain(m*.42+seed*29.,4096.)+.10*grain(m*3.7,4096.)-.10*smoothstep(2.,14.,v_tall))*look.a*step(.55,age)*step(front,3.4); if(bare>0.){ float r=floor(m.y/.075); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.06),step(b.y,.16)); base=mix(base,mix(vec3(.23,.085,.05)*(.7+.6*hash(vec2(r,floor(m.x/.25+mod(r,2.)*.5)))),vec3(.32,.29,.25),mix(line,.2,1.-thin)),bare); } }
+      if(stuff==2&&layer<5.5||stuff==2&&layer>9.5){ float close=1.-smoothstep(.012,.06,foot), r=floor(m.y/.075), c2=floor(m.x/.25+mod(r,2.)*.5); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.05),step(b.y,.15)); base*=mix(1.,mix(.72+.56*hash(vec2(r,c2)),1.7,line),close*look.a*.85); }
       if(layer>5.5&&layer<9.5||front>4.5&&front<5.5) base*=1.+(hash(floor(vec2(m.x*4.,m.y/.075)))-.5)*.18*(1.-smoothstep(.02,.08,foot));
       float glass=form.a, h=mix(hash(id+seed*91.),.5,calm), h2=mix(hash(id.yx+seed*57.),.5,calm); bool shop=layer>19.5&&layer<21.5, tower=front>6.5&&front<7.5; base*=1.-glass;
       if(glass>.004){
@@ -691,7 +696,8 @@ void main(){
     // Rows of courses, panels, plaster: gone before they could shimmer.
     float close=1.-smoothstep(.01,.05,foot);
     if(stuff==2&&close>0.){ float r=floor(m.y/.075); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.05),step(b.y,.14)); base*=mix(1.,mix(.82+.36*hash(vec2(r,floor(m.x/.25+mod(r,2.)*.5))),1.5,line),close*.8); }
-    else base*=1.+(grain(m*1.7,4096.)-.5)*.14*(1.-smoothstep(.1,.5,foot));
+    else base*=1.+(grain(m*1.7,4096.)-.5)*.20*(1.-smoothstep(.1,.5,foot));
+    base*=1.-.30*smoothstep(.5,.95,grain(vec2(m.x*2.1,m.y*.17)+seed*31.,4096.))*(1.-smoothstep(.3,1.5,foot)); base*=.82+.36*mix(grain(m*.21+seed*17.,4096.),.5,smoothstep(1.,4.,foot)); base*=1.-.3*smoothstep(1.6,0.,v_tall);
     if(stuff==3||(stuff==1&&seed>.6)) base*=1.-.22*(1.-smoothstep(.05,.25,foot))*max(row(v_way.x,fw.x+.012,.0,.01),row(y,fw.y+.012,.0,.01));
     float low=y<1.&&floors>2.?1.:0.; bool shop=low>.5&&(use==4||use==3||((use==1||use==0)&&seed>.45));
     vec4 r=stuff==4?vec4(.03,.97,.05,.97):use==3||use==7?vec4(.12,.88,.24,.86):use==5?vec4(.06,.94,.62,.86):use==4?vec4(.1,.9,.1,.7):use==6?vec4(.3,.7,.15,.9):vec4(.29-.06*seed,.71+.06*seed,.27-.17*step(.62,fract(seed*7.)),.83);
@@ -718,6 +724,15 @@ void main(){
     else { float c2=1.-smoothstep(.02,.12,foot); base*=1.-.35*c2*row(v_way.y*3.3,fw.y*3.3,.0,.2)-.12*c2*row(v_way.x*4.,fw.x*4.,.0,.15); base*=.88+.24*mix(hash(floor(v_way*vec2(4.,3.3))),.5,1.-c2); } }
   else if(kind==3){ if(n==n&&dot(n,up)>0.){ float w=max(v_form.w,.5); base*=1.+(grain(v_way*2.,4096.)-.5)*.2; float line=one(v_way.x,fw.x,-.07,.07)*row(v_way.y/8.,fw.y/8.,0.,.38); if(w>3.) base=mix(base,vec3(.55),line); glow=vec3(1.,.62,.3)*base*night*.55; } open=1.; }
   else if(kind==6){ float near=1.-smoothstep(.01,.06,foot); base*=.8+.4*mix(.5,grain(v_way*9.,4096.),near); float s=one(v_way.x,fw.x,-1.3,1.3)*row(v_way.y/.62,fw.y/.62,.0,.42); base=mix(base,seed>.25?vec3(.27,.26,.24):vec3(.09,.07,.055),s*.9); open=1.; }
+  else if(kind==7){      // the skin of a dome: standing seams, or what the old masters laid
+    float a=v_way.x, t=v_way.y, code=floor(v_form.x*40.+.5), skin=mod(code,32.), pick=floor(code/32.), wa=max(fw.x,1e-5); if(wa>.5) wa=.004; vec3 other=pick<.5?vec3(.80,.78,.72):pick<1.5?vec3(.62,.42,.07):vec3(.05,.20,.09), side=normalize(cross(up,n)); float N=skin<.5?24.:skin<1.5?16.:skin<2.5?12.:skin<3.5?10.:16., x=a*N, soft=N*wa+.02;
+    if(skin<.5){ float s=one(x,soft,-.05,.05); base*=1.-.35*s; n=normalize(n+side*(fract(x)-.5)*.10); }
+    else if(skin<1.5){ x+=t*5.; float f=fract(x); base=mix(base,other,smoothstep(.5-soft,.5+soft,f)*(1.-smoothstep(1.-soft,1.,f))); n=normalize(n+side*cos(f*12.566)*.55); }
+    else if(skin<2.5){ vec2 q=vec2(x+t*7.,x-t*7.), f=fract(q)-.5; float odd=mod(floor(q.x)+floor(q.y),2.); base=mix(base,other,odd); n=normalize(n+side*(f.x+f.y)*.8+up*(f.x-f.y)*.8); base*=1.-.4*smoothstep(.40,.5,max(abs(f.x),abs(f.y))); }
+    else if(skin<3.5){ float z=t*11.+abs(fract(x)-.5)*1.6, f=fract(z); base=mix(base,other,step(.5,f)); n=normalize(n+side*sign(fract(x)-.5)*.30+up*(f-.5)*.3); }
+    else n=normalize(n+side*cos(fract(x)*6.283)*.5);
+    base*=.86+.28*grain(vec2(a*60.,t*9.)+seed*20.,4096.); float gold=step(.2,base.r-base.b)*step(base.r*.45,base.g); vec3 re=reflect(-v,n); float fr=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.); vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up))); float hot=pow(max(dot(re,aTo.xyz),0.),60.);
+    mirror=(seen+v_sun*hot*3.*sunShade(v_pos,n))*mix(vec3(fr*.6),vec3(1.,.74,.32)*.75,gold); base*=1.-.7*gold; }
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+(v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*open;
