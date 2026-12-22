@@ -994,35 +994,32 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // possible (open sea or snowball) it keeps the warm one when it exists.
     // From `hi` the planet must first be cooling (net < 0): a wet column's
     // emission falls again on the steam branch, which is not a state the
-    // planet reaches from below the runaway edge. Then bisection. Where f is not a
-    // number there is no state to pass through: the search starts anew below it.
-    auto warmRoot=[](auto&& f,double lo,double hi) {
-        double a=hi;
+    // planet reaches from below the runaway edge. Then bisection.
+    //   Under an air that is steam from the ground up (`steam`) the emission is the
+    // flat steam limit, which a 0.2 % change of sunlight meets anywhere from 310 to
+    // 420 K when the air is thin. A balance inside that branch counts only when there
+    // is none below it: a sea that has its own stays there.
+    auto warmRoot=[](auto&& f,auto&& steam,double lo,double hi) {
+        double a=hi, flat=0;
         bool cooling=f(a)<=0;
         while (a>lo) {
             double b=std::max(a/1.04,lo);
-            const double g=f(b);
-            if (cooling && g>0) {
+            const double next=b;
+            const bool c=f(b)<=0;
+            if (cooling && !c) {
                 for (int i=0;i<24;++i) { const double m=(a+b)/2; if (f(m)>0) b=m; else a=m; }
-                return (a+b)/2;
-            }
-            cooling=!std::isnan(g) && (cooling || g<=0);
-            a=b;
+                if (!steam(a) || !steam(b)) return (a+b)/2;
+                if (flat==0) flat=(a+b)/2;
+                cooling=false;
+            } else cooling=cooling || c;
+            a=next;
         }
-        return cooling ? lo : hi;
+        return flat>0 ? flat : cooling ? lo : hi;
     };
-    // The balance of a planet whose air at temperature t holds co2(t). Under an air
-    // that is steam from the ground up the emission is the flat steam limit, which a
-    // 0.2 % change of sunlight meets anywhere from 310 to 420 K when the air is thin:
-    // a sea that has a balance below the steam stays there. Without one (a hydrogen
-    // layer that warms the sea until its steam sheds the heat) the steam's counts.
+    // The balance of a planet whose air at temperature t holds co2At(t) and is as wet as wetOf(co2).
     auto balance=[&](auto&& co2At,auto&& wetOf,double bg,double lo,double hi) {
-        auto f=[&](double t) { const double c=co2At(t); return net(t,c,wetOf(c),bg); };
-        const double sea=warmRoot([&](double t) {
-            const double c=co2At(t);
-            return column::steam(airAt(t,c,wetOf(c),bg)) ? std::nan("") : net(t,c,wetOf(c),bg);
-        },lo,hi);
-        return sea<hi*0.999 ? sea : warmRoot(f,lo,hi);
+        return warmRoot([&](double t) { const double c=co2At(t); return net(t,c,wetOf(c),bg); },
+                        [&](double t) { const double c=co2At(t); return column::steam(airAt(t,c,wetOf(c),bg)); },lo,hi);
     };
     constexpr double searchFloor=40, thermostatTop=420;    // K, the ends of the searches
     auto surfaceT=[&](double c,double w,double bg) {
