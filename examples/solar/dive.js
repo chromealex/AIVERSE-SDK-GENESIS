@@ -163,7 +163,7 @@ const OVER = 1.6e6, BEND = 25000, RINGS_OUT = .9;                               
 class Dive extends Far {
   async show(body, base) {
     this.leaveAll(); const all = this.book = this.book || await fetch(base + "dive.json").then(r => { if (!r.ok) throw new Error("dive.json: " + r.status); return r.json(); }); this.data = body.view.type === "giant" ? all[body.id] : null; this.bodies = (all.ringBodies || {})[body.id]; this.air = this.data ? new Air(this.data, (1.496e8 / body.facts.distanceKm) ** 2) : null; this.sunWidth = 695700 / body.facts.distanceKm;
-    this.reset = true; await super.show(body, base); if (this.body !== body) return this; if (this.air) this.prepare(); this.drawPanel(true); return this;
+    this.reset = true; if (this.air && !window.GenesisClouds) await tools.script(base + "../atlas/clouds.js").catch(e => console.warn("volumes are off:", e.message)); await super.show(body, base); if (this.body !== body) return this; if (this.air) this.prepare(); this.drawPanel(true); return this;
   }
   leaveAll() { this.mode = "far"; this.flight = null; this.easing = null; this.lookP = 0; }
   home() { this.leaveAll(); this.reset = true; super.home(); }
@@ -173,7 +173,7 @@ class Dive extends Far {
     return { p, u: null, name, get ready() { if (this.u) return true; if (par && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return false; throw new Error(name + ": " + s.map(h => gl.getShaderInfoLog(h)).join("\n") + gl.getProgramInfoLog(p)); }
       this.u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ""); this.u[n] = gl.getUniformLocation(p, n); } return true; } };
   }
-  /* A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other. */
+  // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
   setup() {
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;
@@ -280,7 +280,7 @@ class Dive extends Far {
   }
   volume() {
     const z = this.eyeAlt; if (this.flatOnly || !this.pass || !this.sheet.ready || !(z < OVER)) { this.last = null; return 0; }
-    const gl = this.gl, e = this.eye, a = this.axes, R = this.R, d = unit(e), g = this.frameAt(d), air = this.air, r = air.read(0, z), r2 = air.read(2, z), up = air.read(1, z), y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], bright = Math.max((y(r) * .75 + y(up) * .35) + y(r2), 1e-12); const hot = y(r2) / bright, x = bright / mix(.85, .30, hot); this.exposure = Math.min(Math.pow(x, x < 1 ? -.84 : -1), 2e4); if (z > air.layers[0].z1) this.exposure = 1; this.dim = smooth(Math.log(4), Math.log(400), Math.log(this.exposure)) * (1 - hot) * .7;
+    const gl = this.gl, e = this.eye, a = this.axes, R = this.R, d = unit(e), g = this.frameAt(d), air = this.air, r = air.read(0, z), r2 = air.read(2, z), up = air.read(1, z), y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], bright = Math.max((y(r) * .75 + y(up) * .35) + y(r2), 1e-12); const hot = y(r2) / bright, x = bright / mix(.85, .42, hot); this.exposure = Math.min(Math.pow(x, x < 1 ? -.84 : -1), 2e4); if (z > air.layers[0].z1) this.exposure = 1; this.dim = smooth(Math.log(4), Math.log(400), Math.log(this.exposure)) * (1 - hot) * .7;
     if (this.airOf !== air) { this.loadAir(); this.airOf = air; this.reset = true; } this.spread(this.reset);
     const n = Math.hypot(g.up[1] * this.flat, Math.hypot(g.up[0], g.up[2])), bow = [n, n * n * n / this.flat / this.flat], move = this.last ? mul(add(e, this.last, -1), R) : [0, 0, 0], layers = air.layers, slow = this.time * 12;
     const bolt = this.lightning(z, g), set = (p, unit0) => { const pu = p.u || p, un = n2 => pu[n2] !== undefined ? pu[n2] : null, F = (n2, ...x) => un(n2) && gl["uniform" + x.length + "f"](un(n2), ...x), V = (n2, k, x) => un(n2) && gl["uniform" + k + "fv"](un(n2), new Float32Array(x)), T = (n2, i, t, kind) => { if (!un(n2)) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(kind, t); gl.uniform1i(un(n2), i); };
