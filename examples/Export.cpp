@@ -1,7 +1,7 @@
 // genesis_export: creatures and plants as engine-ready GLB for Blender, Unity and Unreal
 // (docs/export.md).
 //
-//   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--mechanics F] [--tubes] [--static] [--usdz] [--usda]
+//   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--mechanics F] [--blend] [--tubes] [--static] [--usdz] [--usda]
 //   genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]
 //
 // `asset` meshes one morphospace/1 vector (animal or plant) and writes out.glb plus out.glb.json
@@ -110,6 +110,7 @@ int asset(int argc, char** argv) {
         else if (a == "--name" && i + 1 < argc) name = ident(argv[++i]);
         else if (a == "--tubes") o.tubes = true;
         else if (a == "--loft") o.loft = true;
+        else if (a == "--blend") o.blend = true;
         else if (a == "--manoeuvres") o.manoeuvres = true;
         else if (a == "--faces") o.faces = true, o.live = true;   // blendshape face + emotion clips
         else if (a == "--fur") o.fur = true;                     // needs --coat
@@ -147,7 +148,7 @@ int asset(int argc, char** argv) {
     o.extras["generator"] = "genesis_export";
     o.extras["kind"] = plant ? "plant" : "animal";
     o.extras["seed"] = (long long)o.seed;
-    o.extras["mesher"] = o.loft ? "loft" : o.tubes ? "tubes" : "sdf";
+    o.extras["mesher"] = o.blend ? "blend" : o.loft ? "loft" : o.tubes ? "tubes" : "sdf";
     if (out.has_parent_path()) fs::create_directories(out.parent_path());
     o.usd = usdz || usda;
     o.progress = out.string() + ".rung";
@@ -156,7 +157,7 @@ int asset(int argc, char** argv) {
     for (const auto& f : r.failures) std::cerr << "genesis_export: " << f << "\n";
     if (out.has_parent_path()) fs::create_directories(out.parent_path());
     put(out, r.glb);
-    put(out.string() + ".json", sidecar(r, name, plant ? "plant" : "animal", o.loft ? "loft" : o.tubes ? "tubes" : "sdf"));
+    put(out.string() + ".json", sidecar(r, name, plant ? "plant" : "animal", o.blend ? "blend" : o.loft ? "loft" : o.tubes ? "tubes" : "sdf"));
     if (usdz) {
         fs::path p = out;
         put(p.replace_extension(".usdz"), mo::writeUsdz(r.usd, name + ".usda"));
@@ -171,7 +172,7 @@ int asset(int argc, char** argv) {
         }
     }
     std::cerr << "genesis_export: " << out.string() << " faces " << r.faces << " bones " << r.bones << " clips " << r.clips.size()
-              << (o.loft ? " (loft)" : o.tubes ? " (tubes)" : "") << "\n";
+              << (o.blend ? " (blend)" : o.loft ? " (loft)" : o.tubes ? " (tubes)" : "") << "\n";
     return 0;
 }
 
@@ -300,7 +301,7 @@ int main(int argc, char** argv) try {
     if (cmd == "asset") return asset(argc, argv);
     if (cmd == "world") return world(argc, argv, argv[0]);
     if (cmd == "player") return player(argc, argv);
-    std::cerr << "usage: genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--tubes] [--static] [--usdz] [--usda]\n"
+    std::cerr << "usage: genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--blend] [--tubes] [--static] [--usdz] [--usda]\n"
                  "       genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]\n";
     return 2;
 } catch (const std::exception& e) {
