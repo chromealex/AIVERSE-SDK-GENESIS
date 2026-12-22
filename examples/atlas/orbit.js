@@ -64,7 +64,8 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["landforms.js", "forest.js", "macro/engine.js", "macro.js", "ground.js", "water.js", "ice.js", "fauna.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js", "ice.js", "fauna.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+// Not yet here: macro/engine.js and macro.js. With them the first build of `mesh` holds the page for minutes on Metal.
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
