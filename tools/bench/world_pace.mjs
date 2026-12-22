@@ -1,10 +1,12 @@
 // How evenly the common scene moves at every world and height: pictures a second and the longest standstills.
-//   node tools/bench/world_pace.mjs URL OUT.jsonl [bodies] [--phone | --webkit] [--steps orbit,10km,...] [--fix 1] [--calls] [--parts]
+//   node tools/bench/world_pace.mjs URL OUT.jsonl [bodies] [--phone | --webkit] [--steps orbit,10km,...] [--fix 1] [--calls] [--parts] [--swap 'FROM=>TO' ...]
 // URL: the site (?scene=new) or examples/world/index.html. A computer: Chrome with a window of 2200x1250 (needs playwright or
 // playwright-core in the folder it is started from). --phone: Chrome of a phone over adb (CDP=9333), a tab of its own, nothing else touched.
 // --webkit: Safari's engine in a window of its own (macOS; world_webkit.swift is built on the first run). --calls: the drawing calls the page
 // itself stood in longest, and its own work of a frame.
 // --parts: at every place the drawing programs are left out one after another; a frame gets shorter by the price of each (use --fix 1).
+// --swap: changes the text of the shaders in the page, to see without a build what a piece of one costs; may stand several times.
+// --limit: seconds a place may take to load.
 // --fix: hold the share of the picture that is drawn (view.sharp). Lines of JSON; `--table a.jsonl b.jsonl` prints them side by side.
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import { spawn, execFileSync } from 'node:child_process'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
@@ -15,7 +17,7 @@ if (flag('--table')) {
   for (const k of keys) console.log(`| ${k} | ${files.map(f => { const r = f.find(x => x.at === k); return !r ? '' : r.error ? r.error : `${row(r)}; подлёт: ${r.load.max} мс, ${(r.wait / 1000).toFixed(1)} с; точек ${Math.round(r.sharp * 100)} %`; }).join(' | ')} |`);
   process.exit(0);
 }
-const phone = flag('--phone'), webkit = flag('--webkit'), parts = flag('--parts'), calls = flag('--calls') || parts, fix = opt('--fix'), only = opt('--steps'), [url, out, list] = args;
+const phone = flag('--phone'), webkit = flag('--webkit'), parts = flag('--parts'), swaps = [], limit = opt('--limit'); for (let q; (q = opt('--swap'));) swaps.push(q.split('=>')); const calls = flag('--calls') || parts || swaps.length > 0, fix = opt('--fix'), only = opt('--steps'), [url, out, list] = args;
 const LAND = [['orbit', { distance: 0 }], ['10km', { distance: 14e3, tilt: 45 }], ['100m', { distance: 200, tilt: 60 }], ['1m', { distance: 3, tilt: 70 }], ['1cm', { distance: .03, tilt: 70 }]];
 const GAS = [['orbit', { distance: 0 }], ['1000km', { distance: 1e6, tilt: 60 }], ['30km', { distance: 60e3, tilt: 70 }]];
 const land = (lat, lon) => LAND.map(([n, q]) => [n, { ...q, lat, lon }]), gas = (lat, lon) => GAS.map(([n, q]) => [n, { ...q, lat, lon }]);
@@ -31,7 +33,7 @@ const probe = `(() => { const now = () => performance.now(), G = WebGL2Rendering
   for (const k of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, k); if (typeof d.value !== 'function') continue; const f = d.value, c = all.by[k] = [0, 0, 0]; G[k] = function (...a) { const t = now(), r = f.apply(this, a), e = now() - t; c[0] += e; c[1]++; if (e > c[2]) c[2] = e; return r; }; }
   // The programs of a frame: what they draw, and a switch for each.
   const src = new WeakMap(), prog = new Map(); let cur = null; const wrap = (k, make) => { G[k] = make(G[k]); };
-  wrap('shaderSource', f => function (s, t) { src.set(s, t); return f.call(this, s, t); }); wrap('attachShader', f => function (p, s) { const q = prog.get(p) || { text: '', draws: 0, corners: 0, off: false }; prog.set(p, q); const t = src.get(s) || ''; if (/gl_Position/.test(t)) q.v = t.length; else { q.f = t.length; q.text = t.slice(t.lastIndexOf('void main')).replace(/\\s+/g, ' ').slice(0, 110); } return f.call(this, p, s); });
+  wrap('shaderSource', f => function (s, t) { for (const [a, b] of ${JSON.stringify(swaps)}) if (t.includes(a)) { t = t.split(a).join(b); all.swapped = (all.swapped || 0) + 1; } src.set(s, t); return f.call(this, s, t); }); wrap('attachShader', f => function (p, s) { const q = prog.get(p) || { text: '', draws: 0, corners: 0, off: false }; prog.set(p, q); const t = src.get(s) || ''; if (/gl_Position/.test(t)) q.v = t.length; else { q.f = t.length; q.text = t.slice(t.lastIndexOf('void main')).replace(/\\s+/g, ' ').slice(0, 110); } return f.call(this, p, s); });
   wrap('useProgram', f => function (p) { cur = prog.get(p); return f.call(this, p); });
   for (const [k, n, m] of [['drawArrays', 2], ['drawElements', 1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4], ['drawRangeElements', 3]]) wrap(k, f => function (...a) { if (cur) { if (cur.off) return; cur.draws++; cur.corners += a[n] * (m ? a[m] : 1); } return f.apply(this, a); });
   all.parts = async v => { const wait = ms => new Promise(r => setTimeout(r, ms)), it = setInterval(() => v.turn(.4, 0), 16), pace = async ms => { await wait(300); const a = v.state().frames, t = now(); await wait(ms); return (now() - t) / Math.max(1, v.state().frames - a); };
@@ -46,7 +48,7 @@ const page = `(() => { if (window.__pace) return; const V = () => (window.Genesi
   window.__pace = async (body, q, limit) => { window.__calls && __calls.clear(); const v = V(), a = performance.now();
     if (q.dive) v.dive({ body, ...q.dive }); else if (q.show || !q.distance) v.show(q.show || body, false); else { if (v.sunOver && body !== 'sun') v.sunOver(q.lat > 0 ? 10 : -10, q.lon - 25); v.go({ body, ...q, fly: false }); }
     let s; do { await wait(150); v.turn(.2, 0); s = v.state(); } while ((s.share < .98 || s.flying) && performance.now() - a < limit); const b = performance.now(), load = sum(a, b); await wait(1200);
-    const C = window.__calls, near = C && C.top(load.n); if (C) C.clear(); const c = performance.now(), it = setInterval(() => v.turn(.4, 0), 16); await wait(3000); clearInterval(it); const d = performance.now(); const now = sum(c, d); return { ...now, load, near, own: C ? C.top(now.n) : undefined, wait: Math.round(b - a), share: +s.share.toFixed(2), alt: +v.state().altitude.toPrecision(3), tiles: s.tiles, sharp: v.sharp ? +v.sharp().toFixed(3) : 1, canvas: v.canvas.width + 'x' + v.canvas.height, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, lost: v.lost || undefined }; }; })()`;
+    const C = window.__calls, near = C && C.top(load.n); if (C) C.clear(); const c = performance.now(), it = setInterval(() => v.turn(.4, 0), 16); await wait(3000); clearInterval(it); const d = performance.now(); const now = sum(c, d); return { ...now, load, near, own: C ? C.top(now.n) : undefined, swapped: C && C.swapped, wait: Math.round(b - a), share: +s.share.toFixed(2), alt: +v.state().altitude.toPrecision(3), tiles: s.tiles, sharp: v.sharp ? +v.sharp().toFixed(3) : 1, canvas: v.canvas.width + 'x' + v.canvas.height, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, lost: v.lost || undefined }; }; })()`;
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let ev, close;
 if (phone) {
   const CDP = process.env.CDP || 9333, ws0 = (await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json()).webSocketDebuggerUrl;
@@ -68,9 +70,9 @@ if (phone) {
 }
 try {
   const t0 = Date.now(); let up = false; while (!up && Date.now() - t0 < (phone ? 180000 : 60000)) { up = await ev('!!((window.GenesisWorld&&GenesisWorld.view||window.view||{}).state)').catch(() => false); await sleep(200); } if (!up) throw new Error('the scene did not start');
-  await ev(page); const say = o => { const l = JSON.stringify(o); console.log(l); fs.appendFileSync(out, l + '\n'); }; say({ start: Date.now() - t0, phone, webkit, url, fix }); if (fix) await ev(`(GenesisWorld.view||view).sharp&&(GenesisWorld.view||view).sharp(${+fix})`);
+  await ev(page); const say = o => { const l = JSON.stringify(o); console.log(l); fs.appendFileSync(out, l + '\n'); }; say({ start: Date.now() - t0, phone, webkit, url, fix, swaps }); if (fix) await ev(`(GenesisWorld.view||view).sharp&&(GenesisWorld.view||view).sharp(${+fix})`);
   for (const body of (list || Object.keys(WORLDS).join()).split(',')) for (const [name, q] of WORLDS[body] || []) {
     if (only && !only.split(',').includes(name)) continue;
-    try { say({ at: `${body} ${name}`, ...await ev(`__pace(${JSON.stringify(body)},${JSON.stringify(q)},${phone ? 40000 : 12000})`) }); if (parts) say({ parts: `${body} ${name}`, ...await ev('__calls.parts((window.GenesisWorld && GenesisWorld.view) || window.view)') }); } catch (e) { say({ at: `${body} ${name}`, error: e.message.slice(0, 160) }); if (/no answer|crashed|closed/.test(e.message)) throw e; }
+    try { say({ at: `${body} ${name}`, ...await ev(`__pace(${JSON.stringify(body)},${JSON.stringify(q)},${limit ? limit * 1000 : phone ? 40000 : 12000})`) }); if (parts) say({ parts: `${body} ${name}`, ...await ev('__calls.parts((window.GenesisWorld && GenesisWorld.view) || window.view)') }); } catch (e) { say({ at: `${body} ${name}`, error: e.message.slice(0, 160) }); if (/no answer|crashed|closed/.test(e.message)) throw e; }
   }
 } catch (e) { console.log('stopped:', e.message); } finally { await close(); } process.exit(0);
