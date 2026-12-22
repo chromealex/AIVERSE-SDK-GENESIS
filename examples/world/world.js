@@ -32,8 +32,9 @@ async function solar(o) {
     if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
     out.push(q);
   }
-  // A place on the side of the rings that is lit until 2039, in the axes of the planet that turn with it. The viewer moves it to the block that is there.
-  if (at.saturn !== undefined) { const s = out[at.saturn], r = 2.1 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
+  // A place in ring C, on the side of the rings that is lit until 2039, in the axes of the planet that turn with it: every tenth ray is stopped there, so the planet and
+  // the stars show between the blocks; ring B is nearly closed. The viewer moves the place to the block that is there.
+  if (at.saturn !== undefined) { const s = out[at.saturn], r = 1.42 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
   // The same in the epsilon ring of Uranus, 80 degrees from the end of its orbit: its light side is the northern one until 2049.
   if (at.uranus !== undefined) { const u = out[at.uranus], r = 51149e3; out.push({ id: 'uranus-rings', parent: at.uranus, radius: 2, look: 'point', flat: 0, gain: 1, pole: u.pole, color: [.2, .2, .19], stand: [r * Math.cos(80 * RAD), 5, -r * Math.sin(80 * RAD)] }); }
   return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
@@ -369,8 +370,13 @@ async function mount(canvas, o) {
     /// first; `coming` is done when the way there has begun.
     /// How many times a world was asked for: tells whether somebody chose another one meanwhile.
     get asked() { return asked; }, canvas,
-    show(id, fly = true) { if (!names.includes(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.go({ body: id, lat: id === 'uranus-rings' ? 72 : -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
+    show(id, fly = true) { if (!names.includes(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.rings(id, fly);
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
+    /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.
+    rings(id, fly = true) {
+      const up = id === 'uranus-rings' ? 1 : -1, out = up > 0 ? 80 : -40, planet = names.indexOf(id.split('-')[0]), q = M._world_sunward(planet) >> 3, [x, y, z] = M.HEAPF64.subarray(q, q + 3), lon = Math.atan2(-z, x) / RAD, off = ((lon - out) % 360 + 540) % 360 - 180;
+      if (o.daylight && Math.abs(off) > 75) M._world_sun_of(planet, Math.asin(y) / RAD, out + 60 * Math.sign(off));
+      return this.go({ body: id, lat: 86 * up, lon: out, distance: 45, tilt: 78, heading: up > 0 ? 20 : 200, fly }); },
     /// To a craft; false when there is none of this name or its place is not known.
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));

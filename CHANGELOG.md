@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the rings of Saturn up close ([docs/rings.md](docs/rings.md)). Blocks have faces and edges, small ones no longer stick out of large ones as bubbles, the ribbon breaks into streaks before it breaks into blocks. The place in the rings is now in ring C, where the planet and the stars show between the blocks
 - Site: the small globe with the place under the camera stands bottom right on wide screens and no longer covers the scale of depth and its note under water ([docs/site.md](docs/site.md)).
 - **Warm-blooded animals must be able to stay warm** ([docs/mechanics.md](docs/mechanics.md#тепло-и-ноги-при-выборе-тела)). `bodyplan::options` drops endotherms whose heat does not cover the coldest month (`warmthReserve`), so scaled or shelled warm fish, small bare seals and furred insects no longer come up in evolution, history or the ensemble; they are cold-blooded, insulated or absent. The `cold` check takes the conductance of living coats and the summit metabolism of birds (a chickadee at -15 °C used to fail). Legs of chitin flyers thicken with the load each carries. Climate, verdicts and timelines are unchanged; lists of alternatives and some histories differ.
 - World viewer on AIVERSE: [trains and airliners of the Earth](docs/world-viewer.md#поезда-и-самолёты): live places of airliners from adsb.lol, computed trains on the real tracks of the map (`Traffic.h`, `Flights.h`, `Trains.h`).

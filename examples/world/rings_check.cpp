@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
     namespace gfx=aiverse::gfx; namespace render=aiverse::render;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     const std::string solar=std::string(argv[1])+"/saturn/"; const double rad=genesis::planet::kPi/180; const auto arg=[&](int i) { return std::atof(argv[i]); };
-    gw::RingSet set; set.gain=1.2; int n=0, one=0, mapW=0, mapH=0;
+    gw::RingSet set; set.gain=1; int n=0, one=0, mapW=0, mapH=0;
     auto* profile=stbi_load((solar+"rings.png").c_str(),&set.profileWidth,&one,&n,4); auto* map=stbi_load((solar+"color.jpg").c_str(),&mapW,&mapH,&n,4); set.profile=profile;
     if (!profile || !map) { std::fprintf(stderr,"no pictures in %s\n",solar.c_str()); return 1; }
     gw::Frame f; f.width=argc>10 ? std::atoi(argv[9]) : 960; f.height=argc>10 ? std::atoi(argv[10]) : 540; f.radius=set.radius; f.pixels=1000; f.dt=1/60.f;

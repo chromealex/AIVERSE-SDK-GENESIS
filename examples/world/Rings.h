@@ -550,7 +550,7 @@ float shaded(int k,vec3 p,float tau){                      // does a block of th
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
   float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.), beam=vec3(0.); float T=1., tz=max(tr,0.);
-  bool near=uSlab.z>0.&&(inside||tr*pix<4.);
+  bool near=uSlab.z>0.&&(inside||tr*pix<5.6);
   if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); if(uSlab.z>0.&&tr*pix<800.) g.rgb*=mix(grain(d*tr,tr*pix/max(sqrt(sl),.1)),1.,smoothstep(200.,800.,tr*pix)); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
     float tm=clamp(tr>0.?tr:t0,t0,t1), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); held0=g.a; float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; vec3 sheet=g.rgb*grain(q,foot); bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0;

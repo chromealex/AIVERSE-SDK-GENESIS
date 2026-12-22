@@ -67,7 +67,7 @@ public:
         const std::string head="#define CURLS "+std::to_string(quality_.curls)+"\n#define FOLDS "+std::to_string(quality_.folds)+"\n#define SHEET "+std::to_string(quality_.sheet)+".\n"+Rings::kNoise;
         ok_=ball_.init(dev,"giant",{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0,tex1;\n#define uMap tex0\n#define uRing tex1\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kBall,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true,true}) &&
             sheet_.init(dev,"giant sheet",{head+weathered(kSheetBlock)+"uniform sampler2D tex0;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kSheet,1,1,{gfx::PixelFormat::RGBA16F}}) &&
-            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+weathered(kBody)+kLensGlsl+VolumePass::kAtGlsl+kPut,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied});
+            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+weathered(kBody)+kLensGlsl+VolumePass::kAtGlsl+kPut,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
         Program::Desc deep{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0; uniform highp sampler3D tex1;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kDeep,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied}; deep.behind=true;
         ok_=ok_ && deep_.init(dev,"giant inside",deep);
         const std::uint32_t none=0; gfx::TextureDesc d; d.width=d.height=1; d.data=&none; d.label="no rings"; none_=dev.createTexture(d);
@@ -393,7 +393,7 @@ void main(){
     if(bTone.z>0.){ vec2 px=1./vec2(textureSize(tex0,0)); vec4 m=vec4(0.); for(int k=0;k<16;k++){ float r=float(k)*2.39996; m+=texture(tex0,vUv+vec2(cos(r),sin(r))*sqrt(float(k)+.5)*px); } v=mix(v,m/16.,bTone.z); }   // glowing gas has no edges
     v.a=max(v.a-.012,0.)*1.0122; float sky=dot(v.rgb,vec3(.33)); if(!ball) v.a*=mix(exp(-14.*sky),1.,smoothstep(.9990,.9999,dot(d,bSun.xyz))); else { v.a*=1.-smoothstep(0.,.003,q/(b*b)); if(bMore.y<.0) v.a=0.; }      // behind the horizon there is only the planet
     vec3 c=v.rgb*bWhite.rgb*bTone.x; c=mix(c,vec3(dot(c,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),bTone.y); L=mix(L,c,bMore.x); A=mix(A,1.-v.a,bMore.x); }
-  if(A<=0.) discard; o=vec4(rtsEncodeScene(L*bLight.rgb),A); }
+  if(A<=0.) discard; gl_FragDepth=bMore.x>0.?0.:lensDepth(-b/a*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(L*bLight.rgb),A); }      // a block of the rings before the rim hides it
 )";
     static constexpr const char* kAir=R"(
 layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aPo[5],aPe[5],aPn[5],aNo[6],aDeck[5],aTint[5]; };
