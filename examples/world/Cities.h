@@ -12,6 +12,7 @@
 #include "../planet/Town.h"
 #include "Ground.h"
 #include "Volume.h"
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -198,8 +199,8 @@ public:
         open_.clear();
         if (worldHas_!=0x3ff) {
             for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
-            if (began_<0) began_=now_; missing_=1; share_=now_-began_<12 ? .5 : 1; return;      // files that never come do not hold the picture for ever
-           
+            const double clock=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); if (began_<0) began_=clock;
+            missing_=1; share_=clock-began_<12 ? .5 : 1; return;      // files that never come do not hold the picture for ever
         }
         const double R=f.radius; const Vec up=planet::normalize(f.eye);
         // The place looked at, not farther than a few heights: detail gathers there.
