@@ -1,6 +1,5 @@
 // Stills of the ground's materials alone on a headless GLES 3 context: a piece of a planet under the eye, what Ground.h does with
 // Macro.h, without tiles. The shares of what lies there are given, so every material can be looked at.
-// Build on Linux: link with engine/gfx/gl/GfxGL.cpp, engine/data/Json.cpp, engine/core/Fixed.cpp, -lEGL -lGLESv2 -lwebp.
 //   genesis_macro_check GLOBE_DIR MATERIALS_DIR OUT.jpg METRES PITCH "sand rock snow ice grass trees" [WIDTH HEIGHT] [lean|full] [TILT]
 // TILT: degrees the ground rises away from the eye. METRES: from the eye to the ground along the middle of the picture. A share of 2 grows across the picture from 0 to 1.
 #include "Macro.h"

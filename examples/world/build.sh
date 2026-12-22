@@ -13,3 +13,4 @@ wait %1
 cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$src/world.js" "$src/ground-worker.js" "$src/index.html" "$out/"
 cp -r "$src/plants" "$src/walk" "$src/../atlas/heights" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
+rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
