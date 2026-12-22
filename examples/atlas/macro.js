@@ -74,7 +74,7 @@ function palette(material, globe) {
 function pick(g, lib) {
   const G = g.ground, warm = g.surfaceC, dark = 1 - Math.min(1, lum(G.rock) / .30), rust = Math.max(0, Math.min(1, (G.soil[0] / Math.max(G.soil[2], .004) - 1.6) / 5)), P = g.plants || {}, life = P.canopy || P.ground ? 1 : 0;
   const is = { air: g.pressurePa >= 60 ? 1 : 0, life, wet: g.sea === "water" ? 1 : 0, shore: g.sea === "water" ? 1 : 0, dry: g.sea !== "water" && !life ? 1 : 0, hot: warm > 300 ? 1 : 0, cold: warm < -20 ? 1 : 0, volcanic: g.volcanic ? 1 : 0, drysea: g.sea !== "water" && g.pressurePa >= 60 && warm > -20 && warm < 120 ? 1 : 0 };
-  const inside = { rain: g.rainMm || 0, warm, dark, rust }, leaf = /needle|scale|spine/.test(P.canopy && P.canopy.leaf || "") ? "needle" : "broad", out = {};
+  const inside = { rain: g.rainMm || 0, warm, dark, rust }, top = P.canopy || {}, leaf = /needle|scale|spine/.test(top.leaf || "") || top.habit === "columnar" && top.leaf !== "frond" ? "needle" : "broad", out = {};
   for (const [name, m] of Object.entries(lib.materials)) {
     let fit = 1; for (const [k, v] of Object.entries(m.where)) { if (k === "slot") continue; if (k === "leaf") { if (v !== leaf) fit = 0; else fit += 2; continue; } if (Array.isArray(v)) { const x = inside[k]; if (x < v[0] || x > v[1]) fit = 0; else if (fit) fit += 1.5; } else if (is[k] !== v) fit = 0; else if (fit) fit += k === "shore" ? -.5 : 1;   // the sea shore is a small part of a planet
       if (!fit) break; }
