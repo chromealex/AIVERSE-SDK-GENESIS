@@ -140,7 +140,7 @@ private:
         Uniforms u{};
         // Rows of the camera in the axes of the hole: the picture's rays start there.
         const auto row=[&](int k) { return turn_[0]*double(v.m[k])+turn_[1]*double(v.m[k+4])+turn_[2]*double(v.m[k+8]); };
-        const Vec x=row(0), y=row(1), b=row(2), mid=b*-1-x*(camera.lensShift.x*th*asp)-y*(camera.lensShift.y*th);
+        const Vec x=row(0), y=row(1), b=row(2), mid=b*-1-x*((camera.lensShift.x+camera.jitter.x)*th*asp)-y*((camera.lensShift.y+camera.jitter.y)*th);       // the smoothing takes the jitter back
         put(u.right,x*(th*asp),clock_>0 ? std::fmod(clock_/kCycle,1.) : 0); put(u.up,y*th,std::fmod(std::floor(clock_/kCycle),64.)); put(u.back,mid,2*th/height); put(u.eye,out_,madeR_);
         u.ray[0]=float(base_); u.ray[1]=float(slope_); u.ray[2]=float(shadow_.edge); u.ray[3]=float(shadow_.narrow); u.size[0]=float(shadow_.reach[0]); u.size[1]=float(shadow_.reach[1]);
         const auto& s=*now_; const double heat=s.watts>0 ? std::pow(3*s.watts/(8*hole::kPi*5.670374e-8*.057*s.metre*s.metre),.25) : 0;
