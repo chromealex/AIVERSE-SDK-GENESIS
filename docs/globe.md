@@ -122,7 +122,7 @@ A float keeps a height of kilometres to a quarter of a millimetre, and a hand's 
 - the push of the first two octaves (`warp`) comes in doubles for tiles smaller than 100 m: `cell` and `x` of the slot `height.octave` hold it, `uCell[k]` and `uFrac[k]` are the places without it;
 - the ray of a pixel is taken through the near plane: at the far one `w` rounds to zero and the picture was black.
 
-A cascade of the shadows is a box 32 times as deep as it is wide to its edge. What stands nearer to the sun is pressed onto its lid
+A cascade of the shadows is a box 16 times as deep as it is wide. What stands nearer to the sun is pressed onto its lid
 (`flat()` around the vertex shader); own models of a layer do the same: `gl_Position.z=max(gl_Position.z,-gl_Position.w)`.
 Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
 
