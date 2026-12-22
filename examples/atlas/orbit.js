@@ -47,6 +47,9 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *     begin(view) {}, over(view, tiles) {},                 // before a frame; over the finished ground, under the air
  *     baked(view, tile) {}, forget(view, tile) {},          // a tile got its heights (view.scratch), a tile goes away
  *     lend(view, tile) { return null; },                    // shared pictures instead of baking the tile (t.lent)
+ *     form(view, tile) { return ""; },                      // name of an own program for the heights of this tile (HEIGHT_FS woven with a
+ *                                                           // #define of its own): what is long to build and rare stays out of `height`
+ *     stale(view, tile) { return false; },                  // true: this tile was made without something that is there now, it is made again
  *     hidden(view, tile) { return false; },                 // the ground of this tile can not be seen
  *     height(view) { return 0; },                           // metres the camera rides over the still ground or sea
  *   };
@@ -626,9 +629,10 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
-  // Everything begun so far is linked. The first question about a program that is still being built stops the page until it is done, on a
-  // phone for most of a minute; asked this way the page goes on and shows its still picture.
-  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
+  // Everything begun so far is linked, but for what a layer builds `aside` and asks about itself. The first question about a program that
+  // is still being built stops the page until it is done, on a phone for most of a minute; asked this way the page goes on and shows its
+  // still picture.
+  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.programs[n].aside || this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
   linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
   // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
   // the ground stands without grains. A browser that cannot build aside goes without them.
@@ -862,7 +866,7 @@ class View {
   }
   where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); this.f("uBase", t.base || 0); }
   lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); if (u.uCellW) gl.uniform3iv(u.uCellW, t.cellW); if (u.uFracW) gl.uniform3fv(u.uFracW, t.fracW); this.f("uWarpOn", t.push ? 1 : 0); if (t.push && u.uWarp) gl.uniform3fv(u.uWarp, t.push); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
-  heightPass(t, texel, program = this.dry ? "heightDry" : "height") {
+  heightPass(t, texel, program = this.dry ? "heightDry" : this.each("form", t) || "height") {
     const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
     this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.craters(g); gl.uniform3iv(u.uBigC, t.bigC); gl.uniform3fv(u.uBigF, t.bigF); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.wide(t); this.landUniforms(t); this.each("bind", "height", t);
@@ -905,7 +909,7 @@ class View {
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75 - (t.h0 === undefined ? top : 0), this.close); t.used = this.tick;   // a large tile has no height of its own yet: on Ceres the ground is 40 km above the sphere
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { aside(t, rel, d, rad); return true; }
-      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (t.on !== undefined && this.lands && t.on !== this.landOf(t)) redo.push(t);
+      if (this.landWait(t, ahead > 1 && len(rel) > t.size * 1.5 + this.altitude * .2) && !t.tex) { held++; return false; } if (!t.tex) { want.push(t); return false; } if (t.on !== undefined && this.lands && t.on !== this.landOf(t) || this.each("stale", t)) redo.push(t);
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
