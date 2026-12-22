@@ -748,15 +748,16 @@
    "arrival": "1997-12-12",
    "end": null,
    "worked": null,
-   "state": "unknown",
-   "fate": "Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Работает ли он сейчас, мы не нашли.",
+   "state": "active",
+   "fate": "Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Сам он летом 2026 года ещё работал.",
    "found": "Почти тридцать лет за час предупреждал Землю о магнитных бурях.",
    "at": null,
    "model": "ace",
    "sizeM": 8.3,
    "sources": [
     "https://science.nasa.gov/mission/ace/",
-    "https://www.weather.gov/media/notification/pdf_2026/scn26-66_Display_Product_NOAA_SOLAR-1_and_NASA_IMAP_In-Situ_Instruments_T2O.pdf"
+    "https://www.weather.gov/media/notification/pdf_2026/scn26-66_Display_Product_NOAA_SOLAR-1_and_NASA_IMAP_In-Situ_Instruments_T2O.pdf",
+    "https://www.space.com/space-exploration/on-this-day-in-space-august-25-2026"
    ]
   },
   {

@@ -1496,7 +1496,7 @@ GENESIS_LANG({
 "сутки сам по себе":"one day on its own",
 "Врезался в комету Темпеля 1 со скоростью 10 км/с и испарился. От него остался кратер шириной около 150 метров.":"Struck comet Tempel 1 at 10 km/s and vaporised. It left a crater about 150 metres wide.",
 "Удар выбил тонкую, как тальк, пыль и лёд из-под поверхности кометы.":"The impact threw out ice and dust as fine as talc from below the comet’s surface.",
-"Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Работает ли он сейчас, мы не нашли.":"Stays 1.5 million kilometres from Earth, on the side of the Sun. Since July 2026 space weather forecasts no longer rely on it. We could not find out whether it still works.",
+"Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Сам он летом 2026 года ещё работал.":"Stays 1.5 million kilometres from Earth, on the side of the Sun. Since July 2026 space weather forecasts no longer rely on it. In summer 2026 it was still working.",
 "Почти тридцать лет за час предупреждал Землю о магнитных бурях.":"For almost thirty years it gave Earth an hour’s warning of magnetic storms.",
 "Стоит между Землёй и Солнцем. Топлива хватит ещё на полвека.":"Stays between Earth and the Sun. It has fuel for another half a century.",
 "Измеряет солнечный ветер и поймал больше ста тысяч ударов космических пылинок.":"Measures the solar wind and has caught more than a hundred thousand hits of cosmic dust.",
