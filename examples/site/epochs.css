@@ -17,8 +17,8 @@
 .epochs .say{display:flex;align-items:center;gap:6px;min-height:58px}.epochs .say p{flex:1;margin:0;color:#dbe3f3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-wrap:pretty}.epochs .say b{font-weight:600;color:#fff}.epochs .say em{font-style:normal;color:#aeb9d2}.epochs .say em:not(:empty){padding:1px 7px;border-radius:99px;background:#ffffff1f;font-size:12px;white-space:nowrap}
 .epochs .step{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:none}.epochs .step:hover:not(:disabled){background:#ffffff30}
 @container (max-width:620px){.epochs .all span{display:none}.epochs .all{padding:0 9px}}
-@container (max-width:470px){.epochs .age b{font-size:18px}.epochs .when{font-size:12px}.epochs .age div{gap:6px}.epochs .now{padding:0 9px;font-size:13px}.epochs .head{gap:7px}.epochs .run{width:36px;height:36px}}
-.explore:has(.epochs:not([hidden])){--epochs:196px}
+@container (max-width:470px){.epochs .say{min-height:72px;font-size:13px}.epochs .say p{-webkit-line-clamp:4}.epochs .say em:not(:empty){font-size:11px;padding:0 6px}.epochs .when{letter-spacing:-.02em}.epochs .age b{font-size:18px}.epochs .when{font-size:12px}.epochs .age div{gap:6px}.epochs .now{padding:0 9px;font-size:13px}.epochs .head{gap:7px}.epochs .run{width:36px;height:36px}}
+.explore:has(.epochs:not([hidden])){--epochs:210px}
 @media(min-width:821px){.explore:not(.near):has(.epochs:not([hidden])) .spots{bottom:var(--epochs)!important}.explore:has(.epochs:not([hidden])) .foot{bottom:6px}.explore:has(.epochs:not([hidden])) .foot details{display:none}
 .explore.near .epochs{left:24vw;right:24vw}.explore.near:has(.epochs:not([hidden])) .foot{bottom:var(--epochs)}.explore.near:has(.epochs:not([hidden])) .spots{bottom:calc(var(--epochs) + 60px)}}
 @media(min-width:821px) and (max-width:1100px){.epochs{right:calc(var(--edge) + 390px)}}
