@@ -9,6 +9,7 @@
 //
 // Add it after the sea and Undersea, whose light it takes. Its places come from the workers: kGrow has {"vents", planet::growVents}.
 // Real mouths are seen as they were filmed (docs/volcanoes.md); the course of one burst or one lobe is drawn.
+#include "Gas.h"
 #include "Undersea.h"
 #include "../planet/VentPlaces.h"
 #include "Volume.h"
@@ -56,15 +57,19 @@ public:
         const std::string two="uniform sampler2D tex"+std::to_string(far)+",tex"+std::to_string(far+1)+";\n#define FUME tex"+std::to_string(far)+"\n#define FUME_FAR tex"+std::to_string(far+1)+"\n";
         if (!light_.init(dev,"lava light",{optics+kBlock+kFire,water_.textures(),5,scene,gfx::BlendMode::Additive}) ||
             !fume_.init(dev,"vent smoke",{optics+kBlock+two+VolumePass::kAtGlsl+kFume,far+2,5,scene,gfx::BlendMode::Premultiplied}) ||
-            !smoke_.init(dev,kSmoke,1)) { error_=light_.error()+fume_.error()+smoke_.error(); return false; }
+            !smoke_.init(dev,"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kSmoke,2)) { error_=light_.error()+fume_.error()+smoke_.error(); return false; }
         shapes(dev);
         return bubbles_.valid();
     }
 
     void wants(std::vector<Want>& list) override {
         for (const auto& t:around_) if (!tiles_.contains(key(t))) list.push_back({body_,t,2});
+        if (shown_ && !tape_.ready()) list.push_back({body_,kTape,1});
     }
-    void give(gfx::Device&, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
+    /// What the workers send for a tile: what stands on it, or the record of the smoke.
+    static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==kTape) growGas(out); else planet::growVents(s,t,out); }
+    void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
+        if (t==kTape) { tape_.take(dev,bytes,size); reset_=true; return; }
         if (body!=body_) return;
         auto& out=tiles_[key(t)]; out.clear();
         for (std::size_t at=0;at+sizeof(planet::VentCluster)<=size;) {
@@ -106,10 +111,10 @@ public:
         const auto clip=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view();
         block(f,clip);
         fumes(f);
-        if (count_>0 && noise_.ready()) {
+        if (count_>0 && noise_.ready() && tape_.ready()) {
             VolumePass::Shot s; s.lens=Lens::of(f); s.move=planet::length(was_)>0 ? f.eye-was_ : Vec{};
             const int part=phone_ ? 3 : 2; s.width=std::max(1,f.width/part); s.height=std::max(1,f.height/part); s.steps=phone_ ? 30 : 52; s.soft=1; s.reset=reset_;
-            const auto now=[&] { return smoke_.draw(dev,noise_,s,[&] { dev.setTexture(1,f.groundDepth); dev.setUniforms(1,&fumes_,sizeof(fumes_)); }); };
+            const auto now=[&] { return smoke_.draw(dev,noise_,s,[&] { dev.setTexture(1,f.groundDepth); dev.setTexture(2,tape_.texture()); dev.setUniforms(1,&fumes_,sizeof(fumes_)); }); };
             smoked_=now();
             if (instant_) for (int k=0;k<14 && smoked_;++k) { s.reset=false; s.move={}; smoked_=now(); }
             reset_=false;
@@ -135,7 +140,7 @@ public:
     /// The nearest mouth or field, for the page: metres to it, negative when there is none.
     double nearestVent(Vec eye) const { return shown_ ? planet::length(Vec{shown_->v.at[0],shown_->v.at[1],shown_->v.at[2]}-eye) : -1; }
     void shutdown(gfx::Device& dev) override {
-        noise_.shutdown(dev); smoke_.shutdown(dev); light_.shutdown(dev); fume_.shutdown(dev); drop(dev,rows_);
+        noise_.shutdown(dev); tape_.shutdown(dev); smoke_.shutdown(dev); light_.shutdown(dev); fume_.shutdown(dev); drop(dev,rows_);
         for (auto& m:meshes_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.order.valid()) dev.destroyBuffer(m.order); }
         for (auto* p:{&chimneySheet_,&chimneyDay_,&lobeSheet_,&lobeDay_,&lobeGlow_,&bubbles_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
@@ -143,6 +148,7 @@ public:
     }
 
 private:
+    static constexpr planet::Tile kTape{0,30,0,0};      // no tile is so small: a name for the record
     static constexpr int kRows=512, kPlumes=8, kFires=6;
     static constexpr double kReach=420;                 // m: farther no water lets anything through
     enum What { Sheet, Scene, Glow };
@@ -152,7 +158,7 @@ private:
     struct Key { std::int64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } bool operator==(const Key&) const=default; };
     static Key key(const planet::Tile& t) { return {std::int64_t(t.face)<<32|t.level,std::int64_t(t.x)<<32|std::uint32_t(t.y)}; }
     struct Block { float clip[16]; float4 at, up, east, north, misc, axis; float4 fire[kFires], plume[kPlumes]; };
-    struct Fumes { float4 lost, lamp, aim, up, drift, base[kPlumes], how[kPlumes], fire[kFires]; };
+    struct Fumes { float4 lost, lamp, aim, tint, up, drift, base[kPlumes], how[kPlumes], fire[kFires]; };
 
     Sea& sea_; Undersea& water_; bool phone_, instant_=false, wet_=false, ready_=false, smoked_=false, reset_=true;
     int body_=-1, count_=0, fires_=0;
@@ -161,7 +167,7 @@ private:
     const Cluster* shown_=nullptr;
     Vec was_{};
     Block u_{}; Fumes fumes_{};
-    Noise noise_; VolumePass smoke_; Program light_, fume_;
+    Noise noise_; GasTape tape_; VolumePass smoke_; Program light_, fume_;
     gfx::TextureHandle rows_;
     std::vector<gfx::ShaderHandle> shaders_;
     gfx::PipelineHandle chimneySheet_, chimneyDay_, lobeSheet_, lobeDay_, lobeGlow_, bubbles_;
@@ -229,7 +235,7 @@ private:
         }
         std::copy(std::begin(fumes_.fire),std::end(fumes_.fire),std::begin(u_.fire));
         const Vec lost=sea_.lossAlong(); fumes_.lost=pack(lost,water_.sight());
-        fumes_.lamp=water_.lampAt(); fumes_.aim=water_.lampAim(); fumes_.up=pack(up,t); fumes_.drift=pack(planet::normalize(Vec{u_.east.x,u_.east.y,u_.east.z}+Vec{u_.north.x,u_.north.y,u_.north.z}*.4),count_);
+        fumes_.lamp=water_.lampAt(); fumes_.aim=water_.lampAim(); fumes_.tint=water_.lampTint(); fumes_.up=pack(up,t); fumes_.drift=pack(planet::normalize(Vec{u_.east.x,u_.east.y,u_.east.z}+Vec{u_.north.x,u_.north.y,u_.north.z}*.4),count_);
     }
 
     void solid(gfx::Device& dev, const Frame& f, bool scene, bool sheet) {
@@ -379,11 +385,11 @@ void main(){ vec3 d=lensRay(vUv), L=vec3(0.); float t=min(groundFar(vUv,d),1e4);
 )";
     static constexpr const char* kSmoke=R"(
 uniform highp sampler3D tex0; uniform highp sampler2D tex1;
-layout(std140) uniform U1 { vec4 sLost,sLamp,sAim,sUp,sDrift,sBase[8],sHow[8],sFire[6]; };
+layout(std140) uniform U1 { vec4 sLost,sLamp,sAim,sTint,sUp,sDrift,sBase[8],sHow[8],sFire[6]; };
 // lost.w how far one sees; up.w seconds; drift.w how many; base.w radius of the mouth; how: thickness, speed at the mouth, luck, kind (1 black, 2 white, 3 ash, 4 steam)
 float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(tex1,0)); float h=1.-texelFetch(tex1,clamp(ivec2(uv*n),ivec2(0),ivec2(n)-1),0).r; return lensFar(h,lensAlong(d)); }
 vec3 mid(int i,float z){ return sBase[i].xyz+sUp.xyz*z+sDrift.xyz*(.035*pow(max(z,0.),1.45)); }
-float wide(int i,float z){ return sBase[i].w+.125*z; }
+float wide(int i,float z){ return gasWide(z,sBase[i].w); }
 bool volumeSpan(vec3 d,float end,out vec2 s){ s=vec2(1e9,0.); float most=min(end,sLost.w*1.15), u=dot(d,sUp.xyz);
   for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; vec3 b=sBase[i].xyz; float db=dot(d,b), ub=dot(sUp.xyz,b), k=max(1.-u*u,.02), tc=clamp((db-u*ub)/k,0.,most);
     for(int j=0;j<2;j++){ float z=max(dot(d*tc,sUp.xyz)-ub,0.); vec3 c=mid(i,z); tc=clamp(dot(c-sUp.xyz*dot(c,sUp.xyz),d-sUp.xyz*u)/k,0.,most); }
@@ -391,19 +397,24 @@ bool volumeSpan(vec3 d,float end,out vec2 s){ s=vec2(1e9,0.); float most=min(end
   return s.y>s.x; }
 float volumeStep(vec3 p,float t,float foot,float last){ float h=4.; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float z=dot(p-sBase[i].xyz,sUp.xyz), r=wide(i,max(z,0.)), e=length(p-mid(i,max(z,0.))); h=min(h,max(e-r*1.6,0.)*.75+r*.15); } h=max(h,.02); return last>1e-8?max(min(h,.7/last),h*.25):h; }
 float puff(float t,float s){ float a=sin(t*.83+s*9.+2.2*sin(t*.31+s*5.)), b=sin(t*2.7+s*3.+1.3*sin(t*1.1)); return .25+.75*pow(clamp(.55+.45*a+.18*b,0.,1.),2.2); }
-// Rolling smoke: eddies as wide as the plume is there, carried up by it. Two sizes that stand next to each other pass into one another.
-float fume(int i,vec3 p,out float z){ vec3 q=p-sBase[i].xyz; z=dot(q,sUp.xyz); if(z<-.15) return 0.; float zz=max(z,0.), r=wide(i,zz); vec3 c=p-mid(i,zz); c-=sUp.xyz*dot(c,sUp.xyz); float rho=length(c)/r; if(rho>1.9) return 0.;
-  float l=log2(r), f=floor(l), w=l-f, time=sUp.w, n=0.; vec3 fine=vec3(0.);
-  for(int k=0;k<2;k++){ float size=exp2(f+float(k)), v=sHow[i].y*pow(sBase[i].w/max(size,sBase[i].w),.333), g=(k==0?1.-w:w); vec3 a=(q-sUp.xyz*mod(time*v,size/.27))/size*.27+vec3(sHow[i].z*3.7,float(int(f)+k)*.31,sHow[i].z*1.9); vec4 s=textureLod(tex0,a,0.); vec4 b=textureLod(tex0,a*3.+.37,0.); n+=g*(s.r*.62+s.g*.18+b.g*.20); fine.x+=g*b.b; }
-  float edge=smoothstep(.98,.50,rho+(.52-n)*3.1+(.5-fine.x)*.7), thin=pow(sBase[i].w/r,1.55);
-  float D=sHow[i].x*edge*thin*smoothstep(-.12,.05,z); if(sHow[i].w>2.5&&sHow[i].w<3.5) D*=puff(time-zz/1.7,sHow[i].z)*1.25; return D; }
-vec3 tint(float k){ return k<1.5?vec3(.11,.103,.097):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.50,.465,.36):vec3(.62,.62,.60); }
-vec4 volumeMatter(vec3 p,float foot){ vec3 a=vec3(0.); float s=0., z; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float e=fume(i,p,z); s+=e; a+=tint(sHow[i].w)*e; } return s>0.?vec4(a/s,s):vec4(0.); }
-float shade(vec3 p,vec3 l,float far){ float s=0., z, h=0.; for(int k=0;k<2;k++){ float g=k==0?.16:.5; g*=far; h+=g; vec3 q=p+l*h; for(int i=0;i<int(sDrift.w);i++) if(sHow[i].x>0.&&length(q-sBase[i].xyz)<40.) s+=fume(i,q,z)*g; } return exp(-s*.8)+.22*exp(-s*.2); }
+// The solver's jet, its edge broken up by finer eddies that rise with it, as SpectraFX does with smokeDetail.
+float crease_=1.;
+float fume(int i,vec3 p,out float z){ vec3 q=p-sBase[i].xyz; z=dot(q,sUp.xyz); if(z<-.15) return 0.; float zz=max(z,0.), r=wide(i,zz), r0=sBase[i].w, time=sUp.w, luck=sHow[i].z; vec3 c=p-mid(i,zz); c-=sUp.xyz*dot(c,sUp.xyz); if(dot(c,c)>r*r*3.6) return 0.;
+  vec3 e=normalize(sDrift.xyz-sUp.xyz*dot(sDrift.xyz,sUp.xyz)); float g=gasJet(vec2(dot(c,e),dot(c,cross(sUp.xyz,e))),z,r0,sHow[i].y,time,luck); if(g<.004) return 0.;
+  float l=log2(r), f=floor(l), w=l-f, low=0., high=0.;
+  for(int k=0;k<2;k++){ float size=exp2(f+float(k)), v=sHow[i].y*pow(r0/max(size,r0),.5)*.7, m=k==0?1.-w:w; vec3 a=(q-sUp.xyz*mod(time*v,size/.30))/size*.30+vec3(luck*3.7,float(int(f)+k)*.31,luck*1.9); low+=m*textureLod(tex0,a,0.).r; vec4 b=textureLod(tex0,a*2.9+.37,0.); high+=m*(b.r*.6+b.b*.4); }
+  crease_=clamp((low-.5)*1.5+(high-.5)*2.2+.5,0.,1.); float thin=pow(r0/r,1.2), body=g/max(thin,1e-3)*max(.025,1.+(low-.5)*4.4+(high-.5)*2.6), D=sHow[i].x*g*smoothstep(.22,.60,body)*smoothstep(-.12,.02,z); if(sHow[i].w>2.5&&sHow[i].w<3.5) D*=puff(time-zz/1.7,luck)*1.25; return D; }
+vec3 tint(float k){ return k<1.5?vec3(.052,.049,.047):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.50,.465,.36):vec3(.62,.62,.60); }
+float near_=.2, dent_=1.;
+vec4 volumeMatter(vec3 p,float foot){ vec3 a=vec3(0.); float s=0., z, dent=0.; near_=0.; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float e=fume(i,p,z); s+=e; near_+=e*wide(i,z); dent+=e*crease_; a+=tint(sHow[i].w)*e; } near_/=max(s,1e-6); dent_=dent/max(s,1e-6); return s>0.?vec4(a/s,s):vec4(0.); }
+// What the smoke between a place and the lamp leaves of its light: looks nearer than an eddy, then farther.
+float shade(vec3 p,vec3 l,float w){ float s=0., z, h=0.; for(int k=0;k<3;k++){ float g=w*(k==0?.10:k==1?.22:.60); h+=g*.5; vec3 q=p+l*h; h+=g*.5; for(int i=0;i<int(sDrift.w);i++) if(sHow[i].x>0.) s+=fume(i,q,z)*g; } return .78*exp(-s*.55)+.22*exp(-s*.12); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ float t=length(p); vec3 E=vec3(0.);
-  if(sLamp.w>0.){ vec3 l=sLamp.xyz-p; float r=length(l); l/=max(r,1e-3); E+=vec3(1.9,1.,.80)*sLamp.w*(smoothstep(.62,.96,dot(-l,sAim.xyz))*.94+.06)/(1.+r*r*.022)*exp(-sLost.rgb*r*.4)*shade(p,l,.8); }
+  if(sLamp.w>0.){ vec3 l=sLamp.xyz-p; float r=length(l); l/=max(r,1e-3); vec3 way=exp(-sLost.rgb*r), c=sTint.rgb*way; float full=sLamp.w/(1.+r*r*sTint.w), x=full*c.g*way.g/9.; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05));      // lampOn() of Undersea.h
+    E+=c.g*full*(2.4/(x+1.4))*(k*way.g/way)*(smoothstep(.58,.95,dot(-l,sAim.xyz))*.98+.02)*shade(p,normalize(l+sUp.xyz*.55),near_)*mix(.22,1.35,dent_*dent_)*2.4;      // a fold between two eddies sees little of the lamp
+    }
   for(int i=0;i<6;i++){ if(sFire[i].w<=0.) continue; vec3 l=sFire[i].xyz-p; float r2=dot(l,l), r=sqrt(r2); E+=vec3(1.,.26,.035)*sFire[i].w*exp(-sLost.rgb*r*.7-min(m.a*r*.12,3.))/(r2+.5); }
-  return E*.0796*1.6*exp(-sLost.rgb*vec3(.75,1.,1.1)*t); }
+  return E*.0796*1.6*exp(-sLost.rgb*t); }
 vec3 volumeGlow(vec3 p,vec4 m){ vec3 L=vec3(0.); for(int i=0;i<int(sDrift.w);i++) if(sHow[i].w>2.5&&sHow[i].w<3.5){ vec3 q=p-sBase[i].xyz; float z=dot(q,sUp.xyz), b=puff(sUp.w-max(z,0.)/2.6,sHow[i].z), n=textureLod(tex0,(q-sUp.xyz*sUp.w*2.)*.16,0.).g; float h=clamp(b*1.5*exp(-max(z,0.)/2.4)-length(q-sUp.xyz*z)*.16+(n-.5)*1.1,0.,1.); L+=vec3(1.,.07+.24*h*h,.02*h)*h*h*6.*exp(-sLost.rgb*vec3(.42,1.15,1.3)*length(p)); } return L; }
 )";
     static constexpr const char* kFume=R"(

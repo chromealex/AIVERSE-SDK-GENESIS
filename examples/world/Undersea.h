@@ -185,6 +185,7 @@ public:
     /// The lamp (metres from the eye, body axes; w its light), where it aims (w: 1 in the dark), how far one sees.
     float4 lampAt() const { return u_.lamp; }
     float4 lampAim() const { return u_.aim; }
+    float4 lampTint() const { return u_.tint; }
     double sight() const { return sight_; }
     bool normals() const { return normals_; }
 

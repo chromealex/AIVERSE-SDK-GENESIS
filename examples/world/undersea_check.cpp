@@ -215,9 +215,13 @@ int main(int argc, char** argv) {
     for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } grow(false); worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
     // The mouths and chimneys, as the workers send them; one frame more, for they are in the sheet before the water is prepared.
     frame(f);
-    std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; { const auto t=std::chrono::steady_clock::now(); for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::growVents(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }
-        std::printf("%zu tiles of vents, %zu bytes, %.0f ms\n",list2.size(),bytes,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()); }
-    if (bytes) { frame(f); frame(f); }
+    for (int round=0;round<2;++round) {                 // the record of the smoke is asked for once a field is there
+        std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; const auto t=std::chrono::steady_clock::now();
+        for (const auto& w:list2) { std::vector<std::uint8_t> b; gw::Vents::grow(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }
+        std::printf("%zu tiles of vents, %zu bytes, %.0f ms\n",list2.size(),bytes,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count());
+        if (!bytes) break;
+        frame(f); frame(f);
+    }
     const float gain[4]={2.35f,0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false;
