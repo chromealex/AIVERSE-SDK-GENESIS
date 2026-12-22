@@ -60,7 +60,8 @@
 //      intervals) and the CPU render sections to the statistics (Metal pass timeline; other backends
 //      print what they support),
 //      GENESIS_WILD_GRASS=0, GENESIS_WILD_TREES=0, GENESIS_WILD_GROUND=0 leave the grass, the forest or the
-//      ground out, GENESIS_WILD_GRASS_BLADES=N blades per 5 m patch (3072), GENESIS_WILD_GRASS_RING=N patch
+//      ground out, GENESIS_WILD_GRASS_BLADES=N blades per 5 m patch (the profile's: 3072 from medium up,
+//      1024 on phones), GENESIS_WILD_GRASS_SEGMENTS=N bends per blade (3; 2 on phones), GENESIS_WILD_GRASS_RING=N patch
 //      rings around the camera (5), GENESIS_WILD_GRASS_INNER / _MIDDLE rings at full / half density (1 / 3, a
 //      quarter beyond), GENESIS_WILD_TREE_HIGH_M / _MEDIUM_M / _LOW_M forest detail ranges (25 / 60 / 120 m)
 //      (GPU A/B measurements),
@@ -271,6 +272,7 @@ struct App {
         land.grassRing=std::min(look.grassRing,envInt("GENESIS_WILD_GRASS_RING",8));
         land.grassPermille=look.grassPermille;
         land.treeM=prof.look.treeM;   // the forest's ranges are the profile's (TerraWeave sets them once)
+        land.grassBlades=prof.look.grassBlades; land.grassSegments=prof.look.grassSegments;   // so is the meadow's blade budget
         painter.maxSkinned=look.maxSkinned;
         painter.footLodPx=look.lodPx[0];
         residency::Config rc;
@@ -1352,7 +1354,7 @@ struct App {
 #if !defined(_WIN32)
         qd.memoryMb=I(sysconf(_SC_PHYS_PAGES))*I(sysconf(_SC_PAGE_SIZE))/(1024*1024);
 #endif
-        prof=quality::profile(quality::choose(qd));
+        prof=quality::profile(quality::choose(qd),qd);
         look=prof.look;
         governor.reset(look);
         renderGovernor.reset(look.shadows,2);

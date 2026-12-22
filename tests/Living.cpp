@@ -541,6 +541,17 @@ void qualities(const Spec& s,const std::vector<eco::Genome>& L) {
     d={}; d.gpu="Apple M2"; d.cores=8; d.memoryMb=16000; CHECK(quality::pick(d)==Tier::high);
     d={}; d.gpu="Apple M3 Max"; d.cores=16; d.memoryMb=64000; CHECK(quality::pick(d)==Tier::ultra);
     d={}; d.gpu="NVIDIA GeForce RTX 4080"; d.cores=4; d.memoryMb=32000; CHECK(quality::pick(d)==Tier::medium);
+    // Phone GPUs draw the mobile meadow whatever the tier; desktops keep the tier's.
+    {
+        quality::Device phone; phone.gpu="Adreno (TM) 610"; phone.mobileGpu=true;
+        const auto m=quality::profile(Tier::mobile).look;
+        for (int t=0;t<5;++t) {
+            const auto onPhone=quality::profile(Tier(t),phone).look, onDesk=quality::profile(Tier(t),quality::Device{}).look;
+            CHECK(onPhone.grassBlades<=m.grassBlades && onPhone.grassSegments<=m.grassSegments);
+            CHECK(onDesk.grassBlades==quality::profile(Tier(t)).look.grassBlades && onDesk.grassSegments==quality::profile(Tier(t)).look.grassSegments);
+        }
+        CHECK(quality::profile(Tier::high).look.grassBlades==3072 && quality::profile(Tier::high).look.grassSegments==3);
+    }
     // Every tier runs the Earth world within its caps; lower tiers carry fewer animals and agents.
     I prevAnimals=0;
     for (int t=0;t<5;++t) {

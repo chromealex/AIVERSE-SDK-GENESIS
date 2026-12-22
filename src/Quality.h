@@ -54,6 +54,8 @@ struct Look {
     float treeM=320;                  // tree detail scale: the forest's detail ranges are 25/60/120 m at 320 (set when the world is built)
     int grassRing=5;                  // 5 m meadow patches drawn this many rings around the camera
     int grassPermille=1000;           // meadow blade density
+    int grassBlades=3072;             // meadow blades per 5 m patch at full density (set when the world is built)
+    int grassSegments=3;              // bends per blade, 1..4 (set when the world is built)
     int shadows=2;                    // 0 off, 1 low, 2 medium, 3 high (render::ShadowQuality order)
     bool post=true;                   // HDR, bloom, grading, FXAA
     int maxCatchUpSteps=4;            // simulation steps one frame may run to catch up with real time
@@ -81,11 +83,11 @@ inline Profile profile(Tier t) {
         case Tier::low:
             s={300,370,70,90,2,3,600,600,110};
             l.lodPx={240,80,20,4}; l.maxDrawn=5000; l.maxSkinned=12; l.bodyBudgetMb=96; l.terrainM=520; l.terrainRingM={140,260,400};
-            l.tilesPerFrame=3; l.treeM=160; l.shadows=1; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; l.maxTriangles=700000; l.grassRing=4; l.grassPermille=600; break;
+            l.tilesPerFrame=3; l.treeM=160; l.shadows=1; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; l.maxTriangles=700000; l.grassRing=4; l.grassPermille=600; l.grassBlades=1536; l.grassSegments=2; break;
         case Tier::mobile:
             s={240,300,55,70,2,2,300,400,0};
             l.lodPx={320,110,28,6}; l.maxDrawn=2500; l.maxSkinned=6; l.bodyBudgetMb=48; l.terrainM=380; l.terrainRingM={100,200,300};
-            l.tilesPerFrame=2; l.treeM=110; l.shadows=0; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; l.maxTriangles=350000; l.grassRing=3; l.grassPermille=400; break;
+            l.tilesPerFrame=2; l.treeM=110; l.shadows=0; l.post=false; l.maxCatchUpSteps=2; l.frameBudgetMs=33.3f; l.maxTriangles=350000; l.grassRing=3; l.grassPermille=400; l.grassBlades=1024; l.grassSegments=2; break;
     }
     return p;
 }
@@ -120,6 +122,19 @@ inline Tier pick(const Device& d) {
     if (integrated && !has(g,"Arc")) return Tier::medium;
     if ((discrete || appleBig) && d.cores>=12 && d.memoryMb>=32000) return Tier::ultra;
     return Tier::high;
+}
+
+// The profile of a tier on a device. A phone GPU shades every blade near the camera at full cost:
+// on an Adreno 610 the medium meadow (3072 blades per patch, 3 bends) was ~200 of a 480 ms frame,
+// a third of the blades ~120 ms less (docs/bench/android). Phone GPUs draw at most the mobile meadow (TerraWeave GrassTier::Mobile: 1024 blades, 2 bends).
+inline Profile profile(Tier t,const Device& d) {
+    Profile p=profile(t);
+    if (d.mobileGpu || d.weakGpu) {
+        const auto phone=profile(Tier::mobile).look;
+        p.look.grassBlades=std::min(p.look.grassBlades,phone.grassBlades);
+        p.look.grassSegments=std::min(p.look.grassSegments,phone.grassSegments);
+    }
+    return p;
 }
 
 // pick(), unless GENESIS_QUALITY names a tier.

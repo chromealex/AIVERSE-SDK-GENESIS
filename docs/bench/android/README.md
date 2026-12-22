@@ -70,6 +70,63 @@ frame on this GPU: in diagnostic runs (glFinish per pass) the PRISMA HDR scene p
 up to about 1 s, a separate cost the fix does not touch. Before the fix, without PRISMA, medium
 ran at 250 ms per frame (`ab-medium-post0`). With PRISMA on, mobile goes from an 89 ms p50 (table above) to a 169 ms mean.
 
+## Where medium and high spend the frame: the meadow
+
+Engine 5c337ff1 (the pin, PRISMA fix included), GENESIS main 11cced7b (PR 221: forests through
+PlantLife) and this change. Walk script; A/B runs of 300 frames, mean frame ms over frames 150-300
+from the logcat `frame N` lines; all 298 of 300 presented, no GPU faults, no other app in front.
+
+| medium, one change (300 frames) | ms per frame |
+|---|---|
+| as is | 483 |
+| PRISMA HDR off (`AIVERSE_HDR=off`) | 483 |
+| post-processing off (`GENESIS_WILD_POST=0`) | 485 |
+| governor off | 755 |
+| grass off (`GENESIS_WILD_GRASS=0`) | 285 |
+| trees off (`GENESIS_WILD_TREES=0`) | 418 |
+| grass rings 5 -> 3 | 470 |
+| grass blades per patch 3072 -> 1024 | 362 |
+| render scale 0.5 -> 0.375 / 0.25 (`AIVERSE_RENDER_SCALE`) | 311 / 197 |
+| tier low / low at scale 0.375 / mobile / mobile with PRISMA | 160 / 116 / 104 / 137 |
+
+The PRISMA HDR pass is not the cost (the note above that it took up to 1 s came from per-pass
+`glFinish` runs and does not survive this A/B): with HDR, without it and without post-processing the
+frame is the same. The frame is fill-bound (a quarter of the pixels: 40 % of the time), and the
+largest single item is the meadow: about 200 ms of 480. Every tier built it with TerraWeave's Medium
+budget, 3072 blades per 5 m patch with three bends, also on phones; fewer rings barely help, fewer
+blades near the camera do.
+
+The fix: `quality::Look` carries the meadow's blades and bends (high/ultra/medium 3072 and 3, low
+1536 and 2, mobile 1024 and 2), and `quality::profile(tier, device)` gives any phone GPU at most the
+mobile meadow (TerraWeave `GrassTier::Mobile`: 1024 blades, 2 bends). Desktops keep their tier's
+meadow. `GENESIS_WILD_GRASS_BLADES` / `GENESIS_WILD_GRASS_SEGMENTS` still override it.
+
+900-frame walks, mean frame ms over frames 150-900 (and 150-300 for the A/B window), SurfaceFlinger
+presented / rendered, the phone on USB power at 100 %, thermal status 0:
+
+| run | before | after | presented | CPU ms p50/p95 | triangles mean | draw calls | RSS MiB |
+|---|---|---|---|---|---|---|---|
+| medium (`grass-base-medium`, `grass-fx-medium`) | 573 (485) | 392 (341) | 898 / 900 | 25.3 / 38.4 | 223k | 889 | 240 |
+| high (`grass-base-high`, `grass-fx-high`) | 647 (519) | 428 (343) | 898 / 900 | 32.9 / 47.3 | 288k | 994 | 262 |
+| high, governor off (`grass-fx-high-gov0`) | 1127 (before PR 221) | 664 | 898 / 900 | 38.5 / 59.4 | 316k | 1168 | 258 |
+| low (`grass-fx-low`) | (170) | 161 | 898 / 900 | 19.0 / 29.9 | 176k | 804 | 210 |
+| mobile (`grass-fx-mobile`) | (103) | 92 | 898 / 900 | 11.9 / 20.8 | 69k | 460 | 205 |
+| mobile, PRISMA on (`grass-fx-mobile-post1`) | 169 (before PR 221) | 164 | 898 / 900 | 13.2 / 23.3 | 73k | 482 | 220 |
+
+Triangles, draw calls, CPU and RSS are the "after" reports'; "before" values in brackets are the
+300-frame A/B window. No creature cache was on the phone for these runs (no real bodies). The meadow
+on medium before and after, the same spot ~75 s after the start (the walk script off):
+
+![medium before](grass-before-medium.jpg)
+![medium after](grass-after-medium.jpg)
+
+Medium and high are a third faster, still 2-3 fps: without any grass the scene is 285 ms on this
+GPU. A weak phone should stay on what `quality::pick()` gives it (mobile, ~11 fps here; low ~6 fps):
+medium is not affordable on an Adreno 610, and the next costs are fill rate (render scale) and the
+lit forest, not post-processing. The first launch after installing an APK compiles shaders for up to
+150 s in the first frame; once, that tripped an Android "not responding" dialog during the world
+build and the run was discarded.
+
 ## Other notes
 
 - Body loading: reading a creature GLB from the phone's storage takes about 300 ms on the background
