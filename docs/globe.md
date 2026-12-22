@@ -153,6 +153,9 @@ icebergs over water deeper than 60 m; on land crevasses across the slope, icefal
 polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
 millimetre are drawn per pixel of the screen below about a metre.
 
+The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
+wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
+
 What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
