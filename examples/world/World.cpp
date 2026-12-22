@@ -294,7 +294,7 @@ public:
         dirty=true;
     }
     static StarSpec specOf(const Body& b) {
-        StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=b.id=="sun"; std::copy_n(b.light,3,q.tint);
+        StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=q.gilded=b.id=="sun"; std::copy_n(b.light,3,q.tint);
         for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c);
         if (q.spots) q.seed=1;
         return q;
