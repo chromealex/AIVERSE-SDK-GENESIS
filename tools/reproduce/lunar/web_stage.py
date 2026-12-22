@@ -186,7 +186,8 @@ def main():
     for obj in survey["objects"]:
         if obj["id"] == "A11_LM":
             obj["kind"] = "lm11"
-    kinds = {o["kind"] for o in survey["objects"]}
+    extra = json.loads((catalog / "extra-sites.json").read_text())
+    kinds = {o["kind"] for o in survey["objects"]} | {o["kind"] for o in extra if "kind" in o}
     with tempfile.TemporaryDirectory(dir=args.build) as tmp:
         export_craft(Path(tmp))
         for kind in sorted(kinds | {"suit","lro"}):
@@ -209,7 +210,7 @@ def main():
     html = html.replace("__HELMET__", (HERE / "web/helmet.js").read_text())
     html = html.replace("__STRATA_WORKER__", (HERE / "web/strata.js").read_text())
     objects = survey["objects"]
-    objects += json.loads((catalog / "extra-sites.json").read_text())
+    objects += extra
     objects.sort(key=lambda o: o["id"] != "A11_LM")
     from web_cards import card
     sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0), None, *card(o), o.get("tilt", 0)] for o in objects]
