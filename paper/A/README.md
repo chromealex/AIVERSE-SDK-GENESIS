@@ -8,7 +8,7 @@ Target: The Planetary Science Journal (AASTeX 6.31), submission ~June 2027
   with the current `figures/`; may lag the source by a commit).
 - `main.tex` — manuscript (English). Red `[TODO: ...]` marks open items
   (authors, DOIs, acknowledgments); every number was re-read from `data/`
-  on 2026-12-22 (model 61cd181).
+  on 2026-12-22 (model 9ac275c).
 - `refs.bib` — bibliography; `% net` entries were checked online (title,
   journal, DOI), `% src` DOIs are the ones the model cites; cross-check the
   `src` titles against an ADS/Crossref export before submission.

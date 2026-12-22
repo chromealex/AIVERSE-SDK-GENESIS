@@ -257,7 +257,7 @@ def globe(bin_dir, out_dir, folder, req, log):
     cmd = [str(exe), json.dumps(req), str(dst)]
     # Measured worlds: heights and, where the ground is seen from space, its colour.
     name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
-    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg"), ("--cover", f"{name}-cover.jpg")):
+    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg"), ("--cover", f"{name}-cover.jpg"), ("--photo", f"{name}-photo.jpg")):
         if name and (HERE / "planets" / data).is_file():
             cmd += [option, str(HERE / "planets" / data)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")

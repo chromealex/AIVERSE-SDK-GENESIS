@@ -1,0 +1,73 @@
+// The planting rules of examples/planet/Wood.h: no rows, the same trees from every tile.
+#include "../examples/planet/Seabed.h"
+#include "../examples/planet/Volcanoes.h"
+#include "../examples/planet/Wood.h"
+#include <cstdio>
+#include <limits>
+
+using namespace genesis::planet;
+static int bad=0;
+static void check(bool ok, const char* what, double value=0) { if (!ok) { std::printf("FAIL %s (%g)\n",what,value); ++bad; } }
+
+struct Ball : Surface {
+    std::uint8_t trees=255; Wood own;
+    const Wood* wood() const override { return &own; }
+    Climate climate(Vec) const override { return {7,.5}; }
+    double radius() const override { return 6.371e6; }
+    double height(Vec d, double) const override { return 40*std::sin(d.x*9000)*std::cos(d.z*7000); }
+    double sea() const override { return -std::numeric_limits<double>::infinity(); }
+    void fill(const Tile& t, int n, double* h, Cover* c) const override {
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); if (c) { *c={}; c->trees=trees; ++c; } }
+    }
+};
+
+int main() {
+    Ball ball; Wood wood; wood.crownM=14; wood.kinds={{.model="oak"},{.model="spruce",.share=.2},{.model="shrub",.share=.14,.bush=true}};
+    const int level=woodLevel(ball.radius(),wood);
+    const Tile big{4,level-2,(1<<(level-2))/2+7,(1<<(level-2))/3};
+    const Grove far=plant(ball,big,wood,false);
+    std::vector<Vec> all; std::size_t grown=0, half=0; double kinds[3]{};
+    for (int k=0;k<16;++k) {
+        const Grove g=plant(ball,{4,level,big.x*4+k%4,big.y*4+k/4},wood,true);
+        for (const Tree& t:g.trees) {
+            check(t.a<t.keep,"a tree stands only where its number is below the density");
+            if (t.age<0) continue;
+            ++grown; half+=woodStays(t.a); ++kinds[int(t.kind)]; all.push_back(g.middle+Vec{t.x,t.y,t.z});
+        }
+    }
+    const double side=big.side(ball.radius()), hoped=side*side/(wood.crownM*wood.crownM*.96);
+    check(std::fabs(double(grown)/hoped-.93)<.12,"trees to a hectare",double(grown)/hoped);
+    check(half==far.trees.size(),"far tiles hold the same trees as near ones",double(half)-double(far.trees.size()));
+    double off=0; int lost=0;
+    for (const Tree& t:far.trees) {
+        const Vec p=far.middle+Vec{t.x,t.y,t.z}; double best=1e9;
+        for (const Vec& q:all) best=std::min(best,length(p*(1/length(p))-q*(1/length(q)))*ball.radius());
+        off=std::max(off,best); lost+=best>.05;
+    }
+    check(lost==0,"a far tree stands on the place of the near one, metres off",off);
+    check(kinds[1]>.05*double(grown) && kinds[2]>.05*double(grown),"three kinds grow");
+
+    // Rows would show as a peak in the spectrum of the places at the waves of the lattice.
+    const Tile middle{4,level-2,big.x,big.y}; const double cells=std::round(ball.radius()*kPi/2/(wood.crownM*.98));
+    for (int kx=0;kx<=2;++kx) for (int ky=-2;ky<=2;++ky) if (kx || ky) {
+        double c=0, s=0;
+        for (const Vec& p:all) { double a, b; faceOf(p,a,b); const double f=2*kPi*cells/2*(kx*(a+1)+ky*(b+1)); c+=std::cos(f); s+=std::sin(f); }
+        const double peak=std::hypot(c,s)/double(all.size());               // 1: a planted row, 1/sqrt(n): chance
+        check(peak<.05,"no rows: a wave of the lattice in the places",peak);
+    }
+    double nearest=1e9;
+    for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<i;++j) nearest=std::min(nearest,length(all[i]-all[j]));
+    check(nearest>.15*wood.crownM,"two trunks keep apart",nearest);
+    const Wood earth=Wood::of(24,15,"branched","broad",true);
+    const auto most=[&](Climate c) { const WoodKind* o=nullptr; double top=0; for (const auto& k:earth.kinds) if (const double s=earth.share(k,c);s>top) { top=s; o=&k; } return o ? o->model : std::string_view("none"); };
+    check(most({3,.8})=="spruce" && most({15,.8})=="oak" && most({-5,.1})=="shrub","the Earth's trees follow the climate");
+    {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them
+        auto land=std::make_unique<Ball>(); land->own=wood; const Seabed bed(std::make_unique<Volcanoes>(std::move(land),std::span<const Volcano>{}),Seabed::Model{});
+        std::vector<std::uint8_t> out; growWood(bed,middle,out);
+        check(out.size()>sizeof(double)*3+sizeof(Tree)*50 && bed.climate({0,1,0}).warmC==7,"trees grow on a ground that lies over another",double(out.size()));
+    }
+    ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
+
+    std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);
+    return bad ? 1 : 0;
+}

@@ -55,11 +55,12 @@ recorded wait falls inside the prediction made from the other four; Earth's chan
 intelligence by now is 0.28. Under hard steps 83--89\,\% of the posterior makes Earth's outcome a
 less-than-1\,\% event, as \citet{snyderbeattie21} found. For an Earth twin the two readings differ by
 a factor of 4--21 in the chance of animals and intelligence, but agree on where it is largest:
-stars of 0.3--0.6\,$\Msun$, with roughly three to four times as much liquid-water time as the solar twin.
+stars of 0.4--0.6\,$\Msun$, with about four times as much liquid-water time as the solar twin.
 In the baseline sample, twins around stars below 0.3\,$\Msun$, TRAPPIST-1\,e and f and Proxima\,b
-reach oxygenic photosynthesis but never reach animal-grade oxygen within 20\,Gyr. Proxima\,b is sensitive
-to atmospheric retention. Omitting LTT~1445~A\,b from that calibration raises the chance of
-animals on Proxima\,b from zero to 0.39 gated and 0.07 under hard steps. Dating life to 4.1\,Ga
+reach oxygenic photosynthesis but never reach animal-grade oxygen within 20\,Gyr; on Kepler-186\,f,
+LHS~1140\,b and a twin at 0.3\,$\Msun$ air rich in CO$_2$ keeps animals out. The length of
+Proxima\,b's window depends on atmospheric retention (14.6 or 19.6\,Gyr), but its CO$_2$-rich air
+keeps animals out either way. Dating life to 4.1\,Ga
 changes little; dating oxygenic photosynthesis to 3.7\,Ga removes one hard step and brings the Great
 Oxidation too early.
 \end{abstract}
@@ -108,16 +109,20 @@ evaluated at 112 ages from 0.05 to 20\,Gyr (0.05\,Gyr steps to 2\,Gyr, then 0.25
 brightened along its main sequence \citep{gough81}. Each age yields whether surface water is liquid,
 the oxygenic productivity relative to Earth (photons of 400--750\,nm, warmth and water,
 \citealt{lehmer18}), the planet's climate verdict and its outgassing (mass times
-$(t/4.57\,\mathrm{Gyr})^{-1/2}$, as in paper~A). Three cumulative clocks follow:
+$(t/4.57\,\mathrm{Gyr})^{-1/2}$, as in paper~A). Four cumulative clocks follow:
 \begin{align}
 L(t) &= \int_{t_0}^{t} \mathbf{1}[\text{liquid}]\,dt',\nonumber\\
+A(t) &= \int_{t_0}^{t} \mathbf{1}[\text{liquid} \wedge p_\mathrm{CO_2}\le 5\,\mathrm{kPa} \wedge T\le 50\,^\circ\mathrm{C}]\,dt',\nonumber\\
 P(t) &= \int_{t_0}^{t} \mathbf{1}[\text{liquid} \wedge p>0.02]\,dt',\nonumber\\
 X(t) &= \int_{t_0}^{t} \mathbf{1}[\text{liquid}]\;\frac{p(t')}{\sqrt{\max(g(t'),0.05)}}\,dt',
 \end{align}
-where $p$ is productivity, $g$ outgassing (both 1 for Earth today) and $t_0$ the onset of
+where $p$ is productivity, $g$ outgassing, $p_\mathrm{CO_2}$ and $T$ the surface partial pressure of
+CO$_2$ and temperature, (both 1 for Earth today) and $t_0$ the onset of
 habitability. The oxygen clock $X$ uses the source-over-sink scaling of paper~A's oxygen model; on
 Earth it reads 2.42\,Gyr at 4.57\,Gyr because the young Sun was fainter and the young mantle
-outgassed more.
+outgassed more. The animal clock $A$ counts only the years whose CO$_2$ and heat Earth's animals
+stand: fish die acutely at 3--5\,kPa of CO$_2$ \citep{schwieterman19}, and no animal is known to
+live above about 50\,$^\circ$C \citep{clarke14}. Oxygen enters through the chain, not the clock.
 
 The opening time of the window is
 \[
@@ -136,8 +141,8 @@ leaves the main sequence; a frozen spell stops the clocks but does not end the c
 Seven events happen in order (Table~\ref{tab:chain}). Five are chance events with exponential waits
 on a clock, measured from a gate:
 life on $L$ from $t_0$; oxygenic photosynthesis on $P$ from life; complex (eukaryotic) cells on $L$
-from the Great Oxidation; animals on $L$ from the later of complex cells and animal-grade oxygen;
-intelligence on $L$ from animals. The other two are geochemical delays on the oxygen clock: the Great
+from the Great Oxidation; animals on $A$ from the later of complex cells and animal-grade oxygen;
+intelligence on $A$ from animals. The other two are geochemical delays on the oxygen clock: the Great
 Oxidation follows oxygenic photosynthesis after $X$ has advanced by $D_1$, and animal-grade oxygen
 follows the Great Oxidation after a further $D_2$. Atmospheric oxygen is bistable
 \citep{goldblatt06}, so a delay with a threshold describes it better than a smooth curve; $D_1$ and
@@ -157,8 +162,8 @@ oxygenic photosynthesis & $P$, life & 1.07--1.62 \citep{crowe13,planavsky14}\\
 Great Oxidation & $X$ delay $D_1$ & 2.14--2.35 \citep{poulton21}\\
 complex cells & $L$, Great Oxidation & 2.67--2.97 \citep{javaux18}\\
 animal-grade oxygen & $X$ delay $D_2$ & 3.57--3.87 \citep{lyons14}\\
-animals & $L$, max(cells, O$_2$) & 3.77--4.00 \citep{lyons14}\\
-intelligence & $L$, animals & 4.567\\
+animals & $A$, max(cells, O$_2$) & 3.77--4.00 \citep{lyons14}\\
+intelligence & $A$, animals & 4.567\\
 \enddata
 \end{deluxetable*}
 
@@ -298,8 +303,8 @@ Wait for life, median (Gyr) & 0.05 & 0.02--0.05 & 0.24 & 0.17--0.78\\
 Wait for oxygenic photosynthesis, median (Gyr) & 0.94 & 0.94--1.10 & 15.9 & 13.1--23\\
 Wait for intelligence, median (Gyr) & 0.93 & 0.86--1.10 & 14.9 & 14.1--27\\
 Kepler-452\,b: animals today & 0.46 & 0.36--0.51 & 0.05 & 0.04--0.07\\
-Kepler-186\,f: animals ever & 0.44 & 0.34--0.55 & 0.08 & 0.06--0.11\\
-Twin at 0.4\,$\Msun$: animals ever & 0.90 & 0.89--0.91 & 0.21 & 0.17--0.22\\
+TOI-700\,d: animals ever & 0.91 & 0.90--0.92 & 0.21 & 0.18--0.23\\
+Twin at 0.4\,$\Msun$: animals ever & 0.89 & 0.88--0.90 & 0.20 & 0.15--0.22\\
 Twin at 1.0\,$\Msun$: animals ever & 0.64 & 0.63--0.68 & 0.08 & 0.06--0.10\\
 \enddata
 \end{deluxetable*}
@@ -332,16 +337,16 @@ Earth twin's chance of animals ever at 0.4 and 1.0\,$M_\odot$ (from \texttt{data
 \tablehead{\colhead{Dates} & \colhead{Reading} & \colhead{Rare share} & \colhead{Oxidation} & \colhead{Animals} &
 \colhead{Intelligence} & \colhead{Twin 0.4} & \colhead{Twin 1.0}}
 \startdata
-baseline & gated & 0.04 & 2.05 & 3.81 & 0.276 & 0.90 & 0.64\\
-baseline & hard & 0.83 & 2.27 & 4.04 & 0.011 & 0.21 & 0.08\\
-life 4.1\,Ga & gated & 0.03 & 2.13 & 3.84 & 0.258 & 0.90 & 0.64\\
+baseline & gated & 0.04 & 2.05 & 3.81 & 0.276 & 0.89 & 0.64\\
+baseline & hard & 0.83 & 2.27 & 4.04 & 0.011 & 0.20 & 0.08\\
+life 4.1\,Ga & gated & 0.03 & 2.13 & 3.84 & 0.258 & 0.89 & 0.64\\
 life 4.1\,Ga & hard & 0.82 & 2.27 & 4.00 & 0.017 & 0.22 & 0.09\\
-oxygenic 3.7\,Ga & gated & 0.01 & 1.43 & 3.61 & 0.423 & 0.96 & 0.82\\
-oxygenic 3.7\,Ga & hard & 0.67 & 1.46 & 3.66 & 0.043 & 0.42 & 0.26\\
+oxygenic 3.7\,Ga & gated & 0.01 & 1.43 & 3.61 & 0.423 & 0.95 & 0.82\\
+oxygenic 3.7\,Ga & hard & 0.67 & 1.46 & 3.66 & 0.043 & 0.39 & 0.26\\
 oxygenic 3.7\,Ga, delay & gated & 0.01 & 1.82 & 3.78 & 0.372 & 0.95 & 0.79\\
-oxygenic 3.7\,Ga, delay & hard & 0.66 & 1.85 & 3.89 & 0.040 & 0.42 & 0.25\\
+oxygenic 3.7\,Ga, delay & hard & 0.66 & 1.85 & 3.89 & 0.040 & 0.40 & 0.25\\
 both, delay & gated & 0.01 & 1.82 & 3.78 & 0.351 & 0.94 & 0.78\\
-both, delay & hard & 0.71 & 1.86 & 3.91 & 0.039 & 0.38 & 0.22\\
+both, delay & hard & 0.71 & 1.86 & 3.91 & 0.039 & 0.37 & 0.22\\
 \enddata
 \end{deluxetable*}
 
@@ -355,7 +360,7 @@ Figure~\ref{fig:planets} shows the catalogue planets with some liquid water duri
 the current probabilities to zero after the window closes, as on Teegarden's star~b and TRAPPIST-1\,e.
 Kepler-452\,b (6.0\,Gyr) is the only planet besides Earth with an appreciable chance of
 animals today (0.46 gated, 0.054 hard; 0.36--0.51 and 0.04--0.07 over seeds). TOI-700\,d and
-Kepler-442\,b reach animals within their windows with probability 0.88 and 0.92 gated (0.19 and 0.23
+Kepler-442\,b reach animals within 20\,Gyr with probability 0.91 and 0.92 gated (0.21 and 0.23
 hard), but neither has reached that step at its comparison age in our samples.
 
 Proxima\,b keeps liquid water for 14.6\,Gyr before it freezes at 15.25\,Gyr. Its gated probability
@@ -368,8 +373,10 @@ TRAPPIST-1\,g never has that light, so its chain stops at life. TRAPPIST-1\,e ac
 liquid water and its window closes at 5.75\,Gyr, when the last water is gone; at its age of 7.6\,Gyr
 every probability is zero, and the Great Oxidation would have come before the end with probability
 below 0.01. Kepler-186\,f, now tidally locked, has 19.83\,Gyr on both
-clocks and a late chance of animals (0.44 gated, 0.082 hard; 0.34--0.55 and 0.06--0.11 over seeds). The probability of
-animals at its current age of 4\,Gyr remains zero in both samples.
+clocks and reaches animal-grade oxygen with probability 0.46 gated, but never animals: at its age its
+air holds about 2.5\,bar of CO$_2$, fifty times the 5\,kPa Earth's animals tolerate, and the
+years that would let them never come within 20\,Gyr. LHS~1140\,b is stopped in the same way (1.2\,bar of
+CO$_2$; animal-grade oxygen 0.38 gated).
 
 \paperfig{fig4-planets}{fig:planets}{Catalogue planets that ever hold liquid water: probability of
 the first three steps and animals by the comparison age (16--84\,\% over the rate posterior as a bar), and of animals
@@ -380,17 +387,20 @@ before the window closes or 20\,Gyr, gated (blue) and with observer selection (o
 We keep Earth's posterior fixed and change one assumption at a time
 (\texttt{data/sensitivity.csv}). Using the atmospheric retention fit without LTT~1445~A\,b
 extends liquid water on Proxima\,b from 14.59 to 19.59\,Gyr. Its probability of animals
-within 20\,Gyr rises from zero to 0.39 gated and 0.071 hard. The baseline verdict for
-this planet thus depends on the atmospheric calibration.
+within 20\,Gyr stays zero: its air of 0.4\,bar is nine-tenths CO$_2$, far above the 5\,kPa animals
+tolerate. The length of its window depends on the atmospheric calibration; the absence of animals
+does not.
 
 We also move cool-star planets inward to raise the incident flux by factors of
 $0.2695/0.244$ and $0.2962/0.244$, spanning the two outer-edge discrepancies at
 3400\,K in paper~A. These hypothetical orbits also change the irradiation history and
-tidal environment. Kepler-186\,f's gated probability of animals rises to 0.75 and 0.83,
-while TOI-700\,d's falls to 0.25 and zero. In a separate pessimistic test we exclude
+tidal environment. Kepler-186\,f still gets no animals, its CO$_2$ remaining above the limit,
+while TOI-700\,d's liquid water shrinks to 17.8 and 9.1\,Gyr and its gated probability of animals
+falls from 0.91 to 0.89 and 0.57 (0.20 and 0.08 hard). In a separate pessimistic test we exclude
 thaws within 25\,K of the melting threshold on locked planets with at least half the air
-by volume in CO$_2$. Kepler-186\,f then has 13.1\,Gyr of liquid water and its gated chance of
-animals falls from 0.44 to 0.09. We chose the margin from the dry THAI Ben2 discrepancy. Its transfer to the
+by volume in CO$_2$. Kepler-186\,f then has 13.1\,Gyr of liquid water instead of 19.8, TRAPPIST-1\,f 0.9 instead of
+19.8 and TRAPPIST-1\,g 11; none of them had animals, so
+the chance of animals changes nowhere. We chose the margin from the dry THAI Ben2 discrepancy. Its transfer to the
 warmest region of a wet planet is speculative. These tests measure sensitivity and
 give neither corrected predictions nor confidence bounds.
 
@@ -398,15 +408,18 @@ give neither corrected predictions nor confidence bounds.
 
 To separate the star from the planet, we place an Earth-mass planet at 0.78\,$\Searth$ at 1\,Gyr
 (Earth's flux then) around main-sequence stars of 0.1--1.2\,$\Msun$ (Figure~\ref{fig:stars}).
-Time with liquid water shrinks with mass above 0.6\,$\Msun$ as the star brightens faster: 16\,Gyr at
-0.6, 5.1\,Gyr at 1.0 and 3.8\,Gyr at 1.2\,$\Msun$. Below 0.3\,$\Msun$ the pre-main-sequence runaway
+Time with liquid water shrinks with mass above 0.6\,$\Msun$ as the star brightens faster: 8.6\,Gyr at
+0.7, 5.1\,Gyr at 1.0 and 3.8\,Gyr at 1.2\,$\Msun$. Below 0.3\,$\Msun$ the pre-main-sequence runaway
 lasts 0.3--0.8\,Gyr and the planet holds liquid water for only about 7--8\,Gyr, its water gone by
 8--8.5\,Gyr, and its photon-limited
 oxygen clock never reaches the Great Oxidation plus animal-grade oxygen. Between 0.3 and 0.6\,$\Msun$
-the planet accumulates 16--20\,Gyr of liquid water and the oxygen clock still runs: the chance of
-animals before the window closes is 0.76--0.90 gated and 0.16--0.21 hard, against 0.64 and 0.083 for
-the Sun; for intelligence 0.66--0.83 and 0.06--0.10 against 0.43 and 0.020. The readings differ by a
-factor of 4--8 for animals and 9--21 for intelligence, but both place the best odds around
+the planet keeps liquid water for the whole 20\,Gyr and the oxygen clock still runs, but at
+0.3\,$\Msun$ its thin air is mostly CO$_2$ (about 14\,kPa), above the 5\,kPa animals tolerate: it
+reaches animal-grade oxygen (0.78 gated) and never animals. At 0.4\,$\Msun$ CO$_2$ falls below that
+limit only late, and animals come at a median of 16\,Gyr. Between 0.4 and 0.6\,$\Msun$ the chance of
+animals before 20\,Gyr is 0.89--0.92 gated and 0.20--0.23 hard, against 0.64 and 0.083 for
+the Sun; for intelligence 0.76--0.87 and 0.08--0.11 against 0.43 and 0.020. The readings differ by a
+factor of 4--8 for animals and 8--21 for intelligence, but both place the best odds at
 0.4--0.6\,$\Msun$, and both are lower for F stars, whose windows close in 4\,Gyr. The hard-steps
 penalty grows with each step because each slow step costs time the short windows do not have.
 
@@ -425,7 +438,9 @@ reach animals without an oxygen atmosphere only by a route the model does not ha
 per unit time, not per unit biomass or habitable area; scaling them with either would favour large,
 productive planets. The oxygen clock inherits paper~A's crude source-over-sink scaling, and its two
 delays were measured on Earth, so a planet whose sinks differ in kind (reduced crust, no plate
-tectonics) is outside what was calibrated. The pre-main-sequence fit is rough and water lost in that
+tectonics) is outside what was calibrated. The CO$_2$ limit of the animal clock is the acute tolerance of
+Earth's fish today; animals that evolved under a CO$_2$-rich air might stand more, so the zeros for
+Kepler-186\,f, LHS~1140\,b and Proxima\,b are conditional on Earth's physiology. The pre-main-sequence fit is rough and water lost in that
 phase is not removed. Earth's record intervals are uniform with hard edges; the older claims of life
 and oxygenic photosynthesis are tested only as alternatives (Section~\ref{sec:datings}). The leave-one-out
 check assumes the chance steps are exchangeable. Finally, the clocks come from a one-column climate
@@ -456,7 +471,7 @@ recovery and leave-one-out results above), writes the data of every figure with
 \section{Conclusions}\label{sec:conclusions}
 
 Replacing Earth's dates by a chain whose clocks come from each planet changes the answer most where
-it matters for target selection: planets around 0.3--0.6\,$\Msun$ stars gain, F-star planets and the
+it matters for target selection: planets around 0.4--0.6\,$\Msun$ stars gain, F-star planets and the
 photon-poor planets of late M dwarfs lose. The two readings of Earth's record favour the same broad range of stellar masses and
 disagree by an order of magnitude on the level, and Earth's own record, even taken step by step,
 cannot decide between them. Quoting biosphere stages as probabilities under both readings, rather
