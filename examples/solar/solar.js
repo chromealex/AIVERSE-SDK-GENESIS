@@ -122,10 +122,15 @@ class Far {
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.watch.observe(canvas);
     document.addEventListener("visibilitychange", this.onVis = () => this.wake());
   }
+  begin(name, fs, vs = VS) { // hands a program to the compiler and asks nothing yet: a question would wait for the answer
+    const b = this.begun = this.begun || {}; if (b[name]) return b[name]; const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(p, x); return x; }); gl.linkProgram(p); return b[name] = { p, s };
+  }
+  async compiled(name, fs, vs) { // the first visit compiles for a third of a second; the page goes on meanwhile
+    if (this.programs[name]) return; const gl = this.gl, k = gl.getExtension("KHR_parallel_shader_compile"), { p } = this.begin(name, fs, vs); gl.flush(); if (k) for (let i = 0; i < 600 && !this.dead && !gl.isContextLost() && !gl.getProgramParameter(p, k.COMPLETION_STATUS_KHR); i++) await new Promise(r => setTimeout(r, 16));
+  }
   program(name, fs, vs = VS) {
-    if (this.programs[name]) return this.programs[name]; const gl = this.gl, p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ": " + gl.getShaderInfoLog(x)); gl.attachShader(p, x); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ": " + gl.getProgramInfoLog(p));
+    if (this.programs[name]) return this.programs[name]; const gl = this.gl, { p, s } = this.begin(name, fs, vs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ": " + (s.map(x => gl.getShaderInfoLog(x)).filter(Boolean).join("\n") || gl.getProgramInfoLog(p)));
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ""); u[n] = gl.getUniformLocation(p, n); } return this.programs[name] = { p, u };
   }
   texture(src, w, h, wrap, sharp = !w) {
@@ -137,7 +142,7 @@ class Far {
   async image(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ": " + r.status); let b = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const max = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE); if (b.width > max) b = await createImageBitmap(b, { resizeWidth: max, resizeHeight: Math.max(1, Math.round(b.height * max / b.width)), resizeQuality: "high", premultiplyAlpha: "none", colorSpaceConversion: "none" }); return b; }
   async show(body, base) {
-    const token = this.token = {}, v = body.view, dir = base + body.id + "/"; const [map, ring] = await Promise.all([this.image(dir + "color.jpg"), v.rings ? this.image(dir + "rings.png") : null]); if (this.token !== token || this.dead) return this;
+    const token = this.token = {}, v = body.view, dir = base + body.id + "/"; const [map, ring] = await Promise.all([this.image(dir + "color.jpg"), v.rings ? this.image(dir + "rings.png") : null, v.type === "star" ? this.compiled("star", STAR) : this.compiled("giant", GIANT)]); if (this.token !== token || this.dead) return this;
     const gl = this.gl; for (const t of this.maps || []) gl.deleteTexture(t); this.body = body; this.v = v; this.R = (v.radiusKm || body.facts.radiusKm) * 1000; this.flat = 1 - (v.flattening || 0); this.map = this.texture(map, 0, 0, true); this.ring = ring ? this.texture(ring, 0, 0, false, false) : null; this.maps = [this.map, this.ring].filter(Boolean);
     this.home(); this.wake(); return this;
   }
@@ -238,7 +243,7 @@ class Orbits {
   constructor(el, o) {
     this.o = o; const c = this.canvas = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; this.words = document.createElement("div"); this.words.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none"; el.append(c, this.words);
     const gl = this.gl = c.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: !!o.preserve }); if (!gl) throw new Error("WebGL 2"); this.programs = {}; this.calm = matchMedia("(prefers-reduced-motion:reduce)").matches; this.t = 0; this.tags = []; this.clouds = [];
-    this.lineF = Far.prototype.program.call(this, "line", LINE_F, LINE_V); this.dotF = Far.prototype.program.call(this, "dot", DOT_F, DOT_V); this.cloudF = Far.prototype.program.call(this, "cloud", CLOUD_F, CLOUD_V); this.vao = gl.createVertexArray(); this.buf = gl.createBuffer();
+    this.begin = Far.prototype.begin; this.lineF = Far.prototype.program.call(this, "line", LINE_F, LINE_V); this.dotF = Far.prototype.program.call(this, "dot", DOT_F, DOT_V); this.cloudF = Far.prototype.program.call(this, "cloud", CLOUD_F, CLOUD_V); this.vao = gl.createVertexArray(); this.buf = gl.createBuffer();
   }
   shader(name, fs, vs) { return Far.prototype.program.call(this, name, fs, vs); }
   async show(host, base, lang) {
@@ -376,7 +381,7 @@ class Solar {
   capture() { this.stage.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
-window.GenesisSolar = { parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
+window.GenesisSolar = { sky: { pole, inBody, fromBody }, parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
   // a spacecraft alone on a transparent canvas, for its small picture
   async still(el, body, size, base = HERE) {
     await script(base + "probe.js"); const o = { size: [size, size], preserve: true, known: () => false }, over = new Orbits(el, o), host = { over, o, anchor: { x: .5, y: .5, radius: .38 } }, c = new (window.GenesisProbe({ add, mul, dot, cross, len, unit, clamp, turnBy, RAD }))(host); over.host = { id: "earth", view: { radiusKm: 6378 }, facts: {} }; over.data = { jd: 2461330.5, hosts: { sun: [] } }; over.turn = 0; over.rate = 0; over.rows = [{ id: body.id, a: 1.07, e: 0, M: 0, n: 90, P: [.8, .5, .33], Q: unit([-.5, .8, 0]) }];

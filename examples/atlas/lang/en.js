@@ -199,9 +199,6 @@ GENESIS_LANG({
 "Планета в сцене":"Planet in the scene",
 "Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.":"Bodies, coats, gaits and sizes are computed by the model; the pole is two metres. Sky, soil and placing are illustrative.",
 "Все планеты":"All planets",
-"Лунный диск с высоты 4200 км":"The lunar disk from 4,200 km",
-"Полёт над Луной":"Fly over the Moon",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"From orbit to two centimetres above the soil, right in the browser.",
 "Кадр живого мира TOI-715 b":"A frame of the living world of TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b, end to end",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"One planet from measurements to a living world: climate, water, the chance of life, a spectrum for JWST.",
@@ -1364,6 +1361,14 @@ GENESIS_LANG({
 "Вариант планеты":"Version of the planet",
 "Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.":"The model derived these species from Earth’s conditions; none of them exist on the real Earth. They are compared with real ones to test the model.",
 "Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.":"Colour and relief: from Dawn images. Fine ground detail is drawn.",
+"Планеты там, где они сегодня. Размеры увеличены в {n} раз":"The planets are where they are today. Sizes are enlarged {n} times",
+"До звезды {d} св. лет. Расстояния настоящие, планеты увеличены":"{d} light years to the star. Distances are true, planets are enlarged",
+"Планета гипотетическая, её место в Галактике условное":"The planet is hypothetical, its place in the Galaxy is made up",
+"Млечный Путь":"Milky Way",
+"Показать место в Галактике":"Show the place in the Galaxy",
+"Гипотетическая планета, места в Галактике у неё нет":"A hypothetical planet, it has no place in the Galaxy",
+"Млечный Путь, {d} св. лет от Солнца":"Milky Way, {d} light years from the Sun",
+"Млечный Путь, Солнечная система":"Milky Way, Solar System",
 "Дом шести-семи человек на высоте около 420 км. Люди живут здесь без перерыва со 2 ноября 2000 года.":"Home to six or seven people about 420 km up. People have lived here without a break since 2 November 2000.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.":"Model: NASA, prepared in Blender. The craft’s position and the sunlight are real; the way the body is turned is simplified.",
 "Солнечные батареи":"Solar panels",
@@ -1446,5 +1451,7 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Green ring: water can stay liquid",
 "Ширина диска на вид":"How wide it looks",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
-"не работает":"no longer working"
+"не работает":"no longer working",
+"Каталог":"Catalogue",
+"Каталог всех известных экзопланет":"Catalogue of all known exoplanets"
 });

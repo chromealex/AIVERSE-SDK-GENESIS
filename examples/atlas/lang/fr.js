@@ -199,9 +199,6 @@ GENESIS_LANG({
 "Планета в сцене":"Planète de la scène",
 "Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.":"Corps, pelage, démarche et tailles sont calculés par le modèle ; la mire mesure deux mètres. Ciel, sol et disposition sont illustratifs.",
 "Все планеты":"Toutes les planètes",
-"Лунный диск с высоты 4200 км":"Le disque lunaire vu de 4 200 km",
-"Полёт над Луной":"Survol de la Lune",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"De l’orbite à deux centimètres du sol, directement dans le navigateur.",
 "Кадр живого мира TOI-715 b":"Une image du monde vivant de TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b en entier",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"Une planète, des mesures au monde vivant : climat, eau, chances de vie, spectre pour le JWST.",
@@ -1458,6 +1455,14 @@ GENESIS_LANG({
 "Вариант планеты":"Version de la planète",
 "Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.":"Le modèle a déduit ces espèces des conditions terrestres ; aucune n’existe sur la vraie Terre. On les compare aux espèces réelles pour vérifier le modèle.",
 "Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.":"Couleur et relief : d’après les images de Dawn. Les petits détails du sol sont dessinés.",
+"Планеты там, где они сегодня. Размеры увеличены в {n} раз":"Les planètes sont là où elles se trouvent aujourd’hui. Les tailles sont agrandies {n} fois",
+"До звезды {d} св. лет. Расстояния настоящие, планеты увеличены":"{d} années-lumière jusqu’à l’étoile. Les distances sont réelles, les planètes agrandies",
+"Планета гипотетическая, её место в Галактике условное":"La planète est hypothétique, sa place dans la Galaxie est arbitraire",
+"Млечный Путь":"Voie lactée",
+"Показать место в Галактике":"Montrer sa place dans la Galaxie",
+"Гипотетическая планета, места в Галактике у неё нет":"Planète hypothétique : elle n’a pas de place dans la Galaxie",
+"Млечный Путь, {d} св. лет от Солнца":"Voie lactée, à {d} années-lumière du Soleil",
+"Млечный Путь, Солнечная система":"Voie lactée, Système solaire",
 "Дом шести-семи человек на высоте около 420 км. Люди живут здесь без перерыва со 2 ноября 2000 года.":"La maison de six ou sept personnes à environ 420 km d’altitude. Elle est habitée sans interruption depuis le 2 novembre 2000.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.":"Modèle : NASA, préparé dans Blender. La position de l’engin et la lumière du Soleil sont réelles ; l’orientation du corps est simplifiée.",
 "Солнечные батареи":"Panneaux solaires",
@@ -1540,5 +1545,7 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Anneau vert : l’eau peut rester liquide",
 "Ширина диска на вид":"Largeur apparente",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"On ignore où se trouve l’engin : les orbites récentes n’ont pas pu être chargées",
-"не работает":"hors service"
+"не работает":"hors service",
+"Каталог":"Catalogue",
+"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues"
 });
