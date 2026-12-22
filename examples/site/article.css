@@ -11,6 +11,7 @@
 .reading::before{background:linear-gradient(90deg,#000b 16vw,transparent 29vw,#000 37vw,#000e 58vw,transparent 80vw)}
 .reading :is(.lift,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel),.reading .name p{display:none!important}
 .reading .sky{pointer-events:none}
+.explore.reading.reading.reading :is(.dial,.name){opacity:1;visibility:visible}.explore.reading .dial{pointer-events:auto}.reading .arcs{display:none!important}
 .article .opening h2{font-size:clamp(40px,4.6vw,84px);line-height:1;overflow-wrap:break-word}
 .article h3{font-size:clamp(24px,2vw,34px);line-height:1.12;margin-bottom:14px}
 .article p{font-size:18px;line-height:1.6;color:#d8dfee;margin:0 0 14px;max-width:62ch}
