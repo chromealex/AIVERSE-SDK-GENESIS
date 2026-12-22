@@ -56,9 +56,10 @@ void main(){ vec3 d=ray(vUv); float end=cloudEnd(vUv,d); vec2 s; o=vec4(0,0,0,1)
     last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.x=wt/w; }`;
 // Frames are gathered where the cloud was seen before; what the neighbours do not confirm is let go.
-const GATHER = TOP + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform sampler2D uNow,uFar,uOld; uniform vec4 uLens0; uniform vec3 uX0,uY0,uZ0,uMove; uniform float uKeep;
-void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(uNow,0)-1; vec4 c=texelFetch(uNow,i,0), f=texelFetch(uFar,i,0), a=vec4(0), b=vec4(0); float t=f.x;
-  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(uNow,j,0); a+=q; b+=q*q; float g=texelFetch(uFar,j,0).x; if(t<=0.&&g>0.) t=g; }
+const GATHER = TOP + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform sampler2D uNow,uFar,uOld; uniform vec4 uLens0; uniform vec3 uX0,uY0,uZ0,uMove; uniform float uKeep,uSoft;
+void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(uNow,0)-1; vec4 c=texelFetch(uNow,i,0), f=texelFetch(uFar,i,0), a=vec4(0), b=vec4(0), m=vec4(0); float n=0.; float t=f.x;
+  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(uNow,j,0); a+=q; b+=q*q; vec2 g=texelFetch(uFar,j,0).xy; if(t<=0.&&g.x>0.) t=g.x; if(uSoft>0.&&abs(log2(max(g.y,1e-3)/max(f.y,1e-3)))<.1){ float k=x==0&&y==0?1.:uSoft; m+=q*k; n+=k; } }
+  if(n>0.) c=m/n;   // the grain of the uneven steps evens out over three by three pixels that look equally far
   oF=f; o=c; if(uKeep<=0.) return; a/=9.; vec4 v=sqrt(max(b/9.-a*a,0.))*1.5+.004;
   vec3 p=ray(vUv)*min(abs(t),1e12)+uMove; float k=-dot(p,uZ0); if(k<=0.) return; vec2 u=(vec2(dot(p,uX0),dot(p,uY0))/k/uLens0.xy+uLens0.zw)*.5+.5; if(any(lessThan(u,vec2(0)))||any(greaterThan(u,vec2(1)))) return;
   vec4 h=clamp(texture(uOld,u),a-v,a+v); o=mix(c,h,uKeep); }`;
@@ -103,14 +104,14 @@ class Pass {
   free() { const gl = this.gl; for (const s of this.sets || []) { gl.deleteTexture(s.c); gl.deleteTexture(s.d); gl.deleteFramebuffer(s.f); } this.sets = null; this.w = 0; }
   /* One frame. v: x, y, z — axes of the camera (z backwards); lens [half width, half height, shift x, shift y] at one
    * metre; move — how far the camera went since the last frame, metres; width, height — the full picture; scale;
-   * steps; reset — forget what was gathered. set(program, unit) fills the caller's own uniforms: program.u, unit(name, texture, target).
+   * steps; soft — 0..1, how much the neighbours of a pixel smooth it; reset — forget what was gathered. set(program, unit) fills the caller's own uniforms: program.u, unit(name, texture, target).
    * Afterwards `color` holds light and transmittance, `far` the distance to the cloud (below 0: none) and to what is behind. */
   draw(v, set) {
     const gl = this.gl; if (!this.noise.step(v.instant ? 1e9 : 8)) return false; const s = v.scale || .5; this.room(Math.max(2, Math.ceil(v.width * s)), Math.max(2, Math.ceil(v.height * s))); if (v.reset) this.calm = 0;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.vao); gl.viewport(0, 0, this.w, this.h);
     const now = this.sets[0], old = this.sets[1 + (this.n & 1)], out = this.sets[2 - (this.n & 1)], p = this.past, view = (q, k, a) => { gl.uniform4f(q.u["uLens" + k], ...a.lens); for (const e of ["x", "y", "z"]) gl.uniform3f(q.u["u" + e.toUpperCase() + k], ...a[e]); };
     let q = use(gl, this.march); gl.bindFramebuffer(gl.FRAMEBUFFER, now.f); view(q, "", v); gl.uniform1f(q.u.uSteps, v.steps || this.steps); gl.uniform1f(q.u.uJit, this.n * .61803399 % 1); if (q.u.uFoot) gl.uniform1f(q.u.uFoot, 2 * v.lens[1] / this.h); bind(gl, q, "uNoise", this.noise.tex, gl.TEXTURE_3D); set(q, (k, t, how) => bind(gl, q, k, t, how)); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    q = use(gl, this.gather); gl.bindFramebuffer(gl.FRAMEBUFFER, out.f); view(q, "", v); if (p) { view(q, "0", p); gl.uniform3f(q.u.uMove, ...v.move); } gl.uniform1f(q.u.uKeep, p && this.calm ? Math.min(1 - 1 / (this.calm + 1), .92) : 0); bind(gl, q, "uNow", now.c); bind(gl, q, "uFar", now.d); bind(gl, q, "uOld", old.c); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    q = use(gl, this.gather); gl.bindFramebuffer(gl.FRAMEBUFFER, out.f); view(q, "", v); if (p) { view(q, "0", p); gl.uniform3f(q.u.uMove, ...v.move); } gl.uniform1f(q.u.uSoft, v.soft || 0); gl.uniform1f(q.u.uKeep, p && this.calm ? Math.min(1 - 1 / (this.calm + 1), .92) : 0); bind(gl, q, "uNow", now.c); bind(gl, q, "uFar", now.d); bind(gl, q, "uOld", old.c); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.past = { x: [...v.x], y: [...v.y], z: [...v.z], lens: [...v.lens] }; this.calm++; this.n++; this.color = out.c; this.far = out.d; return true;
   }
   dispose() { this.free(); this.gl.deleteProgram(this.march.p); this.gl.deleteProgram(this.gather.p); }
