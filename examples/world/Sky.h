@@ -244,8 +244,16 @@ void main(){ vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.; 
 uniform sampler2D tex0; uniform sampler2D tex1; in vec3 vD; layout(location=0) out vec4 o;
 uint mixed(uvec2 p,uint s){ uint h=s*0x9E3779B1u; h=(h^p.x)*0x85EBCA77u; h^=h>>15; h=(h^p.y)*0xC2B2AE3Du; h^=h>>13; return h*0x165667B1u^h>>16; }
 float value(vec2 p,uint s){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); uvec2 k=uvec2(ivec2(i)); vec4 h=vec4(mixed(k,s),mixed(k+uvec2(1u,0u),s),mixed(k+uvec2(0u,1u),s),mixed(k+uvec2(1u,1u),s))/4294967295.; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)*2.-1.; }
+// The Milky Way by four samples of a smooth kernel: no squares when a pixel of the picture is wider than one of the screen.
+vec3 band(vec2 uv,float px){ vec2 n=vec2(textureSize(tex0,0)); float lod=log2(max(px*n.x*.159154943,1e-4)); if(lod>0.) return textureLod(tex0,uv,lod).rgb;
+  vec2 p=uv*n-.5, f=fract(p), f2=f*f, f3=f2*f; p-=f; vec2 w0=(1.-f)*(1.-f)*(1.-f)/6., w1=(4.-6.*f2+3.*f3)/6., w3=f3/6., w2=1.-w0-w1-w3, a=w0+w1, b=w2+w3, s=(p-.5+w1/a)/n, t=(p+1.5+w3/b)/n;
+  return a.y*(a.x*textureLod(tex0,s,0.).rgb+b.x*textureLod(tex0,vec2(t.x,s.y),0.).rgb)+b.y*(a.x*textureLod(tex0,vec2(s.x,t.y),0.).rgb+b.x*textureLod(tex0,t,0.).rgb); }
 void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
-  if(uMore.z<1.){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); c+=pow(textureLod(tex0,uv,max(log2(px*326.),0.)).rgb,vec3(2.2))*.1*exp(.45*(value(uv*vec2(360.,180.),40u)*smoothstep(.02,.004,px)+.8*value(uv*vec2(900.,450.),41u)*smoothstep(.008,.0016,px)+.7*value(uv*vec2(2300.,1150.),42u)*smoothstep(.003,.0006,px)))*(1.-uMore.z); }
+  if(uMore.z<1.){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); vec3 m=band(uv,px); m*=m*mix(vec3(1.),m,.2);
+    // Closer than the picture is sharp, its light falls apart into faint stars: drawn, as many as there is light.
+    float l=max(m.r,max(m.g,m.b)), g=0.; for(int k=0;k<2;++k){ vec2 n=vec2(2600.,1300.)*(k==0?1.:2.3), q=uv*n; uvec2 i=uvec2(q); uint h=mixed(i,50u+uint(k)); vec2 a=vec2(h&1023u,h>>10&1023u)/1023.*.7+.15, e=(fract(q)-a)/n*vec2(6.2831853*sqrt(max(1.-d.z*d.z,0.)),3.14159265)/px;
+      float r=float(h>>20)/4095.; g+=exp(-dot(e,e)*1.6)*step(r,.75*sqrt(l))*(.25+r*r*2.); }
+    c+=(m*.065+(m/max(l,.02)*.5+.5)*g*.07*min(1.,.0007/px))*(1.-uMore.z); }
   if(uMore.z>0.){ const float H=.55, R=17.5; vec3 e=vec3(-uHome.y,uHome.x-8.15,uHome.z), r=vec3(-d.y,d.x,d.z);
     float z=abs(r.z)<1e-5?1e-5:r.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
     float A=max(dot(r.xy,r.xy),1e-6), B=dot(e.xy,r.xy), D=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(D,0.)))/A); t1=min(t1,(-B+sqrt(max(D,0.)))/A);
