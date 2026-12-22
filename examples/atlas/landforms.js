@@ -57,7 +57,8 @@ const LAND = `
 
 (window.GenesisLayers = window.GenesisLayers || {}).landforms = {
   order: 1, glsl: { "height.head": HEAD, "height.start": START, "height.octave": OCTAVE, "height.land": LAND },
-  show(view, g) { earth = g.name === "Earth"; dry = g.rocky && !g.overcast ? 1 : 0; },
+  // Beds are laid down by water, wind and air: without them craters have ground all to rubble
+  show(view, g) { earth = g.name === "Earth"; dry = g.rocky && !g.overcast && g.pressurePa > 100 ? 1 : 0; },
   bind(view, stage, tile) {
     if (stage !== "height") return; const gl = view.gl, u = view.cur.u, c = new Float32Array(NEAR * 4), n = new Float32Array(NEAR); view.f("uFormBeds", dry);
     if (earth) { let k = 0; const m = tile.c || tile.n0, r = (tile.rad || 0) / view.R; for (const e of ERGS) { const d = Math.acos(Math.min(1, m[0] * e.c[0] + m[1] * e.c[1] + m[2] * e.c[2])); if (d < r * 1.1 + Math.max(e.n, e.e) * 1.5 && k < NEAR) { c.set([...e.c, e.e], k * 4); n[k++] = e.n; } } }
