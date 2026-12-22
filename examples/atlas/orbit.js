@@ -398,16 +398,21 @@ void main(){ vec3 n; vec3 d=offs(aT.xy,n); float h=tent(uTH,ivec2(aT.xy*${INNER}
     if(uFade<1.) b=mix(min(textureLod(uPB,((uPar.xy+aT.xy*uPar.z)*${INNER}.+${EDGE}.5)/${TEX}.,0.).r,0.),b,uFade); h+=b; }                // the bed of the sea
   /*@mesh.vertex*/
   vP=uRel+d*(uR+uBase)+n*h; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); }   // a skirt is lit as the edge it hangs from`;
-const SHADE = `uniform vec3 uSB;                                               // how far a surface may sink before it shades itself, in depth
+const SHADE = `
+#ifndef TAPS
+#define TAPS 8
+#endif
+uniform vec3 uSB;                                               // how far a surface may sink before it shades itself, in depth
 float shade(vec3 N){ if(uShadowOn<.5) return 1.; float d=length(vP);
   for(int i=0;i<3;i++){ if(i==0&&uSR.x<=0.) continue; vec4 q=uSM[i]*vec4(vP+N*uSR[i]*.0022,1); vec3 c=q.xyz*.5+.5; if(any(lessThan(c,vec3(.02)))||any(greaterThan(c,vec3(.98)))) continue;
     float s=0.; float px=1./float(textureSize(uShadow,0).x); vec2 tx=vec2(px,px*3.); float a=h1(uint(gl_FragCoord.x)*73856093u^uint(gl_FragCoord.y)*19349663u)*6.283; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
-    for(int k=0;k<8;k++){ float r=sqrt((float(k)+.5)/8.)*1.9, t=float(k)*2.39996; vec2 u=c.xy+R*vec2(cos(t),sin(t))*r*tx.x; s+=texture(uShadow,vec3((u.x+float(i))/3.,u.y,c.z-uSB[i])); }
-    return s/8.; }
+    for(int k=0;k<TAPS;k++){ float r=sqrt((float(k)+.5)/float(TAPS))*1.9, t=float(k)*2.39996; vec2 u=c.xy+R*vec2(cos(t),sin(t))*r*tx.x; s+=texture(uShadow,vec3((u.x+float(i))/3.,u.y,c.z-uSB[i])); }
+    return s/float(TAPS); }
   return 1.; }
 `;
 const DEPTH_FS = HEAD + `void main(){}`;
 // Into the shadow map: what stands nearer to the sun than the box of a cascade still throws its shadow, from the box's lid.
+let serial = 0;
 const flat = vs => vs.replace("void main(){", "void place(){") + "\nvoid main(){ place(); gl_Position.z=max(gl_Position.z,-gl_Position.w); }";
 const MESH_FS = HEAD + NOISE + LIGHT + CLOUD + `
 in vec2 vT; in vec3 vP; in vec3 vN; layout(location=0) out vec4 o;
@@ -625,7 +630,7 @@ class View {
   }
   each(what, ...a) { let r = false; for (const [, l] of this.layers) if (l[what]) r = l[what](this, ...a) || r; return r; }
   program(name, vs, fs) {
-    const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
+    const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, this.weak ? src.replace("#version 300 es", "#version 300 es\n#define TAPS 4") : src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
   // Everything begun so far is linked, but for what a layer builds `aside` and asks about itself. The first question about a program that
@@ -795,7 +800,8 @@ class View {
   // `follow` is for every frame: it answers from the last known height and asks again without waiting for the GPU.
   follow(slot, dir, fine) {
     const s = this.slots[slot] = this.slots[slot] || { v: null, goal: 0, busy: false }; if (this.instant || this.o.manual || s.v === null) { s.busy = false; s.v = s.goal = this.height(dir, fine); s.raw = this.raw; return s.v; }
-    if (!s.busy) { s.busy = true; const g = this.g, dry = this.dry; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.raw = this.over(h); s.goal = this.solid(h, dry); s.busy = false; } }); }
+    const at = [...dir, fine, this.dry].join(); if (at === s.at && s.age++ < 20 && !s.busy) { s.v = mix(s.v, s.goal, .35); if (Math.abs(s.v - s.goal) > this.cam.dist * 1e-4) this.fading = true; return s.v; }   // the answer is known
+    if (!s.busy) { s.busy = true; s.at = at; s.age = 0; const g = this.g, dry = this.dry; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.raw = this.over(h); s.goal = this.solid(h, dry); s.busy = false; } }); }
     s.v = mix(s.v, s.goal, .35); if (Math.abs(s.v - s.goal) > this.cam.dist * 1e-4) this.fading = true; return s.v;
   }
   // One pixel of the bound target, delivered some frames later.
@@ -990,17 +996,26 @@ class View {
     }
   }
   casts() { return this.cam.dist < 1.2e6 && dot(unit(this.eye), this.sunDir) > -.05 && !this.g.overcast && this.g.rocky; }
+  // A weak phone draws one box of shadows in a frame (a bit for each), and none while nothing moves; a box that no longer fits is drawn at once.
+  boxesDue(list) {
+    const k = this.kept = this.kept || [], view = Math.max(this.altitude, this.cam.dist * .35); let due = 0, sum = list.length; for (const t of list) sum = (sum * 31 + (t.serial = t.serial || ++serial)) % 1e9;
+    for (let i = 0; i < 3; i++) if (!k[i] || Math.abs(Math.log(view / k[i].view)) > .3 || len(add(this.eye, k[i].eye, -1)) > k[i].r * .2 || dot(k[i].s, this.sunDir) < 1 - 1e-6) due |= 1 << i;
+    const e = [...this.eye, sum], o = this.lastEye; this.lastEye = e; this.owed = o && e.every((v, i) => v === o[i]) ? Math.max(0, this.owed - 1) : 3;
+    if (!due && (this.owed || this.frames % 12 === 0)) due = 1 << (this.box = ((this.box || 0) + 1) % 3); return due;
+  }
   shadows(list) {
     if (this.casters) list = list.concat(this.casters); const c = this.cam, gl = this.gl; this.SM = []; this.SR = [0, 0, 0]; this.SB = [0, 0, 0]; this.shadowOn = this.casts(); if (!this.shadowOn) return;
-    const s = this.sunDir, sx = unit(cross(Math.abs(s[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s)), sy = cross(s, sx), N = this.shadowSize; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowF); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.5); this.use("depth");
+    const s = this.sunDir, sx = unit(cross(Math.abs(s[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s)), sy = cross(s, sx), N = this.shadowSize, lazy = this.weak && !this.instant && !this.o.manual && !this.dry; if (!lazy) this.kept = null; const due = lazy ? this.boxesDue(list) : 7;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowF); if (due === 7) gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.5); this.use("depth");
     const mid = add(this.base, this.eye, -1), view = Math.max(this.altitude, c.dist * .35);
     [1.1, 5, 26].forEach((f, i) => {
+      if (!(due >> i & 1)) { const k = this.kept[i], d = add(this.eye, k.eye, -1), m = k.m.slice(); for (let j = 0; j < 3; j++) m[12 + j] += m[j] * d[0] + m[4 + j] * d[1] + m[8 + j] * d[2]; this.SR[i] = k.r; this.SB[i] = k.b; this.SM.push(...m); return; }   // the same box, seen from where the eye is now
       const r = this.SR[i] = Math.max(view * f, .15), deep = r * 16, snap = 2 * r / N; this.SB[i] = snap * .8 / deep;   // a box as deep as low light needs, no deeper: its depth has 24 bits
       const cen = i < 1 ? mid : add(mulS(mid, 1 / Math.max(len(mid), 1e-6)), [0, 0, 0]).map(v => v * Math.min(len(mid), r * .5));
       const eyeS = [dot(this.eye, sx), dot(this.eye, sy)], cx = Math.round((dot(cen, sx) + eyeS[0]) / snap) * snap - eyeS[0], cy = Math.round((dot(cen, sy) + eyeS[1]) / snap) * snap - eyeS[1], cz = dot(cen, s);
-      const m = [sx[0] / r, sy[0] / r, -s[0] / deep, 0, sx[1] / r, sy[1] / r, -s[1] / deep, 0, sx[2] / r, sy[2] / r, -s[2] / deep, 0, -cx / r, -cy / r, cz / deep, 1]; this.SM.push(...m);
+      const m = [sx[0] / r, sy[0] / r, -s[0] / deep, 0, sx[1] / r, sy[1] / r, -s[1] / deep, 0, sx[2] / r, sy[2] / r, -s[2] / deep, 0, -cx / r, -cy / r, cz / deep, 1]; this.SM.push(...m); if (lazy) this.kept[i] = { m, eye: this.eye, r, b: this.SB[i], s, view };
       const near = list.filter(t => { const p = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), a = dot(p, sx) - cx, b = dot(p, sy) - cy; return Math.abs(a) < r + t.rad * 1.4 && Math.abs(b) < r + t.rad * 1.4; });
-      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) this.drawPlants(m, 1, false); this.drawFar(m, 1, false, r * 1.5); this.each("shadow", m, i); if (this.guest && this.guest.shadow) this.guest.shadow(this, m, i); if (this.places) this.places.shadow(this, m, i); this.use("depth"); gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); if (due !== 7) gl.clear(gl.DEPTH_BUFFER_BIT); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) this.drawPlants(m, 1, false); this.drawFar(m, 1, false, r * 1.5); this.each("shadow", m, i); if (this.guest && this.guest.shadow) this.guest.shadow(this, m, i); if (this.places) this.places.shadow(this, m, i); this.use("depth"); gl.disable(gl.SCISSOR_TEST);
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
@@ -1026,7 +1041,8 @@ class View {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); this.beam(); this.each("begin"); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.each("aim"); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
-    if (list.length) { this.use(this.meshNear() ? "meshNear" : "mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
+    if (list.length) { this.use(this.meshNear() ? "meshNear" : "mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list.slice(); for (const t of dry) t.way = len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad; dry.sort((a, b) => a.way - b.way);   // near first: what stands behind costs nothing
+      this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uDazzle", mix(1, .15, smooth(4e6, 2e5, this.altitude) * Math.max(smooth(-.01, .06, mu), smooth(-.01, .03, mu + Math.sqrt(Math.max(0, 1 - (this.R / len(this.eye)) ** 2))) * smooth(.85, .95, -dot(this.axes.z, this.sunDir))))); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace); this.tex("uMilky", this.band());
