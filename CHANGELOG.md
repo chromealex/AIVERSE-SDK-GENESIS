@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: the shadow of a craft or a stone starts at its foot, no sunlit strip under the wheels of a rover ([docs/craft.md](docs/craft.md#на-aiverse)).
 - World viewer on AIVERSE: cities closer to photographs of the same places ([docs/cities.md](docs/cities.md)): true roofs and chimneys as far as houses are seen, sheet iron and coloured plaster in Russian towns, shutters, twin carriageways of the right width, cars, people, signs and furniture in the streets.
 - World viewer on AIVERSE: [famous buildings](docs/landmarks.md) stand in the cities with models of their own (St Basil's, the Kremlin, Notre-Dame, the GUM, the Historical Museum and the Kazan cathedral on Red Square, the Palais de Chaillot, the Dome of the Invalides, the Eiffel and Tokyo towers, three skyscrapers of New York, Lagos, Amsterdam, Tver): `examples/world/Landmarks.h`, `tools/landmarks`, sixteen stuffs, five levels of detail.
 - Site: the small globe with the place under the camera stands bottom right on wide screens and no longer covers the scale of depth and its note under water ([docs/site.md](docs/site.md)).
