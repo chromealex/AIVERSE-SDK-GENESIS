@@ -59,10 +59,11 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *                  mesh.head too, which goes into the fragment shader, so declare them in mesh.vertex.head
  *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
  *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
+ *   mesh.light (add to L: E light of the star, sh its shadow, V to the eye, skyL() the sky a mirror shows)
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js", "ice.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
@@ -287,10 +288,7 @@ void main(){
   /*SEA:color*/if(water){
     float dep=-h; vec3 k=vec3(.34,.055,.022)*1.0;                                     // clear water absorbs red first
     vec3 bed=mix(uSand,uSoil,.35)*.8; col=uSea+(bed-uSea)*exp(-k*2.*dep)*exp(-dep*.03);
-    mat=0.; float ice=A.b*uSeaIce;
-    float crack=abs(oct(2,P,51u)+.5*oct(4,P,52u)+.28*oct(6,P,53u)+.16*oct(8,P,54u)); float floe=smoothstep(.02,.075,crack*(.6+ice)+(ice-.72)*.25);
-    float cover=smoothstep(.02,.12,ice)*smoothstep(.12,.55,ice+mott*.35)*mix(floe,1.,smoothstep(.93,1.,ice)*.8);
-    if(cover>.01){ vec3 snow=vec3(.80,.84,.88)*(1.+.10*n2-.05*n3); col=mix(col,mix(vec3(.30,.43,.50),snow,smoothstep(.2,.9,cover)),cover); mat=mix(0.,1.,step(.4,cover)); }
+    mat=0.; float ice=smoothstep(.3,.6,A.b*uSeaIce+mott*.2), cover=ice; col=mix(col,vec3(.74,.785,.83),ice); mat=step(.4,ice);   // ice.js draws the floes over this
     N=n;
     /*@color.water*/
   } else {
@@ -319,7 +317,7 @@ void main(){
     float wide=smoothstep(150.,3000.,uTexel);                     // a pixel of kilometres holds both snow and ground
     float thaw=max(mix(2.6,.7,C.z),2.6*wide), cold=smoothstep(-1.3+thaw,-1.3-thaw,temp+n1*1.6+n2*1.1+n3*.9+n4*.7+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.38-.20*wide,.56+.24*wide,ice+n1*.16+n2*.10+n3*.07-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
-    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
+    col=mix(col,vec3(.74,.785,.83)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
@@ -416,6 +414,7 @@ void main(){ float seaA=1.;
     L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+bounce*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
+  /*@mesh.light*/
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up))*ao;
 #ifdef SEA
   if(seaA<.004) discard;
