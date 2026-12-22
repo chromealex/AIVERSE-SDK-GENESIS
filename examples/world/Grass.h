@@ -34,8 +34,9 @@ public:
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
+        cast_="#define GENESIS_CAST\n"+vs_; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.label="grass shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
-        if (!pipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
+        if (!pipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
         rows_.resize(std::size_t(kRow)*kList*4); return true;
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
@@ -75,20 +76,24 @@ public:
         drawn_=at; if (!at) return;
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); const int lines=int((at/4+kRow-1)/kRow); dev.updateTexture(list_,0,0,kRow,std::max(1,lines),rows_.data(),kRow*16);
     }
-    void opaque(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !drawn_) return;
-        struct { float turn[3][4], misc[4], eye[4], wind[4]; } u{}; for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
-        dev.setPipeline(pipe_); sunFrame_(); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); air_.bind(dev,4); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
+    /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,true); }
+    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
+private:
+    void draw(gfx::Device& dev, const Frame& f, bool cast) {
+        struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16]; } u{}; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
+        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) { sunFrame_(); air_.bind(dev,4); } dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         std::size_t at=0;
-        for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n) { const Model& m=models_[i/3]; const int l=int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+        for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? 2 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
     }
+public:
     double ready() const override { double near=0, all=0; for (const auto& w:missing_) near+=w.weight; all=near+double(map_.size())*.1; return missing_.empty() ? 1 : std::clamp(1-near/std::max(all,1e-6),0.,.99); }
     int body() const { return body_; }
     std::size_t tufts() const { return drawn_; }
     void shutdown(gfx::Device& dev) override {
         for (auto* t:{&tufts_,&patches_,&list_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
-        if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; map_.clear(); models_.clear();
+        if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
     }
 private:
     static constexpr int kPatches=512, kRow=256, kList=256;
@@ -101,7 +106,7 @@ private:
     void clear() { for (auto& [k,p]:map_) if (p.row>=0) free_.push_back(p.row); map_.clear(); drawn_=0; }
 
     static constexpr const char* kVertex=R"(
-layout(std140) uniform U0 { vec4 t_turn[3]; vec4 t_misc; vec4 t_up; vec4 t_wind; };
+layout(std140) uniform U0 { vec4 t_turn[3]; vec4 t_misc; vec4 t_up; vec4 t_wind; mat4 t_clip; };
 layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_look;
 uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2D tex3;
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; flat out vec3 v_sun; flat out vec3 v_sky;
@@ -114,12 +119,18 @@ void main(){
   float far=t_misc.z, keep=(1.0-0.62*clamp((d-14.0)/(far*0.45),0.0,1.0))*clamp((far-d)/(far*0.35),0.0,1.0), size=at.w*smoothstep(0.0,0.12,keep-more.y+0.001)*(1.0+0.35*clamp((d-14.0)/(far*0.45),0.0,1.0));
   vec3 p=a_pos*size; float tall=a_nrm.w, w=t_wind.x, gust=sin(w*1.7+more.x*3.0)*0.5+sin(w*0.6+dot(at.xyz,vec3(0.31,0.17,0.23)))*0.9;
   vec3 q=X*p.x+Z*p.z+up*(p.y-0.012); q+=(e*0.8+n*0.6)*(gust*t_wind.y*tall*tall*size*t_misc.w*2.0*a_look.z);
-  v_pos=root+q*t_misc.y; vec3 m=a_nrm.xyz*2.0-1.0; v_nrm=X*m.x+Z*m.z+up*m.y; v_look=vec4(tall,a_look.x,a_look.w,clamp(d/30.0,0.0,1.0));
+  v_pos=root+q*t_misc.y;
+#ifdef GENESIS_CAST
+  gl_Position=t_clip*vec4(v_pos,1.0); return;
+#else
+  vec3 m=a_nrm.xyz*2.0-1.0; v_nrm=X*m.x+Z*m.z+up*m.y; v_look=vec4(tall,a_look.x,a_look.w,clamp(d/30.0,0.0,1.0));
   vec3 g=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; g*=g;
   float dry=clamp(more.z+(a_look.y-0.5)*0.7,0.0,1.0); vec3 own=mix(vec3(0.10,0.155,0.040),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(more.x*7.0));
   float lum=dot(g,vec3(0.3,0.6,0.1)); v_col=mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45);
   vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(up,aTo.xyz); vec3 left; airThrough(normalize(root),d,v_haze,left); v_col*=left; v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
-  gl_Position=u_viewProj*vec4(place(v_pos),1.0); }
+  gl_Position=u_viewProj*vec4(place(v_pos),1.0);
+#endif
+}
 )";
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec4 v_look; in vec3 v_haze; flat in vec3 v_sun; flat in vec3 v_sky;
@@ -132,9 +143,9 @@ void main(){
   vec3 c=base*(v_sun*shade*(max(nl,0.0)*0.85+through)*deep+v_sky*(0.35+0.65*tall)*(0.6+0.4*N.y))+v_sun*shade*shine;
   o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
 )";
-    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_; float share_=1, far_=85;
+    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
-    gfx::BufferHandle vb_, ib_; gfx::TextureHandle tufts_, patches_, list_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_;
+    gfx::BufferHandle vb_, ib_; gfx::TextureHandle tufts_, patches_, list_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
 };
 
 } // namespace genesis::world

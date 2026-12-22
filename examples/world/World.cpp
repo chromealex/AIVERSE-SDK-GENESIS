@@ -328,7 +328,9 @@ public:
         const double reference=std::max(length(space.from(sun,near==sun ? hostOf(course.body()) : near,jd)),space.bodies[std::size_t(sun)].radius*3);
         // A camera opens up for dark ground and a low star, as a photographer on the Moon would; slowly, like an eye.
         {
-            const auto& c=space.bodies[std::size_t(near)].color; const double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
+            const auto& c=space.bodies[std::size_t(near)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
+            // Clouds and sea make a blue planet bright from afar; down on its land there is only soil and grass.
+            if (extra[std::size_t(near)].sea && solid>1) grey=std::lerp(.085,grey,clampd((std::log(std::max(altitude,1.0))-std::log(300.))/std::log(100.),0,1));
             const double high=near==sun ? 1 : dot(normalize(space.from(near,sun,jd)),up), k=clampd(altitude/(R*.3),0,1), lit=std::lerp(std::max(high,.07),.7,k);
             const double want=near==sun ? 1 : clampd(std::pow(.2/(grey*lit),.75),1,5);
             exposure=frames ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
