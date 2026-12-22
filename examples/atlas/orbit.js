@@ -1036,9 +1036,10 @@ class View {
   // Under a closed sky the eye gets used to what light there is: the ground of Venus is not black, that of Titan is not white.
   dim(c, bright) { const k = this.g.overcast ? bright / Math.max(...c, 5) : 1; return c.map(v => v * k); }
   cloudUniforms() {
-    const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uCover", this.o.cover === undefined ? 1 : this.o.cover); this.f("uDrift", 0);
-    // The sky opens over the place you come down to.
-    const open = !this.orbit && this.g.rocky ? smooth(4e5, 6e4, c.dist) : 0, w = open > 0 ? mix(1e3, clamp(c.dist * .9, 14000, 9e4), open) : 0, p = this.base; this.f("uClear", p[0], p[1], p[2], w);
+    const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uDrift", 0);
+    // The whole layer melts on the way down to it and is there again from below, with the sky open over the place: never a round hole seen from above.
+    const [low, top] = this.deck, high = this.altitude, rocky = this.g.rocky && !this.orbit, k = rocky ? Math.max(smooth(top * 1.15, top * 8, high), smooth(top * .95, low, high)) : 1, p = this.base;
+    this.f("uCover", (this.o.cover === undefined ? 1 : this.o.cover) * k); this.f("uClear", p[0], p[1], p[2], rocky && high < top ? 14000 : 0);
   }
   // What every program that is lit like the ground needs: star, air, shadows.
   light() {
