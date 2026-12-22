@@ -15,7 +15,7 @@ const asked=known(new URLSearchParams(location.search).get('lang'));if(asked)sto
 let code=asked||known(store.get())||(navigator.languages||[navigator.language]).map(known).find(Boolean)||'en';
 const LOCALES={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'},books={},folders=new Set();
 let LOCALE,words,plural;const speak=c=>{code=c;LOCALE=LOCALES[c];words=books[c]=books[c]||{};plural=new Intl.PluralRules(LOCALE);};speak(code);
-const RU={'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
+const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
   'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец']};
 window.GENESIS_LANG=o=>{const m=/^(.*\/)(\w\w)\.js/.exec(document.currentScript&&document.currentScript.src||''),c=m&&NAMES[m[2]]?m[2]:code;if(m)folders.add(m[1]);Object.assign(books[c]=books[c]||{},o);};
