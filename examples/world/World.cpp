@@ -197,6 +197,8 @@ public:
     }
 
     /// For checks: a layer by its name, off or on again (then the last one).
+    /// For phones: half of the grass, half as far.
+    void thin() { lean=true; if (grass) grass->quality(.5f,45); }
     void layer(std::string_view name, bool on) {
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
@@ -233,13 +235,21 @@ public:
         e.airy=true;
     }
 
+    /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
+    void smooth(float history) {
+        if (history==history_) return; history_=history; char text[512];
+        std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
+            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"bloom","intensity":0.12,"threshold":1.6},
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",history);
+        prisma.configure(Json::parse(text),Json());
+    }
+    float history_=-1;
+
     bool init(gfx::Device& d) {
         dev=&d;
         if (!renderer.init(d) || !prisma.init(d)) return false;
-        prisma.configure(Json::parse(R"({"hdr":"on","effects":[
-            {"type":"temporalResolve","historyWeight":0.9,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
-            {"type":"bloom","intensity":0.12,"threshold":1.6},
-            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})"),Json());
+smooth(.9f);
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
         if (!vacuum.init(d)) return false;
@@ -416,6 +426,7 @@ public:
         const bool alive=wild(near,dir,dt);
         const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000);
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
+        smooth(among || alive ? .6f : .9f);
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -684,7 +695,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_lean() { app->lean=true; }
+EMSCRIPTEN_KEEPALIVE void world_lean() { app->thin(); }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.
