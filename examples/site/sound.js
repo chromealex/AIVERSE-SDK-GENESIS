@@ -110,6 +110,8 @@ const RADIO={
   jupiter:['Радиоголос Юпитера','Радиоволны полярных сияний, аппарат Juno, 27 августа 2016 года. Частота понижена до слышимой, 13 часов сжаты в 25 секунд.'],
   saturn:['Радиоголос Сатурна','Радиоволны полярных сияний, аппарат Cassini, 2003 год. Частота понижена в 44 раза, 27 минут сжаты в 73 секунды.']};
 
+// The Earth's radio is heard where something receives it: beside a satellite, whole up to HEAR metres, gone at LOST.
+const HEAR=1e3,LOST=1e5,AFAR=dB(-8),beside=m=>{const k=clamp(Math.log(LOST/Math.max(m,1))/Math.log(LOST/HEAR),0,1);return k*k*(3-2*k);};
 // ---- what sounds here ----------------------------------------------------------------------------------------------
 const times=x=>T.num(x,x<10?1:0);
 function pick(w,s,choice){
@@ -129,18 +131,30 @@ function pick(w,s,choice){
       layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
-  if(w.kind==='star')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:1}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
+  if(w.kind==='star')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:AFAR}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
   const id=RADIO[w.id]?w.id:RADIO[w.parent]&&w.id!=='moon'?w.parent:null;
-  if(id)return file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])});
+  if(id==='earth'){                          // s.craft: metres to the satellite the camera is at
+    const k=beside(w.kind==='craft'?s.distance??s.altitude:s.craft??Infinity);
+    if(k<.01)return none(T('На орбите тихо'),T('Радиоволны Земли слышны рядом с искусственным спутником: подлетите к любому.'));
+    return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR*k}]};}
+  if(id)return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR}]};
   if(w.set==='far'&&w.starK){const v=star(w),x=v.peak/PEAK;
-    return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T('Так дрожала бы звезда этой планеты, если ускорить её в 100 000 раз. Высота рассчитана по массе, размеру и температуре звезды.')+' '+(x>1.15?T('Она выше солнечной в {x} раза.',{x:times(x)}):x<.87?T('Она ниже солнечной в {x} раза.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):''),layers:[{make:'star',with:v,gain:1}]};}
+    return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T('Так дрожала бы звезда этой планеты, если ускорить её в 100 000 раз. Высота рассчитана по массе, размеру и температуре звезды.')+' '+(x>1.15?T('Она выше солнечной в {x} раза.',{x:times(x)}):x<.87?T('Она ниже солнечной в {x} раза.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):''),layers:[{make:'star',with:v,gain:AFAR}]};}
   if(w.id==='mars')return none(T('На орбите тихо'),T('Спуститесь к поверхности: там звучат настоящие записи с Марса.'));
   if(body&&(giant||a.P>THIN))return none(T('На орбите тихо'),T(giant?'Погрузитесь в облака: там звучит рассчитанный шум падения.':'Спуститесь к поверхности: там звучит рассчитанный ветер.'));
   return none(T('Здесь тихо'),T('Здесь нет воздуха, поэтому нет и звука.'));
 }
 // The same sound for nearly the same wind: a dive changes the numbers all the time.
 const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(3);return {cut:clamp(q(v.cut),60,6000),u:q(v.u)};};
-const api={pick,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+// What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
+// Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
+function place(v){
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;
+  if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
+  if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
+  const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
+}
+const api={pick,place,beside,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 
@@ -162,9 +176,9 @@ const CSS=`.sound{position:relative;z-index:31;display:flex;align-items:center;g
 const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
 const box=document.createElement('div');box.className='sound';
 box.innerHTML='<button type="button" class="tell" aria-expanded="false" hidden><b></b><span></span></button><button type="button" class="turn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button><section class="sound-card" hidden><p class="kind"></p><h2></h2><p class="text" aria-live="polite"></p><div class="which"></div><label><span></span><input type="range" min="0" max="1" step=".01"></label><p class="credit"></p></section>';
-const place=()=>{const l=bar.querySelector('.langs');l?bar.insertBefore(box,l):bar.append(box);};place();
+const dock=()=>{const l=bar.querySelector('.langs');l?bar.insertBefore(box,l):bar.append(box);};dock();
 const q=s=>box.querySelector(s),tell=q('.tell'),turn=q('.turn'),card=q('.sound-card'),knob=q('input'),which=q('.which');
-const E=()=>window.GENESIS_EXPLORE;let on=false,world=null,ctx=null,out=null,playing=new Map(),shown='',choice='mars-wind',lost='',volume=.7;
+const E=()=>window.GENESIS_EXPLORE;const LOUD=.8;let on=false,world=null,ctx=null,out=null,playing=new Map(),shown='',choice='mars-wind',lost='',volume=.7;
 try{volume=clamp(+(localStorage.getItem('genesis-volume')??.7),0,1);}catch(e){}knob.value=volume;
 const cache=new Map();
 function sample(l){                          // a file or a sum, once; a failed file may be asked for again
@@ -176,16 +190,16 @@ function sample(l){                          // a file or a sum, once; a failed 
 }
 function play(layers){                       // the wanted layers rise, the others fall; the same one only changes its loudness
   const want=new Map(layers.map(l=>[l.file||l.make+JSON.stringify(l.with),l])),now=ctx.currentTime;
-  for(const [id,v] of playing)if(!want.has(id)){playing.delete(id);v.gone=true;if(v.gain){v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,.35);v.src.stop(now+2.5);}}
+  for(const [id,v] of playing)if(!want.has(id)){playing.delete(id);v.gone=true;if(v.gain){v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,1.1);v.src.stop(now+7);}}
   for(const [id,l] of want){
     let v=playing.get(id);
-    if(!v){playing.set(id,v={gone:false});const me=v;sample(l).then(b=>{lost='';if(me.gone)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.loop=true;low.type='lowpass';low.frequency.value=me.low;gain.gain.value=0;src.connect(low).connect(gain).connect(out);src.start(0,b.duration*Math.random()*(l.make?1:0));gain.gain.setTargetAtTime(me.level,ctx.currentTime,.6);Object.assign(me,{src,gain,lowpass:low});}).catch(e=>{console.warn(e);if(!me.gone){playing.delete(id);lost=id;shown='';}});}
-    v.low=l.low||20000;if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.3);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
+    if(!v){playing.set(id,v={gone:false});const me=v;sample(l).then(b=>{lost='';if(me.gone)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.loop=true;low.type='lowpass';low.frequency.value=me.low;gain.gain.value=0;src.connect(low).connect(gain).connect(out);src.start(0,b.duration*Math.random()*(l.make?1:0));gain.gain.setTargetAtTime(me.level,ctx.currentTime,1.2);Object.assign(me,{src,gain,lowpass:low});}).catch(e=>{console.warn(e);if(!me.gone){playing.delete(id);lost=id;shown='';}});}
+    v.low=l.low||20000;if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.8);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
   }
 }
 let retry=0;
 function look(){
-  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{const g=[v,v.live,v.stage].find(x=>x&&x.bedAt!=null);p=pick(world,{sea:!!g&&g.bedAt<0,...v.state()},choice);}catch(x){console.warn(x);}
+  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{p=pick(world,place(v),choice);}catch(x){console.warn(x);}
   api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
@@ -200,12 +214,12 @@ function set(x){
   on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
   if(on){
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();const guard=ctx.createDynamicsCompressor();guard.threshold.value=-10;out.gain.value=0;out.connect(guard).connect(ctx.destination);api.context=ctx;api.out=out;}
-    ctx.resume();out.gain.setTargetAtTime(volume*volume*2,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
+    ctx.resume();out.gain.setTargetAtTime(volume*volume*LOUD,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
   }else{open(false);tell.hidden=true;api.now=null;out.gain.setTargetAtTime(0,ctx.currentTime,.12);rest=setTimeout(()=>{play([]);ctx.suspend();},900);}
 }
 function words(){const t=T(on?'Выключить звук':'Включить звук');turn.setAttribute('aria-label',t);turn.title=t;q('label span').textContent=T('Громкость');shown='';look();}
 turn.onclick=()=>set(!on);tell.onclick=()=>open(card.hidden);
-knob.oninput=()=>{volume=+knob.value;if(on)out.gain.setTargetAtTime(volume*volume*2,ctx.currentTime,.05);try{localStorage.setItem('genesis-volume',volume);}catch(e){}};
+knob.oninput=()=>{volume=+knob.value;if(on)out.gain.setTargetAtTime(volume*volume*LOUD,ctx.currentTime,.05);try{localStorage.setItem('genesis-volume',volume);}catch(e){}};
 addEventListener('pointerdown',e=>{if(!card.hidden&&!box.contains(e.target))open(false);},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!card.hidden){e.stopPropagation();open(false);(slim.matches?turn:tell).focus();}},true);
 addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListener('genesis:leave',()=>{world=null;look();});
