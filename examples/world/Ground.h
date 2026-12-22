@@ -100,7 +100,7 @@ uniform mediump sampler2D tex11;
 // The land as a satellite saw it, longitude by latitude, black where nothing is known. It has the say as long as a pixel holds
 // more than some tens of metres; below its own grain the drawn ground gives the pattern and the picture the tone.
 vec3 seen(vec3 base,vec3 up) {
-    vec3 d=up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz),dx=dFdx(v_pos),dy=dFdy(v_pos);
+    vec3 d=normalize(up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)),dx=dFdx(v_pos),dy=dFdy(v_pos);
     float x=length(dx),y=length(dy),pixel=max(x,y)*g_offset.w;
     if(g_misc.w<0.5||pixel<20.0)return base;
     vec2 size=vec2(textureSize(tex11,0));
@@ -129,7 +129,7 @@ void main() {
     // What lies there, down to single grains.
     float rough=0.92;
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
-    vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
+    vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
     float frost=max(kind.g,look.a);
     if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
@@ -286,6 +286,12 @@ void main() {
             if (old==nodes.end()) return;
             dev.destroyBuffer(old->second.vb); dev.destroyTexture(old->second.form); dev.destroyTexture(old->second.look); dev.destroyTexture(old->second.kind); nodes.erase(old);
         }
+    }
+    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
+    int depth(int body, Vec dir) const {
+        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
+        for (int l=0;l<26;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
+        return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     bool height(int body, Vec dir, double radius, double& out) const {
