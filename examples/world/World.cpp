@@ -89,7 +89,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -833,8 +833,8 @@ public:
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     /// What only a near look needs goes when the body is far behind; need() brings it again.
     void leave(int i) {
-        auto& x=extra[std::size_t(i)]; x.asked&=~112; macro.drop(*dev,i); for (const auto& l:layers) l->rest(*dev,i);
-        if (x.photo.valid()) { dev->destroyTexture(x.photo); x.photo={}; views[std::size_t(i)].photo={}; }
+        auto& x=extra[std::size_t(i)]; x.asked&=~368; macro.drop(*dev,i); for (const auto& l:layers) l->rest(*dev,i);
+        for (auto* t:{&x.photo,&x.finer}) if (t->valid()) { dev->destroyTexture(*t); *t={}; } views[std::size_t(i)].photo={}; x.photoWide=0;
     }
     gfx::Device* device() const { return dev; }
     const std::vector<Name>& names() const { return labels; }
@@ -888,9 +888,11 @@ public:
     /// The land as a satellite saw it, in pieces: a browser hands out a large picture only so.
     void photo(int i, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* rgba) {
         if (!(extra[std::size_t(i)].asked&32)) return;             // left before it came
-        auto& t=extra[std::size_t(i)].photo;
+        // The finer one takes the place of the first when its last square is here.
+        auto& e=extra[std::size_t(i)]; if (e.photo.valid() && w<e.photoWide) return; const bool finer=e.photo.valid() && w>e.photoWide; auto& t=finer ? e.finer : e.photo; if (!finer) e.photoWide=w;
         if (!t.valid()) { gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.label="World photo"; t=dev->createTexture(d); }
         gfx::TextureUploadDesc u; u.x=x; u.y=y; u.width=pw; u.height=ph; u.rowPitchBytes=pw*4; u.slicePitchBytes=pw*ph*4; u.data=rgba; dev->updateTextureRegion(t,u); dirty=true;
+        if (finer && x+pw>=w && y+ph>=h) { dev->destroyTexture(e.photo); e.photo=e.finer; e.finer={}; e.photoWide=w; views[std::size_t(i)].photo=e.photo; }
     }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s,space.bodies[std::size_t(body)].radius); dirty=true; }
 
@@ -1155,6 +1157,7 @@ public:
             if (px>8 && x.mapped) need(int(i),128);      // its own face at once, long before the ground
             if (px>30 && x.globe) need(int(i),4);
             if (px>30 && x.pictured) need(int(i),32);
+            if (px>30 && x.pictured && !lean && (d-b.radius)*pixel<b.radius*.0015) need(int(i),256);      // closer than a dot of the picture of 4096
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
@@ -1191,6 +1194,7 @@ public:
         }
         shade.look(front.frame,cz*-1.f,shadows && !searched);
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
+        shade.rest(seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
         if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;

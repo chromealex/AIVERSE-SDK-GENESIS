@@ -148,10 +148,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
-        gfx::TextureDesc t; const int dots=lean ? kSide/2 : kSide; t.width=t.height=dots; t.dimension=gfx::TextureDimension::Texture2DArray; t.arrayLayers=kLevels; t.renderTarget=true; t.mipLevels=1;
-        t.label="streets"; color_=dev.createTexture(t); t.label="street lights"; mark_=dev.createTexture(t);
-        big_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"streets, fine"); bigKind_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"street kinds, fine"); glow_=target(dev,dots,dots,gfx::PixelFormat::RGBA8,false,"pools of light");
-        if (!color_.valid() || !mark_.valid() || !big_.valid() || !bigKind_.valid() || !glow_.valid()) return fail("cities: sheets");
+        if (!paper(dev,false)) return fail("cities: sheets");
         gfx::ShaderDesc d; d.uniformSlots=1; d.textureSlots=0;
         d.glslVertex=kFlatVertex; d.glslFragment=kFlatFragment; d.label="Cities flat"; flatShader_=dev.createShader(d);
         d.glslVertex=kLightVertex; d.glslFragment=kLightFragment; d.label="Cities lights"; lightShader_=dev.createShader(d);
@@ -200,7 +197,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); shown_=f.pixels>40 && air_(body_); if (!shown_) return;
-        open_.clear(); if (f.altitude<kHigh) low_=now_; else if (low_>0 && now_-low_>30) rest(dev,body_);
+        open_.clear(); if (f.altitude<kHigh) { low_=now_; if (!big_.valid() && !paper(dev,true)) { error_="cities: sheets"; shown_=false; return; } } else if (low_>0 && now_-low_>30) rest(dev,body_);
         if (worldHas_!=0x3ff) {
             for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
             const double clock=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); if (began_<0) began_=clock;
@@ -334,7 +331,7 @@ public:
         if (!cells_.empty()) { cells_.clear(); ++changes; }
         for (auto& [k,n]:nets_) if (n.part.there) { if (onTracks) onTracks(8,int(k&0xfffff),int(k>>20),{}); free(dev,n.part); n.part.told=false; n.part.asked=-1; }
         for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); b.asked=-1; }
-        fronts(dev); street_.rest(dev); frontAsked_=carsAsked_=0;
+        fronts(dev); street_.rest(dev); if (big_.valid()) paper(dev,false); frontAsked_=carsAsked_=0;
     }
 
     void shutdown(gfx::Device& dev) override {
@@ -383,6 +380,14 @@ private:
     double anchorX_=0, anchorY_=0;
 
     void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; s.stands={}; s.lanes={}; }
+    /// What the streets are painted on, a hundred and fifty megabytes: only under kHigh; above it a dot stands for them.
+    bool paper(gfx::Device& dev, bool on) {
+        for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_}) drop(dev,*t); for (auto& l:levels_) l=Level{};
+        gfx::TextureDesc t; const int dots=!on ? 1 : lean ? kSide/2 : kSide; t.width=t.height=dots; t.dimension=gfx::TextureDimension::Texture2DArray; t.arrayLayers=kLevels; t.renderTarget=true; t.mipLevels=1;
+        t.label="streets"; color_=dev.createTexture(t); t.label="street lights"; mark_=dev.createTexture(t); if (!on) return color_.valid() && mark_.valid();
+        big_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"streets, fine"); bigKind_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"street kinds, fine"); glow_=target(dev,dots,dots,gfx::PixelFormat::RGBA8,false,"pools of light");
+        return color_.valid() && mark_.valid() && big_.valid() && bigKind_.valid() && glow_.valid();
+    }
     void fronts(gfx::Device& dev) {
         for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0;
         drop(dev,frontLook_); drop(dev,frontForm_);
