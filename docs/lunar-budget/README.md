@@ -1,6 +1,6 @@
 # Apollo 11 landing site
 
-[Open the WebGL 2 demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/).
+[Open the WebGL 2 demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/).
 Use WASD to move, left drag to look around, the wheel to zoom and H to toggle the horizon.
 The [web flight](../lunar-web/README.md) starts in orbit. The images and timing data below document the previous site-only build.
 The [native build](../lunar-flight.md) includes the orbital descent, other sites and Copernicus.

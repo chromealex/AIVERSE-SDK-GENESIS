@@ -84,7 +84,7 @@ function mat(scene,pal){
   const bubbles=[];
   for(let i=0;i<46;i++){const X=(r()-.5)*S*.9,Z=(r()-.5)*S*.9,s=.05+.19*r()*r();bubbles.push({m:matrix(new THREE.Vector3(X,top(X,Z)+s*.55,Z),new THREE.Quaternion(),new THREE.Vector3(s,s,s))});}
   add(scene,new THREE.SphereGeometry(1,24,16),new THREE.MeshPhysicalMaterial({color:'#eaf6f2',transparent:true,opacity:.3,roughness:.03,clearcoat:1,envMapIntensity:2.2,depthWrite:false}),bubbles).castShadow=false;
-  return{eye:[11.6,8.3,14.6],target:[0,-2,0],near:.1,far:80,bar:[2,'2 мм'],light:9};
+  return{eye:[11.6,8.3,14.6],target:[0,-2,0],near:.1,far:80,bar:[2,T('2 мм')],light:9};
 }
 
 // The same mat 200 times closer, or cells on a mineral grain. Micrometres.
@@ -139,7 +139,7 @@ function cells(scene,pal){
     if(!b||d>16)continue;const m=a.clone().lerp(b,.5).add(new THREE.Vector3((r()-.5)*2,(r()-.5)*2+(pal.dark?1.6:0),(r()-.5)*2));
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a,m,b]),16,.05+.09*r(),6),thread));
   }
-  return pal.dark?{eye:[13,15,25],target:[1,3,3],near:.5,far:400,bar:[5,'5 мкм'],light:30,fog:[22,60]}:{eye:[20,25,46],target:[0,-1,1],near:.5,far:400,bar:[10,'10 мкм'],light:45,fog:[42,92]};
+  return pal.dark?{eye:[13,15,25],target:[1,3,3],near:.5,far:400,bar:[5,T('5 мкм')],light:30,fog:[22,60]}:{eye:[20,25,46],target:[0,-1,1],near:.5,far:400,bar:[10,T('10 мкм')],light:45,fog:[42,92]};
 }
 
 // Draws `scale` ('mat' or 'cells') of a species into `stage`. Returns what the page's viewer needs.
@@ -163,7 +163,7 @@ export async function open(stage,{look,scale,OrbitControls}){
   let on=true;
   const resize=()=>{const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;cam.aspect=W/H;cam.updateProjectionMatrix();r.setSize(W,H);};
   const seen=new ResizeObserver(resize);seen.observe(stage);
-  const loop=()=>{if(!on)return;requestAnimationFrame(loop);ctl.update();r.render(scene,cam);
+  const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(document.body.classList.contains('diving'))return;ctl.update();r.render(scene,cam);
     // The bar is true at the distance of the point the camera looks at.
     const px=v.bar[0]*stage.clientHeight/(2*Math.tan(cam.fov*Math.PI/360)*cam.position.distanceTo(ctl.target));bar.firstChild.style.width=px.toFixed(1)+'px';};
   loop();

@@ -143,35 +143,39 @@ ul.plain{padding-left:20px;margin:0}ul.plain li{margin-bottom:8px;max-width:66ch
 <li>Планета считается одним столбом воздуха. Облака, пояса и течения взяты упрощённо.</li>
 <li>Методы и проверки описаны в <a href="https://github.com/chromealex/aiverse-sdk-genesis/tree/main/docs">документации GENESIS</a>. Числа посчитаны на версии {{revision}}.</li></ul></div></section>
 <script>{
-const D=/*DATA*/null,$=i=>document.getElementById(i),ru=(x,d=0)=>x.toLocaleString('ru',{maximumFractionDigits:d,minimumFractionDigits:0});
-$('ocean').innerHTML=D.ocean.map(([w,left])=>`<div class="row"><span>${w} ${w<5?'океана':'океанов'} на старте</span><div class="bar">${left?`<i style="width:${Math.max(1.5,left/6*100)}%"></i><b style="left:calc(${Math.max(1.5,left/6*100)}% + 8px)">осталось ${ru(left,1)}</b>`:'<b style="left:8px">сухо</b>'}</div></div>`).join('');
+// On the site the words go through examples/atlas/i18n.js; alone the page is in Russian.
+const T=window.T||Object.assign((s,v={})=>s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m),{locale:'ru-RU'});
+const dec=t=>/^(en|zh|ja)/.test(T.locale)?t.replace(',','.'):t;
+if(T.prose){T.prose();T.page();document.querySelector('nav.site')?.append(T.menu());}
+const D=/*DATA*/null,$=i=>document.getElementById(i),ru=(x,d=0)=>x.toLocaleString(T.locale,{maximumFractionDigits:d,minimumFractionDigits:0});
+$('ocean').innerHTML=D.ocean.map(([w,left])=>`<div class="row"><span>${T('океанов на старте: {n}',{n:w})}</span><div class="bar">${left?`<i style="width:${Math.max(1.5,left/6*100)}%"></i><b style="left:calc(${Math.max(1.5,left/6*100)}% + 8px)">${T('осталось {n}',{n:ru(left,1)})}</b>`:`<b style="left:8px">${T('сухо')}</b>`}</div></div>`).join('');
 // Shares of the air on a logarithmic scale, 1e-7 .. 1
-const X=v=>Math.max(0,Math.min(100,(Math.log10(Math.max(v,1e-7))+7)/7*100)),names={co2:'CO₂',co:'CO, угарный газ',ch4:'CH₄, метан',o2:'O₂, кислород'};
-const pc=v=>v<1e-7?'почти 0':v*100>=1?ru(v*100,1)+' %':ru(v*1e6,v<1e-5?1:0)+' ppm';
+const X=v=>Math.max(0,Math.min(100,(Math.log10(Math.max(v,1e-7))+7)/7*100)),names={co2:'CO₂',co:T('CO, угарный газ'),ch4:T('CH₄, метан'),o2:T('O₂, кислород')};
+const pc=v=>v<1e-7?T('почти 0'):v*100>=1?ru(v*100,1)+' %':ru(v*1e6,v<1e-5?1:0)+' ppm';
 $('gas').innerHTML=D.gases.map(([k,live,lo,hi])=>`<div style="margin-bottom:20px"><h3>${names[k]}</h3>
-<div class="row"><span>с жизнью: ${pc(live)}</span><div class="bar"><i style="width:${Math.max(1,X(live))}%"></i></div></div>
-<div class="row"><span>без жизни: ${pc(lo)===pc(hi)?pc(lo):pc(lo)+' – '+pc(hi)}</span><div class="bar"><i class="h" style="left:${Math.min(98.5,X(lo))}%;width:${Math.max(1.5,X(hi)-X(lo))}%"></i></div></div></div>`).join('')+'<p class="note">Шкала логарифмическая: каждая седьмая часть означает вдесятеро больше газа. Полоса у мёртвой планеты охватывает прогоны с разными вулканами, ультрафиолетом и стоками.</p>';
-$('odds').innerHTML=[['Любая жизнь','{{life_low}}','{{life_high}}',2,99],['Растения или водоросли, которые дают кислород','{{photo_low}}','{{photo_high}}',.5,99]].map(([n,a,b,l,h])=>`<h3>${n}</h3><p style="margin-bottom:6px"><span class="big">от ${a} до ${b} %</span></p><div class="bar" style="margin-bottom:26px"><i class="h" style="left:${l}%;width:${h-l}%"></i></div>`).join('')+'<p class="note">Шанс, что это есть там сейчас, при условии что вода сохранилась.</p>';
+<div class="row"><span>${T('с жизнью:')} ${pc(live)}</span><div class="bar"><i style="width:${Math.max(1,X(live))}%"></i></div></div>
+<div class="row"><span>${T('без жизни:')} ${pc(lo)===pc(hi)?pc(lo):pc(lo)+' – '+pc(hi)}</span><div class="bar"><i class="h" style="left:${Math.min(98.5,X(lo))}%;width:${Math.max(1.5,X(hi)-X(lo))}%"></i></div></div></div>`).join('')+`<p class="note">${T('Шкала логарифмическая: каждая седьмая часть означает вдесятеро больше газа. Полоса у мёртвой планеты охватывает прогоны с разными вулканами, ультрафиолетом и стоками.')}</p>`;
+$('odds').innerHTML=[[T('Любая жизнь'),'{{life_low}}','{{life_high}}',2,99],[T('Растения или водоросли, которые дают кислород'),'{{photo_low}}','{{photo_high}}',.5,99]].map(([n,a,b,l,h])=>`<h3>${n}</h3><p style="margin-bottom:6px"><span class="big">${T('от {a} до {b} %',{a:dec(a),b:dec(b)})}</span></p><div class="bar" style="margin-bottom:26px"><i class="h" style="left:${l}%;width:${h-l}%"></i></div>`).join('')+`<p class="note">${T('Шанс, что это есть там сейчас, при условии что вода сохранилась.')}</p>`;
 const spec=document.createElementNS('http://www.w3.org/2000/svg','svg');$('spec').append(spec);
 function draw(){const W=$('spec').clientWidth,H=Math.min(400,Math.max(280,W*.42)),l=38,b=44,n=D.um.findLastIndex(x=>x<=5.3)+1,
  lx=x=>l+(Math.log(x)-Math.log(.6))/(Math.log(5.3)-Math.log(.6))*(W-l-10),top=Math.ceil(Math.max(...D.dead.slice(0,n),...D.living.slice(0,n))/5)*5+5,y=v=>H-b-v/top*(H-b-26),
  line=(a,c)=>`<polyline fill="none" stroke="var(${c})" stroke-width="2.5" stroke-linejoin="round" points="${a.slice(0,n).map((v,i)=>lx(D.um[i]).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`;
- spec.setAttribute('viewBox',`0 0 ${W} ${H}`);spec.setAttribute('role','img');spec.setAttribute('aria-label','Спектр транзита планеты с жизнью и без жизни от 0,6 до 5,3 мкм');
+ spec.setAttribute('viewBox',`0 0 ${W} ${H}`);spec.setAttribute('role','img');spec.setAttribute('aria-label',T('Спектр транзита планеты с жизнью и без жизни от 0,6 до 5,3 мкм'));
  let s='';for(let v=0;v<=top;v+=5)s+=`<path d="M${l} ${y(v)}H${W-10}" stroke="currentColor" opacity=".18"/><text x="${l-8}" y="${y(v)+5}" text-anchor="end">${v}</text>`;
  for(const x of [.6,1,2,3,4,5])s+=`<text x="${lx(x)}" y="${H-b+20}" text-anchor="middle">${ru(x,1)}</text>`;
  const at=(x)=>{let i=D.um.findIndex(u=>u>=x);return Math.max(...D.dead.slice(i-2,i+3),...D.living.slice(i-2,i+3))};
  s+=line(D.dead,'--hot')+line(D.living,'--sea');
  for(const [x,t,d] of [[4.24,'CO₂',0],[4.62,'CO',14],[3.32,'CH₄',0]])s+=`<text x="${lx(x)+d}" y="${y(at(x))-8}" text-anchor="middle" style="font-weight:700">${t}</text>`;
- s+=`<text x="${l}" y="14">ppm</text><text x="${W-10}" y="${H-4}" text-anchor="end">длина волны, мкм</text>`;
- s+=`<text x="${l+44}" y="14" style="fill:var(--sea);font-weight:700">с жизнью</text><text x="${l+124}" y="14" style="fill:var(--hot);font-weight:700">без жизни</text>`;
+ s+=`<text x="${l}" y="14">ppm</text><text x="${W-10}" y="${H-4}" text-anchor="end">${T('длина волны, мкм')}</text>`;
+ s+=`<text x="${l+44}" y="14" style="font-weight:700"><tspan style="fill:var(--sea)">${T('с жизнью')}</tspan><tspan dx="14" style="fill:var(--hot)">${T('без жизни')}</tspan></text>`;
  spec.innerHTML=s}
 new ResizeObserver(draw).observe($('spec'));
-const names2={canopy:'Ребристые колонны',shrub:'Мясистые розетки',ground:'Пучки узких листьев',aquatic:'Плавучие водоросли',grazer:'Травоядное',predator:'Хищник',flyer:'Летун',swimmer:'Пловец'},
- tr={height:'рост',form:'строение',colour:'цвет',size:'размер',skeleton:'скелет',blood:'тепло тела',cover:'покров',legs:'число ног',wings:'крылья',proportions:'пропорции',eyes:'глаза',place:'место',history:'порядок эволюции'},
- kinds=[['Физика',t=>t.level==='physics'],['Закономерность',t=>t.level==='pattern'],['Гипотеза',t=>t.level==='hypothesis'&&t.verdict!=='chance'],['Гипотеза не лучше случайной',t=>t.level==='hypothesis'&&t.verdict==='chance'],['Дорисовано',t=>t.level==='drawn']],
- len=m=>m>=1000?ru(m/1000,1)+' м':ru(m/10,0)+' см',kg=m=>m>=1e6?ru(m/1e6,m>=1e7?0:1)+' кг':ru(m/1000,0)+' г',pr=x=>x==null?'':ru(x/10)+' %';
-const card=c=>`<div><img src="${c.png}" alt="${names2[c.group]||c.group}, модель" loading="lazy"><h3>${names2[c.group]||c.group}, ${c.heightMm?len(c.heightMm):len(c.lengthMm)+', '+kg(c.massMg)}</h3>
-<p class="note">Такое тело: ${pr(c.share)} прогонов, случайно ${pr(c.chance)}</p><ul>${kinds.map(([n,f])=>[n,c.traits.filter(f).map(t=>tr[t.trait]||t.trait)]).filter(x=>x[1].length).map(([n,a])=>`<li><b>${n}</b>${a.join(', ')}</li>`).join('')}</ul></div>`;
+const names2={canopy:T('Ребристые колонны'),shrub:T('Мясистые розетки'),ground:T('Пучки узких листьев'),aquatic:T('Плавучие водоросли'),grazer:T('Травоядное'),predator:T('Хищник'),flyer:T('Летун'),swimmer:T('Пловец')},
+ tr={height:T('рост'),form:T('строение'),colour:T('цвет'),size:T('размер'),skeleton:T('скелет'),blood:T('тепло тела'),cover:T('покров'),legs:T('число ног'),wings:T('крылья'),proportions:T('пропорции'),eyes:T('глаза'),place:T('место'),history:T('порядок эволюции')},
+ kinds=[[T('Физика'),t=>t.level==='physics'],[T('Закономерность'),t=>t.level==='pattern'],[T('Гипотеза'),t=>t.level==='hypothesis'&&t.verdict!=='chance'],[T('Гипотеза не лучше случайной'),t=>t.level==='hypothesis'&&t.verdict==='chance'],[T('Дорисовано'),t=>t.level==='drawn']],
+ len=m=>m>=1000?ru(m/1000,1)+' '+T('м'):ru(m/10,0)+' '+T('см'),kg=m=>m>=1e6?ru(m/1e6,m>=1e7?0:1)+' '+T('кг'):ru(m/1000,0)+' '+T('г'),pr=x=>x==null?'':ru(x/10)+' %';
+const card=c=>`<div><img src="${c.png}" alt="${names2[c.group]||c.group}" loading="lazy"><h3>${names2[c.group]||c.group}, ${c.heightMm?len(c.heightMm):len(c.lengthMm)+', '+kg(c.massMg)}</h3>
+<p class="note">${T('Такое тело: {a} прогонов, случайно {b}',{a:pr(c.share),b:pr(c.chance)})}</p><ul>${kinds.map(([n,f])=>[n,c.traits.filter(f).map(t=>tr[t.trait]||t.trait)]).filter(x=>x[1].length).map(([n,a])=>`<li><b>${n}</b>${a.join(', ')}</li>`).join('')}</ul></div>`;
 $('now').innerHTML=D.now.map(card).join('');$('later').innerHTML=D.later.map(card).join('');
 }</script><script id="motion">{
 // Bars grow and charts are wiped in when they come into view; without this script everything is simply there.
