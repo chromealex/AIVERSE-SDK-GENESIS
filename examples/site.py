@@ -216,16 +216,14 @@ def replaced(text, old, new):
     return text.replace(old, new)
 
 
-def dressed(page, nav):
-    """The built page of TOI-715 b in the present look: its numbers stay, style and motion come from the template."""
-    look = (HERE / "showcase" / "index.html").read_text(encoding="utf-8")
-    font = re.search(r'<link rel="stylesheet" href="https://fonts[^>]*>', look).group(0)
-    page = re.sub(r'<link rel="stylesheet" href="https://fonts[^>]*>', lambda _: font, page, count=1)
-    page = re.sub(r"<style>.*?</style>", lambda _: re.search(r"<style>.*?</style>", look, re.S).group(0), page, count=1, flags=re.S)
-    motion = re.search(r'<script id="motion">.*?</script>', look, re.S).group(0)
-    page = re.sub(r'<script id="motion">.*?</script>', "", page, flags=re.S)
-    page = replaced(page, "</body>", motion + "\n</body>")
+def dressed(folder, nav):
+    """The page of TOI-715 b in the present look and in every language: the template with the numbers of the built page."""
+    page = (HERE / "showcase" / "index.html").read_text(encoding="utf-8")
+    numbers = json.loads((folder / "numbers.json").read_text(encoding="utf-8"))
+    data = re.search(r"\nconst D=(\{.*?\}),\$=", (folder / "index.html").read_text(encoding="utf-8")).group(1)
+    page = re.sub(r"\{\{(\w+)\}\}", lambda m: numbers[m.group(1)], replaced(page, "/*DATA*/null", data))
     page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
+    page = replaced(page, "</head>", '<script src="../atlas/i18n.js"></script></head>')
     return replaced(page, "<header>", "<header>" + nav)
 
 
@@ -293,7 +291,7 @@ def build(a):
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
-        built.write_text(dressed(built.read_text(encoding="utf-8"), nav), encoding="utf-8")
+        built.write_text(dressed(built.parent, nav), encoding="utf-8")
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
     (a.out / "index.html").write_text(home, encoding="utf-8")
