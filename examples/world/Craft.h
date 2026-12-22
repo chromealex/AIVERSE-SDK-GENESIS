@@ -2,6 +2,7 @@
 // Every spacecraft of every body as a layer of the world viewer: the cards of examples/craft place them, the engine's
 // loader reads the models, Renderer3D draws them with its own light and shadows. docs/craft.md, "На AIVERSE".
 #include "Layer.h"
+#include "Light.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
 #include <array>
@@ -35,6 +36,11 @@ public:
     struct Track { double from=0, step=1, gm=0; bool oblate=false; std::vector<std::array<double,6>> rows; };
     void track(int body, const std::string& live, Track);
 
+    /// Every frame before light(): the air of a body and what its ground gives back, linear. The craft stand in the light of their ground.
+    void under(int body, const CloudAir::Block& air, bool airy, float3 soil) { auto& u=under_[body]; u.air=air; u.airy=airy; u.soil=soil; }
+    /// Milliseconds a frame for the light that bounces between a craft and its ground; 0: none.
+    void bounce(double milliseconds) { tracing_=milliseconds; }
+
     struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false; };  // metres; axes of the model in the body's
     /// False while the ground or the card is not there yet. `id` is the card's or the live one.
     bool place(int body, const std::string& id, double julianDay, Place&);
@@ -62,6 +68,7 @@ private:
         int face=2;     // the side for the Sun: axis*2, plus one for the negative way
         bool broad=false, failed=false;     // broad: the panels look forward, not up
         double seen=-1e9;
+        Bounce::Triangles skin; std::vector<float3> albedos;    // metres, axes of the model
     };
     struct Item {
         int card=0; std::string id, live, model;
@@ -73,6 +80,8 @@ private:
         Track track; double tracked=0;      // the day `way` was counted for
     };
     struct Body { double radius=1; bool star=false, airless=true; std::vector<Item> items; };
+    struct Under { CloudAir::Block air{}; bool airy=false; float3 soil{.2f,.18f,.15f}; };
+    void glow(int body, const Body&, const Item&, std::size_t index, const Shape&, const Place&, const Frame&, const Daylight::Light&);
     void fly(int body, const Body&, Item&, double julianDay);
 
     Item* find(int body, const std::string& id);
@@ -86,6 +95,10 @@ private:
     std::map<int,Body> bodies_;
     std::map<std::string,Shape> shapes_;
     std::vector<aiverse::render::Image> finish_;     // colour, normal, roughness and metal of every finish of kit.py
+    std::vector<float3> means_;                      // of every finish: what it gives back without its metal
+    std::map<int,Under> under_;
+    Daylight day_; Bounce bounce_;
+    double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false;
     bool dressed_=false, loaded_=false;              // one model a frame
     int aimBody_=-1; std::string aim_;
     double now_=0; std::size_t waiting_=0, wanted_=0;
