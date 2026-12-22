@@ -6,11 +6,13 @@
 #include "Volume.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
+#include "engine/render/Shaders.h"
 #include <algorithm>
 #include <functional>
 #include <unordered_map>
 
 namespace genesis::world {
+using aiverse::render::mat4;
 
 /// What an animal does; the pose goes from `was` to `act` with `blend`.
 enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide };

@@ -32,6 +32,9 @@ async function solar(o) {
   return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
 }
 
+// What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
+const LAYER_FILES = { grass: 'plants/grass.bin' };
+
 async function mount(canvas, o) {
   o = Object.assign({ solar: 'solar/', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
@@ -118,6 +121,9 @@ async function mount(canvas, o) {
       for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
     } catch (e) { console.warn('world: sky ' + e.message); }
   })();
+  for (const [layer, f] of Object.entries(LAYER_FILES)) fetch(HERE + f).then(async r => {
+    if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
+  }).catch(e => console.warn(`world: ${f} ${e.message}`));
   gestures(canvas, view); return view;
 }
 

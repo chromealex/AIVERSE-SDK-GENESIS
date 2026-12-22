@@ -56,6 +56,8 @@ public:
     virtual ~Layer()=default;
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
+    /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
+    virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
     /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
     /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
