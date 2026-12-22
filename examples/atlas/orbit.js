@@ -24,7 +24,7 @@
 "use strict";
 const TAU = Math.PI * 2, OCT = 25, BIG = 2, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
-const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
+const STRIPS = 6, TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
 
 /* ---------- layers: parts of the ground in files of their own ------------------------------------------
  * A file next to orbit.js that is named in LAYERS puts itself in place when it loads:
@@ -602,9 +602,10 @@ class View {
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("float render targets are not available");
     gl.getExtension("OES_texture_float_linear"); this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
+    this.weak = !!(this.mobile && !this.parallel || window.GENESIS_LITE);
+    this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.weak ? 2.8 : this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
-    this.weak = !!(this.mobile && !this.parallel || window.GENESIS_LITE); this.layers = [];
+    this.layers = [];
     const files = this.o.layers || LAYERS.filter(f => !(this.weak && f === "ice.js" || window.GENESIS_LITE && ["ground.js", "forest.js", "fauna.js"].includes(f)));
     this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
@@ -872,8 +873,8 @@ class View {
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
-    const gl = this.gl, g = this.g; this.place(t); const lent = this.lend(t); if (lent) { t.tex = lent; t.lent = true; t.base = 0; t.born = this.time; return; } t.lent = false; let q = t; while (q && q.h0 === undefined) q = q.parent; t.base = q ? Math.round(q.h0) : 0; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX);
-    const texel = t.texel = this.R * t.span / INNER * .82; gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); this.heightPass(t, texel); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const gl = this.gl, g = this.g; this.place(t); const lent = this.lend(t); if (lent) { t.tex = lent; t.lent = true; t.base = 0; t.born = this.time; return; } t.lent = false; if (!this.sewn) t.base = this.footing(t); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX);
+    const texel = t.texel = this.R * t.span / INNER * .82; gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); if (!this.sewn) { this.heightPass(t, texel); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     t.tex = this.free.pop() || [this.texture(TEX, TEX, gl.R32F, 0, 0, null, { nearest: true }), this.texture(TEX, TEX, gl.RGB10_A2, 0, 0, null, {}), this.texture(TEX, TEX, gl.RGBA8, 0, 0, null, {}), this.texture(TEX, TEX, gl.R8, 0, 0, null, {})];
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
     this.use(this.dry ? "colorDry" : "color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
@@ -881,6 +882,15 @@ class View {
     const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uEarth", g.name === "Earth" && g.relief === "measured" ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); this.each("bind", "color", t); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.dry) this.each("baked", t); this.live++; t.born = this.time; t.fresh = true;
+  }
+  footing(t) { let q = t; while (q && q.h0 === undefined) q = q.parent; return q ? Math.round(q.h0) : 0; }
+  // One tile takes a slow phone most of a second: there its heights are drawn in strips, one a frame, and the picture goes on meanwhile.
+  make(t) { if (!this.weak || this.instant || this.o.manual || this.dry) return this.ready(t); if (!this.half) { this.half = { t, k: 0 }; this.strip(); } }
+  strip() {
+    const q = this.half, t = q.t, gl = this.gl; if (t.gone || t.tex || this.dry || this.g !== (q.g = q.g || this.g)) { this.half = null; return; } if (!q.k) { this.place(t); if (this.lend(t)) { this.half = null; return this.ready(t); } t.base = this.footing(t); }
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX); gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); this.heightPass(t, t.texel = this.R * t.span / INNER * .82);
+    const a = Math.round(TEX * q.k / STRIPS), b = Math.round(TEX * ++q.k / STRIPS); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a, TEX, b - a); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+    if (q.k === STRIPS) { this.half = null; this.sewn = true; try { this.ready(t); } finally { this.sewn = false; } }
   }
   // A layer may know a tile without baking it: {tex} that all such tiles share.
   lend(t) { if (this.dry) return null; for (const [, l] of this.layers) { const x = l.lend && l.lend(this, t); if (x) return x; } return null; }
@@ -916,17 +926,19 @@ class View {
   }
   refresh(budget) {
     const deadline = performance.now() + budget; let sel, baked = 0;
+    if (this.weak) { const e = [...this.eye, ...this.axes.z], o = this.stood, rest = o && e.every((x, i) => Math.abs(x - o[i]) < (i < 3 ? this.altitude * 1e-3 : 1e-3)); this.stood = e; if (this.half) { this.strip(); if (rest) for (let i = 0; i < 2 && this.half; i++) this.strip(); baked = 1e3; } }   // nobody turns the picture: more of the tile in one frame
     for (let pass = 0; pass < 40; pass++) {
       sel = this.select(); if (!sel[1].length) break; let stop = false;
-      for (const t of sel[1]) { this.ready(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= this.room)) { stop = true; break; } }
+      for (const t of sel[1]) { if (baked >= 1e3) { stop = true; break; } this.make(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= this.room)) { stop = true; break; } }
       if (stop) { sel = this.select(); break; }
     }
+    if (this.half) this.fading = true;
     // Heights that came late: the tile is made again and fades in over its parent.
     const redo = this.redo; for (const t of redo) { if (!t.tex || t.gone) continue; if (!this.instant && (performance.now() > deadline || baked >= this.room)) { this.fading = true; break; } this.each("forget", t); if (!t.lent) { this.free.push(t.tex); this.live--; } t.tex = null; this.ready(t); t.from = this.time; baked++; }
     // What only throws shadows comes after what is seen.
-    if (!this.pending && this.late.length) { let n = 0; for (const t of this.late) { this.ready(t); n++; baked++; if (this.instant ? false : performance.now() > deadline || baked >= this.room) break; } if (n < this.late.length) this.fading = true; sel = this.select(); if (this.instant && this.late.length) this.pending = 1; }
+    if (!this.pending && this.late.length) { let n = 0; for (const t of this.late) { if (this.half) break; this.make(t); n++; baked++; if (this.instant ? false : performance.now() > deadline || baked >= this.room) break; } if (n < this.late.length) this.fading = true; sel = this.select(); if (this.instant && this.late.length) this.pending = 1; }
     // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
-    this.ahead = 0; if (!this.pending && !this.instant && this.live < this.maxTiles * .8 && this.beat < .03) { const next = this.select(1.9)[1]; this.ahead = next.length; for (const t of next) { if (performance.now() > deadline || baked >= Math.max(1, this.room >> 1)) break; this.ready(t); baked++; this.ahead--; } }
+    this.ahead = 0; if (!this.pending && !this.instant && this.live < this.maxTiles * .8 && this.beat < .03) { const next = this.select(1.9)[1]; this.ahead = next.length; for (const t of next) { if (performance.now() > deadline || this.half || baked >= Math.max(1, this.room >> 1)) break; this.make(t); baked++; this.ahead--; } }
     if (this.live > this.maxTiles) { const all = []; const walk = t => { if (t.kids) { t.kids.forEach(walk); if (t.kids.every(k => k.used < this.tick - 30 || (this.live > this.maxTiles * 1.5 && k.used < this.tick))) all.push(t); } }; this.roots.forEach(walk); all.sort((a, b) => Math.max(...a.kids.map(k => k.used)) - Math.max(...b.kids.map(k => k.used))); for (const t of all) { if (this.live < this.maxTiles * .85) break; if (t.kids) { t.kids.forEach(k => this.release(k)); t.kids = null; } } }
     if (!this.instant) this.ease = mix(this.ease, clamp(Math.sqrt(this.live / this.maxTiles), 1, 1.7), .02); else this.ease = 1;   // memory is finite: past the limit tiles are a little coarser
     this.baked = baked; return sel[0];
