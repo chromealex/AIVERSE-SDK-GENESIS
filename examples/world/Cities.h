@@ -699,7 +699,7 @@ void main(){
     if(shop) base=mix(base,mix(vec3(.05),vec3(.25,.10,.06),step(.5,fract(seed*13.)))*(.4+fract(seed*29.)),one(y,fw.y,.78,.95)*.85);
     open*=.86+.14*smoothstep(0.,1.5,v_tall); } }
   else if(kind==1){ float g=grain(v_way*.9+seed*40.,4096.)*.5+grain(v_way*.17+seed*9.,4096.)*.5; base*=1.+(g-.5)*.42*(1.-smoothstep(.6,3.,foot)); base*=1.-.1*(1.-smoothstep(.02,.1,foot))*row(v_way.x*.4,fw.x*.4+.02,.0,.02); }
-  else if(kind==2){ if(v_form.w>.5){ base*=1.-.16*(1.-smoothstep(.02,.1,foot))*row(v_way.x*5.,fw.x*5.,.0,.12); base*=.93+.14*hash(vec2(floor(v_way.x*5.),seed*90.)); }
+  else if(kind==2){ if(v_form.w>.5){ float far=smoothstep(.10,.22,foot), pale=row(v_way.x,fw.x,.24,.76)*one(v_way.y,fw.y,.06,.80), pane=row(v_way.x,fw.x,.33,.67)*one(v_way.y,fw.y,.12,.66); base=mix(base,vec3(.42,.38,.31),far*pale*.8); base=mix(base,vec3(.03),far*pane*.9); base*=1.-.16*(1.-smoothstep(.02,.1,foot))*row(v_way.x*5.,fw.x*5.,.0,.12); base*=.93+.14*hash(vec2(floor(v_way.x*5.),seed*90.)); }
     else { float c2=1.-smoothstep(.02,.12,foot); base*=1.-.35*c2*row(v_way.y*3.3,fw.y*3.3,.0,.2)-.12*c2*row(v_way.x*4.,fw.x*4.,.0,.15); base*=.88+.24*mix(hash(floor(v_way*vec2(4.,3.3))),.5,1.-c2); } }
   else if(kind==3){ if(n==n&&dot(n,up)>0.){ float w=max(v_form.w,.5); base*=1.+(grain(v_way*2.,4096.)-.5)*.2; float line=one(v_way.x,fw.x,-.07,.07)*row(v_way.y/8.,fw.y/8.,0.,.38); if(w>3.) base=mix(base,vec3(.55),line); glow=vec3(1.,.62,.3)*base*night*.55; } open=1.; }
   else if(kind==6){ float near=1.-smoothstep(.01,.06,foot); base*=.8+.4*mix(.5,grain(v_way*9.,4096.),near); float s=one(v_way.x,fw.x,-1.3,1.3)*row(v_way.y/.62,fw.y/.62,.0,.42); base=mix(base,seed>.25?vec3(.27,.26,.24):vec3(.09,.07,.055),s*.9); open=1.; }

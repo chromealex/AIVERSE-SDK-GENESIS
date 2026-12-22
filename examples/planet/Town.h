@@ -160,7 +160,7 @@ inline Color paint(Color c, float most=.72f) {
     return {one(c[0]),one(c[1]),one(c[2])};
 }
 inline Color hex(std::uint32_t v) { return {std::uint8_t(v>>16),std::uint8_t(v>>8),std::uint8_t(v)}; }
-inline Color jitter(Color c, std::uint32_t h) { const int m=(c[0]*3+c[1]*4+c[2])/8; for (auto& v:c) v=std::uint8_t(m+(v-m)*.72f); for (auto& v:c) v=std::uint8_t(std::clamp(int(v*(1+(chance(h)-.5f)*.13f)),4,235)); return c; }
+inline Color jitter(Color c, std::uint32_t h) { const int m=(c[0]*3+c[1]*4+c[2])/8; for (auto& v:c) v=std::uint8_t(m+(v-m)*.72f); for (auto& v:c) v=std::uint8_t(std::clamp(int(v*(1+(chance(h)-.5f)*.26f)),4,235)); return c; }
 /// Colours named in a map are pure ones; a street is not painted with them.
 inline Color rich(Color c) { const int m=(c[0]*3+c[1]*4+c[2])/8; for (auto& v:c) v=std::uint8_t(std::clamp(m+(v-m)*.6f+(165-m)*.08f,0.f,255.f)); return c; }
 inline Color calm(Color c) { const int m=(c[0]*3+c[1]*4+c[2])/8; for (auto& v:c) v=std::uint8_t(m+(v-m)*.3f+(165-m)*.2f); return c; }
@@ -192,9 +192,15 @@ inline void plant(Cell& c) {
     const auto at=[&](double x, double y) { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i<0 || j<0 || i>=N || j>=N ? std::uint8_t(Built) : what[std::size_t(j)*N+std::size_t(i)]; };
     const auto wallNear=[&](double x, double y, double metres) { const double e=metres/unit; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)==Built) return true; return false; };
     const bool north=std::fabs(c.lat)>50, hot=std::fabs(c.lat)<26;
-    const auto stand=[&](double x, double y, float age, std::uint32_t s) { Sapling p; p.at={std::int32_t(x),std::int32_t(y)}; p.a=chance(s)*.7f; p.age=std::clamp(age+(chance(s^3)-.5f)*.35f,.05f,1.f); const float k=chance(s^7); p.kind=hot ? (k<.45f ? 4 : 0) : north ? (k<.42f ? 0 : k<.78f ? 1 : k<.92f ? 2 : 3) : k<.86f ? 0 : k<.95f ? 1 : 3; c.wood.push_back(p); };
+    const auto stand=[&](double x, double y, float age, std::uint32_t s) { Sapling p; p.at={std::int32_t(x),std::int32_t(y)}; p.a=chance(s)*.7f; p.age=std::clamp(age+(chance(s^3)-.5f)*.35f,.05f,1.f); const float k=chance(s^7); p.kind=hot ? (k<.45f ? 4 : 0) : north ? (k<.66f ? 0 : k<.95f ? 1 : k<.965f ? 2 : 3) : k<.93f ? 0 : k<.985f ? 1 : 3; c.wood.push_back(p); };
     constexpr std::size_t kMost=14000;
     for (const auto& t:c.trees) if (at(t.x,t.y)!=Built && c.wood.size()<kMost) stand(t.x,t.y,.42f,mix(std::uint32_t(t.x*31+t.y)));
+    // The blue spruces along the wall of the Kremlin on both sides of the Mausoleum: they do stand there, the map does not name them.
+    if (c.lat>55.70 && c.lat<55.80 && c.lon>37.55 && c.lon<37.68) {
+        constexpr double from[2]{55.754340,37.618428}, to[2]{55.752625,37.621297};
+        for (int i=0;i<34;++i) { const double f=(i+.5)/34, lat=from[0]+(to[0]-from[0])*f, lon=from[1]+(to[1]-from[1])*f; const double x=((lon/360+.5)*std::ldexp(1.,c.z)-c.x)*kUnit, y=((.5-std::asinh(std::tan(lat*planet::kPi/180))/(2*planet::kPi))*std::ldexp(1.,c.z)-c.y)*kUnit;
+            if (x<0 || y<0 || x>=kUnit || y>=kUnit || at(x,y)==Built) continue; stand(x,y,.5f,mix(std::uint32_t(i)+977u)); c.wood.back().kind=2; }
+    }
     std::vector<std::uint8_t> has(64*64,0); for (const auto& t:c.trees) has[std::size_t(std::clamp(t.y>>9,0,63)*64+std::clamp(t.x>>9,0,63))]=1;
     const auto told=[&](double x, double y) { return has[std::size_t(std::clamp(int(x)>>9,0,63)*1+std::clamp(int(y)>>9,0,63)*64)]!=0; };
     const float rows=way.palette==1 ? .55f : way.palette==4 ? .5f : way.palette==3 ? .2f : c.lon<-60 ? .5f : .38f;
@@ -374,7 +380,7 @@ inline void finish(Cell& c) {
         if (h.hasRoof) h.top=paint(calm(h.top),.42f);
         else {
             const int k=(h.seed>>3)&3;
-            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : way.palette==1 && q<.7f ? zinc[k] : felt[h.seed>>5]) : h.roof==Mansard ? zinc[k] : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
+            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : way.palette==1 && q<.7f ? zinc[k] : felt[h.seed>>5]) : h.roof==Mansard ? (q<.60f ? zinc[k] : q<.93f ? slate[k] : clay[k]) : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
                 way.palette==1 ? (q<.6f ? zinc[k] : slate[k]) : way.palette==2 ? (q<.6f ? slate[k] : clay[k]) : way.palette==4 || c.lat>54 ? (q<.55f ? zinc[k] : q<.8f ? 0x7a4a3a : 0x58705c) : way.palette==5 ? (q<.6f ? slate[k] : 0x6d7f94) : clay[k];
             h.top=paint(jitter(hex(v),s^3));
         }
@@ -652,15 +658,22 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
     const auto tri=[&](std::uint32_t a, std::uint32_t b, std::uint32_t d) { m.index.push_back(a); m.index.push_back(b); m.index.push_back(d); };
     const auto axis=[&](double x, double y) { return planet::normalize(east0*x-north0*y); };        // y southwards
     const auto paintWith=[&](Color k, std::uint8_t seed) { tint[0]=k[0]; tint[1]=k[1]; tint[2]=k[2]; tint[3]=seed; };
+    bool stays=false;       // the plain mesh has it too
     // A box on a roof or a mast: middle, half sides along (ax, ay), metres.
     const auto box=[&](double x, double y, double ax, double ay, double w, double d, double over, double tall, double h, int kind, bool lid=true) {
         const P2 e[4]={{-w,-d},{w,-d},{w,d},{-w,d}}; Corner q[4]; for (int i=0;i<4;++i) q[i]=corner(x+(e[i].x*ax-e[i].y*ay)/unit,y+(e[i].x*ay+e[i].y*ax)/unit);
-        const double sink=kind>=16 ? 3.2 : 0;     // small things on a roof go down into it before the plain mesh takes over
+        const double sink=kind>=16 && !stays ? 3.2 : 0;     // small things on a roof go down into it before the plain mesh takes over
         for (int i=0;i<4;++i) {
             const int k=(i+1)%4; const double dx=q[k].x-q[i].x, dy=q[k].y-q[i].y, l=std::max(std::hypot(dx,dy),1e-9); const Vec n=axis(dy/l,-dx/l);
             const auto a=put(q[i],over,tall,n,kind,0,0,sink), b=put(q[k],over,tall,n,kind,l*unit,0,sink), t=put(q[k],over+h,tall+h,n,kind,l*unit,h,sink), s=put(q[i],over+h,tall+h,n,kind,0,h,sink); tri(a,t,b); tri(a,s,t);
         }
         if (lid) { std::uint32_t v[4]; for (int i=0;i<4;++i) v[i]=put(q[i],over+h,tall+h,q[i].up,kind,e[i].x,e[i].y,sink); tri(v[0],v[2],v[1]); tri(v[0],v[3],v[2]); }
+    };
+
+    // The same from afar: eight corners.
+    const auto lump=[&](double x, double y, double ax, double ay, double w, double d, double over, double tall, double h) {
+        const P2 e[4]={{-w,-d},{w,-d},{w,d},{-w,d}}; std::uint32_t v[8]; for (int i=0;i<4;++i) { const double ex=(e[i].x*ax-e[i].y*ay), ey=(e[i].x*ay+e[i].y*ax), l=std::hypot(ex,ey); const auto q=corner(x+ex/unit,y+ey/unit); const Vec n=axis(ex/l,ey/l); v[i]=put(q,over,tall,n,20,0,0); v[i+4]=put(q,over+h,tall+h,planet::normalize(n+q.up*.8),20,0,h); }
+        for (int i=0;i<4;++i) { const int k=(i+1)%4; tri(v[i],v[k+4],v[k]); tri(v[i],v[i+4],v[k+4]); } tri(v[4],v[6],v[5]); tri(v[4],v[7],v[6]);
     };
 
     // Party walls: the height of whoever has the same edge the other way round.
@@ -690,7 +703,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         }
         if (rings.empty()) continue;
         // The roof: how high it stands over the eaves at a place. The ridge follows the long side of the narrowest box around.
-        Roof roof=detail ? FlatRoof : h.roof; const auto& out=rings[0];
+        Roof roof=detail==2 || (detail && h.use==Shed) ? FlatRoof : h.roof; const auto& out=rings[0];
         P2 mid{}; for (const auto& p:out) mid.x+=p.x, mid.y+=p.y; mid.x/=double(out.size()); mid.y/=double(out.size());
         double ax=1, ay=0, half=0, wide=0; {
             double best=1e300;
@@ -725,7 +738,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         const double storeyH=h.use==Flats || h.use==Unknown ? std::clamp(h.counted && h.floors>0 && h.measured ? eaves/h.floors : 3.1,2.6,4.6) : h.front==Church && eaves-h.low>9 ? 9. : storey(h.use);
         const double floors=std::max(1.0,std::round((eaves-h.low)/storeyH)), storeys=std::min(floors,250.)+256*int(h.front);
         form[3]=std::uint8_t(int(h.use)<<4|int(h.stuff)|(h.height<28 && h.area<4000 ? 8 : 0));       // 8: not in detail 2, so it rises where 1 takes over
-        const auto missing=[&](double y) { return std::clamp((h.height-y)/16,0.0,.99); };       // up to the flat roof of detail 1, into which the true one sinks far off
+        const auto missing=[](double) { return 0.; };       // detail 1 has the same roofs, so nothing has to sink into a flat one
         paintWith(h.wall,h.seed);
         for (const auto& r:rings) for (std::size_t i=0;i<r.size();++i) {
             P2 a=r[i], b=r[(i+1)%r.size()]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<.02) continue;
@@ -758,10 +771,10 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             for (const auto& r:rings) { auto& o=in.emplace_back(); const auto n=r.size(); for (std::size_t i=0;i<n;++i) { const P2 a=r[(i+n-1)%n], b=r[i], d=r[(i+1)%n]; const double l=std::max(std::hypot(b.x-a.x,b.y-a.y),1e-6), k=std::max(std::hypot(d.x-b.x,d.y-b.y),1e-6); P2 u{-(b.y-a.y)/l-(d.y-b.y)/k,(b.x-a.x)/l+(d.x-b.x)/k}; const double q=std::hypot(u.x,u.y); if (q<1e-6) { o.push_back(b); continue; } const double s=back*std::min(2/(q*q),1.4)*std::min(1.0,std::min(l,k)*.45/most); o.push_back({b.x+u.x*s,b.y+u.y*s}); } } return in; };
         // A chimney: the stack, its cap and a row of pots.
         const auto chimney=[&](P2 e, double ux, double uy, double w, double from, double tall) {
-            paintWith(h.front==Terrace || lands.palette==2 || h.stuff==Brick ? Color{140,96,80} : Color{176,160,140},h.seed); box(e.x,e.y,ux,uy,w,.24,floor+from,from,tall,20); paintWith({168,158,146},h.seed); box(e.x,e.y,ux,uy,w+.07,.31,floor+from+tall,from+tall,.12,20);
+            paintWith(h.front==Terrace || lands.palette==2 || h.stuff==Brick ? Color{140,96,80} : Color{176,160,140},h.seed); if (detail) { lump(e.x,e.y,ux,uy,w,.27,floor+from,from,tall+.2); return; } stays=true; box(e.x,e.y,ux,uy,w,.24,floor+from,from,tall,20); stays=false; paintWith({168,158,146},h.seed); box(e.x,e.y,ux,uy,w+.07,.31,floor+from+tall,from+tall,.12,20);
             paintWith({158,96,70},h.seed); const int pots=std::clamp(int(w*2/.5),1,5); for (int i=0;i<pots;++i) { const double a=(i+.5)/pots*2*w-w; box(e.x+a*ux/unit,e.y+a*uy/unit,ux,uy,.10,.10,floor+from+tall+.12,from+tall+.12,.32+.2*chance(h.seed*3u+std::uint32_t(i)),20); }
         };
-        const auto antenna=[&](P2 e, double from) { paintWith({120,120,122},0); const double t=1.6+2*chance(h.seed*5u); box(e.x,e.y,ax,ay,.02,.02,floor+from,from,t,21); for (int i=0;i<3;++i) box(e.x,e.y,ax,ay,.5-.1*i,.012,floor+from+t-.12-.22*i,from+t,.02,21); };
+        const auto antenna=[&](P2 e, double from) { if (detail) return; paintWith({120,120,122},0); const double t=1.6+2*chance(h.seed*5u); box(e.x,e.y,ax,ay,.02,.02,floor+from,from,t,21); for (int i=0;i<3;++i) box(e.x,e.y,ax,ay,.5-.1*i,.012,floor+from+t-.12-.22*i,from+t,.02,21); };
         if (!detail) {      // A cornice runs round under the roof; a pitched one has eaves.
             const double far=h.front==Haussmann ? .42 : h.front==Classical ? .5 : h.front==South || h.front==Boards ? .55 : h.front==Terrace ? .16 : h.front==BrickBlock || h.front==Church ? .3 : 0;
             if (far>0 && !h.bare && h.height-h.low>2.4 && h.area>18 && roof!=Dome && roof!=Onion && roof!=Round && (h.use!=Shed || rise>0)) {
@@ -782,8 +795,22 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 }
             }
         }
+        // Lift houses and fans, where they fit; from afar only the large ones.
+        const auto roofThings=[&] {
+            const int many=detail ? std::min(1+int(h.area/700),4) : std::min(2+int(h.area/260),12); const double at0=h.height-(h.area>70 && h.height>6 ? .7 : 0);
+            for (int k=0;k<many;++k) {
+                const std::uint32_t s=mix(std::uint32_t(h.middle.x*31+h.middle.y*17+k*101)); const double u=(chance(s)-.5)*1.5*half, v=(chance(s^1)-.5)*1.3*wide, w=k==0 ? 1.8+chance(s^2)*1.4 : .6+chance(s^2)*1.1, d=k==0 ? 1.6+chance(s^3) : .5+chance(s^3)*.9, t=k==0 ? 2.6 : .7+chance(s^4)*.9;
+                const auto& at=place; bool ok=true;
+                for (const double p:{-1.4,1.4}) for (const double q:{-1.4,1.4}) { const auto e=at(u+p*w,v+q*d); ok&=inside(e.x,e.y); }
+                if (!ok) continue;
+                const int shade=k==0 ? h.wall[0] : 150+int(chance(s^6)*50); paintWith(k==0 ? h.wall : Color{std::uint8_t(shade),std::uint8_t(shade),std::uint8_t(shade)},h.seed); const auto e=at(u,v); if (detail) { lump(e.x,e.y,ax,ay,w,d,floor+at0,at0,t); continue; } stays=k<std::min(1+int(h.area/700),4); box(e.x,e.y,ax,ay,w,d,floor+h.height-.7,h.height-.7,t,20); stays=false;
+                if (k==0) { paintWith({120,120,118},h.seed); box(e.x,e.y,ax,ay,w+.15,d+.15,floor+h.height-.7+t,h.height-.7+t,.12,20); if (h.use!=Office) antenna(e,h.height-.7+t); }
+                else if (k%3==1) { const double run=2+chance(s^7)*5; const auto f=at(u+w+run,v); if (inside(f.x,f.y)) { const auto g=at(u+w+run*.5,v); box(g.x,g.y,ax,ay,run*.5,.22,floor+h.height-.45,h.height-.45,.42,20); } }
+            }
+        };
         if (roof==FlatRoof) {
             const bool rim=!detail && h.area>70 && h.height>6 && h.use!=Canopy; cap(rings,h.height-(rim ? .7 : 0),1);
+            if (detail) { if (detail==1 && !h.bare && h.use!=Works && h.use!=Canopy && h.area>=160 && h.height>6) roofThings(); continue; }
             if (!rim) continue;
             // The parapet: its top and its side that looks at the roof.
             const auto within=moved(std::min(.24,wide*.2)/unit);
@@ -794,18 +821,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             if (h.bare==2) {        // merlons along both sides
                 paintWith(h.wall,h.seed); for (const auto& r:rings) for (std::size_t i=0;i<r.size();++i) { const P2 a=r[i], b=r[(i+1)%r.size()]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; const int many=int(l/2.3); if (many<1) continue; const double ux=(b.x-a.x)/l*unit, uy=(b.y-a.y)/l*unit;
                     for (int k=0;k<many;++k) { const double t=(k+.5)*l/many; box(a.x+(ux*t-uy*.32)/unit,a.y+(uy*t+ux*.32)/unit,ux,uy,.68,.3,floor+h.height-.05,h.height-.05,1.7,20); } } }
-            if (h.bare || h.use==Works || h.area<160) continue;
-            // Lift houses and fans, where they fit.
-            const int many=std::min(2+int(h.area/260),12);
-            for (int k=0;k<many;++k) {
-                const std::uint32_t s=mix(std::uint32_t(h.middle.x*31+h.middle.y*17+k*101)); const double u=(chance(s)-.5)*1.5*half, v=(chance(s^1)-.5)*1.3*wide, w=k==0 ? 1.8+chance(s^2)*1.4 : .6+chance(s^2)*1.1, d=k==0 ? 1.6+chance(s^3) : .5+chance(s^3)*.9, t=k==0 ? 2.6 : .7+chance(s^4)*.9;
-                const auto& at=place; bool ok=true;
-                for (const double p:{-1.4,1.4}) for (const double q:{-1.4,1.4}) { const auto e=at(u+p*w,v+q*d); ok&=inside(e.x,e.y); }
-                if (!ok) continue;
-                const int shade=k==0 ? h.wall[0] : 150+int(chance(s^6)*50); paintWith(k==0 ? h.wall : Color{std::uint8_t(shade),std::uint8_t(shade),std::uint8_t(shade)},h.seed); const auto e=at(u,v); box(e.x,e.y,ax,ay,w,d,floor+h.height-.7,h.height-.7,t,20);
-                if (k==0) { paintWith({120,120,118},h.seed); box(e.x,e.y,ax,ay,w+.15,d+.15,floor+h.height-.7+t,h.height-.7+t,.12,20); if (h.use!=Office) antenna(e,h.height-.7+t); }
-                else if (k%3==1) { const double run=2+chance(s^7)*5; const auto f=at(u+w+run,v); if (inside(f.x,f.y)) { const auto g=at(u+w+run*.5,v); box(g.x,g.y,ax,ay,run*.5,.22,floor+h.height-.45,h.height-.45,.42,20); } }
-            }
+            if (!h.bare && h.use!=Works && h.area>=160) roofThings();
         } else if (roof==Mansard) {
             // Steep zinc for a storey, then almost flat; the outline shrinks where it may.
             std::vector<std::vector<P2>> in; const double back=std::min(1.25,wide*.35)/unit;
@@ -815,7 +831,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 const Vec nn=planet::normalize(axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l)*.9+p.up*.42); form[2]=std::uint8_t(std::clamp(l/std::max(1.0,std::floor(l/2.9+.15))*40,1.0,255.0));
                 const double w=form[2]/40.; const auto A=put(p,floor+eaves,eaves,nn,2,s/w,0,1+missing(eaves)), B=put(q,floor+eaves,eaves,nn,2,(s+l)/w,0,1+missing(eaves)), C=put(t,floor+top,top,nn,2,(s+l)/w,1,1+missing(top)), D=put(v,floor+top,top,nn,2,s/w,1,1+missing(top)); tri(A,C,B); tri(A,D,C); s+=l;
                 // Dormers stand over the windows.
-                const int many=l>3 ? int(std::floor(l/2.9+.15)) : 0; const double bay=l/std::max(many,1), dh=std::min(rise*.74,2.05), ux=(b.x-a.x)/l*unit, uy=(b.y-a.y)/l*unit; if (dh<1.1) continue;
+                const int many=l>3 && !detail ? int(std::floor(l/2.9+.15)) : 0; const double bay=l/std::max(many,1), dh=std::min(rise*.74,2.05), ux=(b.x-a.x)/l*unit, uy=(b.y-a.y)/l*unit; if (dh<1.1) continue;
                 for (int q=0;q<many;++q) {
                     const double along=(q+.5)*bay, x=a.x+ux*along/unit, y=a.y+uy*along/unit, ix=-uy, iy=ux; const Vec fore=axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l), left=axis(-ux,-uy);
                     const auto at=[&](double side, double deep) { return corner(x+(side*ux+deep*ix)/unit,y+(side*uy+deep*iy)/unit); }; const double y0=eaves+.12, y1=y0+dh; const auto keep=form[2];
@@ -832,7 +848,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             // Chimneys on the party walls.
             for (const double e:{-1.,1.}) for (const double q:{-.45,.45}) { const P2 v=place(e*(half-.45),q*wide), t=place(e*(half-1.6),q*wide); if (wide>3 && inside(v.x,v.y) && inside(t.x,t.y)) chimney(v,-ay,ax,std::min(1.7,wide*.3),top-.4,1.9); }
         } else if (roof==Dome || roof==Onion || roof==Pyramid) {
-            const int rows=roof==Pyramid ? 1 : detail==2 ? 6 : 14; const int skin=roof==Pyramid ? 4 : 7; if (skin==7) form[2]=h.dome; const auto n=out.size(); std::vector<std::uint32_t> last;
+            const int rows=roof==Pyramid ? 1 : detail ? 6 : 14; const int skin=roof==Pyramid ? 4 : 7; if (skin==7) form[2]=h.dome; const auto n=out.size(); std::vector<std::uint32_t> last;
             for (int k=0;k<=rows;++k) {
                 const double t=double(k)/rows, s=roof==Pyramid ? 1-t : roof==Dome ? std::cos(t*planet::kPi/2) : t<.7 ? 1+.22*std::sin(t/.7*planet::kPi)-t*.75 : (1-t)/.3*.33, y=roof==Dome ? std::sin(t*planet::kPi/2) : t;
                 std::vector<std::uint32_t> now; for (std::size_t i=0;i<=n;++i) { const P2 p=out[i%n], e=out[(i+1)%n], b=out[(i+n-1)%n]; const auto q=corner(mid.x+(p.x-mid.x)*s,mid.y+(p.y-mid.y)*s); const double dx=e.x-b.x, dy=e.y-b.y, l=std::max(std::hypot(dx,dy),1e-9); const double flat=roof==Dome ? y : roof==Pyramid ? wide/std::hypot(wide,rise) : t*.4; now.push_back(put(q,floor+eaves+rise*y,eaves+rise*y,planet::normalize(axis(dy/l,-dx/l)*(1-flat*.9)+q.up*flat),skin,skin==7 ? double(i)/double(n) : double(i),t)); }
@@ -844,7 +860,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             const auto cut=[&](const std::vector<P2>& r, double nx, double ny, double d) { std::vector<P2> o; for (std::size_t i=0;i<r.size();++i) { const P2 a=r[i], b=r[(i+1)%r.size()]; const double p=a.x*nx+a.y*ny-d, q=b.x*nx+b.y*ny-d; if (p>=0) o.push_back(a); if ((p>0 && q<0) || (p<0 && q>0)) { const double t=p/(p-q); o.push_back({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t}); } } return o; };
             const double vx=-ay, vy=ax, mu=mid.x*ax+mid.y*ay, mv=mid.x*vx+mid.y*vy; std::vector<std::vector<P2>> parts;
             if (roof==Lean) parts.push_back(out);
-            else if (roof==Round) { constexpr int K=7; for (int k=0;k<K;++k) { const double a=(k*2./K-1)*wide/unit+mv, b=((k+1)*2./K-1)*wide/unit+mv; parts.push_back(cut(cut(out,vx,vy,k ? a : -1e18),-vx,-vy,k+1<K ? -b : -1e18)); } }
+            else if (roof==Round) { const int K=detail ? 4 : 7; for (int k=0;k<K;++k) { const double a=(k*2./K-1)*wide/unit+mv, b=((k+1)*2./K-1)*wide/unit+mv; parts.push_back(cut(cut(out,vx,vy,k ? a : -1e18),-vx,-vy,k+1<K ? -b : -1e18)); } }
             else for (const double s:{1.,-1.}) {
                 auto p=cut(out,vx*s,vy*s,mv*s);
                 if (roof==Hipped) for (const double e:{1.,-1.}) {       // beyond the hips the roof falls towards the ends
