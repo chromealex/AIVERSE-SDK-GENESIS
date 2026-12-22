@@ -10,7 +10,7 @@
 namespace genesis::town {
 /// The order of tools/street/pack: cars first, then what stands.
 enum Thing : std::uint8_t { Hatch, Mini, Saloon, Old, Rover, Van, Lorry, Bus, Lamp, Lantern, Signal, Bench, Bin, BenchParis, BinParis, Dumpster, Wheelie, Bollard, BollardParis, Bicycle, Rack, Shelter, StopPole, SignPost, Cabinet,
-    Manhole, Grate, Morris, Kiosk, Postbox, Hydrant, Vending, Pole, Wire, CafeTable, CafeChair, Parasol, Planter, Cone, Bags, Blade, Board, SignalArm, Scooter, TreeGrate, kThings };
+    Manhole, Grate, Morris, Kiosk, Postbox, Hydrant, Vending, Pole, Wire, CafeTable, CafeChair, Parasol, Planter, Cone, Bags, Blade, Board, SignalArm, Scooter, TreeGrate, kThings, Kerb=kThings };      // Kerb: no model, examples/world/Cities.h draws it; paint: twentieths of a metre, whether it sinks at its ends (1, 2)
 enum Kit : std::uint8_t { Europe, France, Russia, America, Japan, Britain, Africa, Asia, kKits };
 inline constexpr int kStreetPictures=12;            // cars, plates, road signs, shops, posters: tools/street/signs.py
 inline constexpr bool kGlazed[kThings]{true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,true};
@@ -69,6 +69,18 @@ private:
 inline bool traffic(const Road& r) { return r.way>=Motorway && r.way<=Living && !r.earth && !r.tunnel && !r.strip && !r.crossing; }
 inline bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.earth && !r.tunnel && !r.strip; }
 
+/// The map tells the class of a street, not how wide it is. Between houses that stand close the carriageway gives way to the pavements.
+inline void fit(Cell& c) {
+    const Floor floor(c); const double unit=c.metres/kUnit; std::vector<double> half;
+    for (auto& r:c.roads) { if (!walks(r) || r.bridge || r.way<Secondary) continue; half.clear(); int all=0;
+        for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<4) continue; const double ux=(b.x-a.x)/l, uy=(b.y-a.y)/l;
+            for (double t=2;t<l;t+=5) { const double x=a.x+ux*t, y=a.y+uy*t; if (floor.at(x,y)&Floor::House) continue; ++all; double side[2]{99,99};
+                for (int k=0;k<2;++k) for (double e=1;e<9;e+=.5) if (floor.at(x-uy*e*(k ? 1 : -1),y+ux*e*(k ? 1 : -1))&Floor::House) { side[k]=e; break; }
+                if (side[0]<99 && side[1]<99) half.push_back(std::min(side[0],side[1])); } }
+        if (half.size()<2 || double(half.size())<all*.3) continue; std::nth_element(half.begin(),half.begin()+std::ptrdiff_t(half.size()/3),half.end()); const double h=half[half.size()/3], pave=std::clamp(h*.40,.8,2.1);
+        const double wide=std::max(2.8,2*(h-pave)); if (wide<r.wide) r.wide=float(std::lround(wide*5)*.2); }
+}
+
 /// Where streets meet, and the way of the widest one there: signals and the cars agree about who has green.
 class Joints {
 public:
@@ -94,7 +106,7 @@ private:
 class Streets {
 public:
     explicit Streets(Cell& c) : c_(c), unit_(c.metres/kUnit), floor_(c), joints_(c), kit_(kit(c.lat,c.lon)), left_(leftHand(c.lat,c.lon)) {}
-    void grow() { near(); parks(); lamps(); signals(); for (const auto& r:c_.roads) { if (traffic(r) || (r.way==Service && r.wide>=4)) kerbs(r); if (walks(r) && !r.bridge) pavement(r); else if ((r.way==Pedestrian || r.way==Footway) && !r.crossing && !r.bridge && !r.tunnel && !r.earth) path(r); } fronts(); wires(); drives(); walkers(); }
+    void grow() { near(); parks(); lamps(); signals(); for (const auto& r:c_.roads) { if (traffic(r) || (r.way==Service && r.wide>=4)) kerbs(r); if (walks(r) && !r.bridge) { pavement(r); stones(r); } else if ((r.way==Pedestrian || r.way==Footway) && !r.crossing && !r.bridge && !r.tunnel && !r.earth) path(r); } fronts(); wires(); drives(); walkers(); }
 private:
     Cell& c_; double unit_; Floor floor_; Joints joints_; Kit kit_; bool left_;
     struct Side { Point a, b; const Road* road; };
@@ -119,6 +131,20 @@ private:
     /// On a pavement: off the carriageway, out of the houses, not on another thing.
     bool set(double x, double y, double dx, double dy, Thing kind, std::uint32_t seed, double wide=.35, Color paint={}) { if (!floor_.free(x,y,wide,Floor::House|Floor::Drive|Floor::Wet) || !room(x,y,wide*2)) return false; put(x,y,dx,dy,kind,seed,paint); return true; }
     static Color tile(int n) { return {std::uint8_t(n),0,0}; }
+
+    /// The stone along a carriageway, piece by piece, sunk where cars drive over it.
+    void stones(const Road& r) {
+        struct Mark { double x, y; bool good, bend; };
+        for (const double side:{-1.,1.}) { std::vector<Mark> l;
+            for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const double n=std::hypot(b.x-a.x,b.y-a.y)*unit_; if (n<.05) continue; const double ux=(b.x-a.x)/n, uy=(b.y-a.y)/n, e=r.wide*.5*side; const int m=std::max(1,int(std::ceil(n)));
+                for (int k=0;k<=m;++k) { const double t=n*k/m, x=a.x+ux*t-uy*e, y=a.y+uy*t+ux*e; const auto* j=joints_.near(x,y,14); l.push_back({x,y,inside(x,y) && !(floor_.at(x-uy*.4*side,y+ux*.4*side)&(Floor::Drive|Floor::Wet)) && !(j && std::hypot(j->at.x-x,j->at.y-y)*unit_<j->wide*.5+1.2+r.wide*.2),k==0}); } }
+            for (std::size_t i=0;i<l.size();) { if (!l[i].good) { ++i; continue; } std::size_t end=i; while (end+1<l.size() && l[end+1].good) ++end;
+                for (std::size_t from=i;from<end;) { std::size_t to=from+1; while (to<end && to-from<4 && !l[to].bend) ++to; const auto &p=l[from], &q=l[to]; const double n=std::hypot(q.x-p.x,q.y-p.y)*unit_;
+                    if (n>.3) { Car o; o.at={std::int32_t(std::lround((p.x+q.x)*.5)),std::int32_t(std::lround((p.y+q.y)*.5))}; o.dx=float(-(q.x-p.x)*unit_/n*side); o.dy=float(-(q.y-p.y)*unit_/n*side); o.kind=Kerb; o.kit=kit_; o.seed=std::uint8_t(hash(o.at.x,o.at.y));       // the pavement is on the left of it
+                        const int head=side>0 ? 2 : 1; o.paint={std::uint8_t(std::clamp<long>(std::lround(n*20),1,255)),std::uint8_t((from==i ? head : 0)|(to==end ? 3-head : 0)),0}; c_.cars.push_back(o); }
+                    from=to; }
+                i=end+1; } }
+    }
 
     // ---- cars that stand
     Color coat(std::uint32_t s, bool van) const {
@@ -231,8 +257,10 @@ private:
                 for (double t=2+chance(hash(a.x,a.y))*4;t<l-1.5;t+=7.5) { const double x=a.x+ux*t/unit_, y=a.y+uy*t/unit_; const auto k=hash(x,y,31); const float c=chance(k); if (c>shops) continue; const int what=int(chance(k^0x33)*8); const auto at=[&](double u, double v) { return std::pair{x+(ux*u+nx*v)/unit_,y+(uy*u+ny*v)/unit_}; };
                     if (chance(k^0x71)<(kit_==Japan || kit_==Asia ? .85f : .5f)) { const auto [px,py]=at(0,.02); put(px,py,nx,ny,Blade,k,tile(kit_*8+what)); if ((kit_==Japan || kit_==Asia) && chance(k^0x91)<.4f) { const auto [qx,qy]=at(1.6,.02); put(qx,qy,nx,ny,Blade,k,tile(kit_*8+((what+3)&7))); } }
                     if (kit_==Japan && chance(k^0x17)<.22f) { const auto [px,py]=at(-1.5,.42); set(px,py,nx,ny,Vending,k,.4,paint(hex(std::array<std::uint32_t,4>{0xe8e8e6,0xb01c18,0x1c50a0,0x1a1c20}[k>>4&3]))); }
-                    const bool food=what==1 || what==2 || what==5; if (food && chance(k^0x29)<.5f) { const auto [px,py]=at(1.4,1.1); set(px,py,nx,ny,Board,k,.4); }
-                    if (food && (kit_==France || kit_==Europe || foot) && kit_!=Japan && deep>2.6 && std::fabs(c_.lat)<62 && chance(k^0x47)<(kit_==France || foot ? .8f : .35f)) {
+                    // What people put out by a door: tubs with plants, a bicycle against the wall, sacks and crates in the evening.
+                    if (const float out=chance(k^0x59); out<.20f && deep>1.7) { const auto [px,py]=at(2.6,.36); set(px,py,ux,uy,Planter,k,.32); } else if (out<.34f && kit_!=Africa && deep>1.9) { const auto [px,py]=at(-3.2,.34); if (floor_.free(px,py,.25,Floor::House|Floor::Drive) && room(px,py,.9)) put(px,py,ux,uy,Bicycle,k,paint(hex(std::array<std::uint32_t,4>{0x15171a,0x7a1c1a,0x1f4a76,0xc9c8c2}[k>>5&3]))); } else if (out<.38f) { const auto [px,py]=at(3.2,.4); set(px,py,nx,ny,Bags,k,.35); }
+                    const bool food=what==1 || what==2 || what==5; if (food && chance(k^0x29)<.7f) { const auto [px,py]=at(1.4,1.1); set(px,py,nx,ny,Board,k,.4); }
+                    if (food && (kit_==France || kit_==Europe || foot) && kit_!=Japan && deep>2.6 && std::fabs(c_.lat)<62 && chance(k^0x47)<(kit_==France || foot ? .85f : .5f)) {
                         const int rows=deep>5.5 ? 2 : 1; const Color cloth=paint(hex(std::array<std::uint32_t,6>{0x7a1d22,0x1f4a38,0xd8cfb8,0x22344e,0xb8762a,0xc8c4ba}[(k>>7)%6]));
                         for (int row=0;row<rows;++row) for (int i=0;i<3;++i) { const double u=-2.4+i*1.75, v=1.0+row*1.7; const auto [px,py]=at(u,v); if (u+t<.5 || u+t>l-.5 || !floor_.free(px,py,.5,Floor::House|Floor::Drive) || !room(px,py,.8)) continue; put(px,py,nx,ny,CafeTable,k); for (const double e:{-1.,1.}) { const double turn=(chance(k^(std::uint32_t(i*7+row*3)+(e>0)))-.5)*.7; const auto [qx,qy]=at(u+e*.56,v+turn*.3); put(qx,qy,-ux*e+nx*turn,-uy*e+ny*turn,CafeChair,k); }
                             if (rows==2 && row==1 && i!=1) { const auto [qx,qy]=at(u,v+.1); put(qx,qy,ux,uy,Parasol,k,cloth); } }
@@ -307,7 +335,7 @@ private:
             std::vector<Knot> l; double length=0; const auto send=[&] { if (l.size()>1 && length>24) { const std::uint32_t id=hash(l[0].x,l[0].y,which+101); const float n=float(length)*many*(.4f+1.2f*chance(id^0x3c)); if (const int most=int(std::lround(std::min(n*8,255.f))); most>0) pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float(length); q.lane.after=0; q.lane.id=id; q.lane.phase=128; q.lane.way=r.way; q.lane.most=std::uint8_t(most); q.lane.count[0]=q.lane.count[1]=0; c_.lanes.push_back(q); }); } l.clear(); length=0; };
             along(r,1,4,[&](double x, double y, double ux, double uy, double) { const double px=x-uy*off/unit_, py=y+ux*off/unit_; if (!floor_.free(px,py,.5,Floor::House|Floor::Wet) || ((off!=0 || r.way==Footway) && floor_.at(px,py)&Floor::Drive)) return send(); if (!l.empty()) { const double d=std::hypot(px-l.back().x,py-l.back().y)*unit_; if (d>9) send(); else length+=d; } l.push_back({px,py,-1,0}); }); send(); };
         for (const auto& r:c_.roads) { if (r.bridge || r.tunnel) continue; const float busy=r.way<=Secondary ? .055f : r.way==Tertiary ? .040f : .012f;
-            if (walks(r)) { for (const double side:{-1.,1.}) way(r,side*(r.wide*.5+1.55),busy,side>0); }
+            if (walks(r)) { for (const double side:{-1.,1.}) { double off=1.55; for (const double e:{1.55,1.15,.85}) { int all=0, good=0; along(r,1,4,[&](double x, double y, double ux, double uy, double) { ++all; const double o=side*(r.wide*.5+e)/unit_; good+=floor_.free(x-uy*o,y+ux*o,.5,Floor::House); }); if (good*10>=all*6) { off=e; break; } } way(r,side*(r.wide*.5+off),busy,side>0); } }
             else if (r.way==Pedestrian) way(r,0,.13f,2); else if (r.way==Footway && !r.crossing && !r.earth) way(r,0,.016f,3); }
         // Over a square people go where they please.
         for (const auto& a:c_.patches) if (a.kind==Plaza && !a.rings.empty() && a.rings[0].size()>2) {
@@ -317,6 +345,6 @@ private:
                 pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float((to-from)*4); q.lane.after=0; q.lane.id=k; q.lane.phase=128; q.lane.way=0; q.lane.most=std::uint8_t(8+int(chance(k^0x9)*10)); c_.lanes.push_back(q); }); } }
     }
 };
-inline void furnish(Cell& c) { Streets(c).grow(); }
+inline void furnish(Cell& c) { fit(c); Streets(c).grow(); }
 } // namespace detail
 } // namespace genesis::town

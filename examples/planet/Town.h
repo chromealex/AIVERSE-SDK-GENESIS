@@ -502,7 +502,7 @@ inline Flat flat(const Cell& c) {
     };
     const auto close=[&](int layer) { f.first[layer+1]=std::uint32_t(f.index.size()); };
     const auto gray=[](int v, int warm=0) { return Color{std::uint8_t(v+warm),std::uint8_t(v),std::uint8_t(v-warm)}; };
-    const Color lawn{72,81,52}, wood{50,62,38}, pave=gray(128,4), road=gray(74,1), earth{128,108,82}, sand{176,156,122}, sea{26,46,50};
+    const Color lawn{72,81,52}, wood{50,62,38}, pave=gray(128,4), earth{128,108,82}, sand{176,156,122}, sea{26,46,50};
     // Yards: between houses that stand close the ground is paved, whatever the map leaves out.
     constexpr int Y=48; std::vector<float> near(std::size_t(Y*Y),0); for (const auto& h:c.houses) if (!h.part && h.low<3) near[std::size_t(std::clamp(h.middle.y*Y/kUnit,0,Y-1)*Y+std::clamp(h.middle.x*Y/kUnit,0,Y-1))]+=h.area;
     const bool stones=habit(c.lat,c.lon).palette!=5 && c.lon>-30 && c.lon<60; const double plot=(c.metres/Y)*(c.metres/Y); const auto built=[&](int x, int y) { double s=0, n=0; for (int j=std::max(y-1,0);j<=std::min(y+1,Y-1);++j) for (int i=std::max(x-1,0);i<=std::min(x+1,Y-1);++i) { s+=near[std::size_t(j*Y+i)]; ++n; } return s/n/plot; };
@@ -528,7 +528,16 @@ inline Flat flat(const Cell& c) {
         if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
-    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(82,1) : road,r.earth ? 120 : r.paved ? 40 : 0);
+    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1),r.earth ? 120 : r.paved ? 40 : 0);
+    // Where the road was opened and closed again: trenches along and across, mended holes, with the tar of the seam round them.
+    for (const auto& r:c.roads) if (r.way>=Primary && r.way<=Service && !r.earth && !r.paved && !r.bridge && r.wide>=2.8) for (std::size_t i=1;i<r.line.size();++i) {
+        const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, n=std::hypot(dx,dy)*unit; if (n<6) continue; const double ux=dx/n, uy=dy/n;       // of a metre
+        for (double t=2;t<n-2;t+=7) { const auto h=mix(std::uint32_t(r.line[i-1].x+ux*t)*7919u+std::uint32_t(r.line[i-1].y+uy*t)*31u); if (chance(h)>.42f) continue;
+            const float what=chance(h^0x31), a=chance(h^0x57), b=chance(h^0x93); double x0=t, x1=t+1+a*3, y0=(b-.5)*r.wide*.7, y1=y0+.6+chance(h^0xb1)*1.4;
+            if (what<.34f) { x1=x0+.45+a*.5; y0=-r.wide*.5; y1=b<.5f ? r.wide*.5 : 0; } else if (what<.52f) { x1=x0+6+a*16; y1=y0+.55+b*.4; }
+            x1=std::min(x1,n-.5); y1=std::min(y1,r.wide*.5-.05); y0=std::max(y0,-r.wide*.5+.02); if (x1-x0<.4 || y1-y0<.3) continue; const Color tone=gray(chance(h^0xd7)<.72f ? 66+int(a*18) : 104+int(a*10),0);
+            const auto box=[&](double g, Color k) { const auto v=[&](double u, double w) { return vertex(r.line[i-1].x+ux*u-uy*w,r.line[i-1].y+uy*u+ux*w,k,0); }; const auto A=v(x0-g,y0-g), B=v(x1+g,y0-g), C=v(x0-g,y1+g), D=v(x1+g,y1+g); for (const auto q:{A,B,C,C,B,D}) f.index.push_back(q); };
+            box(.035,gray(48,0)); box(0,tone); } }
     close(Flat::Roads);
     // Lines on the asphalt: the middle, lanes, kerbs of fast roads, zebras. None run across a crossing.
     std::unordered_map<std::uint64_t,std::array<float,2>> met; const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
