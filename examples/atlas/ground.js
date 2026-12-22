@@ -52,8 +52,12 @@ function materialsOf(g, b, lib) {
  * from the point under the eye) and uPixel. */
 // g: 0 loose sand, .47 plain ground, 1 bare rock.
 const KINDS = `vec3 kinds(float g){ vec3 w; w.x=1.-smoothstep(.16,.32,g); w.z=smoothstep(.64,.80,g); w.y=1.-w.x-w.z; w=max(w-.02,0.); return w/(w.x+w.y+w.z); }`;
-const GLSL = () => KINDS + (Macro() ? Macro().GLSL(4) : "") + `
-uniform vec3 uGndPal[9],uGndMf; uniform ivec3 uGndMb; uniform float uGndMc; uniform int uGndSnow; vec3 gndHue;
+const GLSL = () => KINDS + `
+#ifdef NEAR_GRAINS${Macro() ? "\n" + Macro().GLSL(4, true) + "\nuniform vec3 uGndMf; uniform ivec3 uGndMb; uniform float uGndMc;" : ""}
+#else
+const float uGndMc=0.;
+#endif
+uniform vec3 uGndPal[9]; uniform int uGndSnow; vec3 gndHue;
 #define GROUND_SNOW (uGndMc*uMacro)
 uniform vec3 uGndQ,uGndU,uGndV,uGndFoot; uniform float uGndSpan,uGndR; uniform highp sampler2DArray uPatch; uniform vec4 uLayer[${MOST}]; uniform ivec3 uCoat[3]; uniform float uStone[${MOST}],uSkyM[${MOST}],uMacro;
 uniform vec3 uT1,uT2,uT3; uniform mat2 uJ,uJi; uniform ivec3 uLb[5]; uniform vec3 uLf[5];
@@ -84,13 +88,16 @@ void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,inout vec3 look,ou
   if(!all) shape=vec3(0); shape+=fine*.95;
   slope=shape.xy; }
 // Material i of macro.js on the ground, or on an upright plane where it is steep; z: height over the point under the eye.
-void grains(int i,vec2 m,vec2 dx,vec2 dy,float z,vec2 dz,float side,float px,float much,inout vec3 N,inout vec3 alb,inout float lit,vec3 sun){ ${Macro() ? `
+void grains(int i,vec2 m,vec2 dx,vec2 dy,float z,vec2 dz,float side,float px,float much,inout vec3 N,inout vec3 alb,inout float lit,vec3 sun){
+#ifdef NEAR_GRAINS${Macro() ? `
   much*=uGndMc*uMacro*(1.-smoothstep(.003,.006,px)); if(much<=0.) return; vec3 X=uT1, Y=uT2, Z=uT3, f=uGndMf; ivec3 b=uGndMb; vec2 p=uJi*m, gx=uJi*dx, gy=uJi*dy, o=f.xy; ivec2 c=b.xy;
   if(side>.5){ vec2 xg=vec2(dx.x/uJ[0][0],dz.x), xh=vec2(dy.x/uJ[0][0],dz.y), yg=vec2(dx.y/uJ[1][1],dz.x), yh=vec2(dy.y/uJ[1][1],dz.y); float t=abs(gx.x*gy.y-gx.y*gy.x), a=abs(xg.x*xh.y-xg.y*xh.x), e=abs(yg.x*yh.y-yg.y*yh.x);   // the plane the pixel covers most of: seen in another the grains become streaks
     if(a>t&&a>=e){ p=vec2(m.x/uJ[0][0],z); gx=xg; gy=xh; o=f.xz; c=b.xz; Y=uT3; Z=uT2; } else if(e>t){ p=vec2(m.y/uJ[1][1],z); gx=yg; gy=yh; o=f.yz; c=b.yz; X=uT2; Y=uT3; Z=uT1; } }
   if(dot(N,Z)<0.) Z=-Z; p+=o; vec2 n=floor(p/${GenesisMacroEngine.block}.); p-=n*${GenesisMacroEngine.block}.; mat3 R=mat3(X,Y,Z); vec3 V=normalize(-vP), h=N*R, a=alb; float rough=uMcT[i].y, l=1.; macroSkin(i,c+ivec2(n),p,gx,gy,1.,normalize(V*R),normalize(sun*R),a,h,rough,l);
-  float flat0=max(dot(N,sun),0.); N=normalize(mix(N,R*h,much)); N=normalize(N+sun*max(0.,flat0*.32-dot(N,sun))*much*.9);   // sand passes light on: a side turned from the star gets it from the neighbouring grains
-  alb=mix(alb,a,much); lit*=mix(1.,l,much); ` : ""}}
+  float flat0=max(dot(N,sun),0.); N=normalize(mix(N,R*h,much)); N=normalize(N+sun*max(0.,flat0*(i==3?.6:.32)-dot(N,sun))*much*.9);   // sand passes light on: a side turned from the star gets it from the neighbouring grains
+  alb=mix(alb,a,much); lit*=mix(1.,l,much); ` : ""}
+#endif
+}
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
 void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){
   float d=length(vP), px=d*uPixel, white=uGndMc>0.?smoothstep(.95,.99,mat):0., land=smoothstep(.36,.42,mat)*(1.-smoothstep(.86,.93,mat)); if(uMacro<=0.||land+white<=0.||px>.22) return;
@@ -102,8 +109,9 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   vec3 w=kinds(g);
   // A steep slope takes everything from the side; the sides of stones and plates on level ground only the grains.
   float wall=clamp((mat-.785)/.05,0.,1.), side=max(wall,smoothstep(.22,.42,1.-dot(N,uT3))); vec3 tilt=vec3(0), kt=k*vec3(1.-wall,1.-wall,1.-side), ks=k*vec3(wall,wall,side); vec2 s; w=mix(w,vec3(0,0,1),wall);
+  int which=3; float share=white*broad;   // one call of grains() for all: the shader holds it once
   if(land<=0.){ vec3 q=vec3(0), f=vec3(0); if(uGndSnow>=0&&k.x>0.){ lay(uGndSnow,1.,cellOf(0,0),cellsAt(0,0,m,LS.x),uJ,LS.x,dx,dy,1.,true,f,q); vec3 t=(uT1*f.x+uT2*f.y)*k.x; t-=N*dot(t,N); N=normalize(N-t*white); alb*=mix(1.,clamp(q.x*2.,.6,1.3),k.x*white); ao*=mix(1.,clamp(q.z/uSkyM[uGndSnow],.3,1.1),k.x*white); }
-    grains(3,m,dx,dy,z,dz,side,px,white*broad,N,alb,lit,sun); return; }
+  } else {
   vec3 mean=vec3(.5,0,0); for(int i=0;i<3;i++) mean.yz+=w[i]*vec2(uStone[uCoat[0][i]],uSkyM[uCoat[0][i]]); vec3 look=mean;
   if(wall<1.){ coat(0,m,dx,dy,w,kt,false,look,s); tilt+=uT1*s.x+uT2*s.y; }   // the relief of the two larger sizes is in the ground itself: RELIEF
   if(side>0.){ float a=abs(dot(N,uT2)), b=abs(dot(N,uT1)), e=smoothstep(.40,.60,b/(a+b+1e-4));
@@ -112,7 +120,8 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   tilt-=N*dot(tilt,N); N=normalize(N-tilt*land);
   vec3 hue=clamp(gndHue,.2,2.6);
   alb*=mix(vec3(1),clamp(look.x*2.,.25,2.4)*hue,land); ao*=mix(1.,clamp(look.z/max(mean.z,.3),.12,1.25),land);
-  grains(w.z>w.x&&w.z>w.y?2:w.y>w.x?1:0,m,dx,dy,z,dz,side,px,land*broad,N,alb,lit,sun);
+  which=w.z>w.x&&w.z>w.y?2:w.y>w.x?1:0; share=land*broad; }
+  grains(which,m,dx,dy,z,dz,side,px,share,N,alb,lit,sun);
 }`;
 
 /* The two larger sizes as relief: the shader of the heights (slots height.head and height.end) lays down the same patches
