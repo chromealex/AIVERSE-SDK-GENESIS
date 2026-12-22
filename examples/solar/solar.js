@@ -164,7 +164,7 @@ class Far {
     const dt = clamp((now - this.last) / 1000, 0, .1), calm = this.calm.matches; this.last = now; this.time += dt; let moved = false;
     if (Math.abs(this.speed || 0) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s), ...(this.at || [])); moved = true; } else this.speed = 0;
     if (this.keys && this.keys.size) moved = this.held(dt) || moved;
-    const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
+    if (this.advance) this.advance(dt); const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
     this.frame(); if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .4) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
     if (this.o.onFrame) this.o.onFrame(this, dt); const busy = spin || moved || this.shift > 0 || this.busy; if (busy || !this.still) { this.still = !busy; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
@@ -302,7 +302,7 @@ class Solar {
   }
   async make(kind) {
     const c = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; this.el.insertBefore(c, this.over.canvas); const o = { ...this.o, anchor: this.anchor, interactive: false, wheel: this.o.wheel || "always", maps: undefined, onFrame: (v, dt) => { if (v === this.live) { this.trace(dt); if (this.o.onFrame) this.o.onFrame(this, dt); } } };
-    if (kind === "space") { this.space = new Far(c, o); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = await window.GenesisOrbit.mount(c, { ...o, start });
+    if (kind === "space") { if (!window.GenesisDive) await script(this.base + "dive.js"); this.space = new window.GenesisDive(c, o); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = await window.GenesisOrbit.mount(c, { ...o, start });
   }
   widen() { const v = this.live, r = this.over.reach; if (!v || !this.body) return; const reach = r ? r * 3.6 : 0; if (v === this.globe) v.reach = reach * v.R; else v.v = { ...v.v, far: Math.max(v.v.far || 6, reach) }; }
   eye() { const v = this.live, k = v === this.globe ? 1 / v.R : 1; return { eye: mul(v.eye, k), axes: v.axes, sun: v === this.globe ? v.sunDir : v.sun, altitude: v.altitude / v.R }; }
@@ -316,9 +316,11 @@ class Solar {
   go(o) { this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
   home() { this.live.home(); this.wake(); }
+  dive() { if (this.live.dive) this.live.dive(); this.wake(); return this; }           // the way into a giant planet by itself (dive.js)
+  sink(level) { this.live.sink(level); this.wake(); }
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.live.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); for (const v of [this.globe, this.space]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
-window.GenesisSolar = { async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; } };
+window.GenesisSolar = { parts: { Far, HEAD, GIANT, tools: { VS, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; } };
 })();
