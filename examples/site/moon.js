@@ -22,7 +22,8 @@ const LOOK=`
 html,body{background:#000!important}
 #clock,.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot,#stream{display:none!important}
 main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
-header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
+html.card #guide{display:none!important}
+header{justify-content:flex-end!important}#eva{top:208px!important;left:clamp(20px,2.6vw,60px)!important}
 #eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
 #eva,header,footer,#guide,#markerList,#orbitInfo,#lro{font-family:Geologica,system-ui,sans-serif!important}
 #key{font:13px Geologica,system-ui,sans-serif!important}
@@ -86,6 +87,7 @@ class Moon{
     const w=this.frame.contentWindow,d=this.frame.contentDocument,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
     if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;if(window.GenesisDetail)window.GenesisDetail.watch(w);this.dress();}
     if(!this.loaded&&d.getElementById('boot').hidden&&c.dataset.pose)this.loaded=true;
+    d.documentElement.classList.toggle('card',!!this.sky.closest('.crafts'));           // the card of the site tells the same
     if(this.loaded&&!this.on&&!this.meeting&&(this.low||this.target)){this.meeting=true;this.tries=0;this.meet().catch(e=>console.warn(e)).then(()=>{this.meeting=false;});}
     else if(this.on&&!this.tracking&&this.pose.distance>UPPER)this.yield();
   }
@@ -160,6 +162,7 @@ class Moon{
   }
   async go(o){
     if(!this.canvas)return this;const M=this.win.Module,all=M.sites,me=this.going={},ok=()=>!this.dead&&me===this.going;if(this.tracking){this.home();await this.until(()=>!this.tracking,4000);}
+    this.rising=false;
     // A place out of sight of a low camera: the demo would build its ground in one frame and stand still. From above it builds it piece by piece.
     if(o.lat!==undefined&&this.pose.distance<HIGH&&apart(this.pose,{lat:o.lat,lon:o.lon??this.pose.lon})*R>20000){o={distance:this.pose.distance,...o};await this.reach(HIGH*1.15,ok);if(!ok())return this;}
     if(o.lat!==undefined||o.lon!==undefined){
@@ -181,9 +184,9 @@ class Moon{
     const need=left();if(!isFinite(need)||Math.abs(need)<near)return;const e=need>0?{key:'l',code:'KeyL'}:{key:'j',code:'KeyJ'},send=t=>this.canvas.dispatchEvent(new this.win.KeyboardEvent(t,{...e,bubbles:true,cancelable:true}));
     send('keydown');await this.until(()=>!ok()||left()*need<=0||Math.abs(left())<.15,9000);if(!this.dead)send('keyup');
   }
-  home(){this.going=null;this.key('Home','Home');return this;}
+  home(){this.going=null;this.rising=true;this.key('Home','Home');return this;}
   // The demo's Home turns the camera in one frame. The way out by the wheel is smooth; Home only ends a walk or a flight with LRO.
-  rise(){if(calm()||this.tracking||this.doc&&this.doc.documentElement.classList.contains('walking'))return this.home();this.rising=true;this.go({distance:ORBIT});return this;}
+  rise(){if(calm()||this.tracking||this.doc&&this.doc.documentElement.classList.contains('walking'))return this.home();this.go({distance:ORBIT});this.rising=true;return this;}
   // ---- what the main screen asks of any viewer
   get far(){return ORBIT;}
   state(){const p=this.pose,l=this.tracking;return {...p,altitude:l?100000:p.altitude,orbit:!l&&p.distance>ORBIT*.98,body:'moon'};}
