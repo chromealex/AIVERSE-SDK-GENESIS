@@ -89,10 +89,12 @@ public:
         p->share=0; if (!draws(f)) { p->seen=false; return; }
         if (!p->open && book_.has(p->id)) { p->open=p->air.open(book_[p->id],p->sunlight); if (!p->open) error_="giants: "+p->id+" has no profile"; }
         body(*p,f); p->lens=Lens::of(f);
-        const double z=p->z; if (!p->open || z>5e7) { p->seen=false; return; }
-        // The noise and the programs are made while the planet is still far.
+        const double z=p->z; if (!p->open) { p->seen=false; return; }
+        // The noise and the programs are made behind the picture while the planet is still far.
         if (!p->made && !p->failed) { p->made=make(dev,*p); p->failed=!p->made; }
-        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5)) return;
+        const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
+        if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
+        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
         if (z>=kTop) { p->seen=false; return; }
         within_=true; spread(dev,*p,p->fresh || !p->seen || instant_); p->fresh=false;
         if (!p->seen) p->well=planet::normalize(f.eye);
@@ -153,7 +155,7 @@ private:
     bool make(gfx::Device& dev, Planet& p) {
         if (!noisy_) { noisy_=true; if (!noise_.init(dev,quality_.noise)) { error_=noise_.error(); return false; } }
         std::string hooks="uniform highp sampler3D tex0; uniform highp sampler2D tex1,tex2,tex3,tex4,tex5,tex6,tex7;\n"; hooks+=kAir; hooks+=kMatter;
-        if (!p.pass.init(dev,hooks,7)) { error_=p.pass.error(); return false; }
+        if (!p.pass.init(dev,hooks,7,!instant_)) { error_=p.pass.error(); return false; }
         std::vector<std::uint16_t> h; h.reserve(p.air.table().size()); for (float v:p.air.table()) h.push_back(half(v));
         gfx::TextureDesc d; d.width=GiantAir::kRows; d.height=3; d.format=gfx::PixelFormat::RGBA16F; d.data=h.data(); d.label="giant light"; p.table=dev.createTexture(d);
         for (auto& s:p.sheets) { s=target(dev,kSide,kSide,gfx::PixelFormat::RGBA16F,false,"giant sheet"); if (!s.valid()) return false; }
