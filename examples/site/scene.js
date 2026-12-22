@@ -15,7 +15,7 @@ const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestA
 window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities } : {}), globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   let trip = 0, tags = [], hot = null, seen = [];
 
@@ -37,7 +37,7 @@ window.GenesisScene = async (canvas, o) => {
   }
   let last = 0, deep = null;      // the scale of layers in a giant (depths.js)
   let planes = true; const fly = far => { if (planes === !far || !view.traffic) return; planes = !far; view.traffic({ planes }); };      // from orbit hundreds of airliners are only specks over the continents
-  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth; if (q || deep) (deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement)).show(q && view.giants && view.giants[view.state().body], q); o.onFrame(scene); }
+  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; if (credit.hidden === (view.state().body === 'earth')) credit.hidden = !credit.hidden; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth; if (q || deep) (deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement)).show(q && view.giants && view.giants[view.state().body], q); o.onFrame(scene); }
 
   // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
@@ -46,6 +46,9 @@ window.GenesisScene = async (canvas, o) => {
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
+
+  // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
+  const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps Foundation (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
 
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
@@ -67,7 +70,7 @@ window.GenesisScene = async (canvas, o) => {
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
-    names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
+    names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); credit.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
