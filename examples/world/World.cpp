@@ -896,7 +896,7 @@ public:
     /// A phone that can not keep up draws fewer pixels, in steps; it goes back only after a long quiet stretch.
     void pace() {
         if (!lean) return; const double now=emscripten_get_now(), ms=now-drew_; drew_=now; if (ms>2500) { slow_=quick_=0; return; }
-        slow_=ms>48 ? slow_+(ms>150 ? 4 : ms>90 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<20 && share>=1 ? quick_+1 : 0; const int to=slow_>(share<1 ? 24 : 12) ? std::min(scale_+1,3) : quick_>400 ? std::max(scale_-1,0) : scale_;
+        slow_=ms>41 ? slow_+(ms>150 ? 4 : ms>90 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<20 && share>=1 ? quick_+1 : 0; const int to=slow_>(share<1 ? 24 : 12) ? std::min(scale_+1,3) : quick_>400 ? std::max(scale_-1,0) : scale_;
         if (to==scale_) return; scale_=to; slow_=quick_=0; constexpr const char* k[]={"","0.62","0.5","0.4"};
         if (to) setenv("AIVERSE_RENDER_SCALE",k[to],1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
     }
