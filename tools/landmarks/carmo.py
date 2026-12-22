@@ -8,7 +8,7 @@ from gothic import apex, course, drip, plate, shaft, tip
 from kit import Frame, arc, srgb, wall
 from ruin import block, stand, torn
 
-STONE, OLD, DARK, TILE, GRASS = srgb('#8f836c'), srgb('#7b705b'), srgb('#6f6658'), srgb('#9a5b41'), srgb('#6d7449')
+STONE, OLD, DARK, TILE, GRASS = srgb('#a0957f'), srgb('#8a806c'), srgb('#6f6658'), srgb('#9a5b41'), srgb('#6d7449')
 X, IN, BAY, Y0 = 11.2, 4.7, 7.6, -35.5      # half the width, half the nave, a bay, the front
 
 
