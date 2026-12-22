@@ -303,6 +303,7 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar", ignore=shutil.ignore_patterns("*.js"))     # the data; world/ draws it
+        shutil.rmtree(a.out / "solar/moon/heights", ignore_errors=True)      # 66 MB for the viewer on AIVERSE alone (docs/moon-heights.md)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
