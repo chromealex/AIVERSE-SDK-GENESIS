@@ -1479,6 +1479,7 @@ GENESIS_LANG({
 "Внутри":"Por dentro",
 "{name}: высота {h} км, оборот за {t} мин":"{name}: altitude {h} km, uma volta em {t} min",
 "{name}: радиус {r} км, оборот за {t}":"{name}: raio {r} km, uma volta em {t}",
+"Условия использования: продавать нельзя":"Condições de uso: venda proibida",
 "Авторы снимков, карт и каталогов":"Autores das imagens, mapas e catálogos",
 "У верхушек облаков":"No topo das nuvens",
 "без дна":"sem fundo",
@@ -2704,7 +2705,6 @@ GENESIS_LANG({
 "Подводные вулканы":"Vulcões submarinos",
 "Все места":"Todos os lugares",
 "Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado.",
-<<<<<<< HEAD
 "Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.":"A cratera foi medida em imagens da LRO. Ninguém viu os destroços de perto: a aparência é suposta.",
 "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.":"As imagens da LRO mostram a marca da queda, mas não o tamanho da cratera. A cratera e os destroços são supostos.",
 "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.":"O local da queda não foi encontrado nas imagens. A cratera é desenhada como as deixadas por naves semelhantes; os destroços são supostos.",
@@ -2715,8 +2715,7 @@ GENESIS_LANG({
 "Опустился рядом со SLIM. Точное место и поворот условные.":"Desceu ao lado do SLIM. O local exato e a orientação são supostos.",
 "Размеры ровера не публиковали, они взяты с фотографий. Место рядом с посадочным аппаратом условное.":"O tamanho do rover não foi publicado e foi tirado de fotografias. O lugar ao lado do módulo de pouso é suposto.",
 "Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"Ficou a bordo da Athena. Aqui aparece ao lado dela para que se possa vê-lo. Os pequenos detalhes do modelo são supostos.",
-"Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Não se sabe se explodiu durante a descida ou caiu inteiro. Os destroços são supostos."
-=======
+"Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Não se sabe se explodiu durante a descida ou caiu inteiro. Os destroços são supostos.",
 "расчёт по измеренному у поверхности":"calculado a partir do medido na superfície",
 "расчёт по глубине":"calculado pela profundidade",
 "оценка по силе тяжести":"estimativa pela gravidade",
@@ -2729,5 +2728,4 @@ GENESIS_LANG({
 "{n} меньше, чем на Земле у моря":"{n} menor que na Terra ao nível do mar",
 "в {n} раза":"{n} vezes",
 "в {n} раз":"{n} vezes"
->>>>>>> origin/main
 });

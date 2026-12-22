@@ -25,7 +25,7 @@ const HERE = typeof document !== "undefined" && document.currentScript && docume
 const TAU = Math.PI * 2, SIDE = 32, ROWS = 24, SLOTS = ROWS * 32, KEEP = 1.9, R0 = .062;   // stones of a tile: SIDE x SIDE places; R0: the smallest radius in cells
 const STEPS = [.74, .17, .0135], WIDE = [6.3, 1.45];                                       // cells of the three sizes and of the slow variation, metres
 const MOST = 12;                                                                           // patches of one body
-const FIRST = ["sand", "pebbles", "soil", "slabs", "rock", "regolith", "grains", "dust", "crystal", "ash", "basalt", "clay", "cobbles", "duricrust", "granite", "gravel", "lava", "lichen", "limestone", "mud", "salt", "sandstone", "shells", "slate", "snow", "snow_crust"];
+const FIRST = ["sand", "pebbles", "soil", "slabs", "rock", "regolith", "grains", "dust", "crystal", "ash", "basalt", "clay", "cobbles", "duricrust", "granite", "gravel", "lava", "lava_aa", "lava_glass", "lava_pillow", "lichen", "limestone", "mud", "salt", "sandstone", "shells", "slate", "snow", "snow_crust"];
 const Macro = () => typeof GenesisMacro !== "undefined" && typeof GenesisMacroEngine !== "undefined" ? GenesisMacro : null;
 
 /* What the ground of a body is made of. Venus: plates 0.3 to 2 m wide and thin beds with rubble and little soil

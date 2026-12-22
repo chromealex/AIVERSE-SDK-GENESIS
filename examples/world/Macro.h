@@ -1,5 +1,5 @@
 #pragma once
-// What the ground is made of, close up: up to eight materials of a body laid over its tiles, from metres down to single grains.
+// What the ground is made of, close up: up to twelve materials of a body laid over its tiles, from metres down to single grains.
 // The shapes above a centimetre are the sheets of examples/world/materials, the grains below are MACRO of the engine: its own
 // profiles and shader (docs/macro-materials.md). The heights stay those of the tiles: this changes the light of a pixel only.
 //
@@ -24,9 +24,9 @@ namespace gfx=aiverse::gfx;
 
 class Macro {
 public:
-    static constexpr int kTextures=2, kSlots=8, kSize=512, kMips=10;
-    /// Loose ground, plain ground, bare rock, snow, meadow, litter under trees, moss, twigs.
-    enum Slot { Loose, Plain, Bare, Snow, Meadow, Litter, Moss, Twigs };
+    static constexpr int kTextures=2, kSlots=12, kSize=512, kMips=10;
+    /// Loose ground, plain ground, bare rock, snow, meadow, litter under trees, moss, twigs; the skin of set lava: ropes, blocks, glass, pillows.
+    enum Slot { Loose, Plain, Bare, Snow, Meadow, Litter, Moss, Twigs, Ropes, Blocks, Glass, Pillows };
     using Names=std::array<std::string,kSlots>;
 
     /// Which material lies where, by the numbers of the planet: the rule of `where` in library.json. Empty: none.
@@ -37,7 +37,7 @@ public:
         const bool life=P["canopy"].isObject() || P["ground"].isObject(), water=g.getStr("sea")=="water", air=press>=60;
         Names out;
         if (!air) out={"regolith","regolith","rock","","","","",""};
-        else if (g.getBool("overcast")) out={"pebbles","slabs","slabs","","","","",""};
+        else if (g.getBool("overcast")) out={"dust","dust","rock","","","","",""};
         const std::map<std::string,double> flag{{"air",air},{"life",life},{"wet",water},{"shore",water},{"dry",!water && !life},{"hot",warm>300},{"cold",warm< -20},
             {"volcanic",g.getBool("volcanic")},{"drysea",!water && air && warm>-20 && warm<120}},
             range{{"rain",rain},{"warm",warm},{"dark",1-std::min(1.0,light(rock)/.30)},{"rust",std::clamp((soil[0]/std::max(soil[2],.004)-1.6)/5,0.0,1.0)}};
@@ -67,6 +67,8 @@ public:
         if (out[Snow].empty()) out[Snow]="snow";
         if (!P["canopy"].isObject()) out[Litter]=out[Moss]=out[Twigs]="";
         if (P["ground"].isObject() && out[Meadow].empty()) out[Meadow]=rain<500 ? "straw" : "turf";
+        // Flows lie wherever the ground says so (Cover::lava): `volcanic` in globe.json, and on the bed of every sea.
+        if (water || g.getBool("volcanic")) { out[Ropes]="lava"; out[Blocks]="lava_aa"; out[Glass]="lava_glass"; if (water) out[Pillows]="lava_pillow"; }
         return out;
     }
 
@@ -77,10 +79,10 @@ public:
         std::vector<std::string> ask;
         for (int i=0;i<kSlots;++i) {
             const auto& name=b.names[std::size_t(i)]; const auto& m=table_[name]; if (name.empty() || !m.isObject()) continue;
-            const float ownShare=i==Litter || i==Twigs ? 1.f : i==Moss ? .85f : i==Meadow ? .5f : 0.f;
+            const float ownShare=i==Litter || i==Twigs ? 1.f : i==Moss ? .85f : i==Meadow ? .5f : i>=Ropes ? .85f : 0.f;       // lava is dark whatever rock the planet has
             set(u.form[i],number(m["metres"],1),number(m["deep"],0),number(m["middle"],.5),number(m["steep"],1));
             const auto mean=colour(m["mean"]); set(u.mean[i],mean[0],mean[1],mean[2],ownShare);
-            auto own=tied(i==Twigs ? aiverse::Json() : m,mean,g); if (i==Twigs || i==Moss) for (std::size_t k=0;k<3;++k) { const double wild=mean[k]*number(m["light"],.2); own[k]=i==Twigs ? wild : own[k]*.5+wild*.35; } set(u.own[i],own[0],own[1],own[2],number(m["roughness"],.9));
+            auto own=tied(i==Twigs || i>=Ropes ? aiverse::Json() : m,mean,g); if (i>=Ropes) for (std::size_t k=0;k<3;++k) own[k]=mean[k]*number(m["light"],.04); if (i==Twigs || i==Moss) for (std::size_t k=0;k<3;++k) { const double wild=mean[k]*number(m["light"],.2); own[k]=i==Twigs ? wild : own[k]*.5+wild*.35; } set(u.own[i],own[0],own[1],own[2],number(m["roughness"],.9));
             const auto& p=m["packed"]; const auto at=[&](const char* k, std::size_t n) { return p[k][n].toDouble(0); };
             const double grains=number(p["grains"],0);
             set(u.mcA[i],at("scales",0),at("scales",1),at("grain",0),grains); set(u.mcB[i],at("detail",0),at("detail",1),at("detail",2),at("detail",3));
@@ -100,7 +102,7 @@ public:
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
         const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
-        if (!b.form.valid()) { b.form=sheets(dev,"macro forms"); b.look=sheets(dev,"macro looks"); }
+        if (!b.form.valid()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); }
         if (!b.form.valid() || !b.look.valid()) return false;
         bool any=false, good=true;
         for (int s=0;s<kSlots;++s) if (b.names[std::size_t(s)]==name && b.u.ready[s/4][s%4]==0) {
@@ -145,14 +147,14 @@ public:
     static std::string glsl(int texture, int block, bool lean=false) {
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define MC_FORM "+t(0)+"\n#define MC_LOOK "+t(1)+"\n#define MC_LEAN "+(lean ? "1" : "0")+
-            "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[2]; vec4 mcForm[8]; vec4 mcMean[8]; vec4 mcOwn[8];"
-            " vec4 uMcA[8]; vec4 uMcB[8]; vec4 uMcG[8]; vec4 uMcS[8]; vec4 uMcT[8]; uvec4 uMcK[8]; vec4 uMcL[72]; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
+            "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[3]; vec4 mcForm[12]; vec4 mcMean[12]; vec4 mcOwn[12];"
+            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
     }
 
 private:
     struct alignas(16) Uniforms {
-        float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[2][4], form[8][4], mean[8][4], own[8][4];
-        float mcA[8][4], mcB[8][4], mcG[8][4], mcS[8][4], mcT[8][4]; std::uint32_t mcK[8][4]; float mcL[72][4];
+        float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
+        float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4];
     };
     struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; int left=0, all=0; };
     std::map<int,Body> bodies_; aiverse::Json table_;
@@ -171,8 +173,8 @@ private:
         if (tie=="fallen") { const double green[3]={.3,1,.1}, most=std::max({w[0],w[1],w[2],1e-4}); for (std::size_t i=0;i<3;++i) c[i]*=std::min(1.7,.55+.45*w[i]/most/green[i]); return c; }
         const double k=plant ? 1.25 : 1; for (std::size_t i=0;i<3;++i) c[i]=std::min(.95,w[i]*k); return c;
     }
-    static gfx::TextureHandle sheets(gfx::Device& dev, const char* label) {
-        gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSlots; d.mipLevels=kMips; d.mipmaps=true; d.label=label;
+    static gfx::TextureHandle sheets(gfx::Device& dev, const char* label, int layers) {
+        gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=std::max(layers,2); d.mipLevels=kMips; d.mipmaps=true; d.label=label;
         return dev.createTexture(d);
     }
     inline static const std::string kSkin=
@@ -197,17 +199,27 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 for
   for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
 #endif
 }
+// Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
+float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
+float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
 bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
-  rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>.6) return;
+  float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>.6) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
   // On a steep side the sheet stands upright.
   vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n; float steep=1.-smoothstep(.62,.74,dot(n,up)),e=smoothstep(.42,.58,abs(dot(n,T1))/(abs(dot(n,T1))+abs(dot(n,T2))+1e-4)); vec3 planes=vec3(1.-steep,steep*(1.-e),steep*e);
   float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=mat2(1./a0,-b0/(a0*c0),0.,1./c0);
   // What lies here.
-  ivec2 bb=b.xy; vec2 q=at.xy; float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,free=1.-lie.z-lie.w,wood=smoothstep(.12,.45,grow.y)*(1.-.8*lie.y)*max(free,0.),green=grow.x*(1.-wood)*max(free,0.),left=max(1.-wood-green*.9,0.);
-  float w[8]; w[0]=lie.x*left; w[1]=max(1.-lie.x-lie.y-lie.z-lie.w,0.)*left; w[2]=lie.y*left; w[3]=lie.z; w[4]=green; float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; w[5]=wood*(1.-moss)*(1.-twig); w[6]=wood*moss; w[7]=wood*twig;
-  int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<8;k++) if(mcHas(k)&&w[k]>0.){ float v=w[k]*(.75+.5*(k%2==0?n1:n2)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
+  ivec2 bb=b.xy; vec2 q=at.xy; float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,free=1.-lie.z-lie.w-flow,wood=smoothstep(.12,.45,grow.y)*(1.-.8*lie.y)*max(free,0.),green=grow.x*(1.-wood)*max(free,0.),left=max(1.-wood-green*.9,0.);
+  float w[12]; w[0]=lie.x*left; w[1]=max(1.-lie.x-lie.y-lie.z-lie.w-flow,0.)*left; w[2]=lie.y*left; w[3]=lie.z; w[4]=green; float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; w[5]=wood*(1.-moss)*(1.-twig); w[6]=wood*moss; w[7]=wood*twig;
+  // Set lava. In the air fluid flows with ropes and a skin of glass, and rough ones of blocks; under water pillows, and sheets of glass where it ran fast.
+  w[8]=w[9]=w[10]=w[11]=0.; if(flow>.01){ float t=mcBroad(bb,q,12,16u)*.62+mcBroad(bb,q,3,17u)*.38+(n1-.5)*.16,g=mcBroad(bb,q,2,18u)*.5+mcNoise(bb,q,4.,19u)*.3+n2*.2,wet=mcHas(11)?smoothstep(0.,.5,mcSea):0.,rough_=smoothstep(.55,.60,t),skin=smoothstep(.55,.62,g);
+    w[8]=flow*(1.-wet)*(1.-rough_)*(1.-skin); w[9]=flow*(1.-wet)*rough_+flow*wet*smoothstep(.70,.74,t)*(1.-skin); w[10]=flow*skin*mix(1.-rough_,smoothstep(.60,.66,t),wet); w[11]=flow*wet*(1.-smoothstep(.70,.74,t))*(1.-skin*smoothstep(.60,.66,t));
+#ifdef MC_FLOW
+    for(int k=8;k<12;k++) w[k]=k==8+MC_FLOW?flow:0.;      // macro_check: one kind of lava alone
+#endif
+  }
+  int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<12;k++) if(mcHas(k)&&w[k]>0.){ float v=w[k]*(.75+.5*(k%2==0?n1:n2)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
   if(i<0||wi<.04) return; float cover=1.-lie.w;
   vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=j>=0&&wj>wi*.35;
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
@@ -216,7 +228,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf
   vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:1.))*rel;
   if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:1.))*clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
-  if(i>3) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
+  if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
   if(px<.005){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;

@@ -37,7 +37,7 @@ template<class F> struct IceAt {
 /// the underside is a mesh of its own (under()).
 inline constexpr double kIceLedge=.5;
 
-template<class F> class IceField : Lattice {
+template<class F> class IceField : protected Lattice {
 public:
     using V=Vec3<F>;
 
@@ -197,7 +197,7 @@ public:
         return {F(-kIceLedge)-pick(i.away<=none,i.ledge*F(.8)+deep,most(in,none)*F(.8)),have*clamp01(half+in*F(.25/step_))};
     }
 
-private:
+protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
     IceKind kind_; double step_;
     const std::array<typename Frame<F>::Origin,sizes+2>& from_;
     double less_[3][3], more_[3][3];    // of the middle: differences and sums of its turned axes, for the borders where the pieces change their axis
@@ -223,6 +223,7 @@ private:
         F id;           // its hash
         F border;       // hash of the nearest border, the same from both sides
         F fork;         // 0 where a third piece is as near as the second: what differs from border to border has to end there, or it stands as a wall
+        F x, y;         // from the place to the piece's middle, in cells
     };
     Piece piece(int k, const V& P, const V& n, std::uint32_t s, const F& keep, double round, int reach=1) const {
         const double lam=wave(k); s+=kind_.seed; const V t=turned(k,n), at=lattice(k,P), p=turned(k,P); const F none(0), unit(1);
@@ -255,7 +256,7 @@ private:
             const F j=clamp01(half+(d-d1)*soft); d1=mix(d,d1,j)-F(round)*j*(unit-j); d2=pick(one<F>(h)<keep,least(d2,d),d2);
         }
         seam=most(seam*F(1/lam),none);
-        return {most(least(d1,seam),none),least(d2,seam),one<F>(ih),one<F>(ih+with),smooth(0,.09,next-near)*smooth(0,.25,seam)};
+        return {most(least(d1,seam),none),least(d2,seam),one<F>(ih),one<F>(ih+with),smooth(0,.09,next-near)*smooth(0,.25,seam),ox,oy};
     }
 
     /// Broken slabs lying across each other: height in cells, and which one.
