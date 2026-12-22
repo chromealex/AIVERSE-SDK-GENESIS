@@ -11,6 +11,8 @@ the viewer draws every rusticle of every wreck. The order of the shapes is that 
   crust    a knob that grows on a bar or a casting
   lump     what has fallen: flakes and clods, half in the mud
   stream   a ragged ridge of crust that has run two metres down a plate, flat at the back
+  spike    a needle of young lime with smaller ones up its side, a metre tall (Lost City, tools/places/lost_city.py)
+  knob     a drop of old lime that hangs over what is below it, flat at the back; crest: a row of fingers; slab: a broken fibrous piece, a metre long
   lily     a feather star with its ten arms spread; fan: a small gorgonian, a bush of polyps
 """
 import sys
@@ -102,6 +104,41 @@ def beads(r, kind):
             k = np.linspace(0, 1, 9)
             long *= np.sin(min(1, y + .1) * 3.) * .8 + .35
             C.append(np.stack([np.cos(a) * long * k, y * .75 + .18 * k ** 1.5, np.sin(a) * long * k * .6], 1)), R.append(np.where(np.arange(9) % 2, .021, .012))
+    elif kind == "spike":
+        def needle(x, y, z, tall, wide, lean):
+            n = max(6, int(tall / wide * 1.3))
+            k = np.linspace(0, 1, n)
+            way = np.cumsum(r.normal(0, .10, (n, 2)), 0) * wide
+            C.append(np.stack([x + lean[0] * k + way[:, 0], y + tall * k, z + lean[1] * k + way[:, 1]], 1)), R.append(wide * (1 - .90 * k ** 1.15) * r.uniform(.8, 1.2, n))
+        needle(0, -.06, 0, 1.04, r.uniform(.085, .13), r.normal(0, .07, 2))
+        for _ in range(r.integers(7, 13)):
+            a, y = r.uniform(0, 6.283), r.uniform(-.06, .55)
+            d, tall = .11 * (1.1 - y) * r.uniform(.7, 1.3), r.uniform(.16, .5) * (1.05 - y)
+            needle(np.cos(a) * d, y, np.sin(a) * d, tall, tall * r.uniform(.10, .17) + .012, (np.cos(a) * .10 * tall, np.sin(a) * .10 * tall))
+    elif kind == "knob":
+        for _ in range(26):
+            a, d = r.uniform(0, 6.283), np.sqrt(r.random())
+            y = np.sin(a) * d * .5
+            C.append(np.array([[np.cos(a) * d * .36 * (1.1 - y), y - .1, .16 * (1 - d * d) * (1 - 1.2 * y)]])), R.append(np.array([r.uniform(.07, .19) * (1.15 - .5 * d)]))
+        for _ in range(9):                                            # it drips on its lower edge
+            x = r.uniform(-.34, .34)
+            C.append(np.array([[x, -.55 + x * x * 1.4 + r.uniform(-.06, .06), r.uniform(.02, .16)]])), R.append(np.array([r.uniform(.03, .075)]))
+    elif kind == "crest":
+        for x in np.sort(r.uniform(-.5, .5, 17)):
+            tall, z = r.uniform(.15, .75) * (1.15 - 1.3 * abs(x)), r.normal(0, .05)
+            n = 9
+            k = np.linspace(0, 1, n)
+            wide = r.uniform(.030, .055)
+            C.append(np.stack([x + np.cumsum(r.normal(0, .010, n)) + x * .2 * k, -.08 + (tall + .08) * k, z + np.cumsum(r.normal(0, .010, n))], 1)), R.append(wide * (1.25 - k) * r.uniform(.8, 1.2, n))
+        C.append(np.stack([np.linspace(-.5, .5, 14), np.full(14, -.05), np.zeros(14)], 1)), R.append(r.uniform(.05, .09, 14))
+    elif kind == "slab":
+        bend = r.normal(0, .10)
+        for _ in range(11):
+            a, d = r.uniform(0, 6.283), np.sqrt(r.random()) * .11
+            x0, x1 = r.uniform(-.5, -.15), r.uniform(.15, .5)
+            n = 16
+            k = np.linspace(x0, x1, n)
+            C.append(np.stack([k, np.cos(a) * d * .7 + np.cumsum(r.normal(0, .006, n)), np.sin(a) * d * 1.5 + bend * k * k * 4 + np.cumsum(r.normal(0, .006, n))], 1)), R.append(r.uniform(.035, .065) * r.uniform(.75, 1.25, n))
     elif kind == "lump":
         for _ in range(7):
             C.append(r.normal(0, .42, (1, 3)) * [1, .25, 1]), R.append(np.array([r.uniform(.3, .55)]))
@@ -120,12 +157,12 @@ def shape(kind, seed, cells=84, fine=1.):
     n = np.ceil((high - low) / step).astype(int) + 1
     g = low + np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1) * step
     f = np.zeros(g.shape[:3])
-    melt = {"clump": .016, "apron": .011, "cord": .016, "crust": .05, "lump": .06, "stream": .009, "lily": .006, "fan": .005}[kind]
+    melt = {"clump": .016, "apron": .011, "cord": .016, "crust": .05, "lump": .06, "stream": .009, "lily": .006, "fan": .005, "spike": .012, "knob": .018, "crest": .012, "slab": .012}[kind]
     for i in range(0, len(c), 8):                                     # smooth union by a sum of exponents
         d = np.linalg.norm(g[..., None, :] - c[i:i + 8], axis=-1) - s[i:i + 8]
         f += np.exp(-np.clip(d / melt, -60, 60)).sum(-1)
     d = -melt * np.log(np.maximum(f, 1e-30))
-    size = {"clump": 1., "apron": .7, "cord": 1., "crust": 2.2, "lump": 2.2, "stream": .62, "lily": .12, "fan": .12}[kind]
+    size = {"clump": 1., "apron": .7, "cord": 1., "crust": 2.2, "lump": 2.2, "stream": .62, "lily": .12, "fan": .12, "spike": .8, "knob": 1.1, "crest": .6, "slab": .7}[kind]
     d += fine * size * (.016 * noise(g, .085 * size, seed) + .010 * noise(g, .036 * size, seed + 1))
     d += fine * size * .020 * np.clip(noise(g, .06 * size, seed + 2) - .45, 0, 1) * 2                         # pores
     if kind in FLAT:                                               # it lies on a plate
@@ -149,14 +186,28 @@ def normals(v, t):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
-FLAT = ("apron", "stream")
-KINDS = (("clump", 8, 1100, 130, 26), ("apron", 8, 1700, 240, 44), ("cord", 5, 380, 52, 14), ("crust", 5, 420, 60, 16), ("lump", 4, 220, 40, 10), ("stream", 7, 2600, 420, 70), ("lily", 2, 1500, 300, 60), ("fan", 2, 1700, 300, 50))
-CELLS = {"apron": 110, "stream": 230, "lily": 110, "fan": 110}
+FLAT = ("apron", "stream", "knob")
+KINDS = (("clump", 8, 1100, 130, 26), ("apron", 8, 1700, 240, 44), ("cord", 5, 380, 52, 14), ("crust", 5, 420, 60, 16), ("lump", 4, 220, 40, 10), ("stream", 7, 2600, 420, 70), ("lily", 2, 1500, 300, 60), ("fan", 2, 1700, 300, 50),
+         ("spike", 5, 1300, 200, 36), ("knob", 5, 700, 110, 22), ("crest", 4, 1300, 200, 40), ("slab", 4, 760, 110, 24))
+CELLS = {"apron": 110, "stream": 230, "lily": 110, "fan": 110, "spike": 120, "crest": 90, "slab": 90}
 
 
 def main():
+    """With the names of shapes: only these are made anew and put after those the file has, which must be all that come before them."""
     vertices, indices, table, first = [], [], [], 0
+    if sys.argv[1:]:
+        b = OUT.read_bytes()
+        keep = sum(k[1] for k in KINDS if k[0] not in sys.argv[1:])
+        n, points, many = np.frombuffer(b, "<u4", 3, 4)
+        table = np.frombuffer(b, "<u4", 6 * int(n), 16)[:6 * keep].tolist()
+        last = max(table[0::2][i] + table[1::2][i] for i in range(3 * keep))
+        old = np.frombuffer(b, "<u4", int(many), 16 + 24 * int(n) + 16 * int(points))[:last]
+        first = int(old.max()) + 1
+        vertices.append(np.frombuffer(b, np.dtype([("at", "<f4", 3), ("normal", "u1", 4)]), first, 16 + 24 * int(n)))
+        indices.append(old.copy())
     for kind, count, *levels in KINDS:
+        if sys.argv[1:] and kind not in sys.argv[1:]:
+            continue
         for i in range(count):
             v, t = shape(kind, i + 11 * len(kind), CELLS.get(kind, 72))
             if ((v[t[:, 0]] * np.cross(v[t[:, 1]], v[t[:, 2]])).sum()) < 0:

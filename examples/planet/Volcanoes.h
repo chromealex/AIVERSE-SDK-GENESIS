@@ -59,7 +59,7 @@ inline constexpr Volcano kEarthVolcanoes[]={
     {.id="kairei",.lat=-25.3195,.lon=70.04,.top=2420,.wide=4000,.smoke=Volcano::Black,.chimneys=10,.tallest=8},
     {.id="beebe",.lat=18.5466,.lon=-81.7182,.top=4957,.wide=5000,.smoke=Volcano::Black,.chimneys=9,.tallest=9},
     {.id="lokis-castle",.lat=73.55,.lon=8.15,.top=2300,.wide=4000,.smoke=Volcano::Black,.chimneys=9,.tallest=11},
-    {.id="lost-city",.lat=30.125,.lon=-42.1183,.top=750,.wide=8000,.smoke=Volcano::Carbonate,.chimneys=16,.tallest=60},
+    {.id="lost-city",.lat=30.125,.lon=-42.1183,.top=750,.wide=8000,.smoke=Volcano::Carbonate},
     {.id="nw-eifuku",.lat=21.485,.lon=144.043,.top=1535,.wide=5500,.smoke=Volcano::Gas,.smokeEast=60,.smokeNorth=-90,.chimneys=5,.tallest=.8},
 };
 

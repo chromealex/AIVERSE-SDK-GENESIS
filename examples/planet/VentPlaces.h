@@ -67,9 +67,13 @@ inline void growVents(const Surface& surface, const Tile& tile, std::vector<std:
                         add(VentThing::Lobe,a*si+c*co,a*co-c*si,.28+.55*next());
                     }
                 }
+            } else if (v.chimneys==0 && v.smoke==Volcano::Carbonate) {
+                // The towers of the Lost City are models of examples/places (tools/places/lost_city.py): warm water rises from their tips. East, north, height over the bed, radius of the mouth, m.
+                static constexpr double tips[][4]={{3.8,1.8,60.1,.16},{12.4,-2.3,55.5,.14},{-3,-2.8,57.6,.12},{-10.7,3.8,50.7,.10},{-2.5,14.2,25.3,.10},{-7.2,14.1,16.1,.07},{55.2,15.9,26.4,.10},{46.9,14.9,29.2,.11},{57.1,-13,21.9,.10},{52,-14,19.5,.09}};
+                const Vec up=normalize(mid); for (const auto& t:tips) { add(VentThing::Seep,t[0],t[1],t[3]); const Vec q=all->at(i,east+t[0],north+t[1])*R-mid; const double lift=length(mid)-R+t[2]; const float to[3]={float(q.x+up.x*lift),float(q.y+up.y*lift),float(q.z+up.z*lift)}; std::copy(to,to+3,things.back().at); }
             } else if (v.chimneys==0) for (int k=0;k<7;++k) { const double to=next()*2*kPi, r=9*std::sqrt(next()); add(VentThing::Seep,r*std::cos(to),r*std::sin(to),.3+.7*next()); }
             else for (int k=0;k<v.chimneys;++k) {       // the tallest stands in the middle
-                const double to=k*2.39996+next()*.7, wide=v.smoke==Volcano::Carbonate ? 13 : v.smoke==Volcano::Gas ? 1.1 : 3.4, r=k ? wide*std::sqrt(k+.4)*(.8+.4*next()) : 0;
+                const double to=k*2.39996+next()*.7, wide=v.smoke==Volcano::Gas ? 1.1 : 3.4, r=k ? wide*std::sqrt(k+.4)*(.8+.4*next()) : 0;
                 add(VentThing::Chimney,r*std::cos(to),r*std::sin(to),std::max(.35,v.tallest*(k ? .22+.6*next()*next() : 1)));
                 if (v.smoke==Volcano::Gas) { const double e=r*std::cos(to)+.6, n=r*std::sin(to); add(VentThing::Seep,e,n,.4+.5*next()); }
             }
