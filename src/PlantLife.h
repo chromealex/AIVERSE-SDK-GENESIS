@@ -292,6 +292,7 @@ struct Calendar {
     std::array<I,months> snowMm{};      // snow pack, water equivalent, at mid month
     std::array<I,months> snowPermille{};// ground snow cover
     std::array<I,months> fallingSnow{}; // snowfall this month (permille, drives snow on crowns)
+    std::array<I,months> iceMm{};       // ice on still fresh water, at mid month
     std::array<I,months> favour{};      // 0..1000: warm and wet enough to grow
     bool winter=false;                  // a cold season stops growth
     bool dry=false;                     // a dry season stops growth
@@ -327,6 +328,16 @@ inline Calendar calendar(const biome::Biome& b) {
             c.snowPermille[std::size_t(m)]=std::clamp<I>(pack*1000/40,0,1000);    // 40 mm water covers the ground
             c.fallingSnow[std::size_t(m)]=std::clamp<I>(fall*1000/25,0,1000);
         }
+    }
+    // Ice on still water, two years in the same way. It thickens with the root of the frost it has
+    // seen (Stefan): 20 mm per root degree-day, between clear ice (~27) and ice under deep snow (~14);
+    // it melts about 6 mm per degree-day. Months of 30 days, as the snow above.
+    I sheet=0;
+    for (int pass=0;pass<2;++pass) for (int m=0;m<months;++m) {
+        const I T=b.tempMilliC[std::size_t(m)];
+        if (T<0) sheet=std::min<I>(bodyplan::isqrt(sheet*sheet+std::min<I>(-T,100000)*12),3000);
+        else sheet=std::max<I>(sheet-T*180/1000,0);
+        if (pass==1) c.iceMm[std::size_t(m)]=sheet;
     }
     I lo=1000, hi=0;
     for (I v:c.favour) { lo=std::min(lo,v); hi=std::max(hi,v); }
@@ -370,6 +381,7 @@ struct Phase {
     I greenPermille=1000;       // 1000: summer colour; 0: full autumn colour (deciduous) or straw (herbs)
     I bloomPermille=0;          // flowers open
     I snowPermille=0;           // snow cover on the ground
+    I iceMm=0;                  // ice on still fresh water
     I crownSnowPermille=0;      // snow held on the crown
     std::array<I,3> color{};    // foliage colour now (linear, thousandths), before bloom and snow
     std::array<I,3> bloomColor{};
@@ -408,6 +420,7 @@ inline Phase phase(const Plan& p,const Calendar& c,I yearPermille) {
     // Rising (spring) or falling (autumn) favour decides fresh green or autumn colour.
     const I next=c.favour[std::size_t(m1)], prev=c.favour[std::size_t(m0)];
     ph.snowPermille=detail::lerpMonth(c.snowPermille,m0,m1,frac);
+    ph.iceMm=detail::lerpMonth(c.iceMm,m0,m1,frac);
     if (ph.deciduous) {
         // Leaves follow the favour with a lag: on above 0.25, full above 0.6.
         ph.leafPermille=std::clamp<I>((fav-250)*1000/350,0,1000);

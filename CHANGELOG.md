@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Lizards, newts and two-legged animals have anatomy too ([docs/morph-runtime.md](docs/morph-runtime.md#game-anatomy-morphanatomyh)): sprawled thighs and flat feet with splayed toes, a trunk balanced over one pair of legs, scaled walkers with a reptile's skull and tail; claws stay on the feet. A bake whose mesh folds tries coarser grids. Bake version `genesis-bake/10`.
+- Still water of `genesis_wild` freezes in winter (`examples/scene/LakeIce.h`, `plantlife::Phase::iceMm` from the biome's monthly temperatures): dark ice, cracks and wind-drawn snow; the land at the horizon turns white with the snow.
 - Site: the time of day is a picture on glass (`examples/atlas/daytime.js`): the sky of every hour, the star on its true way over the horizon, signs for the time to sunset and the length of the day; the words open on hover. [One glass for all panels](docs/site.md#стекло-панелей) (`examples/atlas/glass.js`); the coordinates moved to the lower left corner.
 - `genesis_globe` writes clouds as a layer with a thickness ([docs/globe.md](docs/globe.md#карты)): `cloud-layer.jpg` (amount, cirrus, height of the tops) and `clouds` in `globe.json` (base, tropopause, wind, circulation cells), all from the planet's climate. The flat `clouds.jpg` is unchanged.
 - A box “Artificial satellites”, first on the arc of moons of the site ([docs/solar.md](docs/solar.md)): hides or shows the points, orbits and names of spacecraft round every world; the choice is kept in the browser.
