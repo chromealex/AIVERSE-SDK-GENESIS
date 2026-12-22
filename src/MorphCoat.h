@@ -8,10 +8,10 @@
 //                  feathers along their own length (shade per feather, dark
 //                  flight-feather tips, bars or tip spots from the pattern),
 //                  fawn spots, the breeding colour on its display parts
-//   coatTiles      128x128 tiling height maps per cover: fur strands, feather
-//                  vanes with rachis and barbs, overlapping scales, chitin
-//                  cells, armour plates with tubercles, shell growth lines,
-//                  skin wrinkles and down; the feature size is the reply's
+//   coatTiles      256x256 tiling height maps per cover: fur in combed clumps of
+//                  strands, feather vanes with rachis and barbs, overlapping
+//                  scales, chitin cells, armour plates with tubercles, shell
+//                  growth lines, skin furrows and down; the feature size is the reply's
 //                  featureMm against the UV tile (MorphUv.h: 2^(e-4) m), gloss
 //                  and relief set roughness and normal depth
 //   buildCoatMaterials  covered parts get the coat tiles, organs (eyes, horns,
@@ -132,6 +132,62 @@ inline bool coated(const Part& part) {
     return r == part.cover;
 }
 
+// An eye: a dark round pupil in an iris of the coat's own warmth, a dark rim where the lids meet it.
+inline void paintEye(const Part& eye, const Vec3& p, const CoatLook& k, Vec4& colour) {
+    using namespace coatd;
+    const Vec3 a = eye.points.front(), b = eye.points.back();
+    const double r = std::max(std::max(eye.radii.back()[0], eye.radii.back()[1]), 1e-6);
+    Vec3 axis{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, d{p[0] - b[0], p[1] - b[1], p[2] - b[2]};
+    const double la = std::sqrt(axis[0]*axis[0] + axis[1]*axis[1] + axis[2]*axis[2]);
+    if (la < 1e-9) return;
+    double along = 0, across = 0;
+    for (int j = 0; j < 3; ++j) along += d[j]*axis[j]/la;
+    for (int j = 0; j < 3; ++j) across += std::pow(d[j] - along*axis[j]/la, 2);
+    across = std::sqrt(across)/r;   // 0 on the axis, 1 at the rim
+    const Vec3 warm{.30, .13, .035}, iris = lerp(warm, k.base, .3);
+    Vec3 c = lerp({.004, .004, .005}, iris, smooth(.38, .50, across));
+    c = lerp(c, {.012, .009, .007}, smooth(.66, .85, across));
+    if (along < -.2*r) c = {.012, .009, .007};
+    for (int j = 0; j < 3; ++j) colour[j] = c[j];
+    colour[3] = 1;
+}
+
+// What every real coat has besides its pattern: uneven growth, a darker line along the spine, legs
+// darkening to the feet, a dark nose with a paler muzzle behind it, and dark skin around the eyes.
+inline void wearCoat(const Part& pt, const Vec3& p, const Vec3& nm, const CoatLook& k, double floorY, double topY, double span,
+                     const std::vector<std::pair<Vec3, double>>& eyes, std::uint32_t seed, Vec3& c) {
+    using namespace coatd;
+    const double hair = k.cover == "fur" ? 1 : .6;
+    // Patches a hand wide, then streaks lying along the body.
+    const double big = noise({p[0]/(span*.09), p[1]/(span*.09), p[2]/(span*.16)}, seed + 51) - .5;
+    const double streak = noise({p[0]/(span*.022), p[1]/(span*.022), p[2]/(span*.07)}, seed + 52) - .5;
+    const double shade = 1 + hair*(.30*big + .26*streak);
+    for (int j = 0; j < 3; ++j) c[j] *= shade;
+    c = lerp(c, k.marking, std::max(0., big)*.25*hair);
+    const bool trunk = pt.role == "body" || pt.role == "neck" || pt.role == "tail";
+    if (trunk) c = lerp(c, {c[0]*.5, c[1]*.47, c[2]*.45}, smooth(.90, .985, nm[1])*.8*hair);
+    if (pt.role == "limb" || pt.role == "digit") {
+        const double h = (p[1] - floorY)/std::max(topY - floorY, 1e-9);
+        if (h > -1e-6) {
+            c = lerp(c, {c[0]*.38, c[1]*.35, c[2]*.33}, (1 - smooth(.08, .34, h))*.85);
+            c = lerp(c, {.030, .026, .022}, 1 - smooth(.018, .034, h));   // hooves, claws, soles
+        }
+    }
+    if (pt.role == "head" && pt.points.size() > 1) {
+        const Vec3 a = pt.points.front(), b = pt.points.back();
+        double ll = 0, t = 0;
+        for (int j = 0; j < 3; ++j) ll += (b[j] - a[j])*(b[j] - a[j]), t += (p[j] - a[j])*(b[j] - a[j]);
+        t /= std::max(ll, 1e-12);
+        const double muzzle = smooth(.55, .85, t);
+        c = lerp(c, {c[0]*.6 + .10, c[1]*.6 + .085, c[2]*.6 + .07}, muzzle*.45);
+        c = lerp(c, {.022, .018, .017}, smooth(.98, 1.06, t)*smooth(-.5, .1, nm[1]));
+        for (auto& [e, r] : eyes) {
+            const double d = std::sqrt(std::pow(p[0]-e[0], 2) + std::pow(p[1]-e[1], 2) + std::pow(p[2]-e[2], 2))/std::max(r, 1e-6);
+            c = lerp(c, {c[0]*.22, c[1]*.2, c[2]*.19}, 1 - smooth(1.15, 2.1, d));
+        }
+    }
+}
+
 // Vertex colours from the coat. Positions in metres, body frame.
 inline void paintCoat(const Plan& plan, Surface& s, const CoatLook& k, std::uint32_t seed) {
     using namespace coatd;
@@ -144,8 +200,24 @@ inline void paintCoat(const Plan& plan, Surface& s, const CoatLook& k, std::uint
             v = std::min(v, s.faceParts[f]);
         }
     const double P = k.periodM;
+    // Landmarks of the body for the marks every coat has: its size, the ground line and the eyes.
+    double floorY = INFINITY, topY = -INFINITY, span = 0;
+    for (int a = 0; a < 3; ++a) {
+        double lo = INFINITY, hi = -INFINITY;
+        for (auto& p : s.positions) lo = std::min(lo, p[a]), hi = std::max(hi, p[a]);
+        span = std::max(span, hi - lo);
+        if (a == 1) floorY = lo, topY = hi;
+    }
+    std::vector<std::pair<Vec3, double>> eyes;
+    for (auto& q : plan.parts)
+        if (q.role == "sensor" && !q.points.empty())
+            eyes.push_back({q.points.back(), std::max(q.radii.front()[0], q.radii.front()[1])});
     for (size_t i = 0; i < n; ++i) {
         const Part& pt = plan.parts.at(part[i]);
+        if (pt.role == "sensor" && !pt.plant && pt.points.size() > 1) {
+            paintEye(pt, s.positions[i], k, s.colors[i]);
+            continue;
+        }
         if (!coated(pt)) continue;
         const Vec3& p = s.positions[i];
         const Vec3& nm = s.normals[i];
@@ -226,6 +298,7 @@ inline void paintCoat(const Plan& plan, Surface& s, const CoatLook& k, std::uint
             double w = pt.role == "head" ? smooth(-.2, .4, nm[1]) : 1.;
             c = lerp(c, k.display, w*.9);
         }
+        if (k.cover == "fur" || k.cover == "skin" || k.cover == "scales") wearCoat(pt, p, nm, k, floorY, topY, span, eyes, seed, c);
         for (int j = 0; j < 3; ++j) s.colors[i][j] = std::clamp(c[j], 0., 1.);
         s.colors[i][3] = 1;
     }
@@ -234,7 +307,7 @@ inline void paintCoat(const Plan& plan, Surface& s, const CoatLook& k, std::uint
 // ---- cover tiles ------------------------------------------------------------------
 namespace coatd {
 
-constexpr int TILE = 128;
+constexpr int TILE = 256;
 
 inline std::string png(const std::vector<std::uint8_t>& pixels, int size) {
     using namespace tex;
@@ -244,14 +317,17 @@ inline std::string png(const std::vector<std::uint8_t>& pixels, int size) {
         scan.push_back(0);
         scan.insert(scan.end(), pixels.begin() + i, pixels.begin() + i + stride);
     }
-    require(scan.size() < 65536, "coat tile too large for one stored block");
-    std::uint16_t len = (std::uint16_t)scan.size();
-    std::string stream = "\x78\x01\x01";
-    stream.push_back((char)(len & 255));
-    stream.push_back((char)(len >> 8));
-    stream.push_back((char)((len ^ 65535) & 255));
-    stream.push_back((char)((len ^ 65535) >> 8));
-    stream.append(scan.begin(), scan.end());
+    std::string stream = "\x78\x01";
+    for (size_t at = 0; at < scan.size(); at += 65535) {   // stored deflate blocks of at most 65535 bytes
+        const size_t n = std::min<size_t>(65535, scan.size() - at);
+        const std::uint16_t len = (std::uint16_t)n;
+        stream.push_back((char)(at + n == scan.size()));
+        stream.push_back((char)(len & 255));
+        stream.push_back((char)(len >> 8));
+        stream.push_back((char)((len ^ 65535) & 255));
+        stream.push_back((char)((len ^ 65535) >> 8));
+        stream.append(scan.begin() + (std::ptrdiff_t)at, scan.begin() + (std::ptrdiff_t)(at + n));
+    }
     be32(stream, adler32(scan));
     std::string header;
     be32(header, size);
@@ -284,6 +360,15 @@ inline std::array<double, 3> worley(double x, double y, long long period, std::u
     return {f1, f2, id};
 }
 inline double frac(double x) { return x - std::floor(x); }
+// Periodic value noise 0..1 with its own number of cells along each axis, so it can be stretched.
+inline double wrapNoise(double u, double v, long long nu, long long nv, std::uint32_t seed) {
+    const double x = u*(double)nu, y = v*(double)nv;
+    const long long i = (long long)std::floor(x), j = (long long)std::floor(y);
+    auto at = [&](long long a, long long b) { return hash(((a % nu) + nu) % nu, ((b % nv) + nv) % nv, 91, seed); };
+    const double tx = smooth(0, 1, x - (double)i), ty = smooth(0, 1, y - (double)j);
+    const double a = at(i, j) + (at(i + 1, j) - at(i, j))*tx, b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1))*tx;
+    return a + (b - a)*ty;
+}
 
 // Height 0..1 at tile pixel (x, y); r = features across the tile.
 inline double height(const std::string& cover, bool down, int x, int y, int r, double lengthRatio, std::uint32_t seed) {
@@ -295,16 +380,19 @@ inline double height(const std::string& cover, bool down, int x, int y, int r, d
         return .55 + .3*(1 - std::min(w[0]*1.6, 1.)) + .15*grain;
     }
     if (cover == "fur") {
-        // Strands along v, each with its own phase and length; the tip is lighter.
-        const int hairs = std::min(r*3, TILE/2);
-        const double hx = u*hairs;
-        const long long col = (long long)std::floor(hx);
-        const double lr = std::clamp(lengthRatio, .08, 1.);
-        const double phase = wrapHash(col, 0, hairs, seed, 4);
-        const double along = frac(v/lr + phase);
-        const double across = std::fabs(frac(hx) - .5)*2;
-        const double strand = (1 - across*across)*(.35 + .65*along);
-        return std::clamp(.15 + .7*strand + .15*grain, 0., 1.);
+        // A combed coat: strands run along v, bend together in locks and lie over each other, so the
+        // tile reads as hair from a hand's length and as soft streaks further away.
+        const int hairs = std::clamp(r*3, 40, TILE*3/8);
+        const double lr = std::clamp(lengthRatio, .12, 1.);
+        const long long rows = std::max(2L, std::lround(1.5/lr));
+        const double bend = (wrapNoise(u, v, 5, 3, seed + 21) - .5)*.10 + (wrapNoise(u, v, 13, 7, seed + 22) - .5)*.035;
+        const double su = u + bend;
+        const double lock = wrapNoise(su, v, std::max(hairs/7, 5), rows, seed + 23);
+        const double lock2 = wrapNoise(su + .37, v, std::max(hairs/3, 9), rows*2, seed + 24);
+        const double hair = wrapNoise(su, v, hairs, rows*2, seed + 25);
+        const double fine = wrapNoise(su, v, hairs*2, rows*3, seed + 26);
+        const double gapped = smooth(.12, .5, lock2);   // dark partings between locks
+        return std::clamp((.10 + .34*lock + .22*lock2 + .28*hair + .14*fine)*(.6 + .4*gapped) + .03*grain, 0., 1.);
     }
     if (cover == "feathers") {
         // Rows of vanes, offset by half; each with a rachis and slanted barbs,
@@ -353,10 +441,12 @@ inline double height(const std::string& cover, bool down, int x, int y, int r, d
         const double ring = .5 + .5*std::sin(v*r*2*PI + .6*std::sin(u*2*PI));
         return std::clamp(.2 + .6*ring + .2*grain, 0., 1.);
     }
-    // skin: wrinkles from two crossed ridge sets and pores.
-    const double a = 1 - std::fabs(std::sin((u*r + .3*std::sin(v*2*PI*2))*PI));
-    const double b = 1 - std::fabs(std::sin((v*r*.7 + .3*std::sin(u*2*PI*3))*PI));
-    return std::clamp(.35 + .25*a*a + .2*b*b + .2*grain, 0., 1.);
+    // skin: a net of furrows around uneven pads, a finer net inside them, folds and pores.
+    const int n1 = std::max(r/2, 4), n2 = n1*3;
+    const double wu = u + (wrapNoise(u, v, 6, 6, seed + 31) - .5)*.06, wv = v + (wrapNoise(u, v, 6, 6, seed + 32) - .5)*.06;
+    const auto pad = worley(wu*n1, wv*n1, n1, seed + 33), small = worley(wu*n2, wv*n2, n2, seed + 34);
+    const double fold = wrapNoise(u, v, 4, 9, seed + 35);
+    return std::clamp(.12 + .42*smooth(.0, .22, pad[1] - pad[0]) + .24*smooth(.0, .3, small[1] - small[0]) + .14*fold + .08*grain, 0., 1.);
 }
 
 }  // namespace coatd
@@ -371,13 +461,14 @@ inline TileMaps coatTiles(const CoatLook& k, double tileM, std::uint32_t seed) {
         for (int x = 0; x < TILE; ++x) h[(size_t)y*TILE + x] = height(k.cover, k.down, x, y, r, lengthRatio, seed);
     std::vector<std::uint8_t> color, mr, nm;
     const double rough = std::clamp(1 - k.gloss, .08, 1.);
-    const double depth = .3 + 1.2*k.relief;   // slope per unit of height between neighbouring texels
+    const bool hairy = k.cover == "fur" || k.down;
+    const double depth = (.3 + 1.2*k.relief)*(hairy ? 2.2 : 1.6);   // slope per unit of height between neighbouring texels
     auto at = [&](int x, int y) { return h[(size_t)((y + TILE) % TILE)*TILE + (x + TILE) % TILE]; };
     for (int y = 0; y < TILE; ++y)
         for (int x = 0; x < TILE; ++x) {
             const double v = at(x, y);
             // Grey albedo, darker in the crevices; COLOR_0 brings the hue.
-            const double lin = .72 + .28*v;
+            const double lin = hairy ? .30 + .95*v : .48 + .62*v;
             const double srgb = lin <= .0031308 ? lin*12.92 : 1.055*std::pow(lin, 1/2.4) - .055;
             const auto c = (std::uint8_t)std::lround(std::clamp(srgb, 0., 1.)*255);
             color.insert(color.end(), {c, c, c});
@@ -389,6 +480,17 @@ inline TileMaps coatTiles(const CoatLook& k, double tileM, std::uint32_t seed) {
                                  (std::uint8_t)std::lround((1/len*.5 + .5)*255)});
         }
     return {png(color, TILE), png(mr, TILE), png(nm, TILE)};
+}
+
+// A wet, smooth eyeball: white under the painted iris, no relief.
+inline TileMaps eyeTiles() {
+    const int size = 8;
+    std::vector<std::uint8_t> white((size_t)size*size*3, 255), mr, nm;
+    for (int i = 0; i < size*size; ++i) {
+        mr.insert(mr.end(), {255, 15, 0});
+        nm.insert(nm.end(), {128, 128, 255});
+    }
+    return {coatd::png(white, size), coatd::png(mr, size), coatd::png(nm, size)};
 }
 
 // Metres per UV unit, as MorphUv.h unwrap() chooses it (scale 2^(4-e)).
@@ -413,6 +515,7 @@ inline Materials buildCoatMaterials(const Plan& plan, const Surface& surface, st
     std::vector<std::string> tokens(plan.parts.size());
     for (size_t i = 0; i < plan.parts.size(); ++i) {
         const Part& p = plan.parts[i];
+        if (p.role == "sensor" && !p.plant) tokens[i] = "coat-eye";
         if (!coated(p)) continue;
         if (p.role == "feather") tokens[i] = "coat-feathers";
         else if (p.role == "plate") tokens[i] = "coat-plates";
@@ -430,6 +533,11 @@ inline Materials buildCoatMaterials(const Plan& plan, const Surface& surface, st
             if (!index.count(token)) {
                 index[token] = (int)out.materials.size();
                 out.materials.push_back(m);
+            }
+        } else if (token == "coat-eye") {
+            if (!index.count(token)) {
+                index[token] = (int)out.materials.size();
+                out.materials.push_back({token, .06, eyeTiles(), normal});
             }
         } else if (!index.count(token)) {
             CoatLook look = k;

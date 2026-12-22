@@ -14,6 +14,7 @@
 #include "Backdrop.h"
 #include "Living.h"
 #include "engine/render/Model.h"
+#include "Craft.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
 #include <array>
@@ -33,7 +34,7 @@ public:
     struct Stats { int motes=0, lights=0, dwellers=0, stands=0; };
     // How much is drawn, by quality profile.
     struct Budget { int motes=900, dwellers=90, stands=160; float moteM=26, seaM=42; I quality=1000; };
-    static constexpr float kMinPx=1.6f, kWingPx=4.f, kGlowPx=5.f, kDeepGlowPx=4.f;
+    static constexpr float kMinPx=1.6f, kWingPx=4.f, kGlowPx=5.f, kDeepGlowPx=4.f, kNearM=1.5f;
     static constexpr int kPuffs=30;
 
     // height: the drawn ground in metres (the sea bed under water).
@@ -66,27 +67,8 @@ public:
             }
             wings_=model(dev,"wings",b,matte);
         }
-        {   // a branching colony 1 m tall: forks of tapering rods
-            render::MeshBuilder b;
-            b.color(white);
-            const auto rod=[&](auto&& self,mat4 at,float len,float r,int depth) -> void {
-                b.transform(at).cylinder({0,0,0},r,len,6,true,r*.7f);
-                if (depth==0) { b.transform(at*mat4::translate({0,len,0})).sphere({0,0,0},r*.75f,4,6); return; }
-                const int forks=depth==2 ? 6 : 4;
-                for (int k=0;k<forks;++k)
-                    self(self,at*mat4::translate({0,len*(.45f+.17f*float(k%4)),0})*mat4::rotateY(6.2831853f*(float(k)+.3f*float(depth))/float(forks))*mat4::rotateZ(.45f+.17f*float((k*2)%5)),
-                         depth==2 ? .36f : .2f,r*.72f,depth-1);
-            };
-            rod(rod,{},.24f,.06f,2);
-            branching_=model(dev,"coral-branching",b,matte);
-        }
-        {   // a massive colony: lobed domes
-            render::MeshBuilder b;
-            b.color(white);
-            for (const auto& [x,z,r]:std::array<std::array<float,3>,4>{{{0,0,.75f},{.55f,.2f,.45f},{-.4f,.45f,.5f},{-.15f,-.55f,.42f}}})
-                b.transform(mat4::translate({x,0,z})*mat4::scale({r,r*1.3f,r})).sphere({0,0,0},1,8,12);
-            massive_=model(dev,"coral-massive",b,matte);
-        }
+        branching_=craft::standalone(dev,"coral-branching",craft::branchingCoral());
+        massive_=craft::standalone(dev,"coral-massive",craft::massiveCoral());
         {   // a vent: leaning chimneys on a mound, 1 m tall
             render::MeshBuilder b;
             b.color(white).transform(mat4::scale({.7f,.16f,.7f})).sphere({0,0,0},1,8,18);
@@ -183,6 +165,7 @@ public:
             if (outside(m.xMm,m.zMm)) continue;
             const float3 at{float(m.xMm)*.001f,float(m.yMm)*.001f,float(m.zMm)*.001f};
             const float d=std::max(render::length(at-eye),.05f), px=focal/d;
+            if (d<kNearM && m.kind!=micro::Kind::seaSparkle) continue;   // in the lens it would be a blur, not a body
             const float size=float(m.sizeMm)*.001f;
             const float yaw=std::atan2(float(m.dzMm),float(m.dxMm));
             const mat4 place=mat4::translate(at)*mat4::rotateY(-yaw);

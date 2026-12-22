@@ -128,6 +128,8 @@ list(APPEND files Coat.h)
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
 list(APPEND files Surface.h Mineral.h)
+# The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
+list(APPEND files Globe.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
@@ -179,6 +181,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet${mode} tests/Exoplanet.cpp)
   target_link_libraries(exoplanet${mode} PRIVATE genesis_package${mode})
   add_test(NAME exoplanet_${mode} COMMAND exoplanet${mode} "${CMAKE_BINARY_DIR}/exoplanet-${mode}.txt")
+  # The planet as a globe: maps from orbit to the ground (src/Globe.h, docs/globe.md).
+  add_executable(globe${mode} tests/Globe.cpp)
+  target_link_libraries(globe${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME globe_${mode} COMMAND globe${mode} "${CMAKE_BINARY_DIR}/globe-${mode}.txt")
   # The body plans against islands, climates, speed records and scaling (docs/body-validation.md).
   add_executable(body_validation${mode} tests/BodyValidation.cpp)
   target_link_libraries(body_validation${mode} PRIVATE genesis_package${mode})
@@ -311,6 +317,9 @@ foreach(mode IN ITEMS 0 1)
   if(mode EQUAL 0)
     add_executable(genesis_exoplanet examples/Exoplanet.cpp)
     target_link_libraries(genesis_exoplanet PRIVATE genesis_package0 Threads::Threads)
+    # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
+    add_executable(genesis_globe examples/Globe.cpp)
+    target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
@@ -568,6 +577,9 @@ add_test(NAME coupled_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
 add_test(NAME system_history_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/system_history.py"
     "$<TARGET_FILE:genesis_system_history0>" "$<TARGET_FILE:genesis_system_history1>")
+add_test(NAME globe_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/globe-0.txt" "${CMAKE_BINARY_DIR}/globe-1.txt")
+set_tests_properties(globe_parity PROPERTIES DEPENDS "globe_0;globe_1")
 add_test(NAME exoplanet_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-1.txt")
 set_tests_properties(exoplanet_parity PROPERTIES DEPENDS "exoplanet_0;exoplanet_1")
@@ -770,7 +782,15 @@ elseif(WIN32)
 else()
   set(studio_os linux)
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+# The module's own architecture, not the CMake binary's: an x86_64 CMake under Rosetta reports
+# x86_64 in CMAKE_SYSTEM_PROCESSOR while CMAKE_OSX_ARCHITECTURES (or the compiler) builds arm64.
+set(studio_arch "${CMAKE_SYSTEM_PROCESSOR}")
+if(APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "^(arm64|x86_64)$")
+  set(studio_arch "${CMAKE_OSX_ARCHITECTURES}")
+elseif(APPLE AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID)
+  set(studio_arch "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+endif()
+if(studio_arch MATCHES "^(arm64|aarch64|ARM64)$")
   set(studio_target ${studio_os}-arm64)
   if(studio_os STREQUAL "linux")
     set(studio_target linux-aarch64)

@@ -3,7 +3,7 @@
 Each case paints a Morphospace reference with a `coat` reply (src/Coat.h layout)
 and checks the GLB: countershading (the belly is lighter than the back), the
 pattern actually marks the body, the breeding colour sits on its display parts,
-every cover gets its own 128x128 tiles, the export is deterministic, and the
+every cover gets its own 256x256 tiles, the export is deterministic, and the
 Khronos glTF Validator (--validator <dir with node_modules/gltf-validator>)
 reports no errors. Meshes are the per-part sweeps of morphospace/mesh.py, as in
 morph_export.py, so the check does not wait for the mesher.
@@ -105,7 +105,7 @@ def main():
                 png = data[v["byteOffset"]:v["byteOffset"]+v["byteLength"]]
                 sizes.add(struct.unpack(">II", png[16:24]))
                 tiles.setdefault(png, name)
-            require((128, 128) in sizes, f"{name}: no 128x128 coat tiles")
+            require((256, 256) in sizes, f"{name}: no 256x256 coat tiles")
             if a.validator:
                 r = subprocess.run(["node", "-e", VALIDATE, str(out)], cwd=a.validator, capture_output=True, text=True)
                 require(r.returncode == 0, f"{name}: glTF Validator: {r.stdout}{r.stderr}")

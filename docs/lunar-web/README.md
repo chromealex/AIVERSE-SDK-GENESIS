@@ -1,6 +1,6 @@
 # Lunar flight in WebGPU and WebGL 2
 
-[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). The first frame shows the lunar disk from 4,200 km. Zooming out preserves your heading as the camera tilts down. Orbital drag and movement follow the rotated view. Leaving LRO restores the heading used before inspection. Drag to orbit the camera around the fixed Moon and click a point to centre the view. Zoom using the wheel. Wheel zoom anchors the point beneath the pointer on the lunar sphere from orbit and on the local height field near the ground. The central pixels preserve the guided descent. Rays that miss the Moon or exceed the bounded terrain search leave zoom unanchored. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Hold either Shift key for five times the normal travel speed. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
+[Open the demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/). The first frame shows the lunar disk from 4,200 km. Zooming out preserves your heading as the camera tilts down. Orbital drag and movement follow the rotated view. Leaving LRO restores the heading used before inspection. Drag to orbit the camera around the fixed Moon and click a point to centre the view. Zoom using the wheel. Wheel zoom anchors the point beneath the pointer on the lunar sphere from orbit and on the local height field near the ground. The central pixels preserve the guided descent. Rays that miss the Moon or exceed the bounded terrain search leave zoom unanchored. Home returns to the initial Apollo 11 coordinates. Space has no action. Drag vertically with the left button held to tilt toward the horizon and horizontally to turn. Hold either Shift key for five times the normal travel speed. Use WASD to travel relative to the camera below 700 km and geographically above that height and M to toggle generated detail. H switches to the horizon at 16 m.
 
 ## Touch controls
 
@@ -12,7 +12,7 @@ Hold **+** or **−** to travel farther. Slide off the button to stop. The horiz
 
 ![Landscape near the lunar module](touch-ground.png)
 
-The viewport uses a dedicated InputFlow context for the touch adapter and its relative axes. The overlay supplies hit rectangles. Touch coordinates stay in CSS pixels until projection into the render buffer. With Playwright and Chrome installed, run `node tools/reproduce/lunar/web_touch_check.cjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/`. Repeat with `?gfx=webgl2`. These tests use emulated touch in Chrome. Physical devices still need a separate check.
+The viewport uses a dedicated InputFlow context for the touch adapter and its relative axes. The overlay supplies hit rectangles. Touch coordinates stay in CSS pixels until projection into the render buffer. With Playwright and Chrome installed, run `node tools/reproduce/lunar/web_touch_check.cjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/`. Repeat with `?gfx=webgl2`. These tests use emulated touch in Chrome. Physical devices still need a separate check.
 
 ## Local solar time
 
@@ -20,7 +20,7 @@ Hold **J** to move time backward or **L** to move forward. Release to hold the l
 
 The readout divides a lunar solar day into 24 equal hours. The Sun moves west over the equator at two displayed hours per second of input. The readout stays anchored to the starting longitude. Picking another site changes the local incidence angle while preserving the global Sun direction and session time. This lighting study omits seasonal declination and calendar dates. Set an initial hour in [0, 24) with `?time=8.5` for 08:30 at the starting site.
 
-Compare [08:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots&time=8) and [16:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots&time=16) at Apollo 11. The captures use the WebGPU variant with virtual shadows.
+Compare [08:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=boots&time=8) and [16:00](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=boots&time=16) at Apollo 11. The captures use the WebGPU variant with virtual shadows.
 
 | 08:00 | 16:00 |
 | --- | --- |
@@ -56,7 +56,7 @@ Earlier comparison frames
 
 ## Orbital markers
 
-Hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 39 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. The selected marker stays visible during approach. Click its edge indicator to return to the site. [Surveyor 5](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13) has a model. Its [retrorocket impact](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=S5_Retrorocket&distance=1200&time=12) has a reconstructed debris field.
+Hover over a dot or a numbered group. Click an entry to centre its coordinates, then use the wheel to descend. The globe hides objects beyond the limb. The catalogue combines 71 [LROC features](https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS) with 39 [additional records and their sources](../lunar/extra-sites.json). The total includes instruments, stages and impact locations. Several payloads share one landing site. The ≈ symbol marks an estimate, a candidate or a reference location such as a rover's delivery site. Objects with no published location are omitted. The selected marker stays visible during approach. Click its edge indicator to return to the site. [Surveyor 5](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=Surveyor5&distance=11&time=13) has a model. Its [retrorocket impact](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=S5_Retrorocket&distance=1200&time=12) has a reconstructed debris field.
 
 48 hardware entries use 19 shared models including the separate Apollo 11 exhibit. Another 25 impact locations share a debris mesh rotated per site, with its vertices between 1.94 and 3.70 m from the centre. The floor is clear of spacecraft parts. The terrain follows the local grade with a warped crest, slumped walls and an uneven floor. The crater size and fragment shapes are illustrative. The viewer fetches a family within 2 km and releases it after leaving the 3 km neighbourhood of its last instance. The other 37 entries show locations only. SLIM, IM-2 and Luna 23 lie on their side and IM-1 leans by 30°, as reported. Their headings are unknown. The close terrain core fits a local plane from opposite samples across the support footprint. A smooth margin settles small procedural bumps under the rigid body. This reconstructs the local grade and does not measure historical attitudes. Check the decoded contact vertices and demand loading with `node tools/reproduce/lunar/web_hardware_check.cjs "$BUILD_ROOT/web"` against a staged build with Playwright and Chrome installed.
 
@@ -127,16 +127,16 @@ The web scene reads the same [route catalogue](../lunar-sites.md) as the native 
 
 | Visit | Route evidence |
 | --- | --- |
-| [Apollo 11 bootprints](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=boots) | LROC mapping covers 2,105 walking sections across Apollo 11, 12 and 14. |
-| [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lrv), [Apollo 15](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=A15_LM&distance=160&time=9), [Apollo 16](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=A16_LM&distance=160&time=9) | All nine drives, from the navigation readings of NASA TN D-7469 and the measured Apollo 17 stops. Errors reach 100 m, for Apollo 15 up to 350 m. Final parking legs and walks to the experiments are reconstructed. |
-| [Lunokhod 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Luna21&distance=160&time=9) | 23 measured positions joined into 28 km of the 39 km drive. |
-| [Lunokhod 1](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=lunokhod) | Reconstructed past the craters named along the way. Only both ends are measured. |
-| [Yutu](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?track=yutu), [Yutu-2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Yutu2&distance=60&time=9) | Published route maps. Yutu-2 continues after 3 March 2019 as a reconstruction to the published distance. |
-| [Pragyan](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Pragyan&distance=60&time=9) | Reconstructed from the described order of drives. The parking place is an estimate. |
+| [Apollo 11 bootprints](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=boots) | LROC mapping covers 2,105 walking sections across Apollo 11, 12 and 14. |
+| [Apollo 17 rover](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=lrv), [Apollo 15](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=A15_LM&distance=160&time=9), [Apollo 16](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=A16_LM&distance=160&time=9) | All nine drives, from the navigation readings of NASA TN D-7469 and the measured Apollo 17 stops. Errors reach 100 m, for Apollo 15 up to 350 m. Final parking legs and walks to the experiments are reconstructed. |
+| [Lunokhod 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=Luna21&distance=160&time=9) | 23 measured positions joined into 28 km of the 39 km drive. |
+| [Lunokhod 1](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=lunokhod) | Reconstructed past the craters named along the way. Only both ends are measured. |
+| [Yutu](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?track=yutu), [Yutu-2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=Yutu2&distance=60&time=9) | Published route maps. Yutu-2 continues after 3 March 2019 as a reconstruction to the published distance. |
+| [Pragyan](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=Pragyan&distance=60&time=9) | Reconstructed from the described order of drives. The parking place is an estimate. |
 
 Every track runs without a gap from the lander to the vehicle. [WebTracks.h](../../tools/reproduce/lunar/WebTracks.h) presses it into the ground within 60 m of the view centre. [WebRoutes.h](../../tools/reproduce/lunar/WebRoutes.h) drapes it over the remaining terrain to its end and filters each rut to the pixel. From about 100 m upwards the ruts merge into a line that stays at least two pixels wide until the view spans some 100 km, so a drive can be followed from orbit down to a single cleat. Both layers read the height from the uploaded triangles.
 
-The walls of a rut crumble. Six bands of noise between 17 cm and 1.4 mm are fixed to the ground. They bend the wall, break the berm, wear the cleats and drop clods on the floor. The mesh gathers under the camera: at a height of 2 cm its pitch is about 0.3 mm at the focus (0.5 mm on phones) and grows with the distance. Bands finer than the mesh fade out.
+The walls of a rut crumble. Six bands of noise between 17 cm and 1.4 mm are fixed to the ground. They bend the wall, break the berm, wear the cleats and drop clods on the floor. The mesh gathers under the camera: at a height of 2 cm its pitch is about 0.3 mm at the focus (1.8 mm on phones) and grows with the distance. Bands finer than the mesh fade out.
 
 Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. Hardware loads on approach to its site.
 
@@ -180,7 +180,7 @@ The flight check also samples a 20 × 20 pixel patch at (660, 860) through 14 wh
 
 ## Surface shading
 
-[Open the Moon](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) without graphics parameters. The player ships both backends. PlatformWeb chooses the adapter using AIVERSE's default policy. WebGL 2 runs streaming STRATA with PRISMA temporal resolve if WebGPU is unavailable, the adapter is declined or the shader pack cannot load. A missing program or lost device causes the engine to reload once with `gfx=webgl2`. For troubleshooting, [request WebGL 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?gfx=webgl2) and inspect `canvas.dataset.backend` in the unified build.
+[Open the Moon](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/) without graphics parameters. The player ships both backends. PlatformWeb chooses the adapter using AIVERSE's default policy. WebGL 2 runs streaming STRATA with PRISMA temporal resolve if WebGPU is unavailable, the adapter is declined or the shader pack cannot load. A missing program or lost device causes the engine to reload once with `gfx=webgl2`. For troubleshooting, [request WebGL 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?gfx=webgl2) and inspect `canvas.dataset.backend` in the unified build.
 
 [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the terrain, stones and fragments for every profile. The desktop keeps the HDR frame, temporal resolve and depth of field of PRISMA. WebGL 2 also keeps the STRATA index streaming. The HUD reports STRATA OFF on WebGPU, where the engine pin does not admit it. The virtual sun map is requested only when the surface shader cannot be created. The standard shadow path applies otherwise.
 
@@ -239,9 +239,9 @@ In the initial 1280 × 720 streaming test before adding orbital tiles after work
 
 ## Orbital appearance
 
-The [default](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) shades a neutral grey surface with LROC reflectance. The same luminance curve applies to every tile and to the starter preview. It preserves the outline of the dark maria. The [relief view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?orbit=relief) uses one constant grey value. It skips secondary colour downloads and the 6144 × 3072 colour atlas, saving 96 MiB of nominal GPU storage including mips. The startup globe still includes a colour preview. Both modes use a 1.65 multiplier on the normal strength for visibility. This artistic choice does not increase DEM resolution.
+The [default](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/) shades a neutral grey surface with LROC reflectance. The same luminance curve applies to every tile and to the starter preview. It preserves the outline of the dark maria. The [relief view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?orbit=relief) uses one constant grey value. It skips secondary colour downloads and the 6144 × 3072 colour atlas, saving 96 MiB of nominal GPU storage including mips. The startup globe still includes a colour preview. Both modes use a 1.65 multiplier on the normal strength for visibility. This artistic choice does not increase DEM resolution.
 
-The [colour view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?orbit=photo) retains the previous LROC colour and normal response. The orbit setting leaves the local soil material unchanged. Run `node tools/reproduce/lunar/web_orbit_check.js` to test visibility and the file handoff for all three variants.
+The [colour view](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?orbit=photo) retains the previous LROC colour and normal response. The orbit setting leaves the local soil material unchanged. Run `node tools/reproduce/lunar/web_orbit_check.js` to test visibility and the file handoff for all three variants.
 
 [Grey](orbit-grey.png) · [Relief](orbit-relief.png) · [Original colour](orbit-photo.png)
 
@@ -283,25 +283,31 @@ The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 
 
 Touch devices use the phone profile. `?profile=phone` and `?profile=full` override the choice. The target is 30 frames per second on a 4 GB phone with an Adreno 610 in Chrome with WebGL 2.
 
-- [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the ground, stones, grains and equipment with four small shaders. Shadow map, camera and passes stay with Renderer3D. There is no HDR target. The canvas resolves four samples in tile memory.
+- [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the ground, stones, grains and equipment with four small shaders. Shadow map, camera and passes stay with Renderer3D. Shadows use one hardware compare, which saves about 5 ms a frame there. There is no HDR target. The canvas resolves four samples in tile memory.
 - [WebRegolith.h](../../tools/reproduce/lunar/WebRegolith.h) supplies the soil. One generated 1024² tile holds slope, reflectance and height of clods, chips and worn pits. The shader adds it at widths fixed in metres, each 6.4 times narrower than the last, and reads up to three neighbours per pixel. Zooming in fades narrower widths in. The wider ones stay in place. The height channel casts grain shadows. The reflectance follows Lommel-Seeliger in part. The relief is statistical and shows no surveyed stones.
 - [WebBlocks.h](../../tools/reproduce/lunar/WebBlocks.h) keeps every level of detail in one static index buffer. Tiles leave out boot treads narrower than a pixel. The mesh coarsens when frames take longer than 29 ms.
 - The orbital atlases have half the side length. The page may queue two frames.
 
-Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 330,000 pixels. Each view settles for six seconds before a three second sample. The memory column sums the PSS of the Chrome browser, renderer and GPU processes.
+Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 285,000 pixels. Each view settles for seven seconds before a three second sample while the sun moves. The first group is Apollo 11.
 
-| Distance | Frames per second | 95th percentile frame | Memory |
-|---|---:|---:|---:|
-| Orbit | 59.6 | 18 ms | 661 MB |
-| 50 km | 38.8 | 34 ms | 675 MB |
-| 5 km | 38.9 | 33 ms | 675 MB |
-| 200 m | 38.4 | 36 ms | 699 MB |
-| 40 m | 37.1 | 43 ms | 702 MB |
-| 40 m, horizon | 39.6 | 35 ms | 656 MB |
-| 4 m | 29.3 | 56 ms | 668 MB |
-| 65 cm | 31.6 | 49 ms | 702 MB |
-| 8.5 cm | 29.9 | 55 ms | 733 MB |
-| 2 cm | 32.3 | 49 ms | 725 MB |
+| View | Frames per second | 95th percentile frame |
+|---|---:|---:|
+| 50 km | 50.3 | 32 ms |
+| 200 m | 39.0 | 34 ms |
+| 40 m | 42.0 | 35 ms |
+| 4 m | 29.8 | 58 ms |
+| 65 cm | 33.7 | 41 ms |
+| 8.5 cm | 34.2 | 38 ms |
+| 2 cm | 37.8 | 36 ms |
+| Apollo 11 bootprint, 79 cm | 29.1 | 52 ms |
+| Apollo 17 rover track, 3.8 m | 27.2 | 60 ms |
+| Apollo 17 rover track, 65 cm | 29.0 | 56 ms |
+| Apollo 17 rover track, 2 cm | 37.2 | 36 ms |
+| Lunokhod 1 track, 3.5 m | 39.8 | 36 ms |
+| Lunokhod 2, 8 m | 34.9 | 39 ms |
+| Surveyor 5, 9 m | 43.8 | 32 ms |
+
+At the rover track the browser, renderer and GPU processes of Chrome held 742 to 801 MB (PSS).
 
 The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. With 440,000 pixels the views from 4 m down gave 25 to 28 frames per second. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
 
@@ -369,7 +375,7 @@ The flashlight casts shadows from rocks and hardware. Terrain and suit casting a
 
 ## Crater names
 
-[Tycho](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Tycho&time=12.1), [Copernicus](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Copernicus&time=12.1) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Little%20West&time=12.1) have direct inspection bookmarks. The regional layer uses up to twelve translucent, depth-tested meshes sampled against the same surface as the camera. It fades at close range and on the way out to orbit. It does not write into the terrain height field.
+[Tycho](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?crater=Tycho&time=12.1), [Copernicus](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?crater=Copernicus&time=12.1) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?crater=Little%20West&time=12.1) have direct inspection bookmarks. The regional layer uses up to twelve translucent, depth-tested meshes sampled against the same surface as the camera. It fades at close range and on the way out to orbit. It does not write into the terrain height field.
 
 The 1,616 entries in craters.tsv come from the [USGS Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/GIS_Downloads), lunar centre points, reviewed 2026 dec 20. Columns give latitude, east longitude, diameter in km and approved name. The selection includes approved AA craters with nonzero diameter and the astronaut-named Little West. Coordinates refer to the real Moon. Small bowls and rims are illustrative and can differ from the mapped features.
 
@@ -383,11 +389,11 @@ The [Tranquility Base overview](https://science.nasa.gov/svs/a-new-look-at-the-a
 
 The tracking camera streams the visible LROC reflectance and LOLA relief tiles. A secondary, illustrative normal layer supplies small depressions below the source resolution. Do not interpret these as mapped features.
 
-Select the moving LRO pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=LRO). Drag and zoom use the existing flight actions. The camera flies into the moving frame. Scroll out beyond 36 m to release tracking and return to lunar orbit above the spacecraft. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
+Select the moving LRO pin to inspect the [orbiter](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=LRO). Drag and zoom use the existing flight actions. The camera flies into the moving frame. Scroll out beyond 36 m to release tracking and return to lunar orbit above the spacecraft. The JPL estimate drives the subpoint, altitude above a 1737.4 km sphere and one-second speed estimate. The model attitude, scale and lighting are illustrative. With expired data the model remains available without a ground track.
 
 [Model B by NASA, Brian E. Kumanchik and Christian A. Lopez](https://science.nasa.gov/3d-resources/lunar-reconnaissance-orbiter-b/). Run `node web_lro.mjs input.glb orbiter.glb` in the lunar reproduction directory with glTF Transform 4.2.1, draco3dgltf and sharp installed. The bake decodes Draco, keeps PNG maps, and adds a silver insulation chart and photovoltaic strings. The compressed model is fetched only on selection.
 
-Regenerate atlas.bin with web_atlas.py before staging. LATLAS02 keeps the 5760 × 2880 LDEM16 grid at 8 m height increments. The regional mesh has 896 rings and 640 spokes. Below the measured grid spacing, wall breaks, secondary bowls, fractured gravel and individual treads are illustrative. Crater decals fade by projected size inside the 270 km terrain pass. Compare [Titov](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Titov) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?crater=Little%20West).
+Regenerate atlas.bin with web_atlas.py before staging. LATLAS02 keeps the 5760 × 2880 LDEM16 grid at 8 m height increments. The regional mesh has 896 rings and 640 spokes. Below the measured grid spacing, wall breaks, secondary bowls, fractured gravel and individual treads are illustrative. Crater decals fade by projected size inside the 270 km terrain pass. Compare [Titov](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?crater=Titov) and [Little West](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?crater=Little%20West).
 
 Macro 3 samples the centre sightline against terrain up to 1.6 m ahead, trying lower rays if necessary. At close range the centre ray also tests approximate bounds of the larger stones. A nearby rock can therefore resolve at Macro 3 while the surrounding soil remains at Macro 2. A separate procedural basalt colour and slope pair follows the rock surface. The chips and pits are illustrative.
 

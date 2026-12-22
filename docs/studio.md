@@ -176,6 +176,7 @@ node tests/studio_panel.mjs "$BUILD_ROOT/native/studio_host" "$BUILD_ROOT/native
 ### Что проверить на Mac в живой Studio
 
 1. Собрать (`cmake --build "$BUILD_ROOT/native" --target studio_check`), включить Dev mode в Plugin Manager и поставить `"$BUILD_ROOT/native/studio-package/genesis"` через Install from folder (или MCP `studio_plugin_dev install`), перезапустить Studio (нативный код грузится при старте).
+   На Mac с Apple silicon собирайте arm64-версией CMake или с `-DCMAKE_OSX_ARCHITECTURES=arm64`: имя цели в манифесте (`darwin-arm64`) берётся из архитектуры модуля. Окна плагина передают в каждом `studio.op` поле `expectedProject` (путь проекта из свойств окна): без него Studio отвечает «Extension project changed».
 2. Plugin Manager: GENESIS 0.6.0 Running, окна Planet и Exoplanet в Window → Plugins, заголовки «Планета» и «Экзопланета» при русском языке Studio.
 3. Окно: карточки появились, ползунок тяжести до 2,5 g меняет травоядное на шестиногое за доли секунды, меш грызуна вращается через 3–5 с; Studio не подвисает, пока строится меш.
 4. «Заселить карту» в открытом проекте создаёт `genesis/world.population.json`.
