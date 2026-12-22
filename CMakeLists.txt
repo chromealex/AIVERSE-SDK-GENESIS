@@ -536,6 +536,9 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
+# The sound of the site: its labels, words, files and sums (needs node for the sums).
+add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/sound.py")
+set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
 # The camera of the common scene (docs/world-viewer.md).
 add_executable(world_course examples/world/course_check.cpp)
