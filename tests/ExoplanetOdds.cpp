@@ -96,10 +96,43 @@ int main(int argc,char** argv) {
     }
     // Animals need air they can breathe, not oxygen alone (ExoplanetOrganisms.h).
     {
-        auto p=ex::derive(ex::catalog::earth());
-        check(od::allows(p,od::animals),"earth's air carries animals");
-        for (auto& q : p.quantities) if (std::string(q.key)=="carbonDioxidePpm") q.value=100000;
+        auto in=ex::catalog::earth();
+        const auto noted=[](const ex::Planet& p,const char* words) { for (const auto& n : p.notes) if (n.find(words)!=std::string::npos) return true; return false; };
+        check(od::allows(ex::derive(in),od::animals),"earth's air carries animals");
+        in.carbonDioxidePpm=100000;
+        const auto p=ex::derive(in);
         check(!od::allows(p,od::animals) && od::allows(p,od::photosynthesis),"10 % CO2: plants, no animals");
+        check(p.stage==ex::Stage::plants && noted(p,"kPa of CO2 in the air would kill"),"10 % CO2: the verdict says the same, and why");
+        in.carbonDioxidePpm=420; in.temperatureC=55;
+        const auto hot=ex::derive(in);
+        check(hot.stage==ex::Stage::plants && noted(hot,"hotter than any animal stands"),"55 C: plants, no animals");
+        in.temperatureC=130; in.pressurePa=1e6;
+        const auto boiling=ex::derive(in);
+        check(boiling.liquidWater && boiling.stage==ex::Stage::none && !od::allows(boiling,od::life),"water at 130 C: no known life");
+        // No animal evolves in the ages when the air would kill it.
+        const auto t=bio::track(ex::find("lhs-1140b")->make(),{1,2,3,4,5});
+        check(t.liquidGyr>4 && t.lightGyr>4 && t.animalGyr==0,"lhs 1140 b, 1.2 bar of CO2: no time for animals");
+        check(bio::earthTrack().animalGyr>3,"earth: gigayears fit for animals");
+    }
+    // One planet, one answer: on the same samples the stage, the odds and the limits of Earth's
+    // organisms count the same worlds.
+    for (const char* id : {"kepler-442b","kepler-452b","trappist-1e","teegarden-b"}) {
+        const auto in=ex::find(id)->make();
+        const auto drawn=ex::uncertainty::draw(in,48);
+        const auto spread=ex::uncertainty::run(in,drawn);
+        const auto odds=od::assess(in,drawn);
+        int stage=0;
+        for (const auto& [k,n] : spread.stage) if (k=="animals") stage=n;
+        out<<id<<" animals in "<<stage<<" of 48 samples\n";
+        check(std::fabs(odds.levels[od::animals].conditions*48-stage)<1e-6,std::string(id)+": stage and odds agree on animals");
+        for (const auto& p : drawn.planets) {
+            const auto fits=ex::organisms::assess(p);
+            for (std::size_t i=0;i<fits.size();++i) if (std::string(ex::organisms::groups()[i].id)=="animals")
+                check(!p.allows.animals || fits[i].surface.anywhere,std::string(id)+": animals only where Earth's could live");
+            check(p.stage!=ex::Stage::animals || p.allows.animals,"stage animals needs the conditions");
+            check(p.stage<ex::Stage::plants || p.allows.photosynthesis,"stage plants needs the conditions");
+            check(p.stage<ex::Stage::microbial || p.allows.life,"stage microbial needs the conditions");
+        }
     }
     check(od::percent(0)=="<1" && od::percent(1)==">99" && od::share(0,1)=="0 to 100 %","words: no certain chance");
     // Reply: the block, the claim and the words.

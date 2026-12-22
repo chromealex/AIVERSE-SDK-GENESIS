@@ -575,9 +575,9 @@ the [next section](#odds-of-life).
 | TRAPPIST-1 f | 0.37 (0.355-0.382) | -16 (-36--12) | 1.24e+05 (5.69e+04-1.45e+05) | 1.04e-11 (1.1e-12-8.16e-11) | temperate 100% | microbial 95%, plants 5% |
 | TRAPPIST-1 g | 0.25 (0.24-0.258) | -12 (-69--12) | 3.87e+05 (1.03e+04-4.7e+05) | 3.64e-18 (1.26e-18-2.02e-17) | temperate 100% | microbial 99%, plants 1% |
 | Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-6--3) | 4.26e+04 (3.4e+04-6e+04) | 2.18e-06 (6.57e-07-7.71e-06) | temperate 100% | plants 100% |
-| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.24e+05 (1.95e+05-9.5e+05) | 0.00209 (1.93e-13-147) | frozen 13%, temperate 84%, runaway 2%, dry 0% | subsurface 14%, plants 59%, animals 24%, none 2%, microbial 1% |
+| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.24e+05 (1.95e+05-9.5e+05) | 0.00209 (1.93e-13-147) | frozen 13%, temperate 84%, runaway 2%, dry 0% | subsurface 14%, plants 68%, animals 16%, none 2%, microbial 1% |
 | Kepler-186 f | 0.291 (0.156-0.403) | -6 (-233--3) | 5.25e+05 (2.61e+05-9.86e+05) | 1.39e-09 (0-3.52e-05) | frozen 41%, temperate 59% | subsurface 41%, plants 59%, microbial 0% |
-| Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-402) | 1.02e+06 (4.36e+05-4.79e+07) | 0.0918 (0-116) | temperate 56%, runaway 36%, giant-star 8% | plants 23%, none 44%, animals 33%, microbial 0% |
+| Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-402) | 1.02e+06 (4.36e+05-4.79e+07) | 0.0918 (0-116) | temperate 56%, runaway 36%, giant-star 8% | plants 27%, none 44%, animals 28%, microbial 0% |
 | TOI-700 d | 0.861 (0.766-0.964) | 5 (0-12) | 4.3e+04 (1.46e+04-1.05e+05) | 0.00971 (0.00226-0.0231) | temperate 88%, runaway 11%, dry 2% | plants 88%, none 11%, subsurface 2% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 14 (6-16) | 4.69e+05 (4.35e+05-5.03e+05) | 1.32e-06 (3.95e-07-2.96e-06) | temperate 100% | plants 100% |
 | Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-3-31) | 611 (611-5.67e+04) | 0 (0-6.39e-05) | temperate 30%, airless 43%, runaway 20%, dry 7%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 3% |
@@ -601,7 +601,8 @@ the semi-major axis was derived from the star's mass).
 
 ## Odds of life
 
-`genesis_exoplanet --odds [samples]` (64 samples; the `odds` key of the method,
+`genesis_exoplanet --odds [samples]` (64 by default; the table has 256, the same
+samples as the spread above; the `odds` key of the method,
 `src/ExoplanetOdds.h`) keeps three numbers apart for each level of life: the
 share of samples whose conditions allow it, the chance that it is there now if
 they do, and the range of that chance. No single "chance of life" is printed.
@@ -612,17 +613,17 @@ they do, and the range of that chance. No single "chance of life" is printed.
 | Mars | 0 % | - | 0 % | - | 0 % | - | 100 % |
 | Venus | 0 % | - | 0 % | - | 0 % | - | 0 % |
 | TRAPPIST-1 d | 0 % | - | 0 % | - | 0 % | - | 0 % |
-| TRAPPIST-1 e | 2 to 20 % | 1 to >99 % | 2 to 6 % | <1 to >99 % | 0 % | - | 0 % |
-| TRAPPIST-1 f | 3 to 100 % | 2 to >99 % | 3 to 6 % | <1 to >99 % | 0 % | - | 0 % |
-| TRAPPIST-1 g | 6 to 98 % | 2 to >99 % | 2 % | <1 to >99 % | 0 % | - | 2 % |
+| TRAPPIST-1 e | <1 to 22 % | 1 to >99 % | <1 to 8 % | <1 to 98 % | 0 % | - | <1 % |
+| TRAPPIST-1 f | 2 to 100 % | 2 to >99 % | 2 to 5 % | <1 to >99 % | 0 % | - | 0 % |
+| TRAPPIST-1 g | 7 to 100 % | 2 to >99 % | <1 % | <1 to >99 % | 0 % | - | 0 % |
 | Proxima Centauri b | 0 to 100 % | 1 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Kepler-442 b | 62 to 86 % | 2 to 88 % | 62 to 86 % | <1 to 87 % | 12 to 17 % | <1 to >99 % | 14 % |
-| Kepler-186 f | 53 % | 1 to >99 % | 53 % | <1 to >99 % | 0 % | - | 47 % |
-| Kepler-452 b | 59 % | 1 to >99 % | 59 % | <1 to >99 % | 31 % | <1 to 70 % | 0 % |
-| TOI-700 d | 2 to 86 % | 1 to >99 % | 2 to 86 % | <1 to >99 % | 0 % | - | 0 % |
-| LHS 1140 b | 66 to 100 % | 1 to >99 % | 66 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Teegarden's Star b | 3 to 27 % | 2 to >99 % | 2 to 25 % | <1 to >99 % | 0 % | - | 0 % |
-| K2-18 b | 2 % | <1 to >99 % | 2 % | <1 to >99 % | 0 % | - | 0 % |
+| Kepler-442 b | 63 to 84 % | 1 to 75 % | 62 to 84 % | <1 to 75 % | 11 to 16 % | <1 to >99 % | 13 % |
+| Kepler-186 f | 58 to 59 % | <1 to >99 % | 58 to 59 % | <1 to >99 % | 0 % | - | 41 % |
+| Kepler-452 b | 56 % | 1 to >99 % | 56 % | <1 to 89 % | 28 % | <1 to 73 % | 0 % |
+| TOI-700 d | 3 to 88 % | 1 to >99 % | 3 to 88 % | <1 to >99 % | 0 % | - | 0 % |
+| LHS 1140 b | 72 to 100 % | 1 to >99 % | 72 to 100 % | <1 to >99 % | 0 % | - | 0 % |
+| Teegarden's Star b | 4 to 30 % | 2 to >99 % | 2 to 27 % | <1 to >99 % | 0 % | - | 0 % |
+| K2-18 b | 0 % | - | 0 % | - | 0 % | - | 0 % |
 
 How to read it:
 
@@ -630,7 +631,7 @@ How to read it:
   takes out the water lost while a young red dwarf was brighter
   (`youngWaterLoss`, Luger & Barnes 2015), which the default verdict reports but
   does not apply. It decides everything for Proxima b (0 or 100 %) and nearly
-  so for TOI-700 d (2 or 86 %) and TRAPPIST-1 f and g (3 or 100, 6 or 98 %): with one Earth ocean to start with they end dry.
+  so for TOI-700 d (3 or 88 %) and TRAPPIST-1 f and g (2 or 100, 7 or 100 %): with one Earth ocean to start with they end dry.
   The model's other errors are not in the share, so "100 %" is a statement
   about the measurements, not certainty.
 * **The chance given the conditions** comes from the waiting times of Earth's
@@ -641,8 +642,8 @@ How to read it:
   likelihood 1024 Earth histories, it stays at 5-11 % for Earth over seeds in
   the hard reading, and the 5th percentile is 1-2 %). It is wide everywhere
   and hardly differs between planets: one inhabited planet does not tell how
-  often life begins. Kepler-442 b stops at 88 % because one of its eight
-  followed samples was in a runaway when young, before tides locked it.
+  often life begins. Kepler-442 b stops at 75 % because two of its eight
+  followed samples were in a runaway when young, before tides locked them.
 * **The origin of life is an assumption.** The low end is set by the prior (no
   step takes longer than 1000 Gyr on average), not by data. For life on an Earth
   twin in the hard reading it falls from 0.03 to 3e-5, 3e-8 and 4e-11 when the
@@ -651,9 +652,11 @@ How to read it:
   argues for a fast origin, which is the upper part of the range.
 * **Earth** is in the table as a check. Life there is observed; the row is what
   the model would say of an Earth twin nobody has looked at.
-* **Air for animals** asks for more than the stage `animals` does: beside 2.1 kPa
-  of O2, no more than 5 kPa of CO2 and 50 °C, the limits of Earth's animals
-  ([organisms.md](organisms.md)). They cut the share for Kepler-442 b from 27 to 17 %.
+* **Air for animals** is the verdict's stage `animals` (one set of limits, `Allows` in
+  `src/Exoplanet.h`): at least 2.1 kPa of O2, no more than 5 kPa of CO2 and 50 °C
+  ([organisms.md](organisms.md)). Until December 2026 the stage asked for oxygen alone,
+  so the spread called Kepler-442 b fit for animals in 27 % of the samples of which the
+  odds passed 17 %.
 * **Water under ice or rock** has conditions only: Earth's record holds no origin
   of life there to learn a chance from.
 
