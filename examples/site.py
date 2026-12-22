@@ -18,6 +18,7 @@ docs/site.md has the details. The pages are in Russian.
 import argparse
 import concurrent.futures as cf
 import datetime
+import gzip
 import hashlib
 import json
 import math
@@ -333,6 +334,8 @@ def build(a):
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
         shutil.copytree(craft, a.out / "craft")
+        for model in (a.out / "craft/models").glob("*.glb"):    # packed under the same name: craft.js and world.js see it by the first bytes
+            model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
