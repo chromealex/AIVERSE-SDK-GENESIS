@@ -19,6 +19,7 @@
 #include "Stones.h"
 #include "Vents.h"
 #include "Undersea.h"
+#include "WetLens.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
@@ -288,15 +289,15 @@ public:
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
             {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},
-            {"type":"lensWater","amount":1,"dryTime":2.6},
             {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",history);
         prisma.configure(Json::parse(text),Json());
     }
     float history_=-1;
+    WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
         dev=&d;
-        if (!renderer.init(d) || !prisma.init(d)) return false;
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d)) return false;
 smooth(.9f);
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
@@ -436,7 +437,7 @@ smooth(.9f);
         later.on=false; dive.start(i,up,length(eye)-space.bodies[std::size_t(i)].radius,std::atan2(dot(level,east),dot(level,north)),std::asin(clampd(-dot(back,up),-1,1)),false);
         dive.stroke(ahead,aside,fast);
     }
-    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0; } later;
+    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
         if (dive.on()) surfaced();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
@@ -448,10 +449,11 @@ smooth(.9f);
         if (f<0 && altitude<Dive::kTouch && s.distance*std::exp(f)<Dive::kTouch && plunge(.35,s.heading,clampd(s.tilt-kPi/2,-1.5,.2),true)) return;
         if (fingers) course.zoom(worlds,std::exp(f)); else course.wheel(f);
     }
-    /// The finest ground there before a dive to a named depth.
-    void waitForBed() {
+    /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
+    void waitForBed(double dt) {
         if (!later.on || course.body()!=later.body) return;
-        if (!ground.has(later.body) || share<.98 || frames<3) return;
+        if (!ground.has(later.body) || frames<3) return;
+        later.waited+=std::min(dt,.5); if (share<.98 && later.waited<4) return;
         later.on=false; plunge(later.depth,later.heading,later.look,false);
     }
 
@@ -530,7 +532,7 @@ smooth(.9f);
             const bool has=!globe || ground.has(to); expected=has || to!=goal ? 0 : expected+dt; goal=to;
             course.ready(has || expected>15);
         }
-        course.step(worlds,dt); waitForBed();
+        course.step(worlds,dt); waitForBed(dt);
         if (dive.on() && !dive.step(dt,space.bodies[std::size_t(dive.body())].radius,[&](Vec d) { return bedAt(dive.body(),d); })) { surfaced(); course.step(worlds,0); }
         View look=course.view();
         if (dive.on()) {
@@ -538,7 +540,7 @@ smooth(.9f);
             look=View{}; look.body=dive.body(); look.eye=a.out(dive.eye(space.bodies[std::size_t(dive.body())].radius)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1];
         }
         submerged=dive.on() && dive.height()<(sea && seaOf==dive.body() && std::fabs(dive.height())<30 ? sea->heightAt(dive.eye(space.bodies[std::size_t(dive.body())].radius)) : 0);
-        prisma.setUnderwater({.submerged=submerged,.surfaceBlend=0},float(dt));
+        lens_.step(submerged,dt); if (lens_.wet()) dirty=true;
         struct { int body; Vec at; Axes turn; } e{hostOf(look.body),look.eye+worlds.inside(look.body),look.axes};
         if (craft) { const auto* c=craftAt(course.wanted()); craft->aim(c ? c->body : -1,c ? c->id : ""); }
         const auto n=space.bodies.size();
@@ -763,9 +765,11 @@ smooth(.9f);
             }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
+        const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,w,h);
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         dev->endPass();
+        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         ground.trim(*dev,900);
         ++frames; pageFrame(1);

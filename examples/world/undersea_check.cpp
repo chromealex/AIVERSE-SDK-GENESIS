@@ -10,6 +10,7 @@
 #include "Vents.h"
 #include "Undersea.h"
 #include "Wrecks.h"
+#include "WetLens.h"
 #include "Air.h"
 #include <EGL/egl.h>
 #include <atomic>
@@ -202,7 +203,13 @@ int main(int argc, char** argv) {
     const float gain[4]={2.35f,0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false;
-    dev->captureTexture(shot,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); }); dev->endFrame();
+    if (const char* t=std::getenv("LENS")) {              // LENS=.6: the picture through a glass that came out of the water so many seconds ago
+        gw::WetLens lens; if (!lens.init(*dev)) { std::fprintf(stderr,"%s\n",lens.error().c_str()); return 1; }
+        const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"wet"); lens.age(std::atof(t));
+        gfx::PassDesc p; p.colorTarget=wet; dev->beginPass(p); lens.draw(*dev,shot,f.width,f.height); dev->endPass();
+        dev->captureTexture(wet,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
+    } else dev->captureTexture(shot,[&](int w,int h,Bytes out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); });
+    dev->endFrame();
     const auto r=under.reading();
     std::printf("%s ready %.2f, %.1f s, %d tiles of life %.0f ms each%s, %.0f m, %.0f kPa, %.1f C, light %.2g%s%s\n",argv[1],under.ready(),std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),bedCount,beds/std::max(bedCount,1),fly ? (", longest frame "+std::to_string(int(worst))+" ms; of this layer "+std::to_string(own/(fly+1))+" ms, longest "+std::to_string(ownMost)).c_str() : "",r.depthM,r.pressurePa/1000,r.temperatureC,r.light,dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     if (!wreck.empty()) std::printf("  %d hulls, ready %.2f, nearest %.1f m\n",wrecks.hulls(),wrecks.ready(),wrecks.nearest(3,f.eye,0));
