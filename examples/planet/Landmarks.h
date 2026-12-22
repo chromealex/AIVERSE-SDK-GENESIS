@@ -16,6 +16,11 @@ inline constexpr std::array kLandmarks{
     Landmark{"westerkerk",52.3745172,4.8839843,3.07,22,.8f},
     Landmark{"tverpalace",56.8621970,35.8998448,-83.6,35,.8f},
     Landmark{"tvercathedral",56.8616180,35.8998086,-7.44,14,.8f},
+    Landmark{"gum",55.7546709,37.6214309,-48.56,50,0.9f},
+    Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
+    Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
+    Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
+    Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -23,5 +28,9 @@ inline constexpr std::array kCleared{
     Cleared{48.853211,2.349264,29}, Cleared{48.853114,2.349587,29}, Cleared{48.852919,2.350233,29}, Cleared{48.852822,2.350556,29}, Cleared{48.852541,2.350076,17},
     Cleared{55.751815,37.621849,11}, Cleared{55.752240,37.621550,11}, Cleared{55.753501,37.619566,11}, Cleared{55.754495,37.617776,11}, Cleared{55.754567,37.617904,12},      // towers of the Kremlin
     Cleared{55.753770,37.619919,28}, Cleared{52.374534,4.883534,8},      // the Mausoleum; the tower of the Westerkerk
+    Cleared{55.753849,37.622481,31}, Cleared{55.754057,37.622063,31}, Cleared{55.754265,37.621645,31}, Cleared{55.754740,37.620690,31}, Cleared{55.754948,37.620272,31}, Cleared{55.755156,37.619854,31}, Cleared{55.754185,37.623008,31}, Cleared{55.754393,37.622590,31}, Cleared{55.754601,37.622172,31}, Cleared{55.755077,37.621217,31}, Cleared{55.755285,37.620799,31}, Cleared{55.755493,37.620381,31},      // the GUM
+    Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
+    Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
+    Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
 };
 }
