@@ -2775,4 +2775,16 @@ GENESIS_LANG({
 "Волна пришла примерно через десять минут после толчков. Город построили заново на обломках: ровная сетка улиц и дома, рассчитанные на землетрясения.":"The wave came about ten minutes after the shocks. The city was built anew on the rubble: an even grid of streets and houses made to stand earthquakes.",
 "Ниже линии на склоне растёт молодой светлый лес, выше стоит старый тёмный. Эту границу оставила волна: в самом высоком месте она в 524 метрах над водой.":"Below the line on the slope grows a young light forest, above it stands the old dark one. The wave left this border: at its highest it is 524 metres above the water.",
 "Вода сорвала деревья вместе с почвой до голой скалы. За десятки лет здесь выросли ольха и молодые деревья, старый лес выше остался нетронутым.":"The water tore the trees away with the soil, down to bare rock. Alder and young trees have grown here in the decades since; the old forest above was left untouched.",
+"расчёт по измеренному у поверхности":"computed from the surface measurement",
+"расчёт по глубине":"computed from the depth",
+"оценка по силе тяжести":"estimate from the gravity",
+"выше атмосферы":"above the atmosphere",
+"воздуха здесь нет":"there is no air here",
+"вакуум":"vacuum",
+"Па":"Pa",
+"как на Земле у моря":"as at sea level on Earth",
+"{n} больше, чем на Земле у моря":"{n} that at sea level on Earth",
+"{n} меньше, чем на Земле у моря":"{n} less than at sea level on Earth",
+"в {n} раза":"{n} times",
+"в {n} раз":"{n} times"
 });

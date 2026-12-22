@@ -2871,4 +2871,16 @@ GENESIS_LANG({
 "Волна пришла примерно через десять минут после толчков. Город построили заново на обломках: ровная сетка улиц и дома, рассчитанные на землетрясения.":"La ola llegó unos diez minutos después de las sacudidas. La ciudad se rehízo sobre los escombros: calles en cuadrícula y casas pensadas para resistir terremotos.",
 "Ниже линии на склоне растёт молодой светлый лес, выше стоит старый тёмный. Эту границу оставила волна: в самом высоком месте она в 524 метрах над водой.":"Bajo la línea de la ladera crece un bosque joven y claro; encima, el viejo y oscuro. Ese límite lo dejó la ola: en lo más alto está a 524 metros sobre el agua.",
 "Вода сорвала деревья вместе с почвой до голой скалы. За десятки лет здесь выросли ольха и молодые деревья, старый лес выше остался нетронутым.":"El agua arrancó los árboles con el suelo hasta la roca. En décadas crecieron aquí alisos y árboles jóvenes; el bosque viejo de arriba quedó intacto.",
+"расчёт по измеренному у поверхности":"calculado a partir de lo medido en la superficie",
+"расчёт по глубине":"calculado según la profundidad",
+"оценка по силе тяжести":"estimación por la gravedad",
+"выше атмосферы":"por encima de la atmósfera",
+"воздуха здесь нет":"aquí no hay aire",
+"вакуум":"vacío",
+"Па":"Pa",
+"как на Земле у моря":"como en la Tierra al nivel del mar",
+"{n} больше, чем на Земле у моря":"{n} la de la Tierra al nivel del mar",
+"{n} меньше, чем на Земле у моря":"{n} menor que en la Tierra al nivel del mar",
+"в {n} раза":"{n} veces",
+"в {n} раз":"{n} veces"
 });
