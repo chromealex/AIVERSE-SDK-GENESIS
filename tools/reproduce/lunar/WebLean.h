@@ -496,6 +496,7 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         }
     }
     void clearSky(float bias) { place.site[3]=bias; }
+    float skyBias() const { return place.site[3]; }
     // After beginScene and the lamp submission of the same frame.
     void begin(aiverse::render::Renderer3D& r,const aiverse::render::PointLight* beam) {
         renderer=&r;

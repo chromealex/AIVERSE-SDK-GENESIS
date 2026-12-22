@@ -24,12 +24,12 @@ namespace r=aiverse::render;
 
 enum class Kind : uint8_t {
     Lm,Lrv,Alsep,Pse,Lrrr,Sep,Lunokhod,Surveyor,LunaReturn,LunaRover,
-    ChangeLander,ChangeReturn,Yutu,Vikram,Slim,NovaC,BlueGhost,Count
+    ChangeLander,ChangeReturn,Yutu,Vikram,Slim,NovaC,BlueGhost,Pragyan,Count
 };
 inline bool parse(std::string_view s,Kind& k) {
     constexpr std::array<std::string_view,size_t(Kind::Count)> names{
         "lm","lrv","alsep","pse","lrrr","sep","lunokhod","surveyor","luna_return","luna_rover",
-        "change_lander","change_return","yutu","vikram","slim","nova_c","blue_ghost"};
+        "change_lander","change_return","yutu","vikram","slim","nova_c","blue_ghost","pragyan"};
     for (size_t i=0;i<names.size();++i) if (names[i]==s) { k=Kind(i); return true; }
     return false;
 }
@@ -997,6 +997,34 @@ inline void yutu(Builder& b) {
     b.reset();
     b.rod(Silver,{.35f,.89f,.75f},{.35f,.6f,1.05f},.015f);               // robotic arm
 }
+// Pragyan: 0.9 x 0.75 m body on six small wheels, one solar panel raised on
+// its long side, two navigation cameras in front.
+inline void pragyan(Builder& b) {
+    b.box(Foil,{0,.36f,0},{.21f,.11f,.34f});
+    b.box(White,{0,.475f,0},{.20f,.006f,.33f});
+    for (float x:{-.29f,.29f}) {
+        const float s=x>0?1.f:-1.f;
+        for (float z:{-.29f,0.f,.29f}) wheel(b,Silver,{x,.085f,z},.085f,.08f,5,12,false);
+        const r::float3 pivot{s*.24f,.34f,.06f};
+        b.rod(Silver,{s*.235f,.085f,.29f},{s*.24f,.27f,.24f},.012f);        // rocker
+        b.rod(Silver,{s*.24f,.27f,.24f},pivot,.012f);
+        b.rod(Silver,pivot,{s*.24f,.22f,-.145f},.012f);
+        b.rod(Silver,{s*.235f,.085f,0},{s*.24f,.22f,-.145f},.012f);         // bogie
+        b.rod(Silver,{s*.235f,.085f,-.29f},{s*.24f,.22f,-.145f},.012f);
+        b.rod(Silver,pivot,{s*.20f,.34f,.06f},.018f);
+    }
+    b.place(r::mat4::translate({-.21f,.48f,0})*r::mat4::rotateZ(1.30f));
+    array(b,{.21f,0,0},.21f,.36f,3,6);
+    b.reset();
+    b.rod(Silver,{-.17f,.48f,.30f},{-.10f,.72f,.30f},.008f);                // panel strut
+    for (float x:{-.12f,.12f}) {
+        b.box(Dark,{x,.52f,.32f},{.03f,.03f,.03f});
+        b.tube(Black,{x,.52f,.35f},{x,.52f,.37f},.016f,.016f,10,true);
+    }
+    b.rod(Silver,{.15f,.48f,-.28f},{.15f,.80f,-.28f},.007f);                // antennas
+    b.rod(Silver,{.05f,.48f,-.30f},{.05f,.70f,-.30f},.007f);
+    b.box(Grey,{0,.25f,-.30f},{.07f,.05f,.05f});                            // LIBS and APXS
+}
 // Vikram: 2 m box with solar panels on the faces, four legs, the Pragyan ramp.
 inline void vikram(Builder& b) {
     b.box(Foil,{0,1.45f,0},{1.0f,.6f,1.0f});
@@ -1096,6 +1124,7 @@ inline std::unique_ptr<r::Model> build(Kind k) {
         case Kind::Slim: slim(b); break;
         case Kind::NovaC: novaC(b); break;
         case Kind::BlueGhost: blueGhost(b); break;
+        case Kind::Pragyan: pragyan(b); break;
         case Kind::Count: return nullptr;
     }
     return b.finish("genesis/lunar/craft");

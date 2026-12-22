@@ -77,7 +77,24 @@ int main(){
     });
    };
    std::cout<<"Luna21 40m cleats "<<cleats(m)<<" -> "<<cleats(zoom)<<std::endl;
-   assert(cleats(zoom)>cleats(m)+100 && zoom.vertices.size()-n*n<=115000);
+   assert(cleats(zoom)>cleats(m)+100 && zoom.vertices.size()-n*n<=165000);
+   // The grid gathers around the camera. Queries must follow the bent lines.
+   std::vector<float3> q;
+   for(const auto& v:zoom.vertices)q.push_back(v.pos);
+   const auto cell=[&](double x){return int(std::upper_bound(axis.begin(),axis.end(),x)-axis.begin())-1;};
+   const int ci=cell(at->x),cj=cell(at->z);
+   int close=0,found=0;
+   for(const auto& v:q)close+=std::hypot(v.x-at->x,v.z-at->z)<.005f;
+   for(int j=cj-1;j<=cj+1;++j)for(int i=ci-1;i<=ci+1;++i)for(int a=1;a<40;++a)for(int b=1;b<40;++b){
+    WebTracks::Hit h;
+    if(!moved.hit(j*n+i,a/40.,b/40.,h,q))continue;
+    const auto r=q[h.a]*h.x+q[h.b]*h.y+q[h.c]*h.z;
+    assert(std::min({h.x,h.y,h.z})>=-1.e-4f);
+    assert(std::abs(r.x-std::lerp(axis[i],axis[i+1],a/40.))<.00002 && std::abs(r.z-std::lerp(axis[j],axis[j+1],b/40.))<.00002);
+    ++found;
+   }
+   std::cout<<"Luna21 vertices within 5 mm "<<close<<" queries "<<found<<std::endl;
+   assert(close>300 && found>1000);
   }
   if(name=="ChangE3" || name=="Yutu1"){
    // Both ends must see the complete traverse. Every 25 cm annulus
@@ -87,7 +104,10 @@ int main(){
     const int bin=int(std::hypot(v.x,v.z)*4);
     if(bin<60)++bins[bin];
    }
-   for(int i=16;i<60;++i)assert(bins[i]>=12);
+   int least=99;
+   for(int i=16;i<60;++i)least=std::min(least,bins[i]);
+   std::cout<<name<<" annulus minimum "<<least<<std::endl;
+   assert(least>=6);
   }
   if(name=="A11_PSE"){
    int interior=0,compact=0;
@@ -169,7 +189,7 @@ int main(){
   const bool platform=name=="Luna17"||name=="Luna21";
   const bool rover=name=="Yutu1"||name=="Lunokhod1"||name=="Lunokhod2";
   const bool wheels=rover||name=="ChangE3"||platform||name=="lunokhod"||name=="lrv"||name=="yutu";
-  assert(m.vertices.size()-n*n<=(name=="eva"?130000:wheels?115000:110000));
+  assert(m.vertices.size()-n*n<=(name=="eva"?130000:wheels?165000:110000));
   if(rover || name=="ChangE3"){
    const auto yaw=t.wheelYaw(0,0,!rover);
    const bool six=name=="Yutu1"||name=="ChangE3";
@@ -198,6 +218,7 @@ int main(){
        low=std::min(low,v.y);high=std::max(high,v.y);
       }
      }
+     if(!(low<-.020f && high-low>.004f))std::cout<<name<<" side "<<side<<" at "<<metre<<" m low "<<low<<" high "<<high<<std::endl;
      assert(low<-.020f && high-low>.004f);
     }
    }

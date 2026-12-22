@@ -121,6 +121,16 @@ Delivered scope (Dec 16, 2026)
 
 - [x] Zoom anywhere on the sphere using InputFlow, stream STRATA surface detail and generate geometric grains.
 
+## Lunar demo · Whole vehicle tracks
+
+- [x] Draw [every vehicle track](docs/lunar-sites.md) from the lander to the last known place, visible from orbit down to the cleats, with crumbling walls.
+- [ ] Replace reconstructed parts with measured positions as they are published: Lunokhod 1, Yutu-2 after March 2019, Pragyan.
+
+## Lunar demo · Hardware modelled in Blender
+
+- [x] Replace the procedural rovers, landers and Apollo experiments of the web demo with [Blender models](docs/lunar-craft/README.md).
+- [ ] Load the same models in the native viewer and compare each one with photographs.
+
 ## Lunar demo · Bounded STRATA and web descent
 
 - [x] Use streamed cluster selection for [prepared native terrain](docs/lunar-strata.md) on orbit and the landing ground. Verify active cuts, close material tiers, cold and warm memory.

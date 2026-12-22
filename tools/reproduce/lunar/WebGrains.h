@@ -308,6 +308,12 @@ class WebGrains {
         return out;
     }
 
+    // Loose fragments do not stay on the steep wall of a print or rut.
+    static bool rolls(const WebGround& bed,double x,double z,uint32_t key) {
+        const float hold=float(mix(key^0x4c1f5u)&255)/255;
+        return bed.smoothNormal(x,z).y<.72f+.16f*hold;
+    }
+
     bool fill(Device& device,Tile& tile,const WebGround& bed,const SurfaceCharts& charts,
                      int tx,int tz,int band,int group,bool inspect,int fx,int fz) {
         namespace r=aiverse::render;
@@ -451,6 +457,7 @@ class WebGrains {
             const auto bits=mix(key);
             const float radius=.00023f+.00091f*float(bits&255)/255;
             if(bed.touchesSole(x,z,1.3f*radius))continue;
+            if(rolls(bed,x,z,bits))continue;
             const float top=radius*(.42f+.62f*float((bits>>8)&255)/255);
             const float angle=6.2831853f*float(bits>>16)/65536;
             const float u=radius*std::cos(angle),v=radius*std::sin(angle);
@@ -511,6 +518,7 @@ class WebGrains {
                                band==2 ? .000025f+.00009f*size*size :
                                spacing*(.024f+.22f*size*size*size);
             if(bed.touchesSole(x,z,1.6f*radius))continue;
+            if(rolls(bed,x,z,key))continue;
             const float height=radius*(.34f+.52f*random())*(band>=2?.75f:.82f);
             // Anchor each crown to the compacted bed before the finer
             // mesh arrives. The rim still extends below the bare terrain.
@@ -567,14 +575,17 @@ class WebGrains {
                 const float top=.77f+.16f*random()+tiltX*dx+tiltZ*dz;
                 emit(cx+cut*u,cz+cut*v,top*height,
                      {.31f*nx,1,.31f*nz},.90f+.15f*random());
-                emit(cx+u,cz+v,-.27f*radius-std::max(0.f,base),{nx,.13f,nz},.48f);
+                // The drawn powder can lie lower than the exact height on a
+                // sharp crest. A short root keeps fine grains from standing
+                // there like bristles.
+                emit(cx+u,cz+v,-.13f*radius-std::clamp(base,0.f,2*radius),{nx,.13f,nz},.48f);
             }
             const auto& part=LunarRocks::parts[mix(key^0x3c51u)%LunarRocks::stones][1];
             if(large)for(uint32_t q=0;q<part.vertices;++q) {
                 const int16_t* p=LunarRocks::points+7*(part.vertex+q);
                 const float X=LunarRocks::unit*p[0],Y=LunarRocks::unit*p[1],Z=aspect*LunarRocks::unit*p[2];
                 const float nx=p[3],ny=p[4]*radius/(1.25f*height),nz=p[5]/aspect;
-                emit(X,Z,Y>0?1.25f*height*Y:Y/.3f*(.27f*radius+std::max(0.f,base)),
+                emit(X,Z,Y>0?1.25f*height*Y:Y/.3f*(.13f*radius+std::clamp(base,0.f,2*radius)),
                      {cs*nx-sn*nz,ny,sn*nx+cs*nz},p[6]/127.f);
             }
             // Decay extra chips towards the parent surface, instead of
