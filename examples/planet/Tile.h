@@ -3,6 +3,8 @@
 // No renderer here. Metres and doubles; body axes: +Y is the north pole, +X longitude 0, longitude grows towards -Z.
 #include <cmath>
 #include <cstdint>
+#include <memory>
+#include <string_view>
 
 namespace genesis::planet {
 
@@ -61,7 +63,17 @@ struct Tile {
 };
 
 /// What lies at a point, shares 0..255. What is left of 255 after sand, soil, rock and snow is bare regolith.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, tone=128; };
+/// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0; std::uint8_t color[3]{}; };
+
+/// Files of genesis_globe as the page unpacks them. Pictures are equirectangular, row 0 at the north pole, column 0 at 180 W.
+struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; };
+struct Maps {
+    std::string_view globe;                 // globe.json, whole
+    int width=0, height=0;                  // of `relief`
+    const std::uint8_t* relief=nullptr;     // height.bin after inflate, 2*width*height bytes, still row differences
+    Picture life, ground, clouds, color;    // color may be absent
+};
 
 /// The ground of one body. fill() is called from several workers at once, each with its own Surface.
 class Surface {
@@ -75,5 +87,7 @@ public:
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
 };
+/// The maps may go away after the call.
+std::unique_ptr<Surface> open(const Maps&);
 
 } // namespace genesis::planet
