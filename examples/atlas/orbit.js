@@ -58,7 +58,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *   color.head, color.water (col, mat, N of a sea pixel), color.land (col, mat, before the snow), color.end
  *   mesh.vertex    a corner of the ground: h metres over the sea at d (from the corner of the tile), n up; its uniforms stand in
  *                  mesh.head too, which goes into the fragment shader, so declare them in mesh.vertex.head
- *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
+ *   mesh.head, mesh.surface (NEAR_GRAINS: defined below 12 m, for shaders that take long to build; per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
  *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
  *   mesh.light (add to L: E light of the star, sh its shadow, V to the eye, skyL() the sky a mirror shows)
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
@@ -601,6 +601,14 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
+  // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
+  // the ground stands without grains. A browser that cannot build aside goes without them.
+  meshNear() {
+    const gl = this.gl, k = this.parallel, h = this.altitude; if (!this.near || !this.near.macros || h > 3e4 || !k && !this.instant) return false; let q = this.programs.meshNear;
+    if (!q) { const own = src => weave(src, this.layers); this.program("meshNear", own(MESH_VS), own(MESH_FS).replace("\n", "\n#define NEAR_GRAINS 1\n")); q = this.programs.meshNear; }
+    if (!q.warm) { if (!this.instant && !gl.getProgramParameter(q.p, k.COMPLETION_STATUS_KHR)) return false; q.warm = true; return true; }   // one frame with it at once: some drivers finish the work at the first draw
+    return h < 12;
+  }
   use(name) {
     const gl = this.gl, q = this.programs[name];
     if (!q.u) {
@@ -966,7 +974,7 @@ class View {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); this.each("begin"); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.each("aim"); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
-    if (list.length) { this.use("mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
+    if (list.length) { this.use(this.meshNear() ? "meshNear" : "mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
