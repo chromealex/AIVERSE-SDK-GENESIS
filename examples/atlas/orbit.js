@@ -481,7 +481,7 @@ class View {
     gl.getExtension("OES_texture_float_linear"); this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 150 : 420; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
-    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1;
+    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1;
     this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("mesh", MESH_VS, MESH_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
     this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
     this.buffers(); this.interact(this.o.interactive);
@@ -677,7 +677,7 @@ class View {
     s.v = mix(s.v, s.goal, .35); if (Math.abs(s.v - s.goal) > this.cam.dist * 1e-4) this.fading = true; return s.v;
   }
   // One pixel of the bound target, delivered some frames later.
-  later(then) { const gl = this.gl, b = this.packs.pop() || (() => { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 16, gl.STREAM_READ); return b; })(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(this.px || 0, this.px || 0, 1, 1, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.asked.push({ b, then, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); }
+  later(then) { const gl = this.gl, b = this.packs.pop() || gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 16, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(this.px || 0, this.px || 0, 1, 1, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.asked.push({ b, then, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); }
   collect() { const gl = this.gl; while (this.asked.length) { const q = this.asked[0]; if (gl.getSyncParameter(q.sync, gl.SYNC_STATUS) !== gl.SIGNALED) break; this.asked.shift(); gl.deleteSync(q.sync); const v = new Float32Array(4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.packs.push(q.b); q.then(v); } }
   probe(dir, fine) { const gl = this.gl, t = this.place(this.probeTile(dir)); gl.bindFramebuffer(gl.FRAMEBUFFER, this.probeF); gl.viewport(0, 0, 1, 1); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.heightPass(t, Math.max(fine, .004)); this.f("uProbe", 0, 0, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   height(dir, fine) {
@@ -820,7 +820,7 @@ class View {
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
   warm() { // the programs the ground needs are built while the planet still turns far away, one per frame
     const n = [["depth", this.shadowF], ["plantDepth", this.shadowF], ["plant", this.sceneF]][this.frames - 4]; if (!n || !this.g.rocky) return; const gl = this.gl, k = this.parallel; if (k && !gl.getProgramParameter(this.programs[n[0]].p, k.COMPLETION_STATUS_KHR)) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, n[1]); gl.enable(gl.DEPTH_TEST); this.use(n[0]); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, n[1]); gl.enable(gl.DEPTH_TEST); this.use(n[0]); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (n[0] === "plant") this.tex("uShadow", this.shadowT); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.DEPTH_TEST);
   }
   pace(dt) {
     if (dt > 1 || dt < .002) return; const b = this.beat = mix(this.beat, Math.min(dt, .25), dt > this.beat ? .3 : .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 8);
@@ -829,10 +829,13 @@ class View {
     else if (b < .0185 && this.scale < 1) { if (++this.good > (this.scale * 1.12 >= this.top ? 1200 : 240)) { this.scale = Math.min(1, this.scale * 1.12); this.good = 0; } } else this.good = 0;
   }
   loop(now) {
-    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; const gone = (now - this.last) / 1000, dt = clamp(gone, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = [this.keysMove(dt), this.glide(dt), this.coast(dt)].some(Boolean);
+    this.raf = 0; if (this.dead || !this.visible || document.hidden) return;
+    // Two frames may wait for the GPU, not more: a longer queue answers the hand seconds late and looks like a hang.
+    const gl = this.gl, run = this.running; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift()); if (run.length > 1) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; }
+    const gone = (now - this.last) / 1000, dt = clamp(gone, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = [this.keysMove(dt), this.glide(dt), this.coast(dt)].some(Boolean);
     if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .02)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .02)); }
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
-    this.warm(); this.pace(gone);
+    run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.warm(); this.pace(gone);
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
     const moving = moved || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); }
   }
