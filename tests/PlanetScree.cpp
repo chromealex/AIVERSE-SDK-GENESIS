@@ -14,7 +14,7 @@ void check(bool ok,const char* what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what,value);
 }
 /// A wavy ball of one kind of ground, half of it under the sea if asked.
-struct Ball final : Surface {
+struct Ball : Surface {
     double r, wave; Cover cover; double level;
     Ball(double r,double wave,Cover c,double level=-1e30) : r(r), wave(wave), cover(c), level(level) {}
     double radius() const override { return r; }
