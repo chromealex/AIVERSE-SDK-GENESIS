@@ -253,6 +253,7 @@ float groundFar(vec2 uv,vec3 d){ float e=ballFar(d,pHow.z); if(pHow.y>0.){
     if(max(l0,l1)>min(l0,l1)*1.25){ float mid=(lo+hi)*.5, r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); k=dot(step(vec4(mid),h),w)>r?hi:lo; }
     e=min(e,lensFar(k,a)); } return e; }
 // Small grains throw most of the light on, away from the Sun; what comes back is weak.
+// The jets of Enceladus get .42 more from every side: in truth they are lost to the eye unless the Sun is behind them (docs/plumes.md).
 float glow(float c){ const float g=.80; float a=1.+g*g-2.*g*c; return min((1.-g*g)/(a*sqrt(a))*.16,3.2)+.10+.05*c*c; }
 // 1 in the Sun, 0 in the shadow of the moon itself.
 float lit(vec3 p){ vec3 c=pEye.xyz+p; float s=dot(c,pSun.xyz); if(s>0.) return 1.; float r=length(c-pSun.xyz*s); return smoothstep(-.0012,.0012,r/pEye.w-1.+s/pEye.w*.0004); }
@@ -323,7 +324,7 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
         float h=max(s,0.), f=.62*exp(-h/2600.)+.30*exp(-h/16000.)+.08*exp(-h/70000.); D=.40*q.how.z*f*19./(W*W)*bell(r2)*smoothstep(-w0*2.,0.,s);
         D*=clamp(1.+2.9*billows(loc,s,W,foot,150.,seed),0.,5.); D*=min(1.,.25+W/60.); } }
     float al=1.-exp(-D*dt), sh=lit(p); vec3 tint=kind==1?vec3(.93,.96,1.):q.look.rgb, E;
-    if(pipe) E=pLight.rgb*(.30+.45*glow(c))*sh*gain*1.5+lamp(p)+vec3(.004); else E=pLight.rgb*glow(c)*sh*(1.+.9*exp(-D*W*2.))*1.1+lamp(p)+vec3(.0035,.0042,.0055);
+    if(pipe) E=pLight.rgb*(.30+.45*glow(c))*sh*gain*1.5+lamp(p)+vec3(.004); else E=pLight.rgb*(glow(c)+.42)*sh*(1.+.9*exp(-D*W*2.))*1.1+lamp(p)+vec3(.0035,.0042,.0055);
     L+=T*al*E*tint; T*=1.-al; if(T<.01) break; }
   if(vapour){ L*=5.; T=mix(1.,T,.35); }      // gas: it glows a little and hides nothing
   L/=1.+.55*max(L.r,max(L.g,L.b));         // film gives way where a thick jet stands against the Sun, so its billows stay
