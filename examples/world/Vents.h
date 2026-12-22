@@ -295,38 +295,42 @@ private:
     struct Raw { std::vector<Point> points; std::vector<std::uint16_t> order; };
     /// A wall round an axis: `form` gives the place at 0..1 up and an angle.
     template<class Form> static void wrap(Raw& out, int rings, int sides, Form&& form) {
-        const int base=int(out.points.size());
+        const int base=int(out.points.size()), row=sides+1;
+        std::vector<Vec> at(std::size_t((rings+1)*sides));
+        for (int j=0;j<=rings;++j) for (int i=0;i<sides;++i) { double ao=1, tip=0; const double u=double(j)/rings; at[std::size_t(j*sides+i)]=form(u,2*planet::kPi*i/sides,ao,tip); out.points.push_back({{},{},{float(ao),float(tip),float(u),0}}); if (i==sides-1) out.points.push_back(out.points[out.points.size()-std::size_t(sides)]); }
         for (int j=0;j<=rings;++j) for (int i=0;i<=sides;++i) {
-            const double u=double(j)/rings, a=2*planet::kPi*(i%sides)/sides, e=1e-3; double ao=1, tip=0;
-            const Vec p=form(u,a,ao,tip); double x, y; const Vec du=form(std::min(u+e,1.),a,x,y)-form(std::max(u-e,0.),a,x,y), da=form(u,a+e,x,y)-form(u,a-e,x,y);
-            Vec n=planet::cross(du,da); const double l=planet::length(n); n=l>1e-12 ? n*(1/l) : Vec{0,1,0};
-            out.points.push_back({{float(p.x),float(p.y),float(p.z)},{float(n.x),float(n.y),float(n.z)},{float(ao),float(tip),float(u),0}});
+            const auto p=[&](int r, int c) { return at[std::size_t(std::clamp(r,0,rings)*sides+(c+sides)%sides)]; };
+            const Vec q=p(j,i); Vec n=planet::cross(p(j+1,i)-p(j-1,i),p(j,i+1)-p(j,i-1)); const double l=planet::length(n); n=l>1e-14 ? n*(1/l) : Vec{0,1,0};
+            auto& o=out.points[std::size_t(base+j*row+i)]; o.at[0]=float(q.x); o.at[1]=float(q.y); o.at[2]=float(q.z); o.normal[0]=float(n.x); o.normal[1]=float(n.y); o.normal[2]=float(n.z);
         }
-        for (int j=0;j<rings;++j) for (int i=0;i<sides;++i) { const int a=base+j*(sides+1)+i, b=a+sides+1; for (int k:{a,b,b+1,a,b+1,a+1}) out.order.push_back(std::uint16_t(k)); }
+        for (int j=0;j<rings;++j) for (int i=0;i<sides;++i) { const int q=base+j*row+i, r=q+row; for (int k:{q,r,r+1,q,r+1,q+1}) out.order.push_back(std::uint16_t(k)); }
     }
     /// One metre high, the mouth at the top of the first spire. style 0: sulphides, 1: pale and low, 2: towers of lime.
     static Raw chimney(int style, std::uint32_t seed, bool fine) {
         Raw out; std::uint32_t h=seed*0x9E3779B1u+77;
         const auto next=[&] { h=(h^h>>15)*0x2C1B3C6Du+0x6D2B79F5u; const std::uint32_t t=(h^h>>14)*(h|61u); return (t^t>>12)/4294967296.; };
-        const int spires=style==2 ? 11 : style ? 4 : 6;
+        const int spires=style==2 ? 11 : style ? 4 : 7;
         for (int s=0;s<spires;++s) {
-            const double tall=s ? (style==2 ? .30+.55*next() : .22+.52*next()) : 1, to=s*2.4+next(), off=s ? (style==2 ? .10+.16*next() : .055+.075*next()) : 0;
-            const double thick=(style==2 ? .085 : style ? .095 : .062)*(s ? .55+.35*next() : 1), lean=(next()-.5)*.10*tall*(s ? 1 : .4), turn=next()*6.28, flute=3+std::floor(next()*3);
+            const double tall=s ? (style==2 ? .30+.55*next() : .16+.58*next()) : 1, to=s*2.4+next(), off=s ? (style==2 ? .10+.16*next() : .05+.085*next()) : 0;
+            const double thick=(style==2 ? .085 : style ? .095 : .062)*(s ? .45+.4*next() : 1), lean=(next()-.5)*.10*tall*(s ? 1 : .4), turn=next()*6.28, flute=3+std::floor(next()*3);
             const Vec foot{off*std::cos(to),0,off*std::sin(to)};
             // Shelves where the flow was held up and spread sideways.
-            double shelf[7], wide[7]; const int shelves=style==2 ? 7 : 3; for (int k=0;k<shelves;++k) { shelf[k]=.2+.65*next(); wide[k]=(style==1 ? .15 : style==2 ? .15+.4*next() : .5+.7*next())*(s && k ? .5 : 1); }
-            const int more=style==2 ? 2 : 1, less=fine ? 1 : 3;
-            wrap(out,(s ? 40 : 90)*(s ? 1 : more)/less,(s ? 24 : 40)*(s && style==2 ? 2 : more)/(fine ? 1 : 2),[&,s](double u, double a, double& ao, double& tip) {
-                const double y=u*u*(3-2*u)*.25+u*.75, top=1-u;
+            double shelf[7], wide[7]; const int shelves=style==2 ? 7 : 4; for (int k=0;k<shelves;++k) { shelf[k]=.2+.65*next(); wide[k]=(style==1 ? .15 : style==2 ? .15+.4*next() : .4+.7*next())*(s && k ? .5 : 1); }
+            // The pipe is open: the last rings go over the lip and down inside.
+            const bool open=style!=2; const double lip=.94, bore=.36;
+            wrap(out,s ? (fine ? 72 : 20) : (fine ? 230 : 44),s ? (fine ? 48 : 14) : (fine ? 104 : 22),[&,s](double u, double a, double& ao, double& tip) {
+                const double v=open ? std::min(u/lip,1.) : u, in=open ? std::max(0.,(u-lip)/(1-lip)) : 0, y=1-std::pow(1-v,1.25), top=1-v;
                 double r=thick*(.42+.58*std::pow(1-y,.8))+.10*std::exp(-y*tall*13)*(style==2 ? 1.6 : 1);
                 const Vec q{std::cos(a)*1.3,y*tall*9,std::sin(a)*1.3};
-                const double lumps=grain(q*1.1+Vec{s*7.3,0,seed*3.1},seed+11), knobs=grain(q*2.7+Vec{0,s*3.7,0},seed+12), crumbs=grain(q*6.3,seed+13), fingers=style==2 ? 1-2*std::fabs(grain(Vec{q.x*3.6+s*9,q.y*.55,q.z*3.6},seed+15)) : 0;
-                r*=1+.42*lumps+.25*knobs+.12*crumbs+.16*fingers+(style==2 ? .22 : .10)*std::cos(a*flute+lumps*2);
+                const double lumps=grain(q*1.1+Vec{s*7.3,0,seed*3.1},seed+11), knobs=grain(q*2.7+Vec{0,s*3.7,0},seed+12), crumbs=grain(q*6.3,seed+13), grit=fine ? grain(q*14.7,seed+16) : 0, fingers=style==2 ? 1-2*std::fabs(grain(Vec{q.x*3.6+s*9,q.y*.55,q.z*3.6},seed+15)) : std::fabs(grain(Vec{q.x*4.4+s*9,q.y*1.9,q.z*4.4},seed+15));
+                r*=1+.42*lumps+.25*knobs+.15*crumbs+.07*grit+.16*fingers+(style==2 ? .22 : .10)*std::cos(a*flute+lumps*2);
                 for (int k=0;k<shelves;++k) { const double c=(y-shelf[k])*tall/(style==2 ? .012 : .022); r+=thick*wide[k]*std::max(0.,std::cos(a-turn-k*2.1)*.8+.35)*std::exp(-(c>0 ? c*c*3 : c*c*.25)); }
-                r*=std::sqrt(std::clamp(top/.035,0.,1.))*.55+.45*std::clamp(top/.006,0.,1.);
-                ao=std::clamp(.55+.55*lumps+.35*knobs+.25*fingers+.35*std::min(y*tall*4,1.)-(s ? .1 : 0),.12,1.); tip=std::exp(-top*tall*14);
+                if (open) r*=.80+.20*std::clamp(top/.10,0.,1.); else r*=std::sqrt(std::clamp(top/.035,0.,1.))*.55+.45*std::clamp(top/.006,0.,1.);
+                const double edge=open ? thick*(.22*grain(Vec{std::cos(a)*2.1,s*3.+seed,std::sin(a)*2.1},seed+17)+.12*grain(Vec{std::cos(a)*5.3,s*3.+seed,std::sin(a)*5.3},seed+18))*std::exp(-top*tall*9) : 0;       // an uneven, broken lip
+                ao=std::clamp(.55+.55*lumps+.35*knobs+.25*fingers+.25*grit+.35*std::min(y*tall*4,1.)-(s ? .1 : 0),.12,1.)*(1-.8*std::min(in*2.5,1.)); tip=std::min(1.,std::exp(-top*tall*14)+in);
+                r*=1-(1-bore)*std::sqrt(std::min(in*2.2,1.)); const double down=thick*1.1*in*in;
                 const double bend=lean*y*y+.02*grain({y*3.1,s*5.,seed*1.}, seed+14)*y;
-                return Vec{foot.x*(1-.25*y)+bend*std::cos(turn)+r*std::cos(a),y*tall-.035,foot.z*(1-.25*y)+bend*std::sin(turn)+r*std::sin(a)};
+                return Vec{foot.x*(1-.25*y)+bend*std::cos(turn)+r*std::cos(a),y*tall-.035+edge-down,foot.z*(1-.25*y)+bend*std::sin(turn)+r*std::sin(a)};
             });
         }
         return out;
@@ -364,7 +368,8 @@ void look(out vec3 a,out vec3 N,out float h){ float foot=length(vP)*.0012, e=max
   float pit=smoothstep(-.1,-.55,c1+c2*.5);
   if(vMisc.x>2.5&&vMisc.x<3.5){ a=mix(vec3(.62,.59,.52),vec3(.27,.24,.19),smoothstep(-.35,.6,n3(vQ*.7,6u)+c0*.5+c2*.3-vM.y)); a=mix(a,vec3(.80,.79,.74),smoothstep(.2,.9,vM.y+c1*.3)); a*=1.-.45*pit; }
   else if(vMisc.x>1.5){ a=mix(vec3(.46,.43,.35),vec3(.24,.21,.17),smoothstep(-.3,.6,t)); a=mix(a,vec3(.58,.47,.16),smoothstep(.15,.6,c0-c1*.5+up*.3)*.7); a*=1.-.5*pit; }
-  else { a=mix(vec3(.040,.037,.036),vec3(.105,.092,.080),smoothstep(-.5,.7,t)); a=mix(a,vec3(.30,.125,.035),smoothstep(.10,.55,c0+c2*.25+up*.25)*(1.-vM.y)*.85); a=mix(a,vec3(.27,.26,.23),smoothstep(.22,.75,n3(vQ*vec3(5.3,1.7,5.3)+c1*.5,5u)-c0*.5+up*.30)*(.35+.65*smoothstep(-.2,.35,c2+c1*.4))*.7); a=mix(a,vec3(.02),vM.y*.8); a*=1.-.6*pit; }      // sulphide, rust, mats of bacteria
+  else { a=mix(vec3(.020,.019,.021),vec3(.056,.050,.047),smoothstep(-.5,.7,t)); a=mix(a,mix(vec3(.105,.040,.013),vec3(.16,.085,.028),smoothstep(-.2,.6,c1)),smoothstep(.22,.70,c0+c2*.30+up*.20)*(1.-vM.y)*.75); a=mix(a,vec3(.125,.12,.112),smoothstep(.34,.85,n3(vQ*vec3(5.3,1.7,5.3)+c1*.5,5u)-c0*.5+up*.25)*(.25+.75*smoothstep(-.1,.4,c2+c1*.4))*.6);
+    a+=vec3(.10,.085,.035)*smoothstep(.45,.75,n3(vQ*47.,7u))*k*smoothstep(-.1,.4,c1); a=mix(a,vec3(.012),vM.y*.85); a*=1.-.6*pit; }      // sulphide, rust, mats of bacteria
   a*=vM.x*(.55+.45*smoothstep(-.6,.4,up)); h=0.; }
 )";
     // A lobe swells in seconds, crusts over from outside, cracks as it goes on swelling, and sinks under the next ones when it has drained.
@@ -419,7 +424,7 @@ float fume(int i,vec3 p,out float z){ vec3 q=p-sBase[i].xyz; z=dot(q,sUp.xyz); i
   float l=log2(r), f=floor(l), w=l-f, low=0., high=0.;
   for(int k=0;k<2;k++){ float size=exp2(f+float(k)), v=sHow[i].y*pow(r0/max(size,r0),.5)*.7, m=k==0?1.-w:w; vec3 a=(q-sUp.xyz*mod(time*v,size/.30))/size*.30+vec3(luck*3.7,float(int(f)+k)*.31,luck*1.9); low+=m*textureLod(tex0,a,0.).r; vec4 b=textureLod(tex0,a*2.9+.37,0.); high+=m*(b.r*.6+b.b*.4); }
   crease_=clamp((low-.5)*1.5+(high-.5)*2.2+.5,0.,1.); float thin=pow(r0/r,1.2), body=g/max(thin,1e-3)*max(.025,1.+(low-.5)*4.4+(high-.5)*2.6), D=sHow[i].x*g*smoothstep(.22,.60,body)*smoothstep(-.12,.02,z); if(sHow[i].w>2.5&&sHow[i].w<3.5) D*=puff(time-zz/1.7,luck)*1.25; return D; }
-vec3 tint(float k){ return k<1.5?vec3(.052,.049,.047):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.50,.465,.36):vec3(.62,.62,.60); }
+vec3 tint(float k){ return k<1.5?vec3(.034,.033,.034):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.50,.465,.36):vec3(.62,.62,.60); }
 float near_=.2, dent_=1.;
 vec4 volumeMatter(vec3 p,float foot){ vec3 a=vec3(0.); float s=0., z, dent=0.; near_=0.; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float e=fume(i,p,z); s+=e; near_+=e*wide(i,z); dent+=e*crease_; a+=tint(sHow[i].w)*e; } near_/=max(s,1e-6); dent_=dent/max(s,1e-6); return s>0.?vec4(a/s,s):vec4(0.); }
 // What the smoke between a place and the lamp leaves of its light: looks nearer than an eddy, then farther.

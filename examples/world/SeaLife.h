@@ -66,6 +66,17 @@ public:
         if (bed) p->bed.assign(bed,bed+std::size_t(kSide*kSide));
         patches_[key(t)]=std::move(p);
     }
+    /// What the bed is in a direction, as far as its tile is there; else half bare rock.
+    Bed kind(Vec d) const {
+        double a, b; const int face=planet::faceOf(d,a,b);
+        for (const auto& t:near_) {
+            if (t.face!=face) continue;
+            const double q=std::ldexp(1.,t.level-1), u=(a+1)*q-t.x, w=(b+1)*q-t.y; if (u<0 || u>1 || w<0 || w>1) continue;
+            const auto i=patches_.find(key(t)); if (i==patches_.end() || !i->second || i->second->bed.empty()) break;
+            const Patch& p=*i->second; return {float(lerp2(p,u,w,&Bed::height)),float(lerp2(p,u,w,&Bed::reef)),float(lerp2(p,u,w,&Bed::rock)),float(lerp2(p,u,w,&Bed::up))};
+        }
+        return {0,0,.5f,1};
+    }
     double ready() const { if (near_.empty()) return 1; int n=0; for (const auto& t:near_) { const auto i=patches_.find(key(t)); n+=i!=patches_.end() && i->second; } return double(n)/double(near_.size()); }
 
     /// Models that will be wanted here, the most useful first: to load them before the eye goes under.
