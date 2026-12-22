@@ -3,6 +3,7 @@
 // in front of it). The Russian in the patterns is the key of lang/<code>.js; a sentence with no pattern stays in English.
 // Without i18n.js (Studio) T is Russian as written.
 (function(g){
+const make=()=>{
 const T=g.T&&g.T.locale?g.T:(()=>{const RU={'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец'],'вид':['вид','вида','видов']};
   const T=(s,v)=>v?String(s).replace(/\{(\w+)\}/g,(m,k)=>v[k]??m):s;T.code='ru';T.locale='ru-RU';
@@ -284,5 +285,7 @@ own(/^Liquid water but too little usable light for oxygenic photosynthesis: cond
 own(/^Conditions allow plants \(oxygenic photosynthesis\), but by now their air would not hold enough oxygen \((\S+) Pa O2\) for large animals\.$/,false,'Условия допускают растения (кислородный фотосинтез), но к этому возрасту кислорода в воздухе ({p} Па O₂) крупным животным не хватило бы.',{p:1}),
 own(/^No ozone layer yet against the star's ultraviolet: producers could live in water only, the land would stay bare or crusted with microbes\.$/,false,'Озонового слоя от ультрафиолета звезды ещё нет: продуценты могли бы жить только в воде, суша осталась бы голой или в корке микробов.'),
 own(/^At (\S+) Gyr the planet is too young: life appeared on Earth ~0\.7 Gyr after it formed\.$/,false,'В {a} млрд лет планета слишком молода: на Земле жизнь появилась примерно через 0,7 млрд лет после её рождения.',{a:1}));
-g.GENESIS_WORDS={fmt,mass,len,NICHE,NICHES,BIOME,ZONE,COVER,SKEL,FORM,ONE,NAME,RUNAME,LAYER,HABIT,STEM,LEAF,TRAIT,DRV,COLW,colw,VAL,tv,words,unitsRu,name,local,RU,WHERE,LIQ,WHY,why,ru,PLACE,DRAWN,bodyWords,title,cap,describe,treeLabel,plan,traitValue,TOPIC};
+return {code:T.code,again:make,fmt,mass,len,NICHE,NICHES,BIOME,ZONE,COVER,SKEL,FORM,ONE,NAME,RUNAME,LAYER,HABIT,STEM,LEAF,TRAIT,DRV,COLW,colw,VAL,tv,words,unitsRu,name,local,RU,WHERE,LIQ,WHY,why,ru,PLACE,DRAWN,bodyWords,title,cap,describe,treeLabel,plan,traitValue,TOPIC};
+};
+g.GENESIS_WORDS=make();
 })(typeof window!=='undefined'?window:globalThis);

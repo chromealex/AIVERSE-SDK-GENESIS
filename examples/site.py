@@ -47,7 +47,13 @@ WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+
+ATLAS_MOVED = """<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
+<script>location.replace('../'+location.search+'#atlas/'+(location.hash.slice(1)||'earth'))</script>
+</head><body><a href="../#atlas/earth">Атлас</a></body></html>
+"""
 
 # Under the logo of every page. A product name: never translated. No link: the engine has no public page.
 POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;'
@@ -288,14 +294,10 @@ def build(a):
     for kit in ("plants", "sea", "ground"):      # what orbit.js loads near the ground and under water
         if (HERE / "atlas" / kit).is_dir():
             shutil.copytree(HERE / "atlas" / kit, atlas / kit)
-    page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
-    page = replaced(page, "<!--site-nav-->", nav)
-    page = replaced(page, '<script src="glbs.js" onerror="window.GLBURL={}"></script>\n', "")
-    page = replaced(page, "https://unpkg.com/three@0.160.0/", "../three/")
-    page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
+    page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
-    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]] + [page]
+    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]]
     for f in three_files(a.three, pages):
         (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(Path(a.three) / f, a.out / "three" / f)
@@ -316,6 +318,7 @@ def build(a):
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
     (a.out / "index.html").write_text(home, encoding="utf-8")
+    shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
@@ -331,9 +334,10 @@ def build(a):
             (a.out / "lib" / name).write_text("", encoding="utf-8")
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
+    walks = [e.name for e in sorted((a.out / "walk").iterdir()) if e.is_dir()] if (a.out / "walk").exists() and (a.out / "walk.js").exists() else []
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "gravity": slider(a.atlas)}
+            "walks": walks, "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
