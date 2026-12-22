@@ -24,8 +24,40 @@ def normal(f, u, v, flip=False, e=.05):
     return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9) * (-1 if flip else 1)
 
 
+kit.MATERIALS["hullpale"] = (wrecks.PAINT, (.33, .35, .32))          # light grey of the upper works, off-white under a lamp
+
+
 class Yard(Ship):
     hang = 1.       # how much of the rust that hangs from the edges: steel of the forties in the deep is far less eaten than that of 1912
+
+    beards = 0.     # threads of rust to the metre under the eaves of deckhouses
+    coat = {}       # material: what to paint instead of it, for a part of the ship under another paint
+
+    def tris(self, material, *a, **k):
+        super().tris(self.coat.get(material, material), *a, **k)
+
+    def beard(self, line, each, long, m="drip"):
+        """A thin close fringe of rust under an edge, `each` threads to the metre, in company here and missing there."""
+        line, r = np.asarray(line, float), self.rng
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+        u = r.uniform(0, d[-1], int(d[-1] * each))
+        p = np.stack([np.interp(u, d, line[:, i]) for i in range(3)], 1)
+        thick = np.clip(.5 + wob(p, 3.1, 4) + .5 * wob(p, 1.1, 7), 0, 1)
+        k = r.random(len(p)) < thick
+        p, L = p[k] + r.normal(0, .02, (int(k.sum()), 3)) * [1, 0, 1], np.maximum(long * (.35 + .65 * thick[k]) * r.uniform(.15, 1, int(k.sum())), .10)
+        w = np.clip(.16 * L, .03, .13) * r.uniform(.7, 1.5, len(L))
+        self.grow("cord", p, np.stack([w, L, w], 1), None, m)
+
+    def crust(self, a, b, r0, r1, each=5, size=(.10, .3), m="pale"):
+        """Lumps that have grown round a bar from a to b."""
+        r, a, b = self.rng, np.asarray(a, float), np.asarray(b, float)
+        long = np.linalg.norm(b - a)
+        d, n = (b - a) / long, max(2, int(long * each))
+        x = np.cross(d, [0, 1., 0] if abs(d[1]) < .9 else [1., 0, 0]); x /= np.linalg.norm(x)
+        y, u, t = np.cross(x, d), r.uniform(0, 1, n), r.uniform(0, TAU, n)
+        o = np.cos(t)[:, None] * x + np.sin(t)[:, None] * y
+        S = r.uniform(*size, n)
+        self.grow("crust", a + d * long * u[:, None] + o * (r0 + (r1 - r0) * u)[:, None], np.stack([S, S, S * .7], 1), o + 1e-3, m)
 
     def tufts(self, line, count, *a, **k):
         super().tufts(line, max(1, round(count * self.hang)), *a, **k)
@@ -234,6 +266,8 @@ class Yard(Ship):
             e = g[:, q]
             self.sheet_(material, np.stack([e, e - [0, .14, 0]], 1), True)
             self.tufts(e - [0, .13, 0], int(len(z) * .9), .55, .022, (3, 8), .25)
+            if self.beards:
+                self.beard(e - [0, .13, 0], self.beards, 1.3)
             if rail:
                 self.rail("iron", e, .95, 1.7, 3, 1 - rail)
         for q in (0, -1):
