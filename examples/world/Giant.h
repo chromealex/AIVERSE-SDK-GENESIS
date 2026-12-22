@@ -292,20 +292,20 @@ in vec2 vUv;
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 // Curls of one size, wound up: where the gas now at q came from. wide: how much a pixel is drawn out there.
 vec3 wind(vec3 q,vec3 n,float L,uint s,float share,inout float wide){
-  vec3 E=vec3(n.z,0.,-n.x); E/=max(length(E),1e-4); vec3 N=cross(n,E),x=q/L,b=floor(x-.5),go=vec3(0.); float al=abs(n.y),chance=mix(.10,.60,smoothstep(.30,.62,al))+.25*smoothstep(.85,.95,al),shear=0.;
-  for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint k0=hash(ivec3(c),s); if(r01(k0)>chance) continue; uint g=k0*0x9E3779B1u; g^=g>>15; vec3 v=x-(c+.5+(vec3(g&255u,g>>8&255u,g>>16&255u)/255.-.5)*.5);
+  vec3 E=vec3(n.z,0.,-n.x); E/=max(length(E),1e-4); vec3 N=cross(n,E),x=q/L,b=floor(x-.5),go=vec3(0.); float al=abs(n.y),shear=0.;
+  for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint k0=hash(ivec3(c),s); float ac=abs(normalize(c+.5).y); if(r01(k0)>mix(.10,.60,smoothstep(.30,.62,ac))+.25*smoothstep(.85,.95,ac)) continue; uint g=k0*0x9E3779B1u; g^=g>>15; vec3 v=x-(c+.5+(vec3(g&255u,g>>8&255u,g>>16&255u)/255.-.5)*.5);      // by where the curl is, not the point: else a parallel cuts it
     float off=dot(v,n),u=r01(g*7919u),R=mix(.26,.60,u*u),flatten_=mix(1.7,1.12,smoothstep(.3,.9,al)); vec2 a=vec2(dot(v,E)/flatten_,dot(v,N)); float k=1.-dot(a,a)/(R*R); if(k<=0.||abs(off)>.42) continue; float K=k*(1.-smoothstep(.2,.42,abs(off))),T=mix(2.,5.,r01(g*31u));
     float t=(c.y>=0.?-1.:1.)*((k0&1024u)!=0u?1.:-1.)*K*K*T,C=cos(t),S=sin(t); vec2 m=vec2(a.x*C-a.y*S,a.x*S+a.y*C)-a; go+=(E*m.x*flatten_+N*m.y)*L; shear+=4.*K*(1.-k)*T; }
   wide*=1.+shear*share*.55; return q+go*share; }
 // Ovals of one size, each its own: a bright or a dark lid, wound up, in a dark moat with a pale rim. They stay round, so they are placed by where they are, u.
 vec3 ovals(vec3 u,vec3 q,vec3 n,float L,uint s,float share,inout vec4 dye,inout float h,inout float calm){
-  vec3 E=vec3(n.z,0.,-n.x); E/=max(length(E),1e-4); vec3 N=cross(n,E),x=u/L,b=floor(x-.5); float al=abs(n.y),chance=mix(.05,.30,smoothstep(.36,.60,al))*(1.-.5*smoothstep(.85,.97,al));
-  for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint k0=hash(ivec3(c),s); if(r01(k0)>chance) continue; uint g=k0*0x9E3779B1u; g^=g>>15; vec3 v=x-(c+.5+(vec3(g&255u,g>>8&255u,g>>16&255u)/255.-.5)*.4);
+  vec3 E=vec3(n.z,0.,-n.x); E/=max(length(E),1e-4); vec3 N=cross(n,E),x=u/L,b=floor(x-.5); float al=abs(n.y);
+  for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint k0=hash(ivec3(c),s); float ac=abs(normalize(c+.5).y); if(r01(k0)>mix(.05,.30,smoothstep(.36,.60,ac))*(1.-.5*smoothstep(.85,.97,ac))) continue; uint g=k0*0x9E3779B1u; g^=g>>15; vec3 v=x-(c+.5+(vec3(g&255u,g>>8&255u,g>>16&255u)/255.-.5)*.4);
     float off=dot(v,n),z=r01(g*7919u),R=mix(.10,.36,z*z*z),flat_=mix(1.55,1.15,smoothstep(.4,.95,al)); if(abs(off)>.34) continue; vec2 a=vec2(dot(v,E)/flat_,dot(v,N)); float e=length(a)/R; if(e>1.9) continue; vec4 bite=noised(x/R*.8,s+7u); a+=vec2(bite.y,bite.z)*R*.10; float ang=atan(a.y,a.x); e=length(a)/R*(1.+.12*sin(ang*2.+r01(g*17u)*6.3)+.12*bite.x); if(e>1.6) continue; float on=share*(1.-smoothstep(.20,.34,abs(off)));
     float K=1.-smoothstep(0.,1.6,e),t=(c.y>=0.?1.:-1.)*7.*K*K*on,C=cos(t),S=sin(t); vec2 m=vec2(a.x*C-a.y*S,a.x*S+a.y*C)-a; q+=(E*m.x*flat_+N*m.y)*L;
-    float kind=r01(g*131u),soft=r01(g*53u),lid=(1.-smoothstep(.55,.95,e))*on,moat=smoothstep(.60,.92,e)*(1.-smoothstep(.95,1.45,e))*on*mix(.35,1.,soft),rim=smoothstep(1.05,1.25,e)*(1.-smoothstep(1.25,1.6,e))*on*(1.-soft*.5); bool cold=al>.62;
+    float kind=r01(g*131u),soft=r01(g*53u),lid=(1.-smoothstep(.55,.95,e))*on,moat=smoothstep(.60,.92,e)*(1.-smoothstep(.95,1.45,e))*on*mix(.35,1.,soft),rim=smoothstep(1.05,1.25,e)*(1.-smoothstep(1.25,1.6,e))*on*(1.-soft*.5); bool cold=ac>.62;
     float arm=.5+.5*sin(ang*2.+(c.y>=0.?-1.:1.)*(8.*log(max(e,.03))+3.*e)); vec3 tone; float lift; if(kind<.50){ tone=uTones[cold?3:2].rgb*(.78+.30*arm); lift=.6; } else if(kind<.72){ tone=mix(uTones[cold?1:0].rgb,uTones[3].rgb,cold?.22:.10)*(.8+.6*arm); lift=-.1; } else { tone=mix(uTones[0].rgb*.55,uTones[2].rgb,smoothstep(.42,.05,e)*.7+.12*arm); lift=-.4; }
-    calm=max(calm,lid); h+=lid*lift-moat*.8+rim*.45; dye=mix(dye,vec4(tone,1.),lid*.80); dye=mix(dye,vec4(uTones[cold?1:0].rgb*.8,1.),moat*.45); }
+    calm=max(calm,lid); h+=lid*lift-moat*.8+rim*.45; dye=mix(dye,vec4(tone,1.),lid*.80); dye=mix(dye,vec4(uTones[cold?1:0].rgb*.8,1.),moat*.26); }
   return q; }
 // The hurricanes with a name, at their own places. calm: how little else may stir there.
 vec3 hurricanes(vec3 u,vec3 q,inout vec4 dye,inout float h,out float calm){
