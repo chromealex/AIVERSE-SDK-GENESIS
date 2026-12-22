@@ -1,5 +1,5 @@
 #pragma once
-// Wheel ruts and footprints pressed into the ground of any body: a Surface over another Surface. The routes are lines from
+// Wheel ruts, footprints and the craters of fallen spacecraft pressed into the ground of any body: a Surface over another Surface. The routes are lines from
 // published positions (docs/lunar-sites.md); single prints and lugs are illustrative. No renderer here.
 //
 // A mark belongs to the route and not to the tile: on a finer step it only gains detail. What a step cannot hold is not
@@ -15,7 +15,7 @@ namespace genesis::planet {
 
 class Tracks final : public Surface {
 public:
-    enum Kind : unsigned { boots=1, lrv, lunokhod, yutu, pragyan };
+    enum Kind : unsigned { boots=1, lrv, lunokhod, yutu, pragyan, crater };
     /// How a kind marks the ground, metres. gauge: half the distance between the ruts, tread: half the width of one.
     struct Mark { double gauge, tread, depth, pitch; };
     static Mark mark(unsigned kind) {
@@ -30,7 +30,8 @@ public:
     static constexpr double coarsest=4;     // metres of a step beyond which nothing is left to see
 
     /// Bytes of tracks.bin: sections, then kind | flags << 8 (1 starts at a lander, 2 ends under the vehicle), source, points,
-    /// and latitude, longitude in 1e-7 degree; little-endian words. A broken file leaves the ground as it is.
+    /// and latitude, longitude in 1e-7 degree; little-endian words. A crater: the ends of its longer axis in the order of flight,
+    /// flag 4 for dark ejecta, and for the source its width | depth << 16 in centimetres (tools/craft/moon_craters.py). A broken file leaves the ground as it is.
     static std::unique_ptr<Surface> press(std::unique_ptr<Surface> ground, std::span<const std::uint8_t> file) {
         auto t=std::unique_ptr<Tracks>(new Tracks);
         if (!ground || !t->read(file,ground->radius())) return ground;
@@ -65,6 +66,7 @@ public:
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double sea() const override { return ground_->sea(); }
     double height(Vec d, double step) const override {
+<<<<<<< HEAD
         return ground_->height(d,step)+pressed(d,step);
     }
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
@@ -73,6 +75,11 @@ public:
     }
     /// What the wheels did to the ground there, metres.
     double pressed(const Vec& d, double step) const {
+=======
+        double h=ground_->height(d,step);
+        for (const auto& c:craters_) if (length(d-c.middle)*radius()<c.reach) h+=bowl(c,d,step).lift;
+        if (step>coarsest) return h;
+>>>>>>> origin/main
         double lift=0;
         if (step>coarsest) return lift;
         for (const auto& s:sections_) {
@@ -86,6 +93,14 @@ public:
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover);
         const double R=radius(), step=tile.side(R)/n;
+        for (const auto& c:craters_) {
+            if (length(tile.at(.5,.5)-c.middle)*R>c.reach+tile.side(R)*.9+4*step || step>4*c.half) continue;
+            for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
+                const Vec d=tile.at(double(i)/n,double(j)/n); if (length(d-c.middle)*R>=c.reach) continue;
+                const Print p=bowl(c,d,step); const auto at=std::size_t((j+1)*(n+3)+i+1);
+                height[at]+=p.lift; tint(cover[at],p.shade);
+            }
+        }
         if (step>coarsest) return;
         const Vec middle=tile.at(.5,.5); const double around=tile.side(R)*.9+4*step;
         const int w=n+3; const auto count=std::size_t(w)*std::size_t(w);
@@ -122,7 +137,7 @@ public:
         if (near.empty()) return;
         for (std::size_t i=0;i<count;++i) {
             height[i]+=prints[i].lift;
-            if (prints[i].shade!=1) for (auto& c:cover[i].color) c=std::uint8_t(std::clamp(std::lround(c*std::sqrt(prints[i].shade)),0l,255l));   // colour is a square root
+            tint(cover[i],prints[i].shade);
         }
     }
 
@@ -136,7 +151,10 @@ private:
     };
     struct Near { int segment=-1; double away=1e30, along=0, side=0; };
     struct Print { double lift=0, shade=1; };
+    /// What a fall leaves. along: the way of flight, metres: half the length and the width, depth, how far anything is to be seen.
+    struct Crater { Vec middle, along, side; double longer=0, half=0, depth=0, reach=0; bool dark=false; std::uint32_t seed=0; };
     std::unique_ptr<Surface> ground_;
+    std::vector<Crater> craters_;
     std::vector<Section> sections_;         // the walks of tread() last
     std::ptrdiff_t walks_=0; std::uint32_t trodden_=0;
 
@@ -168,6 +186,21 @@ private:
     }
     /// Share of a step's square that lies inside a strip `wide` across, from the distance to its edge.
     static double share(double edge, double wide, double step) { return ease(edge/std::max(step,1e-9)+.5)*std::min(1.,wide/step); }
+
+    static void tint(Cover& o, double shade) { if (shade!=1) for (auto& c:o.color) c=std::uint8_t(std::clamp(std::lround(c*std::sqrt(shade)),0l,255l)); }     // colour is a square root
+    /// A bowl with a flat floor, an uneven rim, hummocks and streaks of ejecta, more of them ahead of a grazing fall.
+    Print bowl(const Crater& c, Vec d, double step) const {
+        const Vec p=(d-c.middle)*radius(); const double u=dot(p,c.along), v=dot(p,c.side), x=u/c.longer, y=v/c.half, q=std::hypot(x,y);
+        const double cs=q>1e-6 ? x/q : 1, sn=q>1e-6 ? y/q : 0, size=c.half*.55;
+        const double r=q*(1+.07*soil(cs*1.4,sn*1.4,1,0,c.seed)+.04*soil(cs*3.4,sn*3.4,1,0,c.seed+1)), lump=soil(u,v,size,step,c.seed+2), clod=soil(u,v,size*.37,step,c.seed+3);
+        const double rim=.24*c.depth, wall=std::clamp((r-.30)/.70,0.,1.), out=std::max(r-1,0.);
+        const double shape=r<1 ? -c.depth+(c.depth+rim)*wall*wall*(1.55-.55*wall) : rim/((1+out)*(1+out)*(1+out))*ease((3.2-r)/1.4);
+        const double rough=c.depth*(.10*lump+.05*clod)*ease((r-.25)/.4)*ease((2.6-r)/1.2);
+        const double fine=ease(2-step/(c.half*.5)), seen=ease(2-step/(c.half*2));
+        const double ahead=std::lerp(1.,.25+.75*ease(.5+.8*cs),std::clamp((c.longer/c.half-1)*.7,0.,1.));
+        const double ray=.35+.65*ease(.5+.9*soil(cs*4.5,sn*4.5,1,0,c.seed+4)), spread=std::exp(-out/2.4)*ease((9-r)/4)*ease((r-.55)/.5)*ray*ahead;
+        return {(shape+rough)*fine,1+seen*((c.dark ? -.34 : .42)*spread+.12*ease((1.25-r)/.4)*(1-ease((.8-r)/.3))-.10*ease((.7-r)/.4))};
+    }
 
     Print print(const Section& s, const Near& q, double step) const {
         const Mark m=mark(s.kind);
@@ -224,6 +257,14 @@ private:
         for (std::uint32_t k=0;k<count;++k) {
             std::uint32_t head=0, source=0, points=0;
             if (!word(head) || !word(source) || !word(points) || points<2 || points>65535 || (file.size()-at)/8<points) return false;
+            if ((head&255)==crater) {
+                std::uint32_t w[4]; for (auto& v:w) if (!word(v)) return false;
+                const auto place=[&](int i) { return direction(double(std::int32_t(w[i]))*1e-7,double(std::int32_t(w[i+1]))*1e-7); };
+                const Vec a=place(0), b=place(2); Crater c; c.middle=normalize(a+b); c.longer=length(b-a)*R/2; c.half=double(source&0xffffu)/200; c.depth=double(source>>16)/100;
+                if (points!=2 || !(c.longer>.05) || !(c.half>.05)) return false;
+                c.along=normalize((b-a)-c.middle*dot(b-a,c.middle)); c.side=cross(c.middle,c.along); c.reach=9.5*c.longer; c.dark=(head&1024)!=0; c.seed=k*2654435761u+29;
+                craters_.push_back(c); continue;
+            }
             Section s; s.kind=head&255; s.seed=k*2654435761u+17;
             if (s.kind<boots || s.kind>pragyan) return false;
             for (std::uint32_t i=0;i<points;++i) {
@@ -240,7 +281,7 @@ private:
             const Chunk all=bound(s,0,last,R); s.middle=all.middle; s.reach=all.reach;
             sections_.push_back(std::move(s));
         }
-        return at==file.size() && !sections_.empty();
+        return at==file.size() && !(sections_.empty() && craters_.empty());
     }
     static Chunk bound(const Section& s, int from, int to, double R) {
         Vec low{2,2,2}, high{-2,-2,-2};

@@ -55,7 +55,7 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
@@ -400,6 +400,10 @@ def publish(a):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
     if not (a.out / "site.js").exists():
         raise SystemExit(f"{a.out} is not a built site")
+    broken = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*.js")) if "three" not in f.parts and (re.search(rb"^(<<<<<<< |>>>>>>> )", f.read_bytes(), re.M)
+              or f.parent.name == "lang" and subprocess.run(["node", "--check", str(f)], capture_output=True).returncode)]
+    if broken:                                     # a merge left half done takes a language or the whole page away
+        raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
     tree = Path(tempfile.mkdtemp(prefix="genesis-pages-"))
     git("fetch", "--depth", "1", "origin", "gh-pages")
