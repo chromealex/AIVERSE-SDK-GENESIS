@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Sound on the site](docs/sound.md): the pressure waves of the Perseus cluster (NASA, Chandra) and the first merger of black holes, GW150914 (LIGO), labelled as data turned into sound.
 - [Sound on the site](docs/sound.md): black holes ring by their mass, gravitational waves turned into sound and labelled as a calculation; the pitch sinks on the way down to the horizon.
 - World viewer on AIVERSE: [rubble and drifts of dry bodies](docs/world-viewer.md#россыпи-и-наносы) (`examples/planet/Drifts.h`): stones in swarms with bare dust between them, half buried, with banks and wind tails of sand; new material `rubble` in place of pale specks on Mars.
 - World viewer on AIVERSE: [Paris by the Eiffel Tower](docs/landmarks.md#место-целиком) worked out as a whole place: the Seine below its quays, the Pont d'Iéna, landing stages and boats, the terrace, stairs and basins of the Trocadéro with volumetric jets (`examples/world/Fountains.h`), the gardens and the Champ de Mars by the open map, the foot of the tower close up. The tower's light show and modern sculptures are not copied.

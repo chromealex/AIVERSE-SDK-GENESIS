@@ -66,5 +66,13 @@ GENESIS_LANG({
 "Она выше солнечной в {x} раза.":"It is {x} times higher than the Sun’s.",
 "Она ниже солнечной в {x} раза.":"It is {x} times lower than the Sun’s.",
 "Она почти как у Солнца.":"It is almost the same as the Sun’s.",
-"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Nobody has yet firmly observed such oscillations in red dwarfs."
+"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Nobody has yet firmly observed such oscillations in red dwarfs.",
+"Одно колебание длится {t}, мы ускорили его в десять миллионов раз. Чем тяжелее дыра, тем оно дольше.":"One oscillation lasts {t}, we sped it up ten million times. The heavier the hole, the longer it takes.",
+"Волны в газе":"Waves in the gas",
+"Волны вокруг дыры в Персее":"Waves around the black hole in Perseus",
+"Здесь звук настоящий: скопление Персея полно горячего газа, и дыра гонит по нему волны давления. Обсерватория Chandra сняла их в рентгене, а NASA подняла их тон на 57 и 58 октав, в 144 и 288 квадриллионов раз.":"Here the sound is real: the Perseus cluster is full of hot gas, and the hole drives pressure waves through it. The Chandra observatory imaged them in X-rays, and NASA raised their pitch by 57 and 58 octaves, 144 and 288 quadrillion times.",
+"Слияние":"The merger",
+"Первое пойманное слияние дыр":"The first merger of black holes ever caught",
+"Гравитационные волны от слияния двух дыр, из которых родилась эта. Детектор LIGO в Хэнфорде поймал их 14 сентября 2015 года. Скорость настоящая, тон поднят на 400 Гц, чтобы его было слышно. Короткий взлёт тона повторяется, шум вокруг него принадлежит детектору.":"Gravitational waves from the merger of two holes that gave birth to this one. The LIGO detector at Hanford caught them on 14 September 2015. The speed is real, the pitch is raised by 400 Hz to make it audible. The short rise in pitch repeats, the noise around it belongs to the detector.",
+"Звон дыры":"Ringing of the hole"
 });
