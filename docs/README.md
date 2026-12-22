@@ -33,6 +33,7 @@ Labels:
 | Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | One planet on one page, from measured data to the living scene | `examples/showcase.py` | experimental | [showcase.md](showcase.md) |
+| The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
 | Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |

@@ -1,0 +1,16 @@
+{
+  "why": "The planets of the public atlas (examples/site.py): catalogue ids and requests with their own page address.",
+  "planets": [
+    "earth",
+    {"slug": "planet-of-an-f-star-hypothetical", "exoplanet": {"name": "Planet of an F star (hypothetical)", "starTemperatureK": 6900, "starLuminositySun": 4.5, "starMassSun": 1.4, "ageGyr": 3.3, "semiMajorAU": 2.05, "massEarth": 1, "radiusEarth": 1}},
+    "kepler-452b",
+    {"slug": "super-earth-of-a-k-star-hypothetical", "exoplanet": {"name": "Super-Earth of a K star (hypothetical)", "starTemperatureK": 4600, "starLuminositySun": 0.25, "starMassSun": 0.72, "ageGyr": 6, "semiMajorAU": 0.52, "massEarth": 3.5, "radiusEarth": 1.4}},
+    "toi-700d",
+    "proxima-b",
+    {"slug": "proxima-b-infrared", "exoplanet": {"planet": "proxima-b", "name": "Proxima Centauri b, near-infrared photosynthesis (hypothetical)", "photosynthesisEdgeNm": 1100}},
+    "mars",
+    "trappist-1e",
+    {"slug": "trappist-1e-atmosphere-retained", "exoplanet": {"planet": "trappist-1e", "atmosphere": "retained"}},
+    "venus"
+  ]
+}

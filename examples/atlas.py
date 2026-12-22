@@ -4,6 +4,7 @@ model (GLB), a picture (PNG), a description and the reasons behind every species
     python3 examples/atlas.py --bin BUILD --out atlas earth mars toi-700d kepler-452b
     python3 examples/atlas.py --bin BUILD --out atlas '{"exoplanet":{"planet":"trappist-1e","atmosphere":"retained"}}'
     python3 examples/atlas.py --bin BUILD --out atlas my-planet.json      # any exoplanet/world request
+    python3 examples/atlas.py --bin BUILD --out atlas examples/planets/atlas.json   # the public atlas (docs/site.md)
 
 Every planet argument is a catalogue id (`genesis_exoplanet --list`), a JSON request or a file
 holding one. For each planet the script
@@ -21,7 +22,8 @@ holding one. For each planet the script
    examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
    loads three from a CDN);
 4. writes `<out>/<planet>/atlas.json`, `atlas.js` (the same data for file:// pages),
-   `forms/<form>.glb`, `forms/<form>.png`, and `<out>/index.html`: the tree, a card per species
+   `forms/<form>.glb`, `forms/<form>.png`, and `<out>/index.html`: the planet from orbit in the
+   header (examples/atlas/space.js), the tree, a card per species
    (picture, 3D viewer, description, reasons with the planet's numbers and sources).
 
 Open `<out>/index.html` through any local web server (python3 -m http.server) for the 3D viewer;
@@ -248,10 +250,16 @@ def main():
         with lock:
             print(s, flush=True)
 
+    # A file with a "planets" list (examples/planets/atlas.json, the public atlas) stands for its planets.
+    args = []
     for arg in a.planets:
+        listed = json.loads(Path(arg).read_text(encoding="utf-8")).get("planets") if arg.endswith(".json") and Path(arg).is_file() else None
+        args += [x if isinstance(x, str) else json.dumps(x) for x in listed] if listed else [arg]
+    for arg in args:
         req = request_of(arg)
+        named = req.pop("slug", None)          # a request may name its own folder
         data = atlas(a.bin, req, a.ensemble)
-        slug = slug_of(req, data)
+        slug = named or slug_of(req, data)
         folder = a.out / slug
         forms_dir = folder / "forms"
         forms_dir.mkdir(parents=True, exist_ok=True)
@@ -285,6 +293,9 @@ def main():
         (folder / "atlas.js").write_text("(window.ATLAS=window.ATLAS||{})[" + json.dumps(slug) + "]=" +
                                          json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
         index.append({"slug": slug, "name": data["name"], "stage": data["stage"], "request": req})
+        # The planet from orbit (globe/orbit.jpg and the maps of orbit.js), when the generator wrote it.
+        if (folder / "globe" / "orbit.jpg").exists():
+            index[-1]["globe"] = True
     # Planets already in the output folder stay in the index.
     known = {p["slug"] for p in index}
     old = a.out / "planets.js"
@@ -293,8 +304,9 @@ def main():
         if m:
             index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
     (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
-    for name in ("index.html", "microbes.js"):
-        shutil.copy(HERE / "atlas" / name, a.out / name)
+    for page in ("index.html", "space.js", "microbes.js", "orbit.js"):
+        if (HERE / "atlas" / page).exists():
+            shutil.copy(HERE / "atlas" / page, a.out / page)
     log(f"wrote {a.out / 'index.html'}")
 
 
