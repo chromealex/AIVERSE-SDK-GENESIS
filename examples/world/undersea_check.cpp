@@ -238,6 +238,16 @@ int main(int argc, char** argv) {
         frame(f); frame(f);
     }
     const float gain[4]={2.35f,0,0,0};
+    if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twelve pictures a second
+        const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"reel");
+        for (int i=0,n=std::getenv("REELS") ? std::atoi(std::getenv("REELS")) : 60;i<n;++i) {
+            f.seconds+=1/12.; f.dt=float(1/12.); frame(f);
+            gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
+            const bool hot=vents.hazy(); if (hot) { p.colorTarget=wet; dev->beginPass(p); vents.haze(*dev,f,shot); dev->endPass(); }
+            char name[512]; std::snprintf(name,sizeof name,"%s/%04d.jpg",to,i); dev->captureTexture(hot ? wet : shot,[&](int w,int h,Bytes out) { stbi_write_jpg(name,w,h,4,out.data(),93); });
+            dev->endFrame(); dev->beginFrame(f.width,f.height); }
+        frame(f);
+    }
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false;
     if (const char* t=std::getenv("LENS")) {              // LENS=.6: the picture through a glass that came out of the water so many seconds ago
