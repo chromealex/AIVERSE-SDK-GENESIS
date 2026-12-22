@@ -542,6 +542,34 @@ void main() {
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.node->centre-f.eye)-a.node->reach<planet::length(b.node->centre-f.eye)-b.node->reach; });
     }
+    /// For checks: how many of these sights (unit, axes of the body) meet ground that is loaded and not drawn, a hole in the picture.
+    /// `where`: the last such place. The first `far` metres count.
+    int bare(const View& v, const std::vector<Vec>& sights, double far, Vec* where=nullptr) const {
+        const double R=v.frame.radius; int out=0;
+        const auto drawn=[&](Vec d) {
+            double a, b; const int face=planet::faceOf(d,a,b); a=(a+1)/2; b=(b+1)/2;
+            for (const auto& t:v.tiles) {
+                const auto& q=t.node->tile; if (q.face!=face) continue; const double k=std::ldexp(1.0,q.level), x=a*k-q.x, y=b*k-q.y, e=.02;
+                if (x<-e || y<-e || x>1+e || y>1+e) continue;
+                if (t.quarter<0) return true;
+                const double i=x*2-(t.quarter&1), j=y*2-(t.quarter>>1); if (i>=-e && j>=-e && i<=1+e && j<=1+e) return true;
+            }
+            return false;
+        };
+        for (const Vec& s:sights) {
+            double t=0, was=0; bool met=false;
+            for (int n=0;n<400 && t<far;++n) {
+                const Vec p=v.frame.eye+s*t; const double r=planet::length(p); double h=0; if (!height(v.frame.body,p*(1/r),R,h)) break;
+                const double over=r-R-h; if (over<=0) { met=n>0; break; }
+                if (r-R>3e4 && planet::dot(s,p)>0) break;
+                was=t; t+=std::max(over*.5,t*.002+.01);
+            }
+            if (!met) continue;
+            for (int n=0;n<12;++n) { const double m=(was+t)/2; const Vec p=v.frame.eye+s*m; const double r=planet::length(p); double h=0; height(v.frame.body,p*(1/r),R,h); (r-R-h>0 ? was : t)=m; }
+            const Vec d=planet::normalize(v.frame.eye+s*t); if (!drawn(d)) { ++out; if (where) *where=d; }
+        }
+        return out;
+    }
     void asked(const Key& k) { nodes[k].asked=now; }
     bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
 
