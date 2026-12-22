@@ -3,14 +3,14 @@
 Адрес: <https://chromealex.github.io/AIVERSE-SDK-GENESIS/>. Главная, [атлас планет](atlas.md) (`atlas/`)
 и страница TOI-715 b ([showcase.md](showcase.md), `toi-715b/`). [Лунная демка](lunar-web/README.md) живёт в `moon/`,
 её публикует лунный тред, сайт эту папку не трогает. До 22 декабря 2026 было наоборот (демка в корне, сайт в `genesis/`), поэтому
-со старых страниц `genesis/` и `vsm/` стоят перенаправления, а ссылки на демку с параметрами (`?site=`, `?track=`…) корень уводит в `moon/`.
+со старых страниц `genesis/` и `vsm/` стоят перенаправления, а ссылки на демку с параметрами (`?site=`, `?track=`…) корень открывает у себя: Луна и карточка названного места.
 
 ## Собрать и опубликовать
 
 ```sh
 npm i three@0.160.0 gltfpack gsap                      # в папке вне репозитория, ниже она NODE
-python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three NODE/node_modules/three examples/planets/atlas.json
-python3 examples/site.py --atlas atlas --out site --three NODE/node_modules/three \
+python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE examples/planets/atlas.json
+python3 examples/site.py --atlas atlas --out site --stage STAGE --three NODE/node_modules/three \
   --gltfpack NODE/node_modules/gltfpack/cli.js --gsap NODE/node_modules/gsap --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
 python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
@@ -21,7 +21,7 @@ python3 examples/site.py --out site --publish     # в ветку gh-pages, вс
 После правок модели заново запускайте все шаги: главная берёт числа и картинки из атласа.
 
 `gltfpack` сжимает 196 моделей с 212 до 46 МБ, имена костей остаются: по ним страница красит части тела.
-Three.js лежит на самом сайте, без CDN. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
+`STAGE` — сборка [сцены одной модели](stage.md): карточки существ, микробы и животное у рейки рисует AIVERSE. Three.js нужен только прогулке (`diorama.js`), лежит на самом сайте и уйдёт вместе с ней. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
 меняется что-то в `moon/`.
 
 ## Главная
@@ -165,7 +165,7 @@ node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --w
 `examples/craft/moon.json` ([docs/craft.md](craft.md)). Поверхность вблизи, аппараты и следы пока даёт [лунная демка](lunar-web/README.md)
 из папки `moon/` (кадр того же сайта, файлы демки не меняются): `moon.js` загружает её невидимой, ниже 600 км она встаёт в ту же точку с тем
 же светом и сменяет вид, а выше 1100 км отдаёт камеру обратно. Нажатая точка сразу посылает демку к месту, пока камера летит. Пока Луну не
-выбрали, демка не качается; при уходе с Луны кадр удаляется, и браузер забирает его память. Адрес `moon/` открывает демку отдельно.
+выбрали, демка не качается; при уходе с Луны кадр удаляется, и браузер забирает его память. Отдельной страницы у Луны нет: адрес `moon/` сам ведёт на главный экран к Луне, для замеров остаётся `moon/?alone`.
 Это временно: в общей сцене на AIVERSE (`docs/world-viewer.md`) у Луны будет своя поверхность, и демка с экрана уйдёт.
 
 - `moon.js` опирается на внутренности демки: `Module.lunarPose`, `projectSites`, `siteAt`, `sites`, `hardware`, `surfaceReady`, поля
@@ -173,7 +173,7 @@ node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --w
   правки в `tools/reproduce/lunar/web/` проверьте и главный экран.
 - Демка пишет по-английски, `moon-words.js` держит её строки на восьми языках. Новая строка в демке требует новой строки во всех списках,
   на том же месте; без неё остаётся английская.
-- Адреса для проверки: `?moon-gfx=webgl2`, `?moon-profile=phone` (обычные `?gfx=` и `?profile=` корень уводит в `moon/`).
+- Адреса для проверки: `?moon-gfx=webgl2`, `?moon-profile=phone` (`?gfx=` и `?profile=` из старых ссылок корень переписывает в них).
 - Замер перехода, спуска и памяти: `node tools/bench/site_home.mjs --site site --moon` (с `--over` файлы берутся из репозитория).
 
 ### Вкладки «Планеты» и «Атлас»
@@ -193,7 +193,7 @@ node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --w
 Числа в них измеренные; после правки модели проверяйте только пять экзопланет и две выдуманные планеты. `atlas/life.js` (дерево жизни,
 карточка вида, шанс) — отдельный модуль: `GenesisLife.mount(элемент,{base,onpick}).show(планета,атлас,вид)`, им же живёт `examples/atlas/index.html`.
 
-Сцена «Тяжесть» — `beast.js` на общем `real.js` (небо и свет звезды, грунт из `examples/scene/kit`). Зверей одевает `examples/coats.py`:
+Сцена «Тяжесть» — `weight.js`, рисует её движок ([stage.md](stage.md)), грунт из `examples/scene/kit`. Зверей одевает `examples/coats.py`:
 запустите его после `atlas.py`, перед `site.py` (`--atlas atlas --bin "$BUILD_ROOT/genesis" --gltfpack …`, нужны Pillow и цель `genesis_bake`).
 Масса и строение травоядного берутся из `sliders` атласа, вид задан в `SLIDER` (`examples/site.py`); если модель его больше не выводит,
 сборка остановится и попросит выбрать другой.

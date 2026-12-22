@@ -576,12 +576,12 @@ the [next section](#odds-of-life).
 | TRAPPIST-1 f | 0.37 (0.355-0.382) | -16 (-36--12) | 1.24e+05 (5.69e+04-1.45e+05) | 1.04e-11 (1.1e-12-8.16e-11) | temperate 100% | microbial 95%, plants 5% |
 | TRAPPIST-1 g | 0.25 (0.24-0.258) | -12 (-69--12) | 3.87e+05 (1.03e+04-4.7e+05) | 3.64e-18 (1.26e-18-2.02e-17) | temperate 100% | microbial 99%, plants 1% |
 | Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-6--3) | 4.26e+04 (3.4e+04-6e+04) | 2.18e-06 (6.57e-07-7.71e-06) | temperate 100% | plants 100% |
-| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.11e+05 (1.92e+05-5.43e+05) | 0.002 (8.97e-11-154) | frozen 13%, temperate 85%, runaway 2%, dry 0% | subsurface 14%, plants 68%, animals 16%, microbial 1%, none 2% |
+| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.11e+05 (1.92e+05-5.43e+05) | 0.002 (8.97e-11-154) | frozen 13%, temperate 85%, runaway 2%, dry 0% | subsurface 13%, plants 69%, animals 16%, microbial 1%, none 2% |
 | Kepler-186 f | 0.291 (0.156-0.403) | -6 (-105--3) | 3.13e+05 (1.95e+05-4.4e+05) | 1.39e-09 (0-3.52e-05) | frozen 41%, temperate 59% | subsurface 41%, plants 59%, microbial 0% |
 | Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-402) | 1.02e+06 (4.36e+05-4.79e+07) | 0.0918 (0-116) | temperate 56%, runaway 36%, giant-star 8% | plants 27%, none 44%, animals 28%, microbial 0% |
 | TOI-700 d | 0.861 (0.766-0.964) | 3 (-2-8) | 3.49e+04 (1.34e+04-7.52e+04) | 0.011 (0.005-0.025) | temperate 97%, runaway 3% | plants 97%, none 3% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 14 (6-16) | 4.69e+05 (4.35e+05-5.03e+05) | 1.32e-06 (3.95e-07-2.96e-06) | temperate 100% | plants 100% |
-| Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-4-30) | 611 (611-5.23e+04) | 0 (0-7.16e-05) | temperate 31%, airless 44%, dry 8%, runaway 17%, frozen 1% | plants 28%, none 67%, subsurface 2%, microbial 3% |
+| Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-4-30) | 611 (611-5.23e+04) | 0 (0-7.16e-05) | temperate 31%, airless 44%, dry 7%, runaway 17%, frozen 1% | plants 29%, none 67%, subsurface 2%, microbial 3% |
 | K2-18 b | 1.02 (0.938-1.09) | 128 (120-136) | 9.64e+05 (9.24e+05-1.02e+06) | 0 (0-0) | envelope 100% | none 100% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
@@ -623,7 +623,7 @@ they do, and the range of that chance. No single "chance of life" is printed.
 | Kepler-452 b | 56 % | 1 to >99 % | 56 % | <1 to 89 % | 28 % | <1 to 73 % | 0 % |
 | TOI-700 d | 7 to 97 % | 1 to >99 % | 7 to 97 % | <1 to >99 % | 0 % | - | 0 % |
 | LHS 1140 b | 72 to 100 % | 1 to >99 % | 72 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Teegarden's Star b | 5 to 31 % | 2 to >99 % | 3 to 28 % | <1 to >99 % | 0 % | - | 0 % |
+| Teegarden's Star b | 5 to 31 % | 2 to >99 % | 4 to 29 % | <1 to >99 % | 0 % | - | 0 % |
 | K2-18 b | 0 % | - | 0 % | - | 0 % | - | 0 % |
 
 How to read it:

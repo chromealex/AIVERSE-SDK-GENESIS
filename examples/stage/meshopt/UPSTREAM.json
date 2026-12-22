@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/zeux/meshoptimizer",
+  "version": "v1.3",
+  "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+  "note": "decoders the engine's copy leaves out, unchanged",
+  "sha256": {
+    "LICENSE.md": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26",
+    "indexcodec.cpp": "2b98ede67ab4731e8ab54da794c46b735d659ea360666fe66bc5725c027fff6e",
+    "vertexcodec.cpp": "6af26a85ed38daffb97d988e9704ffc257c690af05048304044bfc786699550f",
+    "vertexfilter.cpp": "780e7f95024b577b8adcb8ee2a2e442294ebd62a1b6aaf37627fc1ff3cac4ff3"
+  }
+}

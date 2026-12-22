@@ -1,15 +1,15 @@
 """The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
-    python3 examples/atlas.py --bin BUILD --out atlas --three THREE examples/planets/atlas.json
-    python3 examples/site.py --atlas atlas --out site --three THREE --gltfpack GLTFPACK [--showcase page]
+    python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
+    python3 examples/site.py --atlas atlas --out site --stage STAGE --three THREE --gltfpack GLTFPACK [--showcase page]
     python3 examples/site.py --out site --publish                    # push it to the gh-pages branch
 
-* --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept)
-  and its page gets three.js from the site itself instead of a CDN;
+* --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
+* --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --gsap is an unpacked `gsap` 3 package (npm pack gsap): the animation library, copied beside the pages. Without it
   the site works and stands still;
-* --three is an unpacked `three` 0.160 package, --gltfpack the npm package `gltfpack` (its cli.js) or the native program.
+* --three is an unpacked `three` 0.160 package, for the walk alone (diorama.js), --gltfpack the npm package `gltfpack` (its cli.js) or the native program.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -103,7 +103,7 @@ def leaf(data):
     return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
 
 
-LIVE = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
+STROLLS = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
 
 
 def walkers(data):
@@ -232,6 +232,11 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
+# The last scene on three.js. Without this file neither the page nor the site has anything of three.js.
+OLD_WALK = HERE / "site" / "diorama.js"
+IMPORTS = '''<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>\n'''
+
+
 def three_files(three, sources):
     """The files of three.js that the pages import, with everything those files import themselves."""
     found, queue = set(), ["build/three.module.js"]
@@ -315,12 +320,13 @@ def build(a):
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
     pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]]
-    for f in three_files(a.three, pages):
-        (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(Path(a.three) / f, a.out / "three" / f)
-    shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
-
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
+    if OLD_WALK.exists():
+        for f in three_files(a.three, pages):
+            (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(Path(a.three) / f, a.out / "three" / f)
+        shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
+        home = replaced(home, "</head>", IMPORTS + "</head>")
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
@@ -343,12 +349,13 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     # The walks are drawn by the viewer on AIVERSE (examples/world/build.sh); without it the pages have none
     walks = {}
     if a.world:
         shutil.copytree(a.world, a.out / "world")
-        walks = {c["slug"]: {"slug": c["slug"], "live": LIVE[c["slug"]], "cast": c["cast"]} for c in cards
-                 if c.get("cast") and c["slug"] in LIVE and (a.world / "walk" / f"{LIVE[c['slug']]}.json").exists()}
+        walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"]} for c in cards
+                 if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
@@ -366,6 +373,7 @@ def build(a):
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
              "places": (places / "places.js").exists(),
+             "world": bool(a.world),                       # the one scene on AIVERSE (site/scene.js)
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
@@ -435,6 +443,7 @@ def main():
     ap.add_argument("--atlas", type=Path, help="folder written by examples/atlas.py")
     ap.add_argument("--out", type=Path, default=Path("site"))
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
+    ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
@@ -444,8 +453,10 @@ def main():
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.atlas:
-        if not a.three:
-            ap.error("--three is needed to build")
+        if OLD_WALK.exists() and not a.three:
+            ap.error("--three is needed to build the walk")
+        if not a.stage:
+            ap.error("--stage is needed to build: the engine of the cards (docs/stage.md)")
         build(a)
     elif not a.publish:
         ap.error("give --atlas to build, --publish to push, or both")

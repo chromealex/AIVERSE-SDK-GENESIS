@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<script>// Shared links to the lunar demo, which lived at this address before
-if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search))location.replace('moon/'+location.search+location.hash)</script>
+<script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
+if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GENESIS: другие миры вблизи</title>
@@ -51,7 +51,6 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="site.js"></script>
 <script src="atlas/star.js"></script>
 <script src="atlas/space.js"></script>
-<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <script src="atlas/glass.js"></script>
 <script src="atlas/daytime.js"></script>
 <script src="atlas/lamp.js"></script>
