@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Mars: spacecraft and rover tracks](docs/craft-mars.md): 54 craft with cards; the paths of Sojourner, Spirit, Opportunity, Curiosity, Perseverance, Zhurong and Ingenuity's 72 flights lie on the ground unbroken from the lander to the parked machine, as ruts close by and a line from a height, reconstructed stretches dashed and labelled. Layer `examples/atlas/sites.js` keeps the grown ground passable where a craft stands.
 - Snow and sand up close ([docs/macro-materials.md](docs/macro-materials.md)): snow is fine grains frozen together with light passing through and rare sparkles instead of white facets, sand is a mixture of three sizes of grains instead of an even tiling; one snow on ground and ice. The grain shader is shared with C++ (`tools/macro/skin.py`).
 - Planet viewer: land higher than the clouds no longer cuts ragged holes in them (Proxima Centauri b, TOI-700 d), they thin out up its slopes. Volcano chains of computed planets are uneven in distance, size and outline instead of a row of equal dots; maps drawn before keep the old ones until `genesis_globe` runs again.
 - [Heights of the whole Earth](docs/globe.md#высоты-земли) in the viewer: land to 30 m, ice sheets and sea floor to 2 km, loaded tile by tile from the open Terrain Tiles as one descends; `view.heightAt(lat, lon)` and `GenesisHeights` answer the height at any point. `earth-relief.bin` is made anew from the same data. Offline the 20 km relief stays.
