@@ -84,7 +84,7 @@ vec4 slab(vec3 d,float tr,float dark,float same,float ph,vec4 g,vec4 tone){
   return vec4(c,through);}
 `;
 const VIEW = GIANT.slice(0, HEAD.length) + FUNCS + NOISED + RINGS + `
-uniform float uVolume,uExpose,uFade,uDim;uniform vec2 uRes;
+uniform float uVolume,uExpose,uFade,uDim;uniform vec3 uWhite;uniform vec2 uRes;
 /*CLOUDS*/
 void main(){
   vec3 d=ray(),c=vec3(0);vec2 b=body(d);float tr=abs(d.y)<1e-7?-1.:-uEye.y/d.y;float edge=clamp(b.y*uFlat/(uPix*max(length(uEye)-.9,.0)+1e-9)+.5,0.,1.);
@@ -109,7 +109,7 @@ void main(){
     else{float T=pow(max(g.a,1e-4),min(1./sl,12.));vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);c=c*T+col*(dark*.985+.015);}
   }
 #ifdef VOLUME
-  if(uVolume>0.){vec2 uv=gl_FragCoord.xy/uRes;float t;vec4 v=cloudAt(uCloudColor,uCloudFar,uv,1e30,t);v.a=max(v.a-.012,0.)*1.0122;vec3 deep=c*v.a*uExpose+v.rgb*uExpose;deep=mix(deep,vec3(dot(deep,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),uDim);c=mix(c,deep,uVolume);}
+  if(uVolume>0.){vec2 uv=gl_FragCoord.xy/uRes;float t;vec4 v=cloudAt(uCloudColor,uCloudFar,uv,1e30,t);v.a=max(v.a-.012,0.)*1.0122;vec3 deep=c*v.a*uExpose+v.rgb*uWhite*uExpose;deep=mix(deep,vec3(dot(deep,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),uDim);c=mix(c,deep,uVolume);}
 #endif
   O=vec4(show(c),1.);
 }`;
@@ -140,7 +140,8 @@ float cloudEnd(vec2 uv,vec3 d){return 1e30;}
 vec2 meet(vec3 d,float z){float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c;if(q<0.)return vec2(1e30,-1e30);q=sqrt(q);float m=-.5*(b+(b<0.?-q:q));float r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m);return vec2(min(r0,r1),max(r0,r1));}
 bool cloudSpan(vec3 d,float end,out vec2 span){float lid=uL[0].y+2.6e4;vec2 a=meet(d,lid);if(a.y<=0.||a.x>1e29)return false;span=vec2(max(a.x,0.),min(a.y,end));vec2 b=meet(d,uLid.y-2e5);if(b.x>0.&&b.x<1e29)span.y=min(span.y,b.x);span.y=min(span.y,span.x+5e6);return span.y>span.x;}
 float cloudStep(vec3 p,float t,float foot,float last){float h=high(p),v=1e30,g=1e30;bool in_=false;for(int i=0;i<uNL;i++){vec4 L=uL[i];if(h<=L.y+1.5e4*step(float(i),.5)&&h>=L.x){in_=true;v=min(v,(L.y-L.x)*(i==0?.10:.075));}else g=min(g,h>L.y?h-L.y:L.x-h);}
-  float slope=max(length(p)>1.?abs(dot(normalize(p),uUp)):1.,.07),far=t*.022+220.;if(in_)return max(min(v/slope,far*(last>0.?1.:1.7)),foot*2.);return clamp(g/slope+300.,600.,max(far*2.,1.2e4));}
+  float slope=max(length(p)>1.?abs(dot(normalize(p),uUp)):1.,.07),far=t*.022+220.;float r=fract(52.9829189*fract(dot(gl_FragCoord.xy+vec2(t*.013,t*.0071),vec2(.06711056,.00583715)))+uJit);   // uneven steps: even ones draw contour lines on the clouds
+  if(in_)return max(min(v/slope,far*(last>0.?1.:1.7))*(.65+.7*r),foot*2.);return clamp(g/slope+300.+far*r,600.,max(far*2.,1.2e4)*(.7+.6*r));}
 float ringShade(vec3 p){if(uBand4.y<=0.||abs(uStar.y)<.002)return 1.;vec3 w=uHub+p*uBand4.z;float s=-w.y/uStar.y;if(s<=0.)return 1.;float r=length(w.xz+uStar.xz*s),u=(r-uBand4.x)/(uBand4.y-uBand4.x);if(u<0.||u>1.)return 1.;float a=1.-(1.-textureLod(uBand,vec2(u,.5),5.).a)*uBand4.w;return mix(1.,pow(a,1./max(abs(uStar.y),.08)),.96);}
 vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){
   vec3 n=normalize(uUp+uEast*dot(p,uEast)*uBow.x+uNorth*dot(p,uNorth)*uBow.y);float mu=dot(n,uStar),h=high(p),up=max(mu,.16),reach=0.,od=0.,ds=max(700.,foot*3.);vec3 to=normalize(mix(uStar,n,smoothstep(3.,12.,airAt(h,0.).a)));up=mix(up,1.,smoothstep(3.,12.,airAt(h,0.).a));
@@ -244,7 +245,8 @@ class Dive extends Far {
   }
   next() { const f = this.flight; f.i++; f.t = 0; if (f.i >= f.steps.length) { this.flight = null; return; } f.steps[f.i].begin(); }
   stopFlight() { if (this.flight && !this.flying) { this.flight = null; if (this.easing) this.easing = null; } }
-  advance(dt) { this.step = dt; const e = this.easing; if (e) { e.t += dt / e.secs; if (e.t >= 1) this.easing = null; } const f = this.flight; if (f) { this.flying = true; f.t += dt; const s = f.steps[f.i], u = clamp(f.t / s.secs, 0, 1); s.run(u, dt); if (u >= 1 && this.flight) this.next(); this.flying = false; } this.busy = !!this.flight || !!this.easing || (this.mode === "dive" && !this.calm.matches); }
+  advance(dt) { this.step = dt; const e = this.easing; if (e) { e.t += dt / e.secs; if (e.t >= 1) this.easing = null; } const f = this.flight; if (f) { this.flying = true; f.t += dt; const s = f.steps[f.i], u = clamp(f.t / s.secs, 0, 1); s.run(u, dt); if (u >= 1 && this.flight) this.next(); this.flying = false; } this.busy = !!this.flight || !!this.easing || (this.mode === "dive" && (!this.calm.matches || this.settling())); }
+  settling() { const k = [...this.eye || [], ...(this.axes ? [...this.axes.z, this.axes.asp] : [])].join(); if (k !== this.pose) { this.pose = k; this.rest = 24; } return this.rest-- > 0; }   // a still picture gathers a few more frames
   dispose() { if (this.panel) this.panel.remove(); super.dispose(); }
 
   /* ----- drawing ----- */
@@ -254,7 +256,7 @@ class Dive extends Far {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(q.p); gl.bindVertexArray(this.vao);
     f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...this.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uC", e[0] * e[0] + e[1] * e[1] / this.flat / this.flat + e[2] * e[2] - 1); f("uPix", 2 * a.th / this.h); f("uTime", this.time); f("uBack", this.o.back === undefined ? -1 : this.o.back);
     t("uMap", 0, this.map); t("uRing", 1, this.ring || this.black); f("uGain", v.gain || 1); f("uDetail", ...(v.detail || [.006, .1, 2])); f("uHaze", ...(v.haze || [.5, .5, .5])); f("uAir", v.air || .0006); const r = v.rings; if (r) f("uRings", r[0], r[1], (r[1] - r[0]) / 8192, 0); else f("uRings", 0, 0, 1, 0); f("uRingGain", v.ringGain || 1);
-    f("uVolume", this.force ?? volume); f("uExpose", this.exposure || 1); f("uFade", this.sunWidth); f("uDim", this.dim || 0); f("uRes", this.w, this.h); f("uM", R); this.ringUniforms(q, f); if (this.volumeUniforms) this.volumeUniforms(q, f, t);
+    f("uVolume", this.force ?? volume); f("uExpose", this.exposure || 1); f("uFade", this.sunWidth); f("uDim", this.dim || 0); f("uWhite", ...(this.white || [1, 1, 1])); f("uRes", this.w, this.h); f("uM", R); this.ringUniforms(q, f); if (this.volumeUniforms) this.volumeUniforms(q, f, t);
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.drawPanel();
   }
   ringUniforms(q, f) {
@@ -279,17 +281,19 @@ class Dive extends Far {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   volume() {
-    const z = this.eyeAlt; if (this.flatOnly || !this.pass || !this.sheet.ready || !this.baked() || !(z < OVER)) { this.last = null; return 0; }
-    const gl = this.gl, e = this.eye, a = this.axes, R = this.R, d = unit(e), g = this.frameAt(d), air = this.air, r = air.read(0, z), r2 = air.read(2, z), up = air.read(1, z), y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], bright = Math.max((y(r) * .75 + y(up) * .35) + y(r2), 1e-12); const hot = y(r2) / bright, x = bright / mix(.85, .42, hot); this.exposure = Math.min(Math.pow(x, x < 1 ? -.84 : -1), 2e4); if (z > air.layers[0].z1) this.exposure = 1; this.dim = smooth(Math.log(4), Math.log(400), Math.log(this.exposure)) * (1 - hot) * .7;
+    const z = this.eyeAlt; if (this.flatOnly || !this.pass || !this.sheet.ready || !this.baked() || !(z < OVER)) { this.eyeWas = null; return 0; }
+    const gl = this.gl, e = this.eye, a = this.axes, R = this.R, d = unit(e), g = this.frameAt(d), air = this.air, r = air.read(0, z), r2 = air.read(2, z), up = air.read(1, z), y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], bright = Math.max((y(r) * .75 + y(up) * .35) + y(r2), 1e-12); const hot = y(r2) / bright, x = bright / mix(.85, .42, hot); this.exposure = Math.min(Math.pow(x, x < 1 ? -.84 : -1), 2e4); if (z > air.layers[0].z1) this.exposure = 1;
+    const lit = [0, 1, 2].map(c => r[c] * .75 + up[c] * .35 + 1e-14), k = .7 * smooth(air.layers[0].z1, air.layers[1].z0, z) * (1 - hot); this.white = lit.map(c => Math.pow(clamp(y(lit) / c, .3, 4), k));   // eyes get used to the colour of the light, though not entirely
+    this.dim = smooth(Math.log(4), Math.log(400), Math.log(this.exposure)) * (1 - hot) * .7;
     if (this.airOf !== air) { this.loadAir(); this.airOf = air; this.reset = true; } this.spread(this.reset);
-    const n = Math.hypot(g.up[1] * this.flat, Math.hypot(g.up[0], g.up[2])), bow = [n, n * n * n / this.flat / this.flat], move = this.last ? mul(add(e, this.last, -1), R) : [0, 0, 0], layers = air.layers, slow = this.time * 12;
+    const n = Math.hypot(g.up[1] * this.flat, Math.hypot(g.up[0], g.up[2])), bow = [n, n * n * n / this.flat / this.flat], move = this.eyeWas ? mul(add(e, this.eyeWas, -1), R) : [0, 0, 0], layers = air.layers, slow = this.time * 12;
     const bolt = this.lightning(z, g), set = (p, unit) => { const un = n => p.u[n] === undefined ? null : p.u[n], F = (n2, ...x) => un(n2) && gl["uniform" + x.length + "f"](un(n2), ...x), V = (n2, k, x) => un(n2) && gl["uniform" + k + "fv"](un(n2), new Float32Array(x));
       unit("uAirT", this.airTex); unit("uBand", this.ring || this.black); if (un("uPatch")) { gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.sheets); gl.uniform1i(un("uPatch"), 9); } F("uUp", ...g.up); F("uEast", ...g.east); F("uNorth", ...g.north); F("uStar", ...this.sun); F("uHub", ...e); F("uBow", bow[0] / R, bow[1] / R); F("uLid", air.top, air.end); F("uAlt", z); F("uShare", ...(this.data.share || [.62, .62, .24])); const rr = this.v.rings; F("uBand4", rr ? rr[0] : 0, rr ? rr[1] : 0, 1 / R, this.v.ringGain || 1);
       const an = this.anchors; V("uPo", 2, an.flatMap((q, i) => { const o = add(e, q.at, -1); return [dot(o, q.east) * R / HALF[i], dot(o, q.north) * R / HALF[i]]; })); V("uPe", 3, an.flatMap(q => q.east)); V("uPn", 3, an.flatMap(q => q.north));
       V("uNo", 3, PERIOD.flatMap((l, k) => { const m = TILT[k % 3], w = add(mul(e, R), g.up, -slow * (k > 1 ? 1 : 0)); return [0, 1, 2].map(i => mod((m[0][i] * w[0] + m[1][i] * w[1] + m[2][i] * w[2]) / l, 1)); }));
       V("uL", 4, layers.flatMap(l => [l.z0, l.z1, l.tau / (l.z1 - l.z0) / .55, l.cover || 1])); V("uLt", 4, layers.flatMap(l => [...l.tint, { haze: 0, cumulus: 1, tower: 2, cirrus: 3 }[l.kind]])); if (un("uNL")) gl.uniform1i(un("uNL"), layers.length); F("uBolt", ...bolt); };
-    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || (this.mobile ? .4 : .5), reset: !!this.reset || !this.last, instant: this.o.manual }, set)) { this.last = null; return 0; }
-    this.last = e; this.reset = false; return 1 - smooth(7e5, 1.45e6, z);
+    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || (this.mobile ? .4 : .5), reset: !!this.reset || !this.eyeWas, instant: this.o.manual }, set)) { this.eyeWas = null; return 0; }
+    this.eyeWas = e; this.reset = false; return 1 - smooth(7e5, 1.45e6, z);
   }
   lightning(z, g) { // the water clouds flash: every few seconds, somewhere in sight
     const l = this.air.layers.find(q => q.lightning), off = [0, 0, 0, 0]; if (!l || z > l.z1 + 1.2e5 || z < l.z0 - 1.5e5 || this.calm.matches) return off; const s = this.flash; if (!s || this.time > s.until) { const a = Math.random() * TAU, r = 3e4 + Math.random() * 1.1e5; this.flash = { from: this.time + 1.5 + Math.random() * 5, until: 0, xy: [Math.cos(a) * r, Math.sin(a) * r], h: mix(l.z0, l.z1, .15 + Math.random() * .4), eye: this.eye }; this.flash.until = this.flash.from + .55; return off; }
