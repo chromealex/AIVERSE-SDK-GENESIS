@@ -47,7 +47,9 @@ struct House_ {
     std::uint8_t bare=0;                    // 1: a wall without windows, 2: a rampart with merlons
     Point middle;
 };
-struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false; float wide=6; Ring line; };
+struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false, single=false; float wide=6; Ring line; };      // single: one direction only, found by Street.h
+/// How many lanes are drawn on a street; its cars keep to the same ones.
+inline int lanesOf(const Road& r) { return r.single ? std::max(1,int(r.wide/3.3f)) : 2*std::max(1,int(r.wide/5.9f)); }
 /// A thing of a street: a car at a kerb, a lamp, a bench. dx, dy: where it looks, y southwards; kind: Thing of Street.h; kit: the country's set.
 struct Car { Point at; float dx=1, dy=0; std::uint8_t kind=0, seed=0, kit=0; Color paint{}; };
 namespace detail { struct Course; }
@@ -554,7 +556,7 @@ inline Flat flat(const Cell& c) {
     for (const auto& r:c.roads) {
         if (r.earth || r.paved || r.bridge) continue;
         if (r.way<=Unclassified && r.way>=Motorway && r.wide>=6) {
-            const int lanes=std::max(2,int(r.wide/3.3)); const double lane=(r.wide-.8)/lanes;
+            const int lanes=lanesOf(r); const double lane=(r.wide-.8)/lanes;
             for (int k=1;k<lanes;++k) dashes(r.line,-r.wide*.5+.4+lane*k,3,r.way<=Trunk ? 9 : 5,.13);
             if (r.way<=Trunk) for (const double s:{-1.,1.}) ribbon(r.line,.15,gray(200),20,s*(r.wide*.5-.35));
         }
