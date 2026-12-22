@@ -607,8 +607,9 @@ function gestures(c, view) {
     const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
-  const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) view.look(e.movementX, e.movementY); };
-  const lock = () => { if (view.captured) held.clear(); else freed = performance.now(); };
+  let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
+  const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (caught === Infinity) caught = e.timeStamp; if (e.timeStamp - caught > 60 && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) view.look(e.movementX, e.movementY); };
+  const lock = () => { if (view.captured) { held.clear(); caught = Infinity; } else freed = performance.now(); };
   c.addEventListener('pointerdown', mark); c.addEventListener('click', catchIt); document.addEventListener('mousemove', move); document.addEventListener('pointerlockchange', lock);
   const watch = setInterval(() => { if (view.captured && !free(view.mode)) document.exitPointerLock(); }, 200);
   addEventListener('keydown', down, true); addEventListener('keyup', lift, true); addEventListener('blur', drop);
