@@ -38,6 +38,7 @@ Labels:
 | The Solar System of the site: planets, rings, moons, belts, artificial satellites | `examples/solar/solar.js` | experimental | [solar.md](solar.md) *RU* |
 | The dive into the giant planets: rings, haze, cloud layers, glowing gas | `examples/solar/dive.js` | experimental | [dive.md](dive.md) *RU* |
 | One planet on one page, from measured data to the living scene | `examples/showcase.py` | experimental | [showcase.md](showcase.md) |
+| Every known planet: the archive's table, the model run on it, the page | `examples/catalog.py`, `examples/catalog/` | experimental | [catalog.md](catalog.md) *RU* |
 | The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
