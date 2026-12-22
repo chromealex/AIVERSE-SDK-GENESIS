@@ -1,0 +1,212 @@
+// What a world sounds like, with an honest label: a recording, data turned into sound, or a calculation. docs/sound.md
+//
+// The button puts itself into nav.bar and is off until it is pressed; nothing is downloaded before that. The file knows
+// nothing of who draws the world: it listens to genesis:land / genesis:leave and reads view.state() of GENESIS_EXPLORE.
+//
+//   GenesisSound.pick(world, state, choice)   // what sounds here: {key, kind, title, text, layers, choices, credit, link}
+//   GenesisSound.site.on = true               // the same as a press of the button
+//
+// The first half (up to "the page") is sums without a browser, tests/sound.py checks it.
+(function(){
+'use strict';
+const T=(typeof window!=='undefined'&&window.T)||Object.assign((t,v)=>t.replace(/\{(\w+)\}/g,(m,k)=>v&&k in v?v[k]:m),{num:(x,d=0)=>String(+x.toFixed(d))});
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),TAU=Math.PI*2,dB=x=>Math.pow(10,x/20);
+
+// ---- the air -------------------------------------------------------------------------------------------------------
+// Molar mass in g/mol and the ratio of heat capacities. Below THIN the air carries no sound a person could hear.
+const GAS={'H₂':[2.016,1.41],'He':[4.003,1.66],'N₂':[28.01,1.4],'O₂':[32,1.4],'Ar':[39.95,1.67],'CO₂':[44.01,1.29],'CH₄':[16.04,1.31],'H₂O':[18.02,1.33],'SO₂':[64.07,1.27]};
+const THIN=100,EARTH={gravity:1,pressurePa:101325,meanC:15,gases:[['N₂',.78],['O₂',.21],['Ar',.01]]};
+// Mean wind near the ground, m/s. Venus: at most 1 (Venera 9, 10), Titan: under 1 (Huygens). Nobody measured the rest.
+const WIND={venus:.7,titan:.4,mars:7},USUAL=5,FALL=50;            // FALL: mass over drag area of a probe under a small parachute, kg/m2
+function air(w,dive){
+  const mix=(w.gases||[]).filter(g=>GAS[g[0]]&&g[1]>0),sum=mix.reduce((s,g)=>s+g[1],0)||1,M=(mix.length?mix.reduce((s,g)=>s+g[1]*GAS[g[0]][0],0)/sum:28.97)/1000,gamma=mix.length?mix.reduce((s,g)=>s+g[1]*GAS[g[0]][1],0)/sum:1.4;
+  const K=273.15+(dive&&dive.temperatureC!=null?dive.temperatureC:w.meanC??15),P=dive&&dive.pressurePa||w.pressurePa||0,g=9.80665*(w.gravity||1);
+  const mu=(M<.005?6.5e-6:1.75e-5)*Math.pow(K/273,.7),rho=P*M/(8.314*K);
+  return {P,K,M,rho,speed:Math.sqrt(gamma*8.314*K/M),scale:8.314*K/(M*g),nu:rho?mu/rho:Infinity};
+}
+// Wind sings on edges: vortices leave an edge of size d at 0.2 u/d (Strouhal), if d u/nu is over 50. The finest edge that
+// still sings gives the upper end of the sound: grains of .4 mm in thick air, only pebbles in the air of Mars.
+// The sound pressure of such vortices grows as rho u^3/c (dipoles); it is told against 5 m/s on the Earth.
+function wind(a,u){const d=Math.max(4e-4,50*a.nu/u),p=x=>x.rho*Math.pow(x.u,3)/x.speed;return {u,cut:.2*u/d,db:20*Math.log10(p({...a,u})/p({...air(EARTH),u:USUAL}))};}
+// Waves of a sea grown up under this wind: their period goes as u/g; bubbles of the foam ring higher under pressure (Minnaert).
+const waves=(w,a,u)=>({period:TAU*u/(.87*9.80665*(w.gravity||1)),foam:900*Math.sqrt(a.P/101325)});
+
+// ---- the stars -----------------------------------------------------------------------------------------------------
+// The Sun's own tones, microhertz: l=0..3 for n=14..26, 23 years of BiSON (Broomhall et al. 2009, table 1).
+const SUN=[[2093.535,2228.774,2362.823,2496.226,2629.724,2764.211,2899.101,3033.845,3168.726,3303.652,3439.152,3575.083,3710.938],
+  [2156.812,2292.032,2425.65,2559.235,2693.437,2828.258,2963.447,3098.287,3233.321,3368.689,3504.397,3640.791,3777.436],
+  [2217.698,2352.28,2485.948,2619.761,2754.551,2889.708,3024.839,3159.997,3295.275,3431.006,3567.248,3703.388,3840.118],
+  [2273.563,2407.707,2541.754,2676.252,2811.44,2947.075,3082.439,3217.881,3353.58,3489.699,3626.408,3762.917,3900.029]];
+const FASTER=1e5,SEEN=[1,1.24,.73,.26],PEAK=3090,GAP=135.1;      // the same speeding up for every star; how well each l is seen on a whole disc
+// Another star: the scaling relations nu_max ~ M/(R^2 sqrt(T)), gap ~ sqrt(M/R^3) (Kjeldsen & Bedding 1995, solar values of Huber et al. 2011).
+function star(w){
+  if(w.set!=='far')return {peak:PEAK,gap:GAP,tones:SUN.flatMap((r,l)=>r.map(f=>[f,l]))};
+  const k=w.starK||5772,R=Math.sqrt(w.starL||1)*Math.pow(5772/k,2),M=w.starM||1,peak=PEAK*M/(R*R)/Math.sqrt(k/5777),gap=GAP*Math.sqrt(M/(R*R*R)),tones=[];
+  for(let l=0;l<4;l++)for(let n=Math.round(peak/gap)-8;n<peak/gap+6;n++)if(n>0)tones.push([gap*(n+l/2+1.45-l*(l+1)*.0111),l]);
+  return {peak,gap,tones,R};
+}
+
+// ---- sounds, sample by sample --------------------------------------------------------------------------------------
+const RATE=22050;
+function dice(seed){let s=seed>>>0||1;return ()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+// The end flows into the beginning, so a piece can go round without a click. Unlike sounds: their powers add.
+function loop(x,fade){const n=x.length-fade,out=x.slice(0,n);for(let i=0;i<fade;i++){const t=i/fade*Math.PI/2;out[i]=x[i]*Math.sin(t)+x[n+i]*Math.cos(t);}return out;}
+function level(x,rms=.1){let s=0;for(const v of x)s+=v*v;const k=rms/Math.sqrt(s/x.length||1);for(let i=0;i<x.length;i++)x[i]=clamp(x[i]*k,-.95,.95);return x;}
+// A slow random curve between -1 and 1, a new aim every `step` seconds.
+function sway(rnd,step){const n=step*RATE;let a=0,b=rnd()*2-1,t=0;return ()=>{if(++t>=n){t=0;a=b;b=rnd()*2-1;}const k=t/n;return a+(b-a)*k*k*(3-2*k);};}
+// Pink noise (Kellet's filter): turbulence has less strength in its small eddies.
+function pink(rnd){let a=0,b=0,c=0;return ()=>{const w=rnd()*2-1;a=.99765*a+w*.099046;b=.963*b+w*.2965164;c=.57*c+w*1.0526913;return .28*(a+b+c+w*.1848);};}
+const pole=f=>1-Math.exp(-TAU*Math.min(f,RATE*.45)/RATE);
+function makeWind({cut,u},sec=26){
+  const rnd=dice(7),hiss=pink(rnd),n=(sec+3)*RATE,x=new Float32Array(n),slow=sway(rnd,clamp(12/u,1.6,7)),quick=sway(rnd,clamp(3/u,.4,2.5)),bend=sway(rnd,1.7);const deep=pole(35);let p=0,q=0,h=0,b=0,c=0,k=0,f=0,r=0,g=1;
+  for(let i=0;i<n;i++){
+    if(!(i&31)){g=Math.exp(.4*slow()+.2*quick());k=pole(cut*g);f=2*Math.sin(Math.PI*Math.min(.45*cut*g*(1+.12*bend()),RATE*.15)/RATE);r=g*g;}else{slow();quick();bend();}
+    const w=hiss();p+=k*(w-p);q+=k*(p-q);h+=deep*(q-h);               // the roar: noise under the cut
+    c+=f*b;b+=f*(w-c-.06*b);                                                // the whistle of the edges, sharper in a gust
+    x[i]=r*((q-h)+.09*b*Math.sqrt(f)*g);
+  }
+  return level(loop(x,3*RATE));
+}
+function makeWaves({period,foam},sec=27){
+  const rnd=dice(11),hiss=pink(rnd),n=(sec+3)*RATE,x=new Float32Array(n),k=pole(foam*2.2),m=pole(foam*.3),deep=pole(70);
+  for(let at=-period*.7;at<sec+3;at+=period*(.75+.5*rnd())){                // each wave: a swell, the break, the long hiss of the foam
+    const big=.5+.5*rnd(),rise=.16*period,fall=.3*period;let p=0,q=0,h=0;
+    for(let i=Math.max(0,Math.floor(at*RATE)),e=Math.min(n,Math.floor((at+period*1.6)*RATE));i<e;i++){
+      const t=i/RATE-at,e1=t<rise?Math.pow(t/rise,2):Math.exp((rise-t)/fall),w=hiss();p+=k*(w-p);q+=m*(p-q);h+=deep*(q-h);x[i]+=big*e1*(1.5*(q-h)+(p-q)*(t<rise?.35:.8));}
+  }
+  return level(loop(x,3*RATE));
+}
+function makeDeep(_,sec=24){                                                // under water: the surface far above, five decibels an octave
+  const rnd=dice(13),n=(sec+3)*RATE,x=new Float32Array(n),s=sway(rnd,3.5),k=pole(260);let p=0,q=0;
+  for(let i=0;i<n;i++){const w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);x[i]=(q+.12*p)*(1+.45*s());}
+  return level(loop(x,3*RATE));
+}
+function makeStar({peak,tones},sec=24){                                     // every tone is kicked at random and dies away in 3 s (3.7 days on the Sun)
+  const rnd=dice(17),n=(sec+3)*RATE,x=new Float32Array(n),wide=.28*peak*Math.pow(peak/PEAK,-.12),step=256,keep=Math.exp(-step/RATE/3.2),kick=Math.sqrt(1-keep*keep),bell=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(TAU*rnd());
+  for(const [f,l] of tones){
+    const hz=f*1e-6*FASTER,amp=SEEN[l]*Math.exp(-.25*Math.pow((f-peak)/(wide*.42),2)*.5);if(hz>RATE*.45||amp<.004)continue;
+    const cr=Math.cos(TAU*hz/RATE),ci=Math.sin(TAU*hz/RATE);let r=1,q=0,a=bell(),b=bell(),a1=a,b1=b;
+    for(let i=0;i<n;i++){const j=i%step;if(!j){a=a1;b=b1;a1=a*keep+bell()*kick;b1=b*keep+bell()*kick;const m=1/Math.hypot(r,q);r*=m;q*=m;}const t=j/step;x[i]+=amp*(r*(a+(a1-a)*t)+q*(b+(b1-b)*t));const z=r*cr-q*ci;q=r*ci+q*cr;r=z;}
+  }
+  return level(loop(x,3*RATE),.1*Math.pow(clamp(300/(peak*1e-6*FASTER),.05,1),.45));
+}
+const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar};
+
+// ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
+const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
+const FILES={
+  'mars-wind':{credit:NASA,link:'https://science.nasa.gov/resource/perseverance-rovers-supercam-records-wind-on-mars'},
+  'mars-helicopter':{credit:NASA,link:'https://science.nasa.gov/resource/listen-to-nasas-ingenuity-mars-helicopter-in-flight-2/'},
+  'mars-rover':{credit:'NASA/JPL-Caltech',link:'https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/'},
+  earth:{credit:IOWA,link:'https://space-audio.org/sounds/EarthChorus/'},
+  jupiter:{credit:IOWA,link:'https://space.physics.uiowa.edu/plasma-wave/juno/audio/201608/jno-bKOM-16-240.html'},
+  saturn:{credit:IOWA,link:'https://space.physics.uiowa.edu/space-audio/cassini/SKR1/'}};
+const KINDS={record:'Запись',data:'Данные, переведённые в звук',model:'Расчёт',none:'Тишина'};
+const MARS=[['mars-wind','Ветер','Ветер на Марсе','Микрофон марсохода Perseverance, 22 февраля 2021 года. Шум самого марсохода убран, громкость поднята.'],
+  ['mars-helicopter','Вертолёт','Вертолёт Ingenuity','Четвёртый полёт, 30 апреля 2021 года, микрофон марсохода в 80 метрах. Гул винтов, 84 колебания в секунду, выделен из шума ветра.'],
+  ['mars-rover','Марсоход','Марсоход едет','Колёса Perseverance на камнях, 7 марта 2021 года. Часть помех убрана.']];
+const RADIO={
+  earth:['Хор Земли','Радиоволны из магнитного поля Земли. Их частота и так лежит в пределах слуха, спутнику осталось превратить их в звук. Ухом в космосе этого не услышать.'],
+  jupiter:['Радиоголос Юпитера','Радиоволны полярных сияний, аппарат Juno, 27 августа 2016 года. Частота понижена до слышимой, 13 часов сжаты в 25 секунд.'],
+  saturn:['Радиоголос Сатурна','Радиоволны полярных сияний, аппарат Cassini, 2003 год. Частота понижена в 44 раза, 27 минут сжаты в 73 секунды.']};
+
+// ---- what sounds here ----------------------------------------------------------------------------------------------
+const times=x=>T.num(x,x<10?1:0);
+function pick(w,s,choice){
+  if(!w||!s)return null;const none=(title,text)=>({key:'none',kind:'none',title,text,layers:[]}),file=(id,o)=>({key:id,kind:'data',...o,layers:[{file:id,gain:1}],...FILES[id]});
+  const a=air(w,s.dive&&s.dive.windMs!=null?s.dive:null),h=s.orbit||!isFinite(s.altitude)?Infinity:s.altitude,R=(w.radiusKm||6371)*1000,body=!/^(star|belt|craft)$/.test(w.kind||''),wet=s.dive&&s.dive.depthM!=null,giant=w.radiusKm>20000&&!w.atlas;
+  if(body&&wet){const z=s.dive.depthM;return {key:'deep',kind:'model',title:T('Под водой'),text:T('Так слышен издалека шум волн и ветра наверху: чем глубже, тем он тише и глуше. Живых голосов в расчёте нет.'),layers:[{make:'deep',with:{},gain:dB(-3-clamp(z/250,0,14)),low:clamp(4000/(1+z/60),260,4000)}]};}
+  if(body&&s.dive&&s.dive.windMs!=null&&a.P>THIN){                          // down in a giant: the wind the descent itself reports
+    const u=clamp(Math.sqrt(2*FALL*9.80665*(w.gravity||1)/a.rho),2,150),v=wind(a,u);
+    return {key:'dive',kind:'model',title:T('Падение сквозь облака'),text:T('Шум встречного газа вокруг зонда, который падает здесь со скоростью {u} м/с. Скорость звука {c} м/с. Настоящих записей оттуда нет.',{u:T.num(u),c:T.num(a.speed)}),layers:[{make:'wind',with:near(v),gain:dB(clamp(v.db*.3,-14,3))}]};}
+  if(body&&!giant&&a.P>THIN&&h<5*a.scale){
+    const fall=20*Math.log10(Math.exp(-Math.max(0,h)/a.scale))*.5;
+    if(w.id==='mars'){const m=MARS.find(x=>x[0]===choice)||MARS[0];return {...file(m[0],{kind:'record',title:T(m[2]),text:T(m[3])}),layers:[{file:m[0],gain:dB(fall)}],choices:MARS.map(x=>[x[0],T(x[1])])};}
+    const u=WIND[w.id]||USUAL,v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&s.ground<0&&h<3000,q=v.db;
+    const loud=w.id==='earth'?'':Math.abs(q)<3?T('Громкость такая же, как у ветра на Земле.'):T(q>0?'На самом деле он громче земного ветра на {x} дБ, мы его приглушили.':'На самом деле он тише земного ветра на {x} дБ, мы его усилили.',{x:T.num(Math.abs(q))});
+    const known=WIND[w.id]?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
+    return {key:sea?'sea':'wind',kind:'model',title:T(sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу воздуха, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud),
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-14,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
+  }
+  if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
+  if(w.kind==='star')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:1}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
+  const id=RADIO[w.id]?w.id:RADIO[w.parent]&&w.id!=='moon'?w.parent:null;
+  if(id)return file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])});
+  if(w.set==='far'&&w.starK){const v=star(w),x=v.peak/PEAK;
+    return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T('Так дрожала бы звезда этой планеты, если ускорить её в 100 000 раз. Высота рассчитана по массе, размеру и температуре звезды.')+' '+(x>1.15?T('Она выше солнечной в {x} раза.',{x:times(x)}):x<.87?T('Она ниже солнечной в {x} раза.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):''),layers:[{make:'star',with:v,gain:1}]};}
+  if(w.id==='mars')return none(T('На орбите тихо'),T('Спуститесь к поверхности: там звучат настоящие записи с Марса.'));
+  if(body&&(giant||a.P>THIN))return none(T('На орбите тихо'),T(giant?'Погрузитесь в облака: там звучит рассчитанный шум падения.':'Спуститесь к поверхности: там звучит рассчитанный ветер.'));
+  return none(T('Здесь тихо'),T('Здесь нет воздуха, поэтому нет и звука.'));
+}
+// The same sound for nearly the same wind: a dive changes the numbers all the time.
+const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(3);return {cut:clamp(q(v.cut),60,6000),u:q(v.u)};};
+const api={pick,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+if(typeof module!=='undefined'){module.exports=api;return;}
+window.GenesisSound=api;
+
+// ---- the page ------------------------------------------------------------------------------------------------------
+const bar=document.querySelector('.explore#top nav.bar');if(!bar)return;
+const CSS=`.sound{position:relative;z-index:31;display:flex;align-items:center;gap:6px;pointer-events:auto;font-size:15px;line-height:1.2}.explore .bar:has(.sound-card:not([hidden])){z-index:9}
+.sound button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0}.sound .turn{width:44px;display:grid;place-items:center}.sound .turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sound .turn[aria-pressed=false] .waves,.sound .turn[aria-pressed=true] .cross{display:none}.sound .tell{display:flex;align-items:center;gap:8px;max-width:min(30vw,380px);white-space:nowrap;color:#c5cfe4}.sound .tell[hidden]{display:none}.sound .tell:hover{color:#fff}
+.sound .tell b{font-weight:500;color:#fff}.sound .tell span{overflow:hidden;text-overflow:ellipsis}.sound .tell::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.sound .tell[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+.sound-card{position:absolute;right:0;top:calc(100% + 6px);width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;border-radius:18px;background:#0b1122f5;color:#c5cfe4;box-shadow:0 18px 60px #000a,inset 0 0 0 1px #ffffff1f;text-shadow:none;text-align:left}.sound-card[hidden]{display:none}
+.sound-card .kind{margin:0;color:var(--star,#ffd98a);font-size:14px}.sound-card h2{margin:4px 0 8px;font-size:21px;font-weight:500;line-height:1.15;letter-spacing:-.01em;color:#fff}.sound-card p{margin:0;line-height:1.42;text-wrap:pretty}
+.sound-card .which{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}.sound-card .which:empty{display:none}.sound-card .which button{border-bottom:1.5px solid #ffffff45;min-height:40px}.sound-card .which button[aria-pressed=true]{color:#fff;border-color:var(--star,#ffd98a)}
+.sound-card label{display:flex;align-items:center;gap:14px;margin-top:10px;min-height:44px}.sound-card input{flex:1;min-width:0;accent-color:var(--star,#ffd98a);height:44px;margin:0}.sound-card .credit{font-size:13px;color:#a9b4cf}.sound-card .credit:empty{display:none}.explore .bar .sound-card a{display:inline;min-height:0;color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;font-size:13px}
+@media(max-width:1240px){.sound .tell span{display:none}}
+@media(max-width:820px){.sound{position:static}.sound .tell{display:none}.sound-card{left:16px;right:16px;width:auto;top:auto;margin-top:6px}.sound-card{top:96px}}`;
+const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
+const box=document.createElement('div');box.className='sound';
+box.innerHTML='<button type="button" class="tell" aria-expanded="false" hidden><b></b><span></span></button><button type="button" class="turn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button><section class="sound-card" hidden><p class="kind"></p><h2></h2><p class="text" aria-live="polite"></p><div class="which"></div><label><span></span><input type="range" min="0" max="1" step=".01"></label><p class="credit"></p></section>';
+const place=()=>{const l=bar.querySelector('.langs');l?bar.insertBefore(box,l):bar.append(box);};place();
+const q=s=>box.querySelector(s),tell=q('.tell'),turn=q('.turn'),card=q('.sound-card'),knob=q('input'),which=q('.which');
+const E=()=>window.GENESIS_EXPLORE;let on=false,world=null,ctx=null,out=null,playing=new Map(),shown='',choice='mars-wind',lost='',volume=.7;
+try{volume=clamp(+(localStorage.getItem('genesis-volume')??.7),0,1);}catch(e){}knob.value=volume;
+const cache=new Map();
+function sample(l){                          // a file or a sum, once; a failed file may be asked for again
+  const id=l.file||l.make+JSON.stringify(l.with);if(cache.has(id))return cache.get(id);
+  const put=x=>{const b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);return b;};
+  const p=l.file?fetch(`sound/${l.file}.mp3${window.GENESIS_V||''}`).then(r=>{if(!r.ok)throw new Error(l.file+' '+r.status);return r.arrayBuffer();}).then(d=>ctx.decodeAudioData(d)).then(b=>{
+      const x=loop(b.getChannelData(0),Math.round(Math.min(1.5,b.duration*.1)*b.sampleRate)),y=ctx.createBuffer(1,x.length,b.sampleRate);y.copyToChannel(x,0);return y;}):new Promise(ok=>setTimeout(()=>ok(put(MAKE[l.make](l.with))),30));
+  cache.set(id,p);p.catch(()=>cache.delete(id));if(cache.size>12)cache.delete(cache.keys().next().value);return p;
+}
+function play(layers){                       // the wanted layers rise, the others fall; the same one only changes its loudness
+  const want=new Map(layers.map(l=>[l.file||l.make+JSON.stringify(l.with),l])),now=ctx.currentTime;
+  for(const [id,v] of playing)if(!want.has(id)){playing.delete(id);v.gone=true;if(v.gain){v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,.35);v.src.stop(now+2.5);}}
+  for(const [id,l] of want){
+    let v=playing.get(id);
+    if(!v){playing.set(id,v={gone:false});const me=v;sample(l).then(b=>{lost='';if(me.gone)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.loop=true;low.type='lowpass';low.frequency.value=me.low;gain.gain.value=0;src.connect(low).connect(gain).connect(out);src.start(0,b.duration*Math.random()*(l.make?1:0));gain.gain.setTargetAtTime(me.level,ctx.currentTime,.6);Object.assign(me,{src,gain,lowpass:low});}).catch(e=>{console.warn(e);if(!me.gone){playing.delete(id);lost=id;shown='';}});}
+    v.low=l.low||20000;if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.3);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
+  }
+}
+let retry=0;
+function look(){
+  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{p=pick(world,v.state(),choice);}catch(x){console.warn(x);}
+  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);}
+  const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
+  if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
+  const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;
+  q('.kind').textContent=T(KINDS[p.kind]);q('h2').textContent=p.title;q('.text').textContent=bad?T('Запись не загрузилась, пробуем ещё раз.'):p.text;
+  which.replaceChildren(...(p.choices||[]).map(([id,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',id===p.key);b.onclick=()=>{choice=id;look();[...which.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus();};return b;}));
+  const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T('Мы выровняли громкость.'));}
+}
+const slim=matchMedia('(max-width:820px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
+let rest=0;
+function set(x){
+  on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
+  if(on){
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();const guard=ctx.createDynamicsCompressor();guard.threshold.value=-10;out.gain.value=0;out.connect(guard).connect(ctx.destination);api.context=ctx;api.out=out;}
+    ctx.resume();out.gain.setTargetAtTime(volume*volume*2,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
+  }else{open(false);tell.hidden=true;api.now=null;out.gain.setTargetAtTime(0,ctx.currentTime,.12);rest=setTimeout(()=>{play([]);ctx.suspend();},900);}
+}
+function words(){const t=T(on?'Выключить звук':'Включить звук');turn.setAttribute('aria-label',t);turn.title=t;q('label span').textContent=T('Громкость');shown='';look();}
+turn.onclick=()=>set(!on);tell.onclick=()=>open(card.hidden);
+knob.oninput=()=>{volume=+knob.value;if(on)out.gain.setTargetAtTime(volume*volume*2,ctx.currentTime,.05);try{localStorage.setItem('genesis-volume',volume);}catch(e){}};
+addEventListener('pointerdown',e=>{if(!card.hidden&&!box.contains(e.target))open(false);},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!card.hidden){e.stopPropagation();open(false);(slim.matches?turn:tell).focus();}},true);
+addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListener('genesis:leave',()=>{world=null;look();});
+document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():ctx.resume();});
+setInterval(look,250);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
+api.site={box,look,get on(){return on;},set on(x){if(x!==on)set(!!x);}};
+})();

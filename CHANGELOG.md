@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Sound on the site](docs/sound.md) (`examples/site/sound.js`): a button, off by default, plays what the chosen world sounds like and says what it is: a recording (Mars), data turned into sound (the radio of the Earth, Jupiter and Saturn, the tones of the Sun) or a calculation (wind, sea, falling through a giant, the star of an exoplanet). Where there is no air it stays silent. CTest `site_sound`.
 - [Spacecraft of the Earth and the Moon](docs/craft.md): models and cards of Chandra, XMM-Newton, Tiangong, Vanguard 1, Danuri, Chandrayaan-2 and ARTEMIS P1/P2; the lunar demo of the main screen steps aside while one is looked at.
 - [Animals on the living planets](docs/globe.md#animals-examplesatlasfaunajs): herds and flyers on the ground of `orbit.js`. The Earth has eleven real species in the lands where they live, other planets with animals show the bodies the model computed for them, labelled so. Main screen: button «К животным».
 - Time slider: the layout follows the width of its section (container queries), so it fits a column of an article ([docs/planet-time.md](docs/planet-time.md)).
