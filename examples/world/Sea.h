@@ -291,7 +291,7 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   if(below){ o=vec4(rtsEncodeScene(fromBelow(up,V,M,dist,sqrt((sl.z+sl.w)*.5)+.01)),1.); return; }
   // The sheet has half the points of the picture: from orbit the water reaches one of them over the shore, for the ground leaves it a gap there.
   float cov=1.; if(uMore.x>0.){ float w=clamp(fwidth(shore)*.6,.02,30.); float edge=shore; if(dist>3e4){ vec2 z=1.2/vec2(textureSize(tex6,0)); edge=min(shore,min(min(shoreAt(uv+z),shoreAt(uv-z)),min(shoreAt(uv+vec2(z.x,-z.y)),shoreAt(uv+vec2(-z.x,z.y))))); w=clamp(w,.02,8.); } cov=mix(1.,smoothstep(w,-w,edge),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
-  float var=sl.z+sl.w+1e-5, sg=sqrt(var*.5), nv=dot(M,V); vec3 E=airSun(r,mu), skyE=airSky(mu); float sh=smoothstep(-.02,.02,mu);
+  float var=sl.z+sl.w+1e-5, sg=sqrt(var*.5), nv=dot(M,V); vec3 E=airSun(r,mu), skyE=airSky(mu)+3.14159*torchLight(vP,up); float sh=smoothstep(-.02,.02,mu);
   // Seen edge-on, the slopes that lean to the eye fill the view: the mirror looks higher into the sky than flat water would.
   vec3 Vh=V-up*dot(V,up); Vh/=max(length(Vh),1e-4); float lean=var*.5/(max(nv,0.)+sg*.8+1e-4); vec3 W=normalize(M+Vh*(lean+max(.01-nv,0.)*1.1)); nv=clamp(dot(W,V),.004,1.);
   float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)); vec3 R=reflect(-V,W); R=normalize(R+up*max(0.,.01-dot(R,up))*1.4); vec3 mir=skyAt(R,up,clamp(log2(1.+sg*28.),0.,4.));
@@ -317,7 +317,7 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
   float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, t3=texture(tex4,p/.75).g, near=smoothstep(.02,.004,pix), w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near), c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
     vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.85,.22+1.05*w*w+.30*t2*t3+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun.xyz),0.)*sh+skyE)/3.14159,c*.94); }
-  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); vec3 hL,hT; airHaze(-V,dist,hL,hT); L=L*hT+hL;
+  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); if(aTorch.x>0.) L+=torchShine(vP,M,clamp(1./var,12.,400.)); vec3 hL,hT; airHaze(-V,dist,hL,hT); L=L*hT+hL;
   o=vec4(rtsEncodeScene(L)*cov,cov); }
 )";
     // The eye under water: what it sees loses its light on the way down to it and on the way to the eye, then the water's own glow.

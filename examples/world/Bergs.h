@@ -236,6 +236,7 @@ void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(v
   // What reaches a wall that looks away from the sun has come through the ice, or from the sea and the snow around.
   vec3 L=c*(E*max(mu,0.)*.31830989+vSky*(.62+.38*N.y)+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.012,.045,.065)*max(.35-mu,0.)*ice;
   if(vAt.y>-.3) L+=iceLight(vAt,N,V,S,E*step(0.,mu),vSky*mix(vec3(.55,.8,1.1),vec3(1.3,1.2,1.1),smoothstep(.6,0.,reflect(-V,N).y)),ice,dist);
+  if(aTorch.x>0.) L+=c*torchLight(vPos*B_UNIT,m*N)+torchShine(vPos*B_UNIT,m*N,40.)*.5;
   o=vec4(rtsEncodeScene(L*vLeft+vHaze),1.); }
 )";
 };

@@ -110,7 +110,7 @@ async function mount(canvas, o) {
     async need(body, what) {
       const flush = () => { const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30); };
       try {
-        if (what === 32) { if (names[body] !== 'earth') return; const p = await pixels(o.sea + 'surface.webp'), t = new Uint8Array(p.width * p.height); for (let i = 0; i < t.length; i++) t[i] = p.data[i * 4]; heap(t, a => M._world_sea_warmth(p.width, p.height, a)); return; }
+        if (what === 32) { if (names[body] !== 'earth') return; const j = await json(o.sea + 'surface.json'); heap(Uint8Array.from(atob(j.t), c => c.charCodeAt(0)), a => M._world_sea_warmth(j.w, j.h, a, j.scale, j.low)); return; }
         if (what === 16) {      // materials and stones, once somebody comes down
           stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); heap(b, p => M._world_boulders(p, b.length)); })();
           layers = layers || fetch(o.materials + 'layers.json').then(r => r.text());
@@ -147,7 +147,9 @@ async function mount(canvas, o) {
   const view = {
     names, scene, crafts, lost: null, drawn: false,
     stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
-    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 14); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12], depth: s[13] }; },
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 22); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
+        // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
+        sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20], orbit: s[3] > s[20] * .6, depth: s[21] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = this.giants && this.giants[this.state().body], l = b && b.layers[s[4]];
@@ -156,9 +158,13 @@ async function mount(canvas, o) {
     /// Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
     sink(height, look = 82, fly = true) { const s = this.state(); return this.go({ distance: M._world_reach(names.indexOf(s.body), height, look), tilt: look, fly }); },
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}; a craft has its card in `craft`.
-    names() { const n = M._malloc(4), p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
+    names() { const n = M._malloc(4), S = this.state().sun, moved = S && !S.real, p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); if (moved && scene.bodies[r[0]]?.look === 'star') continue; out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
       const m = M._malloc(4), g = M._world_marks(m) >> 2, k = M.HEAP32[m >> 2]; M._free(m);
       for (let i = 0; i < k; i++) { const r = M.HEAPF32.subarray(g + i * 6, g + i * 6 + 6), craft = decks[r[0]][r[1]]; out.push({ id: craft.id, craft, x: r[2], y: r[3], radius: 0, strength: r[4], rank: r[5] }); } return out; },
+    /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
+    sunOver(lat, lon) { M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// The searchlight: power 0..1 and where it points, shares of the picture.
+    searchlight(power, x = .5, y = .5) { M._world_lamp(power, x, y); return this; },
     /// The box “Artificial satellites”: marks and orbits of what flies. Follows window.GENESIS_SATELLITES by itself.
     satellites(on) { M._world_satellites(on ? 1 : 0); return this; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
