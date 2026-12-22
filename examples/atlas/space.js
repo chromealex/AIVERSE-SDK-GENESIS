@@ -1,7 +1,9 @@
 // The sky behind a page header: the planet from its orbit.
 //
 //   const space = GenesisSpace.mount(header, {gap: element, caption: element, cut: 0.62, anchor: {x, y, radius}, live: true, dive: element});
-//   space.show({base: 'mars/', globe: true, environment, starK});   // globe: base + 'globe/' has the generator's files
+//   space.show({base: 'mars/', globe: true, environment, starK, clock});   // globe: base + 'globe/' has the generator's files
+//
+// `clock` is the world for the panel of daytime.js: {id, set, dayHours, locked, periodDays, pressurePa}.
 //
 // `dive` gets a button that opens the planet over the whole window, where wheel, pinch and mouse take the
 // visitor down to the ground; on the page itself the planet only turns and never takes the scroll.
@@ -44,7 +46,7 @@ function mount(header,opt){
   let now=null,view=null,turn=0;
   // Where the planet stands, in shares of the header: right of the text, or in the gap on a phone.
   function anchor(){
-    if(box.classList.contains('dive'))return {x:.5,y:.46,radius:Math.min(.4,box.clientWidth*.44/box.clientHeight)};
+    if(box.classList.contains('dive'))return {x:.5,y:.5,radius:Math.min(window.GenesisDaytime?.34:.4,box.clientWidth*.44/box.clientHeight)};
     if(opt.anchor)return opt.anchor;
     const w=box.clientWidth,h=box.clientHeight,g=opt.gap&&opt.gap.offsetHeight>0?opt.gap.getBoundingClientRect():null;
     if(g){const b=box.getBoundingClientRect();return {x:.5,y:(g.top-b.top+g.height*.5)/h,radius:Math.min(g.height*.44,w*.44)/h};}
@@ -94,13 +96,14 @@ body.diving{overflow:hidden}`;document.head.append(css);
     const touch=matchMedia('(pointer:coarse)').matches;
     bar.innerHTML=`<b></b><span>${T(touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.')} <i style="font-style:normal"></i></span><button type="button">${T('Вернуться')}</button>`;
     document.body.append(bar);const high=bar.querySelector('b'),stay=header.style.zIndex;let kept=null;
+    const clock=window.GenesisDaytime&&window.GenesisDaytime.mount(document.body,{open:true,view:()=>view});   // the time of day, when the page has daytime.js
     const set=on=>{
       if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
       box.classList.toggle('dive',on);document.body.classList.toggle('diving',on);header.style.zIndex=on?60:stay;
       if(on)box.removeAttribute('aria-hidden');else box.setAttribute('aria-hidden','true');
       bar.hidden=!on;bar.style.display=on?'':'none';bar.querySelector('i').textContent=view.caption||'';
       view.o.onFrame=on?v=>{const t=window.GenesisOrbit.distanceText(v.altitude);if(t!==kept)high.textContent=kept=t;}:null;
-      view.interact(on);draw();(on?live:go).focus({preventScroll:true});};
+      view.interact(on);draw();if(clock){if(on&&now.clock)clock.show(now.clock);else clock.hide();}(on?live:go).focus({preventScroll:true});};
     go.onclick=()=>set(true);bar.querySelector('button').onclick=()=>set(false);
     addEventListener('keydown',e=>{if(e.key==='Escape'&&!bar.hidden)set(false);});
     return go;
