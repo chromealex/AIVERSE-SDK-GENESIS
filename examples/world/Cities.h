@@ -54,8 +54,8 @@ public:
         const Vec up=planet::normalize(eye), east=planet::normalize(planet::cross({0,1,0},up)), north=planet::cross(up,east); const double step=std::clamp(altitude*.3,25.,600.)/radius; int n=0;
         for (int j=-3;j<=3;++j) for (int i=-3;i<=3;++i) n+=taken(planet::normalize(up+east*(i*step)+north*(j*step))); return n/49.;
     }
-    /// Single trees of the map near a direction, body axes, metres from the centre, on the ground.
-    template <class F> void trees(Vec direction, double metres, F&& each) const { const Vec p=planet::normalize(direction); for (const auto& [k,c]:cells_) for (const auto& t:c.trees) { const Vec d=t.at-p*planet::length(t.at); if (planet::dot(d,d)<metres*metres) each(t.at); } }
+    /// Single trees (town::Tree) near a direction, body axes, metres from the centre, on the ground.
+    template <class F> void trees(Vec direction, double metres, F&& each) const { const Vec p=planet::normalize(direction); for (const auto& [k,c]:cells_) for (const auto& t:c.trees) { const Vec d=t.at-p*planet::length(t.at); if (planet::dot(d,d)<metres*metres) each(t); } }
     /// Rows and columns of the window that hold anything.
     void rasters(const std::vector<std::array<int,2>>& list) { for (const auto& c:list) sheets_[c[0]*60+c[1]]; }
     /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).

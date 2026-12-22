@@ -77,7 +77,7 @@
 
 - `cities->onTracks(z, x, y, lines)`: рельсы `town::RailLine`. z = 14 вокруг глаза с высотами и мостами, z = 8 вся Земля на сфере; пустой
   список значит, что клетка ушла.
-- `cities->taken(dir)`: здесь дом, дорога или вода. `cities->trees(dir, metres, f)`: отдельные деревья карты. `cities->changes` растёт, когда
+- `cities->taken(dir)`: здесь дом, дорога или вода. `cities->trees(dir, metres, f)`: деревья улиц и дворов, `town::Tree`. `cities->changes` растёт, когда
   клетка пришла или ушла.
 - `runways.bin`: взлётные полосы Земли, формат описан в `tools/cities/runways.py`.
 
