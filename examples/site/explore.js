@@ -223,7 +223,8 @@ async function aloft(v,off){
   for(const end=performance.now()+4500;performance.now()<end&&!v.state().orbit;){await new Promise(ok=>setTimeout(ok,30));if(off())return false;}return true;
 }
 // The first planet with ground stops the page for seconds while the driver builds its programs: under its picture that is a wait, in a flight a freeze.
-const smoothly=w=>!!(window.GenesisOrbit&&window.GenesisOrbit.primed)||!!(w.solar&&solar&&!solar.globular(w.solar));
+// The scene of the flight needs a picture of its own, more than a second to open: until it stands ready the world just changes.
+let ready=false;const smoothly=w=>ready&&!!(window.GenesisOrbit&&window.GenesisOrbit.primed||w.solar&&solar&&!solar.globular(w.solar));
 async function bring(w){
   tellAll('genesis:leave',{world:w});
   const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
@@ -241,7 +242,7 @@ async function bring(w){
     if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
     if(trip)await flight.arrive(v,w);if(me!==mine)return;if(trip)height(v);landed=w;if(arrive){v.go({...arrive,hour:11});arrive=null;}
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js'].filter(Boolean);if(extra.length)Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e)))).then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});});else tellAll('genesis:land',{world:w,view:v,sky,spots});if(w.id==='moon')dock(me);
-    if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
+    if(S.solar&&!calm&&!ready)setTimeout(()=>wings().then(()=>flight.prepare()).then(()=>{ready=true;}).catch(e=>console.warn(e)),1200);
   }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 // A craft in orbit looked at close by belongs to the view under the demo (craft.js): the demo leaves for that time.
