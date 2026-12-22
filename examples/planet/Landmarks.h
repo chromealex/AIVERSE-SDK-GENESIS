@@ -1,8 +1,10 @@
 #pragma once
 // Famous buildings that have models of their own (examples/world/Landmarks.h): where they stand, and round which place the houses of the map are left out.
+#include "Patches.h"
 #include <array>
+#include <span>
 namespace genesis::town {
-struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night
+struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night, below zero a square of ruins (Patches.h)
 inline constexpr std::array kLandmarks{
     Landmark{"basil",55.75252,37.62309,0,36,1.f},
     Landmark{"notredame",48.8530165,2.3499099,24.57,26,1.f},
@@ -20,6 +22,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
+#include "PompeiiSquares.inc"
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
     // What earthquakes and their waves left (docs/places.md).
     Landmark{"carmo",38.7121331,-9.1402697,64.2,14,0.6f},
@@ -34,6 +37,13 @@ inline constexpr std::array kLandmarks{
     Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
     Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
     Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
+    // Volcanoes and craters (docs/land-places.md).
+    Landmark{"saintpierre",14.7468780,-61.1761630,73,14,.4f},
+    Landmark{"armero",4.9637730,-74.9058320,2.6,34,0.f},
+    Landmark{"armerowalls",4.9645000,-74.9055000,0,4,0.f},
+    Landmark{"nyos",6.4392070,10.2952410,20,6,0.f},
+    Landmark{"chebarkul",54.9596600,60.3208700,0,14,0.f},      // Popova et al. 2013
+    Landmark{"vredefort",-26.8776000,27.3270000,180,9,0.f},      // looks to the north, where the sun is; by the Vaal: an example of the rock, not a measured outcrop
     Landmark{"charlemagne",48.8530929,2.3485719,-155.43,5,.25f},
     Landmark{"virgin",48.8525606,2.3513817,24.57,6,.25f},      // of the island of the Cite: the square and the garden of Notre-Dame, places/NotreDame.h
     Landmark{"necropolis",55.7537117,37.6198783,-47.094,30,0.45f},      // the Mausoleum with the stands and the graves
@@ -59,5 +69,14 @@ inline constexpr std::array kCleared{
     Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
     Cleared{38.040697,-122.798887,15}, Cleared{38.040615,-122.799037,13},      // the view of the moved fence at Olema
     Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
+    Cleared{14.746930,-61.175990,14}, Cleared{14.746980,-61.175830,15}, Cleared{14.746995,-61.175760,12},      // the theatre of Saint-Pierre
 };
+/// Ruins that have models of their own: within the outline neither houses nor streets nor gardens of the map are drawn. Metres east and north of the place.
+struct Ruin { double lat, lon; std::span<const planet::Corner> around; };
+inline constexpr planet::Corner kPompeii[]{
+#include "PompeiiAround.inc"
+};
+/// The sheet of ice on Lake Chebarkul round the hole of February 2013; its edge is drawn, the whole lake was frozen.
+inline constexpr planet::Corner kChebarkulIce[]{{493,0},{485,55},{441,101},{418,146},{400,193},{377,237},{335,267},{321,321},{273,342},{206,328},{169,352},{122,349},{81,353},{43,382},{0,427},{-50,442},{-98,428},{-156,446},{-195,405},{-229,365},{-287,360},{-329,329},{-368,293},{-401,252},{-432,208},{-411,144},{-383,87},{-398,45},{-367,0},{-369,-42},{-397,-91},{-394,-138},{-375,-180},{-351,-220},{-337,-269},{-287,-287},{-263,-330},{-251,-400},{-204,-423},{-162,-462},{-111,-486},{-53,-473},{0,-433},{46,-413},{94,-410},{128,-366},{178,-369},{228,-364},{249,-312},{279,-279},{304,-243},{327,-206},{343,-165},{401,-140},{456,-104},{456,-51}};
+inline constexpr std::array kRuins{Ruin{40.7497,14.4848,kPompeii},Ruin{54.95966,60.32087,kChebarkulIce}};
 }

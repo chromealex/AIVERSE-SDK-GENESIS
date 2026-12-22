@@ -35,7 +35,20 @@ SCENES = {
     "rikuzentakata": (640, "54/S/WJ/2025/7/S2C_54SWJ_20250725_0_L2A"),
     "cruces": (1024, "18/H/XB/2026/1/S2B_18HXB_20260107_0_L2A"),
     "huashan": (1024, "49/S/CU/2026/10/S2A_49SCU_20261006_1_L2A"),
+    "helens": (1280, "10/T/ES/2022/9/S2B_10TES_20220909_0_L2A"),
+    "krakatoa": (1024, "48/M/WU/2025/8/S2B_48MWU_20250826_0_L2A"),
+    "tambora": (1024, "50/L/PR/2023/7/S2A_50LPR_20230718_0_L2A"),
+    "pelee": (1024, "20/P/PB/2024/3/S2B_20PPB_20240328_0_L2A"),
+    "santorini": (1280, "35/S/LA/2024/6/S2A_35SLA_20240605_0_L2A"),
+    "armero": (896, "18/N/WL/2024/8/S2A_18NWL_20240815_0_L2A"),
+    "nyos": (768, "32/N/PN/2024/12/S2B_32NPN_20241216_0_L2A"),
+    "vredefort": (1024, "35/J/NL/2024/3/S2A_35JNL_20240319_0_L2A"),
+    "tunguska": (1024, "47/V/PH/2024/7/S2A_47VPH_20240707_0_L2A"),
+    "chelyabinsk": (640, "41/U/LA/2023/2/S2A_41ULA_20230208_0_L2A"),
 }
+
+# A later day round the middle: scene and metres. Its ground is younger than the open heights and the cover of 2021, so neither is asked there.
+LATER = {"krakatoa": ("48/M/WU/2026/9/S2B_48MWU_20260920_0_L2A", 1750)}
 
 # Near infrared of a needle and of a broad leaf in the scene, where it is not .2 and .32.
 BROAD = {"lituya": (.18, .28)}
@@ -45,9 +58,9 @@ FLAT = {"lituya": [(.58, .43), (.62, .40), (.69, .38), (.74, .42), (.79, .47), (
 
 
 def table():
-    """Middle and half a side of every plot, from Scars.h."""
-    text = (ROOT / "examples/planet/Scars.h").read_text("utf-8").split("kPlots[]")[1].split("};")[0]
-    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)[,}]', text)}
+    """Middle and half a side of every plot, from Plots.h."""
+    text = (ROOT / "examples/planet/Plots.h").read_text("utf-8")
+    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,true)?\}', text)}
 
 
 def get(url):
@@ -164,6 +177,27 @@ def make(name, cache):
     broad = np.clip(broad / np.maximum(soft(kind == 10), .05), 0, 1)
     steep = smooth(.35, .7, np.hypot(gx, gy))
     rock, sand = bare * (.25 + .75 * steep), bare * (1 - steep) * .7
+    if name in LATER:
+        late, far = LATER[name]
+        r2, g2, b2, n2 = (gaussian_filter(read(S2 + "sentinel-s2-l2a-cogs/" + late + "/" + b + ".tif", lats, lons) * 1e-4, .5) for b in ("B04", "B03", "B02", "B08"))
+        s = (np.arange(n) + .5) * d - half
+        x, y = np.meshgrid(s, -s)
+        near = np.hypot(x, y)
+        w = smooth(far, far - 60, near)
+        wet = n2 < .07
+        parts, _ = label(~wet & (near < far))
+        wet = parts != parts[n // 2, n // 2]                                    # clouds over the water are no land
+        haze = [.6 * (np.median(v[(near < far) & wet]) - c) for v, c in zip((r2, g2, b2), (.012, .022, .03))]
+        now = np.stack([np.clip(v - h, .008, 1) for v, h in zip((r2, g2, b2), haze)], -1)
+        out = out + (now - out) * w[..., None]
+        water = np.where(near < far, wet, water)
+        for m in (trees, grass, snow, broad):
+            m *= 1 - w
+        w = w * soft(~wet, 1)
+        now = np.clip(now.mean(-1, keepdims=True) + (now - now.mean(-1, keepdims=True)) * 1.3, 0, 1)
+        lava = w * smooth(.016, .034, now[..., 0] - now[..., 1])
+        rock, sand = rock * (1 - w) + w * (.25 + .7 * lava), sand * (1 - w) + w * (.7 - .65 * lava)
+        high = np.where(near < far, 1, high)
     # The sea: water that joins into a large sheet at its level. Lakes stay in the picture.
     parts, many = label(binary_closing(water, iterations=1) | water)
     sea = np.zeros(water.shape, bool)

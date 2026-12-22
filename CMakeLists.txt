@@ -345,6 +345,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Places of the Earth with a ground of their own: ruins (examples/planet/Patches.h).
+    add_executable(planet_patches tests/PlanetPatches.cpp)
+    add_test(NAME planet_patches COMMAND planet_patches)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
