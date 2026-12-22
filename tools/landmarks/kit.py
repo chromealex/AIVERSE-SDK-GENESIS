@@ -12,7 +12,7 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 FOOT = 2.5
-STUFFS = ('brick', 'plaster', 'ashlar', 'paint', 'seam', 'scales', 'gold', 'lead', 'glass', 'iron', 'flowers', 'rubble', 'wood', 'copper', 'concrete', 'cast', 'lime')
+STUFFS = ('brick', 'plaster', 'ashlar', 'paint', 'seam', 'scales', 'gold', 'lead', 'glass', 'iron', 'flowers', 'rubble', 'wood', 'copper', 'concrete', 'cast', 'lime', 'panel')
 ID = {n: i for i, n in enumerate(STUFFS)}
 SMALL = (.0, .16, .45, 3., 6.)       # what is thinner is left out, by detail
 SIDES = (1., .55, .3, .16, .1)
