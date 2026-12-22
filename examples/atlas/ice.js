@@ -46,6 +46,7 @@ vec2 iceSlabs(int k,vec3 P,vec3 up,uint s,float keep){
 `;
 const HEIGHT = CELLS + `
 struct Ice { float cover,up,bare,glow,thin,cav,tint; };   // share of ice, metres above the ground or the sea, bare blue ice, ice under water, new grey ice, light, which piece
+float iceFoot=1e6, iceCalm=0.;   // metres to the nearest ice; how far ice stills the waves
 float iceSeen(float size){ return smoothstep(.35,1.6,size/uTexel); }        // a thing narrower than a texel fades out of the ground
 float iceLine(float d,float w){ float q=max(w,uTexel*.8); return exp(-d*d/(q*q))*min(1.,w/q); }
 vec3 iceWarp(vec3 P){ vec3 w=vec3(0); for(int k=3;k<19;k+=3){ float lam=L0/exp2(float(k)), a=smoothstep(6.,14.,lam/uTexel); if(a<=0.) break; w+=transpose(rot(k))*noised(uCell[k],iceX(k,P),uSeed+901u+uint(k)).yzw*lam*(k<13?.040:.026)*a; } return w; }
@@ -66,7 +67,7 @@ void iceBerg(int k,vec3 P,vec3 W,vec3 up,vec3 wind,float keep,float afloat,inout
   float lam=L0/exp2(float(k)); if(iceSeen(lam*.10)<=0.) return; vec3 f=iceX(k,P)-.5, n=normalize(rot(k)*up), fl=floor(f), w=f-fl; ivec3 i=uCell[k]+ivec3(fl);
   for(int j=0;j<8;j++){ ivec3 c0=ivec3(j&1,(j>>1)&1,j>>2); uint q=hsh(i+c0,uSeed+971u); float a=h1(q); if(a>keep) continue; vec3 r=h3(q), c=vec3(c0)+(r-.5)*.5-w; float off=dot(c,n); if(abs(off)>.4) continue; c-=n*off; float id=fract(a/keep*.999), rad=mix(.07,.24,id*id)*smoothstep(.4,.3,abs(off))*afloat; if(rad<.001) continue;
     vec3 e=vec3(r.y-.5,r.z-.5,r.x-.5); e=normalize(e-n*dot(e,n)+vec3(1e-4,2e-4,0)); vec2 p=-vec2(dot(c,e)*mix(1.,.55,r.y),dot(c,cross(n,e))); if(dot(p,p)*.45>(rad+.05)*(rad+.05)) continue; float g=0.; for(int m=0;m<7;m++){ float v=fract(id*(91.7+37.3*float(m))+r.x), t=(float(m)+.7*(v-.5))*.8976; g=max(g,dot(p,vec2(cos(t),sin(t)))/(.74+.34*fract(v*7.3))); }
-    float d=(rad-g)*lam, seen=iceSeen(rad*lam*.8); if(d<-lam*.05) continue; wet=max(wet,exp(min(d,0.)/(rad*lam*.10+3.))*seen); float m=smoothstep(-.6,.6,d/uTexel)*seen; if(m<=.01) continue;
+    float d=(rad-g)*lam, seen=iceSeen(rad*lam*.8); if(d<-lam*.05) continue; if(d<0.) iceFoot=min(iceFoot,-d/max(1.+d/(lam*.05),1e-5)); wet=max(wet,exp(min(d,0.)/(rad*lam*.10+3.))*seen); float m=smoothstep(-.6,.6,d/uTexel)*seen; if(m<=.01) continue;
     float R=rad*lam, high=clamp(R*.16,3.,42.)*(.7+.6*r.z)*smoothstep(0.,.06,rad), top; bool flat_=id>.45; float rough=iceN(8,P,981u)*3.+iceN(10,P,982u)*2.+iceN(11,P,983u)*1.4;
     if(flat_) top=high*(smoothstep(0.,high*.16+uTexel,d+rough*.3*smoothstep(0.,2.,d)))+(rough+p.x/rad*4.)*.35*min(1.,high/20.); else { float s=clamp(d/R,0.,1.), spine=1.-abs(p.y/rad+.25*sin(p.x/rad*4.+id*30.)); top=high*1.5*(.10+pow(s,.55)*spine*(.75+.5*r.y))+abs(rough)*high*.10; top*=smoothstep(0.,high*.12+.3+uTexel,d); }
     top=max(top,.6*smoothstep(0.,.6,d)); float crack=0.; { vec4 v=iceCell(k<6?10:11,P+W*1.5,up,uSeed+985u,1.,.02); float l=L0/exp2(k<6?10.:11.); crack=iceLine(v.x*l,.35)*step(.70,v.w)*iceFork; }
@@ -76,7 +77,7 @@ Ice seaIce(vec3 P,vec3 n,float map,float depth,vec3 wind){
   Ice o=Ice(0.,0.,0.,0.,0.,0.,.5); if(map<.004) return o;
   // How closely the ice is packed: the map, torn by currents.
   vec3 sw=P; for(int k=0;k<5;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.,4.,lam/uTexel); if(w<=0.) break; sw+=transpose(rot(k))*noised(uCell[k],iceX(k,sw),uSeed+881u+uint(k)).yzw*lam*.09*w; }
-  float edge=4.*map*(1.-map), t=iceN(0,sw,891u)+.75*iceN(1,sw,892u)+.6*iceN(2,sw,893u)+.45*iceN(3,sw,894u)+.32*iceN(4,sw,895u)+.2*iceN(5,sw,896u), c=map*1.16+t*(.17+.52*edge)-.07; if(c<=.01&&map<.02) return o;
+  float edge=4.*map*(1.-map), t=iceN(0,sw,891u)+.75*iceN(1,sw,892u)+.6*iceN(2,sw,893u)+.45*iceN(3,sw,894u)+.32*iceN(4,sw,895u)+.2*iceN(5,sw,896u), c=map*1.16+t*(.17+.52*edge)-.07; iceCalm=smoothstep(0.,.12,c); if(c<=.01&&map<.02) return o;
   vec3 Q=P+iceWarp(P); float rem=1., open=1e6, d=0., size=0., id=.5; const float FREE[7]=float[7](.52,.50,.42,.34,.26,.17,.09);
   float foot=min(1.5*uTexel,.06);
   float slack=mix(.085,.011,smoothstep(.45,1.06,c))*(1.+1.1*iceN(3,P,897u)+.8*iceN(5,P,898u));
@@ -88,7 +89,7 @@ Ice seaIce(vec3 P,vec3 n,float map,float depth,vec3 wind){
     vec4 v=iceCell(k,Q,n,uSeed+801u+uint(l),p,mix(.035,.11,s)); g*=mix(1.,.18+2.6*v.w*v.w,smoothstep(.6,1.,c)); float live=p-v.z, in_=(live>0.?v.x-g-.42*(1.-clamp(live*6.,0.,1.)):-v.y-g)*lam; in_=min(in_,open-max(lam*.012,.10));
     in_-=lam*.13*fract(v.z*93.1)*(1.-smoothstep(.55,.85,c)); float m=smoothstep(-.6,.6,(in_+foot)/uTexel); if(m>.5&&size<=0.){ size=lam; d=in_; id=fract(v.z*37.7); o.up=FREE[l]*(.65+.7*id)*w; } if(in_<0.) open=min(open,-in_);
     m=mix(f,m,w); o.cover+=rem*m; rem*=1.-m; if(rem<.004) break; }
-  o.tint=id;
+  iceFoot=min(iceFoot,open); o.tint=id;
   if(size>0.){
     float rim=min(size*.022,.30)*(1.+.8*iceN(16,P,855u)+.5*iceN(18,P,856u)); { float q=clamp((d+foot)/max(rim,min(6.*uTexel,size*.12)),0.,1.); o.up*=.04+.96*q*(2.-q); }   // the cliff leans over a few texels, the mesh can follow it
     if(size>1000.){ vec4 v=iceCell(5,Q,n,uSeed+821u,1.,.02); float x=v.x*L0/32., wd=6.+30.*fract(v.w*7.7), on=iceFork*step(.42,v.w)*smoothstep(.55,.95,1.-smoothstep(wd*.8,wd,x)+.0)*iceSeen(wd); o.bare=on*.5; o.cav-=on*.12; o.up*=1.-.45*on; }   // a lead that has frozen over
@@ -137,7 +138,7 @@ vec3 iceColor(float bare,float steep,float cav,float tint,float inside,float n2,
   float wall=smoothstep(.10,.45,steep); vec3 c=mix(snow,ice,clamp(bare,0.,1.)*.86); c=mix(c,mix(vec3(.36,.62,.74),vec3(.66,.80,.86),clamp(tint+n4*.4,0.,1.)),wall*.62);
   float deep=clamp(-cav,0.,1.); return mix(c,vec3(.07,.27,.42),deep*.85)*(1.+.13*clamp(cav,0.,1.)); }
 // Sea between the floes: the foot of a floe shines green through the water, thin new ice is grey.
-vec3 iceWater(vec3 sea,float glow,float thin,float n2,float n4){ vec3 c=mix(sea,vec3(.030,.19,.22),glow*glow*.6+glow*.2); return mix(c,vec3(.17,.215,.25)*(1.+.25*n2+.2*n4),thin*.8); }
+vec3 iceWater(vec3 sea,float glow,float thin,float n2,float n4){ vec3 c=mix(sea,vec3(.20,.42,.46)*(1.+.2*n2),glow); return mix(c,vec3(.17,.215,.25)*(1.+.25*n2+.2*n4),smoothstep(.35,.45,thin)*(.55+.45*thin)); }
 `;
 const SHADE = `uniform vec3 uIceAt;   // the eye on a lattice of four metres
 // What light does on ice beyond the matte part: q place in metres that stays with the ground, bare 0 for snow and 1 for clear ice.
@@ -149,17 +150,18 @@ vec3 iceLight(vec3 q,vec3 N,vec3 V,vec3 S,vec3 E,vec3 sky,float bare,float dist)
 const LAND = `
   if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=0.)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
 const END = `
-  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin>0.){ if(i.cover>=.5){ i.up*=smoothstep(0.,-1.5,coarse+fine); float top=max(i.up,.005); if(coarse>-30.) fine=top-coarse; else { coarse=0.; fine=top; } wall=1.; }   // near a shore the long waves stay whole for the land beside; no stones on a floe
-    life=vec4(i.glow,i.thin,life.b,0.); sand=i.bare; keep=i.cover; rockM=0.; cav=i.cav; tint=i.tint; mt=-1.; } }   // mt below 0 says: ice at sea`;
+  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin+iceCalm>0.){ bool floe=i.cover>=.5, young=!floe&&i.thin>.4; float top=floe?max(i.up*smoothstep(0.,-1.5,coarse+fine),.005):young?.012:max(coarse+fine,-mix(.12+1.2*min(iceFoot,2.),2.5,smoothstep(.4,2.,iceFoot))/max(iceCalm,1e-4));   // a floe has a foot under water, and the dark below it is a floor: a wall down to the true bed would show
+      if(coarse>-30.) fine=top-coarse; else { coarse=0.; fine=top; } if(floe||young) wall=1.;   // near a shore the long waves stay whole for the land beside; no stones on a floe
+      life=vec4(floe?i.glow:exp(-iceFoot*iceFoot*12.),i.thin,life.b,0.); sand=i.bare; keep=i.cover; rockM=iceCalm; cav=i.cav; tint=i.tint; mt=-1.; } }   // mt below 0 says: ice at sea`;
 const COLOR_END = `
   float cy=c.x+c.y; if(C.z<-.5){ // the sea between and under the floes, and the floes
-    float cover=B.x, dep=max(-h,-C.w), on=smoothstep(.2,.8,cover), pond=A.r*on, bare=A.a*(1.-pond); vec3 sea=uSea+(mix(uSand,uSoil,.35)*.8-uSea)*exp(-vec3(.68,.11,.044)*dep)*exp(-dep*.03);
+    float cover=B.x, on=smoothstep(.2,.8,cover), pond=A.r*on, bare=A.a*(1.-pond); vec3 sea=mix(col,vec3(.004,.012,.018),B.y);   // under the ice the water is dark
     float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+.7*smoothstep(.02,.3,uTexel); ivec2 X=ivec2(1,0), Y=ivec2(0,1);   // the sea around counts as flat, however deep it is
     vec2 xb=hAt(p+X), xa=hAt(p-X), yb=hAt(p+Y), ya=hAt(p-Y); N=n; if(cover>=.5){ vec3 q=cross((ou-o)*uR+n*ex*.5*(max(xb.x+xb.y,0.)-max(xa.x+xa.y,0.)),(ov-o)*uR+n*ex*.5*(max(yb.x+yb.y,0.)-max(ya.x+ya.y,0.))); N=normalize(q); if(dot(N,n)<0.) N=-N; }
     vec3 top=iceColor(bare,1.-dot(N,n),(B.z-.5)*2.,B.w,bare>.1?iceInside(P,n):0.,n2,n4); top=mix(top,vec3(.12,.42,.50)*(1.+.2*n2),pond*.75); top*=mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.01,.16,cy+smoothstep(.02,.08,uTexel)*.2));   // wet at the water line
     float wall=smoothstep(.12,.4,1.-dot(N,n))*smoothstep(1.,4.,cy); top*=1.+wall*(.10*sin(cy*1.7+n1*3.)+.07*sin(cy*4.9+n2*4.)-.05);   // layers of old snow in the cliff of a berg
-    vec3 wet=iceWater(sea,A.r,A.g,n2,n4); top=mix(mix(wet,vec3(.05,.30,.34),.8),top,smoothstep(0.,.05,cy+smoothstep(.02,.08,uTexel)*.05));
-    col=mix(wet,top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=on<.5?.38*smoothstep(.45,.6,A.g):mix(1.,.94,max(smoothstep(.2,.8,bare),pond)); grown=0.; keep=0.; level=c.x-uBase;
+    vec3 wet=iceWater(sea,A.r*(1.-on),A.g,n2,n4); bool young=cover<.5&&A.g>.4; top=mix(mix(wet,vec3(.05,.30,.34),.8),top,smoothstep(0.,.05,cy+smoothstep(.02,.08,uTexel)*.05));
+    col=mix(wet,top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=young?.94:on<.5?.1*B.y:mix(1.,.94,max(smoothstep(.2,.8,bare),pond)); grown=0.; keep=0.; level=c.x-uBase; if(young) N=n;
   } else if(!water){
     float up_=dot(N,n); if(uIce.z>0.){ float bare=B.w; col*=mix(vec3(1),iceColor(bare,0.,(B.z-.5)*2.,.5,bare>.1?iceInside(P,n):0.,n2,n4)/vec3(.69,.74,.79),.72); if(bare>.5) mat=.94; }
     else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.94,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;

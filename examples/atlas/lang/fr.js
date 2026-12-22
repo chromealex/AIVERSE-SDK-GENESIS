@@ -299,6 +299,8 @@ GENESIS_LANG({
 "детали мельче 20 км":"les détails de moins de 20 km",
 "По измерениям: рельеф (MOLA) и цвет поверхности (Viking).":"Mesuré : relief (MOLA) et couleur de la surface (Viking).",
 "По измерениям: рельеф под облаками (Magellan).":"Mesuré : relief sous les nuages (Magellan).",
+"По измерениям: рельеф (NASA), леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).":"Mesuré : relief (NASA), forêts, herbes et glaces (ESA WorldCover 2021), couleur des déserts (Copernicus Sentinel).",
+"вид и цвет растений":"type et couleur des plantes",
 "По измерениям: рельеф (NASA).":"Mesuré : relief (NASA).",
 "Из модели:":"D’après le modèle :",
 ". Условно:":". Illustratif :",
