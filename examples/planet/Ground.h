@@ -10,6 +10,8 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
+#include "Ice.h"
+#include "Noise.h"
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"

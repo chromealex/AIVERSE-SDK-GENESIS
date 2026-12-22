@@ -184,7 +184,14 @@ private:
     gfx::PipelineHandle nearPipe, landPipe, waterPipe, castPipe, sheetPipe;
     gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
     double now=0;
-    static double split(int level, double radius, double pixel) { return radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*1.25; }
+    /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
+    /// height in the picture shrinks with eye / distance. The root of that is shared between its height and its width; mountains stand
+    /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
+    double split(int level, double radius, double pixel) const {
+        const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*1.25;
+        return full*std::clamp(std::cbrt(over/full),.28+.27*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
+    }
+    double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
     std::vector<Wish> wishes;
@@ -314,6 +321,8 @@ void main() {
     }
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out) {
+        pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
+        over=std::max(std::fabs(f.altitude),1.5);
         out.tiles.clear();
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
