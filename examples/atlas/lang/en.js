@@ -1592,7 +1592,24 @@ GENESIS_LANG({
 "глубина под водой":"depth under water",
 "до аппарата":"to the spacecraft",
 "до колец":"to the rings",
-"до середины пояса":"to the middle of the belt"
+"до середины пояса":"to the middle of the belt",
+"В числах":"In numbers",
+"О планете":"About the planet",
+"Описание":"About",
+"Места":"Places",
+"Показать":"Show",
+"Кто здесь побывал":"Who has been here",
+"Показать все: {n}":"Show all: {n}",
+"Рядом":"Nearby",
+"Откуда это известно":"How we know this",
+"Звери":"Animals",
+"Жизнь по расчёту модели":"Life as the model computes it",
+"Содержание статьи":"Contents of the article",
+"Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Only gravity changes, everything else is as on the Earth. The mass and build of the body are computed by the model.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Model: NASA, prepared in Blender. The position and the sunlight are real, the attitude of the body is simplified. The fine texture of the skin is drawn, the shadow is lit so that it can be seen.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Model: NASA, prepared in Blender. The position and the sunlight are real, the attitude of the body is simplified. The fine texture of the skin is drawn, the shadow is lit so that it can be seen. The solar arrays and the inside of the tube are built from their dimensions.",
+"США и Европа":"USA and Europe",
+"США, Россия, Европа, Япония и Канада":"USA, Russia, Europe, Japan and Canada"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

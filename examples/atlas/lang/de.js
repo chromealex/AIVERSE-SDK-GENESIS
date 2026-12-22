@@ -1688,7 +1688,24 @@ GENESIS_LANG({
 "глубина под водой":"Tiefe unter Wasser",
 "до аппарата":"bis zur Sonde",
 "до колец":"bis zu den Ringen",
-"до середины пояса":"bis zur Gürtelmitte"
+"до середины пояса":"bis zur Gürtelmitte",
+"В числах":"In Zahlen",
+"О планете":"Über den Planeten",
+"Описание":"Beschreibung",
+"Места":"Orte",
+"Показать":"Zeigen",
+"Кто здесь побывал":"Wer schon hier war",
+"Показать все: {n}":"Alle zeigen: {n}",
+"Рядом":"In der Nähe",
+"Откуда это известно":"Woher wir das wissen",
+"Звери":"Tiere",
+"Жизнь по расчёту модели":"Leben nach der Rechnung des Modells",
+"Содержание статьи":"Inhalt des Artikels",
+"Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Nur die Schwerkraft ändert sich, alles andere ist wie auf der Erde. Masse und Körperbau berechnet das Modell.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modell: NASA, in Blender aufbereitet. Ort und Sonnenlicht sind echt, die Ausrichtung ist vereinfacht. Die feine Struktur der Außenhaut ist gezeichnet, der Schatten aufgehellt, damit man ihn sieht.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modell: NASA, in Blender aufbereitet. Ort und Sonnenlicht sind echt, die Ausrichtung ist vereinfacht. Die feine Struktur der Außenhaut ist gezeichnet, der Schatten aufgehellt, damit man ihn sieht. Solarflächen und das Innere des Rohrs sind nach Maßen gebaut.",
+"США и Европа":"USA und Europa",
+"США, Россия, Европа, Япония и Канада":"USA, Russland, Europa, Japan und Kanada"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

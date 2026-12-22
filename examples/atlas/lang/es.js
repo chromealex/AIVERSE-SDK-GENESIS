@@ -1688,7 +1688,24 @@ GENESIS_LANG({
 "глубина под водой":"profundidad bajo el agua",
 "до аппарата":"hasta la nave",
 "до колец":"hasta los anillos",
-"до середины пояса":"hasta el centro del cinturón"
+"до середины пояса":"hasta el centro del cinturón",
+"В числах":"En cifras",
+"О планете":"Sobre el planeta",
+"Описание":"Descripción",
+"Места":"Lugares",
+"Показать":"Mostrar",
+"Кто здесь побывал":"Quién ha estado aquí",
+"Показать все: {n}":"Mostrar todo: {n}",
+"Рядом":"Cerca",
+"Откуда это известно":"De dónde lo sabemos",
+"Звери":"Animales",
+"Жизнь по расчёту модели":"La vida según el modelo",
+"Содержание статьи":"Contenido del artículo",
+"Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Solo cambia la gravedad, lo demás es como en la Tierra. El modelo calcula la masa y la constitución del cuerpo.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea. Los paneles solares y el interior del tubo se construyeron según sus medidas.",
+"США и Европа":"EE. UU. y Europa",
+"США, Россия, Европа, Япония и Канада":"EE. UU., Rusia, Europa, Japón y Canadá"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
