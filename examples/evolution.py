@@ -23,7 +23,8 @@ Assumptions: continents and mountains stay where they are today, because nobody 
 were on another planet and Earth's own are unknown for most of its past; the sea level follows the
 model's share of ocean. An unknown moment of birth is taken as 50 million years for the final assembly
 (10 million around a red dwarf, where orbits are short). Air and temperature derived for other ages
-are shifted by what the same model misses today, while the climate stays of today's kind.
+are shifted by what the same model misses today, while the climate stays of today's kind; so are
+Earth's forests, grass and ice, which satellites have mapped.
 """
 import argparse
 import concurrent.futures as cf
@@ -222,6 +223,10 @@ def build(bin_dir, folder, req, log):
     k = z.shape[1] // W
     small = z.reshape(H, k, W, k).mean(axis=(1, 3))
     past_plants = age - LAND_PLANTS_AGO if name == "earth" else None
+    # What satellites see on the land today (genesis_globe --cover): the model's own map of today misses it by `miss`.
+    seen = None
+    if today.get("cover") == "measured":
+        seen = np.asarray(Image.open(globe_dir / "life.jpg").convert("RGB").resize((W, H), Image.BOX)).astype(np.float32)
 
     def draw(t):
         d = now if t is None else m.state(t)
@@ -243,6 +248,22 @@ def build(bin_dir, folder, req, log):
     with cf.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         drawn = dict(zip([None, *ages], pool.map(draw, [None, *ages])))
 
+    area = np.repeat(np.sin((np.arange(H) + .5) / H * np.pi)[:, None], W, 1)
+    share = lambda layer: float(np.average(layer, weights=area)) / 255
+    if seen is not None:
+        plain = drawn[None][3].astype(np.float32)
+        miss = seen - plain
+
+        def corrected(d, life_map):
+            """The model's map of another age moved by today's miss, less of it where less grows or lies than today."""
+            if d is not now and kind(d)[:3] != kind(base)[:3]:
+                return life_map
+            left = np.array([min(1, share(life_map[..., i]) / max(share(plain[..., i]), 1e-3)) for i in range(3)], np.float32)
+            moved = life_map + miss * left
+            moved[..., 1] += seen[..., 0] * (1 - left[0]) * left[1]                # grass takes the place of lost forests
+            return np.clip(np.round(moved), 0, 255).astype(np.uint8)
+        drawn = {t: (d, level, g, corrected(d, life_map), clouds) for t, (d, level, g, life_map, clouds) in drawn.items()}
+
     leafless = lambda ppm: smooth(60, 150, ppm)     # C3 plants stop near 150 ppm of CO2 (Lovelock & Whitfield 1982)
     frames, cells = [], []
 
@@ -259,15 +280,18 @@ def build(bin_dir, folder, req, log):
             lm[..., :2] = 0
         elif at > age:
             ppm, ppm0 = s["co2"] * 1e6, now["carbonDioxidePpm"]
-            lm[..., 0] = (lm[..., 0] * min(1, leafless(ppm) / max(leafless(ppm0), 1e-3))).astype(np.uint8)
+            woods = lm[..., 0].copy()
+            lm[..., 0] = (woods * min(1, leafless(ppm) / max(leafless(ppm0), 1e-3))).astype(np.uint8)
+            if seen is not None:                    # measured forests have no grass under them: it takes their place
+                lm[..., 1] = np.minimum(255, lm[..., 1].astype(int) + woods - lm[..., 0])
         star = g["star"]
         over = d["climate"] == "runaway" and g["overcast"]
         plants = g["plants"]
         f = {"t": round(at, 5), "from": source, "climate": d["climate"], "stage": d["stage"], "sea": g["sea"], "locked": bool(d["locked"]),
              "surfaceC": round(s["surfaceC"], 1), "pressurePa": float(f"{s['pressurePa']:.4g}"), "co2": float(f"{s['co2']:.3g}"), "o2": float(f"{s['o2']:.3g}"), "ch4": float(f"{(d.get('methanePpm') or 0) / 1e6:.3g}"),
              "warm": [round(c + s["surfaceC"] - (d["surfaceK"] - 273.15)) for c in g["warmC"]],
-             "waterOceans": d["waterOceans"], "ocean": round(g["shares"]["ocean"], 3), "ice": round(g["shares"]["ice"], 3),
-             "trees": round(float(np.average(lm[..., 0], weights=np.repeat(np.sin((np.arange(H) + .5) / H * np.pi)[:, None], W, 1))) / 255, 3),
+             "waterOceans": d["waterOceans"], "ocean": round(g["shares"]["ocean"], 3), "ice": round(g["shares"]["ice"] if seen is None else share((lm[..., 2] > 127) * 255.0), 3),
+             "trees": round(share(lm[..., 0]), 3),
              "level": round(level) if g["sea"] != "none" else None, "map": cell(lm, clouds),
              "lum": float(f"{d.get('luminosityAtAgeSun', d['starLuminositySun']):.4g}"), "starK": round(star["temperatureK"]), "starRad": float(f"{star['radiusRad']:.3g}"),
              "flux": float(f"{d['fluxEarth']:.4g}"), "light": star["color"], "over": 1 if over else 0,
@@ -411,7 +435,7 @@ def build(bin_dir, folder, req, log):
     sheet = np.concatenate([cells[i] for i in used], axis=0)
     Image.fromarray(sheet).save(dst / "maps.jpg", quality=80, subsampling=0)
     out = {"schema": 1, "name": today["name"], "id": name, "nowGyr": age, "bornGyr": round(born, 5), "endGyr": stop, "mainSequenceGyr": life, "semiMajorAU": a,
-           "measured": solar, "relief": today["relief"], "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "dayHours": now.get("dayHours"), "periodDays": now.get("periodDays"), "scale": scale, "maps": len(used), "cell": [W, H],
+           "measured": solar, "relief": today["relief"], "cover": today.get("cover", "model"), "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "dayHours": now.get("dayHours"), "periodDays": now.get("periodDays"), "scale": scale, "maps": len(used), "cell": [W, H],
            "frames": frames, "events": sorted(events, key=lambda e: e["t"]), "chances": chances, "record": record}
     (dst / "evolution.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"  evolution: {len(frames)} frames, {len(used)} maps, {frames[0]['t']}..{stop:.3g} Gyr, {(dst / 'maps.jpg').stat().st_size // 1024} KB")
@@ -436,7 +460,7 @@ def main():
         p.pop("evolution", None)
         if build(a.bin, a.out / p["slug"], p["request"], lambda s: print(s, flush=True)):
             p["evolution"] = True
-    for name in ("index.html", "i18n.js", "words.js", "space.js", "time.js"):          # a page made before the slider learns it
+    for name in ("index.html", "i18n.js", "words.js", "star.js", "space.js", "time.js"):          # a page made before the slider learns it
         shutil.copy(HERE / "atlas" / name, a.out / name)
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")

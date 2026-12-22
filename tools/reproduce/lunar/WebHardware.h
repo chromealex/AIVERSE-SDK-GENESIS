@@ -3,6 +3,7 @@
 #include "WebLocation.h"
 #include "WebGround.h"
 #include "engine/render/ModelSurfacePicking.h"
+#include "engine/render/ModelTextureCache.h"
 #include "LanderFoil.h"
 #include <emscripten.h>
 #include <map>
@@ -17,6 +18,9 @@ struct WebHardware {
         std::unique_ptr<render::Model> mesh;
         std::vector<render::float3> contacts;
         bool wanted=false;
+        // A model on its way to the GPU: one step a frame, see arrive().
+        std::unique_ptr<render::Model> pending;
+        int step=0;
     };
     struct Site {
         double lat,lon;
@@ -175,6 +179,52 @@ struct WebHardware {
         }
     }
 
+    // A lander takes 0.3 s to decode, pleat, simplify and upload. In one frame
+    // that stops the flight, so every call does one step: 0 more to do, 1 ready, -1 failed.
+    template<class Load>
+    int arrive(gfx::Device& dev,const std::string& key,Family& f,Load& load) {
+        if(!f.pending) {
+            f.step=1;
+            f.pending=load("craft/"+key+".glb");
+            return f.pending?0:-1;
+        }
+        auto& model=*f.pending;
+        const int step=f.step++;
+        if(step==1) {
+            // Retain picking geometry only for resident families. Release image pixels at upload.
+            f.contacts.clear();
+            const auto r=(key=="suit" || key=="lro")?0.f:radius(key);
+            if(key!="lro") for(const auto& v:model.vertices)
+                if(v.pos.y<=.001f && std::hypot(v.pos.x,v.pos.z)<=r)
+                    f.contacts.push_back(v.pos);
+            for(auto& s:sites)if(s.family==&f && s.tilt>0 && !s.leaned) {
+                lean(s,model);
+                if(s.pad>=0)s.attitude=s.attitude*s.lean;
+            }
+            if(key=="suit")for(auto& node:model.nodes)node.runtimeMutable=true;
+            return (key!="lm" && key!="lm11") || lunar::pleatLander(model) ? 0 : -1;
+        }
+        if(step==2) {
+            // At most 63 thousand triangles and only within 3 km: coarser copies cost a long frame and save nothing.
+            model.batching.autoLod=false;
+            render::prepareModelUpload(model);
+            return 0;
+        }
+        // Then the images one by one. A cut-out depends on its material, so it waits for uploadModel.
+        for(size_t i=0;i<model.images.size();++i) {
+            auto& image=model.images[i];
+            if(image.tex.valid() || image.width<=0 || image.height<=0 || image.nearest)continue;
+            bool plain=true;
+            for(const auto& m:model.materials)
+                if(m.baseTex==int(i) && m.alpha!=render::AlphaMode::Opaque)plain=false;
+            if(!plain)continue;
+            if(image.textureCache)image.textureCache->upload(dev,image);
+            else render::uploadStandaloneImage(dev,image);
+            return image.tex.valid()?0:-1;
+        }
+        return render::uploadModel(dev,model,false,true,true)?1:-1;
+    }
+
     // One resident mesh per family, shared by all nearby entities.
     // Called after the previous submission fence completes.
     template<class Load>
@@ -186,36 +236,41 @@ struct WebHardware {
             s.near=active && s.family && render::length(eye-s.position)<(s.near?3000.f:2000.f);
             if(s.near) s.family->wanted=true;
         }
-        bool changed=false;
+        bool changed=false,busy=false;
         for(auto& [key,f]:families) {
+            if(f.pending && !f.wanted) {
+                render::releaseModel(dev,*f.pending);
+                f.pending.reset();
+            }
             if(f.mesh && !f.wanted) {
                 render::releaseModel(dev,*f.mesh);
                 f.mesh.reset();
                 changed=true;
             }
-            if(f.mesh) continue;
+            if(f.mesh || busy) continue;
             const int ready=EM_ASM_INT({return Module['requireCraft'](UTF8ToString($0),$1);},
                                         key.c_str(),int(f.wanted));
             if(!ready) continue;
-            auto model=load("craft/"+key+".glb");
-            EM_ASM({Module['consumeCraft'](UTF8ToString($0));},key.c_str());
-            // Retain picking geometry only for resident families. Release image pixels at upload.
-            f.contacts.clear();
-            const auto r=(key=="suit" || key=="lro")?0.f:radius(key);
-            if(model && key!="lro") for(const auto& v:model->vertices)
-                if(v.pos.y<=.001f && std::hypot(v.pos.x,v.pos.z)<=r)
-                    f.contacts.push_back(v.pos);
-            if(model)for(auto& s:sites)if(s.family==&f && s.tilt>0 && !s.leaned) {
-                lean(s,*model);
-                if(s.pad>=0)s.attitude=s.attitude*s.lean;
-            }
-            if(model && key=="suit")for(auto& node:model->nodes)node.runtimeMutable=true;
-            if(!model || ((key=="lm" || key=="lm11") && !lunar::pleatLander(*model)) || !render::uploadModel(dev,*model,false,true,true)) {
+            busy=true;
+            const double start=emscripten_get_now();
+            const int step=f.step;
+            const int state=arrive(dev,key,f,load);
+            EM_ASM({
+                const t=(Module['craftTimes']=Module['craftTimes']||{});
+                const k=UTF8ToString($0);
+                if(!$1)t[k]=[];
+                t[k].push(Math.round($2*10)/10);
+                Module['craftWake']=true;
+            },key.c_str(),step,emscripten_get_now()-start);
+            if(state<0) {
+                if(f.pending)render::releaseModel(dev,*f.pending);
+                f.pending.reset();
                 EM_ASM({Module['failedCraft'](UTF8ToString($0));},key.c_str());
-                continue;
+            } else if(state>0) {
+                EM_ASM({Module['consumeCraft'](UTF8ToString($0));},key.c_str());
+                f.mesh=std::move(f.pending);
+                changed=true;
             }
-            f.mesh=std::move(model);
-            changed=true;
         }
         return changed;
     }
@@ -268,7 +323,7 @@ struct WebHardware {
     }
 
     void release(gfx::Device& dev) {
-        for(auto& [key,f]:families) if(f.mesh) render::releaseModel(dev,*f.mesh);
+        for(auto& [key,f]:families) for(auto* mesh:{&f.mesh,&f.pending}) if(*mesh) render::releaseModel(dev,**mesh);
     }
 };
 }

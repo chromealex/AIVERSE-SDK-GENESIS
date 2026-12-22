@@ -23,8 +23,11 @@ CRAFT = [
     ("jupiter", "500@599", 3, 60, [(-61, "juno-probe", "Juno", "Юнона")]),
     ("sun", "500@10", 3, 1440, [(-96, "parker", "Parker Solar Probe", "Паркер"), (-144, "solar-orbiter", "Solar Orbiter", "Solar Orbiter"), (-234, "stereo-a", "STEREO-A", "STEREO-A"), (-31, "voyager-1", "Voyager 1", "Вояджер-1"), (-32, "voyager-2", "Voyager 2", "Вояджер-2"), (-98, "new-horizons", "New Horizons", "Новые горизонты"),
                                (-49, "lucy", "Lucy", "Люси"), (-255, "psyche-probe", "Psyche (spacecraft)", "Психея (аппарат)"), (-28, "juice", "JUICE", "JUICE"), (-159, "europa-clipper", "Europa Clipper", "Европа-клипер"), (-91, "hera", "Hera", "Гера"), (-64, "osiris-apex", "OSIRIS-APEX", "OSIRIS-APEX"), (-37, "hayabusa2", "Hayabusa2", "Хаябуса-2"),
-                               (-170, "webb", "James Webb", "Джеймс Уэбб"), (-680, "euclid", "Euclid", "Евклид"), (-21, "soho", "SOHO", "SOHO"), (-121, "bepicolombo", "BepiColombo", "BepiColombo"), (-61, "juno-probe", "Juno", "Юнона")]),
+                               (-170, "webb", "James Webb", "Джеймс Уэбб"), (-680, "euclid", "Euclid", "Евклид"), (-21, "soho", "SOHO", "SOHO"), (-121, "bepicolombo", "BepiColombo", "BepiColombo"), (-61, "juno-probe", "Juno", "Юнона"),
+                               (-92, "ace", "ACE", "ACE"), (-8, "wind", "Wind", "Wind"), (-78, "dscovr", "DSCOVR", "DSCOVR"), (-231, "solar-1", "SOLAR-1", "SOLAR-1"), (-43, "imap", "IMAP", "IMAP"), (-156, "aditya-l1", "Aditya-L1", "Адитья-L1")]),
 ]
+
+SILENT = {"odyssey": "2026-12-07"}             # still flies, no longer works: the day it ended; the page says so
 
 
 def get(url, tries=3):
@@ -85,6 +88,12 @@ def craft(now):
             yield host, {"id": i, "en": en, "ru": ru, "from": round(rows[0][0], 7), "step": round(minutes / 1440, 7), "els": [r[1] for r in rows]}
 
 
+def ended(live):
+    for rows in live["craft"].values():
+        for r in rows:
+            if r["id"] in SILENT: r["off"] = SILENT[r["id"]]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("out", type=pathlib.Path); p.add_argument("--old", type=pathlib.Path); o = p.parse_args(); o.out.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc); old = json.loads((o.old / "live.json").read_text(encoding="utf-8")) if o.old and (o.old / "live.json").exists() else {}; live = {"jd": julian(now), "satellites": old.get("satellites"), "craft": {}}; ok = 0
@@ -99,7 +108,7 @@ def main():
         have = {r["id"] for r in live["craft"].get(host, [])}
         live["craft"].setdefault(host, []).extend(r for r in rows if r["id"] not in have and r["from"] + r["step"] * len(r["els"]) > live["jd"])
     if not ok: raise SystemExit("no source answered")
-    (o.out / "live.json").write_text(json.dumps(live, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    ended(live); (o.out / "live.json").write_text(json.dumps(live, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print({h: [r["id"] for r in v] for h, v in live["craft"].items()}, live["satellites"])
 
 

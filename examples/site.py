@@ -43,11 +43,28 @@ NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Pl
          "Proxima Centauri b, near-infrared photosynthesis": "Proxima Centauri b, фотосинтез в инфракрасном свете"}
 CREW = ["grazer", "canopy", "predator", "flyer", "swimmer", "crawler", "shrub", "ground", "aquatic"]
 WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "Летун"}
+# The walk of the home page: where each planet was photographed (examples/site/walk, made by tools/blender/walk.py) and
+# its animals (tools/blender/beasts.py). The Earth shows real animals of the real place. The rest are computed.
+PLACES = {"earth": "earth", "planet-of-an-f-star-hypothetical": "f", "kepler-452b": "kepler", "super-earth-of-a-k-star-hypothetical": "k"}
+HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1, "start": .55, "herd": [[0, 0, 1], [-4.4, .3, .62], [-11.5, -.2, .94], [-15.4, .2, .5]]},
+                   "zebra": {"label": "Бурчеллова зебра", "lane": 0, "start": .60, "herd": [[0, 0, 1], [-2.7, -.35, .97], [-6.4, .2, 1.02], [-9.2, -.2, .82], [-13.6, .25, 1]]},
+                   "giraffe": {"label": "Масайский жираф", "lane": 2, "start": .40, "back": True, "herd": [[0, 0, 1], [-5.6, .4, .9], [-15, -.3, .97]]}},
+         "grazer": {"lane": 1, "start": .55, "herd": [[0, 0, 1], [-3.1, .2, .9], [-5.8, -.15, .8], [-10, .1, .95]]}, "predator": {"lane": 0, "start": .45, "back": True, "herd": [[0, 0, 1], [-6.5, .1, .9]]}, "flyer": {"start": .7, "herd": [[0, 0, 1], [-1.6, .6, .95], [-2.9, -.4, 1.05]]}}
 # The home page's slider shows how the body of this animal follows the gravity.
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../moon/">Луна</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+
+ATLAS_MOVED = """<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
+<script>location.replace('../'+location.search+'#atlas/'+(location.hash.slice(1)||'earth'))</script>
+</head><body><a href="../#atlas/earth">Атлас</a></body></html>
+"""
+
+# Under the logo of every page. A product name: never translated. No link: the engine has no public page.
+POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;'
+           r'letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>')
 
 
 def title(entry):
@@ -87,6 +104,9 @@ def leaf(data):
     return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
 
 
+LIVE = {"earth": "amboseli"}          # walks drawn by the engine: examples/world/walk/<name>.json
+
+
 def walkers(data):
     """The animals of the walk: the largest one of each niche."""
     forms, out = {f["id"]: f for f in data["forms"]}, []
@@ -101,25 +121,32 @@ def coated(src, name):
     """The dressed body of examples/coats.py, if it was made: the file and its ground and speed."""
     table = src / "coats" / "coats.json"
     facts = json.loads(table.read_text(encoding="utf-8")).get(name) if table.exists() else None
-    return {"coat": f"atlas/{src.name}/coats/{name}.glb", "ground": facts["ground"], "pace": facts["speed"]} if facts else {}
+    return {"glb": f"atlas/{src.name}/coats/{name}.glb", "ground": facts["ground"], "speed": facts["speed"]} if facts else {}
+
+
+def beast(name):
+    """A body of tools/blender/beasts.py, if it was made: the file and its facts."""
+    facts = HERE / "site" / "walk" / "beasts" / f"{name}.json"
+    return {"glb": f"walk/beasts/{name}.glb", **json.loads(facts.read_text(encoding="utf-8"))} if facts.exists() else {}
 
 
 def cast(src, slug, data):
-    """The walk of the home page: the largest animal of each niche and the plants around it."""
-    forms, animals, out = {f["id"]: f for f in data["forms"]}, [], {}
+    """The walk of the home page: real animals on the Earth, the largest computed animal of each niche elsewhere."""
+    if slug not in PLACES:
+        return None
+    if slug in HERDS:
+        return {"real": True, "animals": [{**beast(name), **how} for name, how in HERDS[slug].items()]}
+    forms, animals = {f["id"]: f for f in data["forms"]}, []
     for s in walkers(data):
-        group, label = s["group"], WALK[s["group"]]
-        form = forms[s["mesh"]]
+        group = s["group"]
+        form, made = forms[s["mesh"]], beast(f"{slug}.{group}")
+        if made and made["id"] != s["id"]:
+            print(f"{slug}: the largest {group} is now {s['id']}, run tools/blender/beasts.py --kin again")
+            made = {}
         low, high = box(src / form["glb"])
-        animals.append({"id": s["id"], "label": label, "kg": s["massMg"] / 1e6, "glb": f"atlas/{slug}/{form['glb']}",
-                        "png": f"atlas/{slug}/{form['png']}", "top": round(high[1], 3), "flies": group == "flyer",
-                        "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3), **coated(src, s["mesh"])})
-    for group, key in (("ground", "ground"), ("shrub", "shrub"), ("canopy", "tree")):
-        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
-        if kind:
-            s = max(kind, key=lambda s: (s["habit"] == "tuft", s["leaf"] in BROAD, s["coverPermille"]))
-            out[key] = f"atlas/{slug}/{forms[s['mesh']]['glb']}"
-    return {"animals": animals, **out} if len(animals) > 1 else None
+        body = made or {"glb": f"atlas/{slug}/{form['glb']}", "top": round(high[1], 3), "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3), **coated(src, s["mesh"])}
+        animals.append({**body, "id": s["id"], "label": WALK[group], "kg": s["massMg"] / 1e6, "flies": group == "flyer", "png": f"atlas/{slug}/{form['png']}", **HERDS[group]})
+    return {"animals": animals} if len(animals) > 1 else None
 
 
 def slider_forms(data, species):
@@ -162,13 +189,21 @@ def ticks(cards):
             marked.append(at)
 
 
+def luminosity(d):
+    """Of the star, in Suns, from the light at the planet: the printed one of a small star has a single digit (Proxima 0.002)."""
+    flux, au = d.get("fluxEarth"), d.get("semiMajorAU")
+    return float(f"{flux * au * au:.4g}") if flux and au else d.get("starLuminositySun")
+
+
 def facts(data, src):
     """The numbers behind the instruments of the main screen. A number the model does not give is left out."""
     d, e = {k: v.get("value") for k, v in data["exoplanet"]["derived"].items()}, data["environment"]
     air = {"CO₂": e["carbonDioxidePpm"] / 1e6, "O₂": e["oxygenPermille"] / 1000, "CH₄": (d.get("methanePpm") or 0) / 1e6}
     out = {"au": d.get("semiMajorAU"), "periodDays": d.get("periodDays"), "dayHours": d.get("dayHours"), "locked": bool(d.get("locked")),
-           "eccentricity": d.get("eccentricity"), "starL": d.get("starLuminositySun"), "starM": d.get("starMassSun"),
+           "eccentricity": d.get("eccentricity"), "starL": luminosity(d), "starM": d.get("starMassSun"),
            "ocean": e["oceanPermille"] / 1000, "gases": [["N₂", round(max(0, 1 - sum(air.values())), 4)], *([k, v] for k, v in air.items() if v > 1e-4)]}
+    if data["exoplanet"]["derived"].get("eccentricity", {}).get("source") != "observed":
+        out["roundAssumed"] = True               # nobody measured the shape of the orbit: the model takes a circle
     globe = src / "globe" / "globe.json"
     if globe.exists():
         g = json.loads(globe.read_text(encoding="utf-8"))
@@ -190,7 +225,7 @@ def card(entry, data, src):
              "facts": facts(data, src),
              # A second version of the same planet would sit on top of the first one on the map.
              "main": not re.search("retained|infrared", entry["slug"])}
-    return {**{k: v for k, v in shown.items() if v}, **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
+    return {**{k: v for k, v in shown.items() if v}, **({"walk": f"walk/{PLACES[entry['slug']]}/"} if shown["cast"] else {}), **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
             "environment": data["environment"], "starK": derived.get("starTemperatureK", {}).get("value"),
             "surfaceC": round(kelvin - 273.15) if kelvin else data["environment"]["temperatureC"],
             "animals": sum(s["kingdom"] == "animal" for s in data["species"]),
@@ -254,7 +289,7 @@ def build(a):
             shutil.copytree(src / "evolution", dst / "evolution")
         if (src / "coats").is_dir():               # dressed bodies of examples/coats.py
             shutil.copytree(src / "coats", dst / "coats", ignore=shutil.ignore_patterns("*.json"))
-        cards.append(card(entry, data, src))
+        cards.append({**card(entry, data, src), **({"ages": True} if (dst / "evolution").is_dir() else {})})
     ticks(cards)
 
     def pack(job):
@@ -272,17 +307,15 @@ def build(a):
     shutil.copy(a.atlas / "planets.js", atlas)
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
+    shutil.copy(HERE / "atlas" / "milkyway.jpg", atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    if (HERE / "atlas" / "plants").is_dir():      # what orbit.js loads near the ground
-        shutil.copytree(HERE / "atlas" / "plants", atlas / "plants")
-    page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
+    for kit in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
+        if (HERE / "atlas" / kit).is_dir():
+            shutil.copytree(HERE / "atlas" / kit, atlas / kit)
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
-    page = replaced(page, "<!--site-nav-->", nav)
-    page = replaced(page, '<script src="glbs.js" onerror="window.GLBURL={}"></script>\n', "")
-    page = replaced(page, "https://unpkg.com/three@0.160.0/", "../three/")
-    page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
+    page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
-    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]] + [page]
+    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]]
     for f in three_files(a.three, pages):
         (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(Path(a.three) / f, a.out / "three" / f)
@@ -292,9 +325,14 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
+    shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
+    shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
         shutil.copytree(craft, a.out / "craft")
+    places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
+    if (places / "places.js").exists():
+        shutil.copytree(places, a.out / "places")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -302,9 +340,20 @@ def build(a):
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
     (a.out / "index.html").write_text(home, encoding="utf-8")
+    shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    shutil.copytree(HERE / "site" / "walk", a.out / "walk")
+    # walk.js needs nothing else to show the walk of one planet on any page
+    walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
+    # The viewer on AIVERSE (examples/world/build.sh): walks with a file of their own there are live
+    if a.world:
+        shutil.copytree(a.world, a.out / "world")
+        for slug, name in LIVE.items():
+            if slug in walks and (a.world / "walk" / f"{name}.json").exists():
+                walks[slug]["live"] = name
+    (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
         for part in ("colour", "normal", "orm"):
@@ -319,7 +368,8 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "gravity": slider(a.atlas)}
+             "places": (places / "places.js").exists(),
+             "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
@@ -332,9 +382,15 @@ def stamp(out):
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
     files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html") and "three" not in f.parts)
     v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    # Which build a screenshot shows: the commit and the time, small in the corner of every page.
+    head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
+    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
-        p.write_text(text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1), encoding="utf-8")
+        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
+        text = re.sub(r'<a([^>]*)>(<img[^>]*genesis\.svg[^>]*>)</a>', POWERED, text, count=1)
+        p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
 def publish(a):
@@ -385,6 +441,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the walk is the photographed one")
     ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")

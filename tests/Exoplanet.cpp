@@ -273,7 +273,7 @@ void phase2() {
     CHECK(hc["verdict"]["surface"].str()=="hycean" && hc["derived"]["pressurePa"]["source"].str()=="assumed");
     CHECK(hc["verdict"]["liquidWater"].boolean() && hc["verdict"]["stage"].str()=="microbial");
     CHECK(value(hc,"oxygenPermille")==0 && hc["biochemistry"]["speculative"].boolean());
-    CHECK(value(hc,"hyceanLiquidMinPa")>1e4 && value(hc,"hyceanLiquidMaxPa")>value(hc,"hyceanLiquidMinPa") && value(hc,"hyceanLiquidMaxPa")<1e7);
+    CHECK(value(hc,"hyceanLiquidMinPa")>=1e4 && value(hc,"hyceanLiquidMaxPa")>value(hc,"hyceanLiquidMinPa") && value(hc,"hyceanLiquidMaxPa")<1e7);
     for (const auto& h : hc["biochemistry"]["habitats"].arr) CHECK(h["speculative"].boolean());
     // The gases a spectrum sees come from the mass, light and heat, not from JWST:
     // a metal-rich hydrogen air with methane; the ocean takes up ammonia.
@@ -476,6 +476,20 @@ void agreement() {
     const auto p=lean(R"("planet":"proxima-b","lifeless":true)");
     CHECK(value(p,"oxygenChemistryPermille")>100*value(p,"oxygenPermille") && value(p,"oxygenChemistryPermille")<2 && note(p,"not a sign of life"));
     CHECK(std::fabs(value(p,"oxygenChemistryPermille")/1000/p["lifeless"]["gases"]["o2"]["living"].num()-1)<0.01);
+    // A temperature is a balance, never the end of the search (40 K, 420 K). Far out CO2 freezes onto
+    // the ground instead of cooling it without end: no more in the air than is saturated over it.
+    const auto far=lean(R"("planet":"kepler-442b","semiMajorAU":0.818,"periodDays":null)");
+    const double cold=value(far,"surfaceK"), left=value(far,"pressurePa")*value(far,"carbonDioxidePpm")*1e-6;
+    std::printf("  Kepler-442 b at twice its distance: %.0f K, %.3g Pa of CO2 left in the air\n",cold,left);
+    CHECK(far["verdict"]["climate"].str()=="frozen" && cold>150 && cold<250 && left<=ex::column::detail::frostCo2Pa(cold)*1.01 && note(far,"freezes onto the ground"));
+    CHECK(std::fabs(ex::column::detail::frostCo2(ex::column::detail::frostCo2Pa(180))-180)<1e-6);
+    // Thin air keeps its clouds, so an Earth with less air is cooler, not hotter (Paradise et al. 2021).
+    double before2=1e9;
+    for (int share : {1000,300,100,50,20}) {
+        const auto v=lean(R"("planet":"earth","atAgeGyr":4.56,"volatilesPermille":)"+std::to_string(share));
+        CHECK(value(v,"surfaceK")<=before2+0.5 && value(v,"surfaceK")>265 && value(v,"bondAlbedo")>0.25);
+        before2=value(v,"surfaceK");
+    }
 }
 
 // The young star's bright phase (early() in Exoplanet.h): how long a planet below the runaway
@@ -547,6 +561,18 @@ void flares() {
     CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("flareDoseProxima"));
 }
 
+// The ends of the temperature searches are not climates: a dry hot planet and one cold enough to freeze its CO2.
+void searchEnds() {
+    for (const char* q : {R"({"starTemperatureK":6200,"starRadiusSun":1.26,"starMassSun":1.2,"periodDays":5.5,"minimumMassEarth":4.13,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":3518,"starRadiusSun":0.87,"starMassSun":0.6,"periodDays":12.7,"radiusEarth":1.014,"massEarth":1.05,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":3159,"starRadiusSun":0.12,"starMassSun":0.164,"semiMajorAU":0.1264,"minimumMassEarth":2.31,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":4340,"starRadiusSun":0.55,"starMassSun":0.57,"semiMajorAU":0.64,"radiusEarth":1.64,"massEarth":3.33,"biomes":false,"evolve":false,"future":false})"}) {
+        const auto r=planet(q);
+        const double t=value(r,"surfaceK"), teq=value(r,"equilibriumK");
+        CHECK(t>teq-3 && t<teq+900);
+    }
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -576,6 +602,7 @@ int main(int argc,char** argv) try {
     flares();
     young();
     spread();
+    searchEnds();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";

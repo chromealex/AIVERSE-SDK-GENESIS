@@ -1,0 +1,172 @@
+#pragma once
+// Where trees stand on a planet. No renderer here.
+//
+// A tree has a place and a number `a` (0..1) that belong to the planet for ever; it stands where a < keep, the density of the
+// wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
+// or season changes the density, never the places, and every distance shows the same trees.
+#include "Tile.h"
+#include <algorithm>
+#include <cstring>
+#include <string_view>
+#include <vector>
+
+namespace genesis::planet {
+
+/// A kind of tree: the model of Terra that stands for it and where it grows.
+struct WoodKind {
+    std::string_view model;
+    double share=1, tall=1, wide=1;     // of the wood; height and crown against the planet's main tree
+    double tint=1, hue=0;               // of the leaf: brightness; above 0 yellower, below 0 bluer
+    double from=-300, full=-299, fade=998, to=999;      // Climate::warmC: none below `from`, all from `full` to `fade`, none above `to`
+    int open=0;                         // 1: only where trees are few, -1: only where they are many
+    bool bush=false;
+};
+
+/// The trees of a planet, from `plants.canopy` of globe.json.
+struct Wood {
+    double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
+    std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
+    int seed=0;
+
+    /// The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
+    static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false) {
+        Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
+        const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
+        if (earth) w.kinds={
+            {.model="oak",.from=7,.full=13,.fade=24,.to=28},
+            {.model="oak",.wide=1.1,.tint=.9,.from=24,.full=28,.open=-1},          // the broad trees of the hot wet woods
+            {.model="spruce",.share=.9,.tall=1.1,.wide=.8,.tint=.84,.from=1,.full=4,.fade=10,.to=17},
+            {.model="pine",.share=.5,.tall=.95,.wide=.8,.tint=.9,.hue=-.15,.from=1,.full=6,.fade=20,.to=29},
+            {.model="birch",.share=.4,.tall=.85,.wide=.7,.tint=1.15,.hue=.15,.from=0,.full=3,.fade=12,.to=18},
+            {.model="cocos",.share=.13,.tall=.75,.wide=.8,.from=23,.full=29,.open=-1},
+            {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
+            {.model="fever-tree",.share=.35,.tall=.75,.wide=.85,.tint=1.25,.hue=.35,.from=22,.full=27,.open=1},
+            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub};
+        else if (heightM<3.5) { w.kinds={shrub}; w.kinds[0].share=w.kinds[0].tall=w.kinds[0].wide=w.kinds[0].tint=1; w.kinds[0].bush=false; }
+        else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
+        else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
+        else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
+        return w;
+    }
+    /// Whether the planet's main tree is a conifer.
+    static bool needles(std::string_view habit, std::string_view leaf) { return leaf=="needle" || (habit=="columnar" && leaf!="frond"); }
+    double share(const WoodKind& k, const Climate& c) const;
+};
+
+namespace wood {
+inline std::uint32_t hash(int s, int x, int y, int z) {
+    std::uint32_t h=std::uint32_t(s)*0x9E3779B1u;
+    h=(h^std::uint32_t(x))*0x85EBCA77u; h^=h>>15; h=(h^std::uint32_t(y))*0xC2B2AE3Du; h^=h>>13;
+    h=(h^std::uint32_t(z))*0x27D4EB2Fu; h^=h>>16; h*=0x165667B1u; return h^h>>11;
+}
+inline double smooth(double a, double b, double x) { x=std::clamp((x-a)/(b-a),0.0,1.0); return x*x*(3-2*x); }     // a may lie above b
+inline double mix(double a, double b, double t) { return a+(b-a)*t; }
+/// Soft noise, 0..1, that knows no cube faces: p counts in its waves.
+inline double soft(Vec p, int seed) {
+    const double fx=std::floor(p.x), fy=std::floor(p.y), fz=std::floor(p.z);
+    const auto ease=[](double t) { return t*t*(3-2*t); };
+    const double x=ease(p.x-fx), y=ease(p.y-fy), z=ease(p.z-fz); double sum=0;
+    for (int i=0;i<8;++i) {
+        const int a=i&1, b=i>>1&1, c=i>>2;
+        sum+=(a ? x : 1-x)*(b ? y : 1-y)*(c ? z : 1-z)*double(hash(seed,int(fx)+a,int(fy)+b,int(fz)+c)>>8)/16777215.0;
+    }
+    return sum;
+}
+} // namespace wood
+inline double Wood::share(const WoodKind& k, const Climate& c) const {
+    const double few=wood::smooth(.50,.25,c.trees);
+    return k.share*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : 1);
+}
+
+/// One tree, laid out for the video card. Metres from the middle of its tile, body axes.
+struct Tree {
+    float x=0, y=0, z=0;        // foot
+    float a=0;                  // its number; also the source of its turn, tint and variant
+    float age=1;                // 0 young .. 1 old; below 0 an undergrowth sapling
+    float kind=0;
+    float keep=1;               // density of the wood at its foot
+    float model=0;              // left to whoever draws
+};
+static_assert(sizeof(Tree)==32);
+struct Grove {
+    Vec middle;                 // metres from the centre of the planet
+    std::vector<Tree> trees;
+};
+
+/// Tiles of woodLevel() hold about 20 x 20 trees.
+inline int woodLevel(double radius, const Wood& w) {
+    return std::clamp(int(std::lround(std::log2(radius*kPi/2/(w.crownM*20)))),2,24);
+}
+/// Half of the trees stay to stand for all of them far away.
+inline bool woodStays(float a) { const float k=a*331.7f; return k-std::floor(k)<.5f; }
+
+/// The trees whose places lie on a tile. `close`: with undergrowth, the thinned half and exact feet; else what is seen from afar.
+inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool close) {
+    using namespace wood;
+    constexpr int n=32, row=n+3;
+    const double R=ground.radius(), side=tile.side(R);
+    std::vector<double> high(std::size_t(row*row)); std::vector<Cover> cover(high.size());
+    ground.fill(tile,n,high.data(),cover.data());
+    Grove out; out.middle=tile.at(.5,.5)*(R+high[std::size_t((n/2+1)*row+n/2+1)]);
+    if (std::none_of(cover.begin(),cover.end(),[](const Cover& c) { return c.trees>0; })) return out;
+    const auto at=[&](double u, double v, auto&& get) {
+        const double x=u*n+1, y=v*n+1; const int i=std::min(int(x),n+1), j=std::min(int(y),n+1); const double fx=x-i, fy=y-j;
+        const auto q=[&](int a, int b) { return double(get(std::size_t((j+b)*row+i+a))); };
+        return mix(mix(q(0,0),q(1,0),fx),mix(q(0,1),q(1,1),fx),fy);
+    };
+    const Climate corner[4]={ground.climate(tile.at(0,0)),ground.climate(tile.at(1,0)),ground.climate(tile.at(0,1)),ground.climate(tile.at(1,1))};
+    std::vector<double> shares(w.kinds.size());
+    // Places fill their cells evenly, edge to edge: the lattice leaves no rows and no beat behind it.
+    struct Place { double u, v; float a; std::uint32_t h; };
+    for (int round=0;round<(close ? 2 : 1);++round) {                      // the second: what grows between the grown trees
+        const double gap=w.crownM*(round ? .55 : .98);
+        const std::int64_t cells=std::max<std::int64_t>(1,std::llround(R*kPi/2/gap));
+        const double lo=std::ldexp(double(cells),-tile.level);
+        const auto place=[&](std::int64_t i, std::int64_t j) {
+            const std::uint32_t h=hash(w.seed+211+round*40+tile.face,int(i),int(j),0), g=hash(w.seed+7919+round,int(h),int(i),int(j));
+            return Place{(double(i)+double(h&65535)/65536)/lo-tile.x,(double(j)+double(h>>16)/65536)/lo-tile.y,float(g>>8)/16777216.f,g};
+        };
+        for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
+            const Place p=place(i,j);
+            if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
+            const double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
+            if (double(p.a)>=keep) continue;
+            bool room=true;                                                 // two trunks never share a root; the older number stands
+            const double least=.22/lo;
+            for (int k=0;k<9 && room;++k) if (k!=4) {
+                const Place q=place(i+k%3-1,j+k/3-1);
+                room=q.a>p.a || (q.u-p.u)*(q.u-p.u)+(q.v-p.v)*(q.v-p.v)>least*least;
+            }
+            if (!room) continue;
+            const Vec d=tile.at(p.u,p.v);
+            const double h=close ? ground.height(d,std::max(side/n/8,.05)) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
+            const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
+            const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
+            const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };
+            const Climate here{blend(&Climate::warmC),blend(&Climate::trees)};
+            int kind=0; double sum=0;                                       // kinds keep to patches of their own
+            for (std::size_t k=0;k<shares.size();++k) {
+                const auto& q=w.kinds[k]; double s=w.share(q,here);
+                if (s>0) s*=q.bush ? (round ? 3 : 1) : k ? 3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11+round*7))+.12 : 1;
+                sum+=shares[k]=s;
+            }
+            if (sum<=0) continue;
+            for (double left=own*sum;kind+1<int(shares.size()) && left>=shares[std::size_t(kind)];++kind) left-=shares[std::size_t(kind)];
+            const bool bush=w.kinds[std::size_t(kind)].bush;
+            const double age=round ? (bush ? -.32 : -.42)+.3*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9,0.0,1.0);
+            out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),p.a,float(age),float(kind),float(keep),0});
+        }
+    }
+    return out;
+}
+
+/// The trees of a tile as bytes, from a worker to whoever draws: three doubles of the middle, then every Tree. Nothing where none stand.
+inline void growWood(const Surface& ground, const Tile& tile, std::vector<std::uint8_t>& out) {
+    const Wood* w=ground.wood(); if (!w) return;
+    const Grove g=plant(ground,tile,*w,tile.level>=woodLevel(ground.radius(),*w)); if (g.trees.empty()) return;
+    const double middle[3]={g.middle.x,g.middle.y,g.middle.z};
+    out.resize(sizeof middle+g.trees.size()*sizeof(Tree));
+    std::memcpy(out.data(),middle,sizeof middle); std::memcpy(out.data()+sizeof middle,g.trees.data(),g.trees.size()*sizeof(Tree));
+}
+
+} // namespace genesis::planet

@@ -1,0 +1,127 @@
+// The camera without a picture: down to the ground and back, and flights between all kinds of bodies.
+//   c++ -std=c++20 -O2 -I. examples/world/course_check.cpp -o course_check && ./course_check
+#include "Course.h"
+#include <cstdio>
+
+using namespace genesis::world;
+
+namespace {
+struct Test : SpaceWorlds {
+    using SpaceWorlds::SpaceWorlds;
+    double ground(int i, Vec d, double) const override { return space.bodies[std::size_t(i)].look==genesis::world::Body::Globe ? 3000*std::sin(d.x*40)*std::cos(d.z*31) : 0; }
+};
+int bad=0;
+void fail(const std::string& what) { if(++bad<=20) std::printf("FAIL %s\n",what.c_str()); }
+
+/// Follows a camera frame by frame: how far it turns, how far the eye jumps against the distance to what it looks at.
+struct Watch {
+    double turn=0, jump=0, zoom=0; View was; Vec eye; bool first=true;
+    void see(const Worlds& w, const View& v, const std::string& name) {
+        const Vec all=v.eye+v.axes.x+v.axes.y+v.axes.z;
+        if(!std::isfinite(length(all)+v.focus)) { fail(name+": not a number"); return; }
+        if(!first) {
+            const double a=std::acos(course::clamp((dot(v.axes.x,was.axes.x)+dot(v.axes.y,was.axes.y)+dot(v.axes.z,was.axes.z)-1)/2,-1,1))*180/genesis::planet::kPi;
+            turn=std::max(turn,a); jump=std::max(jump,length(v.body==was.body ? w.anchor(v.body).axes.in(v.eye)-eye : v.eye-was.from(w,v.body))/std::min(v.focus,was.focus)); zoom=std::max(zoom,std::fabs(std::log(v.focus/was.focus)));
+        }
+        was=v; eye=w.anchor(v.body).axes.in(v.eye); first=false;
+    }
+};
+bool sees(const Worlds& w, const View& v, int i, double aspect) {
+    const Vec d=v.from(w,i)*-1; const double z=-dot(d,v.axes.z);
+    return z>0 && std::fabs(dot(d,v.axes.x)/(z*Course::kLens*aspect)+v.lens[0])<1 && std::fabs(dot(d,v.axes.y)/(z*Course::kLens)+v.lens[1])<1;
+}
+}
+
+int main() {
+    using B=genesis::world::Body;
+    constexpr double au=1.495978707e11, tau=2*genesis::planet::kPi;
+    Space s;
+    const auto add=[&](const char* id, int parent, B::Look look, double km, double a, double days, double tilt, double phase) {
+        B b; b.id=id; b.parent=parent; b.look=look; b.radius=km*1000; b.a=a; b.n=days>0 ? tau/days : 0; b.m0=phase; b.e=days>0 ? .03 : 0;
+        const Vec n=genesis::planet::normalize({std::sin(tilt)*.7,std::sin(tilt)*-.7,std::cos(tilt)}); b.p=genesis::planet::normalize(cross({.3,1,.1},n)); b.q=cross(n,b.p);
+        b.pole[0]=phase*50; b.pole[1]=90-tilt*57; b.pole[3]=360; s.bodies.push_back(b); return int(s.bodies.size())-1;
+    };
+    const int sun=add("sun",-1,B::Star,695700,0,0,0,0);
+    add("mercury",sun,B::Rock,2440,.387*au,88,.5,1); const int venus=add("venus",sun,B::Globe,6052,.723*au,225,.45,3);
+    const int earth=add("earth",sun,B::Globe,6371,au,365.25,.41,.4), moon=add("moon",earth,B::Rock,1737,3.844e8,27.3,.45,2);
+    const int iss=add("iss",earth,B::Point,.055,6.79e6,.0644,.9,1), hubble=add("hubble",earth,B::Point,.007,6.92e6,.0663,.5,4);
+    const int webb=add("webb",earth,B::Point,.011,1.5e9,180,.4,3), mars=add("mars",sun,B::Globe,3390,1.524*au,687,.43,3.5);
+    add("phobos",mars,B::Rock,11,9.376e6,.319,.6,1); add("jupiter",sun,B::Giant,69911,5.2*au,4333,.42,5); const int saturn=add("saturn",sun,B::Giant,58232,9.54*au,10759,.4,2);
+    s.bodies[std::size_t(saturn)].rings[1]=1.4e8; add("titan",saturn,B::Globe,2575,1.2219e9,15.9,.5,4); add("dactyl",sun,B::Rock,.7,2.86*au,1768,.45,.2);
+    add("bennu",sun,B::Rock,.245,1.126*au,436,.5,5); add("neptune",sun,B::Giant,24622,30*au,60190,.41,6); add("pluto",sun,B::Rock,1188,39.5*au,90560,.7,1); const int voyager=add("voyager",sun,B::Point,.009,165*au,1e6,.9,2);
+    const int star=add("proxima",-1,B::Star,107000,4.02e16,0,1.2,0), other=add("proxima-b",star,B::Globe,7160,.0485*au,11.2,1,1), farStar=add("kepler",-1,B::Star,770000,1.7e19,0,.3,2), kepler=add("kepler-b",farStar,B::Globe,10400,1.05*au,385,.3,2);
+    Test w(s); w.date=2461397; const int n=int(s.bodies.size()); constexpr double dt=1/60.; constexpr int H=900;
+    const auto name=[&](int i) { return s.bodies[std::size_t(i)].id; };
+
+    // Down, a look around, and out again: by the wheel and by itself.
+    double ground=0;
+    for(int i=0;i<n;++i) for(int how=0;how<2;++how) {
+        Course c; c.layout(.62,.5,.37); c.start(w,i); Watch down, out;
+        const auto run=[&](int frames, Watch& to) { for(int k=0;k<frames;++k) { w.date+=dt/86400; c.step(w,dt); to.see(w,c.view(),name(i)); } };
+        run(5,down); for(int k=0;k<60;++k) { c.wheel(-.5); run(6,down); } run(60,down);
+        if(!(c.view().altitude<s.bodies[std::size_t(i)].radius*.2+10)) fail(name(i)+": does not reach the ground");
+        for(int k=0;k<120;++k) { c.turn(5,-2); c.pan(3,2,H); run(1,down); }
+        if(how) for(int k=0;k<80;++k) { c.wheel(.5); run(6,out); } else c.rise();
+        run(900,out); if(how) { if(c.spot().tilt || c.moving()) fail(name(i)+": the wheel leaves a tilt"); c.rise(); run(900,out); }
+        if(!c.inOverview() || c.spot().tilt || c.moving()) fail(name(i)+(how ? ": the wheel" : ": rise()")+" does not end in the overview");
+        if(out.turn>2.6) fail(name(i)+": turns by "+std::to_string(out.turn)+" degrees in a frame on the way out");
+        if(down.turn>2.6) fail(name(i)+": turns by "+std::to_string(down.turn)+" degrees in a frame over the ground");
+        ground=std::max({ground,down.turn,out.turn});
+    }
+
+    // Out from half way with any heading, as far as the place where the overview begins, and in again.
+    for(const int i:{mars,moon,saturn}) for(const double part:{.3,.6,1.2,2.4}) for(const double heading:{-3.,-1.5,.5,2.4,3.1}) {
+        Course c; c.layout(.62,.5,.37); Spot from; from.direction=genesis::planet::direction(45,178); from.distance=s.bodies[std::size_t(i)].radius*part; from.heading=heading; from.tilt=part<1 ? .5 : 0;
+        c.start(w,i,from); Watch way; const auto run=[&](int frames) { for(int k=0;k<frames;++k) { w.date+=dt/86400; c.step(w,dt); way.see(w,c.view(),name(i)); } };
+        run(5); for(int k=0;k<60;++k) { c.wheel(.12); run(5); } run(600);
+        if(c.spot().tilt || c.spot().heading) fail(name(i)+": does not come level half way out");
+        for(int k=0;k<60;++k) { c.wheel(-.12); run(5); } run(60);
+        if(way.turn>2.6) fail(name(i)+": turns by "+std::to_string(way.turn)+" degrees in a frame half way out");
+        ground=std::max(ground,way.turn);
+    }
+
+    // From everything to everything.
+    int flights=0; Watch all; double longest=0;
+    const auto fly=[&](int a, int b, bool low, std::optional<Spot> at) {
+        const std::string what=name(a)+" to "+name(b)+(low ? " from the ground" : "")+(at ? " to a place" : "");
+        Course c; c.layout(.62,.5,.37); Spot start; start.direction=genesis::planet::direction(20,30); start.distance=s.bodies[std::size_t(a)].radius*.01; start.tilt=1.2; start.heading=2.5;
+        if(low) c.start(w,a,start); else c.start(w,a);
+        Watch one; bool both=false; double t=0, egg=1; c.step(w,dt); one.see(w,c.view(),what); c.fly(w,b,at);
+        for(;(c.moving()) && t<40;t+=dt) {
+            w.date+=dt/86400; c.step(w,dt); const View& v=c.view(); one.see(w,v,what); if(sees(w,v,a,1.78) && sees(w,v,b,1.78)) both=true;
+            if(c.flying() && s.bodies[std::size_t(a)].parent!=b) { const Vec d=v.from(w,b)*-1; const double l=length(d), z=-dot(d,v.axes.z)/l; if(z>0 && std::fabs(dot(d,v.axes.x)/(l*z*Course::kLens*2.4)+v.lens[0])<1 && s.bodies[std::size_t(b)].radius/l>.01) egg=std::max(egg,1/z); }
+            if(c.flying()) for(int i=0;i<n;++i) { const double r=s.bodies[std::size_t(i)].radius; if(length(v.from(w,i))<r*.999) { fail(what+": through "+name(i)); break; } }
+        }
+        if(egg>1.12) fail(what+": the disc is drawn out "+std::to_string(egg)+" times");
+        ++flights; longest=std::max(longest,t);
+        if(t>=40 || c.body()!=b || (!at && !c.inOverview())) fail(what+": never comes");
+        if(!both) fail(what+": the two are never in one picture");
+        if(at && (std::fabs(c.spot().distance/at->distance-1)>1e-6 || std::fabs(c.spot().tilt-at->tilt)>1e-6)) fail(what+": another place");
+        if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
+        all.turn=std::max(all.turn,one.turn); all.jump=std::max(all.jump,one.jump);
+    };
+    for(int a=0;a<n;++a) for(int b=0;b<n;++b) if(a!=b) { fly(a,b,false,{}); if((a+b)%5==0) fly(a,b,true,{}); }
+    Spot site; site.direction=genesis::planet::direction(38,-34); site.distance=2; site.tilt=1.1; site.heading=1; fly(earth,moon,false,site); fly(iss,mars,true,site); fly(kepler,moon,false,site);
+    (void)venus; (void)hubble; (void)webb; (void)voyager; (void)other;
+
+    // From far outside, where the whole system is in sight, and from above the Galaxy: straight from there, never back by the body left behind.
+    for(int b=1;b<n;++b) for(int how=0;how<2;++how) {
+        const std::string what=(how ? "above the Galaxy to " : "outside the system to ")+name(b);
+        Course c; c.layout(.62,.5,.37); Spot from; from.direction=genesis::planet::direction(30,40); from.distance=s.bodies[0].radius*2.5; if(!how) c.start(w,sun,from); else c.start(w,sun);
+        Watch one; c.step(w,dt); if(how) { c.fly(w,kepler); for(int k=0;k<2000 && c.view().galaxy<.5;++k) c.step(w,dt); if(c.view().galaxy<.5) fail(what+": not above it"); } else for(int k=0;k<900;++k) { if(k<200) c.wheel(.2); c.step(w,dt); }
+        one.see(w,c.view(),what); const Vec was=c.view().from(w,sun); const double off=length(was); if(!how && off<s.bodies[0].radius*6) fail(what+": not far enough");
+        c.fly(w,b); c.step(w,dt); one.see(w,c.view(),what); if(length(c.view().from(w,sun)-was)>off*.3) fail(what+": starts elsewhere"); double t=0; for(;c.moving() && t<40;t+=dt) { w.date+=dt/86400; c.step(w,dt); one.see(w,c.view(),what); }
+        if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
+    }
+
+    // Another choice on the way, and a destination that is slow to load.
+    { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
+      for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
+      for(int k=0;k<1500;++k) { c.step(w,dt); one.see(w,c.view(),"again"); }
+      if(c.flying() || c.body()!=moon) fail("another choice: never comes");
+      if(one.turn>5 || one.jump>.35) fail("another choice: "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); }
+    { Course c; c.start(w,earth); c.fly(w,mars); c.ready(false); for(int k=0;k<1200;++k) c.step(w,dt); const double wait=c.view().focus; if(!c.flying() || wait<1e7) fail("does not wait for the destination");
+      c.ready(true); for(int k=0;k<400;++k) c.step(w,dt); if(c.flying()) fail("does not go on after waiting"); }
+    std::printf("%d flights: at most %.2f degrees and %.2f of the distance a frame, %.1f s; over the ground %.2f degrees; %d failures\n",flights,all.turn,all.jump,longest,ground,bad);
+    return bad ? 1 : 0;
+}
