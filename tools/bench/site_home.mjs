@@ -51,7 +51,7 @@ const until0 = async code => { const t = Date.now(); while (Date.now() - t < 600
 if (has("walk")) {
   // The block of examples/site/walk.js on an empty article: every planet that has a walk.
   await until0("!!window.WALK"); let dead = 0; console.log("ms between frames: median, 95 %, worst".padEnd(44), "opens, ms".padEnd(11), "standing".padEnd(17), "scrolling past");
-  for (const slug of await js("WALK.WALKS")) {
+  for (const slug of arg("worlds", "") ? arg("worlds", "").split(",") : await js("WALK.WALKS")) {
     const t = Date.now(); await js(`(async()=>{scrollTo(0,0);window.W=await WALK.walk(document.querySelector('#walkhere'),${JSON.stringify(slug)});scrollTo(0,innerHeight*.55);return 0})()`);
     const ms = await until0("!!document.querySelector('.gwalk .tag')&&getComputedStyle(document.querySelector('.gwalk .veil')).opacity==='0'") < 0 ? -1 : Date.now() - t; await sleep(1200); await frames(); await sleep(3000); const rest = await frames(); await shot("walk-" + slug);
     for (let k = 0; k <= 60; k++) { await js(`scrollTo(0,innerHeight*${.1 + .9 * k / 60}),0`); await sleep(30); } const bad = errors.length || ms < 0; if (bad) dead++;
