@@ -66,7 +66,8 @@ struct Tile {
 /// What lies at a point, shares 0..255. What is left of 255 after sand, soil, rock and snow is bare regolith.
 /// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}; };
+/// `open`: share of the sky seen from there, less in the cracks between slabs.
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255; };
 
 /// Files of genesis_globe as the page unpacks them. Pictures are equirectangular, row 0 at the north pole, column 0 at 180 W.
 struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; };
@@ -99,6 +100,8 @@ public:
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
     /// The ground this one is laid over (Volcanoes, Seabed, Tracks); null for a ground of its own. What it does not change it takes from there.
     virtual const Surface* under() const { return nullptr; }
+    /// Broken into slabs: its loose stones are flat pieces of them, and the ground has the small ones itself (Slabs.h).
+    virtual bool slabby() const { return under() && under()->slabby(); }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.
     virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }

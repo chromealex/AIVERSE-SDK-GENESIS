@@ -232,7 +232,8 @@ private:
             const Vec ax{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, ay{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])};
             const auto X=f.toSceneAxis(ax), Y=f.toSceneAxis(ay);
             i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; i.turn[3]=s.chance[0]/255.f;
-            i.up[0]=Y.x; i.up[1]=Y.y; i.up[2]=Y.z; i.up[3]=s.sand/255.f;
+            const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
+            i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=s.sand/255.f;
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
             i.look[3]=float(s.green)+float(s.chance[1])/256;
             v.lists[(s.kind%kModels)*kLevels+level].push_back(i);
@@ -265,9 +266,10 @@ vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
     a_at=texelFetch(tex1,t,0); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_up=texelFetch(tex1,t+ivec2(3,0),0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
-    float flat_=0.72+0.55*fract(a_look.w);
+    vec3 high=normalize(a_up.xyz);
+    float flat_=(0.72+0.55*fract(a_look.w))*length(a_up.xyz);
     s.y*=flat_; m=normalize(m*vec3(1.0,1.0/flat_,1.0));
-    mat3 r=mat3(a_turn.xyz,a_up.xyz,cross(a_turn.xyz,a_up.xyz));
+    mat3 r=mat3(a_turn.xyz,high,cross(a_turn.xyz,high));
     n=r*m;
     return a_at.xyz+r*s.xyz*a_at.w;
 }
@@ -297,13 +299,13 @@ vec4 grain(vec3 p) {
 void main() {
     float far=length(v_pos)*s_sun.w,px=far*s_view.x,size=v_at.w*s_sun.w;       // metres
     vec3 N=normalize(v_n),G=N,up=normalize(v_up.xyz),v=-normalize(v_pos),sun=aTo.xyz;
-    // The skin of the stone, from a third of it down to a quarter of a millimetre: always the same, finer when nearer.
+    // The skin of the stone, from a third of it down to a fifth of a millimetre: always the same, finer when nearer.
     vec3 m=v_s.xyz*size+vec3(v_x.w*13.7,v_look.w*0.37,v_x.w*5.1),g=vec3(0.0); float tone=0.0,pits=0.0,l=exp2(floor(log2(size*0.9)));
-    for(int i=0;i<9;++i) {
-        float w=smoothstep(1.6,4.5,l/px); if(w<=0.0||l<0.0004) break;
+    for(int i=0;i<10;++i) {
+        float w=smoothstep(1.6,4.5,l/px); if(w<=0.0||l<0.0002) break;
         vec4 q=grain(m/l+float(i)*7.3);
         float cut=smoothstep(-0.55,0.05,q.x);                                    // flat faces between broken edges
-        g+=q.yzw*w*(i<2?0.10:0.13)*mix(1.0,1.9*cut*(1.0-cut)*2.0,0.45); tone+=q.x*w*(i<3?0.10:0.07); pits+=min(q.x+0.35,0.0)*w*0.16;
+        g+=q.yzw*w*(i<2?0.10:0.13)*mix(1.0,1.9*cut*(1.0-cut)*2.0,0.45); float fine=smoothstep(0.006,0.0015,l); tone+=q.x*w*(i<3?0.10:0.07+0.11*fine); pits+=min(q.x+0.35,0.0)*w*(0.16+0.24*fine);
         l*=0.46;
     }
     mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up));
@@ -322,7 +324,7 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),airy()?0.12:0.55)*smoothstep(-0.02,0.05,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun));
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
-    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*(0.55+0.45*dot(N,up))+back+torchLight(v_pos*s_sun.w,N))*open);
+    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back+torchLight(v_pos*s_sun.w,N))*open);
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
 )";

@@ -133,7 +133,8 @@ void main() {
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
     vec3 base=seen(raw,up);
-    float grain=1.0,open=1.0;
+    float grain=1.0,open=1.0,sky=1.0;
+    if(g_turn[1].w>0.5)sky=min(form.w*2.008,1.0);       // no sea: cracks and the feet of slabs see less of the sky
 #ifdef NEAR
     // What lies there, down to single grains.
     float rough=0.92;
@@ -142,11 +143,12 @@ void main() {
     float frost=max(kind.g,look.a);
     if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
+    open*=sky;
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     shade*=grain;
-    vec3 c=base*(v_sun*disk*shade+v_sky*(0.55+0.45*dot(n,up))*open);
+    vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #ifdef NEAR
     if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
 #endif
@@ -233,6 +235,7 @@ private:
             for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) { auto& z=line[way(i)]; z=std::max(z,v); }
         }
     } skyline;
+    static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
     static constexpr int kBlind=2;      // levels guessed ahead
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
@@ -340,7 +343,7 @@ void main() {
         const Vec east=std::fabs(dir.y)>.99 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},dir)), north=planet::cross(dir,east);
         for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
             const Vec d=planet::normalize(dir+(east*double(i)+north*double(j))*(metres/R)); double a, b; const int face=planet::faceOf(d,a,b);
-            for (int level=24;level>0 && planet::Tile{0,level,0,0}.side(R)/kGrid<=coarsest;--level) {
+            for (int level=kFinest;level>0 && planet::Tile{0,level,0,0}.side(R)/kGrid<=coarsest;--level) {
                 const double k=std::ldexp(1.0,level); const auto n=nodes.find({body,face,level,int((a+1)/2*k),int((b+1)/2*k)});
                 if (n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=-1; }
             }
@@ -363,7 +366,7 @@ void main() {
     /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
     int depth(int body, Vec dir) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
-        for (int l=0;l<26;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
         return best;
     }
     /// Share of the sea under ice, from tiles so coarse that floes are a share and not a shape; 0 where nothing is loaded.
@@ -380,7 +383,7 @@ void main() {
     bool height(int body, Vec dir, double radius, double& out) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<26;++l) {
+        for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;
@@ -447,7 +450,7 @@ void main() {
         // Under deep water the bed is not to be seen from the air, only its height counts.
         const bool wet=(sea || out.layered) && within>=1e30;
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
-        const auto fits=[&](const Key& k) { return k.level<24 && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.008; };
+        const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.002; };
         // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
         // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
         const auto seek=[&](auto&& self, const Key& k, double weight, double high, int blind) -> void {
@@ -503,6 +506,7 @@ void main() {
             put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
+            s.u.turn[1][3]=sea ? 0.f : 1.f;
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;

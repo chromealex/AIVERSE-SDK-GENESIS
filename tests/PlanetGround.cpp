@@ -13,10 +13,11 @@ void check(bool ok,const char* what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what,value);
 }
 // A small planet of its own: continents, one range, some of everything.
-Ground planet(bool airless) {
+Ground planet(bool airless,bool venus=false) {
     Look l;
     l.radiusM=airless ? 1737400 : 6371000; l.gravityG=airless ? .165 : 1; l.pressurePa=airless ? 0 : 101325; l.rainMm=airless ? 0 : 800;
-    l.seed=20261222; l.sea=!airless; l.cratered=airless; l.canopy=l.herbs=!airless; l.earth=!airless;
+    if (venus) { l.radiusM=6052450; l.gravityG=.903; l.pressurePa=9.2e6; l.rainMm=0; l.coldC=445; l.hotC=464; l.overcast=true; }
+    l.seed=20261222; l.sea=!airless && !venus; l.cratered=airless || venus; l.canopy=l.herbs=l.earth=!airless && !venus;
     Fields f;
     f.width=256;
     f.height.resize(256*128);
@@ -28,7 +29,7 @@ Ground planet(bool airless) {
     for (int y=0;y<64;++y) for (int x=0;x<128;++x) {
         const auto i=std::size_t(y*128+x)*3;
         const double wet=.5+.5*std::sin(x*2*kPi/32);
-        if (!airless) { f.life[i]=std::uint8_t(180*wet); f.life[i+1]=std::uint8_t(120*wet); f.life[i+2]=std::uint8_t(y<8 ? 230 : 0); }
+        if (!airless && !venus) { f.life[i]=std::uint8_t(180*wet); f.life[i+1]=std::uint8_t(120*wet); f.life[i+2]=std::uint8_t(y<8 ? 230 : 0); }
         f.ground[i]=std::uint8_t(220*(1-wet)); f.ground[i+1]=std::uint8_t(255*std::sin(y*kPi/63)); f.ground[i+2]=128;
     }
     return Ground(l,std::move(f),128);
@@ -63,7 +64,7 @@ void tiles(const Ground& g,const std::string& name) {
             const Baked child=bake(g,{face,level+1,t.x*2,t.y*2});
             double more=0;
             for (int j=0;j<=n/2;j+=4) for (int i=0;i<=n/2;i+=4) more=std::max(more,std::fabs(at(child,i*2,j*2)-at(one,i,j)));
-            check(more<step*2.2,(name+" closer only adds detail, in steps").c_str(),more/step);
+            check(more<step*(g.slabby() ? 3.5 : 2.2),(name+" closer only adds detail, in steps").c_str(),more/step);
         }
         for (const Cover& c : one.c) {
             const int sum=c.sand+c.soil+c.rock+c.snow+(c.wet<250 ? c.ice : 0);        // floating ice stands over the bed
@@ -75,11 +76,12 @@ void tiles(const Ground& g,const std::string& name) {
 void steps(const Ground& g,const std::string& name) {
     std::uint32_t s=7;
     const auto random=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
+    const int deep=g.slabby() ? 5 : 3;         // slabs have true edges some centimetres high: only a mesh of millimetres tells them from a wall
     int walls=0;
     for (int k=0;k<24;++k) {
         Tile t{int(random()*6),14,std::int32_t(random()*16384),std::int32_t(random()*16384)};
         double jump=0;
-        for (int depth=0;depth<4;++depth) {
+        for (int depth=0;depth<=deep;++depth) {
             const Baked b=bake(g,t);
             double worst=0;
             int x=0, y=0;
@@ -90,7 +92,7 @@ void steps(const Ground& g,const std::string& name) {
             }
             if (worst<.004 || (depth && worst<jump*.3)) break;
             jump=worst;
-            if (depth==3) { ++walls; std::fprintf(stderr,"  a step of %.3f m at %.6f, %.6f\n",jump,latitude(t.at(.5,.5)),longitude(t.at(.5,.5))); break; }
+            if (depth==deep) { ++walls; std::fprintf(stderr,"  a step of %.3f m at %.6f, %.6f\n",jump,latitude(t.at(.5,.5)),longitude(t.at(.5,.5))); break; }
             t={t.face,t.level+3,t.x*8+x/8,t.y*8+y/8};
         }
     }
@@ -246,11 +248,11 @@ void files() {
 
 int main() {
     files();
-    Ground living=planet(false), bare=planet(true);
+    Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
-    tiles(living,"living:"); tiles(bare,"airless:");
+    tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living);
-    steps(living,"living:"); steps(bare,"airless:");
+    steps(living,"living:"); steps(bare,"airless:"); steps(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;
 }
