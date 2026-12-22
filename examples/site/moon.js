@@ -25,6 +25,7 @@ header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20p
 #eva [data-tool]{border-radius:99px!important;padding:0 18px!important;background:#0006!important}#guide{font-size:13px!important}
 #markers span{width:calc(16px*var(--back,1));height:calc(16px*var(--back,1));left:calc(-8px*var(--back,1));top:calc(-8px*var(--back,1));font-size:calc(10px*var(--back,1))}
 #markers span:empty{width:calc(8px*var(--back,1));height:calc(8px*var(--back,1));left:calc(-4px*var(--back,1));top:calc(-4px*var(--back,1))}#lro{font-size:calc(11px*var(--back,1))!important}
+#stream{position:fixed;left:50%;top:142px;transform:translateX(-50%);margin:0!important;font:14px Geologica,system-ui,sans-serif!important;color:#fff!important;text-shadow:0 1px 4px #000}
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
 @media(max-height:560px){.controls{display:none!important}}`;
