@@ -118,8 +118,9 @@ void main() {
     // The mesh hangs a wall from a floe to its water; the ice has an edge there and the sea goes on under it.
     if(iceCut(-v_sea,kind.g,v_pos*g_offset.w,normalize(v_up)))discard;
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
-    // the bed from the water. The sea layer has these places.
-    if(g_misc.y<-0.5&&form.w>0.54&&(v_sea<=0.0||length(v_pos)*g_offset.w>3e4))discard;
+    // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
+    // ocean are but a few units of the texture, so there every unit counts.
+    if(g_misc.y<-0.5&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
     vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
     vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
