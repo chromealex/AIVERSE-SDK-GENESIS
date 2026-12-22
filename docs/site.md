@@ -9,8 +9,8 @@
 
 ```sh
 npm i three@0.160.0 gltfpack gsap                      # в папке вне репозитория, ниже она NODE
-python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three NODE/node_modules/three examples/planets/atlas.json
-python3 examples/site.py --atlas atlas --out site --three NODE/node_modules/three \
+python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE examples/planets/atlas.json
+python3 examples/site.py --atlas atlas --out site --stage STAGE --three NODE/node_modules/three \
   --gltfpack NODE/node_modules/gltfpack/cli.js --gsap NODE/node_modules/gsap --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
 python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
@@ -21,7 +21,7 @@ python3 examples/site.py --out site --publish     # в ветку gh-pages, вс
 После правок модели заново запускайте все шаги: главная берёт числа и картинки из атласа.
 
 `gltfpack` сжимает 196 моделей с 212 до 46 МБ, имена костей остаются: по ним страница красит части тела.
-Three.js лежит на самом сайте, без CDN. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
+`STAGE` — сборка [сцены одной модели](stage.md): карточки существ, микробы и животное у рейки рисует AIVERSE. Three.js нужен только прогулке (`diorama.js`), лежит на самом сайте и уйдёт вместе с ней. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
 меняется что-то в `moon/`.
 
 ## Главная

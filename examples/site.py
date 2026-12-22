@@ -1,15 +1,15 @@
 """The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
-    python3 examples/atlas.py --bin BUILD --out atlas --three THREE examples/planets/atlas.json
-    python3 examples/site.py --atlas atlas --out site --three THREE --gltfpack GLTFPACK [--showcase page]
+    python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
+    python3 examples/site.py --atlas atlas --out site --stage STAGE --three THREE --gltfpack GLTFPACK [--showcase page]
     python3 examples/site.py --out site --publish                    # push it to the gh-pages branch
 
-* --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept)
-  and its page gets three.js from the site itself instead of a CDN;
+* --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
+* --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --gsap is an unpacked `gsap` 3 package (npm pack gsap): the animation library, copied beside the pages. Without it
   the site works and stands still;
-* --three is an unpacked `three` 0.160 package, --gltfpack the npm package `gltfpack` (its cli.js) or the native program.
+* --three is an unpacked `three` 0.160 package, for the walk alone (diorama.js), --gltfpack the npm package `gltfpack` (its cli.js) or the native program.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -341,6 +341,7 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     shutil.copytree(HERE / "site" / "walk", a.out / "walk")
     # walk.js needs nothing else to show the walk of one planet on any page
     walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
@@ -429,6 +430,7 @@ def main():
     ap.add_argument("--atlas", type=Path, help="folder written by examples/atlas.py")
     ap.add_argument("--out", type=Path, default=Path("site"))
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
+    ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
@@ -439,6 +441,8 @@ def main():
     if a.atlas:
         if not a.three:
             ap.error("--three is needed to build")
+        if not a.stage:
+            ap.error("--stage is needed to build: the engine of the cards (docs/stage.md)")
         build(a)
     elif not a.publish:
         ap.error("give --atlas to build, --publish to push, or both")
