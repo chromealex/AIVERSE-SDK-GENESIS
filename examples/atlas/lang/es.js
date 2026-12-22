@@ -1495,7 +1495,9 @@ GENESIS_LANG({
 "Слева ближе всего к звезде, справа дальше":"A la izquierda, lo más cerca de la estrella; a la derecha, lo más lejos",
 "Форма орбиты неизвестна, принят круг":"La forma de la órbita se desconoce; se supone un círculo",
 "Зелёное кольцо: вода может быть жидкой":"Anillo verde: el agua puede ser líquida",
-"Ширина диска на вид":"Lo ancho que se ve"
+"Ширина диска на вид":"Lo ancho que se ve",
+"Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"No se sabe dónde está ahora la nave: no se cargaron las órbitas recientes",
+"не работает":"fuera de servicio"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
