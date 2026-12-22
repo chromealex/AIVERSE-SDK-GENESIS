@@ -154,7 +154,7 @@ function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});if(scene)scene.layout(a);}
 // Over the arcs a mouse wheel turns only them, between the names and past the last one too: the page must not move there.
 box.addEventListener('wheel',e=>{
-  if(box.classList.contains('near'))return;const inside=q=>{const r=$(q).getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;},two=$('#dial').classList.contains('two'),face=e.target.closest&&e.target.closest('.world-item');
+  if(box.matches('.near:not(.aboard)'))return;const inside=q=>{const r=$(q).getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;},two=$('#dial').classList.contains('two'),face=e.target.closest&&e.target.closest('.world-item');
   const moon=two&&(face?$('#moons').contains(face):thin()?inside('#moons'):inside('#moons')&&e.clientX>edge()+gap()-10&&e.clientX<Math.max(innerWidth*.33,edge()+gap()+170));if(!moon&&!face&&!inside('#wheel'))return;
   e.preventDefault();e.stopPropagation();if(!e.ctrlKey)(moon?moons:wheel).roll((Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX)*(e.deltaMode?30:1));
 },{passive:false,capture:true});
@@ -203,9 +203,9 @@ async function land(w){
   const at=ground(w);if(stage===at.id&&active()&&sky.classList.contains('on')){mark(w);if(w.card){approach(w);return;}const c=window.GenesisCraft&&window.GenesisCraft.fleet;if(c&&c.shown)c.close();if(w.group)return;const v=active();if(v.rise)v.rise();else if(v.home)v.home();return;}
   stage=at.id;await bring(at);if(now!==w&&ground(now)!==at)return;company(now);mark(now);if(now.card)approach(now);}
 async function approach(w){                  // the card of a craft and the flight to it, once its body has its craft
-  for(let i=0;i<100&&now===w;i++){const c=window.GenesisCraft;if(c&&c.fleet&&landed===ground(w)){c.card(w.card);return;}await new Promise(ok=>setTimeout(ok,100));}
+  for(let i=0;i<100&&now===w;i++){const c=window.GenesisCraft;if(c&&c.fleet&&landed===ground(w)){if(!c.fleet.shown||c.fleet.shown.id!==w.card)c.card(w.card);return;}await new Promise(ok=>setTimeout(ok,100));}
 }
-function mark(w){if(!scene)return;if(!w.swarm)scene.filter(null);else if(!crafts.on)crafts.set(true);clock();}
+function mark(w){if(!scene)return;kinds();clock();}
 // Blocks that live inside the chosen world (craft around it, the lunar demo) listen on window:
 // 'genesis:leave' before a world is replaced, 'genesis:land' {world,view,sky,spots} when the new one is on the screen.
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
@@ -248,10 +248,14 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#home').hidden)$('#home'
 
 // ---- places and satellites: where to look on this body --------------------------------
 const spots=$('#spots'),CRAFT=[[null,'Все спутники'],[[1],'Starlink'],[[2],'Навигация'],[[3],'Геостационарные'],[[0],'Другие действующие'],[[4],'Отключённые'],[[5],'Ступени ракет'],[[6],'Обломки']];
-let story='';
+let story='',kind=0;
+// Which satellites the points show, while the box on the arc lets them be seen.
+const sorts=document.createElement('div');sorts.className='kinds';
+function kinds(){const v=active(),on=!!now&&ground(now).id==='earth'&&crafts.on;if(!on)kind=0;sorts.hidden=!on;if(on){spots.append(sorts);spots.hidden=false;sorts.innerHTML=CRAFT.map((c,i)=>`<button type="button" data-kind="${i}" aria-pressed="${i===kind}">${esc(T(c[1]))}</button>`).join('');}if(v&&v.filter)v.filter(CRAFT[kind][0]);}
+addEventListener('genesis:satellites',kinds);
 function places(w){
-  const list=w.swarm?CRAFT.map(c=>T(c[1])):(w.highlights||[]).map(h=>T(h.title));story='';spots.hidden=!list.length;
-  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${!!w.swarm&&!i}">${esc(t)}</button>`).join('')}</div>`;spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;
+  const list=(w.highlights||[]).map(h=>T(h.title));story='';spots.hidden=!list.length;
+  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();
 }
 const say=t=>{const p=$('#story');if(p&&p.textContent!==t)p.textContent=t;};
 function tell(o){                          // what the pointer is on: a moon, an artificial satellite
@@ -259,7 +263,7 @@ function tell(o){                          // what the pointer is on: a moon, an
   say(o.altitudeKm!=null?T('{name}: высота {h} км, оборот за {t} мин',{name:o.name,h:fmt(o.altitudeKm),t:fmt(o.periodMin)}):
     o.radiusKm&&o.periodDays?T('{name}: радиус {r} км, оборот за {t}',{name:o.name,r:near2(o.radiusKm),t:T.n(+o.periodDays.toFixed(o.periodDays<20?1:0),'день')}):o.name||'');
 }
-spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active();if(!b||!v)return;
+spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
   const h=now.highlights[+b.dataset.i];say(story=T(h.text));
@@ -406,18 +410,27 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tic
 // ---- choice ------------------------------------------------------------------------
 const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
 function choose(w){
-  if(!w||now===w)return;if(w.group)opened.add(w.id);now=w;
+  if(!w||now===w)return;const was=now&&ground(now);if(w.group)opened.add(w.id);now=w;aboard(w);
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
   const r=document.documentElement.style;r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
   name(w);
-  gauges(w);places(w);modes(w);plot();history.replaceState(null,'',where2());if(reading){paper.show(w);document.title=T('Атлас')+': '+w.title;}land(w);
+  gauges(w);if(ground(w)!==was)places(w);modes(w);plot();history.replaceState(null,'',where2());if(reading){paper.show(w);document.title=T('Атлас')+': '+w.title;}land(w);
 }
+// A chosen craft is alone in the picture, without the points round it, and the arcs stay: the next one is a turn away.
+// On a narrow screen they fold into one button.
+const more=document.createElement('button');more.type='button';more.className='arcs glass';more.innerHTML='<img alt=""><span></span>';box.append(more);
+function aboard(w){const on=w.kind==='craft'&&!w.group;box.classList.toggle('aboard',on);box.classList.remove('dialed');more.setAttribute('aria-expanded',false);more.firstChild.src=(top(w)||w).thumb;more.lastChild.textContent=T('Планеты и спутники');crafts.alone=on;}
+more.addEventListener('click',()=>{const on=box.classList.toggle('dialed');more.setAttribute('aria-expanded',on);place();if(on&&thin())$('#dial').scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});});
+function become(w){now=w;aboard(w);company(w);name(w);gauges(w);mark(w);history.replaceState(null,'',where2());}
+addEventListener('genesis:card',e=>{             // a card opened from a point or from the list, or closed: the arcs follow
+  const id=e.detail.id,x=id&&inSight(id);if(id){if(x&&x!==now&&x.card&&ground(x)===ground(now))become(x);else if(!x)crafts.alone=true;}else if(now&&now.card&&!e.detail.list)become(ground(now));else if(now)crafts.alone=now.kind==='craft'&&!now.group;});
 // The switch between two answers for one planet
 const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.id);return e&&worlds.some(x=>x.id===e[0])&&worlds.some(x=>x.id===e[1][0])?[[e[1][0],e[1][1]],[e[0],e[1][2]]]:null;};
 function modes(w){const p=pairOf(w),e=$('#modes');e.hidden=!p;if(p)e.innerHTML=p.map(([id,t])=>`<button type="button" data-mode="${id}" aria-pressed="${id===w.id}">${esc(T(t))}</button>`).join('');}
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)choose(worlds.find(w=>w.id===b.dataset.mode));});
 function open(w){const on=top(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;sets();wheel.fill(sorted(set),on);}choose(w);}
 async function go(id){
+  if(id==='satellites'){crafts.set(true);id='earth';}
   const m=/^(.+)@(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+),(-?[\d.]+))?$/.exec(id);if(m){id=m[1];arrive={lat:+m[2],lon:+m[3],distance:+m[4],tilt:+(m[5]||0),heading:+(m[6]||0)};if(now&&now.id===id&&active()&&sky.classList.contains('on')){active().go({...arrive,hour:11});arrive=null;return true;}}
   const w=inSight(id)||worlds.find(x=>x.id===id)||S.solar&&await seek(id);if(w)open(w);return !!w;}
 async function seek(id){                     // a moon seen only as a point, or a craft with a card, anywhere
@@ -464,7 +477,7 @@ addEventListener('popstate',()=>route(location.hash));
 window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
-  words();if(plunge)plunge.words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
+  words();aboard(now);if(plunge)plunge.words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
   company(now);name(w);places(w);modes(w);plot();if(reading){paper.speak(w);document.title=T('Атлас')+': '+w.title;}else document.title=TITLE();if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
   if(w.tiny||w.swarm){full=[];const x=(await arc(h,w,true)||[]).find(m=>m.id===id);if(x&&now===w){now=x;name(x);}}company(now);
   const v=active();shown=what='';if(v){height(v);$('#cap').textContent=v.caption||'';}
