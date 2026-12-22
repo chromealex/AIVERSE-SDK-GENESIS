@@ -118,7 +118,7 @@ vec3 craters(vec2 p,float foot) {
     // octaves from one tile, three octaves deep and eight wide cells across,
     // laid at widths `reach(n)` metres. Mesh and tile split the field at the
     // same distance from the landing point, so an approach moves nothing.
-    static constexpr int side=1024,layers=5;
+    static constexpr int side=1024,layers=8;
     static double reach(int n) { return 32*finest*double(1<<(3*n)); }
     static double turn(int n) { return .7+2.3999632*n; }
     static aiverse::gfx::TextureHandle create(aiverse::gfx::Device& dev) {
@@ -195,30 +195,46 @@ vec3 craters(vec2 p,float foot) {
         }
         return texture;
     }
+    // Four widths in a row. The vertex shader places them and splits the field
+    // with the mesh, the mips drop what a pixel cannot resolve.
+    static constexpr const char* tiledVertex=R"(
+out vec4 v_near;
+out vec4 v_wide;
+out mediump vec4 v_part;
+vec2 laid(vec2 p,vec4 at,vec4 turn,float scale) { return mat2(turn.z,turn.w,-turn.w,turn.z)*p*scale+at.zw; }
+void craters(vec2 p) {
+    float s=u_up.w;
+    v_near=vec4(laid(p,u_phase[0],u_phase[4],s),laid(p,u_phase[1],u_phase[5],s*0.125));
+    v_wide=vec4(laid(p,u_phase[2],u_phase[6],s*0.015625),laid(p,u_phase[3],u_phase[7],s*0.001953125));
+    // Half of the middle cell of each width over the distance of vertices.
+    vec4 x=clamp((vec4(1.0,8.0,64.0,512.0)/(16.0*s*max(0.15,u_east.w*length(p)))-10.0)/15.0,0.0,1.0);
+    float open=u_misc.x;
+    // The Apollo raster replaces the field around the landing point.
+    if(u_site.z>0.5)open*=smoothstep(60.0,320.0,distance(p,u_site.xy));
+    v_part=(1.0-x*x*(3.0-2.0*x))*open;
+}
+)";
     static constexpr const char* tiled=R"(
 uniform mediump sampler2D tex1;
-float ease1(float u) { u=clamp(u,0.0,1.0); return u*u*(3.0-2.0*u); }
-// `foot` is the binary logarithm of the pixel footprint in metres.
-vec3 craters(vec2 p,float foot) {
-    // The Apollo raster replaces the field around the landing point.
-    float open=u_site.z>0.5?ease1((distance(p,u_site.xy)-60.0)/260.0):1.0;
-    if(open<=0.0)return vec3(0.0,0.0,1.0);
-    float pitch=max(0.15,u_east.w*length(p)),fine=foot+5.4150375;
-    mediump vec3 sum=vec3(0.0,0.0,1.0);
-    // Texels per pixel fall by three octaves from one width to the next.
-    int first=max(0,int(ceil((fine-4.5)/3.0)));
-    for(int n=first;n<min(first+3,5);++n) {
-        float lod=fine-3.0*float(n),wide=float(1<<(3*n));
-        mediump float part=1.0-ease1((1.5*wide/pitch-10.0)/15.0);
-        if(part<=0.0)break;
-        part*=clamp(4.5-lod,0.0,1.0);
-        vec2 axis=u_phase[n+5].zw;
-        mat2 turn=mat2(axis.x,axis.y,-axis.y,axis.x);
-        mediump vec3 t=textureLod(tex1,turn*p/(24.0*wide)+u_phase[n].zw,lod).xyz;
-        sum.xy+=((t.xy*2.0-1.0)*turn)*part;
-        sum.z*=1.0+part*(2.0*t.z-1.0);
+in vec4 v_near;
+in vec4 v_wide;
+in mediump vec4 v_part;
+mediump vec3 bowls(vec2 at,mediump vec2 turn,mediump float part,float lod) {
+    mediump vec3 t=textureLod(tex1,at,lod).xyz;
+    mediump vec2 g=t.xy*2.0-1.0;
+    return vec3(g.x*turn.x+g.y*turn.y,g.y*turn.x-g.x*turn.y,2.0*t.z-1.0)*part;
+}
+// `foot` is the binary logarithm of the pixel footprint in metres. Up close
+// only the first width is left to the pixel, and next to Apollo 11 none.
+mediump vec3 craters(float foot) {
+    mediump vec3 sum=vec3(0.0);
+    float lod=foot+log2(u_up.w)+10.0;
+    if(v_part.x>0.004 && lod<5.0)sum=bowls(v_near.xy,u_phase[4].zw,v_part.x,lod);
+    if(v_part.y>0.004) {
+        sum+=bowls(v_near.zw,u_phase[5].zw,v_part.y,lod-3.0);
+        if(v_part.z>0.004)sum+=bowls(v_wide.xy,u_phase[6].zw,v_part.z,lod-6.0)+bowls(v_wide.zw,u_phase[7].zw,v_part.w,lod-9.0);
     }
-    return (sum-vec3(0.0,0.0,1.0))*open+vec3(0.0,0.0,1.0);
+    return sum;
 }
 )";
 };

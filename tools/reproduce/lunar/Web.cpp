@@ -425,6 +425,11 @@ struct Apollo {
 
     bool init(gfx::Device& dev) {
         device=&dev;
+        if(WebBudget::phone()) {
+            // One filtered compare instead of a size query and four fetches.
+            dev.setGlslPrelude("#define AIVERSE_HW_SHADOW 1\n");
+            renderer.setHardwareShadowCompare(true);
+        }
         renderReady=renderer.init(dev);
         if (!renderReady) return fail("Renderer3D");
         if(!lean.init(dev))lean.shutdown(dev);   // Renderer3D draws the same meshes
@@ -1141,6 +1146,7 @@ struct Apollo {
         render::PointLight beam;
         const float lamps=webLamps(renderer,camera,units,eyeHeight,daylight,beamU,beamV,float(w)/h,eva.active,&beam);
         lean.clearSky(eyeHeight<.4 ? 2.4e-5f : 0.f);
+        lean.resolve(eyeHeight*camera.fovY/h);
         if(lean.ready())lean.begin(renderer,lamps>0 ? &beam : nullptr);
         lampOn=lamps>0;
         EM_ASM({Module['canvas'].dataset.lamps=$0;},lamps);
@@ -1455,7 +1461,7 @@ int aiverseMain(int,char**) {
         WebGround::rings=545;
         WebGround::spokes=672;
         WebCraters::pitch=.0185;
-        setenv("AIVERSE_WEB_MAX_PIXELS","330000",1);
+        setenv("AIVERSE_WEB_MAX_PIXELS","285000",1);
     }
 #ifdef AIVERSE_WITH_WEBGPU
     // This pin only reads the logical texture slot layout from the URL.

@@ -179,7 +179,7 @@ void layer(mat2 turn,vec2 p,float scale,float lod,float n,float w,inout mediump 
     sum.z*=max(0.15,1.0+gain*mineral(n)*(2.0*t.z-1.0));
 }
 // `foot` is the binary logarithm of the pixel footprint in metres.
-vec4 regolith(vec2 p,float foot,vec3 sun) {
+mediump vec4 regolith(vec2 p,float foot,mediump vec3 sun) {
     // The narrowest tile in use spans 80 to 512 pixels.
     float x=(foot-1.3561438)*0.3734093,n=floor(x)+1.0,w=n-x;
     w=smoothstep(0.12,0.88,w);   // one octave step in four reads two tiles
