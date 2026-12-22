@@ -597,6 +597,7 @@ add_executable(world_dive examples/world/dive_check.cpp)
 target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_dive COMMAND world_dive)
 add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
+add_test(NAME world_neutrons_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/neutrons.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
@@ -609,6 +610,9 @@ add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/so
 # Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
 add_executable(world_hole examples/world/hole_check.cpp)
 add_test(NAME world_hole COMMAND world_hole)
+# Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
+add_executable(world_neutron examples/world/neutron_check.cpp)
+add_test(NAME world_neutron COMMAND world_neutron)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")

@@ -11,6 +11,7 @@ and heat, 'planet' the sizes of planets, 'nebula' the cloud: only its size and t
 Kelvin: as seen from far away. Field: gauss, from the slowing of the spin. Orbits are those of holes.py.
 """
 import json, math, pathlib, sys
+import subprocess
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from holes import RAD, axis, cross, dms, dot, drawn, hms, orbit, pole, said, still
 
@@ -66,7 +67,7 @@ def neutrons():
         ('Weisskopf et al.: heat (2011)', 'https://arxiv.org/abs/1106.3270'), ('Martin, Milisavljevic, Drissen: the nebula in 3D (2021)', 'https://arxiv.org/abs/2101.02709'), ATNF], kelvin=1.5e6, gauss=3.8e12, lean=45, up=pole(axis(ra, dec, 61.3, 124)),
         made=('heat', 'magnet', 'nebula'), born=1054, nebula=dict(kind='crab', pc=[2.0, 1.35], ring=.144, torus=.38)))
     ra, dec = hms(8, 35, 20.65525), dms(-1, 45, 10, 35.1545)
-    out.append(star('vela', both('Пульсар Вела', 'Vela Pulsar'), ra, dec, 287, 'young', 89.33, [('Dodson et al.: distance (2003)', 'https://arxiv.org/abs/astro-ph/0302374'), ('Ng, Romani: rings of the wind (2004)', 'https://arxiv.org/abs/astro-ph/0310155'),
+    out.append(star('vela', both('Пульсар в Парусах', 'Vela Pulsar'), ra, dec, 287, 'young', 89.33, [('Dodson et al.: distance (2003)', 'https://arxiv.org/abs/astro-ph/0302374'), ('Ng, Romani: rings of the wind (2004)', 'https://arxiv.org/abs/astro-ph/0310155'),
         ('Pavlov et al.: heat (2001)', 'https://arxiv.org/abs/astro-ph/0103171'), ATNF], kelvin=6.8e5, gauss=3.4e12, lean=43, up=pole(axis(ra, dec, 63.6, 130.63)), made=('magnet', 'nebula'), nebula=dict(kind='rings', pc=[.12, .12], ring=.0296, torus=.05)))
     out.append(star('cas-a', both('Нейтронная звезда в Кассиопее A', 'Neutron star in Cassiopeia A'), hms(23, 23, 27.9), dms(1, 58, 48, 42), 3330, 'young', None, [('Ho, Heinke: atmosphere of carbon (2009)', 'https://arxiv.org/abs/0911.0672'),
         ('Holland-Ashford et al.: distance and age (2024)', 'https://arxiv.org/abs/2310.19879')], kelvin=1.61e6, spots=[], lean=0, made=('nebula',), born=1680, nebula=dict(kind='shell', pc=[2.5, 2.5], ring=0, torus=0)))
@@ -119,8 +120,19 @@ def check(all):
     a = next(q for q in all if q['id'] == 'psr-j0740-6620'); assert abs(a['ra'] - 115.19) < .01 and abs(a['dec'] - 66.3426) < .01, (a['ra'], a['dec'])
 
 
+def globes(exe, all):
+    """Grounds of the planets of a pulsar, examples/world/neutrons/<id>/: genesis_globe draws bare rock without air. Only the size is known."""
+    for q in all:
+        for i, p in enumerate(q.get('planets', [])):
+            ask = {'exoplanet': {'massEarth': p['massEarth'], 'radiusEarth': p['radiusEarth'], 'semiMajorAU': p['au'], 'rotationHours': [30, 22, 27][i % 3], 'starTemperatureK': 9000, 'starMassSun': q['massSun'],
+                                 'starLuminositySun': .02, 'ageGyr': 5, 'pressurePa': 0, 'waterOceans': 0, 'oceanPermille': 0}}
+            out = OUT.parent / 'neutrons' / p['id']; subprocess.run([exe, json.dumps(ask), str(out), '--width', '1024', '--seed', str(101 * (i + 1))], check=True)
+            for n in ['clouds.jpg']: (out / n).unlink(missing_ok=True)
+
+
 if __name__ == '__main__':
     all = neutrons(); check(all)
+    if '--globes' in sys.argv: globes(sys.argv[sys.argv.index('--globes') + 1], all); sys.exit()
     text = '{"source": "tools/world/neutrons.py", "retrieved": "2026-12-23", "neutrons": [\n' + ',\n'.join(json.dumps(q, ensure_ascii=False) for q in all) + '\n]}\n'
     if '--check' in sys.argv: sys.exit(0 if OUT.read_text(encoding='utf-8') == text else 'examples/world/neutrons.json is not what tools/world/neutrons.py gives')
     OUT.write_text(text, encoding='utf-8'); print(len(all), 'neutron stars')

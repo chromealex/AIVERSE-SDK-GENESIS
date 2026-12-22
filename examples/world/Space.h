@@ -20,7 +20,7 @@ inline Vec turned(Vec v, Vec about, double angle) {
 }
 
 struct Body {
-    enum Look { Point, Star, Giant, Globe, Rock, Hole };
+    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron };
     std::string id;
     int parent=-1;                          // -1: the middle of the system
     Look look=Point;
@@ -34,7 +34,7 @@ struct Body {
     double starK=5772, starG=274;           // of a star: K, m/s2
     float light[3]{1,1,1};                  // of a star beside the Sun's, linear, luminance 1
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
-    Vec at;                                 // of a system's star or black hole, from the Sun, m, axes of space
+    Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
 };
 
@@ -68,12 +68,16 @@ struct Space {
         for (;i>=0;i=bodies[std::size_t(i)].parent) v=v+fromHost(i,jd);
         return v;
     }
-    /// The star that goes round a black hole; -1: none.
+    /// The star that goes round a black hole or a neutron star; -1: none.
     int companion(int hole) const { for (std::size_t k=0;k<bodies.size();++k) if (bodies[k].parent==hole && bodies[k].look==Body::Star) return int(k); return -1; }
+    /// Neutron stars and black holes: they bend the light, their own layers draw them.
+    bool heavy(int i) const { return i>=0 && (bodies[std::size_t(i)].look==Body::Hole || bodies[std::size_t(i)].look==Body::Neutron); }
+    /// A star, also a dead one that shines: planets may go round it.
+    static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron; }
     /// The middle of the system: a star or a black hole.
     int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
-    int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && bodies[std::size_t(i)].look!=Body::Star) i=bodies[std::size_t(i)].parent; return i; }
+    int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
     /// b seen from a. Common hosts are left out, so a moon's place near its planet keeps its millimetres.
     Vec from(int a, int b, double jd) const {
         std::vector<int> up;
