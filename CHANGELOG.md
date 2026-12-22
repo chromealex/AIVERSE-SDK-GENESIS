@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [the trees of towns](docs/world-viewer.md#лес) are those people plant, by the part of the world: linden, maple, plane, horse chestnut, Lombardy poplar, silver birch, blue spruce, with leaves of their true size and shape, also in parks among houses. Their models load when a town is near.
 - World viewer on AIVERSE: [trains and airliners of the Earth](docs/world-viewer.md#поезда-и-самолёты): live places of airliners from adsb.lol, computed trains on the real tracks of the map (`Traffic.h`, `Flights.h`, `Trains.h`).
 - Site: 92 more craft wear [painted surfaces](docs/craft.md#нарисованная-поверхность) with foil, seams, rivets and solar cells: all at Venus, the orbiters of Mars, and the far ones, Voyager, Cassini, Juno, New Horizons, Rosetta, Hayabusa2 among them (`tools/craft/skins.py`). Painted models take a third less room (`tools/craft/pack.py`).
 - World viewer on AIVERSE: [famous buildings](docs/landmarks.md) stand in the cities with models of their own (St Basil's, the Kremlin, Notre-Dame, the GUM, the Historical Museum and the Kazan cathedral on Red Square, the Palais de Chaillot, the Dome of the Invalides, the Eiffel and Tokyo towers, three skyscrapers of New York, Lagos, Amsterdam, Tver): `examples/world/Landmarks.h`, `tools/landmarks`, sixteen stuffs, five levels of detail.

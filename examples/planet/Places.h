@@ -13,7 +13,7 @@ enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneT
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
 /// Stuff of the ground; colours are given apart.
-enum Look : std::uint8_t { Asphalt=0, Marking=20, KerbStone=30, Slabs=40, Cobbles=50, Grass=80, Gravel=120, Water_=255 };
+enum Look : std::uint8_t { Asphalt=0, Marking=20, KerbStone=30, Slabs=40, Cobbles=50, Grass=80, Gravel=120, Water_=236 };
 class Dresser;
 struct Place { const char* name; double lat, lon; const Spot* outline; std::size_t corners; unsigned gone; void (*dress)(Dresser&); };
 
