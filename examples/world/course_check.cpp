@@ -69,6 +69,17 @@ int main() {
         ground=std::max({ground,down.turn,out.turn});
     }
 
+    // Out from half way with any heading, as far as the place where the overview begins, and in again.
+    for(const int i:{mars,moon,saturn}) for(const double part:{.3,.6,1.2,2.4}) for(const double heading:{-3.,-1.5,.5,2.4,3.1}) {
+        Course c; c.layout(.62,.5,.37); Spot from; from.direction=genesis::planet::direction(45,178); from.distance=s.bodies[std::size_t(i)].radius*part; from.heading=heading; from.tilt=part<1 ? .5 : 0;
+        c.start(w,i,from); Watch way; const auto run=[&](int frames) { for(int k=0;k<frames;++k) { w.date+=dt/86400; c.step(w,dt); way.see(w,c.view(),name(i)); } };
+        run(5); for(int k=0;k<60;++k) { c.wheel(.12); run(5); } run(600);
+        if(c.spot().tilt || c.spot().heading) fail(name(i)+": does not come level half way out");
+        for(int k=0;k<60;++k) { c.wheel(-.12); run(5); } run(60);
+        if(way.turn>2.6) fail(name(i)+": turns by "+std::to_string(way.turn)+" degrees in a frame half way out");
+        ground=std::max(ground,way.turn);
+    }
+
     // From everything to everything.
     int flights=0; Watch all; double longest=0;
     const auto fly=[&](int a, int b, bool low, std::optional<Spot> at) {
