@@ -93,16 +93,17 @@ public:
         u.size[2]=float(s.crowd*(1-course::smooth(std::log(3e4),std::log(kFar),std::log(std::max(from_,1.))))); u.size[3]=asp;
         u.gas[0]=float(s.gas); u.gas[1]=float(s.inner); u.gas[2]=float(s.outer);
         u.gas[3]=s.gas==HoleSpec::Thin ? float(1.3/warm(heat*.488)) : 1; u.heat[0]=float(heat); u.heat[1]=s.metre>1e11 ? 1.f : 0.f; u.heat[2]=float(eyes()); u.heat[3]=float(s.seed%97);
-        const double d=length(lamp_.at); if (d>0) { put(u.lamp,normalize(lamp_.at),std::asin(std::min(lamp_.radius/d,1.))); std::copy_n(lamp_.light,3,u.light); }
+        const float dense=s.crowd>0 ? u.size[2]/float(s.crowd) : 0; const double d=length(lamp_.at); if (d>0) { put(u.lamp,normalize(lamp_.at),std::asin(std::min(lamp_.radius/d,1.))); std::copy_n(lamp_.light,3,u.light); }
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}};
-        for (int i=0;i<3;++i) { put(u.galaxy[i],Sky::toGalaxy(own.out(axis[i])),0); const float4 c=clip*float4{float(at(turn_[0],i)),float(at(turn_[1],i)),float(at(turn_[2],i)),0}; u.clip[i][0]=c.x; u.clip[i][1]=c.y; u.clip[i][2]=c.z; u.clip[i][3]=c.w; }
+        // In another galaxy there is no Milky Way, only the stars of its middle.
+        const float home=length(eye)<3e21 ? 1-dense : 0;
+        for (int i=0;i<3;++i) { put(u.galaxy[i],Sky::toGalaxy(own.out(axis[i])),home); const float4 c=clip*float4{float(at(turn_[0],i)),float(at(turn_[1],i)),float(at(turn_[2],i)),0}; u.clip[i][0]=c.x; u.clip[i][1]=c.y; u.clip[i][2]=c.z; u.clip[i][3]=c.w; }
         const auto stars=[&](gfx::TextureHandle places, std::uint32_t count, Vec from, const Axes& axes, float strength) {
             if (!places.valid() || !count || strength<=.003f) return;
             put(u.home,from,strength); const Vec e[3]{{1,0,0},{0,1,0},{0,0,1}}; for (int i=0;i<3;++i) put(u.space[i],axes.in(e[i]),0);
             dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,places); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,count*2);
         };
-        const float dense=s.crowd>0 ? u.size[2]/float(s.crowd) : 0;
-        stars(sky.places(),sky.count(),eye*(1/Sky::kPc),own,1-dense); if (s.crowd>0) stars(crowd_,crowds_,{},Axes{},dense);
+        stars(sky.places(),sky.count(),eye*(1/Sky::kPc),own,home); if (s.crowd>0) stars(crowd_,crowds_,{},Axes{},dense);
         // Over the stars: a disc hides those behind it.
         dev.setPipeline(lensPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,sky.picture(Sky::MilkyWay)); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.draw(3);
     }
@@ -188,21 +189,26 @@ in vec3 vD; layout(location=0) out vec4 o;
 void main(){
   vec3 d=normalize(vD), e=uEye.xyz; float ca=-dot(d,e); vec3 t=d+e*ca; float sa=length(t), a=atan(sa,ca), px=uBack.w/dot(vD,vD)*length(uBack.xyz); t=sa>1e-7?t/sa:normalize(cross(e,vec3(.3,.5,.81)));
   float E=uRay.x+uRay.y*ca, rim=a-uRay.z, b=uEye.w*sa/max(E,1e-6); bool sky=rim>0.; vec3 c=vec3(0.); float cover=0.;
-  vec2 w=turned(a,sky?1.:0.); float turn=w.x, end=turn, whole=0.; bool seen=E>1e-6 && (sky || (uEye.w>2. && ca>0. && b<5.19615242));
-  if(!sky && seen){ whole=way(b,0.).y; turn=mix(b/uEye.w,turn,smoothstep(.1,.36,b)); end=max(whole-turn,0.); }
+  vec2 w=turned(a,sky?1.:0.); float turn=w.x, end=turn, whole=0.; bool deep=!sky && uEye.w<3., seen=E>1e-6 && (sky || (uEye.w>2. && (deep || b<5.19615242)));
+  if(!sky && seen && !deep){ whole=way(b,0.).y; turn=mix(b/uEye.w,turn,smoothstep(.1,.36,b)); end=max(whole-turn,0.); }
   // The gas in front, from the eye outwards. An eye that sees everything too bright narrows.
   float open=pow(1./max(E,1e-3),2.6); open=1./(.6+.4*open);
-  if(seen && uGas.x>.5){ float first=atan(-e.y,t.y), side=-b*(e.z*t.x-e.x*t.z); if(first<0.)first+=3.14159265;
+  if(seen && uGas.x>.5 && !(deep && uGas.x<1.5)){ float first=atan(-e.y,t.y), side=-b*(e.z*t.x-e.x*t.z); if(first<0.)first+=3.14159265;
     if(uGas.x<1.5){ for(int k=0;k<3;++k){ float f=first+3.14159265*float(k); if(f>=end || cover>.995)break; float s=sky?turn-f:turn+f; vec2 q=way(b,s); float r=1./max(q.x,1e-9); if(r<uGas.y || r>uGas.z || (!sky && r>uEye.w*1.01))continue;
         bool outward=!sky || (b>=5.19615242 && s>q.y*.5); float g=gas(r,b,side,outward)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25); vec3 p=e*cos(f)+t*sin(f);
         float n=uHeat.y>.5?.35+1.3*threads(r,atan(p.z,p.x)):.7+.6*wave(vec2(.5,log(r)*9.),1.), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.7,r); vec3 l=heat(T*g)*uGas.w*n; float top=max(l.g,1e-5); l*=pow(top,uHeat.y>.5?-.42:-.2)*min(open*1.5,1.); c+=(1.-cover)*m*l; cover+=(1.-cover)*m; } }
     else { float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
-      for(int k=0;k<STEPS;++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f; vec2 q=way(b,s); float r=1./max(q.x,1e-9); if(r>uGas.z*1.5 || r<2.02 || (!sky && r>uEye.w*1.01))continue;
-        vec3 p=e*cos(f)+t*sin(f); float z=p.y/.34, h=exp(-z*z)*smoothstep(uGas.z*1.4,uGas.z*.5,r); if(h<.004)continue; bool outward=!sky || (b>=5.19615242 && s>q.y*.5);
-        float g=clamp(gas(max(r*length(p.xz),2.05),b,side,outward)/E,.02,1e3), n=.35+1.3*threads(r,atan(p.z,p.x)), v=h*n*n*pow(r,-2.6)*r*r/max(b,1e-3)*ds*pow(g,2.6); thick+=h*pow(r,-1.6)*r*r/max(b,1e-3)*ds*.02; l+=v*exp(-thick)*mix(vec3(1.,.33,.05),vec3(1.,.62,.28),smoothstep(.5,2.,g)); }
+      // Closer than 3 the light in the shadow comes up from the very edge, some of it falls back again: its way is followed from the eye step by step.
+      float u=1./uEye.w, w1=sa>1e-6?(uRay.y+uRay.x*ca)/(uEye.w*sa):1e6, fall=0., h0=1.;
+      for(int k=0;k<STEPS;++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f, step_=ds, r; bool outward;
+        if(deep){ step_=min(.25,.011/max(abs(w1),1e-6)); if(k==0)h0=j; float d=step_*h0; h0=1.; w1+=.5*d*u*(3.*u-1.); u+=d*w1; w1+=.5*d*u*(3.*u-1.); fall+=d; f=fall; if(u>=.4999)break; r=1./u; outward=w1>0.; }
+        else { vec2 q=way(b,s); r=1./max(q.x,1e-9); outward=!sky || (b>=5.19615242 && s>q.y*.5); }
+        if(r>uGas.z*1.5 || r<2.002 || (!sky && !deep && r>uEye.w*1.01))continue;
+        vec3 p=e*cos(f)+t*sin(f); float z=p.y/.34, h=exp(-z*z)*smoothstep(uGas.z*1.4,uGas.z*.5,r); if(h<.004)continue;
+        float g=clamp(gas(max(r*length(p.xz),2.05),b,side,outward)/E,.02,1e3), n=.35+1.3*threads(r,atan(p.z,p.x)), v=h*n*n*pow(r,-2.6)*r*r/max(b,1e-3)*step_*pow(g,2.6); thick+=h*pow(r,-1.6)*r*r/max(b,1e-3)*step_*.02; l+=v*exp(-thick)*mix(vec3(1.,.33,.05),vec3(1.,.62,.28),smoothstep(.5,2.,g)); }
       l*=4.5*open; float top=max(l.r,1e-5); c+=l*(top>1.?pow(top,-.45):1.); cover=1.-exp(-thick); } }
   if(sky && seen){ vec3 far=e*cos(turn)+t*sin(turn); float across=abs(sin(turn))/max(sa,1e-6), along=abs(w.y), wide=px*clamp(sqrt(across*along),.4,1e3); vec3 l=vec3(0.);
-    vec3 m=milky(normalize(uGalaxy[0].xyz*far.x+uGalaxy[1].xyz*far.y+uGalaxy[2].xyz*far.z),clamp(wide,1e-6,.5),0.); if(uSize.z>0.)m=mix(m,milky(far,clamp(wide,1e-6,.5),uSize.z),clamp(uSize.z*1e3,0.,1.));
+    vec3 m=vec3(0.); if(uGalaxy[0].w>0.)m=milky(normalize(uGalaxy[0].xyz*far.x+uGalaxy[1].xyz*far.y+uGalaxy[2].xyz*far.z),clamp(wide,1e-6,.5),0.)*uGalaxy[0].w; if(uSize.z>0.)m+=milky(far,clamp(wide,1e-6,.5),uSize.z);
     l=m;
     if(uLamp.w>0.){ float x=2.*asin(min(length(far-uLamp.xyz)*.5,1.)), R=uLamp.w, y=x/R, soft=max(px*max(across,along),1e-7)/R, mu=sqrt(max(1.-y*y,0.));       // the star beside: darker at its rim; around it what a lens adds
       l+=uLight.rgb*(3.4*smoothstep(1.+soft,1.-soft,y)*(1.-.6*(1.-mu))+.5*exp(-max(y-1.,0.)*1.6)+.012*exp(-max(x-R,0.)*7.)); }

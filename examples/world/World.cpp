@@ -12,6 +12,7 @@
 #include "Foot.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
+#include "Holes.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "Stroll.h"
@@ -148,7 +149,7 @@ public:
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
-    Fall fall;
+    Fall fall; Holes holes; bool pits=false;      // pits: the layer of black holes stands
     Undersea* undersea=nullptr;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
@@ -256,7 +257,7 @@ public:
         for (const auto& q:j["bodies"].items()) {
             Body b; b.id=q["id"].str(); b.parent=int(q["parent"].toDouble(-1)); if (b.parent>=0) b.parent+=first; b.radius=q["radius"].toDouble(1); b.flat=q["flat"].toDouble();
             const auto look=q["look"].str();
-            b.look=look=="star" ? Body::Star : look=="giant" ? Body::Giant : look=="globe" ? Body::Globe : look=="rock" ? Body::Rock : Body::Point;
+            b.look=look=="star" ? Body::Star : look=="giant" ? Body::Giant : look=="globe" ? Body::Globe : look=="rock" ? Body::Rock : look=="hole" ? Body::Hole : Body::Point;
             b.a=q["a"].toDouble(); b.e=q["e"].toDouble(); b.m0=q["m"].toDouble(); b.n=q["n"].toDouble(); b.p=vec(q["p"]); b.q=vec(q["q"]);
             for (int i=0;i<4;++i) b.pole[i]=q["pole"][std::size_t(i)].toDouble(); b.faces=q["faces"].boolean();
             if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
@@ -269,6 +270,13 @@ public:
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1);
                 for (std::size_t i=0;i<3;++i) { l.detail[i]=q["detail"][i].toDouble(); l.haze[i]=q["haze"][i].toDouble(); }
                 const double au=b.a/149597870700.; giant->add(int(space.bodies.size()),b.id,l,1/(au*au));
+            }
+            b.fit=q["fit"].toDouble();
+            if (b.look==Body::Hole) {
+                if (!pits && !(pits=holes.init(*dev,lean ? 16 : 26))) pageFail(holes.error().c_str());
+                HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.watts=q["watts"].toDouble();
+                h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
+                holes.add(int(space.bodies.size()),h);
             }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
@@ -683,7 +691,7 @@ smooth(.9f);
         // Animals come when the ground under the place is there in full.
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=aged<0 && wild(near,dir,dt);
-        const bool waves=aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
+        const bool waves=aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
         smooth(among || alive ? .6f : .9f);
         if (moved) prisma.resetMotionHistory();
@@ -732,6 +740,10 @@ smooth(.9f);
             planes[0]=normalize(cx+f*float(th*asp*(1+sx))); planes[1]=normalize(cx*-1.f+f*float(th*asp*(1-sx)));
             planes[2]=normalize(cy+f*float(th*(1+sy))); planes[3]=normalize(cy*-1.f+f*float(th*(1-sy)));
         }
+        // The black hole at hand and its star. Close to the hole the star is drawn with it, bent as the rest of the sky.
+        const int pit=pits ? space.bodies[std::size_t(home)].look==Body::Hole ? home : space.bodies[std::size_t(space.root(near))].look==Body::Hole ? space.root(near) : -1 : -1;
+        int beacon=pit>=0 ? space.companion(pit) : -1;
+        if (beacon>=0 && length(to[std::size_t(pit)])>.3*length(space.from(pit,beacon,jd))) beacon=-1;
         struct Item { int body; double distance; };
         std::vector<Item> items;
         for (std::size_t i=0;i<n;++i) {
@@ -756,7 +768,8 @@ smooth(.9f);
                 // A small disc blinds, a large one has to show its cells.
                 if (star && int(i)==sun) star->exposure(float(std::exp(std::log(60.)*(1-clampd(std::log(px/kStarFrom)/std::log(4.),0,1)))));
             }
-            if (!in || px<.02 || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
+            if (int(i)==beacon) continue;
+            if (((!in || px<.02) && b.look!=Body::Hole) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
             if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
@@ -774,6 +787,7 @@ smooth(.9f);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
             a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)))};
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
+            if (b.look==Body::Hole) { x.seen=false; continue; }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
@@ -815,6 +829,12 @@ smooth(.9f);
         stars.look(space,worlds,look,jd,unit,rows,h);
         ours=-1; for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
+        if (pits) {
+            if (fall.on()) holes.watch(fall.r(),fall.v()); else holes.rest();
+            std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
+            if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
+            holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,seconds);
+        }
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
         signs(look,e.body,e.at,unit,w,h);
         if (dive.on()) labels.clear();
@@ -843,12 +863,16 @@ smooth(.9f);
                 bare.sheets=&vacuum; bare.block=vacuum.block(); bare.block.size={float(R),float(R)+1,1,1}; bare.block.eye={way.x*-float(far),way.y*-float(far),way.z*-float(far),float(far-R)};
                 const auto& c=space.bodies[std::size_t(sun)].light; bare.block.sun={float(kPi)*c[0],float(kPi)*.96f*c[1],float(kPi)*.9f*c[2],0}; bare.block.to={way.x,way.y,way.z,float(std::asin(std::min(R/far,1.)))};
             }
+            Air blank; if (pit==near) { blank=views[std::size_t(near)].air; }
+            // Nothing shines beside a lone hole, and a star close to it is drawn below.
+            if (pit==near && (beacon>=0 || space.companion(pit)<0)) heaven.space(d,jittered,blank,cx,cy,cz,0); else
             heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near!=sun ? 1.f : float(.35*(star ? 1-clampd(R/(R+altitude)/pixel/kStarFrom-1,0,1) : 1)));
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
             const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
-            stars.draw(d,jittered.camera,w,h,dark);
+            if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
+            stars.draw(d,jittered.camera,w,h,dark,holes.on());
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (ours>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
