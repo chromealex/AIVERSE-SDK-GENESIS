@@ -2,6 +2,7 @@
 //
 //   GenesisStar.linear(K)      light of a star, linear sRGB beside the Sun's (1,1,1), luminance 1: the table of src/Sky.h
 //   GenesisStar.colour(K)      the same light as a colour of the screen, 0..1, the brightest channel 1
+//   GenesisStar.shade(rgb)     the same for a light already known, linear
 //   GenesisStar.size(L, K, au) its radius in the sky in radians, from luminosity and temperature
 //   GenesisStar.face(K)        its disc as a canvas: limb darkening and granules; orbit.js takes it as a texture
 //   GenesisStar.halo(x)        glow at x radii from the centre, 0..1; HALO is the same line for a shader
@@ -17,7 +18,8 @@ const TABLE=[[1800,2562,637,0],[2000,2326,705,22],[2400,1965,801,128],[2800,1712
 function linear(k){k=clamp(k||SUN,1800,30000);let i=0;while(TABLE[i+1][0]<k)i++;const a=TABLE[i],b=TABLE[i+1],t=(k-a[0])/(b[0]-a[0]);return [1,2,3].map(c=>(a[c]+(b[c]-a[c])*t)/1000);}
 // What the white of the camera does to each channel under this light.
 const balance=c=>c.map(v=>Math.pow(c[1]/Math.max(v,.02),ADAPT));
-function colour(k){const c=linear(k),w=balance(c),v=c.map((x,i)=>x*w[i]),m=Math.max(...v);return v.map(x=>Math.pow(x/m,1/2.2));}
+function shade(c){const w=balance(c),v=c.map((x,i)=>x*w[i]),m=Math.max(...v);return v.map(x=>Math.pow(x/m,1/2.2));}
+const colour=k=>shade(linear(k));
 const size=(L,K,au)=>.00465*Math.sqrt(Math.max(L||1,1e-9))*Math.pow(SUN/(K||SUN),2)/Math.max(au||1,1e-4);
 const halo=x=>x<=1?1:(.5*Math.exp(-(x-1)*2)+.12*Math.exp(-(x-1)*.45))*clamp((9-x)/4,0,1);
 const HALO='float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}';
@@ -29,8 +31,8 @@ function face(k){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     // Past the edge the rim's colour goes on, so that a texture of it has no dark seam.
     let a=(x-n/2+.5)/(n/2),b=(y-n/2+.5)/(n/2);const r=Math.hypot(a,b),i=(y*n+x)*4;if(r>.999){a*=.999/r;b*=.999/r;}
-    const mu=Math.sqrt(Math.max(0,1-a*a-b*b)),dark=1-.42*(1-mu)-.10*(1-mu)*(1-mu),q=1/(mu+.35),t=.96+.16*(noise(a*q*14+20,b*q*14+20)-.5)+.12*(noise(a*q*31+7,b*q*31+3)-.5);
-    for(let j=0;j<3;j++)im.data[i+j]=255*Math.min(1,Math.pow(rgb[j],1+(1-mu)*.7)*dark*t*1.08);im.data[i+3]=255*clamp((1-r)*n/2,0,1);}
+    const mu=Math.sqrt(Math.max(0,1-a*a-b*b)),dark=1-.26*(1-mu)-.10*(1-mu)*(1-mu),q=1/(mu+.35),t=1+.10*(noise(a*q*14+20,b*q*14+20)-.5)+.07*(noise(a*q*31+7,b*q*31+3)-.5);
+    for(let j=0;j<3;j++)im.data[i+j]=255*Math.min(1,Math.pow(rgb[j],1+(1-mu)*.7)*dark*t);im.data[i+3]=255*clamp((1-r)*n/2,0,1);}
   g.putImageData(im,0,0);if(faces.size>80)faces.clear();faces.set(k,c);return c;}
 // The same pixels without transparency, for a texture.
 function pixels(k){const c=face(k),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const p=new Uint8Array(d.data.buffer.slice(0));for(let i=3;i<p.length;i+=4)p[i]=255;return {size:c.width,data:p};}
@@ -38,5 +40,5 @@ function paint(g,x,y,r,k,glow=1){
   const rgb=colour(k).map(v=>Math.round(255*v)),R=r*9,q=g.createRadialGradient(x,y,r*.96,x,y,R);
   if(glow>0){for(let i=0;i<=24;i++){const t=Math.pow(i/24,2),d=.96+t*8.04;q.addColorStop(t,`rgba(${rgb},${(i?halo(d)*glow:.62*glow).toFixed(4)})`);}g.fillStyle=q;g.beginPath();g.arc(x,y,R,0,7);g.fill();}
   g.drawImage(face(k),x-r,y-r,2*r,2*r);}
-window.GenesisStar={ADAPT,linear,balance,colour,size,halo,HALO,face,pixels,paint};
+window.GenesisStar={ADAPT,linear,balance,shade,colour,size,halo,HALO,face,pixels,paint};
 })();
