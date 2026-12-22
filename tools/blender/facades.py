@@ -376,8 +376,95 @@ def closed_a():
         rod((.2, .06, .06 + i * .08), (2.8, .06, .06 + i * .08), .036, ZINC())
 
 
+JOINERY = lambda: material('joinery', (.6,) * 3, 1, smooth(9))
+SURROUND = lambda: material('surround', (.66,) * 3, 1)
+GOLD = lambda: material('gold', (.55, .42, .16), 2)
+LEAVES = lambda: material('leaves', (.05, .10, .025), 2)
+FLOWERS = lambda: material('flowers', (.50, .035, .03), 2)
+
+
+def flowers(x0, x1, y, z, seed):
+    """A box of geraniums."""
+    r = np.random.default_rng(seed); box(x0, x1, z - .17, z, y - .09, y + .09, material('box', (.12, .06, .035), 2), .01)
+    for i in range(int((x1 - x0) * 26)):
+        p = (r.uniform(x0, x1), y + r.uniform(-.13, .10), z + abs(r.normal(0, .10))); m = FLOWERS() if r.random() < .30 else LEAVES()
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.03, .06), location=p); keep(bpy.context.object, m)
+    for i in range(int((x1 - x0) * 14)):       # what hangs over the edge
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r.uniform(.025, .045), location=(r.uniform(x0, x1), y - .12, z - r.uniform(0, .28))); keep(bpy.context.object, LEAVES())
+
+
+def panel(x0, x1, z0, z1, y, m, rim=.05):
+    """A raised field in a frame of moulding."""
+    sheet(arch(x0, x1, z0, z1), [arch(x0 + rim, x1 - rim, z0 + rim, z1 - rim)], y - .025, y + .01, m, .008); box(x0 + rim * 1.7, x1 - rim * 1.7, z0 + rim * 1.7, z1 - rim * 1.7, y - .015, y + .01, m, .012)
+
+
+def paris_c():
+    wall([arch(.95, 2.05, .02, 2.45)], STONE()); window(.95, 2.05, .02, 2.45, .2, bars=(1, 2)); surround(.95, 2.05, .02, 2.45, TRIM(), .13, .035); band(2.88, 2.96, .05, TRIM())
+    box(.80, 2.20, -.05, .03, -.36, .1, TRIM()); railing(.84, 2.16, .03, .95, -.32, DARK(), .11, True); rod((.84, -.32, .93), (.84, .02, .93), .014, DARK()); rod((2.16, -.32, .93), (2.16, .02, .93), .014, DARK()); flowers(.95, 2.05, -.33, .86, 4)
+
+
+def plaster_c():
+    wall([arch(.93, 2.07, .72, 2.45, .57)], PAINT()); window(.93, 2.07, .72, 2.45, .16, .57, bars=(1, 1)); surround(.93, 2.07, .72, 2.45, TRIM(), .13, .05, .57); box(1.38, 1.62, 2.42, 2.72, -.12, .02, TRIM(), .015); sill(.86, 2.14, .72, TRIM(), .14, .08)
+    for i in range(7):          # a blind balustrade under the sill
+        x = .93 + (i + .5) * 1.14 / 7; rod((x, -.03, .16), (x, -.03, .60), .038, TRIM()); bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.062, location=(x, -.03, .32)); keep(bpy.context.object, TRIM())
+    box(.86, 2.14, .06, .15, -.10, .02, TRIM()); band(2.86, 2.95, .06, TRIM())
+    for x in (.22, W - .22):
+        box(x - .16, x + .16, -.2, W + .2, -.05, .02, TRIM(), .01)
+
+
+def fascia(m):
+    # The joinery is what takes a colour here, the shop's own; so the stone over it is of no house in particular.
+    box(-.2, W + .2, 2.26, 2.78, -.13, .05, m, .01); box(-.2, W + .2, 2.78, 2.86, -.27, .05, m, .02); box(-.2, W + .2, 2.72, 2.78, -.19, .05, m, .015); box(-.2, W + .2, 2.22, 2.28, -.17, .05, m, .015); box(-.2, W + .2, 2.86, W + .1, -.02, .4, material('over', (.40, .37, .31), 2), 0)
+
+
+def pilaster(x, m):
+    box(x - .13, x + .13, -.1, 2.24, -.14, .4, m, .01); panel(x - .10, x + .10, .52, 2.02, -.14, m, .03); box(x - .15, x + .15, -.1, .42, -.17, .05, m, .012); box(x - .15, x + .15, 2.10, 2.24, -.18, .05, m, .015)
+
+
+def shop_c():
+    # A front of joinery, as shopkeepers of the nineteenth century had them put before the stone.
+    m = JOINERY(); fascia(m); pilaster(0, m); pilaster(W, m); box(0, W, -.1, .58, -.08, .4, m, 0); panel(.22, 1.46, .10, .50, -.08, m); panel(1.54, 2.78, .10, .50, -.08, m); box(.1, 2.9, .58, .66, -.16, .3, m, .015)
+    window(.13, 2.87, .66, 2.22, .04, bars=(1, 0), frame=.07, m=m); box(.13, 2.87, 1.80, 1.85, .02, .10, m, .008)
+
+
+def shop_d():
+    m = JOINERY(); fascia(m); pilaster(0, m); pilaster(W, m)
+    for x0, x1 in ((.1, .95), (2.05, 2.9)):
+        box(x0, x1, -.1, .58, -.08, .4, m, 0); panel(x0 + .08, x1 - .05, .10, .50, -.08, m); box(x0, x1, .58, .66, -.16, .3, m, .015); window(x0 + .03, x1, .66, 2.22, .04, bars=(0, 0), frame=.07, m=m)
+    box(.95, 1.02, -.1, 2.24, -.02, .42, m, .01); box(1.98, 2.05, -.1, 2.24, -.02, .42, m, .01); box(1.0, 2.0, -.1, .02, -.05, .5, CONCRETE(), 0)       # the door stands back
+    window(1.03, 1.97, 1.92, 2.24, .30, bars=(0, 0), frame=.05, m=m); window(1.06, 1.94, .62, 1.88, .32, bars=(0, 0), frame=.10, m=m); box(1.06, 1.94, 0, .64, .32, .42, m, 0); panel(1.16, 1.84, .14, .54, .32, m); rod((1.80, .24, .95), (1.80, .24, 1.30), .016, GOLD())
+
+
+def shop_e():
+    # An arch in the wall with a shop behind it.
+    wall([arch(.42, 2.58, .0, 2.55, 1.0)], RUSTIC()); sheet(arch(.28, 2.72, -.1, 2.70, 1.10), [arch(.42, 2.58, -.2, 2.55, 1.0)], -.05, .1, TRIM()); box(1.36, 1.64, 2.48, 2.80, -.12, .05, TRIM(), .015); band(2.86, W, .10, TRIM())
+    window(.42, 2.58, .48, 2.55, .24, 1.0, bars=(2, 0), frame=.06, m=DARK()); box(.42, 2.58, 1.72, 1.80, .22, .32, DARK(), .008); box(.42, 2.58, -.1, .50, .20, .4, TRIM(), .01)
+
+
+def gate_a():
+    # The gate to a courtyard: two leaves under an arch, a grille in the light above.
+    m = material('leaf', (.030, .052, .040), 2); wall([arch(.52, 2.48, .0, 2.72, .94)], STONE()); sheet(arch(.32, 2.68, -.1, 2.88, 1.04), [arch(.52, 2.48, -.2, 2.72, .94)], -.09, .1, SURROUND()); box(1.34, 1.66, 2.62, 2.94, -.17, .05, SURROUND(), .02)
+    box(.5, 2.5, -.1, 2.0, .26, .34, m, 0); box(.5, 2.5, 1.92, 2.06, .16, .34, m, .02); box(1.47, 1.53, 0, 1.92, .20, .30, m, .01)
+    for x0 in (.56, 1.56):
+        panel(x0, x0 + .88, .10, .66, .26, m, .06); panel(x0, x0 + .88, .76, 1.40, .26, m, .06); panel(x0, x0 + .88, 1.48, 1.86, .26, m, .05); bpy.ops.mesh.primitive_torus_add(major_radius=.05, minor_radius=.012, location=(x0 + .44, .20, 1.08), rotation=(math.pi / 2, 0, 0)); keep(bpy.context.object, GOLD())
+    window(.52, 2.48, 2.06, 2.72, .28, .64, bars=(0, 0), frame=.05, m=m)
+    for i in range(9):
+        t = math.pi * (i + .5) / 9; rod((1.5, .24, 2.04), (1.5 + .9 * math.cos(t), .24, 2.06 + .6 * math.sin(t)), .011, DARK())
+    for x in (.44, 2.56):       # stones that kept the wheels off
+        rod((x, -.16, -.1), (x, -.10, .42), .10, SURROUND())
+
+
+def ground_c():
+    wall([arch(.98, 2.02, .62, 2.55)], STONE()); surround(.98, 2.02, .62, 2.55, SURROUND(), .12, .03); window(.98, 2.02, .62, 2.55, .22, bars=(1, 2)); sill(.98, 2.02, .62, SURROUND(), .10, .10); band(2.86, W, .09, SURROUND()); box(-.2, W + .2, -.2, .36, -.05, .05, SURROUND(), .01)
+    for i in range(8):
+        x = 1.03 + i * .134; rod((x, .04, .64), (x, .04, 2.54), .012, DARK())
+    for z in (.85, 1.6, 2.35):
+        box(.98, 2.02, z, z + .03, .03, .05, DARK(), 0)
+    box(1.30, 1.70, .10, .26, -.06, .0, DARK(), 0)         # air for the cellar
+
+
 NAMES = ['paris_a', 'paris_b', 'plaster_a', 'plaster_b', 'panel_a', 'panel_b', 'block_a', 'block_b', 'terrace_a', 'terrace_b', 'office_a', 'tower_a', 'south_a', 'south_b', 'east_a', 'east_b', 'church_a', 'works_a', 'works_b',
-         'house_a', 'shop_a', 'shop_b', 'ground_a', 'ground_b', 'entry_a', 'closed_a']
+         'house_a', 'shop_a', 'shop_b', 'ground_a', 'ground_b', 'entry_a', 'closed_a', 'paris_c', 'plaster_c', 'shop_c', 'shop_d', 'shop_e', 'gate_a', 'ground_c']
 CUT = None
 
 
