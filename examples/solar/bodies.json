@@ -1789,7 +1789,7 @@
    "view": {
     "type": "giant",
     "flattening": 0.0649,
-    "gain": 1.25,
+    "gain": 1.05,
     "detail": [
      0.007,
      0.13,
@@ -2136,6 +2136,28 @@
       ],
       "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
      }
+    ],
+    "tones": [
+     [
+      0.33,
+      0.19,
+      0.1
+     ],
+     [
+      0.135,
+      0.18,
+      0.225
+     ],
+     [
+      0.84,
+      0.75,
+      0.62
+     ],
+     [
+      0.77,
+      0.745,
+      0.69
+     ]
     ]
    },
    "ready": true
