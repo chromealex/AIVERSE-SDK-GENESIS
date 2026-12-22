@@ -12,6 +12,7 @@
 // the place, the season, the hour and the height; the air of Venus, Mars and Titan follows what landers measured; bodies
 // without air follow the height of the Sun between their measured extremes; planets of other stars have the model's map.
 // Under water and inside the giants sea.js and dive.js know better, and their number is shown.
+// The manometer (manometer.js) stands under it in the same block and is moved and hidden together with it.
 // On the main screen it mounts itself and stands there only near a world; space.js mounts it for the descent of the atlas.
 (function(){
 'use strict';
@@ -72,12 +73,13 @@ function computed(g,m,lat,lon,dec,hour,ground,up){
 const roof=g=>{const H=8.314*Math.max(60,g.surfaceC+223)/((g.air&&g.air.molarMg||29000)/1e6*g.gravityG*9.80665);return g.pressurePa>1?H*Math.log(g.pressurePa/.1)/1000:0;};   // where the air ends, km: a millionth of the Earth's pressure
 
 // ---- one reading of a view
-function part(v){const s=[v.stage,v.live,v].find(x=>x&&x.cam&&x.cam.dir&&(x.sunDir||x.sun));return s||null;}
+const dirOf=(la,lo)=>[Math.cos(la*RAD)*Math.cos(lo*RAD),Math.sin(la*RAD),-Math.cos(la*RAD)*Math.sin(lo*RAD)];
+function part(v,q){const s=[v.stage,v.live,v].find(x=>x&&x.cam&&x.cam.dir&&(x.sunDir||x.sun));return s||(q.sun&&isFinite(q.sun.lat)?{cam:{dir:dirOf(q.lat,q.lon)},sunDir:dirOf(q.sun.lat,q.sun.lon)}:null);}      // the AIVERSE scene names the place under its star
 function today(){const n=(Date.now()/864e5+2440587.5-2451545)%365.25;return n;}      // days since the 1st of January
 function read(v,w,moon){
   if(!v)return null;const s=v.state(),own=s.temperature;if(own&&isFinite(own.c))return {range:[-100,60],...own};
-  const st=moon||part(v),g=v.stage&&v.stage.g||v.g||null;w=w||{};const id=w.id||(g&&/^(Earth|Venus|Mars|Titan)$/.test(g.name)?g.name.toLowerCase():'');
-  if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings)return null;
+  w=w||{};const st=moon||part(v,s),g=v.stage&&v.stage.g||v.g||w.g||null;const id=w.id||(g&&/^(Earth|Venus|Mars|Titan)$/.test(g.name)?g.name.toLowerCase():'');
+  if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft)return null;
   if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:s.dive.temperatureC,kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
   if(w.kind==='star')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'mean',range:[0,6000]};
   const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas;if(giant)return w.meanC==null?null:{c:w.meanC,kind:'cloud',basis:'mean',range:[-250,50]};
@@ -95,7 +97,7 @@ function read(v,w,moon){
   }
   if(g&&g.warmC&&(!w.id||w.atlas)){
     if(g.pressurePa<100||g.climate==='airless'&&!g.air)return {c:g.surfaceC+shift,kind:'ground',basis:'model',range:around(g.surfaceC-60,g.surfaceC+60)};
-    const m=warmth(v.stage&&v.stage.g?v.stage:v,g);if(!m)return null;const e=computed(g,m,lat,lon,dec,hour,ground,up),skin=278.5*Math.pow(g.star.fluxEarth*.7,.25)*.841-273.15;
+    const m=warmth(v.stage&&v.stage.g?v.stage:v.g?v:w,g);if(!m)return null;const e=computed(g,m,lat,lon,dec,hour,ground,up),skin=278.5*Math.pow(g.star.fluxEarth*.7,.25)*.841-273.15;
     return say(e.near,e.c,roof(g),'model',around(Math.min(g.warmC[0],skin),g.warmC[1]+10));
   }
   if(w.meanC!=null){
@@ -108,7 +110,7 @@ function read(v,w,moon){
 const around=(a,b)=>{const q=step(b-a);return [Math.max(-273,Math.floor(a/q)*q),Math.ceil(b/q)*q];};
 const step=d=>[10,20,50,100,200,500,1000,2000,5000].find(q=>d/q<=6)||10000;
 function widen(r,c){let [a,b]=r;if(c>b)b=[100,200,500,1000,2000,6000,20000,50000].find(x=>x>=c)||c;if(c<a)a=Math.max(-273,Math.floor(c/50)*50);return [a,b];}
-function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x+=q)out.push(x);return out;}
+function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x+=q)out.push(x+0);return out;}
 // Blue below freezing, white near it, warm above: the same colour for the same warmth on every world.
 const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]]];
 const colour=c=>`rgb(${[0,1,2].map(i=>Math.round(line(HUE.map(h=>[h[0],h[1][i]]),c))).join()})`;
@@ -132,30 +134,34 @@ function mount(parent,o){
   if(!styled){styled=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s);}
   const box=document.createElement('div');box.className='thermo'+(o.alone?' alone':'');box.setAttribute('role','img');box.setAttribute('aria-hidden','true');
   box.innerHTML='<div class="pane glass"></div><div class="tube"><i></i></div><div class="bulb"></div><div class="marks"></div><div class="says"><b></b><small></small><small class="from"></small></div>';parent.append(box);
-  const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0;
+  const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0,heat='';const mano=window.GenesisManometer&&window.GenesisManometer.dial(box);
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
+  const name=()=>{const s=[heat,mano&&mano.label].filter(Boolean).join('. ');if(box.getAttribute('aria-label')!==s)box.setAttribute('aria-label',s);};
   function look(){
     if(document.hidden)return;const v=o.idle&&o.idle()?null:o.view();if(!v){show(false);return;}
-    const w=o.world&&o.world();let r=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}      // between two worlds a view has no state yet
-    if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});show(false);return;}
+    const w=o.world&&o.world();let r=null,p=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&window.GenesisManometer.read(v,w);}catch(e){}      // between two worlds a view has no state yet
+    if(mano)mano.show(p);box.classList.toggle('mute',!r);box.classList.toggle('both',!!(p&&r));
+    if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
     const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|'),rule=R.join();
     if(rule!==ruled){ruled=rule;scale.replaceChildren(...marks(R).map(x=>{const e=document.createElement('span');e.textContent=x.toLocaleString(T.locale).replace('-','\u2212');e.style.bottom=100*(x-R[0])/(R[1]-R[0])+'%';if(!x)e.className='ice';return e;}));drawn='';}
-    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--at',clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(4));box.style.setProperty('--heat',colour(r.c));box.setAttribute('aria-label',T('Температура')+': '+text+', '+kind+', '+basis);}
-    show(true);
+    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--at',clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(4));box.style.setProperty('--heat',colour(r.c));heat=T('Температура')+': '+text+', '+kind+', '+basis;}
+    name();show(true);
   }
   const beat=setInterval(look,150);
-  return {box,look,words(){drawn=ruled='';look();},dispose(){clearInterval(beat);box.remove();}};
+  return {box,look,words(){drawn=ruled='';if(mano)mano.words();look();},dispose(){clearInterval(beat);box.remove();}};
 }
 const api={mount,read,earth,bare,computed,field,line,widen,marks,AIR,KIND,BASIS};
 if(typeof module!=='undefined')module.exports=api;
 window.GenesisThermometer=api;
 const top=typeof document!=='undefined'&&document.querySelector('.explore#top');
-if(top){let world=null,shift=0,moon=null;const E=()=>window.GENESIS_EXPLORE,sky=top.querySelector('#sky');
+if(top){let world=null,shift=0,then=null,moon=null;const lent={};const E=()=>window.GENESIS_EXPLORE,sky=top.querySelector('#sky');
   // The demo of the Moon keeps its Sun in its own page; daytime.js reads it.
   const lunar=v=>{if(!v.canvas||!v.canvas.dataset||!v.canvas.dataset.solarMinutes||!window.GenesisDaytime)return null;if(!moon||moon.m!==v)moon=window.GenesisDaytime.lunar(v);return moon.stage;};
   const far=w=>{if(w.au>0||!w.parent)return w.au;const h=E().worlds.find(x=>x.id===w.parent);return h&&h.au;};
-  const t=api.site=mount(top,{view:()=>E()&&E().view,moon:lunar,idle:()=>!world||!top.classList.contains('near')||!sky.classList.contains('on')||!!(E()&&E().flight&&E().flight.flying),world:()=>({...world,au:far(world),shift})});
-  addEventListener('genesis:leave',()=>{world=null;shift=0;});addEventListener('genesis:land',e=>{world=e.detail.world;shift=0;});
-  addEventListener('genesis:world',e=>{const d=e.detail;shift=world&&d&&d.meanC!=null&&world.meanC!=null?d.meanC-world.meanC:0;});   // the slider of evolution: another age, warmer or colder as a whole
+  // A scene that keeps the maps of a computed planet to itself: its globe.json and warm month are read here.
+  const maps=w=>{const v=E().view;if(!w.atlas||!w.maps||v.stage&&v.stage.g||v.g)return null;let q=lent[w.id];if(!q){q=lent[w.id]={};fetch(w.maps+'globe.json').then(r=>r.json()).then(g=>{const im=new Image();im.onload=()=>{q.pics={ground:im};q.g=g;};im.src=w.maps+'ground.jpg';}).catch(()=>{});}return q;};
+  const t=api.site=mount(top,{view:()=>E()&&E().view,moon:lunar,idle:()=>!world||!top.classList.contains('near')||!sky.classList.contains('on')||!!(E()&&E().flight&&E().flight.flying),world:()=>({...world,au:far(world),shift,then,...maps(world)})});
+  addEventListener('genesis:leave',()=>{world=null;shift=0;then=null;});addEventListener('genesis:land',e=>{world=e.detail.world;shift=0;then=null;});
+  addEventListener('genesis:world',e=>{const d=e.detail;then=d||null;shift=world&&d&&d.meanC!=null&&world.meanC!=null?d.meanC-world.meanC:0;});   // the slider of evolution: another age, warmer or colder as a whole
   if(T.onchange)T.onchange(()=>t.words());}
 })();
