@@ -71,7 +71,7 @@ class World {
     double expected=0; int goal=-1;             // how long a flight has waited for its destination
     static constexpr double kStarFrom=40;       // pixels of the radius from which the star layer draws the disc instead of the sky
     double exposure=1, elapsed=0, still=0, lastFloor=0;
-    Axes lastAxes; int lastBody=-1; double lastUnit=0; Vec lastEye;
+    Axes lastAxes; int lastBody=-1; double lastUnit=0, lastLens[2]{}; Vec lastEye;
 
     std::vector<std::unique_ptr<Layer>> layers, asleep;
     gfx::TextureHandle groundDepth, groundSheet, groundMarks; int depthW=0, depthH=0;
@@ -606,8 +606,9 @@ smooth(.9f);
 
         // Beside a craft the camera moves with it: only the way around it counts.
         const bool beside=craftAt(look.body) && !course.flying(); const Vec eye=beside ? look.eye : to[std::size_t(near)]; const int base=beside ? look.body : near;
-        const bool moved=dive.on() || base!=lastBody || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
-        lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit;
+        // So does the picture slid aside for a panel: the frames before no longer lie under it.
+        const bool moved=dive.on() || base!=lastBody || std::fabs(look.lens[0]-lastLens[0])+std::fabs(look.lens[1]-lastLens[1])>pixel*.1 || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
+        lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit; lastLens[0]=look.lens[0]; lastLens[1]=look.lens[1];
         if (moved || dirty || course.moving() || ground.fading()) still=0; else still+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
