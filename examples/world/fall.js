@@ -16,7 +16,7 @@ const CSS = `
 .g-fall .rate{margin:6px 0 0;text-align:center;font-size:15px;font-weight:600}
 .g-fall .why{display:flex;justify-content:center;align-items:flex-start;gap:7px;margin-top:10px;text-align:center}.g-fall .why b{display:block;font-size:17px;font-weight:650;white-space:nowrap}.g-fall .why i{font-style:normal;font-size:17px;color:#d2d9e8}
 .g-fall .up b,.g-fall .fast b{color:#9fe3b4}.g-fall .up b::before,.g-fall .fast b::before{content:"▲";font-size:10px;margin-right:3px;vertical-align:2px}
-.g-fall .down:not(.fast) b,.g-fall .slow b{color:#ffc27d}.g-fall .down:not(.fast) b::before,.g-fall .slow b::before{content:"▼";font-size:10px;margin-right:3px;vertical-align:2px}
+.g-fall .drag:not(.fast) b,.g-fall .slow b{color:#ffc27d}.g-fall .drag:not(.fast) b::before,.g-fall .slow b::before{content:"▼";font-size:10px;margin-right:3px;vertical-align:2px}
 .g-fall small{display:block;font-size:12px;font-weight:500;color:#d2d9e8}
 .g-fall .say{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;margin-top:12px;min-height:54px}
 .g-fall .say p{margin:0}
@@ -49,7 +49,7 @@ function mount(parent, o) {
   const $ = q => box.querySelector(q);
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
-    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('Часы Земли')}</b><span></span><small>${T('какими вы их видите')}</small></div></div><div class="why"><div class="up"><b></b><small>${T('тяготение')}</small></div><i class="dot">·</i><div class="down"><b></b><small>${T('скорость')}</small></div><i class="is">=</i><div class="sum"><b></b><small>${T('видимый ход')}</small></div></div><p class="rate"><small class="light"></small><small class="pace"></small></p><div class="say">${CRAFT}<p role="status"></p></div></div>`
+    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('Часы Земли')}</b><span></span><small>${T('какими вы их видите')}</small></div></div><div class="why"><div class="up"><b></b><small>${T('тяготение')}</small></div><i class="dot">·</i><div class="drag"><b></b><small>${T('скорость')}</small></div><i class="is">=</i><div class="sum"><b></b><small>${T('видимый ход')}</small></div></div><p class="rate"><small class="light"></small><small class="pace"></small></p><div class="say">${CRAFT}<p role="status"></p></div></div>`
       + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Зависнуть')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
     $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.out').onclick = () => o.view().home(); was = '';
   }
@@ -58,8 +58,8 @@ function mount(parent, o) {
   /// the way down past him makes its light catch up more seldom, sqrt((1-w)/(1+w)). Inside nobody can hang and only the whole is left.
   function why(f) {
     const up = f.r > 2 ? 1 / Math.sqrt(1 - 2 / f.r) : 0, down = up ? f.rate / up : 0, both = up && Math.abs(down - 1) > .01;
-    for (const q of ['.up', '.down', '.dot', '.is']) $(q).hidden = !both;
-    if (both) { $('.up b').textContent = '×' + times(up); $('.down b').textContent = '×' + times(down); $('.down').classList.toggle('fast', down > 1); }
+    for (const q of ['.up', '.drag', '.dot', '.is']) $(q).hidden = !both;
+    if (both) { $('.up b').textContent = '×' + times(up); $('.drag b').textContent = '×' + times(down); $('.drag').classList.toggle('fast', down > 1); }
     $('.sum small').textContent = up && !both ? T('тяготение') : T('видимый ход');
     $('.sum b').textContent = '×' + times(f.rate); $('.sum').classList.toggle('fast', f.rate > 1.005); $('.sum').classList.toggle('slow', f.rate < .995);
     $('.light').textContent = f.rate > 1.005 ? T('на Земле время идёт быстрее вашего') : f.rate < .995 ? T('сами часы не замедлились: их свет с трудом догоняет вас') : '';
