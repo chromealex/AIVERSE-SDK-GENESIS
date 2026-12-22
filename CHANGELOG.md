@@ -6,12 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-<<<<<<< HEAD
 - Licence: the SDK stays under Apache-2.0. The site, the common scene, the demos (PolyForm Noncommercial 1.0.0) and their models, textures and pictures (CC BY-NC 4.0) may no longer be sold; versions published earlier stay under Apache-2.0. The border is in [LICENSE](LICENSE) and `LICENSE.map`, `tests/licences.py` keeps it.
 - Solar System: Saturn's rings from Cassini's stellar occultation, names of bodies from Wikidata.
-=======
 - Site: the searchlight is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the height, offered from 6 km; the planet stays dark from orbit ([docs/site.md](docs/site.md#прожектор)).
->>>>>>> origin/main
 - World viewer on AIVERSE: the shadow of a craft or a stone starts at its foot, no sunlit strip under the wheels of a rover ([docs/craft.md](docs/craft.md#на-aiverse)).
 - Planet viewer: animals no longer appear before the camera; places and models are made ready from 20 km down, and a late herd waits until nobody looks at its place.
 - Site: the cloud of satellites is drawn only with its box ticked and never while one craft is chosen; belts of asteroids stay away then too, on the site and in the viewer on AIVERSE. The arcs of planets and moons stay beside a chosen craft, on a narrow screen as one button ([docs/solar.md](docs/solar.md)). Pictures no longer show through each other at the end of a flight to a craft.
