@@ -225,7 +225,7 @@ private:
         o.white={float(c[0]),float(c[1]),float(c[2]),0}; o.tone={float(expose),float(smooth(std::log(4),std::log(400),std::log(expose))*(1-glow)*.7),float(smooth(.02,.4,glow)),z<0 ? 1.f : 0.f};
         b.up=pack(g.up,z); b.east=pack(g.east,n/R); b.north=pack(g.north,n*n*n/flat/flat/R); b.star=pack({p.body.sun.x,p.body.sun.y,p.body.sun.z},smooth(decks[1].low,decks[last].high,z));
         b.hub=pack(e,1-smooth(decks[0].high-1e4,decks[0].high+9e4,z)); b.lid={float(air.top()),float(air.end()),float(std::lerp(9e6,3e8,1-smooth(-5,-3,std::log10(lit[1]+1e-12)))),float(decks.size())};
-        b.band={float(p.look.inner),float(p.look.outer),float(1/R),float(p.look.ringGain)}; const bool ice=p.look.ice.base>0; b.share={ice ? .62f : 1.45f,ice ? .62f : .40f,ice ? .24f : .20f,float(p.look.ice.base)};
+        b.band={float(p.look.inner),float(p.look.outer),float(1/R),float(p.look.ringGain)}; const bool ice=p.look.ice.base>0; b.share={ice ? .62f : 1.28f,ice ? .62f : .40f,ice ? .24f : .20f,float(p.look.ice.base)};
         const Vec w=(stand(p,p.well).at-e)*R; b.well={float(planet::dot(w,g.east)),float(planet::dot(w,g.north)),ice ? 0.f : float(air.scale()),float(p.look.ice.white*p.look.gain)}; b.bolt=flash(p,g,f,z,lit[1],expose);
         for (int i=0;i<kSheets;++i) { const auto& a=p.anchors[i]; const Vec v=e-a.at; b.po[i]={float(planet::dot(v,a.east)*R/kHalf[i]),float(planet::dot(v,a.north)*R/kHalf[i]),0,0}; b.pe[i]=pack(a.east); b.pn[i]=pack(a.north); }
         static constexpr double turn[3][3][3]={{{.8,.6,0},{-.6,.8,0},{0,0,1}},{{1,0,0},{0,.8,.6},{0,-.6,.8}},{{.6,0,.8},{0,1,0},{-.8,0,.6}}};      // columns, as TA, TB, TC
