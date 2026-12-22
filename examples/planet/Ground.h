@@ -10,9 +10,9 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
+#include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
-#include "Craters.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -103,6 +103,11 @@ public:
         if (look.earth) loadSeas();
     }
     double radius() const override { return R; }
+    double warmth(Vec direction) const override {
+        const int w=maps.width/2, h=w/2;
+        const int x=std::clamp(int((longitude(direction)+180)/360*w),0,w-1), y=std::clamp(int((90-latitude(direction))/180*h),0,h-1);
+        return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
+    }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().

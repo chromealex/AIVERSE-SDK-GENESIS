@@ -272,7 +272,7 @@ private:
             const Vec up=unit(w.apart(b.host,body)); Vec d=cross(up,sun);
             d=unit(dot(d,d)>1e-6 ? d : cross(up,kNorth));
             const Vec lit=sun-up*std::min(0.,dot(sun,up));        // never from under its own horizon
-            s.direction=b.axes.in(unit(lit*.7+up*.55+d*.45)); return s;
+            s.direction=b.axes.in(unit(unit(dot(lit,lit)>1e-4 ? lit : d)*.9+up*.3+d*.35)); return s;
         }
         s.direction=unit(rotate(b.axes.in(sun),{0,1,0},.85)+Vec{0,.22,0});
         return s;
@@ -428,7 +428,8 @@ public:
     Anchor anchor(int i) const override {
         const world::Body& b=space.bodies[std::size_t(i)]; Anchor a;
         a.axes=space.axes(i,date); a.radius=b.radius; a.craft=b.look==world::Body::Point;
-        a.fit=std::max(1.,b.rings[1]/b.radius); a.closest=a.craft ? b.radius*.02 : .02;
+        a.fit=b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
+        a.closest=a.craft ? b.radius*.02 : .02;
         if(b.parent>=0 && space.bodies[std::size_t(b.parent)].look!=world::Body::Star) a.host=b.parent;
         int star=i; while(star>=0 && space.bodies[std::size_t(star)].look!=world::Body::Star) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
