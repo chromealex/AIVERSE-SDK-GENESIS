@@ -3,9 +3,11 @@
 // camera flies to the next world and while the planet is brought closer.
 //
 //   node tools/bench/site_home.mjs --site DIR [--over] [--size 2180x1230] [--dpr 2] [--worlds earth,saturn] [--shots DIR] [--software]
+//        [--walk] [--url https://…/]
 //
 // DIR is a built site (examples/site.py --out, or a checkout of gh-pages). --over lays this repository's
 // examples/site, examples/atlas and examples/solar over it: the next version is measured before it is published.
+// --walk measures the walk beside the animals further down the page instead of the worlds; --url takes a published site.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { spawn } from "node:child_process";
 const here = path.dirname(new URL(import.meta.url).pathname), ex = path.join(here, "../../examples"), arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; }, has = n => process.argv.includes("--" + n);
 const site = path.resolve(arg("site", ".")), over = has("over"), [W, H] = arg("size", "2180x1230").split("x").map(Number), dpr = +arg("dpr", 2), shots = arg("shots", "");
@@ -27,11 +29,22 @@ const { targetId } = await send("Target.createTarget", { url: "about:blank" }); 
 await send("Runtime.enable"); await send("Page.enable"); await send("Network.enable"); await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: dpr, mobile: false });
 const js = async code => { const r = await send("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.L=[];{let p=0;const f=t=>{if(p)L.push(t-p);p=t;requestAnimationFrame(f);};requestAnimationFrame(f);}" });
-await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/?lang=en` });
+await send("Page.navigate", { url: arg("url", `http://127.0.0.1:${server.address().port}/`) + "?lang=en" });
 const live = async () => { const t = Date.now(); while (Date.now() - t < 40000) { if (await js("!!(window.GENESIS_EXPLORE&&document.querySelector('#sky.on')&&!(GENESIS_EXPLORE.flight&&GENESIS_EXPLORE.flight.flying))").catch(() => false)) return Date.now() - t; await sleep(60); } return -1; };
 const frames = async () => { const l = (await js("(()=>{const l=L;L=[];return l})()")).sort((a, b) => a - b), q = p => l.length ? l[Math.min(l.length - 1, Math.floor(p * l.length))].toFixed(0) : "-"; return `${q(.5).padStart(4)} ${q(.95).padStart(4)} ${q(1).padStart(5)}`; };
 const shot = async n => { if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, n + ".jpg"), Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 85 })).data, "base64")); } };
 console.log(await js(`(()=>{const g=document.createElement("canvas").getContext("webgl2"),e=g.getExtension("WEBGL_debug_renderer_info");return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)})()`), `${W}x${H} @${dpr}`);
+if (has("walk")) {
+  while (!await js("!!document.querySelector('#steps button')").catch(() => false)) await sleep(100);
+  const n = await js("document.querySelectorAll('#steps button').length"); let dead = 0; errors.length = 0; console.log("ms between frames: median, 95 %, worst".padEnd(44), "opens, ms".padEnd(11), "standing".padEnd(17), "walking along");
+  for (let i = 0; i < n; i++) {
+    const at = u => js(`(()=>{const w=document.querySelector('#world');document.documentElement.style.scrollBehavior='auto';scrollTo(0,w.offsetTop+(w.offsetHeight-innerHeight)*${(i + u) / n});})(),0`), t = Date.now(); await at(.2);
+    await sleep(500); while (Date.now() - t < 60000 && !await js("getComputedStyle(document.querySelector('#veil')).opacity==='0'")) await sleep(60);
+    const ms = Date.now() - t, bad = errors.length || ms >= 60000; await sleep(1200); await frames(); await sleep(3000); const rest = await frames(); await shot("walk-" + i);
+    for (let k = 0; k <= 60; k++) { await at(.2 + .7 * k / 60); await sleep(30); } if (bad) dead++; console.log(String(await js(`document.querySelectorAll('#steps button')[${i}].textContent`)).padEnd(44), String(ms).padEnd(11), rest.padEnd(17), await frames(), bad ? " ERROR " + String(errors[0]).slice(0, 200) : "");
+  }
+  run.kill(); server.close(); ws.close(); process.exit(dead ? 1 : 0);
+}
 console.log("first world alive, ms:", await live()); const all = await js("GENESIS_EXPLORE.worlds.map(w=>w.id)"), list = arg("worlds", "") ? arg("worlds", "").split(",") : all; let dead = 0;
 console.log("ms between frames: median, 95 %, worst".padEnd(44), "opens, ms".padEnd(11), "on the way".padEnd(17), "at rest".padEnd(17), "coming closer");
 for (const w of list) {

@@ -51,7 +51,7 @@ Three.js лежит на самом сайте, без CDN. К адресам с
 Скорость меряйте на настоящей видеокарте перед каждой публикацией главной или просмотрщика, скрипт открывает и все миры:
 
 ```sh
-node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --worlds earth,saturn, --shots папка, --software
+node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --worlds earth,saturn, --shots папка, --software; --walk — прогулка рядом с животными, --url — опубликованный сайт
 ```
 
 Блок «Все планеты» — `gallery.js`: те же миры, вид каждого из космоса, два предложения о нём (`ABOUT`, проверяйте после правок модели)
