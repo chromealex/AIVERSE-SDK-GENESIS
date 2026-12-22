@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     gw::StarSpec spec; spec.kelvin=arg(12,5772); spec.gravity=arg(13,274); if (argc>12) spec.spots=spec.gilded=false; spec.radius*=arg(14,1);
     if (argc>12) for (int i=0;i<3;++i) { const double um[3]={.61,.55,.465}; const auto light=[&](double t) { return 1/std::expm1(14387.77/(um[i]*t)); }; spec.tint[i]=float(light(spec.kelvin)/light(5772)); }
     gw::Frame f; f.width=int(arg(8,960)); f.height=int(arg(9,540)); f.radius=spec.radius; f.altitude=alt; f.unit=std::max(alt*.2,1.)/gw::kNear;
-    f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar; f.pixels=std::asin(f.radius/(f.radius+alt))/(2*std::tan(.31)/f.height);
+    const char* narrow=std::getenv("FOV"); f.camera.fovY=narrow ? float(std::atof(narrow)) : .62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar; f.pixels=std::asin(f.radius/(f.radius+alt))/(2*std::tan(f.camera.fovY*.5)/f.height);
     const Vec up=genesis::planet::direction(lat,lon), north=genesis::planet::normalize(Vec{0,1,0}-up*up.y), east=genesis::planet::cross(north,up);
     f.eye=up*(f.radius+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
