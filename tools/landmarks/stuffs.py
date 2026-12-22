@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 from kit import STUFFS
 
 N = 1024
-SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4)
+SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4, lime=2.24)
 X, Y = np.meshgrid((np.arange(N) + .5) / N, (np.arange(N) + .5) / N)
 
 
@@ -80,6 +80,12 @@ def rubble(f): masonry(f, 'rubble', 7, (4, 6), 37, .018, .028, 1.6, .14, '#8d877
 def plaster(f):
     fine, mid, big = fog(41, 80, 500, .3), fog(42, 6, 80, 1.1), fog(43, 1, 8, 1.); flake = step(1.35, 1.6, fog(44, 5, 70, .9) + .25 * big); crack = 1 - step(.0, .035, np.abs(fog(45, 2, 34, 1.2))); crack *= step(.5, 1.2, fog(46, 1, 6, 1.)); h = .5 + fine * .05 + mid * .13 + big * .06 - flake * .5 - crack * .5; rain = np.maximum(streaks(47, 60, 2.), 0)
     v = .5 * np.exp(mid * .035 + fine * .02 - rain * .055 - np.maximum(big, 0) * .05 - crack * .35); c = flat(v) * (1 - flake[..., None]) + rgb('#b9a68c') * flat(np.exp(fine * .1)) * flake[..., None]; c = c * (1 - (rain * .02)[..., None] * np.array([0, .5, 1.5])); out(f, 'plaster', c, h, .006, .82 + mid * .03, 1 - flake * .85)
+
+
+def lime(f):
+    """Fresh whitewash over brickwork: the courses just show, no stains, no bare spots."""
+    _, ex, ey, _ = cells(28, 8, 11, .010, 1.); worn = fog(181, 5, 60, 1.); edge = np.minimum(ex, ey) * SIZE['lime'] + worn * .0014; body = step(.001, .013, edge); fine, mid, big = fog(182, 80, 500, .3), fog(183, 6, 80, 1.1), fog(184, 1, 6, 1.); rain = np.maximum(streaks(185, 60, 2.), 0)
+    brush = fog(186, 20, 260, .8); v = .5 * np.exp(mid * .014 + fine * .008 + brush * .008 - (1 - body) * .055 - rain * .022 - np.maximum(big, 0) * .015); out(f, 'lime', flat(v), body * .5 + fine * .04 + mid * .1 + brush * .05, .004, .86 + mid * .02, 1.)
 
 
 def cast(f):
@@ -175,4 +181,4 @@ if __name__ == '__main__':
     # What a stuff is from afar, for Stuffs.h.
     if len(sys.argv) == 2:
         rows = [np.asarray(Image.open(f'{sys.argv[1]}/{n}.webp').convert('RGB'), np.float64).reshape(3, -1, 3) / 255 for n in STUFFS]; row = lambda v: ','.join(f'{x:.3f}' for x in v); m = [(np.sqrt((r[0] ** 2).mean(0)), r[1].mean(0), r[2].mean(0)) for r in rows]
-        print('const vec4 stuffLook[16]=vec4[16](' + ','.join(f'vec4({row((*l, k[0]))})' for l, f, k in m) + ');\nconst vec2 stuffMore[16]=vec2[16](' + ','.join(f'vec2({row((f[2], k[2]))})' for l, f, k in m) + ');\nconst float stuffSize[16]=float[16](' + ','.join(f'{SIZE[n]:.3f}' for n in STUFFS) + ');')
+        print('const vec4 stuffLook[17]=vec4[17](' + ','.join(f'vec4({row((*l, k[0]))})' for l, f, k in m) + ');\nconst vec2 stuffMore[17]=vec2[17](' + ','.join(f'vec2({row((f[2], k[2]))})' for l, f, k in m) + ');\nconst float stuffSize[17]=float[17](' + ','.join(f'{SIZE[n]:.3f}' for n in STUFFS) + ');')
