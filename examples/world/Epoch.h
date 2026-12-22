@@ -64,12 +64,12 @@ public:
         gfx::TextureDesc d; d.width=w; d.height=h; d.format=which==4 ? gfx::PixelFormat::R8 : which ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::R16F; d.repeat=true; d.data=data; d.label="epoch map";
         t={dev.createTexture(d),w,h}; return t.at.valid();
     }
-    /// The sheets: four floats a corner (direction of today, plate), three corners a triangle; null: the planet has none.
+    /// The sheets: four floats a corner (direction of today, plate), four corners a sheet: north west, south west, north east, south east; null: the planet has none.
     bool sheets(gfx::Device& dev, const float* v, int corners) {
         if (sheet_.valid()) dev.destroyBuffer(sheet_); if (list_.valid()) dev.destroyBuffer(list_); sheet_={}; list_={}; corners_=0; if (!v || corners<=0 || corners>65535) return !v;
-        std::vector<std::uint16_t> k(std::size_t(corners)); for (std::size_t i=0;i<k.size();++i) k[i]=std::uint16_t(i);
+        std::vector<std::uint16_t> k; for (int i=0;i+3<corners;i+=4) for (int q:{0,1,2,2,1,3}) k.push_back(std::uint16_t(i+q));
         gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=std::size_t(corners)*16; b.data=v; sheet_=dev.createBuffer(b);
-        b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); list_=dev.createBuffer(b); if (!sheet_.valid() || !list_.valid()) return false; corners_=std::uint32_t(corners); return true;
+        b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); list_=dev.createBuffer(b); if (!sheet_.valid() || !list_.valid()) return false; corners_=std::uint32_t(k.size()); return true;
     }
     /// Where the plates are now: turns from their places of today as x, y, z, w; fine: share of today's small relief.
     void turns(const float* q, int n, float fine) { std::memcpy(plates_,q,std::size_t(std::clamp(n,0,kPlates))*16); fine_=fine; }
@@ -180,7 +180,7 @@ void main(){
 #else
   bed=e_clock.y>.5; if(bed)hc=-4300.+900.*(ridge(n*3.1,4)-.5);
 #endif
-  float h=hc-e_a.x+(1.-uWet)*9000.+fine*420.;
+  float h=hc-e_a.x+(1.-uWet)*9000.+fine*mix(420.,160.,e_clock.y);
   float hx=bed?0.:(HIGH(w0+vec2(du.x,0))-HIGH(w0-vec2(du.x,0)))/(4.*PI*du.x*ca*R),hy=bed?0.:(HIGH(w0-vec2(0,du.y))-HIGH(w0+vec2(0,du.y)))/(2.*PI*du.y*R);
   vec3 e=normalize(vec3(p.z,0.,-p.x)+1e-6),no=cross(p,e);
 #ifdef PLATE

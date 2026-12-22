@@ -32,6 +32,7 @@ def main():
     try:
         import numpy as np
         from PIL import Image
+        import drift
         import evolution as ev
     except ImportError as e:
         print(f"words checked; the generator needs numpy and Pillow: {e}")
@@ -40,6 +41,7 @@ def main():
     rise = [ev.giant(1 + (ev.TIP - 1) * i / 50)[0] for i in range(51)]
     assert abs(rise[0] - 1) < 1e-6 and abs(rise[-1] * 1.84 - 2730) < 1 and all(p < q for p, q in zip(rise, rise[1:]))
     exe, globe = map(Path, sys.argv[1:3])
+    drift.EVERY = 180
     ev.STEP = 5.0                                   # a few ages instead of thirty
     with tempfile.TemporaryDirectory(prefix="evolution-") as tmp:
         tmp = Path(tmp)
@@ -67,6 +69,18 @@ def main():
         ids = [e["id"] for e in d["events"]]
         assert {"disc", "moon", "magma", "rain", "snowball1", "oxygen", "animals", "runaway", "giant", "swallowed"} <= set(ids)
         assert all(e.get("cite") for e in d["events"] if e["from"] in ("rocks",))
+        # The plates: today nothing is turned, 180 Myr ago Brazil lay against Africa, and nothing changes its size.
+        plates = json.loads((tmp / "earth/evolution/drift.json").read_text(encoding="utf-8"))
+        turns, ages = np.array(plates["turns"]).reshape(len(plates["ages"]), plates["plates"], 4), plates["ages"]
+        assert np.allclose(np.abs(np.linalg.norm(turns, axis=2)), 1, atol=1e-3) and ages == sorted(ages) and plates["cells"] == sorted(plates["cells"])
+        today = min(range(len(ages)), key=lambda i: abs(ages[i] - plates["now"]))
+        assert np.allclose(np.abs(turns[today, :, 3]), 1, atol=1e-4)
+        rows = [p["id"] for p in json.loads((ROOT / "examples/planets/earth-plates.json").read_text(encoding="utf-8"))["plates"]]
+        then = turns[min(range(len(ages)), key=lambda i: abs(ages[i] - plates["now"] + .18))]
+        coast = [drift.spin(then[rows.index(i)], drift.point(np.float64(a), np.float64(b))) for i, a, b in ((201, -7.0, -35.0), (701, 3.0, 10.0))]
+        assert np.degrees(np.arccos(coast[0] @ coast[1])) < 10
+        assert Image.open(tmp / "earth/evolution/drift.jpg").size == (1536, 256 * len(plates["cells"]))
+        assert {"columbia", "rodinia", "oldPangaea", "atlantic"} <= set(ids)
         # No plants on land before the rocks show them.
         assert all(f["trees"] == 0 for f in F if f["t"] < d["nowGyr"] - 0.471)
     print("ok")

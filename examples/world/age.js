@@ -20,7 +20,7 @@ async function plates(base, z, map, sheets) {
     const has = new Set(); for (let y = Math.floor(j * S * H / 180); y < (j + 1) * S * H / 180; y++) for (let x = Math.floor(i * S * W / 360); x < (i + 1) * S * W / 360; x++) { const p = id[y * W + x]; if (p < d.plates) has.add(p); }
     for (const p of has) list.push([p, i, j]); }
   list.sort((a, b) => a[0] - b[0]);
-  for (const [p, i, j] of list) for (const [x, y] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) corner(x, y, p);
+  for (const [p, i, j] of list) for (const [x, y] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]]) corner(x, y, p);
   if (!sheets(new Uint8Array(new Float32Array(out).buffer), out.length / 4)) throw new Error('drift: too many sheets');
   // Today's small relief is what the coarse heights of today leave out.
   const now = d.cells.reduce((a, c, i) => Math.abs(c - d.now) < Math.abs(d.cells[a] - d.now) ? i : a, 0), all = pixels(sheet, w * 3, h, now * h, h), fine = new Float32Array(z.v.length);
@@ -37,7 +37,7 @@ async function plates(base, z, map, sheets) {
         const x = f < 1e-4 ? 1 - k : Math.sin((1 - k) * o) / f, y = sign * (f < 1e-4 ? k : Math.sin(k * o) / f); let l = 0; for (let c = 0; c < 4; c++) { q[p + c] = a[p + c] * x + b[p + c] * y; l += q[p + c] ** 2; } l = Math.sqrt(l); for (let c = 0; c < 4; c++) q[p + c] /= l; }
       return q;
     },
-    fine: t => lerp(1, .35, smooth(0, .15, Math.abs(t - d.now))),            // hills and valleys of today are young
+    fine: t => lerp(1, .06, smooth(0, .1, Math.abs(t - d.now))),            // hills and valleys of today are young
     photo: t => 1 - smooth(.005, .06, Math.abs(t - d.now))
   };
 }
@@ -63,7 +63,7 @@ async function open(story, base, tell, lay, spread, spin) {
     const o = new Float32Array(40), over = s.over, air = s.air, dead = s.climate === 'giant-star', thick = air[0] / 1000, big = smooth(0, Math.log(8), Math.log(s.starRad / d.radNow));
     const kr = lerp(dead ? 0 : Math.min(thick, 60), .55 / d.gravityG, over), on = ((s.pressurePa ?? 1e5) < 60 ? 0 : 1) * smooth(.97, 1, s.grow) * (1 - s.disc) * (1 - .9 * s.melt) * (1 - smooth(.05, .3, s.starRad));
     const l = s.light, y = l[0] * .25 + l[1] * .65 + l[2] * .1;
-    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, drift ? 0 : s.level, over, measured ? (1 - s.melt) * (drift ? drift.photo(s.t) : 1) : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
+    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, drift && s.t <= d.nowGyr ? 0 : s.level, over, measured ? (1 - s.melt) * (drift ? drift.photo(s.t) : 1) : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
       s.disc, s.swallow, s.starRad / d.radNow, s.starK, ...l.map(v => Math.pow(v / y, lerp(.55, 1, big))), s.t >= (d.events.find(e => e.id === 'moon') || { t: d.bornGyr }).t ? 1 : 0,
       1000 * kr * on, lerp(air[1], Math.min(air[1], 6500), over), 1000 * lerp(dead ? 0 : Math.min(air[2] / 1000, 5), 1e-5 / 4.4e-6, over) * on, lerp(air[3], 4200, over), ...[4, 5, 6].map((i, q) => 1000 * lerp(air[i] / 1000, [1, .93, .76][q], over)), s.stage === 'animals' ? 1 : 0]);
     return o;
