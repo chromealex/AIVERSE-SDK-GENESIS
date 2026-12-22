@@ -1,0 +1,44 @@
+// The tempo of the viewer on made up video cards and screens.
+//   c++ -std=c++20 -O2 examples/world/tempo_check.cpp -o tempo_check && ./tempo_check
+#include "Tempo.h"
+#include <cstdio>
+#include <deque>
+#include <functional>
+
+using genesis::world::Tempo;
+
+namespace {
+int bad=0;
+void check(bool ok, const char* what) { if (!ok) { ++bad; std::printf("FAIL %s\n",what); } }
+struct Seen { int frames=0, changes=0; double worst=0; };
+/// screen: Hz; full: ms the card needs for a frame with all pixels, fixed: ms that do not depend on them; page: ms of work of the page before a frame.
+Seen run(Tempo& t, double& now, double seconds, double screen, const std::function<double(double)>& full, double fixed=1, const std::function<double(int)>& page=[](int) { return 0.; }) {
+    Seen s; std::deque<double> ends; double busy=now, last=now; const double until=now+seconds*1000, tick=1000/screen;
+    while (now<until) {
+        now+=tick;
+        if (t.early(now)) continue;
+        while (!ends.empty() && ends.front()<=now) ends.pop_front();
+        if (ends.size()>=2) { t.wait(now); continue; }
+        s.changes+=t.draw(now); ++s.frames; s.worst=std::max(s.worst,now-last); last=now;
+        const double work=page(s.frames); now+=std::floor(work/tick)*tick;
+        busy=std::max(busy,now)+fixed+full(now)*t.scale()*t.scale(); ends.push_back(busy);
+    }
+    return s;
+}
+}
+
+int main() {
+    for (double hz:{60.,100.,120.,144.,165.,240.}) {
+        Tempo t; double now=1000; const auto s=run(t,now,20,hz,[](double) { return 3.; });
+        check(t.scale()==1 && s.changes==0,"a quick card draws every pixel"); check(s.frames/20.>=59 && s.frames/20.<=101,"and between 60 and 100 pictures a second");
+    }
+    {   Tempo t; double now=1000; run(t,now,2,60,[](double) { return 38.; }); const auto s=run(t,now,3,60,[](double) { return 38.; });
+        std::printf("40 ms: scale %.3f, %.1f a second\n",t.scale(),s.frames/3.); check(t.scale()<=.625 && s.frames/3.>50,"40 ms a frame: within two seconds the picture is smaller and quick"); }
+    {   Tempo t; double now=1000; const auto s=run(t,now,120,60,[](double) { return 22.; });
+        std::printf("22 ms: %d changes, %.1f a second\n",s.changes,s.frames/120.); check(s.changes<14,"no swinging between two sizes"); check(s.frames/120.>54,"and it stays quick"); }
+    {   Tempo t; double now=1000; run(t,now,10,60,[](double) { return 40.; }); check(t.scale()<1,"busy card"); run(t,now,90,60,[](double) { return 5.; }); check(t.scale()==1 && t.effort()==1,"all pixels are back when the card is free again"); }
+    {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 3.; },1,[](int) { return 40.; }); check(t.scale()==1,"a page that works does not cost pixels"); }
+    {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 200.; }); check(t.scale()==Tempo::kSteps.back() && t.effort()<.6,"a hopeless card: least pixels, least marches"); }
+    if (!bad) std::printf("tempo: ok\n");
+    return bad!=0;
+}
