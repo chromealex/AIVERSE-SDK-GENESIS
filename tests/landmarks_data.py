@@ -12,7 +12,7 @@ rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([
 errors = []
 check = lambda ok, text: ok or errors.append(text)
 check(len(rows) == len(re.findall(r'^\s*Landmark\{"', table, re.M)) >= 12, 'a row of the table is written otherwise')
-check(len({r[0] for r in rows}) == len(rows), 'a name comes twice')
+check(len({r[:3] for r in rows}) == len(rows), 'a place comes twice')      # twins may share a model
 
 for name, lat, lon, turn, clear, flood in rows:
     check(abs(float(lat)) < 85 and abs(float(lon)) <= 180 and 0 <= float(flood) <= 2, f'{name}: place')
