@@ -356,7 +356,7 @@ float kelvin(float r){ return r>bRings.x?mix(bLight.y,bLight.x,clamp((r-bRings.x
 vec2 cut(vec3 e,vec3 d,float r){ float b=dot(e,d),c=dot(e,e)-r*r,q=b*b-c; if(q<=0.) return vec2(1e9,-1e9); q=sqrt(q); return vec2(-b-q,-b+q); }
 vec3 skin(vec3 p,vec3 d,float r,float t,bool metal,out float open,out float soft){ vec3 u=p/r,sl; float mu=max(abs(dot(u,d)),.05); soft=smoothstep(.02,metal?.20:.34,abs(dot(u,d))); vec4 k=eddies(u,u,max(uPix*t/r/sqrt(mu),4e-4),sl); float y=dot(k.rgb,vec3(.3,.55,.15)); vec3 glow=heat(kelvin(r)*(metal?1.:1.05)); vec3 n=normalize(u-sl*.35);
   if(metal){ float shine=pow(1.-max(abs(dot(n,d)),0.),3.); open=smoothstep(.1,-.9,k.w); return mix(vec3(.05,.055,.065),vec3(.80,.82,.86),smoothstep(.22,.72,y+.22*k.w))*mix(vec3(1.),glow,.6)*(.30+.55*max(dot(n,u),0.))*(.85+.45*k.w)+glow*(.45*shine+.75*open); }
-  open=smoothstep(-.02,-.85,k.w); vec3 c=mix(k.rgb*k.rgb*1.15,mix(vec3(.14,.055,.022),mix(vec3(.62,.36,.17),vec3(.98,.93,.84),smoothstep(.35,.75,y)),smoothstep(.05,.42,y)),.30); return c*mix(vec3(1.),glow,.5)*(.80+.40*k.w)+glow*vec3(1.,.55,.22)*open*1.3; }
+  open=smoothstep(-.02,-.85,k.w); vec3 m=mix(k.rgb,vec3(y),.22),c=mix(pow(m,vec3(2.5))*1.55,mix(vec3(.14,.055,.022),mix(vec3(.62,.36,.17),vec3(.98,.93,.84),smoothstep(.35,.75,y)),smoothstep(.05,.42,y)),.15); return c*mix(vec3(1.),glow,.5)*(.80+.40*k.w)+glow*vec3(1.,.55,.22)*open*1.3; }
 float plume(vec3 p,float s,float o){ p=p/(s*5.)+o; return (textureLod(tex1,p,0.).a-.5)*1.5+(textureLod(tex1,p.yzx*2.7+.31,0.).a-.5)*.7; }
 void main(){
   vec3 d0=lensRay(vUv),e=vec3(bEye.x,bEye.y/uFlat,bEye.z),d=vec3(d0.x,d0.y/uFlat,d0.z); d/=length(d); float r0=length(e); vec3 up=e/max(r0,1e-4),L=vec3(0.); float T=1.,time=bRings.z;
@@ -366,15 +366,15 @@ void main(){
     if(T<.015) break;
     if(!doneSea&&t+dt>ts){ doneSea=true; float open,soft; vec3 q=e+d*ts,c=skin(q,d,bRings.x,ts,true,open,soft); float a=soft*(over?.80:.55)*smoothstep(0.,.02,ts)*(1.-.35*open); L+=T*a*c; T*=1.-a; }
     if(!doneCore&&t+dt>tc){ doneCore=true; float open,soft; vec3 q=e+d*tc,c=skin(q,d,bRings.y,tc,false,open,soft); float a=soft*(above?.97:.6)*smoothstep(0.,.03,tc); L+=T*a*c; T*=1.-a; }
-    bool inner=r<bRings.y; vec3 v=p+(inner?cross(up,p)*.35:vec3(0.)); float n=plume(v+up*time*.00012,.10,.11)*.6+plume(v-up*time*.00004,.021,.37)*smoothstep(.25,.02,t)*.7-.05;
-    if(inner){ vec3 q=v+vec3(plume(v,.16,.13),plume(v,.16,.47),plume(v,.16,.71))*.16; n=plume(q,.075,.29)*1.1+n*.3-.16; }
+    float inner=smoothstep(bRings.y+.012,bRings.y-.03,r); vec3 v=p+cross(up,p)*.35*inner; float n=plume(v+up*time*.00012,.10,.11)*.6+plume(v-up*time*.00004,.021,.37)*smoothstep(.25,.02,t)*.7-.05;
+    if(inner>0.){ vec3 q=v+vec3(plume(v,.16,.13),plume(v,.16,.47),plume(v,.16,.71))*.16; n=mix(n,plume(q,.075,.29)*1.1+n*.3-.16,inner); }
     float depth=clamp((.975-r)/.975,0.,1.),s=smoothstep(-.34,.05,n),b=smoothstep(.0,.42,n); vec3 low=mix(vec3(.10,.022,.006),vec3(.13,.05,.03),depth),mid=mix(vec3(.50,.15,.030),vec3(.98,.46,.13),smoothstep(.05,.75,depth)),high_=mix(vec3(1.1,.48,.12),vec3(2.3,1.85,1.25),smoothstep(.05,.65,depth));
-    vec3 body=mix(mix(low,mid,s),high_,b); float da=1.-exp(-(r>bRings.x?3.2:inner?5.:2.4)*max(1.+1.6*n,.25)*dt); L+=T*da*body; T*=1.-da; t+=dt; }
+    vec3 body=mix(mix(low,mid,s),high_,b); float da=1.-exp(-(r>bRings.x?3.2:mix(2.4,5.,inner))*max(1.+1.6*n,.25)*dt); L+=T*da*body; T*=1.-da; t+=dt; }
   L+=T*heat(kelvin(min(length(e+d*t),.975)))*.5;
   // Helium that hydrogen no longer holds: drops, near and far.
   float rain=smoothstep(bRings.x+.02,bRings.x-.01,r0)*smoothstep(bRings.y,bRings.y+.05,r0); if(rain>0.){ vec3 a=normalize(cross(up,abs(up.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(up,a); float ele=dot(d,up),flat_=max(length(d-up*ele),.05),az=atan(dot(d,b),dot(d,a));
     for(int k=0;k<4;k++){ float far=1.+1.7*float(k),n=26.*far; vec2 c=vec2(az*n/6.2831853*6.,ele/flat_*n*.35+time*(1.1-.12*float(k))*2.); c.y+=r01(hash(ivec3(int(floor(c.x)),k,3),79u))*7.; ivec2 g=ivec2(floor(c)); uint h=hash(ivec3(g,k),77u); vec2 f=fract(c)-vec2(.2+.6*r01(h),.5); float drop=smoothstep(.10,.0,abs(f.x))*smoothstep(.42,.0,abs(f.y))*step(r01(h*17u),.20); L+=vec3(1.,.93,.78)*drop*rain*.30/far*smoothstep(.05,.4,flat_); } }
-  o=vec4(rtsEncodeScene(L*.80)*bMore.x,bMore.x); }
+  o=vec4(rtsEncodeScene(L*.62)*bMore.x,bMore.x); }
 )";
     static constexpr const char* kSheetBlock="layout(std140) uniform U0 { vec4 sAt,sUp,sEast,sNorth,uDetail; WEATHER };\n#define uFlat sAt.w\nin vec2 vUv;\n";
     static constexpr const char* kSheet=R"(
