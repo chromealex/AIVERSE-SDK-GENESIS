@@ -583,6 +583,10 @@ add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
 add_test(NAME world_granules COMMAND world_granules)
+# The hurricanes of the giant planets: sources, places, walls, the way they turn (docs/hurricanes.md).
+add_executable(world_storms examples/world/storms_check.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_storms PRIVATE "${CMAKE_SOURCE_DIR}" ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/solar/bodies.json")
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")

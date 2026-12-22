@@ -14,7 +14,8 @@ public:
     Grass(Air air, std::function<void()> sunFrame, std::string shadowGlsl, std::function<int(int,Vec)> depth) : depth_(std::move(depth)), air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)) {}
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
-    void quality(float share, float reach) { share_=share; far_=reach; }
+    /// near: how much sooner a tuft gives up its finer blades; most: triangles of a frame, past them the tufts thin out by themselves.
+    void quality(float share, float reach, float near=1, double most=1e9) { share_=share; far_=reach; near_=near; most_=most; }
 
     bool file(gfx::Device& dev, const std::uint8_t* p, std::size_t size) override {
         const std::uint8_t* const end=p+size; const auto take=[&](void* to, std::size_t n) { if (std::size_t(end-p)<n) return false; std::memcpy(to,p,n); p+=n; return true; };
@@ -68,10 +69,12 @@ public:
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=0;
             const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
-                if (q.rank>keep(d)*share_) continue;
-                const bool low=int(n)<p.low; const int kind=low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank); const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
+                if (q.rank>keep(d)*share_*thin_) continue;
+                const bool low=int(n)<p.low; const int kind=low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
                 lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
+        double triangles=0; for (std::size_t l=0;l<lists_.size();++l) triangles+=double(lists_[l].size())*models_[l/3].count[l%3]/3;
+        thin_=std::clamp(thin_*std::clamp(float(most_/std::max(triangles,1.0)),.9f,1.05f),.05f,1.f);
         std::size_t at=0; const std::size_t most=std::size_t(kRow)*kList*4; for (auto& l:lists_) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); }
         drawn_=at; if (!at) return;
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); const int lines=int((at/4+kRow-1)/kRow); dev.updateTexture(list_,0,0,kRow,std::max(1,lines),rows_.data(),kRow*16);
@@ -145,7 +148,7 @@ void main(){
   if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.25)*deep;
   o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
 )";
-    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85;
+    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     gfx::BufferHandle vb_, ib_; gfx::TextureHandle tufts_, patches_, list_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
 };
