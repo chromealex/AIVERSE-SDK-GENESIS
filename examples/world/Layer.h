@@ -3,7 +3,7 @@
 // A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
 #include "../planet/Tile.h"
 #include "engine/gfx/Gfx.h"
-#include "engine/render/Math3D.h"
+#include "engine/render/Renderer3D.h"
 
 namespace genesis::world {
 using planet::Vec;
@@ -26,7 +26,12 @@ struct Frame {
     int width=1, height=1;      // pixels of the scene
     /// Depth of the ground, half the size, drawn before prepare(); same projection as the camera (no jitter), warped by place().
     aiverse::gfx::TextureHandle groundDepth{};
+    /// Drawn with it: rgb the ground's own linear reflectance without light, a its height over the sea in metres, the sea bed
+    /// negative and dry, 60000 where there is no ground. RGBA16F, so far below a metre only near the shore.
+    aiverse::gfx::TextureHandle groundSheet{};
+    aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, b snow
     int groundWidth=1, groundHeight=1;
+    aiverse::render::mat4 sunClip{};            // scene to the clip of the sun's shadow map, for shadow()
 
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
@@ -36,11 +41,14 @@ struct Frame {
 };
 
 /// Up to kPlain scene units a point keeps its place. Farther it slides along its own ray, so the picture is the same and only
-/// the depth is squeezed: logarithm of the distance. unplace() turns a distance read from the depth back into the true one.
-inline constexpr float kNear=.05f, kPlain=50.f, kFar=2200.f;
+/// the depth is squeezed: a logarithm of the distance. unplace() turns a distance read from the depth back into the true one.
+inline constexpr float kNear=.2f, kPlain=50.f, kFar=2200.f;
 inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
+
+/// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
+struct Want { int body=0; planet::Tile tile; double weight=0; };
 
 /// Called in this order; each may do nothing. Colours are linear HDR through rtsEncodeScene().
 class Layer {
@@ -49,6 +57,16 @@ public:
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
+    /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
+    /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
+    virtual void wants(std::vector<Want>&) {}
+    virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
+    /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
+    /// in squeezed towards the eye as a whole.
+    virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
+    /// Inside the pass of groundSheet, groundMarks and groundDepth, after the ground: what the water has to refract, such as the lower part
+    /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
+    virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
