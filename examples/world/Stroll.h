@@ -23,8 +23,8 @@ public:
         for (int i=0;i<g.count;++i) {
             One o; o.kind=g.kind; o.size=float(roll(.94,1.06))*g.grown; if (roll(0,1)<double(g.young)) o.size*=float(roll(.5,.72));
             // Beside one another, not through one another.
-            for (int tries=0;tries<40;++tries) { const double a=roll(0,2*planet::kPi), r=g.spread*std::sqrt(roll(0,1)); o.x=g.east+std::sin(a)*r*1.5; o.y=g.north+std::cos(a)*r;
-                bool free=true; for (const auto& p:all_) free&=std::hypot(p.x-o.x,p.y-o.y)>(herd.long_(p.kind)*p.size+length*o.size)*.62; if (free) break; }
+            for (int tries=0;tries<120;++tries) { const double a=roll(0,2*planet::kPi), r=g.spread*std::sqrt(roll(0,1)); o.x=g.east+std::sin(a)*r*1.5; o.y=g.north+std::cos(a)*r;
+                bool free=true; for (const auto& p:all_) free&=std::hypot(p.x-o.x,p.y-o.y)>(herd.long_(p.kind)*p.size+length*o.size)*.72; if (free) break; }
             o.heading=o.aim=o.base=g.heading+roll(-.16,.16); o.speed=g.speed*std::sqrt(double(o.size)); o.phase=roll(0,1); o.left=roll(1,14); o.grazes=g.grazes; for (float& t:o.tint) t=float(roll(.93,1.05)); o.dice=dice();
             o.act=roll(0,1)<.6 ? Deed::Walk : g.grazes ? Deed::Graze : Deed::Look; o.was=o.act; all_.push_back(o);
         }
@@ -35,10 +35,15 @@ public:
         for (std::size_t i=0;i<all_.size();++i) { auto& o=all_[i];
             const auto roll=[&](double a, double b) { o.dice=o.dice*1664525u+1013904223u; return a+(b-a)*double(o.dice>>8)/16777216.0; };
             o.blend=std::min(1.,o.blend+dt/1.4);
-            if ((o.left-=dt)<0 && o.blend>=1) {
+            // Room for the neck and the next step; no one walks into another's flank.
+            const auto shut=[&] { for (std::size_t k=0;k<all_.size();++k) if (k!=i) { const auto& p=all_[k]; const double dx=p.x-o.x, dy=p.y-o.y, ahead=dx*std::sin(o.heading)+dy*std::cos(o.heading), side=dx*std::cos(o.heading)-dy*std::sin(o.heading), across=std::fabs(std::sin(p.heading-o.heading));
+                const double mine=herd.long_(o.kind)*o.size, its=herd.long_(p.kind)*p.size; if (ahead>mine*.2 && ahead<mine*.55+its*(.55-.35*across)+.4 && std::fabs(side)<mine*.16+its*(.16+.34*across)) return true; } return false; };
+            if (o.act==Deed::Walk && o.blend>=1 && shut()) { o.was=o.act; o.act=Deed::Look; o.blend=0; o.left=roll(3,8); }
+            else if ((o.left-=dt)<0 && o.blend>=1) {
                 o.was=o.act; const double r=roll(0,1);
                 if (o.act==Deed::Walk) { o.act=o.grazes && r<.7 ? Deed::Graze : r<.9 ? Deed::Look : Deed::Stand; o.left=o.act==Deed::Graze ? roll(9,30) : roll(4,9); }
                 else if (o.act==Deed::Graze && r<.35) { o.act=Deed::Look; o.left=roll(3,7); }
+                else if (shut()) o.left=roll(1,4);
                 else { o.act=Deed::Walk; o.left=roll(8,26); o.aim=o.base+roll(-.35,.35); }
                 if (o.act!=o.was) o.blend=0;
             }
