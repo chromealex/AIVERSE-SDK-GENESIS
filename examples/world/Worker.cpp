@@ -2,6 +2,7 @@
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
 #include "../planet/VentPlaces.h"
+#include "Keel.h"
 #include "Meadow.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
@@ -33,6 +34,7 @@ constexpr Grow kGrow[]{
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
     {"vents",planet::growVents},
+    {"floes",world::Keels::grow},
 };
 std::vector<std::uint8_t> grown;
 }

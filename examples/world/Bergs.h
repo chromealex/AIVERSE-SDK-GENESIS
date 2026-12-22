@@ -36,7 +36,7 @@ public:
     int parts() const { return int(draw_.size()); }
     /// The nearest berg at least so long: where it floats, from the planet's centre, and its length. length 0: none around.
     struct Found { Vec at; double length=0; };
-    Found nearest(double least) const { for (const Body* b:near_) if (b->place.seed.length>=least) return {b->at,b->place.seed.length}; return {}; }
+    Found closest(double least) const { for (const Body* b:near_) if (b->place.seed.length>=least) return {b->at,b->place.seed.length}; return {}; }
     const std::string& error() const { return error_; }
 
     bool init(gfx::Device& dev) override {
@@ -217,7 +217,7 @@ void main(){ vAt=bMiddle.xyz+aPlace; vNormal=aNormal.xyz*255./127.; vNormal-=ste
 )";
     static constexpr const char* kSheet=R"(
 in vec3 vAt,vNormal,vLook,vPos; layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;
-void main(){ vec3 c, N=normalize(vNormal); float ice, rough; bergSurface(vAt,vec3(0.,1.,0.),B_STEP,length(vPos)*B_UNIT*B_PIXEL*2.,vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough); o=vec4(c,vAt.y); oMarks=vec4(0.,0.,vLook.x*step(0.,vAt.y),0.); }
+void main(){ vec3 c, N=normalize(vNormal); float ice, rough; bergSurface(vAt,vec3(0.,1.,0.),B_STEP,length(vPos)*B_UNIT*B_PIXEL*2.,vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough); o=vec4(c,vAt.y); oMarks=vec4(0.,smoothstep(-.1,.4,normalize(vNormal).y),vLook.x*step(0.,vAt.y),0.); }
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 aPlace; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aLook;

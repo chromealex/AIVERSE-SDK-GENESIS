@@ -6,6 +6,7 @@
 #include "Grass.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
+#include "Floes.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "Stroll.h"
@@ -52,6 +53,7 @@ class World {
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr;
     Rings* rings=nullptr;
+    Floes* floes=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
     std::vector<Name> labels;
@@ -255,6 +257,9 @@ public:
         if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
         if (!belt.init(d)) pageFail(belt.error().c_str());
+        // The lower sides of the floes, for the sea to lie over them.
+        auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
+        if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
@@ -470,7 +475,7 @@ public:
             }
             if (!in || px<.02) continue;
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day}); }
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day}); if (floes) floes->set(*dev,seaOf); }
             Air& a=v.air; a.airy=x.airy; a.sheets=&vacuum;
             if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); } a.sheets=x.sheets.get(); }
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
