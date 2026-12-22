@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Real surfaces for the craft of Mars](docs/craft.md#нарисованная-поверхность) (`tools/craft/skin.py`): paint, metal, foil, seams, rivets, scuffs, flags and dust in colour, relief and gloss maps on 40 models. Perseverance, Curiosity, Spirit and Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS and MAVEN are now NASA's own models. InSight's instruments stand on the ground, Ingenuity has its broken blades. The site's viewer reads normal and occlusion-roughness-metal maps.
 - Lizards, newts and two-legged animals have anatomy too ([docs/morph-runtime.md](docs/morph-runtime.md#game-anatomy-morphanatomyh)): sprawled thighs and flat feet with splayed toes, a trunk balanced over one pair of legs, scaled walkers with a reptile's skull and tail; claws stay on the feet. A bake whose mesh folds tries coarser grids. Bake version `genesis-bake/10`.
 - Still water of `genesis_wild` freezes in winter (`examples/scene/LakeIce.h`, `plantlife::Phase::iceMm` from the biome's monthly temperatures): dark ice, cracks and wind-drawn snow; the land at the horizon turns white with the snow.
 - Planet viewer: the ice no longer holds up the first picture. Its heights are programs of their own (`heightIce`, `heightCrust`), built aside after the planet is in the picture and only for worlds with ice; tiles with ice are made again when it is there. Without a video card the Earth opens in 9.5 s instead of 28, Europa in 9 instead of 31; not measured on a real one yet.

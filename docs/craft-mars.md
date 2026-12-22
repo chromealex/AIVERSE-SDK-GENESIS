@@ -7,7 +7,8 @@
 | `examples/craft/mars.json` | 54 аппарата: всё, что село, упало, вышло на орбиту или пролетело мимо |
 | `examples/craft/mars/tracks.json` | пути, пишет `tools/craft/mars_tracks.py` |
 | `examples/craft/mars.js` | следы: колея вблизи, линия издалека |
-| `tools/craft/mars.py` | модели в Blender |
+| `tools/craft/mars.py` | модели в Blender, у которых нет исходника NASA |
+| `tools/craft/mars_skin.py` | модели NASA и поверхность всех аппаратов Марса |
 
 ## Откуда пути
 
@@ -48,6 +49,22 @@ python3 tools/craft/mars_tracks.py ПАПКА_С_ФАЙЛАМИ
 Карты Марса кончаются на километрах, мельче рельеф выращен из шума, и шум не знает, что для посадки выбирают ровное
 место. Поэтому слой `examples/atlas/sites.js` вокруг каждого аппарата и его частей (до 190 м) опускает волны длиной
 от нескольких метров до 200 м в семь раз. Холмы и рельеф карт остаются. Список мест пишет `tools/craft/build.py --index`.
+
+## Модели и поверхность
+
+Perseverance, Curiosity, Spirit и Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS и MAVEN сделаны из моделей NASA 3D
+Resources, остальные собраны в `mars.py`. Приборы «ИнСайта» сняты с палубы и стоят на грунте, у Ingenuity концы лопастей
+сломаны и одной лопасти нет, как после последней посадки. Флаги стоят только там, где они есть на снимках: «Викинг», «Феникс»,
+«Чжужун» и его платформа.
+
+```sh
+git clone --depth 1 https://github.com/nasa/NASA-3D-Resources NASA
+npm install --prefix GLTF @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions draco3dgltf    # Blender не читает Draco
+python3 tools/craft/mars_skin.py NASA GLTF [модель ...] [--draft]    # все сорок: около часа на четырёх ядрах
+python3 tools/craft/build.py --pictures МОДЕЛЬ ...
+```
+
+Рисунок швов, проводов и потёртостей условный, об этом сказано в карточках.
 
 ## Что где лежит точно, а что примерно
 

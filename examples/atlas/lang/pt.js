@@ -2154,6 +2154,8 @@ GENESIS_LANG({
 "Небольшой аппарат японских университетов. Должен был проверить, как обычные компьютеры переносят дальний космос. Данных о Венере нет.":"Uma pequena nave de universidades japonesas. Devia testar como computadores comuns suportam o espaço profundo. Não há dados sobre Vênus.",
 "Место условное: аппарат искали на снимках с орбиты, но точно не нашли.":"O local é aproximado: foi procurado em imagens orbitais, mas não foi encontrado com certeza.",
 "Как выглядят обломки, никто не видел: вид условный.":"Ninguém viu os destroços: a aparência é suposta.",
+"Форма взята из модели NASA. Швы, потёртости и пыль нарисованы.":"A forma vem do modelo da NASA. As juntas, os arranhões e a poeira são desenhados.",
+"Модель сделана для сайта. Швы, провода, мелкие детали и потёртости на ней условные.":"O modelo foi feito para este site. As juntas, os fios, as peças pequenas e os arranhões são supostos.",
 "пролёт":"sobrevoo",
 "Связь пропала ещё в пути, мимо Марса аппарат прошёл молча.":"O contato foi perdido no caminho; passou por Marte em silêncio.",
 "Летает вокруг Солнца.":"Está em órbita do Sol.",
