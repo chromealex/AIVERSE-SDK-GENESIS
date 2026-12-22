@@ -12,6 +12,8 @@
 const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
 const disc=d=>Math.tan(Math.asin(R/(R+d)))/Math.tan(.36)/2,DISC=disc(ORBIT);     // its disc from a distance: radius over the shorter side of the frame
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180;
+const HIGH=700000;                                                             // above it the demo draws only the globe
+const apart=(a,b)=>{const p=a.lat*RAD,q=b.lat*RAD;return Math.acos(clamp(Math.sin(p)*Math.sin(q)+Math.cos(p)*Math.cos(q)*Math.cos((a.lon-b.lon)*RAD),-1,1));};
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
 html,body{background:#000!important}
@@ -128,8 +130,15 @@ class Moon{
   // Straight down the middle: without a pointer the demo does not hold the zoom to the point under it.
   zoom(f){if(!this.canvas||!(f>0))return;this.win.dispatchEvent(new this.win.Event('blur'));this.mouse('wheel',{deltaY:Math.log(f)*100/.16});}
   async click(aim){this.aim=aim;this.mouse('mousemove');await this.frames(2);this.mouse('mousedown',{buttons:1});await this.frames(2);this.mouse('mouseup');await this.frames(4);this.aim=undefined;}
+  async reach(distance,ok){                                                       // the demo eases towards its own goal: send the whole way once, then wait for it
+    const d=clamp(distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
+    for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
+    await this.until(()=>!ok()||there(),20000);
+  }
   async go(o){
     if(!this.canvas)return this;const M=this.win.Module,all=M.sites,me=this.going={},ok=()=>!this.dead&&me===this.going;if(this.tracking){this.home();await this.until(()=>!this.tracking,4000);}
+    // A place out of sight of a low camera: the demo would build its ground in one frame and stand still. From above it builds it piece by piece.
+    if(o.lat!==undefined&&this.pose.distance<HIGH&&apart(this.pose,{lat:o.lat,lon:o.lon??this.pose.lon})*R>20000){o={distance:this.pose.distance,...o};await this.reach(HIGH*1.15,ok);if(!ok())return this;}
     if(o.lat!==undefined||o.lon!==undefined){
       const lat=o.lat??this.pose.lat,lon=o.lon??this.pose.lon;let i=all.findIndex(s=>Math.hypot(s[2]-lat,turn(s[3]-lon)*Math.cos(lat*RAD))<.02);
       if(i>=0)await this.click(i);
@@ -138,11 +147,7 @@ class Moon{
         M.sites=list;await this.click(i);M.sites=all;if(ok())await this.click(-1);
       }
     }
-    if(o.distance&&ok()){                                                         // the demo eases towards its own goal: send the whole way once, then wait for it
-      const d=clamp(o.distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
-      for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
-      if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.until(()=>!ok()||there(),20000);
-    }
+    if(o.distance&&ok()){if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.reach(o.distance,ok);}
     return this;
   }
   // Daylight at a place: holds the demo's key of time, two hours a second, until the Sun is up there.
