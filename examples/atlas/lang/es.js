@@ -1545,7 +1545,6 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Anillo verde: el agua puede ser líquida",
 "Ширина диска на вид":"Lo ancho que se ve",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"No se sabe dónde está ahora la nave: no se cargaron las órbitas recientes",
-<<<<<<< HEAD
 "не работает":"fuera de servicio",
 "{m} мин":"{m} min",
 "{h} ч {m} мин":"{h} h {m} min",
@@ -1580,10 +1579,7 @@ GENESIS_LANG({
 "Запустить время: сутки за минуту":"Poner en marcha el tiempo: un día por minuto",
 "Время суток":"Hora del día",
 "С ночной стороны на дневную":"Del lado nocturno al diurno",
-"Местное время в середине вида":"Hora local en el centro de la vista"
->>>>>>> claude/project-thread-rf8nle
-=======
-"не работает":"fuera de servicio",
+"Местное время в середине вида":"Hora local en el centro de la vista",
 "Каталог":"Catálogo",
 "Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos"
 });

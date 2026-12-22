@@ -118,10 +118,21 @@ function mount(parent,opt){
     hide(){play(false);w=null;box.hidden=true;},
     dispose(){play(false);clearInterval(beat);box.remove();}};
 }
-const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense};
+const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,lunar:m=>lunar(m)};
 if(typeof module!=='undefined')module.exports=api;
 window.GenesisDaytime=api;
+// The lunar demo inside the main screen (examples/site/moon.js) keeps a clock of its own, for one meridian, and turns it
+// only by its keys J and L, two hours a second: the panel shows the chosen hour at once and holds the key until the light is there.
+const MERIDIAN=23.47314;
+function lunar(m){
+  const has=()=>!!(m.on&&m.canvas),lon=()=>MERIDIAN-(m.canvas.dataset.solarMinutes/60-12)*15;let aim=null,held='',beat=0;
+  const press=k=>{if(k===held||!has())return;for(const [t,q] of [['keyup',held],['keydown',k]])if(q)m.canvas.dispatchEvent(new m.win.KeyboardEvent(t,{key:q,code:'Key'+q.toUpperCase(),bubbles:true,cancelable:true}));held=k;};
+  const chase=()=>{if(!has()){clearInterval(beat);beat=0;return;}const x=wrap(lon()-aim)/15,k=held==='l'?(x>.03?'l':''):held==='j'?(x<-.03?'j':''):x>.08?'l':x<-.08?'j':'';press(k);if(!k){clearInterval(beat);beat=0;aim=null;}};
+  const s={spinning:false,cam:{get dir(){return dirOf(m.pose.lat,m.pose.lon);}},get sunDir(){return dirOf(0,aim===null?lon():aim);},set sunDir(d){aim=lonOf(d);if(!beat)beat=setInterval(chase,30);}};
+  return {m,has,stage:s,over:m.under&&m.under.over,wake(){}};
+}
 const top=document.querySelector('.explore#top');
-if(top){let view=null;const clock=api.site=mount(top,{after:top.querySelector('.bar'),view:()=>view});
+if(top){let view=null,moon=null;const at=()=>{const m=view&&window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;if(!m||!m.canvas||!m.canvas.dataset||!m.canvas.dataset.solarMinutes)return view;if(!moon||moon.m!==m)moon=lunar(m);return moon.has()?moon:view;};
+  const clock=api.site=mount(top,{after:top.querySelector('.bar'),view:at});
   addEventListener('genesis:leave',()=>{view=null;clock.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;clock.show(e.detail.world);});if(T.onchange)T.onchange(()=>clock.words());}
 })();

@@ -24,6 +24,10 @@ for (const [w, s] of [[{ id: "venus" }, -1], [{ id: "titania", parent: "uranus" 
 near(D.lonOf(D.dirOf(20, 135)), 135, 1e-9, "longitude"); near(D.latOf(D.dirOf(20, 135)), 20, 1e-9, "latitude");
 """
 
+WHOLE = """
+for (const f of process.argv.slice(1)) { let n = 0; global.GENESIS_LANG = d => { n += Object.keys(d).length; }; require("vm").runInThisContext(require("fs").readFileSync(f, "utf8"), f); if (!n) throw new Error(f + ": no words"); }
+"""
+
 
 def main():
     keys = set(re.findall(r"'([^'\n]*[А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))
@@ -39,6 +43,8 @@ def main():
         print("words checked; the sums need node")
         return 77
     subprocess.run([node, "-e", SUMS, str(PAGE)], check=True)
+    # A dictionary with a stray line (a merge, a missing comma) reads well above and leaves the page in Russian.
+    subprocess.run([node, "-e", WHOLE, *map(str, sorted((ROOT / "examples").glob("*/lang/*.js")))], check=True)
     print(f"{len(keys)} texts in every language, the sums hold")
     return 0
 
