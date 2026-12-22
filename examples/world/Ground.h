@@ -1,6 +1,7 @@
 #pragma once
 // The ground of the bodies: a tree of tiles over six faces of a cube. Workers of the page compute the sheets, see Worker.cpp.
 #include "Air.h"
+#include "Forest.h"
 #include "Layer.h"
 #include "Sheet.h"
 #include "Space.h"
@@ -114,7 +115,13 @@ void main() {
     vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
     vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
-    vec3 v=-normalize(v_pos),base=seen(look.rgb*look.rgb,up);
+    vec3 v=-normalize(v_pos),raw=look.rgb*look.rgb;
+    // The wood from afar: crowns too small to be drawn one by one.
+    mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
+    vec3 crowns=normalize(n*turn);
+    woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
+    n=normalize(turn*crowns);
+    vec3 base=seen(raw,up);
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
@@ -168,9 +175,9 @@ public:
     struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false; gfx::TextureHandle photo; };
 
     bool init(gfx::Device& dev) {
-        const auto v=vertex(), l=head()+land, w=head()+water;
+        const auto v=vertex(), l=head()+Forest::groundGlsl(4)+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=3; d.textureSlots=12;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=12;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
         d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
@@ -321,9 +328,9 @@ void main() {
     void asked(const Key& k) { nodes[k].asked=now; }
     bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
 
-    void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
+    void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, const Forest* forest) const {
         if (v.tiles.empty()) return;
-        dev.setPipeline(landPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); dev.setIndexBuffer(ib);
+        dev.setPipeline(landPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look);
             dev.drawIndexed(indices);

@@ -19,7 +19,7 @@
 #include <unordered_map>
 
 namespace genesis::world {
-using aiverse::render::mat4;
+using aiverse::render::mat4; using aiverse::render::float3;
 
 /// How the wood is lit. `shade`: GLSL with float sunShade(vec3 scene, vec3 normal), scene axes and units, may use tex0, U1 and airGlsl().
 /// `clouds`: GLSL with float cloudShade(vec3 fromCentre, vec3 sun, float foot), body axes, may use tex8, tex9 and U3. bind() sets them.
@@ -31,7 +31,6 @@ struct ForestLight {
 struct ForestModel {
     std::string_view bin;
     std::string leaves, relief, bark;
-    double heightM=0, crownM=0;                 // only for files that do not know their own size (palm)
 };
 /// The wood of one planet, from plants.canopy of globe.json.
 struct ForestPlan {
@@ -51,6 +50,7 @@ public:
     const char* name() const override { return "forest"; }
 
     bool init(gfx::Device& dev) override {
+        clipZero_=dev.info().clipDepthZeroToOne;
         const std::string wood=std::string(kPlaceGlsl)+kWood, lit=wood+airGlsl(5)+light_.shade+light_.clouds;
         gfx::PipelineDesc p; p.stride=sizeof(Vertex); p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=4;
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,24}; p.attrs[3]={3,gfx::VertexFormat::UByte4N,28};
@@ -119,13 +119,15 @@ public:
     }
     /// For stills: nothing grows in, everything stands at once.
     void instant(bool on) { instant_=on; }
-    /// Metres round the eye that the sun's shadow map covers; farther a tree shades itself.
-    void shadowReach(double metres) { shadowReach_=metres; }
+    /// For a caller with a shadow map of its own: metres round the eye that it covers. Farther a tree shades itself.
+    void shadowReach(double metres) { fixed_=metres; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l) return;
-        now_=f.seconds; l->drawn=false; l->shown.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
+        now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
         const double crown=l->plan.wood.crownM, reach=q_.cards*crown, wide=f.camera.proj(1,false).at(1,1);
+        const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
+        wide_=fixed_<=0 && own<among; shadowReach_=fixed_>0 ? fixed_ : std::max(own,among);
         l->zoom=std::clamp(wide*f.height/2300.0,.5,2.5);                    // a long lens and a large picture bring trees nearer
         const double cards=reach*std::min(l->zoom,1.5);
         std::fill(l->ground,l->ground+2,float4{-2,-1,0,0});
@@ -141,9 +143,16 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
-        draw(dev,f,*l,l->block,l->runs,model_,card_,false);
+        Block b=l->block; clip(b,f); draw(dev,f,*l,b,l->runs,model_,card_,false);          // the camera trembles between prepare() and here
     }
-    double ready() const override { double s=1; for (const auto& [i,l]:lands_) s=std::min(s,l->share); return s; }
+    double ready() const override { double s=1; for (const auto& [i,l]:lands_) if (l->at==now_) s=std::min(s,l->share); return s; }
+    /// Among trees the sun's map covers the nearest ones, however low the eye is.
+    void light(aiverse::render::Renderer3D& r, const Frame& f) override {
+        const Land* l=find(f); if (!l || !l->drawn || !wide_) return;
+        const auto v=f.camera.view(); const float s=float(shadowReach_/f.unit), y=float(-f.altitude/f.unit), h=float(l->plan.wood.heightM*1.7/f.unit), n=std::max(std::hypot(v.at(2,0),v.at(2,2)),1e-3f);
+        const float3 mid{-v.at(2,0)/n*s*.45f,y,-v.at(2,2)/n*s*.45f};
+        r.setShadowBounds(mid-float3{s,h,s},mid+float3{s,h,s});
+    }
     const std::string& error() const { return error_; }
     int trees() const { return drawnModels_; }
     int cards() const { return drawnCards_; }
@@ -152,9 +161,10 @@ public:
     ///   void woodGround(vec3 p, vec3 up, vec3 view, float trees, inout vec3 colour, inout vec3 normal)
     /// p: metres from the eye, view: to the eye, all in the body's axes; trees: Cover::trees / 255; colour: linear reflectance.
     static std::string groundGlsl(int slot) { return "layout(std140) uniform U"+std::to_string(slot)+kGround; }
-    void bindGround(gfx::Device& dev, int body, int slot) const {
-        static constexpr GroundBlock none{}; const auto i=lands_.find(body);
-        const auto& b=i==lands_.end() ? none : i->second->land; dev.setUniforms(slot,&b,sizeof b);
+    static void bindGround(gfx::Device& dev, const Forest* forest, int body, int slot) {
+        static constexpr GroundBlock none{}; const GroundBlock* b=&none;
+        if (forest) if (const auto i=forest->lands_.find(body); i!=forest->lands_.end()) b=&i->second->land;
+        dev.setUniforms(slot,b,sizeof *b);
     }
 
     /// The constants the layer's own shaders share, block U4, for a caller that draws beside it in the same axes.
@@ -189,7 +199,7 @@ private:
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
         Air air; gfx::TextureHandle skin, shape, trees; int room=0;
-        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; bool baked=false, drawn=false;
+        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1; bool baked=false, drawn=false;
         int cols() const { return forms.size()>10 ? 4 : 2; }                // of forms on the sheet of cards
         int rows() const { return kRises*((int(forms.size())+cols()-1)/cols()); }
         void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,skin); world::drop(dev,shape); world::drop(dev,trees); }
@@ -214,22 +224,21 @@ private:
         const auto* b=reinterpret_cast<const std::uint8_t*>(m.bin.data()); const std::size_t size=m.bin.size();
         const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
         if (size<4) return false;
-        const std::uint32_t n=word(0); const bool old=m.heightM>0; const std::size_t head=old ? 16 : 24; std::size_t at=4+n*head;
+        const std::uint32_t n=word(0); constexpr std::size_t head=24; std::size_t at=4+n*head;
         if (n<1 || n>64 || at>size) return false;
         for (std::uint32_t i=0;i<n;++i) {
             const std::size_t h=4+i*head; const std::uint32_t v=word(h), l=word(h+4), nv=word(h+8), ni=word(h+12);
             const std::size_t bytes=std::size_t(nv)*28+std::size_t(ni)*2;
             if (v>7 || l>2 || nv>65535 || at+bytes>size) return false;
             std::vector<std::uint8_t> raw(std::size_t(nv)*28); std::vector<std::uint16_t> index(ni);
-            if (old) { std::memcpy(raw.data(),b+at,raw.size()); std::memcpy(index.data(),b+at+raw.size(),std::size_t(ni)*2); }
-            else {
+            {
                 const auto planes=[&](std::uint8_t* o, std::size_t count, std::size_t width) { for (std::size_t p=0;p<width;++p) { std::uint8_t a=0; for (std::size_t k=0;k<count;++k) { a=std::uint8_t(a+*(b+at+p*count+k)); o[k*width+p]=a; } } };
                 planes(raw.data(),nv,28); at+=raw.size(); planes(reinterpret_cast<std::uint8_t*>(index.data()),ni,2); at-=raw.size();
                 std::uint16_t a=0; for (auto& k:index) k=a=std::uint16_t(a+k);
             }
-            at+=bytes; if (old) at+=(ni*2)%4;
+            at+=bytes;
             if (out.variants.size()<=v) out.variants.resize(v+1);
-            Variant& w=out.variants[v]; w.height=old ? m.heightM : word(h+16)/1000.0; w.crown=old ? m.crownM : word(h+20)/1000.0; w.bark=old ? 1/4096.0 : 1/2048.0;
+            Variant& w=out.variants[v]; w.height=word(h+16)/1000.0; w.crown=word(h+20)/1000.0; w.bark=1/2048.0;
             std::vector<Vertex> to(nv);
             for (std::size_t k=0;k<nv;++k) {
                 std::int16_t s[8]; std::uint16_t uv[2]; std::memcpy(s,&raw[k*28],16); std::memcpy(uv,&raw[k*28+16],4); Vertex& q=to[k];
@@ -370,8 +379,9 @@ private:
         gfx::TextureDesc d; d.width=kInRow*2; d.height=rows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=what; d.label="trees"; return dev.createTexture(d);
     }
 
+    void clip(Block& b, const Frame& f) const { const auto m=f.camera.proj(float(f.width)/float(f.height),clipZero_)*f.camera.view(); std::memcpy(b.clip,m.m,sizeof b.clip); }
     void block(Land& l, const Frame& f, double cards) {
-        Block& b=l.block; const auto clip=f.camera.proj(float(f.width)/float(f.height),clipZero_)*f.camera.view(); std::memcpy(b.clip,clip.m,sizeof b.clip);
+        Block& b=l.block; clip(b,f);
         for (int i=0;i<3;++i) b.turn[i]=pack(f.turn[i],i==0 ? 1/f.unit : i==1 ? f.radius : std::fmod(f.seconds,4096));
         const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
         b.eye=pack(f.eye,1); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
@@ -412,7 +422,7 @@ private:
     ForestLight light_; ForestQuality q_; std::string error_;
     std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
     Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
-    double now_=0, shadowReach_=400, all_=1000; bool instant_=false, clipZero_=false; int drawnModels_=0, drawnCards_=0;
+    double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;
     static constexpr double kRise[3]={8,36,66};
 
     // ---- shaders ---------------------------------------------------------------------------------------------------------

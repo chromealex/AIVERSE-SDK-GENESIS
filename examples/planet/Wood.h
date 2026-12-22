@@ -33,13 +33,17 @@ struct Wood {
         Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
         if (earth) w.kinds={
-            {.model="oak",.tint=1,.from=7,.full=13},
+            {.model="oak",.from=7,.full=13,.fade=24,.to=28},
+            {.model="oak",.wide=1.1,.tint=.9,.from=24,.full=28,.open=-1},          // the broad trees of the hot wet woods
             {.model="spruce",.share=.9,.tall=1.1,.wide=.8,.tint=.84,.from=1,.full=4,.fade=10,.to=17},
             {.model="pine",.share=.5,.tall=.95,.wide=.8,.tint=.9,.hue=-.15,.from=1,.full=6,.fade=20,.to=29},
             {.model="birch",.share=.4,.tall=.85,.wide=.7,.tint=1.15,.hue=.15,.from=0,.full=3,.fade=12,.to=18},
-            {.model="palm",.share=.22,.tall=.7,.wide=.8,.from=23,.full=29},shrub};
+            {.model="cocos",.share=.13,.tall=.75,.wide=.8,.from=23,.full=29,.open=-1},
+            {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
+            {.model="fever-tree",.share=.35,.tall=.75,.wide=.85,.tint=1.25,.hue=.35,.from=22,.full=27,.open=1},
+            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub};
         else if (heightM<3.5) { w.kinds={shrub}; w.kinds[0].share=w.kinds[0].tall=w.kinds[0].wide=w.kinds[0].tint=1; w.kinds[0].bush=false; }
-        else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="palm"},shrub}; w.kinds[1].share=.3; }
+        else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
         else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
         return w;

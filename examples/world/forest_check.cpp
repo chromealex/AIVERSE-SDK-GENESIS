@@ -102,10 +102,12 @@ int main(int argc, char** argv) {
     gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(shadow);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     for (const auto& k:plan.wood.kinds) {
-        const std::string name(k.model), raw=file(plants+name+".bin"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n); const bool palm=name=="palm", north=name=="pine" || name=="birch";
-        const std::string p[3]={palm ? "foliage" : north ? "leaves-north" : "leaves",palm ? "relief" : north ? "leaves-north-relief" : "leaves-relief",palm ? "bark" : "bark-"+(name=="shrub" ? "oak" : name)};
+        const std::string name(k.model); if (forest.has(name)) continue;
+        const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
+        const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
+        const std::string p[3]={part("leaves"),part("relief"),part("bark")};
         for (int i=0;i<3;++i) { Image a(plants+p[i]+".png"); if (!a.p) { std::fprintf(stderr,"no picture %s\n",p[i].c_str()); return 1; } forest.picture(*dev,p[i],a.view(),i==2); }
-        if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2],palm ? 11.0 : 0.0,palm ? 3.1 : 0.0})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
+        if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2]})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
         std::free(bin);
     }
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
@@ -140,7 +142,7 @@ int main(int argc, char** argv) {
     gw::Program sky, film; if (!pipe.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
     gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; forest.light(0,lit);
     const auto lay=[&](gfx::PipelineHandle p, bool sunward) {
-        dev->setPipeline(p); if (!sunward) { light.bind(*dev,0); air.bind(*dev,5); forest.bindGround(*dev,0,3); } forest.bindShared(*dev,f,0,sunward); dev->setIndexBuffer(indices);
+        dev->setPipeline(p); if (!sunward) { light.bind(*dev,0); air.bind(*dev,5); gw::Forest::bindGround(*dev,&forest,0,3); } forest.bindShared(*dev,f,0,sunward); dev->setIndexBuffer(indices);
         for (const auto& q:pieces) { const aiverse::render::float4 u[2]={gw::pack(q.middle-f.eye),{sunward ? 1.f : 0.f,0,0,0}}; dev->setUniforms(0,u,sizeof u); dev->setVertexBuffer(q.knots); dev->drawIndexed(std::uint32_t(index.size())); } };
     std::printf("ground %.1f s, ",clock());
     { gfx::PassDesc p; p.depthTarget=shadowMap; dev->beginPass(p); lay(cast,true); forest.shadow(*dev,f); dev->endPass(); }
