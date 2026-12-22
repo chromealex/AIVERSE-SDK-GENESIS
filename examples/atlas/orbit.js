@@ -20,7 +20,7 @@
  */
 (function () {
 "use strict";
-const TAU = Math.PI * 2, OCT = 25, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
+const TAU = Math.PI * 2, OCT = 25, BIG = 2, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
 const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
 
@@ -120,9 +120,9 @@ vec2 mapAt(vec3 d,vec3 n){
 }`;
 const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
-uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
+uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform ivec3 uBigC[${BIG}]; uniform vec3 uBigF[${BIG}]; uniform int uBig; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
 uniform ivec3 uCellW[${OCT}]; uniform vec3 uFracW[${OCT}]; uniform vec3 uWarp[9]; uniform float uWarpOn;   // the same places moved by the warp, and what is left of the warp over a small tile
-uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless,uBend; uniform vec4 uProbe; uniform uint uSeed;
+uniform float uG,uWet,uCrater,uDc,uDmin,uSeaOn,uPlants,uTreeM,uAirless,uBend; uniform vec4 uProbe; uniform uint uSeed;
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
 const float L0=${L0}.;
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
@@ -131,13 +131,33 @@ float oct(int k,vec3 P,uint s){ float lam=L0/exp2(float(k)); if(lam<uTexel*2.) r
 // The patches of the ground, the same in the height and in the colour; y: their widest waves.
 vec2 mottle(vec3 P){ float n1=oct(4,P,31u)+.5*oct(5,P,32u)+.3*oct(6,P,33u), n2=oct(8,P,34u)+.6*oct(9,P,35u)+.4*oct(10,P,36u), n3=oct(12,P,37u)+.7*oct(13,P,38u)+.5*oct(14,P,39u), n0=oct(0,P,28u)+.7*oct(1,P,29u)+.6*oct(2,P,30u)+.5*oct(3,P,31u); return vec2(n0*.30+n1*.30+n2*.32+n3*.28,n0); }
 /*@height.head*/
-float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
-  f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; float h=0.;
-  for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
-    vec3 c=vec3(o)+(r-.5)*.7-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
-    float rad=.07+.13*fract(a*37.7)*fract(a*37.7), t=length(c)/rad; if(t>2.4) continue; float fresh=fract(a*91.3); fresh=.3+.7*fresh;
-    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off))*smoothstep(0.,.12*keep+.004,keep-a); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
-  return h; }
+float gn(vec3 p,uint s){ return noised(ivec3(0),p,s).x; }
+float smin(float a,float b,float k){ float m=max(k-abs(a-b),0.)/k; return min(a,b)-m*m*k*.25; }
+// Craters of one octave, 0.2 to 0.4 of a cell across; there are four times more of half the size, as on the Moon.
+// Each has its own age: a fresh one is deep, with a sharp uneven rim, streaked walls, hummocky ejecta and rays; an old one is
+// worn down to a shallow dish. Past uDc metres (18 km on the Moon, less under stronger gravity and in ice) walls slump into
+// terraces round a flat floor with a central peak. x: height in cells, y: tone, z: how freshly the ground was laid here.
+vec3 craters(ivec3 b, vec3 f, vec3 n, uint s, float keep, float lam){
+  f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl, sum=vec3(0);
+  for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); float a=h1(q); if(a>keep) continue; vec3 r=h3(q);
+    vec3 c=w-vec3(o)-(r-.5)*.7; float off=dot(c,n); if(abs(off)>.36) continue; c-=n*off; float d=length(c); if(d>.54) continue;   // past .54 the crater may lie in a cell that is not looked at
+    vec3 e=h3(hsh(i+o,s+101u)), sd=vec3(a*61.7,e.z*43.,e.x*37.); float rad=.2/sqrt(1.+3.*e.x), px=rad*lam/uTexel, seen=smoothstep(.45,1.3,px)*smoothstep(.36,.27,abs(off))*smoothstep(0.,.08*keep+.004,keep-a); if(seen<=0.) continue;
+    float age=pow(e.y,lam>1000.?.8:.5), x=2.*rad*lam/uDc, cx=smoothstep(.6,1.7,x), f1=smoothstep(1.5,4.,px), f2=smoothstep(5.,12.,px);
+    vec3 v=c/max(d,1e-5), p=c/rad; float t=d/rad;
+    if(e.z<.10){ vec3 ax=normalize(cross(n,r-.5+1e-3)); t=length(p+ax*dot(p,ax)*.35); }                        // a flat hit leaves an oval
+    t*=1.+.10*gn(v*1.15+sd,3u)+.05*gn(v*2.7+sd,4u)*f1;                                                       // no rim is a circle: blocks of the crust give way at different places
+    float edge=smoothstep(.25,.9,t)*smoothstep(2.4,1.2,t); if(edge>0.&&f1>0.) t+=edge*(mix(.045,.11,cx)*gn(p*2.3+sd,5u)*f1+(f2>0.?.025*gn(p*6.1+sd,6u)*f2:0.));
+    float worn=age*age*(3.-2.*age), low=pow(max(x,1.),-.7), dep=.33*low*mix(1.,.20,worn), rim=.075*low*mix(1.,.30,worn), tf=mix(mix(.16,.40,worn),.64,cx), tw=t;
+    if(cx>0.&&t>tf&&t<1.){ float st=(t-tf)/(1.-tf), y=st*2.6+1.7*gn(p*1.6+sd,7u)+.5*gn(p*4.1+sd,17u); st-=sin(6.2831853*y)*.050*clamp(.75+1.3*gn(p*2.1+sd,18u),.1,1.)*cx*(1.-worn)*st*(1.-st)*4.*f1; tw=tf+(1.-tf)*st; }   // terraces
+    float in1=rim-(rim+dep)*(1.-pow(tw,1.7))/(1.-pow(tf,1.7)), bed=-dep, out1=rim*pow(max(t,.7),-3.1)*smoothstep(.54,.34,d);
+    if(f1>0.&&t<1.2){ // walls: chutes and slides run down them; the floor is hummocky; a peak of raised rock
+      float wall=smoothstep(tf,mix(tf,1.,.5),t)*smoothstep(1.08,.92,t); if(wall>0.) in1+=wall*(1.-.7*worn)*f1*low*(.030*gn(p*3.7+sd,8u)+(f2>0.?((1.-worn)*.022*gn(v*11.+p*1.6+sd,9u)*max(gn(p*1.7+sd,16u)+.25,0.)+.010*gn(p*9.+sd,15u))*f2:0.));
+      bed+=dep*.14*gn(p*3.4+sd,10u)*f1; if(cx>0.) bed+=cx*mix(1.,.4,worn)*dep*.62*exp(-t*t*30.)*(1.+1.1*gn(p*5.+sd,11u)*f1); }
+    if(f1>0.&&t>.8){ float ej=gn(v*4.3+n*t*.8+sd,12u)+(f2>0.?.7*gn(p*5.3+sd,13u)*f2:0.); out1+=rim*(1.-.7*worn)*.55*ej*smoothstep(.85,1.15,t)*pow(max(t,1.),-2.2)*smoothstep(.54,.34,d)*f1; }
+    float h=smin(-smin(-in1,-bed,(.05+.10*worn)*low),out1,mix(.02,.16,worn)*low+.12/max(px,1.)), inside=smoothstep(1.06,.80,t), young=smoothstep(.38,.08,age);
+    float ray=young*uAirless*smoothstep(.54,.20,d)*(.30*smoothstep(1.9,.8,t)+.55*max(gn(v*3.7+sd,14u)+.12,0.)*smoothstep(.7,1.2,t));
+    sum.x=mix(sum.x,0.,inside*seen*.8)+h*rad*seen; sum.y+=(ray-.42*inside*dep*(1.-t*t*.6))*seen; sum.z=max(sum.z,young*smoothstep(2.2,1.1,t)*seen); }
+  return sum; }
 // Domes in cells: boulders, pebbles, tree crowns. x: height in cells, y: which one.
 vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, float square){
   f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; vec3 best=vec3(0);
@@ -170,13 +190,15 @@ void main(){
   vec3 g=east*(g2.x/(px*max(c1,.05)))-north*(g2.y/px);         // slope of the map, metres per metre
   float inland=uSeaOn>0.?smoothstep(-20.,260.,h):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,h):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
-  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
+  float coarse=h, fine=0., cav=0., laid=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
   vec3 P=d*uR, warp=vec3(0);
   float relief=1./max(uG,.35);
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
   /*@height.start*/
   if(deep<1.){
     float high=1., fold=smoothstep(35.,520./max(uG,.4),sd)*inland; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; fold: a range on the map, not just high land; slopes one and two octaves back: they turn more slowly
+    // Craters between the pixels of the map and the first octave, where no spacecraft has measured the ground.
+    if(uCrater>0.) for(int k=0;k<uBig;k++){ float lam=L0*exp2(float(uBig-k)); mat3 r=rot(k); vec3 cr=craters(uBigC[k],uBigF[k]+r*P/lam,normalize(r*n),uSeed+uint(k)*7u+401u,uCrater*(1.-ice),lam); float on=(1.-.85*laid)*(1.-deep); coarse+=cr.x*lam*on; dug+=cr.x*lam*on; cav+=cr.y*on; laid=max(laid,cr.z); }
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
       if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
@@ -201,7 +223,7 @@ void main(){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice*(1.-.7*mt))*(1.-.8*sand)*mix(1.,.25+1.1*smoothstep(-.30,.35,nz.x),mt)*mix(1.,.45,smoothstep(1500.,150.,lam)*mt);   // some flanks are cut to ribs, some are one wall
         if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*light*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
+      if(uCrater>0.&&lam>1.5&&lam*.2>uTexel*.45){ float keep=uCrater*smoothstep(uDmin,uDmin*6.,lam)*(1.-.75*sand)*(1.-ice); if(keep>.004){ vec3 cr=craters(cell,x,normalize(r*n),s+5u,keep,lam); float on=1.-.85*laid; add+=cr.x*lam*on; dug+=cr.x*lam*on; cav+=cr.y*on; laid=max(laid,cr.z); } }
       /*@height.octave*/
       gb=ga; ga=g; if(lam>20.) steep=length(g);
       if(lam>100.) coarse+=add; else fine+=add;
@@ -705,7 +727,9 @@ class View {
     if (t.n0) return t; const n = t.n0 = unit(t.q0), w = this.g.width, h = w / 2, u = ((Math.hypot(n[0], n[2]) < 1e-9 ? 0 : Math.atan2(-n[2], n[0])) / TAU + .5) * w - .5, v = (.5 - Math.asin(clamp(n[1], -1, 1)) / Math.PI) * h - .5;
     t.bh = [Math.floor(u), Math.floor(v)]; t.fh = [u - t.bh[0], v - t.bh[1]]; const u2 = (u + .5) / 2 - .5, v2 = (v + .5) / 2 - .5; t.bl = [Math.floor(u2), Math.floor(v2)]; t.fl = [u2 - t.bl[0], v2 - t.bl[1]];
     t.cell = new Int32Array(OCT * 3); t.frac = new Float32Array(OCT * 3); const p = mulS(n, this.R);
-    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } this.warp(t, p); return t;
+    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } }
+    t.bigC = new Int32Array(BIG * 3); t.bigF = new Float32Array(BIG * 3); for (let k = 0; k < BIG; k++) rotK(k, p).forEach((v, i) => { const a = v / (L0 * 2 ** (BIG - k)), b = Math.floor(a); t.bigC[k * 3 + i] = b; t.bigF[k * 3 + i] = a - b; });
+    this.warp(t, p); return t;
   }
   // The first two octaves push the finer ones about by kilometres. A float keeps half a millimetre of that, and the
   // side of a stone turned it into ripples: a small tile gets the push of its corner in doubles, and its change over the tile.
@@ -721,7 +745,12 @@ class View {
   heightPass(t, texel, program = this.dry ? "heightDry" : "height") {
     const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.craters(g); gl.uniform3iv(u.uBigC, t.bigC); gl.uniform3fv(u.uBigF, t.bigF); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uBend", g.relief === "measured" ? 0 : 1); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
+  }
+  // How many cells hold a crater, where bowls give way to terraces and peaks, and the smallest crater the air lets through.
+  craters(g) {
+    const p = g.pressurePa, thin = clamp(1.15 - p / 1e5, .12, 1); this.f("uCrater", g.cratered ? thin * (g.rainMm > 20 || p > 2e4 ? .4 : 1) * (g.craters || 1) : 0);
+    this.f("uDc", 18000 * .165 / Math.max(g.gravityG, .02) * (g.ground.kind === "ice" ? .15 : 1)); this.f("uDmin", 3000 * (p / 9.2e6) ** .6 + .4); this.gl.uniform1i(this.cur.u.uBig, g.relief === "measured" || g.color === "measured" ? 0 : BIG);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
