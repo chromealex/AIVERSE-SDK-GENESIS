@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace genesis::planet {
 
@@ -71,8 +72,23 @@ struct Tile {
 /// `open`: share of the sky seen from there, less in the cracks between slabs.
 struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0; };
 
+/// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
+/// the file had. Even sides.
+struct Tones {
+    int width=0, height=0;
+    std::vector<std::uint8_t> tone, hue;    // hue: Cb and Cr in turns
+    bool whole() const { return width>1 && height>1 && !(width&1) && !(height&1) && tone.size()==std::size_t(width)*std::size_t(height) && hue.size()==tone.size()/2; }
+    /// 0..255 each.
+    Vec at(int x, int y) const {
+        const auto w=std::size_t(width), k=(std::size_t(y/2)*(w/2)+std::size_t(x/2))*2;
+        const double t=tone[std::size_t(y)*w+std::size_t(x)], b=hue[k]-128., r=hue[k+1]-128.; const auto in=[](double v) { return v<0 ? 0 : v>255 ? 255 : v; };
+        return {in(t+1.402*r),in(t-.344136*b-.714136*r),in(t+1.772*b)};
+    }
+};
+
 /// Files of genesis_globe as the page unpacks them. Pictures are equirectangular, row 0 at the north pole, column 0 at 180 W.
-struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; };
+/// `rgb`: the same without alpha, given away: a map of 4096 x 2048 is not copied on the way. `tones`: so too, for color only.
+struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; std::vector<std::uint8_t> rgb{}; Tones tones{}; };
 struct Maps {
     std::string_view globe;                 // globe.json, whole
     int width=0, height=0;                  // of `relief`
@@ -111,7 +127,7 @@ public:
     virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }
 };
 /// The maps may go away after the call.
-std::unique_ptr<Surface> open(const Maps&);
+std::unique_ptr<Surface> open(Maps);
 
 /// Files of a small body, examples/solar/<body>. The mesh may go away after the call.
 struct Shape {
@@ -121,6 +137,6 @@ struct Shape {
     Picture color;                          // color.jpg, may be absent
 };
 /// The ground of a body that is not round: Rock.h. Null when the mesh is broken.
-std::unique_ptr<Surface> openRock(const Shape&);
+std::unique_ptr<Surface> openRock(Shape);
 
 } // namespace genesis::planet

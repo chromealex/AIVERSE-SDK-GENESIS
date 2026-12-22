@@ -121,7 +121,7 @@ public:
     }
     /// The light a body stands in, its block in scene axes; every frame before the main pass. Without it no trees are drawn.
     void light(int body, const Air& a) { if (const auto l=lands_.find(body); l!=lands_.end()) l->second->air=a; }
-    void drop(gfx::Device& dev, int body) { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); } }
+    void rest(gfx::Device& dev, int body) override { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); } }
 
     /// Tiles without trees yet. The answer is planet::growWood().
     void wants(std::vector<Want>& out) override { out.insert(out.end(),needs_.begin(),needs_.end()); needs_.clear(); }

@@ -139,12 +139,16 @@ public:
             lot(i,l,n);
         }
     }
+    /// The pictures go, lacks() asks for them again; the models are small.
+    void rest(gfx::Device& dev) {
+        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        if (sampler_.valid()) { dev.destroySampler(sampler_); sampler_={}; } has_=0;
+    }
     void shutdown(gfx::Device& dev) {
         for (auto* b:{&points_,&index_,&quad_,&quadIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         for (auto* p:{&pipe_,&clearPipe_,&castPipe_,&underPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&shader_,&castShader_,&underShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
-        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
-        kinds_.clear(); heap_.clear(); has_=0;
+        rest(dev); kinds_.clear(); heap_.clear();
     }
 private:
     static float speed(town::Way w) { static constexpr float k[]{0,28,22,13.5f,12.5f,11.5f,8,9,5}; return k[std::min<int>(w,8)]; }

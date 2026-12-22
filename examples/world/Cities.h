@@ -26,7 +26,7 @@ class Cities final : public Layer {
 public:
     struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh, Built, Front, Cars } kind=World; int a=0, b=0, detail=0; };   // World: a square of the lights, 4 x 2; Built: of the built share, 2 x 1; Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; the rest: x and y of a cell
     std::function<void(const Wish&)> ask;
-    std::size_t most=700u<<20;                      // bytes of houses and streets kept on the GPU
+    std::size_t most=320u<<20;                      // bytes of houses and streets kept on the GPU
     int side=512;                                   // of a module of a front, dots; 256 on a phone
     bool live=true;                                 // cells that are not on the site may be asked for
     double lamps=1;                                 // brightness of the night
@@ -200,7 +200,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); shown_=f.pixels>40 && air_(body_); if (!shown_) return;
-        open_.clear();
+        open_.clear(); if (f.altitude<kHigh) low_=now_; else if (low_>0 && now_-low_>30) rest(dev,body_);
         if (worldHas_!=0x3ff) {
             for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
             const double clock=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); if (began_<0) began_=clock;
@@ -326,10 +326,21 @@ public:
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }
 
+    /// The houses, streets, fronts, cars and people: a third of a gigabyte that is only seen from under kHigh.
+    void rest(gfx::Device& dev, int body) override {
+        if (body!=body_) return;
+        low_=0; draw_.clear(); open_.clear();
+        for (auto& [k,c]:cells_) { if (onTracks && c.part[3].told) onTracks(14,c.x,c.y,{}); for (auto& p:c.part) free(dev,p); if (c.near) for (auto& p:*c.near) free(dev,p); }
+        if (!cells_.empty()) { cells_.clear(); ++changes; }
+        for (auto& [k,n]:nets_) if (n.part.there) { if (onTracks) onTracks(8,int(k&0xfffff),int(k>>20),{}); free(dev,n.part); n.part.told=false; n.part.asked=-1; }
+        for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); b.asked=-1; }
+        fronts(dev); street_.rest(dev); frontAsked_=carsAsked_=0;
+    }
+
     void shutdown(gfx::Device& dev) override {
         for (auto& [k,c]:cells_) { for (auto& p:c.part) free(dev,p); if (c.near) for (auto& p:*c.near) free(dev,p); } cells_.clear(); for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); } blocks_.clear(); for (auto& [k,n]:nets_) free(dev,n.part); nets_.clear();
-        for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0;
-        for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&frontLook_,&frontForm_,&window_,&empty_}) drop(dev,*t);
+        fronts(dev);
+        for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
         light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev);
         for (auto* p:{&kerbPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&kerbShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
@@ -366,12 +377,16 @@ private:
     std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_; gfx::PipelineHandle kerbPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
     Program resolve_, over_, lay_; Shared shared_{}; Laid laid_{};
     double anchorX_=0, anchorY_=0;
 
     void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; s.stands={}; s.lanes={}; }
+    void fronts(gfx::Device& dev) {
+        for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0;
+        drop(dev,frontLook_); drop(dev,frontForm_);
+    }
     void trim(gfx::Device& dev) {
         while (held_>most) { Part* old=nullptr; for (auto& [k,c]:cells_) { const auto look=[&](Part& p) { if (p.there && p.used<now_ && (!old || p.used<old->used)) old=&p; }; for (auto& p:c.part) look(p); if (c.near) for (auto& p:*c.near) look(p); } for (auto& [k,n]:nets_) if (n.part.there && n.part.used<now_ && (!old || n.part.used<old->used)) old=&n.part; if (!old) return;
             for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { c.trees={}; c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }

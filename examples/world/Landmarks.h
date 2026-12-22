@@ -98,6 +98,10 @@ public:
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }
     double ready() const override { return share_; }
+    void rest(gfx::Device& dev, int body) override {
+        if (body!=body_) return;
+        draw_.clear(); open_.clear(); for (auto& o:one_) for (auto& s:o.mesh) drop(dev,s); if (stuffSide_>1) stuffs(dev,1);
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& o:one_) for (auto& s:o.mesh) drop(dev,s); clear(dev); if (sampler_.valid()) dev.destroySampler(sampler_); sampler_={};
         for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }

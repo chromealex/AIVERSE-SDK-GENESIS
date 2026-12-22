@@ -89,6 +89,8 @@ public:
     virtual bool init(aiverse::gfx::Device&) { return true; }
     /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
     virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
+    /// The body is far behind: whatever only a near look needs, and can be brought again, goes. Not called while the body is in view.
+    virtual void rest(aiverse::gfx::Device&, int /*body*/) {}
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
     /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
     virtual void light(aiverse::render::Renderer3D&, const Frame&) {}

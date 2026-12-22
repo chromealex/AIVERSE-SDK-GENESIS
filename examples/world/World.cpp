@@ -672,7 +672,7 @@ public:
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     /// What only a near look needs goes when the body is far behind; need() brings it again.
     void leave(int i) {
-        auto& x=extra[std::size_t(i)]; x.asked&=~48; macro.drop(*dev,i);
+        auto& x=extra[std::size_t(i)]; x.asked&=~112; macro.drop(*dev,i); for (const auto& l:layers) l->rest(*dev,i);
         if (x.photo.valid()) { dev->destroyTexture(x.photo); x.photo={}; views[std::size_t(i)].photo={}; }
     }
     gfx::Device* device() const { return dev; }
@@ -919,7 +919,7 @@ public:
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            if (px>30 || int(i)==near || int(i)==goal) x.last=seconds; else if ((x.asked&48) && seconds-x.last>10) leave(int(i));
+            if (px>30 || int(i)==near || int(i)==goal) x.last=seconds; else if ((x.asked&112) && seconds-x.last>10) leave(int(i));
             for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
