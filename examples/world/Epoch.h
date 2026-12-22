@@ -135,7 +135,11 @@ void main() {
 #else
   v_pos=e_centre.xyz+m*a_pos*uGrow*(1.-.0015*e_clock.y);     // the bed lies a little under the plates
 #endif
-  v_dir=a; airThrough(normalize(v_pos),length(v_pos)*e_centre.w,v_haze,v_left);
+  v_dir=a; vec3 seen=v_pos;
+#ifndef SHELL
+  seen=e_centre.xyz+m*a*uGrow;     // the air ends on the true ball, for the bed and the plates alike
+#endif
+  airThrough(normalize(seen),length(seen)*e_centre.w,v_haze,v_left);
   gl_Position=u_viewProj*vec4(place(v_pos),1.);
 })";
     static constexpr const char* kNoise=R"(
