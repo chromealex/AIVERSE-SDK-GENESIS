@@ -1,4 +1,4 @@
-"""Verify each support of the 16 exported craft GLBs and the checked-in LM."""
+"""Verify each support of the 17 exported craft GLBs and the checked-in LM."""
 # GPU-TWIN: exempt — offline asset validation only.
 import argparse
 from itertools import product
@@ -30,6 +30,7 @@ SUPPORTS = {
     "lrv": symmetric(.915, -1.145, 1.145),
     "lunokhod": symmetric(.8, -1.11, -.37, .37, 1.11) + [(0, -1.48)],
     "yutu": symmetric(.62, -.55, 0, .55),
+    "pragyan": symmetric(.29, -.29, 0, .29),
     "slim": symmetric(.70, -.65, .65) + [(0, .82)],
     "alsep": symmetric(.35, -.22, .22) + [(2.05, .25), (2.35, .25), (2.2, .60)],
     "lrrr": symmetric(.21, -.121) + [(0, .242)],

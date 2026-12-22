@@ -301,10 +301,10 @@ var Module={
     document.querySelector("h1").textContent=distance>1500||seed?"Moon":"Apollo 11";
     const atTrack=!crater&&track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
     if(atTrack)document.querySelector("h1").textContent=track.mission;
-    const source=atTrack?({mapped:"mapped route",stations:"waypoints",schematic:"schematic"})[track.source]:"";
+    const source=atTrack?({mapped:"mapped route",stations:"measured stops",navigation:"navigation log",chart:"route map",reconstructed:"reconstructed route"})[track.source]:"";
     canvas.dataset.track=atTrack?trackKey:"";
     document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
-      (source?" · "+source+" · reconstruction":"");
+      (source?" · "+source:"");
     canvas.dataset.location=JSON.stringify([lat,lon,seed]);
     canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
     document.getElementById("level").textContent=(Number(canvas.dataset.orbitWeight)>=1?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");

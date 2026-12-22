@@ -14,7 +14,7 @@ Module.startSite=track?-1:sites.findIndex(s=>s[0]===query.get("site"));
 Module.siteRange=trackRange>=.02&&trackRange<=4200000?trackRange:40;
 const guide=document.getElementById("guide");
 const pairs=new Map();
-for(const [a,b] of [["Luna17","Lunokhod1"],["Luna21","Lunokhod2"],["ChangE3","Yutu1"]]){
+for(const [a,b] of [["Luna17","Lunokhod1"],["Luna21","Lunokhod2"],["ChangE3","Yutu1"],["ChangE4","Yutu2"],["Vikram2","Pragyan"]]){
   const i=sites.findIndex(s=>s[0]===a),j=sites.findIndex(s=>s[0]===b);
   if(i<0||j<0)continue;
   const p=sites[i],q=sites[j];
