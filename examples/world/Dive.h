@@ -26,22 +26,37 @@ public:
     /// Height over the still sea, below zero; heading from north eastwards, look up from the level, radians.
     void start(int body, Vec direction, double height, double heading, double look, bool splash) {
         on_=true; body_=body; to_=planet::normalize(direction); height_=height; heading_=heading; look_=look;
-        level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; landing_=false; way_={}; ahead_=aside_=0;
+        level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; landing_=false; way_={}; ahead_=aside_=0; glide_.time=0; led_=false;
     }
+    /// On to another place in the same water, over what stands between the two; a touch of the controls ends it.
+    void glide(double radius, Vec direction, double height, double heading, double look) {
+        const Vec to=planet::normalize(direction); const double way=std::hypot(planet::length(to-to_)*radius,height-height_);
+        glide_={0,std::clamp(1.2+.45*std::sqrt(way),1.4,12.),to_,to,height_,height,heading_,heading_+std::remainder(heading-heading_,2*planet::kPi),look_,look,std::min(way*.28,45.)};
+        led_=true; rise_=0; level_=landing_=false; way_={}; ahead_=aside_=0;
+    }
+    bool gliding() const { return glide_.time>0; }
+    /// Where it is now is where glide() took it; false once a hand has moved it.
+    bool led() const { return led_; }
     bool air() const { return height_>=0; }
     void leave() { on_=false; }
     /// Logarithm of a distance as the wheel over the ground gives it, positive outwards. Deep water is passed faster.
-    void wheel(double f) { if (air()) landing_=true; else rise_+=f*(1.1+.85*std::fabs(height_)); }
-    void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5,1.5); level_=landing_=false; }
-    void stroke(double ahead, double aside, bool fast) { ahead_=ahead; aside_=aside; fast_=fast; if (ahead!=0 || aside!=0) level_=landing_=false; }
+    void wheel(double f) { free(); if (air()) landing_=true; else rise_+=f*(1.1+.85*std::fabs(height_)); }
+    void look(double dx, double dy) { free(); heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5,1.5); level_=landing_=false; }
+    void stroke(double ahead, double aside, bool fast) { ahead_=ahead; aside_=aside; fast_=fast; if (ahead!=0 || aside!=0) free(), level_=landing_=false; }
     /// The page's own slider of depth: a share of the way to the bed, finer near the surface.
     void sink(double to) {
-        const double now=std::asinh(-height_/5), want=std::clamp(to,0.,1.)*std::asinh(std::max(-bed_-.4,1.)/5);
+        free(); const double now=std::asinh(-height_/5), want=std::clamp(to,0.,1.)*std::asinh(std::max(-bed_-.4,1.)/5);
         rise_=0; height_=-std::sinh(now+std::clamp(want-now,-.25,.25)*.5)*5;
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
     template<class Ground> bool step(double dt, double radius, const Ground& ground) {
         bed_=ground(to_); wide_+=((air() ? 0 : 1)-wide_)*(1-std::exp(-dt*3));
+        if (gliding()) {
+            Glide& g=glide_; g.gone=std::min(1.,g.gone+dt/g.time); const double k=g.gone*g.gone*(3-2*g.gone);
+            to_=planet::normalize(g.from*(1-k)+g.to*k); bed_=ground(to_); heading_=g.heading0+(g.heading1-g.heading0)*k; look_=g.look0+(g.look1-g.look0)*k;
+            height_=std::max(std::min(g.height0+(g.height1-g.height0)*k+g.arc*4*k*(1-k),std::max({g.height0,g.height1,-2.})),bed_+kClear);
+            if (g.gone>=1) g.time=0; return true;
+        }
         if (landing_) { level_=true; goal_=std::min(look_,-.2); }
         if (level_) { look_+=(goal_-look_)*(1-std::exp(-dt*(landing_ ? 5 : 1.6))); if (std::fabs(look_-goal_)<.01) level_=false; }
         if (landing_ && !level_) return on_=false;
@@ -71,7 +86,7 @@ public:
     /// Metres a second.
     double speed() const { return std::hypot(way_.ahead,way_.aside); }
     static constexpr double kClear=.4;
-    bool swimming() const { return std::fabs(rise_)>1e-3 || level_ || speed()>1e-3; }
+    bool swimming() const { return gliding() || std::fabs(rise_)>1e-3 || level_ || speed()>1e-3; }
 
     Vec direction() const { return to_; }
     double height() const { return height_; }
@@ -88,10 +103,12 @@ public:
     }
 
 private:
-    bool on_=false, level_=false, landing_=false, fast_=false;
+    void free() { glide_.time=0; led_=false; }
+    bool on_=false, led_=false, level_=false, landing_=false, fast_=false;
     int body_=-1;
     Vec to_{0,0,1};
     double height_=0, heading_=0, look_=0, goal_=0, rise_=0, bed_=0, wide_=1, ahead_=0, aside_=0;
+    struct Glide { double gone=0, time=0; Vec from{}, to{}; double height0=0, height1=0, heading0=0, heading1=0, look0=0, look1=0, arc=0; } glide_;
     struct V2 { double ahead=0, aside=0; } way_;
     struct Flat { Vec east, north; };
     Flat axesAt() const { const Vec e=std::fabs(to_.y)>.9999 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},to_)); return {e,planet::cross(to_,e)}; }

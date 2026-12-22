@@ -48,6 +48,10 @@ def check(p, seen, said):
         if "model" in q:   # without one a layer of its own draws the place
             bounds(q["model"])
         said.add(q.get("name", ""))
+        for v in q.get("views") or []:      # what is looked at from close by on this part
+            assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
+            assert 1 < math.dist(v["eye"], v["look"]) < 20, (where, v["name"], "in the dark nothing is seen from farther off")
+            said.add(v["name"])
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
     for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
         view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}
@@ -75,7 +79,7 @@ def main():
     volcanoes = {v[0]: (float(v[1]), float(v[2])) for v in re.findall(r'\{\.id="([a-z0-9-]+)",\.lat=([-\d.]+),\.lon=([-\d.]+)', (ROOT / "examples/planet/Volcanoes.h").read_text("utf-8"))}
     for p in data["places"]:   # a card of a submarine volcano leads to one that is drawn
         if p["kind"] == "seamount":
-            assert p["layer"] == "vents" and p["id"] in volcanoes, p["id"]
+            assert (p.get("layer") == "vents" or p["parts"] and all("model" in q for q in p["parts"])) and p["id"] in volcanoes, p["id"]
             lat, lon = volcanoes[p["id"]]
             assert metres(p["at"], {"lat": lat, "lon": lon}) < 3000, p["id"]
     assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
