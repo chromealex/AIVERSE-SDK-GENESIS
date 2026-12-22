@@ -1,8 +1,9 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
+#include "Drifts.h"
 #include "Ground.h"
 #include "Json.h"
+#include "Moonlet.h"
 #include "Rock.h"
-#include "Scars.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
 #include <algorithm>
@@ -68,13 +69,16 @@ std::unique_ptr<Surface> open(const Maps& m) {
     }
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
-    if (!l.sea) return std::make_unique<Ground>(l,std::move(f));
+    if (!l.sea) {
+        auto dry=std::make_unique<Ground>(l,std::move(f));
+        if (l.icy || dry->slabby()) return dry;
+        return std::make_unique<Drifts>(std::move(dry),l.pressurePa>100);
+    }
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
     std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
-    if (l.earth) ground=std::make_unique<Scars>(std::move(ground));
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
@@ -83,7 +87,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
 std::unique_ptr<Surface> openRock(const Shape& m) {
     const Json g(m.body);
     const double km=g.number("facts.radiusKm");
-    if (!m.mesh || !(km>0)) return nullptr;
+    if (!(km>0)) return nullptr;
     RockLook l;
     l.radiusM=km*1000;
     l.craters=g.number("view.craters",.8); l.grit=g.number("view.grit",.5); l.start=g.number("view.start",.06); l.spots=g.number("view.spots",.10);
@@ -93,7 +97,18 @@ std::unique_ptr<Surface> openRock(const Shape& m) {
     l.color[0]=c.r; l.color[1]=c.g; l.color[2]=c.b;
     RockSkin skin;
     if (m.color.rgba && m.color.width>1 && m.color.height>1) skin={m.color.width,m.color.height,three(m.color)};
-    auto rock=std::make_unique<Rock>(l,std::span(m.mesh,m.size),std::move(skin));
+    std::span<const std::uint8_t> mesh(m.mesh,m.size);
+    std::vector<std::uint8_t> made;
+    if (!m.mesh) {      // nobody has measured its shape: Moonlet.h
+        if (!g.has("view.axes.2")) return nullptr;
+        MoonletLook q;
+        for (int k=0;k<3;++k) q.axes[k]=g.number("view.axes."+std::to_string(k),1);
+        q.smooth=g.number("view.smooth"); q.lobe=g.number("view.lobe"); q.craters=l.craters; q.seed=2166136261u;
+        for (const char c:id) q.seed=(q.seed^std::uint8_t(c))*16777619u;
+        l.seed=q.seed%100003;
+        made=Moonlet(q).shape(); mesh=made;
+    }
+    auto rock=std::make_unique<Rock>(l,mesh,std::move(skin));
     if (!rock->whole()) return nullptr;
     return rock;
 }

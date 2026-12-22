@@ -43,11 +43,6 @@ function bring(body, name) {
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
     if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), raw = await inflate(await part(measured[body] + 'heights.bin', from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
-    if (name.startsWith('plot/')) {      // a piece of land as a satellite sees it (planet/Scars.h)
-      const id = name.slice(5); let a = null, got; try { got = await load('plots/' + id + '.webp'); } catch (x) { if (!/: 4\d\d$/.test(x.message)) throw x; }      // a slow net is asked again, a missing file is not
-      try { if (got) a = await pixels(new Blob([got[0]], { type: 'image/webp' })); } catch (x) { console.warn('plot ' + id + ': ' + x.message); }
-      held([id, a ? new Uint8Array(a.data.buffer) : new Uint8Array(4)], (n, p) => ground._world_plot(bodies[body], n, p, a ? a.width : 0, a ? a.height : 0)); return;
-    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
@@ -57,8 +52,8 @@ function bring(body, name) {
 /// Everything the tile needs is at hand, or the net is silent and the map alone has to do.
 async function at(body, face, level, x, y) {
   if (!measured[body]) return;
-  for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
-    const still = performance.now() <= quiet, list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => still ? n.startsWith('plot/') : n); if (!list.length) return;
+  for (let i = 0; i < 6 && performance.now() > quiet; i++) {
+    const list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(Boolean); if (!list.length) return;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n)))).filter(r => r.status === 'rejected').length; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
   }
 }
@@ -136,7 +131,7 @@ async function city(body, kind, detail, x, y) {
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
-const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast'.split(' ');
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast lime'.split(' ');
 async function landmark(body, kind, detail, i, y) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
@@ -160,7 +155,7 @@ onmessage = async e => {
     try {
       const failed = n => { if (n < 0) throw new Error('the files do not open'); return n; };
       if (m.mesh) {
-        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = put(new Uint8Array(m.mesh)), color = picture ? put(picture.data) : 0;
+        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = m.mesh.byteLength ? put(new Uint8Array(m.mesh)) : 0, color = picture ? put(picture.data) : 0;
         try { bodies[m.open] = failed(g._world_open_rock(t, bytes.length, mesh, m.mesh.byteLength, picture ? picture.width : 0, picture ? picture.height : 0, color)); } finally { for (const p of [t, mesh, color]) if (p) g._free(p); }
         postMessage({ opened: m.open }); return;
       }
@@ -190,7 +185,7 @@ onmessage = async e => {
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   if (m.grow === 'landmarks') {
-    let bytes = EMPTY; try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
+    let bytes = new Uint8Array(0); try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);

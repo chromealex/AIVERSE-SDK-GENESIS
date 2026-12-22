@@ -9,8 +9,10 @@
 // free fall from rest far away, the "river" of Painleve and Gullstrand: it means the same outside and inside. b=sqrt(2/r) is the
 // speed of the river, n=atanh(v), a the push of the engine that the traveller feels:
 //   dr/dt = sinh n - b cosh n      dn/dt = a - sinh n b/(2r)      E = cosh n - b sinh n, kept while a=0
-// The far clock is the one seen through a telescope: light that comes straight down brings its hands, rate e^n/(1+b).
-// It is 1/sqrt(1-2/r) for one who hangs still and has no break at the horizon for one who falls.
+// Two readings of the Earth's clock. earth() is the time that passes there, by the time t of an observer who rests far away:
+// dt = E/(1-2/r) of the traveller's, 1/sqrt(1-2/r) for one who hangs, without bound at the horizon, and inside there is no such time.
+// far() is the picture in a telescope: light that comes straight down brings the hands, rate e^n/(1+b). For one who hangs both
+// go alike; for one who falls the light is late, half pace at the horizon. What light brings is v=t+r*, r*=r+2 ln(r/2-1).
 #include "Course.h"
 #include "Hole.h"
 
@@ -30,6 +32,8 @@ inline double breaks(double stretch, double unit) { return std::cbrt(2/(stretch*
 inline double weight(double r) { return 1/(r*r*std::sqrt(1-2/r)); }
 inline double still(double r) { return std::atanh(river(r)); }
 inline double energy(double r, double n) { return std::cosh(n)-river(r)*std::sinh(n); }
+/// r*: how much the light from far away is late here.
+inline double late(double r) { return r+2*std::log(r/2-1); }
 /// To the centre with the engine off, falling already.
 inline double left(double r, double e) {
     const double top=std::sqrt(r), k=e*e-1; constexpr int N=400; double sum=0;
@@ -40,7 +44,8 @@ inline double left(double r, double e) {
 
 class Fall {
 public:
-    static constexpr double kClosest=2.001, kEnd=.01;   // where it still can hang; where the picture ends if nothing broke before
+    static constexpr double kFast=600;                  // at the edge the Earth's clock goes so many times faster: ten minutes a second
+    static constexpr double kClosest=2/(1-1/(kFast*kFast)), kEnd=.01;   // where it still can hang; where the picture ends if nothing broke before
     static constexpr double kPower=16, kInside=2;       // of the engine outside and inside, c2/M
     static constexpr double kShow=28;                   // s: how long the way from the horizon to the centre lasts for a hole that is too quick or too slow
 
@@ -49,14 +54,14 @@ public:
 
     void start(int body, double radius, Vec eye, Axes axes, const double lens[2], bool hang) {
         *this=Fall{}; on_=true; body_=body; unit_=radius/2/fall::kLight; up_=course::unit(eye);
-        r_=std::max(length(eye)/metres(),kClosest); n_=fall::still(r_); hang_=true; q_=course::quat(axes); lens_[0]=lens[0]; lens_[1]=lens[1];
+        r_=std::max(length(eye)/metres(),kClosest); n_=fall::still(r_); hang_=true; sink_=hang; q_=course::quat(axes); lens_[0]=lens[0]; lens_[1]=lens[1];
         tempo_=want(); if(!hang) release();
     }
     void leave() { on_=false; }
     /// The engine is off; from afar it first brings the camera to the speed of a fall from infinity.
-    void release() { if(!hang_) return; hang_=false; join_=r_>6; }
-    /// The engine brakes until the camera hangs. False: too late.
-    bool hang() { if(r_<=kClosest) return false; if(!hang_) brake_=true; return true; }
+    void release() { if(!hang_) return; hang_=sink_=false; join_=r_>6; }
+    /// The engine brakes until the camera hangs, then lets it down to the edge, where the clocks part most; a push stops that. False: too late.
+    bool hang() { if(!hang_ && r_<=kClosest) return false; if(!hang_) brake_=true; sink_=true; hand_=false; return true; }
     /// -1..1, a key or a stick held this frame: down or up. Hanging it moves, falling it brakes, inside it only changes how long is left, up to pi GM/c3 from the horizon.
     void push(double ahead) { push_=course::clamp(push_+ahead,-1,1); }
     void look(double dx, double dy) { hand_=true; turn({0,1,0},-dx*.0032); turn({1,0,0},dy*.0032); }
@@ -79,14 +84,20 @@ public:
     }
     /// 0..1: the sky inside is wider than the lens over the ground.
     double wide() const { return course::smooth(6,1.6,r_); }
+    double fov() const { return (.62+.30*wide())/zoom_; }                       // rad, the height of the picture
+    /// At the edge the whole sky shrinks to a spot of half a degree: the lens draws it nearer, to two fifths of the picture. A drag puts it back.
+    double zoom() const { return zoom_; }
     double dark() const { return dark_; }
 
     // ---- what the page shows
     bool hanging() const { return hang_; }
+    bool sinking() const { return hang_ && sink_; }
     bool braking() const { return brake_ || (!hang_ && stroke_<0); }
     bool inside() const { return r_<=2; }
     double own() const { return own_*unit_; }                                   // s since the start by the traveller's clock
-    double far() const { return far_*unit_; }                                   // and by the far one, as it is seen
+    double earth() const { return earth_*unit_; }                               // what has passed on the Earth; stands still inside
+    double pace() const { return r_>2 ? fall::energy(r_,n_)/(1-2/r_) : 0; }     // and in one second of the traveller; 0: no common time
+    double far() const { return far_*unit_; }                                   // the Earth's clock as it is seen
     double rate() const { return std::exp(n_)/(1+fall::river(r_)); }
     double tempo() const { return tempo_; }                                     // seconds of the traveller in one of the page
     double felt() const { return (hang_ ? fall::weight(r_) : std::fabs(felt_))*fall::kLight/unit_; }   // m/s2
@@ -98,9 +109,9 @@ public:
     double craft() const { return fall::breaks(fall::kCraft,unit_); }
 
 private:
-    bool on_=false, hang_=false, brake_=false, join_=false, hand_=false;
+    bool on_=false, hang_=false, brake_=false, sink_=false, join_=false, hand_=false;
     int body_=-1;
-    double unit_=1, r_=10, n_=0, own_=0, far_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, lens_[2]{0,0};
+    double unit_=1, r_=10, n_=0, own_=0, far_=0, earth_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, zoom_=1, lens_[2]{0,0};
     Vec up_{0,0,1};
     course::Quat q_;
 
@@ -110,13 +121,15 @@ private:
     double base() const { const double t=4/3.*unit_; return t>10 && t<90 ? 1 : t/kShow; }
     double want() const {
         const double out=std::max(r_/3,1.);
-        return base()*(hang_ ? out*(1+12*std::fabs(stroke_)) : out*std::sqrt(out)*(1+9*course::smooth(3,8,r_)));
+        return base()*(hang_ ? out*(1+(sink_ ? 30 : 12)*std::fabs(stroke_)) : out*std::sqrt(out)*(1+9*course::smooth(3,8,r_)));
     }
     bool part(double dt, double hand) {
         using namespace fall;
         for(double& l:lens_) l*=std::exp(-2*dt);
         if(dark_>=1) { rest_+=dt; return rest_<2 || (on_=false); }
         if(brake_ && r_<=kClosest) brake_=false;
+        if(hand!=0 || r_<=kClosest) sink_=false;
+        if(sink_ && hang_) hand=1;
         stroke_+=(hand-stroke_)*(1-std::exp(-5*dt)); if(std::fabs(stroke_)<1e-3) stroke_=0;
         tempo_*=std::exp(course::clamp(std::log(want()/tempo_),-3*dt,3*dt));
         double rest=dt*tempo_/unit_; felt_=0;
@@ -140,14 +153,15 @@ private:
         struct S { double r, n, w; }; const auto f=[a](S s) { const double b=fall::river(s.r); return S{std::sinh(s.n)-b*std::cosh(s.n),a-std::sinh(s.n)*b/(2*s.r),std::exp(s.n)/(1+b)}; };
         const auto at=[](S s, S d, double k) { return S{std::max(s.r+d.r*k,1e-4),s.n+d.n*k,0}; };
         const S s{r_,n_,0}, k1=f(s), k2=f(at(s,k1,h/2)), k3=f(at(s,k2,h/2)), k4=f(at(s,k3,h));
-        r_=std::max(r_+(k1.r+2*k2.r+2*k3.r+k4.r)*h/6,end()); n_+=(k1.n+2*k2.n+2*k3.n+k4.n)*h/6; far_+=(k1.w+2*k2.w+2*k3.w+k4.w)*h/6; own_+=h;
+        const double seen=(k1.w+2*k2.w+2*k3.w+k4.w)*h/6;
+        r_=std::max(r_+(k1.r+2*k2.r+2*k3.r+k4.r)*h/6,end()); if(r_>2) earth_+=seen-fall::late(r_)+fall::late(s.r); n_+=(k1.n+2*k2.n+2*k3.n+k4.n)*h/6; far_+=seen; own_+=h;
     }
     /// The engine holds it; the hand moves it no faster than .35 c past those who stand there.
     void hover(double t) {
         while(t>0) {
-            const double f=std::sqrt(1-2/r_), h=std::min(t,.02*r_), out=r_-kClosest;
-            const double s=stroke_>0 ? -std::min(.35*stroke_,1.5*std::sqrt(std::max(out,0.))) : r_<400 ? -.35*stroke_ : 0, m=std::atanh(s);
-            r_=std::max(r_+f*std::sinh(m)*h,kClosest); n_=fall::still(r_)+m; far_+=rate()*h; own_+=h; t-=h;
+            const double f=std::sqrt(1-2/r_), h=std::min(t,.02*r_);
+            const double s=stroke_>0 ? (r_>kClosest ? -std::min(.35*stroke_,1.5*std::sqrt(r_-2)) : 0) : r_<400 ? -.35*stroke_ : 0, m=std::atanh(s);
+            r_=std::max(r_+f*std::sinh(m)*h,kClosest); n_=fall::still(r_)+m; far_+=rate()*h; earth_+=std::cosh(m)/f*h; own_+=h; t-=h;
         }
     }
     /// Square again every time: rounding would grow frame by frame.
@@ -156,11 +170,13 @@ private:
         const Axes x=course::axes(q_); const Vec k=x.out(axis); pose({course::rotate(x.x,k,a),course::rotate(x.y,k,a),course::rotate(x.z,k,a)});
     }
     void steer(double dt) {
+        const double edge=hole::Eye(r_,v()).edge(), full=.62+.30*wide(), nearer=hang_ && !hand_ ? std::max(1.,full/(5*std::max(planet::kPi-edge,1e-4))) : 1;
+        zoom_*=std::exp(std::log(nearer/zoom_)*(1-std::exp(-3*dt)));
         if(hand_) { spin_=0; return; }
         // Degrees from the hole up: its middle while it is small, then its rim low in the picture, the sky's own light last.
-        const double edge=hole::Eye(r_,v()).edge(), to=std::min(edge+.14,3.07)*course::smooth(.4,.9,edge);
+        const double to=std::min(edge+.14,planet::kPi)*course::smooth(.4,.9,edge);
         Axes x=course::axes(q_); const Vec ahead=x.z*-1; const double a=std::acos(course::clamp(-dot(ahead,up_),-1,1));
-        Vec axis=cross(ahead,up_); axis=std::sin(a)>.05 ? course::unit(axis) : x.x;
+        Vec axis=cross(ahead,up_); axis=length(axis)>(a>2 ? 1e-7 : .05) ? course::unit(axis) : x.x;
         const double go=course::clamp((to-a)*1.5,-.6,.6); spin_+=(go-spin_)*(1-std::exp(-3*dt));
         const double lean=std::sin(a)>.3 ? std::atan2(-dot(up_,x.x),dot(up_,x.y)) : 0, roll=course::clamp(lean,-.5,.5)*dt;       // the hole is below, not aside
         for(Vec* k:{&x.x,&x.y,&x.z}) *k=course::rotate(course::rotate(*k,axis,spin_*dt),ahead,-roll);

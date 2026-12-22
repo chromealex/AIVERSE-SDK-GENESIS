@@ -65,14 +65,17 @@
     "lat": 6.54,
     "lon": 355.54,
     "errorKm": 500,
-    "altitudeKm": 0
+    "altitudeKm": 22
    },
    "model": "galileo_probe",
    "sizeM": 1.27,
-   "modelNote": "Показан в сборе с тепловым щитом, как при входе.",
+   "viewM": 9,
+   "modelNote": "Две минуты после входа: парашют раскрыт, тепловой щит только что отделился. Это было при давлении 0,35 бар, глубже, чем задумано. По плану щит падал бы при 0,1 бар.",
    "sources": [
     "https://pds-ppi.igpp.ucla.edu/volume/GOMW_5002/EXTRAS/CATALOG_FILES/GALILEO_MISSION_DESC_MSN.TXT",
-    "https://science.nasa.gov/mission/galileo-jupiter-atmospheric-probe/"
+    "https://science.nasa.gov/mission/galileo-jupiter-atmospheric-probe/",
+    "https://astro.sci.muni.cz/pub/galileo/first_science_summary.html",
+    "https://www.jpl.nasa.gov/news/press_kits/gllarpk.pdf"
    ]
   },
   {

@@ -16,24 +16,16 @@ inline constexpr std::array kLandmarks{
     Landmark{"westerkerk",52.3745172,4.8839843,3.07,22,.8f},
     Landmark{"tverpalace",56.8621970,35.8998448,-83.6,35,.8f},
     Landmark{"tvercathedral",56.8616180,35.8998086,-7.44,14,.8f},
+    Landmark{"tverchapel",56.8613975,35.9000091,-12.3,5,.8f},
+    Landmark{"tverprince",56.8615754,35.8992039,-7.44,4,.8f},
     Landmark{"gum",55.7546709,37.6214309,-48.56,50,0.4f},
     Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
-    Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
+    Landmark{"chaillot",48.8582603,2.2945005,44.2,1,0.5f},      // it and the three below are built round the tower's place: x along the axis to the Ecole militaire
+    Landmark{"varsovie",48.8582603,2.2945005,44.2,1,0.35f},
+    Landmark{"iena",48.8582603,2.2945005,44.2,1,0.8f},
+    Landmark{"seine",48.8582603,2.2945005,44.2,1,0.1f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
-    // What earthquakes and their waves left (docs/places.md).
-    Landmark{"carmo",38.7121331,-9.1402697,64.2,14,0.6f},
-    Landmark{"portauprince",18.5490590,-72.3386602,101,15,0.f},
-    Landmark{"catalani",38.1912463,15.5562487,129.5,10,0.7f},
-    Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
-    Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
-    Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
-    Landmark{"yaodong",34.4390400,109.7006100,60,34,0.f},
-    Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
-    Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
-    Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
-    Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
-    Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
     Landmark{"charlemagne",48.8530929,2.3485719,-155.43,5,.25f},
     Landmark{"virgin",48.8525606,2.3513817,24.57,6,.25f},      // of the island of the Cite: the square and the garden of Notre-Dame, places/NotreDame.h
     Landmark{"necropolis",55.7537117,37.6198783,-47.094,30,0.45f},      // the Mausoleum with the stands and the graves
@@ -51,12 +43,7 @@ inline constexpr std::array kCleared{
     Cleared{55.753574,37.616356,44}, Cleared{55.754239,37.616771,40}, Cleared{55.754670,37.616771,20}, Cleared{55.753143,37.615718,25}, Cleared{55.752730,37.615829,30}, Cleared{55.752505,37.615015,9}, Cleared{55.753952,37.616133,17},      // the Arsenal
     Cleared{55.753849,37.622481,31}, Cleared{55.754057,37.622063,31}, Cleared{55.754265,37.621645,31}, Cleared{55.754740,37.620690,31}, Cleared{55.754948,37.620272,31}, Cleared{55.755156,37.619854,31}, Cleared{55.754185,37.623008,31}, Cleared{55.754393,37.622590,31}, Cleared{55.754601,37.622172,31}, Cleared{55.755077,37.621217,31}, Cleared{55.755285,37.620799,31}, Cleared{55.755493,37.620381,31},      // the GUM
     Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
-    Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
+    Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22}, Cleared{48.8620547,2.2885870,20},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
-    Cleared{38.712031,-9.140539,14}, Cleared{38.712082,-9.140404,14}, Cleared{38.712184,-9.140135,14}, Cleared{38.712235,-9.140000,14},      // the Carmo
-    Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
-    Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
-    Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
-    Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
 };
 }
