@@ -287,7 +287,9 @@ inline I mass(Niche n,const Factors& f) {
     switch (n) {
         case Niche::grazer: case Niche::predator: {
             // Food, the square-cube load of the bones, the land area and aerobic power.
-            m=mul(mul(mul(70000000,std::min<I>(f.productivity,3000)),divp(1000,pow15(G))),
+            // Food on hand is production times area, so both enter with the exponent
+            // measured for area on islands, 0.5 (Burness et al. 2001).
+            m=mul(mul(mul(70000000,sqrtP(std::min<I>(f.productivity,3000))),divp(1000,pow15(G))),
                   sqrtP(std::clamp<I>(f.land,10,1500)));
             m=mul(m,sqrtP(std::clamp<I>(f.oxygen,50,3000)));
             if (n==Niche::predator) m=m*45/100;
@@ -312,10 +314,28 @@ inline I mass(Niche n,const Factors& f) {
     return std::clamp<I>(m,1,2000000000000);
 }
 
+// How much heavier a cold-blooded walker grows on the food of a warm-blooded one.
+// Field metabolic rates (Nagy 2005, kJ/day, g): mammals 4.82 M^0.734, reptiles
+// 0.196 M^0.889, so equal food feeds a reptile 36.7 M^-0.174 times the mass; here
+// 33.6 M^-1/6, within 4 % from 1 kg to 1 t. 5.2 at 70 kg, 6.0 at 31.5 kg.
+inline I coldBloodedMass(I massMg) {
+    const I g=std::max<I>(massMg/1000,1);
+    return mul(massMg,std::clamp<I>(33600000/std::max<I>(icbrt(isqrt(g*1000000)*1000000),1),1000,12000));
+}
+
 // Trunk length (mm) of a body of this mass.
 inline I length(Niche n,I massMg) {
     const I shape=n==Niche::swimmer ? 3300 : 2900;
     return std::max<I>(icbrt(massMg)*shape/1000,1);
+}
+
+// Trunk length (mm) of a grown walker. length() is the size topologies are priced
+// at; a trunk of that length and the walker's depth and width would weigh 2-3 times
+// its mass. Here the trunk holds 70 % of the mass at the density of water, and head,
+// neck and legs the rest: 0.93 m and about 0.95 m at the shoulder for 70 kg, a deer.
+// `stocky` widens the body both ways, so the same mass is shorter.
+inline I trunkLength(I massMg,I stocky) {
+    return std::max<I>(icbrt(massMg)*2250/1000*1000/std::max<I>(cbrtP(stocky*stocky/1000),1),1);
 }
 
 struct Costs {
@@ -389,7 +409,8 @@ inline void warmthCost(Thermo t,Cover c,Niche n,I L,const Factors& f,Costs& out,
         out.warmth+=6*frost;                 // dormant through the frozen months
     } else {
         // Metabolism costs food; heat leaks through the surface (water 8x faster).
-        const I food=60*1000/std::max<I>(f.productivity,50);
+        // Food on hand enters as in mass(), with the exponent 0.5.
+        const I food=60*1000/std::max<I>(sqrtP(f.productivity),50);
         const I water=n==Niche::swimmer ? 8 : 1;
         // Surface over volume: a 1.2 m body at 15 C leaks 20, a shrew-sized one 600.
         const I leak=std::max<I>(37-T,0)*water*1100/std::max<I>(L,1);
@@ -645,14 +666,27 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     Plan p;
     p.niche=n;
     p.massMg=c.massMg;
-    const I L=c.lengthMm;
+    // Colder bodies are stockier (Bergmann). A winter more than 10 C below the
+    // mean counts as the cold.
+    const I stocky=std::clamp<I>(1000+(15-std::min<I>(f.temperature,f.winter+10))*6,800,1300);
+    const bool walker=n==Niche::grazer || n==Niche::predator;
+    I L=c.lengthMm;
+    if (walker) {
+        // Topologies are priced at the niche's own size; a cold-blooded body then
+        // grows on the food it saves.
+        if (best.skeleton==Skeleton::endo && best.thermo==Thermo::ectotherm) p.massMg=coldBloodedMass(c.massMg);
+        L=trunkLength(p.massMg,stocky);
+    }
     p.lengthMm=L;
     p.flightPermille=c.flightPermille;
     p.viable=c.viable;
     p.skeleton=best.skeleton; p.thermo=best.thermo; p.cover=best.cover;
     p.legPairs=best.legPairs; p.wingPairs=best.wingPairs; p.form=best.form;
     p.finPairs=n==Niche::swimmer && p.skeleton==Skeleton::endo ? 2 : 0;
-    p.sprawl=p.thermo==Thermo::ectotherm && n!=Niche::swimmer && p.form!=Form::limbless;
+    // Legs out to the side need muscle as mass^4/3 and have it as mass^3/4: past about
+    // 300 kg none is strong enough (src/Mechanics.h on the finished mesh), so bodies
+    // over 100 kg, about the heaviest living lizard, stand upright (Biewener 1989).
+    p.sprawl=p.massMg<=100000000 && p.thermo==Thermo::ectotherm && n!=Niche::swimmer && n!=Niche::flyer && p.form!=Form::limbless;
     p.antennae=p.skeleton==Skeleton::exo;
     p.beak=n==Niche::flyer && p.skeleton==Skeleton::endo && p.form==Form::legged;
     p.forwardEyes=n==Niche::predator;
@@ -671,14 +705,16 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     if (n!=Niche::crawler && n!=Niche::swimmer) legRatio=mul(legRatio,lowG);
     if (p.sprawl && p.skeleton==Skeleton::endo) legRatio=legRatio*75/100;
     p.legMm=mul(L,legRatio);
-    // Bone cross-section carries mass*g over the legs in stance (Galileo).
-    p.legWidthMm=std::max<I>(mul(mul(mul(L,70),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(L*1000/1200)),L*20/1000);
+    // Bones carry mass*g over the legs in stance without buckling: elastic
+    // similarity, diameter as mass^3/8, so length^9/8 (McMahon 1973), from the
+    // leg of the niche's Earth body (a bird's is slender, a fin carries nothing).
+    const I slender=n==Niche::flyer ? 26 : n==Niche::swimmer ? 41 : 70;
+    const I own=n==Niche::flyer ? 211 : n==Niche::swimmer ? 412 : 927;
+    p.legWidthMm=std::max<I>(mul(mul(mul(L,slender),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(sqrtP(sqrtP(L*1000/own)))),L*20/1000);
     if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(L*30/1000,1);
-    // Colder bodies are stockier (Bergmann), heavier worlds lower and wider. A
-    // winter more than 10 C below the mean counts as the cold.
-    const I stocky=std::clamp<I>(1000+(15-std::min<I>(T,f.winter+10))*6,800,1300);
-    p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : 380),stocky),divp(1000,cbrtP(G)));
-    p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : 320),stocky),cbrtP(G));
+    // Heavier worlds make bodies lower and wider.
+    p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : walker ? 300 : 380),stocky),divp(1000,cbrtP(G)));
+    p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : walker ? 260 : 320),stocky),cbrtP(G));
     p.headMm=mul(L,n==Niche::predator ? 270 : n==Niche::flyer ? 280 : 235);
     switch (n) {
         case Niche::grazer: p.neckMm=mul(p.legMm,700); p.tailMm=mul(L,180); break;
@@ -696,6 +732,12 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     // Antlers for grazers: fed by productivity, a burden on heavy worlds.
     if (n==Niche::grazer && p.skeleton==Skeleton::endo && f.productivity>300)
         p.hornMm=mul(mul(p.headMm*16/10,std::min<I>(f.productivity,2000)),divp(1000,G));
+    // The pull of a horned head on its neck grows faster than the neck's muscle, so
+    // grazers longer than Earth's carry shorter necks and smaller heads for their size.
+    if (n==Niche::grazer && L>927) {
+        const I grown=927000/L;
+        p.neckMm=mul(p.neckMm,grown); p.headMm=mul(p.headMm,sqrtP(grown)); p.hornMm=mul(mul(p.hornMm,grown),sqrtP(grown));
+    }
     p.eyePermille=std::clamp<I>(divp(1000,sqrtP(f.sight)),300,4000);
     p.eyes=f.sight<60 ? 0 : 2;
     if (p.antennae) p.antennaMm=mul(mul(L,450),std::clamp<I>(p.eyePermille,500,2500));
@@ -707,6 +749,10 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
         case Form::limbless:
             // The same mass drawn out: about twice as long and a third as thick.
             p.lengthMm=L*19/10; p.widthMm=std::max<I>(p.widthMm*35/100,1); p.depthMm=std::max<I>(p.depthMm*40/100,1);
+            if (walker) {
+                // No legs, head or neck to share the mass with: 11 kg makes a snake of 2 m.
+                p.lengthMm=L*4; p.widthMm=std::max<I>(mul(L,260*6/10),1); p.depthMm=std::max<I>(mul(L,300*6/10),1);
+            }
             p.legMm=0; p.neckMm=mul(L,90); p.headMm=mul(L,130); p.tailMm=mul(L,500);
             break;
         case Form::gliding:

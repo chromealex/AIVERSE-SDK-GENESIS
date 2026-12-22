@@ -6,7 +6,7 @@
 //            al. 2008), oxygen (Clapham & Karr 2012; Harrison et al. 2010),
 //            centrifuges (Minois 2006)
 //   speed    the maximum-speed curves of Hirt et al. (2017)
-//   shape    bone and wing scaling (Christiansen 1999; birds)
+//   shape    bone and wing scaling (Christiansen 1999; birds); trunk against mass
 //   climate  the cheapest plan in five climates that all hold Earth's animals
 //
 // A row marked `known` is a recorded disagreement, asserted as such, so a change
@@ -26,6 +26,7 @@ struct Row {
     const char* source="";
     bool known=false;          // a documented disagreement: pass means "still disagrees"
     bool calibration=false;    // the model was given this number: no evidence
+    std::string note;          // what the model gives instead; `item` stays a stable name
     bool pass() const { return known ? !(model>=lo && model<=hi) : model>=lo && model<=hi; }
 };
 
@@ -67,7 +68,7 @@ inline bool likeEarth(const Plan& p) {
 inline std::vector<Row> rows() {
     std::vector<Row> out;
     const auto add=[&](const char* group,std::string item,double model,double ref,double lo,double hi,const char* source,bool known=false,bool calibration=false) {
-        out.push_back({group,std::move(item),model,ref,lo,hi,source,known,calibration});
+        out.push_back({group,std::move(item),model,ref,lo,hi,source,known,calibration,{}});
     };
     const auto ratio=[](I a,I b) { return double(a)/double(b); };
     const Environment base;
@@ -79,7 +80,7 @@ inline std::vector<Row> rows() {
 
     const char* burness="Burness, Diamond & Flannery 2001";
     add("size","grazer mass, cold-blooded / warm-blooded",ratio(grown(Niche::grazer,base,Thermo::ectotherm).massMg,warm.massMg),16,8,32,burness,true);
-    add("size","predator mass, cold-blooded / warm-blooded",ratio(grown(Niche::predator,base,Thermo::ectotherm).massMg,warmHunter.massMg),5,2.5,10,burness,true);
+    add("size","predator mass, cold-blooded / warm-blooded",ratio(grown(Niche::predator,base,Thermo::ectotherm).massMg,warmHunter.massMg),5,2.5,10,burness);
     add("size","warm-blooded grazer / predator mass",ratio(warm.massMg,warmHunter.massMg),14,7,28,burness,true);
     add("size","grazer mass, tundra / temperate forest",
         ratio(design(Niche::grazer,earth(tundra)).massMg,design(Niche::grazer,earth(temperateForest)).massMg),1.5,1,5,"Rodriguez et al. 2008, sign",true);
@@ -102,11 +103,17 @@ inline std::vector<Row> rows() {
     }
 
     add("shape","leg length against mass, exponent",exponent(isle.legMm,isle.massMg,warm.legMm,warm.massMg),.29,.24,.34,"Christiansen 1999");
-    add("shape","leg width against mass, exponent",exponent(isle.legWidthMm,isle.massMg,warm.legWidthMm,warm.massMg),.375,.325,.425,"Christiansen 1999",true);
+    add("shape","leg width against mass, exponent",exponent(isle.legWidthMm,isle.massMg,warm.legWidthMm,warm.massMg),.375,.325,.425,"Christiansen 1999");
     auto thin=base; thin.oxygen_permille=105;
     const Option bird{Skeleton::endo,Thermo::endotherm,Cover::feathers,1,1,0,Form::legged};
     const auto small=develop(Niche::flyer,thin,bird), crow=develop(Niche::flyer,base,bird);
     add("shape","wing length against mass, exponent",exponent(small.wingMm,small.massMg,crow.wingMm,crow.massMg),.37,.32,.42,"bird wingspans, 0.35-0.39");
+
+    // The trunk of a walker, an elliptic cylinder, must fit into its own mass.
+    for (auto n:{Niche::grazer,Niche::predator}) {
+        const auto p=design(n,base);
+        add("shape",std::string(name(n))+" trunk, litres per kg of body",.7854*double(p.lengthMm)*double(p.widthMm)*double(p.depthMm)/double(p.massMg),.7,.5,.9,"flesh has the density of water",false,true);
+    }
 
     for (auto n:niches) {
         int same=0;
@@ -115,7 +122,8 @@ inline std::vector<Row> rows() {
             const auto p=design(n,earth(c,n));
             if (likeEarth(p)) ++same; else odd+=(odd.empty() ? "; not " : ", ")+std::string(c.name)+" ("+describe(p)+")";
         }
-        add("climate",std::string(name(n))+": climates of five with Earth's plan"+odd,same,5,5,5,"present-day faunas",n!=Niche::swimmer);
+        add("climate",std::string(name(n))+": climates of five with Earth's plan",same,5,5,5,"present-day faunas",n==Niche::crawler);
+        out.back().note=odd;
     }
     return out;
 }
@@ -125,7 +133,7 @@ inline std::string markdown(const std::vector<Row>& rows) {
     char buf[96];
     for (const auto& r:rows) {
         std::snprintf(buf,sizeof buf," | %.4g | %.4g | %.4g..%.4g | ",r.model,r.reference,r.lo,r.hi);
-        s+="| "+r.group+" | "+r.item+buf+(!r.pass() ? "**FAIL**" : r.known ? "known miss" : r.calibration ? "calibration" : "pass")+" | "+r.source+" |\n";
+        s+="| "+r.group+" | "+r.item+r.note+buf+(!r.pass() ? "**FAIL**" : r.known ? "known miss" : r.calibration ? "calibration" : "pass")+" | "+r.source+" |\n";
     }
     return s;
 }

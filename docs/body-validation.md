@@ -58,6 +58,77 @@ this page change together.
 
 | group | check | model | reference | band | result | source |
 |---|---|---|---|---|---|---|
+| size | grazer mass, cold-blooded / warm-blooded | 5.234 | 16 | 8..32 | known miss | Burness, Diamond & Flannery 2001 |
+| size | predator mass, cold-blooded / warm-blooded | 5.979 | 5 | 2.5..10 | pass | Burness, Diamond & Flannery 2001 |
+| size | warm-blooded grazer / predator mass | 2.222 | 14 | 7..28 | known miss | Burness, Diamond & Flannery 2001 |
+| size | grazer mass, tundra / temperate forest | 0.5148 | 1.5 | 1..5 | known miss | Rodriguez et al. 2008, sign |
+| size | mass against land area, exponent | 0.5006 | 0.52 | 0.45..0.55 | calibration | Burness, Diamond & Flannery 2001 |
+| size | insect length, 35 % / 21 % O2 | 1.818 | 1.5 | 1..2 | pass | Clapham & Karr 2012, sign |
+| size | insect length, 12 % / 21 % O2 | 0.4545 | 0.8 | 0.5..1 | known miss | Harrison et al. 2010, sign |
+| size | grazer mass, 2 g / 1 g | 0.353 | 0.9 | 0..1 | pass | Minois 2006, sign |
+| speed | grazer top speed / record curve | 0.3215 | 1 | 0.5..2 | known miss | Hirt et al. 2017 |
+| speed | predator top speed / record curve | 0.3177 | 1 | 0.5..2 | known miss | Hirt et al. 2017 |
+| speed | flyer top speed / record curve | 0.8409 | 1 | 0.5..2 | pass | Hirt et al. 2017 |
+| speed | crawler top speed / record curve | 0.1624 | 1 | 0.5..2 | known miss | Hirt et al. 2017 |
+| speed | swimmer top speed / record curve | 0.4127 | 1 | 0.5..2 | known miss | Hirt et al. 2017 |
+| shape | leg length against mass, exponent | 0.3355 | 0.29 | 0.24..0.34 | pass | Christiansen 1999 |
+| shape | leg width against mass, exponent | 0.3913 | 0.375 | 0.325..0.425 | pass | Christiansen 1999 |
+| shape | wing length against mass, exponent | 0.4093 | 0.37 | 0.32..0.42 | pass | bird wingspans, 0.35-0.39 |
+| shape | grazer trunk, litres per kg of body | 0.6968 | 0.7 | 0.5..0.9 | calibration | flesh has the density of water |
+| shape | predator trunk, litres per kg of body | 0.6886 | 0.7 | 0.5..0.9 | calibration | flesh has the density of water |
+| climate | grazer: climates of five with Earth's plan | 5 | 5 | 5..5 | pass | present-day faunas |
+| climate | predator: climates of five with Earth's plan | 5 | 5 | 5..5 | pass | present-day faunas |
+| climate | flyer: climates of five with Earth's plan | 5 | 5 | 5..5 | pass | present-day faunas |
+| climate | crawler: climates of five with Earth's plan; not boreal forest (chitin hexapod burrowing on short digging legs, two pairs of wings, ectotherm, exoskeleton, sprawling, dormant in winter), tundra (chitin hexapod burrowing on short digging legs, two pairs of wings, ectotherm, exoskeleton, sprawling, dormant in winter) | 3 | 5 | 5..5 | known miss | present-day faunas |
+| climate | swimmer: climates of five with Earth's plan | 5 | 5 | 5..5 | pass | present-day faunas |
+
+**First run, frozen model: 6 of 20 checks agreed** ([table](#first-run)). **After the
+repair: 11 of 20.** Only the first number measures how well the rules carried to data
+the costs were not set from. The repairs were made with the misses in view, so the five new
+passes show that the rules can hold Earth, not that they predicted it.
+
+Cold-blooded animals were given 30 °C for the speed rows, because records are set by warm
+muscles; the protocol had not said so. It helps the model and changes no verdict.
+
+## What was repaired
+
+| miss | repair | where it comes from | still evidence? |
+|---|---|---|---|
+| cold-blooded animals as light as warm-blooded | a cold-blooded walker grows until it eats what the warm-blooded one does: 5.2 times at 70 kg, 6.0 at 31.5 kg | field metabolic rates of Nagy 2005, not the islands | partly: the size of the step was not fitted to the island row |
+| warm blood priced out of deserts; tundra animals too small | food on hand enters mass and the price of warm blood as its square root | the exponent the islands give for land area; food is production times area | no: chosen after seeing the desert miss |
+| legs too thin on small bodies, too thick on giants | leg width as mass^3/8 | elastic similarity, McMahon 1973 | weakly: a theory known to describe these bones |
+| bodies 2-3 times larger than their own mass (found by the strength check of the meshes, not by a row here) | walkers' trunks hold 70 % of the mass; a 70 kg grazer is 0.93 m long instead of 1.19 m | density of water | yes, on the finished meshes ([mechanics.md](mechanics.md)), which the repair did not measure: 71 kg for the 70 kg grazer (243 kg before), 31 kg for the 31.5 kg predator (109 kg before). The two trunk rows are calibrations |
+
+Bodies this heavy failed the strength check at first: sprawling legs of a 339 kg grazer and
+its neck were too weak. Cold-blooded walkers over 100 kg now stand upright, and large
+grazers carry shorter necks and smaller heads.
+
+## What still misses
+
+- **Large cold-blooded grazers.** Equal food gives 5.2 times the mass, islands show about
+  16, from three species.
+- **Hunters.** A predator is always 45 % of the grazer. On islands the largest
+  warm-blooded grazer outweighs the largest predator 14 times. The comparison is of
+  largest species, so a typical pair may differ less.
+- **Cold.** The tundra's grazer is half the forest's (a quarter before the repair). Mean
+  mammal size in North America runs the other way. Winter fasting favours big bodies and
+  is not in the mass.
+- **Speed.** Walkers sprint at a third of the record speed for their mass, fish at two
+  fifths, the beetle at a sixth. Birds agree. Speeds set the balance of the games, so the
+  owner chose to keep them (Dec 21 2026).
+- **Thin air for insects.** The sign is right. The number falls below the band because
+  lengths and masses of such small bodies are rounded to whole millimetres and
+  milligrams: the formula itself gives 0.57.
+- **Insects of the boreal forest and the tundra** come out as winged burrowers. Real
+  beetles do winter in the soil there, so this miss is partly the strict definition of
+  Earth's plan.
+
+## First run
+
+The model of `d5dfc8a`, unchanged.
+
+| group | check | model | reference | band | result | source |
+|---|---|---|---|---|---|---|
 | size | grazer mass, cold-blooded / warm-blooded | 1 | 16 | 8..32 | known miss | Burness, Diamond & Flannery 2001 |
 | size | predator mass, cold-blooded / warm-blooded | 1 | 5 | 2.5..10 | known miss | Burness, Diamond & Flannery 2001 |
 | size | warm-blooded grazer / predator mass | 2.222 | 14 | 7..28 | known miss | Burness, Diamond & Flannery 2001 |
@@ -80,36 +151,6 @@ this page change together.
 | climate | crawler: climates of five with Earth's plan; not boreal forest (chitin hexapod burrowing on short digging legs, two pairs of wings, ectotherm, exoskeleton, sprawling, dormant in winter), tundra (chitin hexapod burrowing on short digging legs, two pairs of wings, ectotherm, exoskeleton, sprawling, dormant in winter) | 3 | 5 | 5..5 | known miss | present-day faunas |
 | climate | swimmer: climates of five with Earth's plan | 5 | 5 | 5..5 | pass | present-day faunas |
 
-Of 20 checks 6 agree and 14 miss; the area exponent is a calibration. Cold-blooded
-animals were given 30 °C for the speed rows, because records are set by warm muscles;
-the protocol had not said so. It helps the model and changes no verdict.
-
-## What the misses mean
-
-- **Blood and size.** Mass does not know whether the body is warm. A cold-blooded animal
-  needs far less food, so the same land feeds a much larger one. On cold-blooded worlds
-  the big animals of the atlas are 5 to 16 times too light.
-- **Hunters.** A predator is always 45 % of the grazer. On islands the largest
-  warm-blooded grazer outweighs the largest predator 14 times. The comparison is of
-  largest species, so a typical pair may differ less.
-- **Cold.** Mass follows the plants' yearly production, so the tundra's grazer is a
-  quarter of the forest's. Mean mammal size in North America runs the other way.
-- **Speed.** Walkers sprint at a third of the record speed for their mass, fish at two
-  fifths, the beetle at a sixth. Birds agree.
-- **Legs.** Leg width follows length^1.5 (constant stress in the bone):
-  small animals come out too thin-legged and giants too thick-legged. Lengths agree.
-- **Thin air for insects.** The sign is right. The number falls below the band because
-  lengths and masses of such small bodies are rounded to whole millimetres and
-  milligrams: the formula itself gives 0.57.
-- **Climate.** In a desert with 100 mm of rain warm blood is priced out for the grazer,
-  the predator and the flyer, though deserts have gazelles, foxes and larks. The insects
-  of the boreal forest and the tundra come out as winged burrowers; real beetles do
-  winter in the soil there, so this miss is partly the strict definition of Earth's plan.
-
-What agrees: the direction of the insects' answer to oxygen and of the grazer's answer to
-gravity, bird speeds, leg and wing length scaling, and the cold-blooded finned fish in
-every sea.
-
 ## Limits
 
 Reference numbers were read from the published tables and formulas, not refitted from raw
@@ -123,6 +164,8 @@ shows how well the rules carry inside Earth's range, and says nothing beyond it.
 - Clapham & Karr 2012, PNAS 109, 10927 (doi:10.1073/pnas.1204026109).
 - Harrison, Kaiser & VandenBrooks 2010, Proc. R. Soc. B 277, 1937 (doi:10.1098/rspb.2010.0001).
 - Hirt, Jetz, Rall & Brose 2017, Nature Ecology & Evolution 1, 1116 (doi:10.1038/s41559-017-0241-4).
+- McMahon 1973, Size and shape in biology, Science 179, 1201.
 - Minois 2006, hypergravity and ageing, a review (PMC2477671).
+- Nagy 2005, J. Exp. Biol. 208, 1621.
 - Rodríguez, Olalla-Tárraga & Hawkins 2008, Global Ecology and Biogeography 17, 274.
 - Bird wingspans against mass: PMC3036594.

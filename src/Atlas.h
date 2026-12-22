@@ -65,6 +65,7 @@ inline constexpr Source sources[]{
     {"island","Burness, Diamond & Flannery 2001, PNAS 98, 14518: the largest body of a fauna grows with land area and food","https://pmc.ncbi.nlm.nih.gov/articles/PMC64714/"},
     {"tracheae","Harrison, Kaiser & VandenBrooks 2010, Proc. R. Soc. B 277, 1937: insect size follows atmospheric O2","https://pmc.ncbi.nlm.nih.gov/articles/PMC2880098/"},
     {"bergmann","Meiri & Dayan 2003, J. Biogeography 30, 331: Bergmann's rule, bigger warm-blooded bodies in the cold","https://doi.org/10.1046/j.1365-2699.2003.00837.x"},
+    {"fieldmetabolism","Nagy 2005, J. Exp. Biol. 208, 1621: field metabolic rates of mammals, birds and reptiles against body size","https://journals.biologists.com/jeb/article/208/9/1621/9364/Field-metabolic-rate-and-body-size"},
     {"metabolism","Gillooly et al. 2001, Science 293, 2248: metabolic rate from body size and temperature","https://doi.org/10.1126/science.1061967"},
     {"flight","Pennycuick 2008, Modelling the Flying Bird (Academic Press): flight power with gravity, air density and size",""},
     {"pigments","Kiang et al. 2007, Astrobiology 7, 252: pigments of photosynthesis under other stars","https://doi.org/10.1089/ast.2006.0108"},
@@ -145,15 +146,19 @@ inline Value animalReasons(const bodyplan::Plan& p,const bodyplan::Option& form,
         auto src=strings({"bodyplan","scaling"});
         switch (p.niche) {
             case Niche::grazer: case Niche::predator: {
-                const I food=std::min<I>(f.productivity,3000), bones=divp(1000,pow15(G));
+                const I food=sqrtP(std::min<I>(f.productivity,3000)), bones=divp(1000,pow15(G));
                 const I land=sqrtP(std::clamp<I>(f.land,10,1500)), air=sqrtP(std::clamp<I>(f.oxygen,50,3000));
                 because=std::string(p.niche==Niche::grazer ? "Earth's grazer is 70 kg" : "Earth's hunter is 31.5 kg (0.45 of the grazer)")+
-                    "; here x"+fixed(food)+" for the food plants make (productivity), x"+fixed(bones)+
+                    "; here x"+fixed(food)+" for the food plants make (sqrt of productivity, like the land area), x"+fixed(bones)+
                     " for bones under gravity (g^-1.5, square-cube), x"+fixed(land)+" for the land area (sqrt) and x"+fixed(air)+
                     " for the oxygen of aerobic power (sqrt of the O2 partial pressure).";
                 d.push(driver("productivity",fixed(f.productivity),"1.00")).push(driver("land",fixed(f.land),"1.00"))
                  .push(driver("oxygen",fixed(f.oxygen),"1.00"));
                 src.push(Value::string("posture")).push(Value::string("island"));
+                if (p.massMg>c.massMg) {
+                    because+=" Cold blood needs far less food, so the same food grows a body x"+fixed(p.massMg*1000/std::max<I>(c.massMg,1))+" heavier.";
+                    src.push(Value::string("fieldmetabolism"));
+                }
                 break;
             }
             case Niche::flyer: {
@@ -212,7 +217,7 @@ inline Value animalReasons(const bodyplan::Plan& p,const bodyplan::Option& form,
                      .push(driver("body length",length(c.lengthMm),""));
                     src.push(Value::string("tracheae"));
                     break;
-            case 2: because="Warm blood costs food (60 / productivity) and leaks heat as (37 C - T) / body length; cold blood is sluggish below 34 C.";
+            case 2: because="Warm blood costs food (60 / sqrt of productivity) and leaks heat as (37 C - T) / body length; cold blood is sluggish below 34 C.";
                     d.push(driver("temperature",T,"15 C")).push(driver("productivity",fixed(f.productivity),"1.00"))
                      .push(driver("body length",length(c.lengthMm),""));
                     src.push(Value::string("metabolism")).push(Value::string("bergmann"));
