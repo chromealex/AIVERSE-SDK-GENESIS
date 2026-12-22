@@ -14,25 +14,27 @@
  */
 (function () {
 "use strict";
-const TAU = Math.PI * 2, BANDS = 5, LONG = [2311, 367, 58.7, 9.31, 1.483], TURN = [0, .42, -.31, .83, -.67], SHOAL = [3.2, 1.3, .35, .10, .03], LOOP = 1024;
+const TAU = Math.PI * 2, BANDS = 5, LONG = [2311, 367, 58.7, 9.31, 1.483], TURN = [0, .42, -.31, .83, -.67], SHOAL = [3.2, 1.3, .35, .10, .03], LOOP = 1024, WIDE = [[1900, 900], [430, 270], [137, 137], [41, 41], [71, 71], [19, 19], [1, 1], [1, 1]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /* ---------- the surface, for every program that needs it ------------------------------------------------- */
 const WAVES = `
-uniform highp sampler2DArray uWD,uWS; uniform vec3 uWE,uWN; uniform vec2 uWO[${BANDS}],uWAt; uniform vec4 uWR[${BANDS}]; uniform float uWT,uWG,uWOn,uWRest,uWBeach;
+uniform highp sampler2DArray uWD,uWS; uniform vec3 uWE,uWN; uniform vec2 uWO[${BANDS}],uWAt[8]; uniform ivec2 uWCell[8]; uniform vec4 uWR[${BANDS}]; uniform float uWT,uWG,uWOn,uWRest,uWBeach;
 vec2 seaQ(vec3 p){ return vec2(dot(p,uWE),dot(p,uWN)); }                                       // metres east and north of the camera
 vec2 seaUv(vec2 q,int i){ vec4 r=uWR[i]; return uWO[i]+vec2(r.x*q.x+r.y*q.y,r.x*q.y-r.y*q.x); }
+// Noise fixed to the planet: i says how wide it is (WIDE), t is its third way.
+vec4 seaNoise(vec2 q,int i,float wx,float wy,float t,uint s){ return noised(ivec3(uWCell[i],0),vec3(uWAt[i]+q/vec2(wx,wy),t),s); }
 float seaShoal(int i,float d){ return 1.-exp(-max(d,0.)/uWR[i].w); }
-float seaGust(vec2 q,float pix){ float a=smoothstep(400.,130.,pix), b=smoothstep(90.,30.,pix); vec2 p=q+uWAt; float g=0.; if(a>0.) g+=.30*a*noised(ivec3(3),vec3(p.x/1900.+uWT*.002,p.y/900.,uWT*.004),401u).x; if(b>0.) g+=.35*b*noised(ivec3(5),vec3(p.x/430.+uWT*.010,p.y/270.,uWT*.012),402u).x; return clamp(1.+g,.5,1.5); }   // a wind is never even
+float seaGust(vec2 q,float pix){ float a=smoothstep(400.,130.,pix), b=smoothstep(90.,30.,pix); float g=0.; if(a>0.) g+=.30*a*seaNoise(q,0,1900.,900.,uWT*.004,401u).x; if(b>0.) g+=.35*b*seaNoise(q,1,430.,270.,uWT*.012,402u).x; return clamp(1.+g,.5,1.5); }   // a wind is never even
 // The surf. x: height, y: foam, z: how much of it there is. dc: depth without the small forms of the bed, d: the depth.
 vec3 seaSurf(vec2 q,float dc,float d){
   float in1=smoothstep(8.,3.,d)*smoothstep(-2.5,-.4,d)*uWOn; if(in1<=0.||dc>14.) return vec3(0);
-  vec2 p=q+uWAt; float n=noised(ivec3(1),vec3(p/137.,.5),411u).x+.4*noised(ivec3(1),vec3(p/41.,.5),413u).x;
-  float ph=(uWT+2.*sqrt(max(dc,0.)/uWG)/uWBeach)/9.+n*.55, u=fract(ph), low=max(d,0.);
-  float set=clamp(.55+1.25*noised(ivec3(2),vec3(p/71.,ph*.61),412u).x+.6*noised(ivec3(4),vec3(p/19.,ph*.83),414u).x,.06,1.35);   // no two waves alike, none the same along the beach
-  float H=min(.62*low+.13,1.15)*set*in1, face=smoothstep(.88,1.,u), back=exp(-u*4.6), br=smoothstep(2.1,.9,low)*smoothstep(.25,.75,set);
-  return vec3(H*(face+back-.22),br*in1*set*1.3*(max(face*face,exp(-u*4.2))+.05),br*in1); }
+  float n=seaNoise(q,2,137.,137.,.5,411u).x+.4*seaNoise(q,3,41.,41.,.5,413u).x;
+  float ph=(uWT+2.*sqrt(max(dc,0.)/uWG)/uWBeach)/${(LOOP / 114).toFixed(5)}+n*.55, u=fract(ph), low=max(d,0.);
+  float set=clamp(.80+1.15*seaNoise(q,4,71.,71.,ph*.61,412u).x+.6*seaNoise(q,5,19.,19.,ph*.83,414u).x,.06,1.4);   // no two waves alike, none the same along the beach
+  float H=min(.62*low+.13,1.15)*set*in1, face=smoothstep(.88,1.,u), back=exp(-u*4.6), br=smoothstep(2.3,1.,low)*smoothstep(.2,.6,set);
+  return vec3(H*(face+back-.22),br*in1*min(set*1.5,1.5)*(max(face*face,exp(-u*3.6))+.06),br*in1); }
 // The way a point of the still sea goes: east, north and up, metres. spacing: of the vertices.
 vec3 seaMove(vec2 q,float d,float dc,float spacing){ vec3 m=vec3(0); float g=seaGust(q,spacing);
   for(int i=0;i<${BANDS};i++){ float lod=log2(max(spacing*uWR[i].z,1e-3))+1.; if(lod>8.) continue; m+=textureLod(uWD,vec3(seaUv(q,i),float(i)),max(lod,0.)).xyz*seaShoal(i,d)*(i>1?g:1.); }
@@ -109,19 +111,19 @@ const SURFACE = `
       if(uNearBed>0.){ float nearB=smoothstep(2600.,1200.,dist); if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+dot(vP-vW,up),0.)/ct,60.), at; vec4 c=uVPw*vec4(B*uK,1.); vec2 u0=gl_FragCoord.xy/uRes, u1=clamp(c.xy/c.w*.5+.5,.002,.998); u1=mix(u0,u1,smoothstep(0.,.08,min(min(u0.x,1.-u0.x),min(u0.y,1.-u0.y))));
         vec3 s=seen(u1,at); if(dot(at,at)<dot(vP,vP)*.9999||dot(at,at)==0.) s=seen(u0,at); float dv=max(dot(vP-at,up),0.), way=dv/ct; film=smoothstep(0.,.03,dv); foam+=smoothstep(.10,.015,dv)*sf.z*.55; Lw=mix(Lw,s*exp(-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } } }
     vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+glit)*mix(.35,1.,film);
-    float fo=clamp(foam,0.,1.); if(fo>.004){ vec2 p=q+uWAt+(vP-vW).xy*0.; float t1=texture(uFoamT,p/3.1+sl.xy*.03).r, t2=texture(uFoamT,p.yx/13.7+.3).r, t3=texture(uFoamT,p/.71).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(1.02-fo,1.38-fo*.75,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,.7)); L=mix(L,vec3(.62,.64,.65)*(.82+.25*t3)*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
+    float fo=clamp(foam,0.,1.); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,.7)); L=mix(L,vec3(.62,.64,.65)*(.82+.25*t3)*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
     seaA=mix(1.,cov,smoothstep(500.,2600.,dist));`;
 
 // The ground under the sea and along it, in the tile's own programs.
 const BED_COLOR = `
     if(cover<.4){ float weed=smoothstep(.05,.55,n1*.8+n0*.35+n2*.25)*smoothstep(.8,3.,dep)*uPlants, stone=clamp(B.y*.9+smoothstep(.10,.3,1.-dot(normalize(cross(du,dv)),n)),0.,1.);
-      col=mix(mix(uSand,uSoil,.25)*(1.+n3*.12+n2*.10+n4*.10),uRock*(1.+n3*.25)*.8,stone); col=mix(col,vec3(.030,.040,.016)*(1.+n3*.4),weed*.85); N=normalize(cross(du,dv)); if(dot(N,n)<0.) N=-N; mat=0.; }`;
+      col=mix(mix(uSand,vec3(.50,.45,.35),.4)*(1.+n3*.12+n2*.10+n4*.10),uRock*(1.+n3*.25)*.8,stone); col=mix(col,vec3(.030,.040,.016)*(1.+n3*.4),weed*.85); N=normalize(cross(du,dv)); if(dot(N,n)<0.) N=-N; mat=0.; }`;
 const GROUND_HEAD = `
 uniform sampler2D uTB; uniform float uBed; uniform vec3 uClearK;`;
 const GROUND = `
   if(uBed>0.){ float hb=texture(uTB,u).r, pw=length(vP)*uPixel; if(hb<0.&&mat<.38){ mat=.5; float dw=-hb, cs0=sqrt(1.-(1.-pow(max(dot(up,uSun),0.),2.))*.5625); alb*=exp(-uClearK*dw/max(cs0,.4));
-      if(pw<.25&&dw<25.){ vec2 cq=seaQ(vP)+seaQ(uSun)*dw*.75; mat2 G=mat2(1.); for(int i=2;i<4;i++){ float e=LONG_[i]/256.*1.5, lod=log2(max(pw*uWR[i].z,dw*(i==2?.05:.5)+.5)); vec2 a=textureLod(uWS,vec3(seaUv(cq,i),float(i)),lod).xy, b=textureLod(uWS,vec3(seaUv(cq+vec2(e,0),i),float(i)),lod).xy, c=textureLod(uWS,vec3(seaUv(cq+vec2(0,e),i),float(i)),lod).xy; G-=mat2(b-a,c-a)/e*.25*min(dw,6.)*uWOn; }
-        float J=abs(G[0][0]*G[1][1]-G[0][1]*G[1][0]); alb*=mix(1.,.55+.6*min(1./(J+.16),4.)*.75,smoothstep(.25,.08,pw)*smoothstep(0.,.25,dw)*exp(-dw*.06)); } }
+      if(pw<.25&&dw<25.){ vec2 cq=seaQ(vP)+seaQ(uSun)*dw*.75; mat2 G=mat2(1.); for(int i=2;i<4;i++){ float e=LONG_[i]/256.*1.5, lod=log2(max(pw*uWR[i].z,dw*(i==2?.05:.5)+.5)); vec2 a=textureLod(uWS,vec3(seaUv(cq,i),float(i)),lod).xy, b=textureLod(uWS,vec3(seaUv(cq+vec2(e,0),i),float(i)),lod).xy, c=textureLod(uWS,vec3(seaUv(cq+vec2(0,e),i),float(i)),lod).xy; G-=mat2(b-a,c-a)/e*.25*min(dw*2.2,8.)*uWOn; }
+        float J=abs(G[0][0]*G[1][1]-G[0][1]*G[1][0]); alb*=mix(1.,.42+.62*min(1./(J+.13),5.),smoothstep(.25,.08,pw)*smoothstep(0.,.25,dw)*exp(-dw*.06)); } }
     else if(hb>=0.&&mat>=.45&&mat<.85){ float wet=smoothstep(.55,.12,hb)*uWOn; alb*=1.-.48*wet; } }`;
 
 const layer = {
@@ -186,7 +188,7 @@ const layer = {
   // Uniforms of WAVES for the program in use.
   waves(v) {
     const W = v.water, gl = v.gl, u = v.cur.u; if (!u.uWR) return; const e = dot(v.eye, W.E), n = dot(v.eye, W.N), o = [], r = []; LONG.forEach((l, i) => { const c = Math.cos(TURN[i]), s = Math.sin(TURN[i]), a = (c * e + s * n) / l, b = (c * n - s * e) / l; o.push(a - Math.floor(a), b - Math.floor(b)); r.push(c / l, s / l, W.n / l, SHOAL[i]); });
-    v.tex("uWD", W.move[W.flip], gl.TEXTURE_2D_ARRAY); v.tex("uWS", W.slope, gl.TEXTURE_2D_ARRAY); v.v3("uWE", W.E); v.v3("uWN", W.N); if (u.uWO) gl.uniform2fv(u.uWO, o); gl.uniform4fv(u.uWR, r); v.f("uWAt", e, n); v.f("uWT", W.time % LOOP); v.f("uWG", W.g); v.f("uWOn", W.wind > 0 ? 1 : 0); v.f("uWRest", W.rest); v.f("uWBeach", .017);
+    v.tex("uWD", W.move[W.flip], gl.TEXTURE_2D_ARRAY); v.tex("uWS", W.slope, gl.TEXTURE_2D_ARRAY); v.v3("uWE", W.E); v.v3("uWN", W.N); if (u.uWO) gl.uniform2fv(u.uWO, o); gl.uniform4fv(u.uWR, r); { const at = [], cell = []; for (const [x, y] of WIDE) { const a = e / x, b = n / y; cell.push(Math.floor(a), Math.floor(b)); at.push(a - Math.floor(a), b - Math.floor(b)); } at[12] = e - Math.floor(e / 12) * 12; at[13] = n - Math.floor(n / 12) * 12; if (u.uWAt) gl.uniform2fv(u.uWAt, at); if (u.uWCell) gl.uniform2iv(u.uWCell, cell); } v.f("uWT", W.time % LOOP); v.f("uWG", W.g); v.f("uWOn", W.wind > 0 ? 1 : 0); v.f("uWRest", W.rest); v.f("uWBeach", .017);
   },
   bind(v, stage) { const W = v.water; if (stage === "waves" || stage === "mesh" && W.on) { this.waves(v); v.v3("uClearK", CLEAR); } },
   tile(v, t) { if (v.cur === v.programs.mesh) this.bed(v, t); },
