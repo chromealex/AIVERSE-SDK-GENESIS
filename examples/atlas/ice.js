@@ -167,7 +167,12 @@ const COLOR_END = `
     else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.94,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;
 // Grains of snow finer than any tile: the lattice repeats every four metres.
 const SURFACE = `
-  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,1.,cr); if(w<=0.) continue;
+#ifdef GROUND_SNOW
+#define SNOW_OWN (1.-GROUND_SNOW)   // ground.js lays the snow of macro.js here, one and the same on ice and on land
+#else
+#define SNOW_OWN 1.
+#endif
+  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,SNOW_OWN,cr); if(w<=0.) continue;
       vec3 q=(vP+uIceAt)*s*.25, i=floor(q), f=q-i; int m=int(s)-1; float d1=9., d2=9.; vec3 to=vec3(0); float id=0.; for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec3 o=vec3(x,y,z); uint h=hsh((ivec3(i)+ivec3(x,y,z))&m,uint(781+k)); vec3 e=o+.5+(h3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; d1=d; to=e; id=h1(h); } else d2=min(d2,d); }
       float gap=smoothstep(.0,.25,sqrt(d2)-sqrt(d1)); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.70)); alb*=1.+w*((gap-.8)*.20+(id-.5)*.16); } }`;
 const LIT = `
