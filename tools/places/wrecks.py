@@ -446,6 +446,57 @@ class Ship(Wreck):
         g[:, -1] = g[:, 0]
         self.sheet_(material, g, True)
 
+    def well(self, decks, floor):
+        """The opening of the grand staircase: the stairs and the glass dome are gone, the edges of the decks stand one under another round the dark,
+        with stumps of oak posts, hanging cables and rusticles; what fell lies on the bottom under silt."""
+        r, (zc, hw, hl) = self.rng, self.shaft
+        lift = float(self.top(self.s_of(zc))) - self.D
+        t = np.linspace(0, 4, 241)
+        side = np.minimum(t.astype(int), 3)
+        f = (t - side) * 2 - 1
+        rim = np.stack([np.choose(side, [f, 1 + 0 * f, -f, -1 + 0 * f]), np.choose(side, [-1 + 0 * f, f, 1 + 0 * f, -f])], 1)
+        rim *= np.minimum(1, 1.12 / np.maximum((np.abs(rim) ** 6).sum(1) ** (1 / 6), 1e-6))[:, None]              # corners are a little round
+        at = lambda k, y: np.stack([rim[:, 0] * hw * k, y + lift + 0 * t, zc + rim[:, 1] * hl * k], 1)
+        for i, y in enumerate(decks):
+            k = np.linspace(1.24, .80, 14)
+            g = np.stack([at(q, y - .02 - .5 * max(0, 1.02 - q) ** 1.0) for q in k], 1)
+            g[..., 1] += .05 * wob(g, 1.1, i) + (.10 * wob(g, .7, i + 3) * (k < 1.02))
+            g[-1] = g[0]
+            edge = lambda P, i=i: np.clip(.5 + 1.5 * (.97 + .13 * wob(P, 1.5, i + 11) + .06 * wob(P, .5, i + 13) - np.maximum(np.abs(P[..., 0]) / hw, np.abs(P[..., 2] - zc) / hl)) * 2.2, 0, 1)
+            self.sheet_("planks", g, True, worn=edge)
+            girder = np.stack([at(1.04, y - q) for q in (.02, .16, .30, .42)], 1)
+            girder += .03 * wob(girder, .5, i)[..., None]
+            self.sheet_("rust", girder, True)
+            line = at(1.02, y - .40)
+            self.tufts(line, 60, 1.0, .03)
+            j = r.integers(0, 240, 260)
+            L = r.uniform(.02, .10, (260, 1))
+            self.grow("crust", at(1.03, y - .1)[j] + r.normal(0, .05, (260, 3)), L * [1.2, 1.3, 1.2], None, "drip")
+            if i + 1 < len(decks):
+                h = y - decks[i + 1]
+                wall = np.stack([at(1.30, y - q) for q in np.linspace(.3, h, 9)], 1)
+                wall += .06 * wob(wall, 1.7, i + 5)[..., None]
+                self.sheet_("timber", wall, True, worn=lambda P, i=i: np.clip(.30 + .55 * wob(P, 2.3, i + 21) + .2 * wob(P, .7, i + 23), 0, 1))      # what is left of the panels
+                for q in np.arange(0, 240, 20):
+                    if r.random() < .75:                                                   # posts, some broken off
+                        a, tall = at(1.10, y)[q], h * (1 if r.random() < .6 else r.uniform(.2, .6))
+                        self.loft("timber", [a - [0, h, 0], a - [0, h - tall * .5, 0], a - [0, h - tall, 0]], [.10, .085, .10], [.10, .085, .10], (1, 0, 0), 12, .012, 4)
+        for _ in range(9):                                                                 # cables of the lamps
+            a = at(r.uniform(.9, 1.02), decks[0] - .3)[r.integers(0, 240)]
+            n = np.linspace(0, 1, 9)
+            way = a + np.stack([.25 * np.sin(n * 3 + a[0]) * n, -n * r.uniform(1.5, 6), .25 * np.cos(n * 2.3 + a[2]) * n], 1)
+            self.line("rope", way, .014, 5)
+            self.grow("crust", way[r.integers(0, 9, 14)], r.uniform(.015, .05, (14, 1)) * [1, 1.6, 1], None, "drip")
+        u, v = np.meshgrid(np.linspace(-1.35, 1.35, 40), np.linspace(-1.35, 1.35, 40), indexing="ij")
+        g = np.stack([u * hw, floor + lift + 0 * u, zc + v * hl], -1)
+        g[..., 1] += .35 * wob(g, 2.6, 3) + .16 * wob(g, .9, 5) + .5 * np.maximum(np.abs(u), np.abs(v)) ** 3
+        self.sheet_("mud", g[::-1], True)
+        for _ in range(46):                                                                # beams, posts and panels that came down
+            a = g[r.integers(4, 36), r.integers(4, 36)] + [0, r.uniform(0, .5), 0]
+            d = np.array([r.normal(), r.normal(0, .35), r.normal()])
+            d *= r.uniform(.4, 1.6) / np.linalg.norm(d)
+            self.loft(r.choice(["timber", "rust"]), [a - d, a, a + d], [.09, .09, .08], [.05, .06, .05], (0, 1, 0), 10, .015, 4)
+
     def telemotor(self, at):
         """All that is left of the wheel: the hydraulic steering gear of the bridge, after the picture of NOAA of 2004."""
         r, M = self.rng, "bronze"
@@ -713,10 +764,23 @@ class Ship(Wreck):
         g = np.stack([x[None] * np.interp(zz, z, half)[:, None], np.repeat((y1 + np.interp(zz, z, lift))[:, None], 15, 1), np.repeat(zz[:, None], 15, 1) + 0 * x], -1)
         if curve:
             g[..., 2] += curve * (1 - x[None] ** 2) * ((zz - z0) / (z1 - z0))[:, None]
-        self.sheet_(roof, g[:, ::-1], True, worn=self.eaten(int(y1 * 5), .56, 6))
-        self.sheet_("hole", (g - [0, .75, 0])[7 if len(zz) > 14 else 1:-1, 1:-1][:, ::-1], True)
+        gone, shaft = self.eaten(int(y1 * 5), .56, 6), getattr(self, "shaft", None)       # shaft (z, half width, half length): an opening through all decks
+        inside = lambda P, k=1.: 0 * P[..., 0] if shaft is None else sm(1.16, 1.02, np.maximum(np.abs(P[..., 0]) / shaft[1], np.abs(P[..., 2] - shaft[0]) / shaft[2]) * k)
+        if shaft and z0 < shaft[0] < z1:                                                   # rows and columns close enough to draw its edge
+            zz = np.unique(np.concatenate([zz, shaft[0] + np.linspace(-1.3, 1.3, 17) * shaft[2]]))
+            x = np.unique(np.concatenate([x, np.linspace(-1.3, 1.3, 17) * shaft[1] / w]))
+            g = np.stack([x[None] * np.interp(zz, z, half)[:, None], np.repeat((y1 + np.interp(zz, z, lift))[:, None], len(x), 1), np.repeat(zz[:, None], len(x), 1) + 0 * x], -1)
+            if curve:
+                g[..., 2] += curve * (1 - x[None] ** 2) * ((zz - z0) / (z1 - z0))[:, None]
+        self.sheet_(roof, g[:, ::-1], True, worn=lambda P: np.maximum(gone(P), inside(P)))
+        under = (g - [0, .75, 0])[7 if len(zz) > 14 else 1:-1, 1:-1][:, ::-1]
+        self.sheet_("hole", under, True, keep=inside(under[:-1, :-1], .9) < .5)
         for b in zz[1:-1]:                                    # the beams, seen where the deck is gone
             w = float(np.interp(b, z, half))
+            if shaft and abs(b - shaft[0]) < shaft[2] * 1.1:
+                for s_ in (-1, 1):
+                    self.bar("rust", (s_ * shaft[1] * 1.1, y1 + float(np.interp(b, z, lift)) - .24, b), (s_ * w * .97, y1 + float(np.interp(b, z, lift)) - .24, b), .09, 5)
+                continue
             self.line("rust", np.stack([np.linspace(-w, w, 13) * .97, np.full(13, y1 + float(np.interp(b, z, lift)) - .24), np.full(13, b)], 1), .09, 4)
         if ends:
             for q, i, sign in ((z0, 0, -1), (z1, -1, 1))[0 if back else 1:]:
@@ -1031,7 +1095,7 @@ def titanic_bow():
     for q_ in (-2.2, 2.2):
         m.drift([(q_ * 1.35, float(m.top(m.s_of(H - 25))) + 2.62, H - 27), (q_ * 1.35, float(m.top(m.s_of(H - 25))) + 2.62, H - 22)], 24)
         m.drift([(0, float(m.top(m.s_of(H - 5))) + 2.62 - SAG, H - 3), (q_ * .2, float(m.top(m.s_of(H - 5))) + 2.62 - float(sagged(H - 9)), H - 9)], 26)
-    rust_, holds = m.eaten(77, .34, 5), ((H - 24.5, 2.75, 2.0), (H - 43.5, 2.6, 2.4), (H - 51, 2.6, 2.4))
+    rust_, holds = m.eaten(77, .34, 5), ((H - 24.5, 2.75, 2.0), (H - 43.5, 2.6, 2.4), (H - 51, 2.6, 2.4), (H - 88, 3.0, 3.8))
     eat = lambda p: np.maximum(rust_(p), np.max([(np.abs(p[:, 0]) < w - .1) & (np.abs(p[:, 2] - z) < l - .1) for z, w, l in holds], 0))      # no deck in a hatch
     m.deck("planks", f0, .972, 1., lambda s: 2.55 - sagged(m.z(s, 1.)), step=.6, worn=eat, cols=41, half=lambda q: np.abs(m.edge(q, 1)[..., 0]))
     m.deck("hole", f0, .97, 1., lambda s: 1.75 - sagged(m.z(s, 1.)), width=.93, half=lambda q: np.abs(m.edge(q, 1)[..., 0]))
@@ -1045,7 +1109,7 @@ def titanic_bow():
         g[..., 0] += side * .03 * wob(g, 1.1, 91)
         m.sheet_("rust", g if side < 0 else g[::-1], True, plated=True)
     m.deck("planks", s0 + .02, f0, 1., step=.6, worn=eat, cols=33)
-    m.deck("hole", s0 + .10, f0, 1., -.8, width=.93)
+    m.deck("hole", s0 + .10, f0, 1., -.8, width=.93, step=.6, cols=33, worn=lambda p: ((np.abs(p[:, 0]) < 3.6) & (np.abs(p[:, 2] - H + 88) < 4.6)) * 1.)
     for side in (-1, 1):                                                                   # the iron waterway along the edge of the decks
         for a_, b_, up in ((f0, .968, 2.58), (s0 + .1, f0, .05)):
             e = (m.edge(np.linspace(a_, b_, 70), side) + [0, .03, 0] if up > 1 else m.at_(np.linspace(a_, b_, 70), 1., side) + [0, up, 0]) * [.995, 1, 1]
@@ -1149,6 +1213,7 @@ def titanic_bow():
         m.rail("rustpale", m.at_(np.linspace(w0, f0, 10), 1., s_), 1.1, 1.5, 3, .1)
     # Superstructure: B, A and the boat deck; the front with its windows still stands.
     front = H - 56
+    m.shaft = (front - 32, 2.9, 3.7)
     m.house(brk + 9, front, 14.0, 19.7, 22.4, "rust", (2.1, 1.0, 1.0), "planks", .6, back=False)
     m.house(brk + 10.5, front - 2.5, 13.8, 22.4, 25.1, "rust", (2.3, 1.4, 1.5), "planks", 1.4, back=False)
     m.house(brk + 12, front - 7, 9.6, 25.1, 27.7, "rust", (2.4, .9, 1.1), "planks", .4, back=False)
@@ -1178,7 +1243,8 @@ def titanic_bow():
         g = np.stack([np.full((300, 46), s_ * 9.62), boat_ + np.repeat(y_[None], 300, 0), np.repeat(z_[:, None], 46, 1)], -1)
         by = np.min([np.maximum(np.abs(z_[:, None] - q) / .42, np.abs(y_[None] - 1.45) / .72) for q in (front - 9.2, front - 11.4, front - 14.8, front - 17.6, front - 22.5, front - 25.8)], 0)
         m.runs(g, np.full((300, 1, 3), [s_, 0., 0.]), .02, sm(1.25, .95, by), .06)
-    for z, r in ((front - 21, 3.0), (front - 24 - 8, 3.4), (front - 24 - 33, 3.0)):        # where the funnels stood, and the hole of the grand staircase
+    m.well((27.7, 25.1, 22.4, 19.7, 17.1), 14.6)
+    for z, r in ((front - 21, 3.0), (front - 24 - 33, 3.0)):                               # where the funnels stood
         a = np.linspace(0, math.tau, 25)
         for q, mat in ((np.linspace(0, r, 3), "hole"),):
             g = np.stack([q[None] * np.cos(a)[:, None], np.full((25, 3), 27.95), z + 1.25 * q[None] * np.sin(a)[:, None]], -1)

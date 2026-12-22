@@ -158,6 +158,8 @@ window.GenesisFlight=(box,o)=>{
   function clear(){place.now=null;cancelAnimationFrame(raf);raf=0;trip=null;canvas.hidden=words.hidden=true;for(const s of shots.values())gl.deleteTexture(s.map);shots.clear();for(const e of tags.values())e.remove();tags.clear();}
   function stop(){if(!trip)return;const d=trip.done;clear();for(const f of d)f(false);}
   const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+  // Pictures that do not match, a craft alone here and the same craft over its planet there, never show through each other: one goes dark, then the other comes up.
+  const dip=async swap=>{const e=canvas.parentElement,o={duration:200,easing:'ease-in-out',fill:'forwards'},a=e.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],o);await a.finished.catch(()=>{});swap();const b=e.animate([{filter:'brightness(0)'},{filter:'brightness(1)'}],{...o,fill:'none'});a.cancel();return b.finished.catch(()=>{});};
   canvas.addEventListener('click',()=>{if(trip)trip.time=Math.min(trip.time,.7);});                // in a hurry: a click hastens the flight
 
   return {
@@ -172,12 +174,13 @@ window.GenesisFlight=(box,o)=>{
         // A view close to the ground leaves from its overview, a little nearer; it is put back at once, the page never shows the jump
         const s=v.state(),low=!s.orbit&&!a.belt&&!a.craft&&!away(v);if(low){v.home();stage(v).setup();}const p=a.craft?guess(a,size()):a.belt?pose(v,a):shoot(v,a);if(low){const was=clamp((s.altitude/(a.body.radiusKm*1000)+1)*a.R,a.R*1.15,p.D);v.go({lat:s.lat,lon:s.lon,distance:s.distance,tilt:s.tilt,heading:s.heading});stage(v).frame();p.D=was;}
         const mine=shots.get(a.key);if(mine)mine.k=1;set(b,{F:a.p,D:p.D,q:p.q,from:a,real:p.real},peek);
-        canvas.hidden=words.hidden=false;canvas.style.opacity=0;last=performance.now();draw(0);canvas.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});canvas.style.opacity=1;raf=requestAnimationFrame(loop);await wait(260);return !!trip;
+        const lift=()=>{canvas.hidden=words.hidden=false;canvas.style.opacity=1;last=performance.now();draw(0);raf=requestAnimationFrame(loop);};
+        if(a.craft)await dip(()=>{if(trip)lift();});else{lift();canvas.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});await wait(260);}return !!trip;
       }catch(e){console.warn(e);stop();return false;}
     },
     async arrive(v,w){                       // true when the camera has come; false when it was sent elsewhere
       const t=trip;if(!t)return false;if(t.to.craft)t.real=t.e;else{try{t.real=t.to.belt?pose(v,t.to):shoot(v,t.to);}catch(e){console.warn(e);t.real=t.e;}t.view=t.to.belt?null:v;}
-      if(!await new Promise(ok=>t.done.push(ok)))return false;const end=canvas.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-in-out'});words.hidden=true;canvas.style.opacity=0;await end.finished.catch(()=>{});if(trip===t)clear();return true;
+      if(!await new Promise(ok=>t.done.push(ok)))return false;if(t.to.craft){await dip(()=>{if(trip===t)clear();});return true;}const end=canvas.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-in-out'});words.hidden=true;canvas.style.opacity=0;await end.finished.catch(()=>{});if(trip===t)clear();return true;
     },
     stop};
 };
