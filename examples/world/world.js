@@ -28,8 +28,9 @@ async function solar(o) {
     const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
       flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id], color: TINT[b.id] || v.color || [.2, .19, .18] };
     if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
-    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
-    if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
+    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.faintRings ? 0 : v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
+    if (v.faintRings) q.fit = 1;      // the overview is that of the planet alone
+    if (v.rings || v.faintRings) q.rings = (v.rings || v.faintRings).map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
     out.push(q);
   }
   // A place in ring C, on the side of the rings that is lit until 2039, in the axes of the planet that turn with it: every tenth ray is stopped there, so the planet and
@@ -122,6 +123,17 @@ function pit(q, epoch) {
   if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
     a: s.au * AU, e: s.e, m: (s.phase + 360 / s.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / s.days, p: s.p, q: s.q });
   return out;
+}
+
+// Names of the rings and gaps by the distance from the axis, km (IAU, NASA PDS Ring-Moon Systems Node); a narrow ring answers for its surroundings.
+const RINGS = {
+  saturn: [[74658, 'C'], [91975, 'B'], [117507, 'Cassini'], [122340, 'A'], [133423, 'Encke'], [133745, 'A'], [136770, '']],
+  jupiter: [[100000, 'halo'], [122400, 'main'], [129100, 'Amalthea'], [181350, '']]
+}, THREADS = { uranus: [[41837, '6'], [42234, '5'], [42571, '4'], [44718, 'α'], [45661, 'β'], [47176, 'η'], [47627, 'γ'], [48300, 'δ'], [50024, 'λ'], [51149, 'ε']], neptune: [[42000, 'Galle'], [53200, 'Le Verrier'], [55200, 'Lassell'], [57200, 'Arago'], [62932, 'Adams']] };
+function ringName(planet, km) {
+  let name = ''; for (const [r, n] of RINGS[planet] || []) if (km >= r) name = n;
+  if (THREADS[planet]) name = THREADS[planet].reduce((a, b) => Math.abs(b[0] - km) < Math.abs(a[0] - km) ? b : a)[1];
+  return name;
 }
 
 async function mount(canvas, o) {
@@ -377,6 +389,8 @@ async function mount(canvas, o) {
     fetch(id, on) { const n = ++asked; this.coming = join(id).then(() => { if (n === asked) on(); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
+    /// Over the rings or among their blocks: {planet, name, distance (m, to the nearest block), radiusKm (from the axis), height (m over their plane), open (share of light through)}, else null.
+    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open] = M.HEAPF64.subarray(p, p + 5); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), distance, radiusKm: km, height, open }; },
     /// How many times a world was asked for: tells whether somebody chose another one meanwhile.
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.rings(id, fly);
@@ -441,7 +455,7 @@ dive(q = {}) {
     /// For checks: ms a frame for the light between a craft and its ground (0: none, -1: as usual), shade in its corners.
     bounce(ms = -1, corners = true) { M._world_bounce(ms, corners ? 1 : 0); return this; },
     /// x, y: shares of the picture; the ground there stays under the pointer.
-    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f, x = NaN, y = NaN) { M._world_zoom(f, x, y); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
@@ -579,7 +593,7 @@ function gestures(c, view) {
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); const w = angle - t; if (!view.state().orbit) view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { const r = c.getBoundingClientRect(); view.zoom(gap / d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height); const w = angle - t; if (!view.state().orbit) view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
   });
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
