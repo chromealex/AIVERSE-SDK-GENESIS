@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     gw::Frame f; f.width=argc>11 ? std::atoi(argv[10]) : 960; f.height=argc>11 ? std::atoi(argv[11]) : 540; f.radius=look.radius; f.pixels=1000; f.dt=1/60.f; f.seconds=std::getenv("SECONDS") ? std::atof(std::getenv("SECONDS")) : 0;
     const Vec d=genesis::planet::direction(arg(4),arg(5)); const double k=1-look.flat; const Vec up=genesis::planet::normalize({d.x,d.y/k/k,d.z}), north=genesis::planet::normalize(Vec{0,1,0}-up*up.y), east=genesis::planet::cross(north,up);
     f.eye=d*(look.radius+giant.level(0,d))+up*arg(6); f.altitude=arg(6); f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : std::max(1.0,std::fabs(arg(6))/50);
-    const double h=arg(8)*rad, to=h+50*rad, high=arg(9)*rad; const Vec ahead=north*std::cos(h)+east*std::sin(h); f.turn[0]=genesis::planet::cross(ahead,up); f.turn[1]=up; f.turn[2]=ahead*-1.0;
+    const double h=arg(8)*rad, to=h+(std::getenv("SUNAZ") ? std::atof(std::getenv("SUNAZ")) : 50)*rad, high=arg(9)*rad; const Vec ahead=north*std::cos(h)+east*std::sin(h); f.turn[0]=genesis::planet::cross(ahead,up); f.turn[1]=up; f.turn[2]=ahead*-1.0;
     f.camera.setPose({0,0,0},render::quat::axisAngle({1,0,0},float(arg(7)*rad))); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))*rad) : .85f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(up*std::sin(high)+(north*std::cos(to)+east*std::sin(to))*std::cos(high));
     gw::Rings rings; bool around=false; if (outer>0) {       // as World.cpp does it

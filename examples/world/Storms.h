@@ -109,7 +109,7 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
     float ang=atan(s.y,s.x),wound=side*log(max(r,.02)); vec4 n1=noised(vec3(s*9.,float(i)*7.3),uint(901)),n2=noised(vec3(cos(ang+wound*2.6)*2.6,sin(ang+wound*2.6)*2.6,r*13.),uint(902+i)); float streak=n2.x,rag=n1.x;
     if(kind<.5){ float e=B.z,x=r/max(e,1e-3)+rag*.035,soft=.05,hole=stormHole(x,soft,M.y),ring=smoothstep(.97,1.06,x)*(1.-smoothstep(1.06,2.1,x));
       float arm=sin(ang*2.+wound*7.)*.6+sin(ang*3.+wound*11.+rag*2.)*.4; arm*=in_*smoothstep(1.1,1.8,x);
-      float puffs=smoothstep(.12,.5,n1.x+.5*noised(vec3(s*31.,2.),uint(903)).x)*step(x,1.);                               // small clouds afloat over the dark floor
+      vec2 f=s*mix(9.,31.,.6)+vec2(n2.x,n2.y*.1)*1.1; float puffs=smoothstep(.02,.75,n1.x*.8+.55*noised(vec3(f,2.),903u).x+.35*noised(vec3(f*3.1,5.),907u).x)*(1.-smoothstep(.85,.97,x))*.75; // small clouds afloat over the dark floor
       curl+=ring*(.55+.5*streak)+arm*.40+streak*.5*in_*smoothstep(1.,1.3,x)-hole*(.75-.9*puffs-.25*streak);
       dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.5*streak+1.6*puffs),1.),uStormTint[i].a*hole*(1.-.35*puffs)); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*.22*(1.-smoothstep(1.,1.6,r))*step(1.,x)); }
     else if(kind<1.5){ curl+=streak*.35*in_; dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.35*streak),1.),uStormTint[i].a*(1.-smoothstep(.55,1.05,r+rag*.1))); }
