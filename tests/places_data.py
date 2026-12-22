@@ -45,7 +45,8 @@ def check(p, seen, said):
         assert p["depthM"] > 0 and len(q["eye"]) == len(q["look"]) == 3 and q["eye"][1] > 1, where
         assert metres(at, q if "lat" in q else at) < 900, where + ": outside the level bed of sea.js"
         assert math.dist(q["eye"], q["look"]) < 160, where
-        bounds(q["model"])
+        if "model" in q:   # without one a layer of its own draws the place
+            bounds(q["model"])
         said.add(q.get("name", ""))
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
@@ -58,9 +59,10 @@ def main():
     for p in data["places"]:
         check(p, seen, said)
     wrecks = [p for p in data["places"] if p.get("parts")]
-    sea = (ROOT / "examples/atlas/sea.js").read_text("utf-8")
-    assert len(wrecks) <= int(re.search(r"DEEPS = (\d+)", sea).group(1)), "sea.js has no room for the depth of every wreck"
-    assert {q["model"] for p in wrecks for q in p["parts"]} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
+    room = int(re.search(r"DEEPS = (\d+)", (ROOT / "examples/atlas/sea.js").read_text("utf-8")).group(1))
+    for p in wrecks:   # places.js hands over the nearest ones
+        assert sum(metres(p["at"], q["at"]) < 5e4 for q in wrecks) <= room, p["id"] + ": too many measured depths side by side"
+    assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
     code = (PLACES / "places.js").read_text("utf-8")
     said.update(t for t in re.findall(r'"([^"\n]*)"', code) if re.search("[а-яё]", t, re.I) and "${" not in t)
     for lang, have in words().items():
