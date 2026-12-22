@@ -25,8 +25,8 @@ const server=http.createServer((req,res)=>{
         const {sites,hardware}=await page.evaluate(()=>({sites:Module.sites,hardware:Module.hardware}));
         const modelled=sites.filter(s=>hardware[s[5]]);
         assert.equal(new Set(sites.map(s=>s[0])).size,sites.length);
-        assert.equal(modelled.length,71);
-        assert.equal(Object.keys(hardware).length,21);
+        assert.equal(modelled.length,73);
+        assert.equal(Object.keys(hardware).length,22);
         for(const m of Object.values(hardware))assert(!files.has(m.path),"Orbital hardware fetch");
         for(const [id,,,,,kind] of modelled){
             if(process.argv[3]&&!new RegExp(process.argv[3]).test(id))continue;
@@ -45,7 +45,7 @@ const server=http.createServer((req,res)=>{
                 return [r.x+r.width/2,r.y+r.height/2];
             },id);
             // Rover markers are lifted 45 cm clear of the tracks at 14 m range.
-            const parked=kind==="lunokhod"||kind==="yutu";
+            const parked=["lrv","lunokhod","yutu","pragyan"].includes(kind);
             assert(pos && Math.abs(pos[0]-480)<5 && Math.abs(pos[1]-(parked?341:360))<5,id+" pin away from target "+pos);
             if(hardware[kind])assert(files.has(hardware[kind].path),id+" missing demand fetch");
             if(hardware[kind]){
@@ -54,7 +54,7 @@ const server=http.createServer((req,res)=>{
                 assert.equal(sites[index]?.[0],id,id+" stale contact");
                 // Wheel vertices at the rut shoulders include the stamped trough
                 // and 7.5 mm cleats. Keep the original 8 mm allowance beyond it.
-                const tread=parked?(kind==="yutu"?.009:.018)+.0075:0;
+                const tread=parked?({yutu:.009,pragyan:.006}[kind]||.018)+.0075:0;
                 if(!(count>=3 && gap<=.0011 && depth<=.008+tread)){
                     console.error("Invalid ground contact",id,count,gap,depth);
                     process.exitCode=1;

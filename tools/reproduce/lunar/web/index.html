@@ -301,7 +301,7 @@ var Module={
     document.querySelector("h1").textContent=distance>1500||seed?"Moon":"Apollo 11";
     const atTrack=!crater&&track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
     if(atTrack)document.querySelector("h1").textContent=track.mission;
-    const source=atTrack?({mapped:"mapped route",stations:"waypoints",schematic:"schematic"})[track.source]:"";
+    const source=atTrack?({mapped:"mapped route",stations:"measured stops",navigation:"navigation log",chart:"route map",reconstructed:"route reconstructed"})[track.source]:"";
     canvas.dataset.track=atTrack?trackKey:"";
     document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
       (source?" · "+source+" · reconstruction":"");

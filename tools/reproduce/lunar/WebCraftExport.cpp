@@ -111,4 +111,5 @@ int main(int argc,char** argv) {
     emit(dir,"slim",detail::slim);
     emit(dir,"nova_c",detail::novaC);
     emit(dir,"blue_ghost",detail::blueGhost);
+    emit(dir,"pragyan",detail::pragyan);
 }

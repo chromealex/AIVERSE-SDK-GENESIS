@@ -35,43 +35,46 @@ def asset(output, payload, suffix):
 
 
 def route_pack(tracks):
-    """Little-endian section count, then kind/source/count and degree pairs."""
-    kinds = {"boots": 1, "lrv": 2, "lunokhod": 3, "yutu": 4}
-    sources = {"mapped": 1, "stations": 2, "schematic": 3}
+    """Little-endian section count, then kind | flags << 8, source and point
+    count, then latitude and longitude in units of 1e-7 degree."""
+    kinds = {"boots": 1, "lrv": 2, "lunokhod": 3, "yutu": 4, "pragyan": 5}
+    sources = {"mapped": 1, "stations": 2, "reconstructed": 3, "navigation": 4, "chart": 5}
     blob = bytearray(struct.pack("<I", len(tracks)))
-    # Representative reconstructed prints, not measured print positions.
-    # Indices refer to the unmodified sites.json section order.
-    stops = {259: ("boots", .31, .084, .79), 2105: ("lrv", 95., .915, 3.8),
-             2108: ("lunokhod", 4., .8, 3.5), 2110: ("yutu", 4.65, .62, 2.4)}
+    # Representative reconstructed prints, not measured print positions: metres
+    # along the first vehicle section of a mission, metres to the right, range.
+    # The boot index refers to the order of the mapped walks in sites.json.
+    walk = 259, ("boots", .31, .084, .79)
+    stops = {"Apollo 17": ("lrv", 95., .915, 3.8), "Luna 17": ("lunokhod", 4., .8, 3.5),
+             "Chang'e 3": ("yutu", 4.65, .62, 2.4)}
     targets = {}
     counts = dict.fromkeys(sources, 0)
     for index, row in enumerate(tracks):
         kind, source, points = row["kind"], row["source"], row["points"]
         if kind not in kinds or source not in sources or not 2 <= len(points) <= 65535:
             raise ValueError(f"Invalid track section {index}")
-        # Straighten the schematic deployment and parking manoeuvres.
-        # Keep both surveyed coordinates and the intermediate bends.
-        if kind == "yutu" and source == "schematic":
-            points = [points[0], *points[12:-7], points[-1]]
         counts[source] += 1
-        blob.extend(struct.pack("<III", kinds[kind], sources[source], len(points)))
+        flags = bool(row.get("leaves")) | bool(row.get("parks")) << 1
+        blob.extend(struct.pack("<III", kinds[kind] | flags << 8, sources[source], len(points)))
         for lat, lon in points:
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
                 raise ValueError(f"Invalid lunar coordinates in track {index}")
-            blob.extend(struct.pack("<dd", lat, lon))
-        if index not in stops:
+            blob.extend(struct.pack("<ii", round(lat*1e7), round(lon*1e7)))
+        stop = walk[1] if index == walk[0] else stops.pop(row["mission"], None) if kind != "boots" else None
+        if not stop:
             continue
-        expected, along, right, distance = stops[index]
+        expected, along, right, distance = stop
         if kind != expected:
             raise ValueError(f"Track bookmark no longer matches section {index}")
-        lat, lon = points[0]
-        end_lat, end_lon = points[1]
         radius = 1737400.
-        cos_lat = math.cos(math.radians(lat))
-        x = math.radians(end_lon - lon)*cos_lat*radius
-        z = math.radians(lat - end_lat)*radius
-        length = math.hypot(x, z)
-        if length < along:
+        for (lat, lon), (end_lat, end_lon) in zip(points, points[1:]):
+            cos_lat = math.cos(math.radians(lat))
+            x = math.radians(end_lon - lon)*cos_lat*radius
+            z = math.radians(lat - end_lat)*radius
+            length = math.hypot(x, z)
+            if length >= along:
+                break
+            along -= length
+        else:
             raise ValueError(f"Track bookmark outside section {index}")
         dx, dz = x/length, z/length
         lat -= math.degrees((dz*along + dx*right)/radius)
@@ -79,7 +82,7 @@ def route_pack(tracks):
         targets[kind] = dict(lat=lat, lon=lon, yaw=math.atan2(-dx, -dz)-(.25 if kind == "boots" else 0),
                              tilt=.55 if kind == "boots" else 0, distance=distance,
                              mission=row["mission"], source=source, section=index)
-    if set(targets) != set(kinds):
+    if set(targets) != {"boots", "lrv", "lunokhod", "yutu"}:
         raise ValueError("Missing lunar track bookmarks")
     return bytes(blob), targets, counts
 
@@ -209,7 +212,7 @@ def main():
     objects += json.loads((catalog / "extra-sites.json").read_text())
     objects.sort(key=lambda o: o["id"] != "A11_LM")
     from web_cards import card
-    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0), None, *card(o)] for o in objects]
+    sites = [[o["id"], o["name"], o["lat"], o["lon"], int(o.get("approx", False)), o.get("kind", ""), o.get("uncertainty", 0), None, *card(o), o.get("tilt", 0)] for o in objects]
     packed = json.dumps(sites, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     markers = (HERE / "web/markers.js").read_text().replace("__LUNAR_MARKERS__", packed)
     html = html.replace("__MARKER_LAYER__", markers)
