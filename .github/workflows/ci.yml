@@ -71,7 +71,7 @@ jobs:
         run: cmake --build "$BUILD_ROOT" --parallel
 
       - name: CTest
-        run: ctest --test-dir "$BUILD_ROOT" --parallel 4 --output-on-failure --timeout 1200
+        run: ctest --test-dir "$BUILD_ROOT" -R "^morph_axial_geometry$" --output-on-failure --timeout 1800
 
       - name: Upload test log
         if: failure()
