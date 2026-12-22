@@ -10,8 +10,9 @@ holding one. For each planet the script
 
 1. asks the plugin for its atlas (method `atlas`, src/Atlas.h, docs/atlas.md) through
    `genesis_exoplanet --method atlas`: stage of life, tree, species, mesh forms and reasons;
-2. meshes every form into a GLB with `genesis_export asset` (animals: the SDF mesher with gait
-   clips, then without clips, then tubes, each under --budget seconds; plants: tubes, static);
+2. meshes every form into a GLB with `genesis_export asset` (animals: one
+   blended skin with gait clips, on failure the SDF mesher with, then without clips, then tubes,
+   each under --budget seconds; plants: tubes, static);
    each finished animal is measured and checked against its planet (src/Mechanics.h,
    docs/mechanics.md): a body whose legs, muscles, wings or warmth cannot hold there gets no
    model; its species stays in the tree with the reason;
@@ -104,7 +105,7 @@ def mesh(bin_dir, form, folder, budget, log, judge=None):
     glb = folder / f"{form['id']}.glb"
     exe = str(bin_dir / f"genesis_export{EXE}")
     ladder = [("tubes", ["--tubes", "--static"])] if form["kingdom"] == "plant" else \
-        [("sdf+gait", []), ("sdf", ["--static"]), ("tubes", ["--tubes", "--static"])]
+        [("blend+gait", ["--blend"]), ("sdf+gait", []), ("sdf", ["--static"]), ("tubes", ["--tubes", "--static"])]
     checked = []
     if judge and form["kingdom"] == "animal":
         planet = folder / f"{form['id']}.planet.json"

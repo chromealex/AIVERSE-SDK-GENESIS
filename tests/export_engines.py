@@ -4,7 +4,7 @@ usage: export_engines.py <genesis_export> <work-dir> [--blender PYTHON] [--usd P
 
 Exports, from morphospace/references and morphospace/forms:
   quadruped   SDF mesher, walking clips          cactus, grass   plant: tubes, static
-  starfish    tubes, Swim clip (non-walker)
+  hexapod     blended skin, walking clips        starfish        tubes, Swim clip (non-walker)
 and the plant layers of the Earth world (`world earth --plants-only`, through the plugin).
 Each GLB is checked structurally (examples/gltf_check.py) and for what engines rely on:
 names on the mesh, every bone and material (unique), asset.generator, scene extras,
@@ -97,6 +97,7 @@ def main():
     refs, forms = ROOT/"morphospace"/"references", ROOT/"morphospace"/"forms"
     cases = [
         (refs/"quadruped.json", [], False, ["Walk", "WalkRootMotion", "Idle"]),
+        (refs/"hexapod.json", ["--blend"], False, ["Walk", "WalkRootMotion", "Idle"]),
         (refs/"cactus.json", [], True, []),
         (refs/"grass.json", [], True, []),
         (forms/"starfish.json", ["--tubes"], False, ["Swim"]),
