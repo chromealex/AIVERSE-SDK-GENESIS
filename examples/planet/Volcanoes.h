@@ -94,6 +94,7 @@ public:
     }
 
     const Surface& land() const { return *land_; }
+    const Surface* under() const override { return land_.get(); }
     double radius() const override { return R_; }
     double sea() const override { return land_->sea(); }
     double height(Vec direction, double step) const override {

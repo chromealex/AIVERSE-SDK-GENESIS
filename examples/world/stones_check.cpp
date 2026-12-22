@@ -1,0 +1,137 @@
+// Stills of the ground and its stones on a headless GLES 3 context: what World.cpp and its workers do, in one thread.
+//   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
+// BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
+#include "Stones.h"
+#include "engine/data/Json.h"
+#include "engine/render/Prisma.h"
+#include "Worker.cpp"
+#include <EGL/egl.h>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <zlib.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_JPEG
+#include "third_party/stb/stb_image.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "third_party/stb_image_write/stb_image_write.h"
+
+namespace gw=genesis::world;
+namespace pl=genesis::planet;
+namespace render=aiverse::render;
+using gw::Vec;
+
+static bool context() {
+    const EGLDisplay d=eglGetDisplay(EGL_DEFAULT_DISPLAY); EGLint n=0; EGLConfig c{};
+    if (d==EGL_NO_DISPLAY || !eglInitialize(d,nullptr,nullptr) || !eglBindAPI(EGL_OPENGL_ES_API)) return false;
+    const EGLint want[]={EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_RED_SIZE,8,EGL_ALPHA_SIZE,8,EGL_NONE};
+    if (!eglChooseConfig(d,want,&c,1,&n) || n!=1) return false;
+    const EGLint size[]={EGL_WIDTH,16,EGL_HEIGHT,16,EGL_NONE}, version[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
+    const auto s=eglCreatePbufferSurface(d,c,size); const auto x=eglCreateContext(d,c,EGL_NO_CONTEXT,version);
+    return s!=EGL_NO_SURFACE && x!=EGL_NO_CONTEXT && eglMakeCurrent(d,s,s,x);
+}
+static std::string file(const std::filesystem::path& p) { std::ifstream f(p,std::ios::binary); return {std::istreambuf_iterator<char>(f),{}}; }
+static std::string inflated(const std::string& in) {
+    std::string out(in.size()*4+1024,'\0'); z_stream z{}; inflateInit(&z);
+    z.next_in=reinterpret_cast<Bytef*>(const_cast<char*>(in.data())); z.avail_in=uInt(in.size());
+    for (;;) {
+        z.next_out=reinterpret_cast<Bytef*>(out.data())+z.total_out; z.avail_out=uInt(out.size()-z.total_out);
+        const int r=inflate(&z,Z_NO_FLUSH);
+        if (r!=Z_OK) break;
+        if (!z.avail_out) out.resize(out.size()*2);
+    }
+    out.resize(z.total_out); inflateEnd(&z); return out;
+}
+static const std::uint8_t* bytes(const std::string& s) { return reinterpret_cast<const std::uint8_t*>(s.data()); }
+
+// main() is the platform's, it calls this.
+int aiverseMain(int argc, char** argv) {
+    if (argc<9) { std::fprintf(stderr,"genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]\n"); return 2; }
+    if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
+    const std::filesystem::path body(argv[1]);
+    const auto picture=[&](const char* name, std::intptr_t* p) { int w=0, h=0, n=0; auto* d=stbi_load((body/name).c_str(),&w,&h,&n,4); p[0]=d ? w : 0; p[1]=d ? h : 0; p[2]=reinterpret_cast<std::intptr_t>(d); };
+    std::intptr_t p[12]{};
+    int at=-1;
+    if (std::filesystem::exists(body/"shape.bin")) {
+        const auto all=aiverse::Json::parse(file(body.parent_path()/"bodies.json"));
+        std::string json="{}"; for (const auto& b : all["bodies"].items()) if (b["id"].str()==body.filename().string()) json=b.dump();
+        const auto mesh=file(body/"shape.bin"); picture("color.jpg",p);
+        at=world_open_rock(json.data(),int(json.size()),bytes(mesh),int(mesh.size()),int(p[0]),int(p[1]),reinterpret_cast<const std::uint8_t*>(p[2]));
+    } else {
+        const auto json=file(body/"globe.json"), relief=inflated(file(body/"height.bin"));
+        const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) picture(names[i],p+3*i);
+        const int w=int(aiverse::Json::parse(json)["width"].toDouble());
+        at=world_open(json.data(),int(json.size()),w,w/2,bytes(relief),p);
+    }
+    if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
+    const auto& surface=*bodies[std::size_t(at)];
+    const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
+    const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
+    const double R=surface.radius(), floor=std::max(surface.height(up,.02),surface.sea());
+
+    namespace gfx=aiverse::gfx;
+    auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
+    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Stones stones; gw::CloudAir sheets;
+    gw::Ground::View v; auto& f=v.frame;
+    f.width=argc>10 ? std::atoi(argv[9]) : 960; f.height=argc>10 ? std::atoi(argv[10]) : 540;
+    dev->beginFrame(f.width,f.height);
+    const auto models=inflated(file(argc>11 ? argv[11] : "examples/atlas/ground/stones.bin"));
+    if (!renderer.init(*dev) || !prisma.init(*dev) || !ground.init(*dev) || !stones.init(*dev) || !stones.models(*dev,bytes(models),models.size()) || !sheets.init(*dev)) { std::fprintf(stderr,"init: %s\n",std::string(dev->lastError()).c_str()); return 1; }
+    prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"smaa","threshold":0.065,"searchSteps":16}]})"),aiverse::Json());
+    prisma.setQuality(render::PrismaQuality::High); renderer.setShadowMapSize(2048);
+
+    f.radius=R; f.altitude=alt; f.pixels=1e5; f.unit=std::max(alt*.2,.002)/gw::kNear; f.dt=1/60.f;
+    f.eye=up*(R+floor+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
+    const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
+    f.camera.setPose({0,0,0},turn); f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
+    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); f.sunColor={.85f,.84f,.82f};
+    const auto json=aiverse::Json::parse(std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"));
+    const auto lens=gw::Lens::of(f);
+    gw::AirModel air; air.rayleighPermille=air.miePermille=0;
+    v.air.airy=std::getenv("AIR")!=nullptr; if (v.air.airy) air=gw::AirModel{};
+    sheets.set(air,R); sheets.prepare(*dev,f,lens);
+    v.air.sheets=&sheets; v.air.block=sheets.block(); auto& b=v.air.block;
+    b.sun={f.sunColor.x*float(pl::kPi),f.sunColor.y*float(pl::kPi),f.sunColor.z*float(pl::kPi),0};
+    if (!v.air.airy) b.size={float(R),float(R)+1,1,1};
+    b.ozone.w=1; b.eye={0,float(R+floor+alt),0,float(floor+alt)}; b.to={f.sun.x,f.sun.y,f.sun.z,.0046f};
+
+    render::float3 planes[4];
+    { const auto x=turn.rotate({1,0,0}), y=turn.rotate({0,1,0}), z=turn.rotate({0,0,-1}); const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height);
+      planes[0]=normalize(x+z*tw); planes[1]=normalize(x*-1.f+z*tw); planes[2]=normalize(y+z*th); planes[3]=normalize(y*-1.f+z*th); }
+    const double pixel=2*lens.wide[1]/f.height;
+    const auto clock=[] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+    const double t0=clock(); double scree=0; int tiles=0, beds=0, lain=0;
+    for (int i=0;i<40;++i) {
+        ground.begin(100+i*20); ground.choose(f,pixel,planes,surface.sea()>-1e9,v);
+        if (ground.wishes.empty()) break;
+        for (const auto& w : ground.wishes) { ground.take(*dev,w.key,*world_sheet(at,w.key.face,w.key.level,w.key.x,w.key.y)); ++tiles; }
+    }
+    ground.begin(1e4); ground.choose(f,pixel,planes,surface.sea()>-1e9,v);
+    const double t1=clock();
+    stones.instant(true); stones.stand(0,true); stones.light(0,v.air);
+    for (int i=0;i<30;++i) {
+        f.seconds=200+i*20; stones.prepare(*dev,f);
+        std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
+        for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/32; stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
+    }
+    const double t2=clock(); stones.prepare(*dev,f); const double t3=clock();
+    renderer.lighting.sunDir=f.sun; renderer.lighting.sunIntensity=f.sunColor.x;
+    const double reach=std::clamp(alt*2.6,1.5,60000.);
+    renderer.setShadowQuality(render::ShadowQuality::Medium);
+    { render::float3 mid{0,float(-alt/f.unit),0}; const auto z=turn.rotate({0,0,-1}); if (z.y<-.05f) { mid=z*std::min(float(alt/f.unit)/-z.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }
+      const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
+    gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
+    renderer.beginScene(f.camera,f.width,f.height);
+    renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
+    stones.submit(renderer,f);
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v); if (!std::getenv("BARE")) stones.opaque(d,f); });
+    gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
+    renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
+    bool saved=false;
+    dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();
+    std::printf("%s: %d sheets %.1f s; %d beds %.1f ms each, %d stones, %d drawn, sorted in %.1f ms, ready %.2f; frame %.1f s %s\n",argv[2],tiles,t1-t0,beds,beds ? scree/beds*1000 : 0,lain,stones.drawn(0),(t3-t2)*1000,stones.ready(),clock()-t3,std::string(dev->lastError()).c_str());
+    return saved ? 0 : 1;
+}
