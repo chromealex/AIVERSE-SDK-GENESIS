@@ -1,0 +1,79 @@
+#pragma once
+// Tiles of a planet's surface, shared by whoever computes the ground (examples/planet) and whoever draws it (examples/world).
+// No renderer here. Metres and doubles; body axes: +Y is the north pole, +X longitude 0, longitude grows towards -Z.
+#include <cmath>
+#include <cstdint>
+
+namespace genesis::planet {
+
+struct Vec {
+    double x=0, y=0, z=0;
+    friend Vec operator+(Vec a, Vec b) { return {a.x+b.x,a.y+b.y,a.z+b.z}; }
+    friend Vec operator-(Vec a, Vec b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
+    friend Vec operator*(Vec a, double k) { return {a.x*k,a.y*k,a.z*k}; }
+};
+inline double dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+inline double length(Vec a) { return std::sqrt(dot(a,a)); }
+inline Vec normalize(Vec a) { return a*(1/length(a)); }
+inline Vec cross(Vec a, Vec b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x}; }
+
+inline constexpr double kPi=3.14159265358979323846;
+
+/// Unit direction of a place; degrees, east positive.
+inline Vec direction(double lat, double lon) {
+    lat*=kPi/180; lon*=kPi/180;
+    return {std::cos(lat)*std::cos(lon),std::sin(lat),-std::cos(lat)*std::sin(lon)};
+}
+inline double latitude(Vec d) { return std::atan2(d.y,std::hypot(d.x,d.z))*180/kPi; }
+inline double longitude(Vec d) { return std::atan2(-d.z,d.x)*180/kPi; }
+
+/// Axes of a cube face; across x along = out.
+struct Face { Vec out, across, along; };
+inline constexpr Face kFaces[6]={
+    {{ 1,0,0},{0,0,-1},{0,1,0}}, {{-1,0,0},{0,0,1},{0,1,0}},
+    {{0, 1,0},{1,0,0},{0,0,-1}}, {{0,-1,0},{1,0,0},{0,0,1}},
+    {{0,0, 1},{1,0,0},{0,1,0}}, {{0,0,-1},{-1,0,0},{0,1,0}}};
+
+/// A place on a face, a and b in -1..1 (equal angles, so tiles keep nearly equal size). Works a little past the edge too.
+inline Vec onFace(int face, double a, double b) {
+    const Face& f=kFaces[face];
+    return normalize(f.out+f.across*std::tan(a*kPi/4)+f.along*std::tan(b*kPi/4));
+}
+inline int faceOf(Vec d, double& a, double& b) {
+    const double x=std::fabs(d.x), y=std::fabs(d.y), z=std::fabs(d.z);
+    const int face=x>=y && x>=z ? (d.x>0 ? 0 : 1) : y>=z ? (d.y>0 ? 2 : 3) : (d.z>0 ? 4 : 5);
+    const Face& f=kFaces[face];
+    const double k=dot(d,f.out);
+    a=std::atan(dot(d,f.across)/k)*4/kPi; b=std::atan(dot(d,f.along)/k)*4/kPi;
+    return face;
+}
+
+/// One of 4^level squares of a face. Its points are i/n, j/n of the side, so every second point is a point of the parent.
+struct Tile {
+    int face=0, level=0;
+    std::int32_t x=0, y=0;
+    Vec at(double i, double j) const {      // 0..1 along the sides
+        const double s=std::ldexp(2.0,-level);
+        return onFace(face,-1+(x+i)*s,-1+(y+j)*s);
+    }
+    double side(double radius) const { return radius*kPi/2*std::ldexp(1.0,-level); }     // metres, about
+    bool operator==(const Tile&) const = default;
+};
+
+/// What lies at a point, shares 0..255. What is left of 255 after sand, soil, rock and snow is bare regolith.
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, tone=128; };
+
+/// The ground of one body. fill() is called from several workers at once, each with its own Surface.
+class Surface {
+public:
+    virtual ~Surface()=default;
+    virtual double radius() const=0;
+    /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
+    virtual double height(Vec direction, double step) const=0;
+    /// Level of the sea above the radius; -infinity where there is none.
+    virtual double sea() const=0;
+    /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
+    virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
+};
+
+} // namespace genesis::planet
