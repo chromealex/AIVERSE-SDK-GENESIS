@@ -95,8 +95,8 @@ public:
         const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
         if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
         asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
-        if (z>=kTop) { p->seen=false; return; }
-        within_=true; spread(dev,*p,p->fresh || !p->seen || instant_); p->fresh=false;
+        if (z>=kTop) { if (z<4e6) { if (p->fresh) { for (bool& l:p->laid) l=false; p->fresh=false; } spread(dev,*p,false); } p->seen=false; return; }      // the sheets are laid on the way, one a frame
+        within_=true; spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
         if (!p->seen) p->well=planet::normalize(f.eye);
         block(*p,f);
         VolumePass::Shot s; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
@@ -172,9 +172,15 @@ private:
         b.eye=pack(e,k); b.sun=pack(s,e.x*e.x+e.y*e.y/k/k+e.z*e.z-1); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,float(l.radius)};
         b.rings={float(l.inner),float(l.outer),float(l.ringGain),0}; b.detail={float(l.detail[0]),float(l.detail[1]),float(l.detail[2]),float(l.gain)}; b.haze={float(l.haze[0]),float(l.haze[1]),float(l.haze[2]),float(l.air)};
     }
-    // The sheets the eye has left are drawn anew, at most two a frame.
+    /// All sheets are there and the eye is over them.
+    static bool lies(const Planet& p) {
+        const Frame3 g=stand(p,planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}));
+        for (int i=0;i<kSheets;++i) if (!p.laid[i] || planet::length(p.anchors[i].at-g.at)>kHalf[i]/p.look.radius*.5) return false;
+        return true;
+    }
+    // The sheets the eye has left are drawn anew, one or two a frame.
     void spread(gfx::Device& dev, Planet& p, bool all) {
-        const Vec d=planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}); const Frame3 g=stand(p,d); int left=all ? kSheets : 2;
+        const Vec d=planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}); const Frame3 g=stand(p,d); int left=all ? kSheets : p.seen ? 2 : 1;
         for (int i=0;i<kSheets && left;++i) {
             const double l=kHalf[i]/p.look.radius; if (!all && p.laid[i] && planet::length(p.anchors[i].at-g.at)<l*.16) continue;
             --left; p.anchors[i]=g; p.laid[i]=true; if (!openTargets(dev,{p.sheets[i]},true,true)) { p.laid[i]=false; continue; }
