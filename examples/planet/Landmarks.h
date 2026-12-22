@@ -49,6 +49,7 @@ inline constexpr std::array kCleared{
     Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
     Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
     Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
+    Cleared{38.040697,-122.798887,15}, Cleared{38.040615,-122.799037,13},      // the view of the moved fence at Olema
     Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
 };
 }

@@ -22,7 +22,7 @@
 
 namespace genesis::planet {
 
-/// The picture is <id>.webp, four squares one under another: colour (square root of linear); trees, grass, rock; sand, snow, the sea; broad leaves, the depth near a shore in 60 m, the most the ground may rise there in 60 m, 1: no such limit.
+/// The picture is <id>.webp, four squares one under another: colour (square root of linear); trees, grass, rock; sand, snow, the sea; broad leaves, the depth near a shore in 60 m, the most the ground may rise there in 60/.7 m, from .72 on: no such limit.
 /// Its rows go from the north to the south, its middle is the place, `half` metres to each side.
 /// coast: it has water, and its shore is taken from the picture; low: so is the limit of the heights. Elsewhere these squares hold only the noise of WebP.
 struct Plot { const char* id; double lat, lon, half; bool coast=false, low=false; };
@@ -197,7 +197,7 @@ private:
     double shore(double h, const Look& q) const {
         if (q.w<=0 || !q.coast) return h;
         const double sea=land_->sea(), t=q.s[8]/255; double a=h-sea;
-        const double low=q.s[11]/255; if (low<.95) a=std::min(a,low*60);
+        const double low=q.s[11]/255; if (low<.72) a=std::min(a,low*(60/.7)*(1+20*ramp(.5,.7,low)));
         const double to=t>=.5 ? std::min(a,(.5-t)*8-q.s[10]/255*60) : t>.2 ? std::min(std::max(a,(.5-t)*5),(.5-t)/(t-.2)*12) : std::max(a,2.);
         return h+(sea+to-h)*q.w;
     }

@@ -178,8 +178,12 @@ def make(name, cache):
     sheet = Image.new("L", (n, n))
     if name in FLAT:
         ImageDraw.Draw(sheet).polygon([(x * n, y * n) for x, y in FLAT[name]], fill=1)
-    low = np.where((np.asarray(sheet) > 0) & (kind != 10) & (kind != 20), np.clip(2 + .035 * distance_transform_edt(~sea) * d, 0, 50) / 60, 1)
+    far = distance_transform_edt(~sea) * d
+    low = np.clip(2 + 1.5 * far, 0, 60) / 60      # the open heights set a mountain into the water here and there: no wall at a shore is steeper
+    low = np.where(low < 1, low * .7, 1)      # what lies between is WebP's noise, not a limit
+    low = np.where((np.asarray(sheet) > 0) & (kind != 10) & (kind != 20), np.minimum(np.clip(2 + .035 * far, 0, 50) / 60 * .7, low), low)
     sea = soft(sea, 1)
+    broad = gaussian_filter(broad, 2)      # sharp edges of one square would leave WebP's noise in the others
     q = lambda *v: (np.clip(np.stack(v, -1), 0, 1) * 255 + .5).astype(np.uint8)
     sheet = np.concatenate([q(*np.moveaxis(np.sqrt(np.clip(out, 0, 1)), -1, 0)), q(trees, grass, rock), q(sand, snow, sea), q(broad, deep, soft(low, 1))])
     if "-v" in sys.argv:
