@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "Keel.h"
 #include "Meadow.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
@@ -31,6 +32,7 @@ constexpr Grow kGrow[]{
     {"stones",planet::Scree::grow},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
+    {"floes",world::Keels::grow},
 };
 std::vector<std::uint8_t> grown;
 }
