@@ -25,11 +25,11 @@ namespace {
 
 constexpr int kSide=64;     // squares along a tile
 struct Ground {             // a bare planet: a deep sea, or long hills under a sheet of ice
-    enum { Sea, Land, Crust } what=Sea; gp::IceKind kind; float closeness=.85f;
+    enum { Sea, Land, Crust } what=Sea; bool under=false; gp::IceKind kind; float closeness=.85f;
     struct Point { double height; Vec color; float snow, ice; };
     void eight(const Vec* d, double step, Point* out) const {
         using E=gp::Exact; const gp::Lattice::Frame<E> whole{}; const gp::IceField<E> ice(kind,whole,step); const E unit(1); gp::Vec3<E> n, P, g, color; E height; for (int l=0;l<gp::kLanes;++l) { n.x[l]=d[l].x; n.y[l]=d[l].y; n.z[l]=d[l].z; } P=n*E(kind.radius); E snow, clear;
-        if (what==Sea) { height=E(-1800); color={E(.10),E(.09),E(.07)}; const auto i=ice.sea(P,n,E(closeness),height); clear=ice.lay(i,E(0),height,color); for (int l=0;l<gp::kLanes;++l) snow[l]=height[l]>0 ? 1-clear[l] : 0; }
+        if (what==Sea) { height=E(-1800); color={E(.10),E(.09),E(.07)}; const auto i=ice.sea(P,n,E(closeness)); if (under) { const auto low=ice.under(i); for (int l=0;l<gp::kLanes;++l) { const double k=std::exp(low.low[l]*.9); out[l]={low.low[l],{.03+.34*k,.13+.42*k,.19+.43*k},0,float(low.there[l])}; } return; } clear=ice.lay(i,E(0),height,color); for (int l=0;l<gp::kLanes;++l) snow[l]=height[l]>0 ? 1-clear[l] : 0; }
         else {
             const Vec a{3e4,1e4,2e4}, b{-6e3,9e3,5e3}; E up(0); for (int l=0;l<gp::kLanes;++l) { const Vec p=d[l]*kind.radius; const auto wave=[&](Vec dir, double high) { const double w=gp::length(dir), t=gp::dot(p,dir)/(w*w); return std::pair{high*std::sin(t),dir*(high*std::cos(t)/(w*w))}; }; const auto [h1,g1]=wave(a,900); const auto [h2,g2]=wave(b,260); Vec s=g1+g2; s=s-d[l]*gp::dot(s,d[l]); g.x[l]=s.x; g.y[l]=s.y; g.z[l]=s.z; up[l]=what==Land ? h1+h2 : .15*h2; }
             const auto i=what==Land ? ice.land(P,n,unit,g) : ice.crust(P,n); height=up+i.up; color=gp::IceField<E>::color(i,E(0)); clear=i.bare; snow=unit-i.bare;
@@ -74,20 +74,22 @@ layout(std140) uniform U0 { mat4 uView; vec4 uX,uY,uZ,uFrom,uUp,uSun,uAt,uMore; 
 const char* kVertex=R"(
 layout(location=0) in vec4 aPlace; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aColor;
 out vec3 vWay, vNormal; out float vHeight; out vec4 vColor;
-void main(){ vWay=uFrom.xyz+aPlace.xyz; vec3 up=normalize(uUp.xyz+vWay/uUp.w); if(uMore.x>.5) vWay-=up*aPlace.w; vNormal=aNormal; vHeight=aPlace.w; vColor=aColor;
+void main(){ vWay=uFrom.xyz+aPlace.xyz; vec3 up=normalize(uUp.xyz+vWay/uUp.w); if(uMore.x>.5&&uMore.x<1.5) vWay-=up*aPlace.w; vNormal=aNormal; vHeight=aPlace.w; vColor=aColor;
   gl_Position=uView*vec4(place(vec3(dot(uX.xyz,vWay),dot(uY.xyz,vWay),dot(uZ.xyz,vWay))/uMore.y),1.); }
 )";
 const char* kFragment=R"(
 in vec3 vWay, vNormal; in float vHeight; in vec4 vColor; layout(location=0) out vec4 o;
-vec3 skyAt(vec3 d,vec3 up){ float h=max(dot(d,up),0.), s=max(dot(d,uSun.xyz),0.); return mix(vec3(.52,.62,.74),vec3(.13,.27,.55),pow(h,.45))+vec3(.9,.6,.35)*pow(s,24.)*.35; }
-vec3 film(vec3 x){ x*=.95; x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); return pow(clamp(x,0.,1.),vec3(1./2.2)); }
-void main(){ vec3 up=normalize(uUp.xyz+vWay/uUp.w), V=-normalize(vWay), S=uSun.xyz; float dist=length(vWay), pixel=dist*uAt.w/max(dot(V,up),.15), low=smoothstep(-.05,.35,dot(S,up)); vec3 E=mix(vec3(2.6,1.5,.8),vec3(3.6,3.4,3.1),low); vec3 L;
-  if(uMore.x>.5){ if(vHeight>0.) discard; float deep=-vHeight/max(dot(V,up),.25); vec3 T=exp(-deep*vec3(.45,.12,.09)); float F=.02+.98*pow(1.-max(dot(V,up),.0),5.); L=skyAt(reflect(-V,up),up)*F+vec3(.004,.018,.026)*(1.-T)*(1.-F); L=mix(L,kIceSea*(E*max(dot(S,up),0.)*.3183+vec3(.3,.36,.44)),vColor.a*step(vHeight,-3.)*.9); float a=mix(1.,1.-(T.g+T.b)*.5*(1.-F),step(-3.,vHeight)); float fog=1.-exp(-dist/60000.); L=mix(L,skyAt(-V,up)*a,fog); o=vec4(L,a); return; }
-  vec3 N=normalize(vNormal), albedo=vColor.rgb*vColor.rgb; float ice=vColor.a, rough=.9; if(uMore.z<.5&&iceCut(vHeight,ice,N,up)) discard; bool dry=uMore.z>.5||vHeight>0.;
-  if(dry) iceSurface(vWay+uAt.xyz,up,pixel,uMore.z>.5?1e6:vHeight,1.-ice,ice,N,albedo,rough);
-  float mu=max(dot(N,S),0.); L=albedo*(E*mu*.3183+vec3(.30,.38,.50)*(.55+.45*dot(N,up)));
-  if(dry) L+=iceLight(vWay+uAt.xyz,N,V,S,E*step(0.,dot(N,S)),skyAt(reflect(-V,N),up),ice,dist);
-  float fog=1.-exp(-dist/60000.); o=vec4(mix(L,skyAt(-V,up),fog),1.); }
+vec3 skyAt(vec3 d,vec3 up){ float h=max(dot(d,up),0.), s=max(dot(d,uSun.xyz),0.); return mix(vec3(.55,.64,.75),vec3(.13,.27,.55),pow(h,.45))+vec3(.9,.6,.35)*pow(s,24.)*.35; }
+const vec3 kFade=vec3(.30,.050,.034), kDeep=vec3(.006,.034,.062);
+void main(){ vec3 up=normalize(uUp.xyz+vWay/uUp.w), V=-normalize(vWay), S=uSun.xyz; float dist=length(vWay), pixel=dist*uAt.w/max(dot(V,up),.15); bool land=uMore.z>.5, under=uMore.x>1.5; vec3 E=mix(vec3(2.6,1.5,.8),vec3(3.5,3.25,2.9),smoothstep(-.05,.35,dot(S,up))), L; float fog=1.-exp(-dist/60000.);
+  vec3 q=vWay+uAt.xyz; float down=max(-vHeight,0.), way=down/max(dot(V,up),.02); vec3 w=q+V*way, g=vec3(0); float l=9.; if(!land&&(uMore.x>.5||vHeight<0.)){ for(int k=0;k<5;k++){ g+=iceNoise(w/l,uint(900+k)).yzw*.04*(1.-vColor.a*step(uMore.x,1.5))*smoothstep(1.,4.,l/(pixel*4.)); l*=.45; } } vec3 R=normalize(up-(g-up*dot(g,up))); float F=.02+.98*pow(1.-max(dot(R,V),0.),5.);
+  if(uMore.x>.5&&!under){ L=mix(kDeep,skyAt(reflect(-V,R),up),F); L=mix(L,kIceSea*(E*max(dot(S,up),0.)*.3183+vec3(.3,.36,.44)),vColor.a*step(vHeight,-3.)*.9); o=vec4(mix(L,skyAt(-V,up),fog),1.); return; }
+  if(under&&vColor.a<.5) discard; vec3 N=normalize(vNormal), albedo=vColor.rgb*vColor.rgb; float ice=vColor.a, rough=.9; if(!land&&!under&&(iceCut(vHeight,ice,vWay,up)||vHeight<-100.)) discard; bool dry=land||vHeight>0.;
+  if(dry) iceSurface(q,up,pixel,land?1e6:vHeight,1.-ice,ice,N,albedo,rough);
+  float mu=max(dot(N,S),0.); vec3 sunny=E*mu*.3183, soft=vec3(.30,.38,.50)*(under?.45:.55+.45*dot(N,up)); if(under) sunny*=.15; if(!dry){ vec3 T=exp(-down*kFade*1.2); sunny*=T; soft*=T; } L=albedo*(sunny+soft);
+  if(dry) L+=iceLight(q,N,V,S,E*step(0.,dot(N,S)),skyAt(reflect(-V,N),up),ice,dist);
+  else { vec3 T=exp(-way*kFade); L=mix(L*T+kDeep*(1.-T),skyAt(reflect(-V,R),up),F); }
+  o=vec4(mix(L,skyAt(-V,up),fog),1.); }
 )";
 const char* kQuad="out vec2 vUv; void main(){ vUv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(vUv*2.-1.,0.,1.); }\n";
 const char* kFilm=R"(
@@ -197,12 +199,14 @@ int main(int argc, char** argv) {
     const auto t0=std::chrono::steady_clock::now(); std::vector<Mesh> meshes;
     dev->beginFrame(f.width,f.height);
     for (const auto& t:show) { Mesh m; const auto v=build(ground,t,m.middle); gfx::BufferDesc d; d.size=v.size()*sizeof(Vertex); d.data=v.data(); m.points=dev->createBuffer(d); meshes.push_back(m); }
+    std::vector<Mesh> lower; if (ground.what==Ground::Sea) { Ground g=ground; g.under=true; for (const auto& t:show) if (t.side(R)/kSide<1.5) { Mesh m; const auto v=build(g,t,m.middle); if (std::none_of(v.begin(),v.end(),[](const Vertex& p) { return p.height<0; })) continue; gfx::BufferDesc d; d.size=v.size()*sizeof(Vertex); d.data=v.data(); m.points=dev->createBuffer(d); lower.push_back(m); } }
     const double spent=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
     gfx::BufferDesc id; id.type=gfx::BufferType::Index; id.size=index.size()*2; id.data=index.data(); const auto indices=dev->createBuffer(id);
 
     const auto make=[&](const std::string& vs, const std::string& fs, int textures, bool mesh, gfx::PixelFormat to, gfx::BlendMode blend) {
         gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=textures; s.uniformSlots=mesh ? 1 : 0; s.label="ice check"; gfx::PipelineDesc p; p.shader=dev->createShader(s); p.cull=gfx::CullMode::None; p.colorFormat=to; p.blend=blend;
         if (mesh) { p.attrCount=3; p.stride=sizeof(Vertex); p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float3,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,28}; } else { p.indexType=gfx::IndexType::None; p.depthTest=p.depthWrite=false; }
+        if (blend==gfx::BlendMode::Premultiplied) { p.blend=gfx::BlendMode::Opaque; p.depthTest=p.depthWrite=false; }
         const auto h=dev->createPipeline(p); if (!h.valid()) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); std::exit(1); } return h; };
     const std::string vs=std::string(kBlock)+gw::kPlaceGlsl+kVertex, fs=std::string(kBlock)+gw::kIceGlsl+kFragment;
     const auto solid=make(vs,fs,0,true,gfx::PixelFormat::RGBA16F,gfx::BlendMode::Opaque), sea=make(vs,fs,0,true,gfx::PixelFormat::RGBA16F,gfx::BlendMode::Premultiplied), film=make(kQuad,kFilm,1,false,gfx::PixelFormat::RGBA8,gfx::BlendMode::Opaque);
@@ -213,7 +217,7 @@ int main(int argc, char** argv) {
     const auto put=[](float* o, Vec v, double w) { o[0]=float(v.x); o[1]=float(v.y); o[2]=float(v.z); o[3]=float(w); };
     put(u.x,f.turn[0],0); put(u.y,f.turn[1],0); put(u.z,f.turn[2],0); put(u.up,f.eye*(1/R),R); put(u.sun,sun,0); const auto at=gw::iceAt(f); put(u.at,{at.x,at.y,at.z},pixel); u.more[1]=float(f.unit); u.more[2]=ground.what==Ground::Sea ? 0 : 1;
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; const float back[4]={.40f,.52f,.68f,1}; std::copy(back,back+4,p.clearColor); dev->beginPass(p);
-    for (int layer=0;layer<(ground.what==Ground::Sea ? 2 : 1);++layer) { u.more[0]=float(layer); dev->setPipeline(layer ? sea : solid); for (const auto& m:meshes) { put(u.from,m.middle-f.eye,0); dev->setUniforms(0,&u,sizeof(u)); dev->setVertexBuffer(m.points); dev->setIndexBuffer(indices); dev->drawIndexed(int(index.size())); } }
+    for (const int layer:{1,0,2}) { if (layer && ground.what!=Ground::Sea) continue; u.more[0]=float(layer); dev->setPipeline(layer==1 ? sea : solid); for (const auto& m:layer==2 ? lower : meshes) { put(u.from,m.middle-f.eye,0); dev->setUniforms(0,&u,sizeof(u)); dev->setVertexBuffer(m.points); dev->setIndexBuffer(indices); dev->drawIndexed(int(index.size())); } }
     dev->endPass(); gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); dev->setPipeline(film); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w, int h, std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("%s: %zu tiles, %.1f ms each%s%s\n",argv[2],show.size(),spent/double(std::max<std::size_t>(show.size(),1)),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
