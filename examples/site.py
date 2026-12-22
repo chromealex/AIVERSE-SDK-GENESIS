@@ -230,6 +230,11 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
+# The last scene on three.js. Without this file neither the page nor the site has anything of three.js.
+OLD_WALK = HERE / "site" / "diorama.js"
+IMPORTS = '''<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>\n'''
+
+
 def three_files(three, sources):
     """The files of three.js that the pages import, with everything those files import themselves."""
     found, queue = set(), ["build/three.module.js"]
@@ -313,12 +318,13 @@ def build(a):
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
     pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]]
-    for f in three_files(a.three, pages):
-        (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(Path(a.three) / f, a.out / "three" / f)
-    shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
-
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
+    if OLD_WALK.exists():
+        for f in three_files(a.three, pages):
+            (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(Path(a.three) / f, a.out / "three" / f)
+        shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
+        home = replaced(home, "</head>", IMPORTS + "</head>")
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
@@ -439,8 +445,8 @@ def main():
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.atlas:
-        if not a.three:
-            ap.error("--three is needed to build")
+        if OLD_WALK.exists() and not a.three:
+            ap.error("--three is needed to build the walk")
         if not a.stage:
             ap.error("--stage is needed to build: the engine of the cards (docs/stage.md)")
         build(a)
