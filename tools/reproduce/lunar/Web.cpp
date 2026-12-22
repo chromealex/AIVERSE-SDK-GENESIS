@@ -218,6 +218,7 @@ struct Apollo {
     }
 #endif
     bool surfaceReady=false,uploaded=false;
+    int landing=0;   // finished parts of the local ground, one a frame while it loads behind the globe
     int lastTier=-1;
     double previous=orbitM;
 
@@ -242,7 +243,7 @@ struct Apollo {
         if(!model)model=decode(path);
         if (!model || model->vertices.empty()) return fail(path+" decode");
         if (&model==&globe) orbital.capture(*model);
-        if (&model==&ground) {
+        if (&model==&ground && !landing) {
             if(!groundGrid.row)hardware.project(patch,groundGrid);
             if (!groundGrid.build(*model,patch.lat,patch.lon,seed ? 0. : WebGround::apolloApproachX,staged)) return fail("terrain grid");
             if(!groundGrid.complete())return true;
@@ -250,22 +251,41 @@ struct Apollo {
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
             EM_ASM({Module['canvas'].dataset.trackVertices=$0;},
                    groundGrid.coreSize-size_t(WebGround::n)*WebGround::n);
+            landing=1;
+            if(staged)return true;
+        }
+        if (&model==&ground && landing==1) {
             settle();
             charts.attach(*device,*model,lean.ready() && !charts.dust.tex.valid() ?
                 WebRegolith::create(*device) : gfx::TextureHandle{});
             if(WebBudget::phone())
                 tiles.ground(*model,WebGround::n,WebGround::rings,WebGround::spokes,
                     uint32_t(groundGrid.coreSize),groundGrid.coreIndices,groundGrid.joint());
+            landing=2;
+            if(staged)return true;
         }
 #ifdef AIVERSE_WITH_WEBGPU
-        if (&model==&ground && virtualSun) prepareSun(*model);
+        if (&model==&ground && landing==2) {
+            landing=3;
+            if (virtualSun) {
+                prepareSun(*model);
+                if(staged)return true;
+            }
+        }
 #endif
         // The phone draws the ground through WebLean. Its model keeps the
         // images, materials and block ranges.
         if (&model==&ground && lean.ready() && WebBudget::phone() && !lean.upload(*device,*model,leanGround))
             return fail("terrain vertices");
-        const bool ok=strata.upload(*device,*model,&model==&ground?"ground":"globe");
-        if (!ok) return fail(path+" upload");
+        if (&model!=&ground || landing<4) {
+            if (!strata.upload(*device,*model,&model==&ground?"ground":"globe")) return fail(path+" upload");
+#ifdef AIVERSE_WITH_WEBGPU
+            if (&model==&ground) {
+                landing=4;
+                if(staged && localSun)return true;
+            }
+#endif
+        }
 #ifdef AIVERSE_WITH_WEBGPU
         if (&model==&ground && localSun) {
             localSun->images=model->images;
@@ -416,6 +436,7 @@ struct Apollo {
             mesh->reset();
         }
         surfaceReady=uploaded=false;
+        landing=0;
         groundGrid.restart();
         gravelBatch={};
         patch=location;

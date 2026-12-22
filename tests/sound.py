@@ -1,0 +1,65 @@
+"""The sound of the site (examples/site/sound.js): its words in every language, its files, and what it says and plays where.
+
+    python3 tests/sound.py
+"""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "examples/site"
+LOGIC = r"""
+const S = require(process.argv[1]), bodies = JSON.parse(require("fs").readFileSync(process.argv[2])).bodies;
+let bad = 0; const ok = (x, what) => { if (!x) { bad = 1; console.error("wrong:", what); } }, about = (a, b, part, what) => ok(Math.abs(a / b - 1) < part, `${what}: ${a}, not ${b}`);
+const world = id => { const b = bodies.find(x => x.id === id), f = b.facts || {}; return { id, kind: b.kind, parent: b.parent === "sun" ? null : b.parent, set: "solar", radiusKm: f.radiusKm, gravity: f.gravityMs2 / 9.80665, pressurePa: f.pressurePa, meanC: (f.temperatureC || [])[1], gases: (b.air || []).map(g => [g.gas, g.share]) }; };
+const far = { id: "far", set: "far", kind: "planet", radiusKm: 10000, gravity: 2.3, pressurePa: 5.5e5, meanC: 44, gases: [["N₂", 1]], starK: 5757, starL: 1.2, starM: 1.04, atlas: { environment: { oceanPermille: 900 } } }, dwarf = { ...far, starK: 2566, starL: 5.53e-4, starM: .0898, pressurePa: 3 };
+// The air: measured speeds of sound (Perseverance: about 240 m/s; Huygens: 195 m/s) and the wind of Mars, silent above some hundreds of hertz.
+about(S.air(world("earth")).speed, 340, .01, "speed of sound on the Earth"); about(S.air(world("mars")).speed, 240, .06, "on Mars"); about(S.air(world("titan")).speed, 195, .04, "on Titan");
+const mars = S.wind(S.air(world("mars")), 7); ok(mars.cut > 100 && mars.cut < 600, "the wind of Mars ends at " + mars.cut); ok(mars.db < -20, "the wind of Mars is quiet"); about(1 + S.wind(S.air(world("earth")), 5).db, 1, .2, "the Earth is the measure");
+about(S.star(world("sun")).tones.length, 52, 1e-9, "tones of the Sun"); const same = S.star({ ...far, starK: 5772, starL: 1, starM: 1 }); about(same.peak, 3090, .01, "a star like the Sun");
+about(same.tones.filter(t => t[1] === 0).sort((a, b) => Math.abs(a[0] - 3090) - Math.abs(b[0] - 3090))[0][0], 3033.8, .025, "its tone");
+// What sounds where, and under which label.
+const is = (w, s, kind, key) => { const p = S.pick(w, s); ok(p.kind === kind && (!key || p.key === key), `${w.id} ${JSON.stringify(s)}: ${p.kind} ${p.key}, not ${kind} ${key || ""}`); ok(p.title && p.text && S.KINDS[p.kind], w.id + " has no words"); ok(!/[{}]|NaN|undefined|Infinity/.test(p.text), p.text);
+  ok((kind === "none") === !p.layers.length, w.id + ": silence plays nothing"); for (const l of p.layers) { ok(l.gain > 0 && l.gain < 1.7, w.id + " gain " + l.gain); if (l.file) ok(p.credit && p.link, w.id + " without a source"); } return p; };
+const up = { orbit: true, altitude: 1e8 }, low = { altitude: 2, sea: false };
+is(world("sun"), up, "data", "star"); is(world("earth"), up, "data", "earth"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
+is(world("mars"), up, "none"); is(world("mars"), low, "record", "mars-wind"); ok(S.pick(world("mars"), low, "mars-rover").key === "mars-rover", "the choice on Mars");
+is(world("venus"), low, "model", "wind"); is(world("titan"), low, "model", "wind"); is(world("earth"), low, "model", "wind"); is(world("earth"), { altitude: 2, sea: true }, "model", "sea"); is(world("earth"), { altitude: -40, dive: { depthM: 40, pressurePa: 5e5 } }, "model", "deep");
+is(world("moon"), up, "none"); is(world("moon"), low, "none"); is(world("io"), low, "none"); is(world("triton"), low, "none"); is(world("jupiter"), { altitude: -5e4, dive: { pressurePa: 3e5, temperatureC: -40, windMs: 100 } }, "model", "dive");
+is(far, up, "model"); is(far, { altitude: 2, sea: true }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
+// The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.
+for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)]]) {
+  const x = S.make[n](w); let sum = 0, top = 0, jump = 0; for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; top = Math.max(top, Math.abs(x[i])); if (i) jump = Math.max(jump, Math.abs(x[i] - x[i - 1])); }
+  const rms = Math.sqrt(sum / x.length); ok(rms > .02 && rms < .11 && top <= .951, `${n}: rms ${rms}, top ${top}`); ok(Math.abs(x[0] - x[x.length - 1]) <= jump, n + ": a click where the loop closes");
+}
+process.exit(bad);
+"""
+
+
+def main():
+    text = (SITE / "sound.js").read_text(encoding="utf-8")
+    keys = set(re.findall(r"'([^'\n]*[А-Яа-яё][^'\n]*)'", text))
+    assert len(keys) > 40, len(keys)
+    for code in ("en", "es", "pt", "fr", "de", "zh", "ja"):
+        book = (SITE / f"sound/lang/{code}.js").read_text(encoding="utf-8")
+        have = dict(json.loads("{" + book.split("{", 1)[1].rsplit("}", 1)[0] + "}"))
+        assert not keys ^ set(have), (code, sorted(keys ^ set(have)))
+        for k, v in have.items():
+            assert set(re.findall(r"\{\w+\}", k)) == set(re.findall(r"\{\w+\}", v)), (code, k)
+    files = set(re.findall(r"^  '?([\w-]+)'?:\{(?:cut:true,)?credit:", text, re.M))
+    assert files == {f.stem for f in (SITE / "sound").glob("*.mp3")}, files
+    credits = (SITE / "sound/CREDITS.md").read_text(encoding="utf-8")
+    assert all(f"`{f}.mp3`" in credits for f in files)
+    node = shutil.which("node")
+    if not node:
+        print("words and files checked; the rest needs node")
+        return 77
+    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json")], check=True)
+    print("words in every language, every sound under its label")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

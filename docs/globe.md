@@ -23,8 +23,8 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
-рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), леса, травы,
-ледники и цвет пустынь сняты спутниками; климат и облака посчитаны моделью.
+рельеф измерен ([ниже](#высоты-земли)), леса, травы, ледники и цвет пустынь сняты спутниками; климат и облака
+посчитаны моделью.
 
 | Планета | По измерениям | Источник (карты USGS Astrogeology в общественном достоянии) |
 |---|---|---|
@@ -46,11 +46,12 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 
 | Файл | Содержимое |
 |---|---|
-| `globe.json` | числа планеты: радиус, воздух, звезда, доли моря, льда, облаков, цвета грунта и листьев; `clouds`: нижняя и верхняя граница слоя, скорость ветра на высоте облаков, число ячеек циркуляции |
+| `globe.json` | числа планеты: радиус, воздух, звезда, доли моря, льда, облаков, цвета грунта и листьев |
 | `height.bin` | высоты 2048 × 1024, `int16`: метры / 2 над морем, метры / 8 под ним; разности по строке, zlib |
 | `life.jpg` | деревья, травы, лёд; с `--cover` измеренные |
 | `ground.jpg` | рыхлый песок, тёплый месяц, тон грунта |
-| `clouds.jpg` | плотные облака (край облака около 0,2), перистые, высота вершин в долях слоя |
+| `clouds.jpg` | плотные облака, перистые: плоская картина неба |
+| `cloud-layer.jpg` | то же небо для объёмных облаков, только на планетах с отдельными облаками: количество (край облака на 0,2), перистые, высота верха в слое. Сам слой в `globe.json`, ключ `clouds`: `baseM`, `topM` (метры над морем), `windMS`, `cells` |
 | `color.jpg` | измеренный цвет поверхности, корень из отражения; только с `--color` |
 
 Проекция равнопромежуточная: первая строка у северного полюса, слева 180° з. д. У приливно захваченной
@@ -58,17 +59,83 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 
 `src/Globe.h`: плиты и пояса гор на столкновениях, реки размывают рельеф (stream power, Braun & Willett 2013);
 у малых сухих миров вместо плит щиты, рифт и кратеры. Дождь приходит от моря, облака вытянуты ветром ячеек и
-циклонов. Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
+циклонов.
+
+Слой облаков считается из климата планеты: основание там, где поднятый воздух доходит до точки росы, верх у
+тропопаузы (0,745 температуры грунта). Доля неба под облаками та же, с которой посчитан климат в `src/Exoplanet.h`. Башни стоят
+там, где поднимается тёплый влажный воздух, толстые слои вдоль фронтов, низкие пелены над холодной водой; у
+приливно захваченной планеты облака собраны под звездой. Ветер меняет направление в каждой ячейке циркуляции (`cells`
+на полушарие, 0 у захваченных: одна струя вдоль экватора). Рисунок облаков внутри этих правил условный.
+
+Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
+
+## Высоты Земли
+
+`examples/atlas/heights.js` подгружает измеренные высоты по частям, от грубых к подробным, и `orbit.js` строит на них
+грунт. Плитка ждёт свои высоты до 1,5 с, потом печётся по тому, что есть, и плавно меняется, когда они пришли. Без
+сети или при сбое остаётся карта `height.bin` с шагом 20 км. На высоте больше 2500 км ничего не загружается.
+
+```js
+await view.heightAt(27.988, 86.925);   // {height: 8788, water: null, step: 30, survey: {name: "Everest", height: 8849}}
+const earth = GenesisHeights.open({base: "heights/"}); await earth.at(lat, lon);   // то же без просмотрщика
+```
+
+`height` — метры над уровнем моря, дно со знаком минус; `water` — уровень воды в этом месте или `null` на суше;
+`step` — расстояние между измерениями, метры. Без сети обещание отклоняется. Мельче `step` рельеф дорисован, об этом говорит `view.caption`.
+
+| Где | Источник | Шаг |
+|---|---|---|
+| Суша от 60° ю. ш. до 60° с. ш. | SRTM, EU-DEM; местами 3DEP, данные Австрии, Норвегии, Канады, Австралии и других | 30 м, местами 2–20 м |
+| Арктика | ArcticDEM | 5 м |
+| Лёд Антарктиды и Гренландии | Copernicus DEM GLO-90, осреднён | 2 км |
+| Дно морей | ETOPO1 | 2 км |
+| Сибирь и острова без съёмки точнее | GMTED2010 | 250 м |
+
+Плитки — открытый набор [Terrain Tiles](https://registry.opendata.aws/terrain-tiles) (Mapzen, AWS Open Data), без ключа и
+оплаты; браузер берёт их прямо из хранилища AWS, на сайте их нет. [Условия источников](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) требуют
+подписи: она в `GenesisHeights.CREDITS` и в `NOTICE`. В папке `examples/atlas/heights/` (3 МБ) лежит то, чего в плитках нет:
+
+- поверхность льда: под Гренландией и Антарктидой в крупных плитках высота скального ложа;
+- поправка ArcticDEM: в плитках он отсчитан от эллипсоида, это до 70 м выше уровня моря;
+- суша ниже уровня моря, уровни Каспия (−27 м) и Мёртвого моря (−411 м, съёмка 2000 года; сейчас озеро ниже);
+- 58 вершин и впадин по геодезическим измерениям: сетка 30 м срезает острую вершину на 5–540 м.
+
+Собирает её и `examples/planets/earth-relief.bin` скрипт `tools/globe/earth_heights.py`.
+
+Сверка: высшая или низшая точка модели у 55 из 58 мест отличается от измеренной не больше чем на 13 м (Винсон
+на 55 м, впадины Милуоки и Моллой на 90 м); это работа поправок, сами плитки ниже. Без поправок: Москва 148 м, Лхаса 3652 м, Восток
+3492 м (3488), Купол А 4083 м (4093), впадина Ассаль −151 м (−155). Бездна Челленджера −10 935 м задана поправкой, в
+ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
+
+Снег в горах Земли не измерен: его граница посчитана по широте и высоте (около 3 км в Альпах, 5,8 км у Эвереста), потому что модель
+климата в средних широтах теплее настоящей.
+
+Не измерено или неточно: озёра показаны как ровная суша на высоте воды; береговая линия у отмелей и лагун гуляет до 2 км;
+вулканы и ледники сняты в 2000–2015 годах; выше 85° с. ш. дно по карте с шагом 20 км.
 
 ## Просмотрщик
 
-На живых планетах у земли стоят деревья и трава: место, размер и цвет берутся из карт и плана растений модели.
-Сами растения построены в Blender (`tools/blender/foliage.py`, `plants.py`): лиственные, хвойные, пальмы и кусты в
-трёх степенях подробности, листья сняты в бесцветный атлас, цвет даёт план планеты. Файлы лежат в папке `plants/`
-рядом с `orbit.js` (2,6 МБ) и загружаются только при спуске ниже 90 км; другое место задаёт `plants` в настройках.
+На живых планетах стоят леса, от травы под ногами до горизонта. Их ведёт `examples/atlas/forest.js`, слой рядом с `orbit.js`.
+
+| Что | Откуда |
+|---|---|
+| Где лес | Доля деревьев из карт модели; рощи и поляны рисованные. Гуще в низинах и у воды, реже на крутых склонах, нет там, где лето холоднее 7 °C |
+| Какие деревья | Главный вид, рост, крона и цвет листа из плана растений модели; один-два спутника и возраст условные |
+| Ближе 24 крон | Модели в трёх степенях подробности |
+| До нескольких километров | Карточки: каждая модель при загрузке снимается с 8 сторон и 3 высот, свет тот же |
+| Дальше | Земля сама получает цвет, высоту и неровность крон |
+
+У каждого дерева есть своё место на решётке планеты и свой номер; оно стоит, если номер меньше густоты леса в этом
+месте. Поэтому с любой высоты стоят одни и те же деревья. У опушек деревья моложе, между взрослыми растёт подрост.
+
+Дуб, ель и куст сделаны в Terra (движок AIVERSE), пальма и пучки травы в Blender (`tools/blender/foliage.py`,
+`plants.py`). Листья бесцветные, цвет даёт план планеты. Файлы лежат в `plants/` рядом с `orbit.js` и загружаются при
+спуске ниже 90 км, только нужные виды; другое место задаёт `plants` в настройках.
 
 ```sh
-python3 tools/blender/plants.py WORK --web examples/atlas/plants   # нужен пакет bpy; около 3 минут
+npm i meshoptimizer && node tools/plants/decode.mjs trees.glb WORK    # деревья из GLB, который пишет Terra
+python3 tools/plants/pack.py WORK examples/atlas/plants
+python3 tools/blender/plants.py WORK --web examples/atlas/plants      # пальма и трава; нужен пакет bpy, около 3 минут
 ```
 
 ```js
@@ -94,29 +161,18 @@ view.state(); view.home(); view.caption; view.dispose();
 рывка мышью вращается по инерции. Просмотрщик не ждёт видеокарту: высота грунта приходит через пару кадров, в очереди
 стоит не больше двух кадров. Если кадр не успевает, падает число пикселей и новых участков за кадр, рельеф остаётся.
 
-Облака объёмные на любой высоте. Общая часть лежит в `examples/atlas/clouds.js` (файл обязан стоять рядом с
-`orbit.js`): проход луча в половинном разрешении, накопление кадров, повторяющийся шум, рассеяние. Сами облака
-описывает вызывающий код на GLSL, поэтому той же основой пользуются и газовые гиганты. У планеты один слой: карта
-`clouds.jpg` и восемь октав деталей говорят, сколько облаков над местом и как высоко они растут, а вблизи края рвёт
-3D-шум с ячейками 17, 11, 3,1 и 2,3 км и 410 м. Мелкие детали только добавляются, поэтому при спуске облака не меняют места,
-и с орбиты видны те же облака, в которые потом влетает камера: внутри туман с клубами разной плотности и света.
-С земли взгляд можно поднять в небо. Та же карта даёт тень на земле. Сквозь слой можно пройти; под сплошной облачностью глаз привыкает к
-полумраку. На телефоне разрешение и число шагов меньше.
+### Кратеры
 
-Откуда берутся сами облака (`src/Globe.h`):
+Форму даёт `craters()` в `orbit.js`, по одному слою размеров на октаву: при вдвое меньшем поперечнике кратеров вчетверо больше, как на древней
+поверхности Луны. У каждого свой возраст: свежий глубокий, с острым неровным валом, осыпями на стенках, бугристыми выбросами и светлыми
+лучами, старый стёрт до пологой чаши. Край не бывает кругом: его ведут три шума, привязанные к самому кратеру, каждый десятый вытянут косым ударом.
+Глубина простой чаши — пятая часть поперечника. Начиная с 18 км на Луне (размер обратен силе тяжести, у ледяных тел в семь раз меньше)
+стенки сползают террасами, дно плоское, в середине горка. Воздух не пропускает мелкие тела: на Марсе нет кратеров мельче нескольких
+метров, под воздухом Земли мельче двухсот. Там, где рельеф и цвет не измерены, те же кратеры заполняют размеры от 16 до 65 км, между октавами и картой.
+Места и возраст этих кратеров условны, измерены только крупные на телах с картой высот. Подробности внутри кратера появляются, когда на них
+хватает текселей. Уступы ищет `tools/bench/orbit_ground.mjs`. У астероидов неровный край делает `craters()` в `examples/solar/rock.js`.
 
-- доля неба под облаками та же, что у климата модели (`exoplanet`): у приливно захваченных миров это доля дневной
-  стороны, и плотная облачность стоит под звездой;
-- нижняя граница там, где остывает до точки росы поднятый воздух, верхняя у тропопаузы (около 0,745 температуры
-  поверхности), поэтому на лёгкой планете слой толще, на тяжёлой тоньше;
-- тип: башни там, где тёплый воздух поднимается над влажным, вытянутые фронты у циклонов, низкие слои над холодным
-  морем; горы поднимают облака;
-- движение: пассаты, западный перенос и полярные ветры по числу ячеек циркуляции, у захваченных планет одно течение
-  вдоль экватора. Скорость равна 10 м/с на Земле и меняется как ветер у поверхности. Карта климата при этом стоит на месте,
-  ветер несёт по ней сами облака, одно поколение сменяет другое. У земли время идёт как есть, с высотой ускоряется
-  (с орбиты до 600 раз), иначе движения не заметить. При системной настройке «меньше движения» облака стоят.
-
-Карты, сделанные до появления `clouds` в `globe.json`, тоже показываются, но без высот и ветра.
+Облака с высоты больше 130 км — один слой с восемью октавами деталей, ниже — объёмные.
 
 Плавность на настоящей видеокарте меряет `node tools/bench/orbit_descent.mjs --maps earth/globe`: он сам открывает
 Chrome, спускается колесом до травы и печатает время кадра на каждой высоте.
@@ -156,6 +212,8 @@ Chrome, спускается колесом до травы и печатает 
 python3 tools/blender/ground.py examples/atlas/ground   # нужен пакет bpy; около 10 минут, --only sand,rock для части
 ```
 
+Виды песка, почвы, камня и снега и всё, что мельче сантиметра, берутся из [макроматериалов](macro-materials.md) на основе MACRO движка.
+
 ## Вода
 
 Поверхность морей живёт в `examples/atlas/water.js`, рядом с `orbit.js`. Волны считаются из спектра ветровых волн
@@ -173,7 +231,7 @@ Elfouhaily (1997) и зыби, преобразованием Фурье на в
 
 ## Ограничения
 
-- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы, даже на Земле.
+- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы везде, кроме Земли.
 - У венерианских облаков и глубоких оболочек виден верх облаков, поверхности под оболочкой нет.
 - Нужен WebGL 2 с рендером в `float`; без него страница оставляет `orbit.jpg`.
 
@@ -187,6 +245,48 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+## Animals: `examples/atlas/fauna.js`
+
+Below 9 km a planet whose stage is `animals` shows herds, and birds or other flyers above them. The planet is divided
+into cells of about 1.3 km; the number of a cell decides whether a herd lives there, which species and how many, so the
+herds stay in place whatever the camera does. A herd needs suitable ground (`life.jpg`, `ground.jpg`), dry and even. The
+animals stand on the heights of the tile that is drawn, cast shadows, graze, look round and walk; flyers circle and flap.
+`WHO` in `fauna.js` says who lives where.
+
+- **Earth: real species in the lands where they live**: plains zebra, savanna elephant, Masai giraffe, American bison,
+  Przewalski's horse, reindeer, red deer, dromedary, guanaco, black kite, turkey vulture. The place of a single herd is
+  drawn, not observed; the lands are rough boxes around the ranges.
+- **Other planets: the grazer, predator and flyer the model works out** (`atlas.json`), always labelled as computed. The
+  model gives sizes, legs, cover and colours. Faces, patterns and feathers are drawn, and `tone` darkens the skin so that
+  it fits the light of the scene.
+- Mars, Venus and every planet below the stage `animals` stay empty. Life under water is not part of this layer.
+
+`view.fauna.near()` lists the herds in sight with their place on the canvas, `await view.fauna.find(body)` gives a view for
+`view.go()`. On the site `examples/site/wildlife.js` makes the button «К животным» and the names from them.
+
+New bodies: `python3 tools/blender/herd_kinds.py OUT`, `python3 tools/blender/herd_birds.py OUT --atlas ATLAS` (both need
+`beasts.py` beside them), then `python3 examples/herds.py OUT --gltfpack GLTFPACK` packs them into `examples/atlas/fauna/`
+(three levels of detail, poses as bone matrices). CTest `planet_fauna` checks the files and the translations.
+
+### Ice: `examples/atlas/ice.js`
+
+The map says where ice lies and how closely it is packed; the layer draws the rest, by seed: floes from 10 km to a metre
+with cliffs of 0.1-0.6 m, leads and young grey ice, pressure ridges of slabs, thermal cracks, sastrugi, ponds of meltwater,
+icebergs over water deeper than 60 m; on land crevasses across the slope, icefalls and swept blue ice; below 2 kPa of air
+polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
+millimetre are drawn per pixel of the screen below about a metre.
+
+The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
+wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
+
+The heights of the ice take several times as long to build as all other heights, so they are programs of their own: `HEIGHT_FS` once
+more under `#define ICE` with `ICE_SEA` and `ICE_LAND` (`heightIce`) or `ICE_CRUST` (`heightCrust`, moons of ice). A tile where the map
+has ice asks for its program through the hook `form`, stands bare while it is built aside and is made again by the hook `stale`. New
+code of the ice belongs under the same guards, or `height` grows again. Loops run to a multiple of `uIceN` (always 1): with a constant
+end the compiler unrolls them into copies.
+
+What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
 
@@ -202,3 +302,52 @@ A cascade of the shadows is a box 16 times as deep as it is wide. What stands ne
 Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
 
 `tools/bench/orbit_webkit.swift` walks down to 2 cm in Safari's engine and fails on a black picture.
+
+## The ground in C++ (examples/planet)
+
+The viewer on AIVERSE draws the same planets with a ground worked out on the processor, in worker threads of the page.
+`examples/planet/Tile.h` is the contract: a tile of a cube face, what lies at a point, the class `Surface`.
+`examples/planet/Ground.h` is the ground itself, on the lattices of `Noise.h`, `Open.cpp` makes it from the files above. No renderer, no disk, no JSON
+library: only the standard library, so it builds for wasm as it is.
+
+- The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
+  Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
+  plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Beds of rock with their cliffs lie only where there is air (over 100 Pa), in both viewers: without water, wind and air craters
+  grind everything to rubble. On the Moon, Ceres and Mercury they looked like contour lines on a map.
+- Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
+  begins below their spacing.
+- For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
+  polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
+  names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
+  may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
+  takes 30-45 ms of one core, for it gives the slope together with the height (`Place::east`, `north`); a survey that leaves
+  them out is asked for four places more at every point.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
+- Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
+- Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
+  for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
+  middle.
+- Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
+- `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
+  that the ground has no steps.
+- Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
+  small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
+  shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
+  slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
+  opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
+
+### Ice
+
+`Ice.h` lays ice on the tiles: floes of the sea (seven sizes from 10 km to 2.5 m, each with its own thickness, a ledge under the
+water and an underside), glaciers with crevasses and icefalls, double ridges and rafts on icy moons that still break. Snow covers
+the calm middle of an ice sheet, clear ice shows at its rims and on slopes. `Cover::ice` is the share of clear ice above the
+water, and of floating ice too small for the mesh below it. A tile under ice costs about one and a half to two times a mountain one.
+
+`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
+The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
+`bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
+eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
+
+Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).

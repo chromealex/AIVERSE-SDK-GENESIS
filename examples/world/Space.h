@@ -1,0 +1,100 @@
+#pragma once
+// Where everything stands: one tree of bodies in true scale. Axes of space are the ICRF equator, metres, doubles.
+#include "../planet/Tile.h"
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace genesis::world {
+using planet::Vec;
+using planet::dot; using planet::cross; using planet::normalize; using planet::length; using planet::kPi;
+
+struct Axes {
+    Vec x{1,0,0}, y{0,1,0}, z{0,0,1};       // rows: the body's axes in space
+    Vec in(Vec v) const { return {dot(x,v),dot(y,v),dot(z,v)}; }
+    Vec out(Vec v) const { return x*v.x+y*v.y+z*v.z; }
+};
+inline Vec turned(Vec v, Vec about, double angle) {
+    const double c=std::cos(angle), s=std::sin(angle);
+    return v*c+cross(about,v)*s+about*(dot(about,v)*(1-c));
+}
+
+struct Body {
+    enum Look { Point, Star, Giant, Globe, Rock, Hole };
+    std::string id;
+    int parent=-1;                          // -1: the middle of the system
+    Look look=Point;
+    double radius=1, flat=0;                // m; flattening
+    double a=0, e=0, m0=0, n=0;             // m; mean anomaly at the epoch, rad; rad a day
+    Vec p, q;                               // of the ellipse, axes of the host that do not turn with it
+    double pole[4]{0,90,0,0};               // right ascension, declination, turn at J2000, degrees a day
+    bool faces=false;                       // keeps one side to the host
+    float color[3]{.3f,.3f,.3f};            // mean reflectance, linear
+    double rings[2]{0,0};                   // inner and outer, m
+    double starK=5772, starG=274;           // of a star: K, m/s2
+    float light[3]{1,1,1};                  // of a star beside the Sun's, linear, luminance 1
+    bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
+    Vec at;                                 // of a system's star or black hole, from the Sun, m, axes of space
+    double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+};
+
+struct Space {
+    std::vector<Body> bodies;
+    double epoch=2451545;
+
+    static Vec ellipse(const Body& b, double days) {
+        double m=std::remainder(b.m0+b.n*days,2*kPi), k=b.e<.8 ? m+b.e*std::sin(m) : std::copysign(kPi*.9,m);
+        for (int i=0;i<12;++i) {
+            const double d=(k-b.e*std::sin(k)-m)/(1-b.e*std::cos(k));
+            k-=d; if (std::fabs(d)<1e-14) break;
+        }
+        return b.p*(b.a*(std::cos(k)-b.e))+b.q*(b.a*std::sqrt(1-b.e*b.e)*std::sin(k));
+    }
+    /// Axes that keep the pole and do not turn: x to the node of the body's equator, z to longitude 90 W.
+    static Axes still(const Body& b) {
+        const double a=b.pole[0]*kPi/180, d=b.pole[1]*kPi/180;
+        const Vec n{-std::sin(a),std::cos(a),0}, up{std::cos(d)*std::cos(a),std::cos(d)*std::sin(a),std::sin(d)};
+        return {n,up,cross(up,n)*-1};
+    }
+    Vec fromHost(int i, double jd) const {
+        const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd).out(b.stand);
+        if (b.a<=0) return b.at;
+        const Vec v=ellipse(b,jd-epoch);
+        return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
+    }
+    Vec place(int i, double jd) const {
+        Vec v;
+        for (;i>=0;i=bodies[std::size_t(i)].parent) v=v+fromHost(i,jd);
+        return v;
+    }
+    /// The star that goes round a black hole; -1: none.
+    int companion(int hole) const { for (std::size_t k=0;k<bodies.size();++k) if (bodies[k].parent==hole && bodies[k].look==Body::Star) return int(k); return -1; }
+    /// The middle of the system: a star or a black hole.
+    int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
+    /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
+    int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && bodies[std::size_t(i)].look!=Body::Star) i=bodies[std::size_t(i)].parent; return i; }
+    /// b seen from a. Common hosts are left out, so a moon's place near its planet keeps its millimetres.
+    Vec from(int a, int b, double jd) const {
+        std::vector<int> up;
+        for (int i=a;i>=0;i=bodies[std::size_t(i)].parent) up.push_back(i);
+        Vec v; int i=b;
+        for (;i>=0 && std::find(up.begin(),up.end(),i)==up.end();i=bodies[std::size_t(i)].parent) v=v+fromHost(i,jd);
+        for (int k:up) { if (k==i) break; v=v-fromHost(k,jd); }
+        return v;
+    }
+    Axes axes(int i, double jd) const {
+        const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd);
+        Axes s=still(b);
+        if (b.faces && b.a>0) {
+            const Vec to=fromHost(i,jd)*-1, x=normalize(to-s.y*dot(s.y,to));
+            return {x,s.y,cross(x,s.y)};
+        }
+        const double w=std::remainder(b.pole[2]+b.pole[3]*(jd-2451545),360.0)*kPi/180;
+        const Vec t=s.z*-1, x=s.x*std::cos(w)+t*std::sin(w);
+        return {x,s.y,cross(x,s.y)};
+    }
+};
+
+} // namespace genesis::world

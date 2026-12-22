@@ -2,12 +2,13 @@
 import json
 import re
 import struct
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CRAFT = ROOT / "examples/craft"
-KINDS = {"lander", "rover", "helicopter", "balloon", "probe", "impactor", "sample", "orbiter", "flyby"}
-STATES = {"stands", "wreck", "gone", "unknown", "active", "left"}
+KINDS = {"lander", "rover", "helicopter", "balloon", "probe", "impactor", "sample", "orbiter", "flyby", "instrument", "stage"}
+STATES = {"stands", "wreck", "gone", "unknown", "active", "left", "silent"}
 DATE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?$")
 
 
@@ -27,8 +28,8 @@ def check(c, body, seen, said):
     assert c["name"]["ru"] and c["name"]["en"] and not re.search("[а-яё]", c["name"]["en"], re.I), where
     assert c["kind"] in KINDS and c["state"] in STATES, where
     assert DATE.match(c["launch"]) and DATE.match(c["arrival"]) and c["launch"] <= c["arrival"], where
-    assert c["end"] or c["state"] in ("active", "unknown"), where + ": the last day of contact, or null for a craft at work"
-    assert c["end"] is None or DATE.match(c["end"]), where
+    assert c.get("end", True) or c["state"] in ("active", "unknown"), where + ": the last day of contact, null for a craft at work, no key if unknown or it had no radio"
+    assert c.get("end") is None or DATE.match(c["end"]), where
     assert c["found"] and c["fate"], where
     at = c.get("at")
     if at:
@@ -45,7 +46,10 @@ def check(c, body, seen, said):
             magic, version, size = struct.unpack("<4sII", data[:12])
             assert magic == b"glTF" and version == 2 and size == len(data), name
             assert (CRAFT / "models" / (name + ".webp")).exists(), name + ": python3 tools/craft/build.py --pictures"
-    if c["model"]:
+    if c.get("crater"):     # what is left of a crash has no size of its own
+        k = c["crater"]
+        assert c["state"] in ("wreck", "unknown") and k["longM"] >= k["wideM"] > k["deepM"] > 0 and c["viewM"] > 0 and c["modelNote"], where
+    elif c["model"]:
         assert c["sizeM"] > 0, where
     said.update(re.split(r", | и ", c["country"]))
     said.update(c[k] for k in ("worked", "fate", "found", "modelNote") if c.get(k))
@@ -68,6 +72,12 @@ def main():
     for lang, have in words().items():
         lost = sorted(t for t in said if re.search("[а-яё]", t, re.I) and t not in have)
         assert not lost, (lang, len(lost), lost[:3])
+    sys.path.insert(0, str(ROOT / "tools/craft"))
+    from build import places
+    text = (ROOT / "examples/atlas/sites.js").read_text("utf-8")
+    assert json.loads(re.search(r"/\*places\*/(.*?)/\*end\*/", text)[1]) == places(), "sites.js: python3 tools/craft/build.py --index"
+    from moon_craters import tracks
+    assert (CRAFT / "moon.tracks.bin").read_bytes() == tracks()[0], "python3 tools/craft/moon_craters.py"
     print(f"{len(seen)} craft on {len(files)} bodies")
 
 

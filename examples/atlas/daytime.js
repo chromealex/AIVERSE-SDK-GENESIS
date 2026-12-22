@@ -39,37 +39,76 @@ function lasts(hours,short){                     // a length of time in the unit
 }
 const face=h=>{const m=Math.floor(day24(h)*60+1e-6)%1440;return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
 
-const CSS=`.daytime{position:absolute;z-index:4;display:grid;grid-template-columns:auto auto minmax(90px,1fr) auto;align-items:center;gap:0 12px;color:#f3f6fb;font-size:14px;line-height:1.35;text-align:left;transition:background .4s,top .4s}
-.daytime[hidden]{display:none}.daytime button{height:44px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}
-.daytime .run{width:44px;border-radius:50%;border:1px solid #ffffff59;background:#0006;display:grid;place-items:center}.daytime .run:hover{background:#fff;color:#000}.daytime .run svg{width:16px;height:16px;fill:currentColor}
+// How high the star stands at an hour of the day, degrees.
+const height=(lat,dec,hour)=>Math.asin(clamp(Math.sin(lat*RAD)*Math.sin(dec*RAD)+Math.cos(lat*RAD)*Math.cos(dec*RAD)*Math.cos((hour-12)*15*RAD),-1,1))/RAD;
+const icon=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const DISC='<path d="M3 18.5h18M7.5 18.5a4.5 4.5 0 0 1 9 0M4 12.5l1.2 1M20 12.5l-1.2 1"/>';
+const ICON={set:icon(DISC+'<path d="M12 3v6.5M9 7l3 3 3-3"/>'),rise:icon(DISC+'<path d="M12 10V3.5M9 6l3-3 3 3"/>'),turn:icon('<circle cx="12" cy="12" r="4.2"/><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.6 2.8v4h-4"/>'),
+  sun:icon('<circle cx="12" cy="12" r="4.4" fill="currentColor"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M18.6 5.4l-1.8 1.8M7.2 16.8l-1.8 1.8"/>'),
+  back:icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>')};
+
+const CSS=`.daytime{position:absolute;z-index:4;font-size:14px;line-height:1.35;text-align:left;transition:top .4s;container-type:inline-size}
+.daytime[hidden]{display:none}.daytime button{font:inherit;padding:0;border:0;cursor:pointer}
+.daytime .in{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:0 14px;padding:10px 12px}
+.daytime .run{width:48px;height:48px;grid-row:1/3}.daytime .run svg{width:18px;height:18px;fill:currentColor}.daytime .side{grid-row:1/3;grid-column:4;display:grid;gap:8px}.daytime .side button{width:36px;height:36px}.daytime .sun:not(:hover){color:var(--star,#fff6e0)}.daytime.night .sun{box-shadow:0 0 0 2px var(--star,#fff6e0),0 0 16px #ffe9a380}.daytime .today:disabled{opacity:.45;cursor:default}.daytime .side button[hidden]{display:none}
 .daytime .run[aria-pressed=false] .halt,.daytime .run[aria-pressed=true] .go-on{display:none}
-.daytime output{font-size:26px;font-weight:500;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 10px #000}.daytime.fixed output{font-size:19px;letter-spacing:0;grid-column:1/3}.daytime.fixed .run{display:none}
-.daytime input{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:ew-resize;touch-action:none}
-.daytime input::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:var(--sky)}.daytime input::-moz-range-track{height:8px;border-radius:9px;background:var(--sky)}
-.daytime input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--star,#fff6e0);border:2px solid #04060a;box-shadow:0 0 14px var(--star,#fff6e0)}
-.daytime input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--star,#fff6e0);border:2px solid #04060a;box-shadow:0 0 14px var(--star,#fff6e0)}
-.daytime input:focus-visible{outline-offset:-9px;border-radius:12px}
-.daytime .today{padding:0 4px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff60}.daytime .today[hidden]{display:none}.daytime .today:disabled{text-decoration:none;color:#a9b4cf;cursor:default}
-.daytime p{grid-column:1/-1;margin:0;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000;text-wrap:pretty}.daytime .more{display:none}
-.daytime:hover .more,.daytime:focus-within .more,.near .daytime .more,.daytime.open .more{display:block}
-.explore>.daytime{top:74px;left:34vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 92px);max-width:560px;margin:0 auto}
+.daytime output{grid-column:2;align-self:end;font-size:28px;font-weight:500;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.daytime .signs{grid-column:2;align-self:start;display:grid;gap:1px;min-height:24px;background:none;color:#e6ecf8;text-align:left;font-variant-numeric:tabular-nums}.daytime .signs span{display:flex;align-items:center;gap:6px;white-space:nowrap}.daytime .signs span[hidden]{display:none}.daytime .signs svg{flex:none;opacity:.9}.daytime .signs b{font-weight:400}
+.daytime .sky-day{grid-column:3;grid-row:1/3;position:relative;height:84px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #ffffff26}.daytime canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.daytime input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;opacity:0;cursor:ew-resize;touch-action:none}.daytime .sky-day:focus-within{box-shadow:0 0 0 2px #fff}
+.daytime.fixed .run{display:none}.daytime.fixed output{grid-column:1/3;grid-row:1/3;align-self:center;padding-left:6px;font-size:18px;letter-spacing:0;white-space:normal;max-width:8em}
+.daytime .words{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s}.daytime .words>div{overflow:hidden;min-height:0}.daytime p{margin:0;color:#e6ecf8;text-wrap:pretty}.daytime .long{padding-top:8px}
+.daytime.told-all .words{grid-template-rows:1fr}@media(hover:hover){.daytime:hover .words{grid-template-rows:1fr;transition-delay:.5s}}
+@container (max-width:410px){.daytime .in{gap:8px 10px}.daytime .side{display:flex;justify-self:end}.daytime .sky-day{grid-column:1/-1;grid-row:3;height:66px}.daytime .words{grid-row:4}.daytime .run,.daytime .side{align-self:center}}
+.explore>.daytime{top:74px;left:34vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 92px);max-width:520px;margin:0 auto}
 /* The map of the Galaxy (examples/site/galaxy.js) stands in the same corner: with the clock there it goes below the scale of height, free of the planet. */
 @media(min-width:821px){.explore:has(.daytime:not([hidden])) .galaxy{left:auto;right:calc(var(--edge) + clamp(300px,27vw,430px) + 34px);top:auto;bottom:clamp(28px,6svh,90px)}.explore:has(.daytime:not([hidden])) .galaxy span{display:none}}
-.explore.near>.daytime,.daytime.open{background:#0a0f1fd9;border-radius:22px;padding:4px 16px 12px 8px}.explore.near>.daytime{top:142px;left:20vw;right:20vw}.near .daytime p,.daytime.open p{padding-left:8px}
-.daytime.open{position:fixed;z-index:61;top:20px;left:20px;right:20px;max-width:560px;margin:0 auto;visibility:visible}
-@media(max-width:1100px) and (min-width:821px){.explore>.daytime{right:calc(var(--edge) + 345px);gap:0 8px;font-size:13px}.explore>.daytime:not(.fixed) output{font-size:20px}}
-@media(max-width:820px){.explore>.daytime,.explore.near>.daytime{position:relative;top:0;left:0;right:0;margin:10px 20px 18px;max-width:none;padding:0;background:none}.near .daytime p{padding-left:0}.daytime .more{display:block}}`;
+.explore.near>.daytime{top:84px;left:20vw;right:20vw}
+.daytime.open{position:fixed;z-index:61;top:20px;left:20px;right:20px;max-width:520px;margin:0 auto;visibility:visible}
+@media(max-width:1100px) and (min-width:821px){.explore>.daytime{right:calc(var(--edge) + 345px)}}
+/* A low window: one row, so that the pole of the planet stays free. */
+@media(max-height:830px) and (min-width:821px),(max-width:1360px) and (min-width:821px){.explore:not(.near)>.daytime .in{grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 10px;padding:7px 8px}.explore:not(.near)>.daytime .signs{display:none}.explore:not(.near)>.daytime .side{display:flex}.explore:not(.near)>.daytime .run{width:40px;height:40px}.explore:not(.near)>.daytime output{font-size:20px;align-self:center;grid-row:1/3}.explore:not(.near)>.daytime .sky-day{grid-column:3;grid-row:1/3;height:46px}.explore:not(.near)>.daytime .words{grid-row:3}}
+@media(max-width:820px){.explore>.daytime,.explore.near>.daytime{position:relative;top:0;left:0;right:0;margin:10px 20px 18px;max-width:none}}
+@media(prefers-reduced-motion:reduce){.daytime,.daytime .words{transition:none}}`;
+
+// The whole day as a picture: the sky of every hour from left to right, the horizon, the way of the star at its true height.
+const SKY=[[-90,[7,11,32],[10,16,44]],[-14,[9,14,40],[18,26,66]],[-7,[24,34,86],[88,72,120]],[-1,[58,84,150],[240,146,86]],[6,[92,150,222],[247,206,150]],[22,[70,142,228],[176,214,248]],[90,[44,118,216],[150,202,250]]];
+// Dust and haze make other skies: Mars is butterscotch by day and blue round the setting Sun, Venus and Titan stay orange.
+const DUST=[[-90,[10,9,16],[14,12,20]],[-14,[13,12,22],[26,24,38]],[-7,[42,36,46],[70,84,118]],[-1,[92,72,66],[126,164,206]],[6,[150,112,82],[206,190,176]],[22,[182,134,92],[226,190,146]],[90,[190,142,98],[232,200,158]]];
+const HAZE=[[-90,[20,10,6],[28,15,8]],[-10,[28,14,8],[52,26,12]],[0,[104,56,22],[168,92,36]],[25,[186,112,44],[224,156,74]],[90,[212,138,58],[240,182,98]]];
+const skyOf=id=>id==='mars'?DUST:/^(venus|titan)$/.test(id)?HAZE:SKY;
+function tint(row,alt,k){let i=1;while(i<row.length-1&&alt>row[i][0])i++;const a=row[i-1],b=row[i],t=clamp((alt-a[0])/(b[0]-a[0]),0,1);return `rgb(${a[k].map((v,j)=>Math.round(v+(b[k][j]-v)*t))})`;}
+function picture(c,{id,lat,dec,hour,air,star}){
+  const row=skyOf(id);
+  const dpr=Math.min(devicePixelRatio||1,2),W=c.clientWidth,H=c.clientHeight;if(!W||!H)return false;const pw=Math.round(W*dpr),ph=Math.round(H*dpr);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;}
+  const g=c.getContext('2d'),hz=Math.round(H*.7),top=Math.min(14,H*.24),alt=h=>height(lat,dec,h),y=a=>a>0?hz-a/90*(hz-top):hz-a/90*(H-hz-4),x=h=>h/24*W;g.setTransform(dpr,0,0,dpr,0,0);
+  for(const [k,from,to] of [[1,0,hz],[2,0,hz]]){                                      // zenith colour, then the horizon's fading in over it
+    const s=g.createLinearGradient(0,0,W,0);for(let i=0;i<=72;i++){const a=alt(i/3);s.addColorStop(i/72,air?tint(row,a,k):a>0?(k===1?'#15171f':'#4a4640'):(k===1?'#06070d':'#0b0d16'));}
+    if(k===1){g.fillStyle=s;g.fillRect(0,from,W,to);continue;}
+    const l=picture.layer=picture.layer||document.createElement('canvas');l.width=pw;l.height=ph;const q=l.getContext('2d');q.setTransform(dpr,0,0,dpr,0,0);q.fillStyle=s;q.fillRect(0,0,W,H);
+    const f=q.createLinearGradient(0,0,0,hz);f.addColorStop(0,'#0000');f.addColorStop(1,'#000');q.globalCompositeOperation='destination-in';q.fillStyle=f;q.fillRect(0,0,W,H);g.drawImage(l,0,0,W,H);}
+  for(let i=0,r=7;i<60;i++){r=r*16807%2147483647;const u=r/2147483647;r=r*16807%2147483647;const v=r/2147483647,dim=air?clamp((-alt(u*24)-6)/8,0,1):1;if(dim)g.fillStyle=`rgba(255,255,255,${(.3+.6*v)*dim})`,g.fillRect(u*W,v*hz*.95,i%5?1:1.6,i%5?1:1.6);}
+  g.fillStyle='#090c16';g.fillRect(0,hz,W,H-hz);{const s=g.createLinearGradient(0,0,W,0);for(let i=0;i<=48;i++){const l=clamp((alt(i/2)+3)/25,0,1);s.addColorStop(i/48,`rgba(150,134,112,${.10+.5*l})`);}g.fillStyle=s;g.fillRect(0,hz,W,H-hz);}
+  const way=()=>{g.beginPath();for(let i=0;i<=96;i++)g.lineTo(x(i/4),y(alt(i/4)));};
+  g.lineWidth=2;g.strokeStyle='#ffffff40';g.setLineDash([2,5]);way();g.stroke();g.save();g.beginPath();g.rect(0,0,W,hz);g.clip();g.setLineDash([]);g.strokeStyle='#ffffffd0';way();g.stroke();g.restore();g.setLineDash([]);
+  g.fillStyle='#ffffff66';g.fillRect(0,hz-.5,W,1);
+  const a=alt(hour),R=clamp(H*.105,6,9),sx=clamp(x(hour),R+1,W-R-1),sy=y(a),up=a>0;
+  if(up){const o=g.createRadialGradient(sx,sy,R*.8,sx,sy,R*3.6);o.addColorStop(0,star+'b0');o.addColorStop(.35,star+'45');o.addColorStop(1,star+'00');g.fillStyle=o;g.fillRect(sx-R*4,sy-R*4,R*8,R*8);}
+  g.beginPath();g.arc(sx,sy,R,0,7);g.fillStyle=up?star:'#151b2e';g.fill();if(!up){g.fillStyle=star+'8c';g.fill();}g.lineWidth=2;g.strokeStyle=up?'#fff':star;g.stroke();
+  if(!up){g.beginPath();g.moveTo(sx-4,sy-R-4);g.lineTo(sx,sy-R-8);g.lineTo(sx+4,sy-R-4);g.stroke();}   // below the horizon: a dim star, and the way to it is up
+  c.star=[sx,sy];return true;
+}
 
 function mount(parent,opt){
   if(!document.getElementById('daytime-css')){const s=document.createElement('style');s.id='daytime-css';s.textContent=CSS;document.head.append(s);}
-  const box=document.createElement('section');box.className='daytime'+(opt.open?' open':'');box.hidden=true;
-  box.innerHTML='<button type="button" class="run" aria-pressed="false"><svg class="go-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><svg class="halt" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button><output></output><input type="range" min="0" max="24" step="any"><button type="button" class="today" hidden></button><p class="long"></p><p class="more"></p>';
+  const box=document.createElement('section');box.className='daytime glass'+(opt.open?' open':'');box.hidden=true;
+  box.innerHTML='<div class="in"><button type="button" class="run glass-round" aria-pressed="false"><svg class="go-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2l9.5 6-9.5 6z"/></svg><svg class="halt" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button><output></output><button type="button" class="signs" aria-expanded="false"><span class="next">'+ICON.set+'<b></b></span><span class="whole">'+ICON.turn+'<b></b></span></button><div class="sky-day"><canvas></canvas><input type="range" min="0" max="24" step="any"></div><div class="side"><button type="button" class="sun glass-round">'+ICON.sun+'</button><button type="button" class="today glass-round" hidden>'+ICON.back+'</button></div><div class="words"><div><p class="long"></p><p class="more"></p></div></div></div>';
   if(opt.after)opt.after.after(box);else parent.append(box);
-  const q=s=>box.querySelector(s),run=q('.run'),clock=q('output'),knob=q('input'),today=q('.today'),long=q('.long'),more=q('.more');
-  let w=null,going=false,held=false,raf=0,then=0,drawn='',painted='',old={},chosen=null;
-  const put=(e,t)=>{if(old[e.className||e.tagName]!==t){old[e.className||e.tagName]=t;e.textContent=t;}};
+  const q=s=>box.querySelector(s),run=q('.run'),clock=q('output'),knob=q('input'),today=q('.today'),sunny=q('.sun'),long=q('.long'),more=q('.more'),signs=q('.signs'),next_=q('.next'),whole_=q('.whole'),pic=q('canvas');
+  let w=null,going=false,held=false,raf=0,then=0,drawn='',seen='',arrow='set',old={},chosen=null;
+  const put=(e,t)=>{const k=(e.className||e.tagName)+e.parentNode.className;if(old[k]!==t){old[k]=t;e.textContent=t;}};
   // The part of the view that draws the planet: GenesisSolar keeps it in `stage`, and close to a craft shows none of this.
-  function stage(){const v=opt.view();if(!v||v.live&&v.live===v.probe)return null;const s=[v.stage,v.live,v].find(x=>x&&x.cam);return s&&s.cam.dir&&(s.sunDir||s.sun)?{v,s,key:s.sunDir?'sunDir':'sun'}:null;}
+  function stage(){let v=opt.view();if(!v||v.live&&v.live===v.probe)return null;if(v.sunOver)v=engine(v);const s=[v.stage,v.live,v].find(x=>x&&x.cam);return s&&s.cam.dir&&(s.sunDir||s.sun)?{v,s,key:s.sunDir?'sunDir':'sun'}:null;}
   function real(a){                             // where the star is now, if that is known for this body
     if(w.set!=='solar')return null;const o=a.v.over;if(o&&o.host&&o.host.id===w.id&&o.sunlight){const d=o.sunlight();if(d)return d;}return w.id==='earth'?overEarth(Date.now()):null;}
   function put_sun(a,dir){if('sunny' in a.v)a.v.sunny=false;a.s[a.key]=dir;a.s.still=false;a.v.wake();}
@@ -78,6 +117,29 @@ function mount(parent,opt){
     if(!w.locked)return put_sun(a,dirOf(latOf(sun),sunAt(lonOf(d),hour,sense(w))));
     const lon=wrap(lonOf(sun)+(hour-12)*15),lat=latOf(d);if(a.s.orbit){a.s.spinning=false;a.s.cam.dir=dirOf(lat,lon);a.s.still=false;a.v.wake();}else a.v.go({lat,lon});
   }
+  // The way to the star. Near the ground: the hour goes to the nearest one with the star low over the horizon, and the camera
+  // turns to it; from far away: to noon under the camera. A hand on the picture stops it.
+  let quest=0;const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],unit=p=>{const l=Math.hypot(...p)||1;return p.map(x=>x/l);},add=(p,q,k)=>p.map((x,i)=>x+q[i]*k),turnTo=(p,q,a)=>add(p.map(x=>x*Math.cos(a)),q,Math.sin(a));
+  function halt(){cancelAnimationFrame(quest);quest=0;}
+  function toStar(){
+    const a=stage();if(!a||!w)return;play(false);halt();
+    const s=a.s,c=s.cam,near=c.head!==undefined&&!s.orbit&&!w.locked&&!!s.eye,U=a.key==='sunDir'?1:1/(s.R||1),R=(s.R||1)*U,high=(s.altitude||0)*U,side=w.locked?1:sense(w),sun=s[a.key],top=w.locked?90:lean(w,a.v.bodies),dec=clamp(latOf(sun),-top,top),foot=near?unit(s.eye):c.dir,h0=hourAt(lonOf(foot),lonOf(sun),side);
+    let hour=12,view=null;
+    if(near&&high<R*.6){                         // the eye stays; the star comes 3 to 6 degrees over the horizon of the place it looks at
+      const dip=Math.acos(R/(R+high))/RAD,down=clamp(dip-7,U===1?2:4,5),tilt=(90-down)*RAD,dist=Math.min(Math.max(high,1e-9)/Math.cos(tilt),R*.12),ahead=dist*Math.sin(tilt)/R,want=Math.max(8-down,3)-ahead/RAD,la=latOf(foot);view={tilt,dist,ahead};
+      if(height(la,dec,12)>want){let lo=0,hi=12;for(let i=0;i<30;i++){const m=(lo+hi)/2;height(la,dec,m)<want?lo=m:hi=m;}hour=Math.abs(wrap((lo-h0)*15))<=Math.abs(wrap((24-lo-h0)*15))?lo:24-lo;}
+    }
+    const go=wrap((hour-h0)*15)/15,was={head:c.head,tilt:c.tilt,dist:c.dist,dir:c.dir},t0=performance.now(),secs=matchMedia('(prefers-reduced-motion:reduce)').matches?0:1.2+Math.abs(go)*.14;
+    if(view){s.leave();s.turnTo=null;s.speed=0;}
+    const step=t=>{quest=0;const b=stage();if(!b||b.s!==s)return;const u=secs?clamp((t-t0)/1000/secs,0,1):1,k=u*u*(3-2*u);
+      if(w.locked)turn(day24(h0+go*k));else{w.live=false;chosen=lonOf(c.dir);put_sun(a,dirOf(dec,sunAt(lonOf(foot),day24(h0+go*k),side)));}
+      if(view){
+        const x=s[a.key],end=turnTo(foot,unit(add(x,foot,-dot(x,foot))),view.ahead),d=c.dir=unit(add(was.dir.map(v=>v*(1-k)),end,k)),e=unit([d[2],0,-d[0]]),n=[d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]];
+        c.head=was.head+wrap((Math.atan2(dot(x,e),dot(x,n))-was.head)/RAD)*RAD*k;c.tilt=was.tilt+(view.tilt-was.tilt)*k;c.dist=Math.exp(Math.log(was.dist)*(1-k)+Math.log(view.dist)*k);chosen=lonOf(d);s.still=false;a.v.wake();}
+      draw();if(u<1)quest=requestAnimationFrame(step);};
+    quest=requestAnimationFrame(step);
+  }
+  for(const n of ['pointerdown','wheel'])addEventListener(n,e=>{if(quest&&!box.contains(e.target))halt();},{passive:true,capture:true});
   function draw(){
     const a=w&&stage();if(box.hidden!==!a)box.hidden=!a;if(!a)return;
     // The overview sways by itself: an hour the visitor chose goes with it.
@@ -85,40 +147,43 @@ function mount(parent,opt){
     let sun=a.s[a.key],la=latOf(d),dec=latOf(sun);const s=w.locked?1:sense(w),top=w.locked?90:lean(w,a.v.bodies);
     if(w.live){const n=real(a);if(!n)w.live=false;else if(Math.hypot(n[0]-sun[0],n[1]-sun[1],n[2]-sun[2])>2e-4){a.s[a.key]=sun=n;a.s.still=false;a.v.wake();dec=latOf(sun);}}
     else if(Math.abs(dec)>top+.05&&!a.v.sunny){dec=clamp(dec,-top,top);a.s[a.key]=sun=dirOf(dec,lonOf(sun));a.s.still=false;a.v.wake();}
-    const h=hourAt(lonOf(d),lonOf(sun),s),lit=light(la,dec),up=12-lit/2,down=12+lit/2,high=Math.asin(clamp((d[0]*sun[0]+d[1]*sun[1]+d[2]*sun[2])/Math.hypot(...d)/Math.hypot(...sun),-1,1))/RAD,now=!w.locked&&real(a);
-    const key=[h.toFixed(2),la.toFixed(1),dec.toFixed(1),w.live||a.v.sunny].join();if(key===drawn)return;drawn=key;
+    const h=hourAt(lonOf(d),lonOf(sun),s),lit=light(la,dec),up=12-lit/2,down=12+lit/2,high=Math.asin(clamp((d[0]*sun[0]+d[1]*sun[1]+d[2]*sun[2])/Math.hypot(...d)/Math.hypot(...sun),-1,1))/RAD,now=!w.locked&&(a.v.real===true&&!a.v.over||real(a));
+    const key=[h.toFixed(2),la.toFixed(1),dec.toFixed(1),w.live||a.v.sunny].join();if(key!==seen||pic.clientWidth&&Math.abs(pic.width/Math.min(devicePixelRatio||1,2)-pic.clientWidth)>1){if(picture(pic,{id:w.id,lat:la,dec,hour:h,air:(w.pressurePa||0)>100,star:colour()}))seen=key;}
+    if(key===drawn)return;drawn=key;
     if(!held&&document.activeElement!==knob||going||Math.abs(knob.value-h)>.02)knob.value=h;
-    paint(lit,up,down);const own=w.set==='solar',air=(w.pressurePa||0)>100;
-    today.hidden=!now;if(now){const at=w.live||!!(a.v.sunny&&a.v.real);today.disabled=at;put(today,T(at?'сейчас':'Сейчас'));today.title=T('Вернуть настоящее время');}
+    const own=w.set==='solar',air=(w.pressurePa||0)>100;
+    box.classList.toggle('night',high<=0);const never=!w.locked&&lit<=0;sunny.disabled=never;sunny.title=T(never?'Сегодня звезда здесь не восходит':'Показать звезду: время пойдёт к свету');sunny.setAttribute('aria-label',sunny.title);
+    today.hidden=!now;if(now){const at=w.live||!!(a.v.sunny&&a.v.real);today.disabled=at;today.title=T(at?'сейчас':'Вернуть настоящее время');today.setAttribute('aria-label',today.title);}
     if(w.locked){
-      const t=T(high>0?'Вечный день':air&&high>-6?'Вечные сумерки':'Вечная ночь');put(clock,t);knob.setAttribute('aria-valuetext',t);
+      const t=T(high>0?'Вечный день':air&&high>-6?'Вечные сумерки':'Вечная ночь');put(clock,t);knob.setAttribute('aria-valuetext',t);signs.hidden=true;
       put(long,T('Суток нет: планета всегда повёрнута к звезде одной стороной. Ползунок ведёт с ночной стороны на дневную.'));
       put(more,(high>0?T('Звезда всегда стоит на высоте {x}°.',{x:T.num(high)}):T('Звезда здесь никогда не восходит.'))+(w.periodDays?' '+T('Оборот вокруг звезды: {t}.',{t:span(w.periodDays*24)}):''));return;}
     const t=face(h);put(clock,t);knob.setAttribute('aria-valuetext',t);const D=w.dayHours,part=x=>span(x/24*D,true);
     const next=lit>=24?T('полярный день'):lit<=0?T('полярная ночь'):!D?T(high>0?'сейчас день':'сейчас ночь'):h>=up&&h<down?T('до заката {t}',{t:part(down-h)}):T('до восхода {t}',{t:part(day24(up-h))});
+    signs.hidden=!D;if(D){                       // the same two facts as signs: how long until the star sets or rises, how long a day is
+      const ends=lit>0&&lit<24;next_.hidden=!ends;if(ends){const k=h>=up&&h<down?'set':'rise';if(k!==arrow){arrow=k;next_.firstElementChild.outerHTML=ICON[k];}put(next_.lastElementChild,part(k==='set'?down-h:day24(up-h)));}put(whole_.lastElementChild,(own?'':'≈ ')+span(D));}
     const whole=D&&T(own?'Сутки: {t}':'Сутки: {t} (допущение)',{t:span(D)}),even=lit>0&&lit<24;
     put(long,!D?T('Тело кувыркается, постоянных суток у него нет'):whole+(even?', '+T('день {a}, ночь {b}',{a:part(lit),b:part(24-lit)}):' · '+next));
     put(more,[...(D&&!even?[]:[next]),T(own?high>0?'Солнце на высоте {x}°':'Солнце под горизонтом, {x}°':high>0?'Звезда на высоте {x}°':'Звезда под горизонтом, {x}°',{x:T.num(Math.abs(high))}),...(D&&Math.abs(D/24-1)>.02?[T('местный час длится {t}',{t:span(D/24)})]:[]),...(s<0?[T('планета вращается в обратную сторону, восход на западе')]:[])].join(' · '));
   }
-  function paint(lit,up,down){                  // the track is this very day: its night, dawn, light and dusk
-    const air=(w.pressurePa||0)>100,p=x=>(clamp(x,0,24)/.24).toFixed(1)+'%',night='#1a2650',noon=air?'#9fd0ff':'#f1eadb',dawn='#f09a5c',e=air?1.1:.05;
-    const g=lit>=24?noon:lit<=0?night:`linear-gradient(90deg,${night} ${p(up-e)},${air?dawn+' '+p(up)+',':''}${noon} ${p(up+e)},${noon} ${p(down-e)},${air?dawn+' '+p(down)+',':''}${night} ${p(down+e)})`;
-    if(g!==painted)box.style.setProperty('--sky',painted=g);
-  }
+  // The star of the page, as #rrggbb.
+  function colour(){const c=getComputedStyle(box).getPropertyValue('--star').trim();return /^#[\da-f]{6}$/i.test(c)?c:'#fff6e0';}
   function step(t){raf=0;if(!going||!w)return;const a=stage(),dt=Math.min(100,t-then);then=t;if(a){turn(day24(hourAt(lonOf(a.s.cam.dir),lonOf(a.s[a.key]),sense(w))+24*dt/DAY_MINUTE));draw();}raf=requestAnimationFrame(step);}
-  function play(on){going=on&&!!w&&!w.locked;run.setAttribute('aria-pressed',going);cancelAnimationFrame(raf);raf=0;if(going){then=performance.now();raf=requestAnimationFrame(step);}}
-  function words(){old={};drawn='';run.setAttribute('aria-label',T('Запустить время: сутки за минуту'));run.title=T('Запустить время: сутки за минуту');box.setAttribute('aria-label',T('Время суток'));knob.setAttribute('aria-label',T(w&&w.locked?'С ночной стороны на дневную':'Местное время в середине вида'));clock.title=T('Местное время в середине вида');draw();}
+  function play(on){if(on)halt();going=on&&!!w&&!w.locked;run.setAttribute('aria-pressed',going);cancelAnimationFrame(raf);raf=0;if(going){then=performance.now();raf=requestAnimationFrame(step);}}
+  function words(){old={};drawn=seen='';signs.setAttribute('aria-label',T('Подробнее о сутках'));signs.title=T('Подробнее о сутках');run.setAttribute('aria-label',T('Запустить время: сутки за минуту'));run.title=T('Запустить время: сутки за минуту');box.setAttribute('aria-label',T('Время суток'));knob.setAttribute('aria-label',T(w&&w.locked?'С ночной стороны на дневную':'Местное время в середине вида'));clock.title=T('Местное время в середине вида');draw();}
   run.onclick=()=>play(!going);today.onclick=()=>{const a=stage();if(!a)return;play(false);if(a.v.real!==undefined&&'sunny' in a.v&&a.v.real)a.v.sunny=true;else w.live=true;a.v.wake();drawn='';draw();setTimeout(draw,120);};
-  knob.addEventListener('pointerdown',()=>{held=true;play(false);});for(const n of ['pointerup','pointercancel'])knob.addEventListener(n,()=>{held=false;});
+  let from_=12;knob.addEventListener('pointerdown',()=>{from_=seen?+seen.split(',')[0]:12;halt();held=true;play(false);});for(const n of ['pointerup','pointercancel'])knob.addEventListener(n,()=>{held=false;});
   knob.addEventListener('input',()=>{const x=+knob.value;if(going)play(false);turn(x>=24?23.999:x);draw();});
   knob.addEventListener('keydown',e=>{const k={ArrowRight:.25,ArrowUp:.25,ArrowLeft:-.25,ArrowDown:-.25,PageUp:2,PageDown:-2}[e.key];if(!k)return;e.preventDefault();e.stopPropagation();play(false);turn(day24(+knob.value+k));draw();});
+  sunny.onclick=toStar;knob.addEventListener('click',e=>{const p=pic.star,r=pic.getBoundingClientRect();if(p&&e.detail&&Math.hypot(e.clientX-r.left-p[0],e.clientY-r.top-p[1])<16&&Math.abs(+knob.value-from_)<.6)toStar();});
+  signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
   const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},150);
-  return {box,hour:turn,play,words,
-    show(world){play(false);w=world&&!/^(star|belt|ring|craft)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));painted='';if(w)words();else box.hidden=true;},
+  return {box,hour:turn,play,words,toStar,
+    show(world){play(false);w=world&&!/^(star|belt|ring|craft|hole|companion)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
     dispose(){play(false);clearInterval(beat);box.remove();}};
 }
-const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,lunar:m=>lunar(m)};
+const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,height,lunar:m=>lunar(m)};
 if(typeof module!=='undefined')module.exports=api;
 window.GenesisDaytime=api;
 // The lunar demo inside the main screen (examples/site/moon.js) keeps a clock of its own, for one meridian, and turns it
@@ -130,6 +195,14 @@ function lunar(m){
   const chase=()=>{if(!has()){clearInterval(beat);beat=0;return;}const x=wrap(lon()-aim)/15,k=held==='l'?(x>.03?'l':''):held==='j'?(x<-.03?'j':''):x>.08?'l':x<-.08?'j':'';press(k);if(!k){clearInterval(beat);beat=0;aim=null;}};
   const s={spinning:false,cam:{get dir(){return dirOf(m.pose.lat,m.pose.lon);}},get sunDir(){return dirOf(0,aim===null?lon():aim);},set sunDir(d){aim=lonOf(d);if(!beat)beat=setInterval(chase,30);}};
   return {m,has,stage:s,over:m.under&&m.under.over,wake(){}};
+}
+// A viewer that keeps the star to itself (the AIVERSE scene) needs two things for this panel: `state().sun`, the {lat, lon} it
+// stands over, and `sunOver(lat, lon)`, which puts it there; `sunOver(null)` returns the real moment, when `state().sun.real` can be true.
+const engines=new WeakMap();
+function engine(v){
+  if(engines.has(v))return engines.get(v);const at=()=>v.state();let to=null;const cam=(k,f=1)=>({get:()=>to&&k in to?to[k]/f:at()[k]/f,set:x=>{(to=to||{})[k]=x*f;}});
+  const s={spinning:false,get orbit(){return !!at().orbit;},cam:Object.defineProperties({get dir(){const p={...at(),...to};return dirOf(p.lat,p.lon);},set dir(d){to={...to,lat:latOf(d),lon:lonOf(d)};}},{head:cam('heading',1/RAD),tilt:cam('tilt',1/RAD),dist:cam('distance')}),get eye(){const e=at().eye;return e&&dirOf(e.lat,e.lon);},get altitude(){return at().altitude;},get R(){return at().radius;},leave(){},get sunDir(){const p=at().sun||{lat:0,lon:0};return dirOf(p.lat,p.lon);},set sunDir(d){v.sunOver(latOf(d),lonOf(d));}};
+  const e={stage:s,wake(){const q=to;to=null;if(q)v.go(q);},go:o=>v.go(o),get real(){return at().sun&&at().sun.real!==undefined?true:undefined;},get sunny(){return !!(at().sun&&at().sun.real);},set sunny(on){if(on)v.sunOver(null);}};engines.set(v,e);return e;
 }
 const top=document.querySelector('.explore#top');
 if(top){let view=null,moon=null;const at=()=>{const m=view&&window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;if(!m||!m.canvas||!m.canvas.dataset||!m.canvas.dataset.solarMinutes)return view;if(!moon||moon.m!==m)moon=lunar(m);return moon.has()?moon:view;};

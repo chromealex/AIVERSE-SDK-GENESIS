@@ -68,7 +68,7 @@
     },
     {
      "title": "Вся система",
-     "text": "Отдалитесь: вокруг Солнца идут планеты, 17 000 настоящих астероидов и 7 249 тел за Нептуном."
+     "text": "Отдалитесь: вокруг Солнца идут планеты, все известные астероиды и кометы, каждый на своей орбите."
     }
    ],
    "source": {
@@ -669,15 +669,15 @@
      "https://www.minorplanetcenter.org/iau/MPCORB.html"
     ]
    },
-   "caption": "Настоящие орбиты: 17 000 самых ярких тел по каталогу Центра малых планет. Точки увеличены: сами астероиды отсюда не видны.",
+   "caption": "Настоящие орбиты всех известных астероидов по каталогу JPL. Точки увеличены: сами камни отсюда не видны.",
    "view": {
     "type": "star",
     "as": "sun",
-    "near": 1000,
+    "near": 150,
     "go": {
      "lat": 38,
      "lon": 20,
-     "distance": 980000000000.0
+     "distance": 1250000000000.0
     }
    },
    "ready": true
@@ -1789,7 +1789,7 @@
    "view": {
     "type": "giant",
     "flattening": 0.0649,
-    "gain": 1.25,
+    "gain": 1.05,
     "detail": [
      0.007,
      0.13,
@@ -1810,7 +1810,497 @@
      -6,
      -60
     ],
-    "radiusKm": 71492
+    "radiusKm": 71492,
+    "storm": [
+     1,
+     1
+    ],
+    "hurricanes": [
+     {
+      "id": "great-red-spot",
+      "name": {
+       "ru": "Большое красное пятно",
+       "en": "Great Red Spot"
+      },
+      "kind": "oval",
+      "lat": -22,
+      "lon": -53.6,
+      "km": [
+       13400,
+       10000
+      ],
+      "wallKm": 8,
+      "spin": 1.5,
+      "windMs": 170,
+      "shown": 1.42,
+      "tint": [
+       0.54,
+       0.15,
+       0.055,
+       0.78
+      ],
+      "year": 2025,
+      "seen": "eye",
+      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts"
+     },
+     {
+      "id": "north-polar-cyclone",
+      "name": {
+       "ru": "Северный полярный циклон",
+       "en": "North polar cyclone"
+      },
+      "kind": "eye",
+      "lat": 89.5,
+      "lon": 0,
+      "km": [
+       4000,
+       4000
+      ],
+      "eyeKm": 900,
+      "standKm": 14,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": 7,
+      "windMs": 74,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-1",
+      "name": {
+       "ru": "Северный циклон 1",
+       "en": "North cyclone 1"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": 0,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-2",
+      "name": {
+       "ru": "Северный циклон 2",
+       "en": "North cyclone 2"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": 45,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-3",
+      "name": {
+       "ru": "Северный циклон 3",
+       "en": "North cyclone 3"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": 90,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-4",
+      "name": {
+       "ru": "Северный циклон 4",
+       "en": "North cyclone 4"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": 135,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-5",
+      "name": {
+       "ru": "Северный циклон 5",
+       "en": "North cyclone 5"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": -180,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-6",
+      "name": {
+       "ru": "Северный циклон 6",
+       "en": "North cyclone 6"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": -135,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-7",
+      "name": {
+       "ru": "Северный циклон 7",
+       "en": "North cyclone 7"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": -90,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-8",
+      "name": {
+       "ru": "Северный циклон 8",
+       "en": "North cyclone 8"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": -45,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-polar-cyclone",
+      "name": {
+       "ru": "Южный полярный циклон",
+       "en": "South polar cyclone"
+      },
+      "kind": "eye",
+      "lat": -88.5,
+      "lon": 20,
+      "km": [
+       5800,
+       5800
+      ],
+      "eyeKm": 1100,
+      "standKm": 14,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": -7,
+      "windMs": 83,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-1",
+      "name": {
+       "ru": "Южный циклон 1",
+       "en": "South cyclone 1"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": 150,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-2",
+      "name": {
+       "ru": "Южный циклон 2",
+       "en": "South cyclone 2"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -142,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-3",
+      "name": {
+       "ru": "Южный циклон 3",
+       "en": "South cyclone 3"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -74,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-4",
+      "name": {
+       "ru": "Южный циклон 4",
+       "en": "South cyclone 4"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -4,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-5",
+      "name": {
+       "ru": "Южный циклон 5",
+       "en": "South cyclone 5"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": 66,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     }
+    ],
+    "tones": [
+     [
+      0.22,
+      0.105,
+      0.05
+     ],
+     [
+      0.055,
+      0.085,
+      0.125
+     ],
+     [
+      0.84,
+      0.75,
+      0.62
+     ],
+     [
+      0.77,
+      0.745,
+      0.69
+     ]
+    ]
    },
    "ready": true
   },
@@ -2411,7 +2901,95 @@
      16,
      0
     ],
-    "radiusKm": 60268
+    "radiusKm": 60268,
+    "storm": [
+     0.28,
+     0.18
+    ],
+    "tones": [
+     [
+      0.34,
+      0.17,
+      0.06
+     ],
+     [
+      0.24,
+      0.17,
+      0.1
+     ],
+     [
+      0.92,
+      0.78,
+      0.5
+     ],
+     [
+      0.8,
+      0.72,
+      0.56
+     ]
+    ],
+    "hexagon": 78.1,
+    "hurricanes": [
+     {
+      "id": "north-polar-hurricane",
+      "name": {
+       "ru": "Ураган на северном полюсе",
+       "en": "North polar hurricane"
+      },
+      "kind": "eye",
+      "lat": 90,
+      "lon": 0,
+      "km": [
+       7000,
+       7000
+      ],
+      "eyeKm": 2000,
+      "standKm": 20,
+      "wallKm": 35,
+      "depthKm": 25,
+      "spin": 8,
+      "windMs": 150,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.8
+      ],
+      "year": 2012,
+      "seen": "eye",
+      "basis": "eye 2000 km across, wind 150 m/s at its edge: Cassini, NASA/JPL news of 29 Apr 2013; heights taken from the southern one"
+     },
+     {
+      "id": "south-polar-hurricane",
+      "name": {
+       "ru": "Ураган на южном полюсе",
+       "en": "South polar hurricane"
+      },
+      "kind": "eye",
+      "lat": -90,
+      "lon": 0,
+      "km": [
+       8000,
+       8000
+      ],
+      "eyeKm": 4900,
+      "standKm": 22,
+      "innerKm": 2560,
+      "wallKm": 40,
+      "depthKm": 30,
+      "spin": -8,
+      "windMs": 150,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.8
+      ],
+      "year": 2006,
+      "seen": "eye",
+      "basis": "walls at 87.9 and 88.9 S, 20-70 km high, wind 150 m/s: Dyudina et al. 2009, authors.library.caltech.edu/14801; disputed: Sromovsky et al. 2019, arXiv:1908.08096, take the shadows for steps in thin haze, not high walls"
+     }
+    ]
    },
    "ready": true
   },
@@ -3615,11 +4193,11 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2024 года, неснятые широты заполнены. Кольца узкие и тёмные, их ширина и плотность измерены.",
+   "caption": "Цвет посчитан по измеренному спектру, таким планету увидел бы глаз. Ширина и плотность колец измерены, на общем виде они осветлены: на деле кольца чёрные, как уголь.",
    "view": {
     "type": "giant",
     "flattening": 0.0229,
@@ -3649,7 +4227,92 @@
      30,
      0
     ],
-    "radiusKm": 25559
+    "radiusKm": 25559,
+    "storm": [
+     0.06,
+     0
+    ],
+    "ice": {
+     "base": 0.7,
+     "threads": 0.8,
+     "heightKm": 40
+    },
+    "hurricanes": [
+     {
+      "id": "north-polar-cyclone",
+      "name": {
+       "ru": "Полярный циклон",
+       "en": "Polar cyclone"
+      },
+      "kind": "hidden",
+      "lat": 90,
+      "lon": 0,
+      "km": [
+       9000,
+       9000
+      ],
+      "eyeKm": 4400,
+      "standKm": -105,
+      "wallKm": 0,
+      "depthKm": 60,
+      "spin": 6,
+      "windMs": 20,
+      "year": 2022,
+      "seen": "radio",
+      "basis": "radio waves alone show it (VLA, Akins et al. 2023, arXiv:2305.15521): warm dry air at 10-50 bar inside a dark collar at 80 N; nothing of it is seen from above; its eye, walls and wind assumed"
+     },
+     {
+      "id": "dark-spot-2006",
+      "name": {
+       "ru": "Тёмное пятно 2006 года",
+       "en": "Dark Spot of 2006"
+      },
+      "kind": "dark",
+      "lat": 27,
+      "lon": 40,
+      "km": [
+       3000,
+       1700
+      ],
+      "spin": -2,
+      "windMs": 20,
+      "tint": [
+       0.22,
+       0.42,
+       0.5,
+       0.45
+      ],
+      "year": 2006,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate"
+     },
+     {
+      "id": "storm-2014",
+      "name": {
+       "ru": "Буря 2014 года",
+       "en": "Storm of 2014"
+      },
+      "kind": "bright",
+      "lat": 15,
+      "lon": -30,
+      "km": [
+       10000,
+       3100
+      ],
+      "spin": 0.6,
+      "tint": [
+       1.4,
+       1.5,
+       1.5,
+       0.5
+      ],
+      "year": 2014,
+      "gone": true,
+      "seen": "infrared",
+      "basis": "Keck, 6 Aug 2014, near infrared, 0.3-0.7 bar: de Pater et al. 2015, arXiv:1501.01309; to the eye it would be faint; gone; longitude approximate"
+     }
+    ]
    },
    "ready": true
   },
@@ -4042,18 +4705,18 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2025 года, неснятые широты заполнены. Кольца на самом деле ещё прозрачнее: здесь они усилены в 30 раз.",
+   "caption": "Цвет посчитан по измеренному спектру: синева на снимках «Вояджера» усилена. Пятна и белые облака стоят, как в августе 1989 года. Кольца усилены, на деле они почти прозрачны.",
    "view": {
     "type": "giant",
     "flattening": 0.0171,
     "gain": 1.3,
     "detail": [
      0.006,
-     0.03,
+     0.035,
      3
     ],
     "haze": [
@@ -4076,7 +4739,72 @@
      -20,
      0
     ],
-    "radiusKm": 24764
+    "radiusKm": 24764,
+    "storm": [
+     0.18,
+     0
+    ],
+    "hurricanes": [
+     {
+      "id": "great-dark-spot",
+      "name": {
+       "ru": "Большое тёмное пятно",
+       "en": "Great Dark Spot"
+      },
+      "kind": "dark",
+      "lat": -22,
+      "lon": -60,
+      "km": [
+       13000,
+       6600
+      ],
+      "spin": 2.5,
+      "windMs": 100,
+      "tint": [
+       0.05,
+       0.13,
+       0.27,
+       0.6
+      ],
+      "year": 1989,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Voyager 2, 1989; gone by 1994; no hole: particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); longitude approximate"
+     },
+     {
+      "id": "small-dark-spot",
+      "name": {
+       "ru": "Малое тёмное пятно",
+       "en": "Small Dark Spot D2"
+      },
+      "kind": "dark",
+      "lat": -54,
+      "lon": -30,
+      "km": [
+       5000,
+       3200
+      ],
+      "spin": -2.5,
+      "windMs": 60,
+      "core": 0.7,
+      "tint": [
+       0.05,
+       0.13,
+       0.27,
+       0.55
+      ],
+      "year": 1989,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate"
+     }
+    ],
+    "ice": {
+     "base": 0.44,
+     "threads": 1,
+     "heightKm": 50,
+     "ringShadow": false
+    }
    },
    "ready": true
   },
@@ -4251,6 +4979,52 @@
    "ready": true
   },
   {
+   "id": "comets",
+   "name": {
+    "ru": "Кометы",
+    "en": "Comets"
+   },
+   "kind": "belt",
+   "parent": null,
+   "order": 240,
+   "blurb": "Ледяные тела на вытянутых орбитах. Хвост появляется, только когда Солнце разогревает лёд.",
+   "facts": {
+    "distanceKm": 500000000
+   },
+   "highlights": [
+    {
+     "title": "Короткие орбиты",
+     "text": "Кометы семьи Юпитера обходят Солнце быстрее чем за двадцать лет: его притяжение укоротило их путь."
+    },
+    {
+     "title": "Издалека",
+     "text": "Другие летят с окраины Солнечной системы и возвращаются через тысячи лет или никогда."
+    },
+    {
+     "title": "У самого Солнца",
+     "text": "Тысячи маленьких комет нашли на снимках обсерватории SOHO. Почти все они испарились, пролетая рядом с Солнцем."
+    }
+   ],
+   "source": {
+    "drawn": "размер и яркость точек",
+    "links": [
+     "https://ssd.jpl.nasa.gov/tools/sbdb_query.html"
+    ]
+   },
+   "caption": "Настоящие орбиты всех известных комет по каталогу JPL. Точки увеличены. Кометы, испарившиеся у Солнца, не показаны, но находятся поиском.",
+   "view": {
+    "type": "star",
+    "as": "sun",
+    "near": 150,
+    "go": {
+     "lat": 34,
+     "lon": 40,
+     "distance": 1700000000000.0
+    }
+   },
+   "ready": true
+  },
+  {
    "id": "kuiper-belt",
    "name": {
     "ru": "Пояс Койпера",
@@ -4280,11 +5054,11 @@
      "https://www.minorplanetcenter.org/"
     ]
    },
-   "caption": "Настоящие орбиты 7 249 открытых тел. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.",
+   "caption": "Настоящие орбиты всех открытых тел по каталогу JPL. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.",
    "view": {
     "type": "star",
     "as": "sun",
-    "near": 16000,
+    "near": 1500,
     "go": {
      "lat": 32,
      "lon": 70,
@@ -4622,27 +5396,63 @@
    "highlights": [
     {
      "title": "Солнечные батареи",
-     "text": "Восемь крыльев длиной по 35 м поворачиваются вслед за Солнцем."
+     "text": "Восемь крыльев длиной по 35 м поворачиваются вслед за Солнцем.",
+     "go": {
+      "at": [
+       18,
+       2,
+       -38
+      ],
+      "eye": [
+       40,
+       14,
+       -72
+      ]
+     }
     },
     {
      "title": "Купол",
-     "text": "Семь окон смотрят вниз, на Землю. Отсюда космонавты снимают города и грозы."
+     "text": "Семь окон смотрят вниз, на Землю. Отсюда космонавты снимают города и грозы.",
+     "go": {
+      "at": [
+       -5,
+       -0.9,
+       -7.3
+      ],
+      "eye": [
+       -8.5,
+       -5.5,
+       -12.5
+      ]
+     }
     },
     {
      "title": "16 рассветов",
-     "text": "Станция обходит Землю за полтора часа, поэтому Солнце встаёт над ней 16 раз в сутки."
+     "text": "Станция обходит Землю за полтора часа, поэтому Солнце встаёт над ней 16 раз в сутки.",
+     "go": {
+      "at": [
+       0,
+       0,
+       0
+      ],
+      "eye": [
+       66,
+       16,
+       -64
+      ]
+     }
     }
    ],
    "source": {
     "color": "model",
     "relief": "model",
-    "drawn": "разворот корпуса",
+    "drawn": "разворот корпуса, мелкая фактура обшивки",
     "links": [
      "https://www.nasa.gov/international-space-station/",
      "https://github.com/nasa/NASA-3D-Resources"
     ]
    },
-   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.",
    "view": {
     "type": "craft",
     "over": "earth",
@@ -4672,23 +5482,47 @@
    "highlights": [
     {
      "title": "Главное зеркало",
-     "text": "Его отшлифовали с ошибкой в две тысячных миллиметра. В 1993 году «Хабблу» поставили «очки»."
+     "text": "Его отшлифовали с ошибкой в две тысячных миллиметра. В 1993 году «Хабблу» поставили «очки».",
+     "go": {
+      "at": [
+       0,
+       -2,
+       0
+      ],
+      "eye": [
+       0.9,
+       -11,
+       0.6
+      ]
+     }
     },
     {
      "title": "Торможение",
-     "text": "Остатки воздуха понемногу опускают орбиту: своего двигателя у телескопа нет."
+     "text": "Остатки воздуха понемногу опускают орбиту: своего двигателя у телескопа нет.",
+     "go": {
+      "at": [
+       0,
+       0,
+       0
+      ],
+      "eye": [
+       14,
+       3,
+       16
+      ]
+     }
     }
    ],
    "source": {
     "color": "model",
     "relief": "model",
-    "drawn": "разворот корпуса",
+    "drawn": "разворот корпуса, мелкая фактура обшивки, солнечные батареи и нутро трубы",
     "links": [
      "https://science.nasa.gov/mission/hubble/",
      "https://github.com/nasa/NASA-3D-Resources"
     ]
    },
-   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.",
    "view": {
     "type": "craft",
     "over": "earth",
@@ -4718,23 +5552,47 @@
    "highlights": [
     {
      "title": "Камера LROC",
-     "text": "Различает на грунте предметы около метра."
+     "text": "Различает на грунте предметы около метра.",
+     "go": {
+      "at": [
+       -0.3,
+       -1.3,
+       2.4
+      ],
+      "eye": [
+       -1.2,
+       -3.6,
+       3.9
+      ]
+     }
     },
     {
      "title": "Лазерный высотомер",
-     "text": "Измерил высоты Луны миллиардами вспышек. Из них построен рельеф в этой модели Луны."
+     "text": "Измерил высоты Луны миллиардами вспышек. Из них построен рельеф в этой модели Луны.",
+     "go": {
+      "at": [
+       0.33,
+       -1.3,
+       2.45
+      ],
+      "eye": [
+       0.9,
+       -2.9,
+       3.1
+      ]
+     }
     }
    ],
    "source": {
     "color": "model",
     "relief": "model",
-    "drawn": "разворот корпуса",
+    "drawn": "разворот корпуса, мелкая фактура обшивки",
     "links": [
      "https://science.nasa.gov/mission/lro/",
      "https://github.com/nasa/NASA-3D-Resources"
     ]
    },
-   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.",
    "view": {
     "type": "craft",
     "over": "moon"
@@ -4759,23 +5617,47 @@
    "highlights": [
     {
      "title": "Три крыла",
-     "text": "Каждая солнечная батарея длиной 9 метров."
+     "text": "Каждая солнечная батарея длиной 9 метров.",
+     "go": {
+      "at": [
+       -1,
+       0,
+       0
+      ],
+      "eye": [
+       -6,
+       7,
+       8
+      ]
+     }
     },
     {
      "title": "Титановый сейф",
-     "text": "Электроника спрятана в ящик со стенками в сантиметр: радиация у Юпитера убила бы её без защиты."
+     "text": "Электроника спрятана в ящик со стенками в сантиметр: радиация у Юпитера убила бы её без защиты.",
+     "go": {
+      "at": [
+       4.2,
+       0.9,
+       0
+      ],
+      "eye": [
+       7.2,
+       2.4,
+       2.8
+      ]
+     }
     }
    ],
    "source": {
     "color": "model",
     "relief": "model",
-    "drawn": "разворот корпуса",
+    "drawn": "разворот корпуса, мелкая фактура обшивки",
     "links": [
      "https://science.nasa.gov/mission/juno/",
      "https://github.com/nasa/NASA-3D-Resources"
     ]
    },
-   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.",
    "view": {
     "type": "craft",
     "over": "jupiter",
@@ -4802,23 +5684,47 @@
    "highlights": [
     {
      "title": "Золотое зеркало",
-     "text": "18 шестиугольников складываются в круг шириной 6,5 метра. Золото лучше всего отражает тепло далёких звёзд."
+     "text": "18 шестиугольников складываются в круг шириной 6,5 метра. Золото лучше всего отражает тепло далёких звёзд.",
+     "go": {
+      "at": [
+       0,
+       -1,
+       0
+      ],
+      "eye": [
+       4,
+       -3,
+       -14
+      ]
+     }
     },
     {
      "title": "Щит",
-     "text": "Пять слоёв плёнки размером с теннисный корт. С одной стороны жарче кипятка, с другой около −235 °C."
+     "text": "Пять слоёв плёнки размером с теннисный корт. С одной стороны жарче кипятка, с другой около −235 °C.",
+     "go": {
+      "at": [
+       0,
+       2.8,
+       8.5
+      ],
+      "eye": [
+       7,
+       -1,
+       15
+      ]
+     }
     }
    ],
    "source": {
     "color": "model",
     "relief": "model",
-    "drawn": "разворот корпуса",
+    "drawn": "разворот корпуса, мелкая фактура обшивки",
     "links": [
      "https://science.nasa.gov/mission/webb/",
      "https://github.com/nasa/NASA-3D-Resources"
     ]
    },
-   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Теневая сторона подсвечена, чтобы её было видно.",
+   "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.",
    "view": {
     "type": "craft",
     "over": "sun",

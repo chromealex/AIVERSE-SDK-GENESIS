@@ -78,16 +78,18 @@ const SKY_FS = `in vec2 vUv; out vec4 o; uniform float uMu,uAlt; void main(){ fl
   for(int k=0;k<24;k++){ float u0=float(k)/24., u1=float(k+1)/24.; u0*=u0; u1*=u1; vec3 x=p+d*e*(u0+u1)*.5; float dt=e*(u1-u0), r=length(x); vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 S=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,dot(x,s)/r)+(uBr*q.x+uBms*q.y)*multiAt(r,dot(x,s)/r); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   o=vec4(L*uSunE,1); }`;
 // How high and how low a tile goes: its points into one pixel, the least wins.
-const RANGE_VS = `uniform sampler2D uH,uA; out vec3 vH; void main(){ ivec2 p=ivec2(gl_VertexID%87,gl_VertexID/87)*3; vec2 c=texelFetch(uH,p,0).rg; vH=vec3(c.x+c.y,-(c.x+c.y),-texelFetch(uA,p,0).b); gl_Position=vec4(0,0,0,1); gl_PointSize=1.; }`;
+const RANGE_VS = `uniform sampler2D uH,uA; out vec3 vH; void main(){ ivec2 p=ivec2(gl_VertexID%87,gl_VertexID/87)*3; vec3 c=texelFetch(uH,p,0).rgb; c.x=c.z<-9e3?max(c.x,2.):c.x-c.z; vH=vec3(c.x+c.y,-(c.x+c.y),-texelFetch(uA,p,0).b); gl_Position=vec4(0,0,0,1); gl_PointSize=1.; }`;
 const RANGE_FS = `in vec3 vH; out vec4 o; void main(){ o=vec4(vH,1); }`;
-const BED_FS = `uniform sampler2D uH; out vec4 o; void main(){ vec2 c=texelFetch(uH,ivec2(gl_FragCoord.xy),0).rg; o=vec4(clamp(vec2(c.x+c.y,c.x),-6e4,6e4),0,0); }`;
+// Heights over the water of the place: a lake has its own level, dry land below the sea level (c.z far down) stays dry.
+const BED_FS = `uniform sampler2D uH; out vec4 o; void main(){ vec3 c=texelFetch(uH,ivec2(gl_FragCoord.xy),0).rgb; c.x=c.z<-9e3?max(c.x,2.):c.x-c.z; o=vec4(clamp(vec2(c.x+c.y,c.x),-6e4,6e4),0,0); }`;
 const HERE_FS = `out vec4 o; uniform float uDepth; void main(){ vec2 q=vec2(0); vec3 m; for(int i=0;i<4;i++){ m=seaMove(q,uDepth,uDepth,.002); q=-m.xy; } o=vec4(m.z,0,0,0); }`;
 
 /* ---------- drawing it ----------------------------------------------------------------------------------- */
 const surfaceVS = P => P.HEAD + P.NOISE + P.PLACE + WAVES + `
-layout(location=0) in vec3 aT; uniform sampler2D uTB,uPB,uTC; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade,uK,uPixel; uniform vec3 uPar; out vec2 vT; out vec3 vP; out vec3 vN; out vec3 vW;
-void main(){ vec3 n; vec3 d=offs(aT.xy,n), p=uRel+d*uR; vec2 e=vec2(${P.EDGE}.5), b=textureLod(uTB,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).rg; if(uFade<1.) b=mix(textureLod(uPB,((uPar.xy+aT.xy*uPar.z)*${P.INNER}.+e)/${P.TEX}.,0.).rg,b,uFade);
-  float l=length(p), free=1.-smoothstep(.1,.5,textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a)*step(b.x,0.); vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,max(l*uPixel*5.,uSpan*uR/90.))*free*smoothstep(2e4,8e3,l):vec3(0);
+layout(location=0) in vec3 aT; uniform sampler2D uTB,uPB,uTC; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade,uK,uPixel,uLevel; uniform vec3 uPar; out vec2 vT; out vec3 vP; out vec3 vN; out vec3 vW;
+void main(){ vec3 n; vec3 d=offs(aT.xy,n), p=uRel+d*uR+n*uLevel; vec2 e=vec2(${P.EDGE}.5), b=textureLod(uTB,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).rg; if(uFade<1.) b=mix(textureLod(uPB,((uPar.xy+aT.xy*uPar.z)*${P.INNER}.+e)/${P.TEX}.,0.).rg,b,uFade);
+  float l=length(p), mat=textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a, free=1.-max(smoothstep(.1,.5,mat)*step(b.x,0.),mat<.12?smoothstep(0.,.1,mat):smoothstep(.9,.93,mat));   // ice stills the waves: ice.js writes how far, 0 to .1
+   vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,max(l*uPixel*5.,uSpan*uR/90.))*free*smoothstep(2e4,8e3,l):vec3(0);
   vW=p; vP=p+uWE*m.x+uWN*m.y+n*m.z; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); gl_Position.z-=gl_Position.w*2e-5*smoothstep(400.,3000.,l); }`;
 const SURFACE_HEAD = `
 in vec3 vW; uniform sampler2D uTB,uPB,uScene,uSceneD,uSkyV,uFoamT; uniform mat4 uVPw,uInv; uniform float uK,uNearBed; uniform vec2 uRes; uniform vec3 uClearK;
@@ -115,6 +117,7 @@ const SURFACE = `
         film=smoothstep(0.,.03,dv); foam+=smoothstep(.10,.015,dv)*sf.z*.55; Lw=mix(Lw,s*exp(-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } } }
     vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+glit)*mix(.35,1.,film);
     float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.85,.22+1.05*w*w+.30*t2*t3+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
+    if(uTorch.x>0.) L+=torchOn(vP,M,deepC*2.+vec3(.45)*clamp(foam,0.,1.))+torchShine(vP,M,clamp(1.4/a2,8.,900.));
     seaA=mix(1.,cov,smoothstep(500.,2600.,dist));`;
 
 // The ground under the sea and along it, in the tile's own programs.
@@ -229,7 +232,7 @@ const layer = {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, v.sceneF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, W.copyF); gl.blitFramebuffer(0, 0, v.w, v.h, 0, 0, v.w, v.h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); v.use("water"); v.light(); this.waves(v); v.v3("uClearK", CLEAR);
     W.black = W.black || v.texture(1, 1, gl.R32F, 0, 0, null, { nearest: true }); v.tex("uScene", near ? W.copyC : W.black); v.tex("uSceneD", near ? W.copyD : W.black); v.tex("uSkyV", W.sky); v.tex("uFoamT", W.foam); v.f("uNearBed", near ? 1 : 0); v.m4("uVPw", v.VP); v.m4("uInv", v.inv); v.f("uRes", v.w, v.h);
-    v.drawTiles(wet, v.VP, v.K, "water", t => { this.bed(v, t); v.f("uSkirt", Math.min(t.size * .02, 200)); }); gl.disable(gl.BLEND);
+    v.drawTiles(wet, v.VP, v.K, "water", t => { this.bed(v, t); v.f("uLevel", v.levelAt(t)); v.f("uSkirt", Math.min(t.size * .02, 200)); }); gl.disable(gl.BLEND);
   },
 };
 const CLEAR = [.34, .055, .022];                      // clear water absorbs red first, 1/m

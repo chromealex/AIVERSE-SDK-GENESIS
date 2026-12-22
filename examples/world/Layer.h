@@ -3,10 +3,23 @@
 // A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
 #include "../planet/Tile.h"
 #include "engine/gfx/Gfx.h"
-#include "engine/render/Math3D.h"
+#include "engine/render/Renderer3D.h"
 
 namespace genesis::world {
 using planet::Vec;
+
+/// The searchlight that hangs beside the eye. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
+struct Torch {
+    aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
+    float rim=1, full=1, reach=1;                                   // cosines: where the beam ends and where its full light does; metres it is set for
+    bool on() const { return colour.x>0; }
+    /// The three vectors aTorch, aTorchAt, aTorchTo of a shader. axis: turns a direction of the scene into the axes of that shader.
+    template<class Out, class Axis> void pack(Out out[3], const Axis& axis) const {
+        const auto a=axis(at), t=axis(to);
+        out[0]={colour.x,colour.y,colour.z,full}; out[1]={float(a.x),float(a.y),float(a.z),reach}; out[2]={float(t.x),float(t.y),float(t.z),rim};
+    }
+};
 
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
@@ -21,26 +34,52 @@ struct Frame {
     double pixels=0;            // radius of the body on the screen
     aiverse::render::Camera camera;     // stands at the scene's zero
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    Torch torch;
     double seconds=0, julianDay=0;
     float dt=0;
     int width=1, height=1;      // pixels of the scene
     /// Depth of the ground, half the size, drawn before prepare(); same projection as the camera (no jitter), warped by place().
     aiverse::gfx::TextureHandle groundDepth{};
+    /// Drawn with it: rgb the ground's own linear reflectance without light, a its height over the sea in metres, the sea bed
+    /// negative and dry, 60000 where there is no ground. RGBA16F, so far below a metre only near the shore.
+    aiverse::gfx::TextureHandle groundSheet{};
+    aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, b snow
     int groundWidth=1, groundHeight=1;
+    aiverse::render::mat4 sunClip{};            // scene to the clip of the sun's shadow map, for shadow()
+    /// Which of the nested maps shadow() draws into (Shade.h): a square column along the sun's rays, metres from the eye. By default it holds everything.
+    struct Column {
+        int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
+        bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
+    } column;
 
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
         return {float(planet::dot(turn[0],d)/unit),float(planet::dot(turn[1],d)/unit),float(planet::dot(turn[2],d)/unit)};
     }
+    Vec toBodyAxis(aiverse::render::float3 v) const { return turn[0]*double(v.x)+turn[1]*double(v.y)+turn[2]*double(v.z); }
     aiverse::render::float3 toSceneAxis(Vec v) const { return {float(planet::dot(turn[0],v)),float(planet::dot(turn[1],v)),float(planet::dot(turn[2],v))}; }
 };
 
 /// Up to kPlain scene units a point keeps its place. Farther it slides along its own ray, so the picture is the same and only
-/// the depth is squeezed: logarithm of the distance. unplace() turns a distance read from the depth back into the true one.
-inline constexpr float kNear=.05f, kPlain=50.f, kFar=2200.f;
+/// the depth is squeezed: a logarithm of the distance. unplace() turns a distance read from the depth back into the true one.
+inline constexpr float kNear=.2f, kPlain=50.f, kFar=2200.f;
 inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
+
+/// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo; };\n";
+
+// The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
+// torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
+inline constexpr const char* kTorchGlsl=R"(
+float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return smoothstep(aTorchTo.w,aTorch.w,dot(normalize(p),aTorchTo.xyz))*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-12),2.2); }
+vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)):vec3(0.); }
+vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
+)";
+
+/// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
+struct Want { int body=0; planet::Tile tile; double weight=0; };
 
 /// Called in this order; each may do nothing. Colours are linear HDR through rtsEncodeScene().
 class Layer {
@@ -48,10 +87,28 @@ public:
     virtual ~Layer()=default;
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
+    /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
+    virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
-    virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
+    /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
+    virtual void light(aiverse::render::Renderer3D&, const Frame&) {}
+    /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
+    /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
+    virtual void wants(std::vector<Want>&) {}
+    virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
+    /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
+    /// in squeezed towards the eye as a whole.
+    virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
+    /// Inside the pass of groundSheet, groundMarks and groundDepth, after the ground: what the water has to refract, such as the lower part
+    /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
+    virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
+    virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
+    virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
+    /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
+    virtual bool roams(int /*body*/) const { return false; }
     /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
     virtual double ready() const { return 1; }
     virtual void shutdown(aiverse::gfx::Device&) {}

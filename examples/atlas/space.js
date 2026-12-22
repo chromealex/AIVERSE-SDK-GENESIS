@@ -91,13 +91,16 @@ body.diving{overflow:hidden}`;document.head.append(css);
     bar.innerHTML=`<b></b><span>${T(touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.')} <i style="font-style:normal"></i></span><button type="button">${T('Вернуться')}</button>`;
     document.body.append(bar);const high=bar.querySelector('b'),stay=header.style.zIndex;let kept=null;
     const clock=window.GenesisDaytime&&window.GenesisDaytime.mount(document.body,{open:true,view:()=>view});   // the time of day, when the page has daytime.js
+    const lamp=window.GenesisLamp&&window.GenesisLamp.mount(document.body,{view:()=>view});   // a searchlight for the dark side, lamp.js
+    if(window.GenesisDetail)window.GenesisDetail.mount(document.body,{alone:true,view:()=>view,idle:()=>bar.hidden});   // how sharp the ground is by now
+    if(window.GenesisThermometer)window.GenesisThermometer.mount(document.body,{alone:true,view:()=>view,idle:()=>bar.hidden||!view||view.state().orbit});   // how warm it is there
     const set=on=>{
       if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
       box.classList.toggle('dive',on);document.body.classList.toggle('diving',on);header.style.zIndex=on?60:stay;
       if(on)box.removeAttribute('aria-hidden');else box.setAttribute('aria-hidden','true');
       bar.hidden=!on;bar.style.display=on?'':'none';bar.querySelector('i').textContent=view.caption||'';
       view.o.onFrame=on?v=>{const t=window.GenesisOrbit.distanceText(v.altitude);if(t!==kept)high.textContent=kept=t;}:null;
-      view.interact(on);draw();if(clock){if(on&&now.clock)clock.show(now.clock);else clock.hide();}(on?live:go).focus({preventScroll:true});};
+      view.interact(on);draw();if(lamp)on?lamp.show():lamp.hide();if(clock){if(on&&now.clock)clock.show(now.clock);else clock.hide();}(on?live:go).focus({preventScroll:true});};
     go.onclick=()=>set(true);bar.querySelector('button').onclick=()=>set(false);
     addEventListener('keydown',e=>{if(e.key==='Escape'&&!bar.hidden)set(false);});
     return go;

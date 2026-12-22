@@ -12,12 +12,13 @@ namespace genesis::world {
 struct AirModel {
     double rayleighPermille=1000, rayleighHeightM=8000, miePermille=1000, mieHeightM=1200, mieTint[3]={1000,1000,1000};
     bool ozone=false;
+    double glow[3]={};      // under a sky that is closed for good (Venus, Titan): light on level ground at noon, as eyes used to it see it
 };
 
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3]; };
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
@@ -31,9 +32,9 @@ public:
     void set(const AirModel& a, double radius) {
         const double k=a.rayleighPermille/1000, mie=a.miePermille/1000*4.4e-6;
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};
-        at_.ray={float(5.75e-6*k),float(13.5e-6*k),float(33.1e-6*k),0};
-        at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),0};
-        at_.lost={float(mie),float(mie),float(mie),0};
+        at_.ray={float(5.75e-6*k),float(13.5e-6*k),float(33.1e-6*k),float(a.glow[0])};
+        at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),float(a.glow[1])};
+        at_.lost={float(mie),float(mie),float(mie),float(a.glow[2])};
         at_.ozone=a.ozone ? float4{.65e-6f,1.88e-6f,.085e-6f,1} : float4{0,0,0,1};
         fresh_=false;
     }
@@ -45,6 +46,7 @@ public:
         if (std::fabs(sun.x-drawn_)>drawn_*.005f) { fresh_=false; drawn_=sun.x; }
         at_.sun=sun; at_.eye=pack(f.eye);
         at_.to=pack(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)); (void)lens;
+        f.torch.pack(at_.torch,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); });
         if (fresh_) return;
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
@@ -61,7 +63,7 @@ public:
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
         const auto t=[&](int i) { return "tex"+std::to_string(first+i); };
-        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n"+kAir;
+        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n"+kAirBlock+kTorchGlsl+kAir;
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drawTrans_.shutdown(dev); drawMulti_.shutdown(dev); drawSky_.shutdown(dev); }
@@ -73,7 +75,6 @@ private:
     Program drawTrans_, drawMulti_, drawSky_;
 
     static constexpr const char* kAir=R"(
-layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo; };   // aSize: radius, top of the air, scale heights
 vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }
 vec3 airDens(float a){ return vec3(exp(-max(a,0.)/aSize.z),exp(-max(a,0.)/aSize.w),max(0.,1.-abs(a-3.1*aSize.z)/(1.9*aSize.z))); }
 vec3 airTrans(float r,float mu){ float x=clamp((r-aSize.x)/(aSize.y-aSize.x),0.,1.); return textureLod(AIR_TRANS,vec2(.5+.5*sign(mu)*sqrt(abs(mu)),sqrt(x)),0.).rgb; }
@@ -81,12 +82,16 @@ vec3 airMulti(float r,float mu){ return textureLod(AIR_MULTI,vec2(mu*.5+.5,clamp
 float airPhR(float c){ return .0596831*(1.+c*c); }
 float airPhM(float c){ const float g=.78; float k=1.+g*g-2.*g*c; return .0795775*((1.-g*g)/(k*sqrt(k))*.9+.1); }
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
-vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb; }
+// No table holds what comes through the clouds of Venus: a few hundredths of the light, from everywhere alike.
+vec3 airGlow(float mu){ return vec3(aRay.w,aHaze.w,aLost.w)*max(smoothstep(-.25,.5,mu),.03); }
+vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb+airGlow(mu); }
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
   for(int i=0;i<n;i++){ float u0=float(i)/float(n), u1=float(i+1)/float(n); u0*=u0; u1*=u1; vec3 x=p+d*(a+e*(u0+u1)*.5); float dt=e*(u1-u0), r=length(x), mu=dot(x,s)/r; vec3 q=airDens(r-aSize.x), ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*dt);
     vec3 S=(aRay.rgb*q.x*airPhR(c)+aHaze.rgb*q.y*airPhM(c))*airTrans(r,mu)+(aRay.rgb*q.x+aHaze.rgb*q.y)*airMulti(r,mu); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   L*=aSun.rgb; }
-void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } airWalk(aEye.xyz,d,aTo.xyz,max(h.x,0.),min(h.y,t),14,L,T); L*=aOzone.w; }
+// The same light in what the air hides, for an eye that is down in it.
+vec3 airFog(vec3 T){ if(aRay.w<=0.) return vec3(0.); float r=length(aEye.xyz); return (1.-T)*airGlow(dot(aEye.xyz,aTo.xyz)/r)*.31830989*exp(-max(r-aSize.x,0.)/(aSize.z*1.5)); }
+void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } airWalk(aEye.xyz,d,aTo.xyz,max(h.x,0.),min(h.y,t),14,L,T); L*=aOzone.w; L+=airFog(T); }
 )";
     static constexpr const char* kTrans=R"(
 void main(){ float r=aSize.x+vUv.y*vUv.y*(aSize.y-aSize.x), q=vUv.x*2.-1., mu=sign(q)*q*q; vec3 p=vec3(0.,r,0.), d=vec3(sqrt(1.-mu*mu),mu,0.); vec2 g=hit(p,d,aSize.x);

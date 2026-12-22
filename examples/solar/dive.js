@@ -84,7 +84,7 @@ vec4 slab(vec3 d,float tr,float dark,float same,float ph,vec4 g,vec4 tone){
     if(nl>0.&&cover>.03&&size>.3&&uPix*best<size*.4){self=id;for(int k=0;k<3;k++){vec4 K=KIND[k];float part=min(tau*.2,K.w),pr=share(k,uWakes*1.1),th,go;vec3 n;uint i2;if(strike(k,p+N*size*.05,uSun,size*.02,min(30.,(K.z-yy*up)/max(abs(uSun.y),.1)),pr,.05,6,true,th,n,i2,go)){cover*=.12;break;}}}
     float grain=.72+.42*r01(id*7919u);vec3 ice=mix(g.rgb*.92,vec3(dot(g.rgb,vec3(.33)))*1.05,r01(id*31u)*.45)*grain;float back=max(dot(-d,uSun),0.);
     vec3 s=ice*(nl*cover*1.25*(1.+.35*pow(back,8.))+.13+.18*(.5+.5*N.y*up)*exp(-tau*deep*.35));                                     // light passed on by the neighbours fills the shadows
-    s=mix(s,light,smoothstep(.4,.95,seen)*step(2.,size));vec3 toBody=normalize(-(uEye+p/uM));s+=ice*tone.rgb*tone.a*max(dot(N,toBody)*.6+.4,0.);c+=through*s*(dark*.985+.015);return vec4(c,0.);}
+    s=mix(s,light,smoothstep(.4,.95,seen)*step(2.,size));vec3 toBody=normalize(-(uEye+p/uM));s+=ice*tone.rgb*tone.a*max(dot(N,toBody)*.6+.4,0.);c+=through*s*(dark*.985+.015)+torchOn(p/uM,N,ice*3.1416);return vec4(c,0.);}
   return vec4(c,through);}
 `;
 const VIEW = GIANT.slice(0, HEAD.length) + FUNCS + NOISED + RINGS + `
@@ -101,7 +101,7 @@ void main(){
     float lit=max(m0+relief*smoothstep(0.,.3,m0),0.),day=pow(lit,.92)*pow(max(mu,.04),-.06)*smoothstep(-.02,.10,m0);
     if(uRings.y>0.&&abs(uSun.y)>.002){float ts=-p.y/uSun.y;if(ts>0.){float r=length(p.xz+uSun.xz*ts);vec4 g=rings(r,max(w,ts*.0011));day*=mix(1.,pow(g.a,1./max(abs(uSun.y),.08)),.96);}}
     vec3 col=a*day*uGain;float fog=1.-exp(-.10*(1./max(mu,.03)-1.));col=mix(col,uHaze*max(m0,0.)*.8,fog*.55);
-    float shine=uRings.y>0.?.012*smoothstep(-.6,.0,m0+.4):.0;col+=a*shine;c=mix(back,col,edge);
+    float shine=uRings.y>0.?.012*smoothstep(-.6,.0,m0+.4):.0;col+=a*shine+torchOn(d*tb,n,a*uGain*3.1416);c=mix(back,col,edge);
   }else c=back;
   if(uRings.y>0.&&(tr>0.||abs(uSlab.x)<8.)&&(tb<0.||tr<tb||uVolume>.5)){
     bool near=uSlab.z>0.&&(abs(uSlab.x)<8.||tr*uM*uPix<4.);if(tr<0.)tr=0.;
@@ -110,7 +110,7 @@ void main(){
     vec3 e=vec3(p.x,0.,p.z),s=vec3(uSun.x,uSun.y/uFlat,uSun.z);float sb=dot(e,s)/dot(s,s);vec3 m=e-s*sb;float dark=sb<0.?smoothstep(-.0012*max(1.,w*300.),.0012*max(1.,w*300.),length(m)-1.):1.;
     float ph=max(dot(d,-uSun),0.);
     if(near){vec4 s4=slab(d,tr*uM,dark,abs(uSlab.x)<8.?step(0.,uSlab.x*uSun.y):same,ph,g,vec4(uHaze,.10));c=c*s4.a+s4.rgb;open*=s4.a;}
-    else{float T=pow(max(g.a,1e-4),min(1./sl,12.));vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);c=c*T+col*(dark*.985+.015);open*=T;}
+    else{float T=pow(max(g.a,1e-4),min(1./sl,12.));vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);c=c*T+col*(dark*.985+.015);if(uTorch.x>0.)c+=g.rgb*(1.-T)*uTorch*torchBeam(d*tr)*.7;open*=T;}
   }
 #ifdef VOLUME
   if(uVolume>0.){vec2 uv=gl_FragCoord.xy/uRes;float t;vec4 v=cloudAt(uCloudColor,uCloudFar,uv,1e30,t);if(uHot>0.){vec2 e=1./vec2(textureSize(uCloudColor,0));vec4 m=vec4(0);for(int k=0;k<16;k++){float a=float(k)*2.39996;m+=texture(uCloudColor,uv+vec2(cos(a),sin(a))*sqrt(float(k)+.5)*1.5*e);}v=mix(v,m/16.,uHot);}v.a=max(v.a-.012,0.)*1.0122;if(tb<=0.)c-=min(c,back)*(1.-exp(-14.*dot(v.rgb,vec3(.33))));vec3 deep=c*v.a*uExpose+v.rgb*uWhite*uExpose;deep=mix(deep,vec3(dot(deep,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),uDim);c=mix(c,deep,uVolume);open*=1.-v.a*uVolume;}
@@ -172,6 +172,7 @@ class Dive extends Far {
   }
   leaveAll() { this.mode = "far"; this.flight = null; this.easing = null; this.lookP = 0; }
   home() { this.leaveAll(); this.reset = true; super.home(); }
+  rise(quick) { this.stopFlight(); this.flight = null; if (this.air && this.mode !== "far" && !this.calm.matches) this.toFar(quick ? 1.2 : 2, this.mode === "rings"); return super.rise(quick); }
   prepare() { /* compiled while the planet is still far, so that the way down does not stop for it */ if (this.view) return; if (window.GenesisClouds) this.prepareVolume(); this.view = this.view || this.build("view", VIEW); }
   build(name, fs) { // compiles without stopping the page where the browser can
     const gl = this.gl, p = gl.createProgram(), par = gl.getExtension("KHR_parallel_shader_compile"), s = []; for (const [t, x] of [[gl.VERTEX_SHADER, tools.VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, x); gl.compileShader(h); gl.attachShader(p, h); s.push(h); } gl.linkProgram(p);
@@ -180,10 +181,6 @@ class Dive extends Far {
   }
   // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
-  loop(now) { // two frames may wait for the GPU, not more: a longer queue answers the hand late and looks like a hang
-    const gl = this.gl, run = this.running = this.running || []; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift());
-    if (run.length > 1 && this.visible && !this.dead && !document.hidden && !gl.isContextLost()) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; } super.loop(now); run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
-  }
   setup() {
     this.cap = (this.mode === "rings" && this.ringCam.dist < 4e3 ? 1.2e6 : this.mode === "dive" ? 3e6 : 4.2e6) * (this.mobile ? .3 : 1);   // pixels: single bodies cost the most
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;
@@ -214,7 +211,7 @@ class Dive extends Far {
     if (this.mode === "rings") { const c = this.ringCam, was = c.dist; c.dist = clamp(was * f, 3, 3 * this.R); if (f < 1 && px !== undefined) { const p = this.pickRing(px, py); if (p) this.pullRing(p, 1 - c.dist / was); } if (f > 1 && c.dist > RINGS_OUT * this.R) this.toFar(2, true); this.wake(); return; }
     if (this.mode === "dive") { const s = this.dv; s.alt = Math.max(BEND * Math.sinh(Math.asinh(s.alt / BEND) + Math.log(f)), this.air.end); if (s.alt > OVER * 1.08) this.toFar(); this.wake(); return; }
     if (f < 1 && this.ring && px !== undefined && !this.easing) { const p = this.pickRing(px, py); if (p && !this.blocked(p)) { this.toRings(p); this.wake(); return; } }
-    super.zoom(f, px, py); if (!this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
+    super.zoom(f, px, py); if (f < 1 && !this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
   }
   rayAt(px, py) { const a = this.axes, r = this.canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1 - a.ox) * a.th * a.asp, y = (1 - (py - r.top) / r.height * 2 - a.oy) * a.th; return unit(add(add(mul(a.x, x), a.y, y), a.z, -1)); }
   pickRing(px, py) { const r = this.v.rings; if (!r) return null; const d = this.rayAt(px, py), t = -this.eye[1] / d[1]; if (!(t > 0)) return null; const p = add(this.eye, d, t), l = Math.hypot(p[0], p[2]); return l < r[0] || l > r[1] || (this.body.id !== "saturn") ? null : p; }
@@ -271,7 +268,7 @@ class Dive extends Far {
     f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...this.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uC", e[0] * e[0] + e[1] * e[1] / this.flat / this.flat + e[2] * e[2] - 1); f("uPix", 2 * a.th / this.h); f("uTime", this.time); f("uBack", this.o.back === undefined ? -1 : this.o.back);
     t("uMap", 0, this.map); t("uRing", 1, this.ring || this.black); f("uGain", v.gain || 1); f("uDetail", ...(v.detail || [.006, .1, 2])); f("uHaze", ...(v.haze || [.5, .5, .5])); f("uAir", v.air || .0006); const r = v.rings; if (r) f("uRings", r[0], r[1], (r[1] - r[0]) / 8192, 0); else f("uRings", 0, 0, 1, 0); f("uRingGain", v.ringGain || 1);
     f("uVolume", this.force ?? volume); f("uExpose", this.exposure || 1); f("uSunR", this.sunR); f("uDim", this.dim || 0); f("uHot", this.hot || 0); f("uWhite", ...(this.white || [1, 1, 1])); f("uRes", this.w, this.h); f("uM", R); this.ringUniforms(q, f); if (this.volumeUniforms) this.volumeUniforms(q, f, t);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); this.drawPanel();
+    this.beam(f); gl.drawArrays(gl.TRIANGLES, 0, 3); this.drawPanel();
   }
   ringUniforms(q, f) {
     const gl = this.gl, u = q.u, e = this.eye, R = this.R, r = Math.hypot(e[0], e[2]), on = this.bodies && Math.abs(e[1]) * R < 3e7 ? 1 : 0; f("uSlab", clamp(e[1] * R, -1e9, 1e9), r * R, on, 0); if (!on || !u.uCellB) return;

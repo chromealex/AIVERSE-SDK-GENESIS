@@ -1351,7 +1351,7 @@
    "pass": {
     "km": 100000
    },
-   "model": null,
+   "model": "shinen",
    "sizeM": 0.35,
    "modelNote": "Расстояние пролёта неизвестно, показано условно.",
    "sources": [

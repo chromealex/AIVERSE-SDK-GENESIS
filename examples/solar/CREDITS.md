@@ -8,8 +8,8 @@
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | свободно с указанием автора |
-| `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
-| `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
+| `uranus/color.jpg`, `neptune/color.jpg` | `tools/solar/ice.py`: цвет посчитан по спектрам E. Karkoschka (PDS, gbat_0001, doi:10.17189/2bp8-k793), широты и места облаков из литературы, рисунок облаков свой | числа: общественное достояние; карты наши |
+| `uranus/rings.png`, `neptune/rings.png` | `tools/solar/ice.py`: радиусы, ширины, эксцентриситеты и оптические толщины из литературы (docs/ice-giants.md); у Нептуна толщина умножена на 10 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
 | Миранда, Ариэль, Умбриэль, Титания, Оберон: карты | ItzImcool, 2024–2026, Paul Schenk, 2020, NASA / JPL / Ted Stryk, у Умбриэля ещё Phil Stooke, 2006 (CelestiaContent); повёрнуты к северу МАС, усилен контраст, неснятая половина продолжена | CC BY-SA 4.0, эти карты (`miranda`, `ariel`, `umbriel`, `titania`, `oberon`: `globe/color.jpg`) тоже |
 | Веста: высоты и мозаика | Dawn, NASA / JPL-Caltech / UCLA / MPS / DLR / IDA, USGS Astrogeology | общественное достояние |
@@ -32,13 +32,20 @@
 | Что изменено в формах и картах неправильных тел | швы сшиты, грубые формы скруглены, частые прорежены в Blender; карты переведены в серый, подкрашены, выровнена яркость | |
 | `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | как SDK |
 | `orbits.json`: спутники, карликовые планеты, астероиды, кометы | NASA / JPL SSD, собрано в @johnmorrisdotca/wakusei-planets (MIT) | числа |
+| `small/`: все астероиды и кометы | NASA / JPL Small-Body Database, <https://ssd.jpl.nasa.gov/tools/sbdb_query.html>, по наблюдениям, собранным в Центре малых планет МАС; дата снимка в `small/small.json` | с указанием источника |
 | `main.bin` | Minor Planet Center, International Astronomical Union, MPCORB от 21.10.2026. Свежая копия: <https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT>. Заголовок каталога: `MPCORB-header.txt` | условия в заголовке |
 | `kuiper.bin` | тела за Нептуном: JPL Small-Body Database (проект Cosmos) | числа |
-| `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender | свободно, с указанием NASA |
+| `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender; крылья и нутро трубы «Хаббла» и мелкая фактура обшивки (`skin.webp`) сделаны для GENESIS | свободно, с указанием NASA |
 | `examples/craft/models`: Messenger, Cassini, Galileo, Voyager, Pioneer, Ulysses, Dawn, NEAR, OSIRIS-REx, Rosetta, Deep Impact, Deep Space 1, Stardust, Parker, STEREO, SOHO, ACE, Wind, DSCOVR, Kepler, Spitzer, Juno | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены `tools/craft/nasa.mjs` | свободно, с указанием NASA |
+| `examples/craft/models`: Perseverance, Curiosity, Spirit и Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS, MAVEN | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, поверхность дорисована `tools/craft/mars_skin.py` | свободно, с указанием NASA |
 | `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | как SDK |
 | `examples/craft/<тело>.json`: траектории `path` | JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, `tools/craft/paths.py` | с указанием источника |
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
+| `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
 | `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | имена |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
+
+## Ночное небо
+
+- Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.

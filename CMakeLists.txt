@@ -56,6 +56,8 @@ target_compile_options(genesis_bake PRIVATE ${genesis_no_contract})
 find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
+add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
+add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -75,7 +77,23 @@ foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geome
            "${CMAKE_SOURCE_DIR}/tests/${check}.py" "$<TARGET_FILE:morph>")
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
 endforeach()
+# The Earth's heights for the viewer (examples/atlas/heights.js), on made-up tiles, without the network.
+find_program(GENESIS_NODE node)
+if(GENESIS_NODE)
+  add_test(NAME heights COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/heights.mjs")
+endif()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
+# Materials close up for the site: the engine's own MACRO profiles and shader (docs/macro-materials.md).
+add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
+
+# Models of the site's cards as the engine's stage opens them (docs/stage.md).
+add_executable(stage_unpack tests/Stage.cpp examples/stage/meshopt/vertexcodec.cpp examples/stage/meshopt/indexcodec.cpp
+  examples/stage/meshopt/vertexfilter.cpp ${AIVERSE_ROOT}/third_party/meshoptimizer/src/allocator.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(stage_unpack PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include ${AIVERSE_ROOT}/third_party/meshoptimizer/src)
+add_test(NAME stage_unpack COMMAND stage_unpack)
+
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
@@ -321,6 +339,42 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The ground of planets for the viewer on AIVERSE: tiles meet, no steps, closer only adds detail (examples/planet).
+    add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_ground COMMAND planet_ground)
+    set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
+    add_executable(planet_wood tests/Wood.cpp)
+    add_test(NAME planet_wood COMMAND planet_wood)
+    # Volcanoes of the sea floor and what stands on them (docs/volcanoes.md).
+    add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
+    add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
+    set_tests_properties(sea_volcanoes PROPERTIES TIMEOUT 300)
+    # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
+    add_executable(planet_ice tests/PlanetIce.cpp)
+    add_test(NAME planet_ice COMMAND planet_ice)
+    set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # Ruts and footprints pressed into any ground, and the routes on the Moon.
+    add_executable(planet_tracks tests/PlanetTracks.cpp)
+    add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # Measured heights of the Moon: known places, no steps at borders, slopes that agree.
+    add_executable(planet_moon_heights tests/PlanetMoonHeights.cpp)
+    add_test(NAME planet_moon_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
+             $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/moon/heights")
+    # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
+    add_executable(world_foot examples/world/foot_check.cpp)
+    target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
+    add_test(NAME world_foot COMMAND world_foot)
+    # The same for the asteroids, small moons and comet of examples/solar.
+    add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
+    set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
+    # Houses, streets and rails of the Earth out of the public map tiles.
+    add_executable(planet_town tests/PlanetTown.cpp)
+    add_test(NAME planet_town COMMAND planet_town)
+    set_tests_properties(planet_town PROPERTIES TIMEOUT 120)
+    add_executable(planet_scree tests/PlanetScree.cpp)
+    add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
@@ -509,10 +563,70 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # The panel of local time: known skies of the Earth and its words in every language (needs node for the sums).
 add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/daytime.py")
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
+set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
+add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
+set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
+# The sound of the site: its labels, words, files and sums (needs node for the sums).
+add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/sound.py")
+set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
+set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
+set_tests_properties(atlas_manometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
+# The camera's way between worlds (needs node).
+add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
+set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
+# The camera of the common scene (docs/world-viewer.md).
+add_executable(world_course examples/world/course_check.cpp)
+target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_course COMMAND world_course)
+add_executable(world_traffic tests/traffic.cpp)
+add_test(NAME world_traffic COMMAND world_traffic)
+add_executable(world_fall examples/world/fall_check.cpp)
+target_include_directories(world_fall PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_fall COMMAND world_fall)
+add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
+add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
+# Boiling granules of the Sun (docs/world-viewer.md).
+add_executable(world_granules examples/world/granules_check.cpp)
+add_test(NAME world_granules COMMAND world_granules)
+# The hurricanes of the giant planets: sources, places, walls, the way they turn (docs/hurricanes.md).
+add_executable(world_storms examples/world/storms_check.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_storms PRIVATE "${CMAKE_SOURCE_DIR}" ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/solar/bodies.json")
+
+# Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
+add_executable(world_hole examples/world/hole_check.cpp)
+add_test(NAME world_hole COMMAND world_hole)
+add_executable(world_fauna examples/world/fauna_check.cpp)
+target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# The diver and the schools of fish (docs/sea.md).
+add_executable(world_sea examples/world/sea_check.cpp)
+target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_sea COMMAND world_sea)
+# Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
+add_executable(world_wrecks examples/world/wrecks_check.cpp)
+target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
+    add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+# All known asteroids and comets: the files, the search and the orbits (docs/solar.md; the last two need node).
+add_test(NAME small_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/small_bodies.py")
+add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
+# Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
+add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
+# Animals of the living planets: packed bodies, lands and names (docs/globe.md).
+add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).
 add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")
+# Known disasters on the Earth and the wrecks on its sea floor (docs/places.md).
+add_test(NAME places_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/places_data.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")
