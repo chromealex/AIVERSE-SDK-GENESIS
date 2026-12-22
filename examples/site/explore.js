@@ -136,12 +136,11 @@ $('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');i
 
 // ---- the world itself -----------------------------------------------------------
 const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in one scene on AIVERSE (scene.js)
-let live=document.createElement('canvas');sky.append(live);
-// The browser took the picture away, as phones do when memory runs out: the still planet comes back and the world is opened again,
-// lighter (GENESIS_LITE). If that is not enough either, a word about it.
-sky.addEventListener('webglcontextlost',e=>{if(e.target.width<200||!e.target.offsetWidth)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;const first=!window.GENESIS_LITE;window.GENESIS_LITE=true;
-  if(!first){const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');$('#cap').textContent=t;spots.hidden=false;say(t);return;}
-  setTimeout(()=>{try{if(scene)scene.dispose();}catch(q){console.warn(q);}scene=landed=null;const c=document.createElement('canvas');live.replaceWith(c);live=c;if(now)land(now);},400);},true);
+const live=document.createElement('canvas');sky.append(live);
+// The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
+// page again, lighter. If that is not enough either, it stays, with a word about it.
+sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;
+  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{$('#cap').textContent=t;spots.hidden=false;say(t);},3000);},true);
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside||thin())return a;const k=(p,q)=>p+(q-p)*aside;return {x:k(a.x,1),y:k(a.y,.52),radius:k(a.radius,.42)};}
 function middle(){
