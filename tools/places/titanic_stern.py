@@ -10,7 +10,7 @@ that stands on its keel, bent ten degrees to starboard under the second class en
 back over the counter and hanging out behind it with its joists of 27 inches on top; the shell of the port side standing and leaning out, that
 of the starboard side blown off and lying on the mud with its frames up; both reciprocating engines upright in the break without their forward
 low pressure cylinders; wing propellers lifted by some twenty degrees, the middle one and the foot of the rudder buried. Engines: cylinders of 54, 84 and 97 inches,
-75 inches of stroke, 30 feet high. Where a single plate or pipe lies is drawn, not surveyed.
+75 inches of stroke, 30 feet high. Its look was compared by eye with the mosaics of 2010 and views of the scan of 2022; where a single plate or pipe lies is drawn, not surveyed.
 """
 # GPU-TWIN: exempt — offline asset authoring only.
 import math
@@ -193,7 +193,7 @@ class Stern(wrecks.Ship):
 # ---------------------------------------------------------------- the lie of the wreck
 def top_of(z):
     """Height of the uppermost deck over the mud: the counter keeps its shape, the middle is flat on D-deck, the engine room is open."""
-    return np.interp(z, [-54, -44, -37, -31, -25, -16, -8, 2, 10, 18, 25, 30, 35, 41], [16.4, 15.6, 14.6, 12.4, 9.8, 8.8, 9.6, 10.8, 11.6, 10.9, 9.8, 8.2, 5.4, 2.6])
+    return np.interp(z, [-54, -44, -37, -31, -25, -16, -8, 2, 10, 18, 25, 30, 35, 41], [16.4, 15.6, 14.6, 12.4, 9.8, 8.8, 9.6, 10.8, 11.6, 10.9, 9.9, 8.6, 5.8, 2.8])
 
 
 def counter(v, t):
@@ -249,7 +249,7 @@ def shell(m):
         k = np.arange(1, len(z) - 1, 1.47).astype(int)
         end = np.array([np.argmax(w > .62) if (w > .62).any() else len(w) - 1 for w in worn[k]])
         n = 10
-        t = np.stack([np.linspace(max(e - 9, 0), min(e + m.rng.integers(0, 7), 39), n) for e in end])
+        t = np.stack([np.linspace(max(e - 9, 0), min(e + m.rng.integers(0, 2 if z[q] < -31 else 6), 39), n) for q, e in zip(k, end)])
         i = np.floor(t).astype(int).clip(0, 38)
         f = (t - i)[..., None]
         F = g[k[:, None], i] * (1 - f) + g[k[:, None], i + 1] * f - np.array([side * .14, 0, 0])
@@ -262,6 +262,13 @@ def shell(m):
                 if ok[a[0]] and len(a) > 4:
                     m.hang(line[a], max(1, int(len(a) * .22)), 1.4)
                     m.aprons(line[a], side, max(1, int(len(a) * .30)), (.5, 1.7))
+        # Round the counter the rust is no tuft here and there but a curtain, under the sheer and again under a lap lower down.
+        for row, count, size in ((33, 210, (1.0, 2.9)), (31, 90, (.6, 1.8)), (25, 120, (.5, 1.7))):
+            line, ok = g[:78, row] + [side * .06, 0, 0], worn[:78, row] < .4
+            for a in np.split(np.arange(78), np.nonzero(np.diff(ok.astype(int)))[0] + 1):
+                if ok[a[0]] and len(a) > 4:
+                    m.aprons(line[a], side, int(len(a) / 78 * count), size)
+                    m.hang(line[a], int(len(a) / 78 * count * .5), size[1] * .8, .05)
         rim = np.array([g[i_, max(np.argmax(w > .5) - 1, 0)] for i_, w in enumerate(worn)])
         m.hang(rim, 150, 1.5)
         # Portholes in the rows of D, E and F that still have plates round them.
@@ -327,7 +334,7 @@ def decks(m):
         # Joists, 27 inches apart, under the plates; they reach on past the tear and bend there.
         zb = np.arange(a, end + 2.5, .69 if k < 3 else 1.38)
         zb = zb + r.normal(0, .05, len(zb))
-        n = 25
+        n = 25 if k < 2 else 17
         U, Z = np.meshgrid(np.linspace(-1.02, 1.02, n), zb, indexing="xy")
         P, W = deck_at(m, k, U, Z), deck_worn(k, U, Z)
         gone = clip((W - .5) * 2, 0, 1)
@@ -354,15 +361,15 @@ def decks(m):
 
 def poop(m):
     """The poop deck, torn up from its forward edge and folded back over the counter, its underside with the joists to the light."""
-    path = np.array([[-34.5, 13.4], [-37.5, 15.0], [-40.5, 17.6], [-43.5, 19.5], [-47., 19.7], [-50.5, 18.6], [-54., 16.4], [-57.2, 13.0]])
+    path = np.array([[-34.5, 13.4], [-36.3, 15.3], [-38.8, 16.7], [-43., 17.4], [-47.5, 17.6], [-51., 17.4], [-53.6, 16.5], [-55.4, 14.4]])
     d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     def at(t, u, lift=0.):
         p = np.stack([np.interp(t * d[-1], d, path[:, i]) for i in (0, 1)], -1)
         q = np.stack([np.interp(np.minimum(t + .02, 1.04) * d[-1], d, path[:, i], right=path[-1, i] + (-.4, -.5)[i]) for i in (0, 1)], -1) - p
         n = unit(np.stack([q[..., 1], -q[..., 0]], -1))
-        w = np.interp(t, [0, .3, .7, 1], [12.0, 11.4, 9.4, 7.0])
+        w = np.interp(t, [0, .3, .7, 1], [12.2, 11.9, 10.8, 8.4])
         c = np.stack([u * 12, 0 * u, t * 28], -1)
-        wave = .6 * wob(c, 13, 3) + .45 * crease(c, 11, 5) + .10 * wob(c, 5, 6) - 1.5 * np.abs(u) ** 3 * sm(.35, .8, t) + .9 * np.abs(u) ** 2.5 * sm(.5, .1, t)
+        wave = .35 * wob(c, 13, 3) + .22 * crease(c, 11, 5) + .10 * wob(c, 5, 6) - 1.5 * np.abs(u) ** 3 * sm(.35, .8, t) + .9 * np.abs(u) ** 2.5 * sm(.5, .1, t)
         return np.stack([u * w + .5 * wob(c, 9, 8), p[..., 1] + wave + n[..., 1] * lift, p[..., 0] + n[..., 0] * lift + .5 * wob(c, 7, 9)], -1)
     def worn(t, u):
         c = np.stack([u * 12, 0 * u, t * 28], -1)
@@ -389,10 +396,12 @@ def poop(m):
 
 def after_end(m):
     """Rudder, its post, and the wing propellers on shafts that the fall bent upwards."""
-    z, y = np.meshgrid(np.linspace(-49.6, -45.2, 9), np.linspace(-1, 7.2, 12), indexing="ij")
-    for s in (-1, 1):
-        g = np.stack([s * .26 * np.sqrt(clip(1 - ((z + 46.6) / 3.1) ** 2, .02, 1)) + .05 * wob(np.stack([0 * z, y, z], -1), 3, 2), y, z], -1)
-        m.grid("rust", g, clip(.1 + .75 * wob(g, 4.5, 77), 0, .75), flip=s > 0)
+    z, y = np.meshgrid(np.linspace(-4.4, 0, 9), np.linspace(-1, 5.4, 10), indexing="ij")
+    with m.at(kit.move(0, 0, -45.2) @ kit.turn(.62, "Y")):              # put over by 35 degrees, most of it deep in the clay
+        for s in (-1, 1):
+            g = np.stack([s * .26 * np.sqrt(clip(1 - ((z + 1.4) / 3.1) ** 2, .02, 1)) + .05 * wob(np.stack([0 * z, y, z], -1), 3, 2), y, z], -1)
+            m.grid("rust", g, clip(.1 + .75 * wob(g, 4.5, 77) + .5 * sm(4.4, 5.4, y), 0, .9), flip=s > 0)
+        m.hang(np.stack([0 * z[:, 0], 0 * z[:, 0] + 5.0, z[:, 0]], 1), 14, .9)
     for q in np.arange(.4, 7, 1.7):
         m.box_("rust", (0, q, -45.3), (.34, .20, .62))
     m.prism("rust", (0, -1, -44.4), (0, 9.5, -44.0), (.32, .55), (.30, .5))
@@ -433,11 +442,11 @@ def cylinder(m, r, z, y0, high, lag=True):
     """A cylinder with flanges, studs, a domed cover and what is left of its lagging."""
     m.lathe("iron", [(0, y0 - .35), (r * .38, y0 - .35), (r * .42, y0 - .05), (r * 1.10, y0), (r * 1.10, y0 + .13), (r, y0 + .17), (r, y0 + high * .48), (r * 1.035, y0 + high * .49), (r * 1.035, y0 + high * .54), (r, y0 + high * .55),
                      (r, y0 + high - .17), (r * 1.10, y0 + high - .13), (r * 1.10, y0 + high)], 40, (0, 0, z))
-    m.lathe("iron", [(r * 1.10, y0 + high + .01), (r * 1.09, y0 + high + .12), (r * .92, y0 + high + .13), (r * .84, y0 + high + .30), (r * .45, y0 + high + .42), (r * .2, y0 + high + .44), (r * .2, y0 + high + .56), (0, y0 + high + .57)], 40, (0, 0, z))
-    n = int(r * 22)
+    m.lathe("iron", [(r * 1.10, y0 + high + .01), (r * 1.09, y0 + high + .12), (r * .92, y0 + high + .13), (r * .84, y0 + high + .30), (r * .52, y0 + high + .36), (r * .50, y0 + high + .58), (r * .40, y0 + high + .66), (r * .18, y0 + high + .68), (r * .17, y0 + high + .60), (0, y0 + high + .60)], 40, (0, 0, z))
+    n = int(r * 26)
     for i in range(n):
         a = math.tau * i / n
-        m.box_("rust", (math.sin(a) * r * 1.02, y0 + high + .15, z + math.cos(a) * r * 1.02), (.04, .05, .04), kit.turn(a, "Y"))
+        m.box_("rust", (math.sin(a) * r * 1.02, y0 + high + .16, z + math.cos(a) * r * 1.02), (.065, .065, .055), kit.turn(a, "Y"))
     for i in range(10):
         a = math.tau * (i + .3) / 10
         o = np.array([math.sin(a), 0, math.cos(a)])
@@ -474,7 +483,7 @@ def engine(m, side, tilt=0.):
         m.lathe("iron", [(0, -.5), (.31, -.5), (.31, .5), (0, .5)], 16, pin, (0, 0, 1))
         for s in (-1, 1):                                               # split columns: two feet on the bed, one head under the cylinder
             whole = r > 0
-            top = np.array([s * 1.12, 5.35, z]) if whole else np.array([s * 1.6 + m.rng.normal(0, .3), 3.2 + 1.4 * m.rng.random(), z + m.rng.uniform(.2, 1.)])
+            top = np.array([s * 1.12, 5.35, z]) if whole else np.array([s * 1.8 + m.rng.normal(0, .3), 1.9 + .9 * m.rng.random(), z + m.rng.uniform(.2, 1.)])
             for d in (-1.05, 1.05):
                 foot, mid = np.array([s * 1.98, 1.15, z + d]), lerp(np.array([s * 1.98, 1.15, z + d]), top, .55)
                 mid[2] = z + d * .62
@@ -498,25 +507,39 @@ def engine(m, side, tilt=0.):
         m.lathe("iron", [(0, -.55), (.42, -.55), (.42, .55), (0, .55)], 16, pin, (0, 0, 1))
         m.box("iron", head, (.52, .28, .30), .04)
         m.lathe("iron", [(0, 0), (.13, 0), (.13, 1), (0, 1)], 12, head)
-        cylinder(m, r, z, 5.75, high)
+        cylinder(m, r, z, 5.75, high, r < 1)                             # only the forward one lies open
         # Valves stand fore and aft of the cylinders, their gear beside the shaft.
-        for q, a in ((.36 if r < 1.4 else .55, r + .62),) + (((.44, -r - .62),) if 1.2 < r < 1.4 else ()):
+        for q, a in (((.36 if r < 1.4 else .55, r + .62),) if r > 1 else ()) + (((.44, -r - .62),) if 1.2 < r < 1.4 else ()):
             for x in ((0,) if r < 1.4 else (-.65, .65)):
                 m.lathe("iron", [(0, 5.5), (q * 1.2, 5.5), (q * 1.2, 5.62), (q, 5.66), (q, 8.35), (q * 1.22, 8.4), (q * 1.22, 8.52), (q * .8, 8.66), (0, 8.7)], 20, (x, 0, z + a))
                 m.pipes("iron", np.array([[[x, 5.5, z + a], [x, 4.2, z + a], [x * .8 + .3, 2.9, z + a], [.34, 1.4, z + a * .9]]]), [.07], 8)
         for d in (-1, 1):
             m.lathe("iron", [(.45, -.09), (.86, -.09), (.86, .09), (.45, .09)], 26, (0, 1.35, z + (r + .5) * d * .8), (0, 0, 1))      # eccentrics
         m.box("iron", (0, 5.62, z), (1.45, .11, r * 1.05 + .15), .03)
-    # Steam pipes, bent and open; the gallery round the cylinders with its rail; ladders and a tangle of small pipes.
-    elbow = lambda p, r_: m.pipes("rust", np.array([p]), [r_], 16)
-    for z0, z1, y in ((-8.2, -3.6, 9.5), (-3.6, .5, 9.3)):
-        t = np.linspace(0, 1, 11)
-        elbow(np.stack([1.0 * side * np.sin(t * math.pi) + .3, 8.6 + (y - 8.0) * np.sin(t * math.pi) ** .6, lerp(z0 + .7, z1 - .5, t)], 1), .34)
-    t = np.linspace(0, 1, 9)
-    elbow(np.stack([side * (1.4 + 2.2 * t), 8.4 - 1.6 * t ** 2, 0 * t + .9 + 1.2 * t], 1), .30)
+    # What the mosaic of the forward pair shows; the gallery round the cylinders with its rail; ladders and a tangle of small pipes.
+    z = .5
+    m.box("iron", (0, 5.05, z), (1.62, .62, 1.25), .06)
+    m.box("iron", (0, 5.70, z), (1.75, .07, 1.38), .03)
+    r = m.rng
+    at = np.stack([r.uniform(-1.7, 1.7, 260), np.full(260, 5.77), z + r.uniform(-1.3, 1.35, 260)], 1)
+    m.lumps(at[np.hypot(at[:, 0], at[:, 2] - z) > .9], r.uniform(.05, .24, (np.hypot(at[:, 0], at[:, 2] - z) > .9).sum()), "rustpale", .5)
+    a = np.linspace(-1, 1, 30)
+    for y, c, l in ((5.62, 34, 1.5), (4.42, 40, 2.1)):
+        m.hang(np.stack([a * 1.72, 0 * a + y, 0 * a + z + 1.36], 1), c, l, .05)
+        for d in (-1, 1):
+            m.hang(np.stack([0 * a + d * 1.74, 0 * a + y, z + a * 1.3], 1), c // 2, l, .05)
+    y, k = np.meshgrid(np.linspace(.9, 4.9, 12), np.linspace(-1, 1, 7), indexing="ij")
+    for s in (-1, 1):                                                   # the sheet and scale that hide the forward columns
+        g = np.stack([s * (1.50 + .42 * sm(4.4, 1, y)) + k * lerp(.42, .62, sm(4.4, 1, y)), y, z + 1.28 + .10 * wob(np.stack([k + s * 4, y, 0 * y], -1), 1.6, 5) - .22 * k ** 2], -1)
+        m.grid("rust", g, clip(.35 + .7 * wob(g, 2.6, 21 + s + side) + .45 * np.abs(k) ** 4, 0, 1))
+        m.hang(g[8, :], 6, 1.6, .05)
+    x = -side * 1.95
+    m.pipes("rustpale", np.array([[[x, 5.3, z + .9], [x, 4.6, z + 1.15], [x + .05, 3.4, z + 1.2], [x + .1, 2.2, z + 1.3]]]), [.17], 14)
+    m.lathe("rustpale", [(0, 0), (.30, 0), (.30, .12), (.18, .13), (.18, .3), (0, .3)], 16, (x + .1, 2.0, z + 1.31))
+    m.lumps(np.array([x + .1, 1.85, z + 1.3]) + .16 * m.rng.normal(size=(9, 3)), m.rng.uniform(.12, .3, 9), "rustpale", 1.)
     for s in (-1, 1):
-        for y, x0, x1, end in ((5.35, 1.75, 2.75, 2.0), (3.1, 2.1, 2.95, -.5)):
-            z = np.arange(-10.2, end, .085)
+        for y, x0, x1, end in ((5.35, 1.75, 2.75, -1.6), (3.1, 2.1, 2.95, -2.4)):
+            z = np.arange(-10.2, end, .20)
             sag = lambda q: -.5 * np.maximum(wob(np.stack([0 * q, 0 * q + s * 5 + y, q], -1), 5, 3), 0) - 1.3 * sm(end - 2.4, end, q)
             keep = wob(np.stack([0 * z, 0 * z + s * 9, z], -1), 4, 15 + s) < .55
             P = np.stack([np.stack([s * x0 + 0 * z, y + .4 * sag(z), z], 1), np.stack([s * x1 + 0 * z, y + sag(z), z], 1)], 1)[keep]
@@ -555,6 +578,12 @@ def engines(m):
     i = np.arange(1, 44)
     m.beams("rust", B[i][:, :17] + [0, 0, .13], [0, 0, 1], .22, .09)
     m.hang(B[:, 13] + [0, 0, .1], 60, 1.6, .036)
+    U, Z = np.meshgrid(np.linspace(-1, 1, 41), np.linspace(47, 54.5, 12), indexing="ij")            # the tank top reaches on, rust hanging from its lip
+    p = np.stack([U * 9, 0 * U, Z], -1)
+    lip = np.stack([U * 9.4, .95 + .16 * wob(p, 5, 41) - .25 * sm(51, 54.5, Z), Z + 1.3 * wob(p * [1, 0, 0], 6, 42) * sm(48, 54, Z)], -1)
+    m.grid("rust", lip, clip(.05 + .8 * wob(p, 4, 43) - .15 + .6 * sm(52.5, 54.5, Z) * (.6 + wob(p, 2.2, 44)), 0, .95), flip=True)
+    m.beams("rust", np.stack([lip[::2, -3], lip[::2, -3] - [0, 1.1, .2]], 1), [0, 0, 1], .3, .06)
+    m.hang(lip[:, -3], 110, .9, .045)
     # The floor of the room: plates, pipes, wreckage up to the knees of the engines.
     n = 520
     C = np.stack([r.uniform(-13, 13, n), 0 * np.zeros(n), r.uniform(33.5, 57, n)], 1)
@@ -566,6 +595,70 @@ def engines(m):
 
 
 # ---------------------------------------------------------------- what stands and lies on it
+def cloak(m):
+    """The decks over the engines: they lie on the after cylinders, sag between the two engines and hang down outside them like cloth."""
+    for k, (z1, lift, reach) in enumerate(((43.9, 0., 12.6), (42.6, -.45, 11.6))):
+        U, Z = np.meshgrid(np.linspace(-1, 1, 97 if k == 0 else 73), np.arange(27., z1 + 1.6, .42 + .12 * k), indexing="ij")
+        def at(u, z):
+            x = u * reach
+            p = np.stack([x, 0 * x + 9. * k, z], -1)
+            a = np.abs(x) + .7 * wob(p * [0, 0, 1], 9, 201 + k)
+            on = sm(28, 36, z)
+            y = 9.75 + .25 * sm(30, 40, z)
+            y = y - on * 2.6 * sm(2.9, .4, a) * (1 + .3 * wob(p, 7, 203))                               # the hollow between them
+            y = y - on * (6.8 + .8 * wob(p, 8, 204)) * sm(6.3, 11.6, a) - 1.6 * (1 - on) * sm(6, 12, a)
+            steep = on * sm(6.2, 8.5, a)
+            pleat = crease(np.stack([0 * x, 0 * x, z + .12 * x], -1), 3.4, 205 + k)
+            y = y + .30 * crease(p, 7.5, 206 + k) + .16 * wob(p, 2.8, 207 + k) - .9 * sm(z1 - 2.4, z1 + 1.2, z) * (1 + wob(p, 4, 208)) + lift
+            return np.stack([x + np.sign(x) * (steep * (.55 * pleat - .9) - .5 * steep), np.maximum(y, .5), z + .5 * wob(p, 5, 209 + k)], -1)
+        def worn(u, z):
+            p = np.stack([u * reach, 0 * u + 9. * k, z], -1)
+            a = .75 * wob(p, 7, 211 + k) + .5 * wob(p, 2.6, 212 + k) - 1.0 + 1.25 * sm(z1 - 2.6, z1 + 1.3, z) + .75 * sm(.86, 1., np.abs(u))
+            a = np.maximum(a, 1.5 * (1.1 - np.hypot(u * reach / 2.0, (z - 41.5) / 3.)))                 # a black hole over the gangway
+            return clip(.5 + .8 * a, 0, 1)
+        G, W = at(U, Z), whole(worn(U, Z))
+        m.grid("rustpale" if k == 0 else "rust", G, W, flip=False)
+        zb = np.arange(27.4, z1 + 1.4, .69)
+        Ub, Zb = np.meshgrid(np.linspace(-1, 1, 41), zb, indexing="xy")
+        P, w = at(Ub, Zb), worn(Ub, Zb)
+        P[..., 1] -= .16 + clip((w - .5) * 2, 0, 1) * m.rng.uniform(0, .9, (len(zb), 1))
+        m.beams("rust", P, [0, 1, 0], .25, .09, (w[:, 1:] + w[:, :-1]) / 2 < m.rng.uniform(.5, .8, (len(zb), 1)))
+        rim = np.array([g[max(np.argmax(w_ > .5) - 1, 0)] for g, w_ in zip(G, W) if w_[0] < .5])
+        m.hang(rim, 230 - 80 * k, 2.2, .055)
+        for q in (8, 16, 80, 88) if k == 0 else ():
+            m.hang(G[q, 4:-6], 26, 1.3, .045)
+        r = m.rng
+        i = r.choice(np.argwhere(W < .4), 60)
+        m.scraps(G[i[:, 0], i[:, 1]] + [0, .2, 0], .3 + 1.2 * r.random(60) ** 2, .4)
+
+
+def drapes(m):
+    """Pieces of deck and side that hang down from the edge of the pile to the clay, joists outwards."""
+    for i, (side, z, wide, foot) in enumerate(((-1, -27., 7.5, 3.4), (-1, -19.5, 6.0, 5.2), (-1, 3.5, 4.2, 2.2), (-1, 16., 8.5, 6.5), (-1, 26.5, 7., 5.), (1, 12., 6., 3.6), (1, 24., 5., 3.))):
+        def at(t, q, lift=0.):
+            p = np.stack([t * 9 + 31. * i, 0 * t, q * wide / 2], -1)
+            zz = z + q * wide / 2 * (1 + (.35, -.25, .2, -.35)[i % 4] * t) + (1.6, -1.1, -2., 1.3)[i % 4] * t
+            top = float(top_of(z)) - .5
+            x0 = half_at(m, zz, np.minimum(top, 12.)) - .6
+            y = lerp(top, .35, t ** 1.15)
+            x = x0 + 1.0 * sm(0, .15, t) + foot * t ** 1.7 + (.75 * crease(p, 5, 221 + i) + .8 * wob(p, 11, 228 + i)) * sm(0, .3, t) + .16 * wob(p, 2.6, 222 + i) + lift
+            return np.stack([side * x, y + .3 * wob(p, 7, 223 + i) * t, zz + .7 * t * wob(p, 8, 224 + i)], -1)
+        def worn(t, q):
+            p = np.stack([t * 9 + 31. * i, 0 * t, q * wide / 2], -1)
+            return clip(.5 + .8 * (.7 * wob(p, 6, 225 + i) + .5 * wob(p, 2.2, 226 + i) - .95 + 1.15 * sm(.55, 1.02, np.abs(q)) + .9 * sm(.70, 1., t)), 0, 1)
+        T, Q = np.meshgrid(np.linspace(0, 1, 24), np.linspace(-1, 1, int(wide / .4)), indexing="ij")
+        G = at(T, Q)
+        W = whole(worn(T, Q))
+        m.grid("rustpale" if i % 2 else "rust", G, W, flip=side > 0)
+        q = np.linspace(-.97, .97, int(wide / .69))
+        t = np.linspace(0, 1.05, 16)
+        Q2, T2 = np.meshgrid(q, t, indexing="ij")
+        w = worn(T2, Q2)
+        m.beams("rust", at(T2, Q2, .13) + np.cumsum(m.rng.normal(0, .035, (*w.shape, 3)), 1) * (w > .5)[..., None], [side, 0, 0], .25, .09, (w[:, 1:] + w[:, :-1]) / 2 < m.rng.uniform(.5, .95, (len(q), 1)))
+        m.hang(G[8], int(wide * 3), 1.1, .04)
+        m.hang(G[15], int(wide * 2), 1.0, .04)
+
+
 def uptake(m):
     """The ragged casing of the turbine's uptake, once the fourth funnel."""
     a, k = np.meshgrid(np.linspace(0, math.tau, 61), np.linspace(0, 1, 14), indexing="ij")
@@ -639,7 +732,7 @@ def on_deck(m):
     m.pipes("rust", P[None], np.linspace(.42, .20, 24)[None], 16)
     m.hang(P[:16] - [0, .3, 0], 34, 1.4, .036)
     # Wreckage over everything: 0 to 1 how thick.
-    n = 640
+    n = 470
     u, z = r.uniform(-.98, .98, n), r.uniform(-30, 33, n)
     k = r.random(n) < .55 + .45 * wob(np.stack([u * 13, 0 * u, z], 1), 9, 7)
     C = deck_at(m, 0, u[k], z[k]) + np.stack([0 * u[k], r.uniform(.0, .45, k.sum()), 0 * u[k]], 1)
@@ -647,7 +740,7 @@ def on_deck(m):
     n = 140
     C = deck_at(m, 0, r.uniform(-.95, .95, n), r.uniform(-31, 32, n)) + [0, .35, 0]
     m.scraps(C, .35 + 2.0 * r.random(n) ** 2.2, .5)
-    n = 70                                                             # wires that sag from edge to edge
+    n = 48                                                             # wires that sag from edge to edge
     u, z = r.uniform(-1, 1, n), r.uniform(-30, 33, n)
     A, B = deck_at(m, 0, u, z) + [0, .5, 0], deck_at(m, 0, clip(u + r.normal(0, .4, n), -1.1, 1.1), z + r.normal(0, 4, n)) + [0, .4, 0]
     t = np.linspace(0, 1, 14)[None, :, None]
@@ -751,7 +844,7 @@ def bent(p):
 def stern():
     m = Stern("titanic-stern").lines(269.1, 28.2, 19.7, sheer=(2.2, 3.4), counter=.05, fore=(.80, .40), aft=(.80, .26))
     m.shells = {}
-    for part in (shell, decks, poop, after_end, engines, uptake, entrance, on_deck, beside, mud):
+    for part in (shell, decks, poop, after_end, engines, cloak, uptake, drapes, entrance, on_deck, beside, mud):
         had = sum(np.size(x) // 9 for p, _ in m.parts.values() for x in p)
         part(m)
         print(f"  {part.__name__:10s}{sum(np.size(x) // 9 for p, _ in m.parts.values() for x in p) - had:8d}")

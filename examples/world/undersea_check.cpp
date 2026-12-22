@@ -4,7 +4,7 @@
 // MAPS and LIFE: folders tools/world/undersea.py unpacked. DEPTH: of the eye, metres; b2.5 is 2.5 m over the bed. PITCH: degrees above the
 // horizon. FLY=n in the environment: n frames before it, as a viewer draws them, with the longest one told; PHONE=1: the phone's choices; DRAFT=1: a coarser bed, quicker.
 // WRECK="titanic 0" in the environment, from examples/places: the eye stands where its part 0 is looked at from, LAT to HEADING count for
-// nothing; NEAR=.2: that much of the way to it; ROUND=20: degrees around it from there; THIN=1: Sea::thin(); BOUNCE=0: without the light from surface to surface.
+// nothing; FOV, ROLL: of the camera, radians; NEAR=.2: that much of the way to it; ROUND=20: degrees around it from there; THIN=1: Sea::thin(); BOUNCE=0: without the light from surface to surface.
 //   genesis_undersea_check --find MAPS LAT LON FROM TO      places near by with a bed so deep; ROCK=.3: rocky ones, WIDE=20: degrees around
 #include "CloudAir.h"
 #include "Vents.h"
@@ -158,8 +158,8 @@ int main(int argc, char** argv) {
         return !some.empty(); };
     under.askModel=[&](const std::string& n) { if (fly) later.push_back([&,n] { model3d(n); }); else model3d(n); };
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
-    f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
-    f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
+    f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))*aiverse::render::quat::axisAngle({0,0,1},float(std::getenv("ROLL") ? std::atof(std::getenv("ROLL")) : 0)));
+    f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))) : .92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const Vec sun=up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high); f.sun=f.toSceneAxis(sun);
 
     dev->beginFrame(f.width,f.height);
