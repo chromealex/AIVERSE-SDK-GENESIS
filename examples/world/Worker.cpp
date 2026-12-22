@@ -53,6 +53,8 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,relief,pic(0),pic(1),pic(2),pic(3)}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// Its maps are not needed any more; the number stays taken.
+EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin and one picture.
 EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std::uint8_t* mesh, int size, int w, int h, const std::uint8_t* color) {
     bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));

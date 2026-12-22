@@ -55,7 +55,7 @@ function other(q, infos) {
   }
   return out;
 }
-const known = (b, g) => { b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; };
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; };
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
 const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
@@ -77,8 +77,8 @@ async function mount(canvas, o) {
     w.onerror = e => view.lost = view.lost || String(e.message);
     w.onmessage = e => {
       const m = e.data; if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; M._world_bare(m.failed); return; }
-      if (m.grow) { w.jobs--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
-      w.jobs--; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
+      if (m.grow) { w.jobs--; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
+      w.jobs--; jobs[m.body]--; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
       heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
     };
   }
@@ -126,7 +126,7 @@ async function mount(canvas, o) {
     }));
   }
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
-  const pixels = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+  const pixels = async (url, most = 1 << 20) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
   const exact = async url => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status);
@@ -138,10 +138,10 @@ async function mount(canvas, o) {
   };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url) => {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), S = 2048, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most), h = w / 2; c.width = c.height = S;
+    const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most), h = w / 2, S = Math.min(2048, h); c.width = c.height = S;
     for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); await new Promise(f => setTimeout(f, 0)); }
-    im.close();
+    im.close(); c.width = c.height = 1;
   };
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load());
@@ -156,10 +156,31 @@ async function mount(canvas, o) {
     })));
     M._world_wood_start(body);
   }
+  // The maps of a body stand in every worker, tens of megabytes each: those nobody has asked about for a while go, and come again when needed.
+  const used = {}, jobs = {}, coming_ = {}, big = o.lean ? 2048 : 1 << 20;
+  const maps = body => coming_[body] = coming_[body] || (async () => {
+    used[body] = performance.now(); const idle = Object.keys(open).filter(b => +b !== body && open[b] === pool.length && !(jobs[b] > 0) && used[b] < used[body] - 8000).sort((a, b) => used[a] - used[b]);
+    while (idle.length > (o.lean ? 0 : 2)) { const b = +idle.shift(); delete open[b]; for (const w of pool) w.postMessage({ close: b }); }
+    const b = scene.bodies[body], id = names[body];
+    if (b.look === 'rock') {
+      const entry = scene.files[id], shape = await fetch(o.solar + id + '/shape.bin'); if (!shape.ok) throw new Error(id + '/shape.bin: ' + shape.status);
+      const mesh = await shape.arrayBuffer(), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
+      for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(entry), mesh, picture, most: big });
+    } else {
+      const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await fetch(u + n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
+      const [relief, ...pics] = await Promise.all([file('height.bin', true), file('life.jpg'), file('ground.jpg'), file('clouds.jpg'), b.info.color === 'measured' ? file('color.jpg') : null]);
+      const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
+      for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(b.info), relief: raw, pictures, most: big, tracks: o.tracks[id] ? new URL(o.craft + o.tracks[id], location.href).href : null, heights: o.heights && id === 'earth' ? new URL(o.heights, location.href).href : null });
+    }
+    open[body] = open[body] || 0;
+    const again = setInterval(() => { if (open[body] === undefined) return clearInterval(again); if (open[body] < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30);
+  })().finally(() => { delete coming_[body]; });
+  const there = body => { used[body] = performance.now(); if (open[body] === undefined) maps(body).catch(e => { console.warn('world: ' + e.message); view.lost = e.message; M._world_bare(body); }); return open[body] === pool.length; };
   const page = {
+    lean: !!o.lean,
     room: () => pool.length * (net() ? 8 : 3) - pool.reduce((n, w) => n + w.jobs, 0),
-    wish(body, face, level, x, y) { if ((open[body] || 0) < pool.length) return waiting.push([body, face, level, x, y]); const w = hand(face, level, x, y); w.jobs++; w.postMessage({ body, face, level, x, y }); },
-    grow(layer, body, face, level, x, y) { if ((open[body] || 0) < pool.length) return false; const w = pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
+    wish(body, face, level, x, y) { if (!there(body)) return waiting.push([body, face, level, x, y]); const w = hand(face, level, x, y); w.jobs++; jobs[body] = (jobs[body] || 0) + 1; w.postMessage({ body, face, level, x, y }); },
+    grow(layer, body, face, level, x, y) { if (!there(body)) return false; const w = pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; jobs[body] = (jobs[body] || 0) + 1; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
     /// Soles in the dust: every worker presses the same walk.
     tread(body, lat, lon, begins) { for (const w of pool) w.postMessage({ tread: body, lat, lon, begins }); },
     /// Models of the sea come one by one, long before the water is reached.
@@ -181,7 +202,6 @@ async function mount(canvas, o) {
     async need(body, what) {
       if (what === 8) return page.seas(body);
       if (what === 64) return woods(body).catch(e => { console.warn('world: ' + e.message); view.lost = e.message; });
-      const flush = () => { const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30); };
       try {
         if (what === 16) {      // materials and stones, once somebody comes down
           stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); heap(b, p => M._world_boulders(p, b.length)); })();
@@ -190,23 +210,13 @@ async function mount(canvas, o) {
           await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l)))); }));
           await stones; return;
         }
-        if (what === 4 && scene.bodies[body].look === 'rock') {
-          const id = names[body], entry = scene.files[id], shape = await fetch(o.solar + id + '/shape.bin'); if (!shape.ok) throw new Error(id + '/shape.bin: ' + shape.status);
-          const mesh = await shape.arrayBuffer(), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
-          for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(entry), mesh, picture });
-          flush(); return;
-        }
         if (what === 4) {
-          const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await fetch(u + n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
-          const [relief, ...pics] = await Promise.all([file('height.bin', true), file('life.jpg'), file('ground.jpg'), file('clouds.jpg'), scene.bodies[body].info.color === 'measured' ? file('color.jpg') : null]);
-          const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
-          for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(scene.bodies[body].info), relief: raw, pictures, tracks: o.tracks[names[body]] ? new URL(o.craft + o.tracks[names[body]], location.href).href : null, heights: o.heights && names[body] === 'earth' ? new URL(o.heights, location.href).href : null });
-          flush();
-          if (scene.bodies[body].info.photo) await photo(body, u + 'photo.jpg');
-          if (scene.bodies[body].clouds) { const p = await pixels(u + 'cloud-layer.jpg').catch(() => pixels(u + 'clouds.jpg')); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); }
-          return;
+          await maps(body); if (scene.bodies[body].look === 'rock' || !globes[body] || !scene.bodies[body].clouds) return;
+          const u = globes[body], p = await pixels(u + 'cloud-layer.jpg', big).catch(() => pixels(u + 'clouds.jpg', big)); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); return;
         }
-        const p = await (what === 1 ? pixels(o.solar + names[body] + '/color.jpg') : exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
+        if (what === 128) { const p = await pixels(globes[body] + 'color.jpg', 1024); heap(p.data, a => M._world_picture(body, 128, p.width, p.height, a)); return; }
+        if (what === 32) return void await photo(body, globes[body] + 'photo.jpg');
+        const p = await (what === 1 ? pixels(o.solar + names[body] + '/color.jpg', big) : exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
       } catch (e) { console.warn('world: ' + e.message); view.lost = e.message; if (what === 4) M._world_bare(body); }
     },
     /// The engine sees a kind for the first time: its model is fetched.
@@ -362,13 +372,12 @@ async function mount(canvas, o) {
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine'); s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
-  if (o.lean) M._world_lean();
   scenery(scene.bodies);
   view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); systems().catch(e => console.warn('world: ' + e.message));
   (async () => {      // the sky behind everything
     try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
-      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
+      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u, big); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
     } catch (e) { console.warn('world: sky ' + e.message); }
     try { await circle(); } catch (e) { console.warn('world: satellites ' + e.message); }
     // The belts: every known asteroid, the brightest first; a phone takes three pieces. o.small: false leaves them out.

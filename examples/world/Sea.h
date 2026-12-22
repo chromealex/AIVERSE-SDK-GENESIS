@@ -179,6 +179,8 @@ private:
         u_.up=pack(up,high); u_.a=pack(a,R); u_.b=pack(b,pixel); u_.sun=pack(sun,planet::dot(up,sun));
         // Rings: each wider than the last by as much as a sector is wide. They end behind the horizon. The flat one in the
         // middle stays small, or from orbit it cuts through the planet under its own sea.
+        // From orbit the waves are in the shader alone: wide rings and wide sectors keep the horizon round to a tenth of a pixel.
+        sectors_=(phone_ ? 256 : 512)>>(gap>3e5 ? 2 : gap>5e4 ? 1 : 0); blocks_=sectors_/kBlock;
         const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::clamp(gap*.12,.03,2e4))/ratio), top=std::max(std::fabs(high),0.0)+12;
         const double last=R*std::acos(R/(R+top))+R*std::acos(R/(R+12))*.5; rings_=std::clamp(int(std::ceil(std::log(last)/ratio-first))+1,8,kRings);
         // Sectors the view can see. Close by, a wave carries the water sideways out of its sector, hence the wider margin.

@@ -46,6 +46,9 @@ EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, i
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
+EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
+/// The share of the page's pixels that is drawn; the engine reads it when the page changes its size.
+EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -61,7 +64,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { AirModel model; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -239,8 +242,6 @@ public:
     }
 
     /// For checks: a layer by its name, off or on again (then the last one).
-    /// For phones: half of the grass, half as far.
-    void thin() { lean=true; if (grass) grass->quality(.5f,45); }
     void layer(std::string_view name, bool on) {
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
@@ -271,7 +272,7 @@ public:
             }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
-            e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
+            e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.pictured=q["photo"].boolean(); e.mapped=q["mapped"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
             e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("canopy")) {
@@ -310,6 +311,8 @@ public:
     /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
     void smooth(float history) {
         if (history==history_) return; history_=history; char text[640];
+        // A phone has neither the time for the passes over the whole picture nor the memory for the frame before.
+        if (lean) { prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12,"threshold":1.6},{"type":"fxaa"}]})"),Json()); return; }
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
             {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},
@@ -320,16 +323,16 @@ public:
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
-        dev=&d;
+        dev=&d; lean=pageLean();
         if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d)) return false;
 smooth(.9f);
         prisma.setQuality(render::PrismaQuality::High);
-        if (!renderer.setShadowMapSize(2048)) return false;
+        if (!renderer.setShadowMapSize(lean ? 1024 : 2048)) return false;
         if (!vacuum.init(d)) return false;
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
-        const bool small=EM_ASM_INT({ return matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 4; });
+        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
         auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -342,7 +345,7 @@ smooth(.9f);
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
-            [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
+            [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         if (sea) {
             auto u=std::make_unique<Undersea>(*sea,lean); if (undersea=u.get(); !add(std::move(u))) undersea=nullptr;
@@ -351,17 +354,18 @@ smooth(.9f);
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
             }
         }
-        auto t=std::make_unique<Stones>(); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
-        auto c=std::make_unique<Clouds>();
+        auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
+        auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
-        auto r=std::make_unique<Rings>();
+        auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         // After the rings: seen from within, they lie behind the air.
         auto o=std::make_unique<Swarm>([this](int b, double day, Vec v) { const auto& q=space.bodies[std::size_t(b)]; const Vec h=space.still(q).in(space.axes(b,day).out(v)); return Vec{h.z,h.x,h.y}; });
         if (swarm=o.get(); !add(std::move(o))) swarm=nullptr;
+        if (swarm && lean) swarm->every=3;
         auto y=std::make_unique<Epoch>([this](gfx::Device& g, int n) { views[std::size_t(aged)].air.bind(g,n); },[this] { renderer.bindCustomSunFrame(); });
         if (epoch=y.get(); !add(std::move(y))) epoch=nullptr;
-        auto j=std::make_unique<Giant>();
+        auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
         if (giant=j.get(); !add(std::move(j))) giant=nullptr;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
             [this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
@@ -370,6 +374,7 @@ smooth(.9f);
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
+        if (grass && lean) grass->quality(.5f,45);
         return true;
     }
     bool file(const std::string& layer, const std::uint8_t* p, std::size_t size) { for (const auto& l:layers) if (layer==l->name()) { dirty=true; return l->file(*dev,p,size); } return false; }
@@ -584,6 +589,11 @@ smooth(.9f);
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
+    /// What only a near look needs goes when the body is far behind; need() brings it again.
+    void leave(int i) {
+        auto& x=extra[std::size_t(i)]; x.asked&=~48; macro.drop(*dev,i);
+        if (x.photo.valid()) { dev->destroyTexture(x.photo); x.photo={}; views[std::size_t(i)].photo={}; }
+    }
     gfx::Device* device() const { return dev; }
     const std::vector<Name>& names() const { return labels; }
     /// The trees of a body: names of its models with commas; empty when they stand already or none grow.
@@ -611,22 +621,32 @@ smooth(.9f);
             for (auto& p:space.bodies) if (p.stands && p.parent==i) if (const auto n=rings->pick(i,p.stand,1); n.radius>0) { p.stand=n.at; p.radius=n.radius; }
         }
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
-        (what==1 ? x.skin.map : x.skin.rings)=dev->createTexture(t); if (giant) giant->skin(i,x.skin.map,x.skin.rings); dirty=true;
+        (what==2 ? x.skin.rings : x.skin.map)=dev->createTexture(t); if (giant && what!=128) giant->skin(i,x.skin.map,x.skin.rings); dirty=true;
     }
     /// The land as a satellite saw it, in pieces: a browser hands out a large picture only so.
     void photo(int i, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* rgba) {
+        if (!(extra[std::size_t(i)].asked&32)) return;             // left before it came
         auto& t=extra[std::size_t(i)].photo;
         if (!t.valid()) { gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.label="World photo"; t=dev->createTexture(d); }
         gfx::TextureUploadDesc u; u.x=x; u.y=y; u.width=pw; u.height=ph; u.rowPitchBytes=pw*4; u.slicePitchBytes=pw*ph*4; u.data=rgba; dev->updateTextureRegion(t,u); dirty=true;
     }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s); dirty=true; }
 
+    /// A phone that can not keep up draws fewer pixels, in steps; it goes back only after a long quiet stretch.
+    void pace() {
+        if (!lean) return; const double now=emscripten_get_now(), ms=now-drew_; drew_=now; if (ms>400 || share<1) { slow_=quick_=0; return; }
+        slow_=ms>48 ? slow_+1 : std::max(slow_-1,0); quick_=ms<20 ? quick_+1 : 0; const int to=slow_>12 ? std::min(scale_+1,3) : quick_>400 ? std::max(scale_-1,0) : scale_;
+        if (to==scale_) return; scale_=to; slow_=quick_=0; constexpr const char* k[]={"","0.62","0.5","0.4"};
+        if (to) setenv("AIVERSE_RENDER_SCALE",k[to],1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
+    }
+    double drew_=0; int slow_=0, quick_=0, scale_=0;
+
     // ---- one frame
     void frame(double dt) {
         if (!ready || !dev->framebufferWidth() || !dev->framebufferHeight()) return;
         elapsed=std::min(.1,elapsed+dt);
         if (prior && dev->gpuCompletedFence()<prior) return;            // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt;
+        dt=elapsed; elapsed=0; seconds+=dt; pace();
         const int w=dev->framebufferWidth(), h=dev->framebufferHeight();
         worlds.date=jd;
         {   // A flight waits far from a world whose ground is not there yet.
@@ -756,6 +776,7 @@ smooth(.9f);
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
+            if (px>30 || int(i)==near || int(i)==goal) x.last=seconds; else if ((x.asked&48) && seconds-x.last>10) leave(int(i));
             for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
@@ -792,7 +813,9 @@ smooth(.9f);
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
             if (px>14 && b.look==Body::Giant) need(int(i),1);
             if (px>3 && b.rings[1]>0) need(int(i),2);
+            if (px>8 && x.mapped) need(int(i),128);      // its own face at once, long before the ground
             if (px>30 && x.globe) need(int(i),4);
+            if (px>30 && x.pictured) need(int(i),32);
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) need(int(i),64);
             if (!b.stands) items.push_back({int(i),d});
@@ -885,7 +908,7 @@ smooth(.9f);
         dev->endPass();
         if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
-        ground.trim(*dev,900);
+        ground.trim(*dev,lean ? 320 : 900);
         ++frames; pageFrame(1);
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
@@ -1045,7 +1068,6 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_lean() { app->thin(); }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// orbits-N.bin of examples/solar/small, unpacked.
