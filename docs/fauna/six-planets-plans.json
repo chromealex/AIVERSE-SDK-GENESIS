@@ -45,38 +45,32 @@
         "born": 12
       },
       {
-        "id": 4,
+        "id": 3,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/1/0",
         "born": 16
       },
       {
-        "id": 7,
+        "id": 6,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/2/0",
         "born": 21
       },
       {
-        "id": 14,
+        "id": 12,
         "niche": "predator",
-        "topology": "endo/endotherm/skin/2/0",
+        "topology": "endo/endotherm/fur/2/0",
         "born": 28
       },
       {
-        "id": 55,
-        "niche": "predator",
-        "topology": "endo/endotherm/fur/2/0",
-        "born": 63
-      },
-      {
-        "id": 159,
+        "id": 50,
         "niche": "grazer",
         "topology": "endo/endotherm/fur/2/0",
-        "born": 155
+        "born": 66
       }
     ],
     "plan": {
-      "line": 159,
+      "line": 50,
       "legPairs": 2,
       "cover": "fur",
       "massMg": 74336808,
@@ -132,44 +126,44 @@
         "born": 12
       },
       {
-        "id": 11,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/1/0",
-        "born": 25
+        "id": 3,
+        "niche": "predator",
+        "topology": "endo/ectotherm/skin/1/0",
+        "born": 16
       },
       {
-        "id": 21,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/2/0",
-        "born": 36
+        "id": 5,
+        "niche": "predator",
+        "topology": "endo/ectotherm/skin/0/0/limbless",
+        "born": 17
       },
       {
-        "id": 35,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/3/0",
-        "born": 54
+        "id": 6,
+        "niche": "predator",
+        "topology": "endo/endotherm/fur/0/0/limbless",
+        "born": 18
       },
       {
-        "id": 133,
+        "id": 94,
         "niche": "grazer",
-        "topology": "exo/ectotherm/chitin/3/0",
-        "born": 134
+        "topology": "endo/endotherm/fur/1/0",
+        "born": 97
       },
       {
-        "id": 144,
+        "id": 108,
         "niche": "grazer",
-        "topology": "endo/ectotherm/skin/3/0",
-        "born": 145
+        "topology": "endo/endotherm/fur/2/0",
+        "born": 108
       },
       {
-        "id": 162,
+        "id": 115,
         "niche": "grazer",
         "topology": "endo/endotherm/fur/3/0",
-        "born": 160
+        "born": 112
       }
     ],
     "plan": {
-      "line": 162,
+      "line": 115,
       "legPairs": 3,
       "cover": "fur",
       "massMg": 26275485,
@@ -225,44 +219,44 @@
         "born": 12
       },
       {
-        "id": 4,
+        "id": 3,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/1/0",
         "born": 16
       },
       {
-        "id": 8,
+        "id": 6,
         "niche": "predator",
         "topology": "endo/ectotherm/plates/1/0",
         "born": 22
       },
       {
-        "id": 33,
+        "id": 30,
         "niche": "predator",
         "topology": "endo/ectotherm/plates/0/0/limbless",
         "born": 44
       },
       {
-        "id": 52,
+        "id": 49,
         "niche": "grazer",
         "topology": "endo/ectotherm/plates/1/0",
         "born": 65
       },
       {
-        "id": 61,
+        "id": 58,
         "niche": "grazer",
         "topology": "endo/ectotherm/plates/2/0",
         "born": 69
       },
       {
-        "id": 63,
+        "id": 60,
         "niche": "grazer",
         "topology": "endo/endotherm/plates/2/0",
         "born": 70
       }
     ],
     "plan": {
-      "line": 63,
+      "line": 60,
       "legPairs": 2,
       "cover": "plates",
       "massMg": 66469312,
@@ -321,38 +315,32 @@
         "born": 12
       },
       {
-        "id": 4,
+        "id": 3,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/1/0",
         "born": 16
       },
       {
-        "id": 11,
+        "id": 10,
         "niche": "predator",
-        "topology": "endo/endotherm/skin/1/0",
+        "topology": "endo/endotherm/fur/1/0",
         "born": 24
       },
       {
-        "id": 30,
+        "id": 27,
         "niche": "predator",
-        "topology": "endo/endotherm/skin/2/0",
+        "topology": "endo/endotherm/fur/2/0",
         "born": 44
       },
       {
-        "id": 45,
-        "niche": "predator",
-        "topology": "endo/endotherm/fur/2/0",
-        "born": 60
-      },
-      {
-        "id": 125,
+        "id": 41,
         "niche": "grazer",
         "topology": "endo/endotherm/fur/2/0",
-        "born": 125
+        "born": 62
       }
     ],
     "plan": {
-      "line": 125,
+      "line": 41,
       "legPairs": 2,
       "cover": "fur",
       "massMg": 132347223,
@@ -411,62 +399,32 @@
         "born": 12
       },
       {
-        "id": 3,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/1/0",
-        "born": 15
-      },
-      {
-        "id": 6,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/2/0",
-        "born": 19
+        "id": 4,
+        "niche": "predator",
+        "topology": "endo/ectotherm/skin/1/0",
+        "born": 16
       },
       {
         "id": 7,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/2/2",
+        "niche": "predator",
+        "topology": "endo/ectotherm/skin/2/0",
         "born": 21
       },
       {
-        "id": 11,
-        "niche": "crawler",
-        "topology": "exo/ectotherm/chitin/3/2",
-        "born": 25
-      },
-      {
-        "id": 15,
-        "niche": "predator",
-        "topology": "exo/ectotherm/chitin/3/0",
-        "born": 30
-      },
-      {
-        "id": 27,
-        "niche": "predator",
-        "topology": "endo/ectotherm/skin/3/0",
-        "born": 40
-      },
-      {
-        "id": 29,
-        "niche": "predator",
-        "topology": "endo/ectotherm/skin/2/0",
-        "born": 41
-      },
-      {
-        "id": 86,
+        "id": 100,
         "niche": "predator",
         "topology": "endo/ectotherm/scales/2/0",
-        "born": 76
+        "born": 114
       },
       {
-        "id": 130,
+        "id": 160,
         "niche": "grazer",
         "topology": "endo/ectotherm/scales/2/0",
-        "born": 103
+        "born": 168
       }
     ],
     "plan": {
-      "line": 130,
+      "line": 160,
       "legPairs": 2,
       "cover": "scales",
       "massMg": 447261678,
@@ -525,38 +483,38 @@
         "born": 12
       },
       {
-        "id": 4,
+        "id": 3,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/1/0",
         "born": 16
       },
       {
-        "id": 6,
+        "id": 5,
         "niche": "predator",
         "topology": "endo/ectotherm/skin/0/0/limbless",
         "born": 17
       },
       {
-        "id": 19,
+        "id": 16,
         "niche": "grazer",
         "topology": "endo/ectotherm/skin/1/0",
         "born": 35
       },
       {
-        "id": 25,
+        "id": 22,
         "niche": "grazer",
         "topology": "endo/ectotherm/skin/2/0/burrowing",
         "born": 41
       },
       {
-        "id": 36,
+        "id": 32,
         "niche": "grazer",
         "topology": "endo/ectotherm/skin/3/0",
         "born": 52
       }
     ],
     "plan": {
-      "line": 36,
+      "line": 32,
       "legPairs": 3,
       "cover": "skin",
       "massMg": 111293418,

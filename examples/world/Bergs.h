@@ -198,7 +198,7 @@ private:
         dev.setPipeline(pipe); if (lit && h_.bind) h_.bind(dev,f);
         const double pixel=2*std::tan(double(f.camera.fovY)*.5)/f.height; Uniforms u{}; std::copy(clip.m,clip.m+16,u.clip); const Body* was=nullptr;
         for (const auto& s:draw_) {
-            const Body& b=*s.body; if (planet::length(b.at-f.eye)-b.half>within) continue;
+            const Body& b=*s.body; if (planet::length(b.at-f.eye)-b.half>within || (!lit && !f.column.meets(b.at-f.eye,b.half))) continue;
             if (&b!=was) { const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; }; u.x=axis(b.x,0); u.y=axis(b.y,pixel); u.z=axis(b.z,f.unit); was=&b; }
             u.x.w=float(s.step); const auto at=f.toScene(b.at+b.x*s.middle.x+b.y*s.middle.y+b.z*s.middle.z); u.at={at.x,at.y,at.z,0}; u.middle=pack(s.middle);
             dev.setUniforms(0,&u,sizeof(u)); dev.setVertexBuffer(s.node->points); dev.setIndexBuffer(s.node->index); dev.drawIndexed(s.node->count);

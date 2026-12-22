@@ -10,9 +10,10 @@ cmake --build "$BUILD_ROOT/world" --target genesis_world genesis_pictures --para
 em++ -std=c++20 -O3 -msimd128 -fno-exceptions "$src/Worker.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
   -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
 wait %1
-cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$out/"
+cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/fall.js" "$src/gas.js" "$src/holes.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
-cp -r "$src/plants" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$out/"
+cp -r "$src/plants" "$src/town" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
+rm -rf "$out/traffic"; cp -r "$src/traffic" "$out/traffic"
 cp "$src/../solar/dive.json" "$out/giants.json"
