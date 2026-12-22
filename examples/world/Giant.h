@@ -2,7 +2,7 @@
 // A planet without a ground: from its overview down through haze and clouds to where the gas glows by itself.
 //
 //   ball     the measured map, folded by ever finer eddies; the rings throw their shadow on it
-//   sheets   the same map and eddies around the eye, five squares, each four times finer
+//   sheets   the same map and eddies around the eye, three squares, each four times finer
 //   volume   haze, clouds and gas of GiantAir.h, shaped by the sheets and marched by Volume.h; from 1450 km down it takes the
 //            ball's place, so what was seen from space is what one flies into
 //
@@ -48,8 +48,8 @@ struct GiantLook {
 };
 
 struct GiantQuality {
-    double pixels=.6e6; int steps=144, noise=128, sheet=1024, curls=8, folds=15;      // sheet: side of the squares round the eye, pixels; how many sizes of curls and of folds
-    static GiantQuality phone() { return {.14e6,64,64,512,5,11}; }
+    double pixels=.36e6; int steps=96, noise=128, sheet=1024, curls=8, folds=15;      // sheet: side of the squares round the eye, pixels; how many sizes of curls and of folds
+    static GiantQuality phone() { return {.12e6,56,64,512,5,11}; }
 };
 
 class Giant final : public Layer {
@@ -115,6 +115,8 @@ public:
     /// Its heights are in lengths of unit(body) metres.
     const GiantAir* air(int body) const { const auto* p=find(body); return p && p->open ? &p->air : nullptr; }
     void instant(bool on) { instant_=on; }
+    /// 1: all it can; less when the graphics card does not keep up.
+    void effort(double e) { effort_=std::clamp(e,.3,1.); }
 
     void prepare(gfx::Device& dev, const Frame& true_) override {
         Planet* p=find(true_.body); if (!p || !ok_) return;
@@ -134,7 +136,7 @@ public:
         if (!p->seen) p->well=planet::normalize(f.eye);
         block(*p,f);
         VolumePass::Shot s; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
-        const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=p->storm.within() ? quality_.steps*3/2 : quality_.steps;      // a torn wall far away takes more steps, or it is full of holes
+        const double k=std::min(.5,std::sqrt(quality_.pixels*effort_/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=int(quality_.steps*(.6+.4*effort_)*(p->storm.within() ? 1.5 : 1));      // a torn wall far away takes more steps, or it is full of holes
         bool drawn=false;
         for (int i=instant_ ? 14 : 1;i>0;--i) {
             drawn=p->pass.draw(dev,noise_,s,[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); });
@@ -164,8 +166,8 @@ public:
     }
 
 private:
-    static constexpr int kSheets=5; static constexpr double kTop=1.45e6, kDark=6e5;
-    static constexpr double kHalf[kSheets]={16384e3,4096e3,1024e3,256e3,64e3};                  // half sides of the sheets, m
+    static constexpr int kSheets=3; static constexpr double kTop=1.45e6, kDark=6e5;
+    static constexpr double kHalf[kSheets]={16384e3,4096e3,1024e3};                  // half sides of the sheets, m
     static constexpr double kScale=45e3;            // how high the air of the largest planets here may stand before it counts in longer lengths, m
     static constexpr double kPeriod[6]={260e3,74e3,21e3,6100,1750,500};                          // of the noise, m
     struct Weather { float4 storm, tones[4]; Storms::Sky sky; float4 ice; };      // as kWeather
@@ -180,7 +182,7 @@ private:
         VolumePass pass; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0;
         double from=0, until=0; Vec bolt;                                                        // the present flash
     };
-    GiantQuality quality_; bool ok_=false, instant_=false, within_=false; mutable bool asked_=false; std::string error_;
+    GiantQuality quality_; double effort_=1; bool ok_=false, instant_=false, within_=false; mutable bool asked_=false; std::string error_;
     aiverse::Json book_; std::map<int,std::unique_ptr<Planet>> planets_;
     Noise noise_; bool noisy_=false; Program ball_, sheet_, place_, deep_; gfx::TextureHandle none_; std::uint32_t dice_=77;
 
@@ -203,8 +205,8 @@ private:
     }
     bool make(gfx::Device& dev, Planet& p) {
         if (!noisy_) { noisy_=true; if (!noise_.init(dev,quality_.noise)) { error_=noise_.error(); return false; } }
-        std::string hooks="uniform highp sampler3D tex0; uniform highp sampler2D tex1,tex2,tex3,tex4,tex5,tex6,tex7;\n"; hooks+=kAir; hooks+=IceLook::kVolume; hooks+=Storms::kCliff; hooks+=Storms::kNear; hooks+=kMatter;
-        if (!p.pass.init(dev,hooks,7,!instant_)) { error_=p.pass.error(); return false; }
+        std::string hooks="uniform highp sampler3D tex0; uniform highp sampler2D tex1,tex2,tex3,tex4,tex5;\n"; hooks+=kAir; hooks+=IceLook::kVolume; hooks+=Storms::kCliff; hooks+=Storms::kNear; hooks+=kMatter;
+        if (!p.pass.init(dev,hooks,5,!instant_)) { error_=p.pass.error(); return false; }
         std::vector<std::uint16_t> h; h.reserve(p.air.table().size()); for (float v:p.air.table()) h.push_back(half(v));
         gfx::TextureDesc d; d.width=GiantAir::kRows; d.height=3; d.format=gfx::PixelFormat::RGBA16F; d.data=h.data(); d.label="giant light"; p.table=dev.createTexture(d);
         for (auto& s:p.sheets) { s=target(dev,quality_.sheet,quality_.sheet,gfx::PixelFormat::RGBA16F,false,"giant sheet"); if (!s.valid()) return false; }
@@ -396,7 +398,7 @@ void main(){
   if(A<=0.) discard; gl_FragDepth=bMore.x>0.?0.:lensDepth(-b/a*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(L*bLight.rgb),A); }      // a block of the rings before the rim hides it
 )";
     static constexpr const char* kAir=R"(
-layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aPo[5],aPe[5],aPn[5],aNo[6],aDeck[5],aTint[5]; };
+layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aPo[3],aPe[3],aPn[3],aNo[6],aDeck[5],aTint[5]; };
 #define uUp aUp.xyz
 #define uAlt aUp.w
 #define uEast aEast.xyz
@@ -414,17 +416,18 @@ float high(vec3 p){ float x=dot(p,uEast),y=dot(p,uNorth); return uAlt+dot(p,uUp)
 const mat3 TA=mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.), TB=mat3(1.,0.,0.,0.,.8,.6,0.,-.6,.8), TC=mat3(.6,0.,.8,0.,1.,0.,-.8,0.,.6);
 vec4 airAt(float h,float row){ return textureLod(tex1,vec2(clamp((uLid.x-h)/(uLid.x-uLid.y),0.,1.)*(1023./1024.)+.5/1024.,(row+.5)/3.),0.); }
 bool onto(int i,float s,vec3 p,inout float w,out float k,out vec2 at){ vec2 u=aPo[i].xy+vec2(dot(p,aPe[i].xyz),dot(p,aPn[i].xyz))/s; float m=max(abs(u.x),abs(u.y)); k=w*(i==0?1.:1.-smoothstep(.72,.95,m)); w-=k; at=clamp(u,-.995,.995)*.5+.5; return k>0.; }
-vec4 patchAt(vec3 p){ vec4 c=vec4(0.); float w=1.,k; vec2 u; if(onto(4,64e3,p,w,k,u)) c+=k*textureLod(tex7,u,0.); if(w<.01) return c; if(onto(3,256e3,p,w,k,u)) c+=k*textureLod(tex6,u,0.); if(w<.01) return c; if(onto(2,1024e3,p,w,k,u)) c+=k*textureLod(tex5,u,0.); if(w<.01) return c; if(onto(1,4096e3,p,w,k,u)) c+=k*textureLod(tex4,u,0.); if(w<.01) return c; if(onto(0,16384e3,p,w,k,u)) c+=k*textureLod(tex3,u,0.); return c; }
+vec4 patchAt(vec3 p){ vec4 c=vec4(0.); float w=1.,k; vec2 u; if(onto(2,1024e3,p,w,k,u)) c+=k*textureLod(tex5,u,0.); if(w<.01) return c; if(onto(1,4096e3,p,w,k,u)) c+=k*textureLod(tex4,u,0.); if(w<.01) return c; if(onto(0,16384e3,p,w,k,u)) c+=k*textureLod(tex3,u,0.); return c; }
 float thin(float gas){ return gas/(1.+gas*1.1e5); }       // hydrogen is drawn clearer than it is
 float rain(vec3 p,float h){                               // curtains under the water clouds
-  vec4 L=aDeck[uNL-1]; float u=(L.x-h)/6.5e4; if(u<=-.06||u>=1.) return 0.; vec3 q=p-uUp*dot(p,uUp)*.93; float a=textureLod(tex0,TA*q/9.1e4+aNo[1].xyz,0.).r, b=textureLod(tex0,TC*q/1.9e4+aNo[2].xyz,0.).a;
+  vec4 L=aDeck[uNL-1]; float u=(L.x-h)/6.5e4; if(u<=-.06||u>=1.) return 0.; vec3 q=p-uUp*dot(p,uUp)*.55+uEast*h*.5; float a=textureLod(tex0,TA*q/9.1e4+aNo[1].xyz,0.).r, b=textureLod(tex0,TC*q/5e4+aNo[2].xyz,0.).a;
   return smoothstep(.56,.80,a+(b-.5)*.5)*smoothstep(-.06,.05,u)*pow(1.-max(u,0.),1.4)*7e-5; }
 float sheets(vec3 p,float h,float mid){ return .55+.9*smoothstep(.40,.74,textureLod(tex0,vec3(dot(p,uEast)/9e5,dot(p,uNorth)/6e5,h/9e4)+aNo[0].yzx,0.).a+(mid-.5)*.22); }   // haze lies in sheets
 float well(vec3 p,int i,float rough){ vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-aWell.xy)/(6e3+.42*(aDeck[i].y-aDeck[i].x)); float r=dot(q,q)*exp((rough-.5)*5.); return 1.25*exp(-r*r); }   // a dry clearing on the way down, like the one the Galileo probe fell into
 // Clouds are no tables: where gas rises their tops stand higher, and here and there a tower goes up through them. In heights by which the pressure falls e times.
 // x: how far the tops of the clouds are lifted, y: 0..1, how open they are to what lies below. Long ridges lie along the wind, cells sit on them, towers stand in groups.
-vec2 heave(vec3 p,vec4 P,float mid){ if(aWell.z<=0.) return vec2(0.); vec3 g=p-uUp*dot(p,uUp)*.3; float x=dot(p,uEast),y=dot(p,uNorth),a=clamp(P.a,-1.,1.),far=1.-.85*smoothstep(1200.,4000.,length(p)*uFoot);
-  float wide=textureLod(tex0,vec3(x/2.3e6,y/7e5,.37)+aNo[0].zxy*.13,0.).a, bend=(wide-.5)*1.1, ridge=textureLod(tex0,vec3(x/1.5e6+bend*.2,y/2.6e5+bend,.61)+aNo[0].yxz*.17,0.).a, big=textureLod(tex0,TA*g/2.6e5+aNo[0].xyz,0.).r, own=textureLod(tex0,TB*g/7.4e4+aNo[1].zxy,0.).r;
+vec4 hereP=vec4(0.); vec2 hereW=vec2(.5);      // what is wide around the place that is lit: its light need not ask again
+vec2 heaveWide(vec3 p,vec4 P){ if(aWell.z<=0.) return vec2(.5); float x=dot(p,uEast),y=dot(p,uNorth),a=clamp(P.a,-1.,1.),wide=textureLod(tex0,vec3(x/2.3e6,y/7e5,.37)+aNo[0].zxy*.13,0.).a, bend=(wide-.5)*1.1; return vec2(wide,textureLod(tex0,vec3(x/1.5e6+bend*.2,y/2.6e5+bend,.61)+aNo[0].yxz*.17,0.).a); }
+vec2 heave(vec3 p,vec4 P,vec2 W,float big,float own){ if(aWell.z<=0.) return vec2(0.); float a=clamp(P.a,-1.,1.),far=1.-.85*smoothstep(1200.,4000.,length(p)*uFoot),wide=W.x,ridge=W.y,mid=own;
   float crest=smoothstep(.30,.76,ridge+a*.10+(big-.5)*.22), stir=far*mix(.10,1.,crest*smoothstep(.34,.56,wide+a*.1+(big-.5)*.3)), up=smoothstep(.50,.86,big*.8+.1+(own-.5)*.40+(mid-.5)*.42+(wide-.5)*1.1);
   return vec2(aWell.z*(.14*a+.30*(crest-.5)+stir*(.20*(own-.5)+.34*(mid-.5))+.62*up*smoothstep(.2,.7,crest)*(.4+.6*far)),1.-smoothstep(.28,.47,ridge+a*.10+(big-.5)*.35)); }
 float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      // how much of the deck's matter is here
@@ -433,9 +436,11 @@ float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      /
   float prof=smoothstep(0.,.10,u)*smoothstep(top,top*.62,u);
   float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof; if(kind>2.5&&aShare.w>0.) d=iceLens(u,big,mid,fine); else if(kind>2.5){ float v=(u-.28-.44*big-(mid-.5)*.25)/.30; d=smoothstep(.12,1.15,P.a*1.1+(mid-.5)*1.1+(L.w-.34)-v*v*.55-fine*.9)*smoothstep(0.,.1,u)*smoothstep(1.,.9,u)*1.3; }   // ice: lenses with thin edges, no walls
   return clamp(d-fine*(1.-.55*d),0.,1.)*1.7; }
+// The map of the bands is flat. Asked straight down it would hang from every cloud as a curtain: the air's own turmoil bends the question.
+vec3 torn(vec3 p,float h,float big,float mid){ return p+uEast*(h*.8+(big-.5)*9e4+(mid-.5)*3e4)+uNorth*(h*.35-(big-.5)*3e4+(mid-.5)*4e4); }
 vec4 volumeMatter(vec3 p,float foot){
-  float h0=high(p); if(h0>uLid.x+wWall.x) return vec4(0.); vec3 p0=p; vec4 S=storm(p,h0); float h=h0-S.x; vec4 P=icePatch(patchAt(iceLean(p,h))); P.a*=1.-.9*max(S.y,S.z); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; stormGrain(big,mid,foot); if(aShare.w>0.) mid=mix(mid,.5,.65*smoothstep(400.,2000.,foot)*(1.-.7*stormBand));      // from afar a calm deck
-  vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); float hh=h-lift.x;
+  float h0=high(p); if(h0>uLid.x+wWall.x) return vec4(0.); vec3 p0=p; vec4 S=storm(p,h0); float h=h0-S.x, big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; vec4 P=icePatch(patchAt(iceLean(torn(p,h,big,mid),h))); P.a*=1.-.9*max(S.y,S.z); stormGrain(big,mid,foot); if(aShare.w>0.) mid=mix(mid,.5,.65*smoothstep(400.,2000.,foot)*(1.-.7*stormBand));      // from afar a calm deck
+  hereP=P; hereW=heaveWide(p,P); vec2 lift=heave(p,P,hereW,big,mid)*(1.-max(S.y,S.z)); float hh=h-lift.x;
   float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h0,1.).a), wet=rain(p,h);
   bool any=false; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) any=true;
   float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,S.z>0.?max(log2(foot/160.),0.):0.).g; fine=(1.-a)*.34; if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); }
@@ -445,7 +450,7 @@ vec4 volumeMatter(vec3 p,float foot){
   if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
   if(S.z>0.){ float w=stormWall(S,h,fine); c+=vec3(.62)*w; s+=w; vec3 a=c/max(s,1e-12); c=mix(c,dot(a,vec3(.3,.55,.15))*stormTone(S,h0)*s,S.z*.92); }   // a wall shows the browner layers under the white ones
   return vec4(c/max(s,1e-12),s); }
-float coarse(vec3 p){ vec3 p0=p; float h=high(p); if(h>uLid.x+wWall.x) return 0.; vec4 S=storm(p,h); h-=S.x; float s=airAt(h,2.).a*(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z)+stormWall(S,h,.17); if(h>aDeck[1].y+aWell.z*1.4||h<aDeck[uNL-1].x-aWell.z*.5) return s; vec4 P=icePatch(patchAt(iceLean(p,h))); P.a*=1.-.9*max(S.y,S.z); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; stormGrain(big,mid,300.); s+=stormIce(h+S.x,iceHere,big,mid,.17); float hh=h; vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); hh-=lift.x;
+float coarse(vec3 p){ vec3 p0=p; float h=high(p); if(h>uLid.x+wWall.x) return 0.; vec4 S=storm(p,h); h-=S.x; float s=airAt(h,2.).a*(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z)+stormWall(S,h,.17); if(h>aDeck[1].y+aWell.z*1.4||h<aDeck[uNL-1].x-aWell.z*.5) return s; float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r,hh=h; stormGrain(big,mid,300.); s+=stormIce(h+S.x,iceHere,big,mid,.17); vec4 P=hereP; vec2 lift=heave(p,P,hereW,big,mid)*(1.-max(S.y,S.z)); hh-=lift.x;
   for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) s+=aDeck[i].z*lay(i,hh,P,big,mid,.17,well(p0,i,mix(mid,big,.4))-.55*S.z+1.1*stormDry+(i==1?lift.y*.62:0.)); return s; }
 float volumeEnd(vec2 uv,vec3 d){ return 1e30; }
 vec2 meet(vec3 d,float z){ float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); float m=-.5*(b+(b<0.?-q:q)),r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m); return vec2(min(r0,r1),max(r0,r1)); }
