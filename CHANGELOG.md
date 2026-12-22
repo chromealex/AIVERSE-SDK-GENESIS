@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Cities: the travelling palace in Tver with its court and garden and Cathedral Square, made anew after photographs ([docs/landmarks.md](docs/landmarks.md#место-целиком)); a seventeenth stuff for buildings, fresh whitewash.
 - Cities: rivers lie under the streets behind stone embankments, joinery of shops, gates and flowers on fronts, a light mode for phones.
 - Site: [a manometer under the thermometer](docs/site.md#манометр) (`examples/atlas/manometer.js`): how hard the air, the water or the gas presses where the camera is, on one logarithmic dial for all worlds with the Earth on top, how many times that is more or less than at sea level, and where the number comes from. Thermometer: planets of other stars and the hour of the day also work in the AIVERSE scene, the zero of the scale no longer reads "−0".
 - Site: the searchlight is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the height, offered from 6 km; the planet stays dark from orbit ([docs/site.md](docs/site.md#прожектор)).
