@@ -39,6 +39,8 @@ public:
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
+    /// It is dark enough for the lamp to burn.
+    bool lit() const { return lamp_>1; }
     SeaLife& life() { return life_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
     void set(int body, double coldC=-19, double middleC=15) { body_=body; coldC_=coldC; middleC_=middleC; airC_=middleC; sst_.clear(); white_={}; }
@@ -273,14 +275,14 @@ private:
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), red=std::min(ahead_,kRedReach), way=2*set;
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+set*set/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
-         u_.tint={float(std::exp(lost.x*1.75*red)),float(std::exp(lost.y*.8*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
+         u_.tint={float(std::exp(lost.x*1.85*red)),float(std::exp(lost.y*.93*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
         rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        const Vec at=survey_ ? lens.x*(-.52*std::min(ahead_,5.))+lens.y*(.40*std::min(ahead_,5.))+lens.z*(-.22*std::min(ahead_,5.)) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; on the arm of a vessel
+        const Vec at=survey_ ? lens.x*(-.52*std::min(ahead_,5.))+lens.y*(.40*std::min(ahead_,5.))+lens.z*(-.38*std::min(ahead_,5.)) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; on the arm of a vessel
         u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={0,float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
@@ -315,7 +317,7 @@ private:
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
         }
     }
-    static constexpr double kFlakes=10, kLampPower=7.5, kHalfLight=3.4, kRedReach=8;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
+    static constexpr double kFlakes=10, kLampPower=8, kHalfLight=2., kRedReach=8;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
@@ -325,7 +327,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz))*min(1.,18./lLamp.w))
+#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;

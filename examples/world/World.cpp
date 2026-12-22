@@ -312,16 +312,17 @@ public:
 
     /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
     void smooth(float history) {
-        if (history==history_) return; history_=history; char text[640];
+        const bool film=submerged && undersea && undersea->lit();      // a camera in the dark at its highest gain: grain, darker corners
+        if (history==history_ && film==film_) return; history_=history; film_=film; char text[640];
         // A phone has neither the time for the passes over the whole picture nor the memory for the frame before.
         if (lean) { prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12,"threshold":1.6},{"type":"fxaa"}]})"),Json()); return; }
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
             {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},
-            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",history);
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}%s]})",history,film ? R"(,{"type":"vignette","intensity":0.25},{"type":"grain","intensity":0.045,"size":1.5})" : "");
         prisma.configure(Json::parse(text),Json());
     }
-    float history_=-1;
+    float history_=-1; bool film_=false;
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
