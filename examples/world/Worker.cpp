@@ -205,5 +205,9 @@ EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, 
     if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&](Vec v) { return s.height(v,30); };
     grown=kind==4 ? town::streets(c,R,high) : town::parcel(c,town::mesh(c,detail,R,high,sub),detail,sub); return int(grown.size());
 }
+/// Famous buildings, Landmarks.h: the name of the i-th, the cell of zoom 14 it stands in (y<<16|x), the height of the ground there.
+EMSCRIPTEN_KEEPALIVE const char* world_landmark(int i) { return i>=0 && i<int(town::kLandmarks.size()) ? town::kLandmarks[std::size_t(i)].name : ""; }
+EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return int((.5-std::asinh(std::tan(w.lat*planet::kPi/180))/(2*planet::kPi))*16384)<<16|int((w.lon/360+.5)*16384); }
+EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }
