@@ -149,27 +149,27 @@ vec3 iceLight(vec3 q,vec3 N,vec3 V,vec3 S,vec3 E,vec3 sky,float bare,float dist)
 const LAND = `
   if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=0.)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
 const END = `
-  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin>0.){ if(i.cover>=.5){ i.up*=smoothstep(0.,-1.5,coarse+fine); coarse=0.; fine=max(i.up,.005); }
+  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin>0.){ if(i.cover>=.5){ i.up*=smoothstep(0.,-1.5,coarse+fine); float top=max(i.up,.005); if(coarse>-30.) fine=top-coarse; else { coarse=0.; fine=top; } wall=1.; }   // near a shore the long waves stay whole for the land beside; no stones on a floe
     life=vec4(i.glow,i.thin,life.b,0.); sand=i.bare; keep=i.cover; rockM=0.; cav=i.cav; tint=i.tint; mt=-1.; } }   // mt below 0 says: ice at sea`;
 const COLOR_END = `
-  if(C.z<-.5){ // the sea between and under the floes, and the floes
+  float cy=c.x+c.y; if(C.z<-.5){ // the sea between and under the floes, and the floes
     float cover=B.x, dep=max(-h,-C.w), on=smoothstep(.2,.8,cover), pond=A.r*on, bare=A.a*(1.-pond); vec3 sea=uSea+(mix(uSand,uSoil,.35)*.8-uSea)*exp(-vec3(.68,.11,.044)*dep)*exp(-dep*.03);
     float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+.7*smoothstep(.02,.3,uTexel); ivec2 X=ivec2(1,0), Y=ivec2(0,1);   // the sea around counts as flat, however deep it is
     vec2 xb=hAt(p+X), xa=hAt(p-X), yb=hAt(p+Y), ya=hAt(p-Y); N=n; if(cover>=.5){ vec3 q=cross((ou-o)*uR+n*ex*.5*(max(xb.x+xb.y,0.)-max(xa.x+xa.y,0.)),(ov-o)*uR+n*ex*.5*(max(yb.x+yb.y,0.)-max(ya.x+ya.y,0.))); N=normalize(q); if(dot(N,n)<0.) N=-N; }
-    vec3 top=iceColor(bare,1.-dot(N,n),(B.z-.5)*2.,B.w,bare>.1?iceInside(P,n):0.,n2,n4); top=mix(top,vec3(.12,.42,.50)*(1.+.2*n2),pond*.75); top*=mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.01,.16,c.y+smoothstep(.02,.08,uTexel)*.2));   // wet at the water line
-    float wall=smoothstep(.12,.4,1.-dot(N,n))*smoothstep(1.,4.,c.y); top*=1.+wall*(.10*sin(c.y*1.7+n1*3.)+.07*sin(c.y*4.9+n2*4.)-.05);   // layers of old snow in the cliff of a berg
-    vec3 wet=iceWater(sea,A.r,A.g,n2,n4); top=mix(mix(wet,vec3(.05,.30,.34),.8),top,smoothstep(0.,.05,c.y+smoothstep(.02,.08,uTexel)*.05));
-    col=mix(wet,top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=mix(.68*smoothstep(.45,.6,A.g),mix(1.,.70,max(smoothstep(.2,.8,bare),pond)),on); grown=0.; keep=0.;
+    vec3 top=iceColor(bare,1.-dot(N,n),(B.z-.5)*2.,B.w,bare>.1?iceInside(P,n):0.,n2,n4); top=mix(top,vec3(.12,.42,.50)*(1.+.2*n2),pond*.75); top*=mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.01,.16,cy+smoothstep(.02,.08,uTexel)*.2));   // wet at the water line
+    float wall=smoothstep(.12,.4,1.-dot(N,n))*smoothstep(1.,4.,cy); top*=1.+wall*(.10*sin(cy*1.7+n1*3.)+.07*sin(cy*4.9+n2*4.)-.05);   // layers of old snow in the cliff of a berg
+    vec3 wet=iceWater(sea,A.r,A.g,n2,n4); top=mix(mix(wet,vec3(.05,.30,.34),.8),top,smoothstep(0.,.05,cy+smoothstep(.02,.08,uTexel)*.05));
+    col=mix(wet,top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=on<.5?.38*smoothstep(.45,.6,A.g):mix(1.,.94,max(smoothstep(.2,.8,bare),pond)); grown=0.; keep=0.; level=c.x-uBase;
   } else if(!water){
-    float up_=dot(N,n); if(uIce.z>0.){ float bare=B.w; col*=mix(vec3(1),iceColor(bare,0.,(B.z-.5)*2.,.5,bare>.1?iceInside(P,n):0.,n2,n4)/vec3(.69,.74,.79),.72); mat=mix(1.,.72,smoothstep(.2,.8,bare)); }
-    else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.70,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;
+    float up_=dot(N,n); if(uIce.z>0.){ float bare=B.w; col*=mix(vec3(1),iceColor(bare,0.,(B.z-.5)*2.,.5,bare>.1?iceInside(P,n):0.,n2,n4)/vec3(.69,.74,.79),.72); if(bare>.5) mat=.94; }
+    else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.94,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;
 // Grains of snow finer than any tile: the lattice repeats every four metres.
 const SURFACE = `
-  float iceNear=mat>.62?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.72,.95,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,1.,cr); if(w<=0.) continue;
+  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,1.,cr); if(w<=0.) continue;
       vec3 q=(vP+uIceAt)*s*.25, i=floor(q), f=q-i; int m=int(s)-1; float d1=9., d2=9.; vec3 to=vec3(0); float id=0.; for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec3 o=vec3(x,y,z); uint h=hsh((ivec3(i)+ivec3(x,y,z))&m,uint(781+k)); vec3 e=o+.5+(h3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; d1=d; to=e; id=h1(h); } else d2=min(d2,d); }
       float gap=smoothstep(.0,.25,sqrt(d2)-sqrt(d1)); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.70)); alb*=1.+w*((gap-.8)*.20+(id-.5)*.16); } }`;
 const LIT = `
-  if(mat>.62){ L+=E*max(mu,0.)*(1.-sh)*alb/3.14159*vec3(-.012,-.005,.06); L+=iceLight(vP+uIceAt,N,V,uSun,E*sh,skyL(reflect(-V,N),up),1.-smoothstep(.72,.95,mat),length(vP)); }`;
+  if(mat>.935){ L+=E*max(mu,0.)*(1.-sh)*alb/3.14159*vec3(-.012,-.005,.06); L+=iceLight(vP+uIceAt,N,V,uSun,E*sh,skyL(reflect(-V,N),up),1.-smoothstep(.945,.995,mat),length(vP)); }`;
 const of = g => { const crust = !!(g.ground && g.ground.kind === "ice") && g.pressurePa < 2000 && g.rocky, thin = g.pressurePa < 2000; return [g.shares.ice > 0 && g.sea !== "none" && g.shares.ocean > 0 ? 1 : 0, thin ? .22 : 1, crust ? 1 : 0, thin ? 1 : 0]; };
 const layer = {
   order: 10, of,
