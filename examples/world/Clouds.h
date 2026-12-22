@@ -1,0 +1,335 @@
+#pragma once
+// Clouds of a planet as bodies: one density at every height, so a cloud seen from orbit is the cloud one flies into.
+// The climate says how much cloud stands where, how high it grows and which wind carries it (genesis_globe:
+// cloud-layer.jpg and `clouds` in globe.json); the shapes inside these rules are drawn. docs/world-viewer.md, "Облака".
+//
+// The weather (amount, height of the tops) is drawn beforehand into sheets: the whole planet and two squares around the
+// eye. The march (Volume.h) reads them and cuts the shapes out with noise. Finer noise only adds to coarser.
+#include "CloudAir.h"
+#include <map>
+#include <memory>
+#include <numbers>
+
+namespace genesis::world {
+
+/// What globe.json and cloud-layer.jpg say of one planet.
+struct CloudSky {
+    double radius=6371000;                  // m
+    double baseM=1000, topM=11000;          // the layer above the radius
+    double windMS=10;                       // at the clouds; turns with every circulation cell
+    int cells=3;                            // in a hemisphere; 0: a locked planet with one jet along the equator
+    AirModel air;
+    const std::uint8_t* layer=nullptr;      // RGBA: amount (edge of a cloud at a fifth), cirrus, height of the tops; first row north
+    int layerWidth=0, layerHeight=0;        // left edge 180 W
+};
+
+struct CloudQuality {
+    double scale=.5;            // of the picture's sides
+    int steps=64, noise=128, world=4096;
+    static CloudQuality phone() { return {.4,30,64,2048}; }
+};
+
+class Clouds final : public Layer {
+public:
+    explicit Clouds(CloudQuality q={}) : quality_(q) {}
+    const char* name() const override { return "clouds"; }
+
+    bool init(gfx::Device& dev) override {
+        const auto b=dev.info().backend;
+        if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="clouds: this backend cannot draw them yet"; return false; }
+        const std::string sky=std::string(kBlock)+kSky;
+        ok_=noise_.init(dev,quality_.noise) &&
+            weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
+            place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        if (!ok_) error_=noise_.error()+weather_.error()+place_.error();
+        return ok_;
+    }
+
+    /// A planet gets its clouds. The picture is copied to the video card before this returns.
+    bool add(gfx::Device& dev, int body, const CloudSky& s) {
+        if (!ok_ || !s.layer || s.layerWidth<8 || s.layerHeight<4 || !(s.topM>s.baseM)) return false;
+        remove(dev,body);
+        auto p=std::make_unique<Planet>(); p->sky=s; p->sky.layer=nullptr;
+        gfx::TextureDesc d; d.width=s.layerWidth; d.height=s.layerHeight; d.repeat=true; d.mipmaps=true; d.data=s.layer; d.label="cloud layer";
+        p->map=dev.createTexture(d);
+        const std::string hooks="#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uDepth tex4\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3,tex4;\n#define uNoise tex0\n"+
+            std::string(kBlock)+kSky+kSheets+CloudAir::glsl(5)+kGround+kHooks;
+        if (!p->map.valid() || !p->air.init(dev) || !p->pass.init(dev,hooks,7)) { error_="clouds: "+dev.lastError()+" "+p->air.error()+p->pass.error(); p->shutdown(dev); return false; }
+        p->air.set(s.air,s.radius);
+        planets_[body]=std::move(p);
+        return true;
+    }
+    void remove(gfx::Device& dev, int body) { const auto i=planets_.find(body); if (i!=planets_.end()) { i->second->shutdown(dev); planets_.erase(i); } }
+
+    /// 0..1: how much of the resolution and of the steps is spent; the viewer lowers it when frames take too long.
+    void effort(double e) { effort_=std::clamp(e,.3,1.0); }
+    /// Draws everything a view needs at once, for stills.
+    void instant(bool on) { instant_=on; }
+
+    void prepare(gfx::Device& dev, const Frame& f) override {
+        Planet* p=find(f);
+        if (!p) return;
+        p->drawn=false;
+        asked_=true;
+        const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
+        blow(*p,f);
+        const Lens lens=Lens::of(f);
+        p->air.prepare(dev,f,lens);
+        if (!ready) return;
+        block(*p,f);
+        weather(dev,*p,f);
+        block(*p,f);
+        VolumePass::Shot s;
+        s.lens=lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>std::max(f.altitude,50.0)*.6;
+        const double k=quality_.scale*(.6+.4*effort_);
+        s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=std::max(16,int(quality_.steps*effort_));
+        for (int i=instant_ ? 14 : 1;i>0;--i) {
+            p->drawn=p->pass.draw(dev,noise_,s,[&] {
+                dev.setTexture(1,noise_.soft()); dev.setTexture(2,p->near.valid() ? p->near : p->world); dev.setTexture(3,p->world); dev.setTexture(4,f.groundDepth);
+                p->air.bind(dev,5); dev.setUniforms(1,&p->block,sizeof(p->block)); });
+            s.move={}; s.reset=false;
+        }
+        p->eye=f.eye; p->seen=true; p->lens=lens;
+    }
+
+    void blend(gfx::Device& dev, const Frame& f) override {
+        Planet* p=find(f);
+        if (!p || !p->drawn) return;
+        place_.use(dev);
+        dev.setTexture(0,p->pass.color()); dev.setTexture(1,p->pass.far()); dev.setTexture(2,f.groundDepth); dev.setTexture(3,p->map); dev.setTexture(4,noise_.soft());
+        p->air.bind(dev,5);
+        struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
+        std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z);
+        dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
+    }
+
+    /// The shadow of the clouds for whoever lights the ground, the sea or the trees of this planet:
+    ///   float cloudShade(vec3 p, vec3 sun, float foot)    p: metres from the centre, sun: both in the body's axes; 1: no cloud
+    /// Two sheets from slot `tex`, the constants in block `slot`. bindShade() sets them; false: no clouds, use kNoShade.
+    static std::string shadeGlsl(int slot, int tex) {
+        std::string b=kBlock; b.replace(b.find("U1"),2,"U"+std::to_string(slot));
+        const auto a="tex"+std::to_string(tex), w="tex"+std::to_string(tex+1);
+        return "uniform sampler2D "+a+","+w+";\n#define uNear "+a+"\n#define uWorld "+w+"\n"+b+kSky+kSheets+kShade;
+    }
+    static constexpr const char* kNoShade="float cloudShade(vec3 p,vec3 s,float foot){ return 1.; }\n";
+    bool bindShade(gfx::Device& dev, int body, int slot, int tex) const {
+        const auto i=planets_.find(body);
+        if (i==planets_.end() || !i->second->world.valid()) return false;
+        const Planet& p=*i->second;
+        dev.setTexture(tex,p.near.valid() ? p.near : p.world); dev.setTexture(tex+1,p.world); dev.setUniforms(slot,&p.block,sizeof(p.block));
+        return true;
+    }
+
+    /// Only a planet with clouds in the picture waits for the noise.
+    double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
+    const std::string& error() const { return error_; }
+    void shutdown(gfx::Device& dev) override {
+        for (auto& [i,p]:planets_) p->shutdown(dev);
+        planets_.clear(); noise_.shutdown(dev); weather_.shutdown(dev); place_.shutdown(dev); ok_=false;
+    }
+
+private:
+    // As kBlock.
+    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more; };
+    struct Planet {
+        CloudSky sky; CloudAir air; VolumePass pass; Block block{}; Lens lens;
+        gfx::TextureHandle map, world, spare, near;
+        Vec eye, way, rise, mid, midX, midY;            // way, rise: how far the wind has carried the shapes
+        double age=0, worldAge=0, midAge=0, two[4]={0,0,1,0}, nextAge=0, nextTwo[4]={0,0,1,0}, wide[2]={150e3,1200e3};
+        int row=-1;                                     // of the next sheet of the whole planet, below 0: none is being drawn
+        bool seen=false, drawn=false, painted=false, middle=false, high=false;
+        void shutdown(gfx::Device& dev) { drop(dev,map); drop(dev,world); drop(dev,spare); drop(dev,near); air.shutdown(dev); pass.shutdown(dev); }
+    };
+    static constexpr int kSheet=1024;
+
+    Planet* find(const Frame& f) { const auto i=planets_.find(f.body); return !ok_ || i==planets_.end() || f.pixels<2 ? nullptr : i->second.get(); }
+
+    // Wind of the circulation cells, metres a second to the east times the shortening of the parallels; as galeAt() of kSky.
+    static double windAt(const CloudSky& s, Vec n) {
+        const double c=std::hypot(n.x,n.z);
+        if (s.cells<=0) return s.windMS*c*c*c;
+        const double v=-std::sin(std::asin(std::clamp(std::fabs(n.y),0.0,1.0))*2*s.cells);
+        return s.windMS*v*(v>0 ? 1.2 : .6)*c;
+    }
+    // Seen from afar a planet's weather hardly moves, so time runs faster there: near the ground at its own pace, from orbit
+    // ten minutes in a second. Before a jet has drawn the shapes out into threads one generation gives way to the next.
+    static void blow(Planet& p, const Frame& f) {
+        const double dt=f.dt*std::clamp(f.altitude/2e4,1.0,600.0), life=9e5/std::max(p.sky.windMS,1.0);
+        const Vec e=planet::normalize(f.eye); const double c=std::max(std::hypot(e.x,e.z),1e-6), u=windAt(p.sky,e)*dt;
+        p.age+=dt; p.way=p.way+Vec{e.z/c*u,0,-e.x/c*u}; p.rise=p.rise+e*(p.sky.windMS*.12*dt);
+        for (int k=0;k<2;++k) { double x=p.age/life+(k ? 0 : .5); x-=std::floor(x); p.two[k]=(x-.5)*life; p.two[2+k]=1-std::fabs(2*x-1); }
+    }
+    static void block(Planet& p, const Frame& f) {
+        Block& b=p.block; const CloudSky& s=p.sky;
+        const double thick=std::clamp((s.topM-s.baseM)/12000,.35,2.0);
+        b.eye=pack(f.eye,planet::length(f.eye)-s.radius); b.deck={float(s.baseM),float(s.topM),1,float(thick)};
+        b.gale={float(s.windMS),float(s.cells),float(p.age-p.worldAge),float(s.radius)};
+        b.blow={float(p.two[0]),float(p.two[1]),float(p.two[2]),float(p.two[3])};
+        const double slip=p.middle ? (p.age-p.midAge)*windAt(s,p.mid) : 0;
+        b.sheet[0]=pack(p.mid,p.middle ? 1 : 0); b.sheet[1]=pack(p.midX,slip); b.sheet[2]=pack(p.midY,0);
+        b.wide={float(p.wide[0]),float(p.wide[1]),0,0};
+        const double w[6]={11000,2300,410,17300,130000,3100};
+        for (int j=0;j<6;++j) {
+            const double period=j==3 || j==5 ? 25 : 1;          // a turned lattice repeats after 25 boxes
+            const auto turn=[&](double v) { v/=w[j]*thick; return v-period*std::floor(v/period); };
+            const Vec q=f.eye-p.way-(w[j]<3000 ? p.rise : Vec{});
+            b.at[j]=pack({turn(q.x),turn(q.y),turn(q.z)});
+        }
+        const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+        b.gone=pack(p.way,f.altitude>3e4 ? 1 : 0); b.more=pack(sun,0);
+    }
+    void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
+        b.wide.z=side; b.wide.w=4.f/kSheet;
+        weather_.use(dev); dev.setTexture(0,p.map); dev.setTexture(1,noise_.soft()); dev.setUniforms(1,&b,sizeof(b)); dev.draw(3);
+    }
+    // The whole planet, as fine as a pixel of the full disc: seen from space, and to the horizon from below. The wind slides
+    // it; a fresh one is drawn meanwhile in strips. Around the eye two squares, drawn once for a stretch of the way.
+    void weather(gfx::Device& dev, Planet& p, const Frame& f) {
+        const int W=quality_.world, H=W/2; const double R=p.sky.radius; const float whole=float(-2*std::numbers::pi*R/W);
+        const auto sheet=[&] { return target(dev,W,H,gfx::PixelFormat::RGBA8,true,"cloud weather of a planet"); };
+        if (!p.painted) {
+            if (!p.world.valid()) p.world=sheet();
+            if (!openTargets(dev,{p.world},false,true)) return;
+            paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
+        } else if (p.row<0 && (p.age-p.worldAge)*p.sky.windMS>2e4) {
+            if (!p.spare.valid()) p.spare=sheet();
+            p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
+        }
+        if (p.row>=0) {
+            const int h=instant_ ? H : H/32;
+            if (openTargets(dev,{p.spare},false,true)) {
+                Block b=p.block; b.blow={float(p.nextTwo[0]),float(p.nextTwo[1]),float(p.nextTwo[2]),float(p.nextTwo[3])};
+                dev.setScissor({0,p.row,W,h}); paint(dev,p,b,whole); dev.setScissor({0,0,0,0}); dev.endPass();
+                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; }
+            }
+        }
+        if (f.altitude>R*1.2) { p.middle=false; return; }
+        const Vec e=planet::normalize(f.eye);
+        p.high=f.altitude>(p.high ? 1.2e6 : 1.5e6);
+        const double wide[2]={std::min(p.high ? 1200e3 : 150e3,R*.45),std::min(p.high ? 2800e3 : 1200e3,R*.45)};
+        if (p.middle && wide[0]==p.wide[0] && wide[1]==p.wide[1] && planet::length(e-p.mid)*R<wide[0]*.2 && std::fabs((p.age-p.midAge)*p.sky.windMS)<2e3+f.altitude*.004) return;
+        if (!p.near.valid()) p.near=target(dev,kSheet*2,kSheet,gfx::PixelFormat::RGBA8,false,"cloud weather around the eye");
+        if (!openTargets(dev,{p.near},false,true)) return;
+        p.mid=e; p.midX=planet::normalize(planet::cross(std::fabs(e.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},e)); p.midY=planet::cross(e,p.midX); p.midAge=p.age; p.middle=true;
+        std::copy(wide,wide+2,p.wide); block(p,f);
+        for (int i=0;i<2;++i) { dev.setViewport({i*kSheet,0,kSheet,kSheet}); paint(dev,p,p.block,float(wide[i])); }
+        dev.endPass();
+    }
+
+    CloudQuality quality_;
+    double effort_=1;
+    bool ok_=false, instant_=false;
+    mutable bool asked_=false;
+    std::string error_;
+    Noise noise_;
+    Program weather_, place_;
+    std::map<int,std::unique_ptr<Planet>> planets_;
+
+    static constexpr const char* kView=R"(
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
+in vec2 vUv;
+)";
+    static constexpr const char* kBlock=R"(
+layout(std140) uniform U1 {
+  vec4 cEye;       // the eye from the centre, height above the radius
+  vec4 cDeck;      // bottom, top, optical depth against Earth's, thickness against 12 km
+  vec4 cGale;      // wind at the clouds, circulation cells in a hemisphere (0: locked), seconds since the whole planet was drawn, radius
+  vec4 cBlow;      // for how long the wind has carried two generations of clouds and how much of each is seen
+  vec4 cSheet[3];  // middle and axes of the squares around the eye; are they drawn, metres they have slid east
+  vec4 cWide;      // half widths of the squares; while drawing: half width of this one or minus the pixel of the planet's, detail
+  vec4 cAt[6];     // the eye in the boxes of noise
+  vec4 cGone;      // how far the wind has carried the shapes; is the ground told by the sphere
+  vec4 cMore;      // towards the star
+};
+)";
+    // What the weather is made of and how much light a column takes.
+    static constexpr const char* kSky=R"(
+vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
+float galeAt(float y){ if(cGale.y<=0.) return cGale.x*(1.-y*y); float v=-sin(asin(clamp(y,-1.,1.))*2.*sign(y)*cGale.y); return cGale.x*v*(v>0.?1.2:.6); }
+// Amount -1..2 and height 0..1 in four bytes. High and low byte are both linear in the number, so filtering keeps it exact.
+vec4 weatherPut(vec2 w){ vec2 v=clamp(vec2((w.x+1.)/3.,w.y),0.,.99999)*255., h=floor(v); return vec4(h.x/255.,v.x-h.x,h.y/255.,v.y-h.y); }
+vec2 weatherGet(vec4 c){ return vec2((c.x+c.y/255.)*3.-1.,c.z+c.w/255.); }
+// Height of the top as a share of the layer and optical depth of the whole column: thin sheets let the ground through, towers do not.
+float cloudTop(vec2 w){ return w.x<=0.?0.:max(w.y,.05)*(1.-exp(-1.7*pow(w.x,.75))); }
+float cloudDepth(vec2 w){ float x=clamp(w.x*1.1,0.,1.); return cDeck.z*(x*1.2+x*x*mix(15.,70.,w.y)); }
+)";
+    static constexpr const char* kSheets=R"(
+vec2 weatherFar(vec3 n){ return weatherGet(textureLod(uWorld,mapUv(n)-vec2(galeAt(n.y)*cGale.z/(6.2831853*cGale.w),0.),0.)); }
+vec2 weatherAt(vec3 n,float foot){ float k=dot(n,cSheet[0].xyz); if(cSheet[0].w>0.&&k>.8){ vec2 g=vec2(dot(n,cSheet[1].xyz),dot(n,cSheet[2].xyz))/k*cGale.w-vec2(cSheet[1].w,0.); float m=max(abs(g.x),abs(g.y));
+    float e=max(m/cWide.x,foot/(cWide.x*.012)), f=max(m/cWide.y,foot/(cWide.y*.012)); if(f<.97){ vec2 u=g/cWide.y*.5+.5, b=weatherGet(textureLod(uNear,vec2(.5+u.x*.5,u.y),0.)); if(e<.97){ u=g/cWide.x*.5+.5; b=mix(weatherGet(textureLod(uNear,vec2(u.x*.5,u.y),0.)),b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weatherFar(n),smoothstep(.8,.96,f)):b; } }
+  return weatherFar(n); }
+)";
+    // Metres to the ground along a ray, from what the depth says (1-depth, 0: nothing). From afar one step of a 24-bit depth is
+    // kilometres, more than the clouds stand above the ground: there the sphere is truer.
+    static constexpr const char* kGround=R"(
+float groundEnd(float back,vec3 d){ float g=cGone.w>0.?hit(cEye.xyz,d,cGale.w).x:-1.; bool on=g>0.&&g<1e29; if(back<=0.) return on?g:1e30;
+  float a=lensAlong(d), t=lensFar(back,a); if(!on) return t; float s=uClip.x/(back+uClip.y)/a, err=t*s*s*a*6e-8*(1.+uClip.y)/uClip.x/min(s,50.); return err>200.&&abs(t-g)<err*4.+t*.01+2e4?g:t; }
+)";
+    static constexpr const char* kShade=R"(
+float cloudShade(vec3 p,vec3 s,float foot){ float r=cGale.w+mix(cDeck.x,cDeck.y,.1), b=dot(p,s), c=(length(p)-r)*(length(p)+r), q=b*b-c; if(q<0.) return 1.; float e=-b+sqrt(q); if(e<=0.) return 1.;
+  float od=cloudDepth(weatherAt(normalize(p+s*e),max(foot,120.)))*.8; return .68*exp(-od*.45)+.32/(1.+.055*od); }
+)";
+    // How much cloud stands over a place and how high it may grow: the smooth cover of the map and eight octaves of torn
+    // detail, each turned so that no pattern repeats, none finer than foot shows. Above 0 there is a cloud.
+    static constexpr const char* kWeather=R"(
+in vec2 vUv; layout(location=0) out vec4 o;
+vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
+vec2 smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
+  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).rb*gx.x+textureLod(uCloud,t.zy,0.).rb*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).rb*gx.x+textureLod(uCloud,t.zw,0.).rb*gx.y)*gy.y; }
+void torn(vec3 q,float foot,float much,inout float e,inout float up,inout float lost){ float s=1.7e6, a=.5; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); lost=0.;
+  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=much*a*w*(k<3?.3:1.)*mix(v.g*1.5,v.r*.75+v.g*1.1,smoothstep(1.,4.,float(k))); up+=much*w*v.g*(k<3?.35:.7); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; } }
+// The wind carries the torn detail over the map, which is the climate and stays.
+vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec3 q=n*cGale.w, east=vec3(n.z,0.,-n.x)*galeAt(n.y); vec2 m=cBlow.zw/length(cBlow.zw);
+  if(m.x>.01) torn(q-east*cBlow.x,foot,m.x,e,up,lost); if(m.y>.01) torn(q.yzx+3.1e5-east.yzx*cBlow.y,foot,m.y,e,up,lost);
+  vec2 c=smoothCover(n); float x=(c.x-.27)*1.25+e*1.25, w=.05+lost*.5; c.y=clamp(c.y*(1.+clamp(.85*up,-.5,.5)),0.,1.);
+  return vec2(x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w),c.y); }   // what is too fine to see still softens the edge
+void main(){ vec3 n; float f;
+  if(cWide.z>0.){ vec2 g=(vUv*2.-1.)*cWide.z/cGale.w; n=normalize(cSheet[0].xyz+cSheet[1].xyz*g.x+cSheet[2].xyz*g.y); f=cWide.z*cWide.w; } else { float a=(vUv.x-.5)*6.2831853, b=(.5-vUv.y)*3.14159265; n=vec3(cos(b)*cos(a),sin(b),-cos(b)*sin(a)); f=-cWide.z; }
+  o=weatherPut(weather(n,f)); }
+)";
+    // What the march asks of a planet with one layer: places from the eye in metres, heights from differences.
+    static constexpr const char* kHooks=R"(
+float gGap=0., gTall=1e9, gStep=0., gWisp=1.;   // how far below the last looked-at place the clouds end: empty air is crossed in a few strides, each half of what is left, for the next cloud may be taller; gTall: height of the cloud there
+float high(vec3 p){ float a=length(cEye.xyz); return cEye.w+(2.*dot(cEye.xyz,p)+dot(p,p))/(length(cEye.xyz+p)+a); }
+float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5, b=floor(q); q-=b; ivec2 i=ivec2(b), e=ivec2(n)-1; float A=1.-texelFetch(uDepth,clamp(i,ivec2(0),e),0).r, B=1.-texelFetch(uDepth,clamp(i+ivec2(1,0),ivec2(0),e),0).r, C=1.-texelFetch(uDepth,clamp(i+ivec2(0,1),ivec2(0),e),0).r, D=1.-texelFetch(uDepth,clamp(i+1,ivec2(0),e),0).r;
+  float z=max(max(A,B),max(C,D)); z=min(min(A,B),min(C,D))<z*.8?z:mix(mix(A,B,q.x),mix(C,D,q.x),q.y); return groundEnd(z,d); }
+bool volumeSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(cEye.xyz,d,cGale.w+cDeck.y), b=hit(cEye.xyz,d,cGale.w+cDeck.x); s=vec2(0.); if(a.y<=0.) return false; s=vec2(max(a.x,0.),a.y); if(b.x<1e29){ if(cEye.w>cDeck.x){ if(b.x>0.) s.y=b.x; } else s.x=b.y; } s.y=min(min(s.y,s.x+5e5),end); return s.y>s.x; }
+float volumeStep(vec3 p,float t,float foot,float last){ float h=cDeck.y-cDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.00583715,.06711056)))+uJit*7.+(gStep+=.618034)); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
+float body(vec3 p,float foot,bool fine){ float H=cDeck.y-cDeck.x, a=high(p)-cDeck.x, s=cDeck.w; if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(cEye.xyz+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), low=1.-smoothstep(.12,.45,w.y), peak=w.x+.36*big+.42*mix(.16,.62,low)*(1.-smoothstep(110.*s,500.*s,foot)), most=max(cloudTop(vec2(peak,w.y))*H,peak>0.?170.*s:0.); if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.); gGap*=mix(.99,.5,smoothstep(80.,500.,gGap)); } if(a>=most) return 0.;
+  // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top. Two turned
+  // lattices of the coarse noise together never repeat; a shallow cloud is made of smaller cells than a tower.
+  const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); vec2 e=vec2(0.); vec3 u=vec3(0.);
+  if(big>0.){ vec4 m=textureLod(uNoise,M*(p/(17300.*s)+cAt[3].xyz),log2(max(foot/(135.*s),1.))), n=textureLod(uNoise,p/(11000.*s)+cAt[0].xyz+(m.agr-.5)*.16,log2(max(foot/(86.*s),1.)));   // one bends the other: cells have straight edges, clouds do not
+     u=vec3(n.a,n.r,n.g); float calm=textureLod(uFluff,p/(130000.*s)+cAt[4].xyz,0.).g; e.x=min(((n.r-.46)*mix(.55,.34,low)+(m.r-.46)*mix(.30,.40,low)+(m.a-.5)*mix(.60,.30,low))*mix(.25,1.25,smoothstep(.3,.7,calm)),.36)*big; }
+  if(foot<500.*s){ float pick=smoothstep(.45,.55,u.x), m=0.;   // two lattices in turn: neither is seen long enough to repeat
+    if(pick<1.) m+=(1.-pick)*textureLod(uNoise,(p+u*500.*s)/(2300.*s)+cAt[1].xyz,log2(max(foot/(18.*s),1.))).g; if(pick>0.) m+=pick*textureLod(uNoise,M*((p-u.zxy*700.*s)/(3100.*s)+cAt[5].xyz),log2(max(foot/(24.*s),1.))).g;
+    float k=1.-smoothstep(110.*s,500.*s,foot); e.x+=(m-.5)*k*mix(.16,.62,low); e.y=(1.-m)*k; }
+  float v=w.x+e.x, T=max(cloudTop(vec2(v,w.y))*H,170.*s), q=T-a; if(v<=0.||q<=0.) return 0.;   // the thinnest cloud is sheer, not shallow: a step must not miss it
+  if(fine&&foot<34.*s){ float k=textureLod(uNoise,p/(410.*s)+cAt[2].xyz,log2(max(foot/(3.2*s),1.))).g; e.y+=(.5-k)*.5*(1.-smoothstep(9.*s,34.*s,foot)); }
+  float bite=min(900.*s,T*.55); q-=max(e.y,0.)*bite*(1.-.5*a/T)*(1.-smoothstep(bite,bite*3.,q)); if(q<=0.) return 0.;
+  return smoothstep(0.,mix(.10,.28,a/T)*min(T,3500.*s),q)*smoothstep(0.,min(T*.2,220.*s),a-max(u.y-.35,0.)*min(T*.35,900.*s))*cloudDepth(vec2(v,w.y))/max(T,300.*s)*1.25; }
+// A drop throws most light forwards, so a sheet hides less than its optical depth says: seen whole, from afar, it
+// counts as about a seventh of itself (1-g). Up close the edge of a single cloud is as sharp as its drops make it.
+vec4 volumeMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) return vec4(1.,1.,1.,0.);
+  // Around the eye the cloud thins and breaks into wisps: the way through it has something to see.
+  float t=length(p); gWisp=1.; if(t<2500.){ float s=cDeck.w, m=textureLod(uNoise,p/(2300.*s)+cAt[1].xyz,0.).g*.6+textureLod(uNoise,p/(410.*s)+cAt[2].xyz,0.).b*.4; float a=smoothstep(.30,.62,m), k=smoothstep(400.,2500.,t); b*=mix(.08+1.1*a,1.,k); gWisp=mix(.62+.62*a,1.,k*k); }
+  return vec4(1.,1.,1.,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
+vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); vec3 L=airSky(mu)*.1013*(.22+.55*hf);
+  if(day<=0.) return L; vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(r,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float od=0., t=0., h=max((cDeck.y-cDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+S*(t+h*.5),max(foot,h*(k<3?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.6; }
+  L+=top*sun*day*volumeMany(od,dot(d,S)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
+vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
+)";
+    // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
+    static constexpr const char* kPlace=R"(
+uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
+void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
+  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
+  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float ci=textureLod(tex3,mapUv(n),0.).g, mu=dot(n,S); p-=cGone.xyz*1.6; float e=textureLod(tex4,p*vec3(1.,2.5,1.)/9e5,0.).g*.7+textureLod(tex4,p.yzx*vec3(1.,1.,3.)/2.7e5,0.).g*.5;
+    ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; if(a>0.) t=t<=0.?tt:rc>R?mix(t,tt,a):t; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
+  if(T>.9995) discard; if(t<=0.) t=min(end,3e4);
+  vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT); L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
+  gl_FragDepth=lensDepth(min(t,end*.998),along); o=vec4(rtsEncodeScene(L),1.-T); }
+)";
+};
+
+} // namespace genesis::world

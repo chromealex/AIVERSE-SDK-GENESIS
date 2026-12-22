@@ -1,0 +1,120 @@
+// The page's side of the viewer of worlds: it finds the files, feeds the workers of the ground, turns gestures into calls.
+//
+//   const view = await GenesisWorld.mount(canvas, {solar: 'solar/', globes: id => 'atlas/' + id + '/globe/', anchor: {x: .5, y: .5}});
+//   view.show('titan');  view.go({lat, lon, distance, tilt, heading});  view.wheel(-.3);  view.home();  view.state();
+//   view.time(jd);  view.layout({x, y, radius});  view.loading;  view.capture();
+(() => {
+'use strict';
+const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 180, AU = 149597870700;
+// Poles and turns of the IAU: right ascension, declination, turn at J2000, degrees a day.
+const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
+  jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
+// The unit of a in orbits.json: the host's equatorial radius, km.
+const UNIT = { sun: 695700, earth: 6378.137, mars: 3396.19, jupiter: 71492, saturn: 60268, uranus: 25559, neptune: 24764, pluto: 1188.3 };
+const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .22, .32], moon: [.12, .115, .105], mars: [.28, .15, .08], jupiter: [.50, .44, .36], saturn: [.52, .46, .33], uranus: [.38, .52, .56], neptune: [.22, .34, .55], titan: [.24, .16, .06], io: [.5, .46, .25], europa: [.55, .52, .46], enceladus: [.8, .8, .8] };
+const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
+
+// The whole Solar System as one tree: numbers of bodies.json, orbits of orbits.json, axes of the IAU.
+async function solar(o) {
+  const [list, orbits] = await Promise.all([json(o.solar + 'bodies.json'), json(o.solar + 'orbits.json')]);
+  const known = list.bodies.filter(b => b.facts && b.facts.radiusKm && !['craft', 'belt'].includes(b.kind)), at = {}, out = [];
+  known.sort((a, b) => (a.kind === 'star' ? 0 : a.parent ? 2 : 1) - (b.kind === 'star' ? 0 : b.parent ? 2 : 1)); known.forEach((b, i) => at[b.id] = i);
+  for (const b of known) {
+    const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = b.facts.radiusKm * 1000;
+    if (host && !row) console.warn('world: no orbit for ' + b.id);
+    const pole = POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
+    const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
+      flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id], color: TINT[b.id] || v.color || [.2, .19, .18] };
+    if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
+    if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
+    out.push(q);
+  }
+  return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
+}
+
+async function mount(canvas, o) {
+  o = Object.assign({ solar: 'solar/', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
+  await Promise.all(scene.bodies.map(async (b, i) => {
+    if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
+    try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
+  }));
+  const pool = [], open = {}, waiting = []; let M = null, turn = 0;
+  const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
+  for (let i = 0; i < o.workers; i++) {
+    const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0; pool.push(w);
+    w.onerror = e => view.lost = view.lost || String(e.message);
+    w.onmessage = e => {
+      const m = e.data; if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; return; }
+      w.jobs--; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
+      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
+    };
+  }
+  const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
+  const pixels = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+  const page = {
+    room: () => pool.length * 3 - pool.reduce((n, w) => n + w.jobs, 0),
+    wish(body, face, level, x, y) { if ((open[body] || 0) < pool.length) return waiting.push([body, face, level, x, y]); const w = pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ body, face, level, x, y }); },
+    async need(body, what) {
+      try {
+        if (what === 4) {
+          const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await fetch(u + n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
+          const [relief, ...pics] = await Promise.all([file('height.bin', true), file('life.jpg'), file('ground.jpg'), file('clouds.jpg'), scene.bodies[body].info.color === 'measured' ? file('color.jpg') : null]);
+          const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
+          for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(scene.bodies[body].info), relief: raw, pictures });
+          const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) page.wish(...q); }, 30);
+          if (scene.bodies[body].clouds) { const p = await pixels(u + 'cloud-layer.jpg').catch(() => pixels(u + 'clouds.jpg')); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); }
+          return;
+        }
+        const p = await pixels(o.solar + names[body] + (what === 1 ? '/color.jpg' : '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
+      } catch (e) { console.warn('world: ' + e.message); view.lost = e.message; }
+    },
+    frame(drawn) { view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
+    fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
+    started() { page.ok(); }
+  };
+  const view = {
+    names, scene, lost: null, drawn: false,
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 13); return { body: names[s[0]], lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12] }; },
+    /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}.
+    names() { const n = M._malloc(4), p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); } return out; },
+    get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
+    go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
+    /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview.
+    show(id, fly = true) { M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
+    home() { M._world_rise(); return this; },
+    wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
+    layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
+    dispose() { for (const w of pool) w.terminate(); }
+  };
+  await new Promise((ok, no) => {
+    page.ok = ok; page.no = no; canvas.id = 'canvas';
+    window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
+    const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine'); s.onerror = () => no(new Error('engine.js')); document.head.append(s);
+  });
+  text(JSON.stringify({ epoch: scene.epoch, bodies: scene.bodies.map(({ info, ...b }) => b) }));
+  view.time(o.jd); view.layout(o.anchor || {}); view.show(o.start, false);
+  (async () => {      // the sky behind everything
+    try {
+      const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
+      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
+    } catch (e) { console.warn('world: sky ' + e.message); }
+  })();
+  gestures(canvas, view); return view;
+}
+
+function gestures(c, view) {
+  const held = new Map(); let gap = 0, angle = 0; c.style.touchAction = 'none';
+  c.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; });
+  const up = e => { held.delete(e.pointerId); gap = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('pointermove', e => {
+    const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); view.turn((angle - t) * 200, 0); } gap = d; angle = t;
+  });
+  c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
+  c.addEventListener('contextmenu', e => e.preventDefault());
+}
+window.GenesisWorld = { mount };
+})();
