@@ -632,9 +632,9 @@ public:
     }
     gfx::Device* device() const { return dev; }
     const std::vector<Name>& names() const { return labels; }
-    /// The trees of a body: names of its models with commas; empty when they stand already or none grow.
+    /// The trees of a body: names of its models with commas, then those its towns lack; empty when they stand already or none grow.
     std::string wood(int i) const {
-        std::string o; const auto& w=extra[std::size_t(i)].wood; if (!forest || !w || forest->grows(i)) return o;
+        std::string o; const auto& w=extra[std::size_t(i)].wood; if (!forest || !w) return o; if (forest->grows(i)) return forest->lacks(i);
         for (const auto& k:w->wood.kinds) { if (!o.empty()) o+=','; o+=k.model; }
         return o;
     }
@@ -872,7 +872,7 @@ public:
             if (px>30 && x.globe) need(int(i),4);
             if (px>30 && x.pictured) need(int(i),32);
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
-            if (forest && x.wood && int(i)!=aged && f.altitude<150000) need(int(i),64);
+            if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
