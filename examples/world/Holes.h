@@ -282,7 +282,7 @@ vec4 ray(float aside,float fine,float px){
         vec3 p=e*cos(f)+t*sin(f); float z=p.y/.34, h=exp(-z*z)*smoothstep(uGas.z*1.4,uGas.z*.5,r); if(h<.004)continue;
         float g=clamp(gas(max(r,2.01),b,side,outward)/E,.02,1e3), n=threads(r,atan(p.z,p.x),z,max(px*uEye.w,.09*step_*r)), v=h*n*(deep?smoothstep(2.002,2.1,r):1.)*pow(r,-2.6)*r*r/max(b,1e-3)*step_*pow(g,2.6); thick+=h*pow(r,-1.6)*r*r/max(b,1e-3)*step_*.02; l+=v*exp(-thick)*mix(vec3(1.,.33,.05),vec3(1.,.62,.28),smoothstep(.5,2.,g)); }
       l*=4.5*open; float top=max(l.r,1e-5); c+=l*(top>1.?pow(top,-.45):1.); cover=1.-exp(-thick)/(1.+3.*min(top,1.)+.6*max(top-1.,0.)); } }      // bright gas also blinds the eye to what is behind it
-  if(sky && seen){ vec3 far=e*cos(turn)+t*sin(turn); float across=abs(sin(turn))/max(sa,1e-6), along=abs(w.y), wide=px*clamp(sqrt(across*along),.4,1e3); vec3 l=vec3(0.);
+  if(sky && seen){ vec3 far=e*cos(turn)+t*sin(turn); float across=abs(sin(turn))/max(sa,1e-6), along=abs(w.y), wide=px*clamp(max(sqrt(across*along),fine<1.?along*fine:0.),.4,1e5); vec3 l=vec3(0.);
     vec3 m=vec3(0.); if(uGalaxy[0].w>0.)m=milky(normalize(uGalaxy[0].xyz*far.x+uGalaxy[1].xyz*far.y+uGalaxy[2].xyz*far.z),clamp(wide,1e-6,.5),smoothstep(.45,.9,min(across,along)/max(max(across,along),1e-6))-1.)*uGalaxy[0].w; 
     m*=mix(vec3(1.),vec3(1.12,.9,.62),smoothstep(.035,.062,min(m.r,m.b)));       // the photograph is burnt out in the bulge of the Galaxy and the lens makes that large: the colour of its old stars is put back
     if(uSize.z>0.)m+=clouds(far,wide)*uSize.z;
