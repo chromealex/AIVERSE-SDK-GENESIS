@@ -884,7 +884,8 @@ public:
             const double r=length(high_), tall=std::min(home==near ? altitude : r-homeR,home==near ? nearest*4 : 1e300), ground_=r-(home==near ? altitude : tall), b=dot(high_,d), q=(r-ground_)*(r+ground_), k=b*b-q, spot=course.spot().distance;
             double far=b<0 && k>=0 ? std::max(-b-std::sqrt(k),tall) : std::sqrt(std::max(q,0.0)); far=beside ? spot : std::min(far,tall*9+spot*2);
             far=std::max(far,.01);
-            const double power=lampPower*1.3*.85*clampd(std::pow(.2/(greyOf(home)*.7),.75),1,5)*Torch::pale(far);
+            // Dust without air sends light back where it came from, a lamp from the side finds it twice as dark as its map.
+            const double power=lampPower*1.3*.85*clampd(std::pow(.2/(greyOf(home)*(extra[std::size_t(home)].airy ? .7 : shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
             // It hangs on the side of the ship, above and to the left of the eye: what stands on the ground throws a shadow that is seen.
             torch.at=(cy*.75f-cx*.66f)*float(std::min(far*.45,30.)); torch.reach=float(far); torch.to=normalize(to_*float(far)-torch.at);
             torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power : 0);

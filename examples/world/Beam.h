@@ -22,7 +22,7 @@ public:
     /// Inside the main pass after everything else. f: with the camera of this pass.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Air& air) {
         if (!f.torch.on() || !air.airy || !f.groundDepth.valid()) return;
-        const double fog=std::min(thick(air.block,f.altitude),.006/f.torch.reach); if (fog*f.torch.reach<1e-5) return;      // from afar the beam must not hide its spot
+        const double fog=std::min(thick(air.block,f.altitude),.0035/f.torch.reach); if (fog*f.torch.reach<1e-5) return;      // from afar the beam must not hide its spot
         Frame flat=f; flat.turn[0]={1,0,0}; flat.turn[1]={0,1,0}; flat.turn[2]={0,0,1};
         const Lens l=Lens::of(flat); Block b{pack(l.x),pack(l.y),pack(l.z),{l.wide[0],l.wide[1],l.wide[2],l.wide[3]},{l.clip[0],l.clip[1],l.clip[2],l.clip[3]},{}};
         turn_=(turn_+1)%64; draw_.use(dev); bindSun(r); air.bind(dev,1); dev.setTexture(4,f.groundDepth);
