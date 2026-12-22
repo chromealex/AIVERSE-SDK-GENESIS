@@ -15,7 +15,7 @@ public:
     bool init(gfx::Device& dev, const std::string& light, int free, bool phone) {
         phone_=phone; free_=free; if (phone) { box_.nx=box_.nz=48; box_.ny=18; box_.cell=.2f; }
         gfx::TextureDesc d; d.dimension=gfx::TextureDimension::Texture3D; d.width=box_.nx; d.height=box_.ny; d.depth=box_.nz; d.format=gfx::PixelFormat::RGBA16F; d.label="silt"; grid_=dev.createTexture(d);
-        const std::string head=light+"uniform highp sampler3D tex"+std::to_string(free+1)+",tex"+std::to_string(free+3)+";\n#define GRID tex"+std::to_string(free+1)+"\n#define FLUFF tex"+std::to_string(free+3)+(phone ? "\n#define STEPS 14.\n#define SELF 2\n" : "\n#define STEPS 34.\n#define SELF 4\n")+kBlock;
+        const std::string head=light+"uniform highp sampler3D tex"+std::to_string(free+1)+",tex"+std::to_string(free+3)+";\n#define GRID tex"+std::to_string(free+1)+"\n#define FLUFF tex"+std::to_string(free+3)+(phone ? "\n#define STEPS 14.\n#define SELF 2\n#define LOOKS 10\n" : "\n#define STEPS 40.\n#define SELF 4\n#define LOOKS 20\n")+kBlock;
         Program::Desc show{std::string(kPlaceGlsl)+kLook+kLensGlsl+VolumePass::kAtGlsl+kShow,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied}; show.depthTest=true;
         return grid_.valid() && noise_.init(dev,64) && march_.init(dev,"silt",{head+kMarch,free+4,6,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}}) && show_.init(dev,"silt shown",show);
     }
@@ -74,10 +74,12 @@ float siltShade(vec3 q,vec3 l,float far,float j){ float e=min(far,2.4), s=0.; fo
 void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),1e4), T=1., wt=0., w=0.; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end));
   vec3 lo=sAt.xyz, hi=lo+1./(sAt.w*vec3(sX.w,sY.w,sZ.w)), i=1./(D+step(abs(D),vec3(1e-6))*1e-6), a=(lo)*i, b=(hi)*i, mn=min(a,b), mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,.06)), t1=min(min(mx.x,mx.y),min(mx.z,end));
   float j=fract(ign()+kMore.x), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
-  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,t*uB.w*2.)*smoothstep(.06,.5,t); if(m<=0.) continue;
+  // First where on the way there is anything at all: the steps go there and not into clear water.
+  if(t1>t0){ float e=(t1-t0)/float(LOOKS), f0=1e9, f1=-1.; for(int n=0;n<LOOKS;n++){ float t=t0+(float(n)+.5)*e; if(siltGrid(D*t).a>.004){ f0=min(f0,t-e); f1=max(f1,t+e); } } t0=max(t0,f0); t1=min(t1,f1); }
+  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,max(t*uB.w*2.,dt*.45))*smoothstep(.06,.5,t); if(m<=0.) continue;
       float al=1.-exp(-m*dt); vec3 l, c=vec3(0.), lost=exp(-uLost.rgb*t);
       if(lLamp.w>0.){ vec3 I=lampOn(p,l); if(max(I.g,I.b)>1e-5){ float o1=siltShade(q,siltAxes(l),length(lLamp.xyz-p),j), f=dot(d,l); L+=T*al*sColour.rgb*I*lampSees(p)*(exp(-o1*1.5)*(.75+.35*f*f)+.20*exp(-o1*.35))*.19*lost; } }
-      if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2*1.4)*(.6+.9*pow(max(f,0.),6.))+.42*exp(-o2*.35))*.33; S+=T*al*(c*lost); }
+      if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2*1.05)*(.6+.9*pow(max(f,0.),6.))+.46*exp(-o2*.3))*.40; S+=T*al*(c*lost); }
       S+=T*al*waterGlow(d,t,uKd.w,up,daylight(uA.w,uSun.w)); if(lLamp.w>0.) L+=T*al*textureLod(SKIN,vUv,0.).rgb*GLOWING*(t*t/(t*t+7.));      // the water before it shines as before
       wt+=T*al*t; w+=T*al; T*=1.-al; if(T<.01) break; } }
   // Its shadow on what is behind it.
