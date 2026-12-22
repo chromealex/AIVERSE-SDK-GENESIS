@@ -54,7 +54,10 @@ function other(q, infos) {
   }
   return out;
 }
-const known = (b, g) => { b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; };
+// Dust over Mars in a clear season: optical depth .45 (Lemmon et al. 2015, Icarus 251, 96: .3 to 1 away from storms). Without it shadows there are black.
+const DUST = 14200;
+const known = (b, g) => { b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; if (g.ground) b.soil = g.ground.soil;
+  if (b.id === 'mars' && b.air) b.air.miePermille = DUST; };
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
 const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };

@@ -471,7 +471,7 @@ void Craft::glow(int index, const Body& body, const Item& it, std::size_t number
             const auto k=std::size_t(j*kKnots+i);
             t.triangles.push_back({knots[k],knots[k+1],knots[k+kKnots],soil}); t.triangles.push_back({knots[k+1],knots[k+kKnots+1],knots[k+kKnots],soil});
         }
-        if (!bounce_.take(*device_,key,std::move(t))) { tracing_=0; return; }
+        if (!bounce_.take(*device_,key,std::move(t))) { broken_=true; tracing_=0; return; }
         foot_=p.at; east_=f.turn[0];
     }
     bounce_.shine(f.sun,l.sun,l.sky);

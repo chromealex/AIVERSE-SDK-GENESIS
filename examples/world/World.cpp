@@ -7,6 +7,7 @@
 #include "Grass.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
+#include "Finish.h"
 #include "Floes.h"
 #include "Dive.h"
 #include "Ground.h"
@@ -56,7 +57,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { AirModel model; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -135,6 +136,7 @@ class World {
     struct Visit { int body; std::string id; };
     std::vector<Visit> visits;
     Craft* craft=nullptr;
+    Finish finish;
     static constexpr int kCrafts=1<<20;
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
@@ -267,6 +269,7 @@ public:
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
             e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
+            if (q.has("soil")) { const auto c=vec(q["soil"]); e.soil=float3{float(c.x),float(c.y),float(c.z)}; }
             e.gravity=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("canopy")) {
                 const auto& c=q["canopy"]; auto& p=e.wood.emplace();
@@ -301,21 +304,11 @@ public:
         e.airy=true;
     }
 
-    /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
-    void smooth(float history) {
-        if (history==history_) return; history_=history; char text[512];
-        std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
-            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
-            {"type":"bloom","intensity":0.12,"threshold":1.6},
-            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",history);
-        prisma.configure(Json::parse(text),Json());
-    }
-    float history_=-1;
 
     bool init(gfx::Device& d) {
         dev=&d;
         if (!renderer.init(d) || !prisma.init(d)) return false;
-smooth(.9f);
+        finish.set(prisma,{});
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
         if (!vacuum.init(d)) return false;
@@ -608,7 +601,7 @@ smooth(.9f);
         const bool beside=craftAt(look.body) && !course.flying(); const Vec eye=beside ? look.eye : to[std::size_t(near)]; const int base=beside ? look.body : near;
         const bool moved=dive.on() || base!=lastBody || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
         lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit;
-        if (moved || dirty || course.moving() || ground.fading()) still=0; else still+=dt;
+        if (moved || dirty || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
@@ -616,7 +609,9 @@ smooth(.9f);
         const bool alive=aged<0 && wild(near,dir,dt);
         const bool waves=aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
-        smooth(among || alive ? .6f : .9f);
+        // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
+        // the corners the sky does not reach are darker; a phone goes without.
+        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && !lean});
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -705,6 +700,7 @@ smooth(.9f);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
             a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)))};
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
+            if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
@@ -722,6 +718,8 @@ smooth(.9f);
 
         // ---- light and the shadow map: a square of ground around the place looked at
         const auto& front=views[std::size_t(near)];
+        renderer.lighting.sunColor=render::Lighting{}.sunColor;
+        if (craft) craft->bounce(lean ? 1 : 2);
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=std::max({front.frame.sunColor.x,front.frame.sunColor.y,front.frame.sunColor.z});
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
