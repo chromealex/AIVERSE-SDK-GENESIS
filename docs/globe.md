@@ -280,6 +280,12 @@ millimetre are drawn per pixel of the screen below about a metre.
 The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
 wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
 
+The heights of the ice take several times as long to build as all other heights, so they are programs of their own: `HEIGHT_FS` once
+more under `#define ICE` with `ICE_SEA` and `ICE_LAND` (`heightIce`) or `ICE_CRUST` (`heightCrust`, moons of ice). A tile where the map
+has ice asks for its program through the hook `form`, stands bare while it is built aside and is made again by the hook `stale`. New
+code of the ice belongs under the same guards, or `height` grows again. Loops run to a multiple of `uIceN` (always 1): with a constant
+end the compiler unrolls them into copies.
+
 What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
