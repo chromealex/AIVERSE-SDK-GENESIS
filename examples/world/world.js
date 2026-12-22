@@ -368,7 +368,7 @@ async function mount(canvas, o) {
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
         sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
         // How many times faster than in truth the clouds move, null where there are none: the page has to say so.
-        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23] }; },
+        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], near: !!s[24] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);

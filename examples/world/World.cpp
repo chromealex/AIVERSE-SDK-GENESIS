@@ -4,6 +4,7 @@
 #include "Traffic.h"
 
 #include "Rings.h"
+#include "Beam.h"
 #include "Belt.h"
 #include "Clouds.h"
 #include "Course.h"
@@ -191,7 +192,7 @@ public:
     Vec starward(int body, int sun) const { return starOf>=0 && skyOf(body)==starOf ? space.axes(body,jd).out(starOver) : normalize(space.from(body,sun,jd)); }
     void sunOver(int body, Vec over) { starOf=skyOf(body); starOver=over; dirty=true; }
     // The searchlight: strength 0..1 and where it points, shares of the picture.
-    double lampPower=0, lampX=.5, lampY=.5;
+    double lampPower=0, lampX=.5, lampY=.5; bool low_=false; Beam beam;
     void searchlight(double power, double x, double y) { if (power<=0 && lampPower<=0) return; lampPower=power; lampX=x; lampY=y; dirty=true; }
     // What the page has to know of the light at the camera: the star, the place under the eye, whether a craft is in the shadow of its body.
     bool beside() const { return craftAt(course.body()); }
@@ -391,6 +392,7 @@ public:
     bool init(gfx::Device& d) {
         dev=&d; lean=pageLean();
         if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
+        if (!beam.init(d,lean)) pageFail(beam.error().c_str());
         finish.set(prisma,{.lean=lean});
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(lean ? 1024 : 2048)) return false;
@@ -956,18 +958,24 @@ public:
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
-        // The searchlight is as bright as the day looks here, whatever the eye has got used to: as in examples/atlas/lamp.js.
+        // The searchlight of a ship that comes down: near the ground its spot is as bright as the day looks here, higher up it is wider and
+        // paler, from orbit the planet stays dark. As in examples/atlas/lamp.js.
+        low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
         if (lampPower>0 && home!=sun) {
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h;
             const double x=(lampX*2-1-camera.lensShift.x)*th*asp, y=(1-lampY*2-camera.lensShift.y)*th;
             const float3 to_=normalize(cx*float(x)+cy*float(y)-cz); const Vec d=scene.x*double(to_.x)+scene.y*double(to_.y)+scene.z*double(to_.z);
             // How far it shines: to the ground it looks at, past the edge to the horizon; beside a craft no farther than the craft.
-            const double r=length(high_), tall=home==near ? altitude : r-homeR, ground_=r-tall, b=dot(high_,d), q=(r-ground_)*(r+ground_), k=b*b-q, spot=course.spot().distance;
+            const double r=length(high_), tall=std::min(home==near ? altitude : r-homeR,home==near ? nearest*4 : 1e300), ground_=r-(home==near ? altitude : tall), b=dot(high_,d), q=(r-ground_)*(r+ground_), k=b*b-q, spot=course.spot().distance;
             double far=b<0 && k>=0 ? std::max(-b-std::sqrt(k),tall) : std::sqrt(std::max(q,0.0)); far=beside ? spot : std::min(far,tall*9+spot*2);
-            const double wide=th*std::min(1.0,asp*1.3), power=lampPower*.55*.85*clampd(std::pow(.2/(greyOf(home)*.7),.75),1,5);
-            torch.colour=float3{1,.985f,.94f}*float(power); torch.to=to_; torch.reach=float(std::max(far,.01)); torch.at=(cy*.26f-cx*.2f)*torch.reach;
-            torch.rim=float(std::cos(std::atan(wide*.86))); torch.full=float(std::cos(std::atan(wide*.34)));
+            far=std::max(far,.01);
+            // Dust without air sends light back where it came from, a lamp from the side finds it twice as dark as its map.
+            const double power=lampPower*1.3*.85*clampd(std::pow(.2/(greyOf(home)*(extra[std::size_t(home)].airy ? .7 : shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
+            // It hangs on the side of the ship, above and to the left of the eye: what stands on the ground throws a shadow that is seen.
+            torch.at=(cy*.75f-cx*.66f)*float(std::min(far*.45,30.)); torch.reach=float(far); torch.to=normalize(to_*float(far)-torch.at);
+            torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power : 0);
+            torch.rim=float(std::cos(std::atan(Torch::kCone))); torch.full=float(std::cos(std::atan(Torch::kCone*.97)));
         }
         sight_[0]=cx; sight_[1]=cy; sight_[2]=cz;
         float3 planes[4];
@@ -1062,7 +1070,8 @@ public:
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=std::max({front.frame.sunColor.x,front.frame.sunColor.y,front.frame.sunColor.z});
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
-        const bool shadows=!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
+        const bool searched=!submerged && !front.tiles.empty() && torch.on() && !beside && front.frame.sun.y<=-.02f;
+        const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f);
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
         renderer.setShadowQuality(shadows || kept ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
@@ -1072,9 +1081,10 @@ public:
             const float s=float(reach/unit);
             renderer.setShadowBounds(mid-float3{s,s*.35f,s},mid+float3{s,s*.35f,s});
         }
-        shade.look(front.frame,cz*-1.f,shadows);
+        shade.look(front.frame,cz*-1.f,shadows && !searched);
+        const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
-        if (forest) forest->shadowReach(shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
+        if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
@@ -1111,7 +1121,7 @@ public:
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
-            shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) l->shadow(d,f); });
+            shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) l->shadow(d,f); });
         });
         const bool zero=dev->info().clipDepthZeroToOne;
         renderer.drawCustomOpaque([&](gfx::Device& d) {
@@ -1155,6 +1165,7 @@ public:
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) l->blend(d,v.frame);
             }
+            if (searched) { Frame f=front.frame; f.camera=jittered.camera; f.groundDepth=groundDepth; beam.draw(d,renderer,f,front.air); }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,w,h);
@@ -1451,7 +1462,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     const int near=app->home_, sun=app->sunOf(near); s[13]=near!=sun;
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
     s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
-    s[22]=app->cloudPace(near); s[23]=app->overSea();
+    s[22]=app->cloudPace(near); s[23]=app->overSea(); s[24]=app->low_;
     return s;
 }
 }
