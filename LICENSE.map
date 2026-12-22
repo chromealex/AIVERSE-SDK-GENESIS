@@ -23,6 +23,7 @@ examples/atlas.py              PolyForm-Noncommercial-1.0.0
 examples/catalog.py            PolyForm-Noncommercial-1.0.0
 examples/coats.py              PolyForm-Noncommercial-1.0.0
 examples/evolution.py          PolyForm-Noncommercial-1.0.0
+examples/drift.py              PolyForm-Noncommercial-1.0.0
 examples/herds.py              PolyForm-Noncommercial-1.0.0
 examples/showcase.py           PolyForm-Noncommercial-1.0.0
 examples/site.py               PolyForm-Noncommercial-1.0.0

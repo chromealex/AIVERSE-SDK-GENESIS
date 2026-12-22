@@ -747,8 +747,13 @@
    "roughness": 0.98,
    "through": 0,
    "where": {
-    "slot": "fine",
-    "dry": 1
+    "slot": "loose",
+    "dry": 1,
+    "cold": 1,
+    "rust": [
+     0.12,
+     1
+    ]
    },
    "aiverseMacro": {
     "version": 1,
@@ -789,6 +794,7 @@
     0.08,
     0.004
    ],
+   "soft": 0,
    "packed": {
     "grains": 80000,
     "scales": [
@@ -823,8 +829,7 @@
      0.6
     ],
     "surface": []
-   },
-   "soft": 0
+   }
   },
   "soil": {
    "title": {
@@ -1428,6 +1433,127 @@
    },
    "soft": 0
   },
+  "rubble": {
+   "title": {
+    "ru": "Марсианский щебень",
+    "en": "Martian rubble"
+   },
+   "group": "soil",
+   "metres": 1.6,
+   "deep": 0.026592,
+   "middle": 0.2154,
+   "steep": 1.2688,
+   "light": 0.26395,
+   "mean": [
+    1.4578,
+    0.8579,
+    0.5134
+   ],
+   "palette": [
+    [
+     0.4,
+     0.235,
+     0.14
+    ],
+    [
+     0.3,
+     0.175,
+     0.105
+    ],
+    [
+     0.2,
+     0.128,
+     0.088
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.9,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "dry": 1,
+    "cold": 1,
+    "rust": [
+     0.12,
+     1
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 131,
+     "cellMetres": 0.0003,
+     "minDiameter": 0.0002,
+     "maxDiameter": 0.0005,
+     "maxHeight": 0.00026,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.5,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 12,
+   "grit": [
+    0.125,
+    0.005
+   ],
+   "soft": 0,
+   "packed": {
+    "grains": 26667,
+    "scales": [
+     0.037,
+     5e-07
+    ],
+    "detail": [
+     0.5,
+     0.12,
+     0.72,
+     3.558017
+    ],
+    "keys": [
+     3843116095,
+     3015953,
+     3,
+     10
+    ],
+    "grain": [
+     0.0002999963,
+     0.0002,
+     0.0005,
+     0.00026
+    ],
+    "shape": [
+     0.78,
+     1
+    ],
+    "pigment": [
+     0.93,
+     0.84,
+     0.86
+    ],
+    "surface": []
+   }
+  },
   "gravel": {
    "title": {
     "ru": "Гравий",
@@ -1505,7 +1631,7 @@
     ]
    },
    "surface": [],
-   "layer": 12,
+   "layer": 13,
    "grit": [
     0.17,
     0.005
@@ -1621,7 +1747,7 @@
     ]
    },
    "surface": [],
-   "layer": 13,
+   "layer": 14,
    "grit": [
     0.08,
     0.004
@@ -1752,7 +1878,7 @@
     ]
    },
    "surface": [],
-   "layer": 14,
+   "layer": 15,
    "grit": [
     0.11,
     0.006
@@ -1873,7 +1999,7 @@
     ]
    },
    "surface": [],
-   "layer": 15,
+   "layer": 16,
    "grit": [
     0.17,
     0.005
@@ -1989,7 +2115,7 @@
     ]
    },
    "surface": [],
-   "layer": 16,
+   "layer": 17,
    "grit": [
     0.19,
     0.006
@@ -2122,7 +2248,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 17,
+   "layer": 18,
    "grit": [
     0.13,
     0.005
@@ -2301,7 +2427,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 18,
+   "layer": 19,
    "grit": [
     0.15,
     0.004
@@ -2469,7 +2595,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 19,
+   "layer": 20,
    "grit": [
     0.11,
     0.004
@@ -2656,7 +2782,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 20,
+   "layer": 21,
    "grit": [
     0.15,
     0.004
@@ -2824,7 +2950,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 21,
+   "layer": 22,
    "grit": [
     0.11,
     0.004
@@ -2980,7 +3106,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 22,
+   "layer": 23,
    "grit": [
     0.11,
     0.004
@@ -3129,7 +3255,7 @@
     ]
    },
    "surface": [],
-   "layer": 23,
+   "layer": 24,
    "grit": [
     0.11,
     0.004
@@ -3252,7 +3378,7 @@
     ]
    },
    "surface": [],
-   "layer": 24,
+   "layer": 25,
    "grit": [
     0.14,
     0.004
@@ -3408,7 +3534,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 25,
+   "layer": 26,
    "grit": [
     0.15,
     0.005
@@ -3584,7 +3710,7 @@
      "tone": 0.1
     }
    ],
-   "layer": 26,
+   "layer": 27,
    "grit": [
     0.2,
     0.005
@@ -3728,7 +3854,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 27,
+   "layer": 28,
    "grit": [
     0.17,
     0.003
@@ -3867,7 +3993,7 @@
     ]
    },
    "surface": [],
-   "layer": 28,
+   "layer": 29,
    "grit": [
     0.12,
     0.008
@@ -3993,7 +4119,7 @@
     ]
    },
    "surface": [],
-   "layer": 29,
+   "layer": 30,
    "grit": [
     0.07,
     0.008
@@ -4108,7 +4234,7 @@
     ]
    },
    "surface": [],
-   "layer": 30,
+   "layer": 31,
    "grit": [
     0.05,
     0.004
@@ -4244,7 +4370,7 @@
      "tone": -0.3
     }
    ],
-   "layer": 31,
+   "layer": 32,
    "grit": [
     0.05,
     0.002
@@ -4385,7 +4511,7 @@
      "tone": 0.096
     }
    ],
-   "layer": 32,
+   "layer": 33,
    "grit": [
     0.05,
     0.001
@@ -4528,7 +4654,7 @@
      "tone": 0.08
     }
    ],
-   "layer": 33,
+   "layer": 34,
    "grit": [
     0.13,
     0.004
@@ -4711,7 +4837,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 34,
+   "layer": 35,
    "grit": [
     0.04,
     0.001
@@ -4887,7 +5013,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 35,
+   "layer": 36,
    "grit": [
     0.16,
     0.0016
@@ -5051,7 +5177,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 36,
+   "layer": 37,
    "grit": [
     0.16,
     0.0016
@@ -5227,7 +5353,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 37,
+   "layer": 38,
    "grit": [
     0.025,
     0.001
@@ -5400,7 +5526,7 @@
      "tone": -0.16000000000000003
     }
    ],
-   "layer": 38,
+   "layer": 39,
    "grit": [
     0.02,
     0.0005
@@ -5572,7 +5698,7 @@
      "tone": -0.2
     }
    ],
-   "layer": 39,
+   "layer": 40,
    "grit": [
     0.21,
     0.006
@@ -5764,7 +5890,7 @@
      "tone": -0.3
     }
    ],
-   "layer": 40,
+   "layer": 41,
    "grit": [
     0.15,
     0.004
@@ -5932,7 +6058,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 41,
+   "layer": 42,
    "grit": [
     0.09,
     0.004
@@ -6107,7 +6233,7 @@
      "tone": -0.4
     }
    ],
-   "layer": 42,
+   "layer": 43,
    "grit": [
     0.15,
     0.004
@@ -6291,7 +6417,7 @@
      "tone": -0.4
     }
    ],
-   "layer": 43,
+   "layer": 44,
    "grit": [
     0.1,
     0.003

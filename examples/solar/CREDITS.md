@@ -50,6 +50,8 @@
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
+| Положения материков Земли в прошлом (`examples/planets/earth-plates.*`) | Cao et al. 2024, Geoscience Frontiers 15, 101922, [Zenodo](https://doi.org/10.5281/zenodo.13628813), изменены: мелкие плиты присоединены к соседним | CC BY 4.0 |
+| Рельеф Земли в прошлом (`examples/planets/earth-past.png`) | Scotese & Wright 2018, PaleoDEM, [Zenodo](https://doi.org/10.5281/zenodo.5460860), изменён: уменьшен и перенесён на сегодняшние места | CC BY 4.0 |
 | `names.json` | названия из [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`tools/solar/names.txt`); большая часть русских имён задана нами | CC0 1.0 |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
 
