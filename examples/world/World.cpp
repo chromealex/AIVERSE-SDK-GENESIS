@@ -4,6 +4,8 @@
 #include "Craft.h"
 #include "Ground.h"
 #include "Heaven.h"
+#include "Sea.h"
+#include "Sky.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
@@ -21,6 +23,7 @@ namespace render=aiverse::render;
 using aiverse::Json;
 
 EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['world'].wish(body,face,level,x,y); });
+EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -36,9 +39,11 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
+    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr;
+    Sea* sea=nullptr; int seaOf=-1;
+    std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
     std::uint64_t submitted=0, prior=0;
@@ -62,6 +67,7 @@ class World {
         if (!dev->beginRenderTargets(p)) return;
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
         for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) ground.sheet(*dev,views[std::size_t(i)],clip);
+        for (const auto& l:layers) for (int i:bodies) l->sheet(*dev,views[std::size_t(i)].frame,clip);
         dev->endPass();
         for (auto& v:views) { v.frame.groundDepth=groundDepth; v.frame.groundSheet=groundSheet; v.frame.groundMarks=groundMarks; v.frame.groundWidth=hw; v.frame.groundHeight=hh; }
     }
@@ -105,6 +111,7 @@ public:
     Space space;
     Eyes worlds{*this};
     Course course;
+    Sky stars;
     double jd=2461397.5, seconds=0, altitude=0, share=0;
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
@@ -139,9 +146,12 @@ public:
     }
 
     /// Clouds, sea, forest, craft: whatever is written to Layer.h. A layer that cannot start is left out.
-    void add(std::unique_ptr<Layer> l) { if (l->init(*dev)) layers.push_back(std::move(l)); else { l->shutdown(*dev); pageFail(l->name()); } }
+    bool add(std::unique_ptr<Layer> l) {
+        if (l->init(*dev)) { layers.push_back(std::move(l)); return true; }
+        pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); l->shutdown(*dev); return false;
+    }
 
-    void instant(bool on) { if (clouds) clouds->instant(on); }
+    void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); }
     void load(const std::string& text) {
         const Json j=Json::parse(text);
         space.epoch=j["epoch"].toDouble(2451545);
@@ -155,8 +165,9 @@ public:
             if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             space.bodies.push_back(b);
-            Extra e; e.globe=b.look==Body::Globe; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
+            Extra e; e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
+            e.gravity=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("clouds")) { const auto& c=q["clouds"]; e.clouds.radius=b.radius; e.clouds.baseM=c["baseM"].toDouble(1000); e.clouds.topM=c["topM"].toDouble(11000); e.clouds.windMS=c["windMS"].toDouble(10); e.clouds.cells=int(c["cells"].toDouble(3)); e.clouds.air=e.model; e.cloudy=true; }
             extra.push_back(std::move(e));
         }
@@ -182,8 +193,13 @@ public:
         if (!vacuum.init(d)) return false;
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         if (!ground.init(d) || !heaven.init(d)) return false;
-        auto c=std::make_unique<Clouds>(); clouds=c.get(); add(std::move(c));
-        if (layers.empty()) clouds=nullptr;
+        if (!stars.init(d)) pageFail(stars.error().c_str());
+        // The sea goes before the clouds that hang over it.
+        auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
+            [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
+        if (sea=s.get(); !add(std::move(s))) sea=nullptr;
+        auto c=std::make_unique<Clouds>();
+        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
         return true;
     }
 
@@ -191,7 +207,9 @@ public:
     double floorAt(int body, Vec dir) const {
         double h=0; const auto& x=extra[std::size_t(body)];
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
-        return x.sea ? std::max(h,0.0) : h;
+        if (!x.sea) return h;
+        // Over the waves, not in them.
+        return std::max(h,sea && body==seaOf && altitude<200 ? std::max(0.0,sea->heightAt(dir*space.bodies[std::size_t(body)].radius)) : 0.0);
     }
     void go(int body, const Spot& at, bool fly) {
         const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
@@ -202,7 +220,11 @@ public:
     render::Camera camera;
 
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
+    gfx::Device* device() const { return dev; }
+    const std::vector<Name>& names() const { return labels; }
+    /// what: 1 the body's colour, 2 its rings, 4 its clouds; body -1: 0 the Milky Way, 1 the Galaxy
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
+        if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
         auto& x=extra[std::size_t(i)];
         if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
@@ -228,11 +250,11 @@ public:
         struct { int body; Vec at; Axes turn; } e{hostOf(look.body),look.eye+worlds.inside(look.body),look.axes};
         if (craft) { const auto* c=craftAt(course.wanted()); craft->aim(c ? c->body : -1,c ? c->id : ""); }
         const auto n=space.bodies.size();
-        // The body whose surface is nearest in its own radii gives the vertical.
+        // The body whose surface is nearest gives the vertical and the near plane.
         std::vector<Vec> to(n); int near=e.body; double best=1e300;
         for (std::size_t i=0;i<n;++i) {
             to[i]=e.at-space.from(e.body,int(i),jd);
-            const double r=length(to[i])/space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
+            const double r=length(to[i])-space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
@@ -283,7 +305,7 @@ public:
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*1.03-(x.airy ? 160000 : 0);
+            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
@@ -296,14 +318,15 @@ public:
             if (int(i)==sun && b.look==Body::Star && px<4000) continue;     // the sky draws it
             if (!in || px<.02) continue;
             x.seen=true;
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day}); }
             Air& a=v.air; a.airy=x.airy; a.sheets=&vacuum;
             if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); } a.sheets=x.sheets.get(); }
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
+            const auto& own=sheets.block();
+            sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
             a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),0};
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
-            // From space a camera is exposed and its picture corrected for the ground, not for the veil over it.
-            a.block.ozone.w=float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(a.block.ray.y)*a.block.size.z+double(a.block.lost.y)*a.block.size.w-.15)));
             const float3 high=toScene(to[i]);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
             a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(sun)].radius/far,0,1)))};
@@ -311,7 +334,7 @@ public:
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
             items.push_back({int(i),d});
-            if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea,v);
+            if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v);
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
         ask();
@@ -334,8 +357,12 @@ public:
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) order.push_back(i->body);
             groundPass(w,h,order);
             for (const auto& l:layers) for (const auto& i:items) l->prepare(*dev,views[std::size_t(i.body)].frame);
+            grow();
         }
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (extra[i].seen || l->roams(int(i))) l->light(renderer,views[i].frame);
+        const Vec rows[3]{scene.x,scene.y,scene.z};
+        stars.look(space,worlds,look,jd,unit,rows,h);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
@@ -351,6 +378,10 @@ public:
             for (const auto& i:items) for (const auto& l:layers) l->opaque(d,views[std::size_t(i.body)].frame);
             const float glow=near==sun ? 0.f : 1.f;
             heaven.space(d,jittered,views[std::size_t(near==sun ? hostOf(course.body()) : near)].air,cx,cy,cz,glow);
+            // Under a lit sky the stars drown in it.
+            const auto& f=front.frame; const auto& air=front.air;
+            const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
+            stars.draw(d,jittered.camera,w,h,1-veil*clampd((f.sun.y+.22)/.2,0,1));
         });
         renderer.drawCustom([&](gfx::Device& d) {
             for (const auto& i:items) {
@@ -373,6 +404,28 @@ public:
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
         return b;
+    }
+    // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
+    struct Asked { std::string layer; Want want; double at; };
+    std::vector<Asked> growing;
+    void grow() {
+        std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
+        std::vector<std::pair<const Layer*,Want>> all; std::vector<Want> some;
+        for (const auto& l:layers) { some.clear(); l->wants(some); for (const auto& w:some) all.push_back({l.get(),w}); }
+        std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.second.weight>b.second.weight; });
+        int room=pageRoom();
+        for (const auto& [l,w]:all) {
+            if (room<=0) break;
+            if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
+            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y)) { growing.push_back({l->name(),w,seconds}); --room; }
+        }
+        if (!all.empty()) dirty=true;
+    }
+public:
+    void give(const char* layer, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) {
+        std::erase_if(growing,[&](const Asked& a) { return a.want.body==body && a.want.tile==t && a.layer==layer; });
+        for (const auto& l:layers) if (std::string_view(l->name())==layer) l->give(*dev,body,t,bytes,size);
+        dirty=true;
     }
     void ask() {
         auto& w=ground.wishes;
@@ -422,7 +475,15 @@ EMSCRIPTEN_KEEPALIVE void world_rise() { app->course.rise(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
+EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
+EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
+/// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.
+EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
+    static std::vector<float> o; o.clear();
+    for (const auto& n:app->names()) o.insert(o.end(),{float(n.body),n.x,n.y,n.pixels,n.strength,float(n.rank)});
+    *count=int(app->names().size()); return o.data();
+}
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
     static double s[13]; const auto& p=app->course.spot(); const Vec d=normalize(p.direction);

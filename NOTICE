@@ -26,3 +26,8 @@ venus-relief.bin (Magellan Global Topography 4641 m, Ford, Pettengill, Liu and Q
 Magellan Team) are resampled from public domain products of the USGS Astrogeology
 Science Center. The colour is brought to natural hues from the red channel; gaps of the
 Magellan altimeter are filled from their surroundings.
+
+examples/world/data/stars.bin is derived from the HYG Database 4.1 by David Nash
+(github.com/astronexus/HYG-Database) and is distributed under CC BY-SA 4.0.
+examples/world/data/milkyway.jpg is drawn from the outlines of d3-celestial by
+Olaf Frohn (github.com/ofrohn/d3-celestial), BSD 3-Clause.

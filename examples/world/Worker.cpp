@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include <string_view>
 #include <vector>
 #include <emscripten/emscripten.h>
 
@@ -16,6 +17,13 @@ double heights[W*W];
 Vec points[W*W];
 planet::Cover cover[W*W];
 world::Sheet sheet;
+
+/// What the layers grow on a tile: the name of the layer and its rule. Bytes as Layer::give() takes them.
+struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
+constexpr Grow kGrow[]{
+    {"",nullptr},
+};
+std::vector<std::uint8_t> grown;
 }
 
 extern "C" {
@@ -25,6 +33,18 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,relief,pic(0),pic(1),pic(2),pic(3)}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// A small body: its entry of bodies.json, shape.bin and one picture.
+EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std::uint8_t* mesh, int size, int w, int h, const std::uint8_t* color) {
+    bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
+    return bodies.back() ? int(bodies.size())-1 : -1;
+}
+/// Returns the number of bytes at world_grown().
+EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
+    grown.clear();
+    for (const auto& g:kGrow) if (g.grow && std::string_view(g.layer)==layer) g.grow(*bodies[std::size_t(body)],{face,level,x,y},grown);
+    return int(grown.size());
+}
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_grown() { return grown.data(); }
 EMSCRIPTEN_KEEPALIVE int world_sheet_size() { return int(sizeof(world::Sheet)); }
 EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int level, int x, int y) {
     const auto& s=*bodies[std::size_t(body)];
