@@ -101,7 +101,7 @@ public:
         u.eye[3]=float(std::max(1.,height/1080.)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
         // Rays: the camera's axes in the Galaxy.
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
-        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*(camera.lensShift.x*th*asp)-t*(camera.lensShift.y*th);
+        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
         store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th/height)); store(u.home,g,0);
         if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
