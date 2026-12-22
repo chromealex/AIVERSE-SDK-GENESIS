@@ -67,7 +67,7 @@ precision highp float;in vec2 q;out vec4 O;uniform sampler2D uMap;uniform float 
 vec3 soft(vec2 u){vec2 n=vec2(textureSize(uMap,0)),p=u*n-.5,f=fract(p);p-=f;vec2 a=f*f*f/6.,b=(1.-f)*(1.-f)*(1.-f)/6.,c=(4.-6.*f*f+3.*f*f*f)/6.,d=1.-a-b-c,g=b+c,h=d+a;vec4 s=vec4(p-.5+c/g,p+1.5+a/h)/n.xyxy;
   return mix(mix(textureLod(uMap,s.zw,0.).rgb,textureLod(uMap,s.xw,0.).rgb,g.x),mix(textureLod(uMap,s.zy,0.).rgb,textureLod(uMap,s.xy,0.).rgb,g.x),g.y);}
 uvec3 hash(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
-float stars(float k,float px){float n=exp2(k);vec2 g=q*n,c=floor(g);vec3 r=vec3(hash(uvec3(uvec2(c),uint(k)))>>8u)/16777216.;float d=length(g-c-.2-.6*r.xy)/(n*px);return smoothstep(1.5,.3,d)*(.15+.85*r.z*r.z*r.z);}
+float stars(float k,float px){float n=exp2(k);vec2 g=q*n,c=floor(g);vec3 r=vec3(hash(uvec3(uvec2(c),uint(k)))>>8u)/16777216.;float d=length(g-c-.15-.7*r.xy)/(n*px);float b=max(r.z-.72,0.)/.28;return smoothstep(1.5,.3,d)*b*b*1.6;}
 void main(){vec2 w=fwidth(q);float px=max(w.x,w.y),big=1./(px*float(textureSize(uMap,0).x)),near=smoothstep(1.2,4.,big);vec3 c=near>0.?mix(texture(uMap,q).rgb,soft(q),near):texture(uMap,q).rgb;
   if(near>0.){float k=-log2(px*9.),i=floor(k),f=k-i,l=max(c.r,max(c.g,c.b));float s=stars(i-1.,px)*(1.-f)+stars(i,px)+stars(i+1.,px)*f;c=c*mix(1.,.36,near)+near*s*(c/max(l,.05)*.5+.5)*sqrt(l)*.9;}
   O=vec4(c*uAlpha,0.);}`;
