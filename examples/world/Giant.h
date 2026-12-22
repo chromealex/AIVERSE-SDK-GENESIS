@@ -292,8 +292,9 @@ float well(vec3 p,int i){ vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-aWell.xy)/(6e
 float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      // how much of the deck's matter is here
   vec4 L=aDeck[i]; float u=(h-L.x)/(L.y-L.x); if(u<=0.||u>=1.) return 0.; float H=clamp(.5+.42*P.a*((i&1)==1?1.:-1.),0.,1.), kind=aTint[i].w;
   float c=L.w+(H-.5)*.75+(big-.5)*1.15-gap, top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8)); if(kind>1.5) top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
-  float prof=smoothstep(0.,.10,u)*smoothstep(top,top*.62,u); if(kind>2.5) prof=smoothstep(0.,.4,u)*smoothstep(1.,.5,u);
-  float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof; if(kind>2.5) d=smoothstep(.12,.75,P.a*1.1+(mid-.5)*.7+(L.w-.34))*prof; return clamp(d-fine*(1.-.55*d),0.,1.)*1.7; }
+  float prof=smoothstep(0.,.10,u)*smoothstep(top,top*.62,u);
+  float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof; if(kind>2.5){ float v=(u-.28-.44*big-(mid-.5)*.25)/.30; d=smoothstep(.12,1.15,P.a*1.1+(mid-.5)*1.1+(L.w-.34)-v*v*.55-fine*.9)*smoothstep(0.,.1,u)*smoothstep(1.,.9,u)*1.3; }   // ice: lenses with thin edges, no walls
+  return clamp(d-fine*(1.-.55*d),0.,1.)*1.7; }
 vec4 volumeMatter(vec3 p,float foot){
   float h=high(p); if(h>uLid.x) return vec4(0.); vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r;
   float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h,1.).a), wet=rain(p,h);
