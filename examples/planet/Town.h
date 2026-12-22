@@ -516,7 +516,7 @@ inline Flat flat(const Cell& c) {
     for (const auto& r:c.roads) if (walks(r) && !r.bridge && !r.earth) ribbon(r.line,r.wide+.36,gray(150,3),30);        // the kerb stone
     close(Flat::Kerbs);
     for (const auto& r:c.roads) if (r.way>=Rail && !r.bridge && !r.tunnel) {
-        if (r.way==Rail) ribbon(r.line,3.4,gray(90,8),120);
+        if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
     for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(82,1) : road,r.earth ? 120 : r.paved ? 40 : 0);
@@ -882,7 +882,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             for (int k=first ? 0 : 1;k<=cuts;++k) {
                 const double t=double(k)/cuts, x=l[i-1].x+dx*t, y=l[i-1].y+dy*t, h=ground(x,y), along=s+n*t*unit; const Vec side=axis(-dy/n,dx/n); std::uint32_t o[12];
                 const auto at=[&](double a, double z, Vec nn, int kind) { return put(corner(x-dy/n*a/unit,y+dx/n*a/unit),h+z,std::max(z,0.),nn,kind,a,along); }; const Vec up=c.direction(x,y);
-                paintWith({140,134,126},r.metro ? 40 : 90); o[0]=at(-2.3,-.25,planet::normalize(up-side*.7),6); o[1]=at(-1.6,.36,planet::normalize(up-side*.3),6); o[2]=at(1.6,.36,planet::normalize(up+side*.3),6); o[3]=at(2.3,-.25,planet::normalize(up+side*.7),6);
+                paintWith({106,98,89},r.metro ? 40 : 90); o[0]=at(-2.3,-.25,planet::normalize(up-side*.7),6); o[1]=at(-1.6,.36,planet::normalize(up-side*.3),6); o[2]=at(1.6,.36,planet::normalize(up+side*.3),6); o[3]=at(2.3,-.25,planet::normalize(up+side*.7),6);
                 paintWith({120,104,92},20); for (int q=0;q<2;++q) { const double a=q ? .7175+.035 : -.7175-.035; o[4+4*q]=at(a-.035,.34,side*-1.,5); o[5+4*q]=at(a-.035,.55,planet::normalize(up*2.-side),5); o[6+4*q]=at(a+.035,.55,planet::normalize(up*2.+side),5); o[7+4*q]=at(a+.035,.34,side,5); }
                 if (!first) for (const int q:{0,1,2,4,5,6,8,9,10}) { tri(v[q],o[q],o[q+1]); tri(v[q],o[q+1],v[q+1]); }
                 std::copy(o,o+12,v); first=false;
