@@ -673,7 +673,7 @@
    "view": {
     "type": "star",
     "as": "sun",
-    "near": 0.02,
+    "near": 1000,
     "go": {
      "lat": 38,
      "lon": 20,
@@ -735,7 +735,7 @@
     "type": "rock",
     "from": [
      15,
-     60
+     -120
     ],
     "stones": {
      "count": 14000,
@@ -4284,7 +4284,7 @@
    "view": {
     "type": "star",
     "as": "sun",
-    "near": 0.02,
+    "near": 16000,
     "go": {
      "lat": 32,
      "lon": 70,
@@ -4645,7 +4645,8 @@
    "caption": "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.",
    "view": {
     "type": "craft",
-    "over": "earth"
+    "over": "earth",
+    "near": 1.1
    },
    "ready": true
   },
