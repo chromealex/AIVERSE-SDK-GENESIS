@@ -79,7 +79,7 @@ function line() {      // what is told of the moment: [title, text, from]
   if (gone) return [q < 1 ? T('{name}: этого мира ещё нет', { name: world.title }) : T('{name}: этого мира больше нет', { name: world.title }), between(q)[2]()[0] + '.', 'papers'];
   if (t == null && story) { const f = story.facts(q), b = GenesisTime.blur(story.data); if (b && b[0] <= q) return [f.title, f.text, f.from]; }      // at the edge already today: that is the news
   if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
-  if (own()) { const f = story.facts(q); return [f.title, f.text, f.from]; }
+  if (own()) { const f = story.facts(q); return [f.title, f.land ? f.text + ' ' + f.land : f.text, f.from]; }
   const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
   return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
 }
