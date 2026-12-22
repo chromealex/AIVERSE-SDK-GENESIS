@@ -1484,7 +1484,18 @@ GENESIS_LANG({
 "Поперечник {d} км":"{d} km de diamètre",
 "Поперечник {d} км, справа Земля":"{d} km de diamètre ; à droite, la Terre",
 "От центра до поверхности":"Du centre à la surface",
-"как {n} легковых машин":"autant que {n} voitures"
+"как {n} легковых машин":"autant que {n} voitures",
+"Белая точка: в среднем за год. Края полосы: рекорды холода и жары":"Point blanc : la moyenne de l’année. Bouts de la barre : records de froid et de chaleur",
+"Белая точка: в среднем за год. Края полосы: самое холодное и самое тёплое место летом":"Point blanc : la moyenne de l’année. Bouts de la barre : l’endroit le plus froid et le plus chaud en été",
+"холоднее всего":"le plus froid",
+"жарче всего":"le plus chaud",
+"Зелёное кольцо: там вода может быть жидкой":"Anneau vert : là où l’eau peut rester liquide",
+"{n} млрд км":"{n} Md km",
+"{n} млн км":"{n} M km",
+"Слева ближе всего к звезде, справа дальше":"À gauche, au plus près de l’étoile ; à droite, au plus loin",
+"Форма орбиты неизвестна, принят круг":"Forme de l’orbite inconnue, on suppose un cercle",
+"Зелёное кольцо: вода может быть жидкой":"Anneau vert : l’eau peut rester liquide",
+"Ширина диска на вид":"Largeur apparente"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
