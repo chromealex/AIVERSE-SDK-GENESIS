@@ -430,7 +430,7 @@ private:
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
         for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*.55f+to[i]*lum*.45f)*.74f;        // leaves as the cards show them, less what crowns shade of each other
         g.leaf.w=1; g.bark=color(l.plan.bark,.5f); g.bark.w=float(2/(f.camera.proj(1,false).at(1,1)*f.height));
-        g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); g.reach.w=l.share<.999 && !instant_ ? float(l.share) : 1;
+        g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); { const double s=std::clamp((l.share-.55)/.45,0.0,1.0); g.reach.w=float(s*s*(3-2*s)); }      // the ground lets go of its colour when the trees are there
         const double lam[3]={1.3,3.7,11};
         for (int i=0;i<3;++i) { const double w=l.plan.wood.crownM*lam[i]; const Vec q=f.eye*(1/w), k{std::floor(q.x),std::floor(q.y),std::floor(q.z)}; g.cell[i]=pack(k,w); g.part[i]=pack(q-k); }
     }

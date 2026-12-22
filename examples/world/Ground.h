@@ -179,7 +179,7 @@ void main() {
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
         std::array<std::uint8_t,81> ice{};       // share of ice, 9 x 9 places of the tile
-        bool ready=false;
+        bool ready=false, stale=false;      // stale: shown until the same tile comes anew
     };
 public:
     struct Key { int body, face, level, x, y; bool operator==(const Key&) const=default; };
@@ -201,6 +201,7 @@ private:
         const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine;
         return full*std::clamp(std::cbrt(over/full),.28+.27*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
+    static constexpr int kBlind=2;      // levels guessed ahead
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
@@ -290,7 +291,8 @@ void main() {
 
     void take(gfx::Device& dev, const Key& key, const Sheet& s) {
         auto& n=nodes[key];
-        if (n.ready) return;
+        if (n.ready && !n.stale) return;
+        const bool again=n.ready; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
         n.tile={key.face,key.level,key.x,key.y};
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         n.reach=s.reach; n.low=s.low; n.high=s.high; n.slope=s.slope;
@@ -299,7 +301,18 @@ void main() {
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         for (int j=0;j<9;++j) for (int i=0;i<9;++i) n.ice[std::size_t(j*9+i)]=s.kind[(j*(kGrid/8)*kTexels+i*(kGrid/8))*4+1];
-        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); n.born=now; n.seen=now;
+        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=now; n.seen=now;
+    }
+    /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
+    void renew(int body, Vec dir, double R, double metres, double coarsest) {
+        const Vec east=std::fabs(dir.y)>.99 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},dir)), north=planet::cross(dir,east);
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const Vec d=planet::normalize(dir+(east*double(i)+north*double(j))*(metres/R)); double a, b; const int face=planet::faceOf(d,a,b);
+            for (int level=24;level>0 && planet::Tile{0,level,0,0}.side(R)/kGrid<=coarsest;--level) {
+                const double k=std::ldexp(1.0,level); const auto n=nodes.find({body,face,level,int((a+1)/2*k),int((b+1)/2*k)});
+                if (n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=-1; }
+            }
+        }
     }
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
     /// The six faces of a body that is not in the picture yet: where a flight goes.
@@ -367,24 +380,71 @@ void main() {
         };
         double floor=0;
         for (int k=0;k<6;++k) { const auto i=nodes.find({f.body,k,0,0,0}); if (i!=nodes.end() && i->second.ready) floor=std::min(floor,i->second.low); }
+        // Near the ground its own country hides what is farther, not the lowest place of the whole body: the lowest of the tiles
+        // around, at a level whose tiles are wider than the way to that horizon.
+        if (floor<0 && f.altitude<R*.02) {
+            const Vec up=f.eye*(1/eye), a=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), b=planet::cross(up,a); const double lowest=floor;
+            for (int l=3;l<11;++l) {
+                const double turn=planet::Tile{0,l,0,0}.side(R)*.7/R; double low=1e30; bool all=true;
+                for (int j=-1;j<=1 && all;++j) for (int i=-1;i<=1 && all;++i) {
+                    double u, v; const int face=planet::faceOf(planet::normalize(up+a*(i*turn)+b*(j*turn)),u,v); const double q=std::ldexp(1.0,l-1), last=2*q-1;
+                    const auto t=nodes.find({f.body,face,l,int(std::clamp(std::floor((u+1)*q),0.0,last)),int(std::clamp(std::floor((v+1)*q),0.0,last))}); all=t!=nodes.end() && t->second.ready; if (all) low=std::min(low,t->second.low);
+                }
+                if (!all) break;
+                low=std::clamp(low,lowest,0.0); if (std::sqrt(std::max(eye*eye-(R+low)*(R+low),0.0))<turn*R*.7) floor=std::max(floor,low);
+            }
+        }
+        // A tile that is not there yet, by the heights of the one it lies in: surely out of sight?
+        const auto outside=[&](const Key& k, const Node& in) {
+            const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75+(in.high-in.low)*.5, low=R+floor, top=R+in.high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
+            return !side(at,half*1.05) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
+        };
         const auto want=[&](const Key& k, double weight) {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight});
         };
+        // Under deep water the bed is not to be seen from the air, only its height counts.
+        const bool wet=(sea || out.layered) && within>=1e30;
+        const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
+        const auto fits=[&](const Key& k) { return k.level<24 && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.008; };
+        // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
+        // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
+        const auto seek=[&](auto&& self, const Key& k, double weight, double high, int blind) -> void {
+            auto& n=nodes[k]; n.seen=now; double d;
+            if (n.ready) {
+                if (hidden(n,floor) || !side(n.centre,n.reach*1.05)) return;
+                d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0); high=n.high;
+            } else {
+                want(k,weight); if (--blind<0) return;
+                const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75; const Vec dir=t.at(.5,.5);
+                double h=0; height(k.body,dir,R,h); const Vec at=dir*(R+h); const double far=planet::length(at-f.eye), low=R+floor;
+                if (!side(at,half) || far-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max((R+h+half*.2)*(R+h+half*.2)-low*low,0.0))) return;
+                d=std::max(far-half,0.0);
+            }
+            if (d>within || !fits(k) || d>=reach(k,high)) return;
+            ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},reach(k,high)/std::max(d,1e-3),high,blind);
+        };
         const auto walk=[&](auto&& self, const Key& k) -> void {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready) return;
+            if (n.stale && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e7});
             if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05))) return;
             const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             if (d>within) return;
-            const bool deeper=k.level<24 && d<split(k.level,R,pixel) && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.008;
+            const bool deeper=fits(k) && d<reach(k,n.high);
             bool all=deeper;
             if (deeper) {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     const auto i=nodes.find(q);
-                    if (i==nodes.end() || !i->second.ready) { all=false; want(q,split(k.level,R,pixel)/std::max(d,1e-3)*(side(n.centre,n.reach) ? 1 : .1)); }
-                    else i->second.seen=now;
+                    if (i!=nodes.end() && i->second.ready) i->second.seen=now; else if (!outside(q,n)) all=false;
+                }
+                const double weight=reach(k,n.high)/std::max(d,1e-3);
+                for (int c=0;c<4;++c) {
+                    const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
+                    if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
+                    else if (outside(q,n)) want(q,weight*1e-3);        // for the next turn of the head
+                    else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;
             }

@@ -61,6 +61,8 @@ public:
         return ok_;
     }
     void add(int body, const StarSpec& s) { Sun& q=suns_[body]; q=Sun{}; q.spec=s; plant(q); }
+    /// Another size or heat of the same star; its gas goes on.
+    void change(int body, const StarSpec& s) { const auto i=suns_.find(body); if (i==suns_.end()) { add(body,s); return; } i->second.spec=s; plant(i->second); }
     void remove(int body) { suns_.erase(body); }
 
     /// spots.bin (tools/solar/spots.py).

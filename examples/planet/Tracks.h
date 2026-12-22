@@ -38,6 +38,28 @@ public:
         return t;
     }
     const Surface& ground() const { return *ground_; }
+    const Surface* under() const override { return ground_.get(); }
+    /// The same without a route yet, for a walker (tread()). A ground that has tracks already comes back as it is.
+    static std::unique_ptr<Surface> bare(std::unique_ptr<Surface> ground) {
+        if (!ground || dynamic_cast<Tracks*>(ground.get())) return ground;
+        auto t=std::unique_ptr<Tracks>(new Tracks); t->ground_=std::move(ground); return t;
+    }
+    /// Fresh footprints: the next place of a walk, `begins` where a new one starts (after a jump). Tiles within a metre of it
+    /// have to be filled again. The oldest walk goes when there are too many points.
+    void tread(Vec place, bool begins) {
+        const double R=radius();
+        if (begins || walks_==0) {
+            Section s; s.kind=boots; s.seed=0x5eedu+2654435761u*++trodden_; s.points.push_back(place); s.along.push_back(0); sections_.push_back(std::move(s)); ++walks_;
+            while (walks_>64) { sections_.erase(sections_.end()-walks_); --walks_; }
+            return;
+        }
+        Section& s=sections_.back(); const double way=length(place-s.points.back())*R; if (way<1e-3) return;
+        s.points.push_back(place); s.along.push_back(s.along.back()+way);
+        const Mark m=mark(boots); s.wide=m.gauge+m.tread+.12; s.whole=s.along.back(); const int last=int(s.points.size())-1;
+        if (s.chunks.empty() || s.chunks.back().to-s.chunks.back().from>=32) s.chunks.push_back(bound(s,last-1,last,R)); else s.chunks.back()=bound(s,s.chunks.back().from,last,R);
+        const Chunk all=bound(s,0,last,R); s.middle=all.middle; s.reach=all.reach;
+        if (last>=2000) { const Vec at=place; tread(at,true); }
+    }
 
     double radius() const override { return ground_->radius(); }
     double warmth(Vec d) const override { return ground_->warmth(d); }
@@ -47,7 +69,7 @@ public:
         if (step>coarsest) return h;
         double lift=0;
         for (const auto& s:sections_) {
-            if (length(d-s.middle)*radius()>s.reach) continue;
+            if (s.chunks.empty() || length(d-s.middle)*radius()>s.reach) continue;
             Near best;
             for (const auto& c:s.chunks) if (length(d-c.middle)*radius()<=c.reach) for (int i=c.from;i<c.to;++i) approach(s,i,d,step,best);
             if (best.segment>=0) { const Print p=print(s,best,step); if (std::fabs(p.lift)>std::fabs(lift)) lift=p.lift; }
@@ -62,7 +84,7 @@ public:
         const int w=n+3; const auto count=std::size_t(w)*std::size_t(w);
         std::vector<Near> near; std::vector<int> touched; std::vector<Print> prints;
         for (const auto& s:sections_) {
-            if (length(middle-s.middle)*R>s.reach+around) continue;
+            if (s.chunks.empty() || length(middle-s.middle)*R>s.reach+around) continue;
             if (near.empty()) { near.resize(count); prints.resize(count); }
             touched.clear();
             for (const auto& c:s.chunks) {
@@ -103,12 +125,13 @@ private:
         unsigned kind=0; std::uint32_t seed=0;
         double from=0, wide=0, whole=0;     // metres: where the marks start, how far they reach aside, length
         std::vector<Vec> points; std::vector<double> along;
-        std::vector<Chunk> chunks; Vec middle; double reach=0;
+        std::vector<Chunk> chunks; Vec middle; double reach=-1;             // -1: a walk of one place, nothing to press yet
     };
     struct Near { int segment=-1; double away=1e30, along=0, side=0; };
     struct Print { double lift=0, shade=1; };
     std::unique_ptr<Surface> ground_;
-    std::vector<Section> sections_;
+    std::vector<Section> sections_;         // the walks of tread() last
+    std::ptrdiff_t walks_=0; std::uint32_t trodden_=0;
 
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     static std::pair<double,double> onTile(const Tile& t, Vec d) {

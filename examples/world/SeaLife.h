@@ -5,6 +5,7 @@
 // What sits on the bed is laid on a grid fixed to the globe, so it is where it was when you come back. The bed comes in tiles of
 // about 36 m that somebody else works out (a worker of the page): ask() says which are missing, take() brings one.
 #include "SeaKinds.h"
+#include "Shoal.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -109,15 +110,18 @@ public:
             const double half=m->half*scale(s->m), length=m->length*scale(s->m);
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
             if (s->way==Swims::School) {
-                const double t=v.seconds*.35, r=std::cbrt(double(a.mates.size()))*length*(a.mates.size()>100 ? .62 : 1.05);
-                const Vec side=planet::normalize(planet::cross(ahead,up_)), back=planet::cross(side,ahead);
-                for (const auto& q:a.mates) {
-                    const double o=q[3]*kTurn;
-                    Vec b=at+ahead*((q[0]+.22*std::sin(t+o*3))*r)+back*((q[1]+.16*std::sin(t*.8+o*5))*r)+side*((q[2]+.22*std::cos(t*.9+o*4))*r);
-                    if (const double d=planet::length(b), away=1.1+half*1.5;d<away) b=b*(away/std::max(d,.01));       // nobody swims through the lens
-                    if (const double high=planet::dot(b,up_)+height_;high>-half) b=b+up_*(-half-high);
-                    const Vec f=planet::normalize(ahead+side*(.16*std::sin(t*1.3+o*7))+up_*(.10*std::sin(t+o*2)));
-                    put(v,s->m,*m,false,s->count,a.size*(.88+.24*q[3])*scale(s->m),b,f,planet::normalize(up_-f*planet::dot(up_,f)),a.phase+o*3,1);
+                const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.file=="lanternfish";
+                Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=s->m.rate; o.ceiling=-half*.4;
+                o.floor=[&](double x, double z) { return bedNear(x,z,v)+std::min(s->off.from,.3); };
+                if (a.school.empty()) {
+                    a.school.fill(a.many,length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
+                    if (v.still) for (int i=0;i<40;++i) { for (std::size_t c=0;c<3;++c) o.guide[c]+=a.v[c]*s->speed*.04; a.school.step(.04,o); }     // a school that has been under way
+                } else a.school.step(dt,o);
+                for (const auto& q:a.school.fish()) {
+                    const Vec b=place(q.at)-v.eye, f=axes(q.way), level=planet::normalize(planet::cross(f,up_));
+                    // It leans into the turn, and beats harder the faster it goes.
+                    const Vec u=planet::normalize(up_-f*planet::dot(up_,f)+level*(q.bend*.5));
+                    put(v,s->m,*m,false,s->count,a.size*q.size*k,b,f,u,q.phase,std::min(1.5,.55+.45*std::hypot(q.way[0],q.way[1],q.way[2])/s->speed+.3*std::fabs(q.bend)));
                 }
                 continue;
             }
@@ -163,7 +167,7 @@ private:
     struct Seat { const Sitter* kind; Vec dir, ahead, up; double height, size, phase; };
     struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; };
     using V3=std::array<double,3>;                      // metres east, up from the sea, north of where the dive began
-    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false; double phase=0, size=1, luck=0; std::vector<std::array<float,4>> mates; };
+    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
     struct Herd { std::vector<Body> all; bool gone=false; std::vector<const Seat*> homes; };
     struct Key { std::uint64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } };
     static Key key(const planet::Tile& t) { return {std::uint64_t(t.face)<<32|std::uint32_t(t.x),std::uint64_t(t.level)<<32|std::uint32_t(t.y)}; }
@@ -329,7 +333,7 @@ private:
             if (s.way==Swims::School) {
                 if (!spot(s,r,v.still || q()<.6,v,q,p)) continue;
                 Body a=body(p,q);
-                for (int k=0;k<n;++k) { double x, y, z; do { x=q()*2-1; y=q()*2-1; z=q()*2-1; } while (x*x+y*y+z*z>1); a.mates.push_back({float(x*1.5),float(y*.62),float(z),float(q())}); }
+                a.many=n;
                 h.all.push_back(std::move(a));
             } else for (int k=0;k<n;++k) if (spot(s,r,v.still || q()<.5,v,q,p)) h.all.push_back(body(p,q));
             if (!h.all.empty()) herds_[&s]=std::move(h);
@@ -368,9 +372,10 @@ private:
             if ((far>std::max(R*1.9,6.) && far>v.sight*(half>1 ? 1.05 : .75)) || far>R*4) {        // left behind: it comes back at the edge of sight
                 if (h.gone) return;
                 if (V3 p;spot(s,half,rnd_()<.5,v,rnd_,p)) {
+                    const V3 was=a.p;
                     const double u=v.dark>.5 || half<1 ? 1 : v.sight*.95/std::max(R,1.);
                     a.p={here_[0]+(p[0]-here_[0])*u,p[1],here_[2]+(p[2]-here_[2])*u};
-                    a.p[1]=std::max(a.p[1],bedNear(a.p[0],a.p[2],v)+s.off.from); a.aims=false;
+                    a.p[1]=std::max(a.p[1],bedNear(a.p[0],a.p[2],v)+s.off.from); a.aims=false; a.school.move({a.p[0]-was[0],a.p[1]-was[1],a.p[2]-was[2]});
                 }
             }
             if (!a.aims || hyp(a.goal,a.p)<std::max(length*.8,.25) || rnd_()<dt*.03) {
@@ -380,7 +385,7 @@ private:
         }
         const double l=std::max(1e-4,hyp(a.goal,a.p));
         V3 w{(a.goal[0]-a.p[0])/l,std::clamp((a.goal[1]-a.p[1])/l,-.45,.45),(a.goal[2]-a.p[2])/l};
-        const double shy=half<1 && !a.housed ? life::smooth(1.3,.4,far) : half>=1 ? life::smooth(half*1.5+1.2,half,far) : 0;
+        const double shy=a.many ? life::smooth(3,1,far)*.6 : half<1 && !a.housed ? life::smooth(1.3,.4,far) : half>=1 ? life::smooth(half*1.5+1.2,half,far) : 0;
         if (shy>0) { w={w[0]-d[0]/far*2*shy,w[1]-d[1]/far*shy,w[2]-d[2]/far*2*shy}; speed*=1+1.6*shy; }
         const double turn=1-std::exp(-dt*std::clamp(speed/std::max(length,.08)*1.6,.25,5.));
         V3 n{life::mix(a.v[0],w[0],turn),life::mix(a.v[1],w[1],turn),life::mix(a.v[2],w[2],turn)};

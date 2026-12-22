@@ -954,6 +954,7 @@ public:
     // `frostPermille`, water or CO2 ice) or the season's snow. Needs the terrain textures; the
     // vertex-colour fallback follows the plants' month only.
     I snowPermille() const { return std::max(plants_.groundPhase.snowPermille,I(std::lround(std::max(white_,0.f)*1000.f))); }
+    I waterIceMm() const { return plants_.groundPhase.iceMm; }   // the season's ice on still water
     void frost(I permille,bool carbonDioxide) {
         // A thin frost on grain tops brightens the ground far more than its share of the area
         // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
