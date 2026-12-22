@@ -14,7 +14,7 @@
   {"file":"zebra","name":"Бурчеллова зебра","latin":"Equus quagga","lands":[[-26,-16,13,33],[-16,6,28,40]],"ground":"savanna","herd":[6,13],"share":4,"speed":1.176,"length":2.112,"tall":1.802},
   {"file":"elephant","name":"Саванный слон","latin":"Loxodonta africana","lands":[[-26,-16,13,33],[-16,5,28,40],[-20,-10,21,33],[5,13,8,34],[8,14,-14,8]],"ground":"savanna","herd":[4,9],"share":2,"speed":1.029,"length":3.893,"tall":2.811},
   {"file":"giraffe","name":"Масайский жираф","latin":"Giraffa tippelskirchi","lands":[[-9,0,30,40]],"ground":"savanna","herd":[3,7],"share":2,"speed":1.324,"length":2.783,"tall":4.611},
-  {"file":"bison","name":"Американский бизон","latin":"Bison bison","lands":[[31,60,-116,-95]],"ground":"steppe","herd":[8,16],"share":3,"tone":0.72,"speed":1.244,"length":2.306,"tall":1.762},
+  {"file":"bison","name":"Американский бизон","latin":"Bison bison","lands":[[31,60,-116,-95]],"ground":"steppe","herd":[8,16],"share":3,"tone":0.9,"speed":1.244,"length":2.306,"tall":1.762},
   {"file":"horse","name":"Лошадь Пржевальского","latin":"Equus ferus przewalskii","lands":[[41,51,86,119]],"ground":"steppe","herd":[5,10],"share":2,"speed":1.188,"length":2.165,"tall":1.754},
   {"file":"reindeer","name":"Северный олень","latin":"Rangifer tarandus","lands":[[60,81,5,180],[60,76,-168,-60],[60,72,-55,-44]],"ground":"tundra","herd":[9,18],"share":3,"speed":1.097,"length":1.827,"tall":2.093},
   {"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","lands":[[36,61,-10,42],[44,54,42,105]],"ground":"woods","herd":[4,9],"share":2,"speed":1.164,"length":1.947,"tall":2.46},
