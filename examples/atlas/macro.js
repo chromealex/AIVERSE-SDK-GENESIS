@@ -21,6 +21,9 @@ const LAYERS = 3;                                     // nodes of the Texture Gr
 const SKIN = n => `
 uniform vec4 uMcA[${n}],uMcB[${n}],uMcG[${n}],uMcS[${n}],uMcT[${n}],uMcL[${n * LAYERS * 3}]; uniform uvec4 uMcK[${n}];
 // Broken surface between the picture and the grains: slopes of the same steepness at every size, on the engine's lattice noise. xy: slope, z: height, -1 to 1.
+#ifndef MC_POPULATIONS
+#define MC_POPULATIONS 3
+#endif
 vec3 macroGrit(uint seed,ivec2 block,vec2 p,float first,float px){ vec3 sum=vec3(0); float size=first, much=1.; ivec2 start=block*int(floor(${root.GenesisMacroEngine.block}./first+.5));
   for(int j=0;j<9;j++){ float fade=1.-smoothstep(.18,.5,px/size); if(fade<=0.) break; vec2 q=p/size, c=floor(q), f=q-c, w=f*f*f*(f*(f*6.-15.)+10.), d=30.*f*f*(f*(f-2.)+1.); ivec2 at=ivec2(c)+start; uint h=seed+uint(j)*977u;
     float a=macroHash(h,at,0u), b=macroHash(h,at+ivec2(1,0),0u), e=macroHash(h,at+ivec2(0,1),0u), g=macroHash(h,at+ivec2(1,1),0u), m=a-b-e+g; sum+=vec3((vec2(b-a,e-a)+m*w.yx)*d,(a+(b-a)*w.x+(e-a)*w.y+m*w.x*w.y)*.45)*much*fade; size*=.5; start*=2; much*=.78; }
@@ -36,12 +39,25 @@ void macroSkin(int i,ivec2 block,vec2 p,vec2 dx,vec2 dy,float close,vec3 toward,
   vec2 grit=uMcL[i*${LAYERS * 3}+2].yz; if(grit.x>0.){ vec3 r=macroGrit(keys.x,block,p,grit.y,px); s+=r.xy*grit.x*n.z; tone+=r.z*grit.x*.9; }
   vec3 h=vec3(-s,1); alb=clamp(alb*(1.+tone),0.,1.);
   MacroRayHit hit; hit.grainHit=false; hit.hit=false; hit.uv=p; hit.visibility=0.; hit.localMetric=vec2(0); hit.localFootprint=0.; hit.grainCell=ivec2(0); hit.sunVisibility=1.; vec2 gx=dx, gy=dy;
-  if(A.w>0.&&close>0.&&px<uMcG[i].x*1.5){ macroStart=block*int(A.w); vec2 q=vec2(px,0);
-    hit=macroTraceGrains(vec3(p,0),vec3(0,0,1),p,vec3(q,0),vec3(q.yx,0),q,q.yx,vec3(0),true,1e9,mat4(1),metric,keys,uMcG[i],vec4(uMcS[i].xy,1,0),vec4(toward,1),sun,T.x);
-    if(hit.grainHit){ h=vec3(hit.normal.xy+h.xy*(1.-hit.visibility)*hit.normal.z,hit.normal.z); hit.visibility*=close; h=mix(vec3(-s,1),h,close); float w=max(1.,hit.localFootprint/px); gx*=w; gy*=w; } lit=mix(1.,hit.sunVisibility,.72*close*smoothstep(2.,7.,uMcG[i].x/px)); }   // the shadow of a grain of one pixel would be a black dot
+  // Loose matter is a mixture: up to three populations of grains of the engine lie in one another, the higher one is seen. Snow (T.w) is of
+  // rounded grains frozen together: light goes through them, so their sides differ little.
+  float soft=T.w, blend=0.; bool mixed=(keys.w&255u)==10u;
+  if(A.w>0.&&close>0.&&px<uMcG[i].x*1.5){ vec2 q=vec2(px,0); float top=-1.;
+    for(int k=0;k<(mixed?MC_POPULATIONS:1);k++){ float cells=mixed?floor(A.w/(k==0?1.:soft>0.?(k==1?1.35:.72):(k==1?1.35:.62))+.5):A.w, big=A.w/cells; if(px>uMcG[i].x*big*1.5) continue; uvec4 K=keys; if(k>0) K.x+=uint(k)*7919u; if(mixed&&k>0) K.w=(K.w&~255u)|2u;
+      macroStart=block*int(cells);
+      MacroRayHit one=macroTraceGrains(vec3(p,0),vec3(0,0,1),p,vec3(q,0),vec3(q.yx,0),q,q.yx,vec3(0),true,1e9,mat4(1),metric,K,uMcG[i]*big,vec4(uMcS[i].x,k==1&&soft==0.?.4:uMcS[i].y,1,0),vec4(toward,1),sun,T.x);
+      if(one.grainHit&&one.rayMetres>top){ top=one.rayMetres; hit=one; blend=smoothstep(2.,7.,uMcG[i].x*big/px); } }
+    if(hit.grainHit){ h=vec3(hit.normal.xy+h.xy*(1.-hit.visibility)*hit.normal.z,hit.normal.z); float seen=close*(mixed?smoothstep(.8,3.,uMcG[i].x/px):1.); hit.visibility*=seen; h=mix(vec3(-s,1),h,seen*(1.-soft)); float w=max(1.,hit.localFootprint/px); gx*=w; gy*=w;
+      if(mixed&&soft==0.){ vec3 r=macroGrit(keys.x+5u,block,p,.0005,px); h.xy+=r.xy*.3*seen*h.z; alb*=1.+r.z*.3*seen; }   // worn grains are pitted, not polished
+      if(soft>0.){ vec3 r=macroGrit(keys.x+5u,block,p,.0005,px); h.xy+=r.xy*.22*seen; h.xy*=mix(1.,.75,seen); alb*=mix(vec3(1),mix(vec3(.80,.88,.96),vec3(1.03),smoothstep(0.,uMcG[i].w*1.2,top)+r.z*.25),seen*blend); } }
+    else if(soft>0.) alb*=mix(vec3(1),vec3(.74,.84,.95),close*smoothstep(2.,7.,uMcG[i].x/px));
+    lit=mix(1.,hit.sunVisibility,(1.-soft)*.72*close*blend); }   // the shadow of a grain of one pixel would be a black dot
   alb=macroGrainAlbedo(alb,hit,gx,gy,metric,uMcB[i],keys,vec4(uMcS[i].zw,T.x,0));
   float metal=0.; macroApplyCoating(alb,rough,metal,keys.z>>24u,macroCoatingWeight(p,dx,dy,metric,keys)); rough=macroRefineRoughness(rough,macroMicrofacetField(p,dx,dy,metric,keys).x);
   h=normalize(h); vec3 t=normalize(vec3(n.z,0,-n.x)), b=cross(n,t); n=normalize(t*h.x+b*h.y+n*h.z);   // onto the larger relief
+  // A few crystals of snow lie so that they throw the star at the eye.
+  if(soft>0.){ float e=ceil(log2(max(px*1.4/.0004,1.))), size=.0004*exp2(e); if(size<.0066){ vec2 q=p/size,c=floor(q); ivec2 at=ivec2(c)+block*int(${root.GenesisMacroEngine.block}./size+.5); uint k=keys.x+uint(e)*131u; float a=6.2831853*macroHash(k,at,31u), l=.75*sqrt(macroHash(k,at,32u));
+    vec3 f=normalize(t*(l*cos(a))+b*(l*sin(a))+cross(t,b)), half_=normalize(toward+sun); float g=smoothstep(.985,.995,dot(f,half_))*(1.-smoothstep(.12,.3,length(q-c-.5)))*step(macroHash(k,at,33u),.6); n=normalize(mix(n,half_,g)); rough=mix(rough,.12,g); alb=mix(alb,vec3(1),g*.6); } }
 }`;
 
 const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -49,7 +65,7 @@ const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
 function palette(material, globe) {
   const P = material.palette, G = globe && globe.ground, plant = globe && globe.plants && (globe.plants.ground || globe.plants.canopy); if (!material.tied || !G) return P;
   const want = material.tied === "plant" || material.tied === "fallen" ? plant && plant.leafColor : G[material.tied]; if (!want) return P;
-  if (material.tied === "fallen") { const m = Math.max(...want), hue = want.map(c => c / m); return P.map((c, i) => c.map((v, k) => v * (i ? .55 + .45 * hue[k] / Math.max(hue[0], .35) : 1))); }   // dead leaves keep a trace of the living colour
+  if (material.tied === "fallen") { const m = Math.max(...want), hue = want.map(c => c / m); return P.map((c, i) => c.map((v, k) => v * (i ? Math.min(1.7, .55 + .45 * hue[k] / [.3, 1, .1][k]) : 1))); }   // dead leaves keep a trace of the living colour: brown where the leaf is green as on Earth
   const mid = P[1]; return P.map(c => { const share = lum(c) / lum(mid); return want.map((v, k) => Math.min(.95, v * share * (.75 + .25 * (c[k] / lum(c)) / (mid[k] / lum(mid))))); });
 }
 
@@ -71,7 +87,7 @@ function pick(g, lib) {
 
 function uniforms(lib, names) {
   const n = names.length, A = new Float32Array(n * 4), B = A.slice(), G = A.slice(), S = A.slice(), T = A.slice(), L = new Float32Array(n * LAYERS * 12), K = new Uint32Array(n * 4);
-  names.forEach((name, i) => { const p = lib.packed[name], m = lib.materials[name]; if (!p) return; A.set([...p.scales, p.grain[0], p.grains], i * 4); B.set(p.detail, i * 4); G.set(p.grain, i * 4); S.set([...p.shape, p.pigment[0], p.pigment[1]], i * 4); T.set([p.pigment[2], m.roughness, p.surface.length, 0], i * 4); K.set(p.keys, i * 4);
+  names.forEach((name, i) => { const p = lib.packed[name], m = lib.materials[name]; if (!p) return; A.set([...p.scales, p.grain[0], p.grains], i * 4); B.set(p.detail, i * 4); G.set(p.grain, i * 4); S.set([...p.shape, p.pigment[0], p.pigment[1]], i * 4); T.set([p.pigment[2], m.roughness, p.surface.length, m.soft || 0], i * 4); K.set(p.keys, i * 4);
     const at = (i * LAYERS) * 12 + 8;
     p.surface.slice(0, LAYERS).forEach((f, l) => L.set([f[0] + 8 * f[7], f[1], f[2], f[3], f[4], f[5], f[6], f[8], f[9], 0, 0, 0], (i * LAYERS + l) * 12));
     if (m.grit) L.set([m.grit[0], root.GenesisMacroEngine.block / Math.round(root.GenesisMacroEngine.block / m.grit[1])], at + 1); });
