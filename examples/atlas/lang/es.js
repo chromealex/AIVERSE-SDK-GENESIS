@@ -1409,5 +1409,7 @@ GENESIS_LANG({
 "Ссылка скопирована":"Enlace copiado",
 "Вариант планеты":"Versión del planeta",
 "Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.":"El modelo dedujo estas especies a partir de las condiciones de la Tierra; en la Tierra real no existen. Se comparan con las reales para comprobar el modelo.",
-"Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.":"Color y relieve: a partir de imágenes de Dawn. Los detalles finos del suelo están dibujados."
+"Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.":"Color y relieve: a partir de imágenes de Dawn. Los detalles finos del suelo están dibujados.",
+"Планеты там, где они сегодня. Размеры увеличены в {n} раз":"Los planetas están donde se encuentran hoy. Los tamaños están ampliados {n} veces",
+"Путь до звезды сжат, планеты увеличены":"El camino hasta la estrella está acortado y los planetas, ampliados"
 });

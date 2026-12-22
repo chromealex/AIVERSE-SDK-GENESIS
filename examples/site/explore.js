@@ -131,9 +131,14 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.craft)solar
 // Blocks that live inside the chosen world (craft around it, the lunar demo) listen on window:
 // 'genesis:leave' before a world is replaced, 'genesis:land' {world,view,sky,spots} when the new one is on the screen.
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
+// From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
+let flight=null,landed=null;
+const wings=()=>need('flight.js').then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
 async function bring(w){
   tellAll('genesis:leave',{world:w});
-  const me=++mine,a=anchor();sky.classList.remove('on');box.classList.remove('near');$('#home').hidden=true;still.hidden=!w.still;if(w.still)still.src=w.still;lay();
+  const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
+  let trip=false;if(S.solar&&was&&!calm&&!arrive)try{await wings();if(me!==mine)return;trip=await flight.leave(was.solar?solar:view,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();
+  sky.classList.remove('on');still.hidden=trip||!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){
       await need('atlas/orbit.js');if(me!==mine)return;other.hidden=true;live.hidden=false;
@@ -143,9 +148,11 @@ async function bring(w){
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
       if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell});
     }
-    if(me!==mine)return;const v=active();v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go(arrive);arrive=null;}
+    if(me!==mine)return;const v=active();v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
+    if(trip)await flight.arrive(v,w);if(me!==mine)return;landed=w;if(arrive){v.go(arrive);arrive=null;}
     if(S.craft&&w.solar)need('craft/craft.js').then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});}).catch(e=>console.warn(e));else tellAll('genesis:land',{world:w,view:v,sky,spots});
-  }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+    if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
+  }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>{const w=now&&(now.tiny||now.craft)?host:now;return w&&!w.solar?view:solar;};
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
@@ -303,7 +310,7 @@ new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
 addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1));if(h.includes('@'))go(h);});
-window.GENESIS_EXPLORE={link,get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
+window.GENESIS_EXPLORE={link,get flight(){return flight;},get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
