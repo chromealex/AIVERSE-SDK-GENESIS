@@ -712,6 +712,7 @@ public:
         if (to==scale_) return; scale_=to; slow_=quick_=0; constexpr const char* k[]={"","0.62","0.5","0.4"};
         if (to) setenv("AIVERSE_RENDER_SCALE",k[to],1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
     }
+    double held=0; int rested=0;                // seconds the picture has stood on a phone at rest
     double drew_=0; int slow_=0, quick_=0, scale_=0;
 
     // ---- one frame
@@ -801,7 +802,11 @@ public:
         const bool alive=aged<0 && wild(near,dir,dt);
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool waves=busy || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
-        if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
+        const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && clouds->pace(near)>0;
+        if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
+        // A phone at rest draws the weather a third as often: it goes on by itself, and the battery lasts.
+        if (lean && still>1.2 && !waves && ++rested%3) { held+=dt; pageFrame(0); return; }
+        dt+=held; held=0;
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
         finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.lean=lean});
@@ -1287,14 +1292,14 @@ EMSCRIPTEN_KEEPALIVE const char* world_near() {
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
-    static double s[22]; const auto& p=app->course.spot();
+    static double s[23]; const auto& p=app->course.spot();
     const Vec d=app->beside() || app->foot.on() ? app->eyeOver : normalize(p.direction);      // the way round a craft is not a place
     s[0]=app->hostOf(app->course.body()); s[1]=planet::latitude(d); s[2]=planet::longitude(d); s[3]=p.distance; s[4]=p.tilt*180/kPi; s[5]=p.heading*180/kPi;
     if (app->foot.on()) { s[3]=app->foot.height(); s[4]=90+app->foot.pitch()*180/kPi; s[5]=app->foot.heading()*180/kPi; }
     s[6]=app->space.bodies[std::size_t(app->hostOf(app->course.body()))].look==genesis::world::Body::Giant ? app->over : app->altitude; s[7]=app->share; s[8]=app->course.flying(); s[9]=app->frames; s[10]=app->tiles; s[11]=app->course.view().between; s[12]=app->course.view().galaxy;
     const int near=app->home_, sun=app->sunOf(near); s[13]=near!=sun;
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
-    s[16]=app->starOf!=near; s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
+    s[16]=app->starOf!=near; s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing; s[22]=app->clouds && app->aged<0 ? app->clouds->pace(near) : 0;
     return s;
 }
 }
