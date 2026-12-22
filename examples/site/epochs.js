@@ -1,0 +1,134 @@
+// The age of the whole system: one scale at the foot of the main screen. The moment chosen on it holds for everything, the star, the planets,
+// their orbits, the disc they were born in, and stays when the camera flies to another world.
+//
+//   GenesisEpochs.t            the age shown, billions of years after the birth of the star; null is today
+//   GenesisEpochs.set(t)       another age; null: back to today
+//   GenesisEpochs.follow(t)    the same from another slider (article.js), which has its own words
+//
+// Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
+// Drawing: view.era() and view.age() of world/world.js. A body without a story of its own keeps today's look, and the panel says so.
+(() => {
+'use strict';
+const V = window.GENESIS_V || '', T = window.T, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const once = {}, script = u => once[u] = once[u] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + V; s.onload = ok; s.onerror = () => { delete once[u]; no(new Error(u)); }; document.head.append(s); });
+const icon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+const el = document.createElement('section'); el.className = 'epochs glass'; el.id = 'epochs'; el.hidden = true;
+el.innerHTML = `<div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.5v13l10.5-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
+<div class="age"><small></small><div><b></b><span class="when"></span></div></div><button type="button" class="now"></button><button type="button" class="all">${icon('<circle cx="12" cy="12" r="2.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.500" ry="4.600" transform="rotate(-18 12 12)"/>')}<span></span></button></div>
+<div class="rail"><canvas width="900" height="1"></canvas><canvas class="sunny" width="900" height="1"></canvas><div class="marks"></div><i class="today"></i><div class="dots"></div><i class="knob"></i><input type="range" min="0" max="10000" step="1"></div>
+<div class="say" aria-live="polite"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p><b></b> <em></em> <span></span></p><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>`;
+const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
+document.querySelector('#spots').after(el);
+
+// ---- words ------------------------------------------------------------------------------------------
+const num = (x, d) => T.num(x, d), span = g => g >= .0995 ? T('{n} млрд лет', { n: num(g, g < 10 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
+const MADE = { model: () => T('расчёт'), rocks: () => T('по измерениям пород'), papers: () => T('расчёт по научным работам'), guess: () => T('предположение') };
+// The system itself: what happens to the star and to the family as a whole. `at` in billions of years.
+const SUN = [
+  [0, 'papers', () => [T('Солнце зажигается'), T('Вокруг него вращается диск из газа и пыли. Планет ещё нет.')]],
+  [.003, 'papers', () => [T('Родились гиганты'), T('Юпитер и Сатурн успели собраться, пока в диске был газ. Они прорезали в нём щели.')]],
+  [.01, 'papers', () => [T('Диск рассеялся'), T('Свет Солнца выдул газ. Каменные планеты ещё растут, сталкиваясь друг с другом.')]],
+  [.06, 'rocks', () => [T('Появилась Луна'), T('Она собралась из обломков удара о Землю и висела в небе во много раз ближе, чем сейчас.')]],
+  [10, 'papers', () => [T('Солнце сходит с ровного пути'), T('Водород в ядре кончился. Дальше оно раздувается и краснеет.')]],
+  [12.1674, 'papers', () => [T('Солнце поглощает Меркурий'), T('Через пару миллионов лет та же судьба ждёт Венеру.')]],
+  [12.17, 'papers', () => [T('Красный гигант'), T('Солнце в 256 раз больше сегодняшнего и потеряло треть массы, поэтому орбиты разошлись. Земля сгорает у самого края, но тут расчёты спорят.')]],
+  [12.2, 'papers', () => [T('Солнце ненадолго сжалось'), T('Теперь в ядре горит гелий. Так пройдёт около ста миллионов лет.')]],
+  [12.3, 'papers', () => [T('Последнее раздувание'), T('Солнце сбрасывает оболочку и теряет ещё часть массы.')]],
+  [12.31, 'papers', () => [T('Белый карлик'), T('От Солнца осталось раскалённое ядро размером с Землю. Оно больше не горит и только остывает. Планеты-гиганты всё ещё кружат вокруг.')]] ];
+const between = t => { let r = SUN[0]; for (const e of SUN) if (e[0] <= t + 1e-9) r = e; return r; };
+const calmDay = t => t < .06 ? null : t < 4.57 ? [T('Молодое Солнце'), T('Оно светит на {n} % слабее, чем сейчас.', { n: num(100 * (1 - GenesisEra.sun(t).L), 0) })] : [T('Солнце разгорается'), T('Оно светит на {n} % ярче, чем сейчас.', { n: num(100 * (GenesisEra.sun(t).L - 1), 0) })];
+
+// ---- the moment ---------------------------------------------------------------------------------------
+let world = null, story = null, base = '', view = null, t = null, playing = false, raf = 0, then = 0, turn = 0, told = null, events = [], kin = {}, busy = 0;
+const stories = {}, tale = b => stories[b] = stories[b] || window.GenesisTime.story(b).catch(e => { delete stories[b]; throw e; });
+const solar = () => world && world.set === 'solar', END = () => solar() ? GenesisEra.END : story.endGyr, NOW = () => solar() ? GenesisEra.NOW : story.nowGyr;
+const toX = q => solar() ? GenesisEra.toX(q) : story.x(q), toT = x => solar() ? GenesisEra.toT(x) : story.t(x), age = () => t ?? NOW();
+const where = w => w && w.maps && w.atlas && w.atlas.ages ? `atlas/${w.atlas.slug}/` : '';
+const scene = () => window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.flight;
+const era = () => solar() ? GenesisEra.solar(age(), kin[world.id] = kin[world.id] || view.kin(world.id)) : GenesisEra.other(story, age());
+const own = () => story && age() <= story.endGyr + 1e-9;
+
+function draw() {      // everything the scene shows of the moment
+  if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id;
+  if (e) { view.era(e, id); if (story && view.there(id)) view.age(story, Math.min(t, story.endGyr), base, id); }
+  else { if (story) view.age(story, null, base, id); view.era(null, id); }
+  gauges(e);
+}
+// The panel on the right takes the numbers of the moment; no detail brings today back.
+let quiet = true; function gauges(e) {
+  if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null };
+  if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); }
+  if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null }); }
+  if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
+  if (world.id === 'moon' && e.bodies.moon) { d.orbitKm = world.orbitKm * e.bodies.moon[1]; d.periodDays = world.periodDays * e.bodies.moon[1] ** 1.5; d.awayKm = null; }
+  dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
+}
+function set(q, still) {
+  if (!world) return; if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
+  if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
+}
+// The world the camera is at has not been born yet, or is gone: the star is there always.
+function away() { if (view && world && t != null && told && !view.there(world.id) && !playing) window.GENESIS_EXPLORE.go('sun'); }
+
+// ---- the panel ------------------------------------------------------------------------------------------
+function line() {      // what is told of the moment: [title, text, from]
+  const q = age(), hit = events.find(e => Math.abs(e.t - q) < 1e-6); if (hit) return [...hit.words(), hit.from];
+  const late = solar() && (q >= 12.1674 || q < .06), gone = told && !view.there(world.id);
+  if (gone) return [q < 1 ? T('{name}: этого мира ещё нет', { name: world.title }) : T('{name}: этого мира больше нет', { name: world.title }), between(q)[2]()[0] + '.', 'papers'];
+  if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
+  if (own()) { const f = story.facts(q); return [f.title, f.text, f.from]; }
+  const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
+  return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
+}
+function words() {
+  if (!world) return; const q = age(), d = NOW() - q, x = toX(q);
+  $('.age small').textContent = solar() ? T('Возраст Солнечной системы') : T('Возраст звезды и планеты'); $('.age b').textContent = span(q);
+  $('.when').textContent = t == null ? T('Сегодня') : d > 0 ? T('{span} назад', { span: span(d) }) : T('Через {span}', { span: span(-d) });
+  const [a, b, from] = line(); $('.say b').textContent = a + (/[.!?]$/.test(a) ? '' : '.'); $('.say span').textContent = b; $('.say em').textContent = MADE[from] ? MADE[from]() : ''; $('.say p').title = a + '. ' + b;
+  $('.now').textContent = T('Сегодня'); $('.now').disabled = t == null; $('.all span').textContent = solar() ? T('Вся система') : ''; $('.all').hidden = !solar(); $('.all').title = T('Посмотреть на всю систему');
+  $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
+  for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
+  input.value = Math.round(x * 1e4); input.setAttribute('aria-label', $('.age small').textContent); input.setAttribute('aria-valuetext', span(q) + '. ' + $('.when').textContent + '. ' + a);
+  $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null);
+}
+const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
+function dress() {      // the track: the planet from afar above, the light of its star below
+  const N = 900, paint = (c, f) => { const g = c.getContext('2d'); for (let i = 0; i < N; i++) { g.fillStyle = f(toT((i + .5) / N)); g.fillRect(i, 0, 1, 1); } }, rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
+  const star = q => solar() ? GenesisEra.sun(q).K : story.at(q).starK; paint($('.sunny'), q => rgb(star(q))); $('canvas').hidden = !story; $('.sunny').classList.toggle('only', !story);
+  if (story) paint($('canvas'), q => q <= story.endGyr + 1e-9 ? GenesisTime.shade(story.data, q) : world.id === 'mars' ? 'rgb(70,58,54)' : 'rgb(12,12,16)');
+  const mine = story ? story.data.events.filter(e => story.event(e.t) && !(solar() && /^(disc|giant|tip)$/.test(e.id))).map(e => ({ t: e.t, from: e.from, words: () => story.event(e.t).words })) : [];
+  events = [...mine, ...(solar() ? SUN.filter(e => !mine.some(m => Math.abs(m.t - e[0]) < 1e-3)).map(e => ({ t: e[0], from: e[1], words: e[2] })) : [])].sort((a, b) => a.t - b.t);
+  $('.marks').innerHTML = story ? GenesisTime.marks(story.data, toX, 'ep') : '';
+  $('.dots').innerHTML = events.map(e => `<i style="left:${toX(e.t) * 100}%" title="${esc(e.words()[0])}"></i>`).join(''); $('.today').style.left = toX(NOW()) * 100 + '%'; words();
+}
+input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW()); set(Math.abs(x - n) < .006 ? null : toT(x)); });      // today catches the knob
+input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && e.shiftKey) { e.preventDefault(); const n = near(d); if (n) set(n.t); } });
+el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
+  else if (b.classList.contains('all')) overview(); });
+async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
+function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
+function tick(now) {      // the whole history in a minute and a half, slower beside an event
+  raf = 0; if (!playing) return; const dt = Math.min(.1, (now - then) / 1000), x = toX(age()); then = now; if (el.hidden) { play(false); return; }
+  const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
+}
+
+// ---- the world on the screen ------------------------------------------------------------------------------
+async function come(w) {
+  const me = ++turn, s = scene(), known = w && (w.set === 'solar' || where(w)) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
+  if (w.kind === 'craft') { if (t != null) set(null); el.hidden = true; return; }      // craft belong to our days
+  if (!known) { if (t != null) { set(null); } el.hidden = true; return; }
+  await Promise.all([script('world/era.js'), script('atlas/time.js')]); const b = where(w), next = b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
+  if (t != null && next && w !== world) s.view.ready(next, b, w.id).catch(() => {});
+  // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age
+  if (t != null && world && w !== world && s.view.state().flying) { const t0 = performance.now(); while (s.view.state().flying && s.view.state().body !== w.id && performance.now() - t0 < 9000) { await new Promise(ok => setTimeout(ok, 120)); if (me !== turn) return; } }
+  const same = world && (world.set === 'solar') === (w.set === 'solar') && (w.set === 'solar' || world.id === w.id), left = world; if (!same && t != null) { view.era(null, left.id); t = null; }
+  view = s.view; world = w; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
+}
+addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
+addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
+T.onchange(() => { if (world && !el.hidden) dress(); });
+window.GenesisEpochs = { set, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
+})();

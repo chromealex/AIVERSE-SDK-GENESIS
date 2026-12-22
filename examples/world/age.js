@@ -7,8 +7,11 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const picture = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); };
 const pixels = (image, w, h, y = 0, high = image.height) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, y, image.width, high, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
 
-/// send(numbers), map(which, width, height, bytes): the engine's side.
-async function open(story, base, send, map) {
+/// send(numbers), map(which, width, height, bytes): the engine's side. Nothing reaches it before begin(): the body that stands at another age
+/// now keeps its maps while the next one is made ready on the way to it.
+async function open(story, base, tell, lay) {
+  let live = false; const kept = new Map(); let last = null;
+  const send = s => { last = s; if (live) tell(s); }, map = (k, w, h, b) => { if (live) lay(k, w, h, b); else kept.set(k, [k, w, h, b.slice()]); };
   const d = story.data, [w, h] = d.cell, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
   const [sheet, ground, colour, raw] = await Promise.all([picture(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
   const z = await GenesisTime.heights(raw), half = new Uint16Array(z.v.length), f = new Float32Array(1), n = new Int32Array(f.buffer);
@@ -30,6 +33,7 @@ async function open(story, base, send, map) {
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
     base,
+    begin() { if (live) return; live = true; for (const m of kept.values()) lay(...m); kept.clear(); if (last) tell(last); },
     go(t) {
       const s = story.at(t); want = numbers(s); const p = cell(d.frames[s.i].map), q = cell(d.frames[s.j].map); goal = [p, q, s.k]; settled = false;
     },

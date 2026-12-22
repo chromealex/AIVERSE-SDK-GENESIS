@@ -27,6 +27,9 @@ struct StarSpec {
     float tint[3]{1,1,1};                   // light beside the Sun's, linear: GenesisStar.linear() of star.js, luminance 1
     /// Distance between granules, m: 1300 km on the Sun.
     double granule() const { return 1300e3*(kelvin/5772)*(274/gravity); }
+    /// 0: a star like the Sun, 1: a red giant. A few cells cover the whole of it, their borders are torn and pale (Paladini et al. 2018, pi1 Gruis).
+    /// -1: a white dwarf, a still ball without prominences or a corona.
+    double swollen() const { if (gravity>1e4) return -1; const double x=std::clamp(std::log10(30/gravity)/2,0.0,1.0); return x*x*(3-2*x); }
     /// Time in which the pattern of granules changes, s: six minutes on the Sun, longer the wider they are.
     double turnover() const { return 360*std::sqrt(274/gravity)*std::sqrt(kelvin/5772); }
 };
@@ -164,7 +167,7 @@ private:
     }
     void bind(gfx::Device& dev, const Sun& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{};
-        std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),turnOf(++tick_),s.spec.gilded ? 0.f : 1.f,0};
+        std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),turnOf(++tick_),s.spec.gilded ? 0.f : 1.f,float(s.spec.swollen())};
         dev.setTexture(0,noise_.body()); dev.setTexture(1,noise_.soft()); dev.setTexture(2,map_); dev.setTexture(3,spots_.valid() ? spots_ : none_);
         dev.setUniforms(0,&v,sizeof v); dev.setUniforms(3,&s.block,sizeof s.block);
     }
@@ -258,6 +261,8 @@ void main(){
   float fine=1.-smoothstep(.02,.16,foot/sLow.w); vec4 w0=vec4(0.); if(fine>0.){ w0=living(0,q,n,vec3(0.),sTime.x,.5); }
   vec3 bent=q+(east*w0.a+north*(w0.g*.8))*150e3*big*fine;
   g=cells(bent,n,lod,fine>0.);
+  float giant=max(uMore.w,0.); if(giant>0.){ vec3 w=n*.42+vec3(0.,sTime.w*2e-6,.31), k=(textureLod(uWide,w*1.7,0.).rgb-.5)*.22;     // on a giant the square of granules would show its edges: clouds of gas instead
+    float a=(textureLod(uGas,w+k,0.).a-.5)+(textureLod(uGas,w*2.3+k*1.6+.4,0.).a-.5)*.55+(textureLod(uGas,w*5.9+k*3.+.7,0.).a-.5)*.3+(textureLod(uGas,w*14.+k*5.,0.).a-.5)*.14; g=mix(g,vec3(clamp(.55+a*1.5,0.,1.),clamp(.55+a*2.1,0.,1.),1.),giant); }
   float heat=g.y; heat=min(heat,mix(1.,.25+smoothstep(-.03,.24,g.z)*.9,1.-smoothstep(.08,.35,foot/sLow.w)));
   vec3 slope=vec3(0.);
   if(fine>0.){ float e=90e3*big, a=cells(bent+east*e,n,lod,false).x-g.x, b=cells(bent+north*e,n,lod,false).x-g.x; slope=clamp((east*a+north*b)*520e3*big/e,-.6,.6)*fine; }
@@ -286,10 +291,12 @@ void main(){
     float sp=.925+.062*fib+grain*.03-.02*clamp(spot.y+3.,0.,1.);
     float dots=thin*smoothstep(.10,.42,w0.a*.9+w0.b*.45)*.085, su=mix(.77,.695,clamp(spot.y/3.5,0.,1.))+dots+grain*.03;
     s=mix(s,sp,pen); s=mix(s,su,umb); slope*=1.-pen; }
+  slope*=1.-giant;
+  s=mix(s,.945+(s-.945)*.55,giant);      // a giant: gas so thin that the cells hardly differ
   // A wall of hot gas that faces the eye is seen deeper into, so it is brighter.
   float m=clamp(mu+dot(slope,d)*.55*(1.-mu*.5),.0,1.);
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mix(mu,m,.8));
-  I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.6*uMore.z))*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.6),uMore.z);     // uMore.z: its own colour, not gold
+  I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.6*uMore.z))*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.6-.85*giant),uMore.z);     // uMore.z: its own colour, not gold
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
 }
 )";
@@ -306,9 +313,9 @@ void main(){
   float edge=sqrt(max(over,1.));
   if(x<9.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2,0.).g, f=textureLod(uGas,n*1.35+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
     float belt=1.-.55*n.y*n.y, ray=exp((a-.5)*1.9+(f-.5)*2.2+(f2-.5)*1.3-.35)*belt, up=max(x,1.0);
-    float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len)); c+=vec3(1.,.93,.84)*k; }
+    float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*(1.-.6*abs(uMore.w)); c+=vec3(1.,.93,.84)*k; }
   // Spicules: jets of gas three hundred kilometres wide that rise to five or ten thousand and fall back within minutes.
-  if(high<16e6*big){ float foot=edge*uMore.x/big, near=1.-smoothstep(250e3,1500e3,foot), sum=0.; float hs=high/big;
+  if(high<16e6*big&&abs(uMore.w)<.5){ float foot=edge*uMore.x/big, near=1.-smoothstep(250e3,1500e3,foot), sum=0.; float hs=high/big;
     // Upright curtains at set distances around the edge of the disc, so that a jet stays a jet when the eye turns or rises.
     float wide=min(.012*R,edge*.22), along=dot(e,d);
     for(int i=0;i<5;i++){ float at=edge+(float(i)-2.+uMore.y-.5)*wide, hh=over+2.*along*at+at*at; hh/=(sqrt(max(R*R+hh,1.))+R)*big; if(hh<0.) continue; vec3 v=d*at, m=normalize(e+v), ground=v-m*(hh*big);
@@ -318,7 +325,7 @@ void main(){
       float j1=smoothstep(.52,.70,s1)*smoothstep(top1,top1*.35,hh), j2=smoothstep(.52,.70,s2)*smoothstep(top2,top2*.35,hh); sum+=mix(j1+j2,.55*smoothstep(8e6,0.,hh),1.-near)*exp(-hh/5.5e6); }
     c+=vec3(.85,.075,.03)*(sum*.24+.45*exp(-hs/1.1e6)*smoothstep(0.,.8,b/edge)); }
   // Prominences: cool dense gas held up by magnetic fields, threads along the field, seen in the red line of hydrogen.
-  for(int i=0;i<7;i++){ vec3 up=sLoop[i].xyz; vec4 A=sArch[i]; vec3 base=up*(R-A.y*.04)-e; float bound=max(A.x,A.y)*1.25, mid=dot(base,d); if(length(base-d*max(mid,0.))>bound*1.2) continue;
+  if(abs(uMore.w)<.5) for(int i=0;i<7;i++){ vec3 up=sLoop[i].xyz; vec4 A=sArch[i]; vec3 base=up*(R-A.y*.04)-e; float bound=max(A.x,A.y)*1.25, mid=dot(base,d); if(length(base-d*max(mid,0.))>bound*1.2) continue;
     vec3 E=normalize(vec3(up.z,0.,-up.x)), N=cross(up,E), X=E*cos(sLoop[i].w)+N*sin(sLoop[i].w), Z=cross(X,up);
     vec3 ro=-vec3(dot(base,X),dot(base,up),dot(base,Z)), rd=vec3(dot(d,X),dot(d,up),dot(d,Z)), box=vec3(A.x*1.1,A.y*1.1,A.z*3.);
     vec3 inv=1./(rd+vec3(1e-7)), lo=(vec3(-box.x,0.,-box.z)-ro)*inv, hi=(box-ro)*inv, mn=min(lo,hi), mx=max(lo,hi); float t0=max(max(max(mn.x,mn.y),mn.z),0.), t1=min(min(mx.x,mx.y),mx.z); if(t1<=t0) continue;
