@@ -228,7 +228,7 @@ async function bring(w){
     if(w.cat){still.hidden=true;stars.view.layout(anchor());stars.view.show(w);clock();sky.classList.add('on');height(stars.view);$('#cap').textContent=w.caption;landed=w;return;}   // drawn from its numbers (stars.js), until the scene builds such planets itself
     if(!scene){still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
       const made=await window.GenesisScene(live,{herds:S.herds,worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.id,anchor:anchor(),onFrame:height,onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||{}).title,
-        onPick:async n=>{const x=n.craft?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(x)choose(x);else go(n.id);}});
+        onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
       scene=made;still.hidden=true;if(me!==mine)return;lay();}sky.classList.add('on');
     if(!await scene.show(w,!calm&&!!landed&&!landed.cat&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);

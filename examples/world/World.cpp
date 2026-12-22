@@ -31,6 +31,7 @@
 #include "Vents.h"
 #include "Undersea.h"
 #include "WetLens.h"
+#include "Wrecks.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
@@ -59,6 +60,7 @@ EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
+EM_JS(void, pageWreck, (const char* name), { Module['world'].wreck(UTF8ToString(name)); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
 EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
@@ -171,7 +173,7 @@ public:
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
-    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Bergs* bergs=nullptr; Epoch* epoch=nullptr;
+    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
@@ -411,6 +413,10 @@ public:
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
             [this](Vec dir) { double h=0; if (!ground.bed(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
+        // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
+        auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
+        if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
+        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n) { pageWreck(n.c_str()); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
@@ -423,6 +429,15 @@ public:
             auto u=std::make_unique<Undersea>(*sea,lean); if (undersea=u.get(); !add(std::move(u))) undersea=nullptr;
             if (undersea) {
                 undersea->normals(true); undersea->askModel=[](const std::string& f) { pageModel(f.c_str()); };
+                // Whatever stands on the bed throws the shadow of the lamp; what lives on land is too far to matter.
+                undersea->stage.cast=[this](gfx::Device& g, const Frame& f) {
+                    ground.cast(g,views[std::size_t(f.body)],f.sunClip,undersea->shade(),true);
+                    for (Layer* l:{static_cast<Layer*>(vents),static_cast<Layer*>(stones),static_cast<Layer*>(bergs),static_cast<Layer*>(wrecks)}) if (l) l->shadow(g,f); };
+                undersea->stage.bed=[this](Vec d) { return bedAt(seaOf,d); };
+                if (wrecks) {
+                    undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
+                    undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); };
+                    undersea->stage.clear=[this](Vec a, Vec b) { return wrecks->clear(a,b); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
             }
         }
@@ -616,10 +631,28 @@ public:
         fine_=steps_.size(); if (all) { steps_.clear(); fine_=0; }
     }
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, nod_=0, renewed_=0;
-    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; } later;
+    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; std::string wreck; int part=0; bool near=false; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
         if (dive.on()) surfaced(); stand();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
+    }
+    /// Down to a part of a wreck, where one sees it best; false when there is nothing to dive to.
+    bool wreck(const char* id, int part, bool near=false) {
+        const std::string name=id; Vec eye, look; if (!wrecks || !wrecks->view(name,part,eye,look,clear_>.5 ? 0 : kLampReach)) return false;
+        const int b=wrecks->body(); const Vec up=planet::normalize(eye), to=planet::normalize(look-eye);
+        const Vec east=planet::normalize(cross({0,1,0},up)), north=cross(up,east);
+        sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)));
+        later.wreck=name; later.part=part; later.near=near; return true;
+    }
+    static constexpr double kLampReach=9;      // metres: farther off the searchlight shows no plates
+    double clear_=0;
+    void thin(double k) { clear_=k; if (sea) sea->thin(k); dirty=true; }
+    std::vector<float> placeMarks() const {
+        std::vector<float> o; const int b=wrecks ? wrecks->body() : -1;
+        // Under water only what a swimmer may look for; right beside it the name would stand over the wreck itself.
+        if (b>=0 && aged<0 && home_==b) for (const auto& m:wrecks->marks(views[std::size_t(b)].frame))
+            if (!submerged || (m.distance>90 && m.distance<8000)) o.insert(o.end(),{float(m.place),m.x,m.y,float(m.distance)});
+        return o;
     }
     void wheel(double f, bool fingers) {
         dirty=true;
@@ -634,7 +667,9 @@ public:
     void waitForBed(double dt) {
         if (!later.on || course.body()!=later.body) return;
         if (!ground.has(later.body) || frames<3) return;
-        later.waited+=std::min(dt,.5); if (share<.98 && later.waited<4) return;
+        later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
+        // The hull has come while the camera flew: in the dark the place to look from is nearer to it.
+        if (!later.near && !later.wreck.empty() && clear_<=.5) { const std::string id=later.wreck; if (wreck(id.c_str(),later.part,true)) return; }
         later.on=false; plunge(later.depth,later.heading,later.look,false);
     }
 
@@ -838,6 +873,7 @@ public:
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
         if (submerged) altitude=dive.height();
+        if (undersea && wrecks) undersea->survey(submerged && wrecks->roams(dive.body()) && wrecks->nearest(dive.body(),dive.eye(space.bodies[std::size_t(dive.body())].radius),jd)<60);
         const Vec up=own.out(dir), n0=own.y-up*dot(own.y,up), north=length(n0)>1e-6 ? normalize(n0) : own.x, east=cross(north,up);
         const Axes scene{east,up,north*-1};
         const auto toScene=[&](Vec v) { return float3{float(dot(scene.x,v)),float(dot(scene.y,v)),float(dot(scene.z,v))}; };
@@ -870,7 +906,7 @@ public:
         // anything moving they weigh too little, and the whole planet trembled.
         const bool calm=still>.05 && !waves;
         setenv("AIVERSE_PRISMA_JITTER",calm ? "1" : "0",1);
-        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -995,8 +1031,12 @@ public:
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
-            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
-            if (px>30 && x.globe && int(i)!=aged) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v,submerged && int(i)==near ? 260 : 1e30);
+            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
+            if (px>30 && x.globe && int(i)!=aged) {
+                // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
+                const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
+                ground.choose(f,lamp ? pixel*2.6 : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),30.,260.) : under ? 260 : 1e30);
+            }
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
@@ -1067,7 +1107,7 @@ public:
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (i->body==aged && epoch->stands()) continue;
-                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,(lean ? .06 : .6)/pixel,forest);
+                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,forest);      // the layer of the deep lays its own bed over this one
                 else if (star && space.bodies[k].look==Body::Star) continue;
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
@@ -1338,6 +1378,28 @@ EMSCRIPTEN_KEEPALIVE const double* world_swarm_pick(double x, double y, double f
 EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->dirty=true; }
 // ---- under water. depth: metres; heading and look in degrees, look up from the level; nothing happens where there is no sea.
 EMSCRIPTEN_KEEPALIVE void world_dive(int body, double lat, double lon, double depth, double heading, double look) { app->sinkTo(body,planet::direction(lat,lon),depth,heading*kPi/180,look*kPi/180); }
+// ---- places of disasters and what lies on the bed there (Wrecks.h, examples/places)
+/// The file of a body; before its ground is opened, for the bed is laid at the measured depths: world_wreck_deeps(), four numbers each.
+EMSCRIPTEN_KEEPALIVE void world_places(int body, const char* json) { if (app->wrecks) app->wrecks->add(body,app->space.bodies[std::size_t(body)].radius,0,json); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE const double* world_wreck_deeps(int* count) {
+    static std::vector<double> o; o.clear(); if (app->wrecks) for (const auto& d:app->wrecks->deeps()) o.insert(o.end(),{d.at.x,d.at.y,d.at.z,d.metres}); *count=int(o.size()/4); return o.data();
+}
+/// The surfaces: text is wreck/skin.json, the answer their names in order, with commas. Then each with its two pictures, and the shapes once.
+EMSCRIPTEN_KEEPALIVE const char* world_wreck_skins(const char* text) { static std::string o; o.clear(); if (app->wrecks) for (const auto& n:app->wrecks->skins(text)) o+=(o.empty() ? "" : ",")+n; return o.c_str(); }
+EMSCRIPTEN_KEEPALIVE int world_wreck_skin(int i, const std::uint8_t* form, const std::uint8_t* look) { app->dirty=true; return app->wrecks && app->wrecks->skin(*app->device(),i,form,look); }
+EMSCRIPTEN_KEEPALIVE int world_wreck_shapes(const std::uint8_t* p, int size) { app->dirty=true; return app->wrecks && app->wrecks->shapes(*app->device(),p,std::size_t(size)); }
+/// A model that pageWreck() asked for; size 0: it could not be loaded.
+EMSCRIPTEN_KEEPALIVE int world_wreck_model(const char* name, const std::uint8_t* p, int size) {
+    app->dirty=true; if (!app->wrecks) return 0; if (size>0) return app->wrecks->model(*app->device(),name,p,std::size_t(size)); app->wrecks->lost(name); return 0;
+}
+EMSCRIPTEN_KEEPALIVE int world_wreck(const char* id, int part) { return app->wreck(id,part); }
+/// 1: the water of a dive is drawn as clear as at the surface and lit by the day, 0: as it is.
+EMSCRIPTEN_KEEPALIVE void world_thin(double k) { app->thin(k); }
+/// Rows of four: number of the place in its file, x and y in shares of the page, metres.
+EMSCRIPTEN_KEEPALIVE const float* world_place_marks(int* count) {
+    static std::vector<float> o; o=app->placeMarks();
+    *count=int(o.size()/4); return o.data();
+}
 EMSCRIPTEN_KEEPALIVE void world_sink(double to) { if (app->dive.on()) app->dive.sink(to); app->dirty=true; }
 /// Keys held: ahead and aside -1..1, until the next call. 0 where there is no sea to fly over.
 EMSCRIPTEN_KEEPALIVE int world_stroke(double ahead, double aside, int fast) { return app->stroke(ahead,aside,fast!=0); }

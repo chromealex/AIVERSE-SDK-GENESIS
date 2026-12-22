@@ -4,7 +4,8 @@
 //
 // A tile of level l carries the stones of one size, 1/290 to 1/145 of its side in radius; each finer level brings stones half as large, four
 // times as many on the same ground. So a tile near the eye never changes what stands on it, it only gets smaller stones
-// beside. Where stones lie follows from the numbers of the ground: many on bare rock, few in sand, none in water or snow.
+// beside. Where stones lie follows from the numbers of the ground: many on bare rock, few in sand or in the mud of the deep, none in
+// shallow water or snow.
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -21,7 +22,7 @@ struct Stone {
     std::uint8_t color[3];      // of the ground there: square root of the linear reflectance
     std::uint8_t sand;          // how much loose ground lies round it
     std::uint8_t kind;          // picks the model; from kFlat on it is a flat piece of a slab
-    std::uint8_t green;         // how much of that colour is plants
+    std::uint8_t green;         // how much of that colour is plants; under water 255: a nodule of ore
     std::uint8_t chance[2];     // brightness and warmth, flatness
     std::uint8_t deep;          // how much of it is under the ground, in 1/200 of `size`
     std::uint8_t open;          // share of the sky the ground there sees
@@ -57,14 +58,20 @@ struct Scree {
             const double rock=c.rock/255., sand=c.sand/255., green=std::max(c.grass,c.trees)/255.;
             const double here=slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
             const double want=many*here*(1-c.snow/255.)*(1-c.ice/255.)*(1-.8*green)*(1-c.wet/255.);
-            if (d.next()>want) continue;
+            // The bed of the sea has its own: few stones in the mud, more where rock is bare, and in some fields nodules of manganese, all
+            // of the size of a fist. What lies there is half sunk in mud.
+            const double deep=sea-h[at(i,j)], ore=deep>3900 && cell>.09 && cell<.35 ? std::clamp((deep-3900)/400,0.,1.)*field(point(i,j)) : 0;
+            const bool under=deep>1;
+            const double chosen=d.next(), bed=deep<60 ? 0 : (cell<.12 ? .05 : .02)+.35*rock;
+            if (chosen>(under ? std::max(bed,.5*ore*(1-rock)) : want)) continue;
+            const bool nodule=under && chosen>bed;
             const double u=(i+.1+.8*d.next())/n, v=(j+.1+.8*d.next())/n, r=cell*.11/std::sqrt(1-.75*d.next());
             const Vec dir=t.at(u,v), up=normalize(cross(point(i+1,j)-point(i,j),point(i,j+1)-point(i,j)));
             const double lean=dot(up,dir);
             // Loose stones roll off what is steeper than their angle of repose, save on the walls of a body that hardly pulls.
             if (!lies(lean,R,d)) continue;
             const bool flat=slabby && d.next()<.6;
-            const auto kind=std::uint8_t(flat ? kFlat+d.next()*7.99 : d.next()*(kFlat-.01));
+            const auto kind=std::uint8_t(flat ? kFlat+d.next()*7.99 : nodule ? d.next()*7.99 : d.next()*(kFlat-.01));      // the first eight models are round
             const double tall=kTall[kind%12]*(flat ? .38 : 1)*.72;              // at least this much of its radius stands over its foot
             // The lattice is coarse: a wall between two of its points is not in it. So the ground right under the stone is felt, in the middle and
             // at seven places round it, and the stone lies on the plane through them.
@@ -77,13 +84,13 @@ struct Scree {
             s.heights(feel,slabby ? .003 : std::max(r*.5,.01),f);
             double high=0, gx=0, gy=0, low=0, bump=0;
             for (std::size_t k=0;k<7;++k) { high+=f[k]/7; gx+=f[k]*kCos[k]*2/(7*wide); gy+=f[k]*kSin[k]*2/(7*wide); }
-            if (high<sea+r*.3) continue;
+            if (under ? high>sea-r*2 : high<sea+r*.3) continue;
             for (std::size_t k=0;k<8;++k) { const double off=f[k]-high-(k<7 ? (gx*kCos[k]+gy*kSin[k])*wide : 0); low=std::max(low,-off); bump=std::max(bump,off); }
             const Vec ground=normalize(dir-aside*gx-along*gy);
             if (!lies(dot(ground,dir),R,d) || low>r*tall || bump>r*(tall+.1)) continue;        // too steep, or an edge: it would hang over one side
             const Vec stand=flat ? ground : normalize(dir*.2+ground*.8);
             // As deep as the lowest place under it, so that no side stands clear of the ground.
-            const double turn=d.next()*2*kPi, sink=std::min(mixed(.04,.30,d.next())+low/r,tall*.55);
+            const double turn=d.next()*2*kPi, sink=under ? std::min((nodule ? mixed(.10,.45,d.next()) : mixed(.15,.75,d.next()))+low/r,tall*.8) : std::min(mixed(.04,.30,d.next())+low/r,tall*.55);
             const Vec p=dir*(R+high)-stand*(r*sink)-middle;
             // The shortest turn from y to the stone's upright, after a turn of its own round y.
             const double w=std::sqrt(std::max(0.,(1+stand.y)/2)), k=w>1e-4 ? 1/(2*w) : 0;
@@ -91,7 +98,7 @@ struct Scree {
             if (w<=1e-4) { q[0]=1; q[3]=0; }
             const double a=std::cos(turn/2), b=std::sin(turn/2);
             const double z[4]{q[0]*a-q[2]*b,q[3]*b+q[1]*a,q[2]*a+q[0]*b,q[3]*a-q[1]*b};
-            Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{c.color[0],c.color[1],c.color[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,{}};
+            Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{c.color[0],c.color[1],c.color[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(under ? (nodule ? 255 : 0) : std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,{}};
             for (int e=0;e<4;++e) o.turn[e]=std::int16_t(std::lround(std::clamp(z[e],-1.,1.)*32767));
             for (auto& e : o.chance) e=std::uint8_t(d.next()*255.99);
             out.push_back(o);
@@ -109,6 +116,21 @@ struct Scree {
     }
 
 private:
+    // Fields of nodules, some tens of metres wide, with thin places between them: 0..1.
+    static double field(Vec p) {
+        double v=0; const double size[2]={60,14};
+        for (int k=0;k<2;++k) {
+            const Vec q=p*(1/size[k]), c{std::floor(q.x),std::floor(q.y),std::floor(q.z)}, f=q-c;
+            const auto ease=[](double t) { return t*t*(3-2*t); }; const double x=ease(f.x), y=ease(f.y), z=ease(f.z); double o=0;
+            for (int i=0;i<8;++i) {
+                std::uint32_t h=(std::uint32_t(std::int64_t(c.x)+(i&1))*0x9E3779B1u)^(std::uint32_t(std::int64_t(c.y)+((i>>1)&1))*0x85EBCA77u)^(std::uint32_t(std::int64_t(c.z)+(i>>2))*0xC2B2AE3Du);
+                h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15;
+                o+=((i&1) ? x : 1-x)*(((i>>1)&1) ? y : 1-y)*((i>>2) ? z : 1-z)*(h/4294967296.);
+            }
+            v+=o*(k ? .4 : .6);
+        }
+        const double t=std::clamp((v-.36)/.24,0.,1.); return t*t*(3-2*t);
+    }
     static constexpr double kTall[12]={.84,1.17,.83,.55,.85,.74,1.13,.87,.23,.18,.20,.21};       // tops of the models of stones.bin, radii
     static constexpr double kCos[7]={1,.6234898,-.2225209,-.9009689,-.9009689,-.2225209,.6234898}, kSin[7]={0,.7818315,.9749279,.4338837,-.4338837,-.9749279,-.7818315};
     static double mixed(double a, double b, double t) { return a+(b-a)*t; }
