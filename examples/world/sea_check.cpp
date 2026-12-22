@@ -44,7 +44,7 @@ void flight() {
         d.start(3,from,2,1,-.9); d.lift(-500,false); for (double t=0;t<20;t+=dt) d.step(dt,R,flat);
         check(std::fabs(d.height()+20-Dive::kClear)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");
         // Over land below the level of a sea that is not there nothing swims.
-        d.start(3,from,-3990,0,-.3,true,-4000); d.stroke(1,0,0,false); for (double t=0;t<20;t+=dt) d.step(dt,R,[](Vec) { return -4000.; });
+        d.start(3,from,-3990,0,-.3,false,-4000); d.stroke(1,0,0,false); for (double t=0;t<20;t+=dt) d.step(dt,R,[](Vec) { return -4000.; });
         check(d.air() && std::fabs(d.height()+4000-Dive::kClear)<.01,"in a hollow of a dry planet it flies");
     }
     { Dive d; d.start(3,genesis::planet::direction(89.99999,10),50,.3,0); const auto a=d.axes(); d.stroke(1,0,0,true); double turn=0; auto was=a; for (int k=0;k<600;++k) { d.step(1/60.,R,flat); const auto t=d.axes(); turn=std::max(turn,genesis::planet::length(t.back-was.back)); was=t; } check(turn<1e-3,"over the pole the view does not turn"); }
