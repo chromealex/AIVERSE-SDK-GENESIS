@@ -1,8 +1,9 @@
 // How smooth is the way from orbit to the ground? Runs examples/atlas/orbit.js in the installed Chrome on
 // the real GPU, turns the wheel down to the grass and prints the time between frames for every height.
 //
-//   node tools/bench/orbit_descent.mjs --maps DIR [--orbit FILE] [--size 2560x1300] [--dpr 2] [--shots DIR] [--chrome PATH] [--at 46.5,9.5] [--trace]
+//   node tools/bench/orbit_descent.mjs --maps DIR [--orbit FILE] [--size 2560x1300] [--dpr 2] [--shots DIR] [--chrome PATH] [--at 46.5,9.5] [--herds]
 //
+// --herds then visits every animal of the planet and measures the same view with the herds and without them.
 // DIR holds globe.json and the maps of genesis_globe. Needs Node 22 and nothing else.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { spawn } from "node:child_process";
 const here = path.dirname(new URL(import.meta.url).pathname), arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; };
@@ -35,4 +36,8 @@ for (const goal of [5e6, 1.5e6, 4e5, 1e5, 2.5e4, 6e3, 1.5e3, 400, 100, 25]) {
   await table("down to " + goal + " m"); await sleep(1200); await table("   standing"); await shot(String(goal));
 }
 for (let i = 0; i < 60; i++) { await js("V.pan(14,3),V.turn(3,0),0"); await sleep(16); } await table("walk and turn");
+if (process.argv.includes("--herds")) { await js("V.fauna.read().then(()=>0)"); const kinds = await js("V.fauna.kinds.map(k=>[k.body,!!k.fly])");
+  for (const [body, fly] of kinds) { const f = await js(`V.fauna.find("${body}").then(f=>{if(f)V.go({...f,hour:10${fly ? ",tilt:86" : ""}});return f})`); if (!f) { console.log(body, "not found"); continue; }
+    await sleep(3000); await js("L=[],0"); await sleep(1500); await table(body); console.log("  ", await js("V.fauna.near().slice(0,3).map(h=>h.latin||h.id||h.name).join()+' animals '+V.fauna.count+' groups '+V.fauna.runs.length"), "at", f.lat.toFixed(3), f.lon.toFixed(3)); await shot("herd-" + body);
+    await sleep(700); await shot("herd-" + body + "-later"); await js("V.fauna.old=V.fauna.kinds,V.fauna.kinds=[],L=[],0"); await sleep(1500); await table("   without animals"); await js("V.fauna.kinds=V.fauna.old,0"); } }
 console.log("scale", await js("V.scale"), "gl error", await js("V.gl.getError()")); run.kill(); server.close(); ws.close(); setTimeout(() => { fs.rmSync(home, { recursive: true, force: true }); process.exit(0); }, 500);
