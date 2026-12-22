@@ -1006,7 +1006,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_near() {
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
-    static double s[21]; const auto& p=app->course.spot(); const Vec d=normalize(p.direction);
+    static double s[21]; const auto& p=app->course.spot();
+    const Vec d=app->course.body()>=kCrafts ? app->eyeOver : normalize(p.direction);      // the way round a craft is not a place
     s[0]=app->hostOf(app->course.body()); s[1]=planet::latitude(d); s[2]=planet::longitude(d); s[3]=p.distance; s[4]=p.tilt*180/kPi; s[5]=p.heading*180/kPi;
     s[6]=app->space.bodies[std::size_t(app->hostOf(app->course.body()))].look==genesis::world::Body::Giant ? app->over : app->altitude; s[7]=app->share; s[8]=app->course.flying(); s[9]=app->frames; s[10]=app->tiles; s[11]=app->course.view().between; s[12]=app->course.view().galaxy;
     const int near=app->home_, sun=app->sunOf(near); s[13]=near!=sun;
