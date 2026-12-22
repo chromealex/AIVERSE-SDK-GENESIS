@@ -443,36 +443,38 @@ cmake --build "$BUILD_ROOT" --target genesis_shoreline
 "$BUILD_ROOT/genesis_shoreline"            # options: --no-lava --no-saturation --xray-history --melt-shield N
 ```
 
-Result: **s = 2.82, n = 3.25, q = 2.5**, all 20 bodies inside, 0.47 dex of room at the
-tightest; the same score holds for s 1.78–5.62, n 2.5–4.5, q 2–5. Leave-one-out refits
+The model's constants are **s = 2.82, n = 3.25, q = 2.5**, all 20 bodies inside. They were fitted
+before the climate fixes of 22 December 2026 (0.47 dex of room at the tightest). Refitted on main
+9ac275c the best point is s = 2.82, n = 3, q = 2.75, 0.33 dex of room; the same score holds for
+s 1.78–3.16, n 2.5–3.75, q 2–4.25. The model's constants lie inside that range, so they stay. Leave-one-out refits
 without each body and predicts it ("old" is the Mars-set line s 4.2, n 4, q 2):
 
 | body | known, bar | fitted without it | there, bar | old, bar | held out |
 |---|---|---|---|---|---|
-| TRAPPIST-1 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.000454 | 0.00244 | right |
-| TRAPPIST-1 c | 0..0.1 | 2.82, 3.25, 2.5 | 4.92e-05 | 0.000252 | right |
-| LHS 3844 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.22e-07 | 2.08e-06 | right |
-| GJ 1132 b | 0..0.1 | 2.82, 3.25, 2.5 | 2.21e-05 | 0.000196 | right |
-| GJ 486 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.000124 | 7.39e-05 | right |
+| TRAPPIST-1 b | 0..0.1 | 2.82, 3, 2.75 | 0.000409 | 0.00244 | right |
+| TRAPPIST-1 c | 0..0.1 | 2.82, 3, 2.75 | 0.00404 | 0.00611 | right |
+| LHS 3844 b | 0..0.1 | 2.82, 3, 2.75 | 8.99e-08 | 2.08e-06 | right |
+| GJ 1132 b | 0..0.1 | 2.82, 3, 2.75 | 1.87e-05 | 0.000196 | right |
+| GJ 486 b | 0..0.1 | 2.82, 3, 2.75 | 4.71e-05 | 0.00664 | right |
 | LTT 1445 A b | 0..0.1 | 2.24, 3.25, 1.5 | 0.95 | 4.71 | WRONG |
-| GJ 367 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.53e-08 | 1.53e-08 | right |
-| LHS 1140 c | 0..0.1 | 2.82, 3.25, 2.5 | 0.00464 | 0.0482 | right |
-| GJ 1252 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.08e-08 | 1.46e-07 | right |
-| GJ 3929 b | 0..0.1 | 2.82, 3.25, 2.5 | 2.23e-06 | 9.23e-05 | right |
-| LTT 3780 b | 0..0.1 | 2.82, 3.25, 2.5 | 1.49e-06 | 4.9e-05 | right |
-| TOI-1468 b | 0..0.1 | 2.82, 3.25, 2.5 | 0.00032 | 0.0167 | right |
-| TOI-1685 b | 0..0.1 | 2.82, 3.25, 2.5 | 7.59e-06 | 0.000222 | right |
-| Mercury | 0..0.01 | 2.82, 3.25, 2.5 | 1.44e-06 | 3.11e-07 | right |
-| Moon | 0..0.01 | 2.82, 3.25, 2.5 | 2.82e-07 | 1.06e-08 | right |
-| Mars | 0.001..0.1 | 2.51, 3.75, 2.5 | 0.00199 | 0.00546 | right |
-| Earth | 0.3..3 | 3.55, 3.5, 2.5 | 1.01 | 1.01 | right |
-| Venus | 10..1e+03 | 2.82, 3.25, 2.5 | 48 | 63.1 | right |
-| 55 Cnc e | 0.1..1e+07 | 2.82, 3.25, 2.5 | 570 | 570 | right |
+| GJ 367 b | 0..0.1 | 2.82, 3, 2.75 | 1.53e-08 | 1.53e-08 | right |
+| LHS 1140 c | 0..0.1 | 2.82, 3, 2.75 | 0.00378 | 0.00611 | right |
+| GJ 1252 b | 0..0.1 | 2.82, 3, 2.75 | 1.08e-08 | 1.46e-07 | right |
+| GJ 3929 b | 0..0.1 | 2.82, 3, 2.75 | 7.55e-05 | 0.0083 | right |
+| LTT 3780 b | 0..0.1 | 2.82, 3, 2.75 | 6.67e-07 | 4.9e-05 | right |
+| TOI-1468 b | 0..0.1 | 2.82, 3, 2.75 | 0.000116 | 0.0167 | right |
+| TOI-1685 b | 0..0.1 | 2.82, 3, 2.75 | 3.65e-06 | 0.000222 | right |
+| Mercury | 0..0.01 | 2.82, 3, 2.75 | 3.79e-06 | 3.11e-07 | right |
+| Moon | 0..0.01 | 2.82, 3, 2.75 | 1.33e-06 | 1.06e-08 | right |
+| Mars | 0.001..0.1 | 3.55, 2, 2.5 | 0.245 | 0.00546 | WRONG |
+| Earth | 0.3..3 | 2.82, 3, 2.75 | 1.01 | 1.01 | right |
+| Venus | 10..1e+03 | 2.82, 3, 2.75 | 49.3 | 63.1 | right |
+| 55 Cnc e | 0.1..1e+07 | 2.82, 3, 2.75 | 14.3 | 14.3 | right |
 | TOI-561 b | 0.1..1e+07 | 2.24, 2.75, 2.25 | 0.117 | 3.34 | right |
 
-leave-one-out: 19 of 20 right
+leave-one-out: 18 of 20 right
 
-19 of 20 held-out bodies are right; the miss is LTT 1445 A b, which without itself in the
+18 of 20 held-out bodies are right. One miss is LTT 1445 A b, which without itself in the
 fit gets 0.95 bar (q drops to 1.5). It is the one bare rock of its corner: the highest escape
 speed of the sample (16.6 km/s, with GJ 486 b, TOI-1468 b and TOI-1685 b, which all take
 two to fifty times its dose) at the lowest dose among them, so nothing else holds the line
@@ -481,13 +483,15 @@ there and the held-out fit is free to let it keep air. The Rocky Worlds DDT ecli
 Survey V, 2026; a thick CO2 air excluded only above 1.2–6.5 bar) and LTT 1445 A c (Ih et al.
 2026; only ≥1 bar with ≥1 % CO2 excluded) are too loosely bounded to hold it. A bare rock of
 high escape speed and low dose (a cool M dwarf's planet with ≥3 M⊕ and S of a few S⊕) is
-what would test it. Unchanged by the BT-Settl spectra and the CO2 shortwave of this change. The lava worlds now bound the line from above, as
-Venus does, so Mars and Venus are right when held out (both were wrong before). Variants,
-same data:
+what would test it. Unchanged by the BT-Settl spectra and the CO2 shortwave of this change. The other miss is Mars: without it the refit goes to n = 2 (s 3.55), which leaves Mars 0.25 bar against
+its band of 0.001–0.1. Mars is the small body that holds the velocity exponent up; on the climate the constants
+were fitted with it was still right (19 of 20). The lava worlds bound the line from above, as
+Venus does, so Venus is right when held out. Variants, all scored on that earlier climate and not
+repeated since:
 
 | variant | leave-one-out |
 |---|---|
-| this model (shelter 400, dose from the mass scaling) | 19 of 20 |
+| this model (shelter 400, dose from the mass scaling) | 19 of 20 (now 18) |
 | lava worlds left out | 15 of 18 (LTT 1445 A b, Mars, Venus) |
 | no magma shelter (main before this change) | 15 of 20 (both lava worlds, LTT 1445 A b, LHS 1140 c, Mars) |
 | dose anchored on the measured X-ray (`--xray-history`) | 16 of 20 (LTT 1445 A b, LHS 1140 c, Mars, TOI-561 b) |

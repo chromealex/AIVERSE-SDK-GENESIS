@@ -93,8 +93,12 @@ public:
         const double level=f.radius+model_.level, high=planet::length(f.eye)-level;
         if (high>level*400) return;
         if (!foamy_) foamy_=foam(dev);
-        waves_.prepare(dev,f.eye,std::fabs(high),f.seconds,instant_);
-        survey(dev,f.eye,high);
+        waves_.settle(dev,f.eye); survey(dev,f.eye,high);
+        // Far from any shore there is no water to move or to draw: the widest level reaches past the horizon of a kilometre.
+        if (high>1000 || high<0 || instant_) dry_=false;
+        else if (++count_%16==0) { dry_=true; for (const auto& l:level_) for (const float h:l.height) if (h<=2) { dry_=false; break; } }
+        if (dry_) return;
+        waves_.prepare(dev,f.eye,std::fabs(high),f.seconds,instant_,phone_ ? 2 : 1);
         const double wave=std::fabs(high)<30 ? heightAt(f.eye) : 0;
         under_=high<wave;
         look(f,high,wave);
@@ -104,6 +108,7 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || !foamy_) return;
         if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(dev,f); dev.draw(3); }
+        if (under_ && thin_<=0 && over_>1200) return;      // no light of the surface comes down here
         dev.setPipeline(pipeline_); bind(dev,f); dev.setIndexBuffer(grid_);
         dev.drawIndexed(std::uint32_t(rings_*kBlock*6),0,0,std::uint32_t(drawn_));
     }
@@ -229,7 +234,7 @@ private:
     struct Level { std::vector<float> height; std::vector<std::pair<std::int64_t,std::int64_t>> of; std::int64_t x=0, y=0; int next=0; };
     struct { float clip[16]; float lens[4]; float4 x, y, z; float depth[4]; float4 up, a, b, sun, grid, size, bed[kLevels], kd, lost, more; } u_{};
     SeaAir air_; Heights heights_; bool phone_=false, instant_=false, shown_=false, foamy_=false, under_=false;
-    double thin_=0, over_=0;
+    double thin_=0, over_=0; bool dry_=false; int count_=0;      // no water up to the horizon
     int body_=-1, sectors_=512, blocks_=16, rings_=8, drawn_=0; double skyFor_=-9, sunHigh_=0;
     SeaModel model_; Waves waves_; Vec origin_{}; std::array<Level,kLevels> level_;
     gfx::TextureHandle bed_, sky_, foam_, none_; gfx::BufferHandle grid_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipeline_;
@@ -279,7 +284,8 @@ float seaCaustic(vec2 q,float dw,float foot){ vec2 c0=q, cq=q; float bend=.25*mi
 vec3 sunUnder(vec3 up){ float mu=dot(up,uSun.xyz); vec3 s=(uSun.xyz-up*mu)*.75; return normalize(s+up*sqrt(max(1.-dot(s,s),.05))); }
 vec3 daylight(float r,float mu){ return airSun(r,mu)*max(mu,0.)*.95+airSky(mu); }
 // Light the water throws to an eye in it, along a ray: closed form, for daylight that fades with depth. depth: of the water over the eye.
-vec3 waterGlow(vec3 d,float t,float depth,vec3 up,vec3 E0){ vec3 E=E0*exp(-uKd.rgb*depth), e=max(uLost.rgb-uKd.rgb*dot(d,up),uLost.rgb*.12), b=uLost.rgb*vec3(.224,.56,.924); float g=.86, c=dot(d,sunUnder(up)), k=1.+g*g-2.*g*c, beam=.78*exp(-depth*.018)*smoothstep(.02,.3,dot(up,uSun.xyz));
+// Up it is far brighter than down, as light under water is: a third more or less for every ten degrees near the horizon.
+vec3 waterGlow(vec3 d,float t,float depth,vec3 up,vec3 E0){ vec3 E=E0*exp(-uKd.rgb*depth), e=max(uLost.rgb-uKd.rgb*dot(d,up),uLost.rgb*.12), b=uLost.rgb*vec3(.05,.50,.924)*exp(1.25*dot(d,up)/(1.+max(dot(d,up),0.))); float g=.86, c=dot(d,sunUnder(up)), k=1.+g*g-2.*g*c, beam=.78*exp(-depth*.018)*smoothstep(.02,.3,dot(up,uSun.xyz));
   return E*b*(1.+beam*(1.-g*g)/(k*sqrt(k))*.24)*(1.-exp(-e*t))/e*.0796; }
 )";
     static constexpr const char* kSurface=R"(

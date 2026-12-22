@@ -64,11 +64,11 @@ public:
     bool windy() const { return model_.windMS()>0; }
 
     /// Once a frame, outside any pass; eye in metres from the centre, body axes.
-    void prepare(gfx::Device& dev, Vec eye, double altitude, double seconds, bool instant) {
+    void prepare(gfx::Device& dev, Vec eye, double altitude, double seconds, bool instant, int every=1) {      // every: a phone moves the water in every second frame
         settle(dev,eye);
         const double t=std::fmod(seconds,kLoop);
         if (fresh_) { for (int i=instant ? 14 : 6;i>0;--i) run(dev,t-i*.22,.22); run(dev,t,.22); fresh_=false; last_=seconds; }
-        else if (altitude<7e4 && seconds!=last_) { run(dev,t,std::clamp(seconds-last_,0.0,.25)); last_=seconds; }
+        else if (altitude<7e4 && seconds!=last_ && ++frame_%every==0) { run(dev,t,std::clamp(seconds-last_,0.0,.25)); last_=seconds; }
         fill(eye,std::fmod(last_,kLoop));
     }
     void bind(gfx::Device& dev, int first) const {
@@ -118,6 +118,7 @@ private:
     static double wave(double x) { x-=double(std::int64_t(x)); x=x>.5 ? x-1 : x<-.5 ? x+1 : x; const double y=8*x-16*x*std::fabs(x); return y*(.775+.225*std::fabs(y)); }
     static double dir(double x, double m) { const double c=std::cos(std::clamp(std::atan2(std::sin(x),std::cos(x))*m,-planet::kPi/2,planet::kPi/2)); return c*c; }
 
+public:
     // Where the waves are counted from. It moves only when the eye has gone a long way: they are too small to see then.
     void settle(gfx::Device& dev, Vec eye) {
         const Vec up=planet::normalize(eye);
@@ -129,6 +130,7 @@ private:
         const double blow=(west ? planet::kPi : 0)+side*(west ? .45 : .4);
         if (key_<0 || std::fabs(std::atan2(std::sin(blow-blow_),std::cos(blow-blow_)))>.3) { blow_=blow; key_=1; spectrum(dev); }
     }
+private:
 
     void spectrum(gfx::Device& dev) {
         const double g=model_.gravity, U=std::max(model_.windMS(),.5), pi=planet::kPi, tau=2*pi; km_=370*std::sqrt(g/9.81);
@@ -226,7 +228,7 @@ private:
         for (int i=0;i<8;++i) { const double a=e/wide[i][0], b=n/wide[i][1]; u_.cell[i][0]=std::int32_t(std::floor(a)); u_.cell[i][1]=std::int32_t(std::floor(b)); u_.cell[i][2]=u_.cell[i][3]=0; u_.at[i]={part(a),part(b),0,0}; }
     }
 
-    int n_=256, levels_=8, flip_=0, key_=-1; bool fresh_=true;
+    int n_=256, levels_=8, flip_=0, key_=-1; bool fresh_=true; int frame_=0;
     double blow_=0, last_=0, km_=370, rest_=0; float scale_[kBands]{}, steep_[kBands]{};
     SeaModel model_; Vec at_{}, east_{1,0,0}, north_{0,1,0}; std::vector<Wave> big_;
     std::array<gfx::TextureHandle,4> step_{}, flat_{}; std::array<gfx::TextureHandle,2> sheet_{}; gfx::TextureHandle start_;

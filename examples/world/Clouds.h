@@ -26,7 +26,7 @@ struct CloudSky {
 struct CloudQuality {
     double scale=.5;            // of the picture's sides
     int steps=64, noise=128, world=4096;
-    static CloudQuality phone() { return {.4,30,64,2048}; }
+    static CloudQuality phone() { return {.3,22,64,2048}; }
 };
 
 class Clouds final : public Layer {
