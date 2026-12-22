@@ -2,7 +2,7 @@
 
     python cars.py OUT.bin [PREVIEW.png]
 
-Five bodies nobody sells: hatchback, saloon, off-roader, van, lorry. A cage of cross sections is smoothed, windows are set into
+Five bodies nobody sells: hatchback, saloon, off-roader, van, lorry; then what stands in a street: lamp, lantern, traffic light, bench, bin. A cage of cross sections is smoothed, windows are set into
 it, wheels are cut out of it. Three details each. The file: 'GCAR', the number of cars; for a car its length, width and height
 and three times (vertices, indices); then all of them: x y z in 1/1000 m and a zero (int16), normal and a zero (int8), colour and
 what it is made of (uint8: 255 the paint of this car, 200 glass, 150 shining, 100 dull, 50 a white lamp, 25 a red one), indices
@@ -17,7 +17,8 @@ import bmesh
 import numpy as np
 
 KIND = {'paint': ((.6, .6, .6), 255), 'glass': ((.02, .023, .026), 200), 'trim': ((.022, .023, .025), 100), 'tyre': ((.018, .018, .019), 100), 'rim': ((.42, .43, .45), 150),
-        'white': ((.75, .77, .8), 50), 'red': ((.38, .012, .01), 25), 'plate': ((.7, .7, .66), 100), 'box': ((.68, .69, .68), 100), 'hole': ((.008, .008, .008), 100)}
+        'white': ((.75, .77, .8), 50), 'red': ((.38, .012, .01), 25), 'plate': ((.7, .7, .66), 100), 'box': ((.68, .69, .68), 100), 'hole': ((.008, .008, .008), 100),
+        'steel': ((.24, .245, .25), 100), 'iron': ((.018, .026, .022), 150), 'wood': ((.17, .085, .04), 100), 'bin': ((.03, .06, .045), 100)}
 MATS = {}
 
 
@@ -164,7 +165,60 @@ def lorry():
     return parts + [*wheels(o, (2.55,), .46, w)] + [q for q in wheels(bpy.data.objects.new('none', bpy.data.meshes.new('none')), (-2.25,), .46, w)] + lamps(3.46, -3.60, w, .80, .86, .16, .3, True, (.58, .18)) + mirrors(3.0, w + .12, 1.62), (7.1, 2.44, 3.25)
 
 
-CARS = [hatch, saloon, rover, van, lorry]
+def pole(points, r0, r1, material, sides=10):
+    """A tube along points, thinner to its end."""
+    from mathutils import Vector
+    bm = bmesh.new(); rows = []; n = len(points)
+    for i, q in enumerate(points):
+        q = Vector(q); d = (Vector(points[min(i + 1, n - 1)]) - Vector(points[max(i - 1, 0)])).normalized(); a = d.cross(Vector((0, 1, 0))).normalized(); b = d.cross(a); k = r0 + (r1 - r0) * i / (n - 1)
+        rows.append([bm.verts.new(q + (a * math.cos(t) + b * math.sin(t)) * k) for t in (2 * math.pi * j / sides for j in range(sides))])
+    for i in range(n - 1):
+        for j in range(sides):
+            bm.faces.new((rows[i][j], rows[i][(j + 1) % sides], rows[i + 1][(j + 1) % sides], rows[i + 1][j]))
+    bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = keep('pole', bm, material)
+    for f in o.data.polygons:
+        f.use_smooth = True
+    return o
+
+
+def disc(z0, z1, r0, r1, material, x=0, sides=12):
+    return pole([(x, 0, z0), (x, 0, z1)], r0, r1, material, sides)
+
+
+# What stands in a street; x looks at the road.
+def lamp():
+    curve = [(1.7 * (1 - math.cos(t)) / 1, 0, 7.4 + .75 * math.sin(t)) for t in (i * math.pi / 16 for i in range(9))]
+    return [disc(0, .5, .11, .10, 'steel'), pole([(0, 0, .4), (0, 0, 4), *curve], .078, .032, 'steel'), block(1.55, 2.25, -.13, .13, 8.12, 8.21, 'steel', .03), block(1.62, 2.19, -.10, .10, 8.10, 8.125, 'white', 0)], (2.3, .3, 8.3)
+
+
+def lantern():
+    parts = [disc(0, .18, .20, .19, 'iron'), disc(.18, .75, .15, .09, 'iron'), disc(.75, .85, .12, .12, 'iron'), pole([(0, 0, .8), (0, 0, 2), (0, 0, 3.3)], .06, .04, 'iron'), disc(1.9, 1.98, .075, .075, 'iron'), disc(3.2, 3.32, .04, .13, 'iron'), disc(3.34, 3.80, .10, .19, 'white', sides=6), disc(3.80, 4.02, .25, .07, 'iron', sides=6), disc(4.02, 4.18, .03, .01, 'iron')]
+    for k in range(6):
+        a = k * math.pi / 3; parts.append(pole([(.105 * math.cos(a), .105 * math.sin(a), 3.32), (.20 * math.cos(a), .20 * math.sin(a), 3.82)], .010, .010, 'iron', 4))
+    return parts, (.5, .5, 4.2)
+
+
+def signal():
+    parts = [disc(0, .3, .09, .08, 'steel'), pole([(0, 0, .2), (0, 0, 1.6), (0, 0, 3.4)], .055, .05, 'steel'), block(.05, .22, -.16, .16, 2.35, 3.25, 'trim', .03)]
+    for z, m in ((2.52, 'hole'), (2.80, 'hole'), (3.08, 'red')):
+        parts += [tube(.225, 0, z, .10, .012, m, 16)]
+        parts[-1].rotation_euler = (0, 0, math.pi / 2); parts[-1].location = (.225, .225 * 0, 0); parts[-1].data.transform(__import__('mathutils').Matrix.Translation((-.225, 0, 0)))
+        parts.append(block(.22, .34, -.11, .11, z + .09, z + .105, 'trim', 0))
+    return parts, (.4, .4, 3.4)
+
+
+def bench():
+    parts = [block(-.02 + .10 * i, .06 + .10 * i, -.9, .9, .43, .465, 'wood', .008) for i in range(5)] + [block(-.10 - .025 * i, -.065 - .025 * i, -.9, .9, .54 + .115 * i, .625 + .115 * i, 'wood', .008) for i in range(3)]
+    for y in (-.72, .72):
+        parts += [pole([(-.02, y, 0), (.02, y, .42), (-.09, y, .55), (-.15, y, .88)], .02, .016, 'iron', 6), pole([(.44, y, 0), (.42, y, .42), (.0, y, .42)], .02, .018, 'iron', 6)]
+    return parts, (.7, 1.8, .9)
+
+
+def bin_():
+    return [disc(.08, .78, .19, .23, 'bin', sides=16), disc(.78, .82, .25, .25, 'iron', sides=16), disc(.8205, .824, .17, .17, 'hole', sides=16), disc(0, .08, .15, .15, 'iron')], (.5, .5, .85)
+
+
+CARS = [hatch, saloon, rover, van, lorry, lamp, lantern, signal, bench, bin_]
 
 
 def joined(parts):
@@ -213,7 +267,7 @@ def main():
         for q in parts:
             bpy.data.objects.remove(q)
         head += struct.pack('<3f', *size); print(make.__name__, len(o.data.polygons), end=': ')
-        for count in (5200, 900, 130):
+        for count in (5200, 900, 130) if len(shown) < 5 else (1500, 420, 90):
             me = lean(o, count); a, b, n, m = packed(me); head += struct.pack('<2I', n, m); data += a + b + b'\0' * (-len(b) % 4); print(n, m // 3, end='; ')
         print(); o.hide_render = True; shown.append(o)
     open(sys.argv[1], 'wb').write(b'GCAR' + struct.pack('<I', len(CARS)) + head + data)
@@ -227,7 +281,7 @@ def preview(cars, path):
     for n, m in MATS.items():
         m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*((.25, .02, .02) if n == 'paint' else KIND[n][0]), 1); b.inputs['Roughness'].default_value = {255: .25, 200: .05, 150: .3}.get(KIND[n][1], .7); b.inputs['Coat Weight'].default_value = n == 'paint'
     for i, o in enumerate(cars):
-        o.hide_render = False; o.location = (0, (i - 2) * 3.4, 0); o.data.set_sharp_from_angle(angle=math.radians(38)); c = o.copy(); bpy.context.collection.objects.link(c); c.location = (-9.5, (i - 2) * 3.4, 0); c.rotation_euler = (0, 0, math.pi)
+        o.hide_render = False; o.location = (i // 5 * 6, (i % 5 - 2) * 3.4, 0); o.data.set_sharp_from_angle(angle=math.radians(38)); c = o.copy(); bpy.context.collection.objects.link(c); c.location = (-9.5 - i // 5 * 7, (i % 5 - 2) * 3.4, 0); c.rotation_euler = (0, 0, math.pi)
     bpy.ops.mesh.primitive_plane_add(size=80); sun = bpy.data.lights.new('s', 'SUN'); sun.energy = 3; sun.angle = .01; q = bpy.data.objects.new('s', sun); q.rotation_euler = (.6, .5, 0); bpy.context.collection.objects.link(q)
     c = bpy.data.cameras.new('c'); c.lens = 44; k = bpy.data.objects.new('c', c); bpy.context.collection.objects.link(k); k.location = (13.5, -9, 6.2); d = __import__('mathutils').Vector((-2.5, 0, .4)) - k.location; k.rotation_mode = 'QUATERNION'; k.rotation_quaternion = d.to_track_quat('-Z', 'Y'); s.camera = k
     s.render.filepath = path; bpy.ops.render.render(write_still=True)

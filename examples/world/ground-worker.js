@@ -98,9 +98,17 @@ async function town(body, x, y) {
   if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
 }
 const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
+// The order of `module()` in Cities.h, then the ground of streets.
+const FRONTS = 'paris_a paris_b plaster_a plaster_b panel_a panel_b block_a block_b terrace_a terrace_b office_a tower_a south_a south_b east_a east_b church_a works_a works_b house_a shop_a shop_b ground_a ground_b entry_a closed_a asphalt slabs setts lawn earth'.split(' ');
 async function city(body, kind, detail, x, y) {
   const g = ground, take = n => { const p = g._world_grown(); return g.HEAPU8.slice(p, p + n); };
   if (kind === 0) return single(`world/light-${x}-${y}.jpg`, 2048, 2048); if (kind === 6) return single(`world/built-${x}.jpg`, 2048, 2048); if (kind === 1) return single(`world/built/${x}-${y}.png`, 1440, 1440);
+  if (kind === 7) {      // one module of a front: three pictures one under another, look, form and what they keep in alpha
+    const a = await pixels(new Blob([(await load('town/' + FRONTS[x] + '.webp'))[0]], { type: 'image/webp' })), s = 256 * y, k = 512 / s, o = new Uint8Array(s * s * 8); if (a.width !== 512 || a.height !== 1536) throw new Error('front ' + x + ': size');
+    for (let part = 0; part < 2; part++) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += c < 3 ? a.data[4 * ((part * 512 + j * k + v) * 512 + i * k + u) + c] : a.data[4 * ((1024 + j * k + v) * 512 + i * k + u) + part]; o[4 * (s * (s * part + j) + i) + c] = sum / (k * k); }
+    return o;
+  }
+  if (kind === 8) return (await load('town/cars.bin'))[0];
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell

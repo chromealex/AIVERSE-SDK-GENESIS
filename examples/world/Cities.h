@@ -23,6 +23,7 @@ public:
     struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh, Built, Front, Cars } kind=World; int a=0, b=0, detail=0; };   // World: a square of the lights, 4 x 2; Built: of the built share, 2 x 1; Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; the rest: x and y of a cell
     std::function<void(const Wish&)> ask;
     std::size_t most=700u<<20;                      // bytes of houses and streets kept on the GPU
+    int side=512;                                   // of a module of a front, dots; 256 on a phone
     bool live=true;                                 // cells that are not on the site may be asked for
     double lamps=1;                                 // brightness of the night
     int instant=0;                                  // for stills: every sheet in one frame
@@ -101,7 +102,7 @@ public:
     /// The workers bring everything: a wish goes as a tile whose face is its kind, level its detail, x and y its place.
     void wants(std::vector<Want>& list) override { for (const auto& [w,q]:open_) list.push_back({body_,{int(q.kind),q.detail,q.a,q.b},w*.05}); }
     void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
-        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (size==kFrontBytes) front(dev,w.a,bytes); else failed(w); return; }
+        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (size==std::size_t(side)*std::size_t(side)*8) front(dev,w.a,bytes); else failed(w); return; }
         if (w.kind==Wish::Cars) { if (!cars(dev,bytes,size)) failed(w); return; }
         if (size && (w.kind==Wish::World || w.kind==Wish::Built) && side*side==size) return world(dev,w.kind,w.a,w.b,int(side),bytes);
         if (size==std::size_t(kSheet*kSheet) && w.kind==Wish::Raster) return raster(w.a,w.b,kSheet,kSheet,bytes);
@@ -119,12 +120,12 @@ public:
     void front(gfx::Device& dev, int layer, const std::uint8_t* bytes) {
         if (layer<0 || layer>=kFronts || frontHas_>>layer&1) return;
         if (!frontLook_.valid()) {
-            gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=kFrontSide; t.arrayLayers=kFronts; t.mipLevels=10; t.label="fronts"; frontLook_=dev.createTexture(t); t.label="fronts, form"; frontForm_=dev.createTexture(t);
-            gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=10; v.arrayLayerCount=kFronts; frontView_[0]=dev.createTextureView(frontLook_,v); frontView_[1]=dev.createTextureView(frontForm_,v);
+            gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=side; t.arrayLayers=kFronts; t.mipLevels=side==512 ? 10 : 9; t.label="fronts"; frontLook_=dev.createTexture(t); t.label="fronts, form"; frontForm_=dev.createTexture(t);
+            gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=t.mipLevels; v.arrayLayerCount=kFronts; frontView_[0]=dev.createTextureView(frontLook_,v); frontView_[1]=dev.createTextureView(frontForm_,v);
             gfx::SamplerDesc s; s.addressU=s.addressV=gfx::SamplerAddressMode::Repeat; s.maxAnisotropy=8; frontSampler_=dev.createSampler(s);
         }
         for (int i=0;i<2;++i) {
-            std::vector<std::uint8_t> a(bytes+i*kFrontBytes/2,bytes+(i+1)*kFrontBytes/2); int n=kFrontSide;
+            const std::size_t half=std::size_t(side)*std::size_t(side)*4; std::vector<std::uint8_t> a(bytes+std::size_t(i)*half,bytes+std::size_t(i+1)*half); int n=side;
             for (int level=0;level<10;++level,n/=2) {
                 gfx::TextureUploadDesc u; u.mipLevel=level; u.arrayLayer=layer; u.width=u.height=n; u.rowPitchBytes=n*4; u.data=a.data(); if (!dev.updateTextureRegion(i ? frontForm_ : frontLook_,u)) { error_="cities: fronts"; return; }
                 if (n==1) break; const auto m=std::size_t(n), h=m/2; std::vector<std::uint8_t> b(h*h*4); for (std::size_t y=0;y<h;++y) for (std::size_t x=0;x<h;++x) for (std::size_t q=0;q<4;++q) b[(y*h+x)*4+q]=std::uint8_t((a[(2*y*m+2*x)*4+q]+a[(2*y*m+2*x+1)*4+q]+a[((2*y+1)*m+2*x)*4+q]+a[((2*y+1)*m+2*x+1)*4+q]+2)/4); a=std::move(b);
@@ -226,7 +227,7 @@ public:
                 draw(from,d<1300 ? s.count : s.squares[17]);
             }
         }
-        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({25.,{Wish::Front,i,0,0}});
+        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({25.,{Wish::Front,i,side/256,0}});
         if (f.altitude<2000 && !draw_.empty() && !carPoints_.valid() && now_>=carsAsked_) wishes.push_back({26.,{Wish::Cars,0,0,0}});
         std::sort(draw_.begin(),draw_.end(),[](const auto& a, const auto& b) { return a.distance<b.distance; });
         std::sort(wishes.begin(),wishes.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
@@ -285,7 +286,7 @@ public:
     }
 
 private:
-    static constexpr int kFrontSlot=6, kMelt=3, kFronts=31, kFrontSide=512; static constexpr std::size_t kFrontBytes=std::size_t(kFrontSide)*kFrontSide*8; static constexpr int kLevels=13, kFar=8,     // from kFar on the sheets are filled with ready pictures where there are any
+    static constexpr int kFrontSlot=6, kMelt=3, kFronts=31; static constexpr int kLevels=13, kFar=8,     // from kFar on the sheets are filled with ready pictures where there are any
         kSide=1024, kSheet=1440, kWindow=2048;
     static constexpr std::uint32_t kLights=60000;
     static constexpr double kCells=16384, kNear=450;
@@ -308,7 +309,7 @@ private:
     /// The nearest houses come by squares of zoom 16.
     Part& part(const Wish& w) { if (w.kind==Wish::Flat || w.detail) return cells_[key(w.a,w.b)].part[w.kind==Wish::Flat ? 3 : w.detail]; auto& c=cells_[key(w.a>>2,w.b>>2)]; if (!c.near) c.near=std::make_unique<std::array<Part,16>>(); return (*c.near)[std::size_t((w.b&3)*4+(w.a&3))]; }
 
-    static constexpr int kCars=5, kLot=128; struct CarOne { float at[4], ahead[4], up[4]; }; struct CarBlock { float clip[16]; float4 more; CarOne one[kLot]; }; struct CarPart { std::uint32_t first=0, count=0; std::int32_t base=0; } car_[kCars][3]; double carsAsked_=0;
+    static constexpr int kCars=10, kLot=128; struct CarOne { float at[4], ahead[4], up[4]; }; struct CarBlock { float clip[16]; float4 more; CarOne one[kLot]; }; struct CarPart { std::uint32_t first=0, count=0; std::int32_t base=0; } car_[kCars][3]; double carsAsked_=0;
     gfx::BufferHandle carPoints_, carIndex_; gfx::ShaderHandle carShader_, carCastShader_; gfx::PipelineHandle carPipe_, carCastPipe_;
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
@@ -432,8 +433,8 @@ private:
         for (const auto& d:draw_) if (!d.part->stands.empty()) {
             const Vec c=d.part->centre-f.eye;
             for (const auto& s:d.part->stands) {
-                const Vec e=c+Vec{s.at[0],s.at[1],s.at[2]}; const double far=std::sqrt(planet::dot(e,e)), size=1-std::clamp((far-300)/90,0.,1.); if (size<=0 || (shadow && far>140)) continue;
-                const auto o=f.toSceneAxis(e); const float z=-(v.at(2,0)*o.x+v.at(2,1)*o.y+v.at(2,2)*o.z), x=std::fabs(v.at(0,0)*o.x+v.at(0,1)*o.y+v.at(0,2)*o.z), y=std::fabs(v.at(1,0)*o.x+v.at(1,1)*o.y+v.at(1,2)*o.z); if (!shadow && (z<-5 || x>z*th*as+7 || y>z*th+7)) continue;
+                const Vec e=c+Vec{s.at[0],s.at[1],s.at[2]}; const double far=std::sqrt(planet::dot(e,e)); if (s.kind>7 && far>140) continue; const double size=1-std::clamp((far-300)/90,0.,1.); if (size<=0 || (shadow && far>140)) continue;
+                const auto o=f.toSceneAxis(e); const float z=-(v.at(2,0)*o.x+v.at(2,1)*o.y+v.at(2,2)*o.z), x=std::fabs(v.at(0,0)*o.x+v.at(0,1)*o.y+v.at(0,2)*o.z), y=std::fabs(v.at(1,0)*o.x+v.at(1,1)*o.y+v.at(1,2)*o.z); if (!shadow && (z<-9 || x>z*th*as+10 || y>z*th+10)) continue;
                 const auto a=turn(s.ahead), u=turn(s.up); const int l=far<26 ? 0 : far<95 ? 1 : 2; const float k=float(1/f.unit), g=float(size);
                 heap[std::min<int>(s.kind,kCars-1)][shadow ? std::max(l,1) : l].push_back({{o.x*k,o.y*k,o.z*k,float(s.paint[0]|s.paint[1]<<8|s.paint[2]<<16)},{a.x,a.y,a.z,g},{u.x,u.y,u.z,float(s.kind)}});
             }
@@ -613,7 +614,7 @@ void main(){
   vec3 up=sUp.xyz, n=normalize(v_n), v=-normalize(v_pos); if(dot(n,v)<0.) n=-n; float foot=length(v_pos)*cMore.x*cMore.y, mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, a=v_color.a*255., seed=fract(dot(v_paint.rgb,vec3(17.3,31.7,53.9))+v_paint.w*7.);
   bool body=a>228., glass=a>175.&&a<=228., shiny=a>125.&&a<=175., white=a>37.&&a<=75., red=a<=37.; vec3 base=v_color.rgb*v_color.rgb; if(body) base=v_paint.rgb*v_paint.rgb;
   // Gaps of the doors and the bonnet, the sill in plastic, dust from the road.
-  if(body){ float w=max(foot*1.2,.004), k=v_paint.w, van=step(2.5,k), side=smoothstep(.55,.75,abs(v_side.y)), h=v_at.z; float line=max(max(seam(v_at.x,mix(.78,1.55,van),w),seam(v_at.x,mix(-.18,.55,van),w)),seam(v_at.x,mix(-1.02,-.9,van),w))*step(.34,h)*step(h,mix(.98,2.1,van));
+  float kindOf=floor(v_paint.w*255.+.5); if(body&&kindOf<4.5){ float w=max(foot*1.2,.004), k=kindOf, van=step(2.5,k), side=smoothstep(.55,.75,abs(v_side.y)), h=v_at.z; float line=max(max(seam(v_at.x,mix(.78,1.55,van),w),seam(v_at.x,mix(-.18,.55,van),w)),seam(v_at.x,mix(-1.02,-.9,van),w))*step(.34,h)*step(h,mix(.98,2.1,van));
     float lid=seam(abs(v_at.y),.66,w)*step(.95,v_at.x)*step(v_at.x,1.95)*(1.-van); base*=1.-.8*clamp(line*side+lid*(1.-side),0.,1.)*(1.-smoothstep(.01,.04,foot)); base=mix(vec3(.028),base,mix(1.,smoothstep(.27,.29,h),side)); float dirt=smoothstep(.75,.25,h)*(.25+.5*seed); base=mix(base,vec3(.13,.115,.095),dirt*.55); base=mix(base,base*.8+vec3(.02),.25*seed); }
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n), open=mix(.35,1.,smoothstep(.05,1.1,v_at.z)); vec3 low=v_sky*.20+v_sun*max(mu,0.)*.10;
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+low*(1.-dot(n,up))*.5*open; light+=vec3(1.,.66,.36)*night*.14;
@@ -621,7 +622,7 @@ void main(){
   // Houses stand around: only what looks steeply up sees the open sky.
   float sees=smoothstep(.05,.45,dot(re,up)); vec3 seen=mix(low*1.1+v_sky*.10,v_sky*1.15,sees); float hot=pow(max(dot(re,aTo.xyz),0.),sharp)*shade;
   vec3 c=base*light*(glass?.35:1.)+seen*f*open+v_sun*hot*f*(glass?18.:body?9.:2.)+vec3(1.,.7,.4)*night*f*.5*pow(max(dot(re,up),0.),6.);
-  if(white) c=base*light*.35+seen*.25; if(red) c=base*light+seen*.06;
+  if(white) c=base*light*.35+seen*.25+(kindOf>4.5&&kindOf<6.5?vec3(1.,.70,.38)*3.2*night:vec3(0.)); if(red) c=base*light+seen*.06+(kindOf>6.5?vec3(1.,.06,.02)*mix(.9,2.2,night):vec3(0.));
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
     static constexpr const char* kHouseVertex=R"(
