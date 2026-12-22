@@ -2741,6 +2741,8 @@ GENESIS_LANG({
 "Масса дыры":"Mass of the hole",
 "Масса звезды":"Mass of the star",
 "К поверхности":"To the surface",
+"Глыбы посчитаны по измерениям":"Blocks computed from measurements",
+"Глыбы посчитаны, пыль усилена":"Blocks computed, dust made brighter",
 "Клавиши управления":"Keys",
 "осмотреться":"look around",
 "отпустить мышь":"release the mouse",

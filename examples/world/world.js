@@ -24,8 +24,9 @@ function solid(b, orbits, at) {
   const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
     flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id] && !v.pole, ...(v.type === 'rock' && b.facts.gravityMs2 ? { gravity: b.facts.gravityMs2 } : {}), color: TINT[b.id] || v.color || [.2, .19, .18] };
   if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
-  if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
-  if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
+  if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.faintRings ? 0 : v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
+  if (v.faintRings) q.fit = 1;      // the overview is that of the planet alone
+  if (v.rings || v.faintRings) q.rings = (v.rings || v.faintRings).map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
   return q;
 }
 
@@ -126,6 +127,17 @@ function pit(q, epoch) {
   if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, s.days < 40 ? 0 : 4], faces: s.days < 40, color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
     a: s.au * AU, e: s.e, m: (s.phase + 360 / s.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / s.days, p: s.p, q: s.q });
   return out;
+}
+
+// Names of the rings and gaps by the distance from the axis, km (IAU, NASA PDS Ring-Moon Systems Node); a narrow ring answers for its surroundings.
+const RINGS = {
+  saturn: [[74658, 'C'], [91975, 'B'], [117507, 'Cassini'], [122340, 'A'], [133423, 'Encke'], [133745, 'A'], [136770, '']],
+  jupiter: [[100000, 'halo'], [122400, 'main'], [129100, 'Amalthea'], [181350, '']]
+}, THREADS = { uranus: [[41837, '6'], [42234, '5'], [42571, '4'], [44718, 'α'], [45661, 'β'], [47176, 'η'], [47627, 'γ'], [48300, 'δ'], [50024, 'λ'], [51149, 'ε']], neptune: [[42000, 'Galle'], [53200, 'Le Verrier'], [55200, 'Lassell'], [57200, 'Arago'], [62932, 'Adams']] };
+function ringName(planet, km) {
+  let name = ''; for (const [r, n] of RINGS[planet] || []) if (km >= r) name = n;
+  if (THREADS[planet]) name = THREADS[planet].reduce((a, b) => Math.abs(b[0] - km) < Math.abs(a[0] - km) ? b : a)[1];
+  return name;
 }
 
 async function mount(canvas, o) {
@@ -425,6 +437,8 @@ async function mount(canvas, o) {
     fetch(id, on) { const n = ++asked; this.coming = join(id).then(() => { if (n === asked) on(); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
+    /// Over the rings or among their blocks: {planet, name, distance (m, to the nearest block), radiusKm (from the axis), height (m over their plane), open (share of light through), drawn (how many times denser than it is the dust is shown from afar)}, else null.
+    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open] = M.HEAPF64.subarray(p, p + 5); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), drawn: { neptune: 10, jupiter: 4000 }[planet] || 1, distance, radiusKm: km, height, open }; },
     /// How many times a world was asked for: tells whether somebody chose another one meanwhile.
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.rings(id, fly);

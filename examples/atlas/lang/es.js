@@ -2837,6 +2837,8 @@ GENESIS_LANG({
 "Масса дыры":"Masa del agujero",
 "Масса звезды":"Masa de la estrella",
 "К поверхности":"A la superficie",
+"Глыбы посчитаны по измерениям":"Bloques calculados a partir de mediciones",
+"Глыбы посчитаны, пыль усилена":"Bloques calculados, polvo realzado",
 "Клавиши управления":"Teclas",
 "осмотреться":"mirar alrededor",
 "отпустить мышь":"soltar el ratón",

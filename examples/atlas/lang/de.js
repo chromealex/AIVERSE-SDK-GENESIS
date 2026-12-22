@@ -2837,6 +2837,8 @@ GENESIS_LANG({
 "Масса дыры":"Masse des Lochs",
 "Масса звезды":"Masse des Sterns",
 "К поверхности":"Zur Oberfläche",
+"Глыбы посчитаны по измерениям":"Brocken nach Messungen berechnet",
+"Глыбы посчитаны, пыль усилена":"Brocken berechnet, Staub verstärkt",
 "Клавиши управления":"Tasten",
 "осмотреться":"umsehen",
 "отпустить мышь":"Maus freigeben",

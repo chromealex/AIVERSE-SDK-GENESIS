@@ -594,6 +594,10 @@ add_test(NAME world_course COMMAND world_course)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
+# The same over and among the blocks of planetary rings (docs/rings.md).
+add_executable(world_ringeye examples/world/ringeye_check.cpp)
+target_include_directories(world_ringeye PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_ringeye COMMAND world_ringeye)
 add_executable(world_traffic tests/traffic.cpp)
 add_test(NAME world_traffic COMMAND world_traffic)
 add_executable(world_fall examples/world/fall_check.cpp)

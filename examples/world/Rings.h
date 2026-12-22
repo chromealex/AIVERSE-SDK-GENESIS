@@ -13,6 +13,7 @@
 #include <chrono>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <unordered_map>
 
 namespace genesis::world {
@@ -31,7 +32,30 @@ struct RingSet {
     /// Clumps 60 m apart that the ring's own gravity pulls together: from, to (radii), strength. Hedman et al. 2007.
     struct Wake { double from, to, strength; };
     std::vector<Wake> wakes{{2.0271,2.2694,1.0},{1.5254,1.9498,.55}};
+    bool waves=false;                   // Saturn: density waves of its moons where their resonances are (kWaves)
+    // Dusty rings. The picture shows `drawn` times the true optical depth, or nobody would see them; the blocks are as many as there are.
+    double drawn=1, rocks=1;            // rocks: share of the true optical depth in bodies one can meet, the rest is dust
+    double rocksFrom=0;                 // no such bodies are known where the true depth is less
+    double dustHalf=0;                  // half the thickness of the dust, m; 0: no dust
+    double afar=1;                      // share of the drawn depth of the dust seen from the planet's overview; a tenth is left among the blocks
+    double takes[6]{.2,.28,.38,.55,1,1};    // of the depth left by the larger sizes, see kKinds
+    /// A thick cloud of dust inside the ring: radii, drawn optical depth, scale height in radii.
+    struct Halo { double from=0, to=0, depth=0, high=0; } halo;
 };
+
+/// What is known of the four sets of rings; radii and the picture come from the page. Sources: docs/rings.md.
+inline RingSet ringsOf(std::string_view id) {
+    RingSet s;
+    if (id=="saturn") { s.gain=1.2; s.waves=true; return s; }
+    s.wakes.clear(); s.lift=6;
+    // Coal-black blocks from decimetres to metres, hardly any dust: Voyager's radio sounding, Karkoschka 2001, Molter et al. 2019.
+    if (id=="uranus") { s.shine={.33f,.54f,.59f}; const double t[]={.26,.36,.5,.68,1,1}; std::copy(t,t+6,s.takes); return s; }
+    // Half dust; no bodies found in the wide faint rings. de Pater et al. 2018.
+    if (id=="neptune") { s.shine={.2f,.38f,.62f}; s.drawn=10; s.rocks=.5; s.rocksFrom=1.5e-3; s.dustHalf=5e3; return s; }
+    // Nearly all dust, bodies over 5 cm hold a millionth of the area. de Pater et al. 2017, Throop et al. 2004.
+    if (id=="jupiter") { s.shine={.62f,.55f,.46f}; s.drawn=1.6e4; s.rocks=.2; s.dustHalf=3e4; s.afar=.25; s.halo={1.40,1.715,.05,.055}; const double t[]={.02,.06,.15,.3,.5,1}; std::copy(t,t+6,s.takes); return s; }
+    s.blocks=false; return s;
+}
 
 struct RingQuality {
     double finest=8.0e-4;               // radians; a finer pixel does not bring more meshes
@@ -114,15 +138,43 @@ public:
     Nearest closest(int body, Vec p, double least=0) const {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end()) return n;
         for (const auto& [key,c]:i->second->chunks) for (const Stone& b:c.blocks) if (b.a>=least && !b.sunk) {
-            const Vec at=c.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap};
+            const Vec at=c.at+Vec{b.x,b.y,b.z}; const double far=planet::length(p-at); double gap=far-b.a*1.25; if (gap>=n.gap) continue;
+            gap=far<b.a*4 && far>0 ? far-b.a*skin(b.id,b.a,(p-at)*(1/far)) : far-b.a; if (gap<n.gap) n={at,double(b.a),gap};
         }
         return n;
+    }
+    /// The block that a ray meets first, among those around the eye of the last frame: gap: how far along the ray its surface is. radius 0: none.
+    Nearest hit(int body, Vec eye, Vec d, double most) const {
+        Nearest n; n.gap=most; const auto i=rings_.find(body); if (i==rings_.end()) return n;
+        for (const auto& [key,c]:i->second->chunks) for (const Stone& b:c.blocks) if (!b.sunk) {
+            const Vec at=c.at+Vec{b.x,b.y,b.z}, to=at-eye; const double along=planet::dot(to,d), a=b.a*.95, q=a*a-planet::dot(to,to)+along*along; if (along<=0 || q<=0) continue;
+            const double t=along-std::sqrt(q); if (t>0 && t<n.gap) n={at,double(b.a),t};
+        }
+        return n;
+    }
+    /// The edges in metres and the share of light that passes straight down at a place; false: this body has no rings here.
+    struct Band { double inner=0, outer=0; bool blocks=false; };
+    bool band(int body, Band& b) const { const auto i=rings_.find(body); if (i==rings_.end()) return false; const RingSet& s=i->second->set; b={s.inner*s.radius,s.outer*s.radius,s.blocks}; return true; }
+    double through(int body, Vec p) const { const auto i=rings_.find(body); return i==rings_.end() ? 1 : held(*i->second,std::hypot(p.x,p.z)/i->second->set.radius,p); }
+    /// The place in the plane nearest to `p` along the radius, no farther than `reach`, m, where there are blocks at all: rings are mostly gaps.
+    bool dense(int body, Vec p, double reach, Vec& at) const {
+        const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return false;
+        const Ring& g=*i->second; const RingSet& s=g.set; const double r=std::hypot(p.x,p.z); if (r<=0) return false; const Vec d{p.x/r,0,p.z/r};
+        const int n=s.profileWidth*2; const double step=(s.outer-s.inner)/n*s.radius, in=s.inner*s.radius; const auto depth=[&](double q) { return depthOf(s,held(g,q/s.radius,d*q),0); };
+        double most=0; for (int k=0;k<n;k+=2) most=std::max(most,double(depth(in+(k+.5)*step)));
+        const double enough=std::min(.08,most*.3); if (most<=0) return false;
+        if (depth(r)>=enough) { at=d*r; return true; }
+        double best=std::min(reach,1e12); bool any=false;
+        for (int k=0;k<n;++k) if (const double q=in+(k+.5)*step;std::fabs(q-r)<best && depth(q)>=enough) { best=std::fabs(q-r); at=d*q; any=true; }
+        return any;
     }
     /// A block near a place in the rings that the camera can fly to, made for the asking: at, radius.
     Nearest pick(int body, Vec p, double least=.5) {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return n;
-        for (int k=0;k<3;++k) {
+        const bool sparse=i->second->set.rocks<1;         // a crowd has one near by, in dust the next may be a kilometre away
+        for (int k=0;k<(sparse ? 4 : 3);++k) {
             const double side=kKinds[k].cell*8; const auto x=std::int64_t(std::floor((p.x-shiftX(k))/side)), z=std::int64_t(std::floor((p.z-shiftZ(k))/side));
+            if (sparse) { search(*i->second,k,p,x,z,least,n); continue; }
             for (int c=0;c<9;++c) for (int y=0;y*side<2*kKinds[k].half;++y) { const Chunk& q=chunk(*i->second,k,x+c%3-1,y,z+c/3-1); for (const Stone& b:q.blocks) if (b.a>=least && !b.sunk) { const Vec at=q.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap}; } }
         }
         return n;
@@ -132,7 +184,7 @@ public:
     double nearest(int body, Vec eye, double) override {
         const auto i=rings_.find(body); if (i==rings_.end()) return 1e30;
         const RingSet& s=i->second->set; const double r=std::hypot(eye.x,eye.z), side=std::max({s.inner*s.radius-r,r-s.outer*s.radius,0.0}), over=std::max(std::fabs(eye.y)-(s.blocks ? 8 : 0),0.0);
-        return std::max(std::hypot(side,over),s.blocks ? std::min(std::max(closest(body,eye).gap,.02),20.0) : 1.0);
+        return std::max(std::hypot(side,over),s.blocks ? std::min(std::max(closest(body,eye).gap,.01),20.0) : 1.0);
     }
     bool has(int body) const { return rings_.count(body)>0; }
     int drawn() const { return drawnCount_; }
@@ -162,7 +214,7 @@ private:
         float proj[16]; float lens[4]; float4 x, y, z; float clip[4];
         float4 sun, light, eye, slab, radial, band, giant, split, last, more;
         std::int32_t cellB[kMarched][4]; float4 cellF[kMarched]; std::int32_t wakeB[2][4]; float4 wakeF[2];
-        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3];
+        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3], matter, takes[2], halo;
     };
     // A shadow map stays as drawn until the eye leaves its middle: the blocks stand still, the star moves by days.
     struct Shade { Vec at, sun; bool there=false; };
@@ -218,11 +270,33 @@ private:
         return 1-(1-open/255)*r.set.gain;
     }
     static constexpr double kArea=1.055;                // mean shadow of a block over the square of the largest radius
-    static double share(int kind, double depth) {
-        double rest=depth, part=0; for (int j=0;j<=kind;++j) { part=std::min(rest*kKinds[j].takes,kKinds[j].most); rest-=part; }
+    static double share(const RingSet& s, int kind, double depth) {
+        double rest=depth, part=0; for (int j=0;j<=kind;++j) { part=std::min(rest*s.takes[j],kKinds[j].most); rest-=part; }
         const Kind& k=kKinds[kind]; return std::min(part*k.cell*k.cell*k.cell/(kArea*k.radius*k.radius*2*k.half),.8);
     }
-    static double depthOf(double held, double wake) { return -std::log(std::clamp(std::pow(std::clamp(held,.003,.9999),std::exp(1.7*wake)),.003,.9999)); }
+    static double depthOf(const RingSet& s, double held, double wake) {
+        const double t=-std::log(std::clamp(std::pow(std::clamp(held,.003,.9999),std::exp(1.7*wake)),.003,.9999)), from=s.rocksFrom*s.drawn;
+        return t*s.rocks/s.drawn*(from>0 ? soft(from*.5,from,t) : 1);
+    }
+    /// How far the surface of a block is from its middle in a direction, shares of its size: hull() and relief() of kShape.
+    static double skin(std::uint32_t id, double a, Vec d) {
+        const auto turn=[](std::uint32_t h) { const double z=double(h&0xffffu)/32767.5-1, w=double(h>>16)*9.58738e-5, r=std::sqrt(std::max(0.0,1-z*z)); return Vec{r*std::cos(w),r*std::sin(w),z}; };
+        double sum=1; for (std::uint32_t i=0;i<10;++i) { const std::uint32_t h=hash(i,id&0xffffu,id>>16,31); sum+=std::pow(std::max(planet::dot(d,turn(h))/(.52+.40*r01(h*7919u)),0.0),18); }
+        const Vec off{double(id&63u),double(id>>6&63u),double(id>>12&63u)}; double h=0, f=1.25, amp=.12;
+        for (std::uint32_t j=0;j<9 && a/f>=.0022;++j) {
+            const double x[3]={d.x*f+off.x,d.y*f+off.y,d.z*f+off.z}; double g[3], u[3], v=0; std::int64_t b[3]; for (int i=0;i<3;++i) { b[i]=std::int64_t(std::floor(x[i])); g[i]=x[i]-double(b[i]); u[i]=g[i]*g[i]*g[i]*(g[i]*(g[i]*6-15)+10); }
+            for (int c=0;c<8;++c) { const int q[3]={c&1,c>>1&1,c>>2}; const Vec n=turn(hash(std::uint32_t(b[0]+q[0]),std::uint32_t(b[1]+q[1]),std::uint32_t(b[2]+q[2]),3+j)); v+=(q[0] ? u[0] : 1-u[0])*(q[1] ? u[1] : 1-u[1])*(q[2] ? u[2] : 1-u[2])*(n.x*(g[0]-q[0])+n.y*(g[1]-q[1])+n.z*(g[2]-q[2])); }
+            h+=v*amp; f*=2.13; amp*=j<2 ? .62 : .47;
+        }
+        return 1.10/std::pow(sum,1/18.)*(1+h);
+    }
+    /// The nearest block of one kind where there are few: ring after ring of cubes, no farther than 3 km. Nothing is kept.
+    void search(Ring& r, int k, Vec p, std::int64_t x, std::int64_t z, double least, Nearest& n) {
+        if (kKinds[k].radius<least) return; const double side=kKinds[k].cell*8; const int most=int(std::min(3000/side,150.0));
+        for (int q=0;q<=most && (q-1)*side<n.gap;++q) for (int a=-q;a<=q;++a) for (int b=-q;b<=q;b+=(std::abs(a)==q ? 1 : std::max(2*q,1))) for (int y=0;y*side<2*kKinds[k].half;++y) {
+            Chunk c; fill(r,k,x+a,y,z+b,c); for (const Stone& t:c.blocks) if (t.a>=least && !t.sunk) { const Vec at=c.at+Vec{t.x,t.y,t.z}; const double gap=planet::length(at-p)-t.a; if (gap<n.gap) n={at,double(t.a),gap}; }
+        }
+    }
 
     static double pixelOf(const Frame& f, const Lens& l) { return 2*l.wide[1]/std::max(f.height,1); }
     double meshEnd(int kind, double pixel) const { return kKinds[kind].radius/(kMeshPixels[kind]*std::max(pixel,quality_.finest)); }
@@ -252,6 +326,7 @@ private:
             for (int i=0;i<3;++i) { const double n=std::floor(std::clamp(q[i],-9e15,9e15)); b.cellB[k][i]=std::bit_cast<std::int32_t>(std::uint32_t(std::int64_t(n))); g[i]=float(q[i]-n); }
             b.cellF[k]={g[0],g[1],g[2],0};
         }
+        b.matter={float(s.rocks/s.drawn),float(s.dustHalf),float(s.rocksFrom*s.drawn),s.waves ? 1.f : 0.f}; b.takes[0]={float(s.takes[0]),float(s.takes[1]),float(s.takes[2]),float(s.takes[3])}; b.takes[1]={float(s.takes[4]),float(s.takes[5]),float(s.halo.high),float(s.afar)}; b.halo={float(s.halo.from),float(s.halo.to),float(s.halo.depth),0};
         double w[2][2]; wakeAt(s,f.eye,w);
         for (int i=0;i<2;++i) { const double x=std::floor(w[i][0]), y=std::floor(w[i][1]); b.wakeB[i][0]=std::int32_t(x); b.wakeB[i][1]=std::int32_t(y); b.wakeB[i][2]=0; b.wakeF[i]={float(w[i][0]-x),float(w[i][1]-y),0,0}; }
         const Vec sx=planet::normalize(planet::cross(std::fabs(sun.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},sun)), sy=planet::cross(sun,sx);
@@ -271,13 +346,13 @@ private:
     // Every kind is dealt out by itself, so a small block may fall into a large one and show on it as a bubble.
     static bool sunk(const RingSet& s, int kind, double open, double wake, Vec p) {
         for (int j=0;j<kind;++j) {
-            const Kind& k=kKinds[j]; const double most=share(j,depthOf(open,wake*1.1)); const int high=int(std::lround(2*k.half/k.cell));
+            const Kind& k=kKinds[j]; const double most=share(s,j,depthOf(s,open,wake*1.1)); const int high=int(std::lround(2*k.half/k.cell));
             const double x=(p.x-shiftX(j))/k.cell, y=(p.y+k.half)/k.cell, z=(p.z-shiftZ(j))/k.cell; const auto bx=std::int64_t(std::floor(x-.5)), by=std::int64_t(std::floor(y-.5)), bz=std::int64_t(std::floor(z-.5));
             for (int c=0;c<8;++c) {
                 const std::int64_t ix=bx+(c&1), iy=by+(c>>1&1), iz=bz+(c>>2); if (iy<0 || iy>=high) continue;
                 const std::uint32_t h=hash(std::uint32_t(ix),std::uint32_t(iy),std::uint32_t(iz),std::uint32_t(200+j)); if (r01(h)>=most) continue;
                 const Vec cell{(double(ix)+.5)*k.cell+shiftX(j),(double(iy)+.5)*k.cell-k.half,(double(iz)+.5)*k.cell+shiftZ(j)}; const Lump b=stone(j,h,cell);
-                if (planet::length(b.at-p)<b.a*.98 && (wake<=0 || r01(h)<share(j,depthOf(open,wake*clump(s,cell))))) return true;
+                if (planet::length(b.at-p)<b.a*.98 && (wake<=0 || r01(h)<share(s,j,depthOf(s,open,wake*clump(s,cell))))) return true;
             }
         }
         return false;
@@ -287,14 +362,17 @@ private:
     const Chunk& chunk(Ring& r, int kind, std::int64_t cx, int cy, std::int64_t cz) {
         const std::uint64_t key=(std::uint64_t(cx)&0x1ffffff)|((std::uint64_t(cz)&0x1ffffff)<<25)|(std::uint64_t(cy)<<50)|(std::uint64_t(kind)<<58);
         auto [i,fresh]=r.chunks.try_emplace(key); Chunk& c=i->second; c.used=r.frame;
-        if (!fresh) return c;
+        if (fresh) fill(r,kind,cx,cy,cz,c);
+        return c;
+    }
+    static void fill(const Ring& r, int kind, std::int64_t cx, int cy, std::int64_t cz, Chunk& c) {
         const Kind& k=kKinds[kind]; const int high=int(std::lround(2*k.half/k.cell));
         c.at={double(cx*8)*k.cell+shiftX(kind),-k.half+cy*8*k.cell,double(cz*8)*k.cell+shiftZ(kind)};
         const Vec mid=c.at+Vec{4*k.cell,0,4*k.cell}; const double d=std::hypot(mid.x,mid.z)/r.set.radius, open=held(r,d,mid), wake=wakes(r.set,d);
-        if (open>.9995) return c;
-        const double most=share(kind,depthOf(open,wake*1.1));
+        if (open>.9995) return;
+        const double most=share(r.set,kind,depthOf(r.set,open,wake*1.1));
         for (int z=0;z<8;++z) for (int x=0;x<8;++x) {
-          const double here=wake>0 ? share(kind,depthOf(open,wake*clump(r.set,c.at+Vec{(x+.5)*k.cell,0,(z+.5)*k.cell}))) : most;
+          const double here=wake>0 ? share(r.set,kind,depthOf(r.set,open,wake*clump(r.set,c.at+Vec{(x+.5)*k.cell,0,(z+.5)*k.cell}))) : most;
           for (int y=cy*8;y<std::min(cy*8+8,high);++y) {
             const std::int64_t ix=cx*8+x, iz=cz*8+z; const std::uint32_t h=hash(std::uint32_t(ix),std::uint32_t(y),std::uint32_t(iz),std::uint32_t(200+kind));
             if (r01(h)>=std::min(most,here)) continue;
@@ -302,7 +380,6 @@ private:
             const auto [v,a,q]=stone(kind,h,cell); const Vec o=v-c.at; c.blocks.push_back({float(o.x),float(o.y),float(o.z),float(a),q,kind>0 && sunk(r.set,kind,open,wake,v)});
           }
         }
-        return c;
     }
     static constexpr double kShadow[2]={12,84}, kSlack[2]={1,6};        // half widths of the two shadow maps and how far the eye goes before a new one, m
 
@@ -311,7 +388,7 @@ private:
         if (r.block.slab.z<1 || std::fabs(f.eye.y)>meshEnd(0,pixel)+8 || d<r.set.inner-.001 || d>r.set.outer+.001) { r.chunks.clear(); return false; }
         ++r.frame;
         // From within, nothing is seen past seven mean free paths of the thinnest place around.
-        const double through=std::fabs(f.eye.y)<8 ? 7*16/depthOf(held(r,d,f.eye),-.6*r.block.slab.w) : 1e9;
+        const double through=std::fabs(f.eye.y)<8 ? 7*16/depthOf(r.set,held(r,d,f.eye),-.6*r.block.slab.w) : 1e9;
         const Vec sx{r.block.shadeX.x,r.block.shadeX.y,r.block.shadeX.z}, sy{r.block.shadeY.x,r.block.shadeY.y,r.block.shadeY.z};
         const double wide=l.wide[0]+std::fabs(l.wide[2]*l.wide[0]), tall=l.wide[1]+std::fabs(l.wide[3]*l.wide[1]), kx=std::sqrt(1+wide*wide), ky=std::sqrt(1+tall*tall);
         for (int k=0;k<kCount;++k) {
@@ -422,6 +499,8 @@ layout(std140) uniform U0 {
   ivec4 uCellB[5]; vec4 uCellF[5]; ivec4 uWakeB[2]; vec4 uWakeF[2];
   vec4 uShadeX,uShadeY,uShadeZ,uShadeOff[2];     // axes of the shadow maps; the eye in each of them
   vec4 aTorch,aTorchAt,aTorchTo;     // the searchlight, see Layer.h
+  vec4 uMatter;    // blocks per unit of the drawn depth; half the height of the dust, m; drawn depth from which there are blocks; waves of the moons
+  vec4 uTakes[2]; vec4 uHalo;    // shares of the six sizes, the last two: height of the cloud in radii; its edges and depth
 };
 )";
 public:
@@ -444,32 +523,42 @@ private:
     static constexpr const char* kRing=R"(
 uniform sampler2D tex1;
 const vec4 KIND[6]=vec4[6](vec4(16.,5.0,8.,.08),vec4(6.4,2.15,6.4,.18),vec4(2.4,.84,6.,.48),vec4(.9,.315,5.85,1.25),vec4(.5,.175,6.,2.4),vec4(.22,.077,5.72,5.));
-const float TAKES[6]=float[6](.2,.28,.38,.55,1.,1.);
+float takes(int k){ return k<4?uTakes[0][k]:uTakes[1][k-4]; }
+// Density waves that the moons raise at their resonances: where (radii), wavelength times distance from there (km2), strength.
+// Places from the motions of the moons and Saturn's gravity, lengths for 400 kg/m2 (Tiscareno et al. 2007): computed, see docs/rings.md.
+const vec3 WAVE[14]=vec3[14](vec3(1.597001,1377.,1.),vec3(2.050468,429.,.6),vec3(2.078517,756.,1.),vec3(2.088858,386.,.6),vec3(2.117434,349.,.6),vec3(2.139535,318.,.6),vec3(2.157139,292.,.55),vec3(2.168675,672.,1.),vec3(2.183418,251.,.5),vec3(2.193223,313.,.5),vec3(2.195161,941.,1.),vec3(2.207821,289.,.5),vec3(2.219951,268.,.5),vec3(2.227815,599.,1.));
 vec3 lin(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 vec4 ring(vec3 p,float r,float w){                               // colour and how much light passes straight down, over a width w (radii)
   float u=(r-uBand.x)/(uBand.y-uBand.x); if(u<0.||u>1.) return vec4(0,0,0,1);
   vec4 c=textureLod(tex1,vec2(u,.5+atan(-p.z,p.x)/6.2831853),max(log2(w*1.2/uBand.z),0.)); c.rgb=lin(c.rgb); float t=c.a, keep=smoothstep(.004,.03,u)*smoothstep(1.,.985,u);
-  float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.20,0.,1.); c.rgb*=1.+n*f*.24; l*=.5; }
+  float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), own=uMatter.y>0.?.3:1., l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.24,0.,1.); c.rgb*=1.+n*f*.34*own; l*=.5; }
+  if(uMatter.w>0.&&uEye.w*w<8e3) for(int k=0;k<14;k++){ float x=(r-WAVE[k].x)*uEye.w*1e-3; if(x<=0.||x>320.) continue; float len=WAVE[k].y/max(x,4.), f=smoothstep(2.*uEye.w*w*1e-3,5.*uEye.w*w*1e-3,len)*exp(-x*x/(1.6e4*(.5+WAVE[k].z)))*smoothstep(0.,14.,x)*WAVE[k].z, v=cos(3.14159*x*x/WAVE[k].y); v=v*.6+v*abs(v)*.4; t=clamp(t-v*f*.16*amp*2.,0.,1.); c.rgb*=1.+v*f*.30; }
   c.rgb*=mix(1.,mix(1.,.5,smoothstep(.62,.82,c.a)),smoothstep(.1,.3,c.r));      // C and Cassini's division: blocks about half as bright as in A and B
   return vec4(c.rgb,mix(1.,max(1.-(1.-t)*uBand.w,1e-4),keep)); }
 float clump(vec2 q,float foot){                           // q: metres outwards and around from the eye
   float a=0.; if(uSlab.w<=0.) return 0.; q.y*=1.2e8/(uSlab.y*uEye.w); for(int k=0;k<2;k++){ vec2 l=k==0?vec2(60.,340.):vec2(23.,95.); float f=smoothstep(.75*l.x,.2*l.x,foot); if(f<=0.) break; vec2 s=vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/l; a+=f*noisedAt(uWakeB[k].xyz,uWakeF[k].xyz+vec3(s,0.),uint(90+k)).x*(k==0?1.5:.8); } return a*uSlab.w; }
 vec2 around(vec3 p){ return vec2(dot(p.xz,uRadial.xy),dot(p.xz,vec2(-uRadial.y,uRadial.x))); }
-// Unevenness of the crowd that no single block shows any more, drawn out along the orbit: the cells of the clumps joined by twos, from 4 m to kilometres.
+// Unevenness of the crowd that no single block shows any more: heaps of blocks as round grains close up, longer and longer streaks along the orbit farther out,
+// from a foot to tens of kilometres. The cells are those of the clumps, split and joined by twos, so a heap keeps its place. Heaps have a lit side.
+void split(int c,float x,int n,out int e,out float f){ if(n<0){ f=x*exp2(float(-n)); float g=floor(f); e=(c<<-n)+int(g); f-=g; } else { e=c>>n; f=(float(c-(e<<n))+x)*exp2(float(-n)); } }
 float grain(vec3 p,float foot){
-  vec2 q=around(p); q.y*=1.2e8/(uSlab.y*uEye.w); vec2 x=uWakeF[0].xy+vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/vec2(60.,340.), b=floor(x); x-=b; ivec2 c=ivec2(b)+uWakeB[0].xy; float a=0.; foot=max(foot,1.); int n0=max(int(floor(log2(foot/20.))),-4);
-  for(int j=0;j<6;j++){ int n=n0+j; float l=60.*exp2(float(n)), w=smoothstep(foot,3.*foot,l); if(w<=0.) continue; ivec2 e; vec2 f; if(n<0){ f=x*exp2(float(-n)); vec2 g=floor(f); e=(c<<-n)+ivec2(g); f-=g; } else { e=c>>n; f=(vec2(c-(e<<n))+x)*exp2(float(-n)); } a+=noisedAt(ivec3(e,0),vec3(f,0.),uint(60+n)).x*w*min(9./sqrt(l),.8); }
-  return clamp(1.+a*.75,.35,1.7); }
-float depthOf(float held,float c,float foot){ return -log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); }
-float partOf(int k,float tau){ float rest=tau, part=0.; for(int j=0;j<=k;j++){ part=min(rest*TAKES[j],KIND[j].w); rest-=part; } return part; }
+  vec2 q=around(p); q.y*=1.2e8/(uSlab.y*uEye.w); vec2 x=uWakeF[0].xy+vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/vec2(60.,340.), b=floor(x), tilt=vec2(0.); x-=b; ivec2 c=ivec2(b)+uWakeB[0].xy; float a=0.; int n0=clamp(int(floor(log2(max(foot,.01)/24.))),-9,10);
+  for(int j=0;j<6;j++){ int n=n0+j; float l=60.*exp2(float(n)), w=smoothstep(foot,2.6*foot,l); if(w<=0.) continue; ivec2 e; vec2 f; split(c.x,x.x,n,e.x,f.x); split(c.y,x.y,n-(n<-2?2:n<0?1:0),e.y,f.y); vec4 v=noisedAt(ivec3(e,0),vec3(f,0.),uint(80+n)); float k=w*clamp(9./sqrt(l),.24,.95)*smoothstep(9e4,2e4,l); a+=v.x*k; tilt+=v.yz*k*smoothstep(200.,30.,l); }
+  vec2 s=vec2(dot(uSun.xz,uRadial.xy),dot(uSun.xz,vec2(-uRadial.y,uRadial.x))); s=vec2(s.x*uRadial.z+s.y*uRadial.w,-s.x*uRadial.w+s.y*uRadial.z);
+  return clamp((1.+a*.85)*(1.-.34*dot(tilt,s)),.18,1.9); }
+float depthOf(float held,float c,float foot){ float t=-log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); return t*uMatter.x*(uMatter.z>0.?smoothstep(uMatter.z*.5,uMatter.z,t):1.); }
+float partOf(int k,float tau){ float rest=tau, part=0.; for(int j=0;j<=k;j++){ part=min(rest*takes(j),KIND[j].w); rest-=part; } return part; }
 float share(int k,float tau){ vec4 K=KIND[k]; return min(partOf(k,tau)*K.x*K.x*K.x/(1.055*K.y*K.y*2.*K.z),.8); }
 float reach(int k){ return k<5?KIND[k].y/uGiant.w*1.1:uLast.y; }       // a block of this kind is a pixel wide there, or its meshes end
 float drawn(int k,float t){ float e=reach(k); return clamp((e-t)/(e*(k<5?.5:.3)),0.,1.); }    // share of the kind drawn as blocks at a distance
 // Opacity met between a and b along d by what is not drawn as blocks; every kind in its own slab, the eye at height y.
-float haze(float tau,float y,vec3 d,float a,float b){ float sum=0., rest=tau, inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y); for(int k=0;k<6;k++){ vec4 K=KIND[k]; float part=min(rest*TAKES[k],K.w), e=reach(k), s=e*(k<5?.5:.3), z0=(-K.z-y)*inv, z1=(K.z-y)*inv, p=clamp(min(z0,z1),a,b), q=clamp(max(z0,z1),a,b), x0=clamp(p,e-s,e), x1=clamp(q,e-s,e); rest-=part; sum+=part/(2.*K.z)*((x1-x0)*((x0+x1)*.5-e+s)/s+max(q-max(p,e),0.)); } return sum; }
+float haze(float tau,float y,vec3 d,float a,float b){ float sum=0., rest=tau, inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y); for(int k=0;k<6;k++){ vec4 K=KIND[k]; float part=min(rest*takes(k),K.w), e=reach(k), s=e*(k<5?.5:.3), z0=(-K.z-y)*inv, z1=(K.z-y)*inv, p=clamp(min(z0,z1),a,b), q=clamp(max(z0,z1),a,b), x0=clamp(p,e-s,e), x1=clamp(q,e-s,e); rest-=part; sum+=part/(2.*K.z)*((x1-x0)*((x0+x1)*.5-e+s)/s+max(q-max(p,e),0.)); } return sum; }
 float planetShade(vec3 p,float w){ vec3 e=vec3(p.x,p.y/uSun.w,p.z), s=vec3(uSun.x,uSun.y/uSun.w,uSun.z); float b=dot(e,s)/dot(s,s); vec3 m=e-s*b; w=max(w*2.,.0012); return b<0.?smoothstep(-w,w,length(m)-1.):1.; }
 // Light of the sheet per unit of opacity: bright on the side of the star, what seeps through on the other.
-float sheetLight(float T,float same,float ph){ return mix(.42*pow(T,.6),.52+.2*ph*ph,same); }
+// Looked at straight along the light every block hides its own shadow: a bright spot a degree wide around the shadow of the eye.
+float sheetLight(float T,float same,float ph){ return mix(.42*pow(T,.6),(.52+.2*ph*ph)*(1.+.38*exp(-(1.-ph)*4e3)),same); }
+// Dust throws light on, not back: rings of it blaze with the star behind them.
+float dustLight(vec3 d){ float f=max(dot(d,uSun.xyz),0.), b=max(-dot(d,uSun.xyz),0.); f*=f; f*=f; f*=f; return .34+.18*b*b+1.2*f+3.2*f*f*f*f; }
 )";
     // A block: a ball cut by planes, as things break, with ever finer relief. d: direction, finest: metres.
     static constexpr const char* kShape=R"(
@@ -550,14 +639,24 @@ float shaded(int k,vec3 p,float tau){                      // does a block of th
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
   float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.), beam=vec3(0.); float T=1., tz=max(tr,0.);
-  bool near=uSlab.z>0.&&(inside||tr*pix<5.6);
-  if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); if(uSlab.z>0.&&tr*pix<800.) g.rgb*=mix(grain(d*tr,tr*pix/max(sqrt(sl),.1)),1.,smoothstep(200.,800.,tr*pix)); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
+  // Where the planet stands in the way.
+  float solid=1e30; { vec3 e=vec3(uEye.x,uEye.y/uSun.w,uEye.z), v=vec3(d.x,d.y/uSun.w,d.z); float A=dot(v,v), B=dot(e,v), q=B*B-A*(dot(e,e)-1.); if(q>0.&&B<0.) solid=(-B-sqrt(q))/A*R; }
+  bool near=uSlab.z>0.&&(inside||tr*pix<5.6), dusty=uMatter.y>0.;
+  if(dusty&&!near) T=1.; else if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); float foot=tr*pix/max(sqrt(sl),.1); if(uSlab.z>0.&&foot<6e3) g.rgb*=mix(grain(d*tr,foot),1.,smoothstep(2e3,6e3,foot)); if(uSlab.z>0.&&foot<45.) g.a=mix(exp(-depthOf(g.a,clump(around(d*tr),foot),foot)),g.a,smoothstep(26.,45.,foot)); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
     float tm=clamp(tr>0.?tr:t0,t0,t1), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); held0=g.a; float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; vec3 sheet=g.rgb*grain(q,foot); bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0;
     for(int k=0;k<5;k++){ vec4 K=KIND[k]; float s0=k<4?uSplit[k]:uLast.x; vec2 z=vec2(-K.z-y,K.z-y)*inv; float a0=max(max(min(z.x,z.y),0.),s0-K.y), a1=min(min(max(z.x,z.y),best),reach(k)); if(a1<=a0) continue; float th, gone; vec3 n; uint i2; if(strike(k,d,a0,a1,tau,th,n,i2,gone)&&th<best){ best=th; hit=true; N=n; id=i2; kind=k; } late+=partOf(k,tau)*gone/(2.*K.z)*drawn(k,a1); }
     tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
     if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
     c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
+  if(dusty){                                               // the dust before what was found, or behind an empty place
+    float H=uMatter.y, inv=1./(abs(d.y)<1e-6?(d.y<0.?-1e-6:1e-6):d.y), a=(-H-y)*inv, b=(H-y)*inv, lo=max(min(a,b),0.), hi=min(max(a,b),min(solid,T<=0.?tz:1e30)), len=min(hi-lo,24.*H), thin=mix(.10,uTakes[1].w,smoothstep(1e5,8e6,max(abs(y),abs(tr)))); vec3 add=vec3(0.); float D=1., lit=dustLight(d);
+    if(len>0.){ float tm=clamp(tr>0.?tr:lo,lo,lo+len); vec3 p=uEye.xyz+d*(tm/R); float r=length(p.xz), w=min(tm/R*pix/max(sl,.05),.02); vec4 g=ring(p,r,max(w,1e-7)); float up=mix(1.,uLast.z,smoothstep(1e6,2e7,tm)); D=exp(-min(-log(max(g.a,1e-4))*len/(2.*H)*thin,3.)); add=g.rgb*(1.-D)*lit*up*(planetShade(p,w)*.985+.015); if(T>.9995) tz=lo>0.?tm:max(tm,2e3); if(aTorch.x>0.) beam+=g.rgb*(1.-D)*aTorch.rgb*torchBeam(d*tm)*.35; }
+    if(uHalo.z>0.){                                        // the thick cloud: a short walk through it
+      float B=dot(uEye.xyz,d), Q=B*B-dot(uEye.xyz,uEye.xyz)+uHalo.y*uHalo.y; if(Q>0.){ float s=sqrt(Q), t0=max(-B-s,0.), t1=min(-B+s,solid/R), mid=clamp(-uEye.y/(abs(d.y)<1e-5?1e-5:d.y),t0,t1), od=0., day=0.; if(t1>t0){
+        for(int i=0;i<20;i++){ bool on=i>=10; float a=(float(on?i-10:9-i)+.5)*.1, l=on?t1-mid:mid-t0, dt=l*a*.2; vec3 p=uEye.xyz+d*(mid+(on?a*a:-a*a)*l); float r=length(p.xz), k=smoothstep(uHalo.x-.04,uHalo.x+.10,r)*smoothstep(uHalo.y,uHalo.y-.05,r), h=uTakes[1].z*mix(1.,.35,smoothstep(uHalo.x,uHalo.y,r)), q=k*exp(-abs(p.y)/h)/(2.*h)*dt*uHalo.z*thin; od+=q; day+=q*planetShade(p,.02); }
+        if(od>1e-4){ float U=exp(-od); if(T>.9995&&D>.9995) tz=max(t0*R,2e3); add=add*U+vec3(.30,.24,.18)*(1.-U)*lit*(day/od)*mix(1.,uLast.z,smoothstep(1e6,2e7,length(uEye.xyz)*R-R)); D*=U; } } } }
+    c=c*D+add; T*=D; }
   if(T>.9995) discard; gl_FragDepth=lensDepth(tz,along); o=vec4(rtsEncodeScene(c*uLight.rgb+beam),1.-T); }
 )";
 };
