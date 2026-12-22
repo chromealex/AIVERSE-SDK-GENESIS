@@ -74,6 +74,7 @@ public:
             places_.push_back(std::move(q));
         }
     }
+    int body() const { return body_; }      // -1: no file yet
     const std::vector<Place>& places() const { return places_; }
     std::vector<planet::Seabed::Deep> deeps() const {
         std::vector<planet::Seabed::Deep> d; for (const auto& p:places_) if (!p.parts.empty()) d.push_back({p.at,p.depth}); return d;
