@@ -7,6 +7,7 @@
 #include <functional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace genesis::world {
 
@@ -22,6 +23,7 @@ public:
         double low=0, top=0;                                    // metres over the ground between which it flies; 0: it walks
         double speed=1, length=1, tall=1, stride=1;             // of the grown animal; metres a second, metres
         float tone=1;
+        double sight=2600;                                      // metres, by the picture's pixels
         bool hunts=false;                                       // alone or in twos, and does not graze
         int beast=-1;                                           // Herd::kind(), -1 until the model is here
         bool flies() const { return top>0; }
@@ -31,7 +33,10 @@ public:
     struct Near { int kind=0, count=0; double distance=0; Vec over; double lift=0; };     // over, lift: the middle of the herd, above the highest head
     using Height=std::function<bool(Vec,double&)>;               // of the loaded ground over the radius
 
-    static constexpr double kRange=2600, kTop=3000;
+    /// Metres: places and models are made ready from this height down, so that a herd stands there before it can be seen.
+    static constexpr double kReady=60000, kFar=9000, kNear=1500;
+    /// How far a kind is larger than a pixel of `sharp` radians.
+    double sight(const Kind& k, double sharp) const { return std::clamp(.5*std::hypot(std::max(k.length,1.2),k.tall)*1.1/(.8*sharp),kNear,kFar); }
 
     void set(double radius, std::uint32_t seed, std::vector<Kind> kinds) {
         radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); near_.clear(); seek_={}; out_.clear();
@@ -40,14 +45,18 @@ public:
     Kind& kind(int i) { return kinds_[std::size_t(i)]; }
     int kinds() const { return int(kinds_.size()); }
 
-    /// One frame. foot: under the eye; look: the place looked at. The list is good until the next call.
-    const std::vector<Beast>& step(Vec foot, Vec look, double altitude, double dt, const Height& height) {
+    /// One frame. foot: under the eye; look: the place looked at, or where the camera is going to land; sharp: radians in a pixel.
+    /// The list is good until the next call.
+    const std::vector<Beast>& step(Vec foot, Vec look, double altitude, double pace, const Height& height, double sharp=.0006) {
         out_.clear(); near_.clear(); asks_.clear(); ++frame_;
         if (kinds_.empty()) return out_;
-        if (altitude<kTop) gather(length(look-foot)*radius_<kRange*1.5 ? planet::normalize(foot+look) : look,foot,altitude);
+        double range=0; for (auto& k:kinds_) range=std::max(range,k.sight=sight(k,sharp));
+        if (altitude<kReady) gather(foot,look,altitude,range+kNear*.5);
         search();
-        for (auto* h:near_) {
-            const Kind& k=kinds_[std::size_t(h->kind)]; if (dt>0) { if (k.flies()) soar(*h,k,dt); else live(*h,k,dt); }
+        for (auto* h:near_) { double dt=pace;
+            const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>k.sight+300) continue;       // only made ready
+            h->owed+=std::min(dt,.1); if (h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
+            if (dt>0) { if (k.flies()) soar(*h,k,dt); else live(*h,k,dt); }
             double base=h->base; if (height(h->dir,base)) h->base=base;
             if (k.beast<0) continue;
             for (const One& m:h->all) {
@@ -56,13 +65,13 @@ public:
                 out_.push_back(b);
             }
         }
-        if (cells_.size()>4000) std::erase_if(cells_,[&](const auto& c) { return c.second.seen+600<frame_; });
+        if (cells_.size()>8000) std::erase_if(cells_,[&](const auto& c) { return c.second.seen+600<frame_; });
         return out_;
     }
     /// Kinds in sight, for their models to be fetched.
     std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) if (std::find(v.begin(),v.end(),h->kind)==v.end()) v.push_back(h->kind); return v; }
     std::vector<Near> herds() const {
-        std::vector<Near> v; for (const auto* h:near_) { const Kind& k=kinds_[std::size_t(h->kind)]; double x=0, y=0, up=0; for (const auto& m:h->all) { x+=m.x; y+=m.y; up=std::max(up,m.lift); }
+        std::vector<Near> v; for (const auto* h:near_) { const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>2600) continue; double x=0, y=0, up=0; for (const auto& m:h->all) { x+=m.x; y+=m.y; up=std::max(up,m.lift); }
             const double n=double(h->all.size()); v.push_back({h->kind,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15}); } return v;
     }
 
@@ -99,7 +108,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
-    struct Flock { int kind=0; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0; std::uint32_t dice=1; std::vector<One> all;
+    struct Flock { int kind=0; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0; std::uint32_t dice=1, turn=0; std::vector<One> all;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Cell { bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> ground, air; };
     struct Place { planet::Tile tile; double far=0; };
@@ -129,7 +138,7 @@ private:
         const int i=pick(t,s,air); if (i<0) return nullptr;
         const Kind& k=kinds_[std::size_t(i)]; auto h=std::make_unique<Flock>(); h->kind=i; h->dice=dice(t,air)^0x9e3779b9u; if (!h->dice) h->dice=1; for (int j=0;j<4;++j) h->roll();
         h->dir=faunaSpot(t); h->e=planet::normalize(planet::cross(std::fabs(h->dir.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},h->dir)); h->n=planet::cross(h->dir,h->e); h->base=s.height;
-        const int n=k.least+int(h->roll()*(k.most-k.least+1)); h->room=k.length*1.9*std::sqrt(double(n)); h->face=h->roll()*2*planet::kPi; h->wait=20+60*h->roll();
+        const int n=k.least+int(h->roll()*(k.most-k.least+1)); h->room=k.length*1.9*std::sqrt(double(n)); h->face=h->roll()*2*planet::kPi; h->wait=20+60*h->roll(); h->turn=h->dice%6;
         for (int j=0;j<n;++j) { One m; m.id=++ids_; const bool young=j>1 && h->roll()<.2; // beside one another, not in one another
             for (int q=0;q<30;++q) { const double r=h->room*std::sqrt((j+h->roll())/n)*(1+q*.03), a=j*2.39996+h->roll(); m.x=r*std::cos(a); m.y=r*std::sin(a)*.8;
                 if (std::none_of(h->all.begin(),h->all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<k.length*1.15; })) break; }
@@ -146,14 +155,20 @@ private:
         if (!c.ground && s.rise<56) c.ground=flock(t,s,false);
         if (!c.air) c.air=flock(t,s,true);
     }
-    void gather(Vec from, Vec foot, double altitude) {
-        const Vec e=planet::normalize(planet::cross(std::fabs(from.y)<.99 ? Vec{0,1,0} : Vec{1,0,0},from)), n=planet::cross(from,e); const double step=std::ldexp(radius_*planet::kPi/2,-level_)*.6; const int k=int(std::ceil(kRange/step));
+    /// The herds around the camera and around the place it looks at or goes to.
+    void gather(Vec foot, Vec look, double altitude, double range) {
+        const double apart=length(look-foot)*radius_; look_=look;
+        if (altitude<kFar*2) around(foot,foot,altitude,range);
+        // From high up what counts is the place of the landing; a tilted camera looks past the first circle.
+        if (altitude>=kFar*2 || apart>range*.5) around(look,foot,altitude,std::min(range,4500.0));
+        std::sort(near_.begin(),near_.end(),[](const Flock* a, const Flock* b) { return a->far<b->far; });
+    }
+    void around(Vec from, Vec foot, double altitude, double range) {
+        const Vec e=planet::normalize(planet::cross(std::fabs(from.y)<.99 ? Vec{0,1,0} : Vec{1,0,0},from)), n=planet::cross(from,e); const double step=std::ldexp(radius_*planet::kPi/2,-level_)*.6; const int k=int(std::ceil(range/step));
         for (int y=-k;y<=k;++y) for (int x=-k;x<=k;++x) { if (x*x+y*y>k*k) continue;
             const planet::Tile t=tile(planet::normalize(from+(e*(x*step)+n*(y*step))*(1/radius_)),level_); auto& c=cells_[key(t)]; if (c.seen==frame_) continue; c.seen=frame_;
-            const double d=length(t.at(.5,.5)-foot)*radius_;
-            if (!c.here) { asks_.push_back({t,.5/(1+d/1000)}); continue; }
-            for (auto* h:{c.ground.get(),c.air.get()}) if (h) { h->far=std::hypot(length(h->dir-foot)*radius_,altitude); if (h->far<kRange) near_.push_back(h); } }
-        std::sort(near_.begin(),near_.end(),[](const Flock* a, const Flock* b) { return a->far<b->far; });
+            if (!c.here) { const Vec m=t.at(.5,.5); asks_.push_back({t,.6/(1+std::min(length(m-foot),length(m-look_))*radius_/2500)}); continue; }
+            for (auto* h:{c.ground.get(),c.air.get()}) if (h) { h->far=std::hypot(length(h->dir-foot)*radius_,altitude); near_.push_back(h); } }
     }
     void search() {
         auto& s=seek_; if (!s.on || s.done) return;
@@ -212,7 +227,7 @@ private:
         return false;
     }
 
-    double radius_=1; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
+    double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
     std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_;
 };
 
