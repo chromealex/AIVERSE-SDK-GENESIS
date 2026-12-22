@@ -74,8 +74,8 @@ void main(){
   vec3 V=normalize(-vP), n=normalize(vNo); if(!gl_FrontFacing) n=-n; float dist=length(vP), foot=dist*uPixel;
   vec3 alb=uTint; float metal=uMetal, rough=uRough; if(uHas>.5){ vec4 t=texture(uMap,vU); alb*=pow(t.rgb,vec3(2.2)); if(t.a<.35) discard; }
   float ao=vC.r; vec4 cl=noised(ivec3(0),vO*3.1+5.,71u);
-  if(uFin==0||uFin==7){ metal=1.; rough=.30; alb=uTint*.92; n=bump(n,vO,7.,.13,foot,3u); n=bump(n,vO*vec3(1.,1.6,.8),21.,.12,foot,4u); n=bump(n,vO,63.,.06,foot,5u); rough+=.10*smoothstep(0.,.3,21.*foot); }
-  else if(uFin==1){ metal=1.; rough=.36+.08*cl.x; alb=uTint*vec3(.86,.87,.88); n=bump(n,vO,150.,.015,foot,6u); }
+  if(uFin==0||uFin==7){ metal=.8; rough=.30; alb=uTint*.92; n=bump(n,vO,7.,.13,foot,3u); n=bump(n,vO*vec3(1.,1.6,.8),21.,.12,foot,4u); n=bump(n,vO,63.,.06,foot,5u); rough+=.10*smoothstep(0.,.3,21.*foot); }
+  else if(uFin==1){ metal=.82; rough=.36+.08*cl.x; alb=uTint*vec3(.86,.87,.88); n=bump(n,vO,150.,.015,foot,6u); }
   else if(uFin==2){ metal=0.; rough=.52; alb=uTint*(.74+.05*cl.x); }
   else if(uFin==3){ metal=0.; rough=.86; alb=vec3(.055)*uTint*(1.+.5*cl.x); n=bump(n,vO,90.,.10,foot,7u); }
   else if(uFin==4){ metal=0.; rough=.10; float c=noised(ivec3(0),floor(vO*11.)*1.7,8u).x; alb=mix(vec3(.010,.017,.050),vec3(.016,.028,.085),.5+c); }
@@ -102,7 +102,7 @@ in vec3 vP;
   E=uSunE*T*day*cs*(under?.25:1.); sh=shade(N); hor=-sqrt(max(0.,1.-pow(uRg/max(r,uRg),2.)));
   float air=uOver>.5?(under?1.:0.):exp(-alt/uHr); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb*air; vec3 grey=mix(skyE,vec3(dot(skyE,vec3(.33))),.4), glow=uGlow.rgb*uGlow.a*(under?1.:0.);
   vec3 floor_=uOver>.5&&!under?uDeckCol:uGround; float near=1.-hor*hor*.0; low=floor_/3.14159*(uSunE*max(mu,0.)*(uOver>.5&&under?.25:cs)+skyE)*near+uGround*glow*.8; high=grey/3.14159*2.4+glow*.42;
-  float hemi=.5+.5*dot(N,up); amb=(grey*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi))/3.14159+low*3.14159/3.14159*(1.-hemi)*(1.+hor)+glow*mix(.45,1.,hemi); }
+  float hemi=.5+.5*dot(N,up); amb=(grey*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi))/3.14159+low*3.14159/3.14159*(1.-hemi)*(1.+hor)+glow*mix(.45,1.,hemi); if(out_){ amb+=vec3(.035); high+=vec3(.03); } }
 vec3 finish(vec3 c){ return c; }
 `;
 const FOOT_VS = head => head + `void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.); }`;
@@ -247,6 +247,7 @@ class Fleet {
     const f = this.feet.get(c.id), g = f && f.ready ? f.h : ground, k = 1 - smooth(Math.log(s * 15), Math.log(s * 120), Math.log(d)); return mix(ground, g + this.middle(c), k);
   }
   free() { const c = this.held; if (c && !this.flight && this.v.cam.dist * this.unit > Math.max(this.reach(c) * 420, c.conic || this.height(c) ? 6.2 * (len(this.place(c)) - this.v.R) : 0)) this.held = null; }   // far enough away the hands move the planet again
+  aim(view) { const to = !view.orbit && !this.panel.hidden && innerWidth > 820 ? -this.panel.offsetWidth / Math.max(1, this.sky.clientWidth) : 0; this.side = calm.matches || view.instant ? to : mix(this.side || 0, to, .1); if (Math.abs(this.side - to) > .002) view.fading = view.busy = true; else { this.side = to; if (!this.orbit) view.busy = this.moving; } return this.side; }
   middle(c) { const m = this.paint.models.get(c.model); return m ? (m.lo[1] + m.hi[1]) / 2 : 0; }
   halt() { if (this.flight && this.flight.by) { this.flight = null; this.moving = false; } }
 
@@ -254,7 +255,8 @@ class Fleet {
   fly(id) {
     const c = this.list.find(x => x.id === id), v = this.v; if (!c || !(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), top = Math.min(th * v.R * 1.3, v.R * 1.8), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
     const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = this.sun(), high = c.conic || this.height(c), want = dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want;
-    const w = v.cam, h1 = w.head + ((((c.look ?? 35) * RAD - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI); this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, tilt1: high ? 1.2 : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
+    const w = v.cam, N = this.north(to), E = cross(N, to), h2 = high || !(v.g && v.g.overcast) ? Math.atan2(-dot(sun1, E), -dot(sun1, N)) + .75 : 35 * RAD, h1 = w.head + (((h2 - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI);   // the sun behind the shoulder
+    const ball = high ? Math.asin(v.R / Math.max(len(this.place(c)), v.R)) : 0; this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, tilt1: high ? clamp(ball > .35 ? ball - .05 : ball + .14, .1, 1.22) : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
   }
   sun() { return this.v.sunDir || this.v.sun; }
   shine(s) { if (this.v.sunDir) this.v.sunDir = s; else this.v.sun = s; }
@@ -284,7 +286,7 @@ class Fleet {
     const v = this.v, c = this.ink, W = this.W = c.clientWidth, H = this.H = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext("2d"); if (!W || !v.axes) return; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); this.eyeM = mul(v.eye, this.unit);
     const pick = this.shown || this.hot, R = v.R, near = v.cam.dist * this.unit < R * .02; for (const q of this.shown && this.hot && this.hot !== this.shown ? [this.shown, this.hot] : [pick]) if (q) this.trace(g, q);
     const kept = [], out = [], px = H / 2 / v.axes.th; for (const [q, b] of this.tags) { const main = q === this.shown || q === this.hot; let s = null; if (q.group === "pass" ? main : true) { const p = this.place(q); if (!this.behind(p)) s = this.see(p); if (s) s.size = this.reach(q) / s.d * px; } if (s && (s.x < -20 || s.y < -20 || s.x > W + 20 || s.y > H + 20)) s = null; if (s && near && !main && s.d > 4e5) s = null; out.push([q, b, s, main]); }
-    out.sort((a, b) => b[3] - a[3] || (a[0].group > b[0].group ? 1 : a[0].group < b[0].group ? -1 : 0)); const gap = this.panel.hidden || innerWidth < 821 ? W : this.panel.offsetLeft - this.sky.offsetLeft - 60;
+    out.sort((a, b) => b[3] - a[3] || (a[0].group > b[0].group ? 1 : a[0].group < b[0].group ? -1 : 0)); if (!(this.count = (this.count || 0) + 1 & 15) || !this.gap) { const l = this.box.querySelector(".lift"), r = this.sky.getBoundingClientRect(); this.gap = l && !l.hidden && l.offsetWidth ? l.getBoundingClientRect().left - r.left - 6 : W; } const gap = Math.min(W, this.gap);
     for (const [q, b, s, main] of out) { let ok = !!s; if (s) { if (s.size < 26) { const live = q.state === "active", air = q.group !== "ground"; g.beginPath(); g.arc(s.x, s.y, main ? 5.5 : 3.6, 0, TAU); if (air) { g.lineWidth = 1.8; g.strokeStyle = main ? "#fff" : "#cfe0ff"; g.stroke(); } else { g.fillStyle = live ? "#7dffb0" : main ? "#fff" : "#ffe2a8"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#000a"; g.stroke(); } }
         if (!b.wide) { b.hidden = false; b.style.visibility = "hidden"; b.wide = b.offsetWidth; b.style.visibility = ""; } const w = b.wide, lift = s.size > 26 ? s.size * .55 + 16 : 0, left = s.x + w + 14 > gap, x = lift ? s.x - w / 2 : left ? s.x - w - 9 : s.x + 9, y = lift ? s.y - lift - 14 : s.y - 14; if (s.size > 60 && main) ok = false; const box = [x, y + 3, x + w, y + 25]; if (ok && !main) for (const k of kept) if (box[0] < k[2] && box[2] > k[0] && box[1] < k[3] && box[3] > k[1]) { ok = false; break; } if (x < 0 || x + w > gap) ok = false; if (ok) { kept.push(box); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.classList.toggle("on", main); } } if (b.hidden === ok) b.hidden = !ok; }
     g.font = "500 13px Geologica,sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 6; for (const q of this.list) for (const p of q.parts || []) if (p.seen) { const s = this.see(p.seen); if (s && s.d < 600 && s.d > 3) g.fillText(T(p.name), s.x, s.y - clamp(px * 1.6 / s.d, 12, 90)); } g.shadowBlur = 0;

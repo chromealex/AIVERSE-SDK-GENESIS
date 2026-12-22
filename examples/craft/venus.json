@@ -151,6 +151,7 @@
    "pass": null,
    "model": "venera_7",
    "sizeM": 1.0,
+   "modelNote": "Модель поставлена прямо, хотя сам аппарат, вероятно, упал на бок.",
    "sources": [
     "https://en.wikipedia.org/wiki/Venera_7",
     "https://www.planetary.org/space-missions/every-venus-mission"
@@ -1242,7 +1243,7 @@
    "pass": {
     "km": 16000
    },
-   "model": null,
+   "model": "galileo",
    "sizeM": 11,
    "sources": [
     "https://en.wikipedia.org/wiki/Galileo_(spacecraft)",
@@ -1269,7 +1270,7 @@
    "pass": {
     "km": 284
    },
-   "model": null,
+   "model": "cassini",
    "sizeM": 11,
    "sources": [
     "https://en.wikipedia.org/wiki/Cassini%E2%80%93Huygens",
@@ -1296,7 +1297,7 @@
    "pass": {
     "km": 338
    },
-   "model": null,
+   "model": "messenger",
    "sizeM": 6,
    "sources": [
     "https://en.wikipedia.org/wiki/MESSENGER",
@@ -1377,7 +1378,7 @@
    "pass": {
     "km": 376
    },
-   "model": null,
+   "model": "parker",
    "sizeM": 3,
    "sources": [
     "https://en.wikipedia.org/wiki/Parker_Solar_Probe",
@@ -1404,7 +1405,7 @@
    "pass": {
     "km": 552
    },
-   "model": null,
+   "model": "bepicolombo",
    "sizeM": 30,
    "sources": [
     "https://en.wikipedia.org/wiki/BepiColombo",
@@ -1431,7 +1432,7 @@
    "pass": {
     "km": 379
    },
-   "model": null,
+   "model": "solar_orbiter",
    "sizeM": 18,
    "sources": [
     "https://en.wikipedia.org/wiki/Solar_Orbiter",
@@ -1458,7 +1459,7 @@
    "pass": {
     "km": 5088
    },
-   "model": null,
+   "model": "juice",
    "sizeM": 27,
    "sources": [
     "https://en.wikipedia.org/wiki/Jupiter_Icy_Moons_Explorer",
