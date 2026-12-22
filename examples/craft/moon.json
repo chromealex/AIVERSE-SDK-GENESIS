@@ -1672,8 +1672,8 @@
     "errorKm": 0,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_stage",
+   "viewM": 9,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
     "https://www.planetary.org/articles/0207-finding-spacecraft-impacts-on-the-moon"
@@ -1865,8 +1865,8 @@
     "errorKm": 0,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
     "https://www.space.com/beresheet-moon-lander-crash-site-photos.html"
@@ -2071,8 +2071,8 @@
     "errorKm": 0,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_probe",
+   "viewM": 6,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS",
     "https://lroc.im-ldi.com/images/1311"
@@ -2803,8 +2803,8 @@
     "errorKm": 0,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_stage",
+   "viewM": 9,
    "modelNote": "След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
@@ -2839,8 +2839,8 @@
     "errorKm": 10,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_stage",
+   "viewM": 9,
    "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
@@ -2945,8 +2945,8 @@
     "errorKm": 10,
     "heading": 0
    },
-   "model": "wreck_lander",
-   "viewM": 8,
+   "model": "wreck_stage",
+   "viewM": 9,
    "modelNote": "Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html",
