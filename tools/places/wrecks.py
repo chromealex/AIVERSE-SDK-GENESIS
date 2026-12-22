@@ -806,14 +806,14 @@ def prow(m, a, b, H):
     x = r.uniform(-.55, -.35, 9)
     m.grow("clump", tip + np.stack([x, 0 * x, r.uniform(-.12, .06, 9)], 1), r.uniform(.12, .30, (9, 1)) * [.45, 1, .4], None, "fresh")
     # Crust that has run down from the edge over the flare.
-    i = r.integers(1, 60, 84)
-    f = r.uniform(.6, 1, 84) ** .5
+    i = r.integers(1, 60, 46)
+    f = r.uniform(.55, 1, 46) ** .5
     i = i[(np.abs(i - 30) > 1)]
     f = f[:len(i)]
     at = foot[i] + (drop[i] - foot[i]) * np.stack([f ** 1.7, f, f ** 1.7], 1)
     way = foot[i] - drop[i]
     L = r.uniform(1.0, 1.7, (len(i), 1))
-    m.grow("stream", at, L * [.8, 1.2, .9] * r.uniform(.8, 1.3, (len(i), 3)), out[i], "pale", way * [.8, 1, .8])
+    m.grow("stream", at, L * [.62, 1.25, .8] * r.uniform(.8, 1.3, (len(i), 3)), out[i], "pale", way * [.8, 1, .8])
     i = r.integers(2, 59, 46)
     L = r.uniform(.06, .30, 46)
     m.grow("clump", rim[i] - [0, .05, 0], np.stack([L * .6, L, L * .5], 1), None, "drip")
@@ -864,7 +864,7 @@ def titanic_bow():
     a, b = m.at_(.978, 1., -1) + [0, 2.55, 0], m.at_(.978, 1., 1) + [0, 2.55, 0]
     prow(m, a, b, H)
     for side in (-1, 1):                                                                   # crust that has run down the plates from the edge of the deck
-        z_ = np.concatenate([H - 3 - 12 * m.rng.random(150) ** 1.1, m.rng.uniform(H - 39, H - 14, 150)])
+        z_ = np.concatenate([H - 3 - 12 * m.rng.random(90) ** 1.1, m.rng.uniform(H - 39, H - 14, 210)])
         s_ = np.array([float(m.s_of(q_)) for q_ in z_])
         low = np.where(m.rng.random(300) < .5, 0, m.rng.uniform(0, 2.6, 300))
         m.grow("stream", m.at_(s_, 1., side) + np.stack([0 * z_ + side * .01, 2.55 - low, 0 * z_], 1), np.stack([m.rng.uniform(.8, 1.9, 300), m.rng.uniform(.6, 1.5, 300), m.rng.uniform(.8, 1.6, 300)], 1), [side, 0, 0], "pale")
@@ -890,7 +890,6 @@ def titanic_bow():
     v = np.linspace(0, 1, 12)
     stem = np.stack([0 * v, float(m.top(1.)) * v, m.z(1., v)], -1)                       # the stem bar closes the plates
     m.line("rust", np.concatenate([stem, stem[-1:] + [0, .3, .02]]), .075, 8)
-    m.drips(np.stack([m.rng.normal(0, .07, 150), m.rng.uniform(16, 26.2, 150), H + m.rng.normal(.06, .05, 150)], 1), 1.6, .045)
     m.deck("planks", s0 + .02, f0, 1., step=.6, worn=eat, cols=33)
     m.deck("hole", s0 + .10, f0, 1., -.8, width=.93)
     for side in (-1, 1):                                                                   # the iron waterway along the edge of the decks
