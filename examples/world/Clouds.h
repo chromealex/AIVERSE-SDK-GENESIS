@@ -21,7 +21,7 @@ namespace genesis::world {
 struct CloudSky {
     double radius=6371000;                  // m
     double baseM=1000, topM=11000;          // the layer above the radius
-    double windMS=10;                       // at the clouds; turns with every circulation cell
+    double windMS=10;                       // at the clouds; turns with every circulation cell; below 0 to the west
     int cells=3;                            // in a hemisphere; 0: a locked planet with one jet along the equator
     AirModel air;
     const std::uint8_t* layer=nullptr;      // RGBA: amount (edge of a cloud at a fifth), cirrus, height of the tops; first row north
@@ -178,7 +178,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
     // Seen from afar a planet's weather hardly moves, so time runs faster there: near the ground at its own pace, half a
     // kilometre up adds one, from orbit an hour and a half goes by in a second. Where the wind is strong or the planet small, less is enough.
     static double paceAt(const CloudSky& s, double altitude) {
-        const double most=std::clamp(65000/std::max(s.windMS,1.0)*s.radius/6.4e6,60.0,5400.0);
+        const double most=std::clamp(65000/std::max(std::fabs(s.windMS),1.0)*s.radius/6.4e6,60.0,5400.0);
         return std::clamp(1+altitude/500,1.0,most);
     }
     static double hash(int i, long long g, int k) { std::uint64_t h=std::uint64_t(g)*0x9E3779B97F4A7C15ull+std::uint64_t(i)*0xD1B54A32D192ED03ull+std::uint64_t(k)*0x94D049BB133111EBull; h^=h>>31; h*=0xBF58476D1CE4E5B9ull; h^=h>>29; h*=0x94D049BB133111EBull; h^=h>>32; return double(h>>11)/9007199254740992.0; }
@@ -189,11 +189,11 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         for (int i=0;i<kStorms;++i) {
             b.storm[2*i]={0,1,0,.1f}; b.storm[2*i+1]={0,0,0,1};
             if (i>=many) continue;
-            const double life=5.5e5*(1+.5*hash(i,0,9)), t=p.age/life+double(i)/many, g=std::floor(t), x=t-g; const long long n=(long long)(g);
+            const double life=1.1e6*(1+.5*hash(i,0,9)), t=p.age/life+double(i)/many, g=std::floor(t), x=t-g; const long long n=(long long)(g);
             const double sense=(i+n)&1 ? 1 : -1, sea=hash(i,n,1), high=(sea<.35 ? 12+14*hash(i,n,2) : 34+26*hash(i,n,2))+6*x;
             const double lat=sense*high*planet::kPi/180, size=(sea<.35 ? 380e3+220e3*hash(i,n,3) : 650e3+500e3*hash(i,n,3))/6.371e6, own=size*s.radius;
             const Vec flat{std::cos(lat),std::sin(lat),0}; const double belt=windAt(s,flat)/std::cos(lat)/s.radius;
-            const double lon=hash(i,n,4)*2*planet::kPi+belt*x*life, grown=std::sin(planet::kPi*x), turn=sense*std::max(10.0,1.7*s.windMS)/(.4*own);
+            const double lon=hash(i,n,4)*2*planet::kPi+belt*x*life, grown=std::sin(planet::kPi*x), turn=sense*std::clamp(std::fabs(s.windMS),6.0,40.0)/(.4*own);
             b.storm[2*i]={float(std::cos(lat)*std::cos(lon)),float(std::sin(lat)),float(-std::cos(lat)*std::sin(lon)),float(size)};
             const double full=std::clamp(grown/.35,0.0,1.0);
             b.storm[2*i+1]={float(grown*grown*(3-2*grown)),float(turn*full*full*(3-2*full)),float(std::remainder(turn*x*life,2*planet::kPi)),float(sense)};
@@ -203,7 +203,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
     // the eye in this frame, metres.
     static Vec blow(Planet& p, const Frame& f) {
         p.pace=paceAt(p.sky,f.altitude);
-        const double dt=f.dt*p.pace, life=2.6e6/std::max(p.sky.windMS,1.0);
+        const double dt=f.dt*p.pace, life=2.6e6/std::max(std::fabs(p.sky.windMS),1.0);
         p.age+=dt; storms(p,p.block);
         const Vec e=planet::normalize(f.eye); const double c=std::max(std::hypot(e.x,e.z),1e-6), u=windAt(p.sky,e)*dt;
         Vec by=Vec{e.z/c*u,0,-e.x/c*u};
@@ -211,7 +211,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             const float4 at=p.block.storm[2*i], how=p.block.storm[2*i+1]; const Vec m{at.x,at.y,at.z}; const double r=planet::length(e-m)/at.w;
             if (how.y!=0 && r<1.9) { const double k=std::clamp((1.9-r)/1.4,0.0,1.0); by=by+planet::cross(m,e)*(how.y*k*k*(3-2*k)*p.sky.radius*dt); }
         }
-        p.way=p.way+by; p.rise=p.rise+e*(std::clamp(p.sky.windMS*.5,2.0,12.0)*dt);
+        p.way=p.way+by; p.rise=p.rise+e*(std::clamp(std::fabs(p.sky.windMS)*.5,2.0,12.0)*dt);
         for (int k=0;k<2;++k) { double x=p.age/life+(k ? 0 : .5); x-=std::floor(x); p.two[k]=(x-.5)*life; p.two[2+k]=1-std::fabs(2*x-1); }
         return by;
     }
@@ -234,7 +234,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
         // Fair and foul weather by turns: two patterns that go round the planet whole, eastward in the middle latitudes.
         const double round=p.age*s.windMS/s.radius; const auto lap=[](double a) { return std::remainder(a,2*planet::kPi); };
-        b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,0);
+        b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,std::clamp((s.air.rayleighPermille-2e4)/3e4,0.0,1.0));
     }
     void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
         b.wide.z=side; b.wide.w=4.f/kSheet;
@@ -249,7 +249,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (!p.world.valid()) p.world=sheet();
             if (!openTargets(dev,{p.world},false,true)) return;
             paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
-        } else if (p.row<0 && (p.age-p.worldAge)*p.sky.windMS>2e4) {
+        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4) {
             if (!p.spare.valid()) p.spare=sheet();
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
@@ -297,7 +297,7 @@ layout(std140) uniform U1 {
   vec4 cWide;      // half widths of the squares; while drawing: half width of this one or minus the pixel of the planet's, detail
   vec4 cAt[6];     // the eye in the boxes of noise
   vec4 cGone;      // how far fair and foul weather has gone round in the middle latitudes and near the equator, its change; is the ground told by the sphere
-  vec4 cMore;      // towards the star
+  vec4 cMore;      // towards the star; is the air itself so thick that nothing shows through it
   vec4 cStorm[20]; // by twos: middle of a storm and its radius; how grown, how fast it turns, its angle, its sense
 };
 )";
@@ -305,10 +305,15 @@ layout(std140) uniform U1 {
     static constexpr const char* kSky=R"(
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
 float galeAt(float y){ if(cGale.y<=0.) return cGale.x*(1.-y*y); float v=-sin(asin(clamp(y,-1.,1.))*2.*sign(y)*cGale.y); return cGale.x*v*(v>0.?1.2:.6); }
-// Where the air that is at n now was s seconds ago: round the storms, then along the belt. wound: into their arms too.
-vec3 drift(vec3 n,float s,float wound){ for(int k=0;k<20;k+=2){ vec4 c=cStorm[k], e=cStorm[k+1]; vec3 v=n-c.xyz; float r=dot(v,v)/(c.w*c.w); if(e.x<=0.||r>3.61) continue; r=sqrt(r);
-    float a=-e.y*s*(1.-smoothstep(.5,1.9,r))-wound*e.w*e.x*1.9*(1.-r/1.9)*(1.-r/1.9), q=cos(a); n=n*q+cross(c.xyz,n)*sin(a)+c.xyz*dot(c.xyz,n)*(1.-q); }
-  float a=galeAt(n.y)*s/cGale.w, q=cos(a), p=sin(a); return vec3(n.x*q-n.z*p,n.y,n.z*q+n.x*p); }
+// Where the air that is at n now was s seconds ago: along the belt of its latitude, and round the storms.
+vec3 spun(vec3 n,vec3 c,float a){ float q=cos(a); return n*q+cross(c,n)*sin(a)+c*dot(c,n)*(1.-q); }
+vec3 belt(vec3 n,float s){ float a=galeAt(n.y)*s/cGale.w, q=cos(a), p=sin(a); return vec3(n.x*q-n.z*p,n.y,n.z*q+n.x*p); }
+vec3 drift(vec3 n,float s){ for(int k=0;k<20;k+=2){ vec4 c=cStorm[k], e=cStorm[k+1]; vec3 v=n-c.xyz; float r=dot(v,v)/(c.w*c.w); if(e.x>0.&&r<3.61) n=spun(n,c.xyz,-e.y*s*(1.-smoothstep(.5,1.9,sqrt(r)))); } return belt(n,s); }
+// A storm turns as one piece and gives way at its rim to the air around: turning its rings at speeds of their own would wind
+// them into the grooves of a record in a day. The place n in the storm above it, and how much of the storm there is (w).
+vec4 stormy(vec3 n){ vec4 o=vec4(n,0.); float best=0., next=0.; for(int k=0;k<20;k+=2){ vec4 c=cStorm[k], e=cStorm[k+1]; vec3 v=n-c.xyz; float r=dot(v,v)/(c.w*c.w); if(e.x<=0.||r>2.9) continue; r=sqrt(r);
+    float w=min(e.x*2.,1.)*(1.-smoothstep(.7,1.7,r)), f=1.-r/1.9; if(w>best){ next=best; best=w; o.xyz=spun(n,c.xyz,-e.z-e.w*1.7*f*f); } else next=max(next,w); }
+  o.w=best-next; return o; }
 // Amount -1..2 and height 0..1 in four bytes. High and low byte are both linear in the number, so filtering keeps it exact.
 vec4 weatherPut(vec2 w){ vec2 v=clamp(vec2((w.x+1.)/3.,w.y),0.,.99999)*255., h=floor(v); return vec4(h.x/255.,v.x-h.x,h.y/255.,v.y-h.y); }
 vec2 weatherGet(vec4 c){ return vec2((c.x+c.y/255.)*3.-1.,c.z+c.w/255.); }
@@ -318,7 +323,7 @@ float cloudDepth(vec2 w){ float x=clamp(w.x*1.1,0.,1.); return cDeck.z*(x*1.2+x*
 )";
     static constexpr const char* kSheets=R"(
 vec3 gFar=vec3(0.), gNear=vec3(0.);     // how far the air around has come since the sheets were drawn, once for a ray
-void weatherFrom(vec3 n){ gFar=drift(n,cGale.z,0.)-n; gNear=cSheet[0].w>0.?drift(n,cSheet[1].w,0.)-n:vec3(0.); }
+void weatherFrom(vec3 n){ gFar=drift(n,cGale.z)-n; gNear=cSheet[0].w>0.?drift(n,cSheet[1].w)-n:vec3(0.); }
 vec2 weatherFar(vec3 n){ return weatherGet(textureLod(uWorld,mapUv(normalize(n+gFar)),0.)); }
 vec2 weatherAt(vec3 at,float foot){ vec3 n=normalize(at+gNear); float k=dot(n,cSheet[0].xyz); if(cSheet[0].w>0.&&k>.8){ vec2 g=vec2(dot(n,cSheet[1].xyz),dot(n,cSheet[2].xyz))/k*cGale.w; float m=max(abs(g.x),abs(g.y));
     float e=max(m/cWide.x,foot/(cWide.x*.012)), f=max(m/cWide.y,foot/(cWide.y*.012)); if(f<.97){ vec2 u=g/cWide.y*.5+.5, b=weatherGet(textureLod(uNear,vec2(.5+u.x*.5,u.y),0.)); if(e<.97){ u=g/cWide.x*.5+.5; b=mix(weatherGet(textureLod(uNear,vec2(u.x*.5,u.y),0.)),b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weatherFar(at),smoothstep(.8,.96,f)):b; } }
@@ -346,8 +351,8 @@ void torn(vec3 q,vec3 up1,float old,float foot,float much,inout float e,inout fl
 float passing(vec3 n,float a,float other){ float q=cos(a), p=sin(a); return textureLod(uFluff,vec3(n.x*q-n.z*p,n.y,n.z*q+n.x*p)*.62+vec3(other,cGone.z,0.),0.).g; }
 // The climate, coarse as a sea or a half of a continent, stays where it is; what stands out of it goes with the wind, and the
 // noise is read ever higher over the ground, so that clouds grow and melt on their way.
-vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec2 m=cBlow.zw/length(cBlow.zw); int l=int(max(log2(float(textureSize(uCloud,0).x)/12.),0.)); vec2 c=smoothCover(n,l);
-  for(int k=0;k<2;k++) if(m[k]>.01){ vec3 v=drift(n,cBlow[k],1.), q=v*cGale.w; c+=m[k]*(smoothCover(v,0)-smoothCover(v,l)); float old=cBlow[k]*1.1e-6; if(k<1) torn(q,v,old,foot,m.x,e,up,lost); else torn(q.yzx+3.1e5,v.yzx,old,foot,m.y,e,up,lost); }
+vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w); m/=length(m); int l=int(max(log2(float(textureSize(uCloud,0).x)/12.),0.)); vec2 c=smoothCover(n,l);
+  for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]), q=v*cGale.w; c+=m[j]*(smoothCover(v,0)-smoothCover(v,l)); float old=cBlow[k]*1.1e-6; if(k<1) torn(q,v,old,foot,m[j],e,up,lost); else torn(q.yzx+3.1e5,v.yzx,old,foot,m[j],e,up,lost); }
   float wet=smoothstep(.04,.22,c.x), foul=mix(passing(n,cGone.y,.3),passing(n,cGone.x,0.),smoothstep(.36,.60,abs(n.y)));
   c+=wet*(foul-.5)*vec2(.62,.3);
   for(int k=0;k<20;k+=2){ vec4 s=cStorm[k], g=cStorm[k+1]; vec3 d=n-s.xyz; float r=length(d)/s.w; if(g.x<=0.||r>1.9) continue;
@@ -399,11 +404,15 @@ uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(loca
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
   float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
-  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec2 m=cBlow.zw;
-    for(int k=0;k<2;k++){ vec3 v=drift(n,cBlow[k]*1.4,1.), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[k]*(textureLod(tex3,mapUv(v),0.).g-textureLod(tex3,mapUv(v),l5).g); e+=m[k]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,0.).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,0.).g*.5-.6); } e=.6+e/length(m);
+  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
+    for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[j]*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=m[j]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
     ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; if(a>0.) t=t<=0.?tt:rc>R?mix(t,tt,a):t; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
-  vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT); L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
+  vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
+  // Of a planet in a thick white air only faint streaks tell that its sky moves: drawn, leaning back from the equator like those of Venus.
+  if(cMore.w>0.&&h.x>0.&&h.x<1e29){ vec3 n=normalize(eye+d*h.x); float v=0.; for(int k=0;k<2;k++){ vec3 q=belt(n,cBlow[k]); float a=sign(cGale.x)*1.4*abs(n.y), c=cos(a), s=sin(a); q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s); v+=(textureLod(tex4,q*vec3(.22,.75,.22)+float(k)*.37,0.).g-.5+(textureLod(tex4,q*vec3(.6,2.4,.6)+float(k)*.21,1.).g-.5)*.4)*cBlow[2+k]; }
+    hazeL*=1.-cMore.w*vec3(.10,.16,.30)*smoothstep(-.10,.30,v)*smoothstep(0.,2e5,rc-R); }
+  L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
   gl_FragDepth=lensDepth(min(t,end*.998)*(cGone.w>0.?.97:1.),along);   // from afar the ground of the next pixel is much nearer: the clouds must not sink into it
   o=vec4(rtsEncodeScene(L),1.-T); }
 )";
