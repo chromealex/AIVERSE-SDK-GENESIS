@@ -2729,6 +2729,7 @@ GENESIS_LANG({
 "Горизонт пройден, назад пути нет":"Der Horizont ist überschritten, es gibt kein Zurück",
 "Двигатель держит":"Das Triebwerk hält Sie",
 "Движение газа ускорено: ×{n}.":"Die Bewegung des Gases ist beschleunigt: ×{n}.",
+"Движение газа замедлено в {n} раз.":"Die Bewegung des Gases ist {n}-fach verlangsamt.",
 "Дыра в отмеченной точке, форма орбиты настоящая":"Das Loch sitzt am markierten Punkt, die Bahn hat ihre wahre Form",
 "Дыра тянет газ со звезды рядом. Газ раскаляется и светит в рентгене, так её и нашли.":"Das Loch zieht Gas vom Stern nebenan ab. Das Gas wird heiß und leuchtet im Röntgenlicht, so wurde es gefunden.",
 "За пределами Млечного Пути, {d} млн св. лет от нас":"Außerhalb der Milchstraße, {d} Mio. Lichtjahre entfernt",

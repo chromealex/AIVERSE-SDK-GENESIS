@@ -2633,6 +2633,7 @@ GENESIS_LANG({
 "Горизонт пройден, назад пути нет":"The horizon is behind you, there is no way back",
 "Двигатель держит":"The engine holds you",
 "Движение газа ускорено: ×{n}.":"The motion of the gas is sped up: ×{n}.",
+"Движение газа замедлено в {n} раз.":"The motion of the gas is slowed down {n} times.",
 "Дыра в отмеченной точке, форма орбиты настоящая":"The hole is at the marked point, the orbit has its true shape",
 "Дыра тянет газ со звезды рядом. Газ раскаляется и светит в рентгене, так её и нашли.":"The hole pulls gas from the star beside it. The gas heats up and shines in X-rays, and that is how it was found.",
 "За пределами Млечного Пути, {d} млн св. лет от нас":"Outside the Milky Way, {d} million light years from us",
