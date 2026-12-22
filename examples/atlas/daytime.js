@@ -67,7 +67,7 @@ const CSS=`.daytime{position:absolute;z-index:4;font-size:14px;line-height:1.35;
 .daytime.open{position:fixed;z-index:61;top:20px;left:20px;right:20px;max-width:520px;margin:0 auto;visibility:visible}
 @media(max-width:1100px) and (min-width:821px){.explore>.daytime{right:calc(var(--edge) + 345px)}}
 /* A low window: one row, so that the pole of the planet stays free. */
-@media(max-height:790px) and (min-width:821px){.explore:not(.near)>.daytime .in{grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 10px;padding:7px 8px}.explore:not(.near)>.daytime .signs{display:none}.explore:not(.near)>.daytime .side{display:flex}.explore:not(.near)>.daytime .run{width:40px;height:40px}.explore:not(.near)>.daytime output{font-size:20px;align-self:center;grid-row:1/3}.explore:not(.near)>.daytime .sky-day{grid-column:3;grid-row:1/3;height:46px}.explore:not(.near)>.daytime .words{grid-row:3}}
+@media(max-height:830px) and (min-width:821px),(max-width:1360px) and (min-width:821px){.explore:not(.near)>.daytime .in{grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 10px;padding:7px 8px}.explore:not(.near)>.daytime .signs{display:none}.explore:not(.near)>.daytime .side{display:flex}.explore:not(.near)>.daytime .run{width:40px;height:40px}.explore:not(.near)>.daytime output{font-size:20px;align-self:center;grid-row:1/3}.explore:not(.near)>.daytime .sky-day{grid-column:3;grid-row:1/3;height:46px}.explore:not(.near)>.daytime .words{grid-row:3}}
 @media(max-width:820px){.explore>.daytime,.explore.near>.daytime{position:relative;top:0;left:0;right:0;margin:10px 20px 18px;max-width:none}}
 @media(prefers-reduced-motion:reduce){.daytime,.daytime .words{transition:none}}`;
 
