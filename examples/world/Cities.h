@@ -579,7 +579,9 @@ void main(){
   float shade=sunShade(P/uClip.w,up); vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*4.2;                   // light of the lamps on the ground
   vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e);
-  if(wet){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(up,h),0.); r=vec3(.010,.022,.022)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
+  if(wet){ // Water in a town: small waves near the eye, its own colour from the map or from a place made by hand.
+    vec2 w=vec2(0.); float calm=1.-smoothstep(.02,.5,foot); if(calm>0.){ vec2 g1=pm*.9+vec2(grain(pm*.21,256.)*2.), h1=vec2(.35,0.); w=vec2(grain(g1+h1,256.)-grain(g1-h1,256.),grain(g1+h1.yx,256.)-grain(g1-h1.yx,256.))*.10; g1=pm*4.; w+=vec2(grain(g1+h1,1024.)-grain(g1-h1,1024.),grain(g1+h1.yx,1024.)-grain(g1-h1.yx,1024.))*.06*(1.-smoothstep(.01,.12,foot)); }
+    vec3 wn=normalize(up+(uEast.xyz*w.x+uNorth.xyz*w.y)*calm); nv=max(-dot(d,wn),.03); float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(wn,h),0.); r=(vec3(.004,.010,.010)+base*.55)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
   o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard; }

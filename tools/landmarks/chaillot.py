@@ -78,10 +78,11 @@ def wing(B, s):
     block(B, head, 28., find(head, 40, lambda u, v: abs(u[1]) < 30 and abs(v[1]) < 30)); block(B, tail, 26., find(tail, 15, lambda u, v: abs(u[0] - v[0]) < 3 and u[0] > 50))
     # An attic set back over the pavilion.
     a = m([(-68., -64.), (-32., -64.), (-32., -33.), (-68., -33.)]); B.prism(a, 27.2, 30., 'ashlar', PALE); B.moulding(a, [(0, 29.6), (.4, 29.8), (.4, 30.1), (0, 30.2)], 'ashlar', PALE)
-    if B.fine(.5):      # Apollo and Hercules by the terrace: figures 7 m high, only their mass
-        x, y = -22., -30. * s; B.prism([(x - 2, y - 2), (x + 2, y - 2), (x + 2, y + 2), (x - 2, y + 2)], 0, 3., 'ashlar', PALE); B.tube([(x, y, 3.), (x + .2, y, 5.), (x, y, 6.6), (x + .1, y, 8.2), (x, y, 8.8)], [.6, .75, .95, .8, .3], B.round(14, 6), 'copper', srgb('#6f5a35')); B.globe((x + .1, y, 9.2), .45, B.round(12, 6), 'copper', srgb('#6f5a35')); B.tube([(x, y - .8, 8.1), (x + .9, y - 1.4, 7.2), (x + 1.6, y - .8, 8.)], .24, 7, 'copper', srgb('#6f5a35')); B.tube([(x, y + .8, 8.1), (x - .4, y + 1.6, 9.2), (x + .3, y + 1.9, 10.2)], .24, 7, 'copper', srgb('#6f5a35'))
 
 
 def build(B):
-    B.foot = 12.      # the hill falls towards the river
-    wing(B, 1); wing(B, -1)
+    B.foot = 22.      # the hill falls towards the river
+    wing(B, 1); wing(B, -1); k = 6371 / 6378.137
+    for p in B.p:
+        p *= (k, k, 1.)
+    B.shift = (-604.97 * k, .87 * k, 64.5 - 33.5)      # its row in Landmarks.h stands at the Eiffel Tower, as all of this place (places_kit.settle)

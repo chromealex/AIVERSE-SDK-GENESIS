@@ -52,12 +52,18 @@ private:
 };
 }
 // One include and one line for each place made by hand. Without corners a place is not there yet.
+#include "places/Relief.h"
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare)*0,GoneAll,places::redSquare},
-    {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
+    {"champ-west",48.8582603,2.2945005,places::kChampWest,std::size(places::kChampWest),GoneAll,places::champWest},
+    {"champ-rueff",48.8582603,2.2945005,places::kRueff,std::size(places::kRueff),GoneAll,places::rueff},
+    {"champ-east",48.8582603,2.2945005,places::kChampEast,std::size(places::kChampEast),GoneAll,places::champEast},
+    {"seine",48.8582603,2.2945005,places::kSeine,std::size(places::kSeine),GoneHouses,places::seine},
+    {"iena",48.8582603,2.2945005,places::kIena,std::size(places::kIena),GoneAll,places::iena},
+    {"trocadero",48.8582603,2.2945005,places::kTrocadero,std::size(places::kTrocadero),GoneAll,places::trocadero},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).
