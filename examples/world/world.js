@@ -135,7 +135,7 @@ async function mount(canvas, o) {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  const pool = [], open = {}, waiting = []; let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null;
+  let unhand = () => {}; const pool = [], open = {}, waiting = []; let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null;
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && open[names.indexOf('earth')] === pool.length;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
@@ -447,7 +447,18 @@ async function mount(canvas, o) {
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
-    dive(q = {}) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this; },
+    dive(q = {}) {
+      if (q.lat == null && q.body == null && M._world_descend(q.depth || 4)) return this;      // here: straight down, the eyes stay where they look
+      const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this;
+    },
+    /// Up from under water, by itself, to three metres over it. False when the camera is not there.
+    surface() { return !!M._world_surface_up(); },
+    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies.
+    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low'][M._world_mode()]; },
+    /// Held keys, the same everywhere: ahead, aside, up -1..1 and seconds since the last call; zeros once they are let go. The page's own keys do it by themselves (gestures()).
+    keys(ahead, aside = 0, up = 0, fast = false, dt = 1 / 60) { return !!M._world_keys(ahead, aside, up, fast ? 1 : 0, dt); },
+    /// The captured mouse: pixels to the right and down. captured: the pointer belongs to the picture until Esc.
+    look(x, y) { M._world_look(x, y); return this; }, get captured() { return document.pointerLockElement === canvas; },
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
     /// 1: the water of a dive is shown clear and lit, 0: as dark as it is. Pages say so beside the picture.
@@ -480,7 +491,8 @@ async function mount(canvas, o) {
     gaze(x, y, dt) { M._world_gaze(x, y, dt); return this; },
     /// For checks: ms a frame for the light between a craft and its ground (0: none, -1: as usual), shade in its corners.
     bounce(ms = -1, corners = true) { M._world_bounce(ms, corners ? 1 : 0); return this; },
-    wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    /// x, y: shares of the picture; the ground there stays under the pointer.
+    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f, x = NaN, y = NaN) { M._world_zoom(f, x, y); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
@@ -565,7 +577,7 @@ async function mount(canvas, o) {
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
-    dispose() { removeEventListener('genesis:satellites', box); for (const w of pool) w.terminate(); }
+    dispose() { unhand(); removeEventListener('genesis:satellites', box); for (const w of pool) w.terminate(); }
   };
   await new Promise((ok, no) => {
     page.ok = ok; page.no = no; canvas.id = 'canvas';
@@ -603,7 +615,7 @@ async function mount(canvas, o) {
     look(); setInterval(look, 300e3); document.addEventListener('visibilitychange', look);
   }
   if (o.animals) view.animals(o.animals + 'fauna.json', o.animals).catch(e => console.warn('world: animals ' + e.message));
-  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); if (!o.check) quiet(canvas.getContext('webgl2')); return window.GenesisWorld.view = view;
+  if (o.gestures !== false) unhand = gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); if (!o.check) quiet(canvas.getContext('webgl2')); return window.GenesisWorld.view = view;
 }
 
 // sea.json in the lines SeaKinds.h reads; tools/world/undersea.py writes the same.
@@ -618,15 +630,54 @@ function gestures(c, view) {
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); const w = angle - t; view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { const r = c.getBoundingClientRect(); view.zoom(gap / d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height); const w = angle - t; if (!view.state().orbit) view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
   });
-  c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
+  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
-  // In a black hole W and S push down and up. On the ground W A S D walk, Space jumps, Esc or the wheel ends it. Low over a sea and under it they fly where the camera looks, through the surface both ways, faster with Shift; under water the arrows too. Over a giant W A S D fly into its clouds and out of them.
-  const keys = new Set(), way = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], ArrowRight: [0, 1], KeyA: [0, -1], ArrowLeft: [0, -1] }; let last = 0;
-  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.falling) view.drive(0, a, dt); else if (view.stroke(Math.sign(a), Math.sign(b), swim.fast)); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } else view.step(a, b, swim.fast); requestAnimationFrame(swim); };
-  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (view.afoot && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); e.stopPropagation(); e.code === 'Space' ? view.jump() : view.stand(); return; } if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.falling || ((view.under || /^Key/.test(e.code)) && view.stroke(...way[e.code], e.shiftKey)) || (view.airy && /^Key/.test(e.code)) || view.afoot || (/^Key/.test(e.code) && view.step(...way[e.code], e.shiftKey)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
-  addEventListener('keyup', e => { swim.fast = e.shiftKey; if (keys.delete(e.code) && !keys.size && !view.falling) view.stroke(0, 0); }); addEventListener('blur', () => { if (keys.size) { keys.clear(); if (!view.falling) view.stroke(0, 0); } });
+  // Words over the picture: a press on one is a click, a drag or the wheel that begins on one belongs to the picture under it.
+  view.over = el => {
+    let from = null; el.style.touchAction = 'none'; el.style.userSelect = el.style.webkitUserSelect = 'none';
+    el.addEventListener('pointerdown', e => { from = e; }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { from = null; });
+    el.addEventListener('pointermove', e => { if (!from || e.pointerId !== from.pointerId || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) <= 6) return; const at = from; from = null; c.dispatchEvent(new PointerEvent('pointerdown', at)); });
+    el.addEventListener('wheel', e => { e.preventDefault(); c.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false }); return view;
+  };
+  // Keys, the same everywhere: W A S D ahead and aside, E and Q up and down, Shift faster. From orbit the body moves under the camera, near the ground
+  // the camera flies where it looks, over land, into the water and out of it; on the ground it walks and Space jumps. The arrows only where nothing else needs them.
+  const held_ = new Set(), way = { KeyW: [1, 0, 0], ArrowUp: [1, 0, 0], KeyS: [-1, 0, 0], ArrowDown: [-1, 0, 0], KeyD: [0, 1, 0], ArrowRight: [0, 1, 0], KeyA: [0, -1, 0], ArrowLeft: [0, -1, 0], KeyE: [0, 0, 1], Space: [0, 0, 1], KeyQ: [0, 0, -1] };
+  const free = m => m === 'fly' || m === 'swim' || m === 'walk'; let last = 0, fast = false, raf = 0, freed = -1e9;
+  const push = now => {
+    raf = 0; const dt = Math.min(.1, Math.max(0, now - last) / 1000), sum = [0, 0, 0]; last = now; if (!held_.size) { view.keys(0, 0, 0, false, 0); return; }
+    for (const k of held_) way[k].forEach((v, i) => sum[i] += v); view.keys(...sum.map(Math.sign), fast, dt); raf = requestAnimationFrame(push);
+  };
+  const drop = () => { if (held_.size) { held_.clear(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(push); } } };
+  const down = e => {
+    fast = e.shiftKey; const m = view.mode;
+    if (e.code === 'Escape') {
+      if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); }
+      return;
+    }
+    if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || !c.offsetWidth) return;
+    if (e.code === 'Space') { if (m === 'walk') { e.preventDefault(); if (!e.repeat) view.jump(); return; } if (!free(m) || (!view.captured && /BUTTON|SUMMARY|^A$/.test(e.target.tagName))) return; }
+    if (e.code.startsWith('Arrow') && !free(m) && m !== 'fall') return;
+    if (m === 'travel') return;
+    e.preventDefault(); if (e.code.startsWith('Arrow')) e.stopPropagation(); if (held_.has(e.code)) return; held_.add(e.code); if (!raf) { last = performance.now(); raf = requestAnimationFrame(push); }
+  };
+  const lift = e => { fast = e.shiftKey; held_.delete(e.code); };
+  // The mouse is captured by a click while the camera is free: a turn of the head needs no button then. Esc gives it back, and so does the way to orbit.
+  let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
+  const catchIt = e => {
+    if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
+    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  };
+  let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
+  const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (caught === Infinity) caught = e.timeStamp; const age = e.timeStamp - caught, most = age < 500 ? 60 : 400; if (age > 60 && Math.abs(e.movementX) < most && Math.abs(e.movementY) < most) view.look(e.movementX, e.movementY); };
+  const lock = () => { if (view.captured) { held.clear(); caught = Infinity; } else freed = performance.now(); };
+  c.addEventListener('pointerdown', mark); c.addEventListener('click', catchIt); document.addEventListener('mousemove', move); document.addEventListener('pointerlockchange', lock);
+  const watch = setInterval(() => { if (view.captured && !free(view.mode)) document.exitPointerLock(); }, 200);
+  addEventListener('keydown', down, true); addEventListener('keyup', lift, true); addEventListener('blur', drop);
+  return () => { clearInterval(watch); cancelAnimationFrame(raf); if (view.captured) document.exitPointerLock(); removeEventListener('keydown', down, true); removeEventListener('keyup', lift, true); removeEventListener('blur', drop); document.removeEventListener('mousemove', move); document.removeEventListener('pointerlockchange', lock); };
 }
 window.GenesisWorld = { mount };
 })();

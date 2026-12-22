@@ -263,6 +263,20 @@ double Craft::nearest(int index, Vec eye, double jd) {
     return best;
 }
 
+double Craft::touch(int body, const std::string& id, Vec eye, Vec dir) {
+    const Item* it=find(body,id); if (!it) return NAN;
+    const auto s=shapes_.find(it->model); if (s==shapes_.end() || !s->second.model || s->second.skin.empty()) return NAN;
+    double best=-1;
+    const auto wide=[](float3 v) { return Vec{v.x,v.y,v.z}; };
+    for (const auto& t:s->second.skin) {
+        const Vec a=wide(t.a), u=wide(t.b)-a, v=wide(t.c)-a, p=cross(dir,v); const double det=dot(u,p); if (std::fabs(det)<1e-12) continue;
+        const Vec o=eye-a; const double x=dot(o,p)/det; if (x<0 || x>1) continue;
+        const Vec q=cross(o,u); const double y=dot(dir,q)/det; if (y<0 || x+y>1) continue;
+        const double z=dot(v,q)/det; if (z>1e-3 && (best<0 || z<best)) best=z;
+    }
+    return best;
+}
+
 void Craft::aim(int body, const std::string& id) { aimBody_=body; aim_=id; }
 
 bool Craft::finishes(gfx::Device& device) {
