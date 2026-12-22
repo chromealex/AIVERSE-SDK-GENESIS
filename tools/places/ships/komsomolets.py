@@ -8,7 +8,9 @@ import math
 
 import numpy as np
 
-from boats import TAU, Boat, limber, steps, wob, wrecks
+from boats import TAU, Boat, kit, limber, steps, wob, wrecks
+
+kit.MATERIALS["titanium"] = (wrecks.METAL, (.085, .09, .10))        # under black rubber
 
 
 def build():
@@ -49,8 +51,10 @@ def build():
     m.fins(z, m.mid(z), .8, 6.2, 5.0, .30, .22, upright=True)
     m.screw((0, float(m.mid(m.a)), m.a - .55), 2.5, 1, 7, .50, .2, .9)
     m.bend(lambda p: p + np.stack([.05 * wob(p, 13, 3), .06 * wob(p, 11, 5) - .5 * np.exp(-((p[:, 2] - 47) / 6) ** 2) * np.clip((p[:, 1] - 7) / 3, 0, 1), 0 * p[:, 0]], 1))
+    m.grown = []                                                                                           # titanium: nothing rusts, nothing hangs
+    m.parts["titanium"], m.worn["titanium"] = m.parts.pop("hullblack"), m.worn.pop("hullblack")
     wrecks.lay(m, 4, 2.3)
     m.mound(m.a + 6, m.b + 4, .7, 5)
-    m.scrap(16, (-13, 13, 30, 62), "aluminium", 1.6)
+    m.scrap(16, (-13, 13, 30, 62), "titanium", 1.6)
     m.litter(60, (-12, 12, 26, 62))
     return m.done()

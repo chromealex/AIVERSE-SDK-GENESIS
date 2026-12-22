@@ -6,6 +6,9 @@ import numpy as np
 from yard import TAU, Yard, kit, sm, steps, wob, wrecks  # noqa: F401
 
 
+kit.MATERIALS["coat"] = (wrecks.METAL, (.075, .078, .085))         # paint of a few years in the sea: whole, without rust
+
+
 class Boat(Yard):
     """Lines of a boat L long and 2 R across. nose: (length, power) of the rounding ahead; tail: (length, power, share of the radius lost at the very end)."""
 
@@ -195,6 +198,12 @@ class Boat(Yard):
             return c + n * (1 - much * fold)[:, None]
         self.bend(go)
 
+    def fresh(self):
+        """A boat lost not long ago: her paint holds, nothing hangs."""
+        self.grown = []
+        self.parts["coat"], self.worn["coat"] = self.parts.pop("hullblack"), self.worn.pop("hullblack")
+        return self
+
     def place(self, tmp, at, yaw=0., roll=0., sink=1.2, pitch=0.):
         """Lays a piece on the bed: roll and pitch in degrees, sunk by `sink`."""
         wrecks.lay(tmp, roll, sink, pitch)
@@ -202,6 +211,8 @@ class Boat(Yard):
             for k, (p, n) in tmp.parts.items():
                 P, w = self.flat(p), tmp.worn.get(k)
                 self.tris(k, P, self.flat(n), None, None if w is None else np.concatenate([w, np.zeros(len(P) - len(w))]))
+            M = np.array(self.frame)
+            self.grown += [[k, i, p @ M[:3, :3].T + M[:3, 3], a @ M[:3, :3].T] for k, i, p, a in tmp.grown]
 
     def scrap(self, count, box, material="hullblack", big=2.4, R=None):
         """Pieces of the hull itself: bent plates with their frames, torn all round."""

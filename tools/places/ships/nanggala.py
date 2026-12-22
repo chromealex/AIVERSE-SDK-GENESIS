@@ -50,4 +50,4 @@ def build():
     m.scrap(40, (-22, 22, -36, 38), big=1.6)
     m.litter(200, (-24, 24, -38, 40))
     m.spill(50, (-22, 22, -36, 38), ("hullblack", "rust", "iron"), 1.4)
-    return m.done()
+    return m.fresh().done()

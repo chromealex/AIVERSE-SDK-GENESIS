@@ -32,16 +32,13 @@ class Yard(Ship):
 
     def mound(self, *a, **k):
         """wrecks.mound() looks for the hull among black, red and rusty plates; here it may be grey."""
-        mine = self.parts.pop("hullgrey", None)
         have = self.parts.get("hullred")
-        if mine:
-            self.parts["hullred"] = ([*mine[0], *(have[0] if have else [])], [*mine[1], *(have[1] if have else [])])
+        mine = [self.parts[k] for k in ("hullgrey", "hullwhite", "hullblue", "timber", "titanium", "hullred") if k in self.parts]
+        self.parts["hullred"] = [[x for p in mine for x in p[i]] for i in (0, 1)]
         super().mound(*a, **k)
-        self.parts.pop("hullred", None)
+        self.parts.pop("hullred")
         if have:
             self.parts["hullred"] = have
-        if mine:
-            self.parts["hullgrey"] = mine
 
     def cut_sheet(self, material, f, U, V, out, worn=None, both=False, flip=True, fine=4):
         """A sheet f(u, v) without the part where out(points) > 0; cells on the border are cut finer."""
