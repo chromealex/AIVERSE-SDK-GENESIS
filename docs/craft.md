@@ -33,6 +33,9 @@
 | `at` | `{"lat", "lon", "errorKm", "heading", "altitudeKm"}`: восточная долгота, `errorKm` — радиус ошибки места (`0`, если точно; обязателен), `altitudeKm` — для висящих в воздухе. Места нет — `at: null`, тогда аппарат есть только в списке |
 | `orbit` | для `orbiter`: `{"periKm", "apoKm", "inc"}` — высоты и наклон последней известной орбиты |
 | `pass` | для `flyby`: `{"km", "kmS"}` — наименьшее расстояние до поверхности и скорость там; `lat`, `lon`, если точка известна |
+| `path` | настоящий путь вместо условной орбиты, оси ICRF J2000, центр тела: `{"jd", "els": [a км, e, i, Ω, ω, M]}` (углы в градусах) или `{"jd", "line": [x, y, z км, vx, vy, vz км/с]}` для пролёта. Нужен `pole: [ra, dec]` в корне файла |
+| `drift` | для аэростата: `{"lat", "lon"}` конца пути, рисуется точками от `at` |
+| `parts` | другие части аппарата на том же теле: своя `model` и своё место |
 | `live` | id действующего аппарата в `examples/solar/live`; место и модель рисует `probe.js`, карточка отсюда |
 | `model` | имя GLB без расширения, или `null` |
 | `sizeM` | наибольший размер аппарата, метры |
@@ -41,8 +44,19 @@
 
 Место орбиты и пролёта в пространстве условное: карточка говорит об этом сама.
 
+`kmS` в `pass` можно не писать, если скорость неизвестна. Действующий аппарат с `live`, у которого есть свой экран на сайте,
+открывается там, где он летит сегодня; остальные рисуются по `path`, `orbit` или `pass`.
+
 `module` — имя своего файла рядом (`mars.js`), если телу нужно рисовать ещё что-то, например следы. Он делает
-`GenesisCraft.modules.mars = {async load(ctx), draw(ctx), shadow(ctx, matrix, i), dispose(ctx)}`; `ctx` — `{view, gl, body, craft, base}`.
+`(window.GenesisCraftModules = window.GenesisCraftModules || {}).mars = {async load(ctx), draw(ctx), shadow(ctx, matrix, i), dispose(ctx)}`;
+`ctx` — `{view, gl, body, craft, base, fleet, model(имя), ground(id), drawModel(имя, lat, lon, heading)}`. `draw` модуля идёт до моделей:
+следы ложатся на грунт раньше колёс.
+
+## Картинки и показ из кода
+
+`python3 tools/craft/build.py --pictures [модель …]` рисует `models/<model>.webp` для списка (Cycles, 320 точек), `--index` обновляет
+`index.json`. С других блоков сайта карточку открывает `GenesisCraft.card(id)`, полёт к аппарату — `GenesisCraft.fly(id)`.
+Виды планет отдают кадр через `view.guest`: `draw`, `shadow`, `lift`, `aim`, `moving` (описание в начале `examples/atlas/orbit.js`).
 
 ## Материалы
 
