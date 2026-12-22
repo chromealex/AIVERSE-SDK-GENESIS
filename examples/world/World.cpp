@@ -1296,11 +1296,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     s[6]=app->space.bodies[std::size_t(app->hostOf(app->course.body()))].look==genesis::world::Body::Giant ? app->over : app->altitude; s[7]=app->share; s[8]=app->course.flying(); s[9]=app->frames; s[10]=app->tiles; s[11]=app->course.view().between; s[12]=app->course.view().galaxy;
     const int near=app->home_, sun=app->sunOf(near); s[13]=near!=sun;
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
-<<<<<<< HEAD
-    s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius;
-=======
-    s[16]=app->starOf!=near; s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
->>>>>>> origin/claude/project-thread-1tdkth
+    s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
     return s;
 }
 }
