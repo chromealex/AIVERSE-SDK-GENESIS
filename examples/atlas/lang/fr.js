@@ -1,4 +1,24 @@
 GENESIS_LANG({
+"К животным":"Voir les animaux",
+"{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.":"{name}, {latin}. L’espèce vit réellement dans cette région ; le programme a placé le troupeau à cet endroit.",
+"{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.":"{name}. Personne n’a vu de tels animaux : le modèle a calculé leur corps d’après les conditions de la planète.",
+"Бурчеллова зебра":"Zèbre des plaines",
+"Саванный слон":"Éléphant de savane",
+"Масайский жираф":"Girafe masaï",
+"Американский бизон":"Bison d’Amérique",
+"Лошадь Пржевальского":"Cheval de Przewalski",
+"Северный олень":"Renne",
+"Благородный олень":"Cerf élaphe",
+"Одногорбый верблюд":"Dromadaire",
+"Гуанако":"Guanaco",
+"Чёрный коршун":"Milan noir",
+"Гриф-индейка":"Urubu à tête rouge",
+"Крупный травоядный":"Grand herbivore",
+"Крупный хищник":"Grand prédateur",
+"Летающее животное":"Animal volant",
+"Догружаются детали":"Chargement des détails",
+"Детали загружены":"Détails chargés",
+"Не загрузилось, пробуем ещё раз":"Échec du chargement, nouvel essai",
 "Погружение":"Plongée",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Entre les blocs de glace des anneaux, puis à travers brume et nuages jusqu'au gaz chauffé au rouge.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"À travers les nuages d'ammoniac et d'eau, parmi les éclairs, jusqu'au gaz chauffé au rouge.",
@@ -162,6 +182,7 @@ GENESIS_LANG({
 "сегодня":"aujourd’hui",
 "гибель звезды":"mort de l’étoile",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"Le relief est mesuré et reste celui d’aujourd’hui sur toute la frise : personne ne sait exactement où étaient et où seront les continents.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"Les forêts, les herbes et les glaces d’aujourd’hui viennent d’images satellites (ESA WorldCover 2021) ; pour les autres époques, le modèle modifie cette carte.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"Les continents et les montagnes sont supposés et ne bougent pas sur toute la frise : les télescopes ne les voient pas.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"La température, l’air, l’eau, la couleur des plantes et la part de mer viennent du calcul du modèle pour chaque âge. Il ne couvre ni la naissance ni la géante rouge : elles sont montrées d’après des travaux scientifiques.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"La lave, la poussière, les impacts, la vapeur et le dessin des nuages sont peints pour montrer ce qui se passe.",
@@ -1648,7 +1669,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Du côté nuit au côté jour",
 "Местное время в середине вида":"Heure locale au centre de la vue",
 "Каталог":"Catalogue",
-"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues"
+"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues",
+"до поверхности":"jusqu’à la surface",
+"до облаков":"jusqu’aux nuages",
+"глубина под облаками":"profondeur sous les nuages",
+"глубина под водой":"profondeur sous l’eau",
+"до аппарата":"jusqu’à l’engin",
+"до колец":"jusqu’aux anneaux",
+"до середины пояса":"jusqu’au milieu de la ceinture"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
@@ -2062,4 +2090,36 @@ GENESIS_LANG({
 "Пролетал мимо, чтобы изменить скорость. Камеры не включали, чтобы не перегреть их, поэтому снимков нет.":"Il est passé pour modifier sa vitesse. Les caméras sont restées éteintes pour éviter la surchauffe : pas d’images.",
 "Первый межпланетный аппарат под солнечным парусом: квадрат плёнки 14 на 14 метров, которую толкает свет.":"Le premier engin interplanétaire à voile solaire : un carré de film de 14 mètres sur 14, poussé par la lumière.",
 "Небольшой аппарат японских университетов. Должен был проверить, как обычные компьютеры переносят дальний космос. Данных о Венере нет.":"Un petit engin d’universités japonaises. Il devait tester la tenue d’ordinateurs ordinaires dans l’espace lointain. Aucune donnée sur Vénus."
+});
+
+// ---- spacecraft of the Earth and the Moon (examples/craft) ----
+GENESIS_LANG({
+"Молчит, но летит":"Muet, mais en orbite",
+"Россия":"Russie",
+"Южная Корея":"Corée du Sud",
+"шесть лет":"six ans",
+"Первый спутник на солнечных батареях. По его пути узнали, что Земля слегка похожа на грушу, а воздух наверху плотнее, чем думали.":"Le premier satellite à cellules solaires. Sa trajectoire a montré que la Terre est légèrement en forme de poire et que l’air y est plus dense qu’on ne le pensait.",
+"Замолчал в мае 1964 года, но до сих пор на орбите: это самая старая вещь человека в космосе. Продержится ещё около двух веков.":"Il s’est tu en mai 1964 mais il est toujours en orbite : c’est le plus vieil objet humain dans l’espace. Il y restera encore environ deux siècles.",
+"Помог измерить возраст Вселенной и увидеть первые галактики.":"Il a aidé à mesurer l’âge de l’Univers et à voir les premières galaxies.",
+"Работает на одном гироскопе. Его пять раз чинили астронавты.":"Il fonctionne avec un seul gyroscope. Des astronautes l’ont réparé cinq fois.",
+"Показала, как тело человека переносит долгую невесомость, и готовит к дальним полётам.":"Elle a montré comment le corps humain supporte une longue impesanteur et prépare les vols lointains.",
+"Люди живут на ней без перерыва с ноября 2000 года.":"Des équipages y vivent sans interruption depuis novembre 2000.",
+"Видит рентгеновские лучи: остатки взорвавшихся звёзд, вспышки у чёрной дыры в центре Галактики, горячий газ между галактиками.":"Il voit les rayons X : restes d’étoiles explosées, éruptions près du trou noir au centre de la Galaxie, gaz chaud entre les galaxies.",
+"Работает с 1999 года, хотя был рассчитан на пять лет. Уходит от Земли на треть пути до Луны, чтобы пояса радиации не мешали.":"En service depuis 1999, alors qu’il était prévu pour cinq ans. Il s’éloigne au tiers du chemin vers la Lune pour éviter les ceintures de radiations.",
+"Три рентгеновских телескопа рядом. Измерил, как быстро вращается сверхмассивная чёрная дыра, и увидел выброс вещества у чужой звезды.":"Trois télescopes à rayons X côte à côte. Il a mesuré la vitesse de rotation d’un trou noir supermassif et vu une autre étoile éjecter de la matière.",
+"Работает больше 26 лет. Топлива, по оценке, хватит примерно до 2030 года.":"En service depuis plus de 26 ans. Le carburant devrait durer jusque vers 2030.",
+"На станции впервые вырастили рис от зерна до зерна в невесомости и охладили атомы почти до абсолютного нуля.":"À bord, on a pour la première fois cultivé du riz de graine à graine en impesanteur et refroidi des atomes presque au zéro absolu.",
+"На борту люди. 25 ноября 2026 года пришёл «Шэньчжоу-24», на нём прилетел и первый гость из Пакистана.":"Elle est habitée. Shenzhou 24 est arrivé le 25 novembre 2026 avec le premier invité pakistanais.",
+"Показана с кораблём «Шэньчжоу» впереди и грузовым «Тяньчжоу» сзади. Мелкие детали условные.":"Représentée avec un vaisseau Shenzhou à l’avant et un cargo Tianzhou à l’arrière. Les petits détails sont indicatifs.",
+"Цвета плёнок и мелкие детали условные.":"Les couleurs des films isolants et les petits détails sont indicatifs.",
+"Проволочные антенны длиной по 20 и 25 метров показаны короче.":"Les antennes filaires de 20 et 25 mètres sont représentées plus courtes.",
+"Снял Луну так подробно, что видны следы астронавтов, и измерил её рельеф лазером.":"Il a photographié la Lune si finement qu’on y voit les traces des astronautes, et mesuré son relief au laser.",
+"Работает с 2009 года, хотя был рассчитан на год.":"En service depuis 2009, alors qu’il était prévu pour un an.",
+"Первым летал вокруг точки, где уравновешены притяжение Земли и Луны. Вместе с близнецом изучает, как солнечный ветер обтекает Луну.":"Le premier à tourner autour d’un point où s’équilibrent les attractions de la Terre et de la Lune. Avec son jumeau, il étudie comment le vent solaire contourne la Lune.",
+"Начинал как спутник Земли в проекте THEMIS, потом на остатках топлива ушёл к Луне. Работает.":"D’abord satellite de la Terre dans le projet THEMIS, il est parti vers la Lune avec le reste de son carburant. En service.",
+"Летит навстречу близнецу P1, поэтому вдвоём они видят Луну и солнечный ветер сразу с двух сторон.":"Il tourne en sens inverse de son jumeau P1 : à deux, ils voient la Lune et le vent solaire de deux côtés à la fois.",
+"Его камера различает на Луне предметы в четверть метра. Нашёл воду в грунте и радаром увидел признаки льда в вечно тёмных кратерах.":"Sa caméra distingue sur la Lune des objets d’un quart de mètre. Il a trouvé de l’eau dans le sol et son radar a vu des indices de glace dans des cratères toujours sombres.",
+"Посадочный аппарат «Викрам» разбился в 2019 году, а орбитальный работает.":"L’atterrisseur Vikram s’est écrasé en 2019, mais l’orbiteur fonctionne.",
+"Первый корейский аппарат у Луны. Камера ShadowCam снимает дно кратеров, куда никогда не светит Солнце.":"Le premier engin coréen autour de la Lune. Sa caméra ShadowCam photographie le fond de cratères où le Soleil ne brille jamais.",
+"Работу продлили до 2027 года. Летает по вытянутой орбите, которая почти не требует топлива.":"Sa mission est prolongée jusqu’en 2027. Il suit une orbite allongée qui ne demande presque pas de carburant."
 });

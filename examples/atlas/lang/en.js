@@ -1,4 +1,24 @@
 GENESIS_LANG({
+"К животным":"See animals",
+"{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.":"{name}, {latin}. The species really lives in this region; the program placed the herd on this spot.",
+"{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.":"{name}. Nobody has seen such animals: the model computed their bodies from the conditions of the planet.",
+"Бурчеллова зебра":"Plains zebra",
+"Саванный слон":"African savanna elephant",
+"Масайский жираф":"Masai giraffe",
+"Американский бизон":"American bison",
+"Лошадь Пржевальского":"Przewalski’s horse",
+"Северный олень":"Reindeer",
+"Благородный олень":"Red deer",
+"Одногорбый верблюд":"Dromedary",
+"Гуанако":"Guanaco",
+"Чёрный коршун":"Black kite",
+"Гриф-индейка":"Turkey vulture",
+"Крупный травоядный":"Large grazer",
+"Крупный хищник":"Large predator",
+"Летающее животное":"Flying animal",
+"Догружаются детали":"Loading finer detail",
+"Детали загружены":"Details loaded",
+"Не загрузилось, пробуем ещё раз":"Loading failed, trying again",
 "Погружение":"Dive",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Past blocks of ice in the rings, then through haze and clouds to where the gas glows red-hot.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Through clouds of ammonia and water, with lightning, to where the gas glows red-hot.",
@@ -162,6 +182,7 @@ GENESIS_LANG({
 "сегодня":"today",
 "гибель звезды":"death of the star",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"The relief is measured, and it stays as it is today along the whole timeline: nobody knows exactly where the continents were or will be.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"Forests, grass and ice of today are shown from satellite images (ESA WorldCover 2021); for other ages the model shifts that map.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"The continents and mountains are drawn by assumption and stay in place along the whole timeline: telescopes cannot see them.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"Temperature, air, water, the colour of plants and the share of sea come from the model's calculation for each age. It does not cover birth and the red giant: those are shown after scientific papers.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"Lava, dust, impacts, steam and the pattern of clouds are drawn to show what is going on.",
@@ -1554,7 +1575,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"From the night side to the day side",
 "Местное время в середине вида":"Local time in the middle of the view",
 "Каталог":"Catalogue",
-"Каталог всех известных экзопланет":"Catalogue of all known exoplanets"
+"Каталог всех известных экзопланет":"Catalogue of all known exoplanets",
+"до поверхности":"to the surface",
+"до облаков":"to the clouds",
+"глубина под облаками":"depth below the clouds",
+"глубина под водой":"depth under water",
+"до аппарата":"to the spacecraft",
+"до колец":"to the rings",
+"до середины пояса":"to the middle of the belt"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
@@ -1968,4 +1996,36 @@ GENESIS_LANG({
 "Пролетал мимо, чтобы изменить скорость. Камеры не включали, чтобы не перегреть их, поэтому снимков нет.":"It flew past to change its speed. The cameras were kept off so as not to overheat them, so there are no pictures.",
 "Первый межпланетный аппарат под солнечным парусом: квадрат плёнки 14 на 14 метров, которую толкает свет.":"The first interplanetary craft under a solar sail: a square of film 14 by 14 metres, pushed by light.",
 "Небольшой аппарат японских университетов. Должен был проверить, как обычные компьютеры переносят дальний космос. Данных о Венере нет.":"A small craft by Japanese universities. It was to test how ordinary computers stand deep space. There are no data about Venus."
+});
+
+// ---- spacecraft of the Earth and the Moon (examples/craft) ----
+GENESIS_LANG({
+"Молчит, но летит":"Silent but in orbit",
+"Россия":"Russia",
+"Южная Корея":"South Korea",
+"шесть лет":"six years",
+"Первый спутник на солнечных батареях. По его пути узнали, что Земля слегка похожа на грушу, а воздух наверху плотнее, чем думали.":"The first satellite on solar cells. Its path showed that the Earth is slightly pear-shaped and that the air up there is denser than thought.",
+"Замолчал в мае 1964 года, но до сих пор на орбите: это самая старая вещь человека в космосе. Продержится ещё около двух веков.":"It fell silent in May 1964 but is still in orbit: the oldest human-made object in space. It will stay up for about two more centuries.",
+"Помог измерить возраст Вселенной и увидеть первые галактики.":"It helped measure the age of the Universe and see the first galaxies.",
+"Работает на одном гироскопе. Его пять раз чинили астронавты.":"It works on a single gyroscope. Astronauts repaired it five times.",
+"Показала, как тело человека переносит долгую невесомость, и готовит к дальним полётам.":"It showed how the human body stands long weightlessness and prepares for far flights.",
+"Люди живут на ней без перерыва с ноября 2000 года.":"People have lived aboard without a break since November 2000.",
+"Видит рентгеновские лучи: остатки взорвавшихся звёзд, вспышки у чёрной дыры в центре Галактики, горячий газ между галактиками.":"It sees X-rays: the remains of exploded stars, flares near the black hole at the centre of the Galaxy, hot gas between galaxies.",
+"Работает с 1999 года, хотя был рассчитан на пять лет. Уходит от Земли на треть пути до Луны, чтобы пояса радиации не мешали.":"At work since 1999, though built for five years. It goes a third of the way to the Moon to stay clear of the radiation belts.",
+"Три рентгеновских телескопа рядом. Измерил, как быстро вращается сверхмассивная чёрная дыра, и увидел выброс вещества у чужой звезды.":"Three X-ray telescopes side by side. It measured how fast a supermassive black hole spins and saw another star throw out matter.",
+"Работает больше 26 лет. Топлива, по оценке, хватит примерно до 2030 года.":"At work for more than 26 years. Its fuel is estimated to last until about 2030.",
+"На станции впервые вырастили рис от зерна до зерна в невесомости и охладили атомы почти до абсолютного нуля.":"On the station rice was grown from seed to seed in weightlessness for the first time, and atoms were cooled almost to absolute zero.",
+"На борту люди. 25 ноября 2026 года пришёл «Шэньчжоу-24», на нём прилетел и первый гость из Пакистана.":"There are people aboard. Shenzhou 24 arrived on 25 November 2026, with the first guest from Pakistan.",
+"Показана с кораблём «Шэньчжоу» впереди и грузовым «Тяньчжоу» сзади. Мелкие детали условные.":"Shown with a Shenzhou ship in front and a Tianzhou freighter behind. Small details are illustrative.",
+"Цвета плёнок и мелкие детали условные.":"The colours of the blankets and small details are illustrative.",
+"Проволочные антенны длиной по 20 и 25 метров показаны короче.":"The wire antennas, 20 and 25 metres long, are shown shorter.",
+"Снял Луну так подробно, что видны следы астронавтов, и измерил её рельеф лазером.":"It photographed the Moon so sharply that the tracks of astronauts can be seen, and measured its relief by laser.",
+"Работает с 2009 года, хотя был рассчитан на год.":"At work since 2009, though planned for one year.",
+"Первым летал вокруг точки, где уравновешены притяжение Земли и Луны. Вместе с близнецом изучает, как солнечный ветер обтекает Луну.":"The first to fly round a point where the pulls of the Earth and the Moon balance. With its twin it studies how the solar wind flows round the Moon.",
+"Начинал как спутник Земли в проекте THEMIS, потом на остатках топлива ушёл к Луне. Работает.":"It began as an Earth satellite of the THEMIS project, then left for the Moon on its remaining fuel. At work.",
+"Летит навстречу близнецу P1, поэтому вдвоём они видят Луну и солнечный ветер сразу с двух сторон.":"It flies the opposite way to its twin P1, so together they see the Moon and the solar wind from two sides at once.",
+"Его камера различает на Луне предметы в четверть метра. Нашёл воду в грунте и радаром увидел признаки льда в вечно тёмных кратерах.":"Its camera makes out things a quarter of a metre wide on the Moon. It found water in the soil, and its radar saw signs of ice in craters that are always dark.",
+"Посадочный аппарат «Викрам» разбился в 2019 году, а орбитальный работает.":"The lander Vikram crashed in 2019, but the orbiter is at work.",
+"Первый корейский аппарат у Луны. Камера ShadowCam снимает дно кратеров, куда никогда не светит Солнце.":"The first Korean craft at the Moon. Its ShadowCam pictures the floors of craters where the Sun never shines.",
+"Работу продлили до 2027 года. Летает по вытянутой орбите, которая почти не требует топлива.":"Its work is extended to 2027. It flies on a stretched orbit that needs almost no fuel."
 });

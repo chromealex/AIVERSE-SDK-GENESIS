@@ -205,6 +205,8 @@ struct WebHardware {
             return (key!="lm" && key!="lm11") || lunar::pleatLander(model) ? 0 : -1;
         }
         if(step==2) {
+            // At most 63 thousand triangles and only within 3 km: coarser copies cost a long frame and save nothing.
+            model.batching.autoLod=false;
             render::prepareModelUpload(model);
             return 0;
         }

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CRAFT = ROOT / "examples/craft"
 KINDS = {"lander", "rover", "helicopter", "balloon", "probe", "impactor", "sample", "orbiter", "flyby"}
-STATES = {"stands", "wreck", "gone", "unknown", "active", "left"}
+STATES = {"stands", "wreck", "gone", "unknown", "active", "left", "silent"}
 DATE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?$")
 
 

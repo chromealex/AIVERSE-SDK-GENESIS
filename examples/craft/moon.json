@@ -1,0 +1,156 @@
+{
+ "body": "moon",
+ "module": null,
+ "craft": [
+  {
+   "id": "lro",
+   "name": {
+    "ru": "LRO",
+    "en": "LRO"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2009-06-18",
+   "arrival": "2009-06-23",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работает с 2009 года, хотя был рассчитан на год.",
+   "found": "Снял Луну так подробно, что видны следы астронавтов, и измерил её рельеф лазером.",
+   "at": null,
+   "orbit": {
+    "periKm": 66,
+    "apoKm": 114,
+    "inc": 105
+   },
+   "live": "lro",
+   "model": null,
+   "sizeM": 4.3,
+   "sources": [
+    "https://science.nasa.gov/mission/lro/"
+   ]
+  },
+  {
+   "id": "artemis-p1",
+   "name": {
+    "ru": "ARTEMIS P1",
+    "en": "ARTEMIS P1"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2007-02-17",
+   "arrival": "2011-06-27",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Начинал как спутник Земли в проекте THEMIS, потом на остатках топлива ушёл к Луне. Работает.",
+   "found": "Первым летал вокруг точки, где уравновешены притяжение Земли и Луны. Вместе с близнецом изучает, как солнечный ветер обтекает Луну.",
+   "at": null,
+   "orbit": {
+    "periKm": 712,
+    "apoKm": 15900,
+    "inc": 153.6
+   },
+   "live": "artemis-p1",
+   "model": "artemis",
+   "sizeM": 0.84,
+   "sources": [
+    "https://azmth.space/moon/missions/artemis-p1-p2",
+    "https://www.eoportal.org/satellite-missions/themis"
+   ],
+   "modelNote": "Проволочные антенны длиной по 20 и 25 метров показаны короче.",
+   "viewM": 2.2
+  },
+  {
+   "id": "artemis-p2",
+   "name": {
+    "ru": "ARTEMIS P2",
+    "en": "ARTEMIS P2"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2007-02-17",
+   "arrival": "2011-07-17",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Начинал как спутник Земли в проекте THEMIS, потом на остатках топлива ушёл к Луне. Работает.",
+   "found": "Летит навстречу близнецу P1, поэтому вдвоём они видят Луну и солнечный ветер сразу с двух сторон.",
+   "at": null,
+   "orbit": {
+    "periKm": 260,
+    "apoKm": 17400,
+    "inc": 17.4
+   },
+   "live": "artemis-p2",
+   "model": "artemis",
+   "sizeM": 0.84,
+   "sources": [
+    "https://azmth.space/moon/missions/artemis-p1-p2",
+    "https://www.eoportal.org/satellite-missions/themis"
+   ],
+   "modelNote": "Проволочные антенны длиной по 20 и 25 метров показаны короче.",
+   "viewM": 2.2
+  },
+  {
+   "id": "chandrayaan-2",
+   "name": {
+    "ru": "«Чандраян-2»",
+    "en": "Chandrayaan-2"
+   },
+   "country": "Индия",
+   "kind": "orbiter",
+   "launch": "2019-07-22",
+   "arrival": "2019-08-20",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Посадочный аппарат «Викрам» разбился в 2019 году, а орбитальный работает.",
+   "found": "Его камера различает на Луне предметы в четверть метра. Нашёл воду в грунте и радаром увидел признаки льда в вечно тёмных кратерах.",
+   "at": null,
+   "orbit": {
+    "periKm": 84,
+    "apoKm": 120,
+    "inc": 97.5
+   },
+   "live": "chandrayaan-2",
+   "model": "chandrayaan_2",
+   "sizeM": 5.8,
+   "sources": [
+    "https://www.isro.gov.in/Chandrayaan2_science.html",
+    "https://azmth.space/moon/missions/chandrayaan-2"
+   ],
+   "modelNote": "Цвета плёнок и мелкие детали условные."
+  },
+  {
+   "id": "danuri",
+   "name": {
+    "ru": "«Данури»",
+    "en": "Danuri"
+   },
+   "country": "Южная Корея",
+   "kind": "orbiter",
+   "launch": "2022-08-04",
+   "arrival": "2022-12-16",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работу продлили до 2027 года. Летает по вытянутой орбите, которая почти не требует топлива.",
+   "found": "Первый корейский аппарат у Луны. Камера ShadowCam снимает дно кратеров, куда никогда не светит Солнце.",
+   "at": null,
+   "orbit": {
+    "periKm": 46,
+    "apoKm": 216,
+    "inc": 102.6
+   },
+   "live": "danuri",
+   "model": "danuri",
+   "sizeM": 6.3,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Danuri",
+    "https://www.asiae.co.kr/en/article/2025021013070233897"
+   ],
+   "modelNote": "Цвета плёнок и мелкие детали условные."
+  }
+ ]
+}
