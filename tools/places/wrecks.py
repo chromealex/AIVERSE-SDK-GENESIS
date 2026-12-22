@@ -420,8 +420,7 @@ class Ship(Wreck):
             rise = np.interp(z, [z0, z0 + (end - z0) * .45, end - 6, end + 2, z1], [.0, .45, 1., .8, 0])[:, None]
             shape = (1 - sm(.15, 1, k)) * (1.12 - .5 * (half > 0)[:, None] * (1 - sm(0, .22, k)))
             g[..., 1] = high * rise * shape * (1 + .35 * wob(g, 17, 4) + .30 * wob(g, 6, 6)) + (.24 * wob(g, 2.6, 2) + .13 * wob(g, 1.3, 3)) * (1 - k) - .30 * k ** 3 - .12 * (1 - rise)
-            edge = lambda p, a=np.array(z), b=side * np.maximum(half * .985 - .3, 0): sm(.35, 1, (np.abs(p[:, 0]) - np.abs(np.interp(p[:, 2], a, b))) / wide) * 1.0
-            self.sheet_("mud", g if side > 0 else g[::-1], worn=edge)
+            self.sheet_("mud", g if side > 0 else g[::-1])                            # its foot goes under the bed, so there is no edge to see
             self.ridge = getattr(self, "ridge", []) + [(g[..., 0], z, g[..., 1], side)]
             self.foot = getattr(self, "foot", []) + [np.stack([side * np.maximum(half, .05), z], 1)[half > 0]]
 
@@ -1292,41 +1291,6 @@ def barbette(m, z, y, r, h=1.2):
     m.sheet_("hole", np.stack([k[None] * np.cos(t)[:, None], np.full((33, 3), y + .35), z + k[None] * np.sin(t)[:, None]], -1), True)
 
 
-def bismarck():
-    """Upright and in the mud up to her waterline. The stern, the heavy turrets, the funnel and the masts are gone."""
-    m = Ship("bismarck").lines(251, 36, 15.2, sheer=(.6, 2.6), stem=.035, counter=.03, fore=(.95, .62), aft=(.85, .42), bilge=.22)
-    dents = lambda p: (np.abs(p[..., 1] - 11.4) < 1.5) & (wob(p, 7, 6) > .93)
-    m.hull(-.915, 1, below="hullred", above="hullgrey", water=.57, step=2., holes=dents)
-    top = lambda z: float(m.top(m.s_of(z)))
-    for z, up in ((74, .2), (57, 2.9), (-52, 2.9), (-70, .2)):
-        if up > 1:
-            prism(m, "hullgrey", oval(6.4, 6.4, 28, 2) + [0, z], top(z), top(z) + up, 1.)
-        barbette(m, z, top(z) + up, 5.6)
-    y = 15.2
-    m.house(-42, 46, 11.5, y, y + 2.8, "hullgrey", (3.4, .5, .5), "iron", 3.)
-    m.house(-34, 40, 9.2, y + 2.8, y + 5.6, "hullgrey", (3.0, .6, .5), "iron", 2.5)
-    m.house(20, 37, 6.4, y + 5.6, y + 8.4, "hullgrey", (2.2, .8, .6), "iron", 2.)
-    prism(m, "hullgrey", oval(3.3, 4.2) + [0, 27], y + 8.4, y + 15.5, .86, "iron")                   # what is left of the tower
-    prism(m, "rust", oval(2.6, 2.2) + [0, 34], y + 8.4, y + 11.2, .95, "iron")                       # the armoured conning tower
-    prism(m, "hullgrey", oval(3.6, 5.) + [0, -26], y + 5.6, y + 9.4, .9, "iron")
-    m.sheet_("hole", np.stack([*np.meshgrid(np.linspace(-2.8, 2.8, 4), np.linspace(-1, 1, 4), indexing="ij"), np.zeros((4, 4))], -1)[..., [0, 2, 1]] * [1, 1, 4.2] + [0, y + 5.72, 3], True)
-    for z in (33, 14, -9):                                                                        # the secondary guns still stand
-        for s in (-1, 1):
-            turret(m, (s * 13.4, top(z), z), 2.9, 3.6, 2.6, 2, 6.6, .16, s * (.5 if z > 0 else 2.4))
-    for z in (24, 6, -4, -20):
-        for s in (-1, 1):
-            turret(m, (s * 10.2, y + 2.8, z), 1.5, 1.8, 1.9, 2, 4.6, .1, s * 1.2, .35)
-    for s in (-1, 1):
-        m.bar("iron", (s * 3, y + 5.8, -12), (s * 15, y + 3.4, -8), (.35, .2), 8)                    # cranes over the side
-        for a, b in ((.55, .99), (-.9, -.6)):
-            m.rail("iron", m.at_(np.linspace(a, b, 14), 1., s), gone=.55)
-        p = m.at_(.93, .84, s)
-        m.line("iron", [p, p - [0, 4, .5], p - [0, 9, 0]], .16, 6)
-    m.spikes(260, -.88, .95)
-    m.bend(lambda p: p + np.stack([.25 * wob(p, 26, 3), .35 * sm(16, 24, p[:, 1]) * wob(p, 9, 2), 0 * p[:, 0]], 1))
-    lay(m, 2.5, 8.2)
-    m.spill(170, (-34, 34, -124, 118), ("hullgrey", "rust", "iron"), 2.6)
-    return m.done()
 
 
 def yorktown():
@@ -1690,33 +1654,6 @@ def nanggala():
     return m.done()
 
 
-def k159():
-    """Upright, her light outer hull rusted through, hatches missing, a break near the stern."""
-    m = Ship("k159")
-    R, full = 3.95, (-53.7, 53.7)
-    rot = lambda p: (p[..., 1] > 3.6) & (wob(p, 6, 2) + .55 * wob(p, 2.6, 5) > .82)
-    tube_hull(m, "rust", -40, 53.7, R, .12, .30, a=110, holes=rot, full=full)
-    tube_hull(m, "hole", -39, 50, R * .86, .12, .30, a=60, full=(-51, 51))
-    tail = cut("tail", -53.7, -41, R, full, .12, .30, 1.1, .3, 5., "rust")
-    tail.box_("rust", (0, R, -48), (4.4, .18, 1.5))
-    tail.box_("rust", (0, R, -48), (.18, 4., 1.7))
-    tail.screws(-51, R * .85, 1.7, 1.6)
-    tail.pose(kit.move(0, 0, 47))
-    fin(m, 12, 7.5, 1.45, 7.4, 4.2, .10, "rust")
-    for q in np.arange(6.5, 18, 2.2):
-        for s in (-1, 1):
-            m.box_("hole", (s * 1.42, 9.9, q), (.06, .28, .35))
-    m.box_("rust", (0, 2 * R - .02, -8), (1.5, .1, 30))
-    for z in (-30, -20, -9, 1, 24, 35):                                                              # hatches without covers
-        m.bar("hole", (0, 2 * R + .05, z), (0, 2 * R + .14, z), .55, 16)
-        m.bar("iron", (0, 2 * R, z), (0, 2 * R + .11, z), .68, 16)
-    for s in (-1, 1):
-        for z in np.arange(-30, 44, 2.4):
-            m.box_("hole", (s * 3.35, 1.95, z), (.4, .16, .7), kit.turn(s * .55, "Z"))
-    lay(m, 3, 1.4)
-    put(m, tail, (1.6, 0, -48.5), .12, -9, 1.2)
-    m.spill(90, (-13, 13, -56, 50), ("rust", "iron", "rustpale"), 1.5)
-    return m.done()
 
 
 def airbus():
@@ -1754,8 +1691,8 @@ def airbus():
 MODELS = {"titanic-bow": titanic_bow, "titanic-stern": titanic_stern, "titanic-boilers": titanic_boilers, "titanic-debris": titanic_debris, "britannic": britannic, "lusitania": lusitania,
           "empress-of-ireland": empress, "andrea-doria": doria, "admiral-nakhimov": nakhimov, "dona-paz": dona_paz, "wilhelm-gustloff": gustloff, "estonia": estonia, "endurance": endurance,
           "komsomolets": komsomolets, "thresher": thresher, "af447": airbus,
-          "bismarck": bismarck, "yorktown": yorktown, "hood": hood, "yamato": yamato, "armenia": armenia, "terror": terror, "scorpion": scorpion, "k129": k129, "san-juan": san_juan,
-          "nanggala": nanggala, "k159": k159}
+          "yorktown": yorktown, "hood": hood, "yamato": yamato, "armenia": armenia, "terror": terror, "scorpion": scorpion, "k129": k129, "san-juan": san_juan,
+          "nanggala": nanggala}
 
 
 ON_STARBOARD = ("britannic", "lusitania", "empress-of-ireland", "andrea-doria", "admiral-nakhimov")
