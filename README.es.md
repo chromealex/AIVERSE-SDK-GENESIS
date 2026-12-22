@@ -60,4 +60,4 @@ void experiment() {
 
 ## Límites y licencias
 
-Probado en Linux, macOS y Windows. Los cuerpos incluyen clips de caminar, correr, nadar y volar. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK se distribuye bajo la licencia Apache-2.0 ([LICENSE](LICENSE)). La línea de investigación Virtual Earth se separó del SDK y está congelada.
+Probado en Linux, macOS y Windows. Los cuerpos incluyen clips de caminar, correr, nadar y volar. El fotorrealismo depende del original y de la iluminación. Los 30 modelos originales son CC0. El código del SDK se distribuye bajo la licencia Apache-2.0 ([LICENSE](LICENSE)). Los mapas, datos y modelos de terceros conservan sus propias condiciones: [NOTICE](NOTICE). La licencia no incluye los nombres ni los logotipos GENESIS y AIVERSE. La línea de investigación Virtual Earth se separó del SDK y está congelada.

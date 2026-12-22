@@ -60,4 +60,4 @@ void experiment() {
 
 ## 제한 사항 및 라이선스
 
-Linux, macOS, Windows에서 테스트했습니다. 몸체에는 걷기, 달리기, 수영, 비행 클립이 있습니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드는 Apache-2.0 라이선스로 배포됩니다([LICENSE](LICENSE)). Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.
+Linux, macOS, Windows에서 테스트했습니다. 몸체에는 걷기, 달리기, 수영, 비행 클립이 있습니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK 코드는 Apache-2.0 라이선스로 배포됩니다([LICENSE](LICENSE)). 제3자의 지도, 데이터, 모델에는 각각의 조건이 적용됩니다([NOTICE](NOTICE)). GENESIS와 AIVERSE의 이름과 로고는 라이선스에 포함되지 않습니다. Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.

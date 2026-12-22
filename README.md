@@ -60,4 +60,4 @@ void experiment() {
 
 ## Limits and licensing
 
-Tested on Linux, macOS and Windows. Bodies come with walk, run, swim and flight clips. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). The Virtual Earth research track was split out of the SDK and frozen.
+Tested on Linux, macOS and Windows. Bodies come with walk, run, swim and flight clips. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). Third-party maps, data and models keep their own terms: [NOTICE](NOTICE). The licence does not cover the GENESIS and AIVERSE names and logos. The Virtual Earth research track was split out of the SDK and frozen.

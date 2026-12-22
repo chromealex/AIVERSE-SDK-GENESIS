@@ -60,4 +60,4 @@ void experiment() {
 
 ## Grenzen und Lizenzen
 
-Unter Linux, macOS und Windows getestet. Körper kommen mit Clips zum Gehen, Laufen, Schwimmen und Fliegen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Der SDK-Code steht unter der Lizenz Apache-2.0 ([LICENSE](LICENSE)). Der Forschungszweig Virtual Earth wurde aus dem SDK ausgelagert und eingefroren.
+Unter Linux, macOS und Windows getestet. Körper kommen mit Clips zum Gehen, Laufen, Schwimmen und Fliegen. Der Fotorealismus hängt vom Ausgangsmodell und der Beleuchtung ab. Die 30 Ausgangsmodelle stehen unter CC0. Der SDK-Code steht unter der Lizenz Apache-2.0 ([LICENSE](LICENSE)). Karten, Daten und Modelle Dritter behalten ihre eigenen Bedingungen: [NOTICE](NOTICE). Die Namen und Logos GENESIS und AIVERSE fallen nicht unter die Lizenz. Der Forschungszweig Virtual Earth wurde aus dem SDK ausgelagert und eingefroren.

@@ -1,13 +1,18 @@
 # Источники карт, орбит и имён
 
-Сайт публикует этот файл вместе с данными. Как всё собрано: `docs/solar.md`.
+Сайт публикует этот файл вместе с данными. Как всё собрано: `docs/solar.md`. Полный список для SDK: [NOTICE](../../NOTICE).
+
+Код и свои модели GENESIS открыты по лицензии Apache 2.0. Чужое ниже остаётся на своих условиях, а файлы с пометкой CC BY-SA и ODbL
+и после наших правок остаются под той же лицензией. Названия и логотипы GENESIS и AIVERSE лицензией не отдаются.
+
+## Солнечная система
 
 | Что | Откуда и кто | Условия |
 | --- | --- | --- |
 | Меркурий, Луна, Ио, Европа, Ганимед, Каллисто, Мимас, Энцелад, Тефия, Диона, Рея, Титан, Япет, Тритон, Плутон, Харон, Церера: мозаики и высоты | USGS Astrogeology, NASA, JPL, APL, SwRI, DLR | общественное достояние |
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
-| `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
-| `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | свободно с указанием автора |
+| `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech и карте Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
+| `saturn/rings.png` | профили цвета и прозрачности колец, Björn Jónsson, по данным «Вояджеров» и «Кассини»; ослаблен цветной шум | с указанием автора; автор просит не выкладывать копии своих карт на другие сайты |
 | `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
 | `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
@@ -43,9 +48,45 @@
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
-| `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | имена |
+| `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | Stellarium распространяется по GPL-2.0-or-later |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
 
 ## Ночное небо
 
 - Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.
+- Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
+- Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
+
+## Земля
+
+| Что | Откуда и кто | Условия |
+| --- | --- | --- |
+| Леса, травы, льды, цвет суши (`earth-cover.jpg`, `earth-color.jpg`, `earth-photo.jpg`) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium; усреднено и перекрашено | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Высоты суши и дна | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS): 3DEP, SRTM, GMTED2010 (USGS), ETOPO1 (NOAA), ArcticDEM, EU-DEM, Kartverket, Geoscience Australia, LINZ, offene Daten Österreichs, Environment Agency, Канада, INEGI | с указанием источников, полностью в [NOTICE](../../NOTICE) |
+| Высоты ледников | produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | с этой подписью и условиями из [NOTICE](../../NOTICE) |
+| Берега | Natural Earth | общественное достояние |
+| Температура моря | NOAA OISST v2.1 | общественное достояние |
+| Города, дороги, рельсы, планы знаменитых зданий | © OpenStreetMap contributors, Overture Maps Foundation; дома также Microsoft, Google, Esri Community Maps contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), готовые клетки на сайте тоже |
+| Огни городов | Black Marble, NASA Earth Observatory | общественное достояние |
+| Самолёты | [adsb.lol](https://adsb.lol) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), файл `aircraft.bin` тоже |
+| Тела людей на улицах | основа [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 |
+
+## Луна, Марс и Венера
+
+| Что | Откуда и кто | Условия |
+| --- | --- | --- |
+| Цвет и рельеф Луны | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/): NASA's Scientific Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LROC WAC, LOLA; SLDEM2015: NASA/GSFC/MIT, JAXA/SELENE; LOLA 118 м: USGS Astrogeology | с указанием источника |
+| Места аппаратов и пути астронавтов | NASA/GSFC/Arizona State University (LROC) | с указанием источника |
+| Пути луноходов | числа из публикаций, список в `docs/lunar-sites.md`; для «Юйту» и «Юйту-2» прочитаны по картам Phil Stooke, сами карты не копировались | числа |
+| Астронавт и посадочная ступень | NASA 3D Resources, астронавт: DigitalSpace Corporation | свободно, с указанием NASA |
+| Рельеф и цвет Марса, рельеф Венеры | MGS MOLA, Viking, Magellan: NASA, JPL, USGS Astrogeology | общественное достояние |
+| Пути марсоходов и вертолёта | NASA/JPL-Caltech | с указанием источника |
+
+## Звуки, каталог, программы
+
+- Звуки: [свой список](../site/sound/CREDITS.md).
+- Каталог экзопланет: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/), Caltech, по договору с NASA.
+- Программы на сайте: [three.js](https://threejs.org) (MIT), [GSAP](https://gsap.com/standard-license) (© GreenSock, бесплатная лицензия, не открытый код), meshoptimizer (MIT, Arseny Kapoulkine), движок AIVERSE (MIT).
+- Шрифт: Geologica (SIL Open Font License 1.1), с Google Fonts.
+
+NASA, ESA и другие авторы этот проект не одобряли и за него не отвечают.
