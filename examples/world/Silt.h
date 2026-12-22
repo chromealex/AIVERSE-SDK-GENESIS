@@ -34,7 +34,7 @@ public:
     /// A stir: place and push in the body's axes, metres and metres a second; amount: 1 is a strong stroke of a fin over mud.
     struct Stir { Vec at, push; double amount=1, size=.15; int kind=0; };
 
-    explicit Silt(int most=3000) : most_(most) { grains_.reserve(std::size_t(most)); }
+    explicit Silt(int most=3000) : most_(most), heavy_(3000.f/float(most)) { grains_.reserve(std::size_t(most)); }
     bool empty() const { return grains_.empty(); }
     const std::vector<Grain>& grains() const { return grains_; }
     const std::vector<Whirl>& whirls() const { return whirls_; }
@@ -88,7 +88,7 @@ public:
             // Sizes of grains: fine sand falls 1 to 6 cm a second and what is as fine as mud stays; mud falls a millimetre a second and less.
             if (s.kind==0) { g.fall=float(d<.3 ? .002+.004*luck() : .012+.05*luck()); g.life=float(d<.3 ? 14+16*luck() : 7+7*luck()); g.mass=d<.3 ? .55f : 1.f; }
             else { g.fall=float(.0004+.0022*luck()); g.life=float(28+45*luck()); g.mass=s.kind==2 ? .8f : 1.15f; }
-            g.kind=float(s.kind); g.size=float(.07+.07*luck());
+            g.kind=float(s.kind); g.size=float(.07+.07*luck()); g.mass*=heavy_;      // fewer grains, each stands for more
             if (int(grains_.size())<most_) grains_.push_back(g); else { grains_[next_]=g; next_=(next_+1)%grains_.size(); }      // the oldest places first
         }
     }
@@ -143,7 +143,7 @@ public:
     }
 
 private:
-    int most_; std::size_t next_=0, turn_=0, tick_=0; std::vector<Grain> grains_; std::vector<Whirl> whirls_; std::vector<float> field_;
+    int most_; float heavy_=1; std::size_t next_=0, turn_=0, tick_=0; std::vector<Grain> grains_; std::vector<Whirl> whirls_; std::vector<float> field_;
     Vec origin_{}, east_, up_, north_; V last_{}, speed_{}; bool known_=false; double stroke_=0, beat_=0, owed_=0; std::uint32_t seed_=12345; float east2_=.93f, north2_=.37f;
 
     double luck() { seed_=seed_*1664525u+1013904223u; return (seed_>>8)/16777216.; }

@@ -25,19 +25,19 @@ public:
     /// Before the picture. glow: the sheet of the lamp's glow or a black one; bind() gives the textures and blocks of the shader's head.
     void prepare(gfx::Device& dev, const Frame& f, const Lens& lens, Silt& silt, double radius, const std::function<double(Vec)>& bed, gfx::TextureHandle glow, const std::function<void()>& bind, bool instant) {
         shown_=false; if (silt.empty()) { fresh_=true; return; }
-        if (!noise_.ready() && !noise_.step(dev,instant ? 1<<20 : phone_ ? 4 : 12)) return;
+        if (!noise_.ready() && !noise_.step(dev,instant ? 1<<20 : phone_ ? 8 : 12)) return;
         const auto [east,up,north]=silt.axes(); const Vec look=lens.z*-1, flat=look-up*planet::dot(look,up); const Silt::V eye=silt.in(f.eye);
         if (++count_%2==0 || fresh_ || instant) {        // thirty times a second is enough for the lattice
             const float c=box_.cell; const double ahead=box_.nx*c*.27; const Vec mid=f.eye+flat*ahead; const Silt::V m=silt.in(mid);
             const Vec d=planet::normalize(mid), here=planet::normalize(f.eye); const double low=std::min({bed(d)-planet::length(mid)+radius,bed(here)-planet::length(f.eye)+radius});
-            const auto snap=[&](double v) { return float(std::floor(v/c)*c); }; const double floor=std::max(double(m.y)+low-.3,double(eye.y)-box_.ny*c+.4);
+            const auto snap=[&](double v) { return float(std::floor(v/c)*c); }; const double floor=std::max(double(m.y)+low-.3,double(eye.y)-box_.ny*c*.6);
             box_.corner={snap(m.x-box_.nx*c*.5),snap(floor),snap(m.z-box_.nz*c*.5)};
             const auto k=silt.pack(box_,cells_); mix_=k; fresh_=false; if (k[2]<=0) { seen_=false; return; }
             gfx::TextureUploadDesc u; u.width=box_.nx; u.height=box_.ny; u.depth=box_.nz; u.rowPitchBytes=box_.nx*8; u.slicePitchBytes=u.rowPitchBytes*box_.ny; u.data=cells_.data(); seen_=dev.updateTextureRegion(grid_,u);
         }
         if (!seen_) return;
         Block b; const float c=box_.cell; b.at={box_.corner.x-eye.x,box_.corner.y-eye.y,box_.corner.z-eye.z,1/c}; b.x=pack(east,1./box_.nx); b.y=pack(up,1./box_.ny); b.z=pack(north,1./box_.nz);
-        const float mud=mix_[0], rust=mix_[1], sand=1-mud-rust; b.colour={.62f*sand+.40f*mud+.42f*rust,.54f*sand+.35f*mud+.21f*rust,.41f*sand+.29f*mud+.10f*rust,1};
+        const float mud=mix_[0], rust=mix_[1], sand=1-mud-rust; b.colour={.62f*sand+.40f*mud+.50f*rust,.54f*sand+.35f*mud+.32f*rust,.41f*sand+.29f*mud+.20f*rust,1};
         const double turn=1.35; b.drift={float(eye.x-std::floor(eye.x/turn)*turn),float(eye.y-std::floor(eye.y/turn)*turn),float(eye.z-std::floor(eye.z/turn)*turn),float(1/turn)};
         const int k=phone_ ? 3 : 2, w=std::max(f.width/k,8), h=std::max(f.height/k,8);
         if (w!=w_ || h!=h_) { drop(dev,color_); drop(dev,far_); color_=target(dev,w_=w,h_=h,gfx::PixelFormat::RGBA16F,false,"silt light"); gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::RGBA16F; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="silt distance"; far_=dev.createTexture(d); }
@@ -71,12 +71,13 @@ layout(location=1) out vec4 oF; in vec2 vUv;
 vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-3,1e30)); return vec2(floor(l),fract(l)); }
 // What the cloud itself takes away on the way to a light, up to `far` metres of it.
 float siltShade(vec3 q,vec3 l,float far,float j){ float e=min(far,2.4), s=0.; for(int i=0;i<SELF;i++){ float a=(float(i)+j)/float(SELF); s+=siltSoft(q+l*(e*a*a+.03))*2.*(a+.06); } return s*e/float(SELF); }
-void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),1e4), T=1., wt=0., w=0.; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end));
+void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),1e4), T=1., wt=0., w=0.; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(pow(min(end,13.),.4)));      // only to tell a near thing from what is behind it: along a flat bed neighbours must count
   vec3 lo=sAt.xyz, hi=lo+1./(sAt.w*vec3(sX.w,sY.w,sZ.w)), i=1./(D+step(abs(D),vec3(1e-6))*1e-6), a=(lo)*i, b=(hi)*i, mn=min(a,b), mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,.06)), t1=min(min(mx.x,mx.y),min(mx.z,end));
-  float j=fract(ign()+kMore.x), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
+  ivec2 cell=ivec2(gl_FragCoord.xy)%3; float j=float(int[9](3,13,11,17,9,1,7,5,15)[cell.x+cell.y*3])/18., j2=fract(j*7.31+.37), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
+  // Nine parts of a step in nine neighbours, a magic square: the picture takes the mean of just such a square, and no pattern is left.
   // First where on the way there is anything at all: the steps go there and not into clear water.
-  if(t1>t0){ float e=(t1-t0)/float(LOOKS), f0=1e9, f1=-1.; for(int n=0;n<LOOKS;n++){ float t=t0+(float(n)+.5)*e; if(siltGrid(D*t).a>.004){ f0=min(f0,t-e); f1=max(f1,t+e); } } t0=max(t0,f0); t1=min(t1,f1); }
-  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,max(t*uB.w*2.,dt*.45))*smoothstep(.06,.5,t); if(m<=0.) continue;
+  if(t1>t0){ float e=(t1-t0)/float(LOOKS), f0=1e9, f1=-1.; for(int n=0;n<LOOKS;n++){ float t=t0+(float(n)+j2)*e; if(siltGrid(D*t).a>.004){ f0=min(f0,t-e); f1=max(f1,t+e); } } t0=max(t0,f0); t1=min(t1,f1); }
+  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,max(t*uB.w*2.,dt*.7))*smoothstep(.06,.5,t); if(m<=0.) continue;
       float al=1.-exp(-m*dt); vec3 l, c=vec3(0.), lost=exp(-uLost.rgb*t);
       if(lLamp.w>0.){ vec3 I=lampOn(p,l); if(max(I.g,I.b)>1e-5){ float o1=siltShade(q,siltAxes(l),length(lLamp.xyz-p),j), f=dot(d,l); L+=T*al*sColour.rgb*I*lampSees(p)*(exp(-o1*1.5)*(.75+.35*f*f)+.20*exp(-o1*.35))*.19*lost; } }
       if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2*1.05)*(.6+.9*pow(max(f,0.),6.))+.46*exp(-o2*.3))*.40; S+=T*al*(c*lost); }
@@ -84,14 +85,14 @@ void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),
       wt+=T*al*t; w+=T*al; T*=1.-al; if(T<.01) break; } }
   // Its shadow on what is behind it.
   if(end<16.){ vec3 p=d*end, q=D*end; if(lLamp.w>0.){ vec3 l=lLamp.xyz-p; float r=length(l); T*=mix(1.,.12+.88*exp(-siltShade(q+siltAxes(l/r)*.05,siltAxes(l/r),r,j)),dark); } if(dark<.98) T*=mix(1.,.55+.45*exp(-siltShade(q,sunQ,3.,j)),(1.-dark)*smoothstep(60.,5.,uKd.w)); }
-  if(any(isnan(S+L))) { o=vec4(0.,0.,0.,1.); return; } o=vec4(S*lGain.rgb+L*1.3/(1.+max(L.r*.6,L.g)*1.3),T); if(w>0.) oF.xy=farPut(wt/w); else if(T<.999) oF.xy=farPut(max(end*.985,.06)); }
+  if(any(isnan(S+L))) { o=vec4(0.,0.,0.,1.); return; } o=vec4(S*lGain.rgb+L*1.3/(1.+max(L.r*.6,L.g)*1.3),T); if(w>0.||T<.999) oF.xy=farPut(max(min(w>0.?wt/w:1e9,end*.86),.06)); }      // before the bed by more than the bed runs away in the pixels next to this one
 )";
     static constexpr const char* kLook=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip; }; in vec2 vUv; layout(location=0) out vec4 o; uniform highp sampler2D tex0,tex1;
 )";
     static constexpr const char* kShow=R"(
 void main(){ vec3 d=lensRay(vUv); vec2 z=vec2(textureSize(tex0,0)); float t, far=farGet(texelFetch(tex1,ivec2(vUv*z),0).zw); vec4 s=vec4(0.); float n=0., T=-1.;
-  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec4 q=volumeAt(tex0,tex1,vUv+vec2(float(x),float(y))/z,far,t); float w=x==0&&y==0?2.:1.; s+=q*w; n+=w; T=max(T,t); } s/=n; if(s.a>.998) discard;
+  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec4 q=volumeAt(tex0,tex1,vUv+vec2(float(x),float(y))/z,far,t); const float w=1.; s+=q*w; n+=w; T=max(T,t); } s/=n; if(s.a>.998) discard;
   gl_FragDepth=T>0.?lensDepth(T,lensAlong(d)):.9999; o=vec4(rtsEncodeScene(s.rgb),1.-s.a); }
 )";
 };
