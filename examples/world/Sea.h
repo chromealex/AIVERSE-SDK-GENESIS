@@ -108,6 +108,7 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || !foamy_) return;
         if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(dev,f); dev.draw(3); }
+        if (under_ && thin_<=0 && over_>1200) return;      // no light of the surface comes down here
         dev.setPipeline(pipeline_); bind(dev,f); dev.setIndexBuffer(grid_);
         dev.drawIndexed(std::uint32_t(rings_*kBlock*6),0,0,std::uint32_t(drawn_));
     }

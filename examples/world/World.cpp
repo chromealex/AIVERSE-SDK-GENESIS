@@ -427,7 +427,7 @@ public:
                 undersea->normals(true); undersea->askModel=[](const std::string& f) { pageModel(f.c_str()); };
                 // Whatever stands on the bed throws the shadow of the lamp; what lives on land is too far to matter.
                 undersea->stage.cast=[this](gfx::Device& g, const Frame& f) {
-                    ground.cast(g,views[std::size_t(f.body)],f.sunClip,60,true);
+                    ground.cast(g,views[std::size_t(f.body)],f.sunClip,undersea->shade(),true);
                     for (Layer* l:{static_cast<Layer*>(vents),static_cast<Layer*>(stones),static_cast<Layer*>(bergs),static_cast<Layer*>(wrecks)}) if (l) l->shadow(g,f); };
                 if (wrecks) {
                     undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
