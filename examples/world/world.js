@@ -608,7 +608,7 @@ function gestures(c, view) {
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
-  const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (caught === Infinity) caught = e.timeStamp; if (e.timeStamp - caught > 60 && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) view.look(e.movementX, e.movementY); };
+  const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (caught === Infinity) caught = e.timeStamp; const age = e.timeStamp - caught, most = age < 500 ? 60 : 400; if (age > 60 && Math.abs(e.movementX) < most && Math.abs(e.movementY) < most) view.look(e.movementX, e.movementY); };
   const lock = () => { if (view.captured) { held.clear(); caught = Infinity; } else freed = performance.now(); };
   c.addEventListener('pointerdown', mark); c.addEventListener('click', catchIt); document.addEventListener('mousemove', move); document.addEventListener('pointerlockchange', lock);
   const watch = setInterval(() => { if (view.captured && !free(view.mode)) document.exitPointerLock(); }, 200);

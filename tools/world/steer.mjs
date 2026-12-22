@@ -9,7 +9,7 @@ p.on('console',m=>{const t=m.text().slice(0,220);if(/GL Driver|404/.test(t))retu
 await p.goto(`http://127.0.0.1:${port}/index.html`);await p.waitForFunction('window.view',null,{timeout:90000});
 await p.evaluate(()=>{document.querySelector('nav')?.remove();document.querySelector('.box')?.remove();window.L=[];window.I={wheel:0,keydown:0,mousedown:0,mousemove:0};for(const k in I)addEventListener(k,e=>{if(!e.repeat)I[k]++},{capture:true,passive:true});let l=performance.now();const f=n=>{const s=view.state();L.push([n,n-l,s.heading,s.tilt,s.altitude,view.mode,s.lat,s.lon]);l=n;requestAnimationFrame(f)};requestAnimationFrame(f);});
 // Somebody else's hand on the mouse or the keyboard spoils a part: what the page saw beside what was sent.
-const sent={wheel:0,keydown:0,mousedown:0,mousemove:0},count=(o,f,k)=>{const g=o[f].bind(o);o[f]=(...a)=>{sent[k]++;return g(...a);};};count(p.mouse,'wheel','wheel');count(p.mouse,'move','mousemove');count(p.mouse,'down','mousedown');count(p.keyboard,'down','keydown');
+const sent={wheel:0,keydown:0,mousedown:0,mousemove:0},count=(o,f,k)=>{const g=o[f].bind(o);o[f]=(...a)=>{sent[k]++;return g(...a);};};count(p.mouse,'wheel','wheel');count(p.mouse,'move','mousemove');count(p.mouse,'down','mousedown');count(p.keyboard,'down','keydown');count(p.mouse,'click','mousedown');count(p,'click','mousedown');
 const cdp=await p.context().newCDPSession(p);let film=null,n=0;const list=[];
 cdp.on('Page.screencastFrame',e=>{cdp.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});if(!film)return;const f=`f/${String(n++).padStart(5,'0')}.jpg`;fs.writeFileSync(out+'/'+f,Buffer.from(e.data,'base64'));list.push([f,e.metadata.timestamp,film]);});
 await cdp.send('Page.startScreencast',{format:'jpeg',quality:88,maxWidth:W,maxHeight:H,everyNthFrame:2});
@@ -32,8 +32,8 @@ await part('into-water',async()=>{await wait(700);await p.keyboard.down('KeyW');
 await part('swim',async()=>{await p.bringToFront();await p.mouse.click(x,y);await wait(900);let cx=x;for(let i=0;i<60;i++){await p.mouse.move(cx+=4,y);await wait(16);}await p.keyboard.down('KeyW');await wait(3500);for(let i=0;i<40;i++){await p.mouse.move(cx-=6,y+i);await wait(16);}await wait(1500);await p.keyboard.up('KeyW');});
 if((await st()).m!=='swim'){await p.evaluate("document.exitPointerLock();view.dive({body:'earth',lat:-16.6051,lon:145.9116,depth:5,heading:60})");await wait(3000);}
 await part('wheel-under',async()=>{for(let i=0;i<25;i++){await p.mouse.wheel(0,120);await wait(60);}await wait(1200);});
-await part('surface',async()=>{await p.evaluate('document.exitPointerLock()');await wait(500);await p.click('.helm .up');await wait(4000);});
-await part('orbit',async()=>{await p.click('.helm .out');await wait(9000);});
+await part('surface',async()=>{await p.keyboard.press('KeyF');await wait(4000);});
+await part('orbit',async()=>{await p.keyboard.press('KeyO');await wait(9000);});
 await go({body:'earth',lat:-16.6051,lon:145.9116,distance:12,tilt:30,heading:200});
 await part('wheel-dive',async()=>{await wheel(-100,30);await wait(1500);});
 await go({body:'mars',lat:-14.6,lon:-59.5,distance:400,tilt:70,heading:100});
