@@ -172,6 +172,7 @@ class Dive extends Far {
   }
   leaveAll() { this.mode = "far"; this.flight = null; this.easing = null; this.lookP = 0; }
   home() { this.leaveAll(); this.reset = true; super.home(); }
+  rise(quick) { this.stopFlight(); this.flight = null; if (this.air && this.mode !== "far" && !this.calm.matches) this.toFar(quick ? 1.2 : 2, this.mode === "rings"); return super.rise(quick); }
   prepare() { /* compiled while the planet is still far, so that the way down does not stop for it */ if (this.view) return; if (window.GenesisClouds) this.prepareVolume(); this.view = this.view || this.build("view", VIEW); }
   build(name, fs) { // compiles without stopping the page where the browser can
     const gl = this.gl, p = gl.createProgram(), par = gl.getExtension("KHR_parallel_shader_compile"), s = []; for (const [t, x] of [[gl.VERTEX_SHADER, tools.VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, x); gl.compileShader(h); gl.attachShader(p, h); s.push(h); } gl.linkProgram(p);
@@ -180,10 +181,6 @@ class Dive extends Far {
   }
   // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
-  loop(now) { // two frames may wait for the GPU, not more: a longer queue answers the hand late and looks like a hang
-    const gl = this.gl, run = this.running = this.running || []; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift());
-    if (run.length > 1 && this.visible && !this.dead && !document.hidden && !gl.isContextLost()) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; } super.loop(now); run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
-  }
   setup() {
     this.cap = (this.mode === "rings" && this.ringCam.dist < 4e3 ? 1.2e6 : this.mode === "dive" ? 3e6 : 4.2e6) * (this.mobile ? .3 : 1);   // pixels: single bodies cost the most
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;
@@ -214,7 +211,7 @@ class Dive extends Far {
     if (this.mode === "rings") { const c = this.ringCam, was = c.dist; c.dist = clamp(was * f, 3, 3 * this.R); if (f < 1 && px !== undefined) { const p = this.pickRing(px, py); if (p) this.pullRing(p, 1 - c.dist / was); } if (f > 1 && c.dist > RINGS_OUT * this.R) this.toFar(2, true); this.wake(); return; }
     if (this.mode === "dive") { const s = this.dv; s.alt = Math.max(BEND * Math.sinh(Math.asinh(s.alt / BEND) + Math.log(f)), this.air.end); if (s.alt > OVER * 1.08) this.toFar(); this.wake(); return; }
     if (f < 1 && this.ring && px !== undefined && !this.easing) { const p = this.pickRing(px, py); if (p && !this.blocked(p)) { this.toRings(p); this.wake(); return; } }
-    super.zoom(f, px, py); if (!this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
+    super.zoom(f, px, py); if (f < 1 && !this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
   }
   rayAt(px, py) { const a = this.axes, r = this.canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1 - a.ox) * a.th * a.asp, y = (1 - (py - r.top) / r.height * 2 - a.oy) * a.th; return unit(add(add(mul(a.x, x), a.y, y), a.z, -1)); }
   pickRing(px, py) { const r = this.v.rings; if (!r) return null; const d = this.rayAt(px, py), t = -this.eye[1] / d[1]; if (!(t > 0)) return null; const p = add(this.eye, d, t), l = Math.hypot(p[0], p[2]); return l < r[0] || l > r[1] || (this.body.id !== "saturn") ? null : p; }
