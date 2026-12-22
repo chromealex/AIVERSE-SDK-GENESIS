@@ -285,7 +285,7 @@ def build(a):
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    for models in ("plants", "sea"):      # what orbit.js loads near the ground and under water
+    for models in ("plants", "sea", "ground"):      # what orbit.js loads near the ground and under water
         if (HERE / "atlas" / models).is_dir():
             shutil.copytree(HERE / "atlas" / models, atlas / models)
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")

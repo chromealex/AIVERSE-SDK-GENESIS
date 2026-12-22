@@ -96,6 +96,38 @@ Chrome, спускается колесом до травы и печатает 
 Картинка обработана, как снимок: баланс белого частично убирает цвет звезды и воздуха, вид из космоса
 очищен от части дымки, издалека рельеф подчёркнут тенью.
 
+## Грунт вблизи
+
+Всё, что мельче пятидесяти метров, рисует слой `examples/atlas/ground.js`, один на все твёрдые тела. Приближение только добавляет
+детали: место каждого камня и зерна взято из решётки на планете, а не из зума.
+
+- **Образцы** сняты с настоящих моделей (`tools/blender/ground.py`): рябь песка, галька, комья почвы, плиты лавы, скала,
+  лунный реголит, песчинки, пыль, кристаллы. Они ложатся в трёх размерах: метры, ладонь, монета. Копии повёрнуты и сдвинуты клетка за
+  клеткой, поэтому узор не повторяется. Два больших размера входят в сам рельеф (`height.end`): плиты и галька загораживают
+  друг друга и бросают тень. Мелкие зёрна добавляет пиксель экрана.
+- **Камни** — двенадцать моделей из того же скрипта, от 2 см до 7 м, в пяти степенях подробности. Где лежит камень, насколько там каменисто
+  и какой высоты грунт, считает шейдер высот; камера стоит на камне, а не внутри него.
+- **Склоны** круче 37° — голая скала, образцы ложатся на них сбоку и не растягиваются.
+
+Что лежит на теле, решает `bodyOf` по `globe.json`:
+
+| Тело | Рыхлое | Обычное | Голое | Откуда |
+|---|---|---|---|---|
+| Венера | щебень | плиты | плиты | снимки Венеры-9, -10, -13, -14: плиты и камни, мало грунта |
+| Марс и сухие миры с воздухом | песок с рябью | галька в пыли | слоистые плиты | снимки марсоходов |
+| Живые и влажные миры | песок | почва с трещинами | скала | условно |
+| Без воздуха (меньше 60 Па) | реголит | реголит | скала | снимки с Луны |
+
+Другой выбор задаёт `look` в `globe.json`: `{"look": {"loose": "sand", "plain": "pebbles", "bare": "slabs", "stones": [3, 1, 4], "stony": 0.5,
+"dust": 0.5, "largest": 4}}` (`stones` — доли угловатых, окатанных и плоских камней). Какой именно камень лежит в точке, нарисовано, а не
+измерено.
+
+Файлы лежат в папке `ground/` рядом с `orbit.js` (6,6 МБ); тело берёт из них 3–4 МБ, и только ниже 20 км.
+
+```sh
+python3 tools/blender/ground.py examples/atlas/ground   # нужен пакет bpy; около 10 минут, --only sand,rock для части
+```
+
 ## Ограничения
 
 - Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы, даже на Земле.
@@ -112,3 +144,18 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+## Close to the ground: precision and shadows
+
+A float keeps a height of kilometres to a quarter of a millimetre, and a hand's breadth over the ground that shows. So
+
+- the heights of a tile count from its own level `t.base` (`uBase` in the shaders; the height itself is `t.tex[0]` + `t.base`);
+- the waves over 100 m are a parabola through nine points of a tile smaller than 3 m;
+- the push of the first two octaves (`warp`) comes in doubles for tiles smaller than 100 m: `cell` and `x` of the slot `height.octave` hold it, `uCell[k]` and `uFrac[k]` are the places without it;
+- the ray of a pixel is taken through the near plane: at the far one `w` rounds to zero and the picture was black.
+
+A cascade of the shadows is a box 16 times as deep as it is wide. What stands nearer to the sun is pressed onto its lid
+(`flat()` around the vertex shader); own models of a layer do the same: `gl_Position.z=max(gl_Position.z,-gl_Position.w)`.
+Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
+
+`tools/bench/orbit_webkit.swift` walks down to 2 cm in Safari's engine and fails on a black picture.
