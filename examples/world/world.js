@@ -34,13 +34,13 @@ async function solar(o) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  const pool = [], open = {}, waiting = []; let M = null, turn = 0;
+  const pool = [], open = {}, waiting = []; let M = null, turn = 0, stones = null, layers = null;
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   for (let i = 0; i < o.workers; i++) {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0; pool.push(w);
@@ -87,6 +87,13 @@ async function mount(canvas, o) {
     async need(body, what) {
       const flush = () => { const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30); };
       try {
+        if (what === 16) {      // materials and stones, once somebody comes down
+          stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); heap(b, p => M._world_boulders(p, b.length)); })();
+          layers = layers || fetch(o.materials + 'layers.json').then(r => r.text());
+          const info = scene.bodies[body].info || { ground: {} }, table = await layers, str = (s, f) => heap(new TextEncoder().encode(s + '\0'), f), names = str(JSON.stringify(info), g => str(table, t => M.UTF8ToString(M._world_materials(body, g, t))));
+          await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l)))); }));
+          await stones; return;
+        }
         if (what === 4 && scene.bodies[body].look === 'rock') {
           const id = names[body], entry = scene.files[id], mesh = await (await fetch(o.solar + id + '/shape.bin')).arrayBuffer(), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
           for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(entry), mesh, picture });
@@ -98,8 +105,8 @@ async function mount(canvas, o) {
           const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
           for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(scene.bodies[body].info), relief: raw, pictures });
           flush();
-          if (scene.bodies[body].clouds) { const p = await pixels(u + 'cloud-layer.jpg').catch(() => pixels(u + 'clouds.jpg')); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); }
           if (scene.bodies[body].info.photo) await photo(body, u + 'photo.jpg');
+          if (scene.bodies[body].clouds) { const p = await pixels(u + 'cloud-layer.jpg').catch(() => pixels(u + 'clouds.jpg')); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); }
           return;
         }
         const p = await pixels(o.solar + names[body] + (what === 1 ? '/color.jpg' : '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
@@ -136,6 +143,7 @@ async function mount(canvas, o) {
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine'); s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
+  if (o.lean) M._world_lean();
   text(JSON.stringify({ epoch: scene.epoch, bodies: scene.bodies.map(({ info, ...b }) => b) }));
   view.time(o.jd); view.layout(o.anchor || {}); view.show(o.start, false);
   (async () => {      // the sky behind everything
