@@ -30,6 +30,7 @@ struct Name {
 
 class Sky {
 public:
+    double keep=1;                              // the share of the stars a phone draws, the brightest
     enum Picture { MilkyWay, Galaxy };
     static constexpr double kPc=3.0857e16;
 
@@ -106,7 +107,7 @@ public:
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
-            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,c.count);
+            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*keep)));
         };
         cloud(near_,u.more[3]); cloud(giants_,float(out*night*9));
         if(!indices_.empty()) {
@@ -279,10 +280,11 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
     float A=max(dot(r.xy,r.xy),1e-6), B=dot(e.xy,r.xy), D=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(D,0.)))/A); t1=min(t1,(-B+sqrt(max(D,0.)))/A);
     if(D>0. && t1>t0){ const int N=26; float s=(t1-t0)/float(N), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.);
       for(int i=0;i<N;++i){ float t=t0+s*(float(i)+j); vec3 p=e+r*t; float q=length(p.xy);
-        vec3 m=textureLod(tex1,p.xy*vec2(1.,-1.)/36.+.5,max(log2(t*px*42.7),0.)).rgb; m=m*m;
+        vec3 m=textureLod(tex1,p.xy*vec2(1.,-1.)/36.+.5,max(log2(max(t*px,s*length(r.xy)*.35)*42.7),0.)).rgb; m=m*m;
         L+=m*exp(-abs(p.z)/.12)*4.2*s + vec3(1.,.80,.56)*exp(-length(vec3(p.xy,p.z*1.7))*1.9)*1.1*s*smoothstep(3.,1.,q); }
-      // Where the picture is stretched, clouds of its own go on inside it: each size appears only when it is wider than a pixel.
-      float t=clamp(-e.z/z,t0,t1), w=t*px, k=0., g=1.; vec2 p=e.xy+r.xy*t+64.; for(int i=0;i<7;++i){ float f=8.*exp2(float(i)); k+=g*value(p*f,uint(i))*smoothstep(.5,.15,w*f); g*=.75; }
+      // Where the picture is stretched, clouds of its own go on inside it: each size appears only when it is wider than a pixel
+      // and than the way of the ray through the disc: seen from its edge the pattern of a plane would lie in stripes.
+      float t=clamp(-e.z/z,t0,t1), w=t*px, k=0., g=1.; vec2 p=e.xy+r.xy*t+64.; w=max(w,.03*length(r.xy)/abs(z)-.03); for(int i=0;i<7;++i){ float f=8.*exp2(float(i)); k+=g*value(p*f,uint(i))*smoothstep(.5,.15,w*f); g*=.75; }
       L*=exp(.26*k)*mix(.09,.42,smoothstep(3.,34.,length(e))); c+=(1.-exp(-L))*uMore.z; } }
   o=vec4(rtsEncodeScene(c*uMore.y),0.); }
 )";

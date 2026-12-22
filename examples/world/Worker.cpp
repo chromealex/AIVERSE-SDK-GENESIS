@@ -7,6 +7,7 @@
 #include "Meadow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Wood.h"
 #include <algorithm>
@@ -52,6 +53,8 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,relief,pic(0),pic(1),pic(2),pic(3)}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// Its maps are not needed any more; the number stays taken.
+EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin and one picture.
 EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std::uint8_t* mesh, int size, int w, int h, const std::uint8_t* color) {
     bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
@@ -71,6 +74,11 @@ EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begi
 }
 /// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
 EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
+/// Measured depths, four numbers each: the direction and metres (Wrecks::deeps). Before the tiles are asked for.
+EMSCRIPTEN_KEEPALIVE void world_deeps(int body, const double* q, int n) {
+    auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get()); if (!bed) return;
+    std::vector<planet::Seabed::Deep> d; for (int i=0;i<n;++i,q+=4) d.push_back({{q[0],q[1],q[2]},q[3]}); bed->deeps(std::move(d));
+}
 /// Names of files a tile still waits for, one a line; empty: it may be filled.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();

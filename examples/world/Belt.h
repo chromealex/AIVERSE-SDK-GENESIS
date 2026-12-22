@@ -110,13 +110,15 @@ public:
     void dust(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float strength=1) {
         if (pieces_.empty() || strength<=0) return;
         double all=0; for (const auto& p:pieces_) all+=p.count;
-        strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
+        const double clear=strength; strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
         Dust u{}; put(u.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view());
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
         const Vec e{planet::dot(eye_,ecliptic_[0])/kAu,planet::dot(eye_,ecliptic_[1])/kAu,planet::dot(eye_,ecliptic_[2])/kAu};
         u.eye={float(e.x),float(e.y),float(e.z),float(kAu/unit_)}; u.more={float(date_-epoch_),float(w)/float(h),2.f/float(h)*std::max(1.f,float(h)/1080.f),strength};
         dev.setPipeline(dustPipe_); dev.setUniforms(0,&u,sizeof u);
-        for (const auto& p:pieces_) { dev.setTexture(0,p.shape); dev.setTexture(1,p.place); dev.draw(p.count*3); }
+        // The brightest come first. Where the dust is a breath in a dark sky, the rest of it can not be told apart.
+        double left=all*std::min(1.,.04+4*clear*clear);
+        for (const auto& p:pieces_) { if (left<1) break; dev.setTexture(0,p.shape); dev.setTexture(1,p.place); dev.draw(std::uint32_t(std::min(left,double(p.count)))*3); left-=p.count; }
     }
     void shutdown(gfx::Device& dev) {
         for (auto& p:pieces_) { dev.destroyTexture(p.shape); dev.destroyTexture(p.place); }
