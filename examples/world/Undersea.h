@@ -273,17 +273,18 @@ private:
         const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<sea_.bed(q)) return t; } return 60.; };
         const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
-        const double set=std::min(ahead_,10.), red=std::min(ahead_,kRedReach), way=2*set;
-        pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+set*set/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
-         u_.tint={float(std::exp(lost.x*1.85*red)),float(std::exp(lost.y*.93*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
+        const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
+        const Vec at=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
+        const double from=planet::length(lens.z*-set-at), way=set+from, red=std::min(way,2*kRedReach);
+        pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
+         u_.tint={float(std::exp(lost.x*red)*(survey_ ? 1.2 : 1.)),float(std::exp(lost.y*.95*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
         rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        const Vec at=survey_ ? lens.x*(-.52*std::min(ahead_,5.))+lens.y*(.40*std::min(ahead_,5.))+lens.z*(-.38*std::min(ahead_,5.)) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; on the arm of a vessel
-        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
+        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.y*(survey_ ? -.22*arm : 0)+lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={0,float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
         const Vec q=f.eye*(1/kFlakes); u.second={float(q.x-std::floor(q.x)),float(q.y-std::floor(q.y)),float(q.z-std::floor(q.z)),float(f.width)/float(f.height)};
@@ -327,7 +328,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz))*min(1.,26./lLamp.w))
+#define GLOWING (vec3(.00030,.00042,.00140)*min(1.,.62*length(lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
@@ -402,7 +403,7 @@ float corners(vec3 p,vec3 N,float j){ float open=0., reach=clamp(length(p)*.13,.
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=fract(ign()+kMore.x);
   if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
       if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+.02*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
-    L+=glowAt(vUv,t)*GLOWING; }
+    L+=glowAt(vUv,t)*GLOWING+vec3(.0040,.0016,.0007); }      // black water is never quite black for a camera at its highest gain
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
       s+=(texture(SKIN,u*.5+.5).r*4.-.85)*in1*exp(-.05*r); }
