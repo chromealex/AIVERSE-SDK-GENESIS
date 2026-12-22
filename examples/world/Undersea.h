@@ -213,7 +213,7 @@ private:
     Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0; bool survey_=false, bounce_=true;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, out_=1, rayShare_=0; bool survey_=false, bounce_=true;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_;
@@ -276,7 +276,10 @@ private:
         const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
-        const Vec at=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
+        const Vec held=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
+        // Inside a hull or under a deck the arm is drawn in until the lamp is on this side of the plates.
+        const double free=stage.clear ? stage.clear(f.eye,f.eye+held) : 1, out=free<1 ? std::max(free-.3/std::max(planet::length(held),.3),.06) : 1;
+        out_+=(out-out_)*(instant_ ? 1. : 1-std::exp(-f.dt/(out<out_ ? .15 : .6))); const Vec at=held*out_;
         const double from=planet::length(lens.z*-set-at), way=set+from, red=std::min(way,2*kRedReach);
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
          u_.tint={float(std::exp(lost.x*red)*(survey_ ? 1.2 : .42)),float(std::exp(lost.y*.95*way)*(survey_ ? 1. : .84)),float(std::exp(lost.z*way)*(survey_ ? 1. : 2.5)),float(1/(kHalfLight*kHalfLight))};

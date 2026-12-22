@@ -407,7 +407,8 @@ public:
                     for (Layer* l:{static_cast<Layer*>(vents),static_cast<Layer*>(stones),static_cast<Layer*>(bergs),static_cast<Layer*>(wrecks)}) if (l) l->shadow(g,f); };
                 if (wrecks) {
                     undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
-                    undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }
+                    undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); };
+                    undersea->stage.clear=[this](Vec a, Vec b) { return wrecks->clear(a,b); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
             }
         }
