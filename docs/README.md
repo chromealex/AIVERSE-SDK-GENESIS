@@ -33,6 +33,7 @@ Labels:
 | Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
+| Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
 | The Solar System of the site: planets, rings, moons, belts, artificial satellites | `examples/solar/solar.js` | experimental | [solar.md](solar.md) *RU* |
 | The spacecraft of the site: every craft that reached a body, rover tracks on Mars | `examples/craft/craft.js` | experimental | [craft.md](craft.md) *RU*, [craft-mars.md](craft-mars.md) *RU* |
