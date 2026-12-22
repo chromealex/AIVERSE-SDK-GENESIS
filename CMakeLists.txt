@@ -336,6 +336,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
+    add_executable(planet_ice tests/PlanetIce.cpp)
+    add_test(NAME planet_ice COMMAND planet_ice)
+    set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
@@ -528,6 +532,8 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # The panel of local time: known skies of the Earth and its words in every language (needs node for the sums).
 add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/daytime.py")
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
+set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 # The sound of the site: its labels, words, files and sums (needs node for the sums).
