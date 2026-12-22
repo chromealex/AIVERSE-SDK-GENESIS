@@ -113,7 +113,7 @@ function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x
 const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]]];
 const colour=c=>`rgb(${[0,1,2].map(i=>Math.round(line(HUE.map(h=>[h[0],h[1][i]]),c))).join()})`;
 
-const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142px);top:50%;transform:translateY(-50%);height:min(38vh,340px);width:20px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c,0 0 9px #000c}
+const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142px);top:50%;transform:translateY(-56%);height:min(36vh,330px);width:20px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c,0 0 9px #000c}
 .thermo.on{opacity:1;visibility:visible;transition:opacity .4s}
 .thermo .pane{position:absolute;--glass-r:20px;left:-12px;right:-54px;top:-16px;bottom:-16px}
 .thermo .tube{position:absolute;left:5px;width:10px;top:0;bottom:16px;border-radius:9px 9px 0 0;border:1.5px solid #ffffffb0;border-bottom:0;background:#0008;overflow:hidden}
