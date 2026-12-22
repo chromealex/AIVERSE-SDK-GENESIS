@@ -274,6 +274,13 @@ def patch(name, meshes, out, size):
                     scene.collection.objects.link(ob); made.append(ob)
     for ms in meshes:
         for m in ms: m.materials.clear(); m.materials.append(lying)
+    row = finish(name, L, out, size)
+    for ob in made: bpy.data.objects.remove(ob)
+    return row
+
+
+def finish(name, L, out, size):
+    """Photographs what stands in the scene and writes the files of a patch; its row of ground.json."""
     look = photograph(L, size, 9); white = bpy.data.materials.new("ao"); white.use_nodes = True; t = white.node_tree; t.nodes.clear(); ao = t.nodes.new("ShaderNodeAmbientOcclusion"); em = t.nodes.new("ShaderNodeEmission"); o = t.nodes.new("ShaderNodeOutputMaterial"); ao.inputs["Distance"].default_value = L * .05; ao.samples = 8; t.links.new(ao.outputs["AO"], em.inputs[0]); t.links.new(em.outputs[0], o.inputs[0])
     bpy.context.view_layer.material_override = white; sky = photograph(L, size, 5, 1)[..., 0]; bpy.context.view_layer.material_override = None
     h, tone, mask = look[..., 0], look[..., 1], look[..., 2]; texel = L / size
@@ -284,10 +291,8 @@ def patch(name, meshes, out, size):
     # Heights again, exact and at half the size: they become the relief of the ground, which needs finer steps than a picture holds.
     half = np.clip((h - lo) / (hi - lo), 0, 1)[::-1].reshape(size // 2, 2, size // 2, 2).mean((1, 3)); half = slope(half, (hi - lo) / (L / (size // 2)), 1.5); q = np.round(half * 4095).astype(np.int32); d = np.diff(q, axis=1, prepend=0).astype(np.int16).view(np.uint16)
     if L > .1: (out / f"{name}_deep.bin").write_bytes(zlib.compress((d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes(), 9))
-    for ob in made: bpy.data.objects.remove(ob)
-    print(name, len(placed), "stones", [(out / f"{name}_{k}.webp").stat().st_size for k in ("shape", "tone")], flush=True)
+    print(name, [(out / f"{name}_{k}.webp").stat().st_size for k in ("shape", "tone")], flush=True)
     return {"side": L, "deep": round(float(hi - lo), 6), "middle": round(float((h.mean() - lo) / (hi - lo)), 4), "stone": round(float(mask.mean()), 4), "sky": round(float(sky.mean()), 4)}
-
 
 def slope(h, m, s):
     """No face steeper than s: halfway between the ground filled up to that slope and cut down to it. An upright side has
