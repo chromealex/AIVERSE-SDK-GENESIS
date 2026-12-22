@@ -326,7 +326,11 @@ library: only the standard library, so it builds for wasm as it is.
 - Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
 - `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
   that the ground has no steps.
-<<<<<<< HEAD
+- Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
+  small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
+  shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
+  slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
+  opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
 
 ### Ice
 
@@ -341,10 +345,3 @@ The water line follows from the weight of the ice against that of the sea, and a
 eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
 
 Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
-=======
-- Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
-  small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
-  shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
-  slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
-  opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
->>>>>>> origin/main
