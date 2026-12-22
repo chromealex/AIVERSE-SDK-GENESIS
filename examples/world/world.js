@@ -410,11 +410,12 @@ async function mount(canvas, o) {
     /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
     hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
-    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and far clocks in seconds, their rate,
+    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
+    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
     get falling() {
-      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 14); if (!s[0]) return null;
-      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], inside: s[1] <= 2 };
+      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
+      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
     },
     home() { M._world_rise(); return this; },
     /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
