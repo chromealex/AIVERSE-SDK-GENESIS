@@ -98,6 +98,9 @@ struct Settings {
     int priorDraws=65536;      // importance draws of the rates (Latin hypercube over the prior)
     int draws=512;             // posterior rate sets used for a planet
     int paths=16;              // histories per rate set (delays and waits)
+    // Earth's histories drawn from the record intervals for the likelihood. 256
+    // left the hard-steps posterior seed-dependent (life's wait 0.13-2.3 Gyr).
+    int earthHistories=1024;
     std::uint64_t seed=0x6B1E5EEDull;
 };
 
@@ -449,7 +452,7 @@ inline Posterior posterior(Hypothesis h,const Settings& s=Settings{},const Recor
     post.hypothesis=h;
     const Track& et=earth ? *earth : earthTrack();
     post.earthWindowGyr=et.endGyr;
-    const auto hist=detail::earthHistories(rec,256,s.seed^0xEA27Bull);
+    const auto hist=detail::earthHistories(rec,s.earthHistories,s.seed^0xEA27Bull);
     const double lo=dmath::log(1/s.slowestGyr), hi=dmath::log(1/s.fastestGyr);
     // Latin hypercube over the five log-rates.
     const int n=s.priorDraws;
@@ -460,7 +463,6 @@ inline Posterior posterior(Hypothesis h,const Settings& s=Settings{},const Recor
         for (int i=n-1;i>0;--i) std::swap(v[std::size_t(i)],v[std::size_t(detail::splitmix(z)%std::uint64_t(i+1))]);
     }
     std::vector<Rates> all(static_cast<std::size_t>(n));
-    const auto earthDraws=draws(s,s.paths*2,s.seed^0x5E1Eull);
     std::vector<double> logw(static_cast<std::size_t>(n));
     for (int i=0;i<n;++i) {
         auto& r=all[std::size_t(i)];
@@ -472,9 +474,12 @@ inline Posterior posterior(Hypothesis h,const Settings& s=Settings{},const Recor
         }
         if (h==Hypothesis::hard) {
             // Observer selection: divide by the chance Earth's chain finishes in Earth's window.
+            // Each rate set gets its own delays and paths: shared ones made one
+            // seed's few delays shift the whole posterior.
+            const auto own=draws(s,s.paths*2,s.seed^0x5E1Eull^(0x9E3779B97F4A7C15ull*std::uint64_t(i+1)));
             double done=0;
-            for (const auto& d : earthDraws) done+=chance(et,r,d,et.endGyr)[intelligence];
-            done/=double(earthDraws.size());
+            for (const auto& d : own) done+=chance(et,r,d,et.endGyr)[intelligence];
+            done/=double(own.size());
             lw-=dmath::log(std::max(done,1e-300));
         }
         logw[std::size_t(i)]=lw;
@@ -620,7 +625,7 @@ inline std::array<WaitStats,chanceCount> waits(const Posterior& p) {
 struct Holdout { int step; double pitLow, pitHigh; double predictedMedian, predictedLow, predictedHigh; double recordLow, recordHigh; };
 inline std::vector<Holdout> leaveOneOut(Hypothesis h,const Settings& s=Settings{},const Record& rec=Record{}) {
     std::vector<Holdout> out;
-    const auto hist=detail::earthHistories(rec,256,s.seed^0xEA27Bull);
+    const auto hist=detail::earthHistories(rec,s.earthHistories,s.seed^0xEA27Bull);
     for (int k=0;k<chanceCount;++k) {
         const auto post=posterior(h,s,rec,0x1Fu & ~(1u<<k));
         // Pool: every other step's rate, in turn, stands in for the held-out one.

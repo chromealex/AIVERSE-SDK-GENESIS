@@ -5,7 +5,7 @@
 //
 //   genesis_paperb <out dir> [part]
 //
-// part: one of waits, earth, holdout, planets, stars, prior, datings (default: all).
+// part: one of waits, earth, holdout, planets, stars, prior, datings, seeds (default: all but seeds).
 //
 // Built in both numeric modes (genesis_paperb0, genesis_paperb1); the reproduce
 // script compares their output byte for byte.
@@ -200,16 +200,83 @@ void datings(const std::string& dir) {
     }
 }
 
+// tab3-seeds: the main numbers of the paper under other seeds of the same
+// sampler (prior draws, delays, histories), to show the Monte Carlo spread.
+// Long format: one row per seed, sampler size, hypothesis and quantity.
+void seeds(const std::string& dir) {
+    Csv c(dir,"tab3-seeds.csv","seed,draws,paths,hypothesis,quantity,value");
+    const auto& e=bio::earthTrack();
+    struct Planet { const char* id; bio::Track t; };
+    std::vector<Planet> planets;
+    for (const char* id : {"kepler-452b","kepler-442b","kepler-186f","proxima-b","trappist-1e","trappist-1f","toi-700d","lhs-1140b"})
+        if (const auto* p=ex::find(id)) planets.push_back({id,bio::track(p->make())});
+    std::vector<std::pair<double,bio::Track>> twins;
+    for (double m : {0.2,0.3,0.4,0.5,0.6,0.8,1.0,1.2}) twins.emplace_back(m,bio::track(twin(m)));
+    struct Size { int draws, paths; };
+    for (const Size z : {Size{512,16}}) for (int k=0;k<8;++k) {
+        bio::Settings s;
+        s.draws=z.draws; s.paths=z.paths;
+        s.seed=bio::Settings{}.seed+0x9E3779B97F4A7C15ull*std::uint64_t(k);
+        for (auto h : hypotheses) {
+            const auto post=bio::posterior(h,s);
+            auto row=[&](const std::string& q,double v) {
+                std::fprintf(c.f,"%d,%d,%d,%s,%s,%s\n",k,z.draws,z.paths,bio::name(h),q.c_str(),n(v).c_str());
+            };
+            row("effective_samples",post.effectiveSamples);
+            const auto ds=bio::draws(s,s.paths,s.seed^0xD4A3ull);
+            int below=0;
+            for (const auto& r : post.draws) {
+                double p=0;
+                for (const auto& d : ds) p+=bio::chance(e,r,d,e.endGyr)[bio::intelligence];
+                below+=p/double(ds.size())<0.01;
+            }
+            row("share_rare",below/double(post.draws.size()));
+            const auto w=bio::waits(post);
+            for (int j=0;j<bio::chanceCount;++j) row(std::string("wait_")+bio::stepKeys[bio::chanceSteps[j]],w[std::size_t(j)].median);
+            const auto r=bio::predict(e,post,s,4.567,false);
+            for (const auto& x : r.steps) {
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_by_now",x.byNow);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_by_now_low",x.byNowLow);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_by_now_high",x.byNowHigh);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_median",x.median);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_ever",x.ever);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_low",x.low);
+                row(std::string("earth_")+bio::stepKeys[x.step]+"_high",x.high);
+            }
+            if (z.draws==512) {
+                int pass=0;
+                for (const auto& x : bio::leaveOneOut(h,s)) pass+=x.pitHigh>0.05 && x.pitLow<0.95;
+                row("loo_pass",pass);
+            }
+            for (const auto& p : planets) {
+                const auto q=bio::predict(p.t,post,s,p.t.nowGyr,false);
+                row(std::string(p.id)+"_animals_by_now",q.steps[bio::animals].byNow);
+                row(std::string(p.id)+"_animals_ever",q.steps[bio::animals].ever);
+                row(std::string(p.id)+"_oxygenic_by_now",q.steps[bio::oxygenic].byNow);
+                row(std::string(p.id)+"_oxygen_by_now",q.steps[bio::oxygen].byNow);
+            }
+            for (const auto& [m,t] : twins) {
+                const auto q=bio::predict(t,post,s,4.567,false);
+                row("twin_"+n(m)+"_animals_by_4_57",q.steps[bio::animals].byNow);
+                row("twin_"+n(m)+"_intelligence_by_4_57",q.steps[bio::intelligence].byNow);
+                row("twin_"+n(m)+"_animals_ever",q.steps[bio::animals].ever);
+                row("twin_"+n(m)+"_intelligence_ever",q.steps[bio::intelligence].ever);
+            }
+        }
+        std::fflush(c.f);
+    }
+}
+
 } // namespace
 
 int main(int argc,char** argv) {
     if (argc!=2 && argc!=3) { std::fprintf(stderr,"usage: genesis_paperb <out dir> [part]\n"); return 2; }
     const std::string dir=argv[1], part=argc==3 ? argv[2] : "";
     struct Part { const char* name; void (*run)(const std::string&); };
-    const Part parts[]={{"waits",waits},{"earth",earth},{"holdout",holdout},{"planets",planets},{"stars",stars},{"prior",prior},{"datings",datings}};
+    const Part parts[]={{"waits",waits},{"earth",earth},{"holdout",holdout},{"planets",planets},{"stars",stars},{"prior",prior},{"datings",datings},{"seeds",seeds}};
     std::printf("paper B data:\n");
     bool any=false;
-    for (const auto& p : parts) if (part.empty() || part==p.name) { p.run(dir); any=true; }
+    for (const auto& p : parts) if ((part.empty() && std::string(p.name)!="seeds") || part==p.name) { p.run(dir); any=true; }
     if (!any) { std::fprintf(stderr,"genesis_paperb: unknown part %s\n",part.c_str()); return 2; }
     return 0;
 }

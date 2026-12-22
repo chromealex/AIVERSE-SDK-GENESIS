@@ -2,6 +2,7 @@
 // Earth's window and clocks, the two posteriors, Earth's record recovered,
 // leave-one-out on Earth's steps, the catalogue planets and the reply key.
 // Writes the table for numeric-mode parity.
+#include <array>
 #include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
 #include "ExoplanetReply.h"
@@ -96,14 +97,19 @@ int main(int argc,char** argv) {
     check(o.biosphere && o.biosphereDraw==7,"biosphere key parses");
     const auto v=rp::biosphereValue(in,o);
     const auto& draw=v["hypotheses"].arr.front()["draw"];
-    double last=0;
-    for (const auto* k : bio::stepKeys) {
-        const auto& x=draw[k];
-        if (x.type!=aiverse::plugins::json::Value::Type::Number) break;
-        const double t=std::stod(x.s);
-        check(t>=last-1e-9,std::string("draw ordered at ")+k);
-        last=std::max(last,t);
+    // Each step comes after its gate. Complex cells and animal-grade air both
+    // wait on the Great Oxidation, so either may come first.
+    std::array<double,bio::stepCount> at; at.fill(-1);
+    for (int k=0;k<bio::stepCount;++k) {
+        const auto& x=draw[bio::stepKeys[k]];
+        if (x.type==aiverse::plugins::json::Value::Type::Number) at[std::size_t(k)]=std::stod(x.s);
     }
+    const int gate[bio::stepCount]={-1,bio::life,bio::oxygenic,bio::oxygen,bio::oxygen,bio::complexCells,bio::animals};
+    for (int k=1;k<bio::stepCount;++k) {
+        if (at[std::size_t(k)]<0) continue;
+        check(at[std::size_t(gate[k])]>=0 && at[std::size_t(k)]>=at[std::size_t(gate[k])]-1e-9,std::string("draw ordered at ")+bio::stepKeys[k]);
+    }
+    if (at[bio::animals]>=0) check(at[bio::animals]>=at[bio::animalAir]-1e-9,"draw: animals after animal-grade air");
     out<<"kepler-452b draw 7: "<<aiverse::plugins::json::dump(draw)<<"\n";
     if (argc>1) std::ofstream(argv[1])<<out.str();
     std::cout<<out.str();
