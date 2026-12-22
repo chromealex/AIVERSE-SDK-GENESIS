@@ -58,7 +58,7 @@ function other(q, infos) {
 const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; };
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
-const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
+const LAYER_FILES = { traces: 'traces.txt', grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
 async function mount(canvas, o) {
   o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', cities: HERE + 'cities/', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? 4 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
@@ -280,6 +280,8 @@ async function mount(canvas, o) {
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
       return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    /// Searched areas, strips and finds of a place of a disaster (Traces.h); no name: none. True: it has some.
+    trace(id = '') { const b = new TextEncoder().encode(id + '\0'); return !!heap(b, p => M._world_trace(p)); },
     /// Airliners and trains (Traffic.h): what to draw; true, false or nothing: as it was.
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
     /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds
