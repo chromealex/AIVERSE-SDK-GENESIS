@@ -398,7 +398,8 @@ def main():
         if m:
             index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
     (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
-    for page in ("index.html", "space.js", "microbes.js", "orbit.js"):
+    shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
+    for page in ("index.html", "i18n.js", "space.js", "microbes.js", "orbit.js"):
         if (HERE / "atlas" / page).exists():
             shutil.copy(HERE / "atlas" / page, a.out / page)
     shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
