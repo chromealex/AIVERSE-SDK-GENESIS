@@ -315,7 +315,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path == "/orbit.js" or path.startswith(("/plants/", "/sea")) else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/")) else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
