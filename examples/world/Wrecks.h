@@ -308,7 +308,7 @@ void main(){ vec3 c,n; float g; wreckSurface(c,n,g); o=vec4(c,wAt.w+vAt.y); vec3
 )";
     static constexpr const char* kLit=R"(
 layout(location=0) out vec4 o;
-void main(){ vec3 c,n; float g; wreckSurface(c,n,g); vec3 G=normalize(vNormal); if(!gl_FrontFacing) G=-G; G=wX.xyz*G.x+wY.xyz*G.y+wZ.xyz*G.z; vec3 N=wX.xyz*n.x+wY.xyz*n.y+wZ.xyz*n.z, up=wY.xyz, S=aTo.xyz; float mu=dot(up,S), ao=mix(.45,1.,smoothstep(-.5,2.5,vAt.y));
+void main(){ vec3 c,n; float g; wreckSurface(c,n,g); vec3 G=normalize(vNormal); if(!gl_FrontFacing) G=-G; G=wX.xyz*G.x+wY.xyz*G.y+wZ.xyz*G.z; vec3 N=wX.xyz*n.x+wY.xyz*n.y+wZ.xyz*n.z, up=wY.xyz, S=aTo.xyz; float mu=dot(up,S), ao=mix(.45,1.,vTint.w>19.5?1.:smoothstep(-.5,2.5,vAt.y));
   vec3 all=airSunAt(aSize.x,mu), E=all*(1.-wHow.z)*(dot(G,S)>-.1?wreckShade(vPos,G):0.); vec3 L=c*(E*max(dot(N,S),0.)+all*max(mu,0.)*wHow.z*(.55+.45*dot(N,up))*ao+airSky(mu)*(.6+.4*dot(N,up))*ao)*.3183; if(g>0.) L+=g*E*pow(max(dot(N,normalize(S-normalize(vPos))),0.),36.)*.02;
   o=vec4(rtsEncodeScene(L),1.); }
 )";

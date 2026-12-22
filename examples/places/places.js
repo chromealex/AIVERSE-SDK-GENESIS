@@ -51,7 +51,7 @@ void main(){
   else if(uFin==15){ alb=mix(vec3(.10,.17,.13),vec3(.24,.17,.07),smoothstep(-.1,.35,mid+fine*.5)); gloss=.35; }
   else if(uFin==16){ alb=vec3(.0025); }
   else if(uFin==18){ alb=vec3(.10,.075,.05)*(1.+.6*fine); }
-  else if(uFin==20){ alb=uTint*(1.+.25*fine); }
+  else if(uFin==20){ alb=uTint*(1.25+.25*fine); ao=vC.r; }
   vec3 N=normalize(uM*n), V=normalize(-vP); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
   if(uFin!=16){ float g=uGrow*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
     float s=uSilt*smoothstep(.42,.93,N.y*0.+n.y+.30*mid+.16*fine); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
