@@ -85,8 +85,7 @@
 @media(max-width:820px){.crafts span{left:0;top:18px;width:92px;padding:0 0 6px;text-align:center;transform:translateX(-50%);font-size:13px}}
 .explore.near .crafts{pointer-events:none}
 .spots .clock{display:block;max-width:62ch;margin:8px auto 0;font-size:14px;line-height:1.4;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000}.spots .clock[hidden]{display:none}
-.explore .clock button{pointer-events:auto;min-height:32px;padding:0 4px;border-radius:0;background:none;color:#fff;font-weight:400;font-size:14px;border-bottom:1px solid #ffffff70}.explore .clock button[hidden]{display:none}
-@media(max-width:820px){.clock{font-size:13px}.explore .clock button{min-height:44px}}
+@media(max-width:820px){.clock{font-size:13px}}
 /* The flight from world to world (flight.js): over the live views, under the wheel and the instruments. */
 .explore .sky canvas.flight{opacity:1;transition:none;cursor:default}.flight-words{pointer-events:none;overflow:hidden}.sky .flight[hidden],.flight-words[hidden]{display:none}
 .flight-words span{position:absolute;left:0;top:0;font-size:13px;line-height:18px;font-weight:500;color:#dfe7fa;white-space:nowrap;text-shadow:0 0 2px #000,0 0 4px #000,0 0 8px #000,0 0 12px #000;will-change:transform}

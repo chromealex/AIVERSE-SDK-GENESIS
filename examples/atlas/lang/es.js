@@ -209,7 +209,6 @@ GENESIS_LANG({
 "Показания":"Lecturas",
 "Дальше":"Más abajo",
 "Дальше: тяжесть и звери":"Más abajo: gravedad y animales",
-"Что здесь измерено, а что нарисовано":"Qué está medido y qué está dibujado",
 "Вернуться на орбиту":"Volver a la órbita",
 "Травоядное на фоне равнины, рядом рейка высотой два метра":"Un herbívoro en una llanura junto a una vara de dos metros",
 "Тяжесть лепит тело":"La gravedad moldea el cuerpo",
@@ -1527,10 +1526,7 @@ GENESIS_LANG({
 "Щит":"Escudo",
 "Пять слоёв плёнки размером с теннисный корт. С одной стороны жарче кипятка, с другой около −235 °C.":"Cinco capas de película del tamaño de una pista de tenis. Un lado está más caliente que el agua hirviendo; el otro, a unos −235 °C.",
 "Время ускорено, раз:":"Tiempo acelerado, veces:",
-"Аппараты там, где они сейчас. Орбиты обновлены":"Las naves están donde están ahora mismo. Órbitas actualizadas:",
-"Места спутников приблизительные, орбиты от":"Posiciones aproximadas de los satélites, órbitas de",
 "Сейчас аппарат в тени планеты.":"La nave está ahora en la sombra del planeta.",
-"Ускорить время":"Acelerar el tiempo",
 "Вернуть настоящее время":"Volver al tiempo real",
 "человек":"persona",
 "мин":"min",
@@ -1704,7 +1700,17 @@ GENESIS_LANG({
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea. Los paneles solares y el interior del tubo se construyeron según sus medidas.",
 "США и Европа":"EE. UU. y Europa",
-"США, Россия, Европа, Япония и Канада":"EE. UU., Rusia, Europa, Japón y Canadá"
+"США, Россия, Европа, Япония и Канада":"EE. UU., Rusia, Europa, Japón y Canadá",
+"с":"s",
+"От Земли сейчас":"De la Tierra ahora",
+"От Земли":"De la Tierra",
+"Свет оттуда идёт {t}":"Su luz tarda {t} en llegar",
+"Мы видим её звезду такой, какой она была около {y} года":"Vemos su estrella como era hacia el año {y}",
+"{n} св. лет":"{n} años luz",
+"{n} тыс. км":"{n} mil km",
+"Орбиты на":"Órbitas a",
+"Орбиты примерные, на":"Órbitas aproximadas, a",
+"Что измерено":"Qué está medido"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

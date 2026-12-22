@@ -209,7 +209,6 @@ GENESIS_LANG({
 "Показания":"Messwerte",
 "Дальше":"Weiter",
 "Дальше: тяжесть и звери":"Weiter: Schwerkraft und Tiere",
-"Что здесь измерено, а что нарисовано":"Was gemessen und was gezeichnet ist",
 "Вернуться на орбиту":"Zurück in den Orbit",
 "Травоядное на фоне равнины, рядом рейка высотой два метра":"Ein Pflanzenfresser in der Ebene neben einer zwei Meter hohen Messlatte",
 "Тяжесть лепит тело":"Schwerkraft formt den Körper",
@@ -1527,10 +1526,7 @@ GENESIS_LANG({
 "Щит":"Schild",
 "Пять слоёв плёнки размером с теннисный корт. С одной стороны жарче кипятка, с другой около −235 °C.":"Fünf Folienschichten, so groß wie ein Tennisplatz. Eine Seite ist heißer als kochendes Wasser, die andere hat etwa −235 °C.",
 "Время ускорено, раз:":"Zeitraffer, Faktor:",
-"Аппараты там, где они сейчас. Орбиты обновлены":"Die Raumfahrzeuge sind dort, wo sie gerade wirklich sind. Bahnen aktualisiert:",
-"Места спутников приблизительные, орбиты от":"Satellitenpositionen ungefähr, Bahnen vom",
 "Сейчас аппарат в тени планеты.":"Das Raumfahrzeug ist gerade im Schatten des Planeten.",
-"Ускорить время":"Zeit beschleunigen",
 "Вернуть настоящее время":"Zurück zur Echtzeit",
 "человек":"Mensch",
 "мин":"min",
@@ -1704,7 +1700,17 @@ GENESIS_LANG({
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modell: NASA, in Blender aufbereitet. Ort und Sonnenlicht sind echt, die Ausrichtung ist vereinfacht. Die feine Struktur der Außenhaut ist gezeichnet, der Schatten aufgehellt, damit man ihn sieht.",
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modell: NASA, in Blender aufbereitet. Ort und Sonnenlicht sind echt, die Ausrichtung ist vereinfacht. Die feine Struktur der Außenhaut ist gezeichnet, der Schatten aufgehellt, damit man ihn sieht. Solarflächen und das Innere des Rohrs sind nach Maßen gebaut.",
 "США и Европа":"USA und Europa",
-"США, Россия, Европа, Япония и Канада":"USA, Russland, Europa, Japan und Kanada"
+"США, Россия, Европа, Япония и Канада":"USA, Russland, Europa, Japan und Kanada",
+"с":"s",
+"От Земли сейчас":"Von der Erde jetzt",
+"От Земли":"Von der Erde",
+"Свет оттуда идёт {t}":"Das Licht von dort braucht {t}",
+"Мы видим её звезду такой, какой она была около {y} года":"Wir sehen ihren Stern, wie er um das Jahr {y} war",
+"{n} св. лет":"{n} Lichtjahre",
+"{n} тыс. км":"{n} Tsd. km",
+"Орбиты на":"Bahnen, Stand",
+"Орбиты примерные, на":"Bahnen ungefähr, Stand",
+"Что измерено":"Was gemessen ist"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
