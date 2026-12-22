@@ -179,10 +179,11 @@ private:
     }
     /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
     /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
-    /// Tiles must come from near to far; what is said to be hidden is hidden for certain.
+    /// Tiles should come from near to far, but near the seams of the great tiles they do not: a hill 8 km away was known before the plain
+    /// at the feet and hid it. So each slope keeps where its hill ends, and only what lies past that end is hidden by it.
     struct Skyline {
         static constexpr int kWays=512;
-        std::array<float,kWays> line{}; Vec up, x, y; double eye=0, radius=1, from=1e30; bool on=false;
+        std::array<float,kWays> line{}, past{}; Vec up, x, y; double eye=0, radius=1, from=1e30; bool on=false;
         void open(Vec at, double r, double nearest) {
             on=true; line.fill(-1e9f); eye=planet::length(at); radius=r; from=nearest; up=at*(1/eye);
             x=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)); y=planet::cross(up,x);
@@ -196,7 +197,7 @@ private:
             double top=std::max(slope(high,nearest),slope(high,d+reach));
             if (radius+high<eye) { const double edge=std::acos((radius+high)/eye)*radius; if (edge>nearest && edge<d+reach) top=std::max(top,slope(high,edge)); }
             const double at=std::atan2(planet::dot(to,y),planet::dot(to,x)), half=std::asin(std::min(reach/d,1.0));
-            for (int i=int(std::floor((at-half)*kTurn)), last=int(std::floor((at+half)*kTurn));i<=last;++i) if (line[way(i)]<top) return false;
+            for (int i=int(std::floor((at-half)*kTurn)), last=int(std::floor((at+half)*kTurn));i<=last;++i) if (line[way(i)]<top || past[way(i)]>nearest) return false;
             return true;
         }
         /// A tile that is drawn: its corners as seen from the eye and its lowest place.
@@ -206,7 +207,7 @@ private:
             for (const Vec& c:corners) { double w=std::atan2(planet::dot(c,y),planet::dot(c,x))-at; w-=2*planet::kPi*std::round(w/(2*planet::kPi)); a=std::min(a,w); b=std::max(b,w); }
             if (b-a>3) return;
             const float v=float(std::min(slope(low,nearest),slope(low,d+reach)));
-            for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) { auto& z=line[way(i)]; z=std::max(z,v); }
+            for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) { auto& z=line[way(i)]; if (v>z) { z=v; past[way(i)]=float(d+reach); } }
         }
     } skyline;
     static constexpr int kBlind=2;      // levels guessed ahead
