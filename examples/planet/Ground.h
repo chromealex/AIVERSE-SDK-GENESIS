@@ -89,7 +89,7 @@ public:
         smallest=3000*std::pow(p/9.2e6,.6)+.4;
         larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0;
         airless=p<2000;
-        beds=!look.overcast;
+        beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
         lapse=std::clamp(6.5*look.gravityG,0.,10.);
         const double weak=1/std::max(look.gravityG,.35);
         for (int k=0;k<sizes;++k) light[std::size_t(k)]=std::pow(weak,lerp(.12,.65,ramp(800,20000,wave(k))));   // weak gravity holds higher mountains, but rubble rests at the same angle

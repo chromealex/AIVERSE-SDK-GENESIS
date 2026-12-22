@@ -8,7 +8,7 @@
 here from the state vector and the GM of the body. `pole` = [right ascension, declination] of the body's north pole. A flyby of a small body is a straight line: {"jd", "line": [x, y, z km, vx, vy, vz km/s]}
 at the closest point. `nearKm` is the distance to the centre there: it checks the card against Horizons.
 """
-import csv, datetime as dt, json, math, pathlib, sys, time, urllib.parse, urllib.request
+import csv, datetime as dt, json, math, pathlib, sys, time, urllib.parse, urllib.request, zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CRAFT = ROOT / "examples/craft"
@@ -49,6 +49,16 @@ WANT = [
     *((i, "sun", number, "2026-12-22 00:00", 0) for i, number in (("ulysses", -55), ("pioneer-10", -23), ("pioneer-11", -24), ("kepler", -227), ("spitzer", -79), ("gaia", -139479), ("tianwen-2", "469219;"))),
     ("genesis-probe", "sun", -47, "2020-01-01 00:00", 0), ("ice", "sun", -111, "2015-12-30 00:00", 0), ("deep-space-1", "sun", -30, "2003-12-30 00:00", 0), ("stardust", "sun", -29, "2011-03-12 00:00", 0), ("deep-impact", "sun", -140, "2020-01-09 00:00", 0),
 ]
+
+
+# Horizons does not know these: perihelion, aphelion (au) and tilt to the ecliptic as published (Helios, Vega, Giotto, Sakigake:
+# their pages in Wikipedia; Suisei: NSSDC). The turn of the orbit and the place on it are made up, `shape` says so.
+SHAPES = {"helios-1": (.31, .99, .02), "helios-2": (.29, .98, 0), "vega-1-halley": (.70, .98, 2.3), "vega-2-halley": (.70, .98, 2.3), "giotto": (.73, 1.04, 2.09), "suisei": (.68, 1.01, .9), "sakigake": (.92, 1.15, .07)}
+
+
+def shape(i, low, high, tilt):
+    a, luck = (low + high) / 2 * 149597870.7, lambda what: zlib.crc32((i + what).encode()) % 3600 / 10
+    return {"jd": 2451545.0, "els": [round(a), round((high - low) / (high + low), 6), round(23.4393 + tilt, 4), 0, luck("w"), luck("M")], "shape": True}
 
 
 def horizons(number, centre, start, stop, step):
@@ -97,7 +107,7 @@ def fetch(out):
 
 
 def apply(source):
-    paths = json.loads(source.read_text("utf-8"))
+    paths = json.loads(source.read_text("utf-8")) | {i: {"body": "sun", "path": shape(i, *v)} for i, v in SHAPES.items()}
     for file in sorted(CRAFT.glob("*.json")):
         data = json.loads(file.read_text("utf-8")); hit = 0
         for c in data["craft"] if "craft" in data else []:

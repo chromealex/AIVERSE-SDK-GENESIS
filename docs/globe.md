@@ -307,6 +307,8 @@ library: only the standard library, so it builds for wasm as it is.
 - The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
   Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Beds of rock with their cliffs lie only where there is air (over 100 Pa), in both viewers: without water, wind and air craters
+  grind everything to rubble. On the Moon, Ceres and Mercury they looked like contour lines on a map.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
 - For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
