@@ -16,6 +16,8 @@ inline constexpr std::array kLandmarks{
     Landmark{"westerkerk",52.3745172,4.8839843,3.07,22,.8f},
     Landmark{"tverpalace",56.8621970,35.8998448,-83.6,35,.8f},
     Landmark{"tvercathedral",56.8616180,35.8998086,-7.44,14,.8f},
+    Landmark{"tverchapel",56.8613975,35.9000091,-12.3,5,.8f},
+    Landmark{"tverprince",56.8615754,35.8992039,-7.44,4,.8f},
     Landmark{"gum",55.7546709,37.6214309,-48.56,50,0.4f},
     Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},

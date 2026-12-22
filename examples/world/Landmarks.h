@@ -77,9 +77,9 @@ public:
         auto& o=one_[std::size_t(t.x)]; auto& s=o.mesh[std::size_t(t.level)]; if (s.points.valid()) return; s.failed=now_+20;
         std::uint32_t n[2]; double high=0; constexpr std::size_t head=8+4+8+28; if (size<head || std::memcmp(b+8,"GLMK",4)) return; std::memcpy(&high,b,8); std::memcpy(n,b+12,8); std::memcpy(s.box,b+20,28); b+=head; const std::size_t N=n[0]; if (size!=head+N*20+std::size_t(n[1])*4 || !N) return;
         // Five streams go back into points of twenty bytes.
-        std::vector<std::uint8_t> v(N*20); static constexpr std::size_t at[]{0,8,12,16,20}; const auto* from=b; std::array<bool,kStuffs> met{};
+        std::vector<std::uint8_t> v(N*20); static constexpr std::size_t at[]{0,8,12,16,20}; const auto* from=b; std::array<bool,32> met{};
         for (int k=0;k<4;++k) { const auto w=at[k+1]-at[k]; for (std::size_t i=0;i<N;++i) std::memcpy(&v[i*20+at[k]],from+i*w,w); from+=N*w; }
-        for (std::size_t i=0;i<N;++i) met[v[i*20+6]&15]=true;
+        for (std::size_t i=0;i<N;++i) met[v[i*20+6]&31]=true;
         gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=v.size(); q.data=v.data(); s.points=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.size=std::size_t(n[1])*4; q.data=from; s.index=dev.createBuffer(q); s.count=n[1];
         if (!o.known) { o.known=true; o.high=high; } o.stuffs.clear(); for (int i=0;i<kStuffs;++i) if (met[std::size_t(i)]) o.stuffs.push_back(i);
         o.box[0]=s.box[0]; o.box[1]=s.box[1]; o.box[2]=s.box[2]; for (int k=0;k<3;++k) o.box[3+k]=s.box[3+k]; }
@@ -176,6 +176,7 @@ void main(){
     if(fine>0.){ vec3 g=vec3(uv*3.7+.31,1.); vec4 q=textureGrad(tex5,g,ux*3.7,uy*3.7); b+=(q.xy*2.-1.)*fine*.8; look.rgb*=1.+(q.a-.5)*.25*fine; }
     // Along the stuff's own axes on this face.
     vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1); vec3 T=(r1*ux.x+r2*uy.x)*sign(det), B=(r1*ux.y+r2*uy.y)*sign(det); float big=max(dot(T,T),dot(B,B)); if(big>0.) n=normalize(n*sqrt(max(1.-dot(b,b),.05))+(T*b.x+B*b.y)*inversesqrt(big)); }
+  if(s<2&&v_gloss<.5){ look.a=mix(look.a,1.,.85); if(s==1) look.rgb=mix(look.rgb,vec3(.707),.35); }        // painted bricks, their joints too, and plaster under fresh paint
   vec3 base=look.rgb*look.rgb; base=mix(base,base*2.*v_c,look.a); rough=clamp(rough*mix(1.35,.65,v_gloss),.06,1.);
   // Soot and rain: darker in the hollows, dust near the pavement.
   float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
