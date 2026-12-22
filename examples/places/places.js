@@ -1,7 +1,7 @@
 /* GENESIS: the places of known disasters on the Earth, and what is left of them on the sea floor: the list and the cards.
  *
  *   The site tells which world is on the screen: 'genesis:land' {world: {id}, view, sky, spots} and 'genesis:leave'.
- *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
+ *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part, view);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
  *
  * Data, models and their fields: docs/places.md. The marks, the wrecks and the way down are those of the scene (site/scene.js, world/Wrecks.h).
  * The panel looks like the one of the spacecraft and takes its style from craft/craft.css.
@@ -25,7 +25,7 @@ const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
 /* ---------- the places of one planet ---------------------------------------------------------------------- */
 class Atlas {
   constructor(d, data) {
-    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = false; this.clear = 0; this.near = null; this.part = 0;
+    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
     const make = (tag, c, to) => { const e = document.createElement(tag); e.className = c; if (to) to.append(e); if (tag === "button") e.type = "button"; return e; };
     this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e);
     this.button = make("button", "craft-button place-button"); this.button.onclick = () => this.panel.hidden ? this.browse() : this.close();
@@ -42,16 +42,30 @@ class Atlas {
     const u = this.scene.under, far = p => { const a = (p.at.lat - u.lat) * RAD, b = ((p.at.lon - u.lon + 540) % 360 - 180) * RAD * Math.cos(u.lat * RAD); return Math.hypot(a, b) * 6371e3; }, near = u && this.list.filter(p => p.parts).map(p => [far(p), p]).filter(q => q[0] < 2e4).sort((a, b) => a[0] - b[0])[0], p = near ? near[1] : null;
     if (this.wet !== !!u) { this.wet = !!u; this.panel.classList.toggle("deep", this.wet); }
     if (p !== this.near) { this.near = p; if (!p) this.lit = false; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
-    const to = p && this.lit ? 1 : 0; if (this.clear !== to) this.view.thin(this.clear = calm ? to : clamp(this.clear + Math.sign(to - this.clear) * .05, 0, 1));
+    const bed = !!u && this.deep(this.shown); if (this.bed !== bed) { this.bed = bed; if (!bed && !p) this.lit = false; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
+    const to = (p || bed) && this.lit ? 1 : 0; if (this.clear !== to) this.view.thin(this.clear = calm ? to : clamp(this.clear + Math.sign(to - this.clear) * .05, 0, 1));
   }
-  async dive(id, i = 0) { const p = this.find(id); if (!p || !p.parts || !p.parts[i]) return false; this.part = i; const ok = await this.view.wreck(id, i) || this.down(p, p.parts[i]); if (this.shown === p) this.card(p, true); return ok; }
+  // The chosen view of a place on land can lie on the sea floor as well.
+  deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
+  // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
+  async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.closer = v ? k : -1; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
   // What another layer draws, a volcano or a vent, has no hull: the eye of its record becomes a place in the water.
   down(p, q) {
     const h = q.heading * RAD, c = Math.cos(h), s = Math.sin(h), [x, y, z] = q.eye, d = q.look.map((v, i) => v - q.eye[i]), north = (a, b) => a * s + b * c, east = (a, b) => b * s - a * c, lat = q.lat ?? p.at.lat, lon = q.lon ?? p.at.lon;
     this.view.dive({ body: "earth", lat: lat + north(x, z) / 6371e3 / RAD, lon: lon + east(x, z) / 6371e3 / Math.cos(lat * RAD) / RAD, depth: (q.depthM || p.depthM) - y, heading: Math.atan2(east(d[0], d[2]), north(d[0], d[2])) / RAD, look: Math.atan2(d[1], Math.hypot(d[0], d[2])) / RAD }); return true;
   }
   // Over the place: close by day, from where the land round it is seen; over a wreck just above the water.
-  fly(p) { this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? .95 : p.seeKm > 100 ? .3 : .9, hour: 11 }); }
+  // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
+  fly(p, i = 0) {
+    const s = p.sights && p.sights[i]; this.sight = s ? i : -1;
+    if (s && s.depth) return this.view.dive({ body: "earth", lat: s.lat, lon: s.lon, depth: s.depth, heading: s.heading, look: s.look });      // a trace on the sea floor
+    if (s && s.eye) {      // from a point beside a model to a point on it: metres to the port side, up, forward, as `eye` and `look` of the parts
+      const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
+      return this.scene.go({ lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 });
+    }
+    if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11 });
+    else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 });
+  }
 
   /* ----- the panel: all places, then one card ----- */
   show(html, keep) { const f = this.fleet, top = keep ? this.panel.scrollTop : 0; if (f && !f.panel.hidden) f.close(); this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = top; this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
@@ -62,17 +76,18 @@ class Atlas {
     this.tab = this.tab || KINDS[0][0]; const rows = this.rows(this.tab), icon = p => p.parts && p.parts[0].model ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i></i>";
     this.show(`<header><h2>${esc(T("Места"))}</h2><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header><nav>${KINDS.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="place-list${rows.some(p => p.parts) ? " seen" : ""}">${rows.map(p => `<button type="button" data-id="${p.id}">${icon(p)}<span><b>${esc(T(p.name))}</b><small>${esc([year(p), p.dead && (p.dead[0] ? T("погибло: {n}", { n: people(p) }) : T("никто не погиб")), p.depthM && T("глубина {x}", { x: T("{x} м", { x: T.num(p.depthM) }).replace(" ", "\u00a0") })].filter(Boolean).join(" · "))}</small></span></button>`).join("")}</div>`);
   }
-  open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; this.card(p); if (go && this.near !== p) p.parts ? this.dive(id) : this.fly(p); return true; }      // what lies under water is looked at under water
+  open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; this.sight = -1; if (go && this.near !== p) p.parts ? this.dive(id) : this.fly(p); this.card(p); return true; }      // what lies under water is looked at under water
   card(p, keep) {
     this.shown = p; this.view.trace?.(p.id); const here = this.near === p, row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude;
-    if (at.errorKm) notes.unshift(T(p.parts && p.parts[0].model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (p.parts && p.parts[0].model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные.")); if (here && this.lit) notes.push(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров.")); else if (!p.parts) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
+    if (at.errorKm) notes.unshift(T(p.parts && p.parts[0].model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (p.parts && p.parts[0].model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные.")); if ((here || this.bed) && this.lit) notes.push(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров.")); else if (!p.parts && !p.sights) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const rows = this.rows(p.kind), i = rows.indexOf(p), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return `<button type="button" data-id="${n.id}"><small>${esc(T(t))}</small>${esc(T(n.name))}</button>`; }, tool = (k, t, on) => `<button type="button" data-do="${k}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${esc(T(t))}</button>`;
-    const acts = here ? `<div class="place-acts">${p.parts.length > 1 ? p.parts.map((q, i) => `<button type="button" data-part="${i}" aria-pressed="${i === this.part}">${esc(T(q.name))}</button>`).join("") : ""}</div><div class="place-acts">${tool("light", "Показать целиком", this.lit)}${tool("up", "Всплыть")}</div>` : p.parts ? `<button type="button" class="craft-go" data-do="dive">${esc(T("Погрузиться на {x}", { x: T("{x} м", { x: T.num(p.depthM) }) }))}</button>` : `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>`;
-    this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все места"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${p.parts && p.parts[0].model && !here ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="">` : ""}<h2>${esc(T(p.name))}</h2><p class="craft-kind">${esc(when(p))}</p>${acts}
+    const acts = here ? `<div class="place-acts">${p.parts.length > 1 ? p.parts.map((q, i) => `<button type="button" data-part="${i}" aria-pressed="${i === this.part && !(this.closer >= 0)}">${esc(T(q.name))}</button>`).join("") : ""}</div>${p.parts[this.part].views ? `<div class="place-acts">${p.parts[this.part].views.map((v, k) => `<button type="button" data-view="${k}" aria-pressed="${k === this.closer}">${esc(T(v.name))}</button>`).join("")}</div>` : ""}<div class="place-acts">${tool("light", "Показать целиком", this.lit)}${tool("up", "Всплыть")}</div>` : p.parts ? `<button type="button" class="craft-go" data-do="dive">${esc(T("Погрузиться на {x}", { x: T("{x} м", { x: T.num(p.depthM) }) }))}</button>` : p.sights ? (this.bed ? `<div class="place-acts">${tool("light", "Показать целиком", this.lit)}${tool("up", "Всплыть")}</div>` : "") : `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>`;
+    const sights = !p.sights || here ? "" : `<div class="place-acts">${p.sights.map((s, i) => `<button type="button" data-sight="${i}" aria-pressed="${i === this.sight}">${esc(T(s.name))}</button>`).join("")}</div>${p.sights[this.sight]?.text ? `<p class="place-sight">${esc(T(p.sights[this.sight].text))}</p>` : ""}`;
+    this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все места"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${p.parts && p.parts[0].model && !here ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="">` : ""}<h2>${esc(T(p.name))}</h2><p class="craft-kind">${esc(when(p))}</p>${acts}${sights}
 <p class="craft-found">${esc(T(p.text))}</p><dl>${row("Погибли", people(p))}${row("Спаслись", p.saved && T.num(p.saved))}${row("Магнитуда", m && m.map(x => T.num(x, 1)).join("–"))}${row("Глубина", p.depthM && T("{x} м", { x: T.num(p.depthM) }))}${row("Найден на дне", p.found && String(p.found))}${row("Место", angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon, "{x}° в. д.", "{x}° з. д."))}</dl>
 <p class="craft-note">${esc(notes.join(" "))}</p><p class="craft-src">${esc(T("Источники"))}: ${p.sources.map(s => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname.replace(/^www\./, ""))}</a>`).join(", ")}</p><footer>${side(-1, "Назад")}${side(1, "Дальше")}</footer>`, keep);
   }
-  click(e) { const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown; if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part); else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p) })[d.do](); }
+  click(e) { const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown; if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part); else if (d.view) this.dive(p.id, this.part, +d.view); else if (d.sight) { this.fly(p, +d.sight); this.card(p, true); } else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p) })[d.do](); }
 }
 
 /* ---------- the world on the screen ------------------------------------------------------------------------ */
@@ -81,5 +96,5 @@ async function show(d) { hide(); const me = ++turn; if (d.world.id !== "earth" |
 function hide() { turn++; if (atlas) atlas.dispose(); atlas = null; }
 addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("places.js:", x.message))); addEventListener("genesis:leave", hide); T.onchange(() => setTimeout(() => atlas && atlas.words(), 0));
 for (const f of [document.querySelector('link[href*="craft/craft.css"]') ? "" : "../craft/craft.css", "places.css"]) if (f) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + f + V; document.head.append(l); }
-window.GenesisPlaces = { show, hide, open: (id, go = true) => !!atlas && atlas.open(id, go), dive: (id, i) => atlas && atlas.dive(id, i), get atlas() { return atlas; } };
+window.GenesisPlaces = { show, hide, open: (id, go = true) => !!atlas && atlas.open(id, go), dive: (id, i, view) => atlas && atlas.dive(id, i, view), get atlas() { return atlas; } };
 })();

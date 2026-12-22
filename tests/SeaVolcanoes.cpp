@@ -65,7 +65,8 @@ int main() {
         // Closer only adds detail: what a coarse mesh shows stays within its own step.
         for (const double step:{8.,64.}) { const Vec d=all.at(i,v.wide*.3,v.wide*.2); const double off=std::fabs(bed.height(d,step)-bed.height(d,step/2)); check(off<step*.8,id+": a finer mesh moves the ground, in steps",off/step); }
         // Every mouth and spring is found by exactly the tile it lies in, and stands on the bed.
-        const int want=(v.fire!=Volcano::None)+(v.smoke!=Volcano::Clear);
+        const bool still=v.fire==Volcano::None && v.smoke==Volcano::Clear && v.bed==Volcano::Ashes;       // boulders with life on them, nothing burns
+        const int want=(v.fire!=Volcano::None)+(v.smoke!=Volcano::Clear)+still;
         int found=0;
         std::set<std::pair<int,int>> seen;
         for (const auto& e:{std::pair{v.fireEast,v.fireNorth},std::pair{v.smokeEast,v.smokeNorth}}) {

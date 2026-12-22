@@ -27,6 +27,8 @@ namespace genesis::world {
 class Undersea final : public Layer {
 public:
     std::function<void(const std::string&)> askModel;
+    /// Other layers with animals of their own at some place: the hot springs.
+    std::function<void(const Frame&, const SeaLife::Put&)> guests;
 
     explicit Undersea(Sea& sea, bool phone=false) : sea_(sea), phone_(phone), silt_(phone ? 900 : 3000), life_([this](const std::string& f) { return shape(f); }) {}
     const char* name() const override { return "undersea"; }
@@ -140,7 +142,8 @@ public:
         const auto side=[&](Vec axis, double k) { return planet::normalize(axis+lens.z*(-k)); };
         v.sides={side(lens.x,lens.wide[0]),side(lens.x*-1,lens.wide[0]),side(lens.y,lens.wide[1]),side(lens.y*-1,lens.wide[1])};
         v.sight=sight_; v.dark=dark_;
-        lots_=&life_.draw(v);
+        if (guests) life_.guests=[&](const SeaLife::Put& put) { guests(f,put); }; else life_.guests=nullptr;
+        lots_=&life_.draw(v); life_.guests=nullptr;
         std::vector<float>& a=rows_; a.clear(); first_.clear();
         for (const auto& lot:*lots_) { first_.push_back(int(a.size()/12)); for (const auto& r:lot.rows) { if (a.size()>=std::size_t(kRow*kRows*12)) break; const float* q=r.at; a.insert(a.end(),q,q+12); } }
         first_.push_back(int(a.size()/12));
@@ -193,6 +196,7 @@ public:
     /// The lamp (metres from the eye, body axes; w its light), where it aims (w: 1 in the dark), how far one sees.
     float4 lampAt() const { return u_.lamp; }
     float4 lampAim() const { return u_.aim; }
+    float4 lampTint() const { return u_.tint; }
     double sight() const { return sight_; }
     /// How far the lamp's shadows still show, m: some lengths of the way to what the camera is set for.
     double shade() const { return std::clamp(ahead_*6,20.,60.); }
@@ -430,7 +434,8 @@ void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(
   { vec3 w=textureLod(SKIN,vT,5.).rgb; w*=w; float pale=lMain.w>0.?dot(lMain.rgb,vec3(.3,.5,.2)):dot(w,vec3(.3,.5,.2)), ruddy=smoothstep(.35,.85,1.-max(a.g,a.b)/max(a.r,1e-3))*smoothstep(150.,500.,uKd.w)*smoothstep(.30,.12,pale), r2=dot(lLamp.xyz-vP,lLamp.xyz-vP);
     vec3 L=normalize(lLamp.xyz-vP); float sits=lBody.z==0.||lBody.z==6.||lBody.z==8.?1.:0., mir=(1.-sits)*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3))), h=max(dot(N,normalize(V+L)),0.);
     l*=mix(1.,.10+.75*pow(h,7.),mir);                                                                  // silver throws the lamp back only where it faces it: the belly and the back stay dark
-    l*=mix(.62,.8,smoothstep(1.,20.,r2))/(1.+3.6*pale)*mix(1.,.38,ruddy); float g=dot(l,vec3(.35,.45,.2)); l=mix(l,vec3(g)*vec3(1.25,.92,.85),ruddy*.22); }
+    l*=mix(mix(.62,.8,smoothstep(1.,20.,r2))/(1.+3.6*pale),1.35/(1.+.6*pale),sits)*mix(1.,.38,ruddy);      // what sits on the rock is seen beside the rock, in one light with it
+    float g=dot(l,vec3(.35,.45,.2)); l=mix(l,vec3(g)*vec3(1.25,.92,.85),ruddy*.22); }
   if(lForm.w>0.&&vK==5.){ float e=1.-abs(dot(N,V)); lit(a,-N,vP,1.,0.,d2,l2); d=d*.55+d2*.65; l=l*.55+l2*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,lForm.w,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(vK==4.) l+=a*.22*lAim.w*(.55+.45*sin(lUnit.z*1.7+vP.x));                                      // light organs
   float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; l*=.75; l*=1.25/(1.+max(l.r*.6,l.g)*1.5); vec3 S=seen(vP,d,l); if(lLamp.w>0.){ float t=length(vP); S+=textureLod(LAMP_GLOW,gl_FragCoord.xy/uSize.xy,0.).rgb*GLOWING*(t*t/(t*t+7.)); } o=vec4(rtsEncodeScene(S)*al,al); }
