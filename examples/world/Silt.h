@@ -78,7 +78,7 @@ public:
     /// amount: what one call brings; small ones add up.
     void stir(const Stir& s) {
         if (planet::length(origin_)<1) home(s.at);
-        owed_+=s.amount*110*most_/3000.; const int n=std::min(int(owed_),60); owed_-=n;
+        owed_+=s.amount*(s.kind==0 ? 190 : 110)*most_/3000.; const int n=std::min(int(owed_),60); owed_-=n;
         const V at=in(s.at), push=dir(s.push);
         for (int i=0;i<n;++i) {
             Grain g; const float a=float(luck()*6.2832), r=float(std::sqrt(luck())*s.size), up=float(luck());
@@ -86,7 +86,7 @@ public:
             const float hard=float(.45+.8*luck()); g.way={push.x*hard+std::cos(a)*.10f,push.y*hard*(.5f+up),push.z*hard+std::sin(a)*.10f};
             const double d=luck();
             // Sizes of grains: fine sand falls 1 to 6 cm a second and what is as fine as mud stays; mud falls a millimetre a second and less.
-            if (s.kind==0) { g.fall=float(d<.3 ? .002+.004*luck() : .012+.05*luck()); g.life=float(d<.3 ? 10+14*luck() : 5+6*luck()); g.mass=d<.3 ? .55f : 1.f; }
+            if (s.kind==0) { g.fall=float(d<.3 ? .002+.004*luck() : .012+.05*luck()); g.life=float(d<.3 ? 14+16*luck() : 7+7*luck()); g.mass=d<.3 ? .55f : 1.f; }
             else { g.fall=float(.0004+.0022*luck()); g.life=float(28+45*luck()); g.mass=s.kind==2 ? .8f : 1.15f; }
             g.kind=float(s.kind); g.size=float(.07+.07*luck());
             if (int(grains_.size())<most_) grains_.push_back(g); else { grains_[next_]=g; next_=(next_+1)%grains_.size(); }      // the oldest places first

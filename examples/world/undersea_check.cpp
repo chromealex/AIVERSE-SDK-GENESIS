@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
     under.stage.ahead=[&](const gw::Frame& now) { return wrecks.ahead(now); };
     under.stage.solids=[&](Vec p, double reach, gw::Solids& s) { wrecks.solids(p,reach,s); };
     under.stage.cast=[&](gfx::Device& d, const gw::Frame& now) {
-        aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
+        aiverse::render::mat4 turn; { const auto e=now.toSceneAxis((f.eye-now.eye)*(1/f.unit)); turn.at(0,3)=e.x; turn.at(1,3)=e.y; turn.at(2,3)=e.z; } const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto was=g; const auto m=now.sunClip*turn; std::copy(m.m,m.m+16,g.clip); g.unit.y=1; ground(drawCast); g=was; vents.shadow(d,now); wrecks.shadow(d,now); };
     if (std::getenv("BOUNCE")) under.bounce(std::atoi(std::getenv("BOUNCE"))!=0);
     double own=0, ownMost=0;
@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
     const double pace=std::getenv("SWIM") ? std::atof(std::getenv("SWIM")) : 0, low=std::getenv("LOW") ? std::atof(std::getenv("LOW")) : alt-floor, rate=std::getenv("RATE") ? std::atof(std::getenv("RATE")) : 60; int shotNo=0; double turned=0;
     const int filmEvery=std::getenv("EVERY") ? std::atoi(std::getenv("EVERY")) : 1; const double stopAt=std::getenv("STOP") ? std::atof(std::getenv("STOP")) : 1e9, turnBy=(std::getenv("TURN") ? std::atof(std::getenv("TURN")) : 0)*rad;
-    under.stage.bed=[&](Vec d) { return surface.height(d,.05); }; const auto still=g; double went=0;
+    under.stage.bed=[&](Vec d) { return surface.height(d,.05); }; double went=0;
     // The bed was built around the last place; seen from another one its triangles move the other way.
     const auto shift=[&](const gw::Frame& now) { const auto e=now.toSceneAxis((f.eye-now.eye)*(1/f.unit)); auto m=now.camera.proj(float(f.width)/float(f.height),false)*now.camera.view(); aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}};
         for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; } turn.at(0,3)=e.x; turn.at(1,3)=e.y; turn.at(2,3)=e.z; m=m*turn; std::copy(m.m,m.m+16,g.clip); };

@@ -38,7 +38,7 @@ public:
         if (!seen_) return;
         Block b; const float c=box_.cell; b.at={box_.corner.x-eye.x,box_.corner.y-eye.y,box_.corner.z-eye.z,1/c}; b.x=pack(east,1./box_.nx); b.y=pack(up,1./box_.ny); b.z=pack(north,1./box_.nz);
         const float mud=mix_[0], rust=mix_[1], sand=1-mud-rust; b.colour={.62f*sand+.40f*mud+.42f*rust,.54f*sand+.35f*mud+.21f*rust,.41f*sand+.29f*mud+.10f*rust,1};
-        const double turn=1.9; b.drift={float(eye.x-std::floor(eye.x/turn)*turn),float(eye.y-std::floor(eye.y/turn)*turn),float(eye.z-std::floor(eye.z/turn)*turn),float(1/turn)};
+        const double turn=1.35; b.drift={float(eye.x-std::floor(eye.x/turn)*turn),float(eye.y-std::floor(eye.y/turn)*turn),float(eye.z-std::floor(eye.z/turn)*turn),float(1/turn)};
         const int k=phone_ ? 3 : 2, w=std::max(f.width/k,8), h=std::max(f.height/k,8);
         if (w!=w_ || h!=h_) { drop(dev,color_); drop(dev,far_); color_=target(dev,w_=w,h_=h,gfx::PixelFormat::RGBA16F,false,"silt light"); gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::RGBA16F; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="silt distance"; far_=dev.createTexture(d); }
         if (!openTargets(dev,{color_,far_},true,false)) return;
@@ -62,8 +62,8 @@ vec3 siltAxes(vec3 p){ return vec3(dot(p,sX.xyz),dot(p,sY.xyz),dot(p,sZ.xyz)); }
 vec4 siltGrid(vec3 q){ vec3 u=(q-sAt.xyz)*sAt.w*vec3(sX.w,sY.w,sZ.w); if(any(lessThan(u,vec3(0.)))||any(greaterThan(u,vec3(1.)))) return vec4(0.); vec3 e=min(u,1.-u); return textureLod(GRID,u,0.)*smoothstep(0.,.06,min(e.x,e.z)); }
 // Extinction per metre at a place along the axes of the lattice; foot: a pixel there.
 float siltAt(vec3 q,float foot){ vec4 g=siltGrid(q); if(g.a<=.004) return 0.; vec3 n=(q+sDrift.xyz-g.rgb/g.a)*sDrift.w; float l=max(log2(foot*sDrift.w*64.),0.);
-  float a=textureLod(FLUFF,n,l).r, b=textureLod(FLUFF,n*3.1+vec3(.3,.7,.1),l+1.6).r, c=a*.68+b*.32, s=1.-exp(-g.a*1.1);      // billows with thin places between them; the thin edge of a cloud falls into wisps
-  return g.a*2.1*smoothstep(.62-s*.62,1.02-s*.42,c+.12); }
+  float a=textureLod(FLUFF,n,l).r, b=textureLod(FLUFF,n*3.1+vec3(.3,.7,.1),l+1.6).r, c=a*.60+b*.40, s=1.-exp(-g.a*.75), lo=.66-s*.46;      // billows with thin places between them; the thin edge of a cloud falls into wisps
+  return min(g.a,1.6)*2.3*smoothstep(lo,lo+.34,c)*(.30+1.25*b); }
 float siltSoft(vec3 q){ return siltGrid(q).a*1.15; }
 )";
     static constexpr const char* kMarch=R"(
@@ -76,8 +76,8 @@ void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),
   float j=fract(ign()+kMore.x), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
   if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,t*uB.w*2.)*smoothstep(.06,.5,t); if(m<=0.) continue;
       float al=1.-exp(-m*dt); vec3 l, c=vec3(0.), lost=exp(-uLost.rgb*t);
-      if(lLamp.w>0.){ vec3 I=lampOn(p,l); if(max(I.g,I.b)>1e-5){ float o1=siltShade(q,siltAxes(l),length(lLamp.xyz-p),j), f=dot(d,l); L+=T*al*sColour.rgb*I*lampSees(p)*(exp(-o1)*(.75+.35*f*f)+.30*exp(-o1*.3))*.24*lost; } }
-      if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2)*(.55+.9*pow(max(f,0.),6.))+.55*exp(-o2*.35))*.21; S+=T*al*(c*lost); }
+      if(lLamp.w>0.){ vec3 I=lampOn(p,l); if(max(I.g,I.b)>1e-5){ float o1=siltShade(q,siltAxes(l),length(lLamp.xyz-p),j), f=dot(d,l); L+=T*al*sColour.rgb*I*lampSees(p)*(exp(-o1*1.5)*(.75+.35*f*f)+.20*exp(-o1*.35))*.19*lost; } }
+      if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2*1.4)*(.6+.9*pow(max(f,0.),6.))+.42*exp(-o2*.35))*.33; S+=T*al*(c*lost); }
       S+=T*al*waterGlow(d,t,uKd.w,up,daylight(uA.w,uSun.w)); if(lLamp.w>0.) L+=T*al*textureLod(SKIN,vUv,0.).rgb*GLOWING*(t*t/(t*t+7.));      // the water before it shines as before
       wt+=T*al*t; w+=T*al; T*=1.-al; if(T<.01) break; } }
   // Its shadow on what is behind it.
