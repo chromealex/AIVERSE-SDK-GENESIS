@@ -1648,7 +1648,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Du côté nuit au côté jour",
 "Местное время в середине вида":"Heure locale au centre de la vue",
 "Каталог":"Catalogue",
-"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues"
+"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues",
+"до поверхности":"jusqu’à la surface",
+"до облаков":"jusqu’aux nuages",
+"глубина под облаками":"profondeur sous les nuages",
+"глубина под водой":"profondeur sous l’eau",
+"до аппарата":"jusqu’à l’engin",
+"до колец":"jusqu’aux anneaux",
+"до середины пояса":"jusqu’au milieu de la ceinture"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
