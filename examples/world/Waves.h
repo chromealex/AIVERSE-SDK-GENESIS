@@ -258,7 +258,8 @@ vec3 seaMove(vec2 q,float d,float dc,float spacing){ vec3 m=vec3(0.); float g=se
   m*=wState.x; if(spacing<8.) m.z+=seaSurf(q,dc,d).x*smoothstep(8.,2.5,spacing); return m; }
 #ifdef SEA_FRAGMENT
 vec4 seaSlope(vec2 q,float d,float pix,out float foam){ vec2 s=vec2(0.), v=vec2(wState.y); foam=0.; float g=seaGust(q,pix);
-  for(int i=0;i<5;i++){ float a=seaShoal(i,d)*(i>2?g:1.); vec2 u=seaUv(q,i); vec4 t=texture(SEA_SLOPE,vec3(u,float(i))); s+=t.xy*a; v+=max(t.zw-t.xy*t.xy,0.)*a*a; if(i<3) foam+=texture(SEA_MOVE,vec3(u,float(i))).w*a*a*g; }
+  for(int i=0;i<5;i++){ float a=seaShoal(i,d)*(i>2?g:1.); vec2 u=seaUv(q,i); vec4 t=texture(SEA_SLOPE,vec3(u,float(i))); t.xy*=smoothstep(64.,24.,pix*wTurn[i].z);      // a sheet of a few waves that repeats a thousand times is a cloth, not a sea
+    s+=t.xy*a; v+=max(t.zw-t.xy*t.xy,0.)*a*a; if(i<3) foam+=texture(SEA_MOVE,vec3(u,float(i))).w*a*a*g; }
   return vec4(s*wState.x,v*wState.x+2e-5); }
 #endif
 )";

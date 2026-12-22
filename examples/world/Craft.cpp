@@ -184,10 +184,14 @@ bool Craft::settle(int index, const Body& body, Item& it, double reach) {
     const Vec d=it.direction, N=north(d), E=cross(N,d);
     const double r=std::clamp(reach*.3,.1,4.), R=body.radius;
     const auto at=[&](double n, double e) { return height_(index,normalize(d+N*(n/R)+E*(e/R)),.02); };
-    const double c=at(0,0), n=at(r,0), s=at(-r,0), e=at(0,r), w=at(0,-r);
-    if (!std::isfinite(c+n+s+e+w)) return it.settled;
-    it.ground=std::min((n+s+e+w)/4,c+.04*r);
-    it.up=normalize(d+N*std::clamp((s-n)/(2*r),-.45,.45)+E*std::clamp((w-e)/(2*r),-.45,.45));
+    // The plane that lies best under wheels or feet, a ring of eight places. Down until none of them hangs in the air: a wheel sinks into the soil, it does not hover.
+    double ring[8], mean=0, slopeN=0, slopeE=0; const double c=at(0,0);
+    for (int i=0;i<8;++i) { const double a=i*3.14159265358979/4; ring[i]=at(r*std::cos(a),r*std::sin(a)); mean+=ring[i]/8; slopeN+=ring[i]*std::cos(a)/(4*r); slopeE+=ring[i]*std::sin(a)/(4*r); }
+    if (!std::isfinite(c+mean)) return it.settled;
+    slopeN=std::clamp(slopeN,-.45,.45); slopeE=std::clamp(slopeE,-.45,.45);
+    double low=0; for (int i=0;i<8;++i) { const double a=i*3.14159265358979/4; low=std::min(low,ring[i]-mean-r*(slopeN*std::cos(a)+slopeE*std::sin(a))); }
+    it.ground=std::min(mean+std::max(low,-.1*r),c+.04*r);
+    it.up=normalize(d-N*slopeN-E*slopeE);
     return it.settled=true;
 }
 
