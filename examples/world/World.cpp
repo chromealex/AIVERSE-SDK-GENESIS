@@ -762,11 +762,16 @@ smooth(.9f);
     std::vector<Asked> growing; bool hungry=false;
     void grow() {
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
-        std::vector<std::pair<const Layer*,Want>> all; std::vector<Want> some;
-        for (const auto& l:layers) { some.clear(); l->wants(some); for (const auto& w:some) all.push_back({l.get(),w}); }
-        std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.second.weight>b.second.weight; });
+        // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns.
+        struct Turn { double at; const Layer* first; Want second; };
+        std::vector<Turn> all; std::vector<Want> some;
+        for (const auto& l:layers) {
+            some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
+            for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : 1),l.get(),some[i]});
+        }
+        std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
-        for (const auto& [l,w]:all) {
+        for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
             if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y)) { growing.push_back({l->name(),w,seconds}); --room; }
