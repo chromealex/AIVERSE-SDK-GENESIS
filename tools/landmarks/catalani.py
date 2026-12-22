@@ -8,7 +8,7 @@ from facade import many
 from gothic import course, drip, plate, shaft
 from kit import Frame, arc, arch, grow, srgb, wall
 
-STONE, DARK, ROSE, TILE, PANE = srgb('#b3a184'), srgb('#5a4f47'), srgb('#9a6b52'), srgb('#96604a'), srgb('#39444c')
+STONE, DARK, ROSE, TILE, PANE = srgb('#93836a'), srgb('#5a4f47'), srgb('#9a6b52'), srgb('#96604a'), srgb('#39444c')
 
 
 def banded(B, f, w, h, x, y, color, n, t=.32, z=.12):

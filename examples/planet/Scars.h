@@ -7,6 +7,7 @@
 //   Rift   a line along which the ground broke: a step, and a furrow of torn soil on it.
 //
 // Everything is worked out in doubles from the direction alone, so tiles meet; `step` only hides what a mesh cannot carry.
+#include "Landmarks.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -73,6 +74,8 @@ public:
             for (const auto& a:l.at) l.reach=std::max(l.reach,length(a-l.middle)*R_+l.aside); 
             lines_.push_back(std::move(l));
         }
+        for (const auto& w:town::kLandmarks) clearings_.push_back({direction(w.lat,w.lon),w.clear});
+        for (const auto& w:town::kCleared) clearings_.push_back({direction(w.lat,w.lon),w.metres});
     }
     const Surface* under() const override { return land_.get(); }
     double radius() const override { return R_; }
@@ -96,6 +99,8 @@ public:
         if (step<=kFar) for (const auto& p:plots_) if (!p.levels.empty() && length(p.axes.up-mid)*R_<p.reach+half) each([&](std::size_t k, Vec d) { const Look q=look(p,d,step); if (cover) paint(q,cover[k]); height[k]=shore(height[k],q); });
         for (const auto& l:lines_) if (length(l.middle-mid)*R_<l.reach+half) each([&](std::size_t k, Vec d) {
             const Near q=near(l,d); height[k]+=lift(l,q,step); if (cover) tear(l,q,step,cover[k]); });
+        // No tree grows through a building that has a model of its own.
+        if (cover && step<=kFar) for (const auto& c:clearings_) if (length(c.first-mid)*R_<c.second+half) each([&](std::size_t k, Vec d) { if (length(d-c.first)*R_<c.second+step*.7) cover[k].trees=0; });
     }
 
     /// The pictures this tile still waits for.
@@ -137,6 +142,7 @@ private:
     double R_;
     std::vector<Square> plots_;
     std::vector<Line> lines_;
+    std::vector<std::pair<Vec,double>> clearings_;      // the middle, metres
     std::list<Square*> read_;
 
     static double ramp(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }

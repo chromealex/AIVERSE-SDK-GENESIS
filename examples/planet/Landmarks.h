@@ -26,8 +26,8 @@ inline constexpr std::array kLandmarks{
     Landmark{"portauprince",18.5490590,-72.3386602,101,15,0.f},
     Landmark{"catalani",38.1912463,15.5562487,129.5,10,0.7f},
     Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
-    Landmark{"rikuzentakata",39.0034667,141.6251194,0,6,0.f},
-    Landmark{"olema",38.0408000,-122.7987000,325,4,0.f},
+    Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
+    Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
     Landmark{"yaodong",34.4390400,109.7006100,60,25,0.f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.

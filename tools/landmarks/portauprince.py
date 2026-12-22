@@ -7,7 +7,7 @@ import numpy as np
 from kit import Frame, arc, arch, srgb, wall
 from ruin import heap, stand, torn
 
-CREAM, ROSE, BARE, OLD = srgb('#b9ab94'), srgb('#a98578'), srgb('#8a857c'), srgb('#7c766b')
+CREAM, ROSE, BARE, OLD = srgb('#8d8170'), srgb('#86665b'), srgb('#8a857c'), srgb('#7c766b')
 
 
 def build(B):

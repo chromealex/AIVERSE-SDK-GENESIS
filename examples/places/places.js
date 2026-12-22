@@ -54,8 +54,9 @@ class Atlas {
   // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
   fly(p, i = 0) {
     const s = p.sights && p.sights[i]; this.sight = s ? i : -1;
+    if (s && s.depth) return this.view.dive({ body: "earth", lat: s.lat, lon: s.lon, depth: s.depth, heading: s.heading, look: s.look });      // a trace on the sea floor
     if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11 });
-    else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? .95 : p.seeKm > 100 ? .3 : .9, hour: 11 });
+    else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 });
   }
 
   /* ----- the panel: all places, then one card ----- */
