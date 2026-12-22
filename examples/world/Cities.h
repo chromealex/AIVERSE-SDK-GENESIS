@@ -796,7 +796,7 @@ void main(){
       if(glass>.004){
         // Behind the glass a room: four walls, a ceiling, curtains to its sides. Panes are never quite plane.
         vec2 bend=vec2(grain(uv*vec2(1.3,1.1)+h*40.,4096.),grain(uv*vec2(1.2,1.4)+h2*40.,4096.))-.5; vec3 pane=normalize(wall+side*bend.x*.035+up*bend.y*.035), re=reflect(-v,pane);
-        float facing=clamp(dot(wall,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=tower?max(fr,.55):max(fr*1.4,.09);
+        float facing=clamp(dot(wall,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=tower?max(fr,.40):max(fr*1.4,.09);
         vec3 inward=vec3(-dot(v,side),-dot(v,up),max(dot(v,wall),.05)); vec3 box=vec3(W*(shop?2.:1.),H,shop?7.:4.), from=vec3(shop?mod(uv.x,2.)*W:fract(uv.x)*W,fract(uv.y)*H,0.); vec3 far=(step(0.,inward)*box-from)/(inward+vec3(1e-4)*sign(inward+1e-6)); float s=min(min(far.x,far.y),far.z); vec3 hit=from+inward*s;
         vec3 paint=mix(vec3(.46,.42,.36),vec3(.34,.38,.40),h); paint=s==far.y?(inward.y>0.?vec3(.62):vec3(.20,.13,.08)):paint; float deep=clamp(hit.z/box.z,0.,1.); paint*=.75+.5*grain(hit.xy*1.7+hit.z*2.1+h*90.,4096.);
         float part=use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.8; float lit=mix(step(h,part),part,calm);
