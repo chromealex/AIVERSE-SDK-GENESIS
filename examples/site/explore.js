@@ -29,7 +29,7 @@ function ofSolar(b){
 let worlds=S.planets.map(ofAtlas),raw=[];const words=()=>{for(const p of S.planets){const w=worlds.find(x=>x.id===p.slug),{title,sub,line}=ofAtlas(p);Object.assign(w,{title,sub,line});}
   for(const b of raw){const w=worlds.find(x=>x.id===b.id);if(w&&!w.atlas){const {title,sub,line}=ofSolar(b);Object.assign(w,{title,sub,line});}}};
 if(S.solar)try{
-  const list=(await(await fetch('solar/bodies.json')).json()),bodies=(raw=(list.bodies||list).filter(b=>b.ready!==false)).map(ofSolar);
+  const list=(await(await fetch('solar/bodies.json'+(window.GENESIS_V||''))).json()),bodies=(raw=(list.bodies||list).filter(b=>b.ready!==false)).map(ofSolar);
   for(const b of bodies){if(b.parent==='sun')b.parent=null;const mine=worlds.find(w=>w.id===b.id);
     if(mine){for(const k in b)if(mine[k]==null)mine[k]=b[k];mine.order=b.order;if(b.minC!=null)Object.assign(mine,{minC:b.minC,maxC:b.maxC});}else worlds.push(b);}
 }catch(e){console.warn(e);}
@@ -76,7 +76,7 @@ function ring(el,circle,small,pick){
 const wheel=ring($('#wheel'),$('#arc circle'),false,w=>choose(w)),moons=ring($('#moons'),$('#arc .second'),true,w=>choose(w));
 const place=()=>{box.style.setProperty('--gap',gap()+'px');wheel.place();moons.place();};
 // Every known moon, the large ones first. Those without a map of their own are dots on their orbits.
-let tiny=null;const known=()=>tiny=tiny||Promise.all(['orbits','names'].map(n=>fetch(`solar/${n}.json`).then(r=>r.json()))).then(([o,n])=>{
+let tiny=null;const known=()=>tiny=tiny||Promise.all(['orbits','names'].map(n=>fetch(`solar/${n}.json`+(window.GENESIS_V||'')).then(r=>r.json()))).then(([o,n])=>{
   const names=n[T.code]||{},out={};for(const [p,rows] of Object.entries(o.hosts)){const h=worlds.find(w=>w.id===p);if(p==='sun'||!h)continue;
     out[p]=rows.filter(r=>r[13]!=='craft').map(r=>worlds.find(w=>w.id===r[0])||{id:r[0],title:names[r[0]]||r[1],sub:T('спутник'),set:'solar',kind:'moon',tiny:true,parent:p,thumb:ROCK,radiusKm:r[12]||null,orbitKm:r[2]*h.radiusKm,periodDays:360/r[5],starK:5772,starL:1,line:T('Маленький спутник. Отсюда виден только точкой на своей орбите.')}).sort((a,b)=>(b.radiusKm||0)-(a.radiusKm||0));}
   if(out.earth)out.earth.push({id:'satellites',title:T('Искусственные спутники'),sub:'',set:'solar',kind:'craft',parent:'earth',thumb:CRAFT_ICON,starK:5772,starL:1,craft:true,line:T('Каждая точка — настоящий спутник, ступень ракеты или обломок на своей орбите. Наведите на точку, чтобы узнать имя.')});
@@ -98,7 +98,7 @@ function anchor(){
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=ph*16/9;
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [view,solar])if(v&&v.layout)v.layout(a);}
-const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
+const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',level=1;
 function height(v){
@@ -280,7 +280,7 @@ async function go(id){const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
-window.GENESIS_EXPLORE={go,worlds,sorted,pairOf,get view(){return active();}};
+window.GENESIS_EXPLORE={get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;

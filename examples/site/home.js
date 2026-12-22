@@ -40,7 +40,7 @@ $('#ticks').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if
 set(1);
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
-  try{const m=await import('./beast.js');stage=await m.mount({canvas,bodies:D.bodies,calm,star:mix(star(5772),[1,.82,.62],.55)});draw();canvas.classList.add('on');}catch(e){console.warn(e);}
+  try{const m=await import('./beast.js'+(window.GENESIS_V||''));stage=await m.mount({canvas,bodies:D.bodies,calm,star:mix(star(5772),[1,.82,.62],.55)});draw();canvas.classList.add('on');}catch(e){console.warn(e);}
 },{rootMargin:'0px'}).observe(canvas);
 // Shows once, by itself, that the slider changes the body.
 if(G&&!calm){set(.3);ScrollTrigger.create({trigger:field,start:'top 45%',once:true,onEnter:()=>{if(!input.matches(':active'))go(1,2);}});}
@@ -67,7 +67,7 @@ $('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-step]')
 step(0);addEventListener('scroll',onScroll,{passive:true});
 new IntersectionObserver(async(es,io)=>{
   if(!es.some(e=>e.isIntersecting))return;io.disconnect();
-  try{const m=await import('./diorama.js');scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
+  try{const m=await import('./diorama.js'+(window.GENESIS_V||''));scene=await m.mount({canvas:$('#scene'),veil:$('#veil'),tags,planets:own,star,srgb,mix,calm,
       label:a=>`${esc(T(a.label))} <span>${mass(a.kg)}</span>`});scene.show(at);onScroll();}
   catch(e){console.warn(e);flat();}
 },{rootMargin:'40% 0px'}).observe(world);

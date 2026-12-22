@@ -7,6 +7,7 @@
 // T.words('lang/') adds a folder with more dictionaries.
 // The language: ?lang=, then the visitor's choice, then the browser, then English.
 (()=>{
+const V=window.GENESIS_V||'';                  // site.py stamps every build, so no browser mixes old files with new ones
 const NAMES={ru:'Русский',en:'English',es:'Español',pt:'Português',fr:'Français',de:'Deutsch',zh:'中文',ja:'日本語'};
 const store={get(){try{return localStorage.getItem('genesis-lang');}catch(e){return null;}},set(v){try{localStorage.setItem('genesis-lang',v);}catch(e){}}};
 const known=c=>{c=String(c||'').slice(0,2).toLowerCase();return NAMES[c]?c:/^(be|uk|kk)$/.test(c)?'ru':null;};
@@ -59,12 +60,12 @@ T.prose=(root=document.body)=>{
 // ---- another language --------------------------------------------------------------
 const hears=[],load=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.head.append(e);});
 T.onchange=fn=>{hears.push(fn);};
-T.words=dir=>{const u=new URL(dir,document.baseURI).href;folders.add(u);if(code!=='ru'&&document.readyState==='loading')document.write(`<script src="${u+code}.js"><\/script>`);else if(code!=='ru')return load(u+code+'.js');};
+T.words=dir=>{const u=new URL(dir,document.baseURI).href;folders.add(u);if(code!=='ru'&&document.readyState==='loading')document.write(`<script src="${u+code}.js${V}"><\/script>`);else if(code!=='ru')return load(u+code+'.js'+V);};
 const got=new Set([code]);
 T.set=async c=>{
   if(!NAMES[c]||c===code)return;store.set(c);
   if(!T.live){try{sessionStorage.setItem('genesis-scroll',scrollY);}catch(e){}const u=new URL(location.href);u.searchParams.set('lang',c);location.replace(u.href);return;}
-  if(c!=='ru'&&!got.has(c))await Promise.all([...folders].map(f=>load(f+c+'.js')));got.add(c);font(c);
+  if(c!=='ru'&&!got.has(c))await Promise.all([...folders].map(f=>load(f+c+'.js'+V)));got.add(c);font(c);
   const turn=()=>{speak(c);tell();document.documentElement.lang=c;for(let i=fixed.length;i--;)if(fixed[i].n.isConnected||fixed[i].n===document.documentElement)put(fixed[i]);else fixed.splice(i,1);
     for(const fn of hears)try{fn(c);}catch(e){console.error(e);}
     const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u.href);}};
@@ -88,7 +89,7 @@ T.menu=()=>{
   hears.push(mark);return box;};
 window.T=T;
 const here=document.currentScript.src.replace(/[^/]*$/,'');folders.add(here+'lang/');
-if(code!=='ru')document.write(`<script src="${here}lang/${code}.js"><\/script>`);
+if(code!=='ru')document.write(`<script src="${here}lang/${code}.js${V}"><\/script>`);
 const CJK={zh:'Noto Sans SC',ja:'Noto Sans JP'};
 function font(c){                              // Chinese and Japanese need letters of their own
   const f=CJK[c];let e=document.getElementById('genesis-cjk');if(!e){e=document.createElement('style');e.id='genesis-cjk';document.head.append(e);}

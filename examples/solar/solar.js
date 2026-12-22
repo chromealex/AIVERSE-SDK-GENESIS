@@ -19,8 +19,8 @@ const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.c
 const latOf = d => Math.asin(clamp(d[1], -1, 1)) / RAD, lonOf = d => Math.atan2(-d[2], d[0]) / RAD;
 const HERE = (typeof document !== "undefined" && document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
 const word = t => window.T ? window.T(t) : t;                                       // the site's translations, when the page has them
-const once = {}; const script = src => once[src] = once[src] || new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
-const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); });
+const once = {}; const script = src => once[src] = once[src] || new Promise((ok, no) => { const s = document.createElement("script"); s.src = src + (window.GENESIS_V || ""); s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u + (window.GENESIS_V || "")).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); });
 
 /* ----- shaders ----- */
 const VS = `#version 300 es
