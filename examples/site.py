@@ -138,6 +138,20 @@ def ticks(cards):
             marked.append(at)
 
 
+def facts(data, src):
+    """The numbers behind the instruments of the main screen. A number the model does not give is left out."""
+    d, e = {k: v.get("value") for k, v in data["exoplanet"]["derived"].items()}, data["environment"]
+    air = {"CO₂": e["carbonDioxidePpm"] / 1e6, "O₂": e["oxygenPermille"] / 1000, "CH₄": (d.get("methanePpm") or 0) / 1e6}
+    out = {"au": d.get("semiMajorAU"), "periodDays": d.get("periodDays"), "dayHours": d.get("dayHours"), "locked": bool(d.get("locked")),
+           "eccentricity": d.get("eccentricity"), "starL": d.get("starLuminositySun"), "starM": d.get("starMassSun"),
+           "ocean": e["oceanPermille"] / 1000, "gases": [["N₂", round(max(0, 1 - sum(air.values())), 4)], *([k, v] for k, v in air.items() if v > 1e-4)]}
+    globe = src / "globe" / "globe.json"
+    if globe.exists():
+        g = json.loads(globe.read_text(encoding="utf-8"))
+        out.update(warm=g["warmC"], relief=g["relief"], heights=g["heightM"])
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def card(entry, data, src):
     """What the home page shows about a planet: its conditions, how much lives there and up to three pictures."""
     derived = data.get("exoplanet", {}).get("derived", {})
@@ -149,6 +163,7 @@ def card(entry, data, src):
     kelvin = derived.get("surfaceK", {}).get("value")
     shown = {"leaf": leaf(data), "cast": cast(src, entry["slug"], data),
              "flux": derived.get("fluxEarth", {}).get("value"), "radius": derived.get("radiusEarth", {}).get("value"),
+             "facts": facts(data, src),
              # A second version of the same planet would sit on top of the first one on the map.
              "main": not re.search("retained|infrared", entry["slug"])}
     return {**{k: v for k, v in shown.items() if v}, **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
@@ -247,6 +262,9 @@ def build(a):
     shutil.copy(Path(a.three) / "LICENSE", a.out / "three")
 
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
+    solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
+    if (solar / "bodies.json").exists():
+        shutil.copytree(solar, a.out / "solar")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -265,7 +283,7 @@ def build(a):
             (a.out / "lib" / name).write_text("", encoding="utf-8")
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
-    site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards,
+    site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "gravity": slider(a.atlas), "human": {**HUMAN, **framing(*HUMAN_BOX)}}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
