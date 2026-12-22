@@ -19,7 +19,7 @@
 namespace genesis::world {
 
 struct StonesQuality {
-    double reach=50;                            // how far stones are seen, in steps of their lattice
+    double reach=60;                            // how far stones are seen, in steps of their lattice
     int most=9000;                              // in one frame
     static StonesQuality phone() { return {30,3000}; }
 };
@@ -249,7 +249,7 @@ private:
             const auto X=f.toSceneAxis(ax), Y=f.toSceneAxis(ay);
             i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; i.turn[3]=s.chance[0]/255.f;
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
-            i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f);      // whole numbers a float keeps
+            i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
             i.look[3]=float(s.green)+float(s.chance[1])/256;
             v.lists[(s.kind%kModels)*kLevels+level].push_back(i);
@@ -276,12 +276,12 @@ private:
     static constexpr const char* kModel=R"(
 uniform highp sampler2D tex1;
 layout(location=0) in vec4 a_point; layout(location=1) in vec4 a_normal;
-vec4 a_at,a_turn,a_look,a_up; vec2 a_lies;       // a_lies: how deep it is in the ground, radii; share of the sky
+vec4 a_at,a_turn,a_look,a_up; vec3 a_lies;       // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
     a_at=texelFetch(tex1,t,0); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_up=texelFetch(tex1,t+ivec2(3,0),0);
-    float three=a_up.w,sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec2(deep*0.01,sky/127.0);
+    float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
     vec3 high=normalize(a_up.xyz);
     float flat_=(0.72+0.55*fract(a_look.w))*length(a_up.xyz);
@@ -292,7 +292,7 @@ vec3 stone(out vec3 n,out vec4 s) {
 }
 )";
     static constexpr const char* kVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec2 v_lies;
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies;
 void main() {
     v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies;
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
@@ -322,7 +322,7 @@ in vec2 v_flat; flat in float v_dark; layout(location=0) out vec4 o_color;
 void main() { float d=length(v_flat),a=smoothstep(1.55,0.5,d); o_color=vec4(0.0,0.0,0.0,v_dark*a*a); }
 )";
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec2 v_lies;
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies;
 layout(location=0) out vec4 o_color;
 uint mixed(ivec3 c) { uvec3 q=uvec3(c)*uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uint h=q.x^q.y^q.z; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^(h>>15); }
 // Smooth noise and its slope.
@@ -350,6 +350,7 @@ void main() {
     float big=smoothstep(2.0,9.0,2.0*size/px); N=normalize(mix(up,N,0.4+0.6*big)); G=normalize(mix(up,G,0.4+0.6*big));
     // Plants colour the ground, not the stone.
     vec3 bare=mix(v_look.rgb,vec3(0.21,0.20,0.185),floor(v_look.w)/255.0);
+    bare=mix(bare,vec3(dot(bare,vec3(0.3,0.5,0.2)))*vec3(0.80,0.60,0.49),v_lies.z*0.85);       // dark stone in bright dust
     vec3 base=bare*(0.72+0.66*v_x.w)*mix(vec3(1.03,1.0,0.96),vec3(0.98,1.0,1.03),fract(v_x.w*7.3))*clamp(1.0+tone,0.45,1.7);
     float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=1.0-smoothstep(0.0,0.12,v_s.y);
     base=mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65));
