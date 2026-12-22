@@ -206,7 +206,7 @@ On the pin `9cca2a4c` the same phone gives:
 ### The very first launch: programs built in the background
 
 `genesis_wild` now asks the engine for deferred shader builds and async model pipelines on GLES
-(`GENESIS_WILD_ASYNC_SHADERS=0` turns it off). With engine PR chromealex/AIVERSE#660 the engine
+(`GENESIS_WILD_ASYNC_SHADERS=0` turns it off). With engine PR chromealex/AIVERSE#660 (in the pin since `339f4f49`) the engine
 links programs on a background thread with its own EGL context, while frames keep coming; the
 Adreno 610 has no `KHR_parallel_shader_compile`. Without that PR the change only moves the same
 compiles to the first draw of each program.
@@ -232,6 +232,19 @@ built when they first appear. The world build (~12 s) still runs before the firs
 summary: [first-launch/](first-launch/).
 
 ¹ An earlier build of the same branch with three threads by default; its log was replaced by the one-thread run.
+
+On the pin `339f4f49`, after `adb uninstall` and a new install (the creature cache pushed back, the
+default program cache empty), 300 frames, no key test:
+
+| run | world ready | frame 20 | all programs | longest frame | ANR |
+|---|---|---|---|---|---|
+| medium, first launch | 12.7 | 15.5 | 79.7 | 2.6 s | 0 |
+| medium, second launch | 12.3 | 27.5 | 79.4 | 2.8 s | 0 |
+| mobile, first launch | 12.2 | 13.9 | 40.9 | < 2 s | 0 |
+| mobile, second launch | 12.0 | 14.7 | 26.9 | < 2 s | 0 |
+
+The second medium launch loaded the 27 programs of the first one from the cache in 1.3 s and built 29
+more for animals the first run never met, hence its later frame 20. Logs: `first-launch/pin660-*`.
 
 ## Other notes
 
