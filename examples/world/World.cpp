@@ -311,7 +311,9 @@ public:
         if (!first) space.epoch=j["epoch"].toDouble(2451545);
         const auto vec=[](const Json& v) { return Vec{v[std::size_t(0)].toDouble(),v[std::size_t(1)].toDouble(),v[std::size_t(2)].toDouble()}; };
         for (const auto& q:j["bodies"].items()) {
-            Body b; b.id=q["id"].str(); b.parent=int(q["parent"].toDouble(-1)); if (b.parent>=0) b.parent+=first; b.radius=q["radius"].toDouble(1); b.flat=q["flat"].toDouble();
+            Body b; b.id=q["id"].str(); b.parent=int(q["parent"].toDouble(-1)); if (b.parent>=0) b.parent+=first;
+            if (q.has("host")) b.parent=int(q["host"].toDouble());      // host: a body that is there already
+            b.radius=q["radius"].toDouble(1); b.flat=q["flat"].toDouble();
             const auto look=q["look"].str();
             b.look=look=="star" ? Body::Star : look=="giant" ? Body::Giant : look=="globe" ? Body::Globe : look=="rock" ? Body::Rock : look=="hole" ? Body::Hole : Body::Point;
             b.a=q["a"].toDouble(); b.e=q["e"].toDouble(); b.m0=q["m"].toDouble(); b.n=q["n"].toDouble(); b.p=vec(q["p"]); b.q=vec(q["q"]);
@@ -1294,6 +1296,7 @@ EMSCRIPTEN_KEEPALIVE const float* world_marks(int* count) {
 /// Points on orbits round a body (Swarm.h): the number of the list. Then the kinds that are drawn, and the one at a place of the picture:
 /// list, index, height in km, period in min, inclination in degrees, x, y, kind; list -1: none.
 EMSCRIPTEN_KEEPALIVE int world_swarm(int body, const float* rows, int count, double epoch, double j2) { app->dirty=true; return app->swarm ? app->swarm->put(*app->device(),body,rows,count,epoch,j2) : -1; }
+EMSCRIPTEN_KEEPALIVE void world_swarm_drop(int list, int index) { if (app->swarm) app->swarm->drop(*app->device(),list,index); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_swarm_kinds(int bits) { if (app->swarm) app->swarm->show(unsigned(bits)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE const double* world_swarm_pick(double x, double y, double far) {
     static double s[8]; const auto f=app->circling(x,y,far); s[0]=f.list; s[1]=f.index; s[2]=f.altitudeKm; s[3]=f.periodMin; s[4]=f.inclineDeg; s[5]=f.x; s[6]=f.y; s[7]=f.kind; return s;

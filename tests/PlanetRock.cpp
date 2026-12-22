@@ -86,6 +86,21 @@ int main(int argc,char** argv) {
         ++bodies;
     }
     check(bodies>=36,"bodies found",bodies);
+    // moons nobody has seen close: the shape is worked out from the axes (Moonlet.h), and the name alone tells one from another
+    for (const auto& [name,view] : {std::pair<std::string,std::string>{"himalia",R"("axes":[1,0.69,0.66],"craters":0.95)"},{"pandia",R"("axes":[1,0.9,0.8],"craters":0.6)"},
+            {"kiviuq",R"("axes":[1,0.92,0.86],"craters":0.8,"lobe":0.9)"},{"aegaeon",R"("axes":[1,0.36,0.26],"craters":0,"smooth":1)"}}) {
+        const auto told=[&](const std::string& id) { return "{\"id\":\""+id+"\",\"facts\":{\"radiusKm\":1},\"view\":{"+view+",\"start\":0.05}}"; };
+        const std::string body=told(name), other=told(name+"x");
+        const auto g=openRock({body,nullptr,0,{}}), twin=openRock({body,nullptr,0,{}}), stranger=openRock({other,nullptr,0,{}});
+        if (!g || !twin || !stranger) { check(false,name+" opens",0); continue; }
+        const Vec d=normalize(Vec{.3,.5,-.8});
+        check(g->height(d,20)==twin->height(d,20),name+" is always the same",0);
+        check(g->height(d,20)!=stranger->height(d,20),name+" has a face of its own",0);
+        shape(*g,name);
+        tiles(*g,name);
+        ++bodies;
+    }
+    check(!openRock({R"({"id":"x","facts":{"radiusKm":1},"view":{}})",nullptr,0,{}}),"no shape and no axes is refused",0);
     if (!failures) std::printf("planet rock: ok, %d bodies\n",bodies);
     return failures ? 1 : 0;
 }
