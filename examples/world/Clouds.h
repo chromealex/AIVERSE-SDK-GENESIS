@@ -98,7 +98,7 @@ public:
         dev.setTexture(0,p->pass.color()); dev.setTexture(1,p->pass.far()); dev.setTexture(2,f.groundDepth); dev.setTexture(3,p->map); dev.setTexture(4,noise_.soft());
         p->air.bind(dev,5);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
-        std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z);
+        std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
     }
 
@@ -321,6 +321,7 @@ vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
   float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
+  if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float ci=textureLod(tex3,mapUv(n),0.).g, mu=dot(n,S); p-=cGone.xyz*1.6; float e=textureLod(tex4,p*vec3(1.,2.5,1.)/9e5,0.).g*.7+textureLod(tex4,p.yzx*vec3(1.,1.,3.)/2.7e5,0.).g*.5;
     ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; if(a>0.) t=t<=0.?tt:rc>R?mix(t,tt,a):t; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
