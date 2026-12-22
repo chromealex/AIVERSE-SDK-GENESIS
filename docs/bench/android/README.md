@@ -188,7 +188,7 @@ At the engine pin the platform reads Android's input queue only between frames. 
 such a frame stays unanswered, and Android shows "not responding". This was reproduced with a key
 every second while medium loaded after a fresh install: 1 ANR.
 
-Engine PR chromealex/AIVERSE#659 (not merged into the pin yet) fixes both:
+Engine PR chromealex/AIVERSE#659 (in the pin since `9cca2a4c`) fixes both:
 
 - a watchdog thread finishes input that waits longer than 2 s. The same test gives 0 ANR, and 51
   events were finished during long frames;
@@ -197,6 +197,11 @@ Engine PR chromealex/AIVERSE#659 (not merged into the pin yet) fixes both:
   in 0.4 s instead of 16.5 s.
 
 The very first launch after an install still compiles everything.
+
+On the pin `9cca2a4c` the same phone gives:
+- the key test after a fresh install: 0 ANR, with 60 events finished during frames over 2 s;
+- a medium relaunch: 57 programs loaded from the cache in 0.8 s;
+- mobile, 900 frames: 34 ms per frame (29.1 fps).
 
 ## Other notes
 
