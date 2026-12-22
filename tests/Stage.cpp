@@ -29,13 +29,13 @@ int main() {
     const std::string text=R"({"asset":{"version":"2.0"},"extensionsUsed":["EXT_meshopt_compression","EXT_texture_webp","KHR_mesh_quantization"],"extensionsRequired":["EXT_meshopt_compression"],"bufferViews":[)"+views+R"(],"buffers":[{"byteLength":1},{"byteLength":2}],"images":[{"bufferView":3,"mimeType":"image/webp"}],"textures":[{"extensions":{"EXT_texture_webp":{"source":0}}}]})";
     std::string out, why; CHECK(unpack(glb(text,data),out,why)); if (!why.empty()) std::printf("%s\n",why.c_str());
     std::uint32_t head=0, all=0; std::memcpy(&head,out.data()+12,4); std::memcpy(&all,out.data()+8,4); CHECK(all==out.size()); Json d=Json::parse(out.substr(20,head)); const char* bin=out.data()+28+head;
-    const auto at=[&](int i) { return bin+d["bufferViews"].at(std::size_t(i)).getInt("byteOffset"); };
-    CHECK(!std::memcmp(at(0),points.data(),800)); CHECK(!d["bufferViews"].at(0).find("extensions"));
+    const auto at=[&](int i) { return bin+d["bufferViews"].items()[std::size_t(i)].getInt("byteOffset"); };
+    CHECK(!std::memcmp(at(0),points.data(),800)); CHECK(!d["bufferViews"].items()[0]["extensions"].isObject());
     // A triangle may start at another corner, its side stays.
     std::vector<std::uint16_t> got(index.size()); std::memcpy(got.data(),at(1),got.size()*2); bool same=true;
     for (std::size_t t=0;t<got.size();t+=3) { bool one=false; for (int r=0;r<3;++r) one|=got[t]==index[t+std::size_t(r)] && got[t+1]==index[t+std::size_t((r+1)%3)] && got[t+2]==index[t+std::size_t((r+2)%3)]; same&=one; } CHECK(same);
     for (int i=0;i<16;++i) for (int k=0;k<3;++k) CHECK(std::fabs(float(reinterpret_cast<const std::int8_t*>(at(2))[i*4+k])/127-normals[std::size_t(i*4+k)])<.03f);
-    CHECK(d["images"].at(0).getStr("uri")=="picture0.tga"); CHECK(d["textures"].at(0).getInt("source",-1)==0); CHECK(!d.find("extensionsRequired")); CHECK(d["extensionsUsed"].size()==1);
+    CHECK(d["images"].items()[0].getStr("uri")=="picture0.tga"); CHECK(d["textures"].items()[0].getInt("source",-1)==0); CHECK(!d.find("extensionsRequired")); CHECK(d["extensionsUsed"].size()==1);
     // Broken files are refused, not read past their end.
     CHECK(!unpack("glTF",out,why)); CHECK(!unpack(glb(text,data.substr(0,200)),out,why)); std::string bad=data; bad[0]=0; CHECK(!unpack(glb(text,bad),out,why));
     const std::uint8_t dots[8]{1,2,3,4,5,6,7,8}; const std::string t=tga(dots,2,1); CHECK(t.size()==26 && t[18]==3 && t[20]==1 && t[21]==4 && t[17]==0x28);
