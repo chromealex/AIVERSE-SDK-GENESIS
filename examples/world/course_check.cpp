@@ -137,6 +137,35 @@ int main() {
         const double way=length(c.view().eye-from), s=60*dt; if(way<high*.5*s || way>(high*3+3)*s) fail("drive: "+std::to_string(way/s)+" m/s at "+std::to_string(high)+" m");
     }
 
+    // Another camera hands over: from any height and look the picture goes on as it was, and the eyes come down to the ground without haste.
+    { double jump=0, turn=0; for(int i:{earth,mars,moon}) for(double h:{.4,3.,60.,3000.,2.5e4}) for(double look:{-1.57,-1.1,-.4,-.05,.3,1.2}) for(double heading:{-2.5,0.,.9,3.1}) {
+        const std::string what=name(i)+" hands over at "+std::to_string(h)+" m, look "+std::to_string(look); const Vec up=genesis::planet::direction(-16.6,145.9); const double R=s.bodies[std::size_t(i)].radius;
+        const Vec e=genesis::planet::normalize(cross(Vec{0,1,0},up)), north=cross(up,e), a=north*std::cos(heading)+e*std::sin(heading), right=genesis::planet::normalize(cross(a,up)), back=(a*std::cos(look)+up*std::sin(look))*-1;
+        const Vec eye=up*(R+w.ground(i,up,.01)+h); const Axes own{right,cross(back,right),back}, b=w.anchor(i).axes; Course c; c.start(w,i); c.step(w,dt); c.take(w,i,eye,own);
+        const View v=c.view(); const double off=length(b.in(v.eye)-eye), bend=length(b.in(v.axes.z)-own.z)+length(b.in(v.axes.x)-own.x);
+        if(off>.006+h*.002 || bend>1e-3) fail(what+": the eye jumps "+std::to_string(off)+" m, the view "+std::to_string(bend));
+        jump=std::max(jump,off/h); View was=v; const auto run=[&](int frames, double wheel) { for(int k=0;k<frames;++k) { if(wheel && k%6==0) c.wheel(wheel); c.step(w,dt); const View& n=c.view(); turn=std::max(turn,2*std::asin(std::min(1.,length(b.in(n.axes.z)-b.in(was.axes.z))/2))*180/genesis::planet::kPi); if(length(n.eye-was.eye)>std::max(was.focus,n.focus)*.35) fail(what+": the eye leaps on the way out"); was=n; } };
+        run(200,0); if(look<-.2 && (length(b.in(was.axes.z)-own.z)>.02 || length(b.in(was.eye)-eye)>.1+h*.15)) fail(what+": does not stay, "+std::to_string(length(b.in(was.axes.z)-own.z))+", "+std::to_string(length(b.in(was.eye)-eye))+" m");
+        run(600,.3); if(turn>2.6) fail(what+": turns by "+std::to_string(turn)+" degrees in a frame"); turn=0; } }
+
+    // Over the poles: a hand drags the overview up to one and beyond, the wheel goes in and out to a point beside it, a glide passes by. North never jumps to the other side.
+    for(int i:{earth,saturn,mars}) for(int south=0;south<2;++south) {
+        const std::string what=name(i)+(south ? " south pole" : " north pole"); const double side=south ? -1 : 1; const Axes b=w.anchor(i).axes;
+        // How much the picture turns about its own middle in a frame: that is what the eye takes for a jump.
+        double roll=0; View was; const auto see=[&](Course& c) { const View& v=c.view(); const Axes n=w.anchor(i).axes; const Vec x=n.in(v.axes.x), y=n.in(v.axes.y), ox=b.in(was.axes.x); if(was.focus>0) roll=std::max(roll,std::fabs(std::atan2(dot(ox,y),dot(ox,x)))*180/genesis::planet::kPi); was=v; was.axes={b.out(x),b.out(y),b.out(n.in(v.axes.z))}; };
+        { Course c; Spot at; at.direction=genesis::planet::direction(70*side,40); at.distance=0; c.start(w,i); c.step(w,dt); see(c); for(int k=0;k<400;++k) { c.pan(k%40<20 ? 2 : -2,9*side,H); c.step(w,dt); see(c); }
+          if(roll>4) fail(what+": the drag turns the picture by "+std::to_string(roll)+" degrees in a frame"); if(std::fabs(c.spot().direction.y)<.99) fail(what+": cannot be looked at from above"); }
+        for(const double x:{-.2,-.05,.02,.15}) for(const double y:{-.15,.01,.2}) { roll=0; was={}; Course c; Spot at; at.direction=genesis::planet::direction(89*side,40); at.distance=s.bodies[std::size_t(i)].radius*3; c.start(w,i,at); c.step(w,dt); see(c);
+          for(int turn=0;turn<4;++turn) { for(int k=0;k<60;++k) { c.wheel(-.06,x,y); c.step(w,dt); see(c); } for(int k=0;k<60;++k) { c.wheel(.06); c.step(w,dt); see(c); } }
+          if(roll>(std::hypot(x,y)<.03 ? .3 : 1.6)) fail(what+": the wheel turns the picture by "+std::to_string(roll)+" degrees in a frame"); }
+        { roll=0; was={}; Course c; Spot at, to; at.direction=genesis::planet::direction(75*side,40); at.distance=4e5; at.heading=.3; to=at; to.direction=genesis::planet::direction(76*side,-139); to.heading=2; c.start(w,i,at); c.step(w,dt); see(c); c.fly(w,i,to); for(int k=0;k<600;++k) { c.step(w,dt); see(c); }
+          if(roll>4) fail(what+": a glide turns the picture by "+std::to_string(roll)+" degrees in a frame"); if(std::fabs(c.spot().heading-2)>1e-6) fail(what+": a glide ends with another heading"); }
+    }
+    // The wheel keeps the ground under the pointer where it is.
+    { Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=2e6; c.start(w,moon,at); c.step(w,dt); const double R=s.bodies[std::size_t(moon)].radius, x=.12, y=-.08;
+      const auto under=[&] { const View& v=c.view(); const Axes a=w.anchor(moon).axes; const Vec e=a.in(v.eye), d=a.in(course::unit(v.axes.x*x+v.axes.y*y-v.axes.z)); const double m=dot(e,d); return genesis::planet::normalize(e+d*(-m-std::sqrt(std::max(0.,m*m-dot(e,e)+R*R)))); };
+      const Vec was=under(); for(int k=0;k<30;++k) { c.wheel(-.1,x,y); for(int q=0;q<4;++q) c.step(w,dt); } if(length(under()-was)*R>c.spot().distance*.12) fail("the wheel loses the point under the pointer by "+std::to_string(length(under()-was)*R/c.spot().distance)+" of the distance"); }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
