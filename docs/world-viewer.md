@@ -276,14 +276,13 @@ view.herds();                                       // стада на карт�
 вокруг камеры и главные линии всей Земли. По ним идут поезда: род по виду пути, скорость по кривизне, по правому из двух путей, без столкновений;
 появляются и исчезают только там, где их не видно. С высоты 90 км поездов нет.
 
-Подключение:
+На странице просмотрщика:
 
-```cpp
-auto t=std::make_unique<Traffic>(earth,want,read,height,[this](int i) { return &views[std::size_t(i)].air; },lean ? TrafficQuality::phone() : TrafficQuality{});
-cities->onTracks=[p=t.get()](int z, int x, int y, const std::vector<town::RailLine>& l) { p->rails(z,x,y,l); };
-// want, read: файлы examples/world/traffic; height: ground.height, NaN пока неизвестна; снимок: traffic->snapshot(bytes,size), раз в 5 минут.
-// Кадр нужен и при стоящей камере: рисовать, если traffic->lively(). Щелчок: traffic->pick(x,y), данные для карточки: traffic->card(flight).
-```
+- `view.traffic({planes, trains})` включает и выключает; самолёты летят по настоящему времени, какой бы час ни показывала страница.
+- `view.pick(x, y)` (доли страницы) отдаёт самолёт под точкой или `null`: позывной, тип, место, высота, скорость, `age` (секунд с последнего замера).
+  `view.flight(icao)` отдаёт его же по адресу, `view.follow(icao)` летит к нему и дальше рядом; `false`, если в снимке его нет.
+- `view.sources` обязательные подписи. Снимок берётся раз в 5 минут, параметр `aircraft` задаёт адрес, `null` выключает.
+- Поездам нужны файлы городов на сайте (`cities/index.bin` и `cities/world/`): без них слой городов не просит клетки и рельсов нет.
 
 Подписи на странице: `Traffic::kCredit`; самолёт: «adsb.lol, замечен N минут назад, дальше по курсу»; поезд: «движение расчётное».
 Модели (12 самолётов, 12 вагонов, 16 МБ) делает `tools/traffic/models.py`. Проверки: CTest `world_traffic`, `traffic_aircraft`; кадры: `traffic_check.cpp`.
