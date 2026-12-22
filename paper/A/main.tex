@@ -53,10 +53,12 @@ simulations of tidally locked planets and JWST thermal-emission constraints on 1
 (19 of 20 bodies recovered in leave-one-out, the lava worlds included). Its own column puts the outer
 habitable-zone edge within 5\,\% of \citet{kopparapu14} around a Sun-like star and the runaway edge of a locked
 planet at 1.59~$\Searth$ (1.63 in CAM3). We list where it fails: a dry thick CO$_2$ atmosphere of a locked
-planet (THAI Ben2), by 13\,\% the outer edge under M dwarfs and by 14\,\% the runaway edge of a 7200~K star.
+planet (THAI Ben2), the cloud deck of a locked ocean planet under N$_2$ (THAI Hab1, 6~K warm), by 13\,\%
+the outer edge under M dwarfs and by 14\,\% the runaway edge of a 7200~K star.
 Propagating the catalogue's one-sigma errors shows that measurement uncertainty alone decides the
-verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b, while Proxima~b,
-LHS~1140~b and K2-18~b are robust. The model, its tests and every figure are reproducible
+verdict for TRAPPIST-1~e, Kepler-186~f, Kepler-452~b and Teegarden's Star~b; Proxima~b and
+LHS~1140~b are robust to them but not to the water their young stars may have driven off, and
+K2-18~b is robust. The model, its tests and every figure are reproducible
 from a pinned engine commit.
 \end{abstract}
 
@@ -96,7 +98,7 @@ catalogue's published errors (\S\ref{sec:catalogue}); and (v) an explicit list o
 \section{Software context}\label{sec:software}
 
 \genesis\ is a C++ plugin of the \aiverse\ engine \citep{aiverse}; it has no stand-alone build.
-It is compiled against a pinned engine commit (\texttt{5c337ff}) and reached through the engine's
+It is compiled against a pinned engine commit (\texttt{9cca2a4}) and reached through the engine's
 JSON plugin interface: a request such as \texttt{\{"planet":"trappist-1e"\}} or a set of catalogue
 values returns a reply with every derived quantity. The same method feeds the SDK's other models
 (plants, animals, biomes, history), which are not the subject of this paper.
@@ -135,8 +137,12 @@ $L/a^2/\sqrt{1-e^2}$. A minimum mass is converted with the median inclination
 Tidal locking uses the despinning time of \citet{gladman96} with $Q=100$, $k_2=0.3$.
 
 \subsection{Bulk composition}
-An Earth-like rocky radius $R=M^{0.27}$ is compared with the measured one: up to 25\,\% above it the
-planet carries up to 50\,\% water; beyond 30\,\% it is given a hydrogen envelope \citep{zeng16}.
+The measured mass and radius are placed on one set of mass--radius curves of iron, rock and water
+\citep{zeng16}. Water is assumed only where a rock without any iron core is still too small for the
+radius; what an Earth-like core (32.5\,\% iron) would leave room for is reported, not assumed, since a
+rock with less iron explains it too. More than 30\,\% above the Earth-like radius a planet is given a
+hydrogen envelope. TRAPPIST-1~e, f and g thus fit a dry rock with less iron and are not water worlds
+by default.
 
 \subsection{XUV history and air kept}\label{sec:retention}
 The XUV luminosity is saturated at $10^{-3}L_\mathrm{bol}$ until
@@ -166,7 +172,8 @@ The background pressure scales with Earth's inventory per unit mass as $g^2$. Wa
 energy-limited rate $\propto L_\mathrm{XUV}R^3/M^2$ \citep{watson81}. CO$_2$ follows the
 carbonate--silicate balance of \citet{walker81} with the land and pressure dependence of
 \citet{abbot12}: weathering $\propto (p/p_\oplus)^{0.5}e^{0.09\Delta T}(1+0.045\Delta T)^{0.65}$
-equals an outgassing rate proportional to mass and fading with age. Its single rate constant is
+equals an outgassing rate proportional to mass and fading with age. Weathering needs liquid water, so it
+stops where the air reaches water's triple point, 611~Pa, as on Mars \citep{kahn85}. Its single rate constant is
 normalised so that Earth at 288~K needs 420~ppm---the only place where Earth's temperature enters,
 and it enters the carbon cycle, not the radiation. A frozen planet stops weathering but not
 outgassing: with plate tectonics it builds up CO$_2$ at Earth's degassing rate, $\sim6\times10^{12}$~mol\,yr$^{-1}$
@@ -174,7 +181,7 @@ outgassing: with plate tectonics it builds up CO$_2$ at Earth's degassing rate, 
 or the 8~bar cap; a Mars-size stagnant lid \citep{kite09} keeps 1\,\% of its carbon in the air, with a
 linear ramp between 0.3 and 0.6~M$_\oplus$ (an assumption).
 On a magma-ocean planet (\S\ref{sec:retention}) there is no liquid water and no weathering, so the
-kept carbon stays in the air as CO$_2$: 55~Cnc~e carries 580~bar, TOI-561~b 0.34~bar. Volcanic
+kept carbon stays in the air as CO$_2$: 55~Cnc~e carries 14~bar, TOI-561~b 0.34~bar. Volcanic
 resupply of solid planets beyond the steady outgassing rate is not modelled.
 
 \subsection{Radiative--convective column}\label{sec:column}
@@ -203,7 +210,9 @@ model spectra \citep{allard12} replace the Planck shape (faded out linearly up t
 Ozone follows the model's own oxygen \citep{segura03}. \textbf{Clouds:} the cover and its
 longwave and shortwave effects are set by Earth's measured radiation budget \citep{loeb18},
 scaled by wetness and held fixed with temperature (no cloud feedback). \textbf{Locked planets:}
-day--night redistribution follows \citet{koll22}; a tidally locked water planet carries a thick
+day--night redistribution follows \citet{koll22}, and the share $\varepsilon$ of the evenly spread heat
+that reaches the night side sets its temperature to $\varepsilon^{1/4}$ of the mean \citep{cowan11}; the
+sphere average of that field is what we compare with 3D models. A tidally locked water planet carries a thick
 day-side deck whose cover rises linearly with the flux, fitted on the cloud-permitting simulations
 of \citet{yang23} (\S\ref{sec:locked}), and runs away where it absorbs more than its saturated day
 side and its dry night side (30\,\% free-tropospheric humidity, \citealt{yangabbot14}) emit together.
@@ -353,24 +362,29 @@ temperature: clear sky, Earth clouds, and the locked day-side deck.}
 
 \subsection{TRAPPIST-1e: the THAI intercomparison}\label{sec:thai}
 For the four THAI cases \citep{turbet22,sergeev22} the model's sphere-average temperature falls
-within the spread of the GCMs widened by 10~K for both ocean cases and for the thin dry N$_2$ case
-(Table~\ref{tab:thai}). The dry cases have no clouds, so their albedo tests the shortwave alone:
+within the spread of the GCMs widened by 10~K for the thin dry N$_2$ case (228~K) and the ocean under
+CO$_2$ (289~K) (Table~\ref{tab:thai}). The dry cases have no clouds, so their albedo tests the shortwave alone:
 0.28 for N$_2$ (GCMs 0.27--0.30) and 0.21 for 1~bar CO$_2$ (0.18--0.22). Ben2 nevertheless comes out
-270~K against 239--245~K (known miss). The GCMs absorb much of the red star's near-infrared light in CO$_2$
+276~K against 239--245~K (known miss). The GCMs absorb much of the red star's near-infrared light in CO$_2$
 high up, which warms their stratosphere and lets the air radiate from there, and their night side
 cools under an inversion to $\sim$194~K. Our column has a fixed stratosphere and no inversion: making its
-stratosphere 20~K warmer alone brings Ben2 to 252~K, so the miss needs a solved radiative equilibrium
-with shortwave heating by height rather than another opacity. Hab1 reflects 0.18 against the GCMs' 0.22--0.28 because its
-deck follows the cloud-permitting model, which gives this planet 0.18.
+stratosphere 20~K warmer alone lowers Ben2 by about 18~K, so the miss needs a solved radiative equilibrium
+with shortwave heating by height rather than another opacity. The ocean under N$_2$, Hab1, is a known miss
+too: 261~K, 6~K above the widened band. Its day-side deck follows the cloud-permitting model, which gives this
+planet an albedo of 0.18 against the GCMs' 0.22--0.28, so its day side absorbs more; with the GCMs' own
+albedo of 0.25 the same case gives 253~K and passes. Before the night side received the heat the air
+carries (\S\ref{sec:column}) the row passed at 251~K, because a night side that was too cold hid the
+dark day side.
 
 \begin{deluxetable}{lrrl}
 \tablecaption{THAI TRAPPIST-1e cases.\label{tab:thai}}
 \tablehead{\colhead{Case} & \colhead{Model} & \colhead{GCMs} & \colhead{Result}}
 \startdata
-Ben1 $T$ (K) & 207.4 & 213--220 & pass \\
-Ben2 $T$ (K) & 269.6 & 239--245 & known miss \\
-Hab1 $T$ (K) & 250.7 & 231.6--245.6 & pass \\
-Hab2 $T$ (K) & 281.6 & 270.9--295.2 & pass \\
+Ben1 $T$ (K) & 227.8 & 213--220 & pass \\
+Ben2 $T$ (K) & 276.2 & 239--245 & known miss \\
+Hab1 $T$ (K) & 261.3 & 231.6--245.6 & known miss \\
+Hab1 $T$, GCM albedo 0.25 (K) & 253.3 & 231.6--245.6 & pass \\
+Hab2 $T$ (K) & 288.9 & 270.9--295.2 & pass \\
 Ben1 albedo & 0.28 & 0.27--0.30 & pass \\
 Ben2 albedo & 0.21 & 0.18--0.22 & pass \\
 Hab1 albedo & 0.18 & 0.22--0.28 & known miss \\
@@ -442,10 +456,10 @@ eclipse (528~K, at most $\sim$0.1~bar; \citealt{ih26}) confirms the band, and LT
 GJ~3473~b are too loosely bounded to hold it. Without the magma-ocean shelter no escape law
 that strips the bare rocks leaves the lava worlds air (15 of 20); with the lava worlds left out the
 sample has no upper bound but Venus, and Mars and Venus fail when held out (15 of 18). 55~Cnc~e keeps
-580~bar for any shelter above $\sim$10; TOI-561~b, whose star has no X-ray measurement, keeps
+14~bar; TOI-561~b, whose star has no X-ray measurement, keeps
 0.34~bar and needs a shelter of $\gtrsim300$. The hottest bare rock, GJ~367~b, sits 2\,\% below the
-solidus. The fit leaves TRAPPIST-1~e and f with 0.017 and 1.3~bar, and g with 0.37~bar before its degassed CO$_2$
-builds up (\S\ref{sec:catalogue}).
+solidus. With the climate on top, the catalogue samples give TRAPPIST-1~e a median of 0.018~bar, f 1.2~bar and
+g 3.9~bar, where CO$_2$ degassed under ice adds to what escape left (\S\ref{sec:catalogue}).
 
 \paperfig{fig7-shoreline}{fig:shoreline}{Escape velocity against cumulative XUV dose relative to Earth, with
 the fitted shoreline ($s=2.82$, $n=3.25$). Symbols: JWST rocky planets, Solar System bodies, lava worlds;
@@ -454,34 +468,40 @@ leave-one-out misses circled.}
 \subsection{Catalogue planets and their uncertainty}\label{sec:catalogue}
 Table~\ref{tab:catalogue} gives the 12 catalogue exoplanets with the spread from their published errors
 (256 samples). Errors alone decide the verdict for several planets: TRAPPIST-1~e sits between frozen and
-temperate (44 and 46\,\% of samples) and loses its air in 10\,\%; TRAPPIST-1~f keeps its air in every sample,
-with plants in four fifths; TRAPPIST-1~g, whose plate tectonics lets degassed CO$_2$ build up under
-ice, thaws at $\sim$4.1~bar in every sample; Kepler-186~f splits frozen and temperate; Kepler-442~b spans frozen to runaway and Kepler-452~b
+temperate (68 and 22\,\% of samples) and loses its air in 10\,\%; TRAPPIST-1~d is airless in 94\,\%;
+TRAPPIST-1~f keeps its air and some surface water in every sample, but as a dry rock rather than a water world its
+conditions allow microbes in 95\,\% and plants in 5\,\%; TRAPPIST-1~g, whose plate tectonics lets
+degassed CO$_2$ build up under ice, is temperate in every sample under a median 3.9~bar (0.1--4.7~bar); Kepler-186~f splits frozen and temperate; Kepler-442~b spans frozen to runaway and Kepler-452~b
 temperate to runaway (or a giant star) because orbit, radius and star are known to 20--30\,\%; Teegarden's Star~b ranges from
-airless to runaway. Proxima~b and LHS~1140~b keep their verdict in every sample, K2-18~b in 99\,\%.
+airless to runaway. Proxima~b, LHS~1140~b and K2-18~b keep their verdict in every sample. The water a
+young red dwarf drives off (\S\ref{sec:reported}), which the verdict reports but does not apply, matters
+more than the errors for several of them: taken out, it leaves surface water in none of Proxima~b's samples,
+in 66\,\% of LHS~1140~b's, 2\,\% of TOI-700~d's and 3 and 6\,\% of TRAPPIST-1~f's and g's. The stage
+in Table~\ref{tab:catalogue} is how far the conditions would let life go, not a chance of life.
 Figure~\ref{fig:verdicts} shows the shares; Figure~\ref{fig:timelines} follows each planet through
 its star's life.
 
+\tabletypesize{\footnotesize}
 \begin{deluxetable*}{lrrrll}
 \tablecaption{Catalogue planets: median (16--84\,\%) of 256 samples of the catalogue errors.\label{tab:catalogue}}
 \tablehead{\colhead{Planet} & \colhead{$S/\Searth$} & \colhead{$T_s$ ($^\circ$C)} & \colhead{$p_s$ (Pa)}
  & \colhead{Climate} & \colhead{Stage}}
 \startdata
-TRAPPIST-1 d & 1.10 (1.06--1.14) & 2 ($-1$--4) & 7.6 (3.2--31) & airless 57, runaway 43 & none 100 \\
-TRAPPIST-1 e & 0.64 (0.61--0.66) & $-28$ ($-32$--$-21$) & 1810 (760--7510) & temperate 46, frozen 44, airless 10 & none 46, plants 36, microbial 10 \\
-TRAPPIST-1 f & 0.37 (0.35--0.38) & $-12$ ($-33$--1) & $1.3\times10^{5}$ & temperate 100 & plants 79, microbial 21 \\
-TRAPPIST-1 g & 0.25 (0.24--0.26) & $-1$ ($-2$--0) & $4.1\times10^{5}$ & temperate 100 & microbial 82, plants 18 \\
+TRAPPIST-1 d & 1.10 (1.06--1.14) & 2 ($-1$--4) & 7.6 (3.2--31) & airless 94, runaway 6 & none 100 \\
+TRAPPIST-1 e & 0.64 (0.61--0.66) & $-29$ ($-31$--$-24$) & 1810 (760--7510) & frozen 68, temperate 22, airless 10 & none 78, microbial 14, plants 8 \\
+TRAPPIST-1 f & 0.37 (0.35--0.38) & $-16$ ($-36$--$-12$) & $1.2\times10^{5}$ & temperate 100 & microbial 95, plants 5 \\
+TRAPPIST-1 g & 0.25 (0.24--0.26) & $-12$ ($-69$--$-12$) & $3.9\times10^{5}$ & temperate 100 & microbial 99, plants 1 \\
 Proxima Cen b & 0.64 (0.62--0.68) & $-6$ ($-6$--$-3$) & $4.3\times10^{4}$ & temperate 100 & plants 100 \\
-Kepler-442 b & 0.67 (0.31--1.02) & 5 ($-5$--16) & $3.3\times10^{5}$ & temperate 85, frozen 14, runaway 2 & plants 60, animals 24, subsurf.\ 14 \\
-Kepler-186 f & 0.29 (0.16--0.40) & $-6$ ($-233$--$-3$) & $5.3\times10^{5}$ & temperate 59, frozen 41 & plants 58, subsurf.\ 41 \\
-Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--402) & $8.8\times10^{5}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 34, plants 22 \\
-TOI-700 d & 0.86 (0.77--0.96) & 5 (0--12) & $4.5\times10^{4}$ & temperate 88, runaway 11 & plants 88, none 11 \\
-LHS 1140 b & 0.44 (0.41--0.48) & 15 (14--16) & $4.8\times10^{5}$ & temperate 100 & plants 100 \\
-Teegarden b & 1.09 (0.84--1.35) & 9 ($-3$--29) & 611 (72--$5.7\times10^{4}$) & airless 42, temp.\ 29, runaway 20, dry 9 & none 69, plants 27 \\
-K2-18 b & 1.02 (0.94--1.09) & 128 (120--136) & $9.6\times10^{5}$ & envelope 99, temp.\ 1 & none 99, plants 1 \\
+Kepler-442 b & 0.67 (0.31--1.02) & 5 ($-5$--16) & $3.2\times10^{5}$ & temperate 84, frozen 13, runaway 2 & plants 59, animals 24, subsurf.\ 14 \\
+Kepler-186 f & 0.29 (0.16--0.40) & $-6$ ($-233$--$-3$) & $5.3\times10^{5}$ & temperate 59, frozen 41 & plants 59, subsurf.\ 41 \\
+Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--402) & $1.0\times10^{6}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 33, plants 23 \\
+TOI-700 d & 0.86 (0.77--0.96) & 5 (0--12) & $4.3\times10^{4}$ & temperate 88, runaway 11, dry 2 & plants 88, none 11, subsurf.\ 2 \\
+LHS 1140 b & 0.44 (0.41--0.48) & 14 (6--16) & $4.7\times10^{5}$ & temperate 100 & plants 100 \\
+Teegarden b & 1.09 (0.84--1.35) & 9 ($-3$--31) & 611 (611--$5.7\times10^{4}$) & airless 43, temp.\ 30, runaway 20, dry 7 & none 69, plants 27 \\
+K2-18 b & 1.02 (0.94--1.09) & 128 (120--136) & $9.6\times10^{5}$ & envelope 100 & none 100 \\
 \enddata
-\tablecomments{Shares in percent of samples. Earth, Mars and Venus use measured surface values and
-have no spread. Model error is not included.}
+\tablecomments{Shares in percent of samples; the stage is how far the conditions would let life go, not a chance of
+life. Earth, Mars and Venus use measured surface values and have no spread. Model error is not included.}
 \end{deluxetable*}
 
 \paperfig{fig8-verdicts}{fig:verdicts}{Share of samples per climate verdict (left) and biosphere stage
@@ -499,10 +519,13 @@ verdicts above.
 \item \textbf{One column.} The model is a global mean with a warmest belt and, for locked planets, a
 day and night side from a scaling. Heat transport, sea-ice dynamics and cloud feedbacks are absent;
 clouds are Earth's at every temperature (with the locked deck the exception).
-\item \textbf{Thick CO$_2$ airs.} THAI Ben2, dry under 1~bar of CO$_2$, is 28~K warmer than the GCM mean with the right
+\item \textbf{Thick CO$_2$ airs.} THAI Ben2, dry under 1~bar of CO$_2$, is 34~K warmer than the GCM mean with the right
 albedo: a fixed stratosphere without near-infrared heating by height and without a night-side inversion.
 Under M dwarfs the 8~bar column edge is still 13\,\% inside the 1D models'. Frozen planets build up CO$_2$ only with plate
 tectonics, and the switch between 0.3 and 0.6~M$_\oplus$ is an assumption.
+\item \textbf{Clouds of locked ocean planets.} The day-side deck follows one cloud-permitting model
+\citep{yang23}; parameterised-cloud GCMs reflect more, and THAI Hab1 comes out 6~K warmer than their
+widened band (253~K, a pass, with their albedo).
 \item \textbf{Inner edge of locked planets.} The night side is a radiator fin at the runaway edge
 (1.59 against 1.63~$\Searth$ in CAM3), with the GCM's night-side humidity; inside the edge the climate
 is still one column without it.
@@ -542,12 +565,12 @@ Zenodo with DOIs \todo{DOIs for GENESIS and AIVERSE releases; CITATION.cff}.
 \section{Conclusions}\label{sec:conclusions}
 
 A deterministic one-column pipeline with published physics at each step reproduces Earth from its
-astronomy within 4~K, Mars, Venus and Titan within 9~K, three of four THAI cases, the runaway edge
+astronomy within 4~K, Mars, Venus and Titan within 9~K, two of four THAI cases (a third with the GCMs' cloud albedo), the runaway edge
 within 7\,\% for most stars, the outer edge within 5\,\% around a Sun-like star, the runaway edge of a
 locked planet within 3\,\% of CAM3, the atmospheric non-detections of 13 JWST rocky planets and the
 atmospheres of two lava worlds, with
 nothing tuned to the temperature of any of them. Its misses are concentrated in a dry thick CO$_2$ air
-on a locked planet and in the outer edge under red stars. For several of the best-known temperate
+on a locked planet, the clouds of a locked ocean planet and the outer edge under red stars. For several of the best-known temperate
 exoplanets the measurement errors alone are enough to change the answer, which argues for quoting
 habitability verdicts with their spread. \todo{one sentence on what the model is for: screening and
 exploring, not replacing GCMs.}
