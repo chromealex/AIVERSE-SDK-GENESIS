@@ -508,7 +508,7 @@ vec3 inShade(vec3 p,int m){ return vec3(dot(p,uShadeX.xyz),dot(p,uShadeY.xyz),do
 float lit(vec3 p,vec3 N,out float seen){
   float turn=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283; vec2 k=vec2(cos(turn),sin(turn)); mat2 R=mat2(k.x,k.y,-k.y,k.x); const vec2 P[6]=vec2[6](vec2(.1,.2),vec2(-.6,.35),vec2(.5,-.55),vec2(.75,.5),vec2(-.35,-.7),vec2(-.1,.9));
   float w0=uMore.z, w1=uMore.w, s=0.; vec3 c0=inShade(p+N*w0*uMore.x*3.,0), c1=inShade(p+N*w1*uMore.x*3.,1);
-  float a=1.-smoothstep(w0*.85,w0*.97,max(abs(c0.x),abs(c0.y))), b=1.-smoothstep(w1*.85,w1*.97,max(abs(c1.x),abs(c1.y)));
+  float a=1.-smoothstep(w0*.85,w0*.97,max(abs(c0.x),abs(c0.y))), b=1.-smoothstep(w1*.85,w1*.97,max(abs(c1.x),abs(c1.y))), deep=1.-smoothstep(170.,210.,abs(c1.z)); a*=deep; b*=deep;      // the maps hold 220 m along the light: farther on all would be dark
   if(a>0.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex2,vec3(c0.xy/w0*.5+.5+R*P[i]*uMore.x*1.6,.5-(c0.z+.024)/440.)); s+=a*l/6.; }
   if(b>0.&&a<1.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex3,vec3(c1.xy/w1*.5+.5+R*P[i]*uMore.x*1.3,.5-(c1.z+.1)/440.)); s+=(1.-a)*b*l/6.; }
   seen=max(a,b); return s+1.-seen; }
