@@ -355,7 +355,7 @@ private:
         laid_.at={float(planet::dot(d,east)),float(planet::dot(d,north)),float(planet::dot(d,up)),float(1/metres)};
         // Patterns are drawn in metres of a whole belt of latitude: else they would slide with every step of the anchor.
         const double belt=std::pow(1.03,std::round(std::log(metres)/std::log(1.03))); const auto phase=[&](double v, double wrap) { const double m=std::fmod(v*belt,wrap); return float(m<0 ? m+wrap : m); };
-        laid_.geo={float(lo/(2*planet::kPi)+.5),float(.5-la/planet::kPi),phase(anchorX_,256),phase(anchorY_,256)}; laid_.grain={float(belt),0,phase(anchorX_,8192),phase(anchorY_,8192)};
+        laid_.geo={float(lo/(2*planet::kPi)+.5),float(.5-la/planet::kPi),phase(anchorX_,256),phase(anchorY_,256)}; laid_.grain={float(belt),float(town::quay(planet::latitude(d),planet::longitude(d))),phase(anchorX_,8192),phase(anchorY_,8192)};
     }
     /// The window around the place looked at, 2048 pixels of 460 m, 0.9 or 1.9 km.
     void window(gfx::Device& dev, double lat, double lon, int mip) {
@@ -529,6 +529,14 @@ void sheet(int l,vec2 c,vec2 along,out vec4 a,out vec4 m){ a=vec4(0.); m=vec4(0.
 vec3 net(vec2 p,float foot){ vec2 q=p+(vec2(grain(p/512.,16.),grain(p/512.+7.5,16.))-.5)*190.+(vec2(grain(p/2048.,4.),grain(p/2048.+2.5,4.))-.5)*900.;
   vec2 b=abs(fract(q/vec2(128.,81.92))-.5)*vec2(128.,81.92); float f=max(foot,3.); vec2 B=1.-smoothstep(vec2(4.),vec2(4.+f*1.5),vec2(64.,40.96)-b); float small=max(B.x,B.y), ms=(8.+f*1.5)*(1./128.+1./81.92);
   return vec3(.70+.30*small/max(ms,.05),small*.6,grain(q/11.,8192./11.)*.5+grain(q/29.,8192./29.)*.5); }
+bool river(int l,vec2 c){ vec2 uv; for(;l<13;l++) if(inside(l,c,uv)) return textureLod(tex7,vec3(uv,float(l)),0.).a>.885; return true; }
+// How far along a way over the water, 0..1, its bank stands; 2 where none does.
+float bank(int l,vec2 c,vec2 way,float steps){ float a=0.; for(float i=1.;i<=steps;i++){ float b=i/steps; b*=.35+.65*b; if(!river(l,c+way*b)){ for(int k=0;k<6;k++){ float n=(a+b)*.5; if(river(l,c+way*n)) a=n; else b=n; } return b; } a=b; } return 2.; }
+// Dressed stone of an embankment: metres along it, down from its edge and up from the water.
+vec3 ashlar(vec2 q,float up,float foot){ float row=floor(q.y/.42); vec2 b=vec2(fract(q.x/1.1+.5*mod(row,2.)),fract(q.y/.42)); vec2 e=min(b,1.-b)*vec2(1.1,.42); float fine=1.-smoothstep(.03,.15,foot);
+  vec3 s=vec3(.235,.215,.175)*(.86+.28*mix(.5,grain(vec2(floor(q.x/1.1+.5*mod(row,2.)),row)+.5,256.),fine))*(.8+.4*grain(q*vec2(.35,.12),256.)); s*=1.-.4*fine*smoothstep(.02+foot,.0,min(e.x,e.y));
+  float run=grain(vec2(q.x*.9,q.y*.05),256.)*.6+grain(vec2(q.x*3.1,q.y*.1),1024.)*.4; s=mix(s,vec3(.42,.40,.36),smoothstep(.60,.78,run)*.55); s*=1.-.5*smoothstep(.45,.28,run);
+  s=mix(s,vec3(.33,.31,.27),smoothstep(.36,.30,q.y)); return mix(s,vec3(.035,.042,.022),smoothstep(1.3,.5,up+grain(vec2(q.x*.7,3.),256.)*.6)); }
 void main(){
   vec2 s=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz); float along=max(-dot(d,uZ.xyz),1e-4);
   float back=1.-textureLod(tex1,vUv,0.).r, t;
@@ -548,10 +556,10 @@ void main(){
   if(uWindow.z>0.){ vec2 e=vec2(fract(g.x-uWindow.x+.25)-.25,g.y-uWindow.y)*uWindow.zw; vec2 m=abs(e-.5); float in1=smoothstep(.5,.44,max(m.x,m.y));
     if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
   float sea=textureLod(tex2,vUv,0.).a; float dry=smoothstep(-6.,-.5,sea);
-  vec4 a=vec4(0.),m=vec4(0.); float cover=0., known=0.; float fs=max(foot,foot/nv*.25); bool got=false; vec2 uv;
+  vec4 a=vec4(0.),m=vec4(0.); int lev=13; float cover=0., known=0.; float fs=max(foot,foot/nv*.25); bool got=false; vec2 uv;
   if(sMore.z<130000.){
     vec2 smear=dir*max(foot/nv-foot,0.)*uAt.w*.9; float want=log2(max(fs*.9,.0313)/.03125); int l0=int(want);
-    for(int l=l0;l<13;l++) if(inside(l,c,uv)){ sheet(l,c,smear,a,m); got=true;
+    for(int l=l0;l<13;l++) if(inside(l,c,uv)){ sheet(l,c,smear,a,m); got=true; lev=l;
       float k=l==l0?fract(want):0.; vec2 e=abs(uv-.5); k=max(k,smoothstep(.40,.485,max(e.x,e.y))); vec2 u2; if(k>0.&&l<12&&inside(l+1,c,u2)){ vec4 a2,m2; sheet(l+1,c,smear,a2,m2); a=mix(a,a2,k); m=mix(m,m2,k); } else if(l==12) a.a*=1.-k; break; }
     if(got){ float fade=smoothstep(130000.,95000.,sMore.z); known=m.b*fade; cover=a.a*fade; } }
   // Built land seen from afar keeps the mean colour of roofs and streets.
@@ -562,13 +570,20 @@ void main(){
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.115,.092,.064),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
-  if(foot<.6&&cover>0.&&!wet){ float near=1.-smoothstep(.15,.6,foot);
+  // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
+  // sheet until it meets the water or the wall where the sheet's water ends. Piers stand in the sheet as islands.
+  vec3 gn=up; float deep=0.; bool stone=false; vec2 low=c; if(wet&&kind>246.&&foot<4.){ deep=uGrain.y*smoothstep(.02,.10,textureLod(tex10,gw,2.).r)*(1.-smoothstep(1.5,4.,foot));
+    if(deep>.2){ vec2 way=dir*min(deep*sqrt(max(1.-nv*nv,0.))/nv,500.)*uAt.w; float h=bank(lev,c,way,28.);
+      if(h<1.5){ stone=true; wet=false; low=c+way*h; vec2 e=vec2(max(.7,foot)*uAt.w,0.), n=vec2(float(river(lev,low+e.xy))-float(river(lev,low-e.xy)),float(river(lev,low+e.yx))-float(river(lev,low-e.yx)))+vec2(float(river(lev,low+e.xx*.7))-float(river(lev,low-e.xx*.7)))*.7+vec2(1.,-1.)*(float(river(lev,low+vec2(e.x,-e.x)*.7))-float(river(lev,low+vec2(-e.x,e.x)*.7)))*.7;
+        n=length(n)>.1?normalize(n):-dir; gn=normalize(uEast.xyz)*n.x-normalize(uNorth.xyz)*n.y; vec2 at=low*uGrain.x+uGeo.zw; base=ashlar(vec2(dot(at,vec2(-n.y,n.x)),deep*h),deep*(1.-h),foot); }
+      else low=c+way; } }
+  if(foot<.6&&cover>0.&&!wet&&!stone){ float near=1.-smoothstep(.15,.6,foot);
     float n=grain(pm*1.,256.)*.5+grain(pm*8.,2048.)*.5*(1.-smoothstep(.03,.12,foot)), fine=grain(pm*64.,16384.)*(1.-smoothstep(.004,.016,foot));
     float k=1.+near*(n-.42)*(kind<30.?.35:kind<100.?.55:.4)+(fine-.5)*(1.-smoothstep(.004,.016,foot))*.55; if(kind>70.&&kind<100.) base=mix(base,base*vec3(1.25,1.05,.7),grain(pm*.35,256.)*near*.5);
     if(kind>30.&&kind<60.&&sLook.y<.5){ vec2 j=abs(fract(pm*2.)-.5)*.5; float line=smoothstep(.012+foot,.004,.25-max(j.x,j.y)); k*=1.-line*.35*(1.-smoothstep(.02,.1,foot)); }
     base*=k; }
-  vec3 gn=up; float rub=1.;
-  if(foot<.12&&cover>0.&&!wet&&sLook.y>.5){
+  float rub=1.;
+  if(foot<.12&&cover>0.&&!wet&&!stone&&sLook.y>.5){
     // The stuff itself, two metres a tile; asphalt, grass and earth lie twice over each other so that no tile is seen again.
     float layer=kind<30.?26.:kind<46.?27.:kind<60.?28.:kind<110.?29.:30., near=1.-smoothstep(.03,.12,foot); vec2 q=pm*.5, gx=(uX.xy*0.+1.)*0.+vec2(foot/nv*.5,0.), gy=vec2(0.,foot/nv*.5); bool loose=layer!=27.&&layer!=28.;
     vec3 east=normalize(uEast.xyz), north=normalize(uNorth.xyz); float along=abs(dot(dir,vec2(1.,0.))); gx=dir*foot/nv*.5; gy=vec2(-dir.y,dir.x)*foot*.5;
@@ -581,7 +596,12 @@ void main(){
   float shade=sunShade(P/uClip.w,up); vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*4.2;                   // light of the lamps on the ground
   vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e);
-  if(wet){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(up,h),0.); r=vec3(.010,.022,.022)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
+  if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35);
+  if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
+    vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
+    if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
+      if(mu>.05){ vec2 to=vec2(dot(aTo.xyz,uEast.xyz)/length(uEast.xyz),-dot(aTo.xyz,uNorth.xyz)/length(uNorth.xyz)); if(bank(lev,low,to*deep/mu*uAt.w,8.)<1.5) shade=0.; } }
+    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6; }
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
   o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard; }
