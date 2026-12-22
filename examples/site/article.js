@@ -39,7 +39,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick,age}){
     }
     if(all.length>1){const s=part('family',w.parent?T('Рядом'):T('Спутники'),`<div>${all.filter(m=>m.id!==w.id).slice(0,24).map(m=>`<button type="button" data-world="${esc(m.id)}"><img src="${esc(m.thumb)}" alt="" loading="lazy" width="64" height="64"><span>${esc(m.title)}</span></button>`).join('')}</div>`);s.dataset.name=w.parent?T('Рядом'):T('Спутники');}
     if(w.atlas)living(w,me,species);
-    if(w.caption||w.links&&w.links.length){const s=part('sources',T('Откуда это известно'),`${w.caption?`<p>${esc(T(w.caption))}</p>`:''}${(w.links||[]).map(u=>`<p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></p>`).join('')}`);s.dataset.name='';}
+    {const s=part('sources',T('Откуда это известно'),`${w.caption?`<p>${esc(T(w.caption))}</p>`:''}${w.id==='earth'?'<p lang="en">© OpenStreetMap contributors, Overture Maps Foundation (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)</p>':''}${(w.links||[]).map(u=>`<p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></p>`).join('')}<p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">${T('Авторы снимков, карт и каталогов')}</a> · <a href="LICENSE.txt">${T('Условия использования: продавать нельзя')}</a></p>`);s.dataset.name='';}
     contents();
   }
   // What the model says about life here. Everything heavy waits until the reader comes near it.

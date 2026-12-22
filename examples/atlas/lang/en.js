@@ -1480,6 +1480,7 @@ GENESIS_LANG({
 "Внутри":"Inside",
 "{name}: высота {h} км, оборот за {t} мин":"{name}: altitude {h} km, one orbit in {t} min",
 "{name}: радиус {r} км, оборот за {t}":"{name}: radius {r} km, one orbit in {t}",
+"Условия":"Terms",
 "Условия использования: продавать нельзя":"Terms of use: not for sale",
 "Авторы снимков, карт и каталогов":"Authors of the images, maps and catalogues",
 "У верхушек облаков":"At the cloud tops",
