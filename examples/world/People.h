@@ -5,6 +5,7 @@
 //
 //   models(dev, bytes, size)      town/street/people.bin, inflated
 //   begin(share); walk(...), stay(...) for what is loaded; draw(dev, f, cast, shared, size, bind)
+#include "TownLight.h"
 #include "Street.h"
 
 namespace genesis::world {
@@ -18,8 +19,8 @@ public:
 
     bool init(gfx::Device& dev, const std::string& shared) {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
-        const std::string pose=std::string(kBlock)+kPose, v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+shared+pose+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+shared+kBlock+kFragment, c=pose+kCast;
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=5; d.label="People"; shader_=dev.createShader(d); if (!shader_.valid()) return fail("people");
+        const std::string pose=std::string(kBlock)+kPose, v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+TownLight::glsl(5,6)+shared+pose+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+shared+kBlock+kFragment, c=pose+kCast;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=7; d.label="People"; shader_=dev.createShader(d); if (!shader_.valid()) return fail("people");
         d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.label="People, shadow"; castShader_=dev.createShader(d); if (!castShader_.valid()) return fail("people: shadow");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=5; p.label="People"; for (int i=0;i<5;++i) p.attrs[i]={std::uint32_t(i),i==3 ? gfx::VertexFormat::UByte4N : gfx::VertexFormat::UByte4,std::uint32_t(4*i)};
         pipe_=dev.createPipeline(p); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; castPipe_=dev.createPipeline(p);
@@ -131,14 +132,15 @@ void pose(One c,out vec3 p,out vec3 n){
 void main(){ One c=cOne[gl_InstanceID]; vec3 p, n; pose(c,p,n); gl_Position=cClip*vec4(c.at.xyz+set(c,p*c.ahead.w)/cMore.x,1.); }
 )";
     static constexpr const char* kVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec3 v_at; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_color; flat out vec4 v_more; flat out vec4 v_paint; flat out vec4 v_legs; out float v_high;
+out vec3 v_pos; out vec3 v_n; out vec3 v_at; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_color; flat out vec4 v_more; flat out vec4 v_paint; flat out vec4 v_legs; out float v_high; out vec2 v_town; out vec4 v_back;
 vec3 split(float k){ return vec3(mod(k,256.),mod(floor(k/256.),256.),floor(k/65536.))/255.; }
 void main(){ One c=cOne[gl_InstanceID]; vec3 p, n; pose(c,p,n); v_n=set(c,n); v_at=vec3(two(a_at.x,a_at.y),two(a_at.z,a_at.w),two(a_made.x,a_made.y))*.001; v_color=a_color; v_high=p.z; v_more=vec4(floor(a_made.z+.5),c.more.zw,0.); v_paint=vec4(split(c.at.w),0.); v_legs=vec4(split(c.up.w),0.);
   v_pos=c.at.xyz+set(c,p*c.ahead.w)/cMore.x; float dist=length(v_pos)*cMore.x, mu=dot(sUp.xyz,aTo.xyz);
-  v_sun=airSunAt(max(length(v_pos*cMore.x+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(v_pos),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(v_pos),1.); }
+  v_sun=airSunAt(max(length(v_pos*cMore.x+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(v_pos),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(v_pos),1.);
+  { vec3 q=townAt(v_pos*cMore.x), w=townWay(v_n); v_town=vec2(1.); v_back=vec4(0.); float k=townKnown(q); if(k>0.){ v_town=mix(vec2(1.),vec2(townFree(q+vec3(0.,.3,0.),townWay(aTo.xyz),.5,200.),townSky(q,vec3(0.,1.,0.),.5)),k); v_back=townBounce(q,w); v_back.rgb+=townLamps(q,w)*v_back.a; } } }
 )";
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_color; flat in vec4 v_more; flat in vec4 v_paint; flat in vec4 v_legs; in float v_high;
+in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_color; flat in vec4 v_more; flat in vec4 v_paint; flat in vec4 v_legs; in float v_high; in vec2 v_town; in vec4 v_back;
 layout(location=0) out vec4 o_color;
 vec3 four(vec3 a,vec3 b,vec3 c,vec3 d,float k){ return k<.5?a:k<1.5?b:k<2.5?c:d; }
 void main(){
@@ -153,9 +155,9 @@ void main(){
   else if(slot<5.5) { color=four(vec3(.62,.62,.60),vec3(.05,.055,.065),vec3(.30,.33,.38),vec3(.40,.10,.09),tone); sheen=1.; } else if(slot<6.5) color=four(vec3(.022,.021,.021),vec3(.14,.065,.03),vec3(.05,.07,.10),vec3(.23,.17,.11),shoe); else color=vec3(1.);
   color*=tint;
   if(sheen>.5){ float near=1.-smoothstep(.0006,.0022,foot); vec2 w=vec2(atan(v_at.y,v_at.x+.0001)*.16+v_at.x*.3,v_at.z)*900.; color*=1.+near*.22*(sin(w.x)*sin(w.y))+.10*(grain(vec2(v_at.y,v_at.z)*38.+seed*40.,4096.)-.5); }
-  float mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, raw=dot(n,aTo.xyz), nl=max(raw,0.), shade=sunShade(v_pos,n), nu=dot(n,up), open=mix(.55,1.,smoothstep(0.,1.2,v_high+max(nu,0.)*.5));
-  vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10, lit=vec3(nl); if(soft>.5) lit=max((raw+vec3(.30,.10,.05))/(1.+vec3(.30,.10,.05)),0.);          // light goes on under the skin
-  vec3 day=v_sun*lit*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*(1.-nu)*.6*open; day+=vec3(1.,.66,.36)*night*.10*open;
+  float mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, raw=dot(n,aTo.xyz), nl=max(raw,0.), shade=sunShade(v_pos,n)*v_town.x, nu=dot(n,up), open=mix(.55,1.,smoothstep(0.,1.2,v_high+max(nu,0.)*.5))*v_town.y;
+  vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10, lit=vec3(nl); low=mix(low,v_back.rgb,v_back.a); if(soft>.5) lit=max((raw+vec3(.30,.10,.05))/(1.+vec3(.30,.10,.05)),0.);          // light goes on under the skin
+  vec3 day=v_sun*lit*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);
   float nv=max(dot(n,v),.02), fe=pow(1.-nv,5.); vec3 h=normalize(v+aTo.xyz); float nh=max(dot(n,h),0.), a2=pow(max(rough,.08),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.12))*nl*shade*step(0.,mu);
   if(strand>.5){ vec3 t=normalize(up-n*nu+vec3(1e-4)); float th=dot(t,h); spec=.10*pow(max(1.-th*th,0.),40.)*nl*shade; }
   vec3 c=color*day+(.04+.96*pow(1.-max(dot(h,v),0.),5.))*v_sun*3.14159*min(spec,12.)+(.03+fe*(1.-rough)*.6)*mix(low,v_sky,.5+.5*nu)*open*(1.-rough*.7); if(sheen>.5) c+=color*fe*v_sky*open*.8;

@@ -156,6 +156,11 @@ inline Habit habit(double lat, double lon) {
     if (in(24,50,-125,-66)) return {.75f,0,2,3};
     return {.75f,0,0,3};
 }
+/// Inside the old middle of a Russian town: no prefabs there unless they are tall.
+inline bool oldTown(double lat, double lon) {
+    constexpr struct { double lat, lon, km; } kOld[]={{55.7522,37.6156,3.4},{59.9343,30.3351,5},{56.8587,35.9176,1.6},{55.7963,49.1088,2},{56.3287,44.0020,2},{57.6261,39.8845,1.8},{56.8389,60.6057,1.5},{54.9885,73.3686,1.5},{56.4846,84.9482,2},{52.2870,104.2810,2}};
+    for (const auto& k:kOld) if (std::hypot(lat-k.lat,(lon-k.lon)*std::cos(lat*planet::kPi/180))*111.2<k.km) return true; return false;
+}
 inline bool russian(double lat, double lon) { return lat>50 && lon>28 && lon<180; }
 inline float storey(Use u) { return u==Office || u==Hall ? 3.7f : u==Works ? 5.f : u==Shop ? 4.f : u==Temple ? 6.f : u==House || u==Shed ? 2.8f : 3.1f; }
 
@@ -392,27 +397,29 @@ inline void finish(Cell& c) {
         if (h.stuff==AnyStuff) h.stuff=tower && r<(h.height>130 ? .8f : c.lon<-60 && c.lat>24 ? .5f : way.palette==5 ? .42f : way.palette==3 ? (c.lon>45 && c.lon<60 ? .6f : .2f) : .4f) ? Glass : way.palette==2 && r<.6f ? Brick : way.palette==1 ? Stone : h.use==Works ? Metal : Plaster;
         // Which hands built it: by country, by use, by height, and among those by chance.
         {
-            const float t=chance(s^21); const bool russia=way.palette==4 || russian(c.lat,c.lon), america=c.lon<-60 && c.lat>24, low=h.height<9 && h.area<320;
+            const float t=chance(s^21); const bool russia=way.palette==4 || russian(c.lat,c.lon), america=c.lon<-60 && c.lat>24, core=russia && oldTown(c.lat,c.lon), low=h.height<9 && h.area<320 && !core;
             if (h.use==Temple) h.front=way.palette==3 || way.palette==5 ? East : russia ? Classical : Church;
             else if (h.use==Works || h.use==Shed || h.use==Canopy) h.front=Plant;
             else if (h.stuff==Glass) h.front=Tower;
             else if (h.stuff==Wood || (low && (america || russia || c.lat>57) && h.use!=Office && h.use!=Shop && h.stuff!=Brick && t<.7f)) h.front=Boards;
             else if (h.height>45) h.front=t<.35f ? Bureau : way.palette==5 ? East : way.palette==2 && t<.8f ? Terrace : Panels;
-            else if (h.use==Office && t<.6f && way.palette!=1) h.front=Bureau;
+            else if (h.use==Office && t<.6f && way.palette!=1 && !(core && h.height<32)) h.front=Bureau;
             else if (way.palette==1) h.front=h.height>11 && t<.86f ? Haussmann : h.height>24 ? Panels : Classical;
+            else if (core && h.height<32) h.front=t<(h.height>19 ? .10f : 0.f) ? BrickBlock : Classical;
             else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.12f ? BrickBlock : Classical) : t<.04f ? BrickBlock : Classical;
             else if (way.palette==2) h.front=h.height>28 && !america && t<.6f ? Panels : t<.12f ? Classical : Terrace;
             else if (way.palette==3) h.front=h.height>16 && t<.5f ? East : t<.8f ? South : East;
             else if (way.palette==5) h.front=t<.16f ? Bureau : East;
             else h.front=h.height>24 ? Panels : std::fabs(c.lat)<46 ? South : t<.12f ? BrickBlock : Classical;
             if (h.front==BrickBlock || (h.front==Terrace && t>.12f && h.stuff!=Stone)) h.stuff=Brick;
+            else if (core && h.front==Classical && !h.hasWall) h.stuff=Plaster;
             else if (h.stuff==Brick && !h.hasWall && h.front!=Terrace) h.front=h.height>13 ? BrickBlock : Terrace;
         }
         if (h.hasWall) h.wall=paint(h.made ? h.wall : calm(h.wall));
         else if (h.stuff==Glass) h.wall=paint(jitter(hex(tall[h.seed&7]),s));
         else if (h.stuff==Brick) h.wall=paint(jitter(hex(walls[2][(h.seed>>1)%5]),s));
         else if (h.use==Works) h.wall=paint(jitter(hex(q<.5f ? 0xb9bcbc : 0xa8a096),s));
-        else if (h.front==Classical && russian(c.lat,c.lon)) { static constexpr std::uint32_t old[8]={0xe8d29c,0xe6cda0,0xdfc08a,0xe9dcc0,0xdcc0a8,0xc3ccb4,0xe2dccd,0xd9b48c}; h.wall=paint(jitter(hex(old[h.seed&7]),s)); }       // the plaster of the old towns: ochre, cream, rose, pale green
+        else if (h.front==Classical && russian(c.lat,c.lon)) { static constexpr std::uint32_t old[16]={0xe8d29c,0xe6cda0,0xdfc08a,0xe9dcc0,0xdcc0a8,0xc3ccb4,0xe2dccd,0xd9b48c,0x8cc0bb,0xdfa48e,0xc9785c,0xa5bf9c,0xe6c26c,0xb4c4d2,0xefe6d4,0xd6a86e}; h.wall=paint(jitter(hex(old[h.seed&15]),s)); }       // the plaster of the old towns: ochre, cream, rose, pale green
         else h.wall=paint(jitter(hex(walls[way.palette][h.seed&7]),s));
         static constexpr std::uint32_t clay[4]={0x94654e,0x875a47,0xa07460,0x7a5244}, slate[4]={0x5a5f66,0x4c5056,0x6b6a68,0x575049}, zinc[4]={0x8d959c,0x9aa1a6,0x7f878e,0x888d90}, felt[8]={0x8c8a84,0x9b988f,0x77756f,0xa9a69d,0x6a6964,0xb8b5ac,0x878a8a,0x9e958a}, dust[4]={0xb7a585,0xc4b292,0xa79373,0xbbaf99};
         if (h.hasRoof) h.top=paint(h.made ? h.top : calm(h.top),.42f);
@@ -817,7 +824,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         if (detail==2 && h.height<28 && h.area<4000) continue;
         if (detail==1 && h.area<30) continue;
         double floor=1e18; for (const auto& p:h.rings[0]) floor=std::min(floor,ground(p.x,p.y));
-        std::vector<std::vector<P2>> rings;     // the outline turns so that the street is on the right of every edge
+        std::vector<std::vector<P2>> rings;     // the outline turns so that the street is on the left of every edge
         for (std::size_t k=0;k<h.rings.size();++k) {
             const auto& r=h.rings[k]; if (r.size()<3) continue; if (detail==2 && k && h.area<8000) break; auto& o=rings.emplace_back();
             const double least=(detail==2 ? 3 : detail ? 1.2 : .05)/unit;
@@ -879,7 +886,8 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             way.push_back(b); double s=0;
             for (std::size_t k=1;k<way.size();++k) {
                 const auto p=corner(way[k-1].x,way[k-1].y), q=corner(way[k].x,way[k].y); const double d=std::hypot(way[k].x-way[k-1].x,way[k].y-way[k-1].y)*unit;
-                const double u0=count>0 ? s/across : .5, u1=count>0 ? (s+d)/across : .5, bottom=h.low>.5 ? h.low : -4, tp=eaves+lift(way[k-1]), tq=eaves+lift(way[k]), v0=(bottom-h.low)/(eaves-h.low)*floors;
+                // The street is on the left of an edge, so for whoever looks at the wall it runs to the left: fronts are counted from its end.
+                const double u0=count>0 ? (l-s)/across : .5, u1=count>0 ? (l-s-d)/across : .5, bottom=h.low>.5 ? h.low : -4, tp=eaves+lift(way[k-1]), tq=eaves+lift(way[k]), v0=(bottom-h.low)/(eaves-h.low)*floors;
                 const auto A=put(p,floor+bottom,std::max(bottom,0.),n,0,u0,v0,storeys), B=put(q,floor+bottom,std::max(bottom,0.),n,0,u1,v0,storeys), C=put(q,floor+tq,tq,n,0,u1,(tq-h.low)/(eaves-h.low)*floors,storeys+missing(tq)), D=put(p,floor+tp,tp,n,0,u0,(tp-h.low)/(eaves-h.low)*floors,storeys+missing(tp));
                 tri(A,C,B); tri(A,D,C); s+=d;
             }
@@ -965,7 +973,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                     const double along=(q+.5)*bay, x=a.x+ux*along/unit, y=a.y+uy*along/unit, ix=-uy, iy=ux; const Vec fore=axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l), left=axis(-ux,-uy);
                     const auto at=[&](double side, double deep) { return corner(x+(side*ux+deep*ix)/unit,y+(side*uy+deep*iy)/unit); }; const double y0=eaves+.12, y1=y0+dh; const auto keep=form[2];
                     paintWith(h.wall,h.seed); form[2]=120; const double code=1+256*13; const auto P=at(-.7,.22), Q=at(.7,.22), P2_=at(-.7,1.7), Q2=at(.7,1.7);
-                    const auto e0=put(P,floor+y0,y0,fore,0,.27,.16,code), e1=put(Q,floor+y0,y0,fore,0,.73,.16,code), e2=put(Q,floor+y1,y1,fore,0,.73,.995,code), e3=put(P,floor+y1,y1,fore,0,.27,.995,code); tri(e0,e2,e1); tri(e0,e3,e2);
+                    const auto e0=put(P,floor+y0,y0,fore,0,.73,.16,code), e1=put(Q,floor+y0,y0,fore,0,.27,.16,code), e2=put(Q,floor+y1,y1,fore,0,.27,.995,code), e3=put(P,floor+y1,y1,fore,0,.73,.995,code); tri(e0,e2,e1); tri(e0,e3,e2);
                     paintWith(h.top,h.seed); const auto wall=[&](const Corner& f, const Corner& g, Vec n, bool turn) { const auto v0=put(f,floor+y0-.3,y0,n,4,0,0), v1=put(g,floor+y0-.3,y0,n,4,1,0), v2=put(g,floor+y1,y1,n,4,1,1), v3=put(f,floor+y1,y1,n,4,0,1); if (turn) { tri(v0,v1,v2); tri(v0,v2,v3); } else { tri(v0,v2,v1); tri(v0,v3,v2); } };
                     wall(P2_,P,left,false); wall(Q,Q2,left*-1.,false);
                     const auto lid=[&](double side) { const Vec n=planet::normalize(left*(side<0 ? .35 : -.35)+up0); const auto v0=put(at(side*.86,.06),floor+y1-.02,y1,n,4,0,0), v1=put(at(0,.06),floor+y1+.34,y1+.3,n,4,1,0), v2=put(at(0,1.9),floor+y1+.34,y1+.3,n,4,1,1), v3=put(at(side*.86,1.9),floor+y1-.02,y1,n,4,0,1); if (side<0) { tri(v0,v2,v1); tri(v0,v3,v2); } else { tri(v0,v1,v2); tri(v0,v2,v3); } };
