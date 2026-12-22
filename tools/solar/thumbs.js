@@ -10,7 +10,7 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
   await page.goto(`http://localhost:${server.address().port}/`); await page.addScriptTag({ url: "/solar/solar.js" });
   for (const b of bodies) {
     const url = await page.evaluate(async b => {
-      const el = document.getElementById("c"), size = 512, one = async back => {
+      const el = document.getElementById("c"), size = 512; if (b.view.type === "craft") { el.replaceChildren(); return (await GenesisSolar.still(el, b, size)).toDataURL("image/webp", .9); } const one = async back => {
         el.replaceChildren(); const v = await GenesisSolar.mount(el, { body: b.id, manual: true, preserve: true, mobile: false, size: [size, size], anchor: { x: .5, y: .5, radius: b.view.type === "globe" ? .47 : .47 / (b.id === "saturn" ? 1.5 : b.view.type === "star" && !b.view.as ? 1.45 : 1) }, ...(back === undefined ? {} : { back }) });
         await new Promise(k => setTimeout(k, b.view.as ? 700 : 50)); v.live.capture(); if (b.view.as) v.trace(0); const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"); g.drawImage(v.live.canvas, 0, 0); if (b.view.as) g.drawImage(v.over.canvas, 0, 0); const d = g.getImageData(0, 0, size, size); v.dispose(); return [c, g, d]; };
       const [c, g, d] = await one(b.view.type === "globe" ? undefined : 0), p = d.data;

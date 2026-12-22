@@ -79,3 +79,7 @@
 .explore.near .foot summary{color:#fff;text-shadow:0 0 6px #000}
 .foot .down{pointer-events:auto;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-weight:500;font-size:16px;text-decoration:none}
 .foot .down::after{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.explore.near .down{display:none}@media(max-width:820px){.foot .down{display:none}}
+.gauge.plain{justify-content:center}.gauge.plain canvas{display:none}
+.spots .clock{display:block;max-width:62ch;margin:8px auto 0;font-size:14px;line-height:1.4;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000}.spots .clock[hidden]{display:none}
+.explore .clock button{pointer-events:auto;min-height:32px;padding:0 4px;border-radius:0;background:none;color:#fff;font-weight:400;font-size:14px;border-bottom:1px solid #ffffff70}.explore .clock button[hidden]{display:none}
+@media(max-width:820px){.clock{font-size:13px}.explore .clock button{min-height:44px}}

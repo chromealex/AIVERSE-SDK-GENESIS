@@ -31,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
 <script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
@@ -351,7 +352,7 @@ def publish(a):
                 if f.name not in (".git", ".nojekyll", MOON, OLD):
                     f.rename(tree / MOON / f.name)
         for f in list(tree.iterdir()):
-            if f.name not in (".git", ".nojekyll", MOON):
+            if f.name not in (".git", ".nojekyll", MOON, LIVE):
                 shutil.rmtree(f) if f.is_dir() else f.unlink()
         shutil.copytree(a.out, tree, dirs_exist_ok=True)
         for page in ("", "atlas/", "toi-715b/"):   # links given out before the move
