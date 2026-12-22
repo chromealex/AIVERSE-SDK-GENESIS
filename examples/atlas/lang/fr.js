@@ -2798,4 +2798,16 @@ GENESIS_LANG({
 "тыс.":"mille",
 "Масса дыры":"Masse du trou",
 "Масса звезды":"Masse de l’étoile",
+"расчёт по измеренному у поверхности":"calcul d’après la mesure au sol",
+"расчёт по глубине":"calcul d’après la profondeur",
+"оценка по силе тяжести":"estimation d’après la gravité",
+"выше атмосферы":"au-dessus de l’atmosphère",
+"воздуха здесь нет":"il n’y a pas d’air ici",
+"вакуум":"vide",
+"Па":"Pa",
+"как на Земле у моря":"comme sur Terre au niveau de la mer",
+"{n} больше, чем на Земле у моря":"{n} celle de la Terre au niveau de la mer",
+"{n} меньше, чем на Земле у моря":"{n} moins que sur Terre au niveau de la mer",
+"в {n} раза":"{n} fois",
+"в {n} раз":"{n} fois"
 });
