@@ -115,22 +115,23 @@ const colour=c=>`rgb(${[0,1,2].map(i=>Math.round(line(HUE.map(h=>[h[0],h[1][i]])
 
 const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142px);top:50%;transform:translateY(-50%);height:min(38vh,340px);width:20px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c,0 0 9px #000c}
 .thermo.on{opacity:1;visibility:visible;transition:opacity .4s}
+.thermo .pane{position:absolute;--glass-r:20px;left:-12px;right:-54px;top:-16px;bottom:-16px}
 .thermo .tube{position:absolute;left:5px;width:10px;top:0;bottom:16px;border-radius:9px 9px 0 0;border:1.5px solid #ffffffb0;border-bottom:0;background:#0008;overflow:hidden}
 .thermo .bulb{position:absolute;left:-2px;bottom:-4px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:1.5px solid #ffffffb0;background:radial-gradient(circle at 35% 32%,#fff9 0 12%,transparent 34%),var(--heat);transition:background-color .4s}
 .thermo .tube i{position:absolute;left:1.5px;right:1.5px;bottom:-2px;height:calc(var(--at)*100% + 2px);background:var(--heat);border-radius:3px 3px 0 0;transition:height .35s,background-color .4s}
 .thermo .marks{position:absolute;left:19px;top:0;bottom:22px}.thermo .marks span{position:absolute;left:0;transform:translateY(50%);padding-left:12px;font-size:12px;line-height:1;color:#dbe3f3;white-space:nowrap;font-variant-numeric:tabular-nums}
 .thermo .marks span::before{content:"";position:absolute;left:0;top:50%;width:5px;height:1px;background:#ffffffd0;box-shadow:0 0 2px #000}.thermo .marks .ice{color:#fff;font-weight:600}.thermo .marks .ice::before{width:6px;height:2px;margin-top:-1px}
-.thermo .says{position:absolute;right:31px;bottom:calc(22px + (100% - 22px)*var(--at));transform:translateY(50%);width:max-content;max-width:150px;text-align:right;transition:bottom .35s}
+.thermo .says{position:absolute;right:42px;bottom:calc(22px + (100% - 22px)*var(--at));transform:translateY(50%);width:max-content;max-width:150px;text-align:right;transition:bottom .35s}
 .thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
 .thermo.alone{position:fixed;z-index:61;right:62px;top:auto;bottom:calc(50% + 8px);transform:none;height:min(30vh,260px)}
-@media(max-width:820px){.thermo{right:112px;top:29svh;height:19svh}.thermo b{font-size:20px}.thermo small{font-size:12px}.thermo .from{font-size:11px}.thermo .says{max-width:112px}.thermo .marks span:nth-child(even):not(.ice){display:none}.thermo.alone{right:56px;top:auto;height:22vh}}
+@media(max-width:820px){.thermo:not(.alone) .pane{display:none}.thermo .says{right:31px}.thermo{right:112px;top:29svh;height:19svh}.thermo b{font-size:20px}.thermo small{font-size:12px}.thermo .from{font-size:11px}.thermo .says{max-width:112px}.thermo .marks span:nth-child(even):not(.ice){display:none}.thermo.alone{right:56px;top:auto;height:22vh}}
 @media(prefers-reduced-motion:reduce){.thermo,.thermo *{transition:none!important}}`;
 let styled=false,asked=null;
 const learn=()=>asked=asked||(window.GenesisClimate?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=HERE+'climate.js'+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>{asked=null;no(new Error('climate.js'));};document.head.append(s);}));
 function mount(parent,o){
   if(!styled){styled=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s);}
   const box=document.createElement('div');box.className='thermo'+(o.alone?' alone':'');box.setAttribute('role','img');box.setAttribute('aria-hidden','true');
-  box.innerHTML='<div class="tube"><i></i></div><div class="bulb"></div><div class="marks"></div><div class="says"><b></b><small></small><small class="from"></small></div>';parent.append(box);
+  box.innerHTML='<div class="pane glass"></div><div class="tube"><i></i></div><div class="bulb"></div><div class="marks"></div><div class="says"><b></b><small></small><small class="from"></small></div>';parent.append(box);
   const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0;
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
   function look(){
