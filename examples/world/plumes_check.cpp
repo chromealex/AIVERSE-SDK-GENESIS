@@ -86,7 +86,7 @@ int aiverseMain(int argc, char** argv) {
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::CloudAir sheets; gw::Macro macro;
-    gw::Plumes plumes([&](int, Vec d, double& h) { h=surface.height(d,2); return true; },std::getenv("PHONE")!=nullptr);
+    gw::Plumes plumes([&](int, Vec d, double& h) { h=surface.height(d,2); return true; },std::getenv("PHONE")!=nullptr,[&] { renderer.bindCustomSunFrame(); });
     gw::Ground::View v; auto& f=v.frame;
     f.width=argc>11 ? std::atoi(argv[10]) : 960; f.height=argc>11 ? std::atoi(argv[11]) : 540;
     dev->beginFrame(f.width,f.height);

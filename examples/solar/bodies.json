@@ -2493,8 +2493,8 @@
       "tilt": 80,
       "heading": 90,
       "sun": [
-       5,
-       -65
+       38,
+       -112
       ]
      }
     },
@@ -5027,8 +5027,8 @@
      "go": {
       "lat": -57,
       "lon": 28,
-      "distance": 60000,
-      "tilt": 78,
+      "distance": 42000,
+      "tilt": 87,
       "heading": 0,
       "sun": [
        -35,
@@ -5042,8 +5042,8 @@
      "go": {
       "lat": -49,
       "lon": 2,
-      "distance": 60000,
-      "tilt": 78,
+      "distance": 42000,
+      "tilt": 87,
       "heading": 0,
       "sun": [
        -35,

@@ -21,7 +21,8 @@ class Plumes final : public Layer {
 public:
     /// Metres of the ground over the radius of a body; false while it is not known.
     using Height=std::function<bool(int, Vec, double&)>;
-    explicit Plumes(Height height, bool phone=false) : height_(std::move(height)), phone_(phone) {}
+    /// `after` puts back uniform slot 1, which belongs to the engine and is used here for the list of hulls.
+    explicit Plumes(Height height, bool phone=false, std::function<void()> after={}) : height_(std::move(height)), after_(std::move(after)), phone_(phone) {}
     const char* name() const override { return "plumes"; }
     const std::string& error() const { return error_; }
     /// The moons and Saturn by their id of bodies.json; others are not listened to.
@@ -42,7 +43,7 @@ public:
     bool init(gfx::Device& dev) override {
         if (!noise_.init(dev,phone_ ? 32 : 64)) { error_=noise_.error(); return false; }
         const std::string head=std::string(kPlaceGlsl)+kBlock, rays=std::string(kPlaceGlsl)+kBlock+kLensGlsl+kGround;
-        const std::string hull=head+kHull, dust=rays+kDust, lava=rays+kLava, grain=head+kGrain, ring=rays+kRing;
+        const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+kLava, grain=head+kGrain, ring=rays+kRing;
         const auto pipe=[&](gfx::PipelineHandle& out, const std::string& v, const std::string& f, gfx::CullMode cull, gfx::BlendMode blend, const char* label) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=2; s.uniformSlots=2; s.label=label;
             const auto h=dev.createShader(s); if (!h.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return false; }
@@ -73,7 +74,7 @@ public:
             if (list.empty()) return;
             bind(p); const std::size_t n=std::min<std::size_t>(list.size(),kMost); std::copy_n(list.begin(),n,all_.items);
             dev.setUniforms(0,&u_,sizeof(u_)); dev.setUniforms(1,&all_,sizeof(all_)); dev.draw(std::uint32_t(n)*36); };
-        hulls(lava_,m.lakes); hulls(dust_,m.items);
+        hulls(lava_,m.lakes); hulls(dust_,m.items); if (after_) after_();
         if (inside_>.02) { dev.setPipeline(grain_); dev.setUniforms(0,&u_,sizeof(u_)); dev.draw(std::uint32_t((phone_ ? 500 : 1800)*inside_)*6); }
     }
     double ready() const override { return asked_ ? noise_.share() : 1; }
@@ -96,7 +97,7 @@ private:
     // drift: the lattice of the grains, its side; axis: their way, length of a streak; tint: gravity, picture's size
     struct Moon { std::string id; std::vector<Item> items, lakes; std::map<std::pair<int,int>,double> heights; };
 
-    Height height_; bool phone_, possible_=false, instant_=false, asked_=false;
+    Height height_; std::function<void()> after_; bool phone_, possible_=false, instant_=false, asked_=false;
     std::map<int,Moon> bodies_;
     Noise noise_;
     std::vector<gfx::ShaderHandle> shaders_;
@@ -203,12 +204,14 @@ private:
     // ----- shaders: metres from the eye in the body's axes ---------------------------------------------------------------------
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { mat4 pClip; vec4 uX,uY,uZ,uLens,uClip,pEye,pSun,pLight,pHow,pDrift,pAxis,pTint,aTorch,aTorchAt,aTorchTo; };
+#define pShot pTint.zw
+void frameOf(vec3 a,out vec3 u,out vec3 v){ u=normalize(abs(a.y)>.9?cross(a,vec3(1.,0.,0.)):cross(a,vec3(0.,1.,0.))); v=cross(a,u); }
+)";
+    static constexpr const char* kItems=R"(
 struct Item { vec4 base,axis,how,look; };
 layout(std140) uniform U1 { Item pAll[220]; };
-#define pShot pTint.zw
 // How far up a jet of Enceladus is drawn, and the share of its dust that gets so high: most falls back within kilometres.
 float jetTop(Item q){ return q.look.w>0.?q.look.w+1.2*(q.how.x+q.how.y*q.look.w):q.look.w<0.?q.axis.w*4.5:q.axis.w>2.?q.axis.w*4.:170000.; }
-void frameOf(vec3 a,out vec3 u,out vec3 v){ u=normalize(abs(a.y)>.9?cross(a,vec3(1.,0.,0.)):cross(a,vec3(0.,1.,0.))); v=cross(a,u); }
 )";
     static constexpr const char* kHull=R"(
 flat out int vId;
@@ -266,7 +269,7 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
       float D=(.115*skin*(.45*fil+.75*fall)*wide*(1.-smoothstep(.0,.35,1.-zz/(H*.02+1.)))+ .055*skin*fall*wide*smoothstep(0.,.12,zz/H) + 3.1*core*(.55+.45*fil))/(1.+3.*pow(R0/H,2.));
       float k2=q.how.z*D/H*11., al=1.-exp(-k2*g); vec3 E=pLight.rgb*glow(c)*1.25*lit(p)+vec3(1.,.34,.08)*(m>0.?.55*exp(-R0/(m*2.2+H*.05)):0.)+lamp(p)+vec3(.0035,.004,.005);
       vec3 col=mix(q.look.rgb,vec3(.95,.93,.88),clamp(core*2.,0.,.7)); L+=T*al*E*col; T*=1.-al; }
-    o=vec4(rtsEncodeScene(L),1.-T); return; }
+    L/=1.+.55*max(L.r,max(L.g,L.b)); o=vec4(rtsEncodeScene(L),1.-T); return; }
   if(kind==1){
     // A sheet over a piece of the crack; neighbours share its ends.
     float Lc=length(q.look.xyz); u=q.look.xyz/Lc; u=normalize(u-a*dot(u,a)); v=cross(a,u); float q0=dot(o0,v), qd=dot(d,v), k=2.6; vec2 I=vec2(0.,end); bool out_=false;
