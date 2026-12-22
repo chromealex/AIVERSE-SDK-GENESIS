@@ -577,6 +577,13 @@ function gestures(c, view) {
   });
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
+  // Words over the picture: a press on one is a click, a drag or the wheel that begins on one belongs to the picture under it.
+  view.over = el => {
+    let from = null; el.style.touchAction = 'none'; el.style.userSelect = el.style.webkitUserSelect = 'none';
+    el.addEventListener('pointerdown', e => { from = e; }); for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { from = null; });
+    el.addEventListener('pointermove', e => { if (!from || e.pointerId !== from.pointerId || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) <= 6) return; const at = from; from = null; c.dispatchEvent(new PointerEvent('pointerdown', at)); });
+    el.addEventListener('wheel', e => { e.preventDefault(); c.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false }); return view;
+  };
   // Keys, the same everywhere: W A S D ahead and aside, E and Q up and down, Shift faster. From orbit the body moves under the camera, near the ground
   // the camera flies where it looks, over land, into the water and out of it; on the ground it walks and Space jumps. The arrows only where nothing else needs them.
   const held_ = new Set(), way = { KeyW: [1, 0, 0], ArrowUp: [1, 0, 0], KeyS: [-1, 0, 0], ArrowDown: [-1, 0, 0], KeyD: [0, 1, 0], ArrowRight: [0, 1, 0], KeyA: [0, -1, 0], ArrowLeft: [0, -1, 0], KeyE: [0, 0, 1], Space: [0, 0, 1], KeyQ: [0, 0, -1] };

@@ -22,7 +22,7 @@ window.GenesisScene = async (canvas, o) => {
   const hand = () => { if (!helm && canvas.isConnected) helm = window.GenesisHelm.mount(canvas.closest('.explore') || canvas.parentElement, { view: () => view, orbit: false }); }; if (window.GenesisHelm) hand();
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
-  const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer);
+  const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);
   const tag = i => tags[i] || (tags[i] = (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.append(document.createElement('i'), document.createElement('span'));
     b.onclick = () => { if (b.row) o.onPick(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
   function names() {
