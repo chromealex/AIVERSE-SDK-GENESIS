@@ -573,19 +573,22 @@ smooth(.9f);
         fine_=steps_.size(); if (all) { steps_.clear(); fine_=0; }
     }
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, nod_=0, renewed_=0;
-    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; } later;
+    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; std::string wreck; int part=0; bool near=false; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
         if (dive.on()) surfaced(); stand();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
     }
     /// Down to a part of a wreck, where one sees it best; false when there is nothing to dive to.
-    bool wreck(const char* id, int part) {
-        Vec eye, look; if (!wrecks || !wrecks->view(id,part,eye,look)) return false;
+    bool wreck(const char* id, int part, bool near=false) {
+        const std::string name=id; Vec eye, look; if (!wrecks || !wrecks->view(name,part,eye,look,clear_>.5 ? 0 : kLampReach)) return false;
         const int b=wrecks->body(); const Vec up=planet::normalize(eye), to=planet::normalize(look-eye);
         const Vec east=planet::normalize(cross({0,1,0},up)), north=cross(up,east);
-        sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1))); return true;
+        sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)));
+        later.wreck=name; later.part=part; later.near=near; return true;
     }
-    void thin(double k) { if (sea) sea->thin(k); dirty=true; }
+    static constexpr double kLampReach=9;      // metres: farther off the searchlight shows no plates
+    double clear_=0;
+    void thin(double k) { clear_=k; if (sea) sea->thin(k); dirty=true; }
     std::vector<float> placeMarks() const {
         std::vector<float> o; const int b=wrecks ? wrecks->body() : -1;
         // Under water only what a swimmer may look for; right beside it the name would stand over the wreck itself.
@@ -606,6 +609,8 @@ smooth(.9f);
         if (!later.on || course.body()!=later.body) return;
         if (!ground.has(later.body) || frames<3) return;
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
+        // The hull has come while the camera flew: in the dark the place to look from is nearer to it.
+        if (!later.near && !later.wreck.empty() && clear_<=.5) { const std::string id=later.wreck; if (wreck(id.c_str(),later.part,true)) return; }
         later.on=false; plunge(later.depth,later.heading,later.look,false);
     }
 

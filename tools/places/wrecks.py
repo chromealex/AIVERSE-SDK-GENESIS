@@ -687,8 +687,9 @@ def lay(m, roll, sink, pitch=0., crush=0., seed=2.):
 
 # ------------------------------------------------------------- the Titanic -----
 # Half breadth of the forecastle by metres from its foremost point. Up to 2 m it is measured in NOAA's picture of 2004 (the rail over the deck, posts 1.07 m
-# high); the full breadth is reached 53-55 m from the stem (S. Halpern, titanicology.com); between the two it is a fair curve, not a plan of the yard.
-FORECASTLE = [(0, 0), (.06, .28), (.25, .58), (.5, .78), (1, 1.21), (1.5, 1.62), (2, 1.99), (3, 2.68), (5, 3.92), (7, 5.0), (10, 6.45), (14, 8.05), (20, 10.05), (27, 11.8), (35, 13.05), (45, 13.85), (54, 14.1)]
+# high), farther on the photographic mosaic of the wreck from above of 2010 (National Geographic, 2012), within 0.3 m and 3 %; the full breadth is reached
+# 53-55 m from the stem (S. Halpern, titanicology.com). It is the wreck that is measured, not a plan of the yard.
+FORECASTLE = [(0, 0), (.06, .28), (.25, .58), (.5, .78), (1, 1.18), (1.5, 1.6), (2, 1.97), (3, 2.65), (5, 3.9), (7, 5.05), (10, 6.6), (15, 8.9), (20, 10.4), (30, 12.3), (40, 13.3), (54, 14.1)]
 
 
 def titanic():
@@ -860,14 +861,14 @@ def titanic_bow():
     for side in (-1, 1):                                                                   # silt along the edges of the decks, round the gear and the coamings
         m.drift(m.edge(np.linspace(f0, .96, 60), side) - [side * .85, -.05, 0], 210, off=.12)
         m.drift(m.at_(np.linspace(s0 + .1, f0, 60), 1., side) - [side * .9, -.08, 0], 150, off=.14)
-        for z, r in ((H - 15, .6), (H - 20, .7)):
+        for z, r, x_ in ((H - 8, .7, 2.7), (H - 17, .9, 4.7)):
             a_ = np.linspace(0, math.tau, 20)
-            m.drift(np.stack([side * 2.2 + r * np.cos(a_), np.full(20, float(m.top(m.s_of(z))) + 2.62), z + r * np.sin(a_)], 1), 14, (.15, .45), (.05, .14), .05)
+            m.drift(np.stack([side * x_ + r * np.cos(a_), np.full(20, float(m.top(m.s_of(z))) + 2.62), z + r * np.sin(a_)], 1), 14, (.15, .45), (.05, .14), .05)
     m.drift([(-7, float(m.top(m.s_of(H - 23))) + 2.62, H - 24.0), (0, float(m.top(m.s_of(H - 23))) + 2.62, H - 21.2), (7, float(m.top(m.s_of(H - 23))) + 2.62, H - 24.0)], 60)
     for q_ in (-2.2, 2.2):
-        m.drift([(q_, float(m.top(m.s_of(H - 27))) + 2.62, H - 30), (q_, float(m.top(m.s_of(H - 27))) + 2.62, H - 24)], 24)
+        m.drift([(q_ * 1.35, float(m.top(m.s_of(H - 25))) + 2.62, H - 27), (q_ * 1.35, float(m.top(m.s_of(H - 25))) + 2.62, H - 22)], 24)
         m.drift([(0, float(m.top(m.s_of(H - 5))) + 2.62, H - 3), (q_ * .2, float(m.top(m.s_of(H - 5))) + 2.62, H - 9)], 26)
-    rust_, holds = m.eaten(77, .34, 5), ((H - 27, 1.9, 2.5), (H - 43.5, 2.6, 2.4), (H - 51, 2.6, 2.4))
+    rust_, holds = m.eaten(77, .34, 5), ((H - 24.5, 2.75, 2.0), (H - 43.5, 2.6, 2.4), (H - 51, 2.6, 2.4))
     eat = lambda p: np.maximum(rust_(p), np.max([(np.abs(p[:, 0]) < w - .1) & (np.abs(p[:, 2] - z) < l - .1) for z, w, l in holds], 0))      # no deck in a hatch
     m.deck("planks", f0, .972, 1., 2.55, step=.6, worn=eat, cols=41, half=lambda q: np.abs(m.edge(q, 1)[..., 0]))
     m.deck("hole", f0, .97, 1., 1.75, width=.93, half=lambda q: np.abs(m.edge(q, 1)[..., 0]))
@@ -899,9 +900,9 @@ def titanic_bow():
         m.box_("rust", (d * 1.35, y + .03, H - 4.4), (.05, .14, 2.0))
     m.bar("iron", (0, y + .18, H - 2.6), (0, y + .20, H - 5.6), (.13, .10), 8)
     for s_ in (-1, 1):
-        for z, r in ((H - 15, .46), (H - 20, .56)):                                      # capstans and windlass drums
-            m.lathe("bronze", [(0, 0), (r * 1.15, 0), (r, .22), (r * .62, .55), (r * .66, .8), (r, 1.0), (r * .9, 1.12), (0, 1.18)], 20, (s_ * 2.2, fy(z), z))
-            m.drips(np.stack([s_ * 2.2 + r * .95 * np.cos(np.arange(26)), np.full(26, fy(z) + 1.0), z + r * .95 * np.sin(np.arange(26))], 1), .5, .02)
+        for z, r, x_ in ((H - 8, .56, 2.7), (H - 17, .74, 4.7)):                                   # capstans and windlass drums
+            m.lathe("bronze", [(0, 0), (r * 1.15, 0), (r, .22), (r * .62, .55), (r * .66, .8), (r, 1.0), (r * .9, 1.12), (0, 1.18)], 20, (s_ * x_, fy(z), z))
+            m.drips(np.stack([s_ * x_ + r * .95 * np.cos(np.arange(26)), np.full(26, fy(z) + 1.0), z + r * .95 * np.sin(np.arange(26))], 1), .5, .02)
         c = np.array([[s_ * 1.5, 0, H - 9], [s_ * 1.7, 0, H - 13], [s_ * 1.8, 0, H - 18.4]])
         for a, b in zip(c, c[1:]):                                                         # the great chains, link by link
             n = int(np.linalg.norm(b - a) / .36)
@@ -932,7 +933,7 @@ def titanic_bow():
         m.sheet_("rust", np.array([[put(a, -1.32, c) for c in (-.1, .5, .95)] for a in np.linspace(-1.9, 1.9, 9)]), True)      # the ledge under it
         for z in (H - 26, H - 34):
             m.lathe("rust", [(.27, 0), (.27, 1.0), (.46, 1.45), (.40, 1.46), (.2, 1.05)], 16, (s_ * 4.2, fy(z), z))
-    m.hatch((0, fy(H - 27), H - 27), (1.9, 2.5), .95, 3)                                  # hatch no. 1: its cover lies away on the mud
+    m.hatch((0, fy(H - 24.5), H - 24.5), (2.75, 2.0), .95, 3)                                  # hatch no. 1: its cover lies away on the mud
     for s_ in (-1, 1):                                                                    # the breakwater
         m.sheet_("rust", np.array([[(0, fy(H - 23), H - 21.5), (0, fy(H - 23) + 1.3, H - 21.6)], [(s_ * 7, fy(H - 24), H - 24.5), (s_ * 7, fy(H - 24) + 1.0, H - 24.6)]], float), True)
     for _ in range(90):                                                                   # what fell on the decks: plates, pipes, tangles of wire

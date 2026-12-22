@@ -2507,6 +2507,7 @@ GENESIS_LANG({
 "Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров.":"The water is shown clear and bright so that everything can be seen. In reality it is dark there, and one sees about ten metres.",
 "Постройки и следы разрушений на поверхности не нарисованы, только само место.":"Buildings and traces of destruction are not drawn, only the place itself.",
 "Облететь":"Circle around",
+"Показать целиком":"Show the whole of it",
 "Как на самом деле":"As it really is",
 "Всплыть":"Surface",
 "Погрузиться на {x}":"Dive to {x}",
