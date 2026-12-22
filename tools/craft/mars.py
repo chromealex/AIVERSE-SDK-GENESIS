@@ -7,7 +7,7 @@ import math
 import random
 
 import bmesh
-from mathutils import noise
+from mathutils import Matrix, noise
 
 import kit
 from kit import TAU, WHITE, FOIL, GREY, Craft, V, aim, move, polar, turn, vec
@@ -68,6 +68,37 @@ def camera(m, c, d, size=.05, eye=.45, body="white"):
     m.lathe("glass", [(0, .004), (size * eye * .6, .003), (size * eye * .9, 0)], 18, c + d * size * 1.8, d)
 
 
+def fittings(m, at, across, up, w, h, seed, boxes=5, cables=5, keep=None):
+    """Harness and small units on a bare plate: `at` its middle, `across` and `up` its axes, w and h half sizes.
+    The sort of thing that is there; which box stands where is not taken from a drawing."""
+    rng, at, a, b = random.Random(seed), vec(at), vec(across).normalized(), vec(up).normalized()
+    n = a.cross(b)
+    free = keep or (lambda x, y: True)
+    put = lambda x, y, z=0.: at + a * x + b * y + n * z
+    rot = Matrix((a, b, n)).transposed().to_4x4()
+    ends = []
+    for _ in range(400):
+        x, y = rng.uniform(-.86, .86) * w, rng.uniform(-.86, .86) * h
+        if len(ends) >= boxes:
+            break
+        if not free(x, y) or any(math.hypot(x - q[0], y - q[1]) < .34 * min(w, h) for q in ends):
+            continue
+        sx, sy, sz = rng.uniform(.05, .13) * min(w, h), rng.uniform(.05, .13) * min(w, h), rng.uniform(.03, .08) * min(w, h)
+        m.box(rng.choice(["alloy", "white", "dark", "alloy"]), put(x, y, sz), (sx, sy, sz), .004, rot)
+        for i in (-1, 1):
+            for j in (-1, 1):
+                m.tube("steel", put(x + i * sx * 1.15, y + j * sy * .7), put(x + i * sx * 1.15, y + j * sy * .7, .006), .005, n=8)
+        ends.append((x, y, sz))
+    for k in range(cables if len(ends) > 1 else 0):       # bundles held down by clamps, turning square corners
+        p, q = rng.sample(ends, 2)
+        c = (p[0], q[1]) if rng.random() < .5 else (q[0], p[1])
+        r = rng.uniform(.004, .007)
+        pts = [put(p[0], p[1], p[2])] + [put(p[0] + (c[0] - p[0]) * t, p[1] + (c[1] - p[1]) * t, r) for t in (.35, .9)] + [put(c[0] + (q[0] - c[0]) * t, c[1] + (q[1] - c[1]) * t, r) for t in (.1, .65)] + [put(q[0], q[1], q[2])]
+        m.pipe(rng.choice(["cream", "dark", "orange", "cream"]), pts, r, 7, bend=.03)
+        for t in pts[1:-1]:
+            m.box("steel", t + n * r * .6, (r * 2.2, r * 1.2, r * .9), .001, rot)
+
+
 def shell(m, R, h, r_top, material="tan", inside="silverfoil", at=None, broken=0., seed=1, lip=.05, n=0):
     """A backshell or heat shield: a cone frustum with rounded shoulder, both skins."""
     prof = [(r_top * k / 5, h - .02 * R * (k / 5) ** 2) for k in range(6)]
@@ -84,15 +115,28 @@ def shell(m, R, h, r_top, material="tan", inside="silverfoil", at=None, broken=0
             for r, y in prof:
                 r2, y2 = (max(r + off * .4, 1e-3) if r > 0 else 0), y + off
                 rings.append([bm.verts.new(polar(r2, TAU * i / n, y2)) for i in range(n)] if r2 > 1e-5 else [bm.verts.new((0, y2, 0))])
+            whole = {}                  # how far a point is from the tear: below nought it is torn away
+            tear = lambda p: .55 - broken - noise.noise(p * (2.1 / R) + V((seed, 0, 0))) - .30 * noise.noise(p * (9 / R)) - .12 * noise.noise(p * (31 / R)) - .10 * noise.noise(p * (70 / R))
+            for v in bm.verts:
+                whole[v] = tear(v.co - Y * off) if broken else 1.
+            cuts = {}
             for a, b in zip(rings, rings[1:]):
                 for i in range(n):
                     j = (i + 1) % n
-                    mid = (b[i].co + b[j].co) / 2
-                    if broken and noise.noise(mid * (2.1 / R) + V((seed, 0, 0))) + .30 * noise.noise(mid * (9 / R)) + .12 * noise.noise(mid * (31 / R)) > .55 - broken:
-                        continue
                     q = [a[i % len(a)], b[i], b[j], a[j % len(a)]]
                     q = [v for k, v in enumerate(q) if v not in q[:k]]
-                    bm.faces.new(q if off == 0. else q[::-1])
+                    left = []           # the part of the cell on this side of the tear
+                    for v, w in zip(q, q[1:] + q[:1]):
+                        if whole[v] >= 0:
+                            left.append(v)
+                        if (whole[v] >= 0) != (whole[w] >= 0):
+                            key = frozenset((v, w))
+                            if key not in cuts:
+                                cuts[key] = bm.verts.new(v.co.lerp(w.co, whole[v] / (whole[v] - whole[w])))
+                            left.append(cuts[key])
+                    if len(left) > 2:
+                        bm.faces.new(left if off == 0. else left[::-1])
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
             if broken:
                 for v in bm.verts:
                     v.co += V((1, 1, 1)) * 0 + noise.noise_vector(v.co * (1.7 / R) + V((0, seed, 0))) * R * .16 * broken
@@ -301,7 +345,7 @@ def ds2():
 
 
 # --- parachutes, shields, wrecks ----------------------------------------------------
-def aeroshell(name, D, shell_d, h, top, material="tan", seed=3, tilt=.42, broken=.1):
+def aeroshell(name, D, shell_d, h, top, material="tan", seed=3, tilt=.12, broken=.1):
     def build():
         m = Craft(name)
         R = shell_d / 2
@@ -439,8 +483,8 @@ def tianwen_lander():
             m.box("steel", (s * .78, 1.40, -.9 + .22 * k), (.13, .006, .014), .003)
     # The flag, the olympic mascots' plate and the camera mast stay behind.
     m.pipe("alloy", [(-1.12, .95, .35), (-1.20, .95, .35), (-1.20, 1.22, .35)], .010, 7)
+    fittings(m, (0, 1.382, .02), X, Z * -1, .58, .62, 21, 11, 12, lambda x, y: math.hypot(x, y) > .16)
     m.sheet("red", [(-1.21, .82, .10), (-1.21, .82, .58), (-1.21, 1.14, .58), (-1.21, 1.14, .10)], .004)
-    m.ball("yellow", (-1.215, 1.06, .50), .028, 12, (.2, 1, 1))
     for x, z in ((-.3, -.5), (.35, -.45)):
         m.tube("titanium", (x, 1.38, z), (x, 1.52, z), .12, n=30)
     m.box("white", (0, 1.43, -.6), (.12, .05, .08), .01)
@@ -511,6 +555,7 @@ def zhurong():
         m.pipe("steel", [(x, .85, .68), (x * 1.02, .62, .86), (x * 1.02, .34, .98)], .011, 7, bend=.05)     # radar antennas
         m.tube("white", (x * 1.02, .36, .97), (x * 1.02, .30, 1.0), .018, n=12)
         camera(m, (x * .45, .72, .69), (0, -.35, 1), .03, .5, "dark")
+    fittings(m, (0, .859, -.25), X, Z * -1, .36, .34, 22, 7, 8, lambda x, y: math.hypot(x, y - .17) > .10)
     m.sheet("red", [(.20, .66, .683), (.37, .66, .683), (.37, .77, .683), (.20, .77, .683)], .003)
     m.pipe("alloy", [(-.38, .86, -.6), (-.38, 1.45, -.66)], .006, 6)                                         # weather mast
     m.box("white", (-.38, 1.47, -.66), (.03, .02, .03), .005)
@@ -885,6 +930,7 @@ def pathfinder():
     for k in range(3):
         c = polar(1.05, PI / 3 + .3, y + .45 + .28 * k)
         m.lathe("orange", [(0, .06), (.05, 0), (.048, 0), (0, .055)], 18, c + X * .05)
+    fittings(m, (0, y + .004, .42), X, Z * -1, .30, .10, 31, 4, 4)
     for s in (-1, 1):                                                        # rover ramps
         m.pipe("alloy", [(s * .16 + .55, y + .02, .55), (s * .16 + .95, .02, 1.35)], .01, 6, flat=(.05, .004))
     return m
@@ -897,6 +943,9 @@ def mer_lander():
         a = TAU * i / 3 + PI
         m.box("alloy", polar(.42, a, y + .08), (.07, .06, .04), .01, turn(a, "Y"))
         m.pipe("steel", [polar(.42, a, y + .13), polar(.28, a + .5, y + .10)], .012, 7)
+    for i in range(3):                                                       # cut cables and units round the nest
+        a = TAU * i / 3
+        fittings(m, polar(.62, a, y + .004), polar(1, a + PI / 2), polar(1, a), .26, .16, 40 + i, 3, 3)
     m.pipe("white", [(-.3, y + .02, -.2), (0, y + .07, -.35), (.3, y + .02, -.15)], .014, 7, bend=.1)
     for s in (-1, 1):
         m.pipe("cream", [(s * .28, y + .04, .7), (s * .30, .16, 1.25), (s * .30, .02, 1.7)], .01, 6, bend=.2, flat=(.10, .004))
@@ -1086,6 +1135,7 @@ def hex_lander(name):
         m.box("gold", (.13, y + .08, .13), (.21, .07, .14), .012)
         m.box("white", (.13, y + .08, .47), (.16, .07, .10), .012)
         m.tube("white", (.52, y, -.20), (.52, y + .30, -.20), .05, n=24)
+        fittings(m, (-.10, y + .012, .02), X, Z * -1, .46, .42, 23, 6, 8)
         # The disc with names for later visitors.
         m.lathe("silverfoil", [(0, 0), (.06, 0), (.06, .003), (0, .003)], 32, (-.12, y + .012, .55))
         m.sheet("blue", [(-.30, y + .012, .52), (-.30, y + .012, .60), (-.18, y + .012, .60), (-.18, y + .012, .52)], .002)
@@ -1263,6 +1313,8 @@ def mco():
     m.pipe("alloy", [(.6, .3, 0), (.95, .3, 0)], .04, 9)
     m.pipe("alloy", [(-.2, .9, 0), (-.5, 1.35, 0)], .03, 9)
     m.dish("white", (-.5, 1.4, 0), (-.4, 1, 0), .65, .17, back="grey", feed=.43)
+    fittings(m, (0, 0, .625), X, Y, .56, .84, 24, 8, 8, lambda x, y: y > .42 or y < -.05)
+    fittings(m, (0, 0, -.625), X * -1, Y, .56, .84, 25, 9, 9)
     m.box("white", (0, .2, .70), (.2, .14, .12), .02)
     m.tube("dark", (.3, -.3, .62), (.3, -.3, .80), .05, n=18)
     return m

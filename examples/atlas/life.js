@@ -2,7 +2,7 @@
 // bodies, reasons and sources. Shown by the atlas page (index.html) and by the article of a planet on the site.
 //   const life=GenesisLife.mount(element,{base:'atlas/',onpick:id=>{}});
 //   life.show(planet, window.ATLAS[planet.slug], 'species id or nothing');   life.pick(id);   life.clear();
-// Needs i18n.js and words.js before it, and an import map with three for the 3D bodies.
+// Needs i18n.js and words.js before it. 3D bodies are drawn by the engine: `stage`, a build of examples/stage (docs/stage.md).
 (()=>{
 'use strict';
 const CSS_=`.genesis-life{
@@ -74,7 +74,7 @@ const CSS_=`.genesis-life{
 @keyframes grow{from{transform:scaleX(0)}}
 ::view-transition-old(root),::view-transition-new(root){animation:none}::view-transition-group(card){animation-duration:.28s}`;
 let styled=false;
-function mount(root,{base:at='',onpick=()=>{}}={}){
+function mount(root,{base:at='',stage:engine=at+'../stage/',onpick=()=>{}}={}){
 if(!styled){styled=true;const e=document.createElement('style');e.textContent=CSS_;document.head.append(e);}
 root.classList.add('genesis-life');
 root.innerHTML=`<section class="band wrap odds" id="odds"></section>
@@ -223,7 +223,7 @@ function mechanics(f){
 
 function renderCard(){
   const s=sel&&sp(sel);
-  if(viewer){viewer.dispose();viewer=null;}
+  turn++;if(viewer){viewer.dispose();viewer=null;}
   if(!s){$('#card').innerHTML=A.stage==='none'?`<div class="empty"><h2>${T('Условий для жизни здесь нет')}</h2><p>${T('Причины — в разделе «Почему на планете такая жизнь» ниже.')}</p></div>`:`<div class="empty">${T('Выберите вид в дереве.')}</div>`;return;}
   const f=form(s),im=img(s);
   const same=f?f.species.length:0;
@@ -253,55 +253,37 @@ function renderCard(){
   const row=root.querySelector(`.row[data-s="${CSS.escape(sel)}"]`);if(row)row.classList.add('on');
 }
 
-// Colours every part of the body by what its trait rests on: joints are named after the parts (body_3, limb0_L_2).
-function painter(THREE,root,s){
-  const level=t=>t?((s.reasons||[]).find(r=>r.trait===t)||{evidence:{level:'hypothesis'}}).evidence.level:'drawn';
-  const colour=l=>new THREE.Color(LEVELC[l]),was=new Map();
-  return on=>root.traverse(o=>{
-    if(!o.isMesh)return;
-    if(!on){if(was.has(o))o.material=was.get(o);return;}
-    if(!was.has(o))was.set(o,o.material);
-    if(!o.isSkinnedMesh){o.material=new THREE.MeshStandardMaterial({color:colour(level(s.kingdom==='plant'?'form':'size')),roughness:.8,side:THREE.DoubleSide});return;}
-    const g=o.geometry,n=g.attributes.position.count,ix=g.attributes.skinIndex,w=g.attributes.skinWeight,c=new Float32Array(n*3);
-    const by=o.skeleton.bones.map(b=>{const part=(/^[a-z]+/.exec(b.name)||[''])[0];return colour(level(part==='root'?'size':(A.evidence.parts||{})[part]));});
-    for(let i=0;i<n;i++){let k=0;for(let j=1;j<4;j++)if(w.getComponent(i,j)>w.getComponent(i,k))k=j;const q=by[ix.getComponent(i,k)]||by[0];c.set([q.r,q.g,q.b],i*3);}
-    const h=g.clone();h.setAttribute('color',new THREE.BufferAttribute(c,3));o.geometry=h;
-    o.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});
-  });
+// Colours of the parts of the body by what their traits rest on (GenesisStage paints by the names of the joints).
+function marks(s){
+  const c=t=>LEVELC[t?((s.reasons||[]).find(r=>r.trait===t)||{evidence:{level:'hypothesis'}}).evidence.level:'drawn'];
+  if(s.kingdom==='plant')return {'*':c('form')};
+  return {'*':c(''),root:c('size'),...Object.fromEntries(Object.entries(A.evidence.parts||{}).map(([k,t])=>[k,c(t)]))};
 }
-// Microbes: a macro shot of the mat and its cells (microbes.js), open at once.
+const V=window.GENESIS_V||'';let loading=null;
+const engineReady=()=>window.GenesisStage?Promise.resolve(window.GenesisStage):loading||=new Promise((ok,no)=>{const e=document.createElement('script');e.src=engine+'stage.js'+V;e.onload=()=>ok(window.GenesisStage);e.onerror=()=>{loading=null;e.remove();no(new Error('stage.js'));};document.head.append(e);});
+// Microbes: a macro shot of the mat and its cells (docs/stage.md), open at once.
 const look=s=>s.look||(s.place==='surface'?(A.species.find(x=>x.kingdom==='microbe'&&x.look)||{}).look||'':'colourless');
 const dark=s=>/colourless/.test(look(s));
+let turn=0;   // a card may close while its picture is on the way
 async function closeup(s,scale){
-  const stage=$('#stage'),empty=stage.querySelector('.empty'),z=$('#mz');
+  const me=++turn,stage=$('#stage'),empty=stage.querySelector('.empty'),z=$('#mz');
   try{
-    const [m,{OrbitControls}]=await Promise.all([import('./microbes.js'),import('three/addons/controls/OrbitControls.js')]);
-    if(!stage.isConnected)return;
+    const G=await engineReady();if(me!==turn||!stage.isConnected)return;
     if(viewer){viewer.dispose();viewer=null;}
-    viewer=await m.open(stage,{look:look(s),scale,OrbitControls});if(empty)empty.remove();
+    const v=await G.microbes(stage,{look:look(s),close:scale!=='mat'});if(me!==turn||!stage.isConnected){v.dispose();return;}
+    // The bar is true at the distance of the point the camera looks at.
+    const [size,said]=v.mat?[2,T('2 мм')]:dark(s)?[5,T('5 мкм')]:[10,T('10 мкм')],bar=document.createElement('div');bar.className='scalebar';bar.innerHTML='<i></i><span></span>';bar.lastChild.textContent=said;stage.append(bar);
+    v.onbar=px=>{bar.firstChild.style.width=(size*px).toFixed(1)+'px';};viewer={paint(){},dispose(){v.dispose();bar.remove();}};if(empty)empty.remove();
     if(z){z.textContent=scale==='mat'?T('Под микроскопом'):T('Мат целиком');z.setAttribute('aria-pressed',String(scale!=='mat'));z.onclick=()=>closeup(s,scale==='mat'?'cells':'mat');}
   }catch(e){if(empty)empty.textContent=T('Макросъёмка не загрузилась: ')+e.message+'.';}
 }
 async function open3d(url,s){
   if(viewer)return;
-  const stage=$('#stage');stage.querySelector('img')?.remove();
-  const note=document.createElement('div');note.className='empty';note.textContent=T('Загружаю модель…');stage.prepend(note);
+  const me=++turn,stage=$('#stage'),still=stage.querySelector('img');
+  const note=document.createElement('div');note.className='empty';note.textContent=T('Загружаю модель…');note.style.cssText='position:absolute;inset:0';stage.prepend(note);
   try{
-    const THREE=await import('three');const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
-    const {OrbitControls}=await import('three/addons/controls/OrbitControls.js');const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
-    const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.outputColorSpace=THREE.SRGBColorSpace;
-    const w=stage.clientWidth,h=stage.clientHeight;r.setSize(w,h);r.setPixelRatio(Math.min(devicePixelRatio,2));
-    const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xe8f0ff,0x6b5a45,1.7));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(3,6,4);scene.add(sun);
-    const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
-    const g=await loader.loadAsync(url);scene.add(g.scene);g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});
-    const box=new THREE.Box3().setFromObject(g.scene,true),c=box.getCenter(new THREE.Vector3()),R=box.getSize(new THREE.Vector3()).length()/2;
-    const cam=new THREE.PerspectiveCamera(35,w/h,R/100,R*100);cam.position.copy(c).add(new THREE.Vector3(R*1.6,R*.9,R*2.2));
-    const ctl=new OrbitControls(cam,r.domElement);ctl.target.copy(c);ctl.update();
-    let mixer=null;if(g.animations.length){mixer=new THREE.AnimationMixer(g.scene);const clip=g.animations.find(a=>/^(Walk|Swim|Flap|Slither|Glide)$/.test(a.name))||g.animations[0];mixer.clipAction(clip).play();}
-    note.remove();stage.prepend(r.domElement);
-    const clock=new THREE.Clock();let on=true;
-    const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(document.body.classList.contains('diving'))return;if(mixer)mixer.update(clock.getDelta());ctl.update();r.render(scene,cam);};loop();
-    viewer={paint:painter(THREE,g.scene,s),dispose(){on=false;r.dispose();}};const vb=$('#v3d');if(vb)vb.remove();
+    const v=await (await engineReady()).body(stage,{url});if(me!==turn||!stage.isConnected){v.dispose();return;}
+    still?.remove();note.remove();viewer={paint:on=>v.paint(on?marks(s):null),dispose:()=>v.dispose()};$('#v3d')?.remove();
   }catch(e){note.textContent=T('3D не загрузилось: ')+e.message+T('. Откройте страницу через веб-сервер (python3 -m http.server).');}
 }
 
@@ -350,7 +332,7 @@ return {
     P=planet;A=atlas;const first=find(want)||A.species.find(s=>s.kingdom==='animal'&&s.group==='grazer')||A.species.find(s=>s.kingdom==='animal')||A.species.find(s=>s.kingdom==='plant')||A.species[0];
     sel=first?first.id:null;renderOdds();renderTree();renderCard();renderGallery();renderReasons();return sel;},
   pick(id){const s=find(id);if(s&&s.id!==sel){sel=s.id;swap();}},
-  clear(){if(viewer){viewer.dispose();viewer=null;}for(const q of ['#odds','#tree','#card','#gallery','#reasons'])$(q).innerHTML='';},
+  clear(){turn++;if(viewer){viewer.dispose();viewer=null;}for(const q of ['#odds','#tree','#card','#gallery','#reasons'])$(q).innerHTML='';},
   get observed(){return observed();},verdict,get sel(){return sel;}
 };
 }

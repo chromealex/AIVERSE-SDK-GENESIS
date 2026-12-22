@@ -72,7 +72,6 @@ h1{font-size:clamp(38px,5.4vw,88px);font-weight:var(--w);transition:font-weight 
 <script src="words.js"></script>
 <script src="life.js"></script>
 <script src="glbs.js" onerror="window.GLBURL={}"></script>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -80,7 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const {fmt,NAME,LIQ}=window.GENESIS_WORDS,planets=window.PLANETS||[];
 let P=null,A=null,sel=null;const base=()=>P.slug+'/';
 function link(){try{history.replaceState(null,'','#'+P.slug+(sel?'/'+sel:''));}catch(e){}}
-const life=GenesisLife.mount($('#life'),{onpick(id){sel=id;link();}});
+const life=GenesisLife.mount($('#life'),{stage:'stage/',onpick(id){sel=id;link();}});
 const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap'),dive:$('#dive')});
 const time=GenesisTime.mount($('#timeline'));   // hides itself on a planet without evolution/
 // Two readings of one planet share its entry; a switch under the title picks the reading.
