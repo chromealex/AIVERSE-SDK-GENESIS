@@ -114,11 +114,14 @@ int main(int argc, char** argv) {
         if (m.size()<12+std::size_t(head[0])+std::size_t(head[1])*head[2]*4 || !under.model(*dev,file,m.data()+12,head[0],int(head[1]),int(head[2]),m.data()+12+head[0])) std::fprintf(stderr,"no model %s\n",file.c_str()); };
     if (const auto t=read(life+"/surface.raw");t.size()>8) { std::uint32_t w[2]; std::memcpy(w,t.data(),8); if (earth && t.size()==8+std::size_t(w[0])*w[1]) under.temperatures(int(w[0]),int(w[1]),t.data()+8,.13,-2); }
     double beds=0; int bedCount=0;
-    const auto bed=[&](const gp::Tile& t) {
-        static std::vector<gw::Bed> places((gp::Seabed::kPatch+1)*(gp::Seabed::kPatch+1)); const auto t0=std::chrono::steady_clock::now();
-        const bool wet=seabed->patch(t,places.data()); beds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); ++bedCount; under.bed(t,wet ? places.data() : nullptr,seabed->airC(t.at(.5,.5))); };
+    // What the workers of the page do: tiles of the bed. In a flight they and the files come between the frames, for a still at once.
+    const auto grow=[&](bool all) {
+        std::vector<gw::Want> some; under.wants(some); static std::vector<std::uint8_t> bytes;
+        for (const auto& w:some) {
+            const auto t0=std::chrono::steady_clock::now(); bytes.clear(); gw::growBed(*seabed,w.tile,bytes);
+            beds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); ++bedCount; under.give(*dev,w.body,w.tile,bytes.data(),bytes.size()); if (!all) return true; }
+        return !some.empty(); };
     under.askModel=[&](const std::string& n) { if (fly) later.push_back([&,n] { model3d(n); }); else model3d(n); };
-    under.askBed=[&](const gp::Tile& t) { if (fly) later.push_back([&,t] { bed(t); }); else bed(t); };
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;

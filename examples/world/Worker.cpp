@@ -5,6 +5,7 @@
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
 #include "Meadow.h"
+#include "SeaKinds.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
 #include <algorithm>
@@ -37,6 +38,7 @@ constexpr Grow kGrow[]{
     {"vents",planet::growVents},
     {"floes",world::Keels::grow},
     {"stones",planet::Scree::grow},
+    {"undersea",world::growBed},
 };
 std::vector<std::uint8_t> grown;
 }

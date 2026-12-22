@@ -47,12 +47,12 @@ public:
     void seed(std::uint32_t s) { rnd_=Dice(s,7,9); }
 
     // ----- the bed near by ---------------------------------------------------------------------------------------------
-    /// The next tile of the bed that is missing around the eye; false when all are there or on their way.
-    bool ask(planet::Tile& out) {
-        for (const auto& t:near_) if (!patches_.contains(key(t))) { patches_[key(t)]=nullptr; out=t; return true; }
-        return false;
+    /// Tiles of the bed that are missing around the eye, the nearest first.
+    std::vector<planet::Tile> missing() const {
+        std::vector<planet::Tile> all; for (const auto& t:near_) if (!patches_.contains(key(t))) all.push_back(t);
+        return all;
     }
-    /// (Seabed::kPatch+1)^2 places of a tile that ask() named; null when it lies on land.
+    /// (Seabed::kPatch+1)^2 places of a tile; null when it lies on land.
     void take(const planet::Tile& t, const Bed* bed) {
         auto p=std::make_unique<Patch>();
         p->tile=t;

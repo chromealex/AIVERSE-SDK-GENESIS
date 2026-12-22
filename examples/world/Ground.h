@@ -211,9 +211,9 @@ public:
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high;
+out vec2 v_uv; out highp float v_high; out vec3 v_up;
 void main() {
-    vec3 up,s=knot(up);
+    vec3 up,s=knot(up);v_up=up;
     int k=gl_VertexID,m=33;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
@@ -222,7 +222,7 @@ void main() {
 })";
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
-in vec2 v_uv; in highp float v_high;
+in vec2 v_uv; in highp float v_high; in vec3 v_up;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
     vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv);
@@ -231,6 +231,12 @@ void main() {
     float high=abs(fine)<0.9*SHORE?fine:fine<0.0?min(v_high,fine):max(v_high,fine);
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,form.z,look.a,1.0);
+    if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
+        vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
+        vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
+        vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
+        o_marks=vec4(normalize(vec3(dot(n,g_turn[0].xyz),dot(n,g_turn[1].xyz),dot(n,g_turn[2].xyz)))*0.5+0.5,1.0);
+    }
 })";
         std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
@@ -323,8 +329,9 @@ void main() {
         out=h(i,j)*(1-x)*(1-y)+h(i+1,j)*x*(1-y)+h(i,j+1)*(1-x)*y+h(i+1,j+1)*x*y;
         return true;
     }
-    /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards.
-    void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out) {
+    /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;
+    /// `within`: nothing is seen farther than this, as under water.
+    void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),1.5);
         out.tiles.clear();
@@ -349,6 +356,7 @@ void main() {
             if (!n.ready) return;
             if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05))) return;
             const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            if (d>within) return;
             const bool deeper=k.level<24 && d<split(k.level,R,pixel) && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.008;
             bool all=deeper;
             if (deeper) {
@@ -418,11 +426,11 @@ void main() {
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(indices);
         }
     }
-    /// The ground without light for the layers: Frame::groundSheet, groundMarks, groundDepth.
-    void sheet(gfx::Device& dev, const View& v, const mat4& clip) const {
+    /// The ground without light for the layers: Frame::groundSheet, groundMarks, groundDepth. normals: instead of the marks, for the eye under water.
+    void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false) const {
         dev.setPipeline(sheetPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
-            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0;
+            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb);
             dev.setTexture(0,t.node->form); dev.setTexture(1,t.node->look); dev.setTexture(2,t.node->kind);
             dev.drawIndexed(indices);
