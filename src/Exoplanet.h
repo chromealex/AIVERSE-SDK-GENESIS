@@ -681,6 +681,8 @@ inline constexpr const char* catling05="Catling et al. 2005, Astrobiology 5, 415
 inline constexpr const char* kiang07="Kiang et al. 2007, Astrobiology 7, 222: pigments tuned to the star's photon peak";
 inline constexpr const char* kiang07b="Kiang et al. 2007, Astrobiology 7, 252: pigments under F, K and M stars through their planets' air, doi:10.1089/ast.2006.0108";
 inline constexpr const char* lehmer21="Lehmer et al. 2021, Front. Astron. Space Sci. 8, 689441: peak absorbance of pigments around other stars, doi:10.3389/fspas.2021.689441";
+inline constexpr const char* turbet17="Turbet, Forget, Leconte, Charnay & Tobie 2017, EPSL 476, 11: CO2 condensation limits the deglaciation of Earth-like planets, arXiv:1703.04624";
+inline constexpr const char* zhang20="Zhang & Yang 2020, ApJL 901, L36: background air pressure and the inner edge of the habitable zone in 3D (albedo 0.40 at 0.25 bar, 0.44 at 1 bar), arXiv:2010.01466";
 inline constexpr const char* schwieterman19="Schwieterman et al. 2019, ApJ 878, 19: CO2 limits for complex life (fish die acutely at 0.03-0.05 bar), doi:10.3847/1538-4357/ab1d52";
 inline constexpr const char* clarke14="Clarke 2014, Int. J. Astrobiology 13, 141: the thermal limits to life on Earth (animals to ~50 C), doi:10.1017/S1473550413000438";
 inline constexpr const char* takai08="Takai et al. 2008, PNAS 105, 10949: growth at 122 C, the upper limit known";
@@ -1050,6 +1052,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (wetPlanet && flux>runawayEdge && !hycean) runaway=true;
     double wet=0;
     const char* regime="thermostat";
+    bool collapsed=false;    // CO2 frozen out on the ground
     auto boilOff=[&] {
         regime="runaway";
         // The ocean boils off, hydrogen escapes, carbon stays in the air (Venus).
@@ -1133,7 +1136,15 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                         fmt("%.2f",outer)+": even a thick CO2 air cannot keep water liquid.");
                     co2=clampd(frozen,1e-3,cap);
                     regime="frozen";
-                    T=surfaceT(co2,wetAt(co2),background);
+                    // The air holds no more CO2 than is saturated over the ground: the rest
+                    // freezes out as on Mars's poles (Turbet et al. 2017). The global mean
+                    // is taken, so the colder poles and night side would trap still more.
+                    const double given=co2;
+                    auto held=[&](double t) { return std::min(given,column::detail::frostCo2Pa(t)); };
+                    T=warmRoot([&](double t) { const double c=held(t); return net(t,c,wetAt(c),background); },40.0,wetAt(given)>0 ? 400.0 : 2500.0);
+                    co2=held(T);
+                    collapsed=co2<0.99*given;
+                    if (collapsed) notes.push_back("So cold that CO2 freezes onto the ground: the air holds only "+fmt("%.3g",co2)+" Pa of it, the rest lies as ice.");
                 }
             }
             pressure=background+co2;
@@ -1145,10 +1156,13 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     }
     // Just inside a locked planet's edge the one-column climate, which has no
     // dry night side, finds no wet balance below the steam branch: it runs away.
-    if (!runaway && locked && wetPlanet && wet>0 && T>=419 && !known(in.temperatureC)) {
+    // The same end for a spinning one whose thermostat finds no balance: the top of
+    // the search is not a temperature.
+    if (!runaway && wetPlanet && wet>0 && T>=419 && !known(in.temperatureC)) {
         runaway=true;
         boilOff();
-        notes.push_back("The day side's air holds no stable wet balance this close to the runaway edge: the oceans boil away.");
+        notes.push_back(!locked ? "The air holds no stable wet balance at this light: the oceans boil away." :
+                        "The day side's air holds no stable wet balance this close to the runaway edge: the oceans boil away.");
     }
     // Under a posed hydrogen layer the wet column finds no balance below the
     // steam branch (the 400 K top of its search): the ocean boils.
@@ -1203,7 +1217,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         }
         q.add("hyceanLiquidMinPa",thinnest,Source::derived,"Pa");
         q.add("hyceanLiquidMaxPa",thickest,Source::derived,"Pa");
-        notes.push_back(thickest>0 ? "A liquid ocean needs a hydrogen layer of "+fmt("%.2g",thinnest/1e5)+"-"+fmt("%.2g",thickest/1e5)+
+        // Liquid down to the thinnest layer tried: its lower limit is not found.
+        notes.push_back(thickest>0 && thinnest<1.01e4 ? "A liquid ocean needs a hydrogen layer thinner than "+fmt("%.2g",thickest/1e5)+
+                                     " bar: thicker, its greenhouse boils the ocean. At 0.1 bar, the thinnest tried, it is still liquid." :
+                        thickest>0 ? "A liquid ocean needs a hydrogen layer of "+fmt("%.2g",thinnest/1e5)+"-"+fmt("%.2g",thickest/1e5)+
                                      " bar: thicker, its greenhouse boils the ocean; thinner, it freezes."
                                    : "No hydrogen layer of 0.1-100 bar leaves a liquid ocean at this light: too thin freezes, thicker boils.");
     }
@@ -1518,6 +1535,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
         else if (std::string(regime)=="snowball-edge") { t+=" Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge."; s.push_back(ref::menou15); s.push_back(ref::shields13); }
+        else if (collapsed) { t+=" Without liquid water nothing weathers the CO2, but at this cold it freezes onto the ground: the air holds only "+fmt("%.3g",co2)+" Pa of it."; s.push_back(ref::turbet17); s.push_back(ref::hoffman98); }
         else { t+=" Without liquid water nothing weathers the CO2: volcanoes fill the air with it, yet even so the surface stays frozen."; s.push_back(ref::walker81); s.push_back(ref::hoffman98); s.push_back(ref::shields13); }
         why.push_back({"climate",t,s});
     }
