@@ -1,4 +1,5 @@
 #pragma once
+#include "WebBudget.h"
 // GPU-TWIN: exempt — WebGL asset decoding and progressive texture upload.
 // The preview stays live until every texel has a valid source. Fill one
 // page per frame from the small GLB or the requested high resolution JPEG.
@@ -117,12 +118,13 @@ struct OrbitNormals {
                                 loc.lat/WebLocation::rad,loc.lon/WebLocation::rad,d);
         if (!atlas.id) {
             gfx::TextureDesc desc;
-            desc.width=8192; desc.height=4096; desc.repeat=true; desc.mipLevels=11;
+            const int step=WebBudget::atlasStep();
+            desc.width=8192/step; desc.height=4096/step; desc.repeat=true; desc.mipLevels=step>1?10:11;
             desc.label="Lunar orbital relief";
             // Renderer reconstructs positive Z from XY just like a BC5 normal.
             desc.format=gfx::PixelFormat::RG8;
             atlas=dev.createTexture(desc);
-            desc.width=6144; desc.height=3072; desc.mipLevels=9;
+            desc.width=6144/step; desc.height=3072/step; desc.mipLevels=step>1?8:9;
             desc.format=gfx::PixelFormat::RGBA8;
             desc.label="Lunar LROC albedo";
             if (!relief) colorAtlas=dev.createTexture(desc);
@@ -206,7 +208,10 @@ struct OrbitNormals {
             } else u.data=data;
             return dev.updateTextureRegion(texture,u);
         };
-        if(!uploadLevel(edge))return false;
+        // The decoded page always holds the full JPEG. On a phone its first
+        // box level becomes the top mip of the smaller atlas.
+        bool top=WebBudget::atlasStep()==1;
+        if(top && !uploadLevel(edge))return false;
         // The last independent mip is 1x1 for relief or 3x3 for colour.
         for(int n=edge;n%2==0;n/=2) {
             for(int y=0;y<n/2;++y) for(int x=0;x<n/2;++x) {
@@ -215,7 +220,8 @@ struct OrbitNormals {
                 for(int c=0;c<channels;++c)
                     dst[c]=uint8_t((src[c]+src[channels+c]+src[channels*n+c]+src[channels*n+channels+c]+2)/4);
             }
-            ++u.mipLevel;
+            if(top)++u.mipLevel;
+            top=true;
             u.x/=2; u.y/=2; u.width=u.height=n/2; u.rowPitchBytes=channels*n/2;
             if(!uploadLevel(n/2)) return false;
         }
@@ -225,11 +231,11 @@ struct OrbitNormals {
         if (next==32 && loaded && slot>=0 && size_t(slot)<model.images.size() &&
             size_t(colorSlot)<model.images.size()) {
             auto& im=model.images[slot];
-            im.tex=atlas; im.width=8192; im.height=4096; im.borrowedTexture=true;
+            im.tex=atlas; im.width=8192/WebBudget::atlasStep(); im.height=4096/WebBudget::atlasStep(); im.borrowedTexture=true;
             im.gpuNormalXY=true;
             if (relief) return;
             auto& base=model.images[colorSlot];
-            base.tex=colorAtlas; base.width=6144; base.height=3072; base.borrowedTexture=true;
+            base.tex=colorAtlas; base.width=6144/WebBudget::atlasStep(); base.height=3072/WebBudget::atlasStep(); base.borrowedTexture=true;
         }
     }
 };

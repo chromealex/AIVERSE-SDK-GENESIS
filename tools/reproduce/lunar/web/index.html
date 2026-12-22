@@ -195,6 +195,12 @@ const track=crater || (Object.prototype.hasOwnProperty.call(assets.tracks,trackK
 const trackRange=Number(query.get("distance"));
 const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
 const label=document.getElementById('status'),range=document.getElementById('range');
+// Tiled phone GPUs resolve four samples in tile memory. This replaces the
+// temporal and morphological passes, which need full-screen targets there.
+if(query.get('profile')==='phone'||(query.get('profile')!=='full'&&matchMedia('(pointer:coarse)').matches)){
+  const open=canvas.getContext;
+  canvas.getContext=function(type,options){return open.call(this,type,{...options,antialias:true});};
+}
 // Opt-in command counters for the WebGL canvas. Keep normal playback
 // free of wrappers, forced readbacks and synchronous driver queries.
 if(new URLSearchParams(location.search).get('gpuStats')==='1' && window.WebGL2RenderingContext){

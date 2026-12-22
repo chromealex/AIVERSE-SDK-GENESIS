@@ -9,7 +9,7 @@
 //
 // `pattern` is never written by hand: a trait names the rows of
 // BodyValidation.h it leans on, and it holds only while every one of them agrees
-// without being a known miss or a calibration, while the body has Earth's trait,
+// without being a known miss, a calibration or a miss repaired later, while the body has Earth's trait,
 // and while the climate stays inside Earth's range. No data exist for life at
 // other gravities, so there every trait is a hypothesis and an extrapolation (`outside`).
 #include "BodyPlan.h"
@@ -41,6 +41,15 @@ struct Label {
     bool outside=false;              // this planet lies outside the range of Earth's data: an extrapolation
 };
 
+// Rows the frozen model of the first run missed: they agree now because the rules were changed
+// with the misses in view (docs/body-validation.md, "First run"), so they are no evidence.
+inline constexpr const char* repaired[]{"predator mass, cold-blooded / warm-blooded","leg width against mass, exponent",
+    "grazer: climates of five with Earth's plan","predator: climates of five with Earth's plan","flyer: climates of five with Earth's plan"};
+inline bool isRepaired(const std::string& item) {
+    for (const char* r:repaired) if (item==r) return true;
+    return false;
+}
+
 // 1: agrees and is evidence; 0: a known miss, a failure or a calibration; -1: no such row.
 inline int row(const std::string& item) {
     static const auto all=bodyplan::validation::rows();
@@ -65,7 +74,7 @@ inline std::vector<std::string> rowsOf(const std::string& trait,const bodyplan::
         return {};
     }
     if (trait=="proportions") {
-        if (walker && p.form==bodyplan::Form::legged) return {"leg length against mass, exponent","leg width against mass, exponent"};
+        if (walker && p.form==bodyplan::Form::legged) return {"leg length against mass, exponent"};   // the trait states the length only
         if (p.niche==Niche::flyer && p.wingPairs==1) return {"wing length against mass, exponent"};
         return {};
     }
@@ -81,7 +90,7 @@ inline Label animal(const std::string& trait,const bodyplan::Plan& p,const bodyp
     l.rows=rowsOf(trait,p);
     l.outside=!insideEarth(e);
     bool agree=!l.rows.empty();
-    for (const auto& r:l.rows) agree=agree && row(r)==1;
+    for (const auto& r:l.rows) agree=agree && row(r)==1 && !isRepaired(r);
     // The climate rows compare whole bodies: they speak only for Earth's.
     if (trait!="size" && trait!="proportions") agree=agree && bodyplan::validation::likeEarth(p);
     if (agree && !l.outside) l.level=Level::pattern;

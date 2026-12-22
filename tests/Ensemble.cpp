@@ -81,7 +81,10 @@ void labels() {
             for (const auto& r:evidence::rowsOf(t,p)) CHECK(evidence::row(r)>=0);
     }
     const auto deer=bodyplan::design(Niche::grazer,earth);
-    CHECK(evidence::animal("legs",deer,earth).level==Level::pattern);
+    for (const char* r:evidence::repaired) CHECK(evidence::row(r)==1);
+    CHECK(evidence::animal("legs",bodyplan::design(Niche::swimmer,earth),earth).level==Level::pattern);
+    CHECK(evidence::animal("proportions",deer,earth).level==Level::pattern);
+    CHECK(evidence::animal("legs",deer,earth).level==Level::hypothesis);     // agrees only since the repair
     CHECK(evidence::animal("size",deer,earth).level==Level::hypothesis);     // tundra and cold blood disagree
     CHECK(evidence::animal("cover",deer,earth).level==Level::hypothesis);    // no row compares covers
     CHECK(evidence::animal("colour",deer,earth).level==Level::drawn);
@@ -120,7 +123,7 @@ void inAtlas() {
                 CHECK(p>=0 && p<=1000 && e["runs"].i64()<=128);
                 ++judged;
                 CHECK(e["level"].str()!="pattern" || e["verdict"].str()!="chance");
-                if (e["level"].str()=="pattern") for (const auto& x:e["rows"].arr) CHECK(x["agrees"].b);
+                if (e["level"].str()=="pattern") for (const auto& x:e["rows"].arr) CHECK(x["agrees"].b && !x.find("repaired"));
             }
             if (microbe) continue;
             int shown=0;

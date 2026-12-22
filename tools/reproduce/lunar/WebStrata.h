@@ -2,6 +2,7 @@
 #pragma once
 #include "engine/render/StrataPortableRender.h"
 #include "WebIndexPages.h"
+#include "WebBudget.h"
 #include "engine/render/Renderer3D.h"
 #include <emscripten.h>
 #include <algorithm>
@@ -168,6 +169,10 @@ public:
     }
     bool upload(Device& dev,Model& m,const std::string& name) {
         device=&dev;
+        // The phone meshes already match the view density. Skip the worker,
+        // its second WASM heap and the page cache, and free the CPU copy.
+        if (WebBudget::phone())
+            return aiverse::render::uploadModel(dev,m,false,true,false,true);
 #ifdef AIVERSE_WITH_WEBGPU
         // This engine revision only stages the portable indexed route
         // on Metal, Vulkan, GLES3 and GL33. Do not start a doomed worker.

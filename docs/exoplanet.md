@@ -5,7 +5,7 @@ light, rain). Astronomers measure something else: the star's temperature and
 luminosity, the orbit, the planet's mass and radius. The `exoplanet` method
 derives the surface conditions from those measurements with textbook planetary
 physics, says for every number whether it was **observed**, **derived** or
-**assumed**, decides how far life can get there, and hands the result to the
+**assumed**, decides how far the conditions would let life go, and hands the result to the
 plant, animal and biome models.
 
 ```json
@@ -69,6 +69,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `spectrum` | `true` or `{"bands": bool}` | transit spectra of the planet with and without life, 0.6-17 um, and how many JWST transits show its air, each gas and the difference; `bands` adds the spectra ([spectrum.md](spectrum.md)); 2-5 s |
 | `distancePc` | 0.5..10000 | distance to the star, for the transit counts of `spectrum` |
 | `minds` | `true` / `false` | thinking species: odds under both readings (default `hard`), land or sea, and the technology ceiling with the gate that stops it (`src/ExoplanetMinds.h`); 2-7 s |
+| `odds` | `true` or 16..256 samples | the odds of life: the share of samples whose conditions allow it and, apart from it, the chance that it is there if they do, as a range (`src/ExoplanetOdds.h`; `true` = 64 samples, 5-10 s) |
 | `organisms` | `true` / `false` | which groups of Earth's organisms could live on in these conditions, against their measured limits, and what rules out the rest; with the pH of the ocean where the air fixes one; not a chance of life ([organisms.md](organisms.md)) |
 | `uncertainty` | `true` or 16..4096 samples | spread of every number from the catalogue errors (`true` = 256 samples, ~3 s on 4 cores) |
 | `errors` | `{key: sigma}` or `{key: [minus, plus]}` | one-sigma errors of star, orbit and planet keys; `null` holds a catalogue value fixed. A request value replaces the catalogue's and drops its error unless `errors` gives one |
@@ -81,7 +82,21 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `derived`: every quantity as `{value, source, unit}` in the order computed.
 * `verdict`: `surface` (rocky, water-world, envelope), `climate` (temperate,
   frozen, dry, airless, runaway, envelope), `liquidWater`, `habitablePermille`,
-  `stage` (none, subsurface, microbial, plants, animals).
+  `stage` (none, subsurface, microbial, plants, animals): the furthest life the
+  **conditions allow**, on Earth's clock. It does not say that life is there.
+  `claim` tells the two apart: `conditions`, or `observed` for today's Earth
+  only; `means` is the verdict as a sentence.
+* `odds` (with `"odds": true`): how likely life is, in three separate numbers.
+  `levels` holds `life`, `photosynthesis` and `animals`, each with what it
+  `needs`; `conditions`, the share of samples of the catalogue errors that have
+  it, and `conditionsLow`, the same with the water lost under the young star
+  counted; `given`, the chance that the level is there now if the conditions
+  hold, as `{low, high}` over both `readings` of Earth's history (`null` where
+  no sample qualifies); `givenLife`, the same if life has already begun; `text`,
+  the level as a sentence; `observed` on today's Earth. `hidden` is water under
+  ice or rock, as conditions only. `assumption` must be shown with any of the
+  chances: how often life begins is not known, and the low ends follow from the
+  prior. Table and reading: [validation.md](validation.md#odds-of-life).
 * `zone`: both habitable zones of the star (Kopparapu et al. 2013, 2014) and
   which one the planet is in. `in`: `conservative` (runaway greenhouse to
   maximum CO2 greenhouse, limits of climate models), `optimistic` (only between
@@ -123,7 +138,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `levers` (with `"levers": true`): what would change the verdict. For the
   distance to the star, the starting water and air, the age and the red edge
   of photosynthesis, the smallest step (×1.05 … ×100, within physical bounds)
-  that moves the planet to another climate or stage of life, both up and down,
+  that moves the planet to another climate or allowed stage of life, both up and down,
   and whether keeping an Earth-like air would. `baseline` is the planet from
   physics alone (measured surface values set aside).
 * `minds` (with `"minds": true`): a thinking species from the planet's data.
@@ -178,7 +193,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   and temperature for a luminosity without error, or the isotropic
   `inclination` when only m sin i is measured), the measured values held
   `fixed`, `climatePermille` and `stagePermille` (share of samples per
-  verdict), `liquidWaterPermille`, `organismsPermille` (share of samples inside
+  verdict: how sure the conditions are, not how likely life is),
+  `liquidWaterPermille`, `organismsPermille` (share of samples inside
   each organism group's limits, [organisms.md](organisms.md)), and `quantities` with `median`, `low`,
   `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
   over split normals (asymmetric errors as published), inputs independent
@@ -190,7 +206,7 @@ A request needs a star temperature (or luminosity and radius), an orbit
 * `notes`: the reasoning in sentences.
 * `request`: the planet as `world` keys; pass it to `bodyplan`, `plantplan`,
   `biomes`, `history`, `voice`, `sapience` and the rest.
-* `life`: microbes (where, energy, look); plants (`plantplan` plans) from the
+* `life`: what could live there if life began: microbes (where, energy, look); plants (`plantplan` plans) from the
   `plants` stage; biome kinds by area; animals (evolved `bodyplan` plans with a
   description) at the `animals` stage.
 * `future`: for a world with plants but too little oxygen, the same planet at

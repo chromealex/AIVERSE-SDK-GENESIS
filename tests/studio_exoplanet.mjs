@@ -140,6 +140,15 @@ try {
   await page.locator('.genesis-atlas').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-atlas-odds.png') });
+  // The honest chance of life (odds): Earth is observed, conditions and the chance stay apart,
+  // the assumption is on screen, and nothing claims a flat 100 %.
+  await page.waitForSelector('[data-chance="ready"] [data-level="animals"]', { timeout: 240000 });
+  if (await count('[data-chance] [data-observed]') !== 3) fail('Earth should show its three levels as observed');
+  if (await count('[data-chance] [data-assumption]') !== 1) fail('the assumption behind the chance should be visible');
+  if (await count('[data-zone="conservative"] circle') !== 1) fail('Earth should sit in the conservative habitable zone');
+  for (const sel of ['[data-given]', '.genesis-odds-section', '.genesis-minds-section', '.genesis-atlas'])
+    if (/\b100 %/.test((await page.locator(sel).allInnerTexts()).join(' '))) fail('no chance should read 100 % (' + sel + ')');
+  if (!/наблюдается|observed/.test(await page.locator('.genesis-exoplanet .genesis-status').innerText())) fail('Earth verdict should say life is observed');
   // Scene: populate a map from the planet and save the request for the live scene.
   await page.locator('select[data-key="planet"]').selectOption('kepler-442b');
   await page.waitForFunction(() => /Kepler-442/.test(document.querySelector('.genesis-exo-name')?.innerText || ''), null, { timeout: 15000 });
@@ -155,6 +164,12 @@ try {
   await page.waitForSelector('[data-lever]', { timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('[data-job="pending"]'), null, { timeout: 180000 });
   await page.waitForTimeout(400);
+  await page.waitForSelector('[data-chance="ready"] [data-level="life"] [data-given]', { timeout: 240000 });
+  if (await count('[data-chance] [data-observed]') !== 0) fail('Kepler-442b life is not observed');
+  if (/наблюдается|observed/.test(await page.locator('.genesis-exoplanet .genesis-status').innerText())) fail('Kepler-442b verdict should speak of conditions');
+  await page.locator('.genesis-chance-section').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(outDir, 'exoplanet-chance.png') });
   await page.screenshot({ path: path.join(outDir, 'exoplanet-kepler-442b.png'), fullPage: true });
   // Custom planet: starts from the numbers on screen.
   await page.locator('select[data-key="planet"]').selectOption('');

@@ -3,8 +3,9 @@
 // Every catalogue value with a published one-sigma error (ExoplanetCatalog.h,
 // or `errors` in a request) is sampled, the whole model runs once per sample,
 // and every derived number gets its spread: median and the 16-84 % and
-// 2.5-97.5 % ranges; the verdicts (climate, stage of life, liquid water) get
-// their share of the samples.
+// 2.5-97.5 % ranges; the verdicts (climate, the stage of life the conditions
+// allow, liquid water) get their share of the samples. A share of samples says
+// how sure the conditions are, not how likely life is: see ExoplanetOdds.h.
 //
 // Sampling: a Latin hypercube (each input's range cut into N equal-probability
 // strata, each stratum used once, strata shuffled per input by a fixed seed),
@@ -155,7 +156,37 @@ inline std::vector<Varied> plan(const Input& in,std::vector<std::string>* fixed=
     return out;
 }
 
-// The model on every input. The runs are independent: all cores, gathered in order.
+// The sampled inputs of a plan. `seed` only shuffles the strata.
+inline std::vector<Input> sample(const Input& in,const std::vector<Varied>& varied,int samples,std::uint64_t seed) {
+    const std::size_t dims=varied.size(), n=std::size_t(samples);
+    // One shuffled column of strata per varied input.
+    std::vector<std::vector<int>> strata(dims,std::vector<int>(n));
+    std::uint64_t state=seed;
+    for (auto& column : strata) {
+        for (std::size_t i=0;i<n;++i) column[i]=int(i);
+        for (std::size_t i=n-1;i>0;--i) std::swap(column[i],column[std::size_t(detail::splitmix(state)%(i+1))]);
+    }
+    std::vector<Input> inputs(n,in);
+    for (std::size_t s=0;s<n;++s) {
+        Input& x=inputs[s];
+        for (std::size_t d=0;d<dims;++d) {
+            const auto& v=varied[d];
+            const double u=(strata[d][s]+0.5)/double(n);
+            if (v.key=="inclination") {
+                const double cosi=u, sini=std::sqrt(std::max(1-cosi*cosi,0.0));
+                x.massEarth=std::min(x.minimumMassEarth/std::max(sini,1e-3),5000.0);
+                continue;
+            }
+            const auto* p=param(v.key);
+            const double z=detail::normalQuantile(u);
+            x.*(p->member)=std::clamp(v.value+z*(z<0 ? v.error.minus : v.error.plus),p->lo,p->hi);
+        }
+        // The inclination is the last column, so it divides the sampled m sin i.
+    }
+    return inputs;
+}
+
+// The planets of independent inputs: run on all cores, gathered in order.
 inline std::vector<Planet> deriveAll(const std::vector<Input>& inputs) {
     const std::size_t n=inputs.size();
     std::vector<Planet> planets(n);
@@ -176,38 +207,13 @@ inline std::vector<Planet> deriveAll(const std::vector<Input>& inputs) {
     return planets;
 }
 
-// Runs the model `samples` times. `seed` only shuffles the strata.
+// Runs the model `samples` times.
 inline Result run(const Input& in,int samples,std::uint64_t seed) {
     Result r;
     r.samples=samples;
     r.seed=seed;
     r.varied=plan(in,&r.fixed);
-    const std::size_t dims=r.varied.size(), n=std::size_t(samples);
-    // One shuffled column of strata per varied input.
-    std::vector<std::vector<int>> strata(dims,std::vector<int>(n));
-    std::uint64_t state=seed;
-    for (auto& column : strata) {
-        for (std::size_t i=0;i<n;++i) column[i]=int(i);
-        for (std::size_t i=n-1;i>0;--i) std::swap(column[i],column[std::size_t(detail::splitmix(state)%(i+1))]);
-    }
-    std::vector<Input> inputs(n,in);
-    for (std::size_t s=0;s<n;++s) {
-        Input& x=inputs[s];
-        for (std::size_t d=0;d<dims;++d) {
-            const auto& v=r.varied[d];
-            const double u=(strata[d][s]+0.5)/double(n);
-            if (v.key=="inclination") {
-                const double cosi=u, sini=std::sqrt(std::max(1-cosi*cosi,0.0));
-                x.massEarth=std::min(x.minimumMassEarth/std::max(sini,1e-3),5000.0);
-                continue;
-            }
-            const auto* p=param(v.key);
-            const double z=detail::normalQuantile(u);
-            x.*(p->member)=std::clamp(v.value+z*(z<0 ? v.error.minus : v.error.plus),p->lo,p->hi);
-        }
-        // The inclination is the last column, so it divides the sampled m sin i.
-    }
-    const std::vector<Planet> planets=deriveAll(inputs);
+    const auto planets=deriveAll(sample(in,r.varied,samples,seed));
     std::vector<std::vector<double>> values;
     std::vector<double> habitable;
     for (const auto& g : organisms::groups()) r.organisms.push_back({g.id});

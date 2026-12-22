@@ -2,6 +2,15 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar demo on Android phones
+
+See tools/reproduce/lunar/{WebBudget.h,WebLean.h,WebRegolith.h,WebBlocks.h} and
+docs/lunar-web/README.md, section Android phones. Measure on a real phone with the
+tab visible: Chrome throttles background tabs. Triangles narrower than a pixel
+cost more than pixels there, so check their count before lowering the resolution.
+Close to prints smoothNormal related the pigment to 1 instead of the soil tint and
+made the bed three times too dark in every profile. That is fixed.
+
 ## Boot tread away from the lunar landing origin
 
 The Apollo 11 test projects 0.67471 N, 23.47271 E into the landing frame.
@@ -1384,7 +1393,7 @@ ROADMAP 3 и 4. Коммит `86fdda55a8a489c7d7a7b13503e29af8f3bcef69` из `08
 - Промахи (21 дек.): THAI Ben2 270 K против 239–245 K (нужна решённая радиационная стратосфера с нагревом ближним ИК и ночной инверсией), альбедо Hab1 0,18 против 0,22–0,28, край 8 бар CO₂ у звезды 3400 K на 13 % ближе, чем у Kopparapu (замерзание близнеца теперь сходится: свет BT-Settl, ближний ИК CO₂ из ExoRT), LTT 1445 A b в LOO береговой линии (0,95 бар; самая высокая скорость убегания при самой малой дозе, Ih et al. 2026).
 - Облака Венеры хрупкие: на других планетах не выводятся, только для наблюдаемой Венеры.
 - Нет: потери воды M-карликов до главной последовательности, вспышек, водородного парника, приливного нагрева, жизни на других растворителях.
-- Ленты биосферы статьи B — отдельный ключ `biosphere`; `stage` по-прежнему берёт земные даты, чтобы числа статьи A не сдвинулись.
+- Ленты биосферы статьи B — отдельный ключ `biosphere`; `stage` по-прежнему берёт земные даты, чтобы числа статьи A не сдвинулись. `stage` значит «условия допускают до…»; шансы жизни — ключ `odds` ([validation.md](validation.md#odds-of-life)).
 
 **Не проверено вживую**
 

@@ -830,7 +830,16 @@ const EXO_TEXT = {
     photosynthesisPermille: 'Photosynthesis', radiationPermille: 'Radiation', magneticPermille: 'Magnetic shield',
     climate: 'Air and climate', why: 'Why', biochemistry: 'Biochemistry', habitats: 'Habitats', life: 'Life', microbes: 'Microbes',
     observed: 'observed', derived: 'derived', assumed: 'assumed',
-    stage: { none: 'no life', subsurface: 'life under ice', microbial: 'microbes', plants: 'plants', animals: 'animals' },
+    stage: { none: 'no conditions for life', subsurface: 'conditions: under ice', microbial: 'conditions: up to microbes', plants: 'conditions: up to plants', animals: 'conditions: up to animals' },
+    stageShort: { none: 'none', subsurface: 'under ice', microbial: 'microbes', plants: 'plants', animals: 'animals' },
+    stageObserved: { microbial: 'life observed: microbes', plants: 'life observed: plants', animals: 'life observed: animals' },
+    conditionsShare: 'conditions allow (share of samples)',
+    chance: 'Chance of life', chanceNone: 'The chance of life is not in this GENESIS build.', assumption: 'Assumption',
+    originAssumed: 'Origin of life is an assumption', conditionsHold: 'conditions', ofSamples: 'of samples', yes: 'hold', no: 'do not hold', lostWater: 'the low end counts the water lost under the young star',
+    ifConditions: 'if the conditions hold', twinModel: 'the model for an Earth twin', ifLife: 'if life has begun', noChance: 'no chance is given: the conditions do not hold', observedNow: 'observed', hiddenLife: 'Under ice or rock',
+    level: { life: 'life', photosynthesis: 'oxygenic photosynthesis', animals: 'large animals' }, readingsLine: 'by reading',
+    zone: 'Habitable zone', zoneIn: { conservative: 'in the conservative zone', optimistic: 'in the optimistic zone only', outside: 'outside the zone' }, zoneSide: { hot: 'too close', cold: 'too far' },
+    zoneCons: 'conservative', zoneOpt: 'optimistic',
     climates: { temperate: 'temperate', frozen: 'frozen', dry: 'dry', airless: 'airless', runaway: 'runaway greenhouse', envelope: 'gas envelope', 'giant-star': 'red giant star' },
     liquid: 'liquid water', noLiquid: 'no liquid water', habitable: 'habitable',
     ages: 'Through the ages', agesHint: 'Click an age to model the planet then.', levers: 'What would change the verdict', apply: 'Apply',
@@ -840,7 +849,7 @@ const EXO_TEXT = {
     gated: 'gated', hard: 'hard steps', gatedWhy: "Earth's waits typical once the environment allows each step (Mills et al. 2025)",
     hardWhy: 'conditioned on our own existence, slow steps stay possible (Snyder-Beattie et al. 2021)', byAge: 'by now', ever: 'ever', when: 'when, Gyr (16–84 %)',
     curves: 'Curves', oddsNote: 'Probabilities from paper B: each stage is a wait on the planet\'s own clocks of water, light and oxygen; the two readings of Earth\'s record bracket the answer.',
-    oddsChip: 'chance this stage ever happens: gated · hard steps',
+    oddsChip: 'if the conditions hold: the chance this stage ever happens, range over both readings (hard steps … gated)',
     steps: { life: 'life', oxygenic: 'oxygenic photosynthesis', oxygen: 'oxygen in the air', complexCells: 'complex cells', animalAir: 'air for animals', animals: 'animals', intelligence: 'intelligence' },
     minds: 'Minds', vsEarth: 'vs Earth', habitat: 'Where', ceiling: 'Technology ceiling', bodyLine: 'Body', size: 'Earth mind size', supportLegs: 'support legs',
     habitats: { land: 'land', sea: 'sea', 'under-ice': 'under ice', none: 'none' },
@@ -863,7 +872,16 @@ const EXO_TEXT = {
     photosynthesisPermille: 'Фотосинтез', radiationPermille: 'Радиация', magneticPermille: 'Магнитный щит',
     climate: 'Воздух и климат', why: 'Почему', biochemistry: 'Биохимия', habitats: 'Где жить', life: 'Жизнь', microbes: 'Микробы',
     observed: 'измерено', derived: 'выведено', assumed: 'допущение',
-    stage: { none: 'жизни нет', subsurface: 'жизнь подо льдом', microbial: 'микробы', plants: 'растения', animals: 'животные' },
+    stage: { none: 'условий для жизни нет', subsurface: 'условия: подо льдом', microbial: 'условия: до микробов', plants: 'условия: до растений', animals: 'условия: до животных' },
+    stageShort: { none: 'нет условий', subsurface: 'подо льдом', microbial: 'до микробов', plants: 'до растений', animals: 'до животных' },
+    stageObserved: { microbial: 'жизнь наблюдается: микробы', plants: 'жизнь наблюдается: растения', animals: 'жизнь наблюдается: животные' },
+    conditionsShare: 'условия допускают (доля выборок)',
+    chance: 'Шанс жизни', chanceNone: 'Шанса жизни в этой сборке GENESIS нет.', assumption: 'Допущение',
+    originAssumed: 'Зарождение: допущение', assumptionText: 'как часто зарождается жизнь, неизвестно: Земля — единственный случай. Вилка предполагает, что ни один шаг не длится в среднем дольше 1000 млрд лет; нижний край задаёт этот выбор, а не данные, и земная летопись допускает, что жизнь ещё реже.', hiddenBecause: 'вода подо льдом или в породе могла бы приютить микробов, но на Земле такого зарождения не видно, и шанс узнать не из чего.', conditionsHold: 'условия', ofSamples: 'выборок', yes: 'есть', no: 'нет', lostWater: 'нижний край — если учесть воду, потерянную при молодой звезде',
+    ifConditions: 'при подходящих условиях', twinModel: 'модель для двойника Земли', ifLife: 'если жизнь уже зародилась', noChance: 'шанс не оцениваем: условий нет', observedNow: 'наблюдается', hiddenLife: 'Подо льдом или в породе',
+    level: { life: 'жизнь', photosynthesis: 'кислородный фотосинтез', animals: 'крупные животные' }, readingsLine: 'по прочтениям',
+    zone: 'Зона обитаемости', zoneIn: { conservative: 'в консервативной зоне', optimistic: 'только в оптимистичной зоне', outside: 'вне зоны' }, zoneSide: { hot: 'слишком близко', cold: 'слишком далеко' },
+    zoneCons: 'консервативная', zoneOpt: 'оптимистичная',
     climates: { temperate: 'умеренный', frozen: 'замёрзший', dry: 'сухой', airless: 'без воздуха', runaway: 'парниковый разгон', envelope: 'газовая оболочка', 'giant-star': 'звезда-гигант' },
     liquid: 'жидкая вода', noLiquid: 'нет жидкой воды', habitable: 'обитаемо',
     ages: 'По возрастам', agesHint: 'Клик по возрасту — смоделировать планету в нём.', levers: 'Что изменит вердикт', apply: 'Применить',
@@ -873,7 +891,7 @@ const EXO_TEXT = {
     gated: 'ворота', hard: 'трудные шаги', gatedWhy: 'Земные сроки типичны, как только среда позволяет шаг (Mills et al. 2025)',
     hardWhy: 'с поправкой на то, что мы есть: медленные шаги остаются возможными (Snyder-Beattie et al. 2021)', byAge: 'к этому возрасту', ever: 'когда-нибудь', when: 'когда, млрд лет (16–84 %)',
     curves: 'Кривые', oddsNote: 'Вероятности из статьи B: каждая стадия ждёт по собственным часам планеты (вода, свет, кислород); два прочтения земной летописи дают вилку ответа.',
-    oddsChip: 'шанс, что стадия когда-нибудь наступит: ворота · трудные шаги',
+    oddsChip: 'при подходящих условиях: шанс, что стадия когда-нибудь наступит, вилка двух прочтений (трудные шаги … ворота)',
     steps: { life: 'жизнь', oxygenic: 'кислородный фотосинтез', oxygen: 'кислород в воздухе', complexCells: 'сложные клетки', animalAir: 'воздух для животных', animals: 'животные', intelligence: 'разум' },
     minds: 'Разум', vsEarth: 'к Земле', habitat: 'Где', ceiling: 'Потолок техники', bodyLine: 'Тело', size: 'размера земного', supportLegs: 'опорных ног',
     habitats: { land: 'суша', sea: 'море', 'under-ice': 'подо льдом', none: 'нигде' },
@@ -904,6 +922,7 @@ export function exoplanetJobs(request) {
     levers: { ...request, levers: true, background: true },
     atlas: { exoplanet: request, biosphere: 1, minds: 1 },
     odds: { ...request, biosphere: { curves: true }, minds: true, background: true },
+    chance: { ...request, odds: true, background: true },
   };
 }
 
@@ -949,7 +968,7 @@ function AgesStrip({ h, t, job, current, onSeek }) {
       return h('button', { key: s.ageGyr, className: 'genesis-age' + (on ? ' is-selected' : ''), 'data-age': s.ageGyr,
         style: { borderBottomColor: STAGE_COLOR[s.verdict.stage] || '#555' }, onClick: () => onSeek(s.ageGyr),
         title: `${s.ageGyr} ${t.gyr}: ${t.climates[s.verdict.climate] || s.verdict.climate}, ${t.stage[s.verdict.stage] || s.verdict.stage}, ${sig(s.surfaceC)} °C` },
-        h('b', null, sig(s.ageGyr)), h('span', null, sig(s.surfaceC, 2) + '°'), h('i', null, t.stage[s.verdict.stage] || s.verdict.stage));
+        h('b', null, sig(s.ageGyr)), h('span', null, sig(s.surfaceC, 2) + '°'), h('i', null, t.stageShort[s.verdict.stage] || s.verdict.stage));
     })),
     h('p', { className: 'genesis-muted' }, t.agesHint));
 }
@@ -977,14 +996,15 @@ function SpreadView({ h, t, job }) {
   const climateColor = { temperate: '#3f8a4f', frozen: '#4a7ab0', dry: '#a08040', airless: '#666', runaway: '#b04a3a', envelope: '#7a5aa0' };
   // The 16-84 % range of each number sits under its climate tile; here the shares of verdicts.
   return h('div', { 'data-job': 'ready' },
-    bar(u.climatePermille, t.climates, climateColor), bar(u.stagePermille, t.stage, STAGE_COLOR),
+    bar(u.climatePermille, t.climates, climateColor),
+    h('div', { className: 'genesis-muted' }, t.conditionsShare), bar(u.stagePermille, t.stageShort, STAGE_COLOR),
     u.samples ? h('p', { className: 'genesis-muted' }, u.samples + ' ' + t.samples) : null);
 }
 
 // ---- the odds of life and minds (exoplanet `biosphere` and `minds`, paper B) ---------------------
 const STEPS = ['life', 'oxygenic', 'oxygen', 'complexCells', 'animalAir', 'animals', 'intelligence'];
 const STEP_COLOR = { life: '#7a6aa8', oxygenic: '#3f8a4f', oxygen: '#4a8fb0', complexCells: '#b08a3a', animalAir: '#5aa0a0', animals: '#c08a2e', intelligence: '#d0573a' };
-const pct = v => (v === undefined || v === null ? '—' : v >= 0.995 ? '100 %' : v >= 0.1 ? Math.round(v * 100) + ' %' : v >= 0.001 ? sig(v * 100, 2) + ' %' : '<0.1 %');
+const pct = v => (v === undefined || v === null ? '—' : v >= 0.995 ? '>99 %' : v >= 0.1 ? Math.round(v * 100) + ' %' : v >= 0.001 ? sig(v * 100, 2) + ' %' : '<0.1 %');
 
 // Probability of each stage by age, one line per step (curves of the chosen reading), the
 // window of liquid water shaded and the planet's age marked.
@@ -1022,8 +1042,8 @@ function OddsView({ h, React, t, job }) {
   const step = (name, k) => by(name).steps.find(s => s.step === k) || {};
   const when = s => s.medianGyr === undefined ? '—' : sig(s.medianGyr, 2) + ' (' + sig(s.lowGyr, 2) + '–' + sig(s.highGyr, 2) + ')';
   return h('div', { 'data-odds': 'ready' },
-    h('p', { className: 'genesis-muted' }, t.window + ': ' + sig(w.onsetGyr, 2) + '–' + sig(w.endGyr, 3) + ' ' + t.gyr +
-      (w.closedBy ? ' · ' + t.closedBy + ' ' + (t.climates[w.closedBy] || w.closedBy) : '') + ' · ' + t.ageNow + ' ' + sig(b.atGyr, 3) + ' ' + t.gyr),
+    h('p', { className: 'genesis-muted' }, t.window + ': ' + sig(w.onsetGyr, 2) + ' – ' + (w.endGyr ? sig(w.endGyr, 3) : '>20') + ' ' + t.gyr +
+      (w.closedBy && !/^none/.test(w.closedBy) ? ' · ' + t.closedBy + ' ' + (t.climates[w.closedBy] || w.closedBy) : '') + ' · ' + t.ageNow + ' ' + sig(b.atGyr, 3) + ' ' + t.gyr),
     h('table', { className: 'genesis-odds' },
       h('thead', null, h('tr', null, h('th', null, ''),
         h('th', { colSpan: 3, title: t.gatedWhy }, t.gated), h('th', { colSpan: 3, title: t.hardWhy }, t.hard)),
@@ -1037,6 +1057,57 @@ function OddsView({ h, React, t, job }) {
         h('input', { type: 'radio', name: 'genesis-reading', checked: reading === r, 'data-reading': r, onChange: () => setReading(r) }), t[r]))),
     h(OddsChart, { h, t, hyp: by(reading), window: w, atGyr: b.atGyr }),
     h('p', { className: 'genesis-muted' }, t.oddsNote));
+}
+
+// ---- the honest chance of life (exoplanet `odds`): conditions and the chance kept apart ----------
+// Conditions are a share of samples (a pair: the low end counts the water lost under the young
+// star); the chance is only ever a range "if the conditions hold", and the assumption that sets
+// its low end is always on screen. No single overall life percent is shown anywhere.
+const sh = v => Math.round(100 * v) + ' %';
+const share = (lo, hi, n, t) => n > 1 ? (lo === undefined || sh(lo) === sh(hi) ? sh(hi) : sh(lo).replace(' %', '') + '–' + sh(hi)) + ' ' + t.ofSamples : hi >= 0.5 ? t.yes : t.no;
+const range = r => r ? (pct(r.low) === pct(r.high) ? pct(r.high) : pct(r.low).replace(' %', '') + ' – ' + pct(r.high)) : '—';
+export function oddsRange(odds) {
+  const ever = ['gated', 'hard'].map(k => odds && odds[k] && odds[k].ever).filter(v => typeof v === 'number');
+  return ever.length ? range({ low: Math.min(...ever), high: Math.max(...ever) }) : '—';
+}
+
+function ChanceView({ h, t, job }) {
+  const o = job.status === 'ready' ? job.reply.odds : null;
+  if (!o) return h(JobNote, { h, t, job, none: job.status === 'failed' ? t.chanceNone : null });
+  const row = l => h('div', { key: l.level, className: 'genesis-chance-row', 'data-level': l.level, title: l.text || '' },
+    h('div', null, h('b', null, t.level[l.level] || l.level), h('span', { className: 'genesis-muted' }, ' · ' + l.needs)),
+    l.observed ? h('div', null, h('span', { className: 'genesis-chip', 'data-observed': 'true' }, t.observedNow)) : null,
+    h('div', { 'data-conditions': l.conditionsLow + '-' + l.conditions },
+      t.conditionsHold + ': ' + share(l.conditionsLow, l.conditions, o.samples, t) +
+      (o.samples > 1 && l.conditionsLow < l.conditions ? ' (' + t.lostWater + ')' : '')),
+    l.given ? h('div', { 'data-given': 'true' }, (l.observed ? t.twinModel : t.ifConditions) + ': ', h('b', { className: 'genesis-chance' }, range(l.given)),
+      l.givenLife ? h('span', { className: 'genesis-muted' }, ' · ' + t.ifLife + ': ' + range(l.givenLife)) : null,
+      (l.readings || []).length ? h('span', { className: 'genesis-muted' }, ' · ' + t.readingsLine + ' ' +
+        l.readings.map(r => (t[r.name] || r.name) + ' ' + range(r)).join(', ')) : null)
+      : h('div', { className: 'genesis-muted' }, t.noChance));
+  return h('div', { 'data-chance': 'ready' },
+    (o.levels || []).map(row),
+    o.hidden ? h('div', { className: 'genesis-chance-row', 'data-level': 'hidden' },
+      h('b', null, t.hiddenLife), h('div', { className: 'genesis-muted' }, t.conditionsHold + ': ' + share(undefined, o.hidden.conditions, o.samples, t) + ' · ' + (o.hidden.given == null && t.hiddenBecause || o.hidden.because))) : null,
+    h('p', { className: 'genesis-assumption', 'data-assumption': 'true', title: o.assumption }, h('b', null, t.originAssumed + ': '), (/^How often life begins/.test(o.assumption || '') && t.assumptionText) || o.assumption),);
+}
+
+// Habitable zone (Kopparapu edges, `zone` key): two bands in stellar flux and the planet's dot.
+function ZoneView({ h, t, zone }) {
+  if (!zone || !zone.conservative) return null;
+  const c = zone.conservative, o = zone.optimistic || c;
+  const hi = Math.max(o.innerFluxEarth, zone.fluxEarth) * 1.4, lo = Math.min(o.outerFluxEarth, zone.fluxEarth) / 1.4;
+  const W = 640, H = 34, x = f => 8 + (Math.log(hi / f) / Math.log(hi / lo)) * (W - 16);
+  const band = (b, fill, key) => h('rect', { key, x: x(b.innerFluxEarth), y: 6, width: x(b.outerFluxEarth) - x(b.innerFluxEarth), height: 14, fill, rx: 3 },
+    h('title', null, (key === 'c' ? t.zoneCons : t.zoneOpt) + ': ' + sig(b.innerAU, 3) + '–' + sig(b.outerAU, 3) + ' AU · ' + b.innerEdge + ' / ' + b.outerEdge));
+  return h('div', { 'data-zone': zone.in },
+    h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', height: H, role: 'img', className: 'genesis-zone' },
+      band(o, 'rgba(90,170,110,0.25)', 'o'), band(c, 'rgba(90,170,110,0.6)', 'c'),
+      h('circle', { cx: x(zone.fluxEarth), cy: 13, r: 5, fill: 'var(--aiverse-accent, #6aa7ff)', stroke: '#fff', strokeWidth: 1 }),
+      h('text', { x: 8, y: 31, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, '← ' + t.zoneSide.hot),
+      h('text', { x: W - 8, y: 31, fontSize: 9, textAnchor: 'end', fill: 'var(--aiverse-muted, #888)' }, t.zoneSide.cold + ' →')),
+    h('p', { className: 'genesis-muted' }, (t.zoneIn[zone.in] || zone.in) + (zone.side ? ' (' + (t.zoneSide[zone.side] || zone.side) + ')' : '') +
+      ' · ' + sig(zone.semiMajorAU, 3) + ' AU · S = ' + sig(zone.fluxEarth, 3) + ' S⊕ · ' + t.zoneCons + ' ' + sig(c.innerAU, 3) + '–' + sig(c.outerAU, 3) + ' AU'));
 }
 
 function MindsView({ h, t, job }) {
@@ -1075,7 +1146,7 @@ function AtlasView({ h, React, studio, t, job }) {
     h('span', { className: 'genesis-tree-node' + (n.species && pick === n.species ? ' is-selected' : ''), onClick: () => n.species && setPick(n.species) },
       n.label || n.id, n.kind === 'extinct' ? ' †' : '', n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + n.cause) : null,
       n.odds ? h('span', { className: 'genesis-chip genesis-odds-chip', 'data-odds': n.odds.step, title: t.oddsChip },
-        t.gated + ' ' + pct(n.odds.gated && n.odds.gated.ever) + ' · ' + t.hard + ' ' + pct(n.odds.hard && n.odds.hard.ever)) : null),
+        oddsRange(n.odds)) : null),
     kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
   const roots = tree.filter(n => n.parent === undefined || n.parent === null || !tree.some(m => m.id === n.parent));
   const sp = species.find(s => s.id === pick) || species.find(s => s.kingdom === 'animal') || species[0];
@@ -1179,6 +1250,7 @@ function ExoplanetWindow({ studio }) {
   const levers = useJob(React, studio, OPS.exoplanet, jobs && jobs.levers);
   const atlas = useJob(React, studio, OPS.atlas, jobs && jobs.atlas);
   const odds = useJob(React, studio, OPS.exoplanet, jobs && jobs.odds);
+  const chance = useJob(React, studio, OPS.exoplanet, jobs && jobs.chance);
 
   const entry = catalogue.find(c => c.id === request.planet);
   const derived = (reply && reply.derived) || {};
@@ -1222,7 +1294,7 @@ function ExoplanetWindow({ studio }) {
   const v = reply && reply.verdict;
   const verdict = v ? h('div', { className: 'genesis-status' },
     h('b', { className: 'genesis-exo-name' }, reply.name),
-    h(Badge, { h, kind: 'stage', value: v.stage, text: t.stage[v.stage] || v.stage }),
+    h(Badge, { h, kind: 'stage', value: v.stage, text: (v.claim === 'observed' && t.stageObserved[v.stage]) || t.stage[v.stage] || v.stage }),
     h(Badge, { h, kind: 'climate', value: v.climate, text: t.climates[v.climate] || v.climate }),
     h('span', { className: 'genesis-chip' }, v.surface),
     h('span', { className: 'genesis-chip' }, v.liquidWater ? t.liquid : t.noLiquid),
@@ -1301,6 +1373,8 @@ function ExoplanetWindow({ studio }) {
         verdict, climate,
         h('section', null, h('h3', null, t.ages), h(AgesStrip, { h, t, job: ages, current: request.atAgeGyr, onSeek: a => set('atAgeGyr', a) })),
         h('section', null, h('h3', null, t.spread), h(SpreadView, { h, t, job: spread })),
+        reply && reply.zone ? h('section', null, h('h3', null, t.zone), h(ZoneView, { h, t, zone: reply.zone })) : null,
+        h('section', { className: 'genesis-chance-section' }, h('h3', null, t.chance), h(ChanceView, { h, t, job: chance })),
         lifeView,
         h('section', { className: 'genesis-odds-section' }, h('h3', null, t.oddsTitle), h(OddsView, { h, React, t, job: odds })),
         h('section', { className: 'genesis-minds-section' }, h('h3', null, t.minds), h(MindsView, { h, t, job: odds })),

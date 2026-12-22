@@ -50,6 +50,7 @@ struct Settings {
     bool plans=true;           // full plan + vector of every species
     std::vector<std::string> resolve;   // saved species ids to find in this atlas (AtlasId.h), up to 64
     ensemble::Settings ensemble;        // shares of every trait over many runs, variants, planet sliders (Ensemble.h); runs 0: off
+    bool odds=false;           // the odds of life beside the verdict (ExoplanetOdds.h); real planets only, adds 5-10 s
     bool minds=false;          // a node for thinking species (ExoplanetMinds.h); real planets only, adds 2-7 s
     bool biosphere=false;      // odds of each stage of life on the tree (ExoplanetBiosphere.h); real planets only, adds 2-7 s
 };
@@ -418,6 +419,7 @@ inline Value labelValue(const evidence::Label& l) {
         for (const auto& r:l.rows) {
             auto x=Value::object();
             x.set("row",Value::string(r)).set("agrees",Value::boolean_(evidence::row(r)==1));
+            if (evidence::isRepaired(r)) x.set("repaired",Value::boolean_(true));
             rows.push(std::move(x));
         }
         v.set("rows",std::move(rows));
@@ -642,6 +644,9 @@ inline Value build(const Input& in,const Settings& s) {
     const std::string stage=stageOf(in.exoplanet);
     const bool plantsOn=stage=="plants" || stage=="animals";
     const bool animalsOn=stage=="animals";
+    // Life is a fact on today's Earth only; elsewhere the atlas shows what could live there if life began.
+    const auto& claim=in.exoplanet["verdict"]["claim"];
+    const bool observed=claim.type==Value::Type::String && claim.s=="observed";
     std::vector<Species> species;
     auto tree=Value::array();
     auto node=[&](const std::string& id,const std::string& parent,const std::string& kind,const std::string& label,Value extra) {
@@ -672,9 +677,9 @@ inline Value build(const Input& in,const Settings& s) {
     }
     const std::string root="life";
     if (stage=="none") {
-        node("planet","","root",in.name+": no life",Value::object());
+        node("planet","","root",in.name+": conditions allow no life",Value::object());
     } else {
-        node(root,"","root","first life",Value::object());
+        node(root,"","root",observed ? "first life" : "first life, if it began",Value::object());
         // Microbes: one per habitat the exoplanet model finds (or the surface).
         auto ex=Value::object();
         const auto& mic=in.exoplanet["life"]["microbes"];
@@ -1031,7 +1036,7 @@ inline Value build(const Input& in,const Settings& s) {
     }
     auto out=Value::object();
     out.set("schema",Value::number(I(1))).set("experiment",Value::string("atlas")).set("name",Value::string(in.name))
-       .set("stage",Value::string(stage)).set("mode",Value::string(in.biomes ? "biomes" : "planet"))
+       .set("stage",Value::string(stage)).set("claim",Value::string(observed ? "observed" : "conditions")).set("mode",Value::string(in.biomes ? "biomes" : "planet"))
        .set("idScheme",Value::number(I(atlasid::kScheme)));
     auto env=Value::object();
     const auto& e=in.env;
@@ -1045,7 +1050,7 @@ inline Value build(const Input& in,const Settings& s) {
     out.set("environment",std::move(env));
     if (in.exoplanet.isObject()) {
         auto x=Value::object();
-        for (const char* k : {"name","verdict","biochemistry","why","notes","derived","references","levers","future","uncertainty"})
+        for (const char* k : {"name","verdict","biochemistry","why","notes","derived","references","levers","future","uncertainty","odds"})
             if (const auto* v=in.exoplanet.find(k)) x.set(k,*v);
         out.set("exoplanet",std::move(x));
     }

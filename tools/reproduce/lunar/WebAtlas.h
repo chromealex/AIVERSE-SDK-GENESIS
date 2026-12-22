@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <numbers>
 #include <numeric>
@@ -59,13 +60,19 @@ class WebAtlas {
 
     static bool decode(std::ifstream& in,std::vector<int16_t>& out,int cols,int rows,int step) {
         const int count=rows*cols;
-        std::vector<uint8_t> bytes(2*count);
-        if (!in.read(reinterpret_cast<char*>(bytes.data()),2*count)) return false;
+        // The low and high byte planes follow each other. Read one row of
+        // both at a time instead of holding a second copy of the raster.
+        std::vector<uint8_t> bytes(2*cols);
+        const auto start=in.tellg();
         out.resize(count);
         for (int j=0,k=0;j<rows;++j) {
+            for (int plane=0;plane<2;++plane) {
+                in.seekg(start+std::streamoff(j*cols+plane*count));
+                if (!in.read(reinterpret_cast<char*>(bytes.data()+plane*cols),cols)) return false;
+            }
             int value=0;
             for (int i=0;i<cols;++i,++k) {
-                const int code=bytes[k]+256*bytes[k+count];
+                const int code=bytes[i]+256*bytes[i+cols];
                 value+=((code>>1)^-(code&1))*step;
                 if (std::abs(value)>15000) return false;
                 out[k]=int16_t(value);
@@ -166,6 +173,9 @@ public:
             !in.read(reinterpret_cast<char*>(map.data()),map.size()) ||
             !in.read(reinterpret_cast<char*>(inset.data()),inset.size()) ||
             in.peek()!=std::char_traits<char>::eof()) return false;
+        in.close();
+        // The decoded rasters replace the 37 MB download in MEMFS.
+        std::remove("atlas.bin");
         filterCaps<w,h>(global,false);
         filterCaps<cw,ch>(map,true);
         poleHeight=poles(global,w);

@@ -29,6 +29,7 @@
 ```
 
 Ключи планеты — как у любого метода; плюс `seed`, `epochs`, `events` — как у `history`;
+`odds` (0/1, по умолчанию 0) — шансы жизни для реальных планет в `exoplanet.odds`: доля выборок с подходящими условиями и отдельно шанс жизни при них, диапазоном ([exoplanet.md](exoplanet.md#reply), +5–10 с);
 `minds` (0/1, по умолчанию 0) — узел «разумные» на дереве для реальных планет: шанс, среда, потолок техники и причина остановки (`minds` из `exoplanet`, +2–7 с); `biosphere` (0/1, по умолчанию 0) — для реальных планет блок `biosphere` из `exoplanet` (когда жизнь дойдёт до каждой стадии, два прочтения земной летописи, статья B; +2–7 с) в ответе и `odds` на узлах стадий: `life` → «жизнь», `plants` → кислородный фотосинтез, `animals` (если такой узел есть) → животные, `minds` → разум: `{step, gated:{byAge, ever, medianGyr, lowGyr, highGyr}, hard:{…}}`; `extinct` (0…256, по умолчанию 24) — сколько вымерших держателей ниш оставить на дереве
 (дольше всех державшие нишу); `plans` (0/1, по умолчанию 1) — `vector` morphospace/1 у видов и форм;
 `ensemble` (0…4096, по умолчанию 0) и `ensembleSpread` (100…400, по умолчанию 200) — доля прогонов, варианты и ползунки ([evidence.md](evidence.md)).
@@ -37,12 +38,12 @@
 
 | Поле | Что |
 |---|---|
-| `stage`, `mode` | стадия жизни; `biomes` (биомы и эволюция по биомам) или `planet` — планета вне диапазона модели биомов (толстая CO2-атмосфера, близкая орбита): один климат, самые дешёвые растения, эволюция `evolution` |
+| `stage`, `claim`, `mode` | `stage` — до какой стадии жизнь допускают условия (не утверждение, что она есть); `claim` — `observed` только у сегодняшней Земли, иначе `conditions`: атлас показывает, кто мог бы там жить, если жизнь началась; `biomes` (биомы и эволюция по биомам) или `planet` — планета вне диапазона модели биомов (толстая CO2-атмосфера, близкая орбита): один климат, самые дешёвые растения, эволюция `evolution` |
 | `environment` | планета в ключах `world` |
-| `exoplanet` | `name`, `verdict`, `biochemistry`, `why`, `notes`, `derived`, `references`, `future` из ответа `exoplanet` |
+| `exoplanet` | `name`, `verdict`, `biochemistry`, `why`, `notes`, `derived`, `references`, `future`, `odds` из ответа `exoplanet` |
 | `history` | сид, эпохи, число линий, вымираний, захватов ниш и катастрофы |
 | `biomes` | `id`, `kind`, `zone`, `latMeanTenths` (средняя широта, десятые градуса), `areaPpm`, `meanTenthsC`, `coldestTenthsC` (самый холодный месяц), `rainMm`, `nppGm2`, `marine` |
-| `tree` | узлы `{id, parent, kind: root/clade/species/extinct, label, species?, line?, niche?, topology?, innovation?, born, died, cause}`: корень «первая жизнь» → микробы; фотосинтез → водные растения → наземные ярусы; линии животных из `history`, сжатые до ветвлений, новшеств (сменился признак, ниша или биом — `innovation`) и листьев |
+| `tree` | узлы `{id, parent, kind: root/clade/species/extinct, label, species?, line?, niche?, topology?, innovation?, born, died, cause}`: корень «первая жизнь, если она началась» → микробы; фотосинтез → водные растения → наземные ярусы; линии животных из `history`, сжатые до ветвлений, новшеств (сменился признак, ниша или биом — `innovation`) и листьев |
 | `idScheme` | схема id видов и форм: `2` — стабильные id (ниже); ответов без поля — схема 1 |
 | `species` | `id` — стабильный id (ниже), `legacyId` — id схемы 1 того же ответа (`a<линия>`, `p<n>`, `m<n>`), `kingdom` (animal/plant/microbe), `group` (ниша или ярус), `place`, `biomes`, `mesh` (id формы), поля плана (`bodyplan`/`plantplan`), `vector`, `reasons` |
 | `forms` | меши (`id` вида `f.<ниша>.<строение>.<класс массы>` или `f.<ярус>.<habit>.<stem>.<leaf>`, `legacyId` — `f<n>`): виды одной ниши, одного строения тела и одного класса массы (×1,6) делят модель; `representative` — самый многочисленный, его `vector` |

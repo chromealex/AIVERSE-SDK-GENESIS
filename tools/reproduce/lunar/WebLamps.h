@@ -10,7 +10,8 @@ namespace lunar::flight {
 // clearance independently of zoom radius and renderer unit changes.
 inline float webLamps(aiverse::render::Renderer3D& renderer,
                       const aiverse::render::Camera3D& camera,float units,
-                      double eyeHeight,float daylight,float mouseU,float mouseV,float aspect,bool helmet=false) {
+                      double eyeHeight,float daylight,float mouseU,float mouseV,float aspect,bool helmet=false,
+                      aiverse::render::PointLight* placed=nullptr) {
     namespace r=aiverse::render;
     const auto fade=[](float x) {
         x=std::clamp(x,0.f,1.f);
@@ -60,6 +61,7 @@ inline float webLamps(aiverse::render::Renderer3D& renderer,
     beam.makeSpot(aim,camera.fovY*(.72f*180.f/3.14159265f),.52f);
     beam.shadowMode=r::ShadowVisibilityMode::Auto;
     renderer.lights.add(beam);
+    if(placed)*placed=beam;
     return power;
 }
 }
