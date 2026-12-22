@@ -9,6 +9,7 @@ view.dive({depth: 30});            // под воду на этом месте
 view.sink(.5);                     // шаг к глубине: 0 поверхность, 1 дно
 view.state().dive                  // {depthM, pressurePa, temperatureC, light, layer, basis, bedM, near: [{name, latin, distanceM}]}
 view.sea.clear(true);              // дно, как если бы вода была прозрачна как воздух: рисунок, а не вид
+view.sea.veil = 1;                 // вода прозрачнее и освещена: так показаны затонувшие суда (docs/places.md)
 ```
 
 ## Что измерено, что посчитано, что нарисовано

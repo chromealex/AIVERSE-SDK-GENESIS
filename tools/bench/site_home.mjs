@@ -17,11 +17,11 @@ const site = path.resolve(arg("site", ".")), over = has("over"), [W, H] = arg("s
 const chrome = arg("chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find(f => fs.existsSync(f)));
 const TYPES = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", wasm: "application/wasm" };
 const file = u => { if (u.endsWith("/")) u += "index.html"; const f = path.normalize(u).replace(/^\/+/, "");
-  if (over) { const o = /^(solar|craft)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|ground\/|macro\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
+  if (over) { const o = /^(solar|craft|places)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|ground\/|macro\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
   return path.join(site, f); };
 const ARTICLE = `<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="atlas/i18n.js"></script><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <body style="margin:0"><div style="height:60vh"></div><div id="walkhere"></div><div style="height:100vh"></div><script type="module">window.WALK=await import("./walk.js")</script>`;
-const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]), f = file(u); if (u === "/walk-bench") { r.setHeader("content-type", "text/html"); return r.end(ARTICLE); } fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", TYPES[f.split(".").pop()] || "application/octet-stream"); if (over && u === "/site.js") d = d.toString().replace(/"solar": ?false/, '"solar": true').replace(/^window\.SITE=\{/, m => m + (fs.existsSync(path.join(ex, "craft/craft.js")) ? '"craft":true,' : "")); r.end(d); }); });
+const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]), f = file(u); if (u === "/walk-bench") { r.setHeader("content-type", "text/html"); return r.end(ARTICLE); } fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", TYPES[f.split(".").pop()] || "application/octet-stream"); if (over && u === "/site.js") d = d.toString().replace(/"solar": ?false/, '"solar": true').replace(/^window\.SITE=\{/, m => m + ["craft", "places"].filter(n => fs.existsSync(path.join(ex, n, n + ".js"))).map(n => `"${n}":true,`).join("")); r.end(d); }); });
 await new Promise(ok => server.listen(0, "127.0.0.1", ok));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "site-")), soft = has("software");
 const run = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + home, "--no-first-run", "--mute-audio", `--window-size=${W},${H}`, `--force-device-scale-factor=${dpr}`, ...(soft ? ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []), "about:blank"]);
@@ -51,7 +51,7 @@ const until0 = async code => { const t = Date.now(); while (Date.now() - t < 600
 if (has("walk")) {
   // The block of examples/site/walk.js on an empty article: every planet that has a walk.
   await until0("!!window.WALK"); let dead = 0; console.log("ms between frames: median, 95 %, worst".padEnd(44), "opens, ms".padEnd(11), "standing".padEnd(17), "scrolling past");
-  for (const slug of await js("WALK.WALKS")) {
+  for (const slug of arg("worlds", "") ? arg("worlds", "").split(",") : await js("WALK.WALKS")) {
     const t = Date.now(); await js(`(async()=>{scrollTo(0,0);window.W=await WALK.walk(document.querySelector('#walkhere'),${JSON.stringify(slug)});scrollTo(0,innerHeight*.55);return 0})()`);
     const ms = await until0("!!document.querySelector('.gwalk .tag')&&getComputedStyle(document.querySelector('.gwalk .veil')).opacity==='0'") < 0 ? -1 : Date.now() - t; await sleep(1200); await frames(); await sleep(3000); const rest = await frames(); await shot("walk-" + slug);
     for (let k = 0; k <= 60; k++) { await js(`scrollTo(0,innerHeight*${.1 + .9 * k / 60}),0`); await sleep(30); } const bad = errors.length || ms < 0; if (bad) dead++;
