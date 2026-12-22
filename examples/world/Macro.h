@@ -41,7 +41,7 @@ public:
         const std::map<std::string,double> flag{{"air",air},{"life",life},{"wet",water},{"shore",water},{"dry",!water && !life},{"hot",warm>300},{"cold",warm< -20},
             {"volcanic",g.getBool("volcanic")},{"drysea",!water && air && warm>-20 && warm<120}},
             range{{"rain",rain},{"warm",warm},{"dark",1-std::min(1.0,light(rock)/.30)},{"rust",std::clamp((soil[0]/std::max(soil[2],.004)-1.6)/5,0.0,1.0)}};
-        const auto leafName=P["canopy"].getStr("leaf"); const bool needle=leafName.find("needle")!=std::string::npos || leafName.find("scale")!=std::string::npos || leafName.find("spine")!=std::string::npos;
+        const auto leafName=P["canopy"].getStr("leaf"); const bool needle=leafName.find("needle")!=std::string::npos || leafName.find("scale")!=std::string::npos || leafName.find("spine")!=std::string::npos || (P["canopy"].getStr("habit")=="columnar" && leafName!="frond");   // as ForestPlan::of
         std::array<double,kSlots> best{};
         for (const auto& [name,m]:layers.members()) {
             const auto& where=m["where"]; const auto slot=where.getStr("slot");
