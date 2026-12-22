@@ -106,14 +106,14 @@ class Wood(Hulk):
                     b, L = p + o * f * 2. + d * f, f * R.uniform(1.6, 3.4)
                     self.line("anemone", [b, b + d * L * .55 + o * L * .35, b + d * L + o * L * .1 - [0, .12 * L, 0]], .0045 * s, 3)
 
-    def planked(self, wide=.24, long=6.5, step=.55, low=0., high=1., worn=0., gone=None, colours=("timber",), z=(-.992, .992)):
+    def planked(self, wide=.24, long=6.5, step=.55, low=0., high=1., worn=0., gone=None, colours=("timber",), z=(-.992, .992), sides=(-1, 1)):
         """The sides, strake by strake: planks with butts, each a little proud of its neighbour or behind it."""
         R = self.rng
         n = max(6, round(1.12 * (self.D * (high - low) + self.B * .22) / wide))
         v = np.linspace(low, high, n + 1)
         s = np.linspace(*z, int(self.L * (z[1] - z[0]) / 2 / step) + 1)
         every = max(3, int(long / step))
-        for side in (-1, 1):
+        for side in sides:
             for i in range(n):
                 a, b = v[i], v[i + 1]
                 g = self.at_(s[:, None], np.array([a, a + .06 * (b - a), b - .06 * (b - a), b])[None], side)

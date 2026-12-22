@@ -38,7 +38,7 @@ public:
         /// float wreckShade(vec3 place, vec3 normal): 1 in the sun. bind() sets its textures and blocks; U0 is ours.
         std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind;
     };
-    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1; };      // axes: port, up, bow in the body's
+    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1, growth=1; };      // axes: port, up, bow in the body's
     struct Place { std::string id, name, kind; Vec at; double depth=0; int rank=0; std::vector<Part> parts; };
 
     explicit Wrecks(Hooks h) : h_(std::move(h)) {}
@@ -68,6 +68,7 @@ public:
                 const double h=j.number(s+"heading")*planet::kPi/180;
                 a.bow=north*std::cos(h)+east*std::sin(h); a.side=planet::cross(a.up,a.bow);
                 a.rust=j.number(s+"rust",1);                                                // how far rust has come, 1 as on the Titanic
+                a.growth=j.number(s+"growth",1);                                            // how much the sea has settled on it, 1 after decades
                 for (int c=0;c<3;++c) { a.eye[c]=j.number(s+"eye."+std::to_string(c)); a.look[c]=j.number(s+"look."+std::to_string(c)); }
                 q.parts.push_back(std::move(a));
             }
@@ -344,7 +345,7 @@ private:
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,(normals_ ? 1 : -1)*(1+s.part->rust)); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
-            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
+            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float((1-rise(60,420,z))*s.part->growth),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
             const double far=rise(80,900,z), red=rise(4300,5300,z), shell[3]={.33,.28,.20}, mud[3]={.34,.30,.235}, clay[3]={.25,.155,.10};      // what has settled is the bed around it (Seabed.h)
             for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c],shell[c]+(mud[c]+(clay[c]-mud[c])*red-shell[c])*far);
             dev.setUniforms(0,&u,sizeof(u)); };
