@@ -20,6 +20,7 @@ namespace genesis::planet {
 struct Volcano {
     enum Fire : std::uint8_t { None, Ash, Pillows, Fissure };           // bursts of ash and gas; lobes of lava from a vent; a crack in a ridge
     enum Smoke : std::uint8_t { Clear, Black, White, Carbonate, Gas };  // hot springs: sulphides, silica and sulphur, lime towers, drops of liquid CO2
+    enum Bed : std::uint8_t { Basalt, Iron, Ashes, Pumice, Mats };      // what lies round about: mats of iron bacteria; ash with boulders; rafts of pumice blocks; white mats
     const char* id="";
     double lat=0, lon=0;
     double top=1000, wide=5000;             // depth of the highest place; radius of the foot, m
@@ -30,24 +31,25 @@ struct Volcano {
     Fire fire=None; double fireEast=0, fireNorth=0;         // of the vent from the middle, m
     Smoke smoke=Clear; double smokeEast=0, smokeNorth=0;    // of the springs
     int chimneys=0; double tallest=0;       // of the springs, m
+    Bed bed=Basalt;
 };
 
 inline constexpr Volcano kEarthVolcanoes[]={
     {.id="axial",.lat=45.95,.lon=-130,.top=1410,.wide=11000,.stretch=1.7,.axis=-20,.rim=1500,.oval=2.67,.pit=110,.young=2600,.smoke=Volcano::Black,.smokeEast=-1070,.smokeNorth=-1850,.chimneys=9,.tallest=5},
-    {.id="kamaehuakanaloa",.lat=18.92,.lon=-155.27,.top=975,.wide=11000,.stretch=1.9,.axis=-12,.rim=500,.pit=300,.young=1500,.smoke=Volcano::White,.smokeEast=120,.smokeNorth=-180,.chimneys=5,.tallest=1.2},
-    {.id="kolumbo",.lat=36.525,.lon=25.4833,.top=10,.wide=4200,.rim=750,.pit=495,.smoke=Volcano::White,.smokeEast=230,.smokeNorth=260,.chimneys=12,.tallest=4},
-    {.id="marsili",.lat=39.25,.lon=14.3944,.top=450,.wide=15000,.stretch=2.3,.axis=12},
+    {.id="kamaehuakanaloa",.lat=18.92,.lon=-155.27,.top=975,.wide=11000,.stretch=1.9,.axis=-12,.rim=500,.pit=300,.young=1500,.smoke=Volcano::White,.smokeEast=120,.smokeNorth=-180,.chimneys=5,.tallest=1.2,.bed=Volcano::Iron},
+    {.id="kolumbo",.lat=36.525,.lon=25.4833,.top=10,.wide=4200,.rim=750,.pit=495,.smoke=Volcano::White,.smokeEast=230,.smokeNorth=260,.chimneys=12,.tallest=4,.bed=Volcano::Iron},
+    {.id="marsili",.lat=39.25,.lon=14.3944,.top=450,.wide=15000,.stretch=2.3,.axis=12,.young=350,.bed=Volcano::Iron},
     {.id="west-mata",.lat=-15.1,.lon=-173.75,.top=1174,.wide=4600,.stretch=1.4,.axis=62,.young=420,.fire=Volcano::Pillows,.fireEast=-55,.fireNorth=-75},
-    {.id="nw-rota-1",.lat=14.601,.lon=144.775,.top=517,.wide=8000,.young=160,.fire=Volcano::Ash,.fireNorth=-45},
+    {.id="nw-rota-1",.lat=14.601,.lon=144.775,.top=517,.wide=8000,.young=160,.fire=Volcano::Ash,.fireNorth=-45,.bed=Volcano::Ashes},
     {.id="brothers",.lat=-34.8667,.lon=179.0667,.top=1350,.wide=6000,.stretch=1.3,.axis=-45,.rim=1500,.oval=1.12,.pit=500,.cone=350,.coneWide=750,.smoke=Volcano::Black,.smokeEast=-880,.smokeNorth=880,.chimneys=16,.tallest=8},
-    {.id="havre",.lat=-31.11,.lon=-179,.top=720,.wide=9000,.rim=2250,.pit=800,.young=2600},
-    {.id="hunga",.lat=-20.545,.lon=-175.3925,.top=20,.wide=10000,.rim=2400,.pit=830},
-    {.id="kick-em-jenny",.lat=12.3,.lon=-61.64,.top=185,.wide=2700,.rim=160,.pit=55,.smoke=Volcano::Gas,.chimneys=0},
-    {.id="kavachi",.lat=-8.9936,.lon=157.9725,.top=20,.wide=4000,.rim=55,.pit=14,.young=200,.fire=Volcano::Ash},
+    {.id="havre",.lat=-31.11,.lon=-179,.top=720,.wide=9000,.rim=2250,.pit=800,.bed=Volcano::Pumice},
+    {.id="hunga",.lat=-20.545,.lon=-175.3925,.top=20,.wide=10000,.rim=2400,.pit=830,.bed=Volcano::Ashes},
+    {.id="kick-em-jenny",.lat=12.3,.lon=-61.64,.top=185,.wide=2700,.rim=160,.pit=55,.smoke=Volcano::Gas,.chimneys=4,.tallest=1.6,.bed=Volcano::Iron},
+    {.id="kavachi",.lat=-8.9936,.lon=157.9725,.top=20,.wide=4000,.rim=55,.pit=14,.young=200,.fire=Volcano::Ash,.bed=Volcano::Ashes},
     {.id="fani-maore",.lat=-12.91,.lon=45.71,.top=2580,.wide=2500,.stretch=1.25,.axis=-50,.young=2600},
     {.id="vailuluu",.lat=-14.215,.lon=-169.0583,.top=590,.wide=17000,.stretch=1.2,.axis=90,.rim=1000,.pit=400,.cone=300,.coneWide=520,.young=500},
-    {.id="tagoro",.lat=27.6153,.lon=-18.0264,.top=89,.wide=500,.rim=30,.pit=9,.young=320,.smoke=Volcano::Gas},
-    {.id="ahyi",.lat=20.42,.lon=145.03,.top=75,.wide=5200,.rim=120,.pit=45,.young=200,.smoke=Volcano::Gas},
+    {.id="tagoro",.lat=27.6153,.lon=-18.0264,.top=89,.wide=500,.rim=30,.pit=9,.young=320,.smoke=Volcano::Gas,.bed=Volcano::Mats},
+    {.id="ahyi",.lat=20.42,.lon=145.03,.top=75,.wide=5200,.rim=120,.pit=45,.young=200,.smoke=Volcano::Gas,.bed=Volcano::Mats},
     {.id="macdonald",.lat=-28.9783,.lon=-140.2583,.top=40,.wide=21000,.young=700},
     {.id="davidson",.lat=35.7167,.lon=-122.7167,.top=1250,.wide=6500,.stretch=3.2,.axis=42},
     {.id="bowie",.lat=53.3,.lon=-135.63,.top=24,.wide=12000,.stretch=2.2,.axis=45},
@@ -58,15 +60,15 @@ inline constexpr Volcano kEarthVolcanoes[]={
     {.id="endeavour",.lat=47.9487,.lon=-129.0981,.top=2200,.wide=5000,.stretch=3,.axis=20,.smoke=Volcano::Black,.chimneys=15,.tallest=20},
     {.id="kairei",.lat=-25.3195,.lon=70.04,.top=2420,.wide=4000,.smoke=Volcano::Black,.chimneys=10,.tallest=8},
     {.id="beebe",.lat=18.5466,.lon=-81.7182,.top=4957,.wide=5000,.smoke=Volcano::Black,.chimneys=9,.tallest=9},
-    {.id="lokis-castle",.lat=73.55,.lon=8.15,.top=2300,.wide=4000,.smoke=Volcano::Black,.chimneys=9,.tallest=11},
+    {.id="lokis-castle",.lat=73.55,.lon=8.15,.top=2300,.wide=4000,.smoke=Volcano::Black,.chimneys=9,.tallest=11,.bed=Volcano::Mats},
     {.id="lost-city",.lat=30.125,.lon=-42.1183,.top=750,.wide=8000,.smoke=Volcano::Carbonate,.chimneys=16,.tallest=60},
-    {.id="nw-eifuku",.lat=21.485,.lon=144.043,.top=1535,.wide=5500,.smoke=Volcano::Gas,.smokeEast=60,.smokeNorth=-90,.chimneys=5,.tallest=.8},
+    {.id="nw-eifuku",.lat=21.485,.lon=144.043,.top=1535,.wide=5500,.smoke=Volcano::Gas,.smokeEast=60,.smokeNorth=-90,.chimneys=5,.tallest=.8,.bed=Volcano::Mats},
 };
 
 class Volcanoes final : public Surface {
 public:
     /// What lies on the bed there, shares 0..1: bare young lava, crusts of the springs, how pale these are, and how much of its shape is the volcano's own.
-    struct Skin { float lava=0, crust=0, pale=0, own=0; };
+    struct Skin { float lava=0, crust=0, pale=0, own=0, iron=0, ash=0, pumice=0, mats=0, stack=0; };       // stack: how thick blocks lie
 
     Volcanoes(std::unique_ptr<Surface> land, std::span<const Volcano> all) : land_(std::move(land)), R_(land_->radius()) { for (const auto& v:all) put(v); }
     /// Volcanoes of a planet nobody has seen: `count` tries on its deep sea floor.
@@ -126,6 +128,11 @@ public:
             if (!local(p,d,x,y)) continue;
             const auto& v=p.v;
             { const double c=x*p.si+y*p.co, e=x*p.co-y*p.si; o.own=std::max(o.own,float(ramp(1,.55,std::hypot(c/v.stretch,e)/v.wide))); }
+            if (v.bed!=Volcano::Basalt) {
+                const bool wide=v.bed==Volcano::Ashes || v.bed==Volcano::Pumice; const double u=wide ? x : x-v.smokeEast, w=wide ? y : y-v.smokeNorth;
+                const float here=float(wide ? ramp(.60,.35,std::hypot(u,w)/v.wide) : ramp(1.15,.25,std::hypot(u,w)/(v.bed==Volcano::Iron ? 75 : 48)+.35*wavy(u,w,17,p.seed+45)));
+                if (v.bed==Volcano::Iron) o.iron=std::max(o.iron,here); else if (v.bed==Volcano::Mats) o.mats=std::max(o.mats,here); else if (v.bed==Volcano::Ashes) { o.ash=std::max(o.ash,here); o.stack=std::max(o.stack,.75f*here); } else { o.pumice=std::max(o.pumice,here); o.stack=std::max(o.stack,here); }
+            }
             if (v.young>0) {                        // flows end in tongues
                 const bool vent=v.fire!=Volcano::None;
                 const double u=x-(vent ? v.fireEast : 0), w=y-(vent ? v.fireNorth : 0), r=std::hypot(u,w)/v.young;
@@ -196,7 +203,8 @@ private:
         // Ravines down the flanks, ribs between them, slides; the summit itself keeps its measured height.
         const double flank=ramp(.03,.35,u)*(1-u), much=std::min(tall,v.wide*.35);
         const double sway=.9*wavy(x,y,v.wide*.35,p.seed+5)+.35*wavy(x,y,v.wide*.12,p.seed+11);
-        const double ribs=.6*std::fabs(wavy(a/round*2.6+sway,b/round*2.6-sway*.7,1,p.seed+4))+.4*ramp(.15,.5,u)*std::fabs(wavy(a/round*6.5+sway*1.7,b/round*6.5+sway,1,p.seed+12));
+        const double soft=round+v.wide*.003;                                                    // no wedge in the very middle
+        const double ribs=.6*std::fabs(wavy(a/soft*2.6+sway,b/soft*2.6-sway*.7,1,p.seed+4))+.4*ramp(.15,.5,u)*std::fabs(wavy(a/soft*6.5+sway*1.7,b/soft*6.5+sway,1,p.seed+12));
         h+=much*flank*(.13*(ribs-.25)*seen(v.wide*.2)+.12*wavy(x,y,v.wide*.32,p.seed+6)*seen(v.wide*.32));
         double low=1;
         if (v.rim>0) {

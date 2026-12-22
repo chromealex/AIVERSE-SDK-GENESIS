@@ -405,6 +405,7 @@ smooth(.9f);
                     undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
                     undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
+                undersea->guests=[this](const Frame& f, const SeaLife::Put& put) { if (vents) vents->life(f,put); };
             }
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;

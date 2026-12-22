@@ -7,7 +7,7 @@
 #include "Meadow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
-#include "Vents.h"
+#include "VentGrow.h"
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Tiles.h"
@@ -42,7 +42,7 @@ constexpr Grow kGrow[]{
     {"forest",planet::growWood},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
-    {"vents",world::Vents::grow},
+    {"vents",world::growVentTile},
     {"floes",world::Keels::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},

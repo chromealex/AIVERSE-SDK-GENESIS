@@ -10,7 +10,9 @@
 // Add it after the sea and Undersea, whose light it takes. Its places come from the workers: kGrow has {"vents", planet::growVents}.
 // Real mouths are seen as they were filmed (docs/volcanoes.md); the course of one burst or one lobe is drawn.
 #include "Gas.h"
+#include "VentGrow.h"
 #include "Undersea.h"
+#include "VentLife.h"
 #include "../planet/VentPlaces.h"
 #include "Volume.h"
 
@@ -68,7 +70,7 @@ public:
         if (shown_ && !tape_.ready()) list.push_back({body_,kTape,1});
     }
     /// What the workers send for a tile: what stands on it, or the record of the smoke.
-    static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==kTape) growGas(out); else planet::growVents(s,t,out); }
+    static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { growVentTile(s,t,out); }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
         if (t==kTape) { tape_.take(dev,bytes,size); reset_=true; return; }
         if (body!=body_) return;
@@ -149,6 +151,39 @@ public:
         int have=0; for (const auto& t:around_) have+=tiles_.contains(key(t));
         return .8*have/double(around_.size())+(shown_ && wet_ ? .2*noise_.share() : .2);
     }
+    /// Who lives here, for SeaLife::guests: on the chimneys and on the bed between them.
+    void life(const Frame& f, const SeaLife::Put& put) const {
+        using planet::VentThing;
+        if (!shown_ || !ready_ || !wet_ || f.body!=body_ || shown_->v.place<0) return;
+        const Vec up=planet::normalize(f.eye), at=Vec{shown_->v.at[0],shown_->v.at[1],shown_->v.at[2]}-f.eye, east=planet::normalize(planet::cross({0,1,0},up)), north=planet::cross(up,east);
+        const double t=std::fmod(f.seconds,3600.), sight=std::min(water_.sight(),phone_ ? 9. : 18.);
+        const auto luck=[](std::uint32_t h) { h*=0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; h^=h>>13; h*=0xC2B2AE3Du; h^=h>>16; return h/4294967296.; };
+        const auto seat=[&](const VentTenant& k, Vec p, Vec n, std::uint32_t id) {
+            if (k.rise>0) n=planet::normalize(n+up*k.rise);
+            const double a=luck(id*7+1), b=luck(id*7+2), size=life::mix(k.size.from,k.size.to,luck(id*7+3)), w=k.restless*(.6+a);
+            Vec side=planet::normalize(planet::cross(n,std::fabs(planet::dot(n,up))>.9 ? east : up)), along=planet::cross(side,n);
+            const double walk=k.stray*std::sin(t*w*.21+b*40), to=b*2*planet::kPi+.7*std::sin(t*w*.13+a*30);
+            const Vec ahead=side*std::cos(to)+along*std::sin(to); put(k.model,p+ahead*walk,ahead,n,size,b*60+t*k.model.rate*(k.stray>0 ? std::fabs(std::cos(t*w*.21+b*40)) : 1),1); };
+        const int style=styleOf(shown_->v.smoke); std::uint32_t id=1, perch=0;
+        std::vector<const VentThing*> beds; for (const auto& q:shown_->things) if (q.kind==VentThing::Perch) beds.push_back(&q);
+        for (const auto& k:kVentLife) {
+            if (planet::kEarthVolcanoes[std::size_t(shown_->v.place)].id!=std::string_view(k.place)) continue;
+            const int some=phone_ ? 3 : 1;
+            for (const auto& q:shown_->things) if (q.kind==VentThing::Chimney && k.onChimney>0) {
+                const Vec foot=at+Vec{q.at[0],q.at[1],q.at[2]}; const auto& hold=holds_[std::size_t(style+(q.seed>.5f))]; const std::uint32_t base=std::uint32_t(q.seed*1e6)+id*7919;
+                if (planet::length(foot+up*(q.size*.5))-q.size*.5>sight || hold.empty()) continue;
+                const double c=std::cos(q.turn), s=std::sin(q.turn), stout=q.size<4 ? 1.5 : q.size<14 ? 1.15 : .9; const Vec x=east*c+north*s, z=north*c-east*s;
+                const int n=int(k.onChimney*std::min(1.,q.size*q.size/36.+.1))/some;
+                for (int i=0;i<n;++i) {
+                    const Hold& h=hold[std::size_t(luck(base+std::uint32_t(i)*3)*double(hold.size()))%hold.size()]; if (h.at[1]<k.high.from || h.at[1]>k.high.to) continue;
+                    const Vec p=foot+x*(h.at[0]*stout*q.size)+up*(h.at[1]*q.size)+z*(h.at[2]*stout*q.size); if (planet::length(p)>sight) continue;
+                    seat(k,p,planet::normalize(x*(h.normal[0]/stout)+up*h.normal[1]+z*(h.normal[2]/stout)),base+std::uint32_t(i));
+                }
+            }
+            for (int i=0;i<k.around/some && !beds.empty();++i,++perch) { const auto& q=*beds[perch%beds.size()]; seat(k,at+Vec{q.at[0],q.at[1],q.at[2]},up,perch*31+77); }
+            ++id;
+        }
+    }
     /// The nearest mouth or field, for the page: metres to it, negative when there is none.
     double nearestVent(Vec eye) const { return shown_ ? planet::length(Vec{shown_->v.at[0],shown_->v.at[1],shown_->v.at[2]}-eye) : -1; }
     void shutdown(gfx::Device& dev) override {
@@ -160,12 +195,14 @@ public:
     }
 
 private:
-    static constexpr planet::Tile kTape{0,30,0,0};      // no tile is so small: a name for the record
+    static constexpr planet::Tile kTape=kGasTape;      // no tile is so small: a name for the record
     static constexpr int kRows=512, kPlumes=8, kFires=6;
     static constexpr double kReach=420;                 // m: farther no water lets anything through
     enum What { Sheet, Scene, Glow };
     struct Point { float at[3], normal[3], more[4]; };
     struct Mesh { gfx::BufferHandle points, order; std::uint32_t count=0; };
+    struct Hold { float at[3], normal[3]; };
+    static int styleOf(int smoke) { return smoke==planet::Volcano::Black ? 0 : smoke==planet::Volcano::Carbonate ? 4 : 2; }
     struct Cluster { planet::VentCluster v{}; std::vector<planet::VentThing> things; };
     struct Key { std::int64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } bool operator==(const Key&) const=default; };
     static Key key(const planet::Tile& t) { return {std::int64_t(t.face)<<32|t.level,std::int64_t(t.x)<<32|std::uint32_t(t.y)}; }
@@ -183,6 +220,7 @@ private:
     gfx::TextureHandle rows_;
     std::vector<gfx::ShaderHandle> shaders_;
     gfx::PipelineHandle chimneySheet_, chimneyDay_, lobeSheet_, lobeDay_, lobeGlow_, bubbles_;
+    std::vector<Hold> holds_[6];                        // places on the walls of the fine chimneys
     std::vector<Mesh> meshes_;                          // 0..11 chimneys: sulphide, pale, lime, two of each, fine and coarse; 12, 13 the lobe
     std::string error_;
 
@@ -204,7 +242,7 @@ private:
         for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=clip*turn; std::copy(m.m,m.m+16,u_.clip);
         u_.at=pack(at,f.unit); u_.up=pack(up,std::fmod(f.seconds,3600.)); u_.east=pack(east); u_.north=pack(north);
-        u_.misc={float(shown_->v.smoke),float(planet::length(f.eye)-f.radius-sea_.model().level),water_.normals() ? 1.f : 0.f,water_.lampAim().w};
+        u_.misc={float(shown_->v.smoke)+.1f*float(shown_->v.bed),float(planet::length(f.eye)-f.radius-sea_.model().level),water_.normals() ? 1.f : 0.f,water_.lampAim().w};
         u_.axis=float4{shown_->v.axis[0],shown_->v.axis[1],shown_->v.axis[2],float(shown_->v.fire)};
     }
     // The plumes and the fires of this frame: the nearest ones.
@@ -216,7 +254,7 @@ private:
         for (const auto& t:shown_->things) {
             const Vec p=at+Vec{t.at[0],t.at[1],t.at[2]};
             if (t.kind==VentThing::Melt) melt.push_back({planet::length(p),p,&t});
-            else if (t.kind!=VentThing::Lobe) spots.push_back({planet::length(p),p,&t});
+            else if (t.kind!=VentThing::Lobe && t.kind!=VentThing::Perch) spots.push_back({planet::length(p),p,&t});
         }
         if (!melt.empty()) for (std::size_t k=0;k<3;++k) spots.push_back(melt[(2*k+1)*melt.size()/6]);         // steam and gas along a crack
         std::sort(spots.begin(),spots.end(),[](const Spot& a, const Spot& b) { return a.d<b.d; });
@@ -230,7 +268,7 @@ private:
                 p=p+up*(size*.96);
                 if (shown_->v.smoke==planet::Volcano::Black) { r0=.045+.011*std::min(size,12.); thick=34; kind=1; speed=1.2; }
                 else if (shown_->v.smoke==planet::Volcano::White) { r0=.05+.012*size; thick=9; kind=2; speed=.5; }
-                else if (shown_->v.smoke==planet::Volcano::Gas) { r0=.05; thick=5; kind=2; speed=.35; }
+                else if (shown_->v.smoke==planet::Volcano::Gas) { r0=.03; thick=shown_->v.bed==planet::Volcano::Iron ? .9 : 3.2; kind=2; speed=.35; }
                 else { r0=.10; thick=.55; kind=2; speed=.16; }                          // the springs of the lime towers are clear and warm: a faint shimmer
             } else if (s.t->kind==VentThing::Mouth) { r0=2.0; thick=2.4; kind=3; speed=2.6; p=p-up*1.2; }
             else if (s.t->kind==VentThing::Melt) { r0=.7; thick=.30; kind=4; speed=.7; }
@@ -261,7 +299,7 @@ private:
         const Vec at=Vec{shown_->v.at[0],shown_->v.at[1],shown_->v.at[2]}-f.eye;
         if (any) {
             dev.setPipeline(sheet ? chimneySheet_ : chimneyDay_); if (scene) water_.bind(dev,f); dev.setTexture(water_.textures(),rows_);
-            const int style=shown_->v.smoke==planet::Volcano::Black ? 0 : shown_->v.smoke==planet::Volcano::Carbonate ? 4 : 2;
+            const int style=styleOf(shown_->v.smoke);
             for (std::size_t i=0;i<things.size();++i) {
                 if (things[i].kind!=VentThing::Chimney) continue;
                 const double away=planet::length(at+Vec{things[i].at[0],things[i].at[1],things[i].at[2]});
@@ -339,7 +377,10 @@ private:
         const auto keep=[&](const Raw& r) {
             Mesh m; gfx::BufferDesc b; b.size=r.points.size()*sizeof(Point); b.data=r.points.data(); b.label="vents"; m.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=r.order.size()*2; b.data=r.order.data(); m.order=dev.createBuffer(b); m.count=std::uint32_t(r.order.size()); meshes_.push_back(m); };
-        for (int style:{0,1,2}) for (std::uint32_t k:{3u,8u}) for (bool fine:{true,false}) keep(chimney(style,k+std::uint32_t(style)*17,fine));
+        for (int style:{0,1,2}) for (std::uint32_t k:{3u,8u}) for (bool fine:{true,false}) {
+            const Raw r=chimney(style,k+std::uint32_t(style)*17,fine); keep(r); if (!fine) continue;
+            auto& h=holds_[style*2+(k==8)]; for (std::size_t i=0;i<4000;++i) { const auto& p=r.points[(i*7919+13)%r.points.size()]; if (p.more[2]<.93f && p.at[1]>.01f) h.push_back({{p.at[0],p.at[1],p.at[2]},{p.normal[0],p.normal[1],p.normal[2]}}); }
+        }
         for (int n:{42,20}) { Raw r; wrap(r,n*2/3,n,[](double u, double a, double& ao, double& tip) { const double t=u*planet::kPi; ao=1; tip=0; return Vec{std::sin(t)*std::cos(a),-std::cos(t),std::sin(t)*std::sin(a)}; }); keep(r); }
     }
 
@@ -362,7 +403,7 @@ in vec3 vP; in vec3 vN; in vec4 vM; in vec3 vQ;
 float n3(vec3 p,uint s){ vec3 b=floor(p); return noisy(ivec3(b),p-b,s); }
 void look(out vec3 a,out vec3 N,out float h){ float foot=length(vP)*.0012, e=max(.004,foot), k=1.-smoothstep(.01,.06,foot);
   float c0=n3(vQ*2.3,1u), c1=n3(vQ*7.1,2u), c2=n3(vQ*23.,3u)*k, up=dot(vN,vUp.xyz), t=c0*.6+c1*.5+c2*.35; vec3 g=vec3(0.);
-  for(int i=0;i<3;i++){ vec3 d=vec3(0.); d[i]=e; g[i]=((n3((vQ+d)*23.,3u)-n3(vQ*23.,3u))/e*.012+(n3((vQ+d)*61.,4u)-n3(vQ*61.,4u))/e*.004)*k;
+  for(int i=0;i<3;i++){ vec3 d=vec3(0.); d[i]=e; g[i]=((n3((vQ+d)*23.,3u)-n3(vQ*23.,3u))/e*.012+(n3((vQ+d)*61.,4u)-n3(vQ*61.,4u))/e*.004)*k; if(foot<.006){ vec3 q=vec3(0.); q[i]=.0015; g[i]+=((n3((vQ+q)*163.,14u)-n3(vQ*163.,14u))*.0016+(n3((vQ+q)*397.,15u)-n3(vQ*397.,15u))*.0006)/.0015*(1.-smoothstep(.002,.006,foot)); }
     vec3 f=vec3(0.); float E=max(.03,foot*2.); f[i]=E; vec3 y=vec3(1.,.55,1.); g[i]+=((n3((vQ+f)*y*1.7,8u)-n3(vQ*y*1.7,8u))*.16+(n3((vQ+f)*y*5.9,9u)-n3(vQ*y*5.9,9u))*.055)/E; }
   N=normalize(vN); if(dot(N,vP)>0.) N=-N; N=normalize(N-(g-N*dot(g,N))*1.1);
   float pit=smoothstep(-.1,-.55,c1+c2*.5);
@@ -370,6 +411,9 @@ void look(out vec3 a,out vec3 N,out float h){ float foot=length(vP)*.0012, e=max
   else if(vMisc.x>1.5){ a=mix(vec3(.46,.43,.35),vec3(.24,.21,.17),smoothstep(-.3,.6,t)); a=mix(a,vec3(.58,.47,.16),smoothstep(.15,.6,c0-c1*.5+up*.3)*.7); a*=1.-.5*pit; }
   else { a=mix(vec3(.020,.019,.021),vec3(.056,.050,.047),smoothstep(-.5,.7,t)); a=mix(a,mix(vec3(.105,.040,.013),vec3(.16,.085,.028),smoothstep(-.2,.6,c1)),smoothstep(.22,.70,c0+c2*.30+up*.20)*(1.-vM.y)*.75); a=mix(a,vec3(.125,.12,.112),smoothstep(.34,.85,n3(vQ*vec3(5.3,1.7,5.3)+c1*.5,5u)-c0*.5+up*.25)*(.25+.75*smoothstep(-.1,.4,c2+c1*.4))*.6);
     a+=vec3(.10,.085,.035)*smoothstep(.45,.75,n3(vQ*47.,7u))*k*smoothstep(-.1,.4,c1); a=mix(a,vec3(.012),vM.y*.85); a*=1.-.6*pit; }      // sulphide, rust, mats of bacteria
+  int bed=int(fract(vMisc.x)*10.+.5);
+  if(bed==1){ vec3 r=mix(vec3(.040,.015,.006),vec3(.135,.058,.015),smoothstep(-.4,.5,c1+c2*.5)); a=mix(a*vec3(.20,.20,.22),r*(1.-.5*pit),(1.-vM.y*.6)*smoothstep(-.45,.25,c0+c1*.6+up*.35+.15)*.95); }       // the skin of iron over a grey core
+  if(bed==4&&vMisc.x<1.5) a=mix(a,vec3(.50,.49,.45)*(1.-.4*pit),smoothstep(.12,.5,c0+c1*.7-vQ.y*.05)*(1.-vM.y)*.8);                        // white threads low on the walls
   a*=vM.x*(.55+.45*smoothstep(-.6,.4,up)); h=0.; }
 )";
     // A lobe swells in seconds, crusts over from outside, cracks as it goes on swelling, and sinks under the next ones when it has drained.

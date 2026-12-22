@@ -54,7 +54,7 @@ public:
         const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
-        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(rugged(d,step)),Exact(skin.lava),Exact(skin.own),Exact(skin.crust*(1-skin.pale)),step).add[0];
+        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(rugged(d,step)),Exact(skin.lava),Exact(skin.own),Exact(skin.crust*(1-skin.pale)),Exact(skin.stack),step).add[0];
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
@@ -75,17 +75,17 @@ public:
         const bool hot=fire_ && fire_->near(tile);
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             Three<Real> P, up;
-            Real z, w, r, c(0), young(0), own(0), ore(0);
+            Real z, w, r, c(0), young(0), own(0), ore(0), stack(0);
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
                 z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
-                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; ore[l]=k.crust*(1-k.pale); }
+                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; ore[l]=k.crust*(1-k.pale); stack[l]=k.stack; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             if (!any(z>Real(0))) { s={}; continue; }
-            s=shape<Real>(f,P,up,z,w,c,r,young,own,ore,step);
+            s=shape<Real>(f,P,up,z,w,c,r,young,own,ore,stack,step);
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<row) height[j*row+g*kLanes+l]+=double(s.add[l]);
         }
         edges(tile,n,step,height);
@@ -240,7 +240,7 @@ private:
     }
 
     // ----- the forms ---------------------------------------------------------------------------------------------------
-    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& calm, const F& rough, const F& young, const F& own, const F& ore, double step) const {
+    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& calm, const F& rough, const F& young, const F& own, const F& ore, const F& stack, double step) const {
         const F unit(1), zero(0), z=most(depth,zero), on=smooth(.4,7,z), far=smooth(60,900,z);
         const F broad=value(f,4,P,m_.seed+901u), patchy=value(f,7,P,m_.seed+902u);
         Shape<F> o;
@@ -270,6 +270,11 @@ private:
                 const auto d=domes(from,x,n,m_.seed+930u,mix((F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef),F(.80),ore*F(ramp(2.2,.7,l))),.10,.36,true);
                 const F h=least(d.high*F(l)*(F(.45)+F(.3)*d.tone)*F(lerp(1,.55,ramp(.7,2.4,l))),z*F(.5))*w;
                 add+=h; o.stone=most(o.stone,smooth(0,.05,d.high)*F(shown)); o.tint=pick(d.high>zero,d.tone,o.tint);
+            }
+            if (l<9.5 && l>.15 && any(stack>zero)) {    // blocks a volcano has thrown out, heaped or alone in its ash
+                const auto d=domes(from,x,n,m_.seed+945u,stack*(l>.7 ? F(l>2.4 ? .42 : .62) : F(.62)*smooth(.76,.95,stack)),.10,.42,true);
+                const F h=least(d.high*F(l)*(F(.50)+F(.35)*d.tone),z*F(.5))*w;
+                add+=h; o.stone=most(o.stone,smooth(0,.05,d.high)*F(shown)); o.tint=pick(d.high>zero,most(d.tone,F(.05)),o.tint);
             }
             if (reefs && k>=13 && k<=17) {              // heads of coral grown over each other
                 const auto d=domes(from,x,n,m_.seed+950u,o.reef*F(k<14 ? .40 : .55),.20,.46,false);
@@ -310,14 +315,14 @@ private:
         static const Frame<Exact> whole{};
         const auto flush=[&] {
             Three<Exact> u;
-            Exact z, w, r, c(0), young(0), own(0), ore(0);
+            Exact z, w, r, c(0), young(0), own(0), ore(0), stack(0);
             for (int l=0;l<kLanes;++l) {
                 const std::size_t k=std::size_t(l<have ? l : 0);
                 const double base=bases_[k];
-                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]); r[l]=rugged(d[k],step); if (fire_) { const auto q=fire_->skin(d[k]); young[l]=q.lava; own[l]=q.own; ore[l]=double(q.crust*(1-q.pale)); }
+                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]); r[l]=rugged(d[k],step); if (fire_) { const auto q=fire_->skin(d[k]); young[l]=q.lava; own[l]=q.own; ore[l]=double(q.crust*(1-q.pale)); stack[l]=q.stack; }
                 if (!calm_.empty()) c[l]=double(calm_[std::size_t(to[k])]);
             }
-            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,c,r,young,own,ore,step);
+            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,c,r,young,own,ore,stack,step);
             for (int l=0;l<have;++l) height[to[std::size_t(l)]]=std::floor((bases_[std::size_t(l)]+s.add[l])*1048576+.5)/1048576;
             have=0;
         };
@@ -345,7 +350,7 @@ private:
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             const auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             Three<Real> P;
-            Real z, slope, bend, cold, young(0), crust(0), pale(0);
+            Real z, slope, bend, cold, young(0), crust(0), pale(0), iron(0), ash(0), pumice(0), mats(0);
             bool under=false;
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1), x=std::clamp(i,1,row-2), y=std::clamp(j,1,row-2);
@@ -357,7 +362,7 @@ private:
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
                 cold[l]=float(1-ramp(t-.18,t,mild(d)));
-                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; crust[l]=k.crust; pale[l]=k.pale; }
+                if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; crust[l]=k.crust; pale[l]=k.pale; iron[l]=k.iron; ash[l]=k.ash; pumice[l]=k.pumice; mats[l]=k.mats; }
             }
             if (!under) continue;
             bend=clamp(bend,Real(-1),Real(1));
@@ -376,6 +381,13 @@ private:
                 const Three<Real> rust=mix(rgb(.040,.036,.034)*(unit+(s.tint-Real(.5))*Real(1.1)+n4*Real(.5)),mix(rgb(.155,.060,.018),rgb(.23,.135,.040),smooth(-.1,.7,n4)),smooth(.12,.85,n3+n4*Real(.5))), lime=mix(rgb(.62,.60,.54),rgb(.55,.50,.27),smooth(.1,.6,n3)*(unit-pale));
                 col=mix(col,mix(rust,lime,pale),crust*smooth(-.55,.25,n3+n4*Real(.5)+crust-Real(.35)));
             }
+            if (any(ash>zero)) col=mix(col,mix(rgb(.040,.038,.037)*(unit+n3*Real(.30)+n4*Real(.45)),rgb(.075,.067,.060)*(unit+(s.tint-Real(.5))*Real(.9)+n4*Real(.6)+hollow*Real(.7)),s.stone),ash*Real(.94));
+            if (any(pumice>zero)) col=mix(col,mix(rgb(.048,.045,.043),mix(rgb(.155,.148,.136),rgb(.070,.062,.056),smooth(.30,.95,s.tint+n3*Real(.3)))*(unit+n4*Real(.55)+hollow*Real(.6)),s.stone)*(unit+n3*Real(.15)),pumice*Real(.95));
+            if (any(iron>zero)) {                       // rust in flakes: thick in the hollows, thin on what stands out
+                const Three<Real> rust=mix(mix(rgb(.036,.014,.006),rgb(.098,.036,.009),smooth(-.5,.5,n3+n4*Real(.4))),rgb(.150,.082,.022),smooth(.35,1,n2+n4*Real(.6)));
+                col=mix(col,rust*(unit+n4*Real(.35)),smooth(-.75,.15,n3*Real(.8)+n2*Real(.5)+iron*Real(1.5)-Real(.75)+hollow)*iron*Real(.95));
+            }
+            if (any(mats>zero)) col=mix(col,mix(rgb(.30,.295,.28),rgb(.20,.19,.155),smooth(0,.8,n4)),smooth(.25,.75,n3+n4*Real(.35)+mats*Real(.7)-Real(.2))*mats*Real(.85));
             const Real ore=pick(s.stone>Real(.9),unit,zero)*pick(s.tint<Real(.03),unit,zero)*smooth(3900,4300,z);
             col=mix(col,rgb(.035,.028,.024),ore*(unit-settled*Real(.35)));
             if (any(s.reef>zero)) {                     // a skin of coralline pink, brown and ochre colonies with sand between

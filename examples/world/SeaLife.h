@@ -92,6 +92,10 @@ public:
     void approach(const View& v) { move(v); around(v); }
     void enter() { herds_.clear(); clock_=0; luck_=rnd_(); first_=true; }
 
+    /// Whoever else has animals of these models to show, called every frame with the way to add one: metres from the eye, where its head and
+    /// its back point, size, phase, share of the stroke.
+    using Put=std::function<void(const LifeModel&, Vec at, Vec ahead, Vec up, double size, double phase, double much)>;
+    std::function<void(const Put&)> guests;
     /// A frame. The rows are sorted by model, kind and level of detail.
     const std::vector<LifeLot>& draw(const View& v) {
         move(v);
@@ -123,6 +127,7 @@ public:
         // Who moves.
         clock_-=v.dt;
         if (clock_<=0 || v.still) { clock_=1; census(v,e); }
+        if (guests) guests([&](const LifeModel& k, Vec at, Vec ahead, Vec up, double size, double phase, double much) { if (const LifeShape* m=shapes_(k.file)) put(v,k,*m,false,30,size,at-up*(m->low*size*k.form[1]),ahead,up,phase,much); });
         for (auto& [s,h]:herds_) for (auto& a:h.all) {
             const LifeShape* m=shapes_(s->m.file);
             if (!m) continue;
