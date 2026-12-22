@@ -128,7 +128,8 @@ box.addEventListener('wheel',e=>{
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',what='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
-const away=m=>m&&m<1?fmt(m*100)+' '+T('см'):m&&m<1e3||now.sizeM&&m<2e3?fmt(m,m<10?1:0)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');   // as in atlas/orbit.js, which the Solar System does not load
+// Below a kilometre metres, below ten metres metres and centimetres, below a metre centimetres. In orbit of a small craft metres go on to 2 km.
+const away=m=>{const cm=Math.round(m*100);return cm<100?fmt(Math.max(cm,1))+' '+T('см'):cm<1000?fmt(Math.floor(cm/100))+' '+T('м')+(cm%100?' '+fmt(cm%100)+' '+T('см'):''):m<999.5||now.sizeM&&m<2e3?fmt(m)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');};
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||flight&&flight.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
   const t=away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
