@@ -54,3 +54,14 @@ saturated, reduced.
 
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+
+Positions of the continents of the past (examples/planets/earth-plates.json and
+earth-plates.png, made by tools/globe/earth_plates.py) are derived from the plate model of
+Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Mueller (2024), "Earth's tectonic and
+plate boundary evolution over 1.8 billion years", Geoscience Frontiers 15, 101922,
+https://doi.org/10.5281/zenodo.13628813, CC BY 4.0: small plates are joined to their
+neighbours and turns are given against today's places. Heights of the past
+(examples/planets/earth-past.png) are derived from the PaleoDEMs of Scotese and Wright
+(2018), https://doi.org/10.5281/zenodo.5460860, CC BY 4.0: resampled and moved to the
+places of today. Relief before 540 million years ago, positions before 1.8 billion years
+ago and all of the future are assumptions of this project, not of those authors.

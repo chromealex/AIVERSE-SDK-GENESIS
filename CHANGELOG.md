@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: on the time slider [the continents of the Earth move](docs/planet-time.md#материки-земли): Columbia, Rodinia, Pangaea, the opening Atlantic and an assumed future supercontinent, 120 plates by Cao et al. 2024 with heights by Scotese & Wright 2018 (`examples/drift.py`).
 - Every craft on the ground of the Moon can be looked at ([docs/craft.md](docs/craft.md#следы-падений)): new models of Luna 9, Luna 13, LEV-1, LEV-2, the Chang'e 6 rover, MAPP, YAOKI and Grace, painted surfaces on the older lunar models, and a crater with wreckage at 51 places of falls (`tools/craft/moon.py`, `tools/craft/moon_craters.py`, `planet::Tracks`). Craters measured by LRO have their true size; the cards say what is a guess.
 - Cities: rivers lie under the streets behind stone embankments, joinery of shops, gates and flowers on fronts, a light mode for phones.
 - Site: [a manometer under the thermometer](docs/site.md#манометр) (`examples/atlas/manometer.js`): how hard the air, the water or the gas presses where the camera is, on one logarithmic dial for all worlds with the Earth on top, how many times that is more or less than at sea level, and where the number comes from. Thermometer: planets of other stars and the hour of the day also work in the AIVERSE scene, the zero of the scale no longer reads "−0".
