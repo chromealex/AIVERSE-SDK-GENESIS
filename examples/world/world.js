@@ -282,8 +282,8 @@ async function mount(canvas, o) {
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}; a craft has its card in `craft`.
     names() { const n = M._malloc(4), S = this.state().sun, moved = S && !S.real, p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); if (moved && scene.bodies[r[0]]?.look === 'star') continue; out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
       const m = M._malloc(4), g = M._world_marks(m) >> 2, k = M.HEAP32[m >> 2]; M._free(m);
-      for (let i = 0; i < k; i++) { const r = M.HEAPF32.subarray(g + i * 6, g + i * 6 + 6), craft = decks[r[0]][r[1]]; out.push({ id: craft.id, craft, x: r[2], y: r[3], radius: 0, strength: r[4], rank: r[5] }); }
-      if (this.places) { const q = M._malloc(4), a = M._world_place_marks(q) >> 2, l = M.HEAP32[q >> 2]; M._free(q); for (let i = 0; i < l; i++) { const [k, x, y, metres] = M.HEAPF32.subarray(a + i * 4, a + i * 4 + 4), place = this.places[k]; out.push({ id: place.id, place, metres, x, y, radius: 0, strength: 1, rank: 6 + (place.rank || 0) }); } }
+      for (let i = 0; i < k; i++) { const r = M.HEAPF32.subarray(g + i * 6, g + i * 6 + 6), craft = decks[r[0]][r[1]]; if (this.aged && craft.body === this.aged) continue; out.push({ id: craft.id, craft, x: r[2], y: r[3], radius: 0, strength: r[4], rank: r[5] }); }
+      if (this.places && this.aged !== 'earth') { const q = M._malloc(4), a = M._world_place_marks(q) >> 2, l = M.HEAP32[q >> 2]; M._free(q); for (let i = 0; i < l; i++) { const [k, x, y, metres] = M.HEAPF32.subarray(a + i * 4, a + i * 4 + 4), place = this.places[k]; out.push({ id: place.id, place, metres, x, y, radius: 0, strength: 1, rank: 6 + (place.rank || 0) }); } }
       return out; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     sunOver(lat, lon) { M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
@@ -309,7 +309,7 @@ async function mount(canvas, o) {
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
     /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds
     /// since a receiver heard it; the place of now is worked out from its course. The page has to say so, and view.sources with it.
-    plane(x, y) { return flightOf(M._world_flight(x, y, 0)); },
+    plane(x, y) { return this.aged === 'earth' ? null : flightOf(M._world_flight(x, y, 0)); },
     /// The same of one that is known by its address.
     flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
     /// To an airliner and on beside it. False when it is not in the last snapshot.
@@ -320,6 +320,8 @@ async function mount(canvas, o) {
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
     dive(q = {}) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this; },
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
+    /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
+    smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
     /// 1: the water of a dive is shown clear and lit, 0: as dark as it is. Pages say so beside the picture.
     thin(k) { M._world_thin(k); return this; },
@@ -343,10 +345,12 @@ async function mount(canvas, o) {
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
+    /// The body that stands at another age, or null. Its craft, airliners, herds and satellites are of today and are not told of then; a page hides its own marks of it too.
+    get aged() { return ages.now ? ages.now.body : null; },
     async age(story, t, base) {
       const i = names.indexOf(this.state().body);
       if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = null; M._world_age(i, 0); return this; }
-      if (!ages.now || ages.now.base !== base) { const turn = ++ages.turn; if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p))); if (turn !== ages.turn) return this; ages.now = a; ages.last = performance.now(); }
+      if (!ages.now || ages.now.base !== base) { const turn = ++ages.turn; if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p)), (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine))); if (turn !== ages.turn) return this; ages.now = a; a.body = names[i]; ages.last = performance.now(); }
       ages.now.go(t); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
       if (!ages.raf) { ages.last = performance.now() - 16; ages.raf = requestAnimationFrame(tick); } return this;
     },
@@ -367,7 +371,7 @@ async function mount(canvas, o) {
     },
     /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
     herds() {
-      const p = this.wild && this.wild.table.planets[this.state().body]; if (!p) return [];
+      const p = this.wild && this.wild.table.planets[this.state().body]; if (!p || this.aged === this.state().body) return [];
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
@@ -409,7 +413,7 @@ async function mount(canvas, o) {
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
     /// ... and the one within `px` pixels of a place: {name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
     circling(x, y, px = 9) {
-      const p = M._world_swarm_pick(x, y, px / canvas.clientHeight) >> 3, s = M.HEAPF64.subarray(p, p + 8), l = swarms[s[0]]; if (!l) return null;
+      if (this.aged === 'earth') return null; const p = M._world_swarm_pick(x, y, px / canvas.clientHeight) >> 3, s = M.HEAPF64.subarray(p, p + 8), l = swarms[s[0]]; if (!l) return null;
       return { name: l.names[s[1]] || '', kind: SWARM[s[7]], altitudeKm: s[2], periodMin: s[3], inclinationDeg: s[4], x: s[5], y: s[6], old: l.old };
     },
     /// The whole of a belt around the Sun: 'asteroids' or 'kuiper'.

@@ -40,8 +40,19 @@ const guest = (held, dist) => { const v = { state: () => ({ orbit: false, altitu
 ok(guest({ group: "orbit" }, 30).key === "earth" && guest({ group: "orbit" }, 4e5).kind === "none" && guest(null, 30).kind === "none", "the older viewer: a guest in orbit");
 is(world("moon"), up, "none"); is(world("moon"), low, "none"); is(world("io"), low, "none"); is(world("triton"), low, "none"); is(world("jupiter"), { altitude: -5e4, dive: { pressurePa: 3e5, temperatureC: -40, windMs: 100 } }, "model", "dive");
 is(far, up, "model"); is(far, { altitude: 2, sea: true }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
+// Black holes: one at rest rings at 12.07 kHz over its mass, all of the list land where people hear; one who falls hears it lower, half at the horizon.
+const list = require("fs").existsSync(process.argv[3]) ? JSON.parse(require("fs").readFileSync(process.argv[3])).holes : [["sgr-a", 4.297e6], ["m87", 6.5e9], ["cen-a", 5.5e7], ["m31", 1.4e8], ["ton-618", 4.07e10], ["cyg-x-1", 21.2], ["gaia-bh13", 6.03], ["gaia-bh15", 37.4]].map(([id, massSun]) => ({ id, massSun, gas: "hot" }));
+const holes = list.map(h => ({ id: h.id, kind: "hole", set: "holes", massSun: h.massSun, gas: h.gas })), space = { orbit: true, altitude: 1e9 };
+about(S.hole({ massSun: 62 }).hz, 194.7, .01, "ring of 62 suns"); for (const h of holes) { const q = S.hole(h); ok(q.hz > 80 && q.hz < 3000, h.id + " rings at " + q.hz); is(h, space, ...(h.id === "perseus-a" ? ["data", "perseus"] : h.id === "gw150914" ? ["data", "gw150914"] : ["model", "hole:" + h.id])); }
+// Two of them were heard: the recording first, the calculated ring by choice and on the way down.
+for (const [id, massSun, name] of [["perseus-a", 8e8, "perseus"], ["gw150914", 63, "gw150914"]]) { const h = { id, kind: "hole", set: "holes", massSun, gas: "none" }; ok(is(h, space, "data", name).choices.length === 2, id + " has two sounds");
+  ok(S.pick(h, space, "hole:" + id).kind === "model", id + " rings by choice"); is(h, { ...space, fall: { mode: "fall", r: 3, v: 0, dark: 0 } }, "model", "hole:" + id); const hz = S.hole(h).hz; ok(hz > 80 && hz < 3000, id + " rings at " + hz); }
+about(S.caught({ r: 2, v: 0 }), .5, 1e-9, "falling through the horizon"); about(S.caught({ r: 4, v: Math.sqrt(.5) }), Math.SQRT2, 1e-9, "hanging"); ok(S.caught({ r: .1, v: 0 }) < .2, "inside it goes on down");
+const drop = f => is(holes[0], { ...space, fall: f }, "model").layers[0]; ok(drop({ mode: "fall", r: 3, v: 0, dark: 0 }).rate < 1 && drop({ mode: "fall", r: 1, v: 0, dark: .1, inside: true }).rate < .5, "the fall"); ok(S.pick(holes[0], { ...space, fall: { mode: "fall", r: .05, v: 0, dark: 1, inside: true } }).layers[0].gain === 0, "silence at the centre"); ok(S.pick(holes[0], { ...space, fall: { mode: "hang", r: 2.00001, v: Math.sqrt(2 / 2.00001), dark: 0 } }).layers[0].gain === 0, "over the edge it is out of hearing");
+is({ id: "mate", kind: "companion", set: "holes" }, space, "none");
+{ const x = S.make.hole({ m: 9.6, busy: false }); let top = 0, sum = 0; for (const v of x) { top = Math.max(top, Math.abs(v)); sum += v * v; } ok(Math.abs(top - .8) < 1e-3 && sum > 0 && isFinite(sum), "knocks of a quiet hole"); }
 // The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.
-for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)]]) {
+for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)], ["hole", { m: 21.2, busy: true }], ["hole", { m: 40.7, busy: true }]]) {
   const x = S.make[n](w); let sum = 0, top = 0, jump = 0; for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; top = Math.max(top, Math.abs(x[i])); if (i) jump = Math.max(jump, Math.abs(x[i] - x[i - 1])); }
   const rms = Math.sqrt(sum / x.length); ok(rms > .02 && rms < .11 && top <= .951, `${n}: rms ${rms}, top ${top}`); ok(Math.abs(x[0] - x[x.length - 1]) <= jump, n + ": a click where the loop closes");
 }
@@ -67,7 +78,7 @@ def main():
     if not node:
         print("words and files checked; the rest needs node")
         return 77
-    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json")], check=True)
+    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json"), str(ROOT / "examples/world/holes.json")], check=True)
     print("words in every language, every sound under its label")
     return 0
 

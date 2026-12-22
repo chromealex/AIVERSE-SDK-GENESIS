@@ -2,6 +2,8 @@
 // A planet at another age: from the dust it grew in to the light of the dying star, whole, as seen from orbit. The look is
 // that of examples/atlas/time.js, in the light and the air of the common scene; numbers and maps come from evolution.json
 // through age.js. Lava, impacts, steam, the pattern of clouds and coasts are drawn by eye and not computed: the page says so.
+// Where the past of the plates is known (examples/planet/drift: Earth), the ball is the bed of the ocean and every plate lies over it
+// as a sheet of its own, turned about the centre: it carries its relief, forests and ice, so between two ages it moves and is not faded.
 // While it stands, World draws no tiles, sea, plants, animals or craft of this body: they belong to today.
 #include "Air.h"
 #include <cstring>
@@ -20,7 +22,11 @@ struct EpochState {
 static_assert(sizeof(EpochState)==40*4);
 
 class Epoch final : public Layer {
-    struct Block { float turn[3][4], centre[4], sun[4], eye[4]; EpochState now; float clock[4]; };
+public:
+    static constexpr int kPlates=128;
+private:
+    /// clock: seconds; 1 when plates move; share of today's small relief that is left. plates: turns as x, y, z, w.
+    struct Block { float turn[3][4], centre[4], sun[4], eye[4]; EpochState now; float clock[4], plates[kPlates][4]; };
 public:
     /// air: textures `first`..`first`+2 and block U2 of the body. sun: slot 1 as the engine wants it.
     explicit Epoch(std::function<void(gfx::Device&, int)> air, std::function<void()> sun) : air_(std::move(air)), sun_(std::move(sun)) {}
@@ -29,13 +35,15 @@ public:
     static constexpr double kLow=.14;
 
     bool init(gfx::Device& dev) override {
-        const std::string head=std::string(AIVERSE_GLSL_FRAME)+airGlsl(5)+kBlock;
-        const std::string vertex=head+kPlaceGlsl+kVertex, body=head+kNoise+kBody, dust=head+kNoise+kDust;
+        const std::string head=std::string(AIVERSE_GLSL_FRAME)+airGlsl(6)+kBlock;
+        const std::string vertex=head+kPlaceGlsl+kVertex, body=head+kPlaceGlsl+kNoise+kBody, sheet="#define PLATE\n", dust=head+kNoise+kDust;
         const auto make=[&](const std::string& v, const std::string& f, const char* label) {
-            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=5+CloudAir::kTextures; d.uniformSlots=3; d.label=label;
+            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=6+CloudAir::kTextures; d.uniformSlots=3; d.label=label;
             const auto s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s; };
-        body_=make(vertex,body,"epoch"); dust_=make("#define SHELL 12.0\n"+vertex,dust,"epoch dust"); if (!body_.valid() || !dust_.valid()) return false;
+        body_=make(vertex,body,"epoch"); dust_=make("#define SHELL 12.0\n"+vertex,dust,"epoch dust"); plate_=make(sheet+vertex,sheet+body,"epoch plates"); if (!body_.valid() || !dust_.valid() || !plate_.valid()) return false;
         gfx::PipelineDesc p; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrCount=1; p.stride=12; p.indexType=gfx::IndexType::UInt16; p.shader=body_; p.label="epoch"; bodyPipe_=dev.createPipeline(p);
+        // The sheets come first and hide the bed under them; where two of them overlap, the later one lies on top.
+        p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.stride=16; p.shader=plate_; p.label="epoch plates"; platePipe_=dev.createPipeline(p); p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.stride=12;
         p.shader=dust_; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthTest=p.depthWrite=false; p.label="epoch dust"; dustPipe_=dev.createPipeline(p);
         std::vector<float> v; std::vector<std::uint16_t> k; constexpr int A=240, B=120;
         for (int j=0;j<=B;++j) for (int i=0;i<=A;++i) { const auto q=planet::direction(90-180.0*j/B,360.0*i/A-180); v.insert(v.end(),{float(q.x),float(q.y),float(q.z)}); }
@@ -44,41 +52,52 @@ public:
         vb_=buffer(gfx::BufferType::Vertex,v.size()*4,v.data()); ib_=buffer(gfx::BufferType::Index,k.size()*2,k.data()); count_=std::uint32_t(k.size());
         std::vector<std::uint8_t> grain(64*64*64); std::uint32_t h=9241; for (auto& g:grain) { h=(h^h>>15)*2246822519u+0x9e3779b9u; g=std::uint8_t(h>>13); }
         gfx::TextureDesc n; n.dimension=gfx::TextureDimension::Texture3D; n.width=n.height=n.depth=64; n.format=gfx::PixelFormat::R8; n.repeat=true; n.data=grain.data(); n.label="epoch noise"; noise_=dev.createTexture(n);
-        return bodyPipe_.valid() && dustPipe_.valid() && vb_.valid() && ib_.valid() && noise_.valid();
+        return bodyPipe_.valid() && platePipe_.valid() && dustPipe_.valid() && vb_.valid() && ib_.valid() && noise_.valid();
     }
     /// Maps, longitude by latitude: 0 heights in half floats, 1 woods, grass, ice, 2 clouds, thin clouds, sand, 3 measured colour, in alpha the tone of the ground.
+    /// With moving plates 0 is the small relief alone, 1 lies in the places of today and has the heights in alpha (sheetHeight below),
+    /// 2 has the ice of the seas in alpha, 4 names the plate of every place, 255: none.
     bool map(gfx::Device& dev, int which, int w, int h, const std::uint8_t* data) {
-        auto& t=maps_[which]; const int bytes=which ? 4 : 2;
+        auto& t=maps_[which]; const int bytes=which==4 ? 1 : which ? 4 : 2;
         if (t.at.valid() && t.w==w && t.h==h) { gfx::TextureUploadDesc u; u.width=w; u.height=h; u.rowPitchBytes=w*bytes; u.slicePitchBytes=w*h*bytes; u.data=data; return dev.updateTextureRegion(t.at,u); }
         if (t.at.valid()) dev.destroyTexture(t.at);
-        gfx::TextureDesc d; d.width=w; d.height=h; d.format=which ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::R16F; d.repeat=true; d.data=data; d.label="epoch map";
+        gfx::TextureDesc d; d.width=w; d.height=h; d.format=which==4 ? gfx::PixelFormat::R8 : which ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::R16F; d.repeat=true; d.data=data; d.label="epoch map";
         t={dev.createTexture(d),w,h}; return t.at.valid();
     }
+    /// The sheets: four floats a corner (direction of today, plate), four corners a sheet: north west, south west, north east, south east; null: the planet has none.
+    bool sheets(gfx::Device& dev, const float* v, int corners) {
+        if (sheet_.valid()) dev.destroyBuffer(sheet_); if (list_.valid()) dev.destroyBuffer(list_); sheet_={}; list_={}; corners_=0; if (!v || corners<=0 || corners>65535) return !v;
+        std::vector<std::uint16_t> k; for (int i=0;i+3<corners;i+=4) for (int q:{0,1,2,2,1,3}) k.push_back(std::uint16_t(i+q));
+        gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=std::size_t(corners)*16; b.data=v; sheet_=dev.createBuffer(b);
+        b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); list_=dev.createBuffer(b); if (!sheet_.valid() || !list_.valid()) return false; corners_=std::uint32_t(k.size()); return true;
+    }
+    /// Where the plates are now: turns from their places of today as x, y, z, w; fine: share of today's small relief.
+    void turns(const float* q, int n, float fine) { std::memcpy(plates_,q,std::size_t(std::clamp(n,0,kPlates))*16); fine_=fine; }
     void set(int body, const EpochState& s) { body_at_=body; now_=s; }
     void off() { body_at_=-1; }
     const EpochState& now() const { return now_; }
-    bool stands() const { for (const auto& m:maps_) if (!m.at.valid()) return false; return true; }
+    bool stands() const { for (int i=0;i<(corners_ ? 5 : 4);++i) if (!maps_[i].at.valid()) return false; return true; }
 
     void prepare(gfx::Device&, const Frame& f) override { if (f.body==body_at_) clock_=std::fmod(clock_+std::min(double(f.dt),.1),36000.0); }
-    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_at_ && stands()) draw(dev,f,bodyPipe_); }
+    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_at_ && stands()) { if (corners_) draw(dev,f,platePipe_,true); draw(dev,f,bodyPipe_); } }
     void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_at_ && stands() && now_.disc+now_.swallow>.003f) draw(dev,f,dustPipe_); }
     const std::string& error() const { return error_; }
 
 private:
     static void put(float* o, aiverse::render::float3 v, double w) { o[0]=v.x; o[1]=v.y; o[2]=v.z; o[3]=float(w); }
-    void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe) {
+    void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, bool sheets=false) {
         Block u{}; const auto col=[&](Vec v) { return f.toSceneAxis(v)*float(f.radius/f.unit); };
         put(u.turn[0],col({1,0,0}),0); put(u.turn[1],col({0,1,0}),0); put(u.turn[2],col({0,0,1}),0); put(u.centre,f.toScene({}),f.unit);
         const Vec s=f.toBodyAxis(f.sun), e=f.eye*(1/f.radius); put(u.sun,{float(s.x),float(s.y),float(s.z)},0); put(u.eye,{float(e.x),float(e.y),float(e.z)},f.radius);
-        u.now=now_; u.clock[0]=float(clock_);
-        dev.setPipeline(pipe); sun_(); dev.setUniforms(0,&u,sizeof u); air_(dev,5);
-        for (int i=0;i<4;++i) dev.setTexture(i,maps_[i].at); dev.setTexture(4,noise_);
-        dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_); dev.drawIndexed(count_);
+        u.now=now_; u.clock[0]=float(clock_); u.clock[1]=corners_ ? 1.f : 0.f; u.clock[2]=fine_; std::memcpy(u.plates,plates_,sizeof plates_);
+        dev.setPipeline(pipe); sun_(); dev.setUniforms(0,&u,sizeof u); air_(dev,6);
+        for (int i=0;i<4;++i) dev.setTexture(i,maps_[i].at); dev.setTexture(4,noise_); dev.setTexture(5,corners_ ? maps_[4].at : maps_[1].at);
+        dev.setVertexBuffer(sheets ? sheet_ : vb_); dev.setIndexBuffer(sheets ? list_ : ib_); dev.drawIndexed(sheets ? corners_ : count_);
     }
     struct Map { gfx::TextureHandle at; int w=0, h=0; };
     std::function<void(gfx::Device&, int)> air_; std::function<void()> sun_;
-    gfx::ShaderHandle body_, dust_; gfx::PipelineHandle bodyPipe_, dustPipe_; gfx::BufferHandle vb_, ib_; gfx::TextureHandle noise_;
-    Map maps_[4]; std::uint32_t count_=0; int body_at_=-1; double clock_=0; EpochState now_{}; std::string error_;
+    gfx::ShaderHandle body_, dust_, plate_; gfx::PipelineHandle bodyPipe_, dustPipe_, platePipe_; gfx::BufferHandle vb_, ib_, sheet_, list_; gfx::TextureHandle noise_;
+    Map maps_[5]; std::uint32_t count_=0, corners_=0; float plates_[kPlates][4]{}, fine_=1; int body_at_=-1; double clock_=0; EpochState now_{}; std::string error_;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 {
@@ -86,7 +105,8 @@ layout(std140) uniform U0 {
   vec4 e_sun; vec4 e_eye;                   // axes of the body; the eye in radii, radius in metres
   vec4 e_soil,e_rock,e_sand,e_leaf,e_herb;  // w: size, melt, steam, sea, ice over the sea
   vec4 e_a,e_b,e_tint,e_air0,e_air1;        // EpochState
-  vec4 e_clock;
+  vec4 e_clock;                             // seconds, plates move, share of the small relief
+  vec4 e_plates[128];
 };
 #define uGrow e_soil.w
 #define uMelt e_rock.w
@@ -94,24 +114,40 @@ layout(std140) uniform U0 {
 #define uWet e_leaf.w
 #define uFirn e_herb.w
 #define uTime e_clock.x
-uniform highp sampler2D tex0; uniform sampler2D tex1,tex2,tex3; uniform highp sampler3D tex4;
+uniform highp sampler2D tex0; uniform sampler2D tex1,tex2,tex3; uniform highp sampler3D tex4; uniform sampler2D tex5;
+vec3 spin(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 )";
     static constexpr const char* kVertex=R"(
+#ifdef PLATE
+layout(location=0) in vec4 a_corner; out vec3 v_today; flat out float v_plate;
+#define a_pos a_corner.xyz
+#define a_plate a_corner.w
+#else
 layout(location=0) in vec3 a_pos;
+#endif
 out vec3 v_dir; out vec3 v_pos; out vec3 v_haze; out vec3 v_left;
 void main() {
-  mat3 m=mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz);
-#ifdef SHELL
+  mat3 m=mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz); vec3 a=a_pos;
+#ifdef PLATE
+  v_today=a_pos; v_plate=a_plate; a=spin(e_plates[int(a_plate+.5)],a_pos); v_pos=e_centre.xyz+m*a*uGrow*1.0006;
+#elif defined(SHELL)
   v_pos=e_centre.xyz+m*a_pos*SHELL;
 #else
-  v_pos=e_centre.xyz+m*a_pos*uGrow;
+  v_pos=e_centre.xyz+m*a_pos*uGrow*(1.-.0015*e_clock.y);     // the bed lies a little under the plates
 #endif
-  v_dir=a_pos; airThrough(normalize(v_pos),length(v_pos)*e_centre.w,v_haze,v_left);
+  v_dir=a; vec3 seen=v_pos;
+#ifndef SHELL
+  seen=e_centre.xyz+m*a*uGrow;     // the air ends on the true ball, for the bed and the plates alike
+#endif
+  airThrough(normalize(seen),length(seen)*e_centre.w,v_haze,v_left);
   gl_Position=u_viewProj*vec4(place(v_pos),1.);
 })";
     static constexpr const char* kNoise=R"(
 in vec3 v_dir; in vec3 v_pos; in vec3 v_haze; in vec3 v_left;
 layout(location=0) out vec4 o_color;
+#ifdef PLATE
+in vec3 v_today; flat in float v_plate;
+#endif
 const float PI=3.14159265;
 float ns(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(tex4,(i+f+.5)/64.,0.).r; }
 float fbm(vec3 p,int n){ float s=0.,a=.5,w=0.; for(int i=0;i<n;i++){ s+=a*ns(p); w+=a; a*=.52; p=p*2.03+vec3(17.1,3.7,9.2); } return s/w; }
@@ -129,15 +165,38 @@ float clouds(vec3 n,out float thin){
   thin=smoothstep(.45,1.,f)*c.g*.5; float k=smoothstep(.30,.95,c.r*.92+(f-.5)*1.9*smoothstep(.02,.35,c.r));
   float s=uSteam*smoothstep(.02,.74,f*.45+.75*fbm(w*.75,4)+uSteam*.12); return max(k*(1.-uMelt),s);
 }
+// Heights in the alpha of the plates' map: the square root keeps the coast sharp.
+#ifdef PLATE
+// Two sheets that overlap are cut into different flat corners; the depth of the true ball keeps the later one on top everywhere.
+void lift(vec3 n){ vec4 c=u_viewProj*vec4(place(e_centre.xyz+mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz)*n*uGrow*(1.0008+v_plate*1e-5)),1.); gl_FragDepth=clamp(c.z/c.w*.5+.5,0.,1.); }
+#endif
+float code(float a){ a=a*2.-1.00392; return sign(a)*a*a*7000.; }
 void main(){
   vec3 n=normalize(v_dir),rd=normalize(n*uGrow-e_eye.xyz),S0=e_sun.xyz; float R=e_eye.w,wrap=clamp(sin(aTo.w),0.,1.)*.9,mu=dot(n,S0);
-  vec2 u=uv(n),du=vec2(1./2048.,1./1024.);
-  float fine=fbm(n*70.,3)-.5,rough=fbm(n*9.+3.,4)-.5;
-  float hc=at(tex0,u).r,h=hc-e_a.x+(1.-uWet)*9000.+fine*420.,ca=max(.12,sqrt(max(0.,1.-n.y*n.y)));
-  float hx=(at(tex0,u+vec2(du.x,0)).r-at(tex0,u-vec2(du.x,0)).r)/(4.*PI*du.x*ca*R),hy=(at(tex0,u-vec2(0,du.y)).r-at(tex0,u+vec2(0,du.y)).r)/(2.*PI*du.y*R);
-  vec3 e=normalize(vec3(n.z,0.,-n.x)+1e-6),no=cross(n,e);
+  vec2 du=vec2(1./2048.,1./1024.),u=uv(n);
+#ifdef PLATE
+  vec3 p=normalize(v_today); vec2 w0=uv(p); ivec2 grid=textureSize(tex5,0); if(abs(texelFetch(tex5,min(ivec2(w0*vec2(grid)),grid-1),0).r*255.-v_plate)>.5)discard;
+#define HIGH(q) (at(tex0,q).r*e_clock.z+code(at(tex1,q).a))
+#else
+  vec3 p=n; vec2 w0=u;
+#define HIGH(q) (at(tex0,q).r)
+#endif
+  float fine=fbm(p*70.,3)-.5,rough=fbm(p*9.+3.,4)-.5;
+  float hc=HIGH(w0),ca=max(.12,sqrt(max(0.,1.-p.y*p.y))); bool bed=false;
+#ifdef PLATE
+  lift(n); if(hc<-2600.)discard;     // the deep sea belongs to the ball under the plates
+#else
+  bed=e_clock.y>.5; if(bed)hc=-4300.+900.*(ridge(n*3.1,4)-.5);
+#endif
+  float h=hc-e_a.x+(1.-uWet)*9000.+fine*mix(420.,160.,e_clock.y);
+  float hx=bed?0.:(HIGH(w0+vec2(du.x,0))-HIGH(w0-vec2(du.x,0)))/(4.*PI*du.x*ca*R),hy=bed?0.:(HIGH(w0-vec2(0,du.y))-HIGH(w0+vec2(0,du.y)))/(2.*PI*du.y*R);
+  vec3 e=normalize(vec3(p.z,0.,-p.x)+1e-6),no=cross(p,e);
+#ifdef PLATE
+  { vec4 q=e_plates[int(v_plate+.5)]; e=spin(q,e); no=spin(q,no); }
+#endif
   vec3 N=normalize(n-10.*(e*hx+no*hy)+.10*(vec3(ns(n*150.),ns(n*150.+5.),ns(n*150.+11.))-.5));
-  vec2 v=u+vec2(fine,rough)*.008; vec3 A=at(tex1,v).rgb; float sand=at(tex2,v).b; vec4 real=at(tex3,u);
+  vec2 v=w0+vec2(fine,rough)*.008,vn=u+vec2(fine,rough)*.008; vec3 A=bed?vec3(0.):at(tex1,v).rgb; float sand=at(tex2,vn).b; vec4 real=at(tex3,w0);
+  if(e_clock.y>.5)A.b=mix(A.b,at(tex2,vn).a,uWet>.01?smoothstep(20.,-40.,h):0.);
   float slope=clamp(length(vec2(hx,hy))*22.,0.,1.);
   vec3 alb=mix(e_soil.rgb,e_sand.rgb,sand*.85); alb=mix(alb,e_rock.rgb,clamp(slope*.8+smoothstep(2200.,5200.,hc)*.35,0.,.85)); alb*=.62+.76*at(tex3,v).a+.35*rough;
   alb=mix(alb,real.rgb*real.rgb,e_a.z);
