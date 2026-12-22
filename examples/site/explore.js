@@ -192,5 +192,6 @@ function go(id){const w=worlds.find(x=>x.id===id);if(!w)return;set=w.set;open=w.
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();go(worlds.some(w=>w.id===location.hash.slice(1))?location.hash.slice(1):'earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
-window.GENESIS_EXPLORE={go,worlds,get view(){return active();}};
+window.GENESIS_EXPLORE={go,worlds,sorted,get view(){return active();}};
+dispatchEvent(new Event('genesis-worlds'));
 })();
