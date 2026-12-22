@@ -14,7 +14,7 @@
 //   given        the chance that the level is there now if the conditions are
 //                right, from the waiting times of Earth's history
 //                (ExoplanetBiosphere.h), as a range over both readings of that
-//                history (gated, hard) and their 16-84 % rate posteriors
+//                history (gated, hard) and 5-95 % of their rate posteriors
 //   givenLife    the same, if life has already begun there
 //
 // The origin of life is an assumption, not a result. One planet with life
@@ -71,7 +71,7 @@ inline constexpr biosphere::Step steps[kindCount]={biosphere::life,biosphere::ox
 inline constexpr biosphere::Hypothesis readings[2]={biosphere::Hypothesis::gated,biosphere::Hypothesis::hard};
 
 inline constexpr double none=std::numeric_limits<double>::quiet_NaN();
-struct Range { double mean=none, low=none, high=none; };   // 16-84 % of the rate posterior
+struct Range { double mean=none, low=none, high=none; };   // 5-95 % of the rate posterior
 
 struct Level {
     double conditions=0;            // share of samples
@@ -110,12 +110,14 @@ inline bool hiddenWater(const Planet& p) {
 }
 
 namespace detail {
-// Spread of a per-rate-set value, each set with its weight.
+// Spread of a per-rate-set value, each set with its weight. 5-95 %, not paper B's 16-84 %: the
+// chance of life is either near one or falls steeply at about a sixth of the rate sets, so its
+// 16th percentile jumps between 5 and 55 % with the random draw; the 5th stays at 1-3 %.
 inline Range range(const std::vector<std::pair<double,double>>& v) {
     double sum=0, total=0;
     for (const auto& [x,w] : v) { sum+=x*w; total+=w; }
     if (!(total>0)) return {};
-    return {sum/total,biosphere::detail::weightedQuantile(v,0.15865525),biosphere::detail::weightedQuantile(v,0.84134475)};
+    return {sum/total,biosphere::detail::weightedQuantile(v,0.05),biosphere::detail::weightedQuantile(v,0.95)};
 }
 } // namespace detail
 

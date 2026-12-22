@@ -73,6 +73,22 @@ int main(int argc,char** argv) {
         out<<"earth life, steps up to 1e6 Gyr: low "<<num(low)<<"\n";
         check(low<all["earth"].levels[od::life].low()/10,"a wider prior lowers the chance of life");
     }
+    // The range does not hang on the random draw.
+    {
+        bio::Settings other;
+        other.seed+=1000003;
+        const auto post=bio::posterior(bio::Hypothesis::hard,other);
+        const auto draws=bio::draws(other,other.paths,other.seed);
+        std::vector<std::pair<double,double>> v;
+        for (const auto& rates : post.draws) {
+            double sum=0;
+            for (const auto& d : draws) sum+=bio::chance(bio::earthTrack(),rates,d,4.57)[bio::life];
+            v.push_back({sum/double(draws.size()),1});
+        }
+        const auto again=od::detail::range(v);
+        out<<"earth life, another draw: "<<num(again.low)<<" "<<num(again.high)<<"\n";
+        check(std::fabs(again.low-all["earth"].levels[od::life].low())<0.03 && again.high>0.99,"another draw gives the same range");
+    }
     // Animals need air they can breathe, not oxygen alone (ExoplanetOrganisms.h).
     {
         auto p=ex::derive(ex::catalog::earth());

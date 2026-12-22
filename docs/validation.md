@@ -605,21 +605,21 @@ they do, and the range of that chance. No single "chance of life" is printed.
 
 | planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | air for animals | animals, given that air | water under ice or rock |
 |---|---|---|---|---|---|---|---|
-| Earth | 100 % | 16 to >99 % | 100 % | <1 to >99 % | 100 % | <1 to 91 % | 0 % |
+| Earth | 100 % | 3 to >99 % | 100 % | <1 to >99 % | 100 % | <1 to 94 % | 0 % |
 | Mars | 0 % | - | 0 % | - | 0 % | - | 100 % |
 | Venus | 0 % | - | 0 % | - | 0 % | - | 0 % |
 | TRAPPIST-1 d | 0 % | - | 0 % | - | 0 % | - | 0 % |
-| TRAPPIST-1 e | 30 to 47 % | 22 to >99 % | 30 to 33 % | 1 to >99 % | 0 % | - | 6 % |
-| TRAPPIST-1 f | 86 to 100 % | 26 to >99 % | 78 % | 1 to >99 % | 0 % | - | 0 % |
-| TRAPPIST-1 g | 94 to 98 % | 26 to >99 % | 3 % | <1 to >99 % | 0 % | - | 2 % |
-| Proxima Centauri b | 0 to 100 % | 17 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Kepler-442 b | 59 to 83 % | 22 to 88 % | 59 to 83 % | 1 to 87 % | 9 to 14 % | <1 to 98 % | 17 % |
-| Kepler-186 f | 52 % | 14 to >99 % | 52 % | <1 to >99 % | 0 % | - | 48 % |
-| Kepler-452 b | 59 % | 20 to >99 % | 59 % | <1 to >99 % | 31 % | <1 to 69 % | 0 % |
-| TOI-700 d | 2 to 86 % | 16 to >99 % | 2 to 86 % | <1 to >99 % | 0 % | - | 0 % |
-| LHS 1140 b | 100 % | 18 to >99 % | 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Teegarden's Star b | 2 to 25 % | 26 to >99 % | 2 to 25 % | 1 to >99 % | 0 % | - | 0 % |
-| K2-18 b | 2 % | 10 to >99 % | 2 % | <1 to >99 % | 0 % | - | 0 % |
+| TRAPPIST-1 e | 30 to 47 % | 4 to >99 % | 30 to 33 % | <1 to >99 % | 0 % | - | 6 % |
+| TRAPPIST-1 f | 86 to 100 % | 5 to >99 % | 83 % | <1 to >99 % | 0 % | - | 0 % |
+| TRAPPIST-1 g | 95 to 100 % | 5 to >99 % | 20 % | <1 to >99 % | 0 % | - | 0 % |
+| Proxima Centauri b | 0 to 100 % | 3 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
+| Kepler-442 b | 62 to 86 % | 4 to 88 % | 62 to 86 % | <1 to 87 % | 12 to 17 % | <1 to >99 % | 14 % |
+| Kepler-186 f | 53 % | 2 to >99 % | 53 % | <1 to >99 % | 0 % | - | 47 % |
+| Kepler-452 b | 59 % | 3 to >99 % | 59 % | <1 to >99 % | 31 % | <1 to 72 % | 0 % |
+| TOI-700 d | 2 to 86 % | 3 to >99 % | 2 to 86 % | <1 to >99 % | 0 % | - | 0 % |
+| LHS 1140 b | 100 % | 3 to >99 % | 100 % | <1 to >99 % | 0 % | - | 0 % |
+| Teegarden's Star b | 2 to 25 % | 4 to >99 % | 2 to 25 % | <1 to >99 % | 0 % | - | 0 % |
+| K2-18 b | 2 % | 2 to >99 % | 2 % | <1 to >99 % | 0 % | - | 0 % |
 
 How to read it:
 
@@ -632,13 +632,15 @@ How to read it:
   about the measurements, not certainty.
 * **The chance given the conditions** comes from the waiting times of Earth's
   history (paper B, `src/ExoplanetBiosphere.h`): the range runs over both
-  readings of it (`gated`, `hard`), their means and 16-84 % posteriors. It is wide everywhere
+  readings of it (`gated`, `hard`) and 5-95 % of their posteriors (the 16th
+  percentile that paper B quotes jumps between 5 and 55 % with the random draw
+  for life on an Earth twin; the 5th stays at 1-3 %). It is wide everywhere
   and hardly differs between planets: one inhabited planet does not tell how
   often life begins. Kepler-442 b stops at 88 % because one of its eight
   followed samples was in a runaway when young, before tides locked it.
 * **The origin of life is an assumption.** The low end is set by the prior (no
   step takes longer than 1000 Gyr on average), not by data. For life on an Earth
-  twin in the hard reading it falls from 0.17 to 5e-4, 8e-7 and 4e-9 when the
+  twin in the hard reading it falls from 0.03 to 3e-5, 3e-8 and 4e-11 when the
   slowest step allowed is 1e6, 1e9 and 1e12 Gyr. Spiegel & Turner (2012) found
   the same: Earth's early life fits an arbitrarily low rate. Kipping (2020)
   argues for a fast origin, which is the upper part of the range.
