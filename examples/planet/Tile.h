@@ -77,6 +77,13 @@ struct Maps {
     Picture life, ground, clouds, color;    // color may be absent
 };
 
+struct Wood;
+/// What decides which trees grow at a place.
+struct Climate {
+    double warmC=15;            // of the warm half of the year, at the ground's own height
+    double trees=1;             // share of the land under trees for tens of kilometres round it; small in savannas and steppes
+};
+
 /// The ground of one body. fill() is called from several workers at once, each with its own Surface.
 class Surface {
 public:
@@ -84,10 +91,15 @@ public:
     virtual double radius() const=0;
     /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
     virtual double height(Vec direction, double step) const=0;
+    /// Mean temperature of the year at a direction, degrees Celsius; rocks do not know theirs.
+    virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
+    virtual Climate climate(Vec /*direction*/) const { return {}; }
+    /// The trees of the planet, Wood.h; null where none grow.
+    virtual const Wood* wood() const { return nullptr; }
 };
 /// The maps may go away after the call.
 std::unique_ptr<Surface> open(const Maps&);

@@ -451,6 +451,6 @@ function ready(d){
 }
 const read=async base=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();return d.schema===1?ready(d):null;};
 // The story without the picture: numbers of any moment for other instruments.
-const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
-window.GenesisTime={mount,story,facts,at,toX,toT,EVENTS};
+const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
+window.GenesisTime={mount,story,facts,at,toX,toT,heights,EVENTS};
 })();
