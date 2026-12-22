@@ -93,6 +93,7 @@ void main(){
   vec3 L=E*nl*sh*(alb*(1.-metal)/3.14159*(1.-F)+min(F*D(nh,a)*G,vec3(30.)));
   L+=alb*(1.-metal)*amb*ao;
   vec3 R=reflect(-V,N), Fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); L+=around(R,up,low,high,hor,rough)*Fr*mix(ao,1.,.25);
+  if(uTorch.x>0.) L+=torchOn(vP,N,alb*(1.-metal))+uTorch*torchBeam(vP)*Fr*mix(.10,.5,pow(nv,2./max(a,.05)))*mix(ao,1.,.25);
   L+=uLight*uTint; o=vec4(finish(L),1);
 }`;
 // Light on a craft of a round planet: the same sun, sky, clouds and glow of a deck that the ground has.
@@ -154,7 +155,7 @@ class Painter {
 
 /* ---------- a sheet of our own over the viewers of rocks and giants ------------------------------------ */
 // Rock and Far keep their own depth, so craft there are drawn on a clear canvas above, lit by the sun and by the body.
-const PLAIN = `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
+const PLAIN = G => G.TORCH + `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
 in vec3 vP;
 vec2 hitb(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r,q=b*b-c; return q<0.?vec2(1e30):vec2(-b-sqrt(q),-b+sqrt(q)); }
 void lit(vec3 up,vec3 N,out vec3 E,out float sh,out vec3 low,out vec3 high,out vec3 amb,out float hor){
@@ -175,19 +176,19 @@ class Sheet {
   dispose() { this.canvas.remove(); const x = this.gl && this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
 class SheetPainter extends Painter {
-  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN)); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
-  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); this.solid(list); }
+  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN(G))); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
+  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); const L = window.GenesisLamp; if (L) { const t = L.beam(q.lamp, q.axes, 2.6, () => Math.min(...list.map(m => len(m.rel)))); for (const k in t) v.f(k, ...t[k]); } this.solid(list); }
 }
 
 /* ---------- where a craft is ---------------------------------------------------------------------------- */
 const rnd = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 // The path past or around a body: P to the lowest point, Q along the motion there, metres.
 const axesOf = pole => { const k = pole.map(v => v * RAD), z = [Math.cos(k[1]) * Math.cos(k[0]), Math.cos(k[1]) * Math.sin(k[0]), Math.sin(k[1])], x = [-Math.sin(k[0]), Math.cos(k[0]), 0], y = cross(z, x); return v => [dot(v, x), dot(v, z), -dot(v, y)]; };   // ICRF to the body's axes
-function conic(c, R, pole, gm) {
+function conic(c, R, pole, gm, now) {   // now: the day to carry a silent craft of the Sun to
   const p = c.path, own = p && pole && axesOf(pole); if (own && p.line) { const P = own(p.line.slice(0, 3)), W = unit(own(p.line.slice(3))), q = add(P, W, -dot(P, W)); return { rp: len(q) * 1000, e: Infinity, P: unit(q), Q: W, f: 0, real: true }; }
   if (own && p.els) { const [a, e, i, N, w, M] = p.els, r = v => v * RAD, X = [Math.cos(r(N)), Math.sin(r(N)), 0], Y = [-Math.sin(r(N)) * Math.cos(r(i)), Math.cos(r(N)) * Math.cos(r(i)), Math.sin(r(i))], P = add(mul(X, Math.cos(r(w))), Y, Math.sin(r(w))), Q = add(mul(X, -Math.sin(r(w))), Y, Math.cos(r(w)));
-    let f, m = r(M); if (e < 1) { let E = m; for (let j = 0; j < 30; j++) E -= (E - e * Math.sin(E) - m) / (1 - e * Math.cos(E)); f = 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(E / 2)); } else { let H = Math.asinh(m / e); for (let j = 0; j < 40; j++) H -= (e * Math.sinh(H) - H - m) / (e * Math.cosh(H) - 1); f = 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(H / 2)); }
-    return { rp: a * (1 - e) * 1000, e, P: own(P), Q: own(Q), f, real: true }; }
+    let f, m = r(M); if (now && gm) m += Math.sqrt(gm / Math.abs(a * 1000) ** 3) * (now - p.jd) * 86400; if (e < 1) { let E = m; for (let j = 0; j < 30; j++) E -= (E - e * Math.sin(E) - m) / (1 - e * Math.cos(E)); f = 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(E / 2)); } else { let H = Math.asinh(m / e); for (let j = 0; j < 40; j++) H -= (e * Math.sinh(H) - H - m) / (e * Math.cosh(H) - 1); f = 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(H / 2)); }
+    return { rp: a * (1 - e) * 1000, e, P: own(P), Q: own(Q), f, real: !p.shape }; }
   const h = rnd(c.id), g = rnd(c.id + "g"); if (c.orbit) { const rp = R + c.orbit.periKm * 1000, ra = R + c.orbit.apoKm * 1000, i = c.orbit.inc * RAD, N = h * TAU, n = [Math.cos(N), 0, -Math.sin(N)], u = [Math.sin(N) * Math.cos(i), Math.sin(i), Math.cos(N) * Math.cos(i)], w = (g - .5) * 1.4; return { rp, e: (ra - rp) / (ra + rp), P: add(mul(n, Math.cos(w)), u, Math.sin(w)), Q: add(mul(n, -Math.sin(w)), u, Math.cos(w)), f: (g - .5) * .5 }; }
   if (c.pass) { const rp = R + c.pass.km * 1000, e = c.pass.kmS && gm ? Math.max(1.02, rp * (c.pass.kmS * 1000) ** 2 / gm - 1) : 3, P = c.pass.lat != null ? dirOf(c.pass.lat, c.pass.lon) : dirOf((h - .5) * 40, g * 360), E = unit(cross([0, 1, 0], P)), Q = unit(add(mul(E, h > .5 ? 1 : -1), cross(P, E), (g - .5) * .8)); return { rp, e, P, Q, f: 0 }; }
   return null;
@@ -226,7 +227,7 @@ class Fleet {
     else { this.sheet = new Sheet(d.sky); this.layer.before(this.sheet.canvas); this.paint = new SheetPainter(this.sheet); over("draw", function (was) { was.call(this); own.frame(); }); over("focus", function (was, q) { const g = was.call(this, q); return own.lift(this, (g - 1) * R) / R + 1; }); this.floor = v.min; Object.defineProperty(v, "min", { configurable: true, get: () => own.held || own.flight ? Math.min(own.floor, .2 / R) : own.floor }); }
     v.guest = this; this.paint.onload = () => this.wake(); this.wake();
   }
-  ready(c, R) { c.group = c.kind === "orbiter" ? "orbit" : c.kind === "flyby" || this.data.body === "sun" && !c.at ? "pass" : c.at && c.at.altitudeKm ? "air" : "ground"; c.conic = c.group === "orbit" || c.group === "pass" ? conic(c, R, this.data.pole, this.gm) : null; c.dir = c.at ? dirOf(c.at.lat, c.at.lon) : null; c.tall = c.sizeM || 3; return c; }
+  ready(c, R) { c.group = c.kind === "orbiter" ? "orbit" : c.kind === "flyby" || this.data.body === "sun" && !c.at ? "pass" : c.at && c.at.altitudeKm ? "air" : "ground"; c.conic = c.group === "orbit" || c.group === "pass" ? conic(c, R, this.data.pole, this.gm, this.data.body === "sun" && Date.now() / 864e5 + 2440587.5) : null; c.dir = c.at ? dirOf(c.at.lat, c.at.lon) : null; c.tall = c.sizeM || 3; return c; }
   find(id) { return this.list.concat(this.extra).find(c => c.id === id || c.live === id); }
   // A craft at work flies where the layer of the orbits (solar.js) has it now. `row` is its line there, `track` turns
   // that into the same kind of orbit the others have, in the axes of the turning map; the time is the layer's.
@@ -338,7 +339,7 @@ class Fleet {
   card(c) {
     this.shown = c; const row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = c.at, notes = [];
     const place = at ? angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon > 180 ? at.lon - 360 : at.lon, "{x}° в. д.", "{x}° з. д.") : "";
-    if (at && at.errorKm > 0) notes.push(T(this.height(c) ? "Место известно с ошибкой до {r}." : "Место известно с ошибкой до {r}: аппарат может стоять где угодно в этом круге, модель поставлена в его центр.", { r: metres(at.errorKm * 1000) })); if (c.conic && !c.conic.real) notes.push(T(c.group === "orbit" ? "Высота и наклон орбиты настоящие, поворот орбиты и точка на ней условные." : "Расстояние настоящее, направление пролёта условное.")); if (c.state === "wreck" || c.state === "gone" || c.group === "ground" && c.state === "unknown") notes.push(T("Модель показывает аппарат целым, каким он был до посадки.")); if (c.modelNote) notes.push(T(c.modelNote)); if (c.moved) notes.push(T("Солнце передвинуто, чтобы место было видно."));
+    if (at && at.errorKm > 0) notes.push(T(this.height(c) ? "Место известно с ошибкой до {r}." : "Место известно с ошибкой до {r}: аппарат может стоять где угодно в этом круге, модель поставлена в его центр.", { r: metres(at.errorKm * 1000) })); if (c.conic && !c.conic.real) notes.push(T(c.group === "orbit" || c.path ? "Высота и наклон орбиты настоящие, поворот орбиты и точка на ней условные." : "Расстояние настоящее, направление пролёта условное.")); if (c.path && c.conic && c.conic.real && c.state !== "active" && this.data.body === "sun") notes.push(T("Место посчитано по последней известной орбите.")); if (c.state === "wreck" || c.state === "gone" || c.group === "ground" && c.state === "unknown") notes.push(T("Модель показывает аппарат целым, каким он был до посадки.")); if (c.modelNote) notes.push(T(c.modelNote)); if (c.moved) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const rows = this.list.filter(x => x.group === c.group).sort((a, b) => a.arrival < b.arrival ? -1 : 1), i = rows.indexOf(c), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return rows.length > 1 ? `<button type="button" data-id="${n.id}"><small>${esc(T(t))}</small>${esc(nameOf(n))}</button>` : ""; };
     this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все аппараты"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${this.picture(c)}<h2>${esc(nameOf(c))}</h2><p class="craft-kind">${esc(c.country.split(/, | и /).map(x => T(x)).join(", "))} · ${esc(T(KIND[c.kind]))}</p><p class="craft-state" data-state="${c.state}">${esc(T(c.state === "stands" && c.group === "orbit" ? "Лежит на поверхности" : STATE[c.state]))}</p>${c.dir || c.conic || abroad(c) ? `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>` : ""}
 <p class="craft-found">${esc(T(c.found))}</p><p>${esc(T(c.fate))}</p><dl>${row("Запуск", when(c.launch))}${row(c.group === "pass" ? "Пролёт" : c.group === "orbit" ? "На орбите с" : "Прибытие", when(c.arrival))}${row("Проработал", c.worked && T(c.worked))}${row("Последняя связь", c.end ? when(c.end) : c.state === "active" ? T("на связи") : "")}${row("Место", place)}${row("Высота", this.height(c) ? metres(this.height(c)) : c.orbit ? T("от {a} до {b}", { a: metres(c.orbit.periKm * 1000), b: metres(c.orbit.apoKm * 1000) }) : c.pass ? metres(c.pass.km * 1000) : "")}${row("Размер", c.sizeM ? metres(c.sizeM) : "")}</dl>
@@ -367,5 +368,5 @@ async function card(id) {
   const f = fleet, home = homeOf(id); if (f && f.open(id, true)) return; if (f && home && f.row({ live: id })) { const d = await get(home + ".json").catch(() => null), c = d && d.craft.find(x => x.id === id); if (f !== fleet) return; if (c && !f.find(id)) f.extra.push(f.ready({ ...c, live: id }, f.v.R)); if (f.open(id, true)) return; }
   waiting = id; if (home && window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at !== home) window.GENESIS_EXPLORE.go(home);
 }
-window.GenesisCraft = { modules, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
+window.GenesisCraft = { modules, parse, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
 })();

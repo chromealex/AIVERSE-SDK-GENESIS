@@ -7,9 +7,10 @@ const PLACE = `#version 300 es
 precision highp float;layout(location=0)in vec3 aP;layout(location=1)in uvec4 aL;layout(location=2)in vec3 aN;layout(location=3)in vec2 aT;layout(location=4)in vec2 aS;layout(location=5)in vec3 aC;uniform mat3 uTurn;uniform mat4 uCast;`;
 const VS = PLACE + `uniform vec3 uEye,uX,uY,uZ,uSun;uniform vec4 uLens;uniform vec2 uClip;uniform float uBias;out vec3 vP,vN,vC,vO,vM,vF;out vec2 vT,vS;flat out uint vL,vK;
 void main(){vec3 p=uTurn*aP,r=p-uEye;float w=-dot(r,uZ);vP=r;vN=uTurn*aN;vO=aP;vM=aN;vT=aT/4096.;vS=aS;vF=pow(aC,vec3(2.2));vL=aL.x|(aL.y<<8)|(aL.z<<16);vK=aL.w;vC=(uCast*vec4(p+vN*(dot(vN,uSun)<0.?-uBias:uBias),1.)).xyz;gl_Position=vec4(dot(r,uX)/uLens.x+uLens.z*w,dot(r,uY)/uLens.y+uLens.w*w,(w*(uClip.y+uClip.x)-2.*uClip.x*uClip.y)/(uClip.y-uClip.x),w);}`;
+const Lamp = window.GenesisLamp, TORCH = Lamp ? Lamp.GLSL : "const vec3 uTorch=vec3(0);float torchBeam(vec3 p){return 0.;}vec3 torchOn(vec3 p,vec3 n,vec3 a){return vec3(0);}";   // the searchlight of lamp.js
 const HOLE = `uniform highp sampler2DArray uWide,uSmall;uniform int uFirst;vec4 paint(uint l,vec2 t){int i=int(l&255u);return i<uFirst?texture(uWide,vec3(t,i)):texture(uSmall,vec3(t,i-uFirst));}`;
 const FS = `#version 300 es
-precision highp float;precision highp int;precision highp sampler2DShadow;in vec3 vP,vN,vC,vO,vM,vF;in vec2 vT,vS;flat in uint vL,vK;uniform highp sampler2DArray uWideX,uWideY,uSmallX,uSmallY,uSkin;uniform sampler2D uDim;uniform sampler2DShadow uShade;uniform vec3 uSun,uUp,uGround;uniform float uLit,uDisc,uFill,uPix;uniform mat3 uTurn;out vec4 O;${HOLE}
+precision highp float;precision highp int;precision highp sampler2DShadow;in vec3 vP,vN,vC,vO,vM,vF;in vec2 vT,vS;flat in uint vL,vK;uniform highp sampler2DArray uWideX,uWideY,uSmallX,uSmallY,uSkin;uniform sampler2D uDim;uniform sampler2DShadow uShade;uniform vec3 uSun,uUp,uGround;uniform float uLit,uDisc,uFill,uPix;uniform mat3 uTurn;out vec4 O;${HOLE}${TORCH}
 float lit(){vec3 c=vC*.5+.5;float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=texture(uShade,vec3(c.xy+vec2(x,y)/2048.,c.z-.0006));return s/9.;}
 vec2 bump(uint l,vec2 t){int i=int(l&255u);vec2 q=i<uFirst?vec2(texture(uWideX,vec3(t,i)).r,texture(uWideY,vec3(t,i)).r):vec2(texture(uSmallX,vec3(t,i-uFirst)).r,texture(uSmallY,vec3(t,i-uFirst)).r);return q*2.-1.004;}
 // what a mirror sees: the planet, and in the shade a soft light that is not there, so that the form can be read
@@ -24,6 +25,7 @@ void main(){vec4 q=paint(vL,vT);if(q.a<.10)discard;vec3 v=normalize(-vP),n0=norm
   vec3 h=normalize(v+uSun);float nl=max(dot(n,uSun),0.),nh=max(dot(n,h),0.),q2=max(r*r,.012),D=q2*q2/(3.1416*pow(nh*nh*(q2*q2-1.)+1.,2.)),k=(r+1.)*(r+1.)/8.,G=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));vec3 F=f0+(1.-f0)*pow(1.-max(dot(h,v),0.),5.),Fa=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);
   float s=dot(n0,uSun)>0.?lit()*uLit:0.;vec3 c=(d/3.1416+F*min(D*G,9.))*nl*s*3.6+(d+f0*r*r)*uFill*nv*ao*.7;
   c+=(d*(around(n,1.)*.55)+Fa*around(reflect(-v,n),r)*(1.-.35*r))*ao;
+  if(uTorch.x>0.)c+=torchOn(vP,n,d)*mix(.5,1.,ao)+uTorch*torchBeam(vP)*Fa*mix(.10,.5,pow(nv,2./q2))*ao;
   c*=1.1;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);O=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
 const CAST_V = PLACE + `out vec2 vT;flat out uint vL;void main(){vT=aT/4096.;vL=aL.x;gl_Position=uCast*vec4(uTurn*aP,1.);}`, CAST_F = `#version 300 es
 precision highp float;precision highp int;in vec2 vT;flat in uint vL;${HOLE}void main(){if(paint(vL,vT).a<.10)discard;}`;
@@ -82,6 +84,7 @@ return class Probe {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadeF); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); set(this.cast); gl.drawElements(gl.TRIANGLES, m.two + m.one, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); const q = this.paint, f = set(q), away = len(this.local); f("uEye", ...this.local); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uClip", Math.max(Math.min(d, away) * .03, away - m.size * 2), away + m.size * 2); f("uBias", R * .0030); f("uPix", 2 * a.th / H); f("uSun", ...s); f("uUp", ...this.up); f("uGround", ...mul(this.v.ground || [.30, .36, .44], this.shine)); f("uLit", this.lit); f("uDisc", this.disc); f("uFill", Math.max(this.v.fill || .03, (.12 + .24 * clamp(.6 - 1.2 * dot(s, unit(add(this.local, this.focus, -1))), 0, 1)) * clamp((1.5 - this.dist) / .8, 0, 1)) + .13 * (1 - this.lit));
     tex(q, "uWideX", 2, sets[1]); tex(q, "uWideY", 3, sets[2]); tex(q, "uSmallX", 4, sets[4]); tex(q, "uSmallY", 5, sets[5]); tex(q, "uSkin", 6, this.skin); tex(q, "uDim", 7, m.dim, true); tex(q, "uShade", 8, this.shade, true);
+    if (Lamp) { const t = Lamp.beam(this.lamp, a, 3.2, () => Math.max(away - m.size * .4, away * .4)); for (const k in t) f(k, ...t[k]); }
     // two faces back to back on one place would flicker: such a face is drawn from its own side only
     gl.drawElements(gl.TRIANGLES, m.two, gl.UNSIGNED_INT, 0); if (m.one) { gl.enable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, m.one, gl.UNSIGNED_INT, m.two * 4); gl.disable(gl.CULL_FACE); }
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
