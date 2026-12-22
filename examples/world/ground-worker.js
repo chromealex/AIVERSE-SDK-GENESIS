@@ -33,6 +33,9 @@ async function png(b) {
 function bring(body, name) {
   const key = body + ' ' + name; let t = loading.get(key); if (t) return t;
   t = (async () => {
+    if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
+      const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
@@ -50,7 +53,7 @@ async function at(body, face, level, x, y) {
 
 // ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
 // tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
-const CITIES = 'cities/', STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), towns = new Map(); let release = null, site = null;
+const CITIES = 'cities/', STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), squares = new Set(), towns = new Map(); let release = null, site = null;
 const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
 async function piece(url, from, size) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
@@ -87,7 +90,8 @@ async function mapTile(theme, z, x, y) {
   return EMPTY;
 }
 const siteFile = async name => { const r = await fetch(CITIES + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
-const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true)); })().catch(e => { site = null; throw e; });
+const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true));
+  for (let i = 0, p = 16 + 4 * n + 2 * d.getUint32(8, true), m = d.getUint32(12, true); i < m; i++) squares.add(b[p + 2 * i] + '-' + b[p + 2 * i + 1]); })().catch(e => { site = null; throw e; });
 async function town(body, x, y) {
   const g = ground, name = x + '-' + y; await sites(); if (g._world_town_known(x, y)) return;
   const list = onSite.has(name) ? [await unzip(await (await siteFile(`cells/${name}.bin`)).blob(), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y), mapTile('transportation', 14, x, y), mapTile('base', 13, x >> 1, y >> 1)])];
@@ -123,7 +127,9 @@ onmessage = async e => {
       for (const p of [text, relief, table, row[2], row[5], row[8], row[11]]) if (p) g._free(p);
       if (m.heights) try {
         const [j, d, geo] = await Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))), n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
-        if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) measured[m.open] = m.heights;
+        if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
+          measured[m.open] = m.heights; await sites().then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
+        }
       } catch (x) { console.warn('heights: ' + x.message); }
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });

@@ -48,13 +48,13 @@ struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossi
 /// A car that stands at a kerb or on a car park. dx, dy: where it looks, y southwards; kind: of tools/blender/cars.py.
 struct Car { Point at; float dx=1, dy=0; std::uint8_t kind=0; Color paint{}; };
 /// A tree of a street, a yard or a park; a: its number, age 0..1, kind: oak, birch, spruce, pine, palm, shrub.
-struct Plant { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
+struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; };
 struct Cell {
     int z=14; std::uint32_t x=0, y=0;
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches;
-    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Plant> wood;
+    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood;
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
     bool finished=false, live=false;
     void place() {
@@ -217,7 +217,7 @@ inline void plant(Cell& c) {
     const auto at=[&](double x, double y) { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i<0 || j<0 || i>=N || j>=N ? std::uint8_t(Built) : what[std::size_t(j)*N+std::size_t(i)]; };
     const auto wallNear=[&](double x, double y, double metres) { const double e=metres/unit; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)==Built) return true; return false; };
     const bool north=std::fabs(c.lat)>50, hot=std::fabs(c.lat)<26;
-    const auto stand=[&](double x, double y, float age, std::uint32_t s) { Plant p; p.at={std::int32_t(x),std::int32_t(y)}; p.a=chance(s)*.7f; p.age=std::clamp(age+(chance(s^3)-.5f)*.35f,.05f,1.f); const float k=chance(s^7); p.kind=hot ? (k<.45f ? 4 : 0) : north ? (k<.42f ? 0 : k<.78f ? 1 : k<.92f ? 2 : 3) : k<.86f ? 0 : k<.95f ? 1 : 3; c.wood.push_back(p); };
+    const auto stand=[&](double x, double y, float age, std::uint32_t s) { Sapling p; p.at={std::int32_t(x),std::int32_t(y)}; p.a=chance(s)*.7f; p.age=std::clamp(age+(chance(s^3)-.5f)*.35f,.05f,1.f); const float k=chance(s^7); p.kind=hot ? (k<.45f ? 4 : 0) : north ? (k<.42f ? 0 : k<.78f ? 1 : k<.92f ? 2 : 3) : k<.86f ? 0 : k<.95f ? 1 : 3; c.wood.push_back(p); };
     constexpr std::size_t kMost=14000;
     for (const auto& t:c.trees) if (at(t.x,t.y)!=Built && c.wood.size()<kMost) stand(t.x,t.y,.42f,mix(std::uint32_t(t.x*31+t.y)));
     std::vector<std::uint8_t> has(64*64,0); for (const auto& t:c.trees) has[std::size_t(std::clamp(t.y>>9,0,63)*64+std::clamp(t.x>>9,0,63))]=1;

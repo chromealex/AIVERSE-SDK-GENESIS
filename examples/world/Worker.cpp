@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <list>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -45,6 +46,12 @@ constexpr Grow kGrow[]{
     {"undersea",world::growBed},
 };
 std::vector<std::uint8_t> grown;
+std::map<int,std::vector<std::uint8_t>> built; int builtOf=-1;      // tools/cities/world.py: squares of 6 degrees, 1440 x 1440, the root of the built share
+double builtAt(Vec d) {
+    const double u=(planet::longitude(d)/360+.5)*86400-.5, v=(.5-planet::latitude(d)/180)*43200-.5; const int i=int(std::floor(u)), j=int(std::floor(v)); double o=0;
+    for (int k=0;k<4;++k) { const int x=((i+(k&1))%86400+86400)%86400, y=std::clamp(j+(k>>1),0,43199); const auto s=built.find(y/1440*60+x/1440); if (s==built.end() || s->second.empty()) continue; const double w=s->second[std::size_t(y%1440*1440+x%1440)]/255.; o+=w*w*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j); }
+    return o;
+}
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
@@ -60,6 +67,11 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
     bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),mesh,std::size_t(size),{w,h,color}}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// The Earth's built-up land, a square at a time, so that streets lie level. No bytes: nothing is built there.
+EMSCRIPTEN_KEEPALIVE void world_built(int body, int row, int column, const std::uint8_t* bytes, int size) {
+    if (builtOf!=body) { builtOf=body; if (auto* g=planet::groundOf(bodies[std::size_t(body)].get())) g->level(builtAt); }
+    built[row*60+column].assign(bytes,bytes+size);
+}
 /// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
 EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
     auto* ground=planet::groundOf(bodies[std::size_t(body)].get()); if (!ground) return 0;
@@ -74,6 +86,10 @@ EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int 
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
+    if (builtOf==body && level>=7) {         // squares of the built-up land under the tile
+        const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
+            if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
+    }
     return words.c_str();
 }
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
@@ -153,6 +169,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y) {
         const int n=1<<level; t.x=std::clamp(int((a+1)*.5*n),0,n-1); t.y=std::clamp(int((b+1)*.5*n),0,n-1); if (std::find(tiles.begin(),tiles.end(),t)==tiles.end()) tiles.push_back(t);
     }
     std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/30)))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
+    if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
     for (const auto& w:all) { words+=w; words+='\n'; }
     return words.c_str();
 }
