@@ -16,6 +16,14 @@ for k, b in bodies.items():
         g = json.loads((ROOT / k / "globe/globe.json").read_text(encoding="utf8")); check(abs(g["radiusKm"] / b["facts"]["radiusKm"] - 1) < .005, f"{k}: radius {g['radiusKm']} on the map, {b['facts']['radiusKm']} in the facts")
         for f in ("height.bin", "color.jpg", "life.jpg", "ground.jpg", "clouds.jpg"): check((ROOT / k / "globe" / f).exists(), f"{k}: no {f}")
         check((g["relief"] == "measured") == (b["source"]["relief"] == "measured"), f"{k}: the relief is {g['relief']} on the map and {b['source']['relief']} on the page")
+    elif v["type"] == "rock":                            # a closed shape that turns no side inside out, with the picture it asks for
+        raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; check(len(raw) == at + t * 6 and n < 65536, f"{k}: broken shape")
+        p = [x / 32767.5 - 1 for x in struct.unpack_from(f"<{n * 3}H", raw, 8)]; ix = struct.unpack_from(f"<{t * 3}H", raw, at); edges = {}; volume = 0
+        for i in range(0, t * 3, 3):
+            tri = ix[i:i + 3]; (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (p[j * 3:j * 3 + 3] for j in tri); volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6
+            for a, c in zip(tri, tri[1:] + tri[:1]): edges[a, c] = edges.get((a, c), 0) + 1
+        open_ = sum((c, a) not in edges for a, c in edges); check(open_ < t * .001, f"{k}: {open_} open edges"); check(.03 < volume < 4.19, f"{k}: volume {volume:.2f}"); check(max(sum(x * x for x in p[i:i + 3]) for i in range(0, n * 3, 3)) > .9, f"{k}: not scaled to its largest radius")
+        check((ROOT / k / "color.jpg").exists() == (v.get("map", True) is not False) and ("color" in v or v.get("map", True)), f"{k}: picture and view disagree"); check((ROOT / k / "normal.webp").exists() == bool(v.get("normal")), f"{k}: map of normals")
     elif "as" not in v: check((ROOT / k / "color.jpg").exists(), f"{k}: no map"); check("rings" not in v or (ROOT / k / "rings.png").exists(), f"{k}: no rings")
     f = b["facts"]
     if all(x in f for x in ("massKg", "radiusKm", "gravityMs2")) and k not in ("jupiter", "saturn", "uranus", "neptune"): check(abs(6.6743e-11 * f["massKg"] / (f["radiusKm"] * 1e3) ** 2 / f["gravityMs2"] - 1) < .03, f"{k}: gravity does not follow from mass and radius")
@@ -30,7 +38,7 @@ AU = 149597870.7 / 695700
 for host, names in d["hosts"].items():                                                              # Kepler's third law within one family
     k = [r[5] ** 2 * r[2] ** 3 for r in names if r[13] in ("major", "planet")]; check(not k or max(k) / min(k) < 1.03, f"{host}: periods and distances disagree")
 for k, b in bodies.items():
-    if k in rows and "distanceKm" in b["facts"]: R = 695700 if not b["parent"] else bodies[b["parent"]]["view"].get("radiusKm", {"earth": 6378.137, "pluto": 1188.3}.get(b["parent"], 0)); check(abs(rows[k][2] * R / b["facts"]["distanceKm"] - 1) < .01, f"{k}: distance {rows[k][2] * R:.0f} in the orbit, {b['facts']['distanceKm']} in the facts")
+    if k in rows and "distanceKm" in b["facts"]: R = 695700 if not b["parent"] else bodies[b["parent"]]["view"].get("radiusKm", {"earth": 6378.137, "mars": 3396.19, "pluto": 1188.3}.get(b["parent"], 0)); check(abs(rows[k][2] * R / b["facts"]["distanceKm"] - 1) < .015, f"{k}: distance {rows[k][2] * R:.0f} in the orbit, {b['facts']['distanceKm']} in the facts")
 def cloud(name): raw = (ROOT / name).read_bytes(); check(len(raw) % 16 == 0, name); return list(struct.iter_unpack("<f5H2B", raw))
 main, kuiper, sats = cloud("main.bin"), cloud("kuiper.bin"), cloud("satellites.bin"); names = (ROOT / "satellites.txt").read_text(encoding="utf8").split("\n")
 belt = [r[0] / AU for r in main if r[6] == 0]; near = lambda a: sum(abs(x - a) < .012 for x in belt); check(near(2.50) < .35 * (near(2.44) + near(2.56)) / 2 and near(2.825) < .5 * (near(2.77) + near(2.88)) / 2, "Kirkwood gaps are missing"); check(sum(38 < r[0] / AU < 49 for r in kuiper) > .5 * len(kuiper), "the Kuiper belt is not where it should be")

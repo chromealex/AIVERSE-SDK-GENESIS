@@ -505,6 +505,137 @@
    "ready": true
   },
   {
+   "id": "phobos",
+   "name": {
+    "ru": "Фобос",
+    "en": "Phobos"
+   },
+   "kind": "moon",
+   "parent": "mars",
+   "order": 60.02,
+   "blurb": "Обходит Марс трижды за марсианские сутки и медленно падает на него: через 30–50 миллионов лет разобьётся или станет кольцом.",
+   "facts": {
+    "radiusKm": 11.08,
+    "massKg": 1.066e+16,
+    "gravityMs2": 0.0058,
+    "escapeKmS": 0.011,
+    "densityKgM3": 1872,
+    "dayHours": 7.654,
+    "yearDays": 0.3189,
+    "tiltDeg": 0.04,
+    "distanceKm": 9376,
+    "temperatureC": [
+     -112,
+     -58,
+     -4
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Стикни",
+     "text": "Кратер поперечником 9 км на теле в 26 км. Удар чуть сильнее расколол бы Фобос.",
+     "lat": 1,
+     "lon": -49,
+     "distanceKm": 14
+    },
+    {
+     "title": "Борозды",
+     "text": "Сотни параллельных желобов. Скорее всего, следы камней, катившихся из Стикни, или трещины от притяжения Марса.",
+     "lat": 30,
+     "lon": 20,
+     "distanceKm": 12
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/",
+     "https://doi.org/10.1186/s40623-023-01814-7"
+    ]
+   },
+   "caption": "Форма: Эрнст и коллеги, 2023, по снимкам всех аппаратов. Карта: «Викинг». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     8,
+     -25
+    ],
+    "stones": {
+     "count": 7000,
+     "min": 0.0011,
+     "max": 0.01,
+     "rule": 2.9
+    },
+    "start": 0.05,
+    "craters": 0.7
+   },
+   "ready": true
+  },
+  {
+   "id": "deimos",
+   "name": {
+    "ru": "Деймос",
+    "en": "Deimos"
+   },
+   "kind": "moon",
+   "parent": "mars",
+   "order": 60.03,
+   "blurb": "Гладкий, потому что засыпан пылью: слой местами толще ста метров. Прыгнув с разбега, можно улететь в космос.",
+   "facts": {
+    "radiusKm": 6.2,
+    "massKg": 1470000000000000.0,
+    "gravityMs2": 0.00255,
+    "escapeKmS": 0.0056,
+    "densityKgM3": 1470,
+    "dayHours": 30.312,
+    "yearDays": 1.2624,
+    "tiltDeg": 0.9,
+    "distanceKm": 23458,
+    "temperatureC": [
+     -112,
+     -58,
+     -4
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Свифт и Вольтер",
+     "text": "Два кратера с именами. Свифт за полтора века до открытия написал, что у Марса два спутника.",
+     "lat": 17,
+     "lon": -1,
+     "distanceKm": 7
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/",
+     "https://doi.org/10.1186/s40623-023-01814-7"
+    ]
+   },
+   "caption": "Форма: Эрнст и коллеги, 2023. Карта: «Викинг». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     8,
+     0
+    ],
+    "stones": {
+     "count": 4000,
+     "min": 0.0014,
+     "max": 0.009,
+     "rule": 3.0
+    },
+    "start": 0.05,
+    "craters": 0.35
+   },
+   "ready": true
+  },
+  {
    "id": "main-belt",
    "name": {
     "ru": "Пояс астероидов",
@@ -548,6 +679,73 @@
      "lon": 20,
      "distance": 980000000000.0
     }
+   },
+   "ready": true
+  },
+  {
+   "id": "churyumov-gerasimenko",
+   "name": {
+    "ru": "Комета Чурюмова — Герасименко",
+    "en": "67P/Churyumov–Gerasimenko"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.42,
+   "blurb": "Грязный снежок из двух половин. «Розетта» летала рядом два года, а «Филы» первым сел на комету.",
+   "facts": {
+    "radiusKm": 1.65,
+    "massKg": 9982000000000.0,
+    "gravityMs2": 0.000245,
+    "escapeKmS": 0.0009,
+    "densityKgM3": 533,
+    "dayHours": 12.4,
+    "yearDays": 2349,
+    "tiltDeg": 52,
+    "distanceKm": 517200000,
+    "temperatureC": [
+     -180,
+     -115,
+     -50
+    ]
+   },
+   "highlights": [
+    {
+     "title": "«Филы»",
+     "text": "12 ноября 2014 года аппарат отскочил дважды и застрял в тени скалы.",
+     "lat": -8,
+     "lon": -1.6,
+     "distanceKm": 1.6
+    },
+    {
+     "title": "Шея Хапи",
+     "text": "Здесь теряется больше всего газа и пыли: каждый виток комета худеет примерно на метр."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.esa.int/Science_Exploration/Space_Science/Rosetta",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма и карта: команда «Розетты». Комета показана вдали от Солнца, без хвоста. Мелкие валуны и грунт дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     15,
+     60
+    ],
+    "stones": {
+     "count": 14000,
+     "min": 0.0012,
+     "max": 0.016,
+     "rule": 2.7
+    },
+    "start": 0.035,
+    "craters": 0.12,
+    "grit": 1.1
    },
    "ready": true
   },
@@ -616,6 +814,883 @@
      12,
      -100
     ]
+   },
+   "ready": true
+  },
+  {
+   "id": "vesta",
+   "name": {
+    "ru": "Веста",
+    "en": "Vesta"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.04,
+   "blurb": "Самый яркий астероид: иногда его видно без телескопа. Недостроенная планета с железным ядром, и почти каждый шестнадцатый метеорит на Земле прилетел отсюда.",
+   "facts": {
+    "radiusKm": 261.4,
+    "massKg": 2.5903e+20,
+    "gravityMs2": 0.253,
+    "escapeKmS": 0.36,
+    "densityKgM3": 3456,
+    "dayHours": 5.342,
+    "yearDays": 1325.9,
+    "tiltDeg": 29,
+    "distanceKm": 353320000,
+    "temperatureC": [
+     -188,
+     -103,
+     -18
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Реясильвия",
+     "text": "Бассейн от удара почти во всю ширину астероида. Гора в его центре поднимается на 22 км: она соперничает с марсианским Олимпом.",
+     "lat": -72,
+     "lon": 86.3,
+     "distanceKm": 420
+    },
+    {
+     "title": "Борозды Дивалия",
+     "text": "Желоба вдоль экватора: астероид потянуло и надломило тем самым ударом.",
+     "lat": -9.1,
+     "lon": -163.8,
+     "distanceKm": 300
+    },
+    {
+     "title": "Марция",
+     "text": "Верхний кратер «снеговика» из трёх соседей. На стенках тёмные потёки.",
+     "lat": 9,
+     "lon": -20.5,
+     "distanceKm": 160
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "детали мельче карты и валуны",
+    "links": [
+     "https://astrogeology.usgs.gov/search/map/vesta_dawn_hamo_dtm_global_93m",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Рельеф и яркость измерил аппарат «Dawn». Детали мельче 150 метров и валуны дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     -25,
+     -60
+    ],
+    "stones": {
+     "count": 5000,
+     "min": 0.0004,
+     "max": 0.0022,
+     "rule": 3.0
+    },
+    "normal": true,
+    "start": 0.006,
+    "craters": 0.5,
+    "near": 0.012
+   },
+   "ready": true
+  },
+  {
+   "id": "pallas",
+   "name": {
+    "ru": "Паллада",
+    "en": "Pallas"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.05,
+   "blurb": "Третий по массе астероид. Орбита наклонена на 35 градусов, поэтому к нему почти не летают, а кратеров на нём больше, чем где-либо в поясе.",
+   "facts": {
+    "radiusKm": 256,
+    "massKg": 2.04e+20,
+    "gravityMs2": 0.208,
+    "escapeKmS": 0.33,
+    "densityKgM3": 2890,
+    "dayHours": 7.813,
+    "yearDays": 1685,
+    "tiltDeg": 84,
+    "distanceKm": 414700000
+   },
+   "highlights": [
+    {
+     "title": "Мяч для гольфа",
+     "text": "Кратеры шире 40 км занимают больше десятой части поверхности."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://doi.org/10.1051/0004-6361/202141781",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Верназза и коллеги, 2021, по снимкам телескопа VLT. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     30
+    ],
+    "map": false,
+    "color": [
+     0.21,
+     0.214,
+     0.221
+    ],
+    "start": 0.34,
+    "craters": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "hygiea",
+   "name": {
+    "ru": "Гигея",
+    "en": "Hygiea"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.06,
+   "blurb": "Четвёртый по размеру астероид и почти правильный шар. Его могут назвать самой маленькой карликовой планетой.",
+   "facts": {
+    "radiusKm": 217,
+    "massKg": 8.32e+19,
+    "gravityMs2": 0.118,
+    "escapeKmS": 0.23,
+    "densityKgM3": 1944,
+    "dayHours": 13.826,
+    "yearDays": 2034,
+    "distanceKm": 470000000
+   },
+   "highlights": [
+    {
+     "title": "Второе рождение",
+     "text": "Два миллиарда лет назад Гигею разнесло вдребезги, и осколки собрались обратно в шар."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://doi.org/10.1051/0004-6361/202141781",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Верназза и коллеги, 2021, по снимкам телескопа VLT. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     30
+    ],
+    "map": false,
+    "color": [
+     0.162,
+     0.158,
+     0.153
+    ],
+    "start": 0.3,
+    "craters": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "juno",
+   "name": {
+    "ru": "Юнона",
+    "en": "Juno"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.07,
+   "blurb": "Третий открытый астероид, 1804 год. Каменный, светлый и угловатый, словно огранённый.",
+   "facts": {
+    "radiusKm": 127,
+    "massKg": 2.7e+19,
+    "gravityMs2": 0.112,
+    "escapeKmS": 0.17,
+    "densityKgM3": 3150,
+    "dayHours": 7.21,
+    "yearDays": 1593,
+    "distanceKm": 399300000
+   },
+   "highlights": [
+    {
+     "title": "Плоские грани",
+     "text": "Их оставили удары, каждый шириной в сотню километров."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://doi.org/10.1051/0004-6361/202141781",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Верназза и коллеги, 2021, по снимкам телескопа VLT. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     30
+    ],
+    "map": false,
+    "color": [
+     0.266,
+     0.229,
+     0.188
+    ],
+    "start": 0.3,
+    "craters": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "psyche",
+   "name": {
+    "ru": "Психея",
+    "en": "Psyche"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.08,
+   "blurb": "Мир, где много металла: возможно, обломок ядра разбитой планеты. К нему летит аппарат «Психея», прибытие в 2029 году.",
+   "facts": {
+    "radiusKm": 111,
+    "massKg": 2.29e+19,
+    "gravityMs2": 0.124,
+    "escapeKmS": 0.17,
+    "densityKgM3": 3980,
+    "dayHours": 4.196,
+    "yearDays": 1824.5,
+    "tiltDeg": 98,
+    "distanceKm": 437300000
+   },
+   "highlights": [
+    {
+     "title": "Две впадины",
+     "text": "Радар видит два широких углубления: ямы от ударов, где камень сорвало с металла."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/psyche/",
+     "https://doi.org/10.3847/PSJ/abfdba"
+    ]
+   },
+   "caption": "Форма: Шепард и коллеги, 2021, по радару и телескопам. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     30
+    ],
+    "map": false,
+    "color": [
+     0.202,
+     0.187,
+     0.168
+    ],
+    "start": 0.36,
+    "craters": 1.1,
+    "spots": 0.18
+   },
+   "ready": true
+  },
+  {
+   "id": "eros",
+   "name": {
+    "ru": "Эрос",
+    "en": "Eros"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.09,
+   "blurb": "Первый астероид, на который сел аппарат. Тридцать четыре километра в длину, и сила тяжести на концах вдвое слабее, чем в талии.",
+   "facts": {
+    "radiusKm": 8.42,
+    "massKg": 6687000000000000.0,
+    "gravityMs2": 0.0063,
+    "escapeKmS": 0.01,
+    "densityKgM3": 2670,
+    "dayHours": 5.27,
+    "yearDays": 643.2,
+    "tiltDeg": 89,
+    "distanceKm": 218150000,
+    "temperatureC": [
+     -150,
+     -25,
+     100
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Посадка NEAR",
+     "text": "12 февраля 2001 года. Аппарат не был рассчитан на посадку, но пережил её и две недели передавал данные.",
+     "lat": -37.2,
+     "lon": 81.6,
+     "distanceKm": 6
+    },
+    {
+     "title": "Гимер",
+     "text": "Седловина шириной 10 км: здесь почти нет мелких кратеров, их засыпало.",
+     "lat": 21.2,
+     "lon": 77.7,
+     "distanceKm": 14
+    },
+    {
+     "title": "Психея",
+     "text": "Кратер в 5 км на другой стороне. По его дну раскатились валуны.",
+     "lat": 31.6,
+     "lon": -94.6,
+     "distanceKm": 10
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/near-shoemaker/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Гаскелл, по снимкам NEAR Shoemaker. Мелкие кратеры, грунт и валуны вблизи дорисованы. Карта: Стук.",
+   "view": {
+    "type": "rock",
+    "from": [
+     12,
+     20
+    ],
+    "stones": {
+     "count": 16000,
+     "min": 0.0008,
+     "max": 0.012,
+     "rule": 2.7
+    },
+    "start": 0.035,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "itokawa",
+   "name": {
+    "ru": "Итокава",
+    "en": "Itokawa"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.1,
+   "blurb": "Куча щебня, которую держит вместе только собственное тяготение. «Хаябуса» привезла отсюда первые крупинки астероида.",
+   "facts": {
+    "radiusKm": 0.165,
+    "massKg": 35100000000.0,
+    "gravityMs2": 8.6e-05,
+    "escapeKmS": 0.00017,
+    "densityKgM3": 1900,
+    "dayHours": 12.132,
+    "yearDays": 556.4,
+    "tiltDeg": 178,
+    "distanceKm": 198070000
+   },
+   "highlights": [
+    {
+     "title": "Море Мусес",
+     "text": "Гладкая равнина из мелких камешков: сюда в 2005 году садилась «Хаябуса».",
+     "lat": -70,
+     "lon": 60,
+     "distanceKm": 0.35
+    },
+    {
+     "title": "Два тела",
+     "text": "Голова и тулово разной плотности: когда-то это были два камня, и они слиплись."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.isas.jaxa.jp/en/missions/spacecraft/past/hayabusa.html",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Гаскелл, по снимкам «Хаябусы». Мелкие кратеры, грунт и валуны вблизи дорисованы. Карта: Стук.",
+   "view": {
+    "type": "rock",
+    "from": [
+     15,
+     -100
+    ],
+    "stones": {
+     "count": 16000,
+     "min": 0.0035,
+     "max": 0.075,
+     "rule": 2.6
+    },
+    "start": 0.04,
+    "craters": 0.12,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "ryugu",
+   "name": {
+    "ru": "Рюгу",
+    "en": "Ryugu"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.11,
+   "blurb": "Чёрный волчок из обломков. В крупинках, которые привезла «Хаябуса-2», нашли воду, аминокислоты и урацил, одну из букв РНК.",
+   "facts": {
+    "radiusKm": 0.448,
+    "massKg": 450000000000.0,
+    "gravityMs2": 0.00015,
+    "escapeKmS": 0.00037,
+    "densityKgM3": 1190,
+    "dayHours": 7.6326,
+    "yearDays": 473.9,
+    "tiltDeg": 171.6,
+    "distanceKm": 177900000,
+    "temperatureC": [
+     -43,
+     32,
+     107
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Первое касание",
+     "text": "22 февраля 2019 года: аппарат выстрелил пулей и поймал пыль.",
+     "lat": 4.3,
+     "lon": -153.5,
+     "distanceKm": 0.5
+    },
+    {
+     "title": "Рукотворный кратер",
+     "text": "5 апреля 2019 года по астероиду ударили медным снарядом и получили воронку в 14 метров.",
+     "lat": 7.9,
+     "lon": -58.7,
+     "distanceKm": 0.4
+    },
+    {
+     "title": "Посадка MASCOT",
+     "text": "Европейский прыгун работал здесь 17 часов.",
+     "lat": -22.3,
+     "lon": -42.8,
+     "distanceKm": 0.5
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.hayabusa2.jaxa.jp/en/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: команда «Хаябусы-2», 2019. Мелкие кратеры, грунт и валуны вблизи дорисованы. Карта: Йокота и коллеги, 2021.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -60
+    ],
+    "stones": {
+     "count": 16000,
+     "min": 0.0032,
+     "max": 0.06,
+     "rule": 2.6
+    },
+    "start": 0.05,
+    "craters": 0.16,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "bennu",
+   "name": {
+    "ru": "Бенну",
+    "en": "Bennu"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.12,
+   "blurb": "Рыхлый, как бассейн с шариками: при касании аппарат провалился почти на полметра. С вероятностью 1 к 1750 до 2300 года он столкнётся с Землёй.",
+   "facts": {
+    "radiusKm": 0.245,
+    "massKg": 73290000000.0,
+    "gravityMs2": 8.15e-05,
+    "escapeKmS": 0.0002,
+    "densityKgM3": 1190,
+    "dayHours": 4.296,
+    "yearDays": 436.65,
+    "tiltDeg": 177.6,
+    "distanceKm": 168500000,
+    "temperatureC": [
+     -73,
+     22,
+     116
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Соловей",
+     "text": "20 октября 2020 года OSIRIS-REx взял здесь 121,6 грамма грунта. Капсула вернулась в 2023 году, и в грунте нашли все пять букв ДНК и РНК.",
+     "lat": 56,
+     "lon": 43,
+     "distanceKm": 0.3
+    },
+    {
+     "title": "Скала Бенбен",
+     "text": "Самый высокий камень: 22 метра.",
+     "lat": -45.9,
+     "lon": 127.6,
+     "distanceKm": 0.3
+    },
+    {
+     "title": "Хребет по экватору",
+     "text": "Вращение согнало сюда щебень с полюсов."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/osiris-rex/",
+     "https://doi.org/10.1016/j.icarus.2021.114594"
+    ]
+   },
+   "caption": "Форма: команда OSIRIS-REx. Мелкие кратеры, грунт и валуны вблизи дорисованы. Карта: OSIRIS-REx.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -40
+    ],
+    "stones": {
+     "count": 16000,
+     "min": 0.0045,
+     "max": 0.095,
+     "rule": 2.5
+    },
+    "start": 0.06,
+    "craters": 0.14,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "ida",
+   "name": {
+    "ru": "Ида",
+    "en": "Ida"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.13,
+   "blurb": "У неё первой среди астероидов нашли спутник. Дактиль всего полтора километра в поперечнике.",
+   "facts": {
+    "radiusKm": 15.7,
+    "massKg": 4.2e+16,
+    "gravityMs2": 0.0114,
+    "escapeKmS": 0.019,
+    "densityKgM3": 2600,
+    "dayHours": 4.634,
+    "yearDays": 1767,
+    "distanceKm": 428100000
+   },
+   "highlights": [
+    {
+     "title": "Дактиль",
+     "text": "Спутник Иды найден на снимке через полгода после пролёта «Галилео»."
+    },
+    {
+     "title": "Ляско",
+     "text": "Кратер в 12 км почти во всю ширину тела.",
+     "lat": 0.8,
+     "lon": 161.2,
+     "distanceKm": 30
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/galileo/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Галилео», 1993. Мелкие кратеры, грунт и валуны вблизи дорисованы. Подробно снята одна сторона.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -150
+    ],
+    "stones": {
+     "count": 6000,
+     "min": 0.0011,
+     "max": 0.007,
+     "rule": 2.9
+    },
+    "start": 0.09,
+    "craters": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "mathilde",
+   "name": {
+    "ru": "Матильда",
+    "en": "Mathilde"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.14,
+   "blurb": "Темнее угля и легче, чем кажется: половина внутри пустота. Поэтому удары её вминают, но не раскалывают.",
+   "facts": {
+    "radiusKm": 26.4,
+    "massKg": 1.033e+17,
+    "gravityMs2": 0.00989,
+    "escapeKmS": 0.023,
+    "densityKgM3": 1340,
+    "dayHours": 417.7,
+    "yearDays": 1572,
+    "distanceKm": 395800000
+   },
+   "highlights": [
+    {
+     "title": "Кару",
+     "text": "Кратер шириной 33 км: больше, чем радиус самого астероида.",
+     "lat": 33.5,
+     "lon": -98.4,
+     "distanceKm": 60
+    },
+    {
+     "title": "Долгие сутки",
+     "text": "Один оборот за 17 с половиной земных дней."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/near-shoemaker/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам NEAR, 1997. Мелкие кратеры, грунт и валуны вблизи дорисованы. Снята половина поверхности.",
+   "view": {
+    "type": "rock",
+    "from": [
+     20,
+     -80
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.0008,
+     "max": 0.005,
+     "rule": 3.0
+    },
+    "start": 0.12,
+    "craters": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "lutetia",
+   "name": {
+    "ru": "Лютеция",
+    "en": "Lutetia"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.15,
+   "blurb": "Уцелевший кирпич времён рождения планет: плотный и почти не разбитый. «Розетта» пролетела мимо в 2010 году.",
+   "facts": {
+    "radiusKm": 49,
+    "massKg": 1.7e+18,
+    "gravityMs2": 0.0473,
+    "escapeKmS": 0.068,
+    "densityKgM3": 3400,
+    "dayHours": 8.168,
+    "yearDays": 1388,
+    "tiltDeg": 96,
+    "distanceKm": 364300000,
+    "temperatureC": [
+     -103,
+     -66,
+     -28
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Массилия",
+     "text": "Древний кратер в 61 км.",
+     "lat": 41,
+     "lon": 96,
+     "distanceKm": 110
+    },
+    {
+     "title": "Оползни",
+     "text": "На северном кратере грунт съехал вниз и обнажил камень."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.esa.int/Science_Exploration/Space_Science/Rosetta",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: по снимкам «Розетты» и кривым блеска. Мелкие кратеры, грунт и валуны вблизи дорисованы. Снята половина поверхности.",
+   "view": {
+    "type": "rock",
+    "from": [
+     45,
+     80
+    ],
+    "stones": {
+     "count": 5000,
+     "min": 0.0007,
+     "max": 0.005,
+     "rule": 2.9
+    },
+    "start": 0.09,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "toutatis",
+   "name": {
+    "ru": "Тутатис",
+    "en": "Toutatis"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.16,
+   "blurb": "Кувыркается сразу вокруг двух осей, поэтому дня и ночи по расписанию здесь нет.",
+   "facts": {
+    "radiusKm": 1.34,
+    "yearDays": 1470,
+    "distanceKm": 379000000
+   },
+   "highlights": [
+    {
+     "title": "Имбирный корень",
+     "text": "Две половины соединены узкой шеей. «Чанъэ-2» снял его с расстояния в 3 км в 2012 году."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://echo.jpl.nasa.gov/asteroids/4179_Toutatis/toutatis.html",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Хадсон и Остро, по радару. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     40
+    ],
+    "stones": {
+     "count": 8000,
+     "min": 0.002,
+     "max": 0.02,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.219,
+     0.19,
+     0.158
+    ],
+    "start": 0.1,
+    "craters": 0.5,
+    "grit": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "didymos",
+   "name": {
+    "ru": "Дидим",
+    "en": "Didymos"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.17,
+   "blurb": "Первая мишень планетной обороны. В 2022 году аппарат DART врезался в его спутник Диморф и сократил его оборот на 33 минуты.",
+   "facts": {
+    "radiusKm": 0.365,
+    "massKg": 540000000000.0,
+    "gravityMs2": 0.000271,
+    "escapeKmS": 0.00044,
+    "densityKgM3": 2650,
+    "dayHours": 2.26,
+    "yearDays": 770,
+    "distanceKm": 245800000
+   },
+   "highlights": [
+    {
+     "title": "Удар DART",
+     "text": "Земля впервые сдвинула небесное тело. В декабре 2026 года сюда должен прийти европейский аппарат «Гера»."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://dart.jhuapl.edu/",
+     "https://www.heramission.space/"
+    ]
+   },
+   "caption": "Форма: команда DART, 2023. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     5,
+     20
+    ],
+    "stones": {
+     "count": 16000,
+     "min": 0.0035,
+     "max": 0.05,
+     "rule": 2.6
+    },
+    "start": 0.07,
+    "craters": 0.2,
+    "grit": 0.9
    },
    "ready": true
   },
@@ -736,6 +1811,119 @@
      -60
     ],
     "radiusKm": 71492
+   },
+   "ready": true
+  },
+  {
+   "id": "amalthea",
+   "name": {
+    "ru": "Амальтея",
+    "en": "Amalthea"
+   },
+   "kind": "moon",
+   "parent": "jupiter",
+   "order": 90.18,
+   "blurb": "Самое красное тело в системе. Излучает больше тепла, чем получает от Солнца, и в небе над ней Юпитер шире, чем 90 полных Лун.",
+   "facts": {
+    "radiusKm": 83.5,
+    "massKg": 2.08e+18,
+    "gravityMs2": 0.0199,
+    "escapeKmS": 0.058,
+    "densityKgM3": 857,
+    "dayHours": 11.957,
+    "yearDays": 0.4982,
+    "tiltDeg": 0.38,
+    "distanceKm": 181400,
+    "temperatureC": [
+     -153,
+     -153,
+     -153
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Пан",
+     "text": "Кратер в 100 км: почти половина длины спутника.",
+     "lat": 55,
+     "lon": -35,
+     "distanceKm": 210
+    },
+    {
+     "title": "Гея",
+     "text": "Кратер у южного полюса глубиной около 8 км.",
+     "lat": -80,
+     "lon": -90,
+     "distanceKm": 200
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Вояджера»; она грубая. Кратеры, пятна и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -120
+    ],
+    "start": 0.22,
+    "craters": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "thebe",
+   "name": {
+    "ru": "Фива",
+    "en": "Thebe"
+   },
+   "kind": "moon",
+   "parent": "jupiter",
+   "order": 90.19,
+   "blurb": "Из пыли, которую с неё выбивают метеориты, состоит тонкое внешнее кольцо Юпитера.",
+   "facts": {
+    "radiusKm": 49.3,
+    "dayHours": 16.19,
+    "yearDays": 0.6745,
+    "tiltDeg": 1.08,
+    "distanceKm": 221900,
+    "temperatureC": [
+     -149,
+     -149,
+     -149
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Зет",
+     "text": "Кратер в 40 км почти целиком закрывает сторону, обращённую от Юпитера.",
+     "lat": 10,
+     "lon": -175,
+     "distanceKm": 120
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Вояджера»; она грубая. Кратеры, пятна и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -160
+    ],
+    "start": 0.22,
+    "craters": 0.9
    },
    "ready": true
   },
@@ -1224,6 +2412,625 @@
      0
     ],
     "radiusKm": 60268
+   },
+   "ready": true
+  },
+  {
+   "id": "pan",
+   "name": {
+    "ru": "Пан",
+    "en": "Pan"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.2,
+   "blurb": "Пельмень: по экватору его опоясал гребень из частиц колец. Он держит чистой щель Энке.",
+   "facts": {
+    "radiusKm": 14,
+    "massKg": 4950000000000000.0,
+    "gravityMs2": 0.00169,
+    "escapeKmS": 0.0069,
+    "densityKgM3": 430,
+    "dayHours": 13.8,
+    "yearDays": 0.575,
+    "tiltDeg": 0,
+    "distanceKm": 133584
+   },
+   "highlights": [
+    {
+     "title": "Юбка",
+     "text": "Гребень до полутора километров высотой намело, когда кольца были толще."
+    },
+    {
+     "title": "Щель Энке",
+     "text": "Пан вычистил в кольце A просвет в 325 км."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     25,
+     -60
+    ],
+    "start": 0.05,
+    "craters": 0.35,
+    "grit": 0.35
+   },
+   "ready": true
+  },
+  {
+   "id": "daphnis",
+   "name": {
+    "ru": "Дафнис",
+    "en": "Daphnis"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.21,
+   "blurb": "Восемь километров льда, которые поднимают волны на краях колец, как лодка на воде.",
+   "facts": {
+    "radiusKm": 3.8,
+    "dayHours": 14.26,
+    "yearDays": 0.594,
+    "tiltDeg": 0,
+    "distanceKm": 136505
+   },
+   "highlights": [
+    {
+     "title": "Волны на кольцах",
+     "text": "Тень от них во время равноденствия вытягивалась на сотни километров."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     25,
+     -60
+    ],
+    "start": 0.06,
+    "craters": 0.3,
+    "grit": 0.35
+   },
+   "ready": true
+  },
+  {
+   "id": "atlas",
+   "name": {
+    "ru": "Атлас",
+    "en": "Atlas"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.22,
+   "blurb": "Летающая тарелка: гладкий гребень шире самого тела.",
+   "facts": {
+    "radiusKm": 14.9,
+    "massKg": 5490000000000000.0,
+    "gravityMs2": 0.00165,
+    "escapeKmS": 0.007,
+    "densityKgM3": 396,
+    "dayHours": 14.44,
+    "yearDays": 0.6017,
+    "tiltDeg": 0,
+    "distanceKm": 137670
+   },
+   "highlights": [
+    {
+     "title": "Гребень",
+     "text": "Пыль с края кольца A оседает точно по экватору."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     25,
+     -60
+    ],
+    "start": 0.05,
+    "craters": 0.3,
+    "grit": 0.3
+   },
+   "ready": true
+  },
+  {
+   "id": "prometheus",
+   "name": {
+    "ru": "Прометей",
+    "en": "Prometheus"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.23,
+   "blurb": "Пастух кольца F: каждые 15 часов ныряет к нему и вытягивает из него ленты.",
+   "facts": {
+    "radiusKm": 43.1,
+    "massKg": 1.568e+17,
+    "gravityMs2": 0.00563,
+    "escapeKmS": 0.022,
+    "densityKgM3": 479,
+    "dayHours": 14.71,
+    "yearDays": 0.613,
+    "tiltDeg": 0,
+    "distanceKm": 139380
+   },
+   "highlights": [
+    {
+     "title": "Тёмные каналы",
+     "text": "После каждого захода в кольце F остаётся борозда."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     12,
+     -70
+    ],
+    "start": 0.045,
+    "craters": 0.6
+   },
+   "ready": true
+  },
+  {
+   "id": "pandora",
+   "name": {
+    "ru": "Пандора",
+    "en": "Pandora"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.24,
+   "blurb": "Соседка кольца F. Кратеры на ней словно засыпаны снегом.",
+   "facts": {
+    "radiusKm": 40.6,
+    "massKg": 1.371e+17,
+    "gravityMs2": 0.00555,
+    "escapeKmS": 0.021,
+    "densityKgM3": 490,
+    "dayHours": 15.08,
+    "yearDays": 0.6285,
+    "tiltDeg": 0,
+    "distanceKm": 141720
+   },
+   "highlights": [
+    {
+     "title": "Два больших кратера",
+     "text": "Каждый около 30 км, и оба наполовину заполнены пылью."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     12,
+     -70
+    ],
+    "start": 0.045,
+    "craters": 0.55
+   },
+   "ready": true
+  },
+  {
+   "id": "epimetheus",
+   "name": {
+    "ru": "Эпиметей",
+    "en": "Epimetheus"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.25,
+   "blurb": "Делит одну орбиту с Янусом. Раз в четыре года они сближаются и меняются местами, но никогда не сталкиваются.",
+   "facts": {
+    "radiusKm": 58.2,
+    "massKg": 5.256e+17,
+    "gravityMs2": 0.0104,
+    "escapeKmS": 0.035,
+    "densityKgM3": 640,
+    "dayHours": 16.66,
+    "yearDays": 0.694,
+    "tiltDeg": 0.35,
+    "distanceKm": 151410,
+    "temperatureC": [
+     -195,
+     -195,
+     -195
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Обмен орбитами",
+     "text": "Разница между их орбитами всего 50 км: меньше самих спутников."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -40
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.001,
+     "max": 0.006,
+     "rule": 3.2
+    },
+    "start": 0.045,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "janus",
+   "name": {
+    "ru": "Янус",
+    "en": "Janus"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.26,
+   "blurb": "Напарник Эпиметея по орбите, вчетверо его тяжелее. Пористый лёд легче воды.",
+   "facts": {
+    "radiusKm": 89.2,
+    "massKg": 1.898e+18,
+    "gravityMs2": 0.0159,
+    "escapeKmS": 0.053,
+    "densityKgM3": 640,
+    "dayHours": 16.67,
+    "yearDays": 0.695,
+    "tiltDeg": 0.16,
+    "distanceKm": 151460,
+    "temperatureC": [
+     -197,
+     -197,
+     -197
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Кольцо Януса",
+     "text": "Пыль с двух спутников создала тусклое кольцо вдоль их пути."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -40
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.001,
+     "max": 0.006,
+     "rule": 3.2
+    },
+    "start": 0.045,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "helene",
+   "name": {
+    "ru": "Елена",
+    "en": "Helene"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.27,
+   "blurb": "Идёт по орбите Дионы, на 60 градусов впереди. По склонам текут ручьи тонкой пыли.",
+   "facts": {
+    "radiusKm": 18,
+    "massKg": 7100000000000000.0,
+    "gravityMs2": 0.00146,
+    "escapeKmS": 0.0073,
+    "densityKgM3": 290,
+    "dayHours": 65.69,
+    "yearDays": 2.737,
+    "tiltDeg": 0.2,
+    "distanceKm": 377400
+   },
+   "highlights": [
+    {
+     "title": "Потёки пыли",
+     "text": "Склоны в тонких желобах: сухая ледяная пыль сползает и без воды."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -20
+    ],
+    "start": 0.05,
+    "craters": 0.4,
+    "spots": 0.05
+   },
+   "ready": true
+  },
+  {
+   "id": "telesto",
+   "name": {
+    "ru": "Телесто",
+    "en": "Telesto"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.28,
+   "blurb": "Один из двух спутников-попутчиков Тефии. Засыпан ледяной пылью кольца E, поэтому такой гладкий.",
+   "facts": {
+    "radiusKm": 12.35,
+    "dayHours": 45.31,
+    "yearDays": 1.888,
+    "tiltDeg": 1.2,
+    "distanceKm": 294720
+   },
+   "highlights": [
+    {
+     "title": "Точка Лагранжа",
+     "text": "Летит на 60 градусов впереди Тефии и не может её догнать."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -20
+    ],
+    "start": 0.06,
+    "craters": 0.25,
+    "spots": 0.04
+   },
+   "ready": true
+  },
+  {
+   "id": "calypso",
+   "name": {
+    "ru": "Калипсо",
+    "en": "Calypso"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.29,
+   "blurb": "Второй попутчик Тефии, на 60 градусов позади. Одно из самых белых тел в системе.",
+   "facts": {
+    "radiusKm": 9.64,
+    "dayHours": 45.31,
+    "yearDays": 1.888,
+    "tiltDeg": 1.5,
+    "distanceKm": 294720
+   },
+   "highlights": [
+    {
+     "title": "Белее снега",
+     "text": "Отражает больше света, чем положено белой матовой поверхности."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -20
+    ],
+    "start": 0.06,
+    "craters": 0.25,
+    "spots": 0.04
+   },
+   "ready": true
+  },
+  {
+   "id": "hyperion",
+   "name": {
+    "ru": "Гиперион",
+    "en": "Hyperion"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.3,
+   "blurb": "Ледяная губка. Кувыркается беспорядочно: предсказать восход на нём нельзя даже на год вперёд.",
+   "facts": {
+    "radiusKm": 135,
+    "massKg": 5.551e+18,
+    "gravityMs2": 0.0203,
+    "escapeKmS": 0.074,
+    "densityKgM3": 544,
+    "yearDays": 21.277,
+    "distanceKm": 1481500,
+    "temperatureC": [
+     -180,
+     -180,
+     -180
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Соты",
+     "text": "Рыхлый лёд проминается от ударов, а не разлетается. На дне ям тёмная пыль, которая протаивает глубже."
+    },
+    {
+     "title": "Гелиос",
+     "text": "Кратер у вершины.",
+     "lat": 71,
+     "lon": -132,
+     "distanceKm": 260
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Томас и коллеги, по снимкам «Кассини». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     15,
+     -60
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.001,
+     "max": 0.006,
+     "rule": 3.2
+    },
+    "start": 0.2,
+    "craters": 1.35,
+    "spots": 0.06
+   },
+   "ready": true
+  },
+  {
+   "id": "phoebe",
+   "name": {
+    "ru": "Феба",
+    "en": "Phoebe"
+   },
+   "kind": "moon",
+   "parent": "saturn",
+   "order": 140.31,
+   "blurb": "Чужак: летит против движения остальных спутников. Скорее всего, пойман из внешней системы, где рождались кометы.",
+   "facts": {
+    "radiusKm": 106.5,
+    "massKg": 8.31e+18,
+    "gravityMs2": 0.0489,
+    "escapeKmS": 0.1,
+    "densityKgM3": 1638,
+    "dayHours": 9.274,
+    "yearDays": 550.3,
+    "tiltDeg": 152,
+    "distanceKm": 12929400,
+    "temperatureC": [
+     -198,
+     -198,
+     -198
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Ясон",
+     "text": "Кратер в 101 км. Обвалы на его стенках открыли светлый лёд под тёмной коркой.",
+     "lat": 16.2,
+     "lon": 42.3,
+     "distanceKm": 230
+    },
+    {
+     "title": "Самое большое кольцо",
+     "text": "Пыль Фебы образует кольцо, внутри которого поместился бы миллиард Земель."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Гаскелл, по снимкам «Кассини». Карта: «Кассини», полюса продолжены. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     -30
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.001,
+     "max": 0.006,
+     "rule": 3.2
+    },
+    "start": 0.12,
+    "craters": 0.9
    },
    "ready": true
   },
@@ -1847,6 +3654,318 @@
    "ready": true
   },
   {
+   "id": "miranda",
+   "name": {
+    "ru": "Миранда",
+    "en": "Miranda"
+   },
+   "kind": "moon",
+   "parent": "uranus",
+   "order": 220.32,
+   "blurb": "Словно собрана из чужих кусков: овалы борозд, скалы и старая кора вперемешку.",
+   "facts": {
+    "radiusKm": 235.8,
+    "massKg": 6.29e+19,
+    "gravityMs2": 0.0755,
+    "escapeKmS": 0.19,
+    "densityKgM3": 1148,
+    "dayHours": 33.92,
+    "yearDays": 1.4135,
+    "tiltDeg": 4.3,
+    "distanceKm": 129900,
+    "temperatureC": [
+     -213,
+     -213,
+     -187
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Уступ Верона",
+     "text": "Обрыв высотой около 20 км, самый высокий известный. Падать с него пришлось бы двенадцать минут.",
+     "lat": -18.3,
+     "lon": -12.2,
+     "distanceKm": 160
+    },
+    {
+     "title": "Корона Инвернесс",
+     "text": "Угловатый овал борозд со светлым «шевроном».",
+     "lat": -66.9,
+     "lon": -34.3,
+     "distanceKm": 260
+    },
+    {
+     "title": "Корона Арден",
+     "text": "Второй овал, как след беговой дорожки.",
+     "lat": -29.1,
+     "lon": 73.7,
+     "distanceKm": 300
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "drawn": "неснятая половина, высоты и мелкие детали",
+    "links": [
+     "https://science.nasa.gov/mission/voyager/",
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ],
+    "relief": "drawn"
+   },
+   "caption": "Снимки «Вояджера-2», 1986 год. Снята половина шара, остальное продолжено. Высоты и мелкие детали дорисованы.",
+   "view": {
+    "type": "globe",
+    "from": [
+     -50,
+     30
+    ]
+   },
+   "ready": true
+  },
+  {
+   "id": "ariel",
+   "name": {
+    "ru": "Ариэль",
+    "en": "Ariel"
+   },
+   "kind": "moon",
+   "parent": "uranus",
+   "order": 220.33,
+   "blurb": "Самый яркий и самый молодой лицом среди спутников Урана. Ущелья залиты застывшей ледяной лавой.",
+   "facts": {
+    "radiusKm": 578.9,
+    "massKg": 1.2331e+21,
+    "gravityMs2": 0.246,
+    "escapeKmS": 0.53,
+    "densityKgM3": 1518,
+    "dayHours": 60.49,
+    "yearDays": 2.52,
+    "tiltDeg": 0.04,
+    "distanceKm": 190900,
+    "temperatureC": [
+     -213,
+     -213,
+     -189
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Каньоны Качина",
+     "text": "Система ущелий длиной 622 км.",
+     "lat": -33.7,
+     "lon": -114,
+     "distanceKm": 600
+    },
+    {
+     "title": "Янгур",
+     "text": "Кратер в 78 км, край которого срезала более молодая равнина.",
+     "lat": -68.7,
+     "lon": -80.3,
+     "distanceKm": 260
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "drawn": "неснятая половина, высоты и мелкие детали",
+    "links": [
+     "https://science.nasa.gov/mission/voyager/",
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ],
+    "relief": "drawn"
+   },
+   "caption": "Снимки «Вояджера-2», 1986 год. Снята половина шара, остальное продолжено. Высоты и мелкие детали дорисованы.",
+   "view": {
+    "type": "globe",
+    "from": [
+     -25,
+     -20
+    ]
+   },
+   "ready": true
+  },
+  {
+   "id": "umbriel",
+   "name": {
+    "ru": "Умбриэль",
+    "en": "Umbriel"
+   },
+   "kind": "moon",
+   "parent": "uranus",
+   "order": 220.34,
+   "blurb": "Самый тёмный из больших спутников Урана, ровный и древний.",
+   "facts": {
+    "radiusKm": 584.7,
+    "massKg": 1.2885e+21,
+    "gravityMs2": 0.252,
+    "escapeKmS": 0.54,
+    "densityKgM3": 1539,
+    "dayHours": 99.46,
+    "yearDays": 4.144,
+    "tiltDeg": 0.13,
+    "distanceKm": 266000,
+    "temperatureC": [
+     -198,
+     -198,
+     -188
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Вунда",
+     "text": "Светлое кольцо на дне кратера: возможно, иней из углекислоты.",
+     "lat": -7.9,
+     "lon": -86.4,
+     "distanceKm": 420
+    },
+    {
+     "title": "Воколо",
+     "text": "Кратер в 208 км.",
+     "lat": -30,
+     "lon": 1.8,
+     "distanceKm": 500
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "drawn": "неснятая половина, высоты и мелкие детали",
+    "links": [
+     "https://science.nasa.gov/mission/voyager/",
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ],
+    "relief": "drawn"
+   },
+   "caption": "Снимки «Вояджера-2», 1986 год. Снята половина шара, остальное продолжено. Высоты и мелкие детали дорисованы.",
+   "view": {
+    "type": "globe",
+    "from": [
+     -20,
+     -10
+    ]
+   },
+   "ready": true
+  },
+  {
+   "id": "titania",
+   "name": {
+    "ru": "Титания",
+    "en": "Titania"
+   },
+   "kind": "moon",
+   "parent": "uranus",
+   "order": 220.35,
+   "blurb": "Самый большой спутник Урана. Кора треснула, когда замерзал и расширялся лёд внутри.",
+   "facts": {
+    "radiusKm": 788.9,
+    "massKg": 3.455e+21,
+    "gravityMs2": 0.371,
+    "escapeKmS": 0.76,
+    "densityKgM3": 1680,
+    "dayHours": 208.94,
+    "yearDays": 8.706,
+    "tiltDeg": 0.08,
+    "distanceKm": 436300,
+    "temperatureC": [
+     -203,
+     -203,
+     -184
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Каньоны Мессина",
+     "text": "Разлом почти в 1 500 км: он тянется от экватора к полюсу.",
+     "lat": -33.3,
+     "lon": -25,
+     "distanceKm": 1100
+    },
+    {
+     "title": "Гертруда",
+     "text": "Самый большой кратер на спутниках Урана, 326 км.",
+     "lat": -15.8,
+     "lon": -72.9,
+     "distanceKm": 700
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "drawn": "неснятая половина, высоты и мелкие детали",
+    "links": [
+     "https://science.nasa.gov/mission/voyager/",
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ],
+    "relief": "drawn"
+   },
+   "caption": "Снимки «Вояджера-2», 1986 год. Снята половина шара, остальное продолжено. Высоты и мелкие детали дорисованы.",
+   "view": {
+    "type": "globe",
+    "from": [
+     -20,
+     -30
+    ]
+   },
+   "ready": true
+  },
+  {
+   "id": "oberon",
+   "name": {
+    "ru": "Оберон",
+    "en": "Oberon"
+   },
+   "kind": "moon",
+   "parent": "uranus",
+   "order": 220.36,
+   "blurb": "Дальний из больших спутников Урана. На дне кратеров тёмный материал, который пришёл снизу.",
+   "facts": {
+    "radiusKm": 761.4,
+    "massKg": 3.1104e+21,
+    "gravityMs2": 0.358,
+    "escapeKmS": 0.74,
+    "densityKgM3": 1682,
+    "dayHours": 323.12,
+    "yearDays": 13.463,
+    "tiltDeg": 0.07,
+    "distanceKm": 583500,
+    "temperatureC": [
+     -203,
+     -203,
+     -193
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Гамлет",
+     "text": "Кратер в 206 км с тёмным дном и светлыми лучами.",
+     "lat": -46.1,
+     "lon": 44.4,
+     "distanceKm": 600
+    },
+    {
+     "title": "Каньон Моммур",
+     "text": "Ущелье длиной 537 км.",
+     "lat": -16.3,
+     "lon": -36.5,
+     "distanceKm": 700
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "drawn": "неснятая половина, высоты и мелкие детали",
+    "links": [
+     "https://science.nasa.gov/mission/voyager/",
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ],
+    "relief": "drawn"
+   },
+   "caption": "Снимки «Вояджера-2», 1986 год. Снята половина шара, остальное продолжено. Высоты и мелкие детали дорисованы.",
+   "view": {
+    "type": "globe",
+    "from": [
+     -25,
+     10
+    ]
+   },
+   "ready": true
+  },
+  {
    "id": "neptune",
    "name": {
     "ru": "Нептун",
@@ -1962,6 +4081,108 @@
    "ready": true
   },
   {
+   "id": "larissa",
+   "name": {
+    "ru": "Ларисса",
+    "en": "Larissa"
+   },
+   "kind": "moon",
+   "parent": "neptune",
+   "order": 230.37,
+   "blurb": "Собрана из обломков первых спутников Нептуна, которых разрушил пойманный Тритон.",
+   "facts": {
+    "radiusKm": 96,
+    "dayHours": 13.31,
+    "yearDays": 0.5547,
+    "tiltDeg": 0.2,
+    "distanceKm": 73548,
+    "temperatureC": [
+     -222,
+     -222,
+     -222
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Потеряна и найдена",
+     "text": "Увидели в 1981 году по звезде, которую она заслонила, а подтвердили в 1989."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Вояджера-2»; она грубая. Крупнее поверхность никто не видел: кратеры, цвет пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     40
+    ],
+    "map": false,
+    "color": [
+     0.171,
+     0.167,
+     0.162
+    ],
+    "start": 0.26,
+    "craters": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "proteus",
+   "name": {
+    "ru": "Протей",
+    "en": "Proteus"
+   },
+   "kind": "moon",
+   "parent": "neptune",
+   "order": 230.38,
+   "blurb": "Почти предельный размер для неправильного тела: будь он чуть тяжелее, сплющился бы в шар.",
+   "facts": {
+    "radiusKm": 208,
+    "dayHours": 26.93,
+    "yearDays": 1.1223,
+    "tiltDeg": 0.08,
+    "distanceKm": 117646,
+    "temperatureC": [
+     -222,
+     -222,
+     -222
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Фарос",
+     "text": "Впадина шириной около 230 км, больше половины поперечника."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Вояджера-2»; она грубая. Мелкие кратеры, часть пятен и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     40
+    ],
+    "start": 0.24,
+    "craters": 1.0
+   },
+   "ready": true
+  },
+  {
    "id": "triton",
    "name": {
     "ru": "Тритон",
@@ -2069,6 +4290,60 @@
      "lon": 70,
      "distance": 17500000000000.0
     }
+   },
+   "ready": true
+  },
+  {
+   "id": "arrokoth",
+   "name": {
+    "ru": "Аррокот",
+    "en": "Arrokoth"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 250.41,
+   "blurb": "Снеговик из пояса Койпера, самое далёкое тело, которое видели вблизи. Две половины сошлись медленнее пешехода и не изменились за четыре миллиарда лет.",
+   "facts": {
+    "radiusKm": 9.1,
+    "dayHours": 15.92,
+    "yearDays": 106800,
+    "tiltDeg": 99,
+    "distanceKm": 6590000000,
+    "temperatureC": [
+     -231,
+     -231,
+     -231
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Небо",
+     "text": "Кратер в 7 км на меньшей половине."
+    },
+    {
+     "title": "Шея",
+     "text": "Светлое кольцо там, где половины соприкоснулись."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/new-horizons/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма и карта: по снимкам «Новых горизонтов», 1 января 2019 года. Мелкие кратеры и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     -55,
+     60
+    ],
+    "start": 0.1,
+    "craters": 0.35,
+    "spots": 0.06
    },
    "ready": true
   },
@@ -2227,6 +4502,101 @@
      30,
      10
     ]
+   },
+   "ready": true
+  },
+  {
+   "id": "nix",
+   "name": {
+    "ru": "Никта",
+    "en": "Nix"
+   },
+   "kind": "moon",
+   "parent": "pluto",
+   "order": 270.39,
+   "blurb": "Ледяной камень, который кувыркается: Плутон и Харон тянут его то туда, то сюда.",
+   "facts": {
+    "radiusKm": 18.6,
+    "massKg": 2.6e+16,
+    "gravityMs2": 0.00502,
+    "escapeKmS": 0.014,
+    "densityKgM3": 965,
+    "dayHours": 43.9,
+    "yearDays": 24.85,
+    "tiltDeg": 132,
+    "distanceKm": 48694
+   },
+   "highlights": [
+    {
+     "title": "Красное пятно",
+     "text": "Вокруг самого большого кратера лёд красноватый."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Портер, по снимкам «Новых горизонтов». Мелкие кратеры и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     20
+    ],
+    "start": 0.14,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "hydra",
+   "name": {
+    "ru": "Гидра",
+    "en": "Hydra"
+   },
+   "kind": "moon",
+   "parent": "pluto",
+   "order": 270.4,
+   "blurb": "Оборот за 10 часов: волчок по сравнению с другими спутниками Плутона. Лёд почти чистый.",
+   "facts": {
+    "radiusKm": 18.5,
+    "massKg": 3.01e+16,
+    "gravityMs2": 0.00587,
+    "escapeKmS": 0.015,
+    "densityKgM3": 1135,
+    "dayHours": 10.3,
+    "yearDays": 38.2,
+    "tiltDeg": 110,
+    "distanceKm": 64738
+   },
+   "highlights": [
+    {
+     "title": "Чистый водяной лёд",
+     "text": "Метеориты всё время сбивают с неё пыль и обновляют поверхность."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://ssd.jpl.nasa.gov/sats/phys_par/"
+    ]
+   },
+   "caption": "Форма: Портер, по снимкам «Новых горизонтов». Мелкие кратеры и камни дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     10,
+     20
+    ],
+    "start": 0.14,
+    "craters": 0.8,
+    "spots": 0.06
    },
    "ready": true
   }
