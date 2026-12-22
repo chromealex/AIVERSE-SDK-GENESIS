@@ -165,12 +165,12 @@ public:
         if (!resolve_.init(dev,"Cities resolve",{kResolve,3,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=resolve_.error(); return false; }
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
-        if (!lay_.init(dev,"Cities laid",{lay,13,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
+        if (!lay_.init(dev,"Cities laid",{lay,kSunTextures,kSunUniforms,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
         const std::string sky=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kGlow;
         d.glslVertex=kGlowVertex; d.glslFragment=sky.c_str(); d.uniformSlots=4; d.textureSlots=10; d.label="Cities glow"; skyShader_=dev.createShader(d); if (!skyShader_.valid()) return fail("cities: glow of the sky");
         { gfx::PipelineDesc q; q.shader=skyShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities glow"; skyPipe_=dev.createPipeline(q); if (!skyPipe_.valid()) return fail("cities: glow of the sky"); }
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+kHouseBlock+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+kHouseBlock+kHouse, cast=std::string(kHouseBlock)+kCast;
-        d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=kFrontSlot+2; d.label="Cities houses"; houseShader_=dev.createShader(d);
+        d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities shadow"; castShader_=dev.createShader(d);
         if (!castShader_.valid()) return fail("cities: shadow");
@@ -182,7 +182,7 @@ public:
         h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; castPipe_=dev.createPipeline(h);
         if (!housePipe_.valid() || !castPipe_.valid()) return fail("cities: house pipelines");
         const std::string cv=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+kCarBlock+kCarVertex, cf=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+kCarBlock+kCar, cs=std::string(kCarBlock)+kCarCast;
-        d.glslVertex=cv.c_str(); d.glslFragment=cf.c_str(); d.uniformSlots=4; d.textureSlots=4; d.label="Cities cars"; carShader_=dev.createShader(d); d.glslVertex=cs.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities cars, shadow"; carCastShader_=dev.createShader(d);
+        d.glslVertex=cv.c_str(); d.glslFragment=cf.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label="Cities cars"; carShader_=dev.createShader(d); d.glslVertex=cs.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities cars, shadow"; carCastShader_=dev.createShader(d);
         if (!carShader_.valid() || !carCastShader_.valid()) return fail("cities: cars");
         gfx::PipelineDesc w; w.shader=carShader_; w.stride=16; w.indexType=gfx::IndexType::UInt16; w.cull=gfx::CullMode::None; w.attrs[0]={0,gfx::VertexFormat::UByte4,0}; w.attrs[1]={1,gfx::VertexFormat::UByte4,8}; w.attrs[2]={2,gfx::VertexFormat::UByte4N,12}; w.attrs[3]={3,gfx::VertexFormat::UByte4,4}; w.attrCount=4; w.label="Cities cars"; carPipe_=dev.createPipeline(w);
         w.shader=carCastShader_; w.depthOnly=true; w.depthBiasConstant=2; w.depthBiasSlope=2.5f; w.label="Cities cars, shadow"; carCastPipe_=dev.createPipeline(w); if (!carPipe_.valid() || !carCastPipe_.valid()) return fail("cities: car pipelines");
@@ -260,12 +260,22 @@ public:
     }
 
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000) return;
+        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000 || f.column.moving) return;
         dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); put(dev,d,h); }
+        for (const auto& d:draw_) { if (d.distance>(f.column.pages ? SunShade::kReach : std::max(f.altitude*8,1500.))) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); put(dev,d,h); }
         if (carPoints_.valid()) { dev.setPipeline(carCastPipe_); drive(dev,f,true); }
     }
 
+    void casts(const Frame& f, Casts& out) override {
+        if (shown_ && f.body==body_) for (const auto& d:draw_) {
+            if (d.distance>SunShade::kReach) break;
+            const auto k=std::uint64_t(reinterpret_cast<std::uintptr_t>(d.part))<<24^std::uint64_t(d.from)<<2^d.count;
+            // Cars and lamps stand out only near the eye.
+            const bool cars=carPoints_.valid() && !d.part->stands.empty() && d.distance<160; const bool came=log_.tell(k<<2|2,f.eye);
+            if ((cars && log_.tell(k<<2|1,f.eye,15.)) || came) out.changed.push_back({d.part->centre,double(d.part->reach)+5});
+        }
+        log_.sweep();
+    }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
@@ -305,6 +315,7 @@ public:
     }
 
 private:
+    CastLog log_;
     static constexpr int kFrontSlot=6, kMelt=3, kFronts=31; static constexpr int kLevels=13, kFar=8,     // from kFar on the sheets are filled with ready pictures where there are any
         kSide=1024, kSheet=1440, kWindow=2048;
     static constexpr std::uint32_t kLights=60000;
@@ -450,7 +461,7 @@ private:
         std::vector<CarOne> heap[kCars][3]; const auto v=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f)*1.15f, as=float(f.width)/float(f.height);
         const auto turn=[&](const std::int8_t* b) { return f.toSceneAxis(Vec{b[0]/127.,b[1]/127.,b[2]/127.}); };
         for (const auto& d:draw_) if (!d.part->stands.empty()) {
-            const Vec c=d.part->centre-f.eye;
+            const Vec c=d.part->centre-f.eye; if (shadow && !f.column.meets(c,d.part->reach+5)) continue;
             for (const auto& s:d.part->stands) {
                 const Vec e=c+Vec{s.at[0],s.at[1],s.at[2]}; const double far=std::sqrt(planet::dot(e,e)); if (s.kind>7 && far>140) continue; const double size=1-std::clamp((far-300)/90,0.,1.); if (size<=0 || (shadow && far>140)) continue;
                 const auto o=f.toSceneAxis(e); const float z=-(v.at(2,0)*o.x+v.at(2,1)*o.y+v.at(2,2)*o.z), x=std::fabs(v.at(0,0)*o.x+v.at(0,1)*o.y+v.at(0,2)*o.z), y=std::fabs(v.at(1,0)*o.x+v.at(1,1)*o.y+v.at(1,2)*o.z); if (!shadow && (z<-9 || x>z*th*as+10 || y>z*th+10)) continue;

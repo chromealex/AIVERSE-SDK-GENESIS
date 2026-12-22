@@ -4,6 +4,8 @@
 #include "../planet/Tile.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
+#include <unordered_map>
+#include <vector>
 
 namespace genesis::world {
 using planet::Vec;
@@ -49,6 +51,11 @@ struct Frame {
     /// Which of the nested maps shadow() draws into (Shade.h): a square column along the sun's rays, metres from the eye. By default it holds everything.
     struct Column {
         int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
+        /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
+        /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
+        bool pages=false, moving=false;
+        bool still() const { return !moving; }
+        bool moves() const { return moving || !pages; }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
 
@@ -78,6 +85,28 @@ vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(
 vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
 )";
 
+/// What a layer tells the kept pieces of the sun's shadow. Balls: metres from the body's centre, its axes.
+struct Casts {
+    struct Ball { Vec at; double radius; };
+    std::vector<Ball> changed, moving;      // came, went or became different; moves now, with everything it can throw a shadow from
+};
+/// Which tiles of things have told of themselves: a tile tells again when it comes back into sight or the eye has gone `step` since,
+/// for what it throws depends on how far it is.
+class CastLog {
+public:
+    bool tell(std::uint64_t key, Vec eye, double step=1e300) {
+        auto [i,fresh]=told_.try_emplace(key,Told{eye,turn_}); auto& t=i->second; t.turn=turn_;
+        if (!fresh && planet::length(eye-t.eye)<=step) return false;
+        t.eye=eye; return true;
+    }
+    void again(std::uint64_t key) { told_.erase(key); }
+    /// After all of a frame.
+    void sweep() { std::erase_if(told_,[&](const auto& t) { return t.second.turn!=turn_; }); ++turn_; }
+private:
+    struct Told { Vec eye; unsigned turn; };
+    std::unordered_map<std::uint64_t,Told> told_; unsigned turn_=0;
+};
+
 /// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
 struct Want { int body=0; planet::Tile tile; double weight=0; };
 
@@ -103,6 +132,8 @@ public:
     /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
     virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
+    /// After prepare(), only while the shadows are kept (Frame::Column::pages): what changed since the last frame and what moves.
+    virtual void casts(const Frame&, Casts&) {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.

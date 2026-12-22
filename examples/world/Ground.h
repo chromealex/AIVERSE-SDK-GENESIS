@@ -149,7 +149,7 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, low=0, high=0, slope=.02, asked=-1, born=0, seen=0;
+        Vec centre; double reach=0, low=0, high=0, slope=.02, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
@@ -162,7 +162,9 @@ public:
         std::size_t h=std::size_t(k.body*6+k.face)*31+std::size_t(k.level); h=h*1000003u+std::size_t(k.x); return h*1000003u+std::size_t(k.y); } };
     struct Wish { Key key; double weight; };
 private:
-    struct Shown { const Node* node; Uniforms u; };
+public:
+    struct Shown { const Node* node; Uniforms u; };        // a tile that is drawn or throws a shadow
+private:
     std::unordered_map<Key,Node,Hash> nodes;
     gfx::ShaderHandle nearShader, landShader, waterShader, depthShader, sheetShader;
     gfx::PipelineDesc landDesc; int nearState=0;       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
@@ -222,9 +224,9 @@ public:
     bool init(gfx::Device& dev) {
         const auto v=vertex(), l=head()+kIceGlsl+Forest::groundGlsl(4)+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=12;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
-        d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
+        d.glslFragment=w.c_str(); d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
@@ -284,7 +286,7 @@ void main() {
         dev.setDeferredShaderBuild(true);
         if (!nearState) {
             const auto v=vertex(), f=head()+"#define NEAR 1\n"+kIceGlsl+Macro::glsl(9,3,lean)+Forest::groundGlsl(4)+land;
-            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label="World ground, close"; nearShader=dev.createShader(d);
+            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label="World ground, close"; nearShader=dev.createShader(d);
             auto p=landDesc; p.shader=nearShader; nearPipe=dev.createPipeline(p); nearState=nearShader.valid() && nearPipe.valid() ? 1 : 3;
         } else {
             const auto s=dev.warmPipelineColorStatus(nearPipe,gfx::PixelFormat::RGBA16F); using S=gfx::Device::PipelineColorWarmStatus;
@@ -467,20 +469,13 @@ void main() {
                 }
                 ++wanted; have+=all;
             }
-            if (all) { for (const auto& [_,c]:order(k)) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); return; }
+            if (all) { n.opened=now; for (const auto& [_,c]:order(k)) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); return; }
             if (skyline.on) {
                 std::array<Vec,4> rim; for (int c=0;c<4;++c) rim[std::size_t(c)]=n.tile.at(c&1,c>>1)*R-f.eye;
                 skyline.add(n.centre-f.eye,n.reach,n.low-(n.high-n.low)*.1-1,rim);
             }
-            Shown s{&n,{}};
-            const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
-            { const auto q=iceAt(f); put(s.u.place,q,0); }
-            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),0);
-            put(s.u.offset,f.toScene(n.centre),float(f.unit));
-            put(s.u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
-            put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
+            Shown s{&n,uniforms(f,n,k,pixel)};
             const double step=n.tile.side(R)/kGrid;
-            put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
@@ -493,6 +488,35 @@ void main() {
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.node->centre-f.eye)-a.node->reach<planet::length(b.node->centre-f.eye)-b.node->reach; });
     }
+    /// What a tile needs to be drawn from this eye; misc is the caller's.
+    Uniforms uniforms(const Frame& f, const Node& n, const Key& k, double pixel) const {
+        Uniforms u{}; const double R=f.radius;
+        const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
+        { const auto q=iceAt(f); put(u.place,q,0); }
+        put(u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(u.turn[1],col({0,1,0}),0); put(u.turn[2],col({0,0,1}),0);
+        put(u.offset,f.toScene(n.centre),float(f.unit));
+        put(u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
+        put(u.across,f.toSceneAxis(n.across),float(n.slope));
+        put(u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
+        return u;
+    }
+    /// After choose(): the tiles that throw shadows within `reach`, in sight or not, from what is loaded. In sight they are those that are drawn.
+    void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
+        out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); over=std::max(std::fabs(f.altitude),1.5); const double R=f.radius;
+        const auto walk=[&](auto&& self, const Key& k) -> void {
+            const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return;
+            const Node& n=i->second; const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0); if (d>reach) return;
+            bool deeper=n.opened==now;
+            if (!deeper && k.level<24 && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.008 && d<split(k.level,R,pixel)) {
+                deeper=true; for (int c=0;c<4 && deeper;++c) { const auto q=nodes.find({k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); deeper=q!=nodes.end() && q->second.ready; }
+            }
+            if (deeper) { for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); return; }
+            i->second.seen=now;
+            Shown s{&n,uniforms(f,n,k,pixel)}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.u.misc[2]=.12f; out.push_back(s);
+        };
+        for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
+    }
+    static std::uint64_t number(const planet::Tile& t) { return std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y); }
     void asked(const Key& k) { nodes[k].asked=now; }
     bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
 
@@ -524,10 +548,11 @@ void main() {
         }
     }
     /// Depth alone, for the engine's sun shadow.
-    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const {
+    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const { cast(dev,v.frame,v.tiles,clip,within); }
+    void cast(gfx::Device& dev, const Frame& f, const std::vector<Shown>& tiles, const mat4& clip, double within) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
-        for (const auto& t:v.tiles) {
-            if (const Vec c=t.node->centre-v.frame.eye; planet::length(c)-t.node->reach>within || !v.frame.column.meets(c,t.node->reach)) continue;
+        for (const auto& t:tiles) {
+            if (const Vec c=t.node->centre-f.eye; planet::length(c)-t.node->reach>within || !f.column.meets(c,t.node->reach)) continue;
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(indices);
         }

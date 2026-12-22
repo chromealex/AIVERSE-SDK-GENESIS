@@ -94,7 +94,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string air=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4);
-        const auto shader=[&](gfx::ShaderHandle& s, const std::string& v, const std::string& f, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=3; d.textureSlots=7; d.label=label; s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s.valid(); };
+        const auto shader=[&](gfx::ShaderHandle& s, const std::string& v, const std::string& f, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label=label; s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s.valid(); };
         if (!shader(shader_,air+kPlaceGlsl+kModel+kVertex,air+kShadowGlsl+kFragment,"traffic") || !shader(cast_,std::string(kBlock)+kModel+"void main() { vec3 n; vec3 p=body(n); gl_Position=t_clip*vec4(p,1.0); }\n","void main() {}\n","traffic, shadow")
             || !shader(signs_,air+kPlaceGlsl+kSignVertex,air+kSignFragment,"traffic, signs") || !shader(trails_,air+kPlaceGlsl+kTrailVertex,air+kTrailFragment,"traffic, trails")) return false;
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="traffic";
@@ -132,8 +132,13 @@ public:
     }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !count_.models) return;
+        if (f.body!=body_ || !count_.models || !f.column.moves()) return;
         Block u=block_; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); dev.setPipeline(castPipe_); draw(dev,u,true);
+    }
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_ && count_.models) for (std::size_t i=0;i<lists_.size();++i) for (const auto& q:lists_[i]) {
+            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.moving.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
+        }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(f.body) : nullptr; if (!count_.models || !a || !a->sheets || !renderer_) return;

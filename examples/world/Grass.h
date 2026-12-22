@@ -32,7 +32,7 @@ public:
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest;
         t.width=Meadow::kTufts*2; t.height=kPatches; t.label="grass tufts"; tufts_=dev.createTexture(t); t.width=kPatches; t.height=1; t.label="grass patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="grass list"; list_=dev.createTexture(t);
         vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kFragment;
-        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
+        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=15; s.uniformSlots=7; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
         cast_="#define GENESIS_CAST\n"+vs_; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.label="grass shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
@@ -54,7 +54,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         // The nearest body with a place to stand on.
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
-        missing_.clear(); drawn_=0; now_=f.seconds; if (f.altitude>200 || models_.empty()) return;
+        missing_.clear(); near_by_.clear(); drawn_=0; now_=f.seconds; if (f.altitude>200 || models_.empty()) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
         std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*3); for (auto& l:lists_) l.clear();
         const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
@@ -66,6 +66,7 @@ public:
             Patch& p=found->second; p.seen=now_; if (!in || p.row<0) continue;
             // No tuft hangs over a ground that is still coarse.
             const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); if (p.depth<fine && (p.depth=depth_(f.body,normalize(p.middle)))<fine) continue;
+            if (way<24) { side_=side*.75+2; near_by_.push_back({p.middle,key(t)}); }
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=0;
             const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
@@ -80,14 +81,19 @@ public:
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); const int lines=int((at/4+kRow-1)/kRow); dev.updateTexture(list_,0,0,kRow,std::max(1,lines),rows_.data(),kRow*16);
     }
     /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.03) draw(dev,f,true); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.03 && f.column.still()) draw(dev,f,true); }
+    /// Which tufts stand depends on the eye, so near patches tell again after a few steps.
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_ && drawn_) for (const auto& [at,k]:near_by_) if (log_.tell(k,f.eye,2.)) out.changed.push_back({at,side_});
+        log_.sweep();
+    }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
 private:
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
         struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16]; } u{}; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
         dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,4);   // the shadow shares the vertex shader, block U2 with it
         dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
-        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
+        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=f.column.pages ? 0.f : float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         std::size_t at=0;
         for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? 2 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
     }
@@ -100,6 +106,7 @@ public:
         if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
     }
 private:
+    std::vector<std::pair<Vec,std::uint64_t>> near_by_; double side_=1; CastLog log_;      // patches whose tufts throw a shadow
     static constexpr int kPatches=512, kRow=256, kList=256;
     struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; };
     struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts; };

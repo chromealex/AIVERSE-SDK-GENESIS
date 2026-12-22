@@ -286,6 +286,11 @@ public:
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
         dirty=true;
     }
+    const char* pages(int on) {
+        if (on>=0) { shade.use=on>0; dirty=true; }
+        static char s[200]; const auto* q=shade.stats(); if (!q) return "{}";
+        std::snprintf(s,sizeof s,"{\"wanted\":%zu,\"there\":%zu,\"missing\":%zu,\"drawn\":%zu,\"calls\":%zu,\"moving\":%zu,\"coarser\":%.2f,\"mb\":%.0f}",q->requests,q->resident,q->missing,q->drawn,q->regions+q->movingRegions,q->movingPages,double(q->coarser),double(q->bytes)/1048576); return s;
+    }
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -357,11 +362,12 @@ public:
         e.airy=true;
     }
 
+    Casts told; CastLog groundTold; std::vector<Ground::Shown> stands;     // for the virtual maps of the sun
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
         dev=&d; lean=pageLean();
-        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean,lean || EM_ASM_INT({ return new URLSearchParams(location.search).get('pages')==='0'; }) ? 0 : EM_ASM_INT({ return (navigator.deviceMemory || 8) < 8; }) ? 384 : 1024)) return false;
         finish.set(prisma,{.lean=lean});
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(lean ? 1024 : 2048)) return false;
@@ -916,7 +922,7 @@ public:
         }
         shade.look(front.frame,cz*-1.f,shadows);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
-        if (forest) forest->shadowReach(shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
+        if (forest) forest->shadowReach(shade.kept() ? 800 : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
@@ -947,6 +953,14 @@ public:
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
+            // The virtual maps keep their pieces, so they are told what came or changed since the last frame.
+            if (shade.kept()) {
+                told.changed.clear(); told.moving.clear(); ground.casters(v.frame,pixel,SunShade::kReach*1.6,stands);
+                for (const auto& t:stands) if (const auto k=Ground::number(t.node->tile); groundTold.tell(k,v.frame.eye) || t.u.misc[0]>0) { told.changed.push_back({t.node->centre,t.node->reach}); if (t.u.misc[0]>0) groundTold.again(k); }
+                groundTold.sweep(); for (const auto& l:layers) if (shows(*l,near)) l->casts(v.frame,told);
+                shade.keep(d,v.frame,told,[&](Frame& f) { if (f.column.still()) ground.cast(d,f,stands,f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); return !stands.empty(); });
+                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); });
+            }
             shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) l->shadow(d,f); });
         });
         const bool zero=dev->info().clipDepthZeroToOne;
@@ -1068,6 +1082,8 @@ EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
+/// Virtual shadows of the sun: 1 on, 0 off, -1 as it is. Gives what they do now, for checks: pages asked for, there, missing, drawn in the last frame.
+EMSCRIPTEN_KEEPALIVE const char* world_pages(int on) { return app->pages(on); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// distance 0: the overview; degrees and metres

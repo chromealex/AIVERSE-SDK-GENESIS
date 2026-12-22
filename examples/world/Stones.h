@@ -76,7 +76,7 @@ public:
     bool init(gfx::Device& dev) override {
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+kShadowGlsl+kFragment;
         const std::string c=std::string(kBlock)+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
-        gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=3; s.textureSlots=7; s.label="stones";
+        gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=kSunUniforms; s.textureSlots=kSunTextures; s.label="stones";
         shader_=dev.createShader(s);
         s.glslVertex=c.c_str(); s.glslFragment="void main() {}\n"; s.uniformSlots=1; s.textureSlots=2; s.label="stones, depth";
         depth_=dev.createShader(s);
@@ -95,6 +95,7 @@ public:
         v.drawn=0;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || f.altitude<-1) return;
         for (auto& l : v.lists) l.clear();
+        v.beds.clear();
         const Lens lens=Lens::of(f);
         const double pixel=2*lens.wide[1]/f.height, foot=planet::length(f.eye)-f.altitude;
         const int first=planet::Scree::first(f.radius), last=planet::Scree::last(f.radius);
@@ -127,11 +128,16 @@ public:
 
     void shadow(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
-        if (i==views_.end() || !i->second.drawn || f.column.texel>.3) return;
+        if (i==views_.end() || !i->second.drawn || f.column.texel>.3 || f.column.moving) return;
         Block u=i->second.block;
         std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
         dev.setPipeline(cast_);
         draw(dev,i->second,u,true);
+    }
+    /// Which stones stand depends on the eye, so a tile tells again after a part of the way over which its stones come out of the ground.
+    void casts(const Frame& f, Casts& out) override {
+        if (const auto i=views_.find(f.body); i!=views_.end() && i->second.drawn) for (const auto& b:i->second.beds) if (log_.tell(b.key,f.eye,b.step) || b.young) out.changed.push_back({b.at,b.radius});
+        log_.sweep();
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
@@ -171,6 +177,7 @@ private:
         std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{};
         gfx::TextureHandle sheet; int rows=0;
         Block block{}; Air air; int drawn=0;
+        struct Near { Vec at; double radius, step; std::uint64_t key; bool young; }; std::vector<Near> beds;     // in sight, for casts()
     };
     StonesQuality quality_;
     Part parts_[kModels*kLevels];
@@ -182,7 +189,7 @@ private:
     std::set<int> grounds_;
     std::vector<Want> wants_;
     double now_=-1; int wanted_=0, have_=0;
-    bool instant_=false;
+    bool instant_=false; CastLog log_;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
     void walk(View& v, const Frame& f, const Lens& lens, double pixel, double foot, int first, int last, const planet::Tile& t) {
@@ -212,6 +219,9 @@ private:
         const Vec from=b.middle-f.eye;
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
+        { const double r=t.side(f.radius)*.8, z=-planet::dot(from,lens.z), x=std::fabs(planet::dot(from,lens.x)), y=std::fabs(planet::dot(from,lens.y)), k=1+std::max(lens.wide[0],lens.wide[1]);
+          if (planet::length(from)-r<reach && z>-r && x<std::max(z,0.)*lens.wide[0]*1.1+r*k && y<std::max(z,0.)*lens.wide[1]*1.1+r*k)
+              v.beds.push_back({b.middle,r+planet::Scree::kLargest,reach*.12,std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y),!instant_ && now_-b.born<.5}); }
         for (const auto& s : b.stones) {
             if (int(room(v))>=quality_.most) return;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};

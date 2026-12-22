@@ -148,9 +148,18 @@ public:
         }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        Land* l=find(f); if (!l || !l->drawn || (f.column.half<1e299 && f.column.half>shadowReach_*1.3)) return;     // the widest map: the ground has its own shade there
+        Land* l=find(f); if (!l || !l->drawn || f.column.moving || (!f.column.pages && f.column.half<1e299 && f.column.half>shadowReach_*1.3)) return;     // the widest map: the ground has its own shade there
         Block b=l->block; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.face=b.sun; b.face.w=1;
+        if (f.column.pages) b.turn[2].w=0;              // pieces drawn at different times have to fit: no wind
         draw(dev,f,*l,b,l->castRuns,modelCast_,cardCast_,true);
+    }
+    void casts(const Frame& f, Casts& out) override {
+        Land* l=find(f); if (!l || !l->drawn) return;
+        for (const auto& s:l->shown) {
+            auto& p=*const_cast<Patch*>(s.patch); if (s.d>shadowReach_) { p.cast=false; continue; }
+            const bool grows=!instant_ && now_-p.born<.7; if (p.cast && !grows) continue;
+            p.cast=true; out.changed.push_back({p.grove.middle,p.reach+l->plan.wood.heightM*1.5});
+        }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
@@ -201,7 +210,7 @@ private:
     struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3]; };
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; };
     struct Form { const Species* species; int variant; float4 size; float low() const { return float(species->variants[std::size_t(variant)].low); } };
-    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
+    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false, cast=false; };     // cast: the kept shadows know of it
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
@@ -219,7 +228,7 @@ private:
         gfx::ShaderHandle shader; gfx::PipelineHandle pipe; std::string v, f;
         bool init(gfx::Device& dev, const char* label, std::string vs, std::string fs, gfx::PipelineDesc p, std::string& error) {
             v=std::move(vs); f=std::move(fs);
-            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=10; d.uniformSlots=5; d.label=label; shader=dev.createShader(d);
+            gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=15; d.uniformSlots=7; d.label=label; shader=dev.createShader(d);
             if (shader.valid()) { p.shader=shader; p.label=label; pipe=dev.createPipeline(p); }
             if (!pipe.valid()) error=std::string(label)+": "+dev.lastError();
             return pipe.valid();
@@ -366,7 +375,7 @@ private:
             }
             if (same && free.size()==all.size()) continue;
             if (free.size()<all.size()) p.whole=std::move(all);
-            p.grove.trees=std::move(free); p.fresh=true;
+            p.grove.trees=std::move(free); p.fresh=true; p.cast=false;
         }
         Patch& q=l.street; constexpr double reach=1800;
         if (f.altitude<3000 && (q.town!=now || planet::length(l.streetEye-f.eye)>reach*.25)) {
@@ -375,7 +384,7 @@ private:
             const int broad[3]={kind("oak"),kind("birch"),kind("fever-tree")}, own[6]={-1,broad[1],kind("spruce"),kind("pine"),kind("cocos"),kind("shrub")};
             const bool warm=std::fabs(planet::latitude(planet::normalize(f.eye)))<45;
             if (q.town==0) q.born=now_;
-            q.town=now; l.streetEye=f.eye; q.grove.middle=planet::normalize(f.eye)*f.radius; q.grove.trees.clear(); q.reach=reach*1.1; q.fresh=true;
+            q.town=now; l.streetEye=f.eye; q.grove.middle=planet::normalize(f.eye)*f.radius; q.grove.trees.clear(); q.reach=reach*1.1; q.fresh=true; q.cast=false;
             town_.trees(f.body,planet::normalize(f.eye),reach,[&](const ForestTown::Tree& t) {
                 const Vec at=t.foot;
                 const std::uint32_t h=planet::wood::hash(41,int(std::floor(at.x)),int(std::floor(at.y)),int(std::floor(at.z))); const Vec d=at-q.grove.middle; const float a=float(h>>8)/16777216.f;
