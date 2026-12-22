@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import wrecks  # noqa: E402
 
-MODELS = sorted(p.stem for p in HERE.glob("*.py") if p.stem not in ("yard", "build"))
+MODELS = sorted(p.stem for p in HERE.glob("*.py") if p.stem not in ("yard", "boats", "build"))
 
 if __name__ == "__main__":
     pictures = sys.argv[1:2] == ["--pictures"]
