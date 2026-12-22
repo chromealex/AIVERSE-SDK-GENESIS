@@ -9,6 +9,7 @@
 #include "Bake.h"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -21,6 +22,14 @@ namespace bake = aiverse::genesis::scene::bake;
 #define CHECK(x) do { if (!(x)) { std::cerr << "morph_blend: check failed: " #x " (line " << __LINE__ << ")\n"; return 1; } } while (0)
 
 namespace {
+// Wall-clock budgets are game-profile targets on a free desktop core. Shared CI runners that run four
+// tests at once (Windows MSVC is the slowest) scale them with GENESIS_TIME_SCALE (platforms.yml).
+double timeScale() {
+    const char* s = std::getenv("GENESIS_TIME_SCALE");
+    const double k = s ? std::atof(s) : 1.0;
+    return k > 0 ? k : 1.0;
+}
+
 std::string slurp(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
     std::stringstream s;
@@ -61,7 +70,9 @@ int main(int argc, char** argv) try {
             const auto again = bake::bake(vector, o);
             CHECK(r.glb == again.glb);
             CHECK(r.stripped == 0 && r.repaired >= 0 && r.faces > 2000);
-            CHECK(ms < 5000);
+            if (ms >= 5000*timeScale())
+                std::cerr << "morph_blend: " << name << " seed " << seed << " meshed in " << ms << " ms\n";
+            CHECK(ms < 5000*timeScale());
             // Game anatomy: same stations, radii only grow; arthropods and birds keep their legs.
             const auto fleshed = mo::fleshOut(plan);
             CHECK(fleshed.parts.size() == plan.parts.size());
