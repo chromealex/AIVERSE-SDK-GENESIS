@@ -37,7 +37,7 @@ window.GenesisScene = async (canvas, o) => {
   }
   let last = 0, deep = null;      // the scale of layers in a giant (depths.js)
   let planes = true; const fly = far => { if (planes === !far || !view.traffic) return; planes = !far; view.traffic({ planes }); };      // from orbit hundreds of airliners are only specks over the continents
-  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; if (credit.hidden === (view.state().body === 'earth')) credit.hidden = !credit.hidden; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth; if (q || deep) (deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement)).show(q && view.giants && view.giants[view.state().body], q); o.onFrame(scene); }
+  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; if (credit.hidden === (view.state().body === 'earth')) credit.hidden = !credit.hidden; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); if (sea) deep.sea(sea); else deep.show(q && view.giants && view.giants[view.state().body], q); } o.onFrame(scene); }
 
   // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
@@ -51,10 +51,13 @@ window.GenesisScene = async (canvas, o) => {
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
 
   view.wreck ||= async () => false; view.thin ||= () => view;      // a viewer built before the wrecks: their places open, the hulls are not there yet
+  let model = null, pics = null, wants = '';
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings', altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
+    get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
     async show(w, fly = true) {
+      model = pics = null; if (w.maps && w.atlas) { const m = w.maps; fetch(m + 'globe.json').then(r => r.json()).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
