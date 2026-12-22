@@ -19,12 +19,21 @@ inline std::string tga(const std::uint8_t* rgba, int w, int h) {
     return o;
 }
 
+/// Leaves every third of many cut-out layers (shells of fur): a phone neither draws nor unpacks the rest.
+inline void thinLayers(Json& doc) {
+    const Json materials=doc["materials"]; const auto layer=[&](const Json& p) { const auto m=p.getInt("material",-1); return m>=0 && std::size_t(m)<materials.size() && materials.items()[std::size_t(m)].getStr("alphaMode")=="MASK"; };
+    if (Json* meshes=doc.find("meshes")) for (Json& mesh:meshes->itemsMut()) if (Json* parts=mesh.find("primitives")) {
+        auto& all=parts->itemsMut(); int n=0; for (const Json& p:all) n+=layer(p); if (n<=4) continue;
+        int i=0; std::erase_if(all,[&](const Json& p) { return layer(p) && i++%3!=1; });
+    }
+}
+
 /// Opens `glb`. Its WebP pictures become outer files "picture<N>.tga", N counted as in the file. False: `why` says what is wrong.
-inline bool unpack(const std::string& glb, std::string& out, std::string& why) {
+inline bool unpack(const std::string& glb, std::string& out, std::string& why, bool thin=false) {
     const auto u32=[&](std::size_t at) { std::uint32_t v=0; std::memcpy(&v,glb.data()+at,4); return std::size_t(v); };
     if (glb.size()<28 || glb.compare(0,4,"glTF")!=0) { why="not a GLB"; return false; }
     const std::size_t head=u32(12), body=20+head+8; if (body>glb.size()) { why="a GLB cut short"; return false; }
-    Json doc=Json::parse(glb.substr(20,head)); std::string data; const auto* bin=reinterpret_cast<const unsigned char*>(glb.data()+body); const std::size_t have=glb.size()-body;
+    Json doc=Json::parse(glb.substr(20,head)); if (thin) thinLayers(doc); std::string data; const auto* bin=reinterpret_cast<const unsigned char*>(glb.data()+body); const std::size_t have=glb.size()-body;
     if (Json* views=doc.find("bufferViews")) for (Json& v:views->itemsMut()) {
         while (data.size()%16) data+='\0'; const std::size_t start=data.size();
         const Json packed=v["extensions"]["EXT_meshopt_compression"]; const Json& at=packed.isObject() ? packed : v;
