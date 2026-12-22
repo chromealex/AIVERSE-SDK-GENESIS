@@ -124,6 +124,17 @@ int main() {
         if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
     }
 
+    // The sticks: the head turns and the eye stays; a full stroke goes a few heights a second, however far the point looked at is.
+    for(double h:{2.,300.,20000.}) {
+        Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=h/std::cos(.9); at.tilt=.9; at.heading=.4; c.start(w,earth,at); c.step(w,dt);
+        const Vec eye=c.view().eye; const double high=c.view().altitude;
+        for(int k=0;k<60;++k) { c.gaze(1,.4,dt); c.step(w,dt); }
+        if(length(c.view().eye-eye)>high*.05) fail("gaze: the eye leaves by "+std::to_string(length(c.view().eye-eye)/high)+" heights");
+        if(std::fabs(c.spot().heading-.4)<.5 || c.spot().tilt<=.9) fail("gaze: the head does not turn");
+        const Vec from=c.view().eye; for(int k=0;k<60;++k) { c.drive(0,1,dt); c.step(w,dt); }
+        const double way=length(c.view().eye-from), s=60*dt; if(way<high*.5*s || way>(high*3+3)*s) fail("drive: "+std::to_string(way/s)+" m/s at "+std::to_string(high)+" m");
+    }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
