@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — cosmetic mesh authoring only. Renderer3D handles
 // visibility, surface lighting, temporal reprojection and shadow casting.
 #pragma once
+#include "LunarRocks.h"
 #include "WebGround.h"
 #include "engine/render/Renderer3D.h"
 
@@ -521,12 +522,10 @@ class WebGrains {
             const float colour=.46f+.30f*random()+.18f*random();
             const float hue=(random()-.5f)*.03f;
             const uint32_t begin=uint32_t(m.vertices.size());
-            // Spend the old fracture budget on silhouette vertices.
-            // Large fragments average nine sides x five triangles, the
-            // same 45 as five old wedges x three subdivided faces.
+            // The pebbles are the stones that LunarGravel.h scatters.
             const bool large=radius>.0015f;
-            const uint32_t sides=large ? 8+state%3 : radius>.00066f ? 5 : 4+state%3;
-            const uint32_t rings=large?3:2;
+            const uint32_t sides=radius>.00066f ? 5 : 4+state%3;
+            constexpr uint32_t rings=2;
             const float bedY=large?float(bed.height(x,z)):0.f;
             const auto slope=large?bed.smoothNormal(x,z):r::float3{0,1,0};
             auto emit=[&](float u,float v,float altitude,r::float3 normal,float occlusion) {
@@ -557,23 +556,26 @@ class WebGrains {
             const float cx=.57f*lean,cz=.11f*aspect*(random()-.5f);
             const float tiltX=.26f*(random()-.5f),tiltZ=.20f*(random()-.5f);
             const float seam=6.2831853f*random();
-            emit(cx,cz,height*.92f,{-cs*tiltX+sn*tiltZ,1,-sn*tiltX-cs*tiltZ},1);
-            for (uint32_t s=0;s<sides;++s) {
+            if(!large)emit(cx,cz,height*.92f,{-cs*tiltX+sn*tiltZ,1,-sn*tiltX-cs*tiltZ},1);
+            if(!large)for (uint32_t s=0;s<sides;++s) {
                 const float theta=(s+.38f*random())*6.2831853f/sides;
                 const float dx=std::cos(theta),dz=std::sin(theta);
                 const float extent=.93f+.13f*random()+.10f*std::sin(3*theta+seam);
                 const float u=extent*dx-cx,v=extent*dz*aspect-cz;
                 const float nx=cs*dx-sn*dz,nz=sn*dx+cs*dz;
-                const float cut=large?.42f+.18f*random():.52f+.21f*random();
+                const float cut=.52f+.21f*random();
                 const float top=.77f+.16f*random()+tiltX*dx+tiltZ*dz;
                 emit(cx+cut*u,cz+cut*v,top*height,
                      {.31f*nx,1,.31f*nz},.90f+.15f*random());
-                if(large) {
-                    const float edge=.76f+.14f*random();
-                    emit(cx+edge*u,cz+edge*v,(.36f+.25f*random())*top*height,
-                         {nx,.57f+.38f*random(),nz},.73f+.23f*random());
-                }
                 emit(cx+u,cz+v,-.27f*radius-std::max(0.f,base),{nx,.13f,nz},.48f);
+            }
+            const auto& part=LunarRocks::parts[mix(key^0x3c51u)%LunarRocks::stones][1];
+            if(large)for(uint32_t q=0;q<part.vertices;++q) {
+                const int16_t* p=LunarRocks::points+7*(part.vertex+q);
+                const float X=LunarRocks::unit*p[0],Y=LunarRocks::unit*p[1],Z=aspect*LunarRocks::unit*p[2];
+                const float nx=p[3],ny=p[4]*radius/(1.25f*height),nz=p[5]/aspect;
+                emit(X,Z,Y>0?1.25f*height*Y:Y/.3f*(.27f*radius+std::max(0.f,base)),
+                     {cs*nx-sn*nz,ny,sn*nx+cs*nz},p[6]/127.f);
             }
             // Decay extra chips towards the parent surface, instead of
             // changing every stone at the same inspection radius.
@@ -589,7 +591,11 @@ class WebGrains {
                 if (detail>0) crag(m,a,b,c,begin,state,n,radius,colour,hue,detail);
                 else m.indices.insert(m.indices.end(),{a,b,c});
             };
-            for (uint32_t s=0;s<sides;++s) {
+            if(large)for(uint32_t q=0;q<part.triangles;++q) {
+                const uint16_t* f=LunarRocks::indices+3*(part.triangle+q);
+                face(begin+f[0],begin+f[1],begin+f[2]);
+            }
+            else for (uint32_t s=0;s<sides;++s) {
                 const uint32_t a=begin+1+rings*s,b=begin+1+rings*((s+1)%sides);
                 face(begin,b,a);
                 for(uint32_t row=0;row+1<rings;++row) {

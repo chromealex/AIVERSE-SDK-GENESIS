@@ -1,5 +1,6 @@
 // GPU-TWIN: exempt — static presentation mesh authoring, no simulation.
 #pragma once
+#include "LunarRocks.h"
 #include "engine/render/Model.h"
 #include <algorithm>
 #include <cmath>
@@ -147,6 +148,29 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 constexpr int leanSegments[]={5,6,8,12,18},leanLayers[]={2,2,3,5,8};
                 const int steps=(pieces?leanSegments:segments)[detail],rows=(pieces?leanLayers:layers)[detail];
                 const auto firstIndex=uint32_t(m.indices.size());
+                if(fixed) {
+                    // A stone modelled in Blender, turned and stretched.
+                    constexpr int shown[]={0,1,2,3,4},leanShown[]={0,0,1,2,3};
+                    const int kind=int(roll()*LunarRocks::stones)%LunarRocks::stones;
+                    const auto& part=LunarRocks::parts[kind][(pieces?leanShown:shown)[detail]];
+                    const float cs=std::cos(a),sn=std::sin(a),tall=w*(.62f+.5f*roll()),deep=.72f+.28f*scale;
+                    for(uint32_t q=0;q<part.vertices;++q) {
+                        const int16_t* p=LunarRocks::points+7*(part.vertex+q);
+                        const float X=w*LunarRocks::unit*p[0],Y=LunarRocks::unit*p[1],Z=w*deep*LunarRocks::unit*p[2];
+                        const float nx=p[3],ny=p[4]*w/tall,nz=p[5]/deep;
+                        auto& v=m.vertices.emplace_back();
+                        v.pos={x+cs*X-sn*Z,y+(Y>0?tall:w)*Y,z+sn*X+cs*Z};
+                        v.nrm=r::normalize(r::float3{cs*nx-sn*nz,ny,sn*nx+cs*nz});
+                        const auto t=r::normalize(r::cross(std::abs(v.nrm.z)>.9f?r::float3{0,1,0}:r::float3{0,0,1},v.nrm));
+                        v.tangent={t.x,t.y,t.z,-1};
+                        v.uv={v.pos.x,v.pos.z};
+                        v.color=0xff000000u|0x010101u*uint32_t(255*std::min(1.f,p[6]/127.f*(.51f+.49f*tint)));
+                    }
+                    for(uint32_t q=0;q<3*part.triangles;++q)m.indices.push_back(start+LunarRocks::indices[3*part.triangle+q]);
+                    if(pieces)pieces->push_back({x,z,w,firstIndex,uint32_t(m.indices.size())-firstIndex});
+                    ++count;
+                    continue;
+                }
                 const float phase=roll()*6.2831853f;
                 const float cut=.57f+.27f*roll();
                 const float skew=.58f+.4f*roll();

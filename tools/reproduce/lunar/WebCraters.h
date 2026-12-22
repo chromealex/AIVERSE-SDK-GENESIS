@@ -198,23 +198,26 @@ vec3 craters(vec2 p,float foot) {
     static constexpr const char* tiled=R"(
 uniform mediump sampler2D tex1;
 float ease1(float u) { u=clamp(u,0.0,1.0); return u*u*(3.0-2.0*u); }
+// `foot` is the binary logarithm of the pixel footprint in metres.
 vec3 craters(vec2 p,float foot) {
-    float pitch=max(0.15,u_east.w*length(p)),fine=log2(foot)+5.4150375;
+    // The Apollo raster replaces the field around the landing point.
+    float open=u_site.z>0.5?ease1((distance(p,u_site.xy)-60.0)/260.0):1.0;
+    if(open<=0.0)return vec3(0.0,0.0,1.0);
+    float pitch=max(0.15,u_east.w*length(p)),fine=foot+5.4150375;
     mediump vec3 sum=vec3(0.0,0.0,1.0);
     // Texels per pixel fall by three octaves from one width to the next.
-    for(int n=max(0,int(ceil((fine-4.5)/3.0)));n<5;++n) {
+    int first=max(0,int(ceil((fine-4.5)/3.0)));
+    for(int n=first;n<min(first+3,5);++n) {
         float lod=fine-3.0*float(n),wide=float(1<<(3*n));
         mediump float part=1.0-ease1((1.5*wide/pitch-10.0)/15.0);
         if(part<=0.0)break;
         part*=clamp(4.5-lod,0.0,1.0);
-        float angle=0.7+2.3999632*float(n),c=cos(angle),s=sin(angle);
-        mat2 turn=mat2(c,s,-s,c);
+        vec2 axis=u_phase[n+5].zw;
+        mat2 turn=mat2(axis.x,axis.y,-axis.y,axis.x);
         mediump vec3 t=textureLod(tex1,turn*p/(24.0*wide)+u_phase[n].zw,lod).xyz;
         sum.xy+=((t.xy*2.0-1.0)*turn)*part;
         sum.z*=1.0+part*(2.0*t.z-1.0);
     }
-    // The Apollo raster replaces the field around the landing point.
-    float open=u_site.z>0.5?ease1((distance(p,u_site.xy)-60.0)/260.0):1.0;
     return (sum-vec3(0.0,0.0,1.0))*open+vec3(0.0,0.0,1.0);
 }
 )";

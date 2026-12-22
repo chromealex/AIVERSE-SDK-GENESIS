@@ -179,6 +179,8 @@ The flight check also samples a 20 × 20 pixel patch at (660, 860) through 14 wh
 
 [WebCraters.h](../../tools/reproduce/lunar/WebCraters.h) defines one crater field for the whole Moon. Fourteen octaves of cells, 0.75 m to 6 km wide, are cut by the sphere out of a fixed 3D lattice. The cell alone sets the place, diameter, age and tone of a crater. The terrain mesh carries the octaves that its vertices resolve and the fragment shader adds the narrower ones, with weights that sum to one. A crater therefore stays in place during an approach and only narrower ones appear. Phones read the narrow octaves from a tile that repeats every 24 m to 98 km, because their GPUs cannot evaluate the cells per pixel, so their narrow craters differ from the desktop. These craters are procedural. They do not reproduce catalogued ones, and the Apollo 11 raster replaces them within 60 to 320 m of the landing point.
 
+The stones and the pebbles wider than 3 mm are eight models built in Blender by [rocks.py](../../tools/reproduce/lunar/rocks.py), with five levels of detail each. The script writes [LunarRocks.h](../../tools/reproduce/lunar/LunarRocks.h). They are broken, worn blocks and do not reproduce catalogued samples.
+
 [WebRegolith.h](../../tools/reproduce/lunar/WebRegolith.h) adds soil relief from one tile at widths fixed in metres, from 200 m to fractions of a millimetre. The phase of each width, the stones of [LunarGravel.h](../../tools/reproduce/lunar/LunarGravel.h) and the fragments of [WebGrains.h](../../tools/reproduce/lunar/WebGrains.h) use a chart that follows the camera across landing frames, so a nearby change of frame does not move them. A jump of more than 200 km starts a new chart.
 
 At 2 cm the near plane pushes ground beyond about a kilometre into the last hundred-thousandth of the depth range, which PRISMA takes for sky. The surface shader moves it out of that band, otherwise the skyline breaks into blocks.
@@ -279,22 +281,22 @@ Touch devices use the phone profile. `?profile=phone` and `?profile=full` overri
 - [WebBlocks.h](../../tools/reproduce/lunar/WebBlocks.h) keeps every level of detail in one static index buffer. Tiles leave out boot treads narrower than a pixel. The mesh coarsens when frames take longer than 29 ms.
 - The orbital atlases have half the side length. The page may queue two frames.
 
-Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 440,000 pixels. Each view settles for six seconds before a three second sample. The memory column sums the PSS of the Chrome browser, renderer and GPU processes.
+Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 330,000 pixels. Each view settles for six seconds before a three second sample. The memory column sums the PSS of the Chrome browser, renderer and GPU processes.
 
 | Distance | Frames per second | 95th percentile frame | Memory |
 |---|---:|---:|---:|
-| Orbit | 59.0 | 22 ms | 646 MB |
-| 50 km | 38.6 | 32 ms | 673 MB |
-| 5 km | 39.9 | 31 ms | 675 MB |
-| 200 m | 37.0 | 35 ms | 697 MB |
-| 40 m | 31.6 | 44 ms | 706 MB |
-| 16 m | 40.5 | 36 ms | 646 MB |
-| 4 m | 31.9 | 49 ms | 662 MB |
-| 65 cm | 33.6 | 36 ms | 697 MB |
-| 8.5 cm | 33.9 | 36 ms | 715 MB |
-| 2 cm | 38.0 | 35 ms | 716 MB |
+| Orbit | 59.6 | 18 ms | 661 MB |
+| 50 km | 38.8 | 34 ms | 675 MB |
+| 5 km | 38.9 | 33 ms | 675 MB |
+| 200 m | 38.4 | 36 ms | 699 MB |
+| 40 m | 37.1 | 43 ms | 702 MB |
+| 40 m, horizon | 39.6 | 35 ms | 656 MB |
+| 4 m | 29.3 | 56 ms | 668 MB |
+| 65 cm | 31.6 | 49 ms | 702 MB |
+| 8.5 cm | 29.9 | 55 ms | 733 MB |
+| 2 cm | 32.3 | 49 ms | 725 MB |
 
-The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. A warm phone gave 27 to 32 frames per second at 4 m and 65 cm with 480,000 pixels, before the limit was lowered. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
+The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. With 440,000 pixels the views from 4 m down gave 25 to 28 frames per second. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
 
 ### Safari graphics memory at the horizon
 

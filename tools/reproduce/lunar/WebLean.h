@@ -202,19 +202,26 @@ void main() {
         t=normalize(vec3(1,0,0)-up*up.x);
         b=normalize(vec3(0,0,1)-up*up.z);
     }
-    // The chart looks down. Project the walls of prints and chips from the
+)";
+    static constexpr const char* walls=R"(    // The chart looks down. Project the walls of prints and chips from the
     // side. Shared normals can hide a wall, so loose meshes ask the facet.
     vec3 facet=abs(cross(dx,dy));
     if(up.y<0.62 || (!land && facet.y<0.55*length(facet))) {
         vec3 side=land?abs(up):facet;
-        bool across=side.x>side.z;
+)";
+    // One millisecond cheaper on a phone. Stones there have few hidden walls.
+    static constexpr const char* lowWalls=R"(    if(up.y<0.62) {
+        vec3 side=abs(up);
+)";
+    static constexpr const char* shade=R"(        bool across=side.x>side.z;
         p=vec2(across?v_loc.z:v_loc.x,v_loc.y);
         t=normalize((across?vec3(0,0,1):vec3(1,0,0))-up*(across?up.z:up.x));
         b=normalize(vec3(0,1,0)-up*up.y);
     }
     float foot=0.25*log2(dot(dx,dx)*dot(dy,dy)+1e-34);
     vec3 bowl=vec3(0,0,1);
-    if(land && up.y>=0.62) {
+)";
+    static constexpr const char* tilted=R"(    if(land && up.y>=0.62) {
         bowl=craters(p,exp2(foot));
         vec3 T=t,B=b;
         up=normalize(up-T*bowl.x-B*bowl.y);
@@ -222,7 +229,15 @@ void main() {
         b=normalize(B-up*dot(B,up));
     }
     vec4 s=regolith(p,foot,vec3(dot(u_sunDir.xyz,t),dot(u_sunDir.xyz,b),dot(u_sunDir.xyz,up)));
-    vec3 n=normalize(up-t*s.x-b*s.y),v=normalize(u_camPos.xyz-v_wpos);
+)";
+    // A phone adds the slopes instead of turning the frame of the soil.
+    static constexpr const char* lowTilted=R"(    vec4 s=regolith(p,foot,vec3(dot(u_sunDir.xyz,t),dot(u_sunDir.xyz,b),dot(u_sunDir.xyz,up)));
+    if(land && up.y>=0.62) {
+        bowl=craters(p,foot);
+        s.xy+=bowl.xy;
+    }
+)";
+    static constexpr const char* lit=R"(    vec3 n=normalize(up-t*s.x-b*s.y),v=normalize(u_camPos.xyz-v_wpos);
     vec3 base=u_gainA.rgb*v_col*s.z*bowl.z;
     float ndl=max(dot(n,u_sunDir.xyz),0.0),ndv=max(dot(n,v),0.0),lit=s.w;
     vec2 edge=abs(v_sun.xy-0.5);
@@ -362,7 +377,8 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         depth=dev.createShader(d);
         if(!depth.valid())return false;
         const auto full=vertex(false),dust=vertex(true);
-        const std::string dirt=shared+soil+WebRegolith::glsl+(bowls.valid()?WebCraters::tiled:WebCraters::glsl)+ground,metal=shared+equipment,disk=shared+tone;
+        const bool low=bowls.valid();
+        const std::string dirt=shared+soil+WebRegolith::glsl+(low?WebCraters::tiled:WebCraters::glsl)+ground+(low?lowWalls:walls)+shade+(low?lowTilted:tilted)+lit,metal=shared+equipment,disk=shared+tone;
         for(int i=0;i<4;++i) {
             d.glslVertex=i==Compact?dust.c_str():full.c_str();
             d.glslFragment=i==Metal?metal.c_str():i==3?disk.c_str():dirt.c_str();
@@ -475,6 +491,8 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
             const double u=(c*x-s*z)*k+i*.381966,v=(s*x+c*z)*k+i*.754878;
             place.phase[i][2]=float(u-std::floor(u));
             place.phase[i][3]=float(v-std::floor(v));
+            place.phase[WebCraters::layers+i][2]=float(c);
+            place.phase[WebCraters::layers+i][3]=float(s);
         }
     }
     void clearSky(float bias) { place.site[3]=bias; }

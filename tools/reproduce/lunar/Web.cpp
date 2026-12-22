@@ -1447,7 +1447,7 @@ int aiverseMain(int,char**) {
         WebGround::rings=545;
         WebGround::spokes=672;
         WebCraters::pitch=.0185;
-        setenv("AIVERSE_WEB_MAX_PIXELS","440000",1);
+        setenv("AIVERSE_WEB_MAX_PIXELS","330000",1);
     }
 #ifdef AIVERSE_WITH_WEBGPU
     // This pin only reads the logical texture slot layout from the URL.
