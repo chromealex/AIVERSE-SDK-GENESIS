@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Cargando más detalle",
+"Детали загружены":"Detalle cargado",
+"Не загрузилось, пробуем ещё раз":"Error al cargar, reintentando",
 "Погружение":"Inmersión",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Junto a bloques de hielo en los anillos y luego, entre bruma y nubes, hasta donde el gas está al rojo vivo.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"A través de nubes de amoníaco y de agua, con relámpagos, hasta donde el gas está al rojo vivo.",
@@ -162,6 +165,7 @@ GENESIS_LANG({
 "сегодня":"hoy",
 "гибель звезды":"muerte de la estrella",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"El relieve está medido y es el de hoy en toda la línea: nadie sabe con exactitud dónde estaban ni dónde estarán los continentes.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"Los bosques, las hierbas y los hielos de hoy se muestran según imágenes de satélite (ESA WorldCover 2021); para otras épocas el modelo modifica ese mapa.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"Los continentes y las montañas son supuestos y no se mueven en toda la línea: los telescopios no los ven.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"La temperatura, el aire, el agua, el color de las plantas y la parte de mar salen del cálculo del modelo para cada edad. No calcula el nacimiento ni la gigante roja: se muestran según trabajos científicos.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"La lava, el polvo, los impactos, el vapor y el dibujo de las nubes están pintados para que se vea lo que ocurre.",
@@ -1651,7 +1655,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Del lado nocturno al diurno",
 "Местное время в середине вида":"Hora local en el centro de la vista",
 "Каталог":"Catálogo",
-"Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos"
+"Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos",
+"до поверхности":"hasta la superficie",
+"до облаков":"hasta las nubes",
+"глубина под облаками":"profundidad bajo las nubes",
+"глубина под водой":"profundidad bajo el agua",
+"до аппарата":"hasta la nave",
+"до колец":"hasta los anillos",
+"до середины пояса":"hasta el centro del cinturón"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

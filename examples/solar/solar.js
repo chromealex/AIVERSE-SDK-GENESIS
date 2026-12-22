@@ -121,7 +121,7 @@ class Far {
   constructor(canvas, o) {
     this.canvas = canvas; this.o = o; this.anchor = { x: .5, y: .5, radius: .4, ...o.anchor }; this.calm = matchMedia("(prefers-reduced-motion:reduce)"); this.time = 0; this.scale = 1; this.slow = 0; this.visible = true;
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: !!o.preserve }); if (!gl) throw new Error("WebGL 2");
-    this.mobile = o.mobile === undefined ? matchMedia("(pointer:coarse)").matches : o.mobile; this.programs = {}; this.vao = gl.createVertexArray(); this.black = this.texture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    this.queue = new Queue(gl); this.mobile = o.mobile === undefined ? matchMedia("(pointer:coarse)").matches : o.mobile; this.programs = {}; this.vao = gl.createVertexArray(); this.black = this.texture(new Uint8Array([0, 0, 0, 255]), 1, 1);
     this.aniso = gl.getExtension("EXT_texture_filter_anisotropic"); this.resize = new ResizeObserver(() => this.wake()); this.resize.observe(canvas);
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.watch.observe(canvas);
     document.addEventListener("visibilitychange", this.onVis = () => this.wake());
@@ -175,12 +175,12 @@ class Far {
   capture() { this.frame(); return this.canvas; }
   wake() { this.still = false; if (!this.raf && !this.dead && this.body && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   loop(now) {
-    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; this.raf = -1;                       // busy: a wake() from inside must not start a second loop
+    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; if (this.queue.full) { this.raf = requestAnimationFrame(t => this.loop(t)); return; } this.raf = -1;                       // busy: a wake() from inside must not start a second loop
     const dt = clamp((now - this.last) / 1000, 0, .1), calm = this.calm.matches; this.last = now; this.time += dt; let moved = false;
     if (Math.abs(this.speed || 0) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s), ...(this.at || [])); moved = true; } else this.speed = 0;
     if (this.keys && this.keys.size) moved = this.held(dt) || moved;
     if (this.advance) this.advance(dt); const spin = this.orbit && this.spinning && !calm; if (spin) { const a = dt * .02; this.cam.dir = turned(this.cam.dir, [0, 1, 0], a); this.sun = turned(this.sun, [0, 1, 0], a); }
-    this.frame(); if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .4) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
+    this.frame(); this.queue.push(); if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .4) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
     if (this.o.onFrame) this.o.onFrame(this, dt); const busy = spin || moved || this.shift > 0 || this.busy; if (busy || !this.still) { this.still = !busy; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
   state() { const c = this.cam; return { lat: latOf(c.dir), lon: lonOf(c.dir), distance: c.dist * this.R, tilt: c.tilt / RAD, heading: c.head / RAD, altitude: this.altitude, orbit: this.orbit }; }
@@ -244,15 +244,22 @@ function pole(id, jd) { let [a, d, w, n] = HOSTS[id]; const t = jd - 2451545; w 
 const inBody = (p, v) => [dot(v, p.N), dot(v, p.Z), -dot(v, p.T)], fromBody = (p, v) => add(add(mul(p.N, v[0]), p.Z, v[1]), p.T, -v[2]);                  // ICRF and back to the axes of the orbits here
 let feed = null; const fresh = url => feed = feed || (async () => { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000); try { const r = await fetch(url + "live.json", { cache: "no-cache", signal: stop.signal }); if (!r.ok) return null; const d = await r.json(); return { ...d, url }; } catch { return null; } finally { clearTimeout(t); } })();
 
+// Two frames may wait for the GPU, not more: a longer queue answers the hand seconds late and hangs the page.
+class Queue {
+  constructor(gl) { this.gl = gl; this.run = []; }
+  get full() { const gl = this.gl, q = this.run; while (q.length && gl.getSyncParameter(q[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(q.shift()); if (q.length < 2 || gl.isContextLost()) return false; gl.flush(); return true; }
+  push() { const gl = this.gl; this.run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); }
+}
+
 class Orbits {
   constructor(el, o) {
     this.o = o; const c = this.canvas = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; this.words = document.createElement("div"); this.words.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none"; el.append(c, this.words);
     const gl = this.gl = c.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: !!o.preserve }); if (!gl) throw new Error("WebGL 2"); this.programs = {}; this.calm = matchMedia("(prefers-reduced-motion:reduce)").matches; this.t = 0; this.tags = []; this.clouds = [];
-    this.begin = Far.prototype.begin; this.lineF = Far.prototype.program.call(this, "line", LINE_F, LINE_V); this.dotF = Far.prototype.program.call(this, "dot", DOT_F, DOT_V); this.cloudF = Far.prototype.program.call(this, "cloud", CLOUD_F, CLOUD_V); this.vao = gl.createVertexArray(); this.buf = gl.createBuffer();
+    this.begin = Far.prototype.begin; this.lineF = Far.prototype.program.call(this, "line", LINE_F, LINE_V); this.dotF = Far.prototype.program.call(this, "dot", DOT_F, DOT_V); this.cloudF = Far.prototype.program.call(this, "cloud", CLOUD_F, CLOUD_V); this.vao = gl.createVertexArray(); this.buf = gl.createBuffer(); this.queue = new Queue(gl);
   }
   shader(name, fs, vs) { return Far.prototype.program.call(this, name, fs, vs); }
   async show(host, base, lang) {
-    const token = this.token = {}; this.rows = []; this.clouds = []; this.host = null; this.clear(); const [d, w, now] = await Promise.all([json(base + "orbits.json"), json(base + "names.json").catch(() => ({})), HOSTS[host.id] && this.o.live !== false ? fresh(this.o.live || FEED) : null]); if (token !== this.token) return;
+    const token = this.token = {}; for (const q of this.clouds) { this.gl.deleteVertexArray(q.vao); this.gl.deleteBuffer(q.buf); } this.rows = []; this.clouds = []; this.host = null; this.clear(); const [d, w, now] = await Promise.all([json(base + "orbits.json"), json(base + "names.json").catch(() => ({})), HOSTS[host.id] && this.o.live !== false ? fresh(this.o.live || FEED) : null]); if (token !== this.token) return;
     const probes = now && now.craft[host.id] || [], sats = host.id === "earth" && now && now.satellites && today() - now.satellites.jd < 6 ? now.satellites : null, rows = (d.hosts[host.id] || []).filter(r => !probes.some(p => p.id === r[0])); if (!rows.length && !probes.length) return; this.host = host; this.feed = now; this.sats = sats; this.warp = 0; this.data = d; this.names = w[lang] || {}; const R = host.view.radiusKm || host.facts.radiusKm;
     this.t = today() - d.jd; this.turn = this.t;
     this.rows = rows.map(r => { const irregular = !/planet|dwarf|asteroid|comet|craft|major|regular|inner/.test(r[13] || ""), normal = cross([r[6], r[7], r[8]], [r[9], r[10], r[11]]);
@@ -260,9 +267,9 @@ class Orbits {
     for (const p of probes) if (p.els.length) this.rows.push({ id: p.id, name: (this.names[p.id] || (lang === "ru" ? p.ru : p.en)) + (p.off ? ` (${word("не работает")})` : ""), probe: p, r: 0, km: null, kind: "craft", tone: p.off ? TONE.back : TONE.craft, rank: host.id === "sun" ? 800 : 1e5 });
     if (host.id === "earth") for (const r of this.rows) if (r.kind === "craft" && !r.probe) r.old = true;                                               // elements of the snapshot: the place is a guess
     this.rows.sort((a, b) => b.rank - a.rank); this.flat = 1 - (host.view.flattening || 0); const quick = Math.max(...this.rows.filter(r => !r.probe && (r.rank > 200 || this.rows.length < 6)).map(r => r.n), .01); this.quick = TAU / quick / 90 * 86400; this.rate = REAL.has(host.id) ? 1 : this.quick;   // seconds of the sky a second
-    const cloud = async (file, mu, j2, frame, tint, jd, names) => { const r = await fetch(file); if (!r.ok) return; const b = await r.arrayBuffer(); if (token !== this.token) return; const gl = this.gl, vao = gl.createVertexArray(); gl.bindVertexArray(vao); const raw = new DataView(b); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW);
+    const cloud = async (file, mu, j2, frame, tint, jd, names) => { const r = await fetch(file); if (!r.ok) return; const b = await r.arrayBuffer(); if (token !== this.token) return; const gl = this.gl, vao = gl.createVertexArray(); gl.bindVertexArray(vao); const raw = new DataView(b), buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 16, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_SHORT, true, 16, 4); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_SHORT, true, 16, 12); gl.enableVertexAttribArray(3); gl.vertexAttribIPointer(3, 2, gl.UNSIGNED_BYTE, 16, 14); gl.bindVertexArray(null);
-      this.clouds.push({ file, vao, n: b.byteLength / 16, raw, mu, j2, frame, tint, names, t0: jd - d.jd }); if (this.o.onReady) this.o.onReady(); };
+      this.clouds.push({ file, vao, buf, n: b.byteLength / 16, raw, mu, j2, frame, tint, names, t0: jd - d.jd }); if (this.o.onReady) this.o.onReady(); };
     const jobs = []; if (host.id === "earth") { const mu = 86400 * Math.sqrt(398600.4418 / 6378.137 ** 3); if (sats) jobs.push(cloud(now.url + "satellites.bin", mu, J2, d.equator, SATS, sats.jd, now.url + "satellites.txt")); jobs.push(cloud(base + "satellites.bin", mu, J2, d.equator, sats ? SATS.map((t, i) => i < 4 ? [0, 0, 0, 0] : t) : SATS, d.satellitesJd, base + "satellites.txt")); }
     if (host.id === "sun") { const mu = .01720209895 * (149597870.7 / 695700) ** 1.5; jobs.push(cloud(base + "main.bin", mu, 0, d.ecliptic, BELT, d.jd), cloud(base + "kuiper.bin", mu, 0, d.ecliptic, KUIPER, d.jd)); } await Promise.all(jobs);
   }
@@ -328,10 +335,10 @@ class Solar {
   }
   async show(id) {
     const token = this.token = {}; if (!this.bodies) { const d = await json(this.base + "bodies.json"); this.bodies = new Map((d.bodies || d).filter(b => b.ready !== false).map(b => [b.id, b])); } const b = this.bodies.get(id); if (!b) throw new Error("no body " + id); const craft = b.view.type === "craft" ? b : null, at = craft ? this.bodies.get(b.view.over) : b.view.as ? { ...this.bodies.get(b.view.as), view: { ...this.bodies.get(b.view.as).view, ...b.view } } : b;
-    const kind = at.view.type === "globe" || at.view.type === "rock" ? at.view.type : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind], host = this.bodies.get(at.parent), far = (host && host.id !== "sun" ? host : at).facts; v.au = far && far.distanceKm ? far.distanceKm / 1.495979e8 : 1; v.anchor = { ...v.anchor, ...this.anchor }; const stay = craft && this.stage === v && this.body === at && this.over.host, orbits = stay ? Promise.resolve() : this.over.show(at, this.base, this.lang).then(() => { if (token !== this.token) return; this.widen(); if (!craft) this.face(); if (this.o.onLive) this.o.onLive(this.timing); }); if (!craft) { this.over.solid = null; this.over.self = null; if (this.probe) this.probe.interact(false); }
+    const kind = at.view.type === "globe" || at.view.type === "rock" ? at.view.type : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind]; v.rest = false; const host = this.bodies.get(at.parent), far = (host && host.id !== "sun" ? host : at).facts; v.au = far && far.distanceKm ? far.distanceKm / 1.495979e8 : 1; v.anchor = { ...v.anchor, ...this.anchor }; const stay = craft && this.stage === v && this.body === at && this.over.host, orbits = stay ? Promise.resolve() : this.over.show(at, this.base, this.lang).then(() => { if (token !== this.token) return; this.widen(); if (!craft) this.face(); if (this.o.onLive) this.o.onLive(this.timing); }); if (!craft) { this.over.solid = null; this.over.self = null; if (this.probe) this.probe.interact(false); }
     if (craft && !this.probe) { if (!window.GenesisProbe) await script(this.base + "probe.js"); this.probe = new (window.GenesisProbe({ add, mul, dot, cross, len, unit, clamp, turnBy, RAD }))(this); }
     const place = craft ? at.id : id; if (stay) await this.probe.load(craft, this.base); else await Promise.all([kind === "globe" ? v.show((this.o.maps || {})[place] || at.view.maps || this.base + place + "/globe/") : v.show(at, this.base), craft && this.probe.load(craft, this.base), craft && orbits]); if (token !== this.token) return this;
-    this.body = at; this.stage = v; this.live = craft ? this.probe : v; this.craftBody = craft; this.sunny = true; this.swing = null; if (craft) { v.interact(false); this.over.solid = this.probe; this.over.self = id; this.over.rate = 1; this.over.warp = 0; this.over.tick(0); this.probe.anchor = { ...this.anchor }; this.probe.home(); this.probe.place(); } for (const k of ["globe", "space", "rock"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = this.words(); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); if (!craft) this.face(); else if (this.o.onLive) this.o.onLive(this.timing); this.wake(); return this;
+    this.body = at; this.stage = v; this.live = craft ? this.probe : v; this.craftBody = craft; this.sunny = true; this.swing = null; if (craft) { v.interact(false); this.over.solid = this.probe; this.over.self = id; this.over.rate = 1; this.over.warp = 0; this.over.tick(0); this.probe.anchor = { ...this.anchor }; this.probe.home(); this.probe.place(); } for (const k of ["globe", "space", "rock"]) if (this[k]) { this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this[k].rest = k !== kind; } this.caption = this.words(); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); if (!craft) this.face(); else if (this.o.onLive) this.o.onLive(this.timing); this.wake(); return this;
   }
   hover(e) {
     if (e.buttons || e.pointerType === "touch" || !this.live || this.live === this.probe) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y) || this.over.pin || null, tell = this.o.onHover || (() => {});
@@ -348,6 +355,8 @@ class Solar {
   }
   // Before each frame of a planet: the Sun where it is now, or the camera of the craft that flies here.
   carry(v) {
+    // A view behind another one rests: the sea of a hidden Earth would go on drawing its clouds for ever.
+    const wake = v.wake.bind(v), loop = v.loop.bind(v); v.wake = () => { if (!v.rest) wake(); }; v.loop = t => { if (v.rest) v.raf = 0; else loop(t); };
     const setup = v.setup.bind(v), key = v instanceof Far ? "sun" : "sunDir"; v.setup = () => {
       const c = this.probe, flying = this.live === c && c && this.stage === v && c.place(); v.ride = null;
       if (flying) { const a = c.axes, eye = mul(c.eye, key === "sunDir" ? v.R : 1); v.ride = { eye, x: a.x, y: a.y, z: a.z, ox: a.ox, oy: a.oy }; v[key] = c.sun; v.orbit = false; v.spinning = false; v.shift = 0; v.cam = { dir: unit(c.eye), dist: (len(c.eye) - 1) * (key === "sunDir" ? v.R : 1), tilt: 0, head: 0 }; }
@@ -367,7 +376,7 @@ class Solar {
   }
   widen() { if (this.live === this.probe && this.probe) return; const v = this.live, r = this.over.reach; if (!v || !this.body) return; const reach = r ? r * 3.6 : 0; if (v === this.globe) v.reach = reach * v.R; else v.v = { ...v.v, far: Math.max(v.v.far || 6, reach) }; }
   eye() { const v = this.stage, c = this.probe; if (this.live === c && c && c.axes) return { eye: c.eye, axes: c.axes, sun: c.sun, altitude: len(c.eye) - 1 }; const k = v === this.globe ? 1 / v.R : 1; return { eye: mul(v.eye, k), axes: v.axes, sun: v === this.globe ? v.sunDir : v.sun, altitude: v.altitude / v.R }; }
-  trace(dt = 0) { if (!this.stage || !this.stage.axes) return; this.traced = performance.now(); this.over.draw(this.eye(), dt); }
+  trace(dt = 0, now = this.o.manual) { if (!this.stage || !this.stage.axes) return; const q = this.over.queue; this.owed = (this.owed || 0) + dt; if (!now && q.full) return; this.traced = performance.now(); this.over.draw(this.eye(), this.owed); this.owed = 0; if (!now) q.push(); }
   wake() { if (this.live) this.live.wake(); if (!this.raf && !this.dead && !this.o.manual) { this.raf = requestAnimationFrame(t => this.beat(t)); } }
   beat(now) { this.raf = 0; if (this.dead || !this.seen || document.hidden) { if (!this.dead && this.seen) setTimeout(() => this.wake(), 700); return; } const moving = this.over.host && !this.over.calm; if (moving && now - (this.beaten || 0) > 28) { const dt = Math.min(.1, (now - (this.beaten || now)) / 1000); this.beaten = now; if (this.live === this.probe && this.probe) { this.probe.step(dt); this.stage.wake(); } else this.sway(dt); } if (moving && now - (this.traced || 0) > (this.over.rate === 1 ? 160 : 30)) this.trace(Math.min(.2, (now - (this.traced || now)) / 1000)); if (moving) this.raf = requestAnimationFrame(t => this.beat(t)); }
   get far() { return this.live ? this.live.far * (this.live === this.probe ? this.probe.R : this.live === this.globe ? 1 : this.live.R) : 0; }   // metres to the body in the overview
@@ -383,7 +392,7 @@ class Solar {
   sink(level) { this.live.sink(level); this.wake(); }
   words() { const b = this.craftBody || this.body; return b === this.body && this.stage === this.space ? this.space.caption : word(b.caption || ""); }   // what is measured and what is drawn
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
-  capture() { this.stage.capture(); this.trace(0); }
+  capture() { this.stage.capture(); this.trace(0, true); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
 window.GenesisSolar = { sky: { pole, inBody, fromBody }, parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
