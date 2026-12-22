@@ -62,7 +62,7 @@ public:
         spot(-1.45,.22*left,2.6*std::min(pace,4.)*(.35+hard),along*(-.25*pace)+side*(left*(.25+.2*pace))+up*(.22+.22*pace),.20);
         // The body pushes water before it and to the sides: thin wisps ahead, where one sees them.
         const double arm=std::sin(stroke_*2*planet::kPi*.5+1), hand=arm>0 ? 1 : -1;
-        spot(1.5+.7*luck(),(.30+.6*luck())*hand,1.7*std::min(pace,4.)*std::pow(std::fabs(arm),2.),along*(.45*pace)+side*(hand*(.18+.14*pace))+up*(.16+.13*pace),.17);
+        spot(1.5+.7*luck(),(.30+.6*luck())*hand,1.25*std::min(pace,4.)*std::pow(std::fabs(arm),2.),along*(.45*pace)+side*(hand*(.18+.14*pace))+up*(.16+.13*pace),.17);
         // Down onto the bed: all of it goes out in a ring.
         if (sink>.25) { const double a=luck()*2*planet::kPi, r=.3+.5*luck(); const Vec o=along*std::cos(a)+side*std::sin(a); spot(.7+std::cos(a)*r,std::sin(a)*r,3*sink,o*(.5*sink+.2)+up*.22,.18); }
         // Whirls: a roll under each stroke of a fin, and a ring's worth where one stops or turns.
