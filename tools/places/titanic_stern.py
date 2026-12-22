@@ -718,20 +718,20 @@ def mud(m):
     s = np.where(t < d[-1] / 2, t, t - d[-1])[:, None] / 9                  # the bank turns evenly round the sternpost, else it splits there
     turn = clip(s, -1, 1) * math.pi / 2
     n = unit(lerp(np.concatenate([np.sin(turn), -np.cos(turn)], 1), n, sm(.6, 1, np.abs(s))))
-    k = np.linspace(0, 1, 24)
+    k = np.linspace(0, 1, 17)
     wide = 9.
     x = c[:, None] + n[:, None] * (wide * k[None, :, None] ** 1.35 - .8)
     q = np.stack([x[..., 0], 0 * x[..., 0], x[..., 1]], -1)
     fore = sm(30, 50, q[..., 2])
-    y = (1.35 - .9 * fore) * (1 - sm(0, 1, k)) * (1 + .5 * wob(q, 15, 4) + .30 * wob(q, 5, 6)) + (.20 * wob(q, 2.4, 2) + .10 * wob(q, 1.1, 3)) * (1 - k) - .28 * k ** 3
+    y = (1.35 - .9 * fore) * (1 - sm(0, 1, k)) * (1 + .5 * wob(q, 15, 4) + .30 * wob(q, 5, 6)) + (.20 * wob(q, 2.4, 2) + .10 * wob(q, 1.1, 3)) * (1 - k) - .55 * k ** 3
     q[..., 1] = y
     q[-1] = q[0]
-    m.grid("mud", q, 0 * y + sm(.45, 1, k), flip=True)
+    m.grid("mud", q, flip=True)                                             # its foot goes under the bed, so no edge shows
     r = m.rng
     for count, spread, size, stuff in ((5200, .13, (.03, .12), "drip"), (1500, .3, (.15, .55), "mud"), (700, .12, (.03, .12), "fresh")):
         i, j = r.integers(0, 419, count), np.minimum(r.exponential(spread, count), .95)
-        f = j * 23
-        a = np.floor(f).astype(int).clip(0, 22)
+        f = j * 16
+        a = np.floor(f).astype(int).clip(0, 15)
         p = q[i, a] * (1 - (f - a))[:, None] + q[i, a + 1] * (f - a)[:, None]
         heap = r.random(count) < .3 + clip(wob(p, 5, 71) + .45, 0, 1.4)
         m.lumps(p[heap], r.uniform(*size, heap.sum()), stuff, .16 if stuff == "mud" else .6)
@@ -784,8 +784,8 @@ def drift(m, c, a, high=.5, wide=2.2, yaw=0., b=None):
     w = k ** 1.3 * wide - .35
     x, z = np.cos(t) * (a + w), np.sin(t) * (b + w)
     g = np.stack([c[0] + x * math.cos(yaw) + z * math.sin(yaw), 0 * x, c[1] - x * math.sin(yaw) + z * math.cos(yaw)], -1)
-    g[..., 1] = high * (1 - sm(0, 1, k)) * (1 + .7 * wob(g, 5, 2) + .3 * wob(g, 1.8, 3)) + .05 * wob(g, .9, 4) * (1 - k) - .10 * k ** 3
-    m.grid("mud", g, sm(.4, 1, k))
+    g[..., 1] = high * (1 - sm(0, 1, k)) * (1 + .7 * wob(g, 5, 2) + .3 * wob(g, 1.8, 3)) + .05 * wob(g, .9, 4) * (1 - k) - .40 * k ** 3
+    m.grid("mud", g)
 
 
 def boiler(m, c, yaw, roll, lie):
