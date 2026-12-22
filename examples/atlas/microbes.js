@@ -163,7 +163,7 @@ export async function open(stage,{look,scale,OrbitControls}){
   let on=true;
   const resize=()=>{const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;cam.aspect=W/H;cam.updateProjectionMatrix();r.setSize(W,H);};
   const seen=new ResizeObserver(resize);seen.observe(stage);
-  const loop=()=>{if(!on)return;requestAnimationFrame(loop);ctl.update();r.render(scene,cam);
+  const loop=()=>{if(!on)return;requestAnimationFrame(loop);if(document.body.classList.contains('diving'))return;ctl.update();r.render(scene,cam);
     // The bar is true at the distance of the point the camera looks at.
     const px=v.bar[0]*stage.clientHeight/(2*Math.tan(cam.fov*Math.PI/360)*cam.position.distanceTo(ctl.target));bar.firstChild.style.width=px.toFixed(1)+'px';};
   loop();

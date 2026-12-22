@@ -146,7 +146,7 @@ Delivered scope (Dec 16, 2026)
 
 ## Lunar demo · Sky and fast web entry
 
-- [x] [Launch the Apollo 11 web demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/). Use the native physical sky in vacuum. Verify InputFlow movement, wheel zoom and cold and repeat visits.
+- [x] [Launch the Apollo 11 web demo](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/). Use the native physical sky in vacuum. Verify InputFlow movement, wheel zoom and cold and repeat visits.
 
 ## Lunar demo · One GB process budget and lighting
 
