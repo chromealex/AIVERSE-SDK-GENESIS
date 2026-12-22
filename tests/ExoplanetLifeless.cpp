@@ -111,9 +111,12 @@ int main(int argc,char** argv) {
     {   // Four routes to oxygen without life.
         auto in=planet("earth");
         in.pressurePa=in.carbonDioxidePpm=in.oxygenPpm=ex::unknown;
-        in.volatilesPermille=200;
+        // A leaky cold trap needs very little nitrogen: with 1/20 of Earth's the sea
+        // keeps its clouds and its temperature, and the vapour above still leaves.
+        in.volatilesPermille=50;
         const auto thin=l::twin(in);
-        show("Earth with a fifth of its nitrogen",thin);
+        show("Earth with a twentieth of its nitrogen",thin);
+        check(ex::value(thin.dead,"surfaceK")<290,"its lifeless sea does not boil");
         within("  its lifeless O2 at most",thin.o2.high,0.02,1);
         check(!thin.o2.separates && thin.oxygenPair,"little nitrogen: oxygen alone is no evidence, with methane it is");
         const auto p=l::twin(planet("proxima-b"));

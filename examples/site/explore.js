@@ -126,9 +126,10 @@ box.addEventListener('wheel',e=>{
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',what='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
+const away=m=>m&&m<1?fmt(m*100)+' '+T('см'):m&&m<1e3||now.sizeM&&m<2e3?fmt(m,m<10?1:0)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');   // as in atlas/orbit.js, which the Solar System does not load
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||flight&&flight.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high b').textContent=shown=t;
+  const t=away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
   const giant=now.kind==='planet'&&now.radiusKm>20000&&!now.atlas,craft=now.kind==='craft'&&!now.swarm,q=s.rings?'до колец':giant?(h<0?'глубина под облаками':'до облаков'):h<0?'глубина под водой':craft?'до аппарата':now.kind==='belt'?'до середины пояса':'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);}
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
@@ -161,7 +162,7 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 // From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
 let flight=null,landed=null;
-const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+const wings=()=>need('galaxy.js').then(()=>need('course.js')).then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
 async function glance(){

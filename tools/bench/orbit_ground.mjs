@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), arg = (n, d) => { con
 const maps = arg("maps", ".").split(","), orbit = path.resolve(arg("orbit", path.join(here, "../../examples/atlas/orbit.js"))), places = +arg("places", 40), at = arg("at", "").split(" ").filter(Boolean).map(s => s.split(",").map(Number)), seed = +arg("seed", 1);
 const types = { ".js": "text/javascript", ".json": "application/json", ".jpg": "image/jpeg" };
 const srv = http.createServer((q, r) => {
-  const u = decodeURIComponent(q.url.split("?")[0]), m = u.match(/^\/m(\d+)\/([\w.-]+)$/), f = m ? path.join(maps[+m[1]], m[2]) : u === "/orbit.js" ? orbit : /^\/[\w-]+\.js$/.test(u) ? path.join(path.dirname(orbit), u) : u.startsWith("/ground/") ? path.join(path.dirname(orbit), path.normalize(u)) : null;
+  const u = decodeURIComponent(q.url.split("?")[0]), m = u.match(/^\/m(\d+)\/([\w.-]+)$/), f = m ? path.join(maps[+m[1]], m[2]) : u === "/orbit.js" ? orbit : /^\/[\w-]+\.js$/.test(u) ? path.join(path.dirname(orbit), u) : /^\/(ground|macro)\//.test(u) ? path.join(path.dirname(orbit), path.normalize(u)) : null;
   if (!f) { r.setHeader("content-type", "text/html"); return r.end("<!doctype html><canvas id=c width=64 height=64></canvas><script src=/orbit.js></script>"); }
   fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", types[path.extname(f)] || "application/octet-stream"); r.end(d); });
 });
