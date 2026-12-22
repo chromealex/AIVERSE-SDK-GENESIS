@@ -31,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
 <script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
@@ -168,6 +169,8 @@ def facts(data, src):
     out = {"au": d.get("semiMajorAU"), "periodDays": d.get("periodDays"), "dayHours": d.get("dayHours"), "locked": bool(d.get("locked")),
            "eccentricity": d.get("eccentricity"), "starL": d.get("starLuminositySun"), "starM": d.get("starMassSun"),
            "ocean": e["oceanPermille"] / 1000, "gases": [["N₂", round(max(0, 1 - sum(air.values())), 4)], *([k, v] for k, v in air.items() if v > 1e-4)]}
+    if data["exoplanet"]["derived"].get("eccentricity", {}).get("source") != "observed":
+        out["roundAssumed"] = True               # nobody measured the shape of the orbit: the model takes a circle
     globe = src / "globe" / "globe.json"
     if globe.exists():
         g = json.loads(globe.read_text(encoding="utf-8"))
@@ -331,9 +334,14 @@ def stamp(out):
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
     files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html") and "three" not in f.parts)
     v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    # Which build a screenshot shows: the commit and the time, small in the corner of every page.
+    head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
+    mark = f'<small aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
-        p.write_text(text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1), encoding="utf-8")
+        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
+        p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
 def publish(a):
@@ -353,7 +361,7 @@ def publish(a):
                 if f.name not in (".git", ".nojekyll", MOON, OLD):
                     f.rename(tree / MOON / f.name)
         for f in list(tree.iterdir()):
-            if f.name not in (".git", ".nojekyll", MOON):
+            if f.name not in (".git", ".nojekyll", MOON, LIVE):
                 shutil.rmtree(f) if f.is_dir() else f.unlink()
         shutil.copytree(a.out, tree, dirs_exist_ok=True)
         for page in ("", "atlas/", "toi-715b/"):   # links given out before the move

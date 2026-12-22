@@ -104,3 +104,11 @@ Chrome, спускается колесом до травы и печатает 
 
 Проверка: CTest `globe_0`, `globe_1`, `globe_parity` (доли моря, льда, леса и облаков, повторяемость, измеренный
 рельеф без изменений).
+
+## Layers: ice, stones, seas in files of their own
+
+A part of the ground can live next to `examples/atlas/orbit.js` in its own file. The file is named in `LAYERS` (or in the
+view option `layers`), registers itself in `window.GenesisLayers` and brings pieces of GLSL for named slots of the
+height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
+The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
+`node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
