@@ -75,7 +75,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; double mieFar=0; int haze=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -399,7 +399,7 @@ public:
         const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { town->side=256; town->most=200u<<20; }
+        if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { known->side=512; known->finest=1; known->near=.5; }
@@ -686,9 +686,9 @@ public:
     }
     gfx::Device* device() const { return dev; }
     const std::vector<Name>& names() const { return labels; }
-    /// The trees of a body: names of its models with commas; empty when they stand already or none grow.
+    /// The trees of a body: names of its models with commas, then those its towns lack; empty when they stand already or none grow.
     std::string wood(int i) const {
-        std::string o; const auto& w=extra[std::size_t(i)].wood; if (!forest || !w || forest->grows(i)) return o;
+        std::string o; const auto& w=extra[std::size_t(i)].wood; if (!forest || !w) return o; if (forest->grows(i)) return forest->lacks(i);
         for (const auto& k:w->wood.kinds) { if (!o.empty()) o+=','; o+=k.model; }
         return o;
     }
@@ -720,7 +720,7 @@ public:
         if (!t.valid()) { gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.label="World photo"; t=dev->createTexture(d); }
         gfx::TextureUploadDesc u; u.x=x; u.y=y; u.width=pw; u.height=ph; u.rowPitchBytes=pw*4; u.slicePitchBytes=pw*ph*4; u.data=rgba; dev->updateTextureRegion(t,u); dirty=true;
     }
-    void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s); dirty=true; }
+    void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s,space.bodies[std::size_t(body)].radius); dirty=true; }
 
     /// A phone that can not keep up draws fewer pixels, in steps; it goes back only after a long quiet stretch.
     void pace() {
@@ -821,7 +821,7 @@ public:
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
-        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.lean=lean});
+        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -832,6 +832,7 @@ public:
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
+        if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
         const auto greyOf=[&](int body) {
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
@@ -843,11 +844,13 @@ public:
         };
         // A camera opens up for dark ground and a low star, as a photographer on the Moon would; slowly, like an eye.
         {
-            const double high=near==sun ? 1 : dot(starward(near,sun),up), k=clampd(altitude/(R*.3),0,1), lit=std::lerp(std::max(high,.07),.7,k);
+            const double high=near==sun ? 1 : dot(starward(near,sun),up), k=clampd(altitude/(R*.3),0,1), sunlit=std::lerp(std::max(high,.07),.7,k);
+            // Between houses the camera measures the light there is: a street in the shade is not a black one.
+            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.66,.02,1.),clampd(2-altitude/300,0,1)) : sunlit;
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
-            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),.75),1,5)*(1-.78*facing);
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),1,street>0 ? 9 : 5)*(1-.78*facing);
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
@@ -910,8 +913,11 @@ public:
             Air& a=v.air; a.airy=x.airy; a.sheets=&vacuum;
             if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); x.haze=0; }
                 // A map taken through the dust has it in its colours: going up, the air clears to what is left to draw. In steps too small to see.
-                if (const int step=int(std::lround(40*clampd(std::log(std::max(d-b.radius,1.0)/2e4)/std::log(15.),0,1))); x.mieFar>0 && step!=x.haze) {
-                    AirModel m=x.model; m.miePermille*=std::pow(x.mieFar/m.miePermille,step/40.); x.sheets->set(m,b.radius); x.haze=step; }
+                const int thin=x.mieFar>0 ? int(std::lround(40*clampd(std::log(std::max(d-b.radius,1.0)/2e4)/std::log(15.),0,1))) : 0;
+                // The model's air is that of a mountain top; over a large city there is ten times as much dust and smoke, up to 2 km and gone at 20.
+                if (cities && int(i)==cities->body()) { const double want=int(i)==near ? std::min(cities->paved(dir,altitude,R)*1.6,1.)*(1-clampd(std::log(std::max(altitude,1.)/2e3)/std::log(10.),0,1)) : 0; if (std::fabs(want*12-x.smoke)>.7) x.smoke=int(std::lround(want*12)); }
+                if (const int step=thin+100*x.smoke; step!=x.haze) {
+                    AirModel m=x.model; if (thin) m.miePermille*=std::pow(x.mieFar/m.miePermille,thin/40.); m.miePermille*=std::pow(9.,x.smoke/12.); x.sheets->set(m,b.radius); x.haze=step; }
                 a.sheets=x.sheets.get(); }
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
             const auto& own=sheets.block();
@@ -931,7 +937,7 @@ public:
             if (px>30 && x.globe) need(int(i),4);
             if (px>30 && x.pictured) need(int(i),32);
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
-            if (forest && x.wood && int(i)!=aged && f.altitude<150000) need(int(i),64);
+            if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }

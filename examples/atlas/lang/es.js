@@ -2812,4 +2812,16 @@ GENESIS_LANG({
 "тыс.":"mil",
 "Масса дыры":"Masa del agujero",
 "Масса звезды":"Masa de la estrella",
+"расчёт по измеренному у поверхности":"calculado a partir de lo medido en la superficie",
+"расчёт по глубине":"calculado según la profundidad",
+"оценка по силе тяжести":"estimación por la gravedad",
+"выше атмосферы":"por encima de la atmósfera",
+"воздуха здесь нет":"aquí no hay aire",
+"вакуум":"vacío",
+"Па":"Pa",
+"как на Земле у моря":"como en la Tierra al nivel del mar",
+"{n} больше, чем на Земле у моря":"{n} la de la Tierra al nivel del mar",
+"{n} меньше, чем на Земле у моря":"{n} menor que en la Tierra al nivel del mar",
+"в {n} раза":"{n} veces",
+"в {n} раз":"{n} veces"
 });

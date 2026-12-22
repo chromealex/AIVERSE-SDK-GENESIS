@@ -7,6 +7,7 @@ import numpy as np
 from gothic import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 
+DOOR = srgb('#33241b')
 PLACE = dict(name='notredame', lat=48.8530165, lon=2.3499099, turn=24.57)
 C = -1.2                                                    # the middle of the nave lies a little south of the middle of the front
 NAVE, CHOIR = (21.3, 27.4, 33.4, 39.2, 44.9, 50.4, 56.0), (85.3, 90.7, 96.1, 101.3, 106.3)
@@ -56,8 +57,8 @@ def flanks(B):
             for (ha, za), (hb, zb) in (((LOW, 11.05), (MID, 11.6)), ((MID, 20.7), (HIGH, 23.6))):      # lower roofs
                 p = [(x0, C + s * ha, za), (x1, C + s * ha, za), (x1, C + s * hb, zb), (x0, C + s * hb, zb)]; p = p if s < 0 else [p[1], p[0], p[3], p[2]]; B.quad(*p, 'lead', LEAD)
             for x in lines:
-                h = 25.6 if not choir else 25.0; pier(B, (x, C + s * (LOW - 3.0)), way, 3.6, 1.35 if not choir else 1.25, h, 5.2 if not choir else 6.5)
-                flyer(B, (x, C + s * HIGH), (x, C + s * (LOW - 2.8)), 31.3, 24.4, .72)
+                out, h = (3.0, 25.6) if not choir else (1.9, 21.6); pier(B, (x, C + s * (LOW - out)), way, 3.6 if not choir else 3.4, 1.35 if not choir else 1.2, h, 5.2 if not choir else 6.2)
+                flyer(B, (x, C + s * HIGH), (x, C + s * (LOW - out + .2)), 31.6, h - 1.1, .72 if not choir else .62, rise=.45 if not choir else .62)
                 if B.fine(.5):
                     e = C + s * HIGH; B.prism([(x - .45, min(e, e + s * .8)), (x + .45, min(e, e + s * .8)), (x + .45, max(e, e + s * .8)), (x - .45, max(e, e + s * .8))], 21, 33, S, STONE); shaft(B, Frame((x, e + s * 1.05, 0), (1, 0, 0), (0, 0, 1)), 0, 23.5, 30.3, .16)
     B.quad((18.3, C - HIGH - .6, 33.6), (W1 + 31, C - HIGH - .6, 33.6), (W1 + 31, C + HIGH + .6, 33.6), (18.3, C + HIGH + .6, 33.6), 'lead', LEAD)
@@ -83,8 +84,12 @@ def apse(B):
         f, l = wall(at(HIGH, a), at(HIGH, b)); bay(B, f, l, 22, 33, 3.4, 23.8, 32.2, 2, 2); course(B, f, -l / 2, l / 2, [(0, 32.6), (.25, 32.8), (.35, 33.1), (.7, 33.3), (.7, 33.6), (0, 33.6)]); balustrade(B, f, -l / 2, l / 2, 33.6, 1.05, .45)
         p, q, e = np.array((*at(HIGH - .3, a), 33.7)), np.array((*at(HIGH - .3, b), 33.7)), np.array((APSE, C, 44.)); n = np.cross(q - p, e - p); k = np.linalg.norm(q - p); B.add([p, q, e], n / np.linalg.norm(n), [(0, 0), (k, 0), (k / 2, 13)], [(0, 1, 2)], 'lead', LEAD)
         B.face(Frame((0, 0, 33.6), (1, 0, 0), (0, 1, 0)), [at(HIGH + .7, a), at(HIGH + .7, b), (APSE, C)], (), 0, 'lead', LEAD)
+    B.beam((APSE, C, 43.5), (APSE, C, 50.5), .16, .16, 'lead', LEAD); B.beam((APSE, C - 1.3, 48.9), (APSE, C + 1.3, 48.9), .14, .14, 'lead', LEAD)
+    if B.fine(.2):
+        for k in range(8):
+            q = k * math.pi / 4; B.beam((APSE, C + .3 * math.cos(q), 48.9 + .3 * math.sin(q)), (APSE, C + 1.0 * math.cos(q), 48.9 + 1.0 * math.sin(q)), .07, .07, 'lead', LEAD)
     for a in MAIN:
-        t = math.radians(a); pier(B, at(LOW - 3.4, a), t, 4.0, 1.25, 25, 6.5); flyer(B, at(HIGH, a), at(LOW - 3.2, a), 31.3, 24.4, .72)
+        t = math.radians(a); pier(B, at(LOW - 1.9, a), t, 3.4, 1.2, 21.6, 6.2); flyer(B, at(HIGH, a), at(LOW - 1.7, a), 31.6, 20.6, .62, rise=.62)
 
 
 def transept(B):
@@ -92,21 +97,21 @@ def transept(B):
     for s in (-1, 1):
         for x, k in ((W0, -1), (W1, 1)):      # its flanks
             a, b = (x, C + s * MID), (x, C + s * H); f, l = wall(a, b) if s * k > 0 else wall(b, a); bay(B, f, l, 0, 33, 3.6, 13.5, 31, 2, 3); course(B, f, -l / 2, l / 2, [(0, 32.6), (.7, 33.3), (.7, 33.6), (0, 33.6)]); balustrade(B, f, -l / 2, l / 2, 33.6, 1.05, .45)
-            a, b = (x, C + s * HIGH), (x, C + s * MID); f, l = wall(a, b) if s * k > 0 else wall(b, a); bay(B, f, l, 20, 33, 2.4, 24, 31.5, 2, 2)
+            a, b = (x, C + s * HIGH), (x, C + s * MID); f, l = wall(a, b) if s * k > 0 else wall(b, a); bay(B, f, l, 20, 33, 2.4, 24, 31.5, 2, 2); course(B, f, -l / 2, l / 2, [(0, 32.6), (.7, 33.3), (.7, 33.6), (0, 33.6)]); balustrade(B, f, -l / 2, l / 2, 33.6, 1.05, .45)
         f, l = flank(s, H, W0, W1); half = l / 2; R = 6.45; Y = 25.2
         # The wall under the rose, the rose in its square, the gallery of lights beneath it.
-        door = tip(5.2, 9.6, 0, .6, B.round(16, 6)); lights = [tip(.98, 18.0, 14.0, .6, 6, (k - 7.5) * 1.02 * .86 * .98) for k in range(16)] if B.fine(.3) else [rect(13.4, 3.8, 0, 14)]
+        door = tip(5.2, 9.6, 0, .6, B.round(16, 6)); lights = [tip(.66, 18.0, 14.0, .6, 6, (k - 7.5) * .86) for k in range(16)] if B.fine(.3) else [rect(13.4, 3.8, 0, 14)]
         B.face(f, rect(l, 13.4), [door], 0, S, STONE); B.face(f, rect(l, 5.2, 0, 13.4), lights, -.4, S, STONE); B.face(f, rect(l, 14.4, 0, 18.6), [arc(R, 0, 2 * math.pi, B.round(48, 12), 0, Y)[:-1]], 0, S, STONE)
         for o in lights:
             B.sides(f, o, -.9, -.4, S, STONE, True)
         B.face(f, rect(l, 4.4, 0, 13.8), (), -.9, 'glass', PANE); course(B, f, -half, half, [(-.4, 13.4), (0, 13.4)]); course(B, f, -half, half, drip(.4, 18.4, .5)); course(B, f, -half, half, drip(.5, 13.0, .5)); balustrade(B, f, -half + 1, half - 1, 18.9, .8, .2) if B.fine(.3) else None
-        rose(B, f, R, Y, ((12, .13, .42), (24, .42, .74), (24, .75, .97)), .6); B.hood(f, arc(R + .5, 0, 2 * math.pi, B.round(48, 12), 0, Y), arc(R, 0, 2 * math.pi, B.round(48, 12), 0, Y), 0, .22, S, STONE)
+        [rose(B, f.move(0, 0, -.7), 2.0, 37.6, ((6, .2, .92),), .3)] ; rose(B, f, R, Y, ((12, .13, .42), (24, .42, .74), (24, .75, .97)), .6); B.hood(f, arc(R + .5, 0, 2 * math.pi, B.round(48, 12), 0, Y), arc(R, 0, 2 * math.pi, B.round(48, 12), 0, Y), 0, .22, S, STONE)
         w = 5.2
         for k in range(4):      # the doorway goes in by steps
             o, i = tip(w, 9.6 - .32 * k, 0, .6, B.round(16, 6)), tip(w - .7, 9.6 - .32 * (k + 1), 0, .6, B.round(16, 6)); B.sides(f, o, -.45 * (k + 1), -.45 * k, S, STONE, True); B.face(f, o, [i], -.45 * (k + 1), S, STONE); w -= .7
             for e in (-1, 1):
                 shaft(B, f, e * (w / 2 + .2), 1, 5.2, .11, -.45 * (k + 1) + .16)
-        B.face(f, i, (), -2.2, S, OLD); B.face(f, rect(w, 4.6), (), -2.15, 'wood', OAK); gable(B, f.move(0, 0, .5), 7.4, 7.2, 8.6, .5, eye=1.)
+        B.sides(f, i, -2.2, -1.8, S, STONE, True); B.face(f, i, (), -2.2, S, OLD); B.face(f, rect(w, 4.6), (), -2.15, 'wood', DOOR); gable(B, f.move(0, 0, .5), 7.4, 7.2, 8.6, .5, eye=1.)
         for e in (-1, 1):
             g = f.move(e * 6.2, 0, .45); gable(B, g, 3.6, 4.6, 8.9, .45, eye=.6); window(B, f.move(e * 6.2, 0, .02), 2.6, 1.6, 8.6, 2, -.01, glass=OLD) if False else None
             if B.fine(.2):
@@ -114,13 +119,13 @@ def transept(B):
                     shaft(B, g, q, 1, 9, .14)
                 statue(B, g(-.7, 2.6, -.1), 2.2, math.atan2(f.z[1], f.z[0])); statue(B, g(.7, 2.6, -.1), 2.2, math.atan2(f.z[1], f.z[0]), seed=2); B.box(g, -1.6, 1.6, 2.2, 2.6, -.5, .2, S, STONE)
         course(B, f, -half, half, [(0, 32.6), (.25, 32.8), (.35, 33.1), (.7, 33.3), (.7, 33.6), (0, 33.6)]); balustrade(B, f, -half + 1.4, half - 1.4, 33.6, 1.05, .45)
-        gable(B, f.move(0, 0, -1.2), 14.6, 10.8, 33.6, .8, eye=0); B.face(f.move(0, 0, -.78), foil(1.7, 6 if B.fine(.1) else 0, 0, 37.4), (), 0, 'glass', PANE)
+        gable(B, f.move(0, 0, -1.2), 14.6, 10.8, 33.6, .8, eye=0); B.hood(f.move(0, 0, -.9), arc(2.35, 0, 2 * math.pi, B.round(32, 10), 0, 37.6), arc(2., 0, 2 * math.pi, B.round(32, 10), 0, 37.6), 0, .35, S, STONE)
         if B.fine(.3):
             for x in (-3.6, 3.6):
                 pass
             statue(B, f(0, 41.0, -.6), 1.9, math.atan2(f.z[1], f.z[0]))
         for e in (-1, 1):      # stair towers at the corners
-            q = f(e * (half - .1), 0, .2); B.prism(ring(8, 1.45, math.pi / 8, q[:2]), 0, 34, S, STONE); pinnacle(B, q[:2], 34, 2.2, 3.2, 6.8)
+            q = f(e * (half - .1), 0, .2); B.prism(ring(8, 1.45, math.pi / 8, q[:2]), 0, 34, S, STONE); pinnacle(B, q[:2], 34, 2.5, 4.8, 7.4)
             if B.fine(.3):
                 for h in (2.4, 13.4, 18.8, 27, 33.6):
                     B.moulding(ring(8, 1.45, math.pi / 8, q[:2]), [(0, h - .3), (.18, h - .12), (.18, h), (0, h + .12)], S, STONE)
@@ -129,7 +134,7 @@ def transept(B):
 
 def spire(B):
     """Oak and lead after Viollet-le-Duc, set up again in 2024."""
-    x, y = 70.1, C; dark = srgb('#6b737a'); o = lambda r, t=math.pi / 8: ring(8, r, t, (x, y))
+    x, y = 70.1, C; dark = srgb('#545c63'); o = lambda r, t=math.pi / 8: ring(8, r, t, (x, y))
     B.prism(o(3.7), 36, 45.2, 'lead', dark)
     for z, r, h in ((45.2, 3.25, 6.6), (52.6, 2.75, 7.4)):
         B.moulding(o(r + .15), [(0, z - .5), (.45, z - .15), (.45, z + .1), (-.2, z + .35)], 'lead', dark); n = o(r); B.prism(o(r * .45), z, z + h, 'lead', dark)
@@ -166,18 +171,18 @@ def portal(B, f, x, w, top, steps, seed):
         if B.fine(.16):      # carved rows in the arches: small figures one over another
             q = tip(ws + .37, t + .25, 0, .62, 60)[2:]; q = np.array(q); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
             for u in np.arange(.4, s[-1] - .3, .74):
-                p = [np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])]; B.globe(g(p[0], p[1], z + .12), .2, B.round(7, 5), 'plaster', STONE); c = [np.interp(u + .3, s, q[:, 0]), np.interp(u + .3, s, q[:, 1])]; B.globe(g(c[0], c[1], z + .14), .12, B.round(6, 4), 'plaster', STONE)
+                v = (u, u + .62) if u < s[-1] / 2 else (u + .62, u); p, c = (g(np.interp(t_, s, q[:, 0]), np.interp(t_, s, q[:, 1]), z + .06) for t_ in v); saint(B, p, np.subtract(c, p), g.z, .62, seed=int(u * 3) + k)
             B.tube([g(p, r, z + .02) for p, r in tip(ws, t, 0, .62, 20)[2:]], .07, 6, 'plaster', STONE)
         for e in (-1, 1):
             p = e * (ws / 2 + .3); d = math.atan2(f.z[1] - e * f.x[1] * .8, f.z[0] - e * f.x[0] * .8)
             if 0 < k and B.fine(.2):
                 shaft(B, g, p, .9, 2.5, .15, z + .34); statue(B, g(p, 2.5, z + .36), 2.35, d, seed=seed + k * 2 + (e > 0), crown=(seed + k) % 3 == 0)
                 if B.fine(.15):
-                    q = g(p, 0, z + .34); B.lathe(q[:2], [(.2, 5.15), (.34, 5.3), (.34, 5.75), (.12, 6.0), (.05, 6.5)], 8, 'plaster', STONE)
+                    q = g(p, 0, z + .34); B.lathe(q[:2], [(.24, 5.1), (.33, 5.2), (.33, 5.55), (.38, 5.6), (.38, 5.7), (.2, 5.8), (.2, 6.1), (.25, 6.15), (.0, 6.6)], 6, 'plaster', STONE, smooth=False)
     B.face(g, b, (), z - .25, S, OLD); B.sides(g, b, z - .25, z, S, STONE, True); lint = 5.4; W = ws
     if B.fine(.16):      # the relief: rows of figures under one that sits in glory
         for y, h, k in ((lint + .15, .95, .36), (lint + 1.35, .95, .36)):
-            u = W * .9 if y < spring else W * .9 - (y - spring) * .9; course(B, g, -u / 2, u / 2, [(z - .25, y - .15), (z - .02, y - .12), (z - .02, y), (z - .25, y)])
+            u = W * .9 if y < spring else W * .9 - (y - spring) * .9; B.box(g, -u / 2, u / 2, y - .15, y, z - .25, z - .02, S, STONE)
             for i in range(int(u / k)):
                 statue(B, g(-u / 2 + (i + .5) * k, y, z - .12), h, math.atan2(f.z[1], f.z[0]), seed=i + seed)
         y = lint + 2.6
@@ -185,7 +190,7 @@ def portal(B, f, x, w, top, steps, seed):
             if y + h < t:
                 statue(B, g(p, y, z - .1), h, math.atan2(f.z[1], f.z[0]), seed=seed, crown=p == 0)
     for e in (-1, 1):
-        q = rect(W / 2 - .35, lint, e * (W / 4 + .08)); B.face(g, q, (), z - .2, 'wood', OAK); l = W / 2 - .5
+        q = rect(W / 2 - .35, lint, e * (W / 4 + .08)); B.face(g, q, (), z - .2, 'wood', DOOR); l = W / 2 - .5
         if B.fine(.1):
             for y in (.9, 2.4, 3.9):      # the iron vines of Biscornet
                 h = g.move(e * W / 2 - e * .2, y, z - .16); B.tube([h(-e * u, 0) for u in np.linspace(0, l, 6)], .05, 6, 'iron', srgb('#2a2622'))
@@ -256,6 +261,9 @@ def front(B):
             x = -L + (k + .5) * 2 * L / 14; B.box(f, x - .35, x + .35, y3, y4, -.2, 1.0, S, STONE)
     for x in (-14.2, 14.2):      # what stands behind it under the towers
         g = f.move(x, 0, -2.4); two = [tip(3.0, 42.2, 35.0, .6, B.round(14, 6), q) for q in (-3, 3)]; B.face(g, rect(16.4, y4 - y3, 0, y3), two, 0, S, OLD); [window(B, g.move(q), 3.0, 35.0, 42.2, 1, .7, steps=2, glass=srgb('#23272a')) for q in (-3, 3)]
+        e = 1 if x > 0 else -1; B.face(f, [(u, v) for u, v in ((22.3, y3), (L, y3), (L, y4), (22.3, y4))] if e > 0 else [(-L, y3), (-22.3, y3), (-22.3, y4), (-L, y4)], (), -2.4, S, OLD)      # and the sides of the way between the towers
+        c = [f(e * (L - .05), y3, .8), f(e * (L - .05), y3, -2.4), f(e * (L - .05), y4, -2.4), f(e * (L - .05), y4, .8)]; B.quad(*c, S, OLD); B.quad(c[1], c[0], c[3], c[2], S, OLD)
+        c = [f(e * 6., y3, -2.4), f(e * 6., y3, -12.), f(e * 6., y4, -12.), f(e * 6., y4, -2.4)]; B.quad(*(c if e < 0 else [c[1], c[0], c[3], c[2]]), S, OLD)
     B.box(f, -L, L, y4, y4 + .8, -3.2, 1.2, S, STONE, True); course(B, f, -L, L, [(1.2, y4), (1.4, y4 + .25), (1.45, y4 + .55), (1.9, y4 + .9), (1.9, y4 + 1.25), (1.0, y4 + 1.3)]); balustrade(B, f, -L, L, y4 + 1.3, 1.3, 1.65)
     if B.fine(.3):
         for x in (-22.5, -15.2, -6.4, -2.4, 2.6, 6.2, 14.8, 22.6):      # chimeras lean over the rail
@@ -275,6 +283,8 @@ def block(B):
             course(B, f, -l / 2, l / 2, drip(1.5, h, .5))
         course(B, f, -l / 2, l / 2, [(0, 43.4), (1.45, 43.95), (1.9, 44.3), (1.9, 44.65), (.8, 44.7)]); balustrade(B, f, -l / 2, l / 2, 44.7, 1.3, 1.65)
         a, b = (X, s * 7.0), (X, s * L); f, l = wall(a, b) if s > 0 else wall(b, a); B.face(f, rect(l, 44.2), [tip(3., 42, 35, .6, B.round(14, 6), q) for q in (-3.6, 3.6)], 0, S, STONE); [window(B, f.move(q), 3., 35, 42, 1, .7, steps=2) for q in (-3.6, 3.6)]; course(B, f, -l / 2, l / 2, [(0, 43.4), (.9, 44.2), (.9, 44.65), (0, 44.7)])
+        if s < 0:      # the round stairs beside the tower
+            B.lathe((9.4, -L - .6), [(2.1, 0), (2.1, 22), (2.4, 22.3), (2.4, 22.7), (0, 28.5)], B.round(20, 8), S, STONE, smooth=False)
         i, l = wall((2.6, s * 6.4), (X, s * 6.4)) if s > 0 else wall((X, s * 6.4), (2.6, s * 6.4)); B.face(i, rect(l, 11, 0, 33.4), (), 0, S, OLD)      # looks at its neighbour over the open gallery
         B.quad(*[(x, y, 44.65) for x, y in (((-1.6), s * 6 if s > 0 else -L - 1), (X, s * 6 if s > 0 else -L - 1), (X, L + 1 if s > 0 else -6), (-1.6, L + 1 if s > 0 else -6))], 'lead', LEAD); tower(B, (9.4, s * 14.1))
     B.quad((2.6, -6.4, 33.5), (X, -6.4, 33.5), (X, 6.4, 33.5), (2.6, 6.4, 33.5), 'lead', LEAD); g, l = wall((X, 7), (X, -7)); B.slab(g, [(-7, 33.5), (7, 33.5), (C * -1, 44.6)], -.8, 0, S, STONE)
@@ -303,7 +313,8 @@ def tower(B, at):
                 B.moulding(r(h), [(0, b - .45), (.2, b - .2), (.2, b), (-.12, b + .3)], S, STONE)
                 for e in r(h + .06):
                     crockets(B, [(*e, a + .5), (*e, b - .5)], .24, .8)
-        pinnacle(B, (x, y), 67.1, 1.1, 1.7, 1.2, gables=False)
+        pinnacle(B, (x, y), 67.1, 1.1, 1.9, 2.3, gables=False)
+    e = (at[0] + 5.6, at[1] + (5.6 if at[1] > 0 else -5.6)); B.lathe(e, [(1.5, 67), (1.5, 69.6), (1.75, 69.8), (1.75, 70.1), (0, 74.6)], B.round(16, 7), S, STONE, smooth=False)      # the head of the stairs
     B.quad(*[(*q, 67.0) for q in c(H + .8)], 'lead', LEAD); q = c(5.2)
     for k in range(4):
         a, b = q[k], q[(k + 1) % 4]; e = (*at, 72.4); n = np.cross(np.subtract((*b, 67), (*a, 67)), np.subtract(e, (*a, 67))); B.add([(*a, 67), (*b, 67), e], n / np.linalg.norm(n), [(0, 0), (10.4, 0), (5.2, 7.5)], [(0, 1, 2)], 'lead', LEAD)
@@ -322,7 +333,7 @@ def sacristy(B):
             gable(B, f, 9.4, 8, 10.4, .5, eye=1.)
         for i in range(n + 1):
             q = f(-l / 2 + i * s, 0, .4); pinnacle(B, q[:2], 0, 1.0, 11.2, 3.4)
-    pitched(B, ((x0 + x1) / 2, y0 + .3), ((x0 + x1) / 2, y1), 4.7, 10.5, 18.4)
+    pitched(B, ((x0 + x1) / 2, y0 + .3), ((x0 + x1) / 2, y1), 4.7, 10.5, 18.4); g, l = wall((x1, y1), (x0, y1)); B.slab(g, [(-4.7, 10.5), (4.7, 10.5), (0, 18.4)], -.3, .02, S, STONE)
     for xa, xb in ((86.4, 90.2), (105.6, 109.4)):
         for a, b in (((xa, -46), (xa, -26)), ((xb, -46), (xb, -26))):
             f, l = wall(b, a) if a[0] == xa else wall(a, b); n = 6
