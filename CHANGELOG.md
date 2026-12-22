@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Time slider: the planet was a black disc on Apple GPUs (a rounding error made the air NaN); checked on an M3 Ultra for all 11 planets and 11 ages each.
 - Planet viewer: [ice up close](docs/globe.md) (`examples/atlas/ice.js`, a layer beside `orbit.js`). Sea ice is separate floes from kilometres to metres with edge and thickness, cracks, leads, pressure ridges, drifts, melt ponds and icebergs; glaciers have crevasses and swept blue ice; Europa and Enceladus have ridges and cracks; snow has grains at 2 cm. What is seen stays in place on approach, only detail is added.
 - The [time slider](docs/planet-time.md) shows today's Earth with its real cover: forests, grass and ice come from the satellite maps of the globe, and the maps of other ages are shifted by what the model misses today.
 - Planet viewer: [seas with real waves](docs/globe.md#вода) (`examples/atlas/water.js`): a wind-wave spectrum from 2.3 km to 1 cm by FFT, a mirror of the planet's sky, foam, clear shallows with light on the bed, surf and wet sand; the camera rides on the waves. The way under water shows the same surface from below.
