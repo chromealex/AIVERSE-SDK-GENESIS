@@ -192,9 +192,9 @@ inline std::vector<double> grid() {
     return a;
 }
 
-inline Track track(const Input& planet) {
+// `ages`: rising; a coarse ladder is enough for the clocks up to one age (ExoplanetOdds.h).
+inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
     Track t;
-    const auto ages=grid();
     // The present: the star's measured age (Exoplanet.h assumes the Sun's when unknown).
     t.nowGyr=known(planet.ageGyr) ? planet.ageGyr : 4.57;
     double massSun=std::numeric_limits<double>::quiet_NaN(), runaway=0, flux0=0;

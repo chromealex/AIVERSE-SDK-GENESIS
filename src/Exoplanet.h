@@ -177,6 +177,7 @@ struct Quantity {
     const char* unit;
 };
 
+// The furthest stage of life the conditions allow (not a claim that it is there: ExoplanetOdds.h).
 enum class Stage { none, subsurface, microbial, plants, animals };
 inline const char* name(Stage s) {
     switch (s) {
@@ -815,7 +816,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,0,false,24,"h");
     if (locked) q.add("dayHours",p.dayHours,Source::derived,"h");
     p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,23.44,"deg"));
-    if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, life sits in the day-side ring.");
+    if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, any life at the surface would sit in the day-side ring.");
     else if (!known(in.tiltDeg)) notes.push_back("Axial tilt unknown: assumed Earth's 23.4 degrees.");
 
     // ---- water ---------------------------------------------------------------
@@ -1228,9 +1229,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         // Complex animals need oxygen: ~10 % of today's partial pressure (Catling et al. 2005).
         if (prod>0.02 && age>=oxygenicFromGyr && o2Pa>2100) p.stage=Stage::animals;
         if (p.stage==Stage::microbial && prod>0.02) notes.push_back("Light enough for oxygenic photosynthesis, but at "+fmt("%.2g",age)+
-                        " Gyr life has not invented it yet (Earth took ~1.5 Gyr): microbial mats only.");
-        else if (p.stage==Stage::microbial) notes.push_back("Liquid water but too little usable light for oxygenic photosynthesis: microbial mats only.");
-        else if (p.stage==Stage::plants) notes.push_back("Plants (oxygenic photosynthesis) but the air has not yet gained enough oxygen ("+
+                        " Gyr too early for it on Earth's clock (~1.5 Gyr): conditions allow microbial mats only.");
+        else if (p.stage==Stage::microbial) notes.push_back("Liquid water but too little usable light for oxygenic photosynthesis: conditions allow microbial mats only.");
+        else if (p.stage==Stage::plants) notes.push_back("Conditions allow plants (oxygenic photosynthesis), but by now their air would not hold enough oxygen ("+
                         fmt("%.0f",o2Pa)+" Pa O2) for large animals.");
     }
 
@@ -1242,7 +1243,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     q.add("uvbEarthTop",uvb,Source::derived,"x_earth");
     p.landPlants=o2>=0.002 || uvb<0.1;
     if (p.stage>=Stage::plants && !p.landPlants)
-        notes.push_back("No ozone layer yet against the star's ultraviolet: producers live in water only, the land stays bare or crusted with microbes.");
+        notes.push_back("No ozone layer yet against the star's ultraviolet: producers could live in water only, the land would stay bare or crusted with microbes.");
 
     // Life itself needs time: Earth's oldest traces are ~0.7-0.8 Gyr after it formed.
     if (age<lifeFromGyr && p.stage>Stage::none) {
@@ -1400,20 +1401,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         fmt("%.0f",100*(2.0/3-redistribution(tauLw,pressure,asrNow))/(2.0/3-0.25))+" % of the possible heat to the night side, so the warmest point is "+
         fmt("%.0f",hottest-273.15)+" C and the night side "+fmt("%.0f",got("nightK")-273.15)+" C.",{ref::gladman96,ref::koll22}});
     else why.push_back({"spin","The planet still spins (day "+fmt("%.3g",p.dayHours)+" h), so heat spreads around it; its tropics run ~15 K above the mean.",{ref::gladman96}});
-    if (ch4>0) why.push_back({"methane","Microbes that make methane keep "+fmt("%.3g",ch4/pressure*1e6)+" ppm of CH4 in the air; oxygen destroys it, so the less O2, the more CH4 (an anoxic biosphere keeps hundreds of ppm, like the young Earth).",{ref::kharecha05,ref::arney16}});
+    if (ch4>0) why.push_back({"methane","If microbes that make methane live there, they keep "+fmt("%.3g",ch4/pressure*1e6)+" ppm of CH4 in the air (the climate counts it); oxygen destroys it, so the less O2, the more CH4 (an anoxic biosphere keeps hundreds of ppm, like the young Earth).",{ref::kharecha05,ref::arney16}});
     why.push_back({"oxygen",!liquid ? "No liquid water at the surface: no photosynthesis, no oxygen in the air." :
-        "Photosynthesis gets "+fmt("%.2f",photons)+" times Earth's usable photons (400-"+fmt("%.0f",edge)+" nm) and makes "+fmt("%.0f",100*prod)+
-        " % of Earth's output; over "+fmt("%.2g",age)+" Gyr that gave "+fmt("%.2g",o2*100)+" % O2 ("+fmt("%.0f",o2Pa)+" Pa). Earth needed ~3.9 Gyr of life to reach 21 %.",
+        "Photosynthesis, if life has begun, gets "+fmt("%.2f",photons)+" times Earth's usable photons (400-"+fmt("%.0f",edge)+" nm) and makes "+fmt("%.0f",100*prod)+
+        " % of Earth's output; over "+fmt("%.2g",age)+" Gyr that gives "+fmt("%.2g",o2*100)+" % O2 ("+fmt("%.0f",o2Pa)+" Pa). Earth needed ~3.9 Gyr of life to reach 21 %.",
         {ref::lehmer18,ref::lyons14}});
-    why.push_back({"life",std::string("Stage ")+name(p.stage)+": "+(p.stage==Stage::animals ? "liquid water, producers and enough oxygen (above 2.1 kPa) for large animals." :
-        p.stage==Stage::plants ? "liquid water and producers, but large animals need about 2.1 kPa of O2 and the air has "+fmt("%.0f",o2Pa)+" Pa." :
-        p.stage==Stage::microbial ? (prod>0.02 ? "liquid water and light, but life has not yet invented oxygenic photosynthesis."
+    why.push_back({"life",std::string("Conditions allow ")+(p.stage==Stage::none ? "no life" : p.stage==Stage::subsurface ? "microbes under ice or rock" : p.stage==Stage::microbial ? "microbes" : p.stage==Stage::plants ? "life up to plants" : "life up to animals")+", which is not a claim that it is there: "+(p.stage==Stage::animals ? "liquid water, light for producers and, if they have been at work as long as on Earth, enough oxygen (above 2.1 kPa) for large animals." :
+        p.stage==Stage::plants ? "liquid water and light for producers, but large animals need about 2.1 kPa of O2 and the air would have "+fmt("%.0f",o2Pa)+" Pa." :
+        p.stage==Stage::microbial ? (prod>0.02 ? "liquid water and light, but on Earth's clock it is too early for oxygenic photosynthesis."
                                                : "liquid water, but too little usable light for oxygenic photosynthesis.") :
         p.stage==Stage::subsurface ? "the surface is hostile, but water under the ice or rock could host microbes fed by rock chemistry." :
         giant ? "the star has become a red giant." : liquid && age<lifeFromGyr ? "liquid water, but the planet is too young for life to have begun." :
         "no liquid water anywhere this model can see.")+" Age "+fmt("%.3g",age)+" Gyr (life from ~"+fmt("%.1f",lifeFromGyr)+
-        ", oxygenic photosynthesis from ~"+fmt("%.1f",oxygenicFromGyr)+" Gyr, as on Earth)." +(p.stage>=Stage::plants ? (p.landPlants ? std::string(" Land plants: an ozone layer or a star weak in UV-B ("+fmt("%.2g",uvb)+" of Earth's) lets them leave the water.")
-                                              : std::string(" Producers stay in the water: the star's UV-B is "+fmt("%.2g",uvb)+" of Earth's and there is no ozone yet.")) : std::string()),
+        ", oxygenic photosynthesis from ~"+fmt("%.1f",oxygenicFromGyr)+" Gyr, as on Earth)." +(p.stage>=Stage::plants ? (p.landPlants ? std::string(" Land plants: an ozone layer or a star weak in UV-B ("+fmt("%.2g",uvb)+" of Earth's) would let them leave the water.")
+                                              : std::string(" Producers would stay in the water: the star's UV-B is "+fmt("%.2g",uvb)+" of Earth's and there is no ozone yet.")) : std::string()),
         {ref::catling05,ref::dodd17,ref::planavsky14,ref::segura03,ref::rugheimer15}});
     {
         std::vector<const char*> s{ref::gillooly01,ref::kiang07,ref::kiang07b,ref::lehmer21};
@@ -1422,7 +1423,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (bio.speculative || *bio.alternative) { s.push_back(ref::nrc07); s.push_back(ref::bains04); }
         if (bio.solvent==std::string("methane-ethane") || bio.alternative==std::string("methane-ethane")) { s.push_back(ref::stevenson15); s.push_back(ref::sandstrom20); }
         why.push_back({"biochemistry",std::string("Solvent: ")+bio.solvent+". "+bio.chemistry+
-            (bio.paceEarth>0 ? " Metabolism runs at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers live)." : std::string())+
+            (bio.paceEarth>0 ? " Metabolism would run at "+fmt("%.2g",bio.paceEarth)+" times the pace of Earth's life (at "+fmt("%.0f",bio.beltC)+" C where producers would live)." : std::string())+
             " The star's photons peak near "+fmt("%.0f",bio.pigmentPeakNm)+" nm (the Sun's: 636 nm); through this air the light at the ground peaks at "+
             std::to_string(bio.leaf.peakNm)+" nm (Earth: ~685 nm), where a light-harvesting pigment would absorb, with its reaction centre near "+
             std::to_string(bio.leaf.coreNm)+" nm and a red edge at "+std::to_string(bio.leaf.redEdgeNm)+" nm (photosynthesis edge "+fmt("%.0f",edge)+

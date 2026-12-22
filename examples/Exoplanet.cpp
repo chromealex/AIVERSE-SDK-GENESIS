@@ -4,6 +4,7 @@
 //   genesis_exoplanet --validate     (the checks of docs/validation.md as a Markdown table)
 //   genesis_exoplanet --organisms    (the tables of docs/organisms.md: limits of Earth's organisms, Apai et al. 2025)
 //   genesis_exoplanet --uncertainty [samples]   (every catalogue planet's spread from its catalogue errors, Markdown)
+//   genesis_exoplanet --odds [samples]   (conditions for life and the chance of life given them, as ranges, Markdown)
 //   genesis_exoplanet --photochem-case co2-sun|co2-trappist-1|earth|mars [seconds]   (a column for tools/validation/photochem_reference.py)
 //   genesis_exoplanet --spectrum-checks          (the checks of docs/spectrum.md as a Markdown table)
 //   genesis_exoplanet --spectrum-program [transits]   (the forecast of docs/forecast-trappist-1e.md)
@@ -11,6 +12,7 @@
 //   genesis_exoplanet --method world '{"planet":"trappist-1f"}'   (any method; "planet" works in all of them)
 #include "ExoplanetCatalog.h"
 #include "ExoplanetLifelessCheck.h"
+#include "ExoplanetOdds.h"
 #include "ExoplanetSpectrumCheck.h"
 #include "ExoplanetOrganismsCheck.h"
 #include "ExoplanetUncertainty.h"
@@ -45,7 +47,7 @@ int main(int argc,char** argv) {
             }
             return out;
         };
-        std::cout<<"| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |\n|---|---|---|---|---|---|---|\n";
+        std::cout<<"| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | conditions allow |\n|---|---|---|---|---|---|---|\n";
         for (const auto& e : entries) {
             const auto r=uncertainty::run(e.make(),samples,0x9E3779B97F4A7C15ull);
             std::cout<<"| "<<e.name<<" | "<<range(r,"fluxEarth","%.3g")<<" | "<<range(r,"surfaceK","%.0f",-273.15)<<" | "
@@ -53,6 +55,21 @@ int main(int argc,char** argv) {
                      <<shares(r.stage)<<" |\n";
         }
         std::cout<<"\nMedian (16th-84th percentile) of "<<samples<<" samples of the catalogue errors; shares of the samples.\n";
+        return 0;
+    }
+    if (argc>=2 && argc<=3 && std::string(argv[1])=="--odds") {
+        using namespace genesis::exoplanet;
+        const int samples=argc==3 ? std::stoi(argv[2]) : odds::defaultSamples;
+        std::cout<<"| planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | air for animals | animals, given that air | water under ice or rock |\n|---|---|---|---|---|---|---|---|\n";
+        for (const auto& e : entries) {
+            const auto r=odds::assess(e.make(),samples);
+            std::cout<<"| "<<e.name;
+            for (const auto& l : r.levels)
+                std::cout<<" | "<<odds::share(l.conditionsLow,l.conditions)<<" | "<<(l.estimated() ? odds::span(l.low(),l.high()) : std::string("-"));
+            std::cout<<" | "<<odds::share(r.hidden,r.hidden)<<" |"<<std::endl;
+        }
+        std::cout<<"\nConditions: share of "<<samples<<" samples of the catalogue errors, the low end with the water lost under the young star counted. "
+                 <<odds::assumption<<"\n";
         return 0;
     }
     if ((argc==3 || argc==4) && std::string(argv[1])=="--photochem-case") {
@@ -79,7 +96,7 @@ int main(int argc,char** argv) {
         }
         return 0;
     }
-    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --organisms | --uncertainty [samples] | --photochem-case <case> [seconds] | --spectrum-checks | --spectrum-program [transits] | --spectrum-case earth|trappist-1e\n"; return 2; }
+    if (argc!=2) { std::cerr<<"usage: genesis_exoplanet [--method <name>] '<json request>' | --list | --validate | --organisms | --uncertainty [samples] | --odds [samples] | --photochem-case <case> [seconds] | --spectrum-checks | --spectrum-program [transits] | --spectrum-case earth|trappist-1e\n"; return 2; }
     if (std::string(argv[1])=="--validate") {
         std::cout<<genesis::exoplanet::validation::markdown(genesis::exoplanet::validation::rows());
         return 0;

@@ -78,6 +78,7 @@ bool has(const V& a,const std::string& niche,const std::string& topology) {
 void earth() {
     const auto a=atlas(R"({"planet":"earth","epochs":1024})");
     CHECK(a["stage"].str()=="animals" && a["mode"].str()=="biomes");
+    CHECK(a["claim"].str()=="observed");
     closed(a);
     CHECK(count(a,"animal")>=20 && count(a,"plant")>=4 && count(a,"microbe")>=1);
     // Earth's archetypes: deer, wolf, bird, beetle, fish.
@@ -111,6 +112,10 @@ void others() {
     CHECK(venus["stage"].str()=="none" && venus["species"].arr.empty() && venus["tree"].arr.size()==1);
     const auto proxima=atlas(R"({"planet":"proxima-b"})");
     CHECK(proxima["stage"].str()=="plants" && proxima["mode"].str()=="planet");
+    // The stage is what the conditions allow; life is a fact on today's Earth only.
+    CHECK(proxima["claim"].str()=="conditions" && mars["claim"].str()=="conditions" && !proxima["exoplanet"].find("odds"));
+    CHECK(atlas(R"({"planet":"mars","odds":1})")["exoplanet"]["odds"]["levels"].arr.size()==3);
+    invoke(R"({"planet":"mars","odds":2})",false);
     CHECK(count(proxima,"plant")>=1 && count(proxima,"animal")==0);
     closed(proxima);
     // World keys alone: no exoplanet block, animals assumed possible.

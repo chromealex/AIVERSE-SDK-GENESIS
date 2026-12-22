@@ -557,9 +557,12 @@ Neither scenario fits all of JWST yet; on these gases the envelope misses two
 `genesis_exoplanet --uncertainty [samples]` runs every catalogue planet 256
 times over its published one-sigma errors (the `uncertainty` option of the
 method, [exoplanet.md](exoplanet.md)) and prints the median and 16th-84th
-percentile of the key numbers and the share of samples per verdict:
+percentile of the key numbers and the share of samples per verdict. The last
+column is how far the *conditions* would let life go, not a chance of life:
+"plants 100%" says that every sample has water and light. The chance of life is
+the [next section](#odds-of-life).
 
-| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | life |
+| planet | flux S_earth | surface C | pressure Pa | O2 permille | climate | conditions allow |
 |---|---|---|---|---|---|---|
 | Earth | 1 (1-1) | 15 (15-15) | 1.01e+05 (1.01e+05-1.01e+05) | 210 (210-210) | temperate 100% | animals 100% |
 | Mars | 0.433 (0.433-0.433) | -63 (-63--63) | 610 (610-610) | 1.6 (1.6-1.6) | airless 100% | subsurface 100% |
@@ -585,12 +588,73 @@ dose put it airless in 10 % of samples, frozen in 44 % and temperate in 46 %);
 TRAPPIST-1 g thaws under ~4.7 bar of degassed CO2 in 99 %; Kepler-442 b
 and Kepler-452 b span frozen to runaway because their orbit, radius and
 star are known to 20-30 %; Teegarden's Star b is anything from airless to
-runaway; Proxima b, LHS 1140 b and K2-18 b are robust. Surface temperature
+runaway; the verdicts of Proxima b, LHS 1140 b and K2-18 b do not move with these
+errors (Proxima b's does with the water it lost when young, [below](#odds-of-life)). Surface temperature
 ranges of a few kelvin (LHS 1140 b) to 200 K (Kepler-186 f, Kepler-452 b) are
 what the paper should quote with each number. Not included: the model's own
 error (see the misses above) and correlated errors between star and orbit
 (archives publish none; independent sampling over-states the flux error where
 the semi-major axis was derived from the star's mass).
+
+## Odds of life
+
+`genesis_exoplanet --odds [samples]` (64 samples; the `odds` key of the method,
+`src/ExoplanetOdds.h`) keeps three numbers apart for each level of life: the
+share of samples whose conditions allow it, the chance that it is there now if
+they do, and the range of that chance. No single "chance of life" is printed.
+
+| planet | surface water | life, given water | light for photosynthesis | photosynthesis, given light | air for animals | animals, given that air | water under ice or rock |
+|---|---|---|---|---|---|---|---|
+| Earth | 100 % | 3 to >99 % | 100 % | <1 to >99 % | 100 % | <1 to 94 % | 0 % |
+| Mars | 0 % | - | 0 % | - | 0 % | - | 100 % |
+| Venus | 0 % | - | 0 % | - | 0 % | - | 0 % |
+| TRAPPIST-1 d | 0 % | - | 0 % | - | 0 % | - | 0 % |
+| TRAPPIST-1 e | 30 to 47 % | 4 to >99 % | 30 to 33 % | <1 to >99 % | 0 % | - | 6 % |
+| TRAPPIST-1 f | 86 to 100 % | 5 to >99 % | 83 % | <1 to >99 % | 0 % | - | 0 % |
+| TRAPPIST-1 g | 95 to 100 % | 5 to >99 % | 20 % | <1 to >99 % | 0 % | - | 0 % |
+| Proxima Centauri b | 0 to 100 % | 3 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
+| Kepler-442 b | 62 to 86 % | 4 to 88 % | 62 to 86 % | <1 to 87 % | 12 to 17 % | <1 to >99 % | 14 % |
+| Kepler-186 f | 53 % | 2 to >99 % | 53 % | <1 to >99 % | 0 % | - | 47 % |
+| Kepler-452 b | 59 % | 3 to >99 % | 59 % | <1 to >99 % | 31 % | <1 to 72 % | 0 % |
+| TOI-700 d | 2 to 86 % | 3 to >99 % | 2 to 86 % | <1 to >99 % | 0 % | - | 0 % |
+| LHS 1140 b | 100 % | 3 to >99 % | 100 % | <1 to >99 % | 0 % | - | 0 % |
+| Teegarden's Star b | 2 to 25 % | 4 to >99 % | 2 to 25 % | <1 to >99 % | 0 % | - | 0 % |
+| K2-18 b | 2 % | 2 to >99 % | 2 % | <1 to >99 % | 0 % | - | 0 % |
+
+How to read it:
+
+* **Conditions** are shares of samples of the catalogue errors. The low end
+  takes out the water lost while a young red dwarf was brighter
+  (`youngWaterLoss`, Luger & Barnes 2015), which the default verdict reports but
+  does not apply. It decides everything for Proxima b (0 or 100 %) and nearly
+  so for TOI-700 d (2 or 86 %): with one Earth ocean to start with they end dry.
+  The model's other errors are not in the share, so "100 %" is a statement
+  about the measurements, not certainty.
+* **The chance given the conditions** comes from the waiting times of Earth's
+  history (paper B, `src/ExoplanetBiosphere.h`): the range runs over both
+  readings of it (`gated`, `hard`) and 5-95 % of their posteriors (the 16th
+  percentile that paper B quotes jumps between 5 and 55 % with the random draw
+  for life on an Earth twin; the 5th stays at 1-3 %). It is wide everywhere
+  and hardly differs between planets: one inhabited planet does not tell how
+  often life begins. Kepler-442 b stops at 88 % because one of its eight
+  followed samples was in a runaway when young, before tides locked it.
+* **The origin of life is an assumption.** The low end is set by the prior (no
+  step takes longer than 1000 Gyr on average), not by data. For life on an Earth
+  twin in the hard reading it falls from 0.03 to 3e-5, 3e-8 and 4e-11 when the
+  slowest step allowed is 1e6, 1e9 and 1e12 Gyr. Spiegel & Turner (2012) found
+  the same: Earth's early life fits an arbitrarily low rate. Kipping (2020)
+  argues for a fast origin, which is the upper part of the range.
+* **Earth** is in the table as a check. Life there is observed; the row is what
+  the model would say of an Earth twin nobody has looked at.
+* **Air for animals** asks for more than the stage `animals` does: beside 2.1 kPa
+  of O2, no more than 5 kPa of CO2 and 50 °C, the limits of Earth's animals
+  ([organisms.md](organisms.md)). They cut the share for Kepler-442 b from 27 to 17 %.
+* **Water under ice or rock** has conditions only: Earth's record holds no origin
+  of life there to learn a chance from.
+
+The histories behind the chances are run on 10 ages up to today for 8 samples
+per level; for Earth the means agree with paper B's 112 ages within 0.004
+(`tests/ExoplanetOdds.cpp` holds them to 0.02).
 
 ## Reproducing the references
 

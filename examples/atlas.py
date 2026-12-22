@@ -77,8 +77,8 @@ def slug_of(req, data):
 
 
 def atlas(bin_dir, req):
-    # Real planets get the minds node (odds, habitat, technology ceiling).
-    full = dict(req, minds=1) if ("planet" in req or "exoplanet" in req) and "minds" not in req else req
+    # Real planets get the odds of life beside the verdict and the minds node (odds, habitat, technology ceiling).
+    full = {"odds": 1, "minds": 1, **req} if "planet" in req or "exoplanet" in req else req
     out = subprocess.run([str(bin_dir / f"genesis_exoplanet{EXE}"), "--method", "atlas", json.dumps(full)],
                          capture_output=True, text=True, encoding="utf-8")
     if out.returncode:
