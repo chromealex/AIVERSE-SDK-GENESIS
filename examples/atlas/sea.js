@@ -34,7 +34,8 @@ const BED_HEIGHT = `
     rocky*=smoothstep(.3,1.,still); mt=rocky;
     float warmSea=smoothstep(uReef-.03,uReef+.03,gr.g)*(1.-ice)*smoothstep(uReefLat+.05,uReefLat-.05,abs(n.y)), reef=warmSea*smoothstep(.3,1.,still)*smoothstep(1.5,4.,z)*smoothstep(55.,25.,z)*smoothstep(-.80,-.25,patchy+.5*broad+.25*noised(uCell[10],uFrac[10]+rot(10)*P/40.,uSeed+903u).x);
     float add=0., bare=smoothstep(.35,.7,rocky)*(1.-reef);
-    for(int k=2;k<uOct;k++){ float lam=L0/exp2(float(k)), w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break; if(known>0.) w*=1.-smoothstep(1.6,3.2,lam/known); w*=mix(smoothstep(250.,25.,lam),1.,smoothstep(.3,1.,still)); if(w<=0.) continue; mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; vec4 nz=noised(uCell[k],x,uSeed+910u+uint(k));
+    float sharp=smoothstep(.03,.01,uTexel);         // the last tiles are looked at from closer than their pixels: waves of two pixels would be a weave there, BED_FS draws the grain
+    for(int k=2;k<uOct;k++){ float lam=L0/exp2(float(k)), w=smoothstep(mix(1.9,3.6,sharp),mix(3.6,8.,sharp),lam/uTexel); if(w<=0.) break; if(known>0.) w*=1.-smoothstep(1.6,3.2,lam/known); w*=mix(smoothstep(250.,25.,lam),1.,smoothstep(.3,1.,still)); if(w<=0.) continue; mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; vec4 nz=noised(uCell[k],x,uSeed+910u+uint(k));
       float small=smoothstep(200.,2.,lam), v=mix(nz.x,.42-1.5*sqrt(nz.x*nz.x+.01),bare*.75), slope=mix(mix(.022,.006,small),mix(.17,.13,small),max(rocky,reef*.55)), amp=min(lam*slope*w*mix(.25,1.,max(far,small)),z*.3)*on; add+=amp*v; cav+=v*w*.10*rocky*smoothstep(60.,4.,lam);
       if(lam<2.6&&lam>.04){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+930u,(.10+.35*rocky)*smoothstep(-.35,.4,patchy*.5+nz.x)*(1.-reef),.10,.34,.55); if(o.x>0.){ add+=min(o.x*lam*(.45+.3*o.y)*mix(1.,.55,smoothstep(.7,2.4,lam)),z*.5)*w*on; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }   // blocks fallen from the ledges
       if(reef>.02&&k>=13&&k<=17){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+950u,(k<14?.40:.55)*reef,.20,.46,0.); if(o.x>0.){ float a=min(o.x*o.z*lam*(k<14?1.25:.9),z*.45)*w*on; add+=a; cav+=(o.z-.4)*w*.5; tint=mix(tint,o.y,.6); } }      // heads of coral grown over each other
@@ -62,6 +63,9 @@ const BED_COLOR = `if(uSeaOn>0.&&h<=wl){
 /* ---------- light under water ------------------------------------------------------------------------- */
 // p from the eye, metres. uEcam: light on a level plane at the eye's depth, uKd its loss per metre of depth, uC loss along a ray.
 const LIT = `
+#ifndef LAMP_NEAR
+#define LAMP_NEAR(r) vec3(mix(.42,1.,smoothstep(.6,5.,r)))      // the one who holds the lamp turns it down over what is right before him
+#endif
 uniform vec3 uEcam,uKd,uC,uSunW,uUp,uEa,uNo,uLampP,uLampD,uLampI; uniform float uDepth,uBeam,uCausA; uniform vec2 uCO; uniform sampler2D uCaus;
 vec2 surf(vec3 p){ float z=max(uDepth-dot(p,uUp),0.); vec3 q=p+uSunW*(z/max(dot(uSunW,uUp),.35)); return (vec2(dot(q,uEa),dot(q,uNo))+uCO)/${TILE.toFixed(1)}; }
 float dapple(vec3 p,float foot){ float z=max(uDepth-dot(p,uUp),0.); vec2 u=surf(p); float lod=log2(max(foot,.006+z*.0045)*${(256 / TILE).toFixed(2)}); return textureLod(uCaus,u,max(lod,0.)).r*.62+textureLod(uCaus,u*.37+.3,max(lod-1.4,0.)).r*.38; }
@@ -69,7 +73,8 @@ vec3 lit(vec3 alb,vec3 N,vec3 p,float ao,float sh,float gloss){
   float dy=dot(p,uUp); vec3 E=uEcam*exp(uKd*min(dy,uDepth)), V=normalize(-p); float nl=max(dot(N,uSunW),0.)/max(dot(uUp,uSunW),.35), hemi=.5+.5*dot(N,uUp);
   float k=uCausA>.001?mix(1.,dapple(p,length(p)*.0012),uCausA*1.25):1.;
   vec3 L=E*1.35*(uBeam*nl*k*sh+(1.-uBeam*.85)*mix(.16,1.,hemi)*ao+uBeam*.10*(1.-hemi)*ao);
-  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*cone/(1.+r*r*.022)*exp(-uC*r*.4); L+=I*max(dot(N,l),0.)*mix(.6,1.,ao);
+  // The lamp is warm and the eye allows for the water it looks through: most of the red that is lost on the way comes back, or rust would be green.
+  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*LAMP_NEAR(r)*cone/(1.+r*r*.016)*exp(max(uC-uC.g,vec3(0.))*min(r,16.)*.66-uC.g*r*.18); L+=I*max((dot(N,l)+.09)/1.09,0.)*mix(.6,1.,ao);
   vec3 o=alb*L/3.14159; if(gloss>0.){ vec3 H=normalize(V+uSunW); float f=pow(1.-max(dot(N,V),0.),4.); o+=gloss*(E*uBeam*k*sh*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,uSunW))+E*f*hemi*.06+I*pow(max(dot(N,normalize(V+l)),0.),42.)*.22); } return o; }
 `;
 const BED_FS = HEAD + NOISE + `
@@ -77,7 +82,12 @@ in vec2 vT; in vec3 vP; in vec3 vN; layout(location=0) out vec4 o; uniform sampl
 ${SHADE}${LIT}
 void main(){ vec2 u=(vT*${INNER}.+${EDGE}.+.5)/${TEX}.; vec4 nn=texture(uTN,u), cc=texture(uTC,u);
   if(uFade<1.){ vec2 v=((uPar.xy+vT*uPar.z)*${INNER}.+${EDGE}.+.5)/${TEX}.; nn=mix(texture(uPN,v),nn,uFade); cc=mix(texture(uPC,v),cc,uFade); }
-  vec3 N=normalize(nn.xyz*2.-1.); o=vec4(lit(cc.rgb*cc.rgb,N,vP,1.,shade(N),0.),1); }`;
+  vec3 N=normalize(nn.xyz*2.-1.), c=cc.rgb*cc.rgb; float d=length(vP);
+  if(d<7.){ // the grain of the ground, finer than any tile; it lies still under the swimmer
+    vec2 q=vec2(dot(vP,uEa),dot(vP,uNo))+uCO; float foot=max(length(dFdx(q)),length(dFdy(q))), g=0.; vec2 s=vec2(0);
+    for(int k=0;k<4;k++){ float lam=.046/pow(2.3,float(k)), w=smoothstep(2.,5.,lam/foot)*smoothstep(7.,4.,d); if(w<=0.) break; vec3 x=vec3(q/lam,float(k)*7.3), f=floor(x); vec4 z=noised(ivec3(f),x-f,uint(610+k)); s+=z.yz*w; g+=z.x*w; }
+    N=normalize(N-(uEa*s.x+uNo*s.y)*.055); c*=1.+g*.10; }
+  o=vec4(lit(c,N,vP,1.,shade(N),0.),1); }`;
 // Ripples of light on a repeating sheet: how waves bend the light together (after J. Hoskins' turbulence of 2013, which has the period built in).
 const CAUS_FS = HEAD + `in vec2 vUv; out vec4 o; uniform float uTime; void main(){ vec2 p=mod(vUv*6.2831853*2.,6.2831853)-250.; vec2 i=p; float c=1., s=.005, t0=uTime*.55+23.;
   for(int n=0;n<5;n++){ float t=t0*(1.-3.5/float(n+1)); i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x)); c+=1./length(vec2(p.x/(sin(i.x+t)/s),p.y/(cos(i.y+t)/s))); }
@@ -94,7 +104,7 @@ void main(){
   vec4 q=uInv*vec4(vUv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w); float z=texture(uDepthT,vUv).r, tEnd=1e5, mu=dot(d,uUp); vec3 L=vec3(0);
   if(z<1.){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz/p.w)/uK; L=texture(uColor,vUv).rgb; }
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  if(mu>.004&&uDepth<900.){ float ts=uDepth/mu; if(ts<tEnd){ // the surface from below
+  if(mu>.004){ float ts=uDepth/mu; if(ts<tEnd&&min(uC.x,min(uC.y,uC.z))*ts<14.){ // the surface from below, while any light of it comes this far: beyond, its brightness is past what a float holds
     vec3 p=d*ts; vec2 at=vec2(dot(p,uEa),dot(p,uNo))+uCOw; float pix=ts*uPixel/max(mu,.15); 
 #ifdef SHARED
     float foam; vec4 w=seaSlope(seaQ(p),uBedZ,pix,foam); vec3 N=normalize(uUp-uWE*w.x-uWN*w.y);
@@ -102,7 +112,7 @@ void main(){
     vec3 w=waves(at,pix); vec3 N=normalize(uUp-uEa*w.x-uNo*w.y);
 #endif
     float far=smoothstep(120.,20.,pix*60.);
-    vec3 r=refract(d,-N,1.333), es=uEcam*exp(uKd*uDepth); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
+    vec3 r=refract(d,-N,1.333), es=uEcam*exp(min(uKd*uDepth,vec3(60.))); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
     vec3 m0=reflect(d,N); m0-=uUp*max(dot(m0,uUp)+.02,0.); vec3 under=haze(normalize(m0),1e3,es,.0)*1.15;
     if(dot(r,r)>.5){ float ci=c0, ct=dot(r,N), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci); F=clamp(.5*(a*a+b*b),0.,1.); float up2=max(dot(r,uUp),0.), cs=max(dot(r,uSun),0.);
       vec3 S=sky*mix(3.,1.3,pow(up2,.45))+es*.3183*(pow(cs,900.)*60.+pow(cs,60.)*2.6+pow(cs,8.)*.5); L=mix(S*2.6,under,F); } else L=under;
@@ -113,9 +123,7 @@ void main(){
   vec3 S=haze(d,tEnd*uClear,uEcam,max(shaft,0.))*mix(1.,max(shaft,.25),.35*step(.001,uShafts));
   { vec3 w=uLampP; float c=dot(d,uLampD); S+=uLampI*vec3(.22,.8,1.)*.0004*pow(smoothstep(.45,1.,c),3.)*(1.-exp(-.16*min(tEnd,30.))); }        // the lamp's own haze
   L=L*T+S;
-  if(uPlunge>0.){ // the crowd of bubbles that comes along through the surface
-    vec2 v=(vUv-.5)*vec2(uAsp,1.); float b=0., g=0.; for(int k=0;k<4;k++){ float s=5.+5.*float(k); vec2 x=v*s+vec2(float(k)*7.3,-uTime*(1.6+.5*float(k))*s*.22); vec2 i=floor(x), f=x-i-.5; uint h=hsh(ivec3(ivec2(i),k),77u); vec3 r=h3(h); if(h1(h)>uPlunge*.95) continue; float a=length(f-(r.xy-.5)*.5)/(.12+.26*r.z); if(a<1.){ g=max(g,(1.-a*a)*.5); b=max(b,smoothstep(.55,.98,a)*.9+smoothstep(.35,.0,length(f-(r.xy-.5)*.5-.10)/(.12+.26*r.z))*.9); } }
-    vec3 E=uEcam*.34; L=mix(L,L*.6+E*.4,min(g,1.)); L+=E*b*uPlunge*1.6; L=mix(L,E*.9,smoothstep(.75,1.,uPlunge)*.8); }
+  if(uPlunge>0.) L=mix(L,uEcam*.31,smoothstep(.45,1.,uPlunge)*.7);          // froth of the plunge: a pale veil that clears within a second
   L*=uWhite*uExposure; L=mix(L,vec3(L.r+.05*L.b,L.g+.36*L.b,.86*L.b),uBand); vec2 c=vUv-.5;   // what is left deep down is light of 475 nm: the eye sees azure, not the blue lamp of a screen
   L*=1.-.55*dot(c,c); L=aces(L); L=mix(L,L*L*(3.-2.*L),.45); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.08),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.6; o=vec4(L,1); }`;
 // Flakes that sink through every sea: they show that there is water between the eye and the dark.
@@ -151,11 +159,11 @@ class Sea {
   bedAt(dir, fine = 2) { this.deeps(); const v = this.v, was = v.dry, p = v.probes; v.dry = true; v.probes = this.probes = this.probes || new Map(); const h = v.height(dir, fine); v.dry = was; v.probes = p; return h; }
   async enter(o) { const v = this.v; while (!this.ready) await new Promise(r => setTimeout(r, 30)); await this.known(); const dir = v.cam.dir, bed = this.bedAt(dir); if (bed > -1.2) return; this.start(dir, -clamp(o.depth === undefined ? 4 : o.depth, .4, -bed - .3), o.heading === undefined ? v.cam.head : o.heading * Math.PI / 180, (o.look === undefined ? -8 : o.look) * Math.PI / 180, !o.depth); }
   start(dir, y, head, el, splash) {
-    const v = this.v; this.deeps(); v.leave && v.orbit && v.leave(); this.on = true; this.dir = dir; this.y = y; this.head = head; this.el = el; this.goalEl = splash ? -.22 : el; this.plunge = splash ? 1 : 0; this.vy = 0; this.speed = 0; v.speed = 0; v.flick = null; v.slots = {};
-    this.wet = { roots: v.roots, probes: v.probes }; this.o = dir; this.oe = Math.abs(dir[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], dir)); this.on0 = cross(dir, this.oe); this.known(); v.still = false; v.wake(); if (this.life) this.life.enter();
+    const v = this.v; this.deeps(); v.leave && v.orbit && v.leave(); this.on = true; this.dir = dir; this.y = y; this.head = head; this.el = el; this.goalEl = splash === true ? -.22 : el; this.wide = splash ? 0 : 1; this.out = false; this.air = null; v.ride = null; this.plunge = splash ? 1 : 0; this.vy = 0; this.speed = 0; v.speed = 0; v.flick = null; v.slots = {};
+    this.wet = { roots: v.roots, probes: v.probes }; this.at = [0, 0]; this.o = dir; this.oe = Math.abs(dir[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], dir)); this.on0 = cross(dir, this.oe); this.known(); v.still = false; v.wake(); if (this.life) this.life.enter();
   }
   leave(back) { // up into the air again: orbit.js goes on from here
-    if (!this.on) return; const v = this.v; this.on = false; if (this.roots) this.roots.forEach(t => v.release(t)); this.roots = null; v.dry = false; v.roots = this.wet.roots; v.probes = this.wet.probes; v.slots = {}; if (this.panel) this.panel.style.opacity = 0; if (this.life) this.life.leave();
+    if (this.air) { this.air = null; this.v.ride = null; } if (!this.on) return; const v = this.v; this.on = false; if (this.roots) this.roots.forEach(t => v.release(t)); this.roots = null; v.dry = false; v.roots = this.wet.roots; v.probes = this.wet.probes; v.slots = {}; if (this.panel) this.panel.style.opacity = 0; if (this.life) this.life.leave();
     if (back) { const c = v.cam; c.dir = this.dir; c.head = this.head; c.tilt = 1.2; c.dist = 2.2; v.orbit = false; v.spinning = false; } v.still = false;
   }
   dropped() { if (this.on) { if (this.roots) this.roots.forEach(t => this.v.release(t)); this.roots = null; this.v.roots = this.wet.roots; } }
@@ -166,15 +174,31 @@ class Sea {
 
   /* ----- hands ----- */
   zoom(f) {
-    const v = this.v, c = v.cam; if (!this.on) { // over the water, close to it: the next step goes through
+    const v = this.v, c = v.cam; if (this.air) this.settle(); if (!this.on) { // over the water, close to it: the next step goes through
       if (f >= 1 || v.orbit || v.altitude > 1.6 || c.dist * f > 1.6 || v.g.sea !== "water" || !this.ready) return false;
       const base = v.slots.base; if (base && base.raw > .5) return false;   // dry land: the first question to the shader of the bed waits for its build, up to seconds
       const bed = this.bedAt(c.dir); if (bed > -1.2) return false; this.start(c.dir, -.35, c.head, clamp(c.tilt - Math.PI / 2, -1.5, .2), true); return true; }
     this.vy += Math.log(f) * (1.1 + .85 * Math.abs(this.y)); v.still = false; v.wake(); return true;
   }
   sink(to) { const deep = Math.asinh(-(this.bed || -100) / 5), d = to * deep - Math.asinh(-this.y / 5); this.vy = 0; const y = -Math.sinh(Math.asinh(-this.y / 5) + clamp(d, -.25, .25) * .5) * 5; this.y = y; this.v.still = false; this.v.wake(); }
-  look(dx, dy) { if (!this.on) return false; const k = .0032; this.head -= dx * k; this.el = clamp(this.el + dy * k, -1.5, 1.5); this.goalEl = null; this.v.still = false; this.v.wake(); return true; }
-  swim(k, dt) { let on = false; const s = (k.has("shift") ? 9 : 2.4) * dt * (1 + 6 * (this.see || 0)), go = (a, b) => { this.move(a, b); on = true; }; if (k.has("KeyW")) { go(s * Math.cos(this.el), 0); this.y += s * Math.sin(this.el); } if (k.has("KeyS")) { go(-s * Math.cos(this.el), 0); this.y -= s * Math.sin(this.el); } if (k.has("KeyD")) go(0, s); if (k.has("KeyA")) go(0, -s); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.2 * dt)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.2 * dt)); on = true; } return on; }
+  look(dx, dy) { const k = .0032; if (this.air) { this.air.head -= dx * k; this.air.el = clamp(this.air.el + dy * k, -1.5, 1.5); this.carry(); return true; } if (!this.on) return false; this.head -= dx * k; this.el = clamp(this.el + dy * k, -1.5, 1.5); this.goalEl = null; this.v.still = false; this.v.wake(); return true; }
+  swim(k, dt) { let on = false; const y0 = this.y, gap = this.gap === undefined ? 9 : this.gap, s = (k.has("shift") ? mix(2.4, 9, smooth(.5, 4, gap)) : 2.4) * dt * (1 + 6 * (this.see || 0)), go = (a, b) => { this.move(a, b); on = true; }; if (k.has("KeyW")) { go(s * Math.cos(this.el), 0); this.y += s * Math.sin(this.el); } if (k.has("KeyS")) { go(-s * Math.cos(this.el), 0); this.y -= s * Math.sin(this.el); } if (k.has("KeyD")) go(0, s); if (k.has("KeyA")) go(0, -s); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.2 * dt)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.2 * dt)); on = true; } this.out = this.y > y0 + 1e-5; return on; }
+  /* ----- over the water: W A S D fly where the eye looks, through the surface and back ----- */
+  fly(k, dt) {
+    const v = this.v, keys = ["KeyW", "KeyS", "KeyA", "KeyD"].some(q => k.has(q)); if (!keys || !this.ready) return false;
+    if (!this.air) { if (v.ride || v.orbit || v.g.sea !== "water" || v.altitude > 40 || this.bedAt(v.cam.dir) > -1.2) return false; const r = len(v.eye); v.leave(); v.turnTo = null; this.air = { dir: mulS(v.eye, 1 / r), h: r - v.R, head: v.cam.head, el: v.cam.tilt - Math.PI / 2, wide: 0 }; }
+    const a = this.air, s = clamp(v.altitude * .9, 2.4, 300) * (k.has("shift") ? 3.75 : 1) * dt, f = (k.has("KeyW") ? 1 : 0) - (k.has("KeyS") ? 1 : 0), side = (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0), was = this.dir, head = this.head;
+    this.dir = a.dir; this.head = a.head; this.move(f * s * Math.cos(a.el), side * s); a.dir = this.dir; this.dir = was; this.head = head; a.h += f * s * Math.sin(a.el);
+    const g = v.follow("hover", a.dir, .1); if (a.h < Math.max(g, 0) + .3) { if (g < .5 && this.bedAt(a.dir) < -1.2) { if (a.h < .12) { this.start(a.dir, -.15, a.head, a.el, "fly"); return true; } } else a.h = g + .3; }
+    this.carry(); return true;
+  }
+  carry() { // the camera of orbit.js is held where the flight is
+    const v = this.v, a = this.air, up = a.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), q = add(mulS(n, Math.cos(a.head)), e, Math.sin(a.head)), z = mulS(add(mulS(q, Math.cos(a.el)), up, Math.sin(a.el)), -1), x = unit(cross(q, up)), c = v.cam;
+    v.ride = { eye: mulS(up, v.R + a.h), x, y: cross(z, x), z, ox: 0, oy: 0, th: Math.tan(mix(.62, .92, a.wide) / 2) }; c.dir = up; c.head = a.head; c.tilt = clamp(a.el + Math.PI / 2, 0, 1.5); c.dist = Math.max(a.h, .3); v.still = false; v.wake();
+  }
+  settle() { // the wheel takes the camera back: it circles the place it looks at
+    const v = this.v, a = this.air, c = v.cam, up = a.dir, tilt = clamp(a.el + Math.PI / 2, 0, 1.45), h = Math.max(a.h - (v.ground || 0), .2), way = h * Math.tan(tilt), was = this.dir, head = this.head; this.dir = up; this.head = a.head; this.move(way, 0); c.dir = this.dir; this.dir = was; this.head = head; c.head = a.head; c.tilt = tilt; c.dist = h / Math.cos(tilt); this.air = null; v.ride = null;
+  }
   frameAt(d = this.dir) { const e = Math.abs(d[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], d)); return { up: d, e, n: cross(d, e) }; }
   move(f, s) { const { up, e, n } = this.frameAt(), a = add(mulS(n, Math.cos(this.head)), e, Math.sin(this.head)), b = cross(a, up); const to = unit(add(add(up, a, f / this.R), b, s / this.R)); this.dir = to; }
 
@@ -205,13 +229,15 @@ class Sea {
   /* ----- a frame ----- */
   camera(dt) {
     const v = this.v, still = v.instant || v.o.manual;
-    if (still) { this.plunge = 0; if (this.goalEl != null) this.el = this.goalEl; } else { this.plunge = Math.max(0, this.plunge - dt / 1.5); if (this.goalEl != null) { this.el = mix(this.el, this.goalEl, 1 - Math.exp(-dt * 1.6)); if (Math.abs(this.el - this.goalEl) < .01) this.goalEl = null; } }
+    this.wide = still ? 1 : mix(this.wide === undefined ? 1 : this.wide, 1, 1 - Math.exp(-dt * 3)); if (still) { this.plunge = 0; if (this.goalEl != null) this.el = this.goalEl; } else { this.plunge = Math.max(0, this.plunge - dt / 1.5); if (this.goalEl != null) { this.el = mix(this.el, this.goalEl, 1 - Math.exp(-dt * 1.6)); if (Math.abs(this.el - this.goalEl) < .01) this.goalEl = null; } }
     const bed = this.bed = v.follow("bed", this.dir, clamp((this.y - (this.bed || -4000)) * .02, .02, 60)), k = Math.min(1, dt * 5), step = this.vy * k; this.vy -= step; const room = this.y - bed; this.y += step < 0 ? -Math.min(-step, Math.max(0, (room - .45) * .5)) : step;
-    if (this.y > -.12) { if (this.vy > .02 || bed > -.8) { this.leave(true); return false; } this.y = -.12; } this.y = Math.max(this.y, bed + .4); if (bed > -.75) { this.leave(true); return false; }
+    if (this.y > -.12) { if (this.out) { const a = { dir: this.dir, h: .15, head: this.head, el: this.el, wide: this.wide }; this.leave(); v.orbit = false; v.spinning = false; this.air = a; this.carry(); return false; } if (this.vy > .02 || bed > -.8) { this.leave(true); return false; } this.y = -.12; }
+    let floor = bed; if (this.life && this.life.ground) { const h = Math.sin(this.head), c = Math.cos(this.head), x = this.at ? this.at[0] : 0, z = this.at ? this.at[1] : 0; for (const q of [0, .5, 1]) { const b = this.life.bedNear(x + h * q, z + c * q); if (b !== undefined && Math.abs(b - bed) < 12) floor = Math.max(floor, b - q * .5); } }   // the picks of the bed that are here already say what comes in the next steps
+    if (this.y < floor + .4) this.y = v.instant || v.o.manual ? floor + .4 : Math.max(bed + .25, mix(this.y, floor + .4, 1 - Math.exp(-dt * 25))); if (bed > -.75) { this.leave(true); return false; }
     this.gap = this.y - bed; return true;
   }
   matrices() {
-    const v = this.v, asp = v.w / v.h, th = Math.tan(.92 / 2) * (asp < 1 ? 1.15 : 1), { up, e, n } = this.frameAt(), a = add(mulS(n, Math.cos(this.head)), e, Math.sin(this.head)), look = add(mulS(a, Math.cos(this.el)), up, Math.sin(this.el)), z = mulS(look, -1), x = cross(look, up), X = len(x) < 1e-5 ? cross(a, up) : unit(x), y = cross(z, X);
+    const v = this.v, asp = v.w / v.h, th = Math.tan(mix(.62, .92, this.wide === undefined ? 1 : this.wide) / 2) * (asp < 1 ? 1.15 : 1), { up, e, n } = this.frameAt(), a = add(mulS(n, Math.cos(this.head)), e, Math.sin(this.head)), look = add(mulS(a, Math.cos(this.el)), up, Math.sin(this.el)), z = mulS(look, -1), x = cross(look, up), X = len(x) < 1e-5 ? cross(a, up) : unit(x), y = cross(z, X);
     v.eye = mulS(up, v.R + this.y); v.base = mulS(up, v.R + this.bed); v.altitude = Math.max(this.gap, .3); v.ground = this.bed; v.close = Math.max(.12, this.gap * .5); v.sight = this.sight; const near = .06, far = this.sight * 1.3, K = v.K = 1 / near, nn = 1, ff = far * K; v.focal = v.h / 2 / th; v.near0 = near; const [ox, oy] = v.places ? v.places.aim() : [0, 0];
     const P = [1 / (th * asp), 0, 0, 0, 0, 1 / th, 0, 0, -ox, -oy, -(ff + nn) / (ff - nn), -1, 0, 0, -2 * ff * nn / (ff - nn), 0], W = [X[0], y[0], z[0], 0, X[1], y[1], z[1], 0, X[2], y[2], z[2], 0, 0, 0, 0, 1]; v.VP = mul(P, W); v.inv = invert(v.VP); v.axes = { x: X, y, z, th, asp, ox, oy }; this.look0 = look;
     const pl = (sx, sy) => { const q = add(mulS(sx ? X : y, (sx || sy) / (sx ? th * asp : th)), z, -1 - sx * ox - sy * oy), l = len(q); return [...mulS(q, 1 / l), 0]; }; v.planes = [pl(1, 0), pl(-1, 0), pl(0, 1), pl(0, -1)];
@@ -237,7 +263,7 @@ class Sea {
     v.v3("uEcam", this.E); v.v3("uKd", this.k); v.v3("uC", this.see ? [1e-5, 1e-5, 1e-5] : this.c); v.v3("uSunW", this.sunW); v.v3("uUp", up); v.v3("uEa", e); v.v3("uNo", n); v.f("uDepth", -this.y); v.f("uBeam", this.beam); v.f("uCausA", this.caus); v.f("uCO", mod(this.at[0], TILE * 100), mod(this.at[1], TILE * 100)); v.tex("uCaus", this.causT); v.v3("uLampP", lampAt); v.v3("uLampD", aim); v.v3("uLampI", [this.lamp, this.lamp * .97, this.lamp * .9]);
   }
   frame(budget) {
-    if (!this.on) return false; const v = this.v, gl = v.gl, now = v.time, dt = clamp(now - (this.last || now), 0, .1); this.last = now;
+    if (!this.on) { if (this.air) { const a = this.air, now = this.v.time, dt = clamp(now - (this.last || now), 0, .1); this.last = now; a.wide = a.wide > .002 ? a.wide * Math.exp(-dt * 3) : 0; this.carry(); } return false; } const v = this.v, gl = v.gl, now = v.time, dt = clamp(now - (this.last || now), 0, .1); this.last = now;
     if (!this.roots) { this.wet.roots = v.roots; v.dry = true; this.roots = [0, 1, 2, 3, 4, 5].map(f => v.tile(f, 0, 0, 0, null)); this.probes = this.probes || new Map(); v.slots = {}; } v.dry = true; v.roots = this.roots; v.probes = this.probes;
     v.fading = true; v.collect(); v.fit(); if (!this.camera(dt)) return false; this.light(); this.matrices(); if (!this.of) this.known();
     if (this.shared && -this.y < 900) window.GenesisLayers.water.begin(v);
@@ -246,7 +272,7 @@ class Sea {
     gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     v.use("bed"); this.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.drawTiles(list, v.VP, v.K, true);
     if (this.life) this.life.draw(); if (v.places) v.places.under(this);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("undersea"); v.air(); this.common(); if (this.shared) { window.GenesisLayers.water.waves(v); v.f("uBedZ", -(this.bed || -4000)); } v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uBand", this.see ? 0 : smooth(8, 90, -this.y) * (1 - (this.veil || 0))); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("undersea"); v.air(); this.common(); if (this.shared && -this.y < 900) { window.GenesisLayers.water.waves(v); v.f("uBedZ", -(this.bed || -4000)); } v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uBand", this.see ? 0 : smooth(8, 90, -this.y) * (1 - (this.veil || 0))); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
     v.v3("uB", this.scatter); v.f("uShafts", this.see ? 0 : this.caus * .9 * smooth(.3, 2, -this.y)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.see) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); v.use("snow"); this.common(); v.tex("uDepthT", v.sceneD); v.m4("uVP", v.VP); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uPx", v.focal); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uGlow", this.dark * (this.glows === undefined ? 1 : this.glows)); const m = x => x / SNOW - Math.floor(x / SNOW); v.f("uFl", m(-this.at[0]), m(-this.y), m(-this.at[1])); gl.drawArrays(gl.POINTS, 0, v.mobile ? 1100 : 3200); gl.disable(gl.BLEND); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); v.use("edge"); v.tex("uColor", v.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); v.frames++; this.instrument(); if (this.life) this.life.labels(); return true;
@@ -257,7 +283,7 @@ class Sea {
     q.bead.style.transform = `translateY(${(this.level * q.strip.clientHeight).toFixed(1)}px)`; const now = performance.now(); if (now - (this.told || 0) < 90 && !v.o.manual) return; this.told = now;
     const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, r = this.reading().dive, z = r.depthM, atm = r.pressurePa / 101325, li = r.light;
     set(q.big, `${num(z, z < 10 ? 1 : 0)} ${word("м")}`); set(q.small, `${num(r.temperatureC, 1)} °C · ${num(atm, atm < 10 ? 1 : 0)} ${word("атм")}`); set(q.basis, word(r.basis.startsWith("measured") ? "Температура у поверхности измерена, глубже расчёт" : "Расчёт модели")); 
-    for (const n of q.names.children) n.style.color = n.dataset.k === r.layer ? "#fff" : "#b8c2d8"; set(q.note, li > .01 ? `${word("Дневного света осталось")} ${num(li * 100, li < .1 ? 1 : 0)} %. ${word("До дна")} ${num(bed - z)} ${word("м")}.` : `${word("Дневной свет сюда не доходит, светит фонарь.")} ${word("До дна")} ${num(bed - z)} ${word("м")}.`);
+    for (const n of q.names.children) n.style.color = n.dataset.k === r.layer ? "#fff" : "#b8c2d8"; set(q.note, li > .0001 ? `${word("Дневного света осталось")} ${num(li * 100, li < .01 ? 2 : li < .1 ? 1 : 0)} %. ${word("До дна")} ${num(bed - z)} ${word("м")}.` : `${word("Дневной свет сюда не доходит, светит фонарь.")} ${word("До дна")} ${num(bed - z)} ${word("м")}.`);
   }
   makePanel() {
     if (!document.getElementById("sea-css")) { const c = document.createElement("style"); c.id = "sea-css"; c.textContent = `.sea-panel{position:absolute;left:max(20px,2.6vw);top:84px;bottom:92px;width:min(300px,42vw);opacity:0;transition:opacity .6s;pointer-events:none;color:#fff;font-size:14px;line-height:1.3;text-shadow:0 0 8px #000a,0 0 2px #0008}.sea-panel b{display:block;font-size:34px;font-weight:500;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.sea-panel .p{font-size:20px;font-variant-numeric:tabular-nums}.sea-panel .s{color:#dbe3f3;font-size:13px}.sea-strip{position:absolute;left:0;top:116px;bottom:78px;width:26px;border-radius:13px;overflow:hidden}.sea-strip canvas{width:100%;height:100%;display:block}.sea-names{position:absolute;left:44px;right:0;top:116px;bottom:78px}.sea-names span{position:absolute;left:0;transform:translateY(-50%);transition:color .3s;color:#b8c2d8;white-space:nowrap}.sea-names small{font-size:12px;opacity:.8;margin-left:8px}.sea-bead{position:absolute;left:-5px;top:116px;width:36px;height:0}.sea-bead::before{content:"";position:absolute;left:0;top:-1.5px;width:36px;height:3px;border-radius:2px;background:#fff;box-shadow:0 0 6px #000}.sea-note{position:absolute;left:0;right:0;bottom:0;height:64px}@media(max-width:820px){.sea-panel{left:20px;top:64px;bottom:auto;width:62vw}.sea-panel b{font-size:26px}.sea-strip,.sea-names,.sea-bead,.sea-note{display:none}}`; document.head.append(c); }

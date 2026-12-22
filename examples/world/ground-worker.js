@@ -72,6 +72,7 @@ onmessage = async e => {
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
     return;
   }
+  if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
