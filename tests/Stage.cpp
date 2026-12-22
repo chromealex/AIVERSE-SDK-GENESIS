@@ -39,6 +39,9 @@ int main() {
     // Broken files are refused, not read past their end.
     CHECK(!unpack("glTF",out,why)); CHECK(!unpack(glb(text,data.substr(0,200)),out,why)); std::string bad=data; bad[0]=0; CHECK(!unpack(glb(text,bad),out,why));
     const std::uint8_t dots[8]{1,2,3,4,5,6,7,8}; const std::string t=tga(dots,2,1); CHECK(t.size()==26 && t[18]==3 && t[20]==1 && t[21]==4 && t[17]==0x28);
+    // A phone keeps the skin and every third shell of fur.
+    std::string shells=R"({"materials":[{},{"alphaMode":"MASK"}],"meshes":[{"primitives":[{"material":0})"; for (int i=0;i<10;++i) shells+=R"(,{"material":1,"indices":)"+std::to_string(i)+"}";
+    Json fur=Json::parse(shells+"]}]}"); thinLayers(fur); const Json left=fur["meshes"].items()[0]["primitives"]; CHECK(left.size()==4 && left.items()[0].getInt("material",-1)==0 && left.items()[1].getInt("indices")==1 && left.items()[3].getInt("indices")==7);
     if (!failed) std::printf("stage: packed models open\n");
     return failed ? 1 : 0;
 }
