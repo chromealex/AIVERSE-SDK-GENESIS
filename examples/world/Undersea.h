@@ -141,6 +141,16 @@ public:
     }
     bool under() const { return shown_; }
 
+    // For whoever is drawn in this light after it (Vents.h): Sea::optics() with lampOn, dayAt, lit, seen and the block U3 of kBlock.
+    std::string optics() const { const auto n=std::to_string(sea_.textures()); return sea_.optics()+kBlock+"uniform sampler2D tex"+n+";\n#define SKIN tex"+n+"\n"+kLit; }
+    int textures() const { return sea_.textures()+1; }
+    void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); }
+    /// The lamp (metres from the eye, body axes; w its light), where it aims (w: 1 in the dark), how far one sees.
+    float4 lampAt() const { return u_.lamp; }
+    float4 lampAim() const { return u_.aim; }
+    double sight() const { return sight_; }
+    bool normals() const { return normals_; }
+
     /// For the page.
     struct Reading { double depthM=0, bedM=0, pressurePa=0, temperatureC=0, light=1; bool measured=false; };
     Reading reading() const {
