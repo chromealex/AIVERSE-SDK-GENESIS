@@ -30,9 +30,16 @@ async function png(b) {
   }
   return out;
 }
+/// A piece of a file; from a server that knows no ranges the whole of it, once.
+const wholes = {};
+async function part(url, from, size) {
+  if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.arrayBuffer(); }
+  return new Uint8Array(await wholes[url], from, size);
+}
 function bring(body, name) {
   const key = body + ' ' + name; let t = loading.get(key); if (t) return t;
   t = (async () => {
+    if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), raw = await inflate(await part(measured[body] + 'heights.bin', from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
@@ -63,6 +70,7 @@ onmessage = async e => {
       g.HEAP32.set(row, table >> 2);
       bodies[m.open] = failed(g._world_open(text, new TextEncoder().encode(m.json).length, info.width, info.width / 2, relief, table));
       for (const p of [text, relief, table, row[2], row[5], row[8], row[11]]) if (p) g._free(p);
+      if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
         const [j, d, geo] = await Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))), n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) measured[m.open] = m.heights;
