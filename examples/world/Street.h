@@ -83,6 +83,8 @@ public:
         const Eye e(f); const Vec c=centre-f.eye;
         for (const auto& s:stands) if (s.kind<kinds_.size()) one(e,c+Vec{s.at[0],s.at[1],s.at[2]},Vec{s.ahead[0]/127.,s.ahead[1]/127.,s.ahead[2]/127.},Vec{s.up[0]/127.,s.up[1]/127.,s.up[2]/127.},s.kind,s.paint,std::uint8_t(s.up[3]),std::uint8_t(s.ahead[3]),0);
     }
+    /// Somebody's shoes on the ground.
+    void tread(const float* at, const float* ahead, const float* up, float size) { if (ready()) under_.push_back({-1,{{at[0],at[1],at[2],.34f},{ahead[0],ahead[1],ahead[2],size},{up[0],up[1],up[2],.24f},{0,0,0,.95f}}}); }
     /// Who moves: cars by the clock and the signals, `Lane` of examples/planet/Street.h. Every piece of a way finds the cars that are on it.
     void move(const Frame& f, Vec centre, const std::vector<town::Lane>& lanes) {
         const Eye e(f); const Vec c=centre-f.eye; constexpr float kCycle=64;
@@ -121,7 +123,7 @@ public:
         Block b{}; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.more={float(f.unit),float(2*std::tan(f.camera.fovY*.5)/f.height),pass==Clear ? 1.f : 0.f,has_==(1u<<kPictures)-1 ? 1.f : 0.f};
         if (pass==Under) {
             if (under_.empty()) return; const auto u=f.toSceneAxis(planet::normalize(f.eye)); const float dusk=std::clamp((.05f-(u.x*f.sun.x+u.y*f.sun.y+u.z*f.sun.z))/.12f,0.f,1.f); b.more.z=dusk*dusk*(3-2*dusk); dev.setPipeline(underPipe_); bind(); dev.setVertexBuffer(quad_); dev.setIndexBuffer(quadIndex_);
-            for (std::size_t at=0;at<under_.size();at+=kLot) { const auto n=std::min<std::size_t>(kLot,under_.size()-at); for (std::size_t i=0;i<n;++i) { b.one[i]=under_[at+i].one; const auto& s=kinds_[std::size_t(under_[at+i].kind)].size; b.one[i].at[3]=s[0]; b.one[i].up[3]=std::min(s[1],s[2]*1.6f); b.one[i].more[3]=std::min(1.f,s[2]/.9f); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(6,0,0,std::uint32_t(n)); }
+            for (std::size_t at=0;at<under_.size();at+=kLot) { const auto n=std::min<std::size_t>(kLot,under_.size()-at); for (std::size_t i=0;i<n;++i) { b.one[i]=under_[at+i].one; if (under_[at+i].kind<0) continue; const auto& s=kinds_[std::size_t(under_[at+i].kind)].size; b.one[i].at[3]=s[0]; b.one[i].up[3]=std::min(s[1],s[2]*1.6f); b.one[i].more[3]=std::min(1.f,s[2]/.9f); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(6,0,0,std::uint32_t(n)); }
             return;
         }
         dev.setPipeline(pass==Cast ? castPipe_ : pass==Clear ? clearPipe_ : pipe_);
@@ -212,14 +214,17 @@ uniform highp sampler2DArray tex4; uniform highp sampler2DArray tex5;
 in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_color; in vec2 v_uv; flat in vec4 v_paint; flat in vec4 v_more; flat in vec4 v_what; flat in vec3 v_x; flat in vec3 v_y;
 layout(location=0) out vec4 o_color;
 // What stands around a street, as polished things show it: houses with rows of windows up to a broken skyline, the sky over them, the road below.
+float gNight=0.;
 vec3 around(vec3 re,vec3 up,vec3 sky,vec3 low,float sunUp,float blur){
   float h=dot(re,up); vec3 side=re-up*h; vec3 e=normalize(cross(vec3(.31,.2,.93),up)); vec2 a=vec2(dot(side,e),dot(side,cross(up,e))); vec2 way=a/max(length(a),1e-3); float turn=atan(way.y,way.x)*2.546;       // sixteen houses around
   float id=floor(turn), top=.20+.34*hash(vec2(id,3.7)); vec3 wall=mix(vec3(.42,.38,.32),vec3(.30,.27,.25),hash(vec2(id,9.1)))*(sky*.42+low*.7);
   vec2 w=vec2(fract(turn)*6.,h*22.); vec2 g=abs(fract(w)-.5); float soft=.06+blur; float pane=(1.-smoothstep(.22-soft,.22+soft,g.x))*(1.-smoothstep(.30-soft,.30+soft,g.y))*step(.02,h); wall*=1.-.72*pane*(1.-min(blur*2.,1.));
-  vec3 air=sky*mix(1.45,.85,clamp(h,0.,1.)); vec3 c=mix(wall,air,smoothstep(top-.01-blur*.5,top+.01+blur*.5,h)); return mix(low*.75,c,smoothstep(-.02-blur,.03+blur,h)); }
+  // After dark: windows with somebody at home, a lamp by every second house.
+  if(gNight>0.){ wall+=gNight*pane*step(.60,hash(vec2(id*7.+floor(w.x),floor(w.y))))*mix(vec3(1.,.58,.24),vec3(1.,.86,.66),hash(vec2(id,floor(w.y))))*.55*(1.-min(blur*2.,1.)); vec2 l=vec2((fract(turn*.5)-.5)*1.6,h-.24); float d2=dot(l,l), wide2=.0006+blur*blur*.25; low+=gNight*vec3(1.,.70,.40)*.05; wall+=gNight*vec3(1.,.70,.40)*(.0045/(wide2+d2)*exp(-d2*18.)+.035); }
+  vec3 air=sky*mix(1.45,.85,clamp(h,0.,1.)); if(gNight>0.) air+=gNight*vec3(1.,.70,.40)*.0045/(.0006+blur*blur*.25+dot(vec2((fract(turn*.5)-.5)*1.6,h-.24),vec2((fract(turn*.5)-.5)*1.6,h-.24)))*exp(-max(h-.24,0.)*9.); vec3 c=mix(wall,air,smoothstep(top-.01-blur*.5,top+.01+blur*.5,h)); return mix(low*.75,c,smoothstep(-.02-blur,.03+blur,h)); }
 void main(){
   float made=floor(v_what.x+.5), layer=floor(v_what.y+.5), kind=floor(v_what.z+.5), seed=v_more.x/255., dist=length(v_pos)*cMore.x, foot=dist*cMore.y;
-  vec3 up=sUp.xyz, v=-normalize(v_pos), n=normalize(v_n), color=v_color.rgb*v_color.rgb, glow=vec3(0.); float rough=v_color.a, metal=0., coat=0., lamp=0., mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, clear=1.;
+  vec3 up=sUp.xyz, v=-normalize(v_pos), n=normalize(v_n), color=v_color.rgb*v_color.rgb, glow=vec3(0.); float rough=v_color.a, metal=0., coat=0., lamp=0., mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, clear=1.; gNight=night;
   bool pass=cMore.z>.5, shell=made>.5&&made<3.5; vec3 paint=v_paint.rgb*v_paint.rgb;
   if(shell){
     bool inside=dot(n,v)<-.2; vec4 look=texture(tex4,vec3(v_uv,layer)), form=texture(tex5,vec3(v_uv,layer)); bool glass=form.a<.5&&mod(v_more.z,2.)>.5;
@@ -246,6 +251,7 @@ void main(){
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n), high=clamp(v_at.z,0.,3.), nu=dot(n,up);
   float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10, day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*(1.-nu)*.6*open; day+=vec3(1.,.66,.36)*night*.10*open;
+  day+=vec3(1.,.68,.38)*night*(.10+.26*max(nu,0.)+.12*max(dot(n,normalize(v_y*sign(v_at.y+.001)+up*.8)),0.))*mix(open,1.,.4);       // the lamps of the street stand over it and at its sides
   float nv=max(dot(n,v),0.02); vec3 re=reflect(-v,n), h2=normalize(v+aTo.xyz); float nh=max(dot(n,h2),0.), fd=pow(1.-max(dot(h2,v),0.),5.), fe=pow(1.-nv,5.);
   float r=clamp(rough,.03,1.), a2=pow(max(r,.045),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.1))*nl*shade*step(0.,mu);
   vec3 f0=mix(vec3(.04),color,metal), env=around(re,up,v_sky,low,mu,r*.6)*mix(1.,.35,r)*open;
