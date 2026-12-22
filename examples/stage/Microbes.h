@@ -53,7 +53,7 @@ inline std::unique_ptr<aiverse::render::Model> mat(const Palette& pal, float fin
 
 /// The same mat 200 times closer, or cells on a mineral grain. Micrometres.
 inline std::unique_ptr<aiverse::render::Model> cells(const Palette& pal, float fine) {
-    Dice r{21}; const Noise n(11); Heap heap; struct Tie { float3 at; }; std::vector<float3> ties; const int round=fine<1 ? 8 : 18;
+    Dice r{21}; const Noise n(11); Heap heap; struct Tie { float3 at; }; std::vector<float3> ties; const int round=fine<1 ? 12 : 18;
     const float3 slime=lit(pal.slime); const int thread=heap.pile(.3f,{slime.x,slime.y,slime.z,.45f},slime*.12f);
     if (pal.dark) {
         const int rock=heap.pile(.5f), rods=heap.pile(.36f), balls=heap.pile(.32f); if (fine==1) for (const int k:{rock,rods,balls}) heap.rough(k); const auto skin=[&](float3 d) { return 1+.2f*n(d.x*1.5f,d.y*1.5f,d.z*1.5f+3)+.05f*n(d.x*6,d.y*6,d.z*6); };
@@ -68,7 +68,7 @@ inline std::unique_ptr<aiverse::render::Model> cells(const Palette& pal, float f
         // Filaments: chains of cells, a wall between each pair; some in a clear sheath.
         const int chain=heap.pile(.4f), rods=heap.pile(.42f), sulphur=heap.pile(.2f), sheath=heap.pile(.15f,{.74f,.82f,.72f,.14f}); if (fine==1) for (const int k:{chain,rods}) heap.rough(k);
         const std::vector<float2> line=fine<1 ? std::vector<float2>{{0,-.5f},{.86f,-.5f},{1,-.28f},{1,.28f},{.86f,.5f},{0,.5f}} : std::vector<float2>{{0,-.5f},{.82f,-.5f},{.97f,-.4f},{1,-.25f},{1,.25f},{.97f,.4f},{.82f,.5f},{0,.5f}};
-        const int last=int(line.size())-1; const Shape disc=turned(fine<1 ? 12 : 22,last,[&](float v) { const float x=v*float(last); const auto i=std::size_t(std::min(int(x),last-1)); const float f=x-float(i); return float2{line[i].x+(line[i+1].x-line[i].x)*f,line[i].y+(line[i+1].y-line[i].y)*f}; });
+        const int last=int(line.size())-1; const Shape disc=turned(fine<1 ? 16 : 22,last,[&](float v) { const float x=v*float(last); const auto i=std::size_t(std::min(int(x),last-1)); const float f=x-float(i); return float2{line[i].x+(line[i+1].x-line[i].x)*f,line[i].y+(line[i+1].y-line[i].y)*f}; });
         for (int k=0;k<17;++k) { const float w=1.9f+1.1f*r(), y=-9+float(k)*1.05f, a=(r()-.5f)*1.5f+(k%5==0 ? 1.5f : 0); Way way; const float K=float(k);
             for (int i=0;i<7;++i) { const float s=float(i-3)*13, I=float(i); way.p.push_back({std::cos(a)*s+12*n(I*.7f,K*3,1)+(r()-.5f)*6,y+n(I*.8f,K*5,2)*5,std::sin(a)*s+n(I*.7f,K*3,7)*11+(float(k%4)-1.5f)*5}); }
             const float len=way.length(), step=w*.82f; const int count=int(len/step); std::vector<float> where; { float gone=0; float3 from=way.at(0); int want=0; for (int i=1;i<=2000 && want<count;++i) { const float3 to=way.at(float(i)/2000); gone+=aiverse::render::length(to-from); from=to; while (want<count && gone>=(float(want)+.5f)*len/float(count)) { where.push_back(float(i)/2000); ++want; } } }
@@ -81,7 +81,7 @@ inline std::unique_ptr<aiverse::render::Model> cells(const Palette& pal, float f
     }
     // Threads of slime (polysaccharides) that hold the mat together.
     for (std::size_t i=0;i<ties.size();++i) { const float3 a=ties[i]; const float3* b=nullptr; float d=1e9f; for (std::size_t j=0;j<ties.size();++j) { const float e=aiverse::render::length(a-ties[j]); if (j!=i && e>2.5f && e<d && (i*7+j)%3) { d=e; b=&ties[j]; } }
-        if (!b || d>16) continue; const float x=(r()-.5f)*2, y=(r()-.5f)*2+(pal.dark ? 1.6f : 0), z=(r()-.5f)*2; const float3 m=mixed(a,*b,.5f)+float3{x,y,z}; heap.add(thread,tube(Way{{a,m,*b}},fine<1 ? 5 : 14,.05f+.09f*r(),fine<1 ? 3 : 6)); }
+        if (!b || d>16) continue; const float x=(r()-.5f)*2, y=(r()-.5f)*2+(pal.dark ? 1.6f : 0), z=(r()-.5f)*2; const float3 m=mixed(a,*b,.5f)+float3{x,y,z}; heap.add(thread,tube(Way{{a,m,*b}},fine<1 ? 9 : 14,.05f+.09f*r(),fine<1 ? 4 : 6)); }
     if (fine<1) heap.shade(kSun,.2f,.45f);
     return heap.model("cells");
 }
