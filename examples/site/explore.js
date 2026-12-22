@@ -174,7 +174,7 @@ async function bring(w){
       else view=await window.GenesisOrbit.mount(live,{maps:w.maps,anchor:a,interactive:true,wheel:'always',onFrame:height});
     }else{
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
-      if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,panel:box,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell,onLive:clock});
+      if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,panel:box,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:async id=>{if(!await go(id)&&window.GenesisCraft)window.GenesisCraft.card(id);},onHover:tell,onLive:clock});
     }
     if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
     if(trip)await flight.arrive(v,w);if(me!==mine)return;if(trip)height(v);landed=w;if(arrive){v.go({...arrive,hour:11});arrive=null;}
