@@ -1,7 +1,10 @@
 // The sky behind a page header: the planet from its orbit.
 //
-//   const space = GenesisSpace.mount(header, {gap: element, caption: element, cut: 0.62, anchor: {x, y, radius}, live: true});
+//   const space = GenesisSpace.mount(header, {gap: element, caption: element, cut: 0.62, anchor: {x, y, radius}, live: true, dive: element});
 //   space.show({base: 'mars/', globe: true, environment, starK});   // globe: base + 'globe/' has the generator's files
+//
+// `dive` gets a button that opens the planet over the whole window, where wheel, pinch and mouse take the
+// visitor down to the ground; on the page itself the planet only turns and never takes the scroll.
 //
 // With `globe` the header shows globe/orbit.jpg at once and then the live view of orbit.js
 // (GenesisOrbit.mount). Without it, or while nothing has loaded, only the lit rim of the air is
@@ -36,9 +39,11 @@ function mount(header,opt){
   const box=document.createElement('div');box.className='space';box.setAttribute('aria-hidden','true');
   const still=document.createElement('canvas'),photo=document.createElement('img'),live=document.createElement('canvas');
   photo.alt='';photo.hidden=true;live.hidden=true;box.append(still,photo,live);header.prepend(box);
+  const down=opt.dive?dive():null;
   let now=null,view=null,turn=0;
   // Where the planet stands, in shares of the header: right of the text, or in the gap on a phone.
   function anchor(){
+    if(box.classList.contains('dive'))return {x:.5,y:.46,radius:Math.min(.4,box.clientWidth*.44/box.clientHeight)};
     if(opt.anchor)return opt.anchor;
     const w=box.clientWidth,h=box.clientHeight,g=opt.gap&&opt.gap.offsetHeight>0?opt.gap.getBoundingClientRect():null;
     if(g){const b=box.getBoundingClientRect();return {x:.5,y:(g.top-b.top+g.height*.5)/h,radius:Math.min(g.height*.44,w*.44)/h};}
@@ -76,13 +81,36 @@ function mount(header,opt){
     }
     if(view&&view.layout)view.layout(a);
   }
+  function dive(){
+    const css=document.createElement('style');css.textContent=`.space.dive{position:fixed;inset:0;z-index:60;background:#04060a;transform:none!important}
+.space.dive~*{visibility:hidden}.dive-bar{position:fixed;z-index:61;left:0;right:0;bottom:0;padding:18px max(20px,3.6vw) max(18px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;color:#fff;font:400 16px/1.35 Geologica,system-ui,sans-serif;background:linear-gradient(transparent,#04060ad9 40%)}
+.dive-bar{pointer-events:none}.dive-bar button{pointer-events:auto}@media(max-width:760px),(max-height:500px){.dive-bar{font-size:14px}.dive-bar i{display:none}}
+.dive-bar b{font-weight:500;font-size:24px;min-width:7em;font-variant-numeric:tabular-nums}.dive-bar span{flex:1 1 260px;max-width:60ch}
+.dive-go,.dive-bar button{font:500 17px Geologica,system-ui,sans-serif;min-height:56px;padding:0 28px;border-radius:99px;border:1.5px solid #ffffff80;background:#04060a80;color:#fff;cursor:pointer;transition:transform .2s,background-color .2s}.dive-go:hover,.dive-bar button:hover{background:#fff;color:#04060a}
+body.diving{overflow:hidden}`;document.head.append(css);
+    const go=document.createElement('button');go.type='button';go.className='dive-go';go.textContent='Спуститься к планете';go.hidden=true;opt.dive.append(go);
+    const bar=document.createElement('div');bar.className='dive-bar';bar.hidden=true;bar.style.display='none';
+    const touch=matchMedia('(pointer:coarse)').matches;
+    bar.innerHTML=`<b></b><span>${touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.'} <i style="font-style:normal"></i></span><button type="button">Вернуться</button>`;
+    document.body.append(bar);const high=bar.querySelector('b'),stay=header.style.zIndex;let kept=null;
+    const set=on=>{
+      if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
+      box.classList.toggle('dive',on);document.body.classList.toggle('diving',on);header.style.zIndex=on?60:stay;
+      if(on)box.removeAttribute('aria-hidden');else box.setAttribute('aria-hidden','true');
+      bar.hidden=!on;bar.style.display=on?'':'none';bar.querySelector('i').textContent=view.caption||'';
+      view.o.onFrame=on?v=>{const t=window.GenesisOrbit.distanceText(v.altitude);if(t!==kept)high.textContent=kept=t;}:null;
+      view.interact(on);draw();(on?live:go).focus({preventScroll:true});};
+    go.onclick=()=>set(true);bar.querySelector('button').onclick=()=>set(false);
+    addEventListener('keydown',e=>{if(e.key==='Escape'&&!bar.hidden)set(false);});
+    return go;
+  }
   function say(t){if(opt.caption){opt.caption.textContent=t;opt.caption.hidden=!t;}}
   function script(){
     if(window.GenesisOrbit)return Promise.resolve();
     return script.once=script.once||new Promise((ok,no)=>{const s=document.createElement('script');s.src=here+'orbit.js';s.onload=ok;s.onerror=()=>no(new Error('orbit.js'));document.head.append(s);});
   }
   async function show(p){
-    const mine=++turn;now=p;photo.hidden=true;live.hidden=true;draw();
+    const mine=++turn;now=p;if(down)down.hidden=true;photo.hidden=true;live.hidden=true;draw();
     say(p.globe?'':'Пока виден только край планеты: цвет и толщина каймы — из модели воздуха, поверхность не показана.');
     if(!p.globe){if(view){view.dispose();view=null;}return;}
     const maps=p.base+'globe/';
@@ -91,9 +119,9 @@ function mount(header,opt){
     try{
       await script();if(mine!==turn)return;
       if(view)await view.show(maps);
-      else view=await window.GenesisOrbit.mount(live,{maps,anchor:anchor()});
+      else view=await window.GenesisOrbit.mount(live,{maps,anchor:anchor(),interactive:false});
       if(mine!==turn)return;
-      live.hidden=false;photo.hidden=true;draw();say(view.caption||'');
+      live.hidden=false;photo.hidden=true;if(down)down.hidden=false;draw();say(view.caption||'');
     }catch(e){if(mine===turn&&view){view.dispose();view=null;}}   // no WebGL 2: the picture stays
   }
   new ResizeObserver(draw).observe(box);
