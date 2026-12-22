@@ -121,6 +121,11 @@ def cross(B, x, y, z, high, turn, R=0., chains=0.):
                 B.tube([p + (q - p) * k - e * high * .035 * math.sin(math.pi * k) for k in np.linspace(0, 1, 7)], .012, 4, 'iron', DARK)
 
 
+def fresh(B, stuffs=('brick', 'plaster')):
+    """Newly painted walls: a low gloss of these stuffs tells the shader to leave out bare joints and chips."""
+    add = B.add; B.add = lambda p, n, uv, f, stuff, color, gloss=1.: add(p, n, uv, f, stuff, color, .4 if stuff in stuffs and gloss > 0 else gloss)
+
+
 def valance(B, poly, z, high=.42, color=GOLD):
     """Gilded lace that hangs under a dome."""
     B.moulding(poly, [(.05, z), (.16, z + .03), (.18, z + .10), (.13, z + .13)], 'gold', color)

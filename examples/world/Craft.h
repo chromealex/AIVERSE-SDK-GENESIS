@@ -29,6 +29,8 @@ public:
     /// A direction of space (ICRF equator) in the turning axes of a body.
     using Own=std::function<Vec(int body, double julianDay, Vec)>;
     Craft(Want, Read, Height, Own);
+    /// Of the level that heights of what flies are told from, over the radius: a giant is flat, and its zero is the place of 1 bar.
+    std::function<double(int body, Vec direction)> level;
 
     /// The cards of one body, examples/craft/<body>.json. gm in m^3/s^2 shapes the flybys, 0 if unknown.
     void add(int body, double radius, double gm, const std::string& cards, bool star=false, bool airless=true);
@@ -61,12 +63,16 @@ public:
     void light(aiverse::render::Renderer3D&, const Frame&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
+    /// Where a look meets the model of a craft: metres from `eye` along `dir`, axes of the model. Below zero: past it, NaN: no model yet.
+    double touch(int body, const std::string& id, Vec eye, Vec dir);
     bool roams(int body) const override { return bodies_.contains(body); }
     double ready() const override;
     void shutdown(aiverse::gfx::Device&) override;
     std::size_t resident() const;
 
 private:
+    struct Item;
+    double rise(int body, const Item& it) const;
     struct Shape {
         std::unique_ptr<aiverse::render::Model> model;
         double size=1, middle=0;

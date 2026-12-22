@@ -52,7 +52,7 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
@@ -309,7 +309,7 @@ def build(a):
                 code = (atlas / reader).read_text(encoding="utf-8")
                 (atlas / reader).write_text(replaced(code, f'HERE + "{kit}/', f'HERE + "../world/{kit}/'), encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
+    nav = NAV
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
@@ -344,17 +344,19 @@ def build(a):
     shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
     shutil.copytree(a.world, a.out / "world")
-    for model in (m for d in ("craft/models", "world/walk") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
+    for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
         model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
+    for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
+        shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-             "places": (places / "places.js").exists(),
+            "cities": a.cities, "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -432,6 +434,7 @@ def main():
     ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")

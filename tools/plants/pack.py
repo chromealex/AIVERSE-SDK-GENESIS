@@ -11,11 +11,27 @@ A vertex: place int16x3 / 32767 of twice the crown, the height, the crown; phase
 kind of surface int16 (0 bark, 1 leaf); uv uint16 (leaf / 65535, bark / 2048); normal and inner light int8; the direction
 the picture's top points to and freedom in the wind int8. Pictures: leaves.webp (brightness, light let through, wood,
 cover), leaves-relief.webp, bark-KIND.webp (brightness, normal x and y).
+
+    python3 tools/plants/pack.py --near DIR examples/atlas/plants    # the leaves of tools/plants/near.cpp, after every new pack
+
+puts DIR/KIND.near behind the meshes of KIND.bin; who does not know them does not read that far.
 """
 import json, struct, sys, zlib
 from pathlib import Path
 import numpy as np
 from PIL import Image
+
+if sys.argv[1] == "--near":
+    for near in sorted(Path(sys.argv[2]).glob("*.near")):
+        path = Path(sys.argv[3]) / f"{near.stem}.bin"
+        raw = zlib.decompress(path.read_bytes())
+        n, size = struct.unpack("<I", raw[:4])[0], 0
+        for i in range(n):
+            v, i_ = struct.unpack("<2I", raw[12 + 24 * i:20 + 24 * i])
+            size += v * 28 + i_ * 2
+        path.write_bytes(zlib.compress(raw[:4 + 24 * n + size] + near.read_bytes(), 9))
+        print(near.stem, path.stat().st_size // 1024, "KB")
+    sys.exit()
 
 work, out, own = Path(sys.argv[1]), Path(sys.argv[2]), "-" + sys.argv[3] if len(sys.argv) > 3 else ""
 meshes, data = json.loads((work / "meshes.json").read_text()), np.fromfile(work / "meshes.f32", "<f4")
