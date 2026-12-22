@@ -3,6 +3,8 @@
 //   const time = GenesisTime.mount(section, {});
 //   time.show({base: 'earth/', name});     // reads base + 'evolution/' (examples/evolution.py) and base + 'globe/'
 //   time.go(4.2);                          // Gyr after birth
+//   GenesisTime.mount(section, {onChange: facts => ...});          // the numbers of the moment on every move
+//   (await GenesisTime.story('earth/')).facts(2.5)                 // the same numbers without the picture
 //
 // The numbers, maps and dates come from evolution.json; every one of them says where it is from
 // (model, rocks, papers). This file only draws them: one sphere in one fragment shader, two maps
@@ -80,12 +82,21 @@ function at(d,t){
   s.starK=lerp(a.starK,b.starK,k);
   // A number is shown only between two that were computed.
   const both=(n,log)=>a[n]==null||b[n]==null?(k===0?a[n]:k===1?b[n]:near[n]==null?null:near[n]):log?Math.exp(lerp(Math.log(Math.max(a[n],1e-12)),Math.log(Math.max(b[n],1e-12)),k)):lerp(a[n],b[n],k);
-  s.surfaceC=both('surfaceC');s.pressurePa=both('pressurePa',1);s.co2=both('co2',1);s.o2=both('o2',1);
+  s.surfaceC=both('surfaceC');s.pressurePa=both('pressurePa',1);s.co2=both('co2',1);s.o2=both('o2',1);s.ch4=both('ch4',1);s.warm=a.warm&&b.warm?a.warm.map((v,q)=>lerp(v,b.warm[q],k)):near.warm||null;
   const wet=f=>f.sea!=='none'&&f.ocean>0?1:0;s.wet=lerp(wet(a),wet(b),k);
   const la=wet(a)?a.level:null,lb=wet(b)?b.level:null;s.level=la==null?lb??0:lb==null?la:lerp(la,lb,k);
   s.level-=d.shift;s.firn=lerp(a.sea==='ice'?1:0,b.sea==='ice'?1:0,k);
   const leaf=n=>{const p=a[n],q=b[n];return p&&q?p.map((x,v)=>lerp(x,q[v],k)):p||q||[.04,.08,.02];};s.leafC=leaf('leaf');s.herbC=leaf('herb');
   return s;
+}
+// The same moment as plain numbers, under the names of a world on the home page (examples/site/explore.js).
+// null: not computed at that age. Gravity, size, orbit and day are today's: the model keeps them.
+function facts(d,t){
+  const s=at(d,clamp(t,0,d.endGyr)),near=Math.abs(t-d.nowGyr)<1e-6,gas=[['CO₂',s.co2],['O₂',s.o2],['CH₄',s.ch4]].filter(g=>g[1]!=null),known=s.co2!=null;
+  return {t:s.t,x:toX(d,s.t),when:when(s.t,d.nowGyr),now:near,from:s.from,climate:s.climate,stage:s.stage,title:state(s,d)[0],text:state(s,d)[1],
+    meanC:s.surfaceC,minC:s.warm&&s.warm[0],maxC:s.warm&&s.warm[1],pressurePa:s.pressurePa,gases:known?[['N₂',Math.max(0,1-gas.reduce((a,g)=>a+g[1],0))],...gas.filter(g=>g[1]>1e-4)]:null,
+    starK:s.starK,starL:s.lum,starRad:s.starRad,flux:s.flux,ocean:s.ocean*s.wet,ice:s.ice,plants:s.trees>.002,color:tint(s),grow:s.grow,
+    gravity:d.gravityG,radiusKm:d.radiusKm,au:d.semiMajorAU,periodDays:d.periodDays,dayHours:d.dayHours,locked:s.locked};
 }
 // The colour of the track: what the eye would see from far away.
 function tint(s){
@@ -311,6 +322,13 @@ function mount(box,opt){
     if(part)part.disconnect();part=new IntersectionObserver(q=>{seen=q[q.length-1].isIntersecting;if(seen){start();wake();}},{rootMargin:'200px 0px'});part.observe(box);
     if(size.on)removeEventListener('resize',size.on);addEventListener('resize',size.on=()=>{if(d){settle=1;wake();}});
   }
+  // The language changed on an open page: new words, the same moment, the same picture.
+  function relabel(){
+    const put=(q,t)=>{const e=$(q);e.setAttribute('aria-label',t);if(e.title)e.title=t;};
+    $('h2').textContent=T('От рождения до далёкого будущего');put('input',T('Возраст планеты'));put('.gt-play',playing?T('Остановить'):T('Показать всю историю'));
+    put('[data-step="-1"]',T('Предыдущее событие'));put('[data-step="1"]',T('Следующее событие'));dress();words();
+  }
+  if(T.onchange)T.onchange(()=>{if(d&&box.classList.contains('gt'))relabel();});
   function size(){const c=$('.gt-sky'),k=Math.min(devicePixelRatio||1,opt.sharp||1.5)*scale,w=Math.max(2,Math.round(box.clientWidth*k)),h=Math.max(2,Math.round(box.clientHeight*k));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}return k;}
   function place(){const a=box.getBoundingClientRect(),g=$('.gt-globe').getBoundingClientRect(),r=Math.min(g.height*.42,g.width*.44);return {x:g.left-a.left+g.width/2,y:g.top-a.top+g.height*.5,r};}
   function step(k){const now=toT(d,x),near=d.events.map(e=>toX(d,e.t)).concat(toX(d,d.nowGyr)).sort((a,b)=>a-b);const to=k>0?near.find(v=>v>x+4e-4):near.filter(v=>v<x-4e-4).pop();set(to==null?(k>0?1:0):to);}
@@ -320,7 +338,7 @@ function mount(box,opt){
   // ---- words and numbers ----
   function words(){
     const t=Math.abs(x-toX(d,d.nowGyr))<1e-9?d.nowGyr:toT(d,x);want=at(d,t);want.mi=d.frames[want.i].map;want.mj=d.frames[want.j].map;
-    const s=want,name=when(t,d.nowGyr);$('.gt-when span').textContent=name;$('.gt-age').textContent=t<1e-6?T('начало отсчёта: рождение звезды'):T('возраст: {span}',{span:span(t)});
+    if(opt.onChange)opt.onChange(facts(d,t));const s=want,name=when(t,d.nowGyr);$('.gt-when span').textContent=name;$('.gt-age').textContent=t<1e-6?T('начало отсчёта: рождение звезды'):T('возраст: {span}',{span:span(t)});
     let e=null;for(const v of d.events){const q=Math.abs(toX(d,v.t)-x);if(q<.011&&(!e||q<e.q))e={...v,q};}
     if(Math.abs(t-d.nowGyr)<1e-6)e=null;
     const [title,text]=e&&EVENTS[e.id]?EVENTS[e.id](e,d):state(s,d),from=e?e.from:s.from;
@@ -410,10 +428,9 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
   const api={
     async show(p){
       const mine=++turnNo;playing=false;base=p.base;begun=false;let got=null;
-      try{const r=await fetch(base+'evolution/evolution.json');if(r.ok)got=await r.json();}catch(e){}
-      if(mine!==turnNo)return api;if(!got||got.schema!==1){d=null;box.hidden=true;return api;}
-      box.hidden=false;const F=got.frames,today=F.find(f=>Math.abs(f.t-got.nowGyr)<1e-6)||F[0];
-      got.lumNow=today.lum;got.fluxNow=today.flux;got.radNow=today.starRad;got.lock=today.locked;got.shift=today.level!=null&&Math.abs(today.level)<200?today.level:0;
+      try{got=await read(base);}catch(e){}
+      if(mine!==turnNo)return api;if(!got){d=null;box.hidden=true;return api;}
+      box.hidden=false;
       d=got;shown=null;yaw=0;pitch=.16;spin=opt.spin??2.0;
       if(!box.classList.contains('gt')||failed){failed=false;view=null;frame();}else play(false);
       dress();x=toX(d,d.nowGyr);words();if(seen)start();wake();return api;},
@@ -424,5 +441,12 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
   };
   return api;
 }
-window.GenesisTime={mount,at,toX,toT,EVENTS};
+function ready(d){
+  const now=d.frames.find(f=>Math.abs(f.t-d.nowGyr)<1e-6)||d.frames[0];
+  d.lumNow=now.lum;d.fluxNow=now.flux;d.radNow=now.starRad;d.lock=now.locked;d.shift=now.level!=null&&Math.abs(now.level)<200?now.level:0;return d;
+}
+const read=async base=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();return d.schema===1?ready(d):null;};
+// The story without the picture: numbers of any moment for other instruments.
+const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
+window.GenesisTime={mount,story,facts,at,toX,toT,EVENTS};
 })();

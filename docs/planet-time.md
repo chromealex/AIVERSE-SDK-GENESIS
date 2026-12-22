@@ -72,5 +72,17 @@ time.show({base: "earth/"});   // нет evolution/ — раздел пряче�
 time.go(4.2);                  // млрд лет от рождения звезды
 ```
 
+Числа любого момента отдаются и без картинки, под теми же именами, что у мира на главной (`examples/site/explore.js`):
+
+```js
+const story = await GenesisTime.story("atlas/earth/");       // null, если истории нет
+const w = story.facts(2.5);     // meanC, minC, maxC, pressurePa, gases, starK, starL, gravity, radiusKm, au, periodDays,
+                                // dayHours, locked, stage, climate, from, when, title, text, color, plants, ocean, ice
+story.t(0.4); story.x(4.57);    // положение ползунка 0..1 и возраст, млрд лет
+GenesisTime.mount(section, {onChange: facts => panel(facts)});
+```
+
+`null` значит «нет расчёта». Тяжесть, размер, орбита и сутки во все времена сегодняшние: модель их не меняет.
+
 Слова страницы переводятся как все остальные ([site.md](site.md#языки)): русская строка в `T('…')` и строка в
 каждом словаре `lang/`. Тест не пройдёт, если перевода нет.

@@ -264,7 +264,8 @@ def build(bin_dir, folder, req, log):
         over = d["climate"] == "runaway" and g["overcast"]
         plants = g["plants"]
         f = {"t": round(at, 5), "from": source, "climate": d["climate"], "stage": d["stage"], "sea": g["sea"], "locked": bool(d["locked"]),
-             "surfaceC": round(s["surfaceC"], 1), "pressurePa": float(f"{s['pressurePa']:.4g}"), "co2": float(f"{s['co2']:.3g}"), "o2": float(f"{s['o2']:.3g}"),
+             "surfaceC": round(s["surfaceC"], 1), "pressurePa": float(f"{s['pressurePa']:.4g}"), "co2": float(f"{s['co2']:.3g}"), "o2": float(f"{s['o2']:.3g}"), "ch4": float(f"{(d.get('methanePpm') or 0) / 1e6:.3g}"),
+             "warm": [round(c + s["surfaceC"] - (d["surfaceK"] - 273.15)) for c in g["warmC"]],
              "waterOceans": d["waterOceans"], "ocean": round(g["shares"]["ocean"], 3), "ice": round(g["shares"]["ice"], 3),
              "trees": round(float(np.average(lm[..., 0], weights=np.repeat(np.sin((np.arange(H) + .5) / H * np.pi)[:, None], W, 1))) / 255, 3),
              "level": round(level) if g["sea"] != "none" else None, "map": cell(lm, clouds),
@@ -293,7 +294,7 @@ def build(bin_dir, folder, req, log):
             here[:, :W, :2], here[:, :W, 2] = 0, 255
             here[:, W:, :2] = here[:, W:, :2] // 3
             cells.append(here)
-            ice = {**near, "from": "rocks", "climate": "snowball", "sea": "ice", "surfaceC": None, "ice": 1.0, "map": len(cells) - 1}
+            ice = {**near, "from": "rocks", "climate": "snowball", "sea": "ice", "surfaceC": None, "warm": None, "ice": 1.0, "map": len(cells) - 1}
             frames = [f for f in frames if not t0 - soft <= f["t"] <= t1 + soft]
             frames += [{**near, "t": round(t0 - soft, 5)}, {**ice, "t": round(t0, 5)}, {**ice, "t": round(t1, 5)}, {**near, "t": round(t1 + soft, 5)}]
             frames.sort(key=lambda f: f["t"])
@@ -322,7 +323,7 @@ def build(bin_dir, folder, req, log):
     frames = [f for f in frames if f["t"] > calm]
     start = json.loads(json.dumps(frames[0]))
     sun0 = {k: start[k] for k in ("lum", "flux")}
-    pre = lambda t, **kw: {**start, "t": round(t, 5), "from": "papers", "climate": "birth", "stage": "none", "o2": None, "co2": None, "pressurePa": None, "surfaceC": None,
+    pre = lambda t, **kw: {**start, "t": round(t, 5), "from": "papers", "climate": "birth", "stage": "none", "o2": None, "co2": None, "ch4": None, "warm": None, "pressurePa": None, "surfaceC": None,
                            "waterOceans": None, "ocean": 0, "ice": 0, "trees": 0, **sun0, **kw}
     early = [pre(0, grow=.02, disc=1, melt=1, steam=0), pre(min(.003, born * .5), grow=.42, disc=.75, melt=1, steam=0),
              pre(max(min(.008, born * .8), born * .5 + 1e-4), grow=.8, disc=.12, melt=1, steam=0),
@@ -372,7 +373,7 @@ def build(bin_dir, folder, req, log):
             swallowed = swallowed or r * .00465 >= a
             red = f ** .7
             dry = ground > 278 + 95 * smooth(1e3, 1e5, last["pressurePa"])     # where the sea would have boiled away
-            frames.append({**last, **({"sea": "none", "ocean": 0, "level": None} if dry else {}), "t": round(life * x, 5), "from": "papers", "climate": "giant-star", "stage": "none", "o2": None, "co2": None, "pressurePa": None,
+            frames.append({**last, **({"sea": "none", "ocean": 0, "level": None} if dry else {}), "t": round(life * x, 5), "from": "papers", "climate": "giant-star", "stage": "none", "o2": None, "co2": None, "ch4": None, "warm": None, "pressurePa": None,
                            "surfaceC": round(ground - 273.15), "waterOceans": 0, "lum": float(f"{lum:.4g}"), "flux": float(f"{lum / a ** 2:.4g}"), "starK": round(star_k),
                            "starRad": float(f"{min(r * .00465 / a, 1):.3g}"), "light": [1, round(1 - .38 * red, 3), round(1 - .68 * red, 3)],
                            "over": round(last["over"] * (1 - smooth(500, 900, ground - 273.15)), 2), "melt": round(smooth(1350, 1750, ground), 2), "swallow": 1 if swallowed else 0,
@@ -410,7 +411,7 @@ def build(bin_dir, folder, req, log):
     sheet = np.concatenate([cells[i] for i in used], axis=0)
     Image.fromarray(sheet).save(dst / "maps.jpg", quality=80, subsampling=0)
     out = {"schema": 1, "name": today["name"], "id": name, "nowGyr": age, "bornGyr": round(born, 5), "endGyr": stop, "mainSequenceGyr": life, "semiMajorAU": a,
-           "measured": solar, "relief": today["relief"], "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "scale": scale, "maps": len(used), "cell": [W, H],
+           "measured": solar, "relief": today["relief"], "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "dayHours": now.get("dayHours"), "periodDays": now.get("periodDays"), "scale": scale, "maps": len(used), "cell": [W, H],
            "frames": frames, "events": sorted(events, key=lambda e: e["t"]), "chances": chances, "record": record}
     (dst / "evolution.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"  evolution: {len(frames)} frames, {len(used)} maps, {frames[0]['t']}..{stop:.3g} Gyr, {(dst / 'maps.jpg').stat().st_size // 1024} KB")
