@@ -70,6 +70,7 @@ public:
         Planet* p=find(f);
         if (!p) return;
         p->drawn=false;
+        asked_=true;
         const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
         blow(*p,f);
         const Lens lens=Lens::of(f);
@@ -119,7 +120,8 @@ public:
         return true;
     }
 
-    double ready() const override { return planets_.empty() ? 1 : noise_.share(); }
+    /// Only a planet with clouds in the picture waits for the noise.
+    double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
     const std::string& error() const { return error_; }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) p->shutdown(dev);
@@ -217,6 +219,7 @@ private:
     CloudQuality quality_;
     double effort_=1;
     bool ok_=false, instant_=false;
+    mutable bool asked_=false;
     std::string error_;
     Noise noise_;
     Program weather_, place_;
