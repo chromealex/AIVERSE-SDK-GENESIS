@@ -66,6 +66,10 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
     ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
+/// The next place of a walk; `begins`: after a jump or a new one.
+EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begins) {
+    auto& s=bodies[std::size_t(body)]; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->tread(planet::direction(lat,lon),begins);
+}
 /// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
 EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
 /// Measured depths, four numbers each: the direction and metres (Wrecks::deeps). Before the tiles are asked for.

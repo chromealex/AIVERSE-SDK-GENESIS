@@ -43,9 +43,8 @@ NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Pl
          "Proxima Centauri b, near-infrared photosynthesis": "Proxima Centauri b, фотосинтез в инфракрасном свете"}
 CREW = ["grazer", "canopy", "predator", "flyer", "swimmer", "crawler", "shrub", "ground", "aquatic"]
 WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "Летун"}
-# The walk of the home page: where each planet was photographed (examples/site/walk, made by tools/blender/walk.py) and
-# its animals (tools/blender/beasts.py). The Earth shows real animals of the real place. The rest are computed.
-PLACES = {"earth": "earth", "planet-of-an-f-star-hypothetical": "f", "kepler-452b": "kepler", "super-earth-of-a-k-star-hypothetical": "k"}
+# The animals of the walks (tools/blender/beasts.py). The Earth shows real animals of the real place. The rest are computed.
+PLACES = ("earth", "planet-of-an-f-star-hypothetical", "kepler-452b", "super-earth-of-a-k-star-hypothetical")
 HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1, "start": .55, "herd": [[0, 0, 1], [-4.4, .3, .62], [-11.5, -.2, .94], [-15.4, .2, .5]]},
                    "zebra": {"label": "Бурчеллова зебра", "lane": 0, "start": .60, "herd": [[0, 0, 1], [-2.7, -.35, .97], [-6.4, .2, 1.02], [-9.2, -.2, .82], [-13.6, .25, 1]]},
                    "giraffe": {"label": "Масайский жираф", "lane": 2, "start": .40, "back": True, "herd": [[0, 0, 1], [-5.6, .4, .9], [-15, -.3, .97]]}},
@@ -225,7 +224,7 @@ def card(entry, data, src):
              "facts": facts(data, src),
              # A second version of the same planet would sit on top of the first one on the map.
              "main": not re.search("retained|infrared", entry["slug"])}
-    return {**{k: v for k, v in shown.items() if v}, **({"walk": f"walk/{PLACES[entry['slug']]}/"} if shown["cast"] else {}), **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
+    return {**{k: v for k, v in shown.items() if v}, **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
             "environment": data["environment"], "starK": derived.get("starTemperatureK", {}).get("value"),
             "surfaceC": round(kelvin - 273.15) if kelvin else data["environment"]["temperatureC"],
             "animals": sum(s["kingdom"] == "animal" for s in data["species"]),
@@ -344,15 +343,13 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
-    shutil.copytree(HERE / "site" / "walk", a.out / "walk")
-    # walk.js needs nothing else to show the walk of one planet on any page
-    walks = {c["slug"]: {k: c.get(k) for k in ("slug", "title", "walk", "cast", "surfaceC", "environment", "animals")} for c in cards if c.get("walk")}
-    # The viewer on AIVERSE (examples/world/build.sh): walks with a file of their own there are live
+    # The walks are drawn by the viewer on AIVERSE (examples/world/build.sh); without it the pages have none
+    walks = {}
     if a.world:
         shutil.copytree(a.world, a.out / "world")
-        for slug, name in LIVE.items():
-            if slug in walks and (a.world / "walk" / f"{name}.json").exists():
-                walks[slug]["live"] = name
+        walks = {c["slug"]: {"slug": c["slug"], "live": LIVE[c["slug"]], "cast": c["cast"]} for c in cards
+                 if c.get("cast") and c["slug"] in LIVE and (a.world / "walk" / f"{LIVE[c['slug']]}.json").exists()}
+    (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
@@ -369,6 +366,7 @@ def build(a):
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
              "places": (places / "places.js").exists(),
+             "world": bool(a.world),                       # the one scene on AIVERSE (site/scene.js)
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
@@ -441,7 +439,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
-    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the walk is the photographed one")
+    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the site has no walk")
     ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")

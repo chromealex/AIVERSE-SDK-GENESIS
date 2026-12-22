@@ -14,7 +14,7 @@ const measured = {}, loading = new Map(); let server = 0, quiet = 0, bad = 0;
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const put = a => { const p = ground._malloc(a.byteLength); ground.HEAPU8.set(a, p); return p; }, text = s => put(new TextEncoder().encode(s + '\0'));
 const held = (list, call) => { const p = list.map(a => typeof a === 'string' ? text(a) : put(a)); try { return call(...p); } finally { p.forEach(q => ground._free(q)); } };
-async function load(url) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(url + ': ' + r.status); return [new Uint8Array(await r.arrayBuffer()), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(t); } }
+async function load(url) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); try { const r = await fetch(url, { signal: stop.signal, cache: 'force-cache' }); if (!r.ok) throw new Error(url + ': ' + r.status); return [new Uint8Array(await r.arrayBuffer()), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(t); } }
 // PNG by hand: a canvas may round, and every unit here is metres.
 async function png(b) {
   const d = new DataView(b.buffer), parts = []; let p = 8, ch = 3;
@@ -72,6 +72,7 @@ onmessage = async e => {
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
     return;
   }
+  if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
