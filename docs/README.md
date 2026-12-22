@@ -34,6 +34,7 @@ Labels:
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
 | Macro materials for close-up views: sand, soil, rock, snow, litter, bark | `examples/atlas/macro.js`, `tools/macro/pack.py` | experimental | [macro-materials.md](macro-materials.md) *RU* |
+| Places of known disasters on the Earth, wrecks on the sea floor to dive to | `examples/places`, `tools/places/wrecks.py` | experimental | [places.md](places.md) *RU* |
 | Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
 | The Solar System of the site: planets, rings, moons, belts, artificial satellites | `examples/solar/solar.js` | experimental | [solar.md](solar.md) *RU* |
