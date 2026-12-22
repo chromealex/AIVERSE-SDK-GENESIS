@@ -59,7 +59,9 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="article.js"></script>
 <script src="satellites.js"></script>
 <script src="arc.js"></script>
-<script src="explore.js"></script>
+<script>/* The scene on AIVERSE is for computers so far: a phone keeps the old viewer until the new one runs well there. ?scene=old, ?scene=new choose by hand. */
+window.GENESIS_SCENE=(q=>/^(old|new)$/.test(q)?q:matchMedia('(pointer:coarse)').matches?'old':'new')(new URLSearchParams(location.search).get('scene'));
+document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>');</script>
 <script src="sound.js"></script>
 <script src="wildlife.js"></script>
 </body>
