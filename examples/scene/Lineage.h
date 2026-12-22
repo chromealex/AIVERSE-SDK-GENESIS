@@ -25,7 +25,7 @@ namespace aiverse::genesis::scene {
 
 // Lofted bodies (flyers) carry their own version: bump it when MorphLoft.h or the flight clips change.
 inline constexpr const char* kLoftVersion="loft/3";
-inline constexpr const char* kBakeVersion="genesis-bake/6";   // 6: one-skin bodies of MorphBlend.h
+inline constexpr const char* kBakeVersion="genesis-bake/7";   // 7: combed coats, eyes and body marks of MorphCoat.h
 
 struct Breed {
     bodyplan::Niche niche=bodyplan::Niche::grazer;
@@ -36,7 +36,7 @@ struct Breed {
     I gravityMilliG=1000;       // gait solved under this gravity
     bool walk=true;             // bake gait clips (swimmers have no walking legs)
     bool loft=false;            // lofted body (MorphLoft.h) with flight clips: flyers, whose feathers the SDF mesher cannot finish
-    std::string coat;           // `coat` JSON (src/Coat.h) painted on the body (flyers: plumage), empty = plan colour
+    std::string coat;           // `coat` JSON (src/Coat.h) painted on the body, empty = plan colour
     std::string key;            // cache file stem: version, seed, gravity, walk and vector hashed
     I regionalLengthMm=0;       // nominal length of a regional representative for comparison
     std::string worldGlb;       // optional read-only world.py visual, never a cache destination
@@ -79,21 +79,6 @@ inline Breed makeBreed(bodyplan::Niche n,int line,const eco::Genome& genes,std::
     return b;
 }
 
-// Grazer lines from the opening state of the herd's ecosystem (founders are ids 0 and 1).
-inline std::vector<Breed> grazerBreeds(const Spec& s,const eco::State& opening) {
-    std::vector<Breed> out;
-    for (const auto& n:opening.nodes) {
-        if (n.parent>=0 || n.founder<0) continue;
-        // The atlas's grazer (Herd.h Spec::fromAtlas): every line wears the atlas body; individuals
-        // still differ from it by their genes (look()).
-        const auto& atlasBody=s.atlasVector[std::size_t(bodyplan::Niche::grazer)];
-        out.push_back(makeBreed(bodyplan::Niche::grazer,int(n.founder),n.genes,
-                                atlasBody.empty() ? eco::vector(n.genes,opening.config.planet) : atlasBody,s.gravityMilliG));
-    }
-    return out;
-}
-
-// Every breed of the scene: grazer lines first, then one per other viable plan.
 // What a hunter sees behind an animal of this planet (coat::backdrop without a biome atlas): soil from
 // the rain, the plants of the world reply as foliage, snow below freezing.
 inline coat::Backdrop backdrop(const Spec& s) {
@@ -121,13 +106,38 @@ inline coat::Backdrop backdrop(const Spec& s) {
     return d;
 }
 
-// The plumage of a flyer: the `coat` of an adult of the planet's plan in this backdrop.
-inline std::string plumage(const Spec& s,const bodyplan::Plan& plan,const eco::Genome& genes) {
+// The coat of a breed: the `coat` of an adult of its plan in this backdrop, in the breed's genes. Fur,
+// plumage, scales, skin or cuticle with its own colours, marks and maps (MorphCoat.h); before it only
+// flyers had one, and every other animal was one flat plan colour.
+inline std::string coatFor(const Spec& s,const bodyplan::Plan& plan,const eco::Genome& genes) {
     coat::Individual who;
     who.genes=genes;
-    return coat::json(coat::derive(plan,backdrop(s),who,s.temperatureC*1000));
+    auto place=backdrop(s);
+    place.marine=plan.niche==bodyplan::Niche::swimmer;
+    return coat::json(coat::derive(plan,place,who,s.temperatureC*1000));
+}
+inline void dress(Breed& b,const Spec& s,const bodyplan::Plan& plan) {
+    b.coat=coatFor(s,plan,b.genes);
+    b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft,b.coat);
 }
 
+// Grazer lines from the opening state of the herd's ecosystem (founders are ids 0 and 1).
+inline std::vector<Breed> grazerBreeds(const Spec& s,const eco::State& opening) {
+    std::vector<Breed> out;
+    for (const auto& n:opening.nodes) {
+        if (n.parent>=0 || n.founder<0) continue;
+        // The atlas's grazer (Herd.h Spec::fromAtlas): every line wears the atlas body; individuals
+        // still differ from it by their genes (look()).
+        const auto& atlasBody=s.atlasVector[std::size_t(bodyplan::Niche::grazer)];
+        out.push_back(makeBreed(bodyplan::Niche::grazer,int(n.founder),n.genes,
+                                atlasBody.empty() ? eco::vector(n.genes,opening.config.planet) : atlasBody,s.gravityMilliG));
+        const auto plan=atlasBody.empty() ? bodyplan::design(bodyplan::Niche::grazer,s.environment) : s.plan(bodyplan::Niche::grazer);
+        if (plan.viable) dress(out.back(),s,plan);
+    }
+    return out;
+}
+
+// Every breed of the scene: grazer lines first, then one per other viable plan.
 inline std::vector<Breed> breeds(const Spec& s,const std::string& herdSeed) {
     auto out=grazerBreeds(s,eco::opening(ecosystemConfig(s,herdSeed)));
     for (auto n:{bodyplan::Niche::predator,bodyplan::Niche::flyer,bodyplan::Niche::crawler,bodyplan::Niche::swimmer}) {
@@ -137,11 +147,7 @@ inline std::vector<Breed> breeds(const Spec& s,const std::string& herdSeed) {
         const auto plan=atlas ? s.plan(n) : bodyplan::design(n,s.environment);
         if (!plan.viable) continue;
         out.push_back(makeBreed(n,0,planGenes(),atlas ? s.atlasVector[std::size_t(n)] : bodyplan::vector(plan),s.gravityMilliG));
-        if (n==bodyplan::Niche::flyer && plan.cover==bodyplan::Cover::feathers) {
-            auto& b=out.back();
-            b.coat=plumage(s,plan,b.genes);
-            b.key=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft,b.coat);
-        }
+        dress(out.back(),s,plan);
     }
     return out;
 }

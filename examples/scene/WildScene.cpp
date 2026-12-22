@@ -52,6 +52,9 @@
 //      headless Vulkan or Metal device next to the window's, CPU on GL backends),
 //      GENESIS_VEGETATION_DIR / GENESIS_TERRAIN_DIR textures of the engine's vegetation-pbr / terrain-pbr
 //      packages (Terra.h; without them bark, leaves and ground keep flat colours),
+//      GENESIS_WILD_GROUND_BLEND=0 one surface per ground triangle instead of the blended ground (GroundBlend.h),
+//      GENESIS_WILD_NEREID=0 plain water instead of the engine's NEREID ripples and surf,
+//      GENESIS_WILD_EXPOSURE=hundredths of a stop (default: from the land's brightness, 90 on Earth's meadow),
 //      GENESIS_WILD_PLANT_WIND=0 stops forest and meadow in the wind, GENESIS_WILD_BIOMASS=permille draws the
 //      plants of that biomass everywhere instead of the ecosystem's (1000 its balance, 1667 the most; captures),
 //      GENESIS_WILD_MEADOW=0 classic TerraWeave grass instead of the plan-coloured meadow,
@@ -62,7 +65,7 @@
 //      GENESIS_WILD_GRASS=0, GENESIS_WILD_TREES=0, GENESIS_WILD_GROUND=0 leave the grass, the forest or the
 //      ground out, GENESIS_WILD_GRASS_BLADES=N blades per 5 m patch (the profile's: 3072 from medium up,
 //      1024 on phones), GENESIS_WILD_GRASS_SEGMENTS=N bends per blade (3; 2 on phones), GENESIS_WILD_GRASS_RING=N patch
-//      rings around the camera (5), GENESIS_WILD_GRASS_INNER / _MIDDLE rings at full / half density (1 / 3, a
+//      rings around the camera (the profile's: 5 medium, 7 high, 8 ultra), GENESIS_WILD_GRASS_INNER / _MIDDLE rings at full / half density (1 / 3, a
 //      quarter beyond), GENESIS_WILD_TREE_HIGH_M / _MEDIUM_M / _LOW_M forest detail ranges (25 / 60 / 120 m)
 //      (GPU A/B measurements),
 //      GENESIS_WILD_AO=0/1 PRISMA ambient occlusion (default on from the high profile), GENESIS_WILD_BLOOM=0
@@ -100,6 +103,7 @@
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
+#include "engine/render/NereidWaterRenderer.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/QualityGovernor.h"
 #if defined(AIVERSE_WITH_VULKAN) && !defined(__APPLE__)
@@ -167,6 +171,9 @@ struct App {
     std::unique_ptr<quest::Quests> quests;   // field journal, village tasks, goals (src/Quest.h)
     RealmView realmView;
     render::Lighting baseLight;
+    static constexpr float kEarthMeadow=.152f;   // land's brightness that takes .9 EV (Earth's meadow in summer)
+    float gradedEv=-99;
+    bool aoOn=false;
     int realmSkyFrame=0;
     bool burned=false;
     void tick() { if (realm && quests) quest::Play{*realm,*quests}.step(); else if (realm) realm->step(); else wild->step(); }
@@ -184,6 +191,8 @@ struct App {
     struct SeaStop { float x, y, z, pitch; };  // GENESIS_WILD_SCRIPT=sea: where the camera hangs in each zone
     std::vector<SeaStop> seaStops;
     render::Mesh sea, avatar, helmet;   // helmet: a suit's glass dome where the air is not breathable
+    bool nereid=false;                          // the engine's water on the sea (else a flat tinted plane)
+    aiverse::lib::nereid::WaterSurfaceStyle seaStyle;
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
     std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
     WildNet net;
@@ -269,6 +278,7 @@ struct App {
         land.viewM=look.terrainM;
         land.ringM=look.terrainRingM;
         land.buildPerFrame=look.tilesPerFrame;
+        land.farM=prof.tier>=quality::Tier::high ? 6000.f : prof.tier>=quality::Tier::medium ? 3500.f : 0.f;
         land.grassRing=std::min(look.grassRing,envInt("GENESIS_WILD_GRASS_RING",8));
         land.grassPermille=look.grassPermille;
         land.treeM=prof.look.treeM;   // the forest's ranges are the profile's (TerraWeave sets them once)
@@ -286,6 +296,9 @@ struct App {
         static const render::ShadowQuality shadow[]={render::ShadowQuality::Off,render::ShadowQuality::Low,
             render::ShadowQuality::Medium,render::ShadowQuality::High};
         renderer.setShadowQuality(shadow[std::clamp(tier,0,3)]);
+        // Groves and hills beyond the near map keep their shadows (Metal, Vulkan; elsewhere it stays off).
+        const float far=tier>=2 && prof.tier>=quality::Tier::high ? 260.f : 0.f;
+        if (far!=renderer.sunShadowCascadeRadius()) { renderer.setSunShadowCascade(far,2048); renderer.setSunShadowCascadeRefresh(3); }
     }
 
     void ask() {
@@ -412,11 +425,19 @@ struct App {
         const int biomass=envInt("GENESIS_WILD_BIOMASS",-1);
         land.vegetation=[this,biomass](float x,float z) { return biomass>=0 ? float(biomass)*.001f : wild ? wild->vegetation(x,z) : 1.f; };
         land.calendar=plantCalendar(spec,realmLatitude);
+        land.blendGround=envInt("GENESIS_WILD_GROUND_BLEND",prof.tier>=quality::Tier::medium)!=0;
         land.buildTrees(*dev);
         releaseMesh(*dev,sea);
         render::MeshBuilder s;
         const float e=4000.f;
-        const uint32_t c=render::rgba(255,255,255);
+        // NEREID takes the water's colour from the vertices, the plain plane from its tint.
+        nereid=envInt("GENESIS_WILD_NEREID",prof.tier>=quality::Tier::medium)!=0;
+        const auto& wc=spec.look.water;
+        seaStyle={};
+        seaStyle.deepR=float(wc[0])*1e-3f*.55f; seaStyle.deepG=float(wc[1])*1e-3f*.62f; seaStyle.deepB=float(wc[2])*1e-3f*.62f;
+        seaStyle.opacity=.86f; seaStyle.specular=.95f; seaStyle.refractionStrength=.35f;
+        seaStyle.absorption=.55f; seaStyle.shoreFoamDepth=.35f; seaStyle.depthTint=.85f;
+        const uint32_t c=nereid ? render::nereidWaterVertexColor({},seaStyle) : render::rgba(255,255,255);
         const uint32_t v0=s.addVertex({-e,ground.sea,-e},{0,1,0},c), v1=s.addVertex({e,ground.sea,-e},{0,1,0},c),
             v2=s.addVertex({e,ground.sea,e},{0,1,0},c), v3=s.addVertex({-e,ground.sea,e},{0,1,0},c);
         s.addTriangle(v0,v3,v1); s.addTriangle(v1,v3,v2);
@@ -526,6 +547,12 @@ struct App {
         std::printf("realm: biome %s, people %s%s\n",r.biome>=0 ? biome::name(r.kind) : "(flat)",
             r.mind.present ? bodyplan::name(r.mind.body.niche) : "none",r.mind.present ? "" : (" ("+r.mind.reason+")").c_str());
     }
+    // The wind over the land now, metres per second along +X and +Z (Weather.h: the direction it blows from).
+    std::pair<float,float> windNow() const {
+        const float v=realm ? float(realm->now().windMmS)*.001f : 3.f;
+        const float a=realm ? float(realm->now().windTenths)*.1f*3.14159265f/180.f : .8f;
+        return {-std::sin(a)*v,-std::cos(a)*v};
+    }
     void light() {
         auto& l=renderer.lighting;
         l=render::Lighting{};
@@ -541,6 +568,39 @@ struct App {
         l.sunIntensity=1.05f*std::clamp(float(spec.lightPermille)/1000.f,.55f,1.35f);
         if (prismaOk) prisma.setPhysicalSky(physicalSky());
         baseLight=l;
+        grade();
+    }
+    // The eye adapts to the land it stands on: a green meadow under an Earth-like sky takes the full
+    // exposure, pale dunes, snow and bright suns less.
+    float exposure() const {
+        if (const char* e=std::getenv("GENESIS_WILD_EXPOSURE"); e && *e) return float(envInt("GENESIS_WILD_EXPOSURE",90))*.01f;
+        const auto lum=[](float3 c) { return .2126f*c.x+.7152f*c.y+.0722f*c.z; };
+        const auto sl=spec.look.soil;
+        const auto linear=[](I c) { return std::pow(std::clamp(float(c)*1e-3f,0.f,1.f),2.2f); };
+        float albedo=lum({linear(sl[0]),linear(sl[1]),linear(sl[2])});
+        if (const auto* g=spec.plant("ground")) albedo=albedo*.4f+lum({g->leafColor[0],g->leafColor[1],g->leafColor[2]})*.6f;
+        else albedo*=2.5f;   // bare dunes shine more than their mean soil
+        const float snow=std::clamp(float(land.snowPermille())*.001f,0.f,1.f);
+        albedo+=(.75f-albedo)*snow*.8f;
+        const auto& l=baseLight;
+        const float light=l.sunIntensity*lum(l.sunColor)*.8f+lum(l.skyColor);
+        const float seen=albedo*light;
+        return std::clamp(.9f-.6f*std::log2(std::max(seen,1e-3f)/kEarthMeadow),-.5f,1.1f);
+    }
+    // PRISMA's effects with the exposure of the place; again when it has moved.
+    void grade() {
+        if (!prismaOk) return;
+        const float ev=exposure();
+        if (std::fabs(ev-gradedEv)<.07f) return;
+        gradedEv=ev;
+        std::vector<std::string> issues;
+        prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","enabled":)"+std::string(envInt("GENESIS_WILD_BLOOM",1) ? "true" : "false")+R"(,"intensity":0.12},)"
+            R"({"type":"ambientOcclusion","enabled":)"+std::string(aoOn ? "true" : "false")+
+            R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
+            R"({"type":"colorGrade","saturation":1.05,"contrast":1.06,"exposure":)"+std::to_string(ev)+R"(},{"type":"fxaa"}]})"),Json(),&issues);
+        for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
+        prisma.setPhysicalSky(physicalSky());
+        std::printf("exposure %.2f EV\n",double(ev));
     }
     // The profile's share of the device's resolution, times the engine governor's step (QualityGovernor).
     void applyResolution() {
@@ -1108,6 +1168,7 @@ struct App {
         // The plants live through the year and the weather before the land streams them.
         livePlants(float(dt));
         land.update(d,focusX,focusZ);
+        grade();
         if (realm) {
             realmView.light(renderer.lighting,baseLight,realm->now(),realmView.flash(wild->time()));
             if (prismaOk && ++realmSkyFrame>=30) {
@@ -1201,6 +1262,14 @@ struct App {
                 const auto& fog=renderer.lighting.fogColor;
                 renderer.drawMesh(sea,mat4::translate({0,2*wild->sea()+wild->flood(),0})*mat4::rotateX(3.14159265f),{fog.x*1.8f,fog.y*1.8f,fog.z*1.8f,1},
                     render::kDrawNoCastShadow|render::kDrawNoReceiveShadow|render::kDrawUnlit);
+            } else if (nereid) {
+                // The engine's water (NEREID): wind waves, sun glitter, the sky and shore mirrored, the bed
+                // seen through the shallows and lost with depth, foam where the water meets the land.
+                const auto [vx,vz]=windNow();
+                const float speed=std::hypot(vx,vz), gust=std::clamp(speed/12.f,.15f,1.f);
+                renderer.drawNereidRippleMesh(sea,mat4::translate({0,wild->flood(),0}),
+                    {seaStyle.absorption,seaStyle.shoreFoamDepth,seaStyle.depthTint,seaStyle.opacity},seaStyle.specular,seaStyle.refractionStrength,
+                    {},0,0,{},{vx,vz,gust,1.f});
             } else renderer.drawMesh(sea,mat4::translate({0,wild->flood(),0}),{float(w[0])*1e-3f,float(w[1])*1e-3f,float(w[2])*1e-3f,.72f},
                 render::kDrawTransparent|render::kDrawNoCastShadow);
         }
@@ -1421,13 +1490,9 @@ struct App {
             const bool aoSafe=d.info().backend!=gfx::Backend::GLES3 && d.info().backend!=gfx::Backend::GL33;
 #endif
             const bool ao=envInt("GENESIS_WILD_AO",aoSafe && prof.tier>=quality::Tier::high ? 1 : 0)!=0;
-            prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","enabled":)"+std::string(envInt("GENESIS_WILD_BLOOM",1) ? "true" : "false")+R"(,"intensity":0.12},)"
-                R"({"type":"ambientOcclusion","enabled":)"+std::string(ao ? "true" : "false")+
-                R"(,"intensity":0.6,"radius":0.8,"bias":0.3,"power":1.2,"maxDistance":120},)"
-                R"({"type":"colorGrade","saturation":1.05},{"type":"fxaa"}]})"),Json(),&issues);
-            for (const auto& i:issues) std::fprintf(stderr,"prisma: %s\n",i.c_str());
+            aoOn=ao;
             prismaOk=true;
-            prisma.setPhysicalSky(physicalSky());
+            grade();
         }
         render::MeshBuilder a;
         a.color(render::rgba(230,230,230)).cylinder({0,0,0},.22f,1.25f,12,true,.2f).sphere({0,1.5f,0},.16f,8,12);
@@ -1444,7 +1509,7 @@ struct App {
             if (envInt("GENESIS_WILD_FIGURE",1) && figure.load(d,dir)) std::printf("player figure ready\n");
             if (std::getenv("GENESIS_WILD_NET") && envInt("GENESIS_WILD_FIGURE",1)) for (auto& o:others) o.load(d,dir);
         }
-        cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=2500; cam.maxDistance=600; cam.minDistance=2;
+        cam.distance=float(envInt("GENESIS_SCENE_DISTANCE",12)); cam.pitch=.35f; cam.yaw=2.4f; cam.zNear=.2f; cam.zFar=8000; cam.maxDistance=600; cam.minDistance=2;
         densityPermille=envInt("GENESIS_WILD_DENSITY",int(prof.sim.densityPermille));
         statsEvery=envInt("GENESIS_WILD_STATS",60);
         painter.animator().count=envInt("GENESIS_ANIM_LOG",0)!=0;   // print the clips drawn with each stats line
