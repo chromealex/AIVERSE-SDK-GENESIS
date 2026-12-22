@@ -10,7 +10,7 @@
 namespace genesis::world {
 using planet::Vec;
 
-/// The searchlight of a ship that comes down: it hangs beside the eye, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
 /// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
 struct Torch {
     aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
