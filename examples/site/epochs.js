@@ -23,7 +23,7 @@ const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
 document.querySelector('#spots').after(el);
 
 // ---- words ------------------------------------------------------------------------------------------
-const num = (x, d) => T.num(x, d), span = g => g >= .0995 ? T('{n} млрд лет', { n: num(g, g < 10 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
+const num = (x, d) => T.num(x, d), span = g => g >= .9995 ? T('{n} млрд лет', { n: num(g, g < 10 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
 const MADE = { model: () => T('расчёт'), rocks: () => T('по измерениям пород'), papers: () => T('расчёт по научным работам'), guess: () => T('предположение') };
 // The system itself: what happens to the star and to the family as a whole. `at` in billions of years.
 const SUN = [
