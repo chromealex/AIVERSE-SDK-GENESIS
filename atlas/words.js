@@ -3,6 +3,7 @@
 // in front of it). The Russian in the patterns is the key of lang/<code>.js; a sentence with no pattern stays in English.
 // Without i18n.js (Studio) T is Russian as written.
 (function(g){
+const make=()=>{
 const T=g.T&&g.T.locale?g.T:(()=>{const RU={'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец'],'вид':['вид','вида','видов']};
   const T=(s,v)=>v?String(s).replace(/\{(\w+)\}/g,(m,k)=>v[k]??m):s;T.code='ru';T.locale='ru-RU';
@@ -95,6 +96,8 @@ const WHY=[
 [/Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance\./,'В тепле дожди быстрее связывают CO₂ в породах, поэтому его ровно столько, при котором вулканы и выветривание уравновешены.'],
 [/Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry\./,'Для морей воды слишком мало: остаток замёрз или связан, поверхность сухая.'],
 [/Above the runaway edge the oceans evaporated and the carbon stayed in the air\./,'За порогом неудержимого парника океаны испарились, а углерод остался в воздухе.'],
+[/The air holds no stable wet balance at this light: the oceans boil away\./,'При таком свете влажный воздух не находит устойчивого равновесия: океаны выкипают.'],
+[/Without liquid water nothing weathers the CO2, but at this cold it freezes onto the ground: the air holds only (\S+) Pa of it\./,'Без жидкой воды CO₂ не уходит в породу, но на таком холоде он вымерзает на поверхность: в воздухе остаётся только $1 Па.'],
 [/The planet still spins \(day (\S+) h\), so heat spreads around it; its tropics run ~15 K above the mean\./,'Планета вращается (сутки $1 ч), тепло расходится по ней, тропики примерно на 15 K теплее среднего.'],
 [/Tides stopped the spin \(despinning takes (\S+) Gyr of the star's (\S+)\): one side always faces the star\./,'Приливы остановили вращение (на это нужно $1 млрд лет, звезде $2): к звезде всегда повёрнута одна сторона.'],
 [/The radius is (\S+) % above an Earth-like rock: (\S+) % of water over a core like Earth's would explain it, and so would a dry rock with less iron\. The density does not decide, so no more water is assumed than Earth had\./,'Радиус на $1 % больше, чем у каменной планеты с земным составом. Это объяснят $2 % воды поверх земного ядра, но так же и сухая порода, где меньше железа. Плотность не решает, поэтому воды взято столько, сколько было у Земли.'],
@@ -284,5 +287,7 @@ own(/^Liquid water but too little usable light for oxygenic photosynthesis: cond
 own(/^Conditions allow plants \(oxygenic photosynthesis\), but by now their air would not hold enough oxygen \((\S+) Pa O2\) for large animals\.$/,false,'Условия допускают растения (кислородный фотосинтез), но к этому возрасту кислорода в воздухе ({p} Па O₂) крупным животным не хватило бы.',{p:1}),
 own(/^No ozone layer yet against the star's ultraviolet: producers could live in water only, the land would stay bare or crusted with microbes\.$/,false,'Озонового слоя от ультрафиолета звезды ещё нет: продуценты могли бы жить только в воде, суша осталась бы голой или в корке микробов.'),
 own(/^At (\S+) Gyr the planet is too young: life appeared on Earth ~0\.7 Gyr after it formed\.$/,false,'В {a} млрд лет планета слишком молода: на Земле жизнь появилась примерно через 0,7 млрд лет после её рождения.',{a:1}));
-g.GENESIS_WORDS={fmt,mass,len,NICHE,NICHES,BIOME,ZONE,COVER,SKEL,FORM,ONE,NAME,RUNAME,LAYER,HABIT,STEM,LEAF,TRAIT,DRV,COLW,colw,VAL,tv,words,unitsRu,name,local,RU,WHERE,LIQ,WHY,why,ru,PLACE,DRAWN,bodyWords,title,cap,describe,treeLabel,plan,traitValue,TOPIC};
+return {code:T.code,again:make,fmt,mass,len,NICHE,NICHES,BIOME,ZONE,COVER,SKEL,FORM,ONE,NAME,RUNAME,LAYER,HABIT,STEM,LEAF,TRAIT,DRV,COLW,colw,VAL,tv,words,unitsRu,name,local,RU,WHERE,LIQ,WHY,why,ru,PLACE,DRAWN,bodyWords,title,cap,describe,treeLabel,plan,traitValue,TOPIC};
+};
+g.GENESIS_WORDS=make();
 })(typeof window!=='undefined'?window:globalThis);

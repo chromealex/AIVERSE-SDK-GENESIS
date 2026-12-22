@@ -45,7 +45,7 @@
    "fate": "Отпустили слишком высоко, и попрыгунчик пролетел мимо астероида. Молча кружит вокруг Солнца.",
    "found": "На Итокаву не попал и поверхности не увидел.",
    "at": null,
-   "model": null,
+   "model": "minerva",
    "sizeM": 0.12,
    "sources": [
     "https://en.wikipedia.org/wiki/Hayabusa"
