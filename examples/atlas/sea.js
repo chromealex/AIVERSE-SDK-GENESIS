@@ -132,10 +132,12 @@ class Sea {
     this.v = view; this.on = false; this.roots = null; this.t = 0;
     const own = src => weave(src, view.layers || []), H = own(HEIGHT_FS).replace("uniform sampler2D uHeight", "uniform float uReef,uReefLat; uniform sampler2D uHeight").replace("/*SEA:height*/", BED_HEIGHT), C = own(COLOR_FS).replace("uniform sampler2D uSeen;", "uniform float uReef; uniform sampler2D uSeen;").replace("/*SEA:wet*/", "&&false").replace("/*SEA:color*/", BED_COLOR);
     if (H.indexOf("uSeed+901u") < 0 || C.indexOf("uReef-.18") < 0) throw new Error("orbit.js has lost the marks of sea.js");
-    view.program("heightDry", QUAD_VS, H); view.program("colorDry", QUAD_VS, C); view.program("bed", MESH_VS, BED_FS); view.program("caustic", QUAD_VS, CAUS_FS); this.shared = !!(view.water && window.GenesisLayers && window.GenesisLayers.water); view.program("undersea", QUAD_VS, this.shared ? WATER_FS.replace("/*WAVES*/", `#define SHARED\n${window.GenesisLayers.water.glsl.waves}\n`) : WATER_FS);   // the waves of water.js, where the page has them, so that the sea is one seen from both sides view.program("snow", SNOW_VS, SNOW_FS);
+    view.program("heightDry", QUAD_VS, H); view.program("colorDry", QUAD_VS, C); view.program("bed", MESH_VS, BED_FS); view.program("caustic", QUAD_VS, CAUS_FS);
+    // The waves of water.js, where the page has them: the sea is one from both sides.
+    this.shared = !!(view.water && window.GenesisLayers && window.GenesisLayers.water); view.program("undersea", QUAD_VS, this.shared ? WATER_FS.replace("/*WAVES*/", `#define SHARED\n${window.GenesisLayers.water.glsl.waves}\n`) : WATER_FS); view.program("snow", SNOW_VS, SNOW_FS);
     const gl = view.gl; this.causT = view.texture(256, 256, gl.R16F, 0, 0, null, { mips: 7, wrap: true, tile: true }); this.causF = view.target([this.causT]);
   }
-  get ready() { const v = this.v, k = v.parallel; if (this.built) return true; if (k && !["heightDry", "colorDry", "bed", "caustic", "water", "snow"].every(n => v.gl.getProgramParameter(v.programs[n].p, k.COMPLETION_STATUS_KHR))) return false; return this.built = true; }
+  get ready() { const v = this.v, k = v.parallel; if (this.built) return true; if (k && !["heightDry", "colorDry", "bed", "caustic", "undersea", "snow"].every(n => v.gl.getProgramParameter(v.programs[n].p, k.COMPLETION_STATUS_KHR))) return false; return this.built = true; }
   get R() { return this.v.R; }
 
   /* ----- in and out ----- */
