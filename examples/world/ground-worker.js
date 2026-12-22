@@ -81,5 +81,5 @@ onmessage = async e => {
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = g.HEAPU8.slice(p, p + g._world_sheet_size());
-  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t }, [s.buffer]);
+  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };
