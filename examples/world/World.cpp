@@ -988,6 +988,7 @@ public:
     Tempo tempo;                                // a computer: how often to draw and with how many pixels
 
     /// Water under the camera, or over it.
+    double seaDepth(Vec d) const { return home_!=aged && extra[std::size_t(home_)].sea ? std::max(0.,-bedAt(home_,d)) : 0; }
     bool overSea() const { return home_!=aged && extra[std::size_t(home_)].sea && bedAt(home_,eyeOver)<-.5; }
     /// Sights of the picture that fall through the ground of the last frame, of a grid of 40 by 24. A check: there must be none.
     float3 sight_[3];           // the camera's axes in the scene, of the last frame
@@ -1703,7 +1704,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
     s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
     s[22]=app->cloudPace(near); s[23]=app->overSea(); s[24]=app->low_;
-    s[25]=app->home_!=app->aged && app->extra[std::size_t(app->home_)].sea ? std::max(0.,-app->bedAt(app->home_,d)) : 0;      // depth of the sea at the place the coordinates name, m
+    s[25]=app->seaDepth(d);      // depth of the sea at the place the coordinates name, m
     return s;
 }
 }
