@@ -532,8 +532,9 @@ saturated level. Under a hycean layer the gases sit in equilibrium at the
 ocean's surface and Henry's law takes the soluble ones into a liquid layer
 down to ice VI/VII.
 
-Liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`): 0.42–3.2
-bar of H2, the same column at 0.1–100 bar with nothing tuned. Leconte et al.
+Liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`): up to 3.2
+bar of H2, liquid still at 0.1 bar, the thinnest tried (0.42 while thin air lost its
+clouds); the same column at 0.1–100 bar with nothing tuned. Leconte et al.
 (2024, 3D) need a Bond albedo above ~0.5 for an ocean under K2-18 b's
 hydrogen; the column keeps a hot one at 0.33, with the day side above boiling:
 the 1D mean is the optimistic case. Without resupply the 1 bar of H2 escapes in
@@ -571,16 +572,16 @@ the [next section](#odds-of-life).
 | Mars | 0.433 (0.433-0.433) | -63 (-63--63) | 610 (610-610) | 1.6 (1.6-1.6) | airless 100% | subsurface 100% |
 | Venus | 1.91 (1.91-1.91) | 464 (464-464) | 9.2e+06 (9.2e+06-9.2e+06) | 0 (0-0) | runaway 100% | none 100% |
 | TRAPPIST-1 d | 1.1 (1.06-1.14) | 2 (-1-4) | 7.56 (3.19-31.3) | 0 (0-0) | airless 94%, runaway 6% | none 100% |
-| TRAPPIST-1 e | 0.64 (0.615-0.661) | -29 (-31--24) | 1.81e+03 (760-7.51e+03) | 0 (0-9.79e-11) | temperate 22%, frozen 68%, airless 10% | microbial 14%, none 78%, plants 8%, subsurface 0% |
+| TRAPPIST-1 e | 0.64 (0.615-0.661) | -29 (-31--24) | 1.81e+03 (760-7.51e+03) | 0 (0-9.75e-11) | temperate 22%, frozen 68%, airless 10% | microbial 14%, none 78%, plants 8%, subsurface 0% |
 | TRAPPIST-1 f | 0.37 (0.355-0.382) | -16 (-36--12) | 1.24e+05 (5.69e+04-1.45e+05) | 1.04e-11 (1.1e-12-8.16e-11) | temperate 100% | microbial 95%, plants 5% |
 | TRAPPIST-1 g | 0.25 (0.24-0.258) | -12 (-69--12) | 3.87e+05 (1.03e+04-4.7e+05) | 3.64e-18 (1.26e-18-2.02e-17) | temperate 100% | microbial 99%, plants 1% |
 | Proxima Centauri b | 0.642 (0.615-0.675) | -6 (-6--3) | 4.26e+04 (3.4e+04-6e+04) | 2.18e-06 (6.57e-07-7.71e-06) | temperate 100% | plants 100% |
-| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.24e+05 (1.95e+05-9.5e+05) | 0.00209 (1.93e-13-147) | frozen 13%, temperate 84%, runaway 2%, dry 0% | subsurface 14%, plants 68%, animals 16%, none 2%, microbial 1% |
-| Kepler-186 f | 0.291 (0.156-0.403) | -6 (-233--3) | 5.25e+05 (2.61e+05-9.86e+05) | 1.39e-09 (0-3.52e-05) | frozen 41%, temperate 59% | subsurface 41%, plants 59%, microbial 0% |
+| Kepler-442 b | 0.673 (0.314-1.02) | 5 (-5-16) | 3.11e+05 (1.92e+05-5.43e+05) | 0.002 (8.97e-11-154) | frozen 13%, temperate 85%, runaway 2%, dry 0% | subsurface 14%, plants 68%, animals 16%, microbial 1%, none 2% |
+| Kepler-186 f | 0.291 (0.156-0.403) | -6 (-105--3) | 3.13e+05 (1.95e+05-4.4e+05) | 1.39e-09 (0-3.52e-05) | frozen 41%, temperate 59% | subsurface 41%, plants 59%, microbial 0% |
 | Kepler-452 b | 1.1 (0.917-1.41) | 43 (26-402) | 1.02e+06 (4.36e+05-4.79e+07) | 0.0918 (0-116) | temperate 56%, runaway 36%, giant-star 8% | plants 27%, none 44%, animals 28%, microbial 0% |
-| TOI-700 d | 0.861 (0.766-0.964) | 5 (0-12) | 4.3e+04 (1.46e+04-1.05e+05) | 0.00971 (0.00226-0.0231) | temperate 88%, runaway 11%, dry 2% | plants 88%, none 11%, subsurface 2% |
+| TOI-700 d | 0.861 (0.766-0.964) | 3 (-2-8) | 3.49e+04 (1.34e+04-7.52e+04) | 0.011 (0.005-0.025) | temperate 97%, runaway 3% | plants 97%, none 3% |
 | LHS 1140 b | 0.443 (0.413-0.48) | 14 (6-16) | 4.69e+05 (4.35e+05-5.03e+05) | 1.32e-06 (3.95e-07-2.96e-06) | temperate 100% | plants 100% |
-| Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-3-31) | 611 (611-5.67e+04) | 0 (0-6.39e-05) | temperate 30%, airless 43%, runaway 20%, dry 7%, frozen 1% | plants 27%, none 69%, subsurface 2%, microbial 3% |
+| Teegarden's Star b | 1.09 (0.835-1.35) | 9 (-4-30) | 611 (611-5.23e+04) | 0 (0-7.16e-05) | temperate 31%, airless 44%, dry 8%, runaway 17%, frozen 1% | plants 28%, none 67%, subsurface 2%, microbial 3% |
 | K2-18 b | 1.02 (0.938-1.09) | 128 (120-136) | 9.64e+05 (9.24e+05-1.02e+06) | 0 (0-0) | envelope 100% | none 100% |
 
 Median (16th-84th percentile) of 256 samples of the catalogue errors; shares of the samples.
@@ -593,7 +594,7 @@ and Kepler-452 b span frozen to runaway because their orbit, radius and
 star are known to 20-30 %; Teegarden's Star b is anything from airless to
 runaway; the verdicts of Proxima b, LHS 1140 b and K2-18 b do not move with these
 errors (Proxima b's does with the water it lost when young, [below](#odds-of-life)). Surface temperature
-ranges of a few kelvin (LHS 1140 b) to 200 K (Kepler-186 f, Kepler-452 b) are
+ranges of a few kelvin (LHS 1140 b) to 100-370 K (Kepler-186 f, Kepler-452 b) are
 what the paper should quote with each number. Not included: the model's own
 error (see the misses above) and correlated errors between star and orbit
 (archives publish none; independent sampling over-states the flux error where
@@ -617,12 +618,12 @@ they do, and the range of that chance. No single "chance of life" is printed.
 | TRAPPIST-1 f | 2 to 100 % | 2 to >99 % | 2 to 5 % | <1 to >99 % | 0 % | - | 0 % |
 | TRAPPIST-1 g | 7 to 100 % | 2 to >99 % | <1 % | <1 to >99 % | 0 % | - | 0 % |
 | Proxima Centauri b | 0 to 100 % | 1 to >99 % | 0 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Kepler-442 b | 63 to 84 % | 1 to 75 % | 62 to 84 % | <1 to 75 % | 11 to 16 % | <1 to >99 % | 13 % |
+| Kepler-442 b | 64 to 85 % | 1 to 75 % | 63 to 84 % | <1 to 75 % | 11 to 16 % | <1 to >99 % | 13 % |
 | Kepler-186 f | 58 to 59 % | <1 to >99 % | 58 to 59 % | <1 to >99 % | 0 % | - | 41 % |
 | Kepler-452 b | 56 % | 1 to >99 % | 56 % | <1 to 89 % | 28 % | <1 to 73 % | 0 % |
-| TOI-700 d | 3 to 88 % | 1 to >99 % | 3 to 88 % | <1 to >99 % | 0 % | - | 0 % |
+| TOI-700 d | 7 to 97 % | 1 to >99 % | 7 to 97 % | <1 to >99 % | 0 % | - | 0 % |
 | LHS 1140 b | 72 to 100 % | 1 to >99 % | 72 to 100 % | <1 to >99 % | 0 % | - | 0 % |
-| Teegarden's Star b | 4 to 30 % | 2 to >99 % | 2 to 27 % | <1 to >99 % | 0 % | - | 0 % |
+| Teegarden's Star b | 5 to 31 % | 2 to >99 % | 3 to 28 % | <1 to >99 % | 0 % | - | 0 % |
 | K2-18 b | 0 % | - | 0 % | - | 0 % | - | 0 % |
 
 How to read it:
@@ -631,7 +632,7 @@ How to read it:
   takes out the water lost while a young red dwarf was brighter
   (`youngWaterLoss`, Luger & Barnes 2015), which the default verdict reports but
   does not apply. It decides everything for Proxima b (0 or 100 %) and nearly
-  so for TOI-700 d (3 or 88 %) and TRAPPIST-1 f and g (2 or 100, 7 or 100 %): with one Earth ocean to start with they end dry.
+  so for TOI-700 d (7 or 97 %) and TRAPPIST-1 f and g (2 or 100, 7 or 100 %): with one Earth ocean to start with they end dry.
   The model's other errors are not in the share, so "100 %" is a statement
   about the measurements, not certainty.
 * **The chance given the conditions** comes from the waiting times of Earth's
