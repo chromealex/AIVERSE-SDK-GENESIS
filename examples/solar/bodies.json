@@ -807,7 +807,7 @@
      "https://astrogeology.usgs.gov/search/map/Ceres/Dawn/DLR/FramingCamera/Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016"
     ]
    },
-   "caption": "Цвет и рельеф: съёмка и высотомер Dawn. Мелкие детали грунта дорисованы.",
+   "caption": "Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.",
    "view": {
     "type": "globe",
     "from": [

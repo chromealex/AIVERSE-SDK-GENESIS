@@ -977,7 +977,6 @@ GENESIS_LANG({
 "Одинокий ледяной вулкан высотой около 4 км.":"Um vulcão de gelo solitário com cerca de 4 km de altura.",
 "Хаулани":"Haulani",
 "Один из самых молодых кратеров, с голубоватыми выбросами.":"Uma das crateras mais jovens, com material azulado em volta.",
-"Цвет и рельеф: съёмка и высотомер Dawn. Мелкие детали грунта дорисованы.":"Cor e relevo: imagens e altímetro da Dawn. Os detalhes finos do solo são desenhados.",
 "Тяжелее всех остальных планет вместе взятых в 2,5 раза. Твёрдой поверхности нет: чем глубже, тем плотнее газ.":"Duas vezes e meia mais pesado que todos os outros planetas juntos. Não tem superfície sólida: quanto mais fundo, mais denso o gás.",
 "размытое ядро":"núcleo difuso",
 "металлический водород":"hidrogênio metálico",
@@ -1407,5 +1406,8 @@ GENESIS_LANG({
 "над морем {h}":"{h} acima do mar",
 "под уровнем моря {h}":"{h} abaixo do mar",
 "Скопировать ссылку на это место":"Copiar o link deste lugar",
-"Ссылка скопирована":"Link copiado"
+"Ссылка скопирована":"Link copiado",
+"Вариант планеты":"Versão do planeta",
+"Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.":"O modelo derivou estas espécies das condições da Terra; na Terra real elas não existem. São comparadas com as reais para testar o modelo.",
+"Цвет и рельеф: по снимкам Dawn. Мелкие детали грунта дорисованы.":"Cor e relevo: a partir de imagens da Dawn. Os detalhes finos do solo são desenhados."
 });
