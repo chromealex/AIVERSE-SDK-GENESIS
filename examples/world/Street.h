@@ -97,7 +97,7 @@ public:
             for (const auto& g:cars) if (g.at>=l.s && g.at<l.s+l.run) {
                 const double s=g.at-l.s, turn=l.turn*std::max(0.,s/l.run-.4)/.6*.5; Vec fore{l.ahead[0]/127.,l.ahead[1]/127.,l.ahead[2]/127.}; const Vec up{l.up[0]/127.,l.up[1]/127.,l.up[2]/127.}; const Vec at=a+planet::normalize(fore)*s; if (turn!=0) fore=planet::normalize(fore)*std::cos(turn)-planet::normalize(planet::cross(up,fore))*std::sin(turn);
                 int k=body(g.name,l.kit); if (g.last && l.way<=town::Tertiary && l.way>=town::Primary) { const float b=town::chance(g.name^0x1f); if (b<.10f) k=town::Bus; else if (b<.18f) k=town::Lorry; }
-                const auto p=coat(g.name,k,l.kit); one(e,at,fore,up,k,p.data(),std::uint8_t(g.name>>9),l.kit,g.at,true);
+                const auto p=coat(g.name,k,l.kit); one(e,at,fore,up,k,p.data(),std::uint8_t(g.name>>9),l.kit,g.at,g.speed>1 ? 1 : 2);
             }
         }
     }
@@ -105,7 +105,7 @@ public:
         static constexpr float kShare[town::kKits][5]{{.40f,.57f,.74f,.76f,.92f},{.42f,.64f,.73f,.75f,.90f},{.22f,.27f,.63f,.73f,.95f},{.10f,.13f,.53f,.55f,.95f},{.22f,.60f,.80f,.81f,.90f},{.44f,.64f,.77f,.79f,.94f},{.18f,.26f,.68f,.78f,.88f},{.26f,.42f,.74f,.78f,.94f}};
         const float k=town::chance(s); int i=0; while (i<5 && k>kShare[kit&7][i]) ++i; return i; }
     static std::array<std::uint8_t,3> coat(std::uint32_t s, int kind, int kit) {
-        static constexpr std::uint8_t kPaint[12][3]{{222,222,219},{206,207,206},{18,19,21},{28,29,32},{36,38,41},{92,96,102},{120,124,128},{160,163,166},{30,46,80},{120,24,21},{60,104,146},{84,72,54}};
+        static constexpr std::uint8_t kPaint[12][3]{{222,222,219},{206,207,206},{18,19,21},{28,29,32},{36,38,41},{92,96,102},{120,124,128},{160,163,166},{30,46,80},{98,22,34},{60,104,146},{84,72,54}};
         const float white=town::chance(s^0x6b); const auto* p=kPaint[kind==town::Bus || (kind>=town::Van && white<.7f) ? 0 : int(town::chance(s^0x33)*12)]; std::array<std::uint8_t,3> o{p[0],p[1],p[2]};
         if (kind==town::Bus) { static constexpr std::uint8_t kBus[town::kKits][3]{{214,170,40},{86,150,120},{36,84,160},{216,216,212},{206,200,180},{168,24,26},{214,160,30},{60,120,170}}; o={kBus[kit&7][0],kBus[kit&7][1],kBus[kit&7][2]}; }
         for (auto& v:o) { const float x=v/255.f, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); v=std::uint8_t(std::lround(std::sqrt(std::clamp(l,.004f,.8f))*255)); } return o; }
@@ -145,8 +145,8 @@ private:
     /// Metres after t seconds of a ride from standing to standing.
     static float gone(float t, float length, float speed) { constexpr float a=1.9f, b=2.4f; const float v=std::min(speed,std::sqrt(2*length*a*b/(a+b))), all=town::detail::Streets::drive(length,speed), left=all-t; if (t<v/a) return .5f*a*t*t; if (left<v/b) return length-.5f*b*left*left; return v*v*.5f/a+v*(t-v/a); }
     static float now_speed(float t, float length, float speed) { constexpr float a=1.9f, b=2.4f; const float v=std::min(speed,std::sqrt(2*length*a*b/(a+b))), left=town::detail::Streets::drive(length,speed)-t; return std::min({v,a*t,b*left}); }
-    /// roll: metres a car has gone, for its wheels; rides: it is under way, its lights are on after dark. The lights of a signal follow the same clock as the cars.
-    void one(const Eye& eye, Vec e, Vec ahead, Vec top, int kind, const std::uint8_t* paint, int seed, int kit, double roll, bool rides=false) {
+    /// roll: metres a car has gone, for its wheels; rides: 1 under way, 2 waiting in a queue; its lights are on after dark. The lights of a signal follow the same clock as the cars.
+    void one(const Eye& eye, Vec e, Vec ahead, Vec top, int kind, const std::uint8_t* paint, int seed, int kit, double roll, int rides=0) {
         const auto& f=eye.f; const auto& v=eye.v; const auto& m=kinds_[std::size_t(kind)]; const double far=std::sqrt(planet::dot(e,e)), size=std::max({m.size[0],m.size[1],m.size[2]}), ends=std::min(60+size*95,460.)*std::max(eye.zoom,.6);
         const double grown=1-std::clamp((far-ends)/(ends*.15),0.,1.); if (grown<=0) return;
         const bool wire=kind==town::Wire; const float span=wire ? paint[0]*.25f : 0;
@@ -154,7 +154,7 @@ private:
         const bool seen=z>-reach && x<z*eye.th*eye.as+reach*1.4f && y<z*eye.th+reach*1.4f, flat=kind==town::Manhole || kind==town::Grate || kind==town::TreeGrate, casts=!flat && far<90+size*8 && z>-40; if (!seen && !casts) return;
         const auto a=f.toSceneAxis(planet::normalize(ahead)), u=f.toSceneAxis(planet::normalize(top)); const double near=far/std::max(eye.zoom,.5)/std::clamp(size/4.,.35,2.); const int l=near<15 ? 0 : near<48 ? 1 : near<130 ? 2 : 3;
         float tint=float(paint[0]|paint[1]<<8|paint[2]<<16); if (kind==town::Signal || kind==town::SignalArm) { double t=std::fmod(seconds-(seed&1)*32.,64.); if (t<0) t+=64; tint=t<25 ? 3 : t<28 ? 2 : t<62.5 ? 1 : 1+256; }       // green, amber, red, red with amber
-        One q{{o.x*eye.k,o.y*eye.k,o.z*eye.k,tint},{a.x,a.y,a.z,float(grown)},{u.x,u.y,u.z,float(kind)},{float(seed&255),float(kit),(l==0 ? 1.f : 0.f)+(rides ? 2.f : 0.f),float(std::fmod(roll,500.))}};
+        One q{{o.x*eye.k,o.y*eye.k,o.z*eye.k,tint},{a.x,a.y,a.z,float(grown)},{u.x,u.y,u.z,float(kind)},{float(seed&255),float(kit),(l==0 ? 1.f : 0.f)+2.f*float(rides),float(std::fmod(roll,500.))}};
         if (seen) { heap_[std::size_t(kind)][std::size_t(l)].push_back(q); if ((far<70 && !flat && !wire && m.size[2]<4) || (rides && far<240)) under_.push_back({kind,q}); }
         if (casts) cast_[std::size_t(kind)].push_back({std::min(l+1,3),q});
     }
@@ -185,14 +185,14 @@ layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_made; layout(locat
 void main(){ One c=cOne[gl_InstanceID]; gl_Position=cClip*vec4(c.at.xyz+set(c,metres(c,a_at,a_made,a_uv)*c.ahead.w)/cMore.x,1.); }
 )";
     static constexpr const char* kUnderVertex=R"(
-layout(location=0) in vec4 a_at; out vec2 v_at; flat out vec4 v_size; flat out float v_night;
-void main(){ One c=cOne[gl_InstanceID]; vec2 half2=vec2(c.at.w,c.up.w)*.5; vec2 side=a_at.xy*2.-1.; v_at=side*(half2+.45); v_night=c.more.z>1.5?cMore.z:0.; if(v_night>0.) v_at=vec2(side.x>0.?half2.x+24.:v_at.x,side.y*7.); v_size=vec4(half2,c.more.w,c.ahead.w); vec3 p=c.at.xyz+set(c,vec3(v_at,.03))/cMore.x; gl_Position=u_viewProj*vec4(place(p*.9995),1.); }
+layout(location=0) in vec4 a_at; out vec2 v_at; flat out vec4 v_size; flat out vec2 v_night;
+void main(){ One c=cOne[gl_InstanceID]; vec2 half2=vec2(c.at.w,c.up.w)*.5; vec2 side=a_at.xy*2.-1.; v_at=side*(half2+.45); v_night=vec2(c.more.z>1.5?cMore.z:0.,c.more.z>3.5?3.2:24.); if(v_night.x>0.) v_at=vec2(side.x>0.?half2.x+(c.more.z>3.5?3.2:24.):v_at.x,side.y*7.); v_size=vec4(half2,c.more.w,c.ahead.w); vec3 p=c.at.xyz+set(c,vec3(v_at,.03))/cMore.x; gl_Position=u_viewProj*vec4(place(p*.9995),1.); }
 )";
     // The sky that a thing takes from the ground beneath and beside it, and what the lamps of a car on its way lay on the road ahead.
     static constexpr const char* kUnder=R"(
-in vec2 v_at; flat in vec4 v_size; flat in float v_night; layout(location=0) out vec4 o_color;
+in vec2 v_at; flat in vec4 v_size; flat in vec2 v_night; layout(location=0) out vec4 o_color;
 void main(){ vec2 q=abs(v_at)-v_size.xy*.92; float d=length(max(q,0.))+min(max(q.x,q.y),0.); float dark=.62*v_size.z*v_size.w*(1.-smoothstep(-.35,.42,d)); vec3 beam=vec3(0.);
-  if(v_night>0.){ float x=v_at.x-v_size.x; if(x>0.) for(int i=0;i<2;++i){ float y=v_at.y-(i<1?-.68:.68)*v_size.y/.9, w=.34*x+.35; beam+=vec3(1.,.92,.78)*smoothstep(.3,4.5,x)*exp(-x/6.5-y*y/(w*w)); } beam*=.16*v_night*v_size.w*(1.-smoothstep(16.,24.,x)); }
+  if(v_night.x>0.){ float x=v_at.x-v_size.x; if(x>0.) for(int i=0;i<2;++i){ float y=v_at.y-(i<1?-.68:.68)*v_size.y/.9, w=.34*x+.35; beam+=vec3(1.,.92,.78)*smoothstep(.3,4.5,x)*exp(-x/6.5-y*y/(w*w)); } beam*=.10*v_night.x*v_size.w*(1.-smoothstep(v_night.y*.6,v_night.y,x)); }
   o_color=vec4(rtsEncodeScene(beam),dark); }
 )";
     static constexpr const char* kVertex=R"(
