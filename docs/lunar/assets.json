@@ -78,8 +78,8 @@
     "source": "LOLA LDEM_16 v3.1 (imbrium.mit.edu), recentred to longitude -180 by tools/reproduce/lunar/globe.py"
   },
   "sites.json": {
-    "bytes": 396635,
-    "sha256": "1d663ec1da67b5eafb59bb3201783cd539ccdf5a35a0825b16c1f1f5d009437d",
+    "bytes": 1023279,
+    "sha256": "984efff20213783772dd6df9821b6e71f148253d5689ab9f33128282c19933e4",
     "source": "LROC Anthropogenic Objects and Apollo 11/12/14 spatio-temporal shapefiles, Haase et al. 2019 Apollo 17 stations; tools/reproduce/lunar/sites.py"
   }
 }

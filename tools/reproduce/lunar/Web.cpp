@@ -34,6 +34,7 @@
 #include "WebHardware.h"
 #include "WebSuit.h"
 #include "WebSteps.h"
+#include "WebRoutes.h"
 #include "WebCraterLabels.h"
 #include <memory>
 
@@ -72,6 +73,7 @@ struct Apollo {
     };
     WebHardware hardware;
     WebSteps steps;
+    WebRoutes routes;
     std::vector<render::float3> obstacles;
     std::vector<RockBound> rocks;
     GravelBatch gravelBatch;
@@ -287,6 +289,8 @@ struct Apollo {
         {
             if(!gravelBatch.next) {
                 hardware.anchor(groundGrid);
+                routes.build(dev,groundGrid,patch.lat,patch.lon);
+                EM_ASM({Module['canvas'].dataset.routes=JSON.stringify([$0,$1]);},routes.nodes,routes.farthest);
                 names.build(dev,groundGrid,patch.lat,patch.lon);
                 obstacles.clear();
                 rocks.clear();
@@ -370,6 +374,7 @@ struct Apollo {
         for (auto entity:landscape) world.destroy(entity);
         landscape.clear();
         names.clear(dev);
+        routes.clear(dev);
 #ifdef AIVERSE_WITH_WEBGPU
         if (localSun) { render::releaseModel(dev,*localSun); localSun.reset(); }
 #endif
@@ -392,6 +397,7 @@ struct Apollo {
         device=&dev;
         renderReady=renderer.init(dev);
         if (!renderReady) return fail("Renderer3D");
+        if (!routes.init(dev)) return fail("route layer");
 #ifdef AIVERSE_WITH_WEBGPU
         virtualSun=dev.info().backend==gfx::Backend::WebGPU && dev.maxFragmentTextureSlots()>26
             && dev.supportsPersistentDepthAtlas();
@@ -988,7 +994,7 @@ struct Apollo {
         if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
         if(surfaceReady && (d<100 || steps.focused) &&
-           steps.update(dev,location,groundGrid,*ground,detailX,detailZ,d<(WebBudget::phone()?10:35))) {
+           steps.update(dev,location,groundGrid,*ground,detailX,detailZ,d<(WebBudget::phone()?10:35),detailDistance)) {
 #ifdef AIVERSE_WITH_WEBGPU
             ++sunEpoch;
 #endif
@@ -1286,6 +1292,7 @@ struct Apollo {
                 renderer.drawModel(draw);
             }
         });
+        if(surfaceReady && orbit<1)routes.draw(renderer,camera.eye()*(1.f/units),units,camera.fovY/h);
         gfx::PassDesc pass;
         if(lean.ready())EM_ASM({Module['canvas'].dataset.lean=JSON.stringify([$0,$1,$2]);},
             double(lean.triangles),double(lean.shadowTriangles),lean.draws);
@@ -1374,6 +1381,7 @@ struct Apollo {
     void shutdown() {
         pilot.cancel();
         names.clear(*device);
+        routes.shutdown(*device);
         solar.release(*device);
         render::releaseModel(*device,earth.mesh);
         field.release(*device);

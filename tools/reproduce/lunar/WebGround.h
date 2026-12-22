@@ -88,6 +88,8 @@ public:
     size_t coreSize=n*n;
     float wheelYaw(double x,double z,bool landing) const {return tracks.wheelYaw(x,z,landing);}
     double datum() const { return reference; }
+    // Half width of the carved core, in metres.
+    float coreReach() const { return axis.empty()?0.f:axis.back(); }
     const std::vector<uint32_t>& joint() const { return seam; }
     uint32_t coreIndices=0;
     const WebGround* pressed=nullptr;
@@ -159,13 +161,14 @@ public:
         m.finalize();
     }
     bool nearBoot(double x,double z) const { return tracks.nearBoot(x,z); }
+    bool nearWheel(double x,double z) const { return tracks.nearWheel(x,z); }
     bool nearTrack(double x,double z) const {
         return !axis.empty() && std::max(std::abs(x),std::abs(z))<axis.back() && tracks.nearTrack(x,z);
     }
-    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z) {
+    void carve(aiverse::render::Model& m,const WebGround& bed,const std::vector<WebTracks::Boot>& trail,double x,double z,double range=.02) {
         axis=bed.axis;
         diagonal.assign(n*n,false);
-        tracks.press(bed.tracks,axis,trail,x,z);
+        tracks.press(bed.tracks,axis,trail,x,z,range);
         m.vertices.clear();m.indices.clear();
         m.vertices.reserve(n*n+tracks.additional());
         m.indices.reserve(6*m.vertices.capacity());
