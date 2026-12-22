@@ -1,7 +1,20 @@
 AIVERSE GENESIS SDK
 Copyright 2026 The AIVERSE GENESIS SDK authors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+The SDK is licensed under the Apache License, Version 2.0 (LICENSE-APACHE.txt). The site, the
+common scene, the demos and their models and pictures, which lie in the same repository but not
+in the plugin, are for noncommercial use only: LICENSE in the repository says which folder is
+which.
+
+These licences cover the work of the GENESIS authors. Maps, pictures, recordings, models,
+catalogues and code of other people named below and in examples/solar/CREDITS.md and
+examples/site/sound/CREDITS.md keep their own terms and are not relicensed. Files under a
+share-alike licence (CC BY-SA, ODbL) stay under it, in changed form too.
+
+Names and logos. GENESIS and AIVERSE, their logos and the artwork in brand/ are not covered
+by these licences (see section 6, Trademarks, of the Apache License). You may use the names to say truthfully
+where the work comes from, not as the name or the mark of your own product, nor in a way
+that suggests approval by the authors.
 
 The 30 source models used by the offline examples (examples/sources.json) are
 CC0 1.0 and are not covered by this licence.
@@ -22,7 +35,14 @@ coastlines (public domain). The source files are not included. No endorsement is
 
 Produced using Copernicus WorldDEM-90 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
 Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights
-reserved.
+reserved. The organisations in charge of the Copernicus programme by law or by delegation do
+not incur any liability for any use of the Copernicus WorldDEM-90. Whoever passes these
+heights on must pass on this notice and these conditions.
+
+examples/planets/earth-cover.jpg, earth-color.jpg and earth-photo.jpg, and the maps of the
+Earth built from them, are made by tools/site/earth_cover.py: (c) ESA WorldCover project 2021 /
+Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
+CC BY 4.0; averaged, resampled and recoloured.
 
 The viewer reads heights of the Earth from Terrain Tiles (Mapzen, AWS Open Data) while it
 runs; the tiles are not part of this repository. Their sources, by
@@ -66,3 +86,76 @@ fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
 examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
 opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
 2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
+
+Spacecraft models in examples/craft/models and examples/solar that come from NASA 3D
+Resources, and the maps, shapes, orbits and catalogues of the Solar System, are listed one
+by one, with authors and licences, in examples/solar/CREDITS.md. These files there are
+share-alike: sun/color.jpg (Ruslan Kabatsayev) with examples/world/sun/spots.bin made from it,
+globe/color.jpg of miranda, ariel, umbriel, titania and oberon (ItzImcool), lutetia/color.jpg
+and the map of churyumov-gerasimenko (ItzImcool): CC BY-SA 4.0; the shape of
+churyumov-gerasimenko (ESA/Rosetta/NAVCAM): CC BY-SA 3.0 IGO. Their thumb.webp follow them.
+
+The rings of Saturn in examples/solar/saturn/rings.png: optical depth from the occultation of
+Beta Centauri, Cassini UVIS, data set CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System,
+Ring-Moon Systems Node (Colwell et al., 2010, Astron. J. 140, 1569); tint from PIA08389,
+NASA/JPL/Space Science Institute. Names in examples/solar/names.json: Wikidata, CC0 1.0.
+
+Buildings and monuments. Our models of existing buildings are ours, but a licence for the model
+gives no right to the building's or monument's own design. The authors or their heirs may still
+hold rights to these: One World Trade Center, the National Theatre in Lagos, Tokyo Tower, the
+Palais de Chaillot with its sculptures, the rebuilt Transfiguration Cathedral in Tver and Kazan
+Cathedral in Moscow (examples/world/landmarks); the monument on Mesa Mota, Tenerife, by Rudi van
+de Wint, and the memorial of Osutaka, if a version of the scene holds them. Clear these rights
+yourself before any use beyond this viewer. The night lighting of the Eiffel Tower is protected
+and is not shown.
+
+Recordings in examples/site/sound: NASA, and NASA / The University of Iowa (CC BY 4.0);
+see examples/site/sound/CREDITS.md.
+
+The Moon in docs/lunar and examples/solar/moon: CGI Moon Kit, NASA's Scientific
+Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO LROC WAC and LOLA
+teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Camera teams,
+NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
+(LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
+tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
+made from Copernicus Sentinel data as above.
+
+Aircraft shown by the viewer (tools/traffic/aircraft.py, branch `aircraft`): adsb.lol, Open
+Database License 1.0; the derived file aircraft.bin is under the same licence.
+
+Cities shown by the viewer (tools/cities, examples/planet/Tiles.h) and the plans of
+examples/world/landmarks: (c) OpenStreetMap contributors, Overture Maps Foundation, Open
+Database License 1.0; also Microsoft, Google, Esri Community Maps contributors. Ready cells
+published with the site are a derived database under the same licence. Built-up land: ESA
+WorldCover, as above. Night lights: Black Marble, NASA Earth Observatory.
+
+examples/catalog/archive.csv: NASA Exoplanet Archive, operated by the California Institute
+of Technology under contract with NASA. Contents of examples/atlas/climate.js: modified
+Copernicus Climate Change Service information (ERA5, through WeatherBench 2), CC BY 4.0;
+neither the European Commission nor ECMWF is responsible for any use of it. Sea temperature
+in examples/atlas/sea/surface.json: NOAA OISST v2.1.
+
+Measured samples in tools/reproduce: diversity/marine.csv and
+regions/observation-sample.csv from M. Amirian, E. Devred, S. Clay, Z. Finkel and A. Irwin,
+doi:10.5281/zenodo.21908199; crises/guilds.csv from A. Beckerman,
+doi:10.5281/zenodo.11400588; refugia/antarctic.csv from Witts et al. 2016,
+doi:10.1038/ncomms11738 (all CC BY 4.0, filtered and regrouped); cryosphere/margo.csv
+(MARGO), thaw/syntrace.csv (SYNTRACE) and geologic/ocean.csv (OI SST V2) from NOAA;
+winter/prism.csv from PRISM3, U.S. Geological Survey.
+
+The tables of light and air in src/Exoplanet*.h are computed from HITRAN lines and collision
+pairs, the MT_CKD water continuum, runs of PyRADS, RRTMG and ExoRT, BT-Settl spectra, BHAC15
+tracks and the cross sections collected in the VPL atmos model. Each header names its
+sources; none of those programs is included.
+
+examples/stage/meshopt is part of meshoptimizer, Copyright (c) 2016-2026 Arseny Kapoulkine,
+MIT License (examples/stage/meshopt/LICENSE.md).
+
+docs/lunar/craft/enamel.png and docs/lunar/craft/foil/folds.png are pictures made with an
+image generator of OpenAI; examples/craft/finish is partly made from them.
+
+The published site also carries three.js (MIT License, three/LICENSE) and GSAP (Copyright
+GreenSock, standard "no charge" license, https://gsap.com/standard-license; it is not open
+source and is not part of this repository), and asks Google Fonts for Geologica (SIL Open
+Font License 1.1). The AIVERSE engine and its components: THIRD_PARTY_NOTICES.txt beside
+every build.
