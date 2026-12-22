@@ -878,6 +878,8 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             // Steep zinc for a storey, then almost flat; the outline shrinks where it may.
             std::vector<std::vector<P2>> in; const double back=(skirt ? lean : std::min(1.25,wide*.35))/unit;
             in=moved(back);
+            // A narrow neck or a court: what was drawn in must still lie on the house, or the slopes would hang over the yard.
+            if (skirt) for (int k=0;k<4;++k) { bool ok=true; for (std::size_t q=0;q<in.size() && ok;++q) for (std::size_t i=0;i<in[q].size() && ok;++i) { const P2 a=in[q][i], b=in[q][(i+1)%in[q].size()]; ok=inside(a.x,a.y) && inside((a.x+b.x)/2,(a.y+b.y)/2); } if (ok) break; lean*=.5; rise*=.5; in=moved(lean/unit); }
             const double top=eaves+rise*(skirt ? 1. : .86); const int dormers=skirt ? iron : 1; const double nx=skirt ? rise/std::hypot(rise,lean) : .9, nz=skirt ? lean/std::hypot(rise,lean) : .42;
             for (std::size_t k=0;k<rings.size();++k) { const auto n=rings[k].size(); double s=0; for (std::size_t i=0;i<n;++i) { const auto j=(i+1)%n; const P2 a=rings[k][i], b=rings[k][j]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<.02) continue; const auto p=corner(a.x,a.y), q=corner(b.x,b.y), t=corner(in[k][j].x,in[k][j].y), v=corner(in[k][i].x,in[k][i].y);
                 const Vec nn=planet::normalize(axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l)*nx+p.up*nz); form[2]=std::uint8_t(std::clamp(l/std::max(1.0,std::floor(l/2.9+.15))*40,1.0,255.0));
