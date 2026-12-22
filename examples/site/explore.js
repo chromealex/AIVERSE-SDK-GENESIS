@@ -153,7 +153,7 @@ async function bring(w){
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 async function dock(me){                   // the Moon goes on into the lunar demo: craters, landing sites, tracks, LRO (moon.js)
-  try{await Promise.all([need('moon.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine)return;   // not for a Moon that only passes by on the arc
+  try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine)return;   // not for a Moon that only passes by on the arc
     moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;}});}catch(e){console.warn(e);}
 }
 const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;if(moon&&moon.on)return moon;return w&&!w.solar?view:solar;};
@@ -335,7 +335,7 @@ window.GENESIS_EXPLORE={link,get at(){return now&&now.id;},go,worlds,sorted,pair
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
-  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
+  if(solar&&solar.speak)solar.speak(T.code);if(moon)moon.speak();name(w);places(w);modes(w);if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
   company(w);if(w.tiny||w.swarm){const x=Object.values(await known()).flat().find(m=>m.id===id);if(x&&now===w){now=x;name(x);moons.show(id);}}
   const v=active();shown='';if(v){height(v);$('#cap').textContent=v.caption||'';}
 });

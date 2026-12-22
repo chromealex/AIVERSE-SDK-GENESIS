@@ -15,7 +15,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
 html,body{background:#000!important}
-.signature,footer>div:first-child,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
+.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
 main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
 header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
 #eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
@@ -28,6 +28,40 @@ header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20p
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
 @media(max-height:560px){.controls{display:none!important}}`;
+
+// ---- the demo's English lines in the language of the site (moon-words.js)
+const LEGEND='Heights and images were measured by LRO, landing places come from catalogues. Small craters, stones, dust and some of the tracks near the ground are reconstructed.';
+const ALIAS={zoom:'closer and farther','select / look':'select, look around',local:'local time'},MONTHS='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+let book=null;
+function open(){                                                               // the tables of one language, made once
+  const W=window.GenesisMoonWords,L=T.locale,own=W[T.code]||W.en,line=new Map(),forms=[],unit=u=>{const f={};return (x,d)=>(f[d]=f[d]||new Intl.NumberFormat(L,{style:'unit',unit:u,minimumFractionDigits:d,maximumFractionDigits:d})).format(x);};
+  W.en.forEach((e,i)=>{if(!e.includes('{}'))line.set(e,own[i]);else{const [a,b]=e.split('{}').map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));forms.push([new RegExp('^'+a+'(.+?)'+b+'$'),own[i]]);}});
+  const terms=W.en.slice(W.en.indexOf('Lunar Module Impact'),W.en.indexOf('Rover')+1).concat('impact site','landing site').sort((a,b)=>b.length-a.length),names=Object.entries((W.names||{})[T.code]||{});
+  const day=new Intl.DateTimeFormat(L,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  return {code:T.code,line,forms,terms,names,day,km:unit('kilometer'),m:unit('meter'),speed:unit('kilometer-per-second')};
+}
+const digits=x=>(x.split('.')[1]||'').length;
+function name(t){                                                              // "Yutu-2 Rover (estimated place, October 2020)"
+  const m=/^(.+?) \((.+)\)$/.exec(t);if(m)return `${name(m[1])} (${book.line.get(m[2])||name(m[2])})`;
+  const term=T.code==='en'?null:book.terms.find(x=>t.endsWith(' '+x));let who=term?t.slice(0,-term.length-1):t;
+  for(const [a,b] of book.names)who=who.replace(new RegExp('(^| )'+a+'(?![a-z])'),'$1'+b);
+  return term?who+(/zh|ja/.test(T.code)?' ':', ')+book.line.get(term):who;
+}
+function part(t){
+  t=ALIAS[t]||t;let m=book.line.get(t);if(m!=null)return m;
+  if((m=/^(\d{4}) ([a-z]{3}) (\d\d)$/.exec(t))&&MONTHS.includes(m[2]))return book.day.format(Date.UTC(m[1],MONTHS.indexOf(m[2]),m[3]));
+  if((m=/^([\d.]+) (km\/s|km|m)$/.exec(t)))return book[{km:'km',m:'m','km/s':'speed'}[m[2]]](+m[1],digits(m[1]));
+  if((m=/^(\d+) km altitude$/.exec(t)))return part(`altitude ${m[1]} km`);
+  if((m=/^([≈↗]) (.+)$/.exec(t)))return m[1]+' '+name(m[2]);
+  for(const [re,own] of book.forms)if((m=re.exec(t)))return own.replace('{}',()=>part(m[1]));
+  return /[a-z]/i.test(t)?name(t):t;
+}
+function say(t){
+  if(!t||!window.GenesisMoonWords)return t;if(!book||book.code!==T.code)book=open();
+  const all=book.line.get(ALIAS[t]||t);if(all!=null)return all;const s=/^(.+) Stationary · (Checked .+)$/.exec(t);if(s)return `${say(s[1])} ${part('Stationary')} · ${part(s[2])}`;
+  if(t.includes(' · ')&&!book.forms.some(([re])=>re.source.includes(' · ')&&re.test(t)))return t.split(/( +· +)/).map((x,i)=>i%2?x:part(x.trim())).join('');
+  return part(t);
+}
 
 class Moon{
   constructor(sky,o){
@@ -53,7 +87,8 @@ class Moon{
     M.projectSites=(...a)=>{Object.assign(this.pose,{heading:-a[2]/RAD,tilt:90-a[3]/RAD});return sites(...a);};
     M.siteAt=(...a)=>this.aim===undefined?at(...a):this.aim;
     w.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.stopImmediatePropagation();e.preventDefault();if(d.documentElement.classList.contains('walking'))this.key('f','KeyF');else this.home();},true);
-    this.speak();new w.MutationObserver(()=>this.words()).observe(d.body,{subtree:true,childList:true,characterData:true});this.place();
+    const run=d.getElementById('boost');if(run)run.after(' faster');this.lines=new WeakMap();this.speak();
+    new w.MutationObserver(list=>this.words(new Set(list.flatMap(m=>m.type==='characterData'?[m.target]:[...m.addedNodes])))).observe(d.body,{subtree:true,childList:true,characterData:true});this.place();
   }
   tell(){if(!this.said)this.said=requestAnimationFrame(()=>{this.said=0;if(this.dead)return;this.place();if(this.on&&this.o.onFrame)this.o.onFrame(this);});}
   get tracking(){return !!this.doc&&this.doc.body.classList.contains('tracking');}   // the camera flies with LRO
@@ -111,16 +146,13 @@ class Moon{
   layout(a){Object.assign(this.anchor,a);this.place();}
   interact(on=true){this.frame.style.pointerEvents=on&&this.on?'':'none';return this;}
   wake(){}
-  get caption(){return T('Высоты и снимки измерены аппаратом LRO, места посадок взяты из каталогов. Мелкие кратеры, камни, пыль и часть следов у самого грунта достроены.');}
-  speak(){
-    const d=this.doc;if(!d)return;const put=(e,t)=>{if(!e)return;const n=[...e.childNodes].filter(n=>n.nodeType===3&&n.nodeValue.trim()).pop();if(n)n.nodeValue=t;else e.append(t);};
-    const g=[...d.querySelectorAll('.controls .group')],word=[T('время')+' ',T('движение'),T('быстрее'),T('ближе и дальше'),T('выбрать, осмотреться'),T('горизонт')];
-    g.forEach((e,i)=>{if(i===2){const b=e.querySelector('#boost');if(b)b.after(' '+word[i]);}else if(i)put(e,' '+word[i]);else{const k=[...e.childNodes].filter(n=>n.nodeType===3&&n.nodeValue.trim());if(k[0])k[0].nodeValue=' '+word[0];if(k[1])k[1].nodeValue=' '+T('вернуть');}});
-    put(d.querySelector('#eva [data-tool="8"]'),T('Астронавт'));put(d.querySelector('#eva [data-tool="9"]'),T('Прыжок'));
-    const life={operating:T('Работает'),inactive:T('Отработал'),failed:T('Не заработал'),unknown:T('Неизвестно')};for(const e of d.querySelectorAll('#key [data-life]'))e.textContent=life[e.dataset.life]||e.textContent;
-  }
-  words(){                                                                     // the demo writes some lines itself, in English
-    const c=this.doc&&this.doc.getElementById('clock');if(c&&c.textContent.endsWith('local'))c.textContent=c.textContent.replace('local',T('местное время'));
+  get caption(){return say(LEGEND);}
+  // The demo writes its cards and labels in English and as it goes: every line is replaced before it is drawn.
+  speak(){this.words([this.doc&&this.doc.body]);}
+  words(roots){
+    const put=n=>{if(!n.parentNode||/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))return;let was=this.lines.get(n);if(!was||n.nodeValue!==was.out){was={text:n.nodeValue};this.lines.set(n,was);}
+      const m=/^(\s*)([^]*?)(\s*)$/.exec(was.text);was.out=m[1]+say(m[2])+m[3];if(n.nodeValue!==was.out)n.nodeValue=was.out;};
+    for(const e of roots){if(!e)continue;if(e.nodeType===3){put(e);continue;}const walk=this.doc.createTreeWalker(e,4);let n;while((n=walk.nextNode()))put(n);}
   }
   dispose(){
     if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;}
