@@ -14,7 +14,7 @@
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
 #include "Volume.h"
-#include "Waves.h"
+#include "Sea.h"
 #include <cstring>
 #include <functional>
 #include <map>
