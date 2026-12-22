@@ -153,7 +153,7 @@ const DARK_FS = HEAD + "void main(){}";
 class Model {
   constructor(life, name) { this.life = life; this.name = name; this.state = "asked"; this.load().catch(e => { this.state = "none"; console.warn("sea-life.js " + name + ":", e.message); }); }
   async load() {
-    const base = HERE + "sea/" + this.name, get = async q => { const r = await fetch(base + q); if (!r.ok) throw new Error(r.status); return r; };
+    const base = HERE + "../world/sea/" + this.name, get = async q => { const r = await fetch(base + q); if (!r.ok) throw new Error(r.status); return r; };
     const pic = end => get(end).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", ...(this.life.v.mobile ? { resizeWidth: 768, resizeHeight: 576 } : {}) }));
     const [bin, img, low] = await Promise.all([get(".bin").then(r => new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), pic(".webp"), pic(".r.webp")]);
     if (this.life.gone) return; const gl = this.life.gl, n = new Uint32Array(bin, 0, 1)[0], h = new DataView(bin); let at = 4 + 12 * n; this.half = h.getFloat32(12, true); this.deep = h.getFloat32(bin.byteLength - 4, true) / this.half; this.levels = [];

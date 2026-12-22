@@ -208,7 +208,7 @@ class Sea {
     const g = v.g, c = document.createElement("canvas"); c.width = 512; c.height = 256; const x = c.getContext("2d", { willReadFrequently: true }), read = i => { x.drawImage(i, 0, 0, 512, 256); return x.getImageData(0, 0, 512, 256).data; }, G = read(v.pics.ground), L = read(v.pics.life);
     this.warm = new Float32Array(512 * 256).map((_, i) => mix(g.warmC[0], g.warmC[1], G[i * 4 + 1] / 255)); this.iceMap = new Float32Array(512 * 256).map((_, i) => L[i * 4 + 2] / 255);
     for (const n of ["heightDry", "colorDry"]) { v.use(n); v.f("uReef", (REEF - g.warmC[0]) / Math.max(1, g.warmC[1] - g.warmC[0])); v.f("uReefLat", g.name === "Earth" ? .5 : 1.2); }
-    if (g.name === "Earth") { try { const r = await fetch(HERE + "sea/surface.json"); if (r.ok) { const j = await r.json(), b = Uint8Array.from(atob(j.t), c => c.charCodeAt(0)); this.sst = { w: j.w, h: j.h, v: Float32Array.from(b, x => x * j.scale + j.low) }; } } catch (e) { console.warn("sea.js:", e.message); } }
+    if (g.name === "Earth") { try { const r = await fetch(HERE + "../world/sea/surface.json"); if (r.ok) { const j = await r.json(), b = Uint8Array.from(atob(j.t), c => c.charCodeAt(0)); this.sst = { w: j.w, h: j.h, v: Float32Array.from(b, x => x * j.scale + j.low) }; } } catch (e) { console.warn("sea.js:", e.message); } }
     await life3d(); if (window.GenesisSeaLife && this.of === g && !this.life) { this.life = new window.GenesisSeaLife.Life(this); if (this.on) this.life.enter(); }
   }
   temperature(z = -this.y) {

@@ -24,6 +24,7 @@
 | Формы Паллады, Гигеи, Юноны | Vernazza et al., 2021, A&A 654, A56 | CC BY 4.0 |
 | Форма Психеи | Michael K. Shepard et al., 2021, Planet. Sci. J. 2, 125 | CC BY 4.0 |
 | Формы Никты и Гидры | Simon Porter, 2021 | CC BY 4.0 |
+| `moons.json`: размеры, оси, цвета и вращение малых спутников | Grav et al., 2015 (NEOWISE); Denk & Mottola, 2019 (Cassini ISS); Graykowski & Jewitt, 2018; Hedman et al., 2020; Karkoschka, 2001 и 2003; остальное JPL и Minor Planet Center, часть чисел по таблицам Википедии; весь список в начале `tools/solar/moons.py` | факты; форма, грунт и значки `moons/` рассчитаны нами |
 | Форма Итокавы; форма и карта Рюгу | Gaskell et al.; Watanabe et al., 2019; Yokota et al., 2021, Planet. Sci. J. 2, 177; Askaniy Anpilogov, 2026; ISAS / JAXA | CC BY 4.0 |
 | Форма и карта кометы Чурюмова — Герасименко | ESA / Rosetta / NAVCAM; карта: ItzImcool, 2026, ESA / Rosetta / MPS for OSIRIS Team MPS / UPD / LAM / IAA / SSO / INTA / UPM / DASP / IDA | форма CC BY-SA 3.0 IGO, карта CC BY-SA 4.0, наши файлы тоже |
 | Формы Пана, Дафниса, Атласа, Прометея, Пандоры, Эпиметея, Януса, Елены, Телесто, Калипсо, Гипериона | Thomas, Joseph, Ansty, NASA PDS | CC0 |
@@ -79,6 +80,7 @@
 | Города, дороги, рельсы, планы знаменитых зданий | © OpenStreetMap contributors, Overture Maps Foundation; дома также Microsoft, Google, Esri Community Maps contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), готовые клетки на сайте тоже |
 | Огни городов | Black Marble, NASA Earth Observatory | общественное достояние |
 | Самолёты | [adsb.lol](https://adsb.lol) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), файл `aircraft.bin` тоже |
+| Прогулка в Амбосели | рельеф и Килиманджаро: SRTM через Terrain Tiles, как выше; слоны, жирафы и зебры: свои модели, Blender | как у GENESIS |
 | Тела людей на улицах | основа [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 |
 
 ## Луна, Марс и Венера

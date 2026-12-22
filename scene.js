@@ -46,13 +46,13 @@ window.GenesisScene = async (canvas, o) => {
   let planes = true; const fly = far => { if (planes === !far || !view.traffic) return; planes = !far; view.traffic({ planes }); };      // from orbit hundreds of airliners are only specks over the continents
   function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; if (credit.hidden === (view.state().body === 'earth')) credit.hidden = !credit.hidden; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); if (sea) deep.sea(sea); else deep.show(q && view.giants && view.giants[view.state().body], q); } o.onFrame(scene); }
 
-  // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
+  // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
     if (name !== round) { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
   canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
+  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); } });      // a point of the swarm that is a moon
 
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
