@@ -56,7 +56,7 @@ int aiverseMain(int argc, char** argv) {
     const auto floorAt=[&](Vec v) { return std::max(surface.height(v,.5),surface.sea()); };
     double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad; const double high=std::atof(argv[8])*rad;
 
-    double wait=std::getenv("WAIT") ? std::atof(std::getenv("WAIT")) : std::getenv("RAIL") ? 20 : 1.5;
+    double wait=std::getenv("WAIT") ? std::atof(std::getenv("WAIT")) : std::getenv("RAIL") ? 5.5 : 1.5;
     gw::Air air; gw::CloudAir sheets; const std::filesystem::path dir="examples/world/traffic";
     gw::Traffic traffic(0,[&](const std::string& n) { return std::filesystem::exists(dir/n) ? 1 : -1; },[&](const std::string& n, std::string& out) { out=file(dir/n); return !out.empty(); },[&](int, Vec v) { return floorAt(v); },[&](int) { return &air; });
     double now=1.8e9; traffic.clock=[&] { return now; };
@@ -65,7 +65,7 @@ int aiverseMain(int argc, char** argv) {
     if (const char* s=std::getenv("PLANE")) {
         char type[8]{}; double far=80, az=130, el=5; std::sscanf(s,"%7s %lf %lf %lf",type,&far,&az,&el); bool any=false;
         for (const auto& f:traffic.flights.all) if (f.type==type && !f.fixes[0].ground && f.fixes[0].altitude>(std::getenv("LOW") ? 700 : 9000) && f.fixes[0].altitude<(std::getenv("LOW") ? 1500 : 14000)) {
-            const auto o=gw::Flights::place(f,now+wait+.05,R); const Vec c=o.up*(R+o.altitude), left=pl::cross(o.up,o.ahead); const double a=az*rad, e=el*rad;
+            const auto o=gw::Flights::place(f,now+wait,R); const Vec c=o.up*(R+o.altitude), left=pl::cross(o.up,o.ahead); const double a=az*rad, e=el*rad;
             const Vec v=(o.ahead*std::cos(a)-left*std::sin(a))*std::cos(e)+o.up*std::sin(e); eye=c+v*far; up=pl::normalize(eye); alt=pl::length(eye)-R-floorAt(up);
             const Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up), look=v*-1; pitch=std::asin(pl::dot(look,up)); heading=std::atan2(pl::dot(look,east),pl::dot(look,north)); std::printf("%s ",traffic.card(f).c_str()); any=true; break;
         }
@@ -100,7 +100,10 @@ int aiverseMain(int argc, char** argv) {
     double most=0, sum=0; int frames=0;
     for (double t=0;t<wait;t+=.05) {
         // Till the head of a train is before the eye.
-        if (std::getenv("RAIL") && t>wait-.06 && t<900) { bool here=false; for (const auto& q:traffic.trains.all) here|=pl::dot(q.here-eye,east*double(cz.x)+up*double(cz.y)-north*double(cz.z))>10 && pl::length(q.here-eye)<alt+std::atof(std::getenv("NEAR") ? std::getenv("NEAR") : "60"); if (!here) wait+=.05; }
+        for (double w=t;std::getenv("RAIL") && t>=5 && t<5.05 && w<900;w+=.05) {
+            bool here=false; for (const auto& q:traffic.trains.all) here|=pl::dot(q.here-eye,east*double(cz.x)+up*double(cz.y)-north*double(cz.z))>10 && pl::length(q.here-eye)<alt+std::atof(std::getenv("NEAR") ? std::getenv("NEAR") : "60");
+            if (here) break; traffic.trains.step(.05,eye,9000,[](Vec,double) { return false; });
+        }
         now+=.05; f.seconds=t; const auto a=std::chrono::steady_clock::now(); traffic.prepare(*dev,f); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count(); if (t>1) { most=std::max(most,ms); sum+=ms; ++frames; } }
     renderer.lighting.sunDir=f.sun; renderer.lighting.sunIntensity=f.sunColor.x; const double reach=std::clamp(near*2.6,1.5,60000.); renderer.setShadowQuality(render::ShadowQuality::Medium);
     { render::float3 mid=std::getenv("PLANE") ? cz*float(near*2.5/f.unit) : render::float3{0,float(-alt/f.unit),0}; if (!std::getenv("PLANE") && cz.y<-.05f) { mid=cz*std::min(float(alt/f.unit)/-cz.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }

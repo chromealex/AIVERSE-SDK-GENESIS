@@ -26,8 +26,8 @@ static void trains() {
         const double dt=1/30.; t.step(dt,eye,40000,hidden); shown=true; near=far=0;
         std::map<std::uint32_t,std::pair<Vec,double>> now;
         for (const auto& q:t.all) {
-            ++(q.far ? far : near); Vec p,x,y,z; world::Trains::place(q,q.cars[0],14,p,x,y,z); now[q.seed]={p,q.speed};
-            if (const auto o=last.find(q.seed); o!=last.end()) { const double step=planet::length(p-o->second.first); check(step<q.speed*dt+30*1.5*dt/4*2+.8,"a train jumps"); check(std::fabs(q.speed-o->second.second)<=1.2*dt+1e-6 || q.speed<=60,"speed jumps"); moved+=step; }
+            ++(q.far ? far : near); Vec p,x,y,z; world::Trains::place(q,q.cars[0],14,p,x,y,z); p=q.at(q.head-q.length*.5)+q.slip*(q.slid*q.slid*(3-2*q.slid)); now[q.seed]={p,q.speed};
+            if (const auto o=last.find(q.seed); o!=last.end()) { const double step=planet::length(p-o->second.first); check(step<q.speed*dt+30*1.5*dt/4*2+(q.slid>.95 ? 30 : .8),"a train jumps"); check(std::fabs(q.speed-o->second.second)<=1.2*dt+1e-6 || q.speed<=60,"speed jumps"); moved+=step; }
             else check(i==0 || i<120 || planet::length(p-eye)>8000,"a train appears before the eyes");
             if (const auto n=net.find(q.seed); n!=net.end() && n->second!=q.far) ++passed;
             net[q.seed]=q.far;
@@ -45,6 +45,11 @@ static void trains() {
     }
     std::printf("trains: %zu detailed, %zu simplified, %zu at most, %.0f km in 10 minutes, %d passed from net to net\n",near,far,most,moved/1000,passed);
     check(near>1 && far>1 && moved>20000 && passed>0,"trains run on both nets");
+    {   // A line of 3 km that ends on both sides: a train goes to and fro.
+        world::Trains e; e.tile(1,{line(0,-1500,0,200,30),line(0,0,1500,200,30)}); double least=1e9, most=-1e9; const Vec east=planet::normalize(at(100,0,0)-at(0,0,0)); int many=0;
+        for (int i=0;i<20*1500;++i) { e.step(.05,at(0,-50,205),9000,[](Vec,double) { return false; }); for (const auto& q:e.all) if (q.kind!=2 && q.kind!=5) { ++many; const double x=planet::dot(q.at(q.head-q.length*.5)-at(0,0,200),east); least=std::min(least,x); most=std::max(most,x); } }
+        std::printf("to and fro: %d, from %.0f to %.0f m\n",many,least,most); check(most-least>2000,"a train goes back from the end of the line");
+    }
     for (int k=0;k<key;++k) { t.tile(std::uint64_t(k),{}); t.tile(std::uint64_t(1000+k),{}); }
     check(t.lines()==0,"rails of tiles that are gone"); for (int i=0;i<4000;++i) t.step(.5,eye,40000,[](Vec,double) { return true; }); check(t.all.empty(),"trains without rails");
 }

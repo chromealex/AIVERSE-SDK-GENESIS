@@ -29,7 +29,7 @@ struct Train {
     double head=0; bool far=false, ended=false; int kind=0;
     int line=-1; bool forward=true;                             // where `way` goes on
     Vec slip; double slid=0;                                    // from the simplified line to the detailed one
-    std::uint32_t seed=0; double born=0, stuck=0, look=0;       // look: when to ask again for detailed rails
+    std::uint32_t seed=0; double born=0, stuck=0, look=0, rest=0;       // look: when to ask again for detailed rails; rest: how long it has stood at the end of the line
     Vec here;                                                   // of the head, as of the last step
     Vec at(double s) const {
         s=std::clamp(s,run.front(),run.back()); const auto i=std::size_t(std::clamp<std::ptrdiff_t>(std::upper_bound(run.begin(),run.end(),s)-run.begin(),1,std::ptrdiff_t(run.size())-1));
@@ -203,10 +203,18 @@ private:
         t.stuck=wait && t.speed<.2 ? t.stuck+dt : 0;
         t.speed=allowed>t.speed ? std::min(allowed,t.speed+(t.kind>=3 ? .9 : .35)*dt) : std::max(allowed,t.speed-1.1*dt);
         t.head=std::min(t.head+t.speed*dt,t.run.back());
+        t.rest=t.ended && t.speed<.1 ? t.rest+dt : 0;
+        if (t.rest>45 && t.kind!=2 && t.kind!=5) return turn(t);
         if (const double cut=t.head-t.length-400; cut>800) {     // what lies far behind is forgotten
             const auto n=std::ptrdiff_t(std::lower_bound(t.run.begin(),t.run.end(),t.head-t.length-120)-t.run.begin())-1;
             if (n>0) { t.way.erase(t.way.begin(),t.way.begin()+n); t.run.erase(t.run.begin(),t.run.begin()+n); t.limit.erase(t.limit.begin(),t.limit.begin()+n); const double z=t.run[0]; for (auto& r:t.run) r-=z; t.head-=z; }
         }
+    }
+
+    /// Back from the end of the line: the last car leads. Only trains with a cab at both ends.
+    void turn(Train& t) {
+        const Vec tail=t.at(t.head-t.length), d=planet::normalize(tail-t.at(t.head-t.length+10)); const auto s=nearest(tail,d,t.far ? 60 : 8,t.kind,t.far); t.rest=0; if (s.line<0) return;
+        start(t,s,t.far); t.slid=0; t.here=t.at(t.head); std::reverse(t.cars.begin(),t.cars.end()); for (auto& c:t.cars) { c.at=float(t.length)-c.at; c.back=!c.back; }
     }
 
     void couple(Train& t) const {
