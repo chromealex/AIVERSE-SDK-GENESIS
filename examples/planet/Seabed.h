@@ -56,6 +56,10 @@ public:
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
         return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(rugged(d,step)),Exact(skin.lava),Exact(skin.own),step).add[0];
     }
+    void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
+        land_->heights(d,step,h);
+        for (std::size_t i=0;i<8;++i) if (h[i]<sea_) h[i]=height(d[i],step);
+    }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const int row=n+3, groups=(row+kLanes-1)/kLanes;

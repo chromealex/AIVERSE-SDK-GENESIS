@@ -134,6 +134,12 @@ public:
         direct(s,d,step);
         return s.coarse[0]+s.fine[0];
     }
+    void heights(const std::array<Vec,8>& d,double step,std::array<double,8>& h) const override {
+        static_assert(kLanes==8);
+        State<Exact> s;
+        direct(s,d,step);
+        for (int l=0;l<kLanes;++l) h[std::size_t(l)]=s.coarse[l]+s.fine[l];
+    }
     const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
     bool slabby() const override { return paved; }
     Climate climate(Vec direction) const override {

@@ -35,7 +35,7 @@ public:
 
         const F lift=F(.030)*bare-F(.02), foot=least(lift,soil)-F(.02); // of the beds under the slabs; a slab goes down below the soil, so no edge ends in the air
         const V q=P+bend(P)*F(.8);
-        F top(-1), rest(1), mean(0), away(9), joint(9), hidden(0), crack(1), tone(0);       // away: metres to the nearest edge; hidden: how much of the sky stands behind it
+        F top(-1), rest(1), mean(0), away(9), joint(9), hidden(0), crack(1), tone(0), face(1);       // away: metres to the nearest edge; hidden: how much of the sky stands behind it
         constexpr struct { int k; double keep, gap, thick, round; } sizes[]={{14,.78,.020,.085,.012},{16,.74,.030,.045,.016},{18,.62,.045,.020,.02}};
         for (const auto& z : sizes) {
             const double lam=wave(z.k), w=drawn(z.k,3,8);
@@ -52,7 +52,8 @@ public:
             const F shade=pick(mine,-in,(v.other+gap)*F(lam));          // metres to the wall that hides the sky
             // Small slabs fill what the large ones left. How far the next large one is changes with a jump where two empty cells of its size
             // meet, so no small slab crosses that line: a joint runs there.
-            in=least(in,away-F(.10*lam));
+            const F before=away, ends=joint;
+            in=least(in,least(away-F(.10*lam),joint-F(.02*lam)));
             // Beds peel off one by one: the edge goes down in steps, each worn back on its own.
             const F thick=F(z.thick)*(F(.45)+F(1.1)*a), worn=value(z.k+1,P,722)+F(.7)*value(z.k+2,P,723)+F(.18)*value(z.k+4,P,724);
             const F slope=most((thick+F(.06))*F(.32),F(4.5*step_));       // the mesh of the viewer has every fourth sample
@@ -71,10 +72,13 @@ public:
             }
             const F on=pick(stands>none,F(w),none)*pick(rest>F(.02),unit,none), body=high-split*thick*F(.55);
             top=pick(stands*on>none,pick(top<F(-.5),mix(F(-.02),body,F(w)),most(top,body)),top);
+            face=pick(stands*on>none,stands,face);
             crack=least(crack,unit-on*(F(.62)*split+F(.22)*(unit-second)*smooth(-.02,0,in-back)));
             tone=pick(stands*on>none,(b-half)*F(1.2)+(second+third-unit)*F(.22)-split*F(.8),tone);
             const F d=most(-in,none), far=most(most(d,least(shade,F(9))),F(.002)), wall=most(pick(in>none,high,F(.6*z.thick)+lift)-soil,none);
-            hidden=most(hidden,half*F(w)*(unit-far/root(far*far+wall*wall))); away=least(away,d);
+            // Small slabs end before the large ones, so there no wall of theirs hides the sky; the smallest are too low to hide any.
+            const F stay=z.k>=18 ? none : smooth(0,.30*lam,least(before,ends));
+            hidden=most(hidden,half*F(w)*stay*(unit-far/root(far*far+wall*wall))); away=least(away,d);
             joint=least(joint,v.edge*F(lam));
             const F there=mix(cover,stands,F(w)); mean+=rest*there; rest*=unit-there;
         }
@@ -87,7 +91,7 @@ public:
         const double seen=drawn(18,3,8);
         o.rock=clamp01(mix(mean,out,F(seen)));
         o.light=tone*F(drawn(16,3,8));
-        o.open=clamp(mix(unit-hidden*F(1.5),crack,out),F(.18),unit);
+        o.open=clamp(mix(unit-hidden*F(1.5),crack*mix(F(.35),unit,face),out),F(.18),unit);
         return o;
     }
 

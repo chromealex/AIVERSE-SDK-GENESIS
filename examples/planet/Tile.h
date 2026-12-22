@@ -1,6 +1,7 @@
 #pragma once
 // Tiles of a planet's surface, shared by whoever computes the ground (examples/planet) and whoever draws it (examples/world).
 // No renderer here. Metres and doubles; body axes: +Y is the north pole, +X longitude 0, longitude grows towards -Z.
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -92,6 +93,8 @@ public:
     virtual double radius() const=0;
     /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
     virtual double height(Vec direction, double step) const=0;
+    /// The same at eight unit directions at once, for the price of one where the ground is worked out in lanes.
+    virtual void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const { for (std::size_t i=0;i<8;++i) h[i]=height(d[i],step); }
     /// Mean temperature of the year at a direction, degrees Celsius; rocks do not know theirs.
     virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
