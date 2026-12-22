@@ -161,12 +161,15 @@ private:
         parked_[box(gx,gy)].push_back({{std::int32_t(x),std::int32_t(y)},dx,dy});
         const Thing k=body(s,false); const double turn=(chance(s^5)-.5)*.05; double ax=dx-dy*turn, ay=dy+dx*turn; if (chance(s^9)<(kit_==America || kit_==Japan ? .03f : kit_==Europe ? .07f : kit_==Britain ? .35f : .2f)) ax=-ax, ay=-ay;
         put(x,y,ax,ay,k,s>>8,coat(s^17,k==Van)); }
+    /// A street too narrow for two rows of cars has one: on which side of its line; 0 where both kerbs are taken.
+    static double row(const Road& r) { return r.wide>=6.4 ? 0 : hash(r.line[0].x,r.line[0].y,77)&1 ? 1 : -1; }
     void kerbs(const Road& r) {
         if (r.bridge || r.crossing || r.link || !(r.way==Secondary || r.way==Tertiary || r.way==Residential || r.way==Unclassified || r.way==Living || r.way==Service)) return;
         const float want=r.way==Service ? .22f : r.way==Secondary ? .25f : r.way==Tertiary ? .42f : kit_==Japan ? .10f : .62f;
-        along(r,3,6.1,[&](double x, double y, double ux, double uy, double) { for (const double side:{-1.,1.}) {
+        const double only=r.way==Service ? 0 : row(r); if (only!=0 && (r.wide<4 || r.way<Residential)) return;
+        along(r,3,6.1,[&](double x, double y, double ux, double uy, double) { for (const double side:{-1.,1.}) { if (side==-only) continue;
             const std::uint32_t k=hash(x*7,y*13,side>0), block=hash(int(x)>>10,int(y)>>10,side>0); if (chance(k)>want*(.45f+1.1f*chance(block)) || joints_.near(x,y,11)) continue;
-            const double off=(r.wide*.5-(r.wide>=6.5 ? 1.05 : .35))*side/unit_, way=left_ ? -side : side; stand(x-uy*off,y+ux*off,ux*way,uy*way,mix(k^0x51)); } });
+            const double off=(r.wide*.5-(r.wide>=6.4 || only!=0 ? 1.05 : .35))*side/unit_, way=left_ ? -side : side; stand(x-uy*off,y+ux*off,ux*way,uy*way,mix(k^0x51)); } });
     }
     void parks() {
         for (const auto& a:c_.patches) if (a.kind==Parking && !a.rings.empty() && a.rings[0].size()>2) {
@@ -278,7 +281,7 @@ private:
     // ---- who moves
     static constexpr float kCycle=64;           // seconds of the signals
     /// Along a line of points: a piece for every one of its parts, no longer than 9 m.
-    struct Knot { double x, y; std::int32_t road; float along, wide=0, off=0; };      // off: metres to the right of the line, besides the shift of all
+    struct Knot { double x, y; std::int32_t road; float along, wide=0, off=0, past=0; };      // off: metres to the right of the line, besides the shift of all; past: the same, round the cars that stand in a narrow street
     template <class F> void pieces(const std::vector<Knot>& l, double shift, F&& lane) {
         double s=0; const auto dir=[&](std::size_t i) { const double dx=l[i].x-l[i-1].x, dy=l[i].y-l[i-1].y, n=std::max(std::hypot(dx,dy),1e-9); return std::pair{dx/n,dy/n}; };
         std::vector<std::pair<double,double>> p(l.size()); for (std::size_t i=0;i<l.size();++i) { const auto a=dir(std::max<std::size_t>(i,1)), b=dir(std::min(i+1,l.size()-1)); double nx=-(a.second+b.second), ny=a.first+b.first; const double n=std::hypot(nx,ny); if (n<.3) nx=-a.second, ny=a.first; else { const double g=std::min(2/n,1.6)/n; nx*=g; ny*=g; } const double o=(shift+l[i].off)/unit_; p[i]={l[i].x+nx*o,l[i].y+ny*o}; }
@@ -296,7 +299,7 @@ private:
             for (const bool end:{true,false}) for (int guard=0;guard<200;++guard) { const auto [r,back]=end ? chain.back() : chain.front(); const auto& l=roads[std::size_t(r)].line; const Point p=back!=end ? l.back() : l.front(); const auto [dx,dy]=way(l,back,end); int best=-1; bool turned=false; double most=.6;
                 for (const int k:ends[Joints::id(p)]) if (!used[std::size_t(k)] && one[std::size_t(k)]==one[std::size_t(first)] && std::abs(int(roads[std::size_t(k)].way)-int(roads[std::size_t(first)].way))<3) { const auto& m=roads[std::size_t(k)].line; const bool atFront=Joints::id(m.front())==Joints::id(p), back2=end ? !atFront : atFront; if (one[std::size_t(k)] && back2) continue; const auto [ex,ey]=way(m,false,!atFront); const double c=-(dx*ex+dy*ey); if (c>most) most=c, best=k, turned=back2; }
                 if (best<0) break; used[std::size_t(best)]=1; if (end) chain.push_back({best,turned}); else chain.push_front({best,turned}); }
-            std::vector<Knot> line; float wide=99; Way kind=Living; for (const auto& [r,back]:chain) { const auto& road=roads[std::size_t(r)]; wide=std::min(wide,road.wide); kind=std::min(kind,road.way); double at=0; std::vector<Knot> part; for (std::size_t i=0;i<road.line.size();++i) { if (i) at+=std::hypot(road.line[i].x-road.line[i-1].x,road.line[i].y-road.line[i-1].y)*unit_; part.push_back({double(road.line[i].x),double(road.line[i].y),road.bridge ? r : -1,float(at),road.wide}); } if (back) std::reverse(part.begin(),part.end()); if (!line.empty()) part.erase(part.begin()); line.insert(line.end(),part.begin(),part.end()); }
+            std::vector<Knot> line; float wide=99; Way kind=Living; for (const auto& [r,back]:chain) { const auto& road=roads[std::size_t(r)]; wide=std::min(wide,road.wide); kind=std::min(kind,road.way); double at=0; std::vector<Knot> part; for (std::size_t i=0;i<road.line.size();++i) { if (i) at+=std::hypot(road.line[i].x-road.line[i-1].x,road.line[i].y-road.line[i-1].y)*unit_; part.push_back({double(road.line[i].x),double(road.line[i].y),road.bridge ? r : -1,float(at),road.wide,0,road.wide<6.4f && road.wide>=4 && road.way>=Residential ? float(-row(road)*.75*(back ? -1 : 1)) : 0.f}); } if (back) std::reverse(part.begin(),part.end()); if (!line.empty()) part.erase(part.begin()); line.insert(line.end(),part.begin(),part.end()); }
             double length=0; for (std::size_t i=1;i<line.size();++i) length+=std::hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y)*unit_; if (length<(kind<=Secondary ? 60 : 130) || line.size()<2) continue;
             const bool alone=one[std::size_t(first)]; const auto lanes=[&](double w) { Road as; as.wide=float(w); as.single=alone; return lanesOf(as); };
             // The middle of lane k as it is drawn on a street so wide; cars stand along the kerbs of the small ones.
@@ -304,11 +307,11 @@ private:
             const int across=alone ? lanes(wide) : std::max(lanes(wide)/2,1); const double edge=wide*.5-(kind>=Secondary && kind<=Living ? 1.95 : 0)-.9; const auto open=[&](int k) { return std::fabs(middle(k,wide))<=edge; };
             bool narrow=alone; for (int k=0;k<across;++k) narrow=narrow && !open(k);
             for (int way2=0;way2<(alone ? 1 : 2);++way2) { if (way2) std::reverse(line.begin(),line.end());
-                for (int k=0;k<(narrow ? 1 : across);++k) if (narrow || (!alone && !k) || open(k)) { for (auto& q:line) q.off=narrow ? 0 : float(middle(k,q.wide)); course(line,0,kind,length,std::uint32_t(k*2+way2)); } } }
+                for (int k=0;k<(narrow ? 1 : across);++k) if (narrow || (!alone && !k) || open(k)) { for (auto& q:line) q.off=narrow ? q.past*(way2 ? -1.f : 1.f) : float(middle(k,q.wide)); course(line,0,kind,length,std::uint32_t(k*2+way2)); } } }
     }
     /// One of two carriageways, or too narrow for two: the map draws it the way it is driven.
     bool single(const Road& r) const {
-        if (r.way==Motorway || (r.link && r.way<=Primary)) return true; if (r.wide<4.6f && r.way>=Tertiary) return true; if (r.way>Secondary) return false;
+        if (r.way==Motorway || (r.link && r.way<=Primary)) return true; if (r.wide<(r.way>=Residential ? 6.4f : 4.6f) && r.way>=Tertiary) return true; if (r.way>Secondary) return false;
         const std::size_t i=r.line.size()/2; const Point a=r.line[i-1], b=r.line[i]; const double l=std::max(std::hypot(b.x-a.x,b.y-a.y),1e-9), ux=(b.x-a.x)/l, uy=(b.y-a.y)/l, x=(a.x+b.x)*.5, y=(a.y+b.y)*.5;
         for (const double side:{-1.,1.}) for (double e=r.wide+1;e<34;e+=3) { const auto s=street(x-uy*e*side/unit_,y+ux*e*side/unit_,.1,true); if (s.road && s.road!=&r && s.road->way==r.way && s.ux*ux+s.uy*uy<-.9) return true; }
         return false; }
@@ -334,7 +337,7 @@ private:
         const auto way=[&](const Road& r, double off, float many, std::uint32_t which) {
             std::vector<Knot> l; double length=0; const auto send=[&] { if (l.size()>1 && length>24) { const std::uint32_t id=hash(l[0].x,l[0].y,which+101); const float n=float(length)*many*(.4f+1.2f*chance(id^0x3c)); if (const int most=int(std::lround(std::min(n*8,255.f))); most>0) pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float(length); q.lane.after=0; q.lane.id=id; q.lane.phase=128; q.lane.way=r.way; q.lane.most=std::uint8_t(most); q.lane.count[0]=q.lane.count[1]=0; c_.lanes.push_back(q); }); } l.clear(); length=0; };
             along(r,1,4,[&](double x, double y, double ux, double uy, double) { const double px=x-uy*off/unit_, py=y+ux*off/unit_; if (!floor_.free(px,py,.5,Floor::House|Floor::Wet) || ((off!=0 || r.way==Footway) && floor_.at(px,py)&Floor::Drive)) return send(); if (!l.empty()) { const double d=std::hypot(px-l.back().x,py-l.back().y)*unit_; if (d>9) send(); else length+=d; } l.push_back({px,py,-1,0}); }); send(); };
-        for (const auto& r:c_.roads) { if (r.bridge || r.tunnel) continue; const float busy=r.way<=Secondary ? .055f : r.way==Tertiary ? .040f : .012f;
+        for (const auto& r:c_.roads) { if (r.bridge || r.tunnel) continue; const float busy=r.way<=Secondary ? .055f : r.way==Tertiary ? .040f : r.way==Living ? .040f : .022f;
             if (walks(r)) { for (const double side:{-1.,1.}) { double off=1.55; for (const double e:{1.55,1.15,.85}) { int all=0, good=0; along(r,1,4,[&](double x, double y, double ux, double uy, double) { ++all; const double o=side*(r.wide*.5+e)/unit_; good+=floor_.free(x-uy*o,y+ux*o,.5,Floor::House); }); if (good*10>=all*6) { off=e; break; } } way(r,side*(r.wide*.5+off),busy,side>0); } }
             else if (r.way==Pedestrian) way(r,0,.13f,2); else if (r.way==Footway && !r.crossing && !r.earth) way(r,0,.016f,3); }
         // Over a square people go where they please.
