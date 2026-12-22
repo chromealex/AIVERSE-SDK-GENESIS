@@ -7,17 +7,15 @@
 //
 // The Sun, the planets and their moons stand where they are today (solar/orbits.json, mean elements), the belts are the
 // real asteroids of main.bin and kuiper.bin. Sizes are enlarged GROW times, a planet together with the orbits of its
-// moons, otherwise there would be nothing to see on the way. Other stars stand in their true directions, but the way to
-// them is shortened. Both ends of the way are pictures of the live views themselves, turned so that their light comes
+// moons, otherwise there would be nothing to see on the way. To another star the camera goes by way of the whole Galaxy
+// (galaxy.js): stars and distances are true, a hypothetical planet gets a place made up for it. Both ends of the way are pictures of the live views themselves, turned so that their light comes
 // from where the star is. The path is van Wijk's: away, across and down again at an even pace for the eye.
 (()=>{
 'use strict';
-const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,FAR=6e10,TH=Math.tan(.31),RHO=1.55,UNIT=1e6;
+const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,LY=9.4607e12,TH=Math.tan(.31),KM=3.0857e16,TOP=4.2e18,RHO=1.55,UNIT=1e6;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],NORTH=[0,1,0];
-// Right ascension, declination of the stars whose planets the atlas shows; hypothetical ones have no place in the sky.
-const STARS={'proxima-b':[217.429,-62.679],'trappist-1e':[346.622,-5.041],'toi-700d':[97.097,-65.579],'kepler-452b':[296.004,44.278]};
 // Pictures of the wheel: the radius of the body in halves of the picture and the side its light comes from.
 const FACE={sun:[.45,0],saturn:[.355,-1],jupiter:[.92,1],uranus:[.69,1],neptune:[.69,-1]};
 const BELT={'main-belt':9.8e8,'kuiper-belt':1.75e10};
@@ -47,14 +45,24 @@ function path(w0,w1,u){
   return {S:(r1-r0)/RHO,at:s=>[w0/r2*(c*Math.tanh(RHO*s+r0)-Math.sinh(r0)),w0*c/Math.cosh(RHO*s+r0)]};
 }
 
+// By way of the whole Galaxy: straight away from one star, a slow turn at the top, straight down to the other.
+function abroad(w0,w1,u){
+  const top=Math.max(TOP,w0*3,w1*3),a=Math.log(top/w0),b=Math.log(top/w1),S=(a+b)/RHO,e0=Math.log1p(Math.exp(-2*a)),e1=Math.log1p(Math.exp(-2*b));
+  return {S,top:a/RHO,at:s=>{const x=RHO*s,up=x,down=a+b-x+(Math.log(w1/w0)),k=clamp(s/S,0,1),m=Math.min(up,down),y=m-Math.log1p(Math.exp(-Math.abs(up-down)))+e0*(1-k)+e1*k;return [u*smooth(-1.6,1.6,x-a),w0*Math.exp(y)];}};
+}
+
 // ---- drawing ----------------------------------------------------------------------
 const DOTS=`#version 300 es
-layout(location=0)in vec3 p;layout(location=1)in vec4 c;uniform vec3 uCam,uX,uY,uZ;uniform vec4 uLens;uniform float uSize,uFade,uSky;out vec4 vC;
-void main(){vec3 r=p-uCam*(1.-uSky);float w=-dot(r,uZ);gl_Position=vec4(dot(r,uX)/uLens.x+uLens.z*w,dot(r,uY)/uLens.y+uLens.w*w,0.,w);float big=uSky>.5?c.a*c.a:.4+.3*c.a;gl_PointSize=uSize*(1.+1.4*big);vC=vec4(c.rgb,(uSky>.5?.2+.8*c.a:c.a)*uFade);}`;
+layout(location=0)in vec3 p;layout(location=1)in vec4 c;uniform vec3 uCam,uX,uY,uZ;uniform vec4 uLens;uniform float uSize,uFade,uSky,uScale;out vec4 vC;
+void main(){vec3 r=p*uScale-uCam*(1.-uSky);float w=-dot(r,uZ);gl_Position=vec4(dot(r,uX)/uLens.x+uLens.z*w,dot(r,uY)/uLens.y+uLens.w*w,0.,w);float big=uSky>.5?c.a*c.a:.4+.3*c.a;gl_PointSize=uSize*(1.+1.4*big);vC=vec4(c.rgb,(uSky>.5?.2+.8*c.a:c.a)*uFade*(uScale<1.?smoothstep(.05,.3,length(p)*uScale):1.));}`;
 const DOTF=`#version 300 es
 precision highp float;in vec4 vC;out vec4 O;void main(){float a=vC.a*smoothstep(1.,.2,length(gl_PointCoord*2.-1.));O=vec4(vC.rgb*a,a);}`;
 const LINEF=`#version 300 es
 precision highp float;in vec4 vC;out vec4 O;void main(){O=vec4(vC.rgb*vC.a,vC.a);}`;
+const DISCV=`#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec4 c;uniform vec3 uX,uY,uZ;uniform vec4 uLens;out vec2 q;void main(){float w=-dot(p,uZ);gl_Position=vec4(dot(p,uX)/uLens.x+uLens.z*w,dot(p,uY)/uLens.y+uLens.w*w,0.,w);q=c.xy;}`;
+const DISCF=`#version 300 es
+precision highp float;in vec2 q;out vec4 O;uniform sampler2D uMap;uniform float uAlpha;void main(){O=vec4(texture(uMap,q).rgb*uAlpha,0.);}`;
 const QUAD=`#version 300 es
 uniform vec4 uAt;uniform vec2 uTurn;out vec2 q;void main(){q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec2 v=vec2(q.x*uTurn.x+q.y*uTurn.y,-q.x*uTurn.y+q.y*uTurn.x);gl_Position=vec4(uAt.xy+v*uAt.zw,0.,1.);}`;
 const FACEF=`#version 300 es
@@ -68,7 +76,7 @@ void main(){float r=length(q),d=1.-smoothstep(uDisc*.94,uDisc*1.02,r),h=max(r-uD
 
 window.GenesisFlight=(box,o)=>{
   const canvas=document.createElement('canvas'),words=document.createElement('div'),note=document.createElement('p');words.append(note);canvas.className='flight';words.className='flight-words';canvas.hidden=words.hidden=true;box.append(canvas,words);
-  const V=window.GENESIS_V||'',T=window.T,textures={},shots=new Map(),tags=new Map(),belts=[];let gl=null,progs={},buf,vao,sky,near,data=null,started=null,trip=null,raf=0,last=0,frame=null;
+  const V=window.GENESIS_V||'',T=window.T,G=window.GenesisGalaxy,textures={},shots=new Map(),tags=new Map(),belts=[];let galaxy=null,pole,centre,gl=null,progs={},buf,vao,sky,near,data=null,started=null,trip=null,raf=0,last=0,frame=null;
   const world=id=>o.worlds().find(w=>w.id===id);
 
   // ---- where everything is, kilometres, north of the Sun up ----
@@ -80,7 +88,7 @@ window.GenesisFlight=(box,o)=>{
   // {key, p, R, star, light, body}: the point, the radius as drawn, the star that lights it, the world whose face it shows
   function place(w){
     if(!w)return null;if(w.kind==='craft'){const h=place(world(round(w)));return h&&{...h,craft:true};}
-    if(w.set==='far'){const id=w.like||w.id,h=[...id].reduce((s,c)=>(s*31+c.charCodeAt(0))%9973,7),[ra,dec]=STARS[id]||[h%360,h%80-40],star=mul(sunward(ra,dec),FAR),a=h*.7,d=(w.au||1)*AU;
+    if(w.set==='far'){const id=w.like||w.id,h=[...id].reduce((s,c)=>(s*31+c.charCodeAt(0))%9973,7),at0=G.where(w),star=mul(at0.made?sunward(h%360,h%80-40):sunward(at0.ra,at0.dec),(at0.made?6000:at0.ly)*LY),a=h*.7,d=(w.au||1)*AU;
       const at=k=>[Math.cos(a-k)*d,d*.05*Math.cos(k),Math.sin(a-k)*d];return {key:id,ring:k=>add(star,at(k)),p:add(star,at(0)),R:GROW*w.radiusKm,star,light:{K:w.starK,R:STAR*SUN*Math.sqrt(w.starL||1)*(5772/w.starK)**2},body:w};}
     const light={K:5772,R:STAR*SUN},star=[0,0,0];
     if(w.kind==='star'||BELT[w.id])return {key:w.id,p:star,R:w.kind==='star'?STAR*SUN:SUN,star:null,light,body:w,belt:BELT[w.id]};
@@ -100,11 +108,12 @@ window.GenesisFlight=(box,o)=>{
     data=await(await fetch(o.solar+'orbits.json'+V)).json();
     gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl)throw new Error('WebGL 2');
     canvas.addEventListener('webglcontextlost',()=>{stop();started=Promise.reject(new Error('context lost'));started.catch(()=>{});});
-    progs={dots:program(DOTS,DOTF),lines:program(DOTS,LINEF),face:program(QUAD,FACEF),glow:program(QUAD,GLOW)};buf=gl.createBuffer();vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);layout();
+    progs={dots:program(DOTS,DOTF),lines:program(DOTS,LINEF),face:program(QUAD,FACEF),glow:program(QUAD,GLOW),disc:program(DISCV,DISCF)};buf=gl.createBuffer();vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);layout();
     let s=7;const rnd=()=>(s=s*48271%2147483647)/2147483647,ball=()=>{const z=rnd()*2-1,a=rnd()*TAU,q=Math.sqrt(1-z*z);return [q*Math.cos(a),z,q*Math.sin(a)];},tint=()=>{const k=rnd();return k<.3?[1,.8,.62]:k<.6?[1,.96,.9]:[.74,.84,1];};
-    const pole=unit(sunward(192.86,27.13)),a=[],b=[];                                              // stars crowd towards the plane of the Milky Way
+    pole=unit(sunward(192.8595,27.1284));centre=sunward(266.405,-28.9362);const a=[],b=[];                                              // stars crowd towards the plane of the Milky Way
     for(let i=0;i<5200;i++){let d=ball();if(i>1500)d=unit(add(d,pole,-dot(d,pole)*(.75+.2*rnd())));a.push(...d,...tint(),i<1500?rnd()**5:rnd()*.10);}
-    for(let i=0;i<1600;i++)b.push(...mul(ball(),FAR*1.5/UNIT*Math.cbrt(rnd())),...tint(),.25+.6*rnd());sky=points(new Float32Array(a));near=points(new Float32Array(b));
+    for(let i=0;i<6000;i++){const R=Math.exp(mix(-.2,10.2,rnd()));let d=ball();d=add(d,pole,-dot(d,pole)*smooth(300,3000,R)*.97);b.push(...mul(d,R),...tint(),.25+.7*rnd());}   // light years, as many at every scale
+    const im=new Image();im.onload=()=>{galaxy=texture(im);};im.src=G.picture+V;sky=points(new Float32Array(a));near=points(new Float32Array(b));
     for(const w of o.worlds())if(w.set==='solar'&&(w.kind==='planet'||w.kind==='star'))face(w);
     for(const [f,c] of [['main.bin',[1,.84,.66]],['kuiper.bin',[.7,.8,1]]])fetch(o.solar+f+V).then(r=>r.arrayBuffer()).then(x=>belts.push(belt(x,c))).catch(()=>{});
   })();}
@@ -130,11 +139,12 @@ window.GenesisFlight=(box,o)=>{
 
   // ---- the way ----
   const guess=at=>({q:at.belt||!at.star?looking([.5,.5,.8]):lit(unit([-.62,.2,.75]),add(at.star,at.p,-1)),D:at.belt||at.R/Math.sin(Math.atan(2*o.anchor().radius*TH*(at.key==='saturn'?.5:1)))});
-  function set(to,now){                      // from where the camera is to the next world
-    const e=guess(to),line=add(to.p,now.F,-1),u=len(line),way=path(now.D,e.D,u),dir=u?mul(line,1/u):[0,0,1],flat=unit([dir[0],0,dir[2]]),half=add(mul(now.F,.5),to.p,.5),out=len(half)<FAR*.2?unit([half[0],0,half[2]]):cross(NORTH,flat),back=add(mul(flat,-.35),out);   // behind the flight and outside of it: the Sun stays in sight
-    const tall=[to,now.from].some(a=>a.body.set==='far'),host=(to.host||to.key)===(now.from.host||now.from.key)&&place(world(to.host||to.key)),off=host&&unit(add(half,host.p,-1));   // among the moons the planet stays behind them, in sight
-    trip={to,F:now.F,q:now.q,D0:now.D,mid:looking(off&&u?add(off,NORTH,.3):u?add(unit(back),NORTH,.36):slerpZ(now.q,e.q)),e,real:null,blend:0,dir,u,way,s:0,v:now.v||0,fade:now.fade||0,time:clamp(2+way.S*RHO*.13,2.2,5.2),bodies:cast(to,now.from),open:!now.from.star,done:[]};
-    note.textContent=T(tall?'Путь до звезды сжат, планеты увеличены':'Планеты там, где они сегодня. Размеры увеличены в {n} раз',{n:GROW});
+  function set(to,now,peek){                      // from where the camera is to the next world
+    const e=guess(to),line=add(to.p,now.F,-1),u=len(line),tall=peek||[to,now.from].some(a=>a.body.set==='far'),way=tall?abroad(now.D,e.D,u):path(now.D,e.D,u),dir=u?mul(line,1/u):[0,0,1],flat=unit([dir[0],0,dir[2]]),half=add(mul(now.F,.5),to.p,.5),out=len(half)<6e10?unit([half[0],0,half[2]]):cross(NORTH,flat),back=add(mul(flat,-.35),out);   // behind the flight and outside of it: the Sun stays in sight
+    const host=(to.host||to.key)===(now.from.host||now.from.key)&&!tall&&place(world(to.host||to.key)),off=host&&unit(add(half,host.p,-1));   // among the moons the planet stays behind them, in sight
+    trip={to,F:now.F,q:now.q,D0:now.D,tall,peek,mid:tall?looking(add(pole,centre,-.62),centre):looking(off&&u?add(off,NORTH,.3):u?add(unit(back),NORTH,.36):slerpZ(now.q,e.q)),e,real:null,blend:0,dir,u,way,s:0,v:now.v||0,fade:now.fade||0,time:tall?6.6:clamp(2+way.S*RHO*.13,2.2,5.2),bodies:cast(to,now.from),from:now.from,open:!now.from.star,done:[]};
+const far=[to,now.from].find(a=>a.body.set==='far'),at=far&&G.where(far.body);
+    note.textContent=!tall||!at?T('Планеты там, где они сегодня. Размеры увеличены в {n} раз',{n:GROW}):at.made?T('Планета гипотетическая, её место в Галактике условное'):T('До звезды {d} св. лет. Расстояния настоящие, планеты увеличены',{d:at.ly.toLocaleString(T.locale,{maximumFractionDigits:at.ly<10?1:0})});
   }
   const slerpZ=(a,b)=>axes(slerp(a,b,.5))[2];
   function cast(to,from){                    // who is on the stage: the planets, the moons of both ends, the ends themselves
@@ -145,13 +155,13 @@ window.GenesisFlight=(box,o)=>{
   }
   function camera(){
     const t=trip,k=t.way.S?clamp(t.s/t.way.S,0,1):1,e=t.real?{q:slerp(t.e.q,t.real.q,smooth(0,1,t.blend)),D:t.e.D*Math.pow(t.real.D/t.e.D,smooth(0,1,t.blend))}:t.e;
-    const [u,w]=t.way.at(t.s),g=smooth(.06,.94,k),m=t.mid,a=slerp(t.q,m,g),b=slerp(m,e.q,g),q=slerp(slerp(a,m,g),slerp(m,b,g),g),D=w*Math.pow(e.D/t.e.D,smooth(.3,1,k)),F=k>=1?t.to.p:add(t.to.p,t.dir,u-t.u),[X,Y,Z]=axes(q);
-    return {F,D,q,X,Y,Z,C:add(F,Z,D),k};
+    const [u,w]=t.way.at(t.s),g=smooth(.06,.94,k),m=t.mid,a=slerp(t.q,m,g),b=slerp(m,e.q,g),q=t.tall?slerp(slerp(t.q,m,smooth(0,.4,k)),e.q,smooth(.6,1,k)):slerp(slerp(a,m,g),slerp(m,b,g),g),D=w*Math.pow(e.D/t.e.D,smooth(.3,1,k)),own=k>=1||u===t.u?t.to.p:u?add(t.to.p,t.dir,u-t.u):t.F,out=t.tall?smooth(-4.5,-.7,Math.log(D/TOP)):0,F=out?add(mul(own,1-out),centre,out*G.SUN*KM*.92):own,[X,Y,Z]=axes(q);
+    return {F,D,q,X,Y,Z,C:add(F,Z,D),k,own,over:t.u?u/t.u:0};
   }
   function step(dt){
     const t=trip,S=t.way.S;if(t.real)t.blend=Math.min(1,t.blend+dt/.7);
     // Until the new world has loaded, the camera slows down while its disc is still small.
-    const stopAt=t.real?S:Math.max(S*.5,S-1.5/RHO),fast=S/t.time*1.2,left=Math.max(0,stopAt-t.s),want=Math.max(Math.min(fast,Math.sqrt(2*left*fast/(t.time*.30)),left*7),t.real?.02:0);
+    const slow=t.tall?1-.86*Math.exp(-(((t.s-t.way.top)*RHO/1.7)**2)):1,stopAt=t.real?S:t.tall?t.way.top+.3:Math.max(S*.5,S-1.5/RHO),fast=S/t.time*1.2*slow,left=Math.max(0,stopAt-t.s),want=Math.max(Math.min(fast,Math.sqrt(2*left*fast/(t.time*.30)),left*7),t.real?.02:0);
     t.v+=(want-t.v)*Math.min(1,dt*(want>t.v?4.5:14));t.s=Math.min(stopAt>t.s?stopAt:t.s,t.s+t.v*dt);
     if(t.real&&t.blend>=1&&S-t.s<.006){t.s=S;for(const f of t.done.splice(0))f(true);}
     if(t.real&&t.view&&!t.again&&S-t.s<.35){t.again=true;t.real=shoot(t.view,t.to);}                // the same picture once more: more of it has loaded
@@ -161,10 +171,13 @@ window.GenesisFlight=(box,o)=>{
     const W=Math.max(1,box.clientWidth),H=Math.max(1,box.clientHeight),dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(3e6/(W*H))),w=Math.round(W*dpr),h=Math.round(H*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const c=frame=camera(),t=trip,a=o.anchor(),asp=w/h,ox=(a.x-.5)*2,oy=(.5-a.y)*2,left=t.way.S-t.s,mid=Math.max(t.fade,t.open?1:smooth(.1,1.3,t.s*RHO))*(t.to.star?smooth(.1,1.5,left*RHO):1);t.shown=mid;
     gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    const use=(p,size,fade,far)=>{gl.useProgram(p.p);const u=p.u;gl.uniform3f(u.uCam,...mul(c.C,1/UNIT));gl.uniform3f(u.uX,...c.X);gl.uniform3f(u.uY,...c.Y);gl.uniform3f(u.uZ,...c.Z);gl.uniform4f(u.uLens,TH*asp,TH,ox,oy);gl.uniform1f(u.uSize,size*dpr);gl.uniform1f(u.uFade,fade);gl.uniform1f(u.uSky,far?1:0);};
-    const cloud=(q,size,fade,far)=>{if(fade<=0)return;use(progs.dots,size,fade,far);gl.bindVertexArray(q.v);gl.drawArrays(gl.POINTS,0,q.n);};
-    cloud(sky,2.1,1,true);cloud(near,1.6,smooth(3e9,2e10,c.D),false);
-    const home=smooth(FAR*.6,FAR*.2,len(c.C));belts.forEach(q=>cloud(q,1.3,mid*home*.7,false));
+    const use=(p,size,fade,far,scale=1,at=mul(c.C,1/UNIT))=>{gl.useProgram(p.p);const u=p.u;gl.uniform3f(u.uCam,...at);gl.uniform1f(u.uScale,scale);gl.uniform3f(u.uX,...c.X);gl.uniform3f(u.uY,...c.Y);gl.uniform3f(u.uZ,...c.Z);gl.uniform4f(u.uLens,TH*asp,TH,ox,oy);gl.uniform1f(u.uSize,size*dpr);gl.uniform1f(u.uFade,fade);gl.uniform1f(u.uSky,far?1:0);};
+    const cloud=(q,size,fade,far,scale,at)=>{if(fade<=0)return;use(progs.dots,size,fade,far,scale,at);gl.bindVertexArray(q.v);gl.drawArrays(gl.POINTS,0,q.n);};
+    const wide=t.tall?smooth(-6.5,-2,Math.log(c.D/TOP)):0;cloud(sky,2.1,1-.8*wide,true);
+    const haze=t.tall?smooth(1e11,3e12,c.D)*(1-wide):0;if(haze>0)for(const [o,f] of [[t.F,1-c.over],[t.to.star||t.to.p,c.over]])if(f*haze>.01)cloud(near,1.7,f*haze,false,LY/c.D,mul(add(c.C,o,-1),1/c.D));
+    if(wide>0&&galaxy){const right=mul(cross(pole,centre),-1),half=G.HALF*KM,mid=mul(centre,G.SUN*KM),v=[];for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]])v.push(...mul(add(add(add(mid,right,x*half),centre,y*half),c.C,-1),1/c.D),x*.5+.5,.5-y*.5,0,1);
+      const u=progs.disc.u;gl.useProgram(progs.disc.p);gl.uniform3f(u.uX,...c.X);gl.uniform3f(u.uY,...c.Y);gl.uniform3f(u.uZ,...c.Z);gl.uniform4f(u.uLens,TH*asp,TH,ox,oy);gl.uniform1f(u.uAlpha,wide);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,galaxy);gl.uniform1i(u.uMap,0);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+    const home=smooth(1.2e11,2e10,len(c.C));belts.forEach(q=>cloud(q,1.3,mid*home*.7,false));
     // Orbits, doubles relative to the camera; they start at the planet and fade behind it
     {const N=240,d=days(),out=[],line=(at,on)=>{for(let k=0;k<=N;k++){const p=add(at(TAU*k/N),c.C,-1);out.push(p[0]/UNIT,p[1]/UNIT,p[2]/UNIT,.66,.76,1,on*mix(1,.15,Math.pow(k/N,.5)));}};
       for(const b of t.bodies){const on=b.key===t.to.key?1:.75;if(b.ring)line(b.ring,on);else if(home>0&&b.star&&!b.host){const r=data.hosts.sun.find(q=>q[0]===b.key),E=orbit(r,d)[0];line(k=>mul(point(r,E-k),SUN),on*home);}}
@@ -187,12 +200,12 @@ window.GenesisFlight=(box,o)=>{
       if(s)shotOf(s,{...q,r},alpha);bare.push([b.body,{...q,r}]);
     }
     function guessY(b){const Y=axes(t.e.q)[1];return [dot(Y,c.X),dot(Y,c.Y)];}
-    label(bare.filter(([b])=>b),W,H,mid);
+    const m=wide>.3&&see(mul(centre,(G.SUN-G.HALF*.9)*KM),0);label(bare.filter(([b])=>b),W,H,mid,wide,m&&[{id:'galaxy',title:T('Млечный Путь')},m]);
   }
-  function label(list,W,H,mid){
-    const taken=[],seen=new Set(),rank=b=>b.id===trip.to.body.id?0:b.kind==='star'?1:b.kind==='planet'?2:3;list.sort((p,q)=>rank(p[0])-rank(q[0])||q[1].r-p[1].r);note.style.opacity=mid;
-    for(const [b,q] of list){const x=(q.x*.5+.5)*W+q.r*H/2+7,y=(.5-q.y*.5)*H,wide=b.title.length*8+10;if(q.r>.5||x<4||y<8||x+wide>W||y>H-8||taken.some(t=>Math.abs(t[1]-y)<18&&x<t[0]+t[2]&&t[0]<x+wide))continue;taken.push([x,y,wide]);seen.add(b.id);
-      let e=tags.get(b.id);if(!e){e=document.createElement('span');tags.set(b.id,e);words.append(e);}if(e.textContent!==b.title)e.textContent=b.title;e.style.transform=`translate(${x.toFixed(1)}px,${(y-9).toFixed(1)}px)`;e.style.opacity=mid*smooth(.5,.3,q.r)*(rank(b)>2?.75:1);}
+  function label(list,W,H,mid,wide,milky){
+    const taken=[],seen=new Set(),ends=[trip.to.body.id,trip.from.body.id],rank=b=>b.id===ends[0]?0:b.id===ends[1]?.5:b.kind==='star'?1:b.kind==='planet'?2:3;if(milky)list.push(milky);list.sort((p,q)=>rank(p[0])-rank(q[0])||q[1].r-p[1].r);note.style.opacity=mid;
+    for(const [b,q] of list){const x=(q.x*.5+.5)*W+q.r*H/2+7,wideness=b.title.length*8+10;let y=(.5-q.y*.5)*H;const hit=()=>taken.some(t=>Math.abs(t[1]-y)<18&&x<t[0]+t[2]&&t[0]<x+wideness);for(let i=0;i<2&&wide>.2&&rank(b)<2&&hit();i++)y+=19;if(q.r>.5||x<4||y<8||x+wideness>W||y>H-8||hit())continue;taken.push([x,y,wideness]);seen.add(b.id);
+      let e=tags.get(b.id);if(!e){e=document.createElement('span');tags.set(b.id,e);words.append(e);}if(e.textContent!==b.title)e.textContent=b.title;e.className=wide>.2&&b.id===trip.to.body.id?'here':'';e.style.transform=`translate(${x.toFixed(1)}px,${(y-9).toFixed(1)}px)`;e.style.opacity=mid*smooth(.5,.3,q.r)*(rank(b)>2?.75:1);}
     for(const [id,e] of tags)if(!seen.has(id)){e.remove();tags.delete(id);}
   }
   function loop(ms){raf=0;if(!trip)return;const dt=clamp((ms-last)/1000,0,.05);last=ms;try{step(dt);if(trip){draw(dt);raf=requestAnimationFrame(loop);}}catch(e){console.warn(e);stop();}}
@@ -204,14 +217,14 @@ window.GenesisFlight=(box,o)=>{
   return {
     prepare:()=>start().catch(e=>console.warn(e)),
     get flying(){return !!trip;},get state(){return trip&&{s:trip.s,S:trip.way.S,ready:!!trip.real,to:trip.to.key,D:frame&&frame.D};},
-    async leave(v,from,to){
+    async leave(v,from,to,peek){                // peek: up to the Galaxy and back to the same world
       try{
         await start();const b=place(to);if(!b)return stop(),false;
         if(trip){const n=camera();if(b.key===trip.to.key)return true;for(const f of trip.done.splice(0))f(false);set(b,{F:n.F,D:n.D,q:n.q,v:trip.v,fade:trip.shown,from:trip.to});return true;}
-        const a=v&&place(from);if(!a||a.key===b.key||!stage(v).eye||document.hidden)return false;
+        const a=v&&place(from);if(!a||a.key===b.key&&!peek||!stage(v).eye||document.hidden)return false;
         // A view close to the ground leaves from its overview, a little nearer; it is put back at once, the page never shows the jump
         const s=v.state(),low=!s.orbit&&!a.belt&&!a.craft;if(low){v.home();stage(v).setup();}const p=a.craft?guess(a):a.belt?pose(v,a):shoot(v,a);if(low){const was=clamp((s.altitude/(a.body.radiusKm*1000)+1)*a.R,a.R*1.15,p.D);v.go({lat:s.lat,lon:s.lon,distance:s.distance,tilt:s.tilt,heading:s.heading});stage(v).frame();p.D=was;}
-        const mine=shots.get(a.key);if(mine)mine.k=1;set(b,{F:a.p,D:p.D,q:p.q,from:a});
+        const mine=shots.get(a.key);if(mine)mine.k=1;set(b,{F:a.p,D:p.D,q:p.q,from:a},peek);
         canvas.hidden=words.hidden=false;canvas.style.opacity=0;last=performance.now();draw(0);canvas.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});canvas.style.opacity=1;raf=requestAnimationFrame(loop);await wait(260);return !!trip;
       }catch(e){console.warn(e);stop();return false;}
     },

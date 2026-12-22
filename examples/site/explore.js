@@ -138,7 +138,13 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 // From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
 let flight=null,landed=null;
-const wings=()=>need('flight.js').then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+// The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
+let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
+async function glance(){
+  const w=landed,v=active(),me=mine;if(!w||w!==(now.tiny?host:now)||!S.solar||calm||flight&&flight.flying)return;
+  try{await wings();if(me!==mine)return;box.classList.remove('near');if(await flight.leave(v,w,w,true)&&me===mine){v.home();await flight.arrive(v,w);}}catch(e){console.warn(e);if(flight)flight.stop();}
+}
 async function bring(w){
   tellAll('genesis:leave',{world:w});
   const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
@@ -320,7 +326,7 @@ function choose(w){
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
   const r=document.documentElement.style,h=$('#h1');r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
   name(w);h.style.setProperty('--w',w.gravity?Math.round(100+800*clamp(Math.log2(Math.max(.25,w.gravity)/.25)/4,0,1)):400);
-  gauges(w);places(w);modes(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
+  gauges(w);places(w);modes(w);plot();history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
 }
 // The switch between two answers for one planet
 const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.id);return e&&worlds.some(x=>x.id===e[0])&&worlds.some(x=>x.id===e[1][0])?[[e[1][0],e[1][1]],[e[0],e[1][2]]]:null;};
@@ -338,7 +344,7 @@ window.GENESIS_EXPLORE={link,get flight(){return flight;},get at(){return now&&n
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
-  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
+  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);plot();if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
   company(w);if(w.tiny||w.swarm){const x=Object.values(await known()).flat().find(m=>m.id===id);if(x&&now===w){now=x;name(x);moons.show(id);}}
   const v=active();shown='';if(v){height(v);$('#cap').textContent=v.caption||'';}
 });
