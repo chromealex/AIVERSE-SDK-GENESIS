@@ -32,6 +32,7 @@ struct Body {
     float color[3]{.3f,.3f,.3f};            // mean reflectance, linear
     double rings[2]{0,0};                   // inner and outer, m
     double starK=5772;
+    bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, from the Sun, m, axes of space
 };
 
@@ -55,6 +56,7 @@ struct Space {
     }
     Vec fromHost(int i, double jd) const {
         const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd).out(b.stand);
         if (b.a<=0) return b.at;
         const Vec v=ellipse(b,jd-epoch);
         return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
@@ -75,6 +77,7 @@ struct Space {
     }
     Axes axes(int i, double jd) const {
         const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd);
         Axes s=still(b);
         if (b.faces && b.a>0) {
             const Vec to=fromHost(i,jd)*-1, x=normalize(to-s.y*dot(s.y,to));

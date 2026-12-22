@@ -88,12 +88,12 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         Ring* r=find(f); if (!r || !r->near) return;
-        dev.setPipeline(body_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,bodies_.now()); dev.setTexture(1,r->map); dev.setTexture(2,map_[0]); dev.setTexture(3,map_[1]);
+        look(r->block,f); dev.setPipeline(body_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,bodies_.now()); dev.setTexture(1,r->map); dev.setTexture(2,map_[0]); dev.setTexture(3,map_[1]);
         dev.setUniforms(0,&r->block,sizeof(Block)); draw(dev,drawn_,0,kLods);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         Ring* r=find(f); if (!r) return;
-        far_.use(dev); dev.setTexture(1,r->map); dev.setUniforms(0,&r->block,sizeof(Block)); dev.draw(3);
+        look(r->block,f); far_.use(dev); dev.setTexture(1,r->map); dev.setUniforms(0,&r->block,sizeof(Block)); dev.draw(3);
     }
 
     /// The shadow of the rings for whoever lights the planet or a moon: float ringShade(vec3 p, vec3 sun), metres from the
@@ -118,6 +118,22 @@ public:
         }
         return n;
     }
+    /// A block near a place in the rings that the camera can fly to, made for the asking: at, radius.
+    Nearest pick(int body, Vec p, double least=.5) {
+        Nearest n; const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return n;
+        for (int k=0;k<3;++k) {
+            const double side=kKinds[k].cell*8; const auto x=std::int64_t(std::floor(p.x/side)), z=std::int64_t(std::floor(p.z/side));
+            for (int c=0;c<9;++c) for (int y=0;y*side<2*kKinds[k].half;++y) { const Chunk& q=chunk(*i->second,k,x+c%3-1,y,z+c/3-1); for (const Stone& b:q.blocks) if (b.a>=least) { const Vec at=q.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap}; } }
+        }
+        return n;
+    }
+    /// How far the nearest thing of these rings is: the scene takes its unit from it, so that nothing near is cut off.
+    double away(int body, Vec eye) const {
+        const auto i=rings_.find(body); if (i==rings_.end()) return 1e30;
+        const RingSet& s=i->second->set; const double r=std::hypot(eye.x,eye.z), side=std::max({s.inner*s.radius-r,r-s.outer*s.radius,0.0}), over=std::max(std::fabs(eye.y)-(s.blocks ? 8 : 0),0.0);
+        return std::max(std::hypot(side,over),s.blocks ? std::min(std::max(nearest(body,eye).gap,.02),20.0) : 1.0);
+    }
+    bool has(int body) const { return rings_.count(body)>0; }
     int drawn() const { return drawnCount_; }
     int casting() const { return castCount_; }
     double gatherMs() const { return gatherMs_; }
@@ -205,10 +221,14 @@ private:
     static double pixelOf(const Frame& f, const Lens& l) { return 2*l.wide[1]/std::max(f.height,1); }
     double meshEnd(int kind, double pixel) const { return kKinds[kind].radius/(kMeshPixels[kind]*std::max(pixel,quality_.finest)); }
 
-    void block(Ring& r, const Frame& f) {
-        Block& b=r.block; const RingSet& s=r.set; const Lens lens=Lens::of(f);
+    /// The part of the block that the camera's shift of the frame changes: antialiasing moves it between prepare() and opaque().
+    static void look(Block& b, const Frame& f) {
+        const Lens lens=Lens::of(f);
         const auto p=f.camera.proj(float(f.width)/float(f.height),false); for (int c=0;c<4;++c) for (int i=0;i<4;++i) b.proj[c*4+i]=p.at(i,c);
         std::copy(lens.wide,lens.wide+4,b.lens); std::copy(lens.clip,lens.clip+4,b.clip); b.x=pack(lens.x); b.y=pack(lens.y); b.z=pack(lens.z);
+    }
+    void block(Ring& r, const Frame& f) {
+        Block& b=r.block; const RingSet& s=r.set; const Lens lens=Lens::of(f); look(b,f);
         const Vec sun=planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
         b.sun=pack(sun,1-s.flattening); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,0};
         const double R=s.radius, d=std::max(std::hypot(f.eye.x,f.eye.z),1.0), pixel=pixelOf(f,lens);
@@ -231,7 +251,7 @@ private:
         const Vec sx=planet::normalize(planet::cross(std::fabs(sun.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},sun)), sy=planet::cross(sun,sx);
         b.shadeX=pack(sx); b.shadeY=pack(sy); b.shadeZ=pack(sun);
         for (int m=0;m<2;++m) {
-            Shade& q=r.shade[m]; fresh_[m]=near && (!q.there || planet::length(f.eye-q.at)>kSlack[m] || planet::length(sun-q.sun)>2e-4);
+            Shade& q=r.shade[m]; fresh_[m]=near && (!q.there || planet::length(f.eye-q.at)>kSlack[m] || planet::length(sun-q.sun)>2e-3);
             if (!near) q.there=false; else if (fresh_[m]) q={f.eye,sun,true};
             const Vec o=near ? f.eye-q.at : Vec{}; b.shadeOff[m]=pack({planet::dot(o,sx),planet::dot(o,sy),planet::dot(o,sun)});
         }
