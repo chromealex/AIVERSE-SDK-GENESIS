@@ -12,27 +12,28 @@
 const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
 const disc=d=>Math.tan(Math.asin(R/(R+d)))/Math.tan(.36)/2,DISC=disc(ORBIT);     // its disc from a distance: radius over the shorter side of the frame
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180;
+const HIGH=700000;                                                             // above it the demo draws only the globe
+const apart=(a,b)=>{const p=a.lat*RAD,q=b.lat*RAD;return Math.acos(clamp(Math.sin(p)*Math.sin(q)+Math.cos(p)*Math.cos(q)*Math.cos((a.lon-b.lon)*RAD),-1,1));};
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
 html,body{background:#000!important}
-.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
+#clock,.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot,#stream{display:none!important}
 main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
 header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
 #eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
 #eva,header,footer,#guide,#markerList,#orbitInfo,#lro{font-family:Geologica,system-ui,sans-serif!important}
-#clock{font:500 15px Geologica,system-ui,sans-serif!important;color:#fff!important;text-align:right}#key{font:13px Geologica,system-ui,sans-serif!important}
+#key{font:13px Geologica,system-ui,sans-serif!important}
 .controls{flex-direction:column;align-items:flex-start!important;gap:8px!important;margin:0 auto 0 0;font-size:13px!important}
 #eva [data-tool]{border-radius:99px!important;padding:0 18px!important;background:#0006!important}#guide{font-size:13px!important}
 #markers span{width:calc(16px*var(--back,1));height:calc(16px*var(--back,1));left:calc(-8px*var(--back,1));top:calc(-8px*var(--back,1));font-size:calc(10px*var(--back,1))}
 #markers span:empty{width:calc(8px*var(--back,1));height:calc(8px*var(--back,1));left:calc(-4px*var(--back,1));top:calc(-4px*var(--back,1))}#lro{font-size:calc(11px*var(--back,1))!important}
-#stream{position:fixed;left:50%;top:142px;transform:translateX(-50%);margin:0!important;font:14px Geologica,system-ui,sans-serif!important;color:#fff!important;text-shadow:0 1px 4px #000}
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
 @media(max-height:560px){.controls{display:none!important}}
-@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}header{justify-content:flex-start!important;margin:10px 0 0 142px}#clock{text-align:left}
+@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}
 #touchHud .tools{position:fixed;left:12px;top:190px;bottom:auto;right:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}#touchHud .rail{flex-direction:column!important}#touchHud [data-tool="4"]{display:none!important}
 html.walking #touchHud .tools{top:252px}html.walking #touchHud .time{display:none}
-#guide{margin-top:-24px;left:66px!important;max-width:220px!important}#stream{top:auto!important;bottom:112px;white-space:nowrap}}`;
+#guide{margin-top:-24px;left:66px!important;max-width:220px!important}}`;
 
 // ---- the demo's English lines in the language of the site (moon-words.js)
 const LEGEND='Heights and images were measured by LRO, landing places come from catalogues. Small craters, stones, dust and some of the tracks near the ground are reconstructed.';
@@ -79,8 +80,8 @@ class Moon{
   }
   // ---- the demo's page: also after it reloads itself on another backend
   enter(){
-    const w=this.frame.contentWindow,d=w&&w.document,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
-    if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;this.dress();}
+    const w=this.frame.contentWindow,d=this.frame.contentDocument,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
+    if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;if(window.GenesisDetail)window.GenesisDetail.watch(w);this.dress();}
     if(!this.loaded&&d.getElementById('boot').hidden&&c.dataset.pose){this.loaded=true;this.meet().catch(e=>console.warn(e));}
   }
   dress(){
@@ -99,10 +100,18 @@ class Moon{
   // ---- taking over
   async until(test,ms){const end=performance.now()+ms;while(!this.dead&&performance.now()<end){if(test())return true;await new Promise(ok=>setTimeout(ok,60));}return false;}
   get sharp(){let o;try{o=JSON.parse(this.canvas.dataset.orbitTiles||'{}');}catch(e){return false;}return !!o.visible&&o.visible.length>0&&o.visible.every(i=>o.loaded.includes(i)||o.failed.includes(i));}
+  // What detail.js shows: the demo on its way, then its pictures from orbit and the ground of a landing place.
+  get loading(){
+    const d=this.doc,bar=d&&d.querySelector('#boot progress');if(!this.loaded)return {share:bar?.6*Math.min(1,(+bar.value||0)/3):0};
+    let o={};try{o=JSON.parse(this.canvas.dataset.orbitTiles||'{}');}catch(e){}const all=o.visible||[],have=all.filter(i=>o.loaded.includes(i)||o.failed.includes(i)).length,part=all.length?have/all.length:1;
+    if(!this.on)return {share:.6+.4*part};
+    const ground=this.pose.distance<=650000&&!this.win.Module.surfaceReady,f=ground&&window.GenesisDetail.arriving(this.win),share=Math.min(part,ground?f?f.share*.9:.9:1);
+    return share<1?{share,lost:ground&&d.getElementById('stream').textContent===say('Surface unavailable. Retrying…')}:null;
+  }
   get still(){const p=JSON.stringify(this.pose);if(p!==this.last){this.last=p;this.since=performance.now();}return performance.now()-this.since>250;}
   async meet(){                                                                // the solar view stops its slow turn first, so both show one place in one light
     const page=this.canvas,live=this.under&&this.under.live;if(live){live.spinning=false;this.under.sway=()=>{};}const s=this.under&&this.under.state?this.under.state():null,cam=live&&live.cam;
-    if(s&&isFinite(s.lat)){if(s.orbit&&cam){cam.head=-this.pose.heading*RAD;this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
+    if(s&&isFinite(s.lat)){if(cam){live.north=-this.pose.heading*RAD;if(!s.orbit)live.turnTo={head:live.north,tilt:cam.tilt};this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
     if(this.pose.distance<650000)await this.until(()=>this.win.Module.surfaceReady&&this.still,15000);else await this.until(()=>this.sharp&&this.still,12000);
     if(this.dead||this.on||page!==this.canvas)return;
     const now=this.under&&this.under.state?this.under.state():null;                    // the visitor moved on meanwhile: follow once more
@@ -128,8 +137,15 @@ class Moon{
   // Straight down the middle: without a pointer the demo does not hold the zoom to the point under it.
   zoom(f){if(!this.canvas||!(f>0))return;this.win.dispatchEvent(new this.win.Event('blur'));this.mouse('wheel',{deltaY:Math.log(f)*100/.16});}
   async click(aim){this.aim=aim;this.mouse('mousemove');await this.frames(2);this.mouse('mousedown',{buttons:1});await this.frames(2);this.mouse('mouseup');await this.frames(4);this.aim=undefined;}
+  async reach(distance,ok){                                                       // the demo eases towards its own goal: send the whole way once, then wait for it
+    const d=clamp(distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
+    for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
+    await this.until(()=>!ok()||there(),20000);
+  }
   async go(o){
     if(!this.canvas)return this;const M=this.win.Module,all=M.sites,me=this.going={},ok=()=>!this.dead&&me===this.going;if(this.tracking){this.home();await this.until(()=>!this.tracking,4000);}
+    // A place out of sight of a low camera: the demo would build its ground in one frame and stand still. From above it builds it piece by piece.
+    if(o.lat!==undefined&&this.pose.distance<HIGH&&apart(this.pose,{lat:o.lat,lon:o.lon??this.pose.lon})*R>20000){o={distance:this.pose.distance,...o};await this.reach(HIGH*1.15,ok);if(!ok())return this;}
     if(o.lat!==undefined||o.lon!==undefined){
       const lat=o.lat??this.pose.lat,lon=o.lon??this.pose.lon;let i=all.findIndex(s=>Math.hypot(s[2]-lat,turn(s[3]-lon)*Math.cos(lat*RAD))<.02);
       if(i>=0)await this.click(i);
@@ -138,11 +154,7 @@ class Moon{
         M.sites=list;await this.click(i);M.sites=all;if(ok())await this.click(-1);
       }
     }
-    if(o.distance&&ok()){                                                         // the demo eases towards its own goal: send the whole way once, then wait for it
-      const d=clamp(o.distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
-      for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
-      if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.until(()=>!ok()||there(),20000);
-    }
+    if(o.distance&&ok()){if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.reach(o.distance,ok);}
     return this;
   }
   // Daylight at a place: holds the demo's key of time, two hours a second, until the Sun is up there.
@@ -152,6 +164,8 @@ class Moon{
     send('keydown');await this.until(()=>!ok()||left()*need<=0||Math.abs(left())<.15,9000);if(!this.dead)send('keyup');
   }
   home(){this.going=null;this.key('Home','Home');return this;}
+  // The demo's Home turns the camera in one frame. The way out by the wheel is smooth; Home only ends a walk or a flight with LRO.
+  rise(){if(calm()||this.tracking||this.doc&&this.doc.documentElement.classList.contains('walking'))return this.home();this.go({distance:ORBIT});return this;}
   // ---- what the main screen asks of any viewer
   get far(){return ORBIT;}
   state(){const p=this.pose,l=this.tracking;return {...p,altitude:l?100000:p.altitude,orbit:!l&&p.distance>ORBIT*.98,body:'moon'};}
@@ -169,7 +183,7 @@ class Moon{
   // The solar view takes the Moon back at the same place, for the camera that flies on to another world.
   dispose(){
     if(this.dead)return;const f=this.frame,u=this.under,on=this.on,s=this.state();this.dead=true;this.on=false;clearInterval(this.watch);cancelAnimationFrame(this.said);f.style.pointerEvents='none';this.sky.classList.remove('moon');
-    if(u&&u.el){delete u.sway;u.el.hidden=false;if(on&&!s.orbit&&u.go)u.go({lat:s.lat,lon:s.lon,distance:Math.max(s.distance,2e5)});u.wake();}
+    if(u&&u.el){delete u.sway;u.el.hidden=false;if(on&&!s.orbit&&u.go)u.go({lat:s.lat,lon:s.lon,distance:Math.max(s.distance,2e5),heading:s.heading,tilt:clamp(s.tilt,0,60)});u.wake();}
     const end=()=>f.remove();this.win=this.doc=this.canvas=this.frame=null;if(on&&!calm()){f.style.transition='opacity .3s';f.style.opacity=0;setTimeout(end,320);}else end();
   }
 }

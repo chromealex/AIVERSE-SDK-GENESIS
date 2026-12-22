@@ -1,10 +1,8 @@
 name: Spacecraft paths
 # Orbits and flybys of past missions from JPL Horizons (tools/craft/paths.py). They never change, so this runs only
-# when the list does. The result is an artifact; `paths.py --apply` writes it into examples/craft.
+# by hand, after the list has changed: on a push it would run in every branch that takes main in. The result is an artifact; `paths.py --apply` writes it into examples/craft.
 on:
   workflow_dispatch:
-  push:
-    paths: [tools/craft/paths.py, .github/workflows/craft-paths.yml]
 permissions:
   contents: read
 jobs:
