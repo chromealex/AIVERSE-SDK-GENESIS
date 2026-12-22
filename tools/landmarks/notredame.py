@@ -256,6 +256,9 @@ def front(B):
             x = -L + (k + .5) * 2 * L / 14; B.box(f, x - .35, x + .35, y3, y4, -.2, 1.0, S, STONE)
     for x in (-14.2, 14.2):      # what stands behind it under the towers
         g = f.move(x, 0, -2.4); two = [tip(3.0, 42.2, 35.0, .6, B.round(14, 6), q) for q in (-3, 3)]; B.face(g, rect(16.4, y4 - y3, 0, y3), two, 0, S, OLD); [window(B, g.move(q), 3.0, 35.0, 42.2, 1, .7, steps=2, glass=srgb('#23272a')) for q in (-3, 3)]
+        e = 1 if x > 0 else -1; B.face(f, [(u, v) for u, v in ((22.3, y3), (L, y3), (L, y4), (22.3, y4))] if e > 0 else [(-L, y3), (-22.3, y3), (-22.3, y4), (-L, y4)], (), -2.4, S, OLD)      # and the sides of the way between the towers
+        c = [f(e * (L - .05), y3, .8), f(e * (L - .05), y3, -2.4), f(e * (L - .05), y4, -2.4), f(e * (L - .05), y4, .8)]; B.quad(*(c if e < 0 else [c[1], c[0], c[3], c[2]]), S, OLD)
+        c = [f(e * 6., y3, -2.4), f(e * 6., y3, -12.), f(e * 6., y4, -12.), f(e * 6., y4, -2.4)]; B.quad(*(c if e < 0 else [c[1], c[0], c[3], c[2]]), S, OLD)
     B.box(f, -L, L, y4, y4 + .8, -3.2, 1.2, S, STONE, True); course(B, f, -L, L, [(1.2, y4), (1.4, y4 + .25), (1.45, y4 + .55), (1.9, y4 + .9), (1.9, y4 + 1.25), (1.0, y4 + 1.3)]); balustrade(B, f, -L, L, y4 + 1.3, 1.3, 1.65)
     if B.fine(.3):
         for x in (-22.5, -15.2, -6.4, -2.4, 2.6, 6.2, 14.8, 22.6):      # chimeras lean over the rail
