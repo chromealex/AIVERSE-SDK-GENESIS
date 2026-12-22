@@ -1,5 +1,6 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page.
 #include "Ground.h"
+#include "Seabed.h"
 #include <charconv>
 #include <cstdlib>
 #include <map>
@@ -87,6 +88,11 @@ std::unique_ptr<Surface> open(const Maps& m) {
     f.life=three(m.life); f.ground=three(m.ground);
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
-    return std::make_unique<Ground>(l,std::move(f));
+    if (!l.sea) return std::make_unique<Ground>(l,std::move(f));
+    Seabed::Model s;
+    s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
+    if (l.earth) s.reefY=.5;
+    for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
+    return std::make_unique<Seabed>(std::make_unique<Ground>(l,std::move(f)),std::move(s));
 }
 } // namespace genesis::planet
