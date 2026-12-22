@@ -47,6 +47,63 @@ async function at(body, face, level, x, y) {
     const lost = (await Promise.allSettled(list.map(n => bring(body, n)))).filter(r => r.status === 'rejected').length; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
   }
 }
+
+// ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
+// tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
+const CITIES = 'cities/', STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), towns = new Map(); let release = null, site = null;
+const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
+async function piece(url, from, size) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+  try { const r = await fetch(url, { signal: stop.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status !== 206) throw new Error(url + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); } finally { clearTimeout(t); }
+}
+const newest = () => release = release || (async () => {
+  const names = [...(await (await fetch(STORE + '?list-type=2&prefix=tiles/&delimiter=/')).text()).matchAll(/<Prefix>tiles\/([\d.-]+)\/<\/Prefix>/g)].map(m => m[1]).sort(); if (!names.length) throw new Error('no release of Overture Maps'); return names.at(-1);
+})().catch(e => { release = null; throw e; });
+// A directory of PMTiles version 3: four columns of variable numbers. Numbers above 2^32 occur, so no bit operations on them.
+function directory(b) {
+  let p = 0; const next = () => { let v = 0, k = 1, c; do { c = b[p++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; };
+  const n = next(), id = new Float64Array(n), run = new Float64Array(n), size = new Float64Array(n), at = new Float64Array(n); let last = 0;
+  for (let i = 0; i < n; i++) id[i] = last += next(); for (let i = 0; i < n; i++) run[i] = next(); for (let i = 0; i < n; i++) size[i] = next();
+  for (let i = 0; i < n; i++) { const v = next(); at[i] = v === 0 && i ? at[i - 1] + size[i - 1] : v - 1; } return { id, run, size, at };
+}
+function shelf(theme) {
+  return shelves[theme] = shelves[theme] || (async () => {
+    const url = `${STORE}tiles/${await newest()}/${theme}.pmtiles`, b = await piece(url, 0, 16384), d = new DataView(b.buffer), n = i => Number(d.getBigUint64(8 + 8 * i, true));
+    if (String.fromCharCode(...b.subarray(0, 7)) !== 'PMTiles' || b[7] !== 3 || b[97] !== 2) throw new Error(theme + ': not the PMTiles we know');
+    return { url, root: directory(await unzip(b.subarray(n(0), n(0) + n(1)), 'gzip')), leaves: n(4), data: n(6), zip: b[98], kept: new Map() };
+  })().catch(e => { delete shelves[theme]; throw e; });
+}
+// The number of a tile along the Hilbert curve, all smaller zooms before it.
+function along(z, x, y) { let n = (4 ** z - 1) / 3; for (let s = 2 ** (z - 1); s >= 1; s /= 2) { const a = x & s ? 1 : 0, b = y & s ? 1 : 0; n += s * s * ((3 * a) ^ b); if (!b) { if (a) { x = s - 1 - (x & (s - 1)); y = s - 1 - (y & (s - 1)); } else { x &= s - 1; y &= s - 1; } [x, y] = [y, x]; } else { x &= s - 1; y &= s - 1; } } return n; }
+const EMPTY = new Uint8Array(0);
+async function mapTile(theme, z, x, y) {
+  const s = await shelf(theme), want = along(z, x, y); let d = s.root;
+  for (let depth = 0; depth < 4; depth++) {
+    let a = 0, b = d.id.length - 1; while (a <= b) { const m = (a + b) >> 1; if (d.id[m] <= want) a = m + 1; else b = m - 1; } if (b < 0) return EMPTY;
+    if (d.run[b]) { if (want >= d.id[b] + d.run[b]) return EMPTY; const raw = await piece(s.url, s.data + d.at[b], d.size[b]); return s.zip === 2 ? unzip(raw, 'gzip') : raw; }
+    const key = d.at[b]; let t = s.kept.get(key); if (!t) { const from = s.leaves + key, size = d.size[b]; t = piece(s.url, from, size).then(q => unzip(q, 'gzip')).then(directory); s.kept.set(key, t); t.catch(() => s.kept.delete(key)); if (s.kept.size > 24) s.kept.delete(s.kept.keys().next().value); }
+    d = await t;
+  }
+  return EMPTY;
+}
+const siteFile = async name => { const r = await fetch(CITIES + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
+const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true)); })().catch(e => { site = null; throw e; });
+async function town(body, x, y) {
+  const g = ground, name = x + '-' + y; await sites(); if (g._world_town_known(x, y)) return;
+  const list = onSite.has(name) ? [await unzip(await (await siteFile(`cells/${name}.bin`)).blob(), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y), mapTile('transportation', 14, x, y), mapTile('base', 13, x >> 1, y >> 1)])];
+  if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
+}
+const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
+async function city(body, kind, detail, x, y) {
+  const g = ground, take = n => { const p = g._world_grown(); return g.HEAPU8.slice(p, p + n); };
+  if (kind === 0) return single(`world/light-${x}-${y}.jpg`, 2048, 2048); if (kind === 6) return single(`world/built-${x}.jpg`, 2048, 2048); if (kind === 1) return single(`world/built/${x}-${y}.png`, 1440, 1440);
+  if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
+  if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
+  for (let i = 0; measured[body] && i < 6 && performance.now() > quiet; i++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], x, y)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(n => bring(body, n))); }
+  // Another cell may push this one out while it waits: then it is read again.
+  for (let i = 0; i < 3 && !g._world_town_known(x, y); i++) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; }
+  return take(g._world_town_grow(bodies[body], kind, detail, x, y, 0, 0));
+}
 onmessage = async e => {
   await ready; const m = e.data, g = ground;
   if (m.open !== undefined) {
@@ -70,6 +127,10 @@ onmessage = async e => {
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
     return;
+  }
+  if (m.grow === 'cities') {
+    let bytes = EMPTY; try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
+    postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {

@@ -255,7 +255,7 @@ public:
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
-        auto t=std::make_unique<Stones>(); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
+        auto e=std::make_unique<Stones>(); if (stones=e.get(); !add(std::move(e))) stones=nullptr;
         auto c=std::make_unique<Clouds>();
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
         auto r=std::make_unique<Rings>();

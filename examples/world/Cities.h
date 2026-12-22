@@ -19,7 +19,7 @@ namespace genesis::world {
 
 class Cities final : public Layer {
 public:
-    struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh } kind=World; int a=0, b=0, detail=0; };   // Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; the rest: x and y of a cell
+    struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh, Built } kind=World; int a=0, b=0, detail=0; };   // World: a square of the lights, 4 x 2; Built: of the built share, 2 x 1; Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; the rest: x and y of a cell
     std::function<void(const Wish&)> ask;
     std::size_t most=700u<<20;                      // bytes of houses and streets kept on the GPU
     bool live=true;                                 // cells that are not on the site may be asked for
@@ -41,13 +41,17 @@ public:
     std::function<void(int z, int x, int y, const std::vector<town::RailLine>&)> onTracks;
     /// Rows and columns of the window that hold anything.
     void rasters(const std::vector<std::array<int,2>>& list) { for (const auto& c:list) sheets_[c[0]*60+c[1]]; }
-    void world(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
-        gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true; t.label="cities of the world"; drop(dev,world_); world_=dev.createTexture(t);
+    /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).
+    void world(gfx::Device& dev, Wish::Kind kind, int a, int b, int side, const std::uint8_t* bytes) {
+        const bool built=kind==Wish::Built; auto& t=built ? builtWorld_ : world_; const int across=built ? 2 : 4, down=built ? 1 : 2; if (a<0 || b<0 || a>=across || b>=down) return;
+        if (!t.valid()) { worldSide_[built]=side; gfx::TextureDesc d; d.width=across*side; d.height=down*side; d.format=gfx::PixelFormat::R8; d.mipmaps=true; d.label=built ? "built land of the world" : "lights of the world"; t=dev.createTexture(d); }
+        if (side==worldSide_[built]) dev.updateTexture(t,a*side,b*side,side,side,bytes,side);
+        worldHas_|=1u<<(built ? 8+a : b*4+a);
     }
-    /// One picture of 6 degrees, 1440 a side; only red counts.
-    void raster(int row, int column, int w, int h, const std::uint8_t* rgba) {
+    /// The built share in a square of 6 degrees, 1440 a side, one byte a pixel, square roots.
+    void raster(int row, int column, int w, int h, const std::uint8_t* bytes) {
         auto& s=sheets_[row*60+column]; if (w!=kSheet || h!=kSheet) { s.missing=true; return; }
-        s.share[0].resize(std::size_t(w)*std::size_t(h)); for (std::size_t i=0;i<s.share[0].size();++i) s.share[0][i]=rgba[4*i];
+        s.share[0].assign(bytes,bytes+std::size_t(w)*std::size_t(h));
         for (int m=1;m<3;++m) { const std::size_t n=std::size_t(kSheet>>m); s.share[m].resize(n*n); const auto& f=s.share[m-1]; for (std::size_t y=0;y<n;++y) for (std::size_t x=0;x<n;++x) { double q=0; for (int k=0;k<4;++k) { const double v=f[(2*y+std::size_t(k>>1))*2*n+2*x+std::size_t(k&1)]; q+=v*v; } s.share[m][y*n+x]=std::uint8_t(std::sqrt(q*.25)+.5); } }
         s.used=now_; windowAt_[0]=-1;
     }
@@ -78,8 +82,23 @@ public:
         else { s.centre={p.centre[0],p.centre[1],p.centre[2]}; s.reach=p.reach; }
         return true;
     }
+    /// index.bin of the files on the site: "CTI1", three counts, then cells (two u16), nets and squares of the window (two bytes each).
+    bool file(gfx::Device&, const std::uint8_t* p, std::size_t size) override {
+        std::uint32_t n[3]; if (size<16 || std::memcmp(p,"CTI1",4)) return false; std::memcpy(n,p+4,12); if (size!=16+4*std::size_t(n[0])+2*std::size_t(n[1])+2*std::size_t(n[2])) return false; p+=16;
+        std::vector<std::array<int,2>> a, b, c; for (std::uint32_t i=0;i<n[0];++i,p+=4) a.push_back({p[0]|p[1]<<8,p[2]|p[3]<<8}); for (std::uint32_t i=0;i<n[1];++i,p+=2) b.push_back({p[0],p[1]}); for (std::uint32_t i=0;i<n[2];++i,p+=2) c.push_back({p[0],p[1]});
+        known(a); nets(b); rasters(c); return true;
+    }
+    /// The workers bring everything: a wish goes as a tile whose face is its kind, level its detail, x and y its place.
+    void wants(std::vector<Want>& list) override { for (const auto& [w,q]:open_) list.push_back({body_,{int(q.kind),q.detail,q.a,q.b},w*.05}); }
+    void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
+        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; const auto side=std::size_t(std::lround(std::sqrt(double(size))));
+        if (size && (w.kind==Wish::World || w.kind==Wish::Built) && side*side==size) return world(dev,w.kind,w.a,w.b,int(side),bytes);
+        if (size==std::size_t(kSheet*kSheet) && w.kind==Wish::Raster) return raster(w.a,w.b,kSheet,kSheet,bytes);
+        if (size==512*1024*4 && w.kind==Wish::Over) return over(dev,w.a,w.b,512,1024,bytes);
+        if (w.kind<Wish::Net || w.kind>Wish::Mesh || !give(dev,bytes,size)) failed(w);
+    }
     /// The page could not bring it; it is not asked for again soon.
-    void failed(const Wish& w) { if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind!=Wish::World) cells_[key(w.a,w.b)].part[w.kind==Wish::Flat ? 3 : w.detail].asked=now_+120; }
+    void failed(const Wish& w) { if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind==Wish::World || w.kind==Wish::Built) worldAsked_[w.kind==Wish::Built ? 8+w.a : w.b*4+w.a]=now_+60; else cells_[key(w.a,w.b)].part[w.kind==Wish::Flat ? 3 : w.detail].asked=now_+120; }
 
     bool init(gfx::Device& dev) override {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
@@ -100,7 +119,7 @@ public:
         if (!resolve_.init(dev,"Cities resolve",{kResolve,3,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=resolve_.error(); return false; }
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
-        if (!lay_.init(dev,"Cities laid",{lay,10,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
+        if (!lay_.init(dev,"Cities laid",{lay,11,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+kHouseBlock+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+kHouseBlock+kHouse, cast=std::string(kHouseBlock)+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=4; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
@@ -123,7 +142,11 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); shown_=f.pixels>40 && air_(body_); if (!shown_) return;
-        if (!world_.valid()) { if (ask && !worldAsked_) { worldAsked_=true; ask({}); } return; }
+        open_.clear();
+        if (worldHas_!=0x3ff) {
+            for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
+            missing_=1; share_=.5; return;
+        }
         const double R=f.radius; const Vec up=planet::normalize(f.eye);
         // The place looked at, not farther than a few heights: detail gathers there.
         const auto v=f.camera.view(); const Vec ahead=(f.turn[0]*double(v.at(2,0))+f.turn[1]*double(v.at(2,1))+f.turn[2]*double(v.at(2,2)))*-1.;
@@ -157,7 +180,7 @@ public:
         }
         std::sort(draw_.begin(),draw_.end(),[](const auto& a, const auto& b) { return a.distance<b.distance; });
         std::sort(wishes.begin(),wishes.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
-        missing_=wishes.size(); int room=instant ? 100000 : 6; for (const auto& [w,q]:wishes) { if (!ask || room--<=0) break; if (q.kind==Wish::Over) blocks_[key(q.a,q.b)].asked=now_+30; else if (q.kind==Wish::Net) nets_[key(q.a,q.b)].part.asked=now_+30; else cells_[key(q.a,q.b)].part[q.kind==Wish::Flat ? 3 : q.detail].asked=now_+30; ask(q); }
+        missing_=wishes.size(); if (!ask) open_.insert(open_.end(),wishes.begin(),wishes.begin()+std::min<std::ptrdiff_t>(std::ptrdiff_t(wishes.size()),24)); int room=instant ? 100000 : 6; for (const auto& [w,q]:wishes) { if (!ask || room--<=0) break; if (q.kind==Wish::Over) blocks_[key(q.a,q.b)].asked=now_+30; else if (q.kind==Wish::Net) nets_[key(q.a,q.b)].part.asked=now_+30; else cells_[key(q.a,q.b)].part[q.kind==Wish::Flat ? 3 : q.detail].asked=now_+30; ask(q); }
         trim(dev);
         // ---- the nested sheets
         const double finest=std::max(f.altitude*pixel*.5,.0); int budget=instant ? kLevels : 2; share_=missing_ ? 1./(1.+double(missing_)) : 1;
@@ -178,7 +201,7 @@ public:
     }
 
     void opaque(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || !world_.valid()) return;
+        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         lay(dev,f);
         if (!draw_.empty()) {
@@ -189,10 +212,10 @@ public:
     }
     /// The streets: after the bare ground, before anything stands on it.
     void lay(gfx::Device& dev, const Frame& f) {
-        if (!shown_ || f.body!=body_ || !world_.valid()) return;
+        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         lay_.use(dev); renderer_.bindCustomSunFrame(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air->bind(dev,3);
-        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_);
+        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_);
         dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     double ready() const override { return shown_ ? share_ : 1; }
@@ -201,7 +224,7 @@ public:
 
     void shutdown(gfx::Device& dev) override {
         for (auto& [k,c]:cells_) for (auto& p:c.part) free(dev,p); cells_.clear(); for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); } blocks_.clear(); for (auto& [k,n]:nets_) free(dev,n.part); nets_.clear();
-        for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&window_,&empty_}) drop(dev,*t);
+        for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
         resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev);
         for (auto* p:{&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
@@ -230,10 +253,10 @@ private:
     struct Laid { float4 lens, x, y, z, clip, upR, east, north, at, geo, window, grain, level[kLevels]; };
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
-    std::string error_; double now_=0, share_=1; bool shown_=false, worldAsked_=false; std::size_t held_=0, missing_=0;
+    std::string error_; double now_=0, share_=1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, window_, empty_; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::PipelineHandle flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, window_, empty_; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::PipelineHandle flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
     Program resolve_, over_, lay_; Shared shared_{}; Laid laid_{};
     double anchorX_=0, anchorY_=0;
 
@@ -263,7 +286,7 @@ private:
         const auto down=[](int a, int b) { return a>=0 ? a/b : -((b-1-a)/b); };
         for (int r=std::max(down(cy-kWindow/2,side),0);r<=std::min(down(cy+kWindow/2,side),29);++r) for (int c=down(cx-kWindow/2,side);c<=down(cx+kWindow/2,side);++c) {
             const auto i=sheets_.find(r*60+(c+120)%60); if (i==sheets_.end()) continue; i->second.used=now_; if (!i->second.share[0].empty()) { ++has; continue; }
-            if (!i->second.asked && ask) { i->second.asked=true; ask({Wish::Raster,r,(c+120)%60,0}); } }
+            if (i->second.missing || i->second.asked) continue; const Wish w{Wish::Raster,r,(c+120)%60,0}; if (ask) { i->second.asked=true; ask(w); } else open_.push_back({200,w}); }
         if (windowAt_[0]>=0 && windowMip_==mip && std::abs(cx-windowAt_[0])<kWindow/8 && std::abs(cy-windowAt_[1])<kWindow/8 && (has==windowHas_ || now_<windowTime_+.5) && !(instant && has!=windowHas_)) return;
         const int x0=cx-kWindow/2, y0=cy-kWindow/2, round=60*side; std::vector<std::uint8_t> o(std::size_t(kWindow)*kWindow*4,0);
         for (int y=0;y<kWindow;++y) { const int gy=y0+y; if (gy<0 || gy>=30*side) continue;
@@ -334,7 +357,7 @@ private:
         const auto up=f.toSceneAxis(planet::normalize(f.eye));
         // A camera in orbit is set for the lights, one in a street for the street.
         const double open=std::clamp((std::log(std::max(f.altitude,1.))-std::log(2e3))/std::log(2e5/2e3),0.,1.);
-        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),0,0,0};
+        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),0,0,0};
     }
     HouseBlock block(const Frame& f, const Part& p) const {
         HouseBlock h{}; const auto col=[&](Vec v, float* o) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -408,7 +431,7 @@ float grain(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 a=m
     // Streets, water, parks and the far city laid over the ground.
     static constexpr const char* kLay=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uUp,uEast,uNorth,uAt,uGeo,uWindow,uGrain,uLevel[11]; };
-uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2D tex8; uniform highp sampler2D tex9;
+uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2D tex8; uniform highp sampler2D tex9; uniform highp sampler2D tex10;
 in vec2 vUv; layout(location=0) out vec4 o;
 bool inside(int l,vec2 c,out vec2 uv){ uv=(c-uLevel[l].xy)*uLevel[l].z+.5; vec2 e=abs(uv-.5); return uLevel[l].w>.5&&max(e.x,e.y)<.485; }
 // Colour and how much of it is drawn; light, its tone, how far the map knows the place, kind.
@@ -433,7 +456,7 @@ void main(){
   vec3 flatD=d-up*dot(d,up); float fl=length(flatD); vec2 dir=fl>1e-3?vec2(dot(flatD,uEast.xyz),-dot(flatD,uNorth.xyz))/fl:vec2(0.);
   // The far city: how much of the ground is built and how it shines at night.
   vec2 g=vec2(uGeo.x+dl/6.2831853,uGeo.y-df/3.14159265); float wide=foot/sqrt(nv);
-  vec3 w=textureLod(tex9,vec2(fract(g.x),g.y),max(0.,log2(wide/4887.))).rgb; w*=w; float built=w.g, shine=w.r;
+  vec2 gw=vec2(fract(g.x),g.y); float shine=textureLod(tex9,gw,max(0.,log2(wide/4887.))).r, built=textureLod(tex10,gw,max(0.,log2(wide/9774.))).r; shine*=shine; built*=built;
   if(uWindow.z>0.){ vec2 e=vec2(fract(g.x-uWindow.x+.25)-.25,g.y-uWindow.y)*uWindow.zw; vec2 m=abs(e-.5); float in1=smoothstep(.5,.44,max(m.x,m.y));
     if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
   float sea=textureLod(tex2,vUv,0.).a; float dry=smoothstep(-6.,-.5,sea);
