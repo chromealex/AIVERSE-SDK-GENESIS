@@ -49,7 +49,7 @@ return class Probe {
   stand() { const sun = unit([.55, .5, .67]), go = [1, 0, 0], up = this.v.faces === "sun" ? sun : [0, 1, 0], ahead = unit(add(go, up, -dot(go, up))), side = cross(ahead, up); this.turn = [...ahead, ...up, ...side]; this.sun = sun; this.up = [0, 1, 0]; this.p = null; this.lit = 1; this.disc = this.shine = 0; if (this.yaw === null) { const f = this.v.from; this.yaw = f && f[1] !== undefined ? f[1] * RAD : 2.3; if (f) this.pitch = f[0] * RAD; } this.aim(ahead, side, up); this.eye = [0, 0, 1e4]; }
   aim(fore, left, top) {
     const cp = Math.cos(this.pitch), b = add(add(mul(fore, cp * Math.cos(this.yaw)), left, cp * Math.sin(this.yaw)), top, Math.sin(this.pitch)), x = unit(cross(top, b)), y = cross(b, x); this.local = mul(b, this.dist * this.R);
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, k = this.shift = mix(this.shift, this.orbit ? 1 : 0, .12), a = this.anchor; this.axes = { x, y, z: b, th: Math.tan(.31), asp: this.o.size ? this.o.size[0] / this.o.size[1] : w / h, ox: (a.x - .5) * 2 * k, oy: (.5 - a.y) * 2 * k }; if (this.orbit) this.dist = this.far = this.fit();
+    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, k = this.shift += ((this.orbit ? 1 : 0) - this.shift) * .12, a = this.anchor; this.axes = { x, y, z: b, th: Math.tan(.31), asp: this.o.size ? this.o.size[0] / this.o.size[1] : w / h, ox: (a.x - .5) * 2 * k, oy: (.5 - a.y) * 2 * k }; if (this.orbit) this.dist = this.far = this.fit();
   }
   fit() { return 1.08 / Math.sin(Math.atan(Math.max(this.anchor.radius * 2 * Math.tan(.31), .02))); }
   draw(over) {
