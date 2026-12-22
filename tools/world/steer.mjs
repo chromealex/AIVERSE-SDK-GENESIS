@@ -22,10 +22,11 @@ const wheel=async(d,k,px=x,py=y)=>{await p.mouse.move(px,py);for(let i=0;i<k;i++
 const go=async(q,ms=30000)=>{await p.evaluate(q=>view.go({fly:false,...q}),q);await settle(ms);};
 await settle(30000);
 await p.evaluate("view.show('saturn',false)");await settle(15000);
-await part('pole',async()=>{for(let i=0;i<4;i++)await drag(20,300,30);await wheel(-100,14,x+30,y-20);await wait(700);await wheel(100,14);await wait(700);await wheel(-100,14,x-40,y+30);await wait(700);await wheel(100,14);await wait(1200);});
+await go({body:'saturn',lat:89.7,lon:20,distance:1.6e8,tilt:0,heading:0},8000);
+await part('pole',async()=>{await wheel(-100,14,x+30,y-20);await wait(700);await wheel(100,14);await wait(700);await wheel(-100,14,x-40,y+30);await wait(700);await wheel(100,14);await wait(1200);});
 await p.evaluate("view.show('earth',false)");await settle(20000);await p.evaluate("view.time(2461397.6)");await go({body:'earth',lat:-16.6051,lon:145.9116,distance:90,tilt:72,heading:60});
 await part('into-water',async()=>{await wait(700);await p.keyboard.down('KeyW');for(let i=0;i<60&&(await st()).m!=='swim';i++)await wait(200);await wait(2500);await p.keyboard.up('KeyW');await wait(600);});
-await part('swim',async()=>{await p.mouse.click(x,y);await wait(900);let cx=x;for(let i=0;i<60;i++){await p.mouse.move(cx+=4,y);await wait(16);}await p.keyboard.down('KeyW');await wait(3500);for(let i=0;i<40;i++){await p.mouse.move(cx-=6,y+i);await wait(16);}await wait(1500);await p.keyboard.up('KeyW');});
+await part('swim',async()=>{await p.bringToFront();await p.mouse.click(x,y);await wait(900);let cx=x;for(let i=0;i<60;i++){await p.mouse.move(cx+=4,y);await wait(16);}await p.keyboard.down('KeyW');await wait(3500);for(let i=0;i<40;i++){await p.mouse.move(cx-=6,y+i);await wait(16);}await wait(1500);await p.keyboard.up('KeyW');});
 await part('wheel-under',async()=>{for(let i=0;i<25;i++){await p.mouse.wheel(0,120);await wait(60);}await wait(1200);});
 await part('surface',async()=>{await p.evaluate('document.exitPointerLock()');await wait(500);await p.click('.helm .up');await wait(4000);});
 await part('orbit',async()=>{await p.click('.helm .out');await wait(9000);});
