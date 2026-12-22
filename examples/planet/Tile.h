@@ -84,6 +84,8 @@ public:
     virtual double radius() const=0;
     /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
     virtual double height(Vec direction, double step) const=0;
+    /// Mean temperature of the year at a direction, degrees Celsius; rocks do not know theirs.
+    virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.

@@ -43,7 +43,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
 }
 
 std::unique_ptr<Surface> openRock(const Shape& m) {
-    const Paths g(m.body);
+    const Json g(m.body);
     const double km=g.number("facts.radiusKm");
     if (!m.mesh || !(km>0)) return nullptr;
     RockLook l;

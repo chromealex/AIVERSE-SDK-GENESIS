@@ -3,6 +3,7 @@
 // animation code, feet on the ground that is loaded, light, shadow and haze of the scene. Who stands where is not decided here:
 // show() takes the list every frame, from the walk or from the rules of a planet's fauna.
 //   tools/world/herd.mjs makes the files: meshes near, middle, far.
+#include "Beast.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
@@ -11,22 +12,6 @@
 #include <unordered_map>
 
 namespace genesis::world {
-
-/// What an animal does; the pose goes from `was` to `act` with `blend`.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide };
-
-struct Beast {
-    std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands
-    int kind=0;                     // index given by Herd::kind()
-    Vec dir{0,1,0};                 // unit, own axes of the body
-    double lift=0;                  // metres over the ground, for birds
-    double heading=0;               // radians from north towards east
-    double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
-    float size=1;                   // of the grown animal
-    float tint[3]{1,1,1};
-    Deed was=Deed::Stand, act=Deed::Stand;
-    float blend=1;
-};
 
 class Herd final : public Layer {
 public:
@@ -51,6 +36,7 @@ public:
     /// The animals of one body for the next frame; up to kMost of them, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); }
     int drawn() const { return int(rows_); }
+    int body() const { return body_; }
     const std::string& error() const { return error_; }
 
     bool init(gfx::Device& dev) override {
@@ -199,7 +185,7 @@ private:
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
         const auto& m=*k.model; p=k.rest; const int clip=d==Deed::Walk ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : -1;
-        if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=d==Deed::Walk ? b.phase : t; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
+        if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=d==Deed::Walk ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
         if (d==Deed::Look) { const float side=std::sin(t*.23f+s*1.7f); const float a=.55f*std::clamp(side*2.2f,-1.f,1.f); for (int n:k.neck) turn(k,p,n,yaw(a/float(k.neck.size()))); if (!k.neck.empty()) turn(k,p,k.neck[0],pitch(-.12f)); }
