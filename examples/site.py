@@ -16,6 +16,7 @@ docs/site.md has the details. The pages are in Russian.
 import argparse
 import concurrent.futures as cf
 import datetime
+import gzip
 import hashlib
 import json
 import math
@@ -230,8 +231,10 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
+# The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
+OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "time", "words", "life")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "climate", "time", "words", "life")
 
 
 def replaced(text, old, new):
@@ -292,8 +295,19 @@ def build(a):
         for src, dst in models:
             shutil.copy(src, dst)
     shutil.copy(a.atlas / "planets.js", atlas)
-    for js in PARTS:
-        shutil.copy(HERE / "atlas" / f"{js}.js", atlas)
+    for js in (HERE / "atlas").glob("*.js"):
+        if js.stem in PARTS or OLD_VIEWER.exists():
+            shutil.copy(js, atlas)
+    if OLD_VIEWER.exists():
+        shutil.copy(HERE / "atlas" / "milkyway.jpg", atlas)
+        for kit in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
+            shutil.copytree(HERE / "atlas" / kit, atlas / kit)
+        for kit, reader in (("plants", "forest.js"), ("sea", "sea-life.js"), ("sea", "sea.js")):      # the same files lie in world/
+            same = all((a.world / kit / f.relative_to(atlas / kit)).exists() for f in (atlas / kit).rglob("*") if f.is_file()) if (atlas / kit).exists() else True
+            if same:
+                shutil.rmtree(atlas / kit, ignore_errors=True)
+                code = (atlas / reader).read_text(encoding="utf-8")
+                (atlas / reader).write_text(replaced(code, f'HERE + "{kit}/', f'HERE + "../world/{kit}/'), encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
@@ -301,7 +315,9 @@ def build(a):
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
-        shutil.copytree(solar, a.out / "solar", ignore=shutil.ignore_patterns("*.js"))     # the data; world/ draws it
+        shutil.copytree(solar, a.out / "solar", ignore=None if OLD_VIEWER.exists() else shutil.ignore_patterns("*.js"))     # the data; world/ draws it
+        if "moon/heights" not in (a.world / "world.js").read_text(encoding="utf-8"):      # 66 MB that the viewer does not read yet
+            shutil.rmtree(a.out / "solar/moon/heights", ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
@@ -321,12 +337,15 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    (a.out / "ground").mkdir()                      # the ground under the grazers of the gravity block (weight.js)
+    for kind in ("earth", "rock"):
+        for part in ("colour", "normal", "orm"):
+            shutil.copy(a.kit / f"{kind}_{part}.jpg", a.out / "ground")
     shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
     shutil.copytree(a.world, a.out / "world")
-    if a.animals:
-        shutil.copy(HERE / "world" / "fauna.json", a.out / "world")
-        shutil.copytree(a.animals, a.out / "world" / "animals")
+    for model in (m for d in ("craft/models", "world/walk") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
+        model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
@@ -336,7 +355,7 @@ def build(a):
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
              "places": (places / "places.js").exists(),
-             "herds": bool(a.animals),
+             "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
@@ -405,11 +424,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--atlas", type=Path, help="folder written by examples/atlas.py")
     ap.add_argument("--out", type=Path, default=Path("site"))
+    ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
-    ap.add_argument("--animals", type=Path, help="models of the herds for the viewer on AIVERSE (tools/world/herd.mjs)")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()

@@ -14,7 +14,7 @@ const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestA
 window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   let trip = 0, tags = [], hot = null, seen = [];
 
@@ -67,7 +67,7 @@ window.GenesisScene = async (canvas, o) => {
   };
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
-    await view.animals('world/fauna.json', 'world/animals/').catch(e => console.warn(e));
+    await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
     scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: f => view.find(f), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   const tales = {}; scene.age = async (t, base) => { const s = base ? await (tales[base] = tales[base] || window.GenesisTime.story(base)) : null; if (t == null) { if (scene.aged) view.age(scene.aged[0], null, scene.aged[1]); scene.aged = null; } else { scene.aged = [s, base]; view.age(s, t, base); } };

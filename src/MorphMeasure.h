@@ -298,6 +298,7 @@ inline mechanics::Body measureBody(const Plan& plan, const Surface& surface, con
     const double density = cover == "feathers" ? 700 : 1000;
     b.mass = density*volume;
     b.exoskeleton = cover == "chitin";
+    b.feathered = cover == "feathers";
     for (size_t f = 0; f < m.f.size(); ++f) {
         if (shed[size_t(m.part[f])]) continue;
         const Vec3 &p = m.p[size_t(m.f[f][0])], &q = m.p[size_t(m.f[f][1])], &r = m.p[size_t(m.f[f][2])];

@@ -16,9 +16,6 @@ float seen(vec2 uv,float d){vec2 size=vec2(textureSize(tex0,0)),p=uv*size-.5,f=f
  for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),ivec2(0),top),0).r);return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);}
 float shade(vec3 p,vec3 n){if(u_quality.y<.5)return 1.;vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*1.5,1.);vec3 s=vec3(q.xy*.5+.5,q.z*u_shadow.y+u_shadow.z);if(u_shadow.x>.5)s.y=1.-s.y;
  vec2 e=abs(s.xy-.5);float edge=max(e.x,e.y);if(edge>=.5||s.z>=1.)return 1.;float l=0.,t=u_shadow.w*1.6;
-#ifdef LITE
- return mix(seen(s.xy,s.z),1.,smoothstep(.42,.5,edge));
-#endif
  for(int i=0;i<9;++i)l+=seen(s.xy+vec2(float(i%3)-1.,float(i/3)-1.)*t,s.z);return mix(l/9.,1.,smoothstep(.42,.5,edge));}
 )";
 
@@ -51,11 +48,7 @@ void main(){v_pos=a_pos;v_nrm=a_nrm;gl_Position=u_viewProj*vec4(a_pos,1.);}
 in vec3 v_pos; in vec3 v_nrm; layout(location=0) out vec4 o_color;
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
 void main(){vec2 uv=v_pos.xz/2.4,far=uv.yx*.37+.31;
-#ifdef LITE
- float slow=ns(uv*.31),two=smoothstep(.3,.7,slow),spot=.81+.5*ns(uv*.12+3.);
-#else
  float two=smoothstep(.3,.7,ns(uv*.31)*.65+ns(uv*1.3+7.)*.35),spot=.72+.5*ns(uv*.12+3.)+.18*ns(uv*.9);
-#endif
 
  vec3 c=mix(texture(tex1,uv).rgb,texture(tex1,far).rgb,two);c*=c*(c*.305306011+.682171111)+.012522878;c*=spot*vec3(1.,.89,.75);
  vec3 up=normalize(v_nrm),t=texture(tex2,uv).xyz*2.-1.;t.xy*=1.1;vec3 n=normalize(up*t.z+vec3(t.x,0.,-t.y)),orm=texture(tex3,uv).rgb,V=u_camPos.xyz-v_pos;float d=length(V);V/=d;
@@ -80,7 +73,7 @@ public:
         for (int j=0;j<=H;++j) for (int i=0;i<=W;++i) { const float x=(float(i)/float(W)-.5f)*260, z=(float(j)/float(H)-.5f)*190-70, e=.4f; const float3 u=normalize({height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)}); v.insert(v.end(),{x,height(x,z),z,u.x,u.y,u.z}); }
         for (int j=0;j<H;++j) for (int i=0;i<W;++i) { const auto a=std::uint16_t(j*(W+1)+i), b=std::uint16_t(a+1), c=std::uint16_t(a+W+1), d=std::uint16_t(c+1); n.insert(n.end(),{a,c,b,b,c,d}); }
         count_=std::uint32_t(n.size()); points_=dev.createBuffer({.type=gfx::BufferType::Vertex,.size=v.size()*4,.data=v.data()}); index_=dev.createBuffer({.type=gfx::BufferType::Index,.size=n.size()*2,.data=n.data()});
-        const auto make=[&](const char* vs, const char* fs, const char* name, int textures) { const std::string head=std::string(phone ? "#define LITE\n" : "")+AIVERSE_GLSL_FRAME+kNoise, a=head+vs, b=head+fs; gfx::ShaderDesc s; s.glslVertex=a.c_str(); s.glslFragment=b.c_str(); s.uniformSlots=2; s.textureSlots=textures; s.label=name; const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(name)+": "+dev.lastError(); return h; };
+        const auto make=[&](const char* vs, const char* fs, const char* name, int textures) { const std::string head=std::string(AIVERSE_GLSL_FRAME)+kNoise, a=head+vs, b=head+fs; gfx::ShaderDesc s; s.glslVertex=a.c_str(); s.glslFragment=b.c_str(); s.uniformSlots=2; s.textureSlots=textures; s.label=name; const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(name)+": "+dev.lastError(); return h; };
         sky_=make(kSkyV,kSkyF,"sky of the plain",0); land_=make(kLandV,(std::string(kShade)+kLandF).c_str(),"soil of the plain",4); if (!error_.empty()) return false;
         gfx::PipelineDesc p; p.shader=land_; p.stride=24; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float3,12}; p.attrCount=2; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.label="soil of the plain"; landPipe_=dev.createPipeline(p);
         gfx::PipelineDesc q; q.shader=sky_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.depthWrite=false; q.label="sky of the plain"; skyPipe_=dev.createPipeline(q);
