@@ -172,7 +172,7 @@ public:
             for (const auto& q:shown_->things) if (q.kind==VentThing::Chimney && k.onChimney>0) {
                 const Vec foot=at+Vec{q.at[0],q.at[1],q.at[2]}; const auto& hold=holds_[std::size_t(style+(q.seed>.5f))]; const std::uint32_t base=std::uint32_t(q.seed*1e6)+id*7919;
                 if (planet::length(foot+up*(q.size*.5))-q.size*.5>sight || hold.empty()) continue;
-                const double c=std::cos(q.turn), s=std::sin(q.turn), stout=q.size<4 ? 1.5 : q.size<14 ? 1.15 : .9; const Vec x=east*c+north*s, z=north*c-east*s;
+                const double c=std::cos(q.turn), s=std::sin(q.turn), stout=stoutOf(q.size); const Vec x=east*c+north*s, z=north*c-east*s;
                 const int n=int(k.onChimney*std::min(1.,q.size*q.size/36.+.1))/some;
                 for (int i=0;i<n;++i) {
                     const Hold& h=hold[std::size_t(luck(base+std::uint32_t(i)*3)*double(hold.size()))%hold.size()]; if (h.at[1]<k.high.from || h.at[1]>k.high.to) continue;
@@ -202,6 +202,7 @@ private:
     struct Point { float at[3], normal[3], more[4]; };
     struct Mesh { gfx::BufferHandle points, order; std::uint32_t count=0; };
     struct Hold { float at[3], normal[3]; };
+    static double stoutOf(double size) { return size<4 ? 1.5 : size<14 ? 1.15 : .9; }
     static int styleOf(int smoke) { return smoke==planet::Volcano::Black ? 0 : smoke==planet::Volcano::Carbonate ? 4 : 2; }
     struct Cluster { planet::VentCluster v{}; std::vector<planet::VentThing> things; };
     struct Key { std::int64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } bool operator==(const Key&) const=default; };
@@ -220,6 +221,7 @@ private:
     gfx::TextureHandle rows_;
     std::vector<gfx::ShaderHandle> shaders_;
     gfx::PipelineHandle chimneySheet_, chimneyDay_, lobeSheet_, lobeDay_, lobeGlow_, bubbles_;
+    Vec tips_[6]{{0,.96,0},{0,.96,0},{0,.96,0},{0,.96,0},{0,.96,0},{0,.96,0}};      // the mouth of the main pipe
     std::vector<Hold> holds_[6];                        // places on the walls of the fine chimneys
     std::vector<Mesh> meshes_;                          // 0..11 chimneys: sulphide, pale, lime, two of each, fine and coarse; 12, 13 the lobe
     std::string error_;
@@ -265,11 +267,12 @@ private:
         for (int i=0;i<count_;++i) {
             const auto& s=spots[std::size_t(i)]; const double size=s.t->size; double r0=0, thick=0, kind=0, speed=.6; Vec p=s.p;
             if (s.t->kind==VentThing::Chimney) {
-                p=p+up*(size*.96);
                 if (shown_->v.smoke==planet::Volcano::Black) { r0=.075+.013*std::min(size,12.); thick=34; kind=1; speed=1.2; }
                 else if (shown_->v.smoke==planet::Volcano::White) { r0=.05+.012*size; thick=5; kind=2; speed=.5; }
                 else if (shown_->v.smoke==planet::Volcano::Gas) { r0=.03; thick=shown_->v.bed==planet::Volcano::Iron ? .9 : 3.2; kind=2; speed=.35; }
                 else { r0=.10; thick=.55; kind=2; speed=.16; }                          // the springs of the lime towers are clear and warm: a faint shimmer
+                const Vec east=planet::normalize(planet::cross({0,1,0},up)), north=planet::cross(up,east), tip=tips_[std::size_t(styleOf(shown_->v.smoke)+(s.t->seed>.5f))];
+                const double c=std::cos(s.t->turn), d=std::sin(s.t->turn), stout=stoutOf(size); p=p+(east*c+north*d)*(tip.x*stout*size)+up*(tip.y*size-.5*r0)+(north*c-east*d)*(tip.z*stout*size);
             } else if (s.t->kind==VentThing::Mouth) { r0=2.0; thick=2.4; kind=3; speed=2.6; p=p-up*1.2; }
             else if (s.t->kind==VentThing::Melt) { r0=.7; thick=.30; kind=4; speed=.7; }
             else if (shown_->v.smoke==planet::Volcano::Carbonate) { r0=std::max(.05,size); thick=.45; kind=2; speed=.22; }        // from the tip of a tower of lime: warm, clear, a breath of white
@@ -380,6 +383,7 @@ private:
             b.type=gfx::BufferType::Index; b.size=r.order.size()*2; b.data=r.order.data(); m.order=dev.createBuffer(b); m.count=std::uint32_t(r.order.size()); meshes_.push_back(m); };
         for (int style:{0,1,2}) for (std::uint32_t k:{3u,8u}) for (bool fine:{true,false}) {
             const Raw r=chimney(style,k+std::uint32_t(style)*17,fine); keep(r); if (!fine) continue;
+            Vec tip{}; double some=0; for (const auto& p:r.points) if (p.more[2]>.9f && p.at[1]>.88f) { tip=tip+Vec{p.at[0],p.at[1],p.at[2]}; ++some; } if (some>0) tips_[style*2+(k==8)]=tip*(1/some);
             auto& h=holds_[style*2+(k==8)]; for (std::size_t i=0;i<4000;++i) { const auto& p=r.points[(i*7919+13)%r.points.size()]; if (p.more[2]<.93f && p.at[1]>.01f) h.push_back({{p.at[0],p.at[1],p.at[2]},{p.normal[0],p.normal[1],p.normal[2]}}); }
         }
         for (int n:{42,20}) { Raw r; wrap(r,n*2/3,n,[](double u, double a, double& ao, double& tip) { const double t=u*planet::kPi; ao=1; tip=0; return Vec{std::sin(t)*std::cos(a),-std::cos(t),std::sin(t)*std::sin(a)}; }); keep(r); }
