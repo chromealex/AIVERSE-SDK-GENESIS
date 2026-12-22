@@ -118,7 +118,7 @@ const heatOf = k => { const S = window.GenesisStar, c = S.linear(k), w = S.balan
 function pit(q, epoch) {
   const ra = q.ra * RAD, dec = q.dec * RAD, s = q.star, out = [{ id: q.id, parent: -1, radius: 2 * 1476.625 * q.massSun, look: 'hole', flat: 0, gain: 1, pole: q.pole, color: [.3, .3, .3], at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC),
     fit: { thin: 12, hot: 5 }[q.gas] || 4.5, gas: q.gas, watts: q.watts || 0, outer: q.outer || 0, crowd: q.crowd || 0 }];
-  if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
+  if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, s.days < 40 ? 0 : 4], faces: s.days < 40, color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
     a: s.au * AU, e: s.e, m: (s.phase + 360 / s.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / s.days, p: s.p, q: s.q });
   return out;
 }
