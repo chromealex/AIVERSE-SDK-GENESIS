@@ -38,23 +38,23 @@ const WHO = {
     { body: "deer", name: "Благородный олень", lands: [[36, 61, -10, 42], [44, 54, 42, 105]], ground: woods, herd: [4, 9], share: 2 },
     { body: "dromedary", name: "Одногорбый верблюд", lands: [[13, 34, -16, 60], [20, 30, 60, 76], [-31, -19, 118, 141]], ground: desert, herd: [5, 11], share: 2 },
     { body: "guanaco", name: "Гуанако", lands: [[-55, -36, -74, -63], [-36, -12, -72, -66]], ground: puna, herd: [5, 12], share: 2 },
-    { body: "kite", name: "Чёрный коршун", lands: [[-34, 62, -17, 145], [-34, -10, 113, 150]], ground: air, herd: [3, 8], share: 1, fly: [14, 110] },
-    { body: "vulture", name: "Гриф-индейка", lands: [[-54, 50, -125, -35]], ground: air, herd: [3, 7], share: 1, fly: [14, 120] },
+    { body: "kite", name: "Чёрный коршун", lands: [[-34, 62, -17, 145], [-34, -10, 113, 150]], ground: air, herd: [3, 8], share: 1, fly: [6, 32] },
+    { body: "vulture", name: "Гриф-индейка", lands: [[-54, 50, -125, -35]], ground: air, herd: [3, 7], share: 1, fly: [6, 32] },
   ],
   "Planet of an F star (hypothetical)": [
     { body: "planet-of-an-f-star-hypothetical.grazer", name: "Крупный травоядный", ground: open, herd: [6, 12], share: 5 },
     { body: "planet-of-an-f-star-hypothetical.predator", name: "Крупный хищник", hunts: true, ground: open, herd: [1, 2], share: 1 },
-    { body: "planet-of-an-f-star-hypothetical.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
+    { body: "planet-of-an-f-star-hypothetical.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [6, 30] },
   ],
   "Super-Earth of a K star (hypothetical)": [
     { body: "super-earth-of-a-k-star-hypothetical.grazer", name: "Крупный травоядный", tone: .65, ground: open, herd: [6, 12], share: 5 },
     { body: "super-earth-of-a-k-star-hypothetical.predator", name: "Крупный хищник", tone: .65, hunts: true, ground: open, herd: [1, 2], share: 1 },
-    { body: "super-earth-of-a-k-star-hypothetical.flyer", name: "Летающее животное", tone: .5, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
+    { body: "super-earth-of-a-k-star-hypothetical.flyer", name: "Летающее животное", tone: .5, ground: air, herd: [5, 12], share: 1, fly: [6, 30] },
   ],
   "Kepler-452 b": [
     { body: "kepler-452b.grazer", name: "Крупный травоядный", ground: open, herd: [6, 12], share: 5 },
     { body: "kepler-452b.predator", name: "Крупный хищник", hunts: true, ground: open, herd: [1, 2], share: 1 },
-    { body: "kepler-452b.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
+    { body: "kepler-452b.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [6, 30] },
   ],
 };
 
@@ -130,21 +130,22 @@ class Fauna {
   }
   herd(c, air = false) { // who lives in a cell, or null; the birds over it are a group of their own
     const v = this.v, seed = (Math.imul(c.x, 73856093) ^ Math.imul(c.y, 19349663) ^ Math.imul(c.f + 1, 83492791) ^ v.g.seed % 100003 ^ (air ? 0x5bd1e995 : 0)) | 0, rnd = chance(seed); const luck = rnd();
-    const F = P.FACES[c.f], u = -1 + (c.x + .2 + .6 * rnd()) * 2 / c.n, w = -1 + (c.y + .2 + .6 * rnd()) * 2 / c.n, dir = unit(add(add(F[0], F[1], u), F[2], w)), here = this.place(dir); if (v.wet && here.high < 4 || luck > (air ? .3 : .66 * (1 - .75 * here.trees))) return null;   // herds keep to open land
+    const F = P.FACES[c.f], u = -1 + (c.x + .2 + .6 * rnd()) * 2 / c.n, w = -1 + (c.y + .2 + .6 * rnd()) * 2 / c.n, dir = unit(add(add(F[0], F[1], u), F[2], w)), here = this.place(dir); if (v.wet && here.high < 4 || luck > (air ? .45 : .66 * (1 - .75 * here.trees))) return null;   // herds keep to open land
     const list = this.kinds.filter(k => !k.fly !== air && (!k.lands || within(k.lands, here.lat, here.lon)) && k.ground(here)), sum = list.reduce((s, k) => s + k.share, 0); if (!sum) return null;
     let pick = rnd() * sum, kind = list[0]; for (const k of list) { pick -= k.share; if (pick <= 0) { kind = k; break; } }
     const e = Math.abs(dir[1]) > .9999 ? [1, 0, 0] : unit(cross([0, 1, 0], dir)), n = cross(dir, e), size = kind.herd[0] + Math.floor(rnd() * (kind.herd[1] - kind.herd[0] + 1)), b = this.index[kind.body], room = b.long * (kind.room || 1.9) * Math.sqrt(size);
     const h = { kind, dir, e, n, goal: [0, 0], wait: 20 + 60 * rnd(), rnd, reach: 130, checked: 0, dry: null, room, face: rnd() * P.TAU, all: [], base: here.high };
     for (let i = 0; i < size; i++) { const young = i > 1 && rnd() < .2, r = room * Math.sqrt((i + .5) / size), a = i * 2.39996 + rnd(), grazes = rnd() < .62 && !kind.hunts;
       h.all.push({ x: r * Math.cos(a) + rnd() * 2, y: r * Math.sin(a) * .8 + rnd() * 2, yaw: h.face + (rnd() - .5) * 2.2, size: (young ? .52 + .2 * rnd() : .92 + .14 * rnd()), tint: (.88 + .24 * rnd()) * (kind.tone || 1), does: grazes ? "graze" : "idle", t: rnd() * 14, left: 3 + rnd() * 18, was: null, mix: 0, beat: .9 + .2 * rnd(), lift: 0 }); }
-    if (kind.fly) { h.dry = true; for (const m of h.all) { const a = rnd() * P.TAU; m.round = (22 + 26 * rnd()) * Math.max(1, b.speed / 9) ** 1.5; m.x = m.round * Math.cos(a) + 40 * (rnd() - .5); m.y = m.round * Math.sin(a) + 40 * (rnd() - .5); m.yaw = -a; m.does = "soar"; m.size = .94 + .1 * rnd(); m.left = 4 + 30 * rnd(); m.lift = kind.fly[0] + rnd() * (kind.fly[1] - kind.fly[0]); } }
+    if (kind.fly) for (const m of h.all) { const a = rnd() * P.TAU; m.round = (22 + 26 * rnd()) * Math.max(1, b.speed / 9) ** 1.5; m.x = m.round * Math.cos(a) + 40 * (rnd() - .5); m.y = m.round * Math.sin(a) + 40 * (rnd() - .5); m.yaw = -a; m.does = "soar"; m.size = .94 + .1 * rnd(); m.left = 4 + 30 * rnd(); m.lift = kind.fly[0] + rnd() * (kind.fly[1] - kind.fly[0]); }
     return h;
   }
   spot(h, x, y) { return unit(add(add(h.dir, h.e, x / this.v.R), h.n, y / this.v.R)); }
   /* Is there dry, even ground for the whole herd? One height at a time comes back from the GPU, a few frames later. */
   survey(h) {
     const ask = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [130, 130], [-130, 130], [130, -130], [-130, -130]], v = this.v, g = v.g; h.heights = h.heights || [];
-    const judge = z => { h.heights.push(z); if (v.wet && z < 1.5 && h.heights.length < 6) h.dry = false; if (h.heights.length === 1) h.base = z; else if (h.heights.length < 6 && Math.abs(z - h.heights[0]) > 28) h.dry = false; if (h.heights.length === ask.length && h.dry === null) { h.dry = true; if (v.wet && Math.min(...h.heights) < 1.5) h.reach = 45; } };
+    // birds only need to know how high they are
+    const judge = z => { h.heights.push(z); if (h.kind.fly) { h.base = Math.max(z, v.wet ? 0 : z); h.dry = true; return; } if (v.wet && z < 1.5 && h.heights.length < 6) h.dry = false; if (h.heights.length === 1) h.base = z; else if (h.heights.length < 6 && Math.abs(z - h.heights[0]) > 28) h.dry = false; if (h.heights.length === ask.length && h.dry === null) { h.dry = true; if (v.wet && Math.min(...h.heights) < 1.5) h.reach = 45; } };
     while (h.dry === null && h.checked < ask.length) { const [x, y] = ask[h.checked++], d = this.spot(h, x, y); if (v.instant || v.o.manual) { judge(v.height(d, 2)); continue; }
       v.probe(d, 2); v.later(q => { if (v.g === g) { judge(q[0] + q[1]); v.still = false; } }); return true; }
     return h.dry === null;
@@ -207,6 +208,13 @@ class Fauna {
     while (t && t.tex) { const u = (a + 1) / t.span - t.x, w = (b + 1) / t.span - t.y; hit = { t, u, v: w, a, b }; if (good && good(t) || !t.kids || t.span * v.R * .5 < least) break; const k = t.kids[(u >= .5 ? 1 : 0) + (w >= .5 ? 2 : 0)]; if (!k.tex) break; t = k; }
     return good && hit && !good(hit.t) && !least ? null : hit;
   }
+  /* Where an animal stands: its direction, its place in the tile, how far a metre to the east and to the north go there.
+   * Kept while the animal and the tile stay, or hundreds of them would cost more than the picture. */
+  stand(h, m, mark, least) {
+    const dir = this.spot(h, m.x, m.y), q = this.tile(dir, t => t.last === mark, least); if (!q) return null; const t = q.t;
+    const F = P.FACES[t.face], w = dot(dir, F[0]) * this.v.R * t.span, go = x => { const c = dot(x, F[0]); return [(dot(x, F[1]) - q.a * c) / w, (dot(x, F[2]) - q.b * c) / w]; }, e = Math.abs(dir[1]) > .9999 ? [1, 0, 0] : unit(cross([0, 1, 0], dir));
+    return { x: m.x, y: m.y, dir, q, e: go(e), n: go(cross(dir, e)) };
+  }
   /* Every animal in sight in rows of 16 numbers, sorted by body, detail and tile. */
   rows(mark) {
     const v = this.v, R = v.R, runs = new Map(), size = v.focal;
@@ -214,12 +222,11 @@ class Fauna {
       if (h.dry !== true) continue; const f = this.index[h.kind.body], b = this.body(h.kind.body); if (!b) continue; h.seen = 0;
       const row = (does, t) => { const c = f.clips[does === "raise" ? "lower" : does], n = c[1], one = does === "lower" || does === "raise"; if (one) { const q = clamp(t / 1.25, 0, 1) * (n - 1), k = does === "raise" ? n - 1 - q : q, i = Math.min(Math.floor(k), n - 2); return [c[0] + i, c[0] + i + 1, k - i]; } const q = t / (does === "walk" ? f.beat : does === "flap" ? f.beat : does === "graze" ? 6.5 : 7.5) % 1 * n, i = Math.floor(q); return [c[0] + i % n, c[0] + (i + 1) % n, q - i]; };
       for (const m of h.all) {
-        const dir = this.spot(h, m.x, m.y), q = this.tile(dir, t => t.last === mark, f.long * 5); if (!q) continue; const t = q.t, rel = add(mulS(dir, R + (t.h0 === undefined ? h.base : t.h0) + m.lift), v.eye, -1), d = len(rel), tall = Math.max(f.top, f.long, f.wide || 0) * m.size, px = tall * size / d; if (px < 1.5 || d > RANGE + 500) continue;
+        let at = m.at; if (!at || at.x !== m.x || at.y !== m.y || at.q.t.last !== mark) at = m.at = this.stand(h, m, mark, f.long * 5); if (!at) continue; const { dir, q } = at, t = q.t, rel = add(mulS(dir, R + (t.h0 === undefined ? h.base : t.h0) + m.lift), v.eye, -1), d = len(rel), tall = Math.max(f.top, f.long, f.wide || 0) * m.size, px = tall * size / d; if (px < 1.5 || d > RANGE + 500) continue;
         m.out = false; for (const p of v.planes) if (dot(p, rel) + p[3] < -tall * 1.2 - (t.hr || 0) * .5) { m.out = true; break; } if (!m.out) h.seen++;
         const l = px > (v.mobile ? 420 : 230) ? 0 : px > 46 ? 1 : 2, key = h.kind.body + "|" + l + "|" + t.face + "/" + t.level + "/" + t.x + "/" + t.y; let r = runs.get(key); if (!r) runs.set(key, r = { b, f, l, t, d, h, at: [], casts: [] });
-        // how far a metre to the east and a metre to the north go in the tile
-        const F = P.FACES[t.face], w = dot(dir, F[0]) * R * t.span, go = x => { const c = dot(x, F[0]); return [(dot(x, F[1]) - q.a * c) / w, (dot(x, F[2]) - q.b * c) / w]; }, e = Math.abs(dir[1]) > .9999 ? [1, 0, 0] : unit(cross([0, 1, 0], dir)), n = cross(dir, e), now = row(m.does, m.t), was = m.mix > 0 && m.was ? row(...m.was) : null;
-        (m.out ? r.casts : r.at).push(q.u, q.v, m.yaw, m.size, ...go(e), ...go(n), now[0], now[1], was ? was[0] : 0, 0, now[2], was ? m.mix * m.mix * (3 - 2 * m.mix) : 0, m.lift, m.tint);
+        const now = row(m.does, m.t), was = m.mix > 0 && m.was ? row(...m.was) : null;
+        (m.out ? r.casts : r.at).push(q.u, q.v, m.yaw, m.size, at.e[0], at.e[1], at.n[0], at.n[1], now[0], now[1], was ? was[0] : 0, 0, now[2], was ? m.mix * m.mix * (3 - 2 * m.mix) : 0, m.lift, m.tint);
       }
     }
     const all = []; this.runs = [...runs.values()].sort((a, b) => a.l - b.l || a.b.facts.top - b.b.facts.top); for (const r of this.runs) { r.first = all.length / 16; r.n = r.at.length / 16; r.whole = r.n + r.casts.length / 16; for (const x of r.at) all.push(x); for (const x of r.casts) all.push(x); }
@@ -255,9 +262,10 @@ class Fauna {
     if (land && !within(land, latOf(c), lonOf(c))) c = land.map(([s, n, w, e]) => P.dirOf((s + n) / 2, (w + e) / 2)).sort((a, b) => dot(b, v.cam.dir) - dot(a, v.cam.dir))[0];   // a far land: from its middle
     const e = Math.abs(c[1]) > .99 ? [1, 0, 0] : unit(cross([0, 1, 0], c)), n = cross(c, e); let tries = 60; const flies = this.kinds.some(k => k.body === body && k.fly);
       for (let r = 0; r < Math.PI * R; r += r < 6000 ? 900 : r * .06) { const k = r ? Math.min(90, Math.max(8, Math.round(6.28 * r / 1100))) : 1;
-        for (let i = 0; i < k; i++) { const a = i / k * P.TAU + r, s = Math.sin(r / R), dir = unit(add(add(mulS(c, Math.cos(r / R)), e, Math.cos(a) * s), n, Math.sin(a) * s)), q = this.cell(dir); let h = this.herd(q, flies); if (!h || h.dry === false || body && h.kind.body !== body) continue;
-          if (h.dry === null) { if (!tries--) return null; const z = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].map(([x, y]) => v.height(this.spot(h, x, y), 2)); if (v.wet && Math.min(...z) < 1.5 || Math.max(...z.map(q => Math.abs(q - z[0]))) > 28) { h.dry = false; this.cells.set(q.key, h); continue; } }
-          const f = this.index[h.kind.body], far = h.room * 1.5 + f.top * 5 + (h.kind.fly ? h.kind.fly[0] * 2 : 0); return { lat: latOf(h.dir), lon: lonOf(h.dir), distance: far, tilt: 80, heading: 0, name: h.kind.name, latin: f.latin || null }; } }
+        for (let i = 0; i < k; i++) { const a = i / k * P.TAU + r, s = Math.sin(r / R), dir = unit(add(add(mulS(c, Math.cos(r / R)), e, Math.cos(a) * s), n, Math.sin(a) * s)), q = this.cell(dir); let h = this.herd(q, flies); if (!h || h.dry === false || body && h.kind.body !== body) continue; if (flies && this.place(h.dir).trees > .12 + r / 2e6) continue;   // birds are looked at from a glade
+          if (flies) { h.base = v.height(h.dir, 2); if (v.wet && h.base < 1.5) continue; h.dry = true; } if (h.dry === null) { if (!tries--) return null; const z = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].map(([x, y]) => v.height(this.spot(h, x, y), 2)); if (v.wet && Math.min(...z) < 1.5 || Math.max(...z.map(q => Math.abs(q - z[0]))) > 28) { h.dry = false; this.cells.set(q.key, h); continue; } }
+          if (flies) this.cells.set(q.key + "^", h).get(q.key + "^").all.forEach((m, i) => { m.lift = h.kind.fly[0] + i * 1.3; m.x = 15 * Math.sin(i * 2.4 + 1); m.y = i * 6 - 14; m.yaw = i % 2 ? 1.2 : -.9; });   // somebody comes to look: the flock is low and in front of them
+          const f = this.index[h.kind.body], far = flies ? 45 : h.room * 1.5 + f.top * 5; return { lat: latOf(h.dir), lon: lonOf(h.dir), distance: far, tilt: flies ? 88 : 80, heading: 0, name: h.kind.name, latin: f.latin || null }; } }
       return null;
   }
   has() { return this.kinds.length > 0; }
