@@ -57,7 +57,7 @@ SUMMITS = [
 DEEPS = [("Challenger Deep", 11.3730, 142.5920, -10935), ("Horizon Deep", -23.2580, -174.7270, -10816),
          ("Milwaukee Deep", 19.7100, -67.3110, -8408), ("Molloy Deep", 79.1370, 2.8170, -5550)]
 # Water that is not at the sea level: where (Natural Earth's hole or a box), how high it stood when it was measured.
-CASPIAN, DEADSEA = -28.0, -411.0
+CASPIAN, DEADSEA = -27.0, -411.0
 
 # Where land lies below the sea level: south, north, west, east. Elsewhere a depth inside the coastline is a fjord.
 LOWLANDS = [(50.8, 54.9, 2.5, 9.8), (52.2, 53.6, -.6, .6), (43.9, 45.8, 11.6, 13.0), (53.9, 54.5, 18.8, 19.6), (28.5, 31.6, 23, 32.6), (33, 34.8, 5.8, 9),

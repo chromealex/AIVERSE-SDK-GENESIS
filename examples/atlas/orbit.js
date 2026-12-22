@@ -226,7 +226,7 @@ void main(){
   }
   /*@height.land*/
   // A measured shore stays where it is: what is drawn may roughen the sea floor and the plain, not swap them.
-  if(uShore>0.){ float u=(h-level)*(h<level?.8:.25), q=coarse+fine-level; if(u<0.?q>u:q<u) coarse+=u-q; }
+  if(uShore>0.){ float u=(h-level)*(h<level?.8:.25), q=coarse+fine-level; if(u<0.) coarse+=(level<0.?h-level:clamp(q,u*1.75-1.,u))-q; else if(q<u) coarse+=u-q; }
   // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
   if(uSeaOn>0.&&uLandOn<=0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
   /*SEA:height*/                                                  // sea.js bakes the bed from these same lines

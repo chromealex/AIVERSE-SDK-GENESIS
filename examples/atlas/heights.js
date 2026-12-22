@@ -5,7 +5,7 @@
  *   await earth.patch({q0, U, V, span}, spacing);                // the same for a tile of orbit.js
  *
  * Heights are metres above the sea level, the sea floor below zero. `water`: the level of the water that
- * stands there (0 for the sea, -28 for the Caspian), null on land, also where the land lies below the sea. `survey`: a surveyed
+ * stands there (0 for the sea, -27 for the Caspian), null on land, also where the land lies below the sea. `survey`: a surveyed
  * summit or deep close by; the grid of measurements has its top cut off and a little aside.
  * `step`: how far apart the measurements are, metres; anything finer is interpolated or drawn.
  *
@@ -106,13 +106,13 @@ function core(send) {
     for (let i = 0; i < n; i++) {
       if (dryIce(i)) { H[i] = ice[i]; best = Math.min(best, 2000); continue; } if (lat[i] >= 85.05) { H[i] = SEA * 0 - 4000; continue; }
       const [h, empty, t] = hi(i), low = codeAt(X[i], Y[i]) === 1; if (ice[i] === ice[i] && t.rock && !t.arctic) { H[i] = ice[i]; best = Math.min(best, 2000); continue; }
-      H[i] = lat[i] < -60 ? Math.min(h, -10) : h; if (empty && (z > 10 || t.arctic) && !low) holes.push(i); else if (h > 0 || low) best = Math.min(best, t.step);
+      H[i] = lat[i] < -60 ? Math.min(h, -10) : h; if ((empty || Math.abs(h) < .5) && (z > 10 || t.arctic) && !low) holes.push(i); else if (h > 0 || low) best = Math.min(best, t.step);
     }
     // The finest tiles leave the sea at zero: its floor comes from coarser ones.
-    if (holes.length) { const pick = new Uint8Array(n); for (const i of holes) pick[i] = 1; const lo = await grid(8, i => pick[i]); for (const i of holes) H[i] = Math.min(lo(i)[0], -1); }
+    if (holes.length) { const pick = new Uint8Array(n); for (const i of holes) pick[i] = 1; const lo = await grid(8, i => pick[i]); for (const i of holes) H[i] = Math.min(lo(i)[0], (Math.max(H[i], 0) - .5) * 4); }   // resampling smears the shore line over a few pixels just above zero: that is still water
     if (far > 84 && north && conf.coarse) for (let i = 0; i < n; i++) if (lat[i] > 84) { // no tiles around the pole: the coarse map
       const w = conf.wide, h = w / 2, u = (lon[i] / 360 + .5) * w - .5, v = clamp((.5 - lat[i] / 180) * h - .5, 0, h - 1.001), x = Math.floor(u), y = Math.floor(v), fx = u - x, fy = v - y, c = conf.coarse, at = (a, b) => c[b * w + (a + w) % w], q = (at(x, y) * (1 - fx) + at(x + 1, y) * fx) * (1 - fy) + (at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx) * fy, k = clamp(lat[i] - 84, 0, 1); H[i] = H[i] * (1 - k) + q * k; }
-    for (let i = 0; i < n; i++) { const code = lat[i] < -60 ? 0 : codeAt(X[i], Y[i]), level = code ? conf.index.levels[code] : 0; out[i * 2 + 1] = level === null ? DRY : level; if (code === 2 && H[i] < level + .5 && H[i] > level - 12 || code === 3 && H[i] < level + 15) H[i] = level - 6; }   // a lake is measured as its surface: some depth under it. The floor of the Dead Sea in ETOPO1 lies beside its shores
+    for (let i = 0; i < n; i++) { const code = lat[i] < -60 ? 0 : codeAt(X[i], Y[i]), level = code ? conf.index.levels[code] : 0; out[i * 2 + 1] = level === null ? DRY : level; if (code === 2 && H[i] < level + 1 && H[i] > level - 12 || code === 3 && H[i] < level + 15) H[i] = level - 6; }   // a lake is measured as its surface: some depth under it. The floor of the Dead Sea in ETOPO1 lies beside its shores
     // Surveyed summits and deeps: what the grid cut off comes back, once the places are close enough to show it.
     let la0 = 91, la1 = -91; for (let i = 0; i < n; i++) { la0 = Math.min(la0, lat[i]); la1 = Math.max(la1, lat[i]); }
     for (const p of conf.index.points) { const [, la, lo, , add, r] = p, k = clamp(r / s / 1.5 - .4, 0, 1), m = r / DEG; if (!k || la < la0 - m || la > la1 + m) continue; const c = Math.cos(la * TAU / 360);
