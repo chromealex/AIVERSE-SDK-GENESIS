@@ -48,9 +48,9 @@ struct House_ {
     Point middle;
 };
 struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false; float wide=6; Ring line; };
-/// A car that stands at a kerb or on a car park. dx, dy: where it looks, y southwards; kind: of tools/blender/cars.py.
-/// 5 and more stand still for good: lamp, lantern, traffic light, bench, bin; they look at the road.
-struct Car { Point at; float dx=1, dy=0; std::uint8_t kind=0; Color paint{}; };
+/// A thing of a street: a car at a kerb, a lamp, a bench. dx, dy: where it looks, y southwards; kind: Thing of Street.h; kit: the country's set.
+struct Car { Point at; float dx=1, dy=0; std::uint8_t kind=0, seed=0, kit=0; Color paint{}; };
+namespace detail { struct Course; }
 /// A tree of a street, a yard or a park; a: its number, age 0..1, kind: oak, birch, spruce, pine, palm, shrub.
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
@@ -58,7 +58,7 @@ struct Patch { Area kind=NoArea; std::vector<Ring> rings; };
 struct Cell {
     int z=14; std::uint32_t x=0, y=0;
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches;
-    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood;
+    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes;       // of Street.h
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
     bool finished=false, live=false;
     void place() {
@@ -399,7 +399,7 @@ inline void finish(Cell& c) {
             left=t-l;
         }
     }
-    land(c); park(c); furnish(c); plant(c);
+    land(c); furnish(c); plant(c);
 }
 
 // ---- triangles
@@ -548,9 +548,9 @@ inline Flat flat(const Cell& c) {
     }
     for (const auto& r:c.roads) if (r.crossing && !r.bridge) { for (double s=-1.4;s<1.5;s+=.35) dashes(r.line,s,.5,.55,.36); }
     close(Flat::Marks);
-    for (const auto& q:c.cars) if (q.kind<5) {        // seen from above; the models stand on them
-        const auto& k=kCars[q.kind]; const double a=k.length*.47/unit, b=k.width*.46/unit; const auto box=[&](double x0, double x1, double w, Color t) { const auto v=[&](double u, double s) { return vertex(q.at.x+q.dx*u-q.dy*s,q.at.y+q.dy*u+q.dx*s,t,20); }; const auto A=v(x0,-w), B=v(x1,-w), C=v(x0,w), D=v(x1,w); for (const auto i:{A,B,C,C,B,D}) f.index.push_back(i); };
-        box(-a,a,b,q.paint); if (q.kind<3) { box(a*.12,a*.42,b*.8,{40,42,46}); box(-a*.86,-a*.66,b*.8,{40,42,46}); }
+    for (const auto& q:c.cars) if (q.kind<Lamp) {        // seen from above; the models stand on them
+        const auto* k=kCars[q.kind]; const double a=k[0]*.47/unit, b=k[1]*.46/unit; const auto box=[&](double x0, double x1, double w, Color t) { const auto v=[&](double u, double s) { return vertex(q.at.x+q.dx*u-q.dy*s,q.at.y+q.dy*u+q.dx*s,t,20); }; const auto A=v(x0,-w), B=v(x1,-w), C=v(x0,w), D=v(x1,w); for (const auto i:{A,B,C,C,B,D}) f.index.push_back(i); };
+        box(-a,a,b,q.paint); if (q.kind<Van) { box(a*.12,a*.42,b*.8,{40,42,46}); box(-a*.86,-a*.66,b*.8,{40,42,46}); }
     }
     close(Flat::Cars);
     for (const auto& h:c.houses) if (h.low<3) fill(h.rings,h.top,160);
@@ -579,7 +579,7 @@ struct Stand { float at[3]; std::int8_t ahead[4], up[4]; std::uint8_t paint[3], 
 struct Mesh {
     double centre[3]{};                     // body axes, metres
     float reach=0, low=0, high=0;           // of the points from the centre; heights over the radius
-    std::vector<Vertex> points; std::vector<std::uint32_t> index; std::vector<Stand> stands;
+    std::vector<Vertex> points; std::vector<std::uint32_t> index; std::vector<Stand> stands; std::vector<Lane> lanes;
     std::uint32_t part[19]{};               // of the index: sixteen squares, bridges, railways
 };
 
@@ -893,8 +893,14 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
     m.part[18]=std::uint32_t(m.index.size());
     if (detail==0) for (const auto& q:c.cars) if (place16(q.at)==sub) {
         const double e=1.4/unit, h0=ground(q.at.x-q.dx*e,q.at.y-q.dy*e), h1=ground(q.at.x+q.dx*e,q.at.y+q.dy*e), l0=ground(q.at.x+q.dy*e*.5,q.at.y-q.dx*e*.5), l1=ground(q.at.x-q.dy*e*.5,q.at.y+q.dx*e*.5); const Vec up=c.direction(q.at.x,q.at.y), v=up*(radius+(h0+h1)*.5)-centre, fore=planet::normalize(axis(q.dx,q.dy)*2.8+up*(h1-h0)), left=planet::normalize(axis(q.dy,-q.dx)*1.4+up*(l0-l1)), top=planet::cross(fore,left);
-        const auto b=[](double a) { return std::int8_t(std::lround(std::clamp(a,-1.,1.)*127)); }; m.stands.push_back({{float(v.x),float(v.y),float(v.z)},{b(fore.x),b(fore.y),b(fore.z),0},{b(top.x),b(top.y),b(top.z),0},{q.paint[0],q.paint[1],q.paint[2]},q.kind}); m.reach=std::max(m.reach,float(planet::length(v))+5);
+        const auto b=[](double a) { return std::int8_t(std::lround(std::clamp(a,-1.,1.)*127)); }; m.stands.push_back({{float(v.x),float(v.y),float(v.z)},{b(fore.x),b(fore.y),b(fore.z),std::int8_t(q.kit)},{b(top.x),b(top.y),b(top.z),std::int8_t(q.seed)},{q.paint[0],q.paint[1],q.paint[2]},q.kind}); m.reach=std::max(m.reach,float(planet::length(v))+5);
     }
+    if (detail==0) { std::unordered_map<std::int32_t,std::pair<std::vector<double>,std::vector<double>>> decks; for (const auto& q:c.lanes) if (place16(q.at)==sub) {
+        const double run=q.lane.run/unit; double h0=ground(q.at.x,q.at.y), h1=ground(q.at.x+q.dx*run,q.at.y+q.dy*run);
+        if (q.road>=0) { auto k=decks.find(q.road); const auto& r=c.roads[std::size_t(q.road)]; if (k==decks.end()) k=decks.emplace(q.road,deck(c,r,ground)).first; const auto& [s,top]=k->second; const auto on=[&](double a) { std::size_t i=1; while (i+1<s.size() && s[i]<a) ++i; return top[i-1]+(top[i]-top[i-1])*std::clamp((a-s[i-1])/std::max(s[i]-s[i-1],1e-9),0.,1.)+kDeckLift; };
+            const Point a=r.line.front(), b=r.line.back(); const double way=q.dx*(b.x-a.x)+q.dy*(b.y-a.y)<0 ? -1 : 1; h0=on(q.along); h1=on(q.along+way*q.lane.run); }
+        const Vec up=c.direction(q.at.x,q.at.y), v=up*(radius+h0)-centre, fore=planet::normalize(axis(q.dx,q.dy)*double(q.lane.run)+up*(h1-h0)), top=planet::cross(fore,planet::normalize(axis(q.dy,-q.dx))); const auto b=[](double a) { return std::int8_t(std::lround(std::clamp(a,-1.,1.)*127)); };
+        Lane o=q.lane; o.at[0]=float(v.x); o.at[1]=float(v.y); o.at[2]=float(v.z); const Vec w=planet::normalize(top); const std::int8_t f[4]{b(fore.x),b(fore.y),b(fore.z),0}, t[4]{b(w.x),b(w.y),b(w.z),0}; std::copy(f,f+4,o.ahead); std::copy(t,t+4,o.up); m.lanes.push_back(o); } }
     if (m.points.empty()) { m.low=m.high=float(base0); }
     return m;
 }
@@ -919,13 +925,14 @@ inline Net net(const Cell& c) {
 }
 
 /// What a mesh weighs little enough to send: centre, reach, low, high, counts, points, index. Layer Cities.h takes it as it is.
-struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0, trees=0, mask=0, stands=0, part[19]{}; };       // rails: bytes of railway lines; trees: single ones of the map, one Vec each; mask: points a side of Mask, one bit each; all at the end
+struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0, trees=0, mask=0, stands=0, part[19]{}, lanes=0; };       // rails: bytes of railway lines; trees: single ones of the map, one Vec each; mask: points a side of Mask, one bit each; all at the end
 inline std::vector<std::uint8_t> parcel(const Cell& c, const Mesh& m, int detail, int sub=0) {
-    Parcel h; h.kind=1; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.detail=std::uint32_t(detail); h.points=std::uint32_t(m.points.size()); h.index=std::uint32_t(m.index.size()); std::copy(m.centre,m.centre+3,h.centre); h.reach=m.reach; h.low=m.low; h.high=m.high; h.metres=float(c.metres); h.stands=std::uint32_t(m.stands.size()); std::copy(m.part,m.part+19,h.part); if (!detail) h.z+=2, h.x=h.x*4+std::uint32_t(sub&3), h.y=h.y*4+std::uint32_t(sub>>2);
-    std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4+m.stands.size()*sizeof(Stand)); std::memcpy(o.data(),&h,sizeof h);
+    Parcel h; h.kind=1; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.detail=std::uint32_t(detail); h.points=std::uint32_t(m.points.size()); h.index=std::uint32_t(m.index.size()); std::copy(m.centre,m.centre+3,h.centre); h.reach=m.reach; h.low=m.low; h.high=m.high; h.metres=float(c.metres); h.stands=std::uint32_t(m.stands.size()); h.lanes=std::uint32_t(m.lanes.size()); std::copy(m.part,m.part+19,h.part); if (!detail) h.z+=2, h.x=h.x*4+std::uint32_t(sub&3), h.y=h.y*4+std::uint32_t(sub>>2);
+    std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4+m.stands.size()*sizeof(Stand)+m.lanes.size()*sizeof(Lane)); std::memcpy(o.data(),&h,sizeof h);
     if (h.points) std::memcpy(o.data()+sizeof h,m.points.data(),m.points.size()*sizeof(Vertex));
     if (h.index) std::memcpy(o.data()+sizeof h+m.points.size()*sizeof(Vertex),m.index.data(),m.index.size()*4);
-    if (h.stands) std::memcpy(o.data()+o.size()-m.stands.size()*sizeof(Stand),m.stands.data(),m.stands.size()*sizeof(Stand));
+    auto* end=o.data()+o.size()-m.lanes.size()*sizeof(Lane); if (h.lanes) std::memcpy(end,m.lanes.data(),m.lanes.size()*sizeof(Lane));
+    if (h.stands) std::memcpy(end-m.stands.size()*sizeof(Stand),m.stands.data(),m.stands.size()*sizeof(Stand));
     return o;
 }
 inline std::vector<std::uint8_t> packed(const std::vector<RailLine>& lines) {
