@@ -16,6 +16,7 @@
  *              lattice cell per tile, so centimetres stay exact on a planet of 6,000 km
  *   light      single and multiple scattering (Hillaire 2020 tables) from the model's Rayleigh, haze and dust,
  *              cascaded shadows of the ground, clouds marched through the model's cloud map
+ *   layers     ice, stones, seas and the like live in files of their own (LAYERS below), woven into the shaders
  */
 (function () {
 "use strict";
@@ -23,6 +24,35 @@ const TAU = Math.PI * 2, OCT = 25, L0 = 40960;       // octave k has wavelength 
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
 const MODEL = { broad: [20, 6.6], needle: [24, 3.7], palm: [11, 3.1], bush: [2.2, 1.35] };   // height and crown radius of the models, metres
 const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
+
+/* ---------- layers: parts of the ground in files of their own ------------------------------------------
+ * A file next to orbit.js that is named in LAYERS puts itself in place when it loads:
+ *
+ *   (window.GenesisLayers = window.GenesisLayers || {}).ice = {
+ *     order: 10,                                            // layers go in this order, 0 when left out
+ *     glsl: { "height.head": "...", "height.end": "..." },  // GLSL by slot; heads hold uniforms and functions
+ *     ready(view) {},                                       // the programs are compiled: own programs, models
+ *     show(view, globe) {},                                 // another planet: globe is its globe.json
+ *     bind(view, stage, tile) {},                           // stage height, color (tile given), mesh (once a frame): set own uniforms
+ *     tile(view, tile) {},                                  // the same for every tile the mesh stage draws
+ *     shadow(view, m, i) {}, draw(view) {},                 // own models: into cascade i of the shadows, into the picture
+ *     moving(view) { return false; },                       // true while the picture has to go on by itself
+ *   };
+ *
+ * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
+ *   height.head
+ *   height.octave  once per octave k, wavelength lam, weight w (0 where the tile is too coarse), lattice place x (turned
+ *                  by r), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
+ *   height.land    after the octaves, land and shore: coarse (waves over 100 m) and fine, metres
+ *   height.end     last, everywhere, the open sea too (coarse below 0)
+ *   color.head, color.water (col, mat, N of a sea pixel), color.land (col, mat, before the snow), color.end
+ *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile)
+ * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
+ */
+const LAYERS = [];                                   // files of layers, as "ice.js"; view option layers: [...] instead
+function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
+const scripts = {};
+function script(file) { return scripts[file] = scripts[file] || new Promise(done => { const e = document.createElement("script"); e.src = HERE + file; e.onload = done; e.onerror = () => { console.warn("orbit.js: no " + file); done(); }; document.head.append(e); }); }
 
 /* ---------- shaders ---------------------------------------------------------------------------------- */
 const HEAD = `#version 300 es
@@ -80,12 +110,13 @@ layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=
 const float L0=${L0}.;
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
 vec4 ds(float t){ float s=1.-t; return vec4(-s*s,3.*t*t-4.*t,-3.*s*s+4.*s,t*t)*.5; }
+/*@height.head*/
 float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
   f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; float h=0.;
   for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
     vec3 c=vec3(o)+(r-.5)*.7-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
     float rad=.07+.13*fract(a*37.7)*fract(a*37.7), t=length(c)/rad; if(t>2.4) continue; float fresh=fract(a*91.3); fresh=.3+.7*fresh;
-    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off)); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
+    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off))*smoothstep(0.,.12*keep+.004,keep-a); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
   return h; }
 // Domes in cells: boulders, pebbles, tree crowns. x: height in cells, y: which one.
 vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, float square){
@@ -96,9 +127,10 @@ vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, floa
     float d=length(c), h;
     if(square>0.){ // a stone: a block with five uneven sides and a slanted top, its edges worn round
       vec3 t1=normalize(e-n*dot(e,n)+n*1e-4), t2=cross(n,t1); vec2 q=vec2(dot(c,t1),dot(c,t2)); float g=0.;
-      for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.55*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
+      for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.40*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
       d=mix(d,g,square*.8)/rad; if(d>=1.) continue; float body=(.72+.45*r.x)*pow(1.-d*d*d,.9), top=.50+.34*r.y+(r.z-.35)*q.x/rad*.8+.25*q.y/rad, k=.16; float m=clamp(.5+.5*(top-body)/k,0.,1.); h=rad*max(mix(top,body,m)-k*m*(1.-m),0.)*mix(1.,body,.15)*smoothstep(.42,.30,abs(off)); }
     else { d/=rad; if(d>=1.) continue; h=rad*sqrt(1.-d*d); }
+    h*=smoothstep(0.,.12*keep+.004,keep-a);   // where they thin out they shrink: cut in two, they were walls
     if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
   return best; }
 void main(){
@@ -106,9 +138,9 @@ void main(){
   vec3 n; vec3 d=offs(t,n);
   float c1=length(n.xz); vec2 dm=mapAt(d,n);
   vec2 f=uFracH+dm*uSize; vec2 fl=floor(f); ivec2 b=uBaseH+ivec2(fl); f-=fl;
-  ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.; vec2 g2=vec2(0);
-  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
-  float sd=sqrt(max(hh-h*h,0.));
+  ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.,h0=fetchW(uHeight,b,z).r; vec2 g2=vec2(0);   // from the nearest height: squares of kilometres would leave no digits for metres
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r-h0; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
+  float sd=sqrt(max(hh-h*h,0.)); h+=h0;
   vec4 life=cubic(uLife,uBaseL,uFracL+dm*uSize*.5), gr=cubic(uGround,uBaseL,uFracL+dm*uSize*.5);
   float px=uR*6.2831853/uSize.x;
   vec3 east=normalize(vec3(n.z,0,-n.x)+vec3(1e-9,0,0)), north=cross(n,east);
@@ -131,23 +163,24 @@ void main(){
       if(lam<1.) slope=mix(.030,.055,mt)*(1.-.75*ice);
       float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
-      if(mt>.02&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
+      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
       }
       float add=amp*v; g+=(dv-n*dot(dv,n))*amp/lam;
       if(k<2) warp+=dn*lam*.05;
       // Gullies: water (or falling rock) carves stripes down the slope; the next octave follows the new slope.
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
-        float sl=length(g); vec3 side=cross(n,gb/(length(gb)+1e-5));
-        float cut=smoothstep(.012,.32,sl)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>.01){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+        float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
+        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
+        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
       if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
-      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.||arid>.6?1.5:1.);
+      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
         float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
         if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
+      /*@height.octave*/
       gb=ga; ga=g;
       if(lam>100.) coarse+=add; else fine+=add;
     }
@@ -159,8 +192,10 @@ void main(){
           for(int j=2;j<6&&k+j<uOct;j+=2){ float l2=lam/exp2(float(j)), w2=smoothstep(1.5,3.5,l2/uTexel); if(w2<=0.) break; mat3 r2=rot(k+j); vec3 q=domes(uCell[k+j],uFrac[k+j]+r2*P/l2,normalize(r2*n),221u+uint(j),.95,.36,.62,0.); am+=(q.x-.3)*l2*w2*1.1; dome+=(q.x-.3)*w2*.35*(1.-uFlat); }
           fine+=am*w*(1.-uFlat); }  } }
   }
+  /*@height.land*/
   // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
-  if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=fl+.5*(q+sqrt(q*q+m*m)); }
+  if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
+  /*@height.end*/
   oH=vec4(coarse,fine,0,0);
   oA=vec4(life.rgb,sand);
   oB=vec4(tree>0.?.5+.5*dome:0.,rockM,clamp(cav*.5+.5,0.,1.),tint);
@@ -174,6 +209,7 @@ layout(location=0) out float oHeight; layout(location=1) out vec4 oNormal; layou
 vec2 hAt(ivec2 p){ return texelFetch(uH,clamp(p,ivec2(0),ivec2(${TEX - 1})),0).rg; }
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
 float oct(int k,vec3 P,uint s){ float lam=${L0}./exp2(float(k)); if(lam<uTexel*2.) return 0.; return noised(uCell[k],uFrac[k]+rot(k)*P/lam,uSeed+s).x*smoothstep(2.,4.,lam/uTexel); }
+/*@color.head*/
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); vec2 t=(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
   vec2 c=hAt(p); float h=c.x+c.y;
@@ -205,6 +241,7 @@ void main(){
     float cover=smoothstep(.12,.55,ice+mott*.35)*mix(floe,1.,smoothstep(.93,1.,ice)*.8);
     if(cover>.01){ vec3 snow=vec3(.80,.84,.88)*(1.+.10*n2-.05*n3); col=mix(col,mix(vec3(.30,.43,.50),snow,smoothstep(.2,.9,cover)),cover); mat=mix(0.,1.,step(.4,cover)); }
     N=n;
+    /*@color.water*/
   } else {
     // Bare ground: soil on the flats, rock on slopes and crests, loose sand in its fields.
     float rocky=clamp(smoothstep(.10,.34,steep+mott*.10+max(curv,0.)*.05)+B.y*.9+C.z*.18+smoothstep(.1,.6,mott+tone)*.22*uBare,0.,1.);
@@ -230,6 +267,7 @@ void main(){
     if(crown>0.&&uFlat>0.) col=mix(col,uSoil*.42+uLeaf*.12,.65*smoothstep(.1,.9,(B.x-.5)*2.+n3*.35));                                             // litter under a standing tree
     else if(crown>0.) col=mix(col,leaf*(1.+mott*.35+tone*.35)*(.80+.55*(B.x-.5)*1.2+(B.w-.5)*.6+n4*.25),(1.-far));
     if(tr>.05&&uFlat>0.) col*=mix(1.,.62,(1.-far)*smoothstep(0.,.6,tr));                                                      // the shade under the trees
+    /*@color.land*/
     // Snow and glaciers.
     float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
@@ -237,6 +275,7 @@ void main(){
     grown=snow>.4?0.:crown>0.&&B.x>.955?1.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
+  /*@color.end*/
   oHeight=water?0.:h; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat);
 }`;
 const LIGHT = `
@@ -342,10 +381,12 @@ uniform sampler2D uTN,uTC,uPN,uPC,uSkyE; uniform float uFade; uniform vec3 uPar;
 uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn; uniform vec4 uGlow; uniform vec3 uAnchorF; uniform float uTopo;
 vec3 skyL(vec3 d,vec3 up){ // the sky a wave mirrors: horizon to zenith from the table of sky light
   float m=dot(up,uSun); vec3 e=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float z=max(dot(d,up),0.); return e*mix(2.1,.62,pow(z,.45)); }
-${SHADE}void main(){
+${SHADE}/*@mesh.head*/
+void main(){
   vec2 u=(vT*${INNER}.+${EDGE}.+.5)/${TEX}.; vec4 nn=texture(uTN,u), cc=texture(uTC,u);
   if(uFade<1.){ vec2 v=((uPar.xy+vT*uPar.z)*${INNER}.+${EDGE}.+.5)/${TEX}.; nn=mix(texture(uPN,v),nn,uFade); cc=mix(texture(uPC,v),cc,uFade); }
   vec3 up=normalize(vN), N=normalize(nn.xyz*2.-1.), V=normalize(-vP); vec3 alb=cc.rgb*cc.rgb; float mat=cc.a;
+  /*@mesh.surface*/
   float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
   float cs=1.; if(uDeck.w>0.&&mu>-.05){ vec3 w=vP+uCam; float e=hit(w,uSun,uRg+mix(uDeck.x,uDeck.y,.4)).y; vec2 cv=coverAt(normalize(w+uSun*max(e,0.)),1.); cs=1.-(.72*smoothstep(.38,.85,cv.x)+.06*cv.y)*uCover; }
   float nl=dot(N,uSun), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.); vec3 L;
@@ -472,6 +513,8 @@ function distanceText(m) {
   return m >= 1e5 ? f(Math.round(m / 1e4) * 10, 0) + " " + word("км") : m >= 1e4 ? f(m / 1e3, 0) + " " + word("км") : m >= 1e3 ? f(m / 1e3, 1) + " " + word("км") : m >= 10 ? f(m, 0) + " " + word("м") : m >= 1 ? f(m, 1) + " " + word("м") : f(m * 100, 0) + " " + word("см");
 }
 
+let fluff = null;                                     // the clouds' noise: a quarter of a second to make, the same for every view
+
 /* ---------- the view -------------------------------------------------------------------------------- */
 class View {
   constructor(canvas, o) {
@@ -484,7 +527,12 @@ class View {
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
-    this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("mesh", MESH_VS, MESH_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
+    this.layers = []; const files = this.o.layers || LAYERS;
+    this.begun = Promise.all(files.map(script)).then(() => { if (this.dead) return;
+      const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
+      const own = src => weave(src, this.layers); this.program("height", QUAD_VS, own(HEIGHT_FS)); this.program("color", QUAD_VS, own(COLOR_FS)); this.program("mesh", MESH_VS, own(MESH_FS));
+      this.each("ready"); });
+    this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
     this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
     this.buffers(); this.interact(this.o.interactive);
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.visible = true; this.watch.observe(canvas);
@@ -493,6 +541,7 @@ class View {
     canvas.addEventListener("webglcontextlost", this.onLost = e => { e.preventDefault(); this.dead = true; if (this.o.onLost) this.o.onLost(); });
     this.calm = matchMedia("(prefers-reduced-motion: reduce)");
   }
+  each(what, ...a) { let r = false; for (const [, l] of this.layers) if (l[what]) r = l[what](this, ...a) || r; return r; }
   program(name, vs, fs) {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
@@ -537,7 +586,7 @@ class View {
     const s = this.shadowSize = this.mobile ? 1024 : 2048; this.shadowT = this.texture(s * 3, s, gl.DEPTH_COMPONENT24, 0, 0, null, {}); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); this.shadowF = this.target([], this.shadowT);
     this.trans = this.texture(256, 64, gl.RGBA16F, 0, 0, null, {}); this.multi = this.texture(32, 32, gl.RGBA16F, 0, 0, null, {}); this.skyE = this.texture(128, 1, gl.RGBA16F, 0, 0, null, {});
     // Cloud fluff: inverted cells in a repeating box.
-    const N = 64, px = new Uint8Array(N * N * N), rnd = (a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(5);
+    const N = 64, make = () => { const px = new Uint8Array(N * N * N), rnd = (a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(5);
     const layer = c => { const pts = new Float32Array(c * c * c * 3).map(() => rnd()), s2 = N / c, out = new Float32Array(N * N * N); let i = 0;
       for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const fx = x / s2, fy = y / s2, fz = z / s2, cx = Math.floor(fx), cy = Math.floor(fy), cz = Math.floor(fz); let m = 9;
         for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let e = -1; e < 2; e++) { const j = (((cz + a + c) % c) * c + (cy + b + c) % c) * c + (cx + e + c) % c, dx = cx + e + pts[j * 3] - fx, dy = cy + b + pts[j * 3 + 1] - fy, dz = cz + a + pts[j * 3 + 2] - fz, d = dx * dx + dy * dy + dz * dz; if (d < m) m = d; }
@@ -545,7 +594,8 @@ class View {
     const a = layer(4), b = layer(9), c = layer(19); for (let i = 0; i < px.length; i++) px[i] = clamp((a[i] * .55 + b[i] * .3 + c[i] * .15 - .12) * 1.45, 0, 1) * 255;
     // The second channel: soft noise of three octaves for clouds seen from space.
     const soft = c => { const v = new Float32Array(c * c * c).map(() => rnd()), e = t => t * t * (3 - 2 * t), out = new Float32Array(N * N * N); let i = 0; for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const q = [x, y, z].map(w => w * c / N), b = q.map(Math.floor), f = q.map((w, k) => e(w - b[k])), at = (a, d, g) => v[(((b[2] + g) % c) * c + (b[1] + d) % c) * c + (b[0] + a) % c]; out[i] = mix(mix(mix(at(0, 0, 0), at(1, 0, 0), f[0]), mix(at(0, 1, 0), at(1, 1, 0), f[0]), f[1]), mix(mix(at(0, 0, 1), at(1, 0, 1), f[0]), mix(at(0, 1, 1), at(1, 1, 1), f[0]), f[1]), f[2]); } return out; };
-    const s1 = soft(8), s2 = soft(16), s3 = soft(32), two = new Uint8Array(px.length * 2); for (let i = 0; i < px.length; i++) { two[i * 2] = px[i]; two[i * 2 + 1] = clamp(.5 + (s1[i] * .56 + s2[i] * .29 + s3[i] * .15 - .5) * 1.7, 0, 1) * 255; }
+    const s1 = soft(8), s2 = soft(16), s3 = soft(32), two = new Uint8Array(px.length * 2); for (let i = 0; i < px.length; i++) { two[i * 2] = px[i]; two[i * 2 + 1] = clamp(.5 + (s1[i] * .56 + s2[i] * .29 + s3[i] * .15 - .5) * 1.7, 0, 1) * 255; } return two; };
+    const two = fluff = fluff || make();
     this.fluff = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_3D, this.fluff); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RG8, N, N, N); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, N, N, N, gl.RG, gl.UNSIGNED_BYTE, two); gl.generateMipmap(gl.TEXTURE_3D);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }
@@ -616,6 +666,7 @@ class View {
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;
+    await this.begun;
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);
@@ -624,7 +675,7 @@ class View {
     if (this.maps) this.maps.forEach(t => gl.deleteTexture(t));
     this.hTex = this.texture(w, h, gl.R32F, gl.RED, gl.FLOAT, z, { nearest: true, wrap: true }); this.lTex = img(life); this.gTex = img(ground); this.cTex = img(clouds, 6); this.sTex = seen ? img(seen, 8) : this.gTex; this.seen = seen ? seen.width : 0; this.maps = [this.hTex, this.lTex, this.gTex, this.cTex, ...(seen ? [this.sTex] : [])];
     this.g = g; this.wet = g.sea !== "none" && g.shares.ocean > 0; this.z = z; this.R = g.radiusKm * 1000; this.grow(); this.drop(); this.physics(); this.caption = this.describe();
-    this.slots = {}; this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
+    this.each("show", g); this.slots = {}; this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
   }
   drop() { const gl = this.gl; if (this.roots) this.roots.forEach(function f(t) { if (t.tex) t.tex.forEach(x => gl.deleteTexture(x)); if (t.kids) t.kids.forEach(f); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
   physics() {
@@ -705,7 +756,7 @@ class View {
   heightPass(t, texel) {
     const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uTreeH", g.plants.canopy ? Math.min(g.plants.canopy.heightM * .75, g.plants.canopy.crownM) : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uFlat", !t.level || t.level >= this.treeLevel ? 1 : 0); this.wide(t);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uTreeH", g.plants.canopy ? Math.min(g.plants.canopy.heightM * .75, g.plants.canopy.crownM) : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uFlat", !t.level || t.level >= this.treeLevel ? 1 : 0); this.wide(t); this.each("bind", "height", t);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
@@ -716,7 +767,7 @@ class View {
     this.use("color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
     if (this.seen) { const s = this.seen / g.width, u = (t.bh[0] + t.fh[0] + .5) * s - .5, v = (t.bh[1] + t.fh[1] + .5) * s - .5, a = Math.floor(u), b = Math.floor(v), c = this.cur.u; gl.uniform2i(c.uBaseC, a, b); this.f("uFracC", u - a, v - b); }
     const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uFlat", t.level >= this.treeLevel ? 1 : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
-    this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); this.each("bind", "color", t); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.live++; t.born = this.time; t.fresh = true;
   }
   // Bakes a tile. Its height comes back later; until then it stands where its parent does.
@@ -784,7 +835,7 @@ class View {
     const gl = this.gl; gl.bindVertexArray(this.vao); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R);
     for (const t of list) {
       this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.treeLevel && t.level > this.treeLevel - 6 ? this.treeTop : 0) : 0);
-      this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); }
+      this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); this.each("tile", t); }
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }
   }
@@ -797,7 +848,7 @@ class View {
       const eyeS = [dot(this.eye, sx), dot(this.eye, sy)], cx = Math.round((dot(cen, sx) + eyeS[0]) / snap) * snap - eyeS[0], cy = Math.round((dot(cen, sy) + eyeS[1]) / snap) * snap - eyeS[1], cz = dot(cen, s);
       const m = [sx[0] / r, sy[0] / r, -s[0] / (r + reach), 0, sx[1] / r, sy[1] / r, -s[1] / (r + reach), 0, sx[2] / r, sy[2] / r, -s[2] / (r + reach), 0, -cx / r, -cy / r, cz / (r + reach), 1]; this.SM.push(...m);
       const near = list.filter(t => { const p = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), a = dot(p, sx) - cx, b = dot(p, sy) - cy; return Math.abs(a) < r + t.rad * 1.4 && Math.abs(b) < r + t.rad * 1.4; });
-      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) { this.drawPlants(m, 1, false); this.use("depth"); } if (this.guest && this.guest.shadow) { this.guest.shadow(this, m, i); this.use("depth"); } gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) this.drawPlants(m, 1, false); this.each("shadow", m, i); if (this.guest && this.guest.shadow) this.guest.shadow(this, m, i); this.use("depth"); gl.disable(gl.SCISSOR_TEST);
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
@@ -811,8 +862,8 @@ class View {
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
-      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
-    if (this.guest) this.guest.draw(this);
+      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.each("bind", "mesh"); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
+    this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
@@ -830,7 +881,7 @@ class View {
   }
   pace(dt) {
     if (dt > 1 || dt < .002 || this.frames < 90) return; const late = dt > this.beat * 1.7; this.lates = late ? (this.lates || 0) + 1 : 0; if (late && this.lates < 4) return;   // one slow frame is a hitch, four in a row are a load
-    const b = this.beat = mix(this.beat, Math.min(dt, .25), .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 8); this.since++;
+    const b = this.beat = mix(this.beat, Math.min(dt, .25), .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 20); this.since++;
     if (this.trial) { if (--this.trial.left) return; if (b > this.trial.beat * .9 && b < .045) { this.scale = this.trial.scale; this.hold = 900; } this.trial = null; return; }   // fewer pixels did not help: the screen itself is slow
     if (this.hold > 0) { this.hold--; return; }
     if (b > .024 && this.scale > .4) { if (this.since < 150) this.top = this.scale; this.trial = { scale: this.scale, beat: b, left: 20 }; this.scale = Math.max(.4, this.scale * clamp(Math.sqrt(.0165 / b), .65, .9)); this.good = 0; }
@@ -845,7 +896,7 @@ class View {
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.warm(); this.pace(gone);
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
-    const moving = moved || this.guest && this.guest.moving || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
+    const moving = moved || this.each("moving") || this.guest && this.guest.moving || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
 
   /* ----- input ----- */
@@ -862,7 +913,8 @@ class View {
       const e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)), no = cross(n, e), f = rotate(this.forward(), ax, Math.min(l, .5)); c.dir = n; if (!this.orbit) c.head = Math.atan2(dot(f, e), dot(f, no)); } this.still = false; this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
   turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
-  glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -6 * dt, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
+  // The way down waits a little for the ground it leads to.
+  glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
   keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }

@@ -320,7 +320,7 @@ ${notes.length ? `<p class="craft-note">${esc(notes.join(" "))}</p>` : ""}<p cla
 }
 
 /* ---------- the world on the screen ---------------------------------------------------------------------- */
-let fleet = null, turn = 0, waiting = null; const modules = {};
+let fleet = null, turn = 0, waiting = null; const modules = window.GenesisCraftModules = window.GenesisCraftModules || {};
 const script = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
 async function show(d) {
   hide(); const me = ++turn, id = d.world.id, index = await get("index.json").catch(() => ({})); if (me !== turn || !index[id]) return null; const data = await get(id + ".json"); if (!(window.GenesisOrbit && window.GenesisOrbit.GLSL)) await script(HERE + "../atlas/orbit.js" + V); if (data.module && !modules[id]) await script(HERE + data.module + V); if (me !== turn) return null;
