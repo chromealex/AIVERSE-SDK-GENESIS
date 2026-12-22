@@ -37,7 +37,7 @@ const BED_HEIGHT = `
       if(k==15&&far>.3&&rocky<.5){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+980u,.14,.12,.30,0.); add+=o.x*lam*.32*w; }                                                                                                    // mounds of those who dig
       if((k==16||k==17)&&z<70.){ vec3 wd=normalize(east+north*(patchy*1.5)); vec2 st=stripes(uCell[k],x,r*wd,1.6,uSeed+990u); add+=lam*.055*(st.x*.5+.18*st.y)*w*(1.-rocky)*(1.-reef)*smoothstep(70.,25.,z)*on; cav+=st.x*.18*w*(1.-rocky)*(1.-reef)*smoothstep(70.,25.,z); }   // ripples the waves leave on sand
     }
-    fine+=min(add,z*.8); dome=reef*2.-1.;tree=1.; rockM*=on; }
+    fine+=min(add,z*.8); keep=reef; rockM*=on; }
 `;
 // Joins COLOR_FS in place of its water.
 const BED_COLOR = `if(uSeaOn>0.&&h<=0.){
@@ -215,7 +215,7 @@ class Sea {
     if (!this.on) return false; const v = this.v, gl = v.gl, now = v.time, dt = clamp(now - (this.last || now), 0, .1); this.last = now;
     if (!this.roots) { this.wet.roots = v.roots; v.dry = true; this.roots = [0, 1, 2, 3, 4, 5].map(f => v.tile(f, 0, 0, 0, null)); this.probes = this.probes || new Map(); v.slots = {}; } v.dry = true; v.roots = this.roots; v.probes = this.probes;
     v.fading = true; v.collect(); v.fit(); if (!this.camera(dt)) return false; this.light(); this.matrices(); if (!this.of) this.known();
-    const deepSun = this.beam > .08, list = v.refresh(budget); v.woods = []; v.lawns = []; const sun = v.sunDir; if (deepSun && !this.see) { v.sunDir = this.sunW; const d = v.cam.dist; v.cam.dist = this.gap; v.shadows(list); v.cam.dist = d; v.sunDir = sun; } else v.shadowOn = false; if (this.life) { this.life.gather(dt); this.life.shadows(); }
+    const deepSun = this.beam > .08, list = v.refresh(budget); v.woods = []; v.wood = []; v.lawns = []; const sun = v.sunDir; if (deepSun && !this.see) { v.sunDir = this.sunW; const d = v.cam.dist; v.cam.dist = this.gap; v.shadows(list); v.cam.dist = d; v.sunDir = sun; } else v.shadowOn = false; if (this.life) { this.life.gather(dt); this.life.shadows(); }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(v.empty); if (this.caus > .004) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.causF); gl.viewport(0, 0, 256, 256); v.use("caustic"); v.f("uTime", now % 2000); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, this.causT); gl.generateMipmap(gl.TEXTURE_2D); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     v.use("bed"); this.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.drawTiles(list, v.VP, v.K, true);
