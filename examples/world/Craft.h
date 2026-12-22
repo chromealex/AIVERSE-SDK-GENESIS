@@ -1,0 +1,80 @@
+#pragma once
+// Every spacecraft of every body as a layer of the world viewer: the cards of examples/craft place them, the engine's
+// loader reads the models, Renderer3D draws them with its own light and shadows. docs/craft.md, "На AIVERSE".
+#include "Layer.h"
+#include "engine/render/Model.h"
+#include "engine/render/Renderer3D.h"
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace genesis::world {
+
+/// A way round or past a body in its turning axes: `low` to the lowest point, `along` the motion there. e<0: a straight line.
+struct Way { double lowest=0, e=0; Vec low, along; double anomaly=0; };
+Vec onWay(const Way&, double anomaly);
+
+class Craft final : public Layer {
+public:
+    /// Is the file there? Called often; asks for it once and returns at once. `name` is relative to examples/craft.
+    using Want=std::function<bool(const std::string& name)>;
+    using Read=aiverse::render::FileReader;
+    /// Height of the ground above the radius, m; NaN while the body has not answered.
+    using Height=std::function<double(int body, Vec direction, double step)>;
+    Craft(Want, Read, Height);
+
+    /// The cards of one body, examples/craft/<body>.json. gm in m^3/s^2 shapes the flybys, 0 if unknown.
+    void add(int body, double radius, double gm, const std::string& cards, bool star=false, bool airless=true);
+    /// Where a working craft is now; `live` is its id in the layer of orbits.
+    void track(const std::string& live, const Way&);
+
+    struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false; };  // metres; axes of the model in the body's
+    /// False while the ground or the card is not there yet. `id` is the card's or the live one.
+    bool place(int body, const std::string& id, Place&);
+    /// Keeps the model of this one at hand from any distance: the camera is on its way. Empty lets it go.
+    void aim(int body, const std::string& id);
+
+    const char* name() const override { return "craft"; }
+    bool init(aiverse::gfx::Device&) override;
+    void submit(aiverse::render::Renderer3D&, const Frame&);    // between prepare() and Renderer3D::render()
+    double ready() const override;
+    void shutdown(aiverse::gfx::Device&) override;
+    std::size_t resident() const;
+
+private:
+    struct Shape {
+        std::unique_ptr<aiverse::render::Model> model;
+        double size=1, middle=0;
+        bool broad=false, failed=false;     // broad: the panels look forward, not up
+        double seen=-1e9;
+    };
+    struct Item {
+        std::string id, live, model;
+        double lat=0, lon=0, altitude=0, heading=0, size=3;
+        bool onGround=false, passes=false, hasWay=false, settled=false;
+        Way way;
+        Vec direction, up;
+        double ground=0;
+    };
+    struct Body { double radius=1; bool star=false, airless=true; std::vector<Item> items; };
+
+    Item* find(int body, const std::string& id);
+    bool settle(int body, const Body&, Item&, double reach);
+    bool pose(int body, const Body&, Item&, const Shape*, Place&);
+    Shape* shape(aiverse::gfx::Device&, const std::string& model);
+    bool finishes(aiverse::gfx::Device&);
+    bool dress(aiverse::render::Model&, const std::string& glb, Shape&);
+
+    Want want_; Read read_; Height height_;
+    std::map<int,Body> bodies_;
+    std::map<std::string,Shape> shapes_;
+    std::vector<aiverse::render::Image> finish_;     // colour, normal, roughness and metal of every finish of kit.py
+    bool dressed_=false, loaded_=false;              // one model a frame
+    int aimBody_=-1; std::string aim_;
+    double now_=0; std::size_t waiting_=0, wanted_=0;
+    aiverse::gfx::Device* device_=nullptr;
+};
+
+} // namespace genesis::world
