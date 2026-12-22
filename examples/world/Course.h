@@ -162,10 +162,12 @@ public:
     void start(const Worlds& w, int body, std::optional<Spot> at={}) {
         on_=body; trip_={}; glide_={}; stop(); gaze_=0; shift_=-1; ground_=0; fresh_=true;
         const Anchor b=w.anchor(body); far_=overview(b);
-        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=spot_.distance>=far_*.98; }
+        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=atOverview(); }
         else { spot_=meeting(w,body,b); overview_=true; }
         if(overview_) { spot_.tilt=0; spot_.heading=0; }
     }
+    /// Farther is a place of its own: whole belts are looked at from there.
+    bool atOverview() const { return std::fabs(spot_.distance/far_-1)<.02; }
     /// To another body, or to a place on it. The way starts from wherever the camera is, also in the middle of another flight.
     void fly(const Worlds& w, int body, std::optional<Spot> at={}) {
         then_=at && at->distance>0 ? at : std::nullopt;
@@ -222,11 +224,18 @@ public:
     /// The head turns, to the right and up; near the ground the eye stays where it is and the point it looks at moves.
     void gaze(double x, double y, double dt) {
         if(busy()) return;
-        if(overview_ || spot_.distance>radius_*.1) { turn(x*260*dt,-y*180*dt); return; }
+        if(overview_) { turn(x*260*dt,-y*180*dt); return; }
         climb_={}; turning_=toDay_=false;
-        const Vec was=forward(); const double a=spot_.distance*std::sin(spot_.tilt)/radius_, h=spot_.distance*std::cos(spot_.tilt), top=std::max(spot_.tilt,1.45);
-        spot_.heading+=x*1.3*dt; spot_.tilt=course::clamp(spot_.tilt+y*.9*dt,0,top); spot_.distance=h/std::cos(spot_.tilt);
-        spot_.direction=course::unit(spot_.direction-was*a+forward()*(spot_.distance*std::sin(spot_.tilt)/radius_));
+        // The body is round: from a height the point looked at runs away to the horizon much faster than over a plain.
+        const double R=radius_+ground_, d=spot_.distance, t=spot_.tilt, high=d*(d+2*R*std::cos(t))/(std::sqrt(R*R+d*d+2*R*d*std::cos(t))+R), r=R+high;
+        const double behind=std::atan2(d*std::sin(t),R+d*std::cos(t)), far=std::asin(std::min(1.,std::sin(std::max(t,1.45))*R/r));
+        const double down=course::clamp(t-behind+y*.9*dt,0,std::max(far,t-behind)), c=std::cos(down), s=std::sin(down);
+        spot_.distance=high*(r+R)/(r*c+std::sqrt(std::max(0.,R*R*c*c-high*(R+r)*s*s)));
+        const double ahead=std::atan2(spot_.distance*s,r-spot_.distance*c); spot_.tilt=down+ahead;
+        // Back to the place under the eye, a turn there, and ahead to the new point.
+        const Vec f=forward(), up=course::unit(spot_.direction*std::cos(behind)-f*std::sin(behind)), on=course::unit(f*std::cos(behind)+spot_.direction*std::sin(behind));
+        const Vec to=course::rotate(on,up,-x*1.3*dt), n=course::unit(up*std::cos(ahead)+to*std::sin(ahead)), g=to*std::cos(ahead)-up*std::sin(ahead), e=east(n);
+        spot_.direction=n; spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
     }
     /// Flight where there is no ground: ahead goes where the eyes look, into the clouds and through them, back the same way out.
     /// Seconds of flight this frame, below zero backwards; aside: to the right. Spent smoothly by step().
@@ -396,7 +405,7 @@ private:
         spot_.distance=p.distance; const double e=smooth(0,1,k), flat=1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(spot_.distance));
         const double floor=mix(1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(g.from.distance)),1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(g.to.distance)),e);
         spot_.tilt=mix(g.from.tilt,g.to.tilt,e)*(floor>1e-3 ? std::min(1.,flat/floor) : 1); spot_.heading=g.from.heading+wrap(g.to.heading-g.from.heading)*e;
-        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; spot_=to; overview_=spot_.distance>=far_*.98; }
+        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; spot_=to; overview_=atOverview(); }
     }
     /// Speeds up gently, brakes in time, and creeps in at the end.
     static void pace(double& s, double& v, double end, double fast, double seconds, double dt) {
