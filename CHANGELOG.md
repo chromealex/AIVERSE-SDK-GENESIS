@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Planet catalogue: the pictures of its planets are drawn by AIVERSE ([docs/catalog.md](docs/catalog.md#вид)): `examples/world/Pictures.cpp`, a small module beside the world viewer; the page has no WebGL of its own any more.
 - World viewer on AIVERSE: planets of other stars join the common scene at their true distances, each lit by its own star ([docs/world-viewer.md](docs/world-viewer.md)).
 - [Forest of the viewer on AIVERSE](docs/world-viewer.md#лес) (`examples/planet/Wood.h`, `examples/world/Forest.h`): Terra's trees on their own places from the ground to orbit, without rows and without a border between models, cards and the ground; on the Earth spruce, pine, birch, oak, palms and savanna acacias by climate.
 - Rover ruts and footprints for the viewer on AIVERSE ([docs/craft.md](docs/craft.md#колеи-и-следы)): `examples/planet/Tracks.h` presses routes into the ground of any body, with the 2132 sections of the Moon in `examples/craft/moon.tracks.bin`. 19 models of lunar craft joined the common set with pictures for the cards.
