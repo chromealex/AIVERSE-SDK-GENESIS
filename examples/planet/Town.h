@@ -405,15 +405,15 @@ inline void finish(Cell& c) {
             else if (h.height>45) h.front=t<.35f ? Bureau : way.palette==5 ? East : way.palette==2 && t<.8f ? Terrace : Panels;
             else if (h.use==Office && t<.6f && way.palette!=1 && !(core && h.height<32)) h.front=Bureau;
             else if (way.palette==1) h.front=h.height>11 && t<.86f ? Haussmann : h.height>24 ? Panels : Classical;
-            else if (core && h.height<32) h.front=t<(h.height>19 ? .10f : 0.f) ? BrickBlock : Classical;
+            else if (core && h.height<32) h.front=Classical;
             else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.12f ? BrickBlock : Classical) : t<.04f ? BrickBlock : Classical;
             else if (way.palette==2) h.front=h.height>28 && !america && t<.6f ? Panels : t<.12f ? Classical : Terrace;
             else if (way.palette==3) h.front=h.height>16 && t<.5f ? East : t<.8f ? South : East;
             else if (way.palette==5) h.front=t<.16f ? Bureau : East;
             else h.front=h.height>24 ? Panels : std::fabs(c.lat)<46 ? South : t<.12f ? BrickBlock : Classical;
             if (h.front==BrickBlock || (h.front==Terrace && t>.12f && h.stuff!=Stone)) h.stuff=Brick;
-            else if (core && h.front==Classical && !h.hasWall) h.stuff=Plaster;
-            else if (h.stuff==Brick && !h.hasWall && h.front!=Terrace) h.front=h.height>13 ? BrickBlock : Terrace;
+            else if (core && h.front==Classical && (!h.hasWall || h.stuff==Brick)) h.stuff=Plaster;
+            else if (h.stuff==Brick && !h.hasWall && h.front!=Terrace) h.front=h.height>13 && way.palette!=2 ? BrickBlock : Terrace;
         }
         if (h.hasWall) h.wall=paint(h.made ? h.wall : calm(h.wall));
         else if (h.stuff==Glass) h.wall=paint(jitter(hex(tall[h.seed&7]),s));
@@ -442,12 +442,12 @@ inline void finish(Cell& c) {
         for (auto& h:c.houses) if (std::hypot(h.middle.x-x,h.middle.y-y)*unit<w.round) { if (!h.hasWall) h.wall=paint(rich(hex(chance(mix(std::uint32_t(h.middle.x^h.middle.y)+std::uint32_t(h.low*10)))<.22f && h.height-h.low<2 ? 0xe4ddd0 : w.wall))); const bool top=h.roof==Onion || h.roof==Dome; if (!h.hasWall) h.stuff=Brick; if (!h.hasRoof || top) h.top=paint(rich(hex(top ? w.domes[dome%5] : w.top))); if (top) { static constexpr std::uint8_t skins[5]={1|1<<5,2|2<<5,1|0<<5,2|2<<5,3|0<<5}; h.dome=skins[dome++%5]; } } }
     bare(c);
     abreast(c);
-    // Lamps stand where the map has them; streets without any get their own, 32 m apart in two rows.
+    // Lamps stand where the map has them; streets without any get their own, now on one side and now on the other; a boulevard has them every 32 m on both.
     std::vector<std::uint8_t> lit(65*65,0);
     for (const auto& p:c.lamps) lit[std::size_t(std::clamp(p.y/512,0,64)*65+std::clamp(p.x/512,0,64))]=1;
     for (const auto& r:c.roads) {
         if (r.way>Pedestrian || r.bridge || r.earth || r.strip || (r.way==Service && r.wide<3.5f)) continue;
-        const double gap=(r.way==Service ? 45 : r.way<=Trunk ? 38 : 32)/unit; double left=gap*.5; int side=int(mix(std::uint32_t(r.line[0].x))&1);
+        const double gap=(r.way==Service ? 45 : r.way<=Trunk ? 38 : 32)/unit*(r.wide>13 ? .5 : r.wide>9 ? .75 : 1); double left=gap*.5; int side=int(mix(std::uint32_t(r.line[0].x))&1);
         for (std::size_t i=1;i<r.line.size();++i) {
             const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::hypot(dx,dy); double t=left;
             for (;t<l;t+=gap,side^=1) {
