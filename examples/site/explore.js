@@ -447,6 +447,13 @@ async function route(hash){
 }
 sets();wheel.fill(sorted(set),'earth');await route(location.hash);
 if(document.fonts)document.fonts.ready.then(()=>{fits.clear();wheel.refit();moons.refit();place();paint();});
+// A shared link to the lunar demo names a landing place (?site=) or a track that starts at one (?track=).
+if(window.GENESIS_LUNAR)(async()=>{
+  const q=window.GENESIS_LUNAR,place=q.get('site')||{boots:'A11_LM',lrv:'A17_LM',lunokhod:'Luna17',yutu:'ChangE3'}[q.get('track')];if(!place)return;
+  const c=(await(await fetch('craft/moon.json')).json()).craft.find(x=>x.site===place);if(!c)return;
+  for(let i=0;i<150&&!(window.GenesisCraft&&window.GenesisCraft.has(c.id));i++)await new Promise(ok=>setTimeout(ok,100));
+  if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
+})().catch(e=>console.warn(e));
 addEventListener('popstate',()=>route(location.hash));
 window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
