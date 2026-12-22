@@ -1552,6 +1552,7 @@ GENESIS_LANG({
 "{d} земных суток":"{d} Earth days",
 "сейчас":"now",
 "Сейчас":"Now",
+"Подробнее о сутках":"More about the day",
 "Вечный день":"Endless day",
 "Вечные сумерки":"Endless twilight",
 "Вечная ночь":"Endless night",
