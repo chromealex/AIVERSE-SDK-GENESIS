@@ -298,7 +298,7 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
     E+=L; }
   o=vec4(E/64.*3.14159,1); }`;
 const CLOUD = `
-uniform sampler2D uCloud,uWeather,uWorld; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover,uKinds; uniform vec3 uWx[4]; uniform vec2 uWs; uniform vec4 uWind,uBlow; uniform vec2 uSlip;   // uDeck: bottom, top, optical depth against Earth's, on; uWx: middle and axes of the weather sheets, which of them are drawn, is the whole world; uWs: their half widths; uWind: speed of the wind at the clouds, circulation cells in a hemisphere (0: locked), seconds since the whole world was drawn; uBlow: for how long the wind has carried two generations of clouds and how much of each is seen; uSlip: metres since the sheets were drawn
+uniform sampler2D uCloud,uWeather,uWorld; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover,uKinds; uniform vec3 uWx[4]; uniform vec2 uWs; uniform vec4 uGale,uBlow; uniform vec2 uSlip;   // uDeck: bottom, top, optical depth against Earth's, on; uWx: middle and axes of the weather sheets, which of them are drawn, is the whole world; uWs: their half widths; uGale: speed of the wind at the clouds, circulation cells in a hemisphere (0: locked), seconds since the whole world was drawn; uBlow: for how long the wind has carried two generations of clouds and how much of each is seen; uSlip: metres since the sheets were drawn
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
 vec2 coverAt(vec3 n,float lod){ return textureLod(uCloud,mapUv(n),lod).rg; }
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
@@ -307,7 +307,7 @@ vec2 smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b
 // How much cloud stands over a place and how high it may grow (share of the layer): the smooth cover of the map and
 // eight octaves of torn detail, each turned so that no pattern repeats, none finer than foot shows. Above 0 there is a cloud.
 // Wind of the circulation cells, metres a second to the east: trades, westerlies, polar winds; a locked planet has one jet along the equator.
-float windAt(float y){ if(uWind.y<=0.) return uWind.x*(1.-y*y); float v=-sin(asin(clamp(y,-1.,1.))*2.*sign(y)*uWind.y); return uWind.x*v*(v>0.?1.2:.6); }
+float windAt(float y){ if(uGale.y<=0.) return uGale.x*(1.-y*y); float v=-sin(asin(clamp(y,-1.,1.))*2.*sign(y)*uGale.y); return uGale.x*v*(v>0.?1.2:.6); }
 void torn(vec3 q,float foot,float much,inout float e,inout float up,inout float lost){ float s=1.7e6, a=.5; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6); lost=0.;
   for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=much*a*w*(uKinds>0.&&k<3?.3:1.)*mix(v.g*1.5,v.r*.75+v.g*1.1,smoothstep(1.,4.,float(k))); up+=much*w*v.g*(k<3?.35:.7); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; } }
 // The wind carries the torn detail over the map, which is the climate and stays; before a jet has drawn it out into threads one generation of clouds gives way to the next.
@@ -317,7 +317,7 @@ vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec3 q=n*uRg, east=
   c.y=clamp(c.y*(1.+clamp(.85*up,-.5,.5)),0.,1.);
   return vec2(x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w),c.y); }   // what is too fine to see still softens the edge
 // The same from the sheets drawn around the camera; past them from the sheet of the whole planet or in place.
-vec2 weatherFar(vec3 n,float foot){ return uWx[3].z>0.?textureLod(uWorld,mapUv(n)-vec2(windAt(n.y)*uWind.z/(6.2831853*uRg),0),0.).rg:weather(n,foot); }
+vec2 weatherFar(vec3 n,float foot){ return uWx[3].z>0.?textureLod(uWorld,mapUv(n)-vec2(windAt(n.y)*uGale.z/(6.2831853*uRg),0),0.).rg:weather(n,foot); }
 vec2 weatherAt(vec3 n,float foot){ float k=dot(n,uWx[0]); if(k>.9){ vec2 g=vec2(dot(n,uWx[1]),dot(n,uWx[2]))/k*uRg-uSlip; float m=max(abs(g.x),abs(g.y));
     float e=max(m/uWs.x,foot/(uWs.x*.012)), f=max(m/uWs.y,foot/(uWs.y*.012)); if(uWx[3].y>0.&&f<.97){ vec2 u=g/uWs.y*.5+.5, b=textureLod(uWeather,vec2(.5+u.x*.5,u.y),0.).rg; if(e<.97){ u=g/uWs.x*.5+.5; b=mix(textureLod(uWeather,vec2(u.x*.5,u.y),0.).rg,b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weatherFar(n,foot),smoothstep(.8,.96,f)):b; } }
   return weatherFar(n,foot); }
@@ -622,7 +622,7 @@ class View {
   use(name) {
     const gl = this.gl, q = this.programs[name];
     if (!q.u) {
-      if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error("orbit.js " + name + ": " + (q.s.map(h => gl.getShaderInfoLog(h)).join("\n") || gl.getProgramInfoLog(q.p)));
+      if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error("orbit.js " + name + ": " + [...q.s.map(h => gl.getShaderInfoLog(h)), gl.getProgramInfoLog(q.p)].filter(Boolean).join("\n"));
       q.u = {}; q.unit = {}; let unit = 0; gl.useProgram(q.p);
       for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(q.p, i), k = a.name.replace(/\[0\]$/, ""), l = gl.getUniformLocation(q.p, a.name); q.u[k] = l;
         if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_2D_SHADOW) { q.unit[k] = unit; gl.uniform1i(l, unit++); } }
@@ -961,7 +961,7 @@ class View {
   }
   cloudUniforms() {
     const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uCover", this.o.cover === undefined ? 1 : this.o.cover);
-    this.tex("uWeather", this.weatherT || this.cTex); this.f("uWs", ...WIDE); this.f("uKinds", this.g.clouds ? 1 : 0); this.tex("uWorld", this.worldT || this.cTex); const W = this.breeze(), b = this.blown; this.f("uWind", W.speed, W.cells, this.worldT ? b.age - (this.worldAge || 0) : 0, 0); this.f("uBlow", ...b.two); this.f("uSlip", this.mid ? (b.age - this.midAge) * this.windAt(this.mid) : 0, 0);
+    this.tex("uWeather", this.weatherT || this.cTex); this.f("uWs", ...WIDE); this.f("uKinds", this.g.clouds ? 1 : 0); this.tex("uWorld", this.worldT || this.cTex); const W = this.breeze(), b = this.blown; this.f("uGale", W.speed, W.cells, this.worldT ? b.age - (this.worldAge || 0) : 0, 0); this.f("uBlow", ...b.two); this.f("uSlip", this.mid ? (b.age - this.midAge) * this.windAt(this.mid) : 0, 0);
     const l = this.cur.u.uWx; if (l) gl.uniform3fv(l, [...(this.mid || [0, 1, 0]), ...(this.midX || [1, 0, 0]), ...(this.midY || [0, 0, 1]), 0, this.mid ? 1 : 0, this.worldT && !this.baking && this.altitude > this.R * .9 ? 1 : 0]);
   }
   // The wind that carries the clouds. Seen from afar a planet's weather hardly moves, so time runs faster there: nearest at its own pace, from orbit ten minutes in a second.
