@@ -48,6 +48,10 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         nx[k]=float(planet::dot(n,a)); ny[k]=float(planet::dot(n,b));
         most=std::max({most,std::fabs(nx[k]),std::fabs(ny[k])});
     }
+    // The mean slope of a wide step is slight; from orbit the ranges read as they do on photographs with a lower sun.
+    const double wide=std::clamp((std::log2(t.side(R)/N)-9)/3,0.0,1.0); const float relief=float(1+1.2*wide);
+    for (int k=0;k<world::kTexels*world::kTexels;++k) { nx[k]*=relief; ny[k]*=relief; const float n=std::hypot(nx[k],ny[k]); if (n>.95f) { nx[k]*=.95f/n; ny[k]*=.95f/n; } }
+    most=std::min(most*relief,.95f);
     const double shore=2*t.side(R)/N;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {

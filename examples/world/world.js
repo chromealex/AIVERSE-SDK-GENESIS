@@ -1,9 +1,9 @@
 // The page's side of the viewer of worlds: it finds the files, feeds the workers of the ground, turns gestures into calls.
 //
 //   const view = await GenesisWorld.mount(canvas, {solar: 'solar/', globes: id => 'atlas/' + id + '/globe/', anchor: {x: .5, y: .5}});
-//   view.show('titan');  view.go({lat, lon, distance, tilt, heading});  view.zoom(.8);  view.home();  view.state();
-//   view.craft('voyager-1');  view.crafts;                  // to a craft and its card's data (docs/craft.md)
-//   view.time(jd);  view.layout({x, y});  view.loading;  view.capture();
+//   view.show('titan');  view.go({lat, lon, distance, tilt, heading});  view.wheel(-.3);  view.home();  view.state();
+//   view.craft('voyager-1');  view.crafts;                  // to a craft; the cards (docs/craft.md)
+//   view.time(jd);  view.layout({x, y, radius});  view.loading;  view.capture();
 (() => {
 'use strict';
 const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 180, AU = 149597870700;
@@ -38,7 +38,7 @@ async function mount(canvas, o) {
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
-    try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; if (g.air) b.air = g.air; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
+    try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
   const pool = [], open = {}, waiting = []; let M = null, turn = 0;
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
@@ -80,6 +80,7 @@ async function mount(canvas, o) {
           const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
           for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(scene.bodies[body].info), relief: raw, pictures });
           const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) page.wish(...q); }, 30);
+          if (scene.bodies[body].clouds) { const p = await pixels(u + 'cloud-layer.jpg').catch(() => pixels(u + 'clouds.jpg')); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); }
           return;
         }
         const p = await pixels(o.solar + names[body] + (what === 1 ? '/color.jpg' : '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
@@ -92,17 +93,17 @@ async function mount(canvas, o) {
   };
   const view = {
     names, scene, crafts, lost: null, drawn: false,
-    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 11); return { body: names[s[0]], lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10] }; },
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 13); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12] }; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
     go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
-    from(id) { const b = scene.files[id], v = b.view || {}, at = v.from || [12, 0], ring = v.rings ? v.rings[1] : 1; return { body: id, lat: at[0], lon: at[1], distance: b.facts.radiusKm * 1000 * (1 / Math.sin(Math.atan((this.anchor && this.anchor.radius || .37) * 2 * Math.tan(.31) * Math.min(1, canvas.clientWidth / canvas.clientHeight))) * (ring > 1 ? ring * .8 : 1) - 1), tilt: 0, heading: 0 }; },
-    show(id, fly = true) { return this.go({ ...this.from(id), fly }); },
-    // Two and a half of its sizes away, a little from above. False: there is no such craft, or no way of it is known.
-    craft(id, q = {}) { const c = crafts.find(c => c.id === id && (!q.body || c.body === q.body)); return !!c && !!heapText(c.id, p => M._world_approach(names.indexOf(c.body), p, q.sizes || 2.7, q.tilt ?? (c.body === 'sun' ? 140 : 65), q.heading ?? NaN, q.fly === false ? 0 : 1)); },
-    home() { return this.show(this.state().body); },
-    zoom(f) { M._world_zoom(f); return this; }, turn(h, t) { M._world_turn(h, t); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
-    // Where the body stands and how big it is, shares of the page (radius of the shorter side); the page may call it every frame.
-    layout(a) { this.anchor = { ...this.anchor, ...a }; M._world_layout((this.anchor.x ?? .5) * 2 - 1, 1 - (this.anchor.y ?? .5) * 2); return this; },
+    /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview.
+    show(id, fly = true) { M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
+    /// To a craft; false when there is none of this name or its place is not known.
+    craft(id, body, fly = true) { const c = crafts.find(c => c.id === id && (!body || c.body === body)); return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    home() { M._world_rise(); return this; },
+    wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
+    layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
     dispose() { for (const w of pool) w.terminate(); }
   };
   await new Promise((ok, no) => {
@@ -120,12 +121,11 @@ function gestures(c, view) {
   c.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; });
   const up = e => { held.delete(e.pointerId); gap = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   c.addEventListener('pointermove', e => {
-    const p = held.get(e.pointerId); if (!p) return; const h = c.clientHeight, dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
-    if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx / h * 3, -dy / h * 2); else view.drag(dx / h, dy / h); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); view.turn(angle - t, 0); } gap = d; angle = t;
+    const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
+    if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); view.turn((angle - t) * 200, 0); } gap = d; angle = t;
   });
-  view.drag = (x, y) => window.Module._world_drag(x, y);
-  c.addEventListener('wheel', e => { e.preventDefault(); view.zoom(Math.exp(e.deltaY * (e.deltaMode ? .05 : .0016))); }, { passive: false });
+  c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
 }
 window.GenesisWorld = { mount };

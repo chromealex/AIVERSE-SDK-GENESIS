@@ -223,13 +223,6 @@ double Craft::nearest(int index, Vec eye, double jd) {
     return best;
 }
 
-bool Craft::hold(int body, const std::string& id, double jd, Vec& at, double& size) {
-    Place p;
-    if (!place(body,id,jd,p)) return false;
-    at=p.at+p.y*p.middle; size=p.size;
-    return true;
-}
-
 void Craft::aim(int body, const std::string& id) { aimBody_=body; aim_=id; }
 
 bool Craft::finishes(gfx::Device& device) {
@@ -261,8 +254,8 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         auto& mat=m.materials[i];
         const Json& tint=x["tint"];
         mat.baseColor={float(tint[std::size_t(0)].toDouble(1)),float(tint[1].toDouble(1)),float(tint[2].toDouble(1)),1};
-        if (finish[i]==kCells) { mat.baseColor.x*=2.4f; mat.baseColor.y*=2.4f; mat.baseColor.z*=2.4f; }     // there is no blue sky to mirror
         mat.metallic=mat.roughness=1; mat.doubleSided=true;
+        if (finish[i]==kCells) { mat.baseColor={4.5f,6.f,10.f,1}; mat.metallic=.5f; }     // the glass has no blue sky to mirror here
         const int first=int(m.images.size());
         for (int k=0;k<kFinishMaps;++k) {
             render::Image image=finish_[finish[i]*kFinishMaps+k];
@@ -400,8 +393,9 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
             renderer.setShadowBounds(c-render::float3{r,r,r},c+render::float3{r,r,r});
             if (b->second.star) {           // the Sun's own frame has no direction to the Sun, and its light is not that of 1 au
                 renderer.lighting.sunDir=f.toSceneAxis(normalize(p.at)*-1);
-                renderer.lighting.sunIntensity=1.25f;
+                renderer.lighting.sunIntensity=1;
             }
+            renderer.lighting.sunIntensity*=1.9f;       // exposed for the craft, not for the bright ground below
             const float lit=b->second.star ? 0.f : float(std::pow(b->second.radius/length(p.at),2));
             renderer.lighting.skyColor={.05f,.055f,.065f};
             renderer.lighting.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};

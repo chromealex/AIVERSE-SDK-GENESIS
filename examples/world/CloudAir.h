@@ -1,5 +1,5 @@
 #pragma once
-// Air for the clouds until the viewer's own (examples/world/Air.h) takes its place: the same names, the block U2.
+// Air of a planet from the ground to space for every shader of the viewer, block U2. Air.h binds it in scene axes.
 //   vec3 airSun(float r, float mu)      light of the star at r metres from the centre, on a surface that faces it
 //   vec3 airSky(float mu)               light of the sky on level ground, mu: height of the star
 //   void airHaze(vec3 d, float t, out vec3 L, out vec3 T)   the air between the eye and t metres along d
@@ -17,6 +17,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to; };
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
@@ -38,19 +39,22 @@ public:
     void prepare(gfx::Device& dev, const Frame& f, const Lens& lens) {
         constexpr float pi=3.14159265f;
         const float4 sun{f.sunColor.x*pi,f.sunColor.y*pi,f.sunColor.z*pi,0};
-        if (sun.x!=at_.sun.x || sun.y!=at_.sun.y || sun.z!=at_.sun.z) fresh_=false;
+        // The sheets do not notice a star that comes a little closer along the orbit.
+        if (std::fabs(sun.x-drawn_)>drawn_*.005f) { fresh_=false; drawn_=sun.x; }
         at_.sun=sun; at_.eye=pack(f.eye);
         at_.to=pack(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)); (void)lens;
         if (fresh_) return;
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
-            if (!openTargets(dev,{to},false,true)) return;
+            if (!openTargets(dev,{to},false,true)) { fresh_=false; return; }
             p.use(dev); dev.setTexture(0,to==trans_ ? gfx::TextureHandle{} : trans_); dev.setTexture(1,to==sky_ ? multi_ : gfx::TextureHandle{}); dev.setTexture(2,{});
             dev.setUniforms(2,&at_,sizeof(at_)); dev.draw(3); dev.endPass(); };
         run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_);
     }
-    void bind(gfx::Device& dev, int first) const {
-        dev.setTexture(first,trans_); dev.setTexture(first+1,multi_); dev.setTexture(first+2,sky_); dev.setUniforms(2,&at_,sizeof(at_));
+    const Block& block() const { return at_; }
+    void bind(gfx::Device& dev, int first) const { bind(dev,first,at_); }
+    void bind(gfx::Device& dev, int first, const Block& b) const {
+        dev.setTexture(first,trans_); dev.setTexture(first+1,multi_); dev.setTexture(first+2,sky_); dev.setUniforms(2,&b,sizeof(b));
     }
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
@@ -60,8 +64,9 @@ public:
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drawTrans_.shutdown(dev); drawMulti_.shutdown(dev); drawSky_.shutdown(dev); }
 private:
-    struct { float4 size, ray, haze, lost, ozone, sun, eye, to; } at_{};
+    Block at_{};
     bool fresh_=false;
+    float drawn_=0;
     gfx::TextureHandle trans_, multi_, sky_;
     Program drawTrans_, drawMulti_, drawSky_;
 

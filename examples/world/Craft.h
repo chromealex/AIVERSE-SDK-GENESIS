@@ -45,7 +45,6 @@ public:
     bool init(aiverse::gfx::Device&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
-    bool hold(int body, const std::string& id, double julianDay, Vec& at, double& size) override;
     bool roams(int body) const override { return bodies_.contains(body); }
     double ready() const override;
     void shutdown(aiverse::gfx::Device&) override;
