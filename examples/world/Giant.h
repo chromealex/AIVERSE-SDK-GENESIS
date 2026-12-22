@@ -26,6 +26,7 @@ struct GiantLook {
     double air=.001;                        // its height, radii
     double inner=0, outer=0, ringGain=1;    // rings, radii
     double diveLat=18;
+    double unit=1;                          // metres in the lengths this layer counts by, see Giant::unit()
     double storm[2]{0,0};                   // 0..1: how much the clouds are wound up in ovals and curls, how much light and dark they show
     double tones[4][3]{{.28,.085,.02},{.030,.055,.13},{.86,.74,.55},{.76,.82,.90}};      // holes and tops of the clouds: in the belts, at the poles; then the same for the tops
     double hexagon=0;                       // sine of the latitude of a jet with six corners; 0: none
@@ -77,6 +78,14 @@ public:
     }
     /// The body takes this name of the book; sunlight there, the Earth's is 1.
     void add(int body, const std::string& id, const GiantLook& look, double sunlight) { auto p=std::make_unique<Planet>(); p->id=id; p->look=look; p->sunlight=sunlight; p->weather=weather(look); open(*p); planets_[body]=std::move(p); }
+    /// The same with the air at hand, one entry of the book: a planet of another star.
+    void add(int body, const std::string& id, const GiantLook& look, double sunlight, const aiverse::Json& air) {
+        add(body,id,look,sunlight); Planet& p=*planets_[body]; GiantAir a; if (p.open || !a.open(air,sunlight)) { if (!p.open) error_="giants: "+id+" has no profile"; return; }
+        // Hot light air stands tens of times higher than Jupiter's. The whole planet is counted in lengths so much longer, so its clouds keep the size they have for the shaders.
+        const double unit=std::max(1.,a.scale()/kScale); p.open=p.air.open(air,sunlight,unit); p.look.unit=unit; p.look.radius/=unit; p.weather=weather(p.look);
+    }
+    /// How many metres one of Jupiter's is there: kOpen, kLow and the clouds are so much larger.
+    double unit(int body) const { const auto* p=find(body); return p ? p->look.unit : 1; }
     /// Pictures of the body, owned by the caller.
     void skin(int body, gfx::TextureHandle map, gfx::TextureHandle rings) { if (auto* p=find(body)) { p->map=map; p->rings=rings; p->fresh=true; } }
 
@@ -87,23 +96,25 @@ public:
     /// The air moves and has lightning: every frame is a new one.
     bool within() const { return within_; }
     /// Of the level of 1 bar above the radius, m; dir from the centre, unit.
-    double level(int body, Vec dir) const { const auto* p=find(body); if (!p) return 0; const double k=1-p->look.flat, y=dir.y/k; return p->look.radius*(1/std::sqrt(dir.x*dir.x+y*y+dir.z*dir.z)-1); }
+    double level(int body, Vec dir) const { const auto* p=find(body); if (!p) return 0; const double k=1-p->look.flat, y=dir.y/k; return p->look.unit*p->look.radius*(1/std::sqrt(dir.x*dir.x+y*y+dir.z*dir.z)-1); }
     /// How far below that level the camera has its foot when it looks from this distance.
     double sunk(int body, double distance) const {
-        const auto* p=find(body); if (!p || !p->open || distance>=kOpen) return 0;
-        const double t=std::min(1.,std::log(kOpen/distance)/std::log(kOpen/kLow)); return kBend*std::sinh(std::asinh(-(p->air.end()+kLow)/kBend)*t);
+        const auto* p=find(body); if (!p || !p->open || distance>=kOpen*p->look.unit) return 0;
+        const double t=std::min(1.,std::log(kOpen*p->look.unit/distance)/std::log(kOpen/kLow)); return p->look.unit*kBend*std::sinh(std::asinh(-(p->air.end()+kLow)/kBend)*t);
     }
     /// The distance that brings the eye to this height over 1 bar when it looks so far away from straight down.
     double reach(int body, double height, double tilt) const {
-        double a=std::log(kLow), b=std::log(1e8); const double c=std::max(std::cos(tilt),.02);
+        double a=std::log(kLow*unit(body)), b=std::log(1e10); const double c=std::max(std::cos(tilt),.02);
         for (int i=0;i<60;++i) { const double m=(a+b)/2, d=std::exp(m); (d*c-sunk(body,d)<height ? a : b)=m; }
         return std::exp((a+b)/2);
     }
+    /// Its heights are in lengths of unit(body) metres.
     const GiantAir* air(int body) const { const auto* p=find(body); return p && p->open ? &p->air : nullptr; }
     void instant(bool on) { instant_=on; }
 
-    void prepare(gfx::Device& dev, const Frame& f) override {
-        Planet* p=find(f.body); if (!p || !ok_) return;
+    void prepare(gfx::Device& dev, const Frame& true_) override {
+        Planet* p=find(true_.body); if (!p || !ok_) return;
+        const Frame f=counted(*p,true_);
         if (p==planets_.begin()->second.get()) within_=false;
         p->share=0; if (!draws(f)) { p->seen=false; return; }
         body(*p,f); p->lens=Lens::of(f);
@@ -144,6 +155,7 @@ public:
 private:
     static constexpr int kSheets=5; static constexpr double kTop=1.45e6;
     static constexpr double kHalf[kSheets]={16384e3,4096e3,1024e3,256e3,64e3};                  // half sides of the sheets, m
+    static constexpr double kScale=45e3;            // how high the air of the largest planets here may stand before it counts in longer lengths, m
     static constexpr double kPeriod[6]={260e3,74e3,21e3,6100,1750,500};                          // of the noise, m
     struct Weather { float4 storm, tones[4]; Storms::Sky sky; float4 ice; };      // as kWeather
     struct Body { float4 eye, sun, light, rings, detail, haze, more, tone, white; Weather weather; };      // as kBody
@@ -163,6 +175,7 @@ private:
 
     Planet* find(int i) const { const auto k=planets_.find(i); return k==planets_.end() ? nullptr : k->second.get(); }
     void open(Planet& p) { if (p.open || !book_.has(p.id)) return; p.open=p.air.open(book_[p.id],p.sunlight); if (!p.open) error_="giants: "+p.id+" has no profile"; }
+    static Frame counted(const Planet& p, Frame f) { const double k=1/p.look.unit; f.eye=f.eye*k; f.unit*=k; f.radius*=k; f.altitude*=k; return f; }
     static double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     double roll() { dice_=dice_*1664525u+1013904223u; return (dice_>>8)/16777216.; }
     static double shade(const std::array<double,4>& c) { return .2126*c[0]+.7152*c[1]+.0722*c[2]; }
@@ -246,7 +259,8 @@ private:
         const double t=now-p.from; if (t<0) return {}; const double k=std::exp(-t*std::lerp(9.,5.,dark))+(t>.16 ? .7*std::exp(-(t-.16)*14) : 0);
         return pack(p.bolt-f.eye,k*std::lerp(54.,7.,dark)/std::max(expose,.5));
     }
-    void put(gfx::Device& dev, const Planet& p, const Frame& f) const {
+    void put(gfx::Device& dev, const Planet& p, const Frame& true_) const {
+        const Frame f=counted(p,true_);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; Body body; } v{}; const Lens l=Lens::of(f);
         std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={float(2*l.wide[1]/f.height),0,0,0};
         v.body=p.body; v.body.more={float(p.share),float(p.z/p.look.radius),0,0}; dev.setUniforms(0,&v,sizeof v);

@@ -22,9 +22,10 @@ public:
     struct At { double bar=0, kelvin=0; };
     struct Reading { double bar=0, kelvin=0, wind=0, light=0; int deck=-1; bool measured=false; };
 
-    /// One planet of dive.json; sunlight: how much brighter or dimmer the Sun is there than at the Earth.
-    bool open(const aiverse::Json& d, double sunlight) {
-        rows_.clear(); decks_.clear();
+    /// One planet of dive.json; sunlight: how much brighter or dimmer the Sun is there than at the Earth. All heights come out in
+    /// lengths of `unit` metres: air that is hot and light stands so much higher than Jupiter's, and is drawn as Jupiter's seen by a giant.
+    bool open(const aiverse::Json& d, double sunlight, double unit=1) {
+        rows_.clear(); decks_.clear(); wind_.clear(); unit_=unit;
         std::vector<std::pair<double,double>> known;
         for (const auto& p:d["profile"].items()) known.push_back({p[std::size_t(0)].toDouble(),p[std::size_t(1)].toDouble()});
         mu_=d["mu"].toDouble(); g_=d["gravity"].toDouble(); measured_=d["measuredTo"].toDouble(); const double end=d["endBar"].toDouble(), he=d["helium"].toDouble();
@@ -37,7 +38,7 @@ public:
             else T*=std::exp(step/((1-he)*hydrogen(T)+he*2.5));
             rows_.push_back({0,l,T});
         }
-        for (std::size_t i=1;i<rows_.size();++i) rows_[i].z=rows_[i-1].z-kGas*(rows_[i].K+rows_[i-1].K)*.5/(mu_*1e-3*g_)*step;
+        for (std::size_t i=1;i<rows_.size();++i) rows_[i].z=rows_[i-1].z-kGas*(rows_[i].K+rows_[i-1].K)*.5/(mu_*1e-3*g_*unit_)*step;
         const double zero=height(1); for (auto& r:rows_) r.z-=zero;
         for (const auto& q:d["layers"].items()) {
             Deck k; k.name=q["name"].str(); const auto kind=q["kind"].str(); k.kind=kind=="cumulus" ? Cumulus : kind=="tower" ? Tower : kind=="cirrus" ? Cirrus : Haze;
@@ -61,7 +62,7 @@ public:
         const auto &p=rows_[a], &q=rows_[b]; const double t=std::clamp((p.z-z)/(p.z-q.z),0.,1.); return {std::exp(std::lerp(p.l,q.l,t)),std::lerp(p.K,q.K,t)};
     }
     /// How far up the pressure falls e times at 1 bar, m: clouds are as high as this lets them.
-    double scale() const { return kGas*at(0).kelvin/(mu_*1e-3*g_); }
+    double scale() const { return kGas*at(0).kelvin/(mu_*1e-3*g_*unit_); }
     double wind(double bar) const {
         if (wind_.empty()) return 0; if (wind_.size()<2) return wind_[0].second;
         std::size_t k=1; while (k+1<wind_.size() && wind_[k].first<bar) ++k;
@@ -84,7 +85,7 @@ public:
 private:
     struct Row { double z, l, K; };                         // height, logarithm of the pressure in bars, temperature
     std::vector<Row> rows_; std::vector<Deck> decks_; std::vector<std::pair<double,double>> wind_; std::vector<float> table_;
-    double mu_=2.2, g_=10, measured_=1;
+    double mu_=2.2, g_=10, measured_=1, unit_=1;
 
     static double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     // Heat capacity of hydrogen over R.
@@ -102,7 +103,7 @@ private:
         table_.assign(std::size_t(kRows)*3*4,0.f); const double dz=(top()-end())/(kRows-1), column=1e5/(mu_*1.66054e-27*g_); double F[3]{}, tau=0, soft=0;      // haze is drawn clearer than it is, by `drawn`, else no cloud under it would be seen; the light and its number keep the true one. Of the clouds a part counts: the rest is their own shadow, which is marched
         constexpr double ray[3]={6.1e-32,9.4e-32,18.7e-32}, ch4[3]={11,1.2,.1}, pairs[3]={.007,.010,.016};
         for (int i=0;i<kRows;++i) {
-            const double z=top()-i*dz; const At a=at(z); const double H=kGas*a.kelvin/(mu_*1e-3*g_); double s=0, haze=0, seen=0, own[3]{};
+            const double z=top()-i*dz; const At a=at(z); const double H=kGas*a.kelvin/(mu_*1e-3*g_*unit_); double s=0, haze=0, seen=0, own[3]{};
             for (const auto& l:decks_) {
                 const double u=(z-l.low)/(l.high-l.low); if (u<0 || u>1) continue;
                 const double f=l.kind==Haze ? l.tau/(l.high-l.low)*1.62*smooth(0,.15,u)*std::pow(1-u,.55) : l.tau*l.cover/(l.high-l.low);

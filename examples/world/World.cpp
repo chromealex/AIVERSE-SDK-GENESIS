@@ -114,7 +114,7 @@ class World {
             const auto* c=of.craftAt(i);
             if (!c) {
                 Anchor b=SpaceWorlds::anchor(i);
-                if (space.bodies[std::size_t(i)].look==world::Body::Giant) { const bool deep=of.giant && of.giant->deep(i); b.closest=deep ? Giant::kLow : 2e6; b.level=deep ? Giant::kOpen : 0; }     // without its air it is a ball
+                if (space.bodies[std::size_t(i)].look==world::Body::Giant) { const bool deep=of.giant && of.giant->deep(i); const double k=deep ? of.giant->unit(i) : 1; b.closest=deep ? Giant::kLow*k : 2e6; b.level=deep ? Giant::kOpen*k : 0; }     // without its air it is a ball
                 return b;
             }
             Craft::Place p; of.craft->place(c->body,c->id,date,p);
@@ -268,7 +268,7 @@ public:
             if (giant && b.look==Body::Giant && q.has("detail")) {
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1);
                 l.read(q);
-                const double au=b.a/149597870700.; giant->add(int(space.bodies.size()),b.id,l,1/(au*au));
+                const double au=b.a/149597870700.; if (q.has("giant")) giant->add(int(space.bodies.size()),b.id,l,q["giant"]["sunlight"].toDouble(1),q["giant"]); else giant->add(int(space.bodies.size()),b.id,l,1/(au*au));
             }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
@@ -420,7 +420,7 @@ smooth(.9f);
     }
 
     /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
-    bool aloft() const { return giant && !course.flying() && !dive.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5; }
+    bool aloft() const { return giant && !course.flying() && !dive.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5*giant->unit(course.body()); }
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
     double altitudeOver(int body, Vec dir, double r) const { return giant && space.bodies[std::size_t(body)].look==Body::Giant ? r-space.bodies[std::size_t(body)].radius-giant->level(body,dir) : 0; }
     /// Animals of the walk in sight: kind, number, metres to it, x and y in shares of the page above its head.
@@ -1086,8 +1086,8 @@ EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
 /// In the air of a giant: pressure in bars, temperature in kelvins, wind in m/s, light (1: over the clouds), number of the deck of
 /// clouds (-1: none), 1 where a spacecraft measured it, height over 1 bar and the lowest height, m. Null: not there.
 EMSCRIPTEN_KEEPALIVE const double* world_depth() {
-    static double s[8]; const int i=app->hostOf(app->course.body()); const auto* a=app->giant ? app->giant->air(i) : nullptr; if (!a || app->over>a->top()+1e5) return nullptr;
-    const auto r=a->reading(app->over); s[0]=r.bar; s[1]=r.kelvin; s[2]=r.wind; s[3]=r.light; s[4]=r.deck; s[5]=r.measured; s[6]=app->over; s[7]=a->end(); return s;
+    static double s[8]; const int i=app->hostOf(app->course.body()); const auto* a=app->giant ? app->giant->air(i) : nullptr; const double k=a ? app->giant->unit(i) : 1; if (!a || app->over>(a->top()+1e5)*k) return nullptr;
+    const auto r=a->reading(app->over/k); s[0]=r.bar; s[1]=r.kelvin; s[2]=r.wind; s[3]=r.light; s[4]=r.deck; s[5]=r.measured; s[6]=app->over; s[7]=a->end()*k; return s;
 }
 /// The distance for world_go() that puts the eye at a height over 1 bar of a giant, tilt in degrees.
 EMSCRIPTEN_KEEPALIVE double world_reach(int body, double height, double tilt) { return app->giant ? app->giant->reach(body,height,tilt*kPi/180) : 0; }
