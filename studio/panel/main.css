@@ -91,7 +91,9 @@
 .genesis-factbox b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .genesis-range { font-size: 10px; }
 .genesis-legend { display: flex; gap: 12px; font-size: 11px; margin-top: 4px; }
-.genesis-ages { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 2px; }
+.genesis-ages { display: flex; gap: 3px; overflow-x: auto; overflow-y: hidden; padding-bottom: 14px; margin-bottom: 0; }
+/* macOS draws its scrollbar over the strip's bottom edge: the hint keeps clear of it. */
+.genesis-ages-hint { margin-top: 10px; position: relative; z-index: 1; }
 .genesis-planet .genesis-age { display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 3px 4px; border-bottom-width: 5px; font-size: 11px; }
 .genesis-age.is-selected { outline: 2px solid var(--aiverse-accent, #6aa7ff); }
 .genesis-age i { font-style: normal; font-size: 9px; color: var(--aiverse-muted, #999); }

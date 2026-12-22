@@ -207,7 +207,7 @@ const layer = {
   // Open sea over a deep bed is the same everywhere: the parts of such a tile need no pictures of their own.
   lend(v, t) {
     const p = t.parent, W = v.water; if (!W || !W.on || !p || t.level < 6 || !(p.top < -1000) || p.ice > .012) return null; const gl = v.gl;
-    if (!W.open) { const N = v.parts.TEX, fill = (inner, c, near) => { const x = v.texture(N, N, inner, 0, 0, null, { nearest: near }), f = v.target([x]); gl.viewport(0, 0, N, N); gl.clearColor(...c); gl.clear(gl.COLOR_BUFFER_BIT); gl.deleteFramebuffer(f); return x; }; W.open = [fill(gl.R32F, [0, 0, 0, 0], true), fill(gl.RGB10_A2, [.5, 1, .5, 0], false), fill(gl.RGBA8, [.05, .12, .16, 0], false)]; W.deep = fill(gl.RG16F, [-4000, -4000, 0, 0], false); }
+    if (!W.open) { const N = v.parts.TEX, fill = (inner, c, near) => { const x = v.texture(N, N, inner, 0, 0, null, { nearest: near }), f = v.target([x]); gl.viewport(0, 0, N, N); gl.clearColor(...c); gl.clear(gl.COLOR_BUFFER_BIT); gl.deleteFramebuffer(f); return x; }; W.open = [fill(gl.R32F, [0, 0, 0, 0], true), fill(gl.RGB10_A2, [.5, 1, .5, 0], false), fill(gl.RGBA8, [.05, .12, .16, 0], false), fill(gl.R8, [0, 0, 0, 0], true)]; W.deep = fill(gl.RG16F, [-4000, -4000, 0, 0], false); }
     t.bed = W.deep; t.low = t.top = -4000; t.ice = 0; t.h0 = 0; t.hr = Math.min(t.rad * t.rad / v.R, 3000) + 12; t.texel = v.R * t.span / v.parts.INNER * .82; return W.open;
   },
   forget(v, t) { if (t.bed === v.water.deep) t.bed = null; if (t.bed) { const W = v.water; if ((W.free = W.free || []).length < 40) W.free.push(t.bed); else v.gl.deleteTexture(t.bed); t.bed = null; } },
