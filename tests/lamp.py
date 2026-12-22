@@ -41,7 +41,7 @@ def check(ok, what):
 
 
 lamp = (EX / "atlas/lamp.js").read_text(encoding="utf-8")
-for page, src in (("site/index.html", "atlas/"),):
+for page, src in (("site/index.html", "atlas/"), ("atlas/index.html", "")):
     t = (EX / page).read_text(encoding="utf-8")
     check(t.count(f'src="{src}lamp.js"') == 1 and t.index(f'src="{src}glass.js"') < t.index(f'src="{src}lamp.js"'), f"{page}: lamp.js must come once, after glass.js")
 # Everything that is lit like the ground takes the light of the lamp too.
