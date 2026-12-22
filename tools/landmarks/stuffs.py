@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 from kit import STUFFS
 
 N = 1024
-SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4, incertum=2.4, basalt=4.8, tiles=2.4, lime=2.24)
+SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4, lime=2.24, panel=3.72, incertum=2.4, basalt=4.8, tiles=2.4)
 X, Y = np.meshgrid((np.arange(N) + .5) / N, (np.arange(N) + .5) / N)
 
 
@@ -86,6 +86,12 @@ def lime(f):
     """Fresh whitewash over brickwork: the courses just show, no stains, no bare spots."""
     _, ex, ey, _ = cells(28, 8, 11, .010, 1.); worn = fog(181, 5, 60, 1.); edge = np.minimum(ex, ey) * SIZE['lime'] + worn * .0014; body = step(.001, .013, edge); fine, mid, big = fog(182, 80, 500, .3), fog(183, 6, 80, 1.1), fog(184, 1, 6, 1.); rain = np.maximum(streaks(185, 60, 2.), 0)
     brush = fog(186, 20, 260, .8); v = .5 * np.exp(mid * .014 + fine * .008 + brush * .008 - (1 - body) * .055 - rain * .022 - np.maximum(big, 0) * .015); out(f, 'lime', flat(v), body * .5 + fine * .04 + mid * .1 + brush * .05, .004, .86 + mid * .02, 1.)
+
+
+def panel(f):
+    """Limestone sawn into large even plates with thin joints, as the towers of the thirties wear it."""
+    ident, ex, ey, n = cells(4, 3, 29, .006); tone = np.random.default_rng(30).normal(0, .035, n)[ident]; edge = np.minimum(ex, ey) * SIZE['panel']; body = step(.001, .009, edge); fine, mid, big = fog(191, 90, 500, .3), fog(192, 6, 90, 1.), fog(193, 1, 6, 1.); rain = np.maximum(streaks(194, 50, 2.5), 0); pits = step(1.9, 2.6, fog(195, 90, 400, .4))
+    v = .5 * np.exp(mid * .022 + fine * .02 + tone - (1 - body) * .30 - rain * .04 - np.maximum(big, 0) * .03 - pits * .12); out(f, 'panel', flat(v) * (1 + big[..., None] * np.array([.012, 0, -.02])), body * .5 + fine * .05 + mid * .08 - pits * .2, .005, .80 + mid * .02, 1.)
 
 
 def cast(f):

@@ -44,6 +44,7 @@ public:
         const double step=t.side(R_)/n;
         if (step>kWidest) return;
         const int w=n+3, count=w*w;
+        const bool blown=wind_ && !(cobbles()>0);         // where a stream left the stones, the fines between them are its sand, not dust
         std::vector<Vec> at(static_cast<std::size_t>(count));
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) at[std::size_t(j*w+i)]=t.at(double(i-1)/n,double(j-1)/n);
         std::vector<Heap> own(static_cast<std::size_t>(count));
@@ -64,9 +65,9 @@ public:
                 // Bare rock, ice and wet ground keep their own shape.
                 const double loose=(1-c.rock/255.)*(1-c.snow/255.)*(1-c.ice/255.)*(1-c.wet/255.), l=f.litter.v[k];
                 height[i+k]+=o.lift()+f.lift.v[k];
-                const double fines=loose*std::max(o.share,wind_ ? .75*bare(l) : 0.);
+                const double fines=loose*std::max(o.share,blown ? .75*bare(l) : 0.);
                 c.sand=std::uint8_t(std::lround(c.sand+(255-c.sand)*fines));
-                if (wind_) {     // the stones too small to be drawn are darker than the dust between them
+                if (blown) {     // the stones too small to be drawn are darker than the dust between them
                     const double tone=1-loose*(.30*l*(1-o.share)-.10*fines);
                     for (auto& e : c.color) e=std::uint8_t(std::clamp(std::lround(e*std::sqrt(tone)),0l,255l));
                 }
@@ -117,7 +118,7 @@ private:
         for (int l=Scree::first(R_);l<=Scree::last(R_);++l) {
             const double cell=Tile{0,l,0,0}.side(R_)/Scree::kSide;
             if (cell>Scree::kBanked*20 || cell<Scree::kBanked || cell*.22<step*1.6) continue;
-            const double most=Scree::share(1,cell), places=std::ldexp(double(Scree::kSide),l), x=(a+1)*.5*places, y=(b+1)*.5*places, r=(around+kReach*.22*cell)/cell*1.5+1;
+            const double most=Scree::share(1,cell,cobbles()), places=std::ldexp(double(Scree::kSide),l), x=(a+1)*.5*places, y=(b+1)*.5*places, r=(around+kReach*.22*cell)/cell*1.5+1;
             for (auto j=std::int64_t(std::floor(y-r));j<=std::int64_t(std::floor(y+r));++j) for (auto i=std::int64_t(std::floor(x-r));i<=std::int64_t(std::floor(x+r));++i) {
                 const Tile t{face,l,std::int32_t(i>>5),std::int32_t(j>>5)};
                 Seat s=Scree::seat(t,int(i&31),int(j&31),cell);
@@ -131,7 +132,7 @@ private:
         static_assert(Scree::kSide==32);
         std::vector<double> much(dirs.size());
         litter(dirs.data(),int(dirs.size()),much.data());
-        for (std::size_t i=0;i<all.size();++i) if (all[i].a<=Scree::share(much[i],all[i].cell)) out.push_back(all[i]);
+        for (std::size_t i=0;i<all.size();++i) if (all[i].a<=Scree::share(much[i],all[i].cell,cobbles())) out.push_back(all[i]);
     }
     /// The bank round a stone and the tail behind it.
     Heap heap(const Seat& s, const Vec& d, double step) const {

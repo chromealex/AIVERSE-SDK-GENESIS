@@ -35,6 +35,7 @@
 #include "Swarm.h"
 #include "Vents.h"
 #include "Fountains.h"
+#include "Smokes.h"
 #include "Undersea.h"
 #include "WetLens.h"
 #include "Wrecks.h"
@@ -189,7 +190,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits.
     static bool flies(const std::string& id) { return id.starts_with("flight-"); }
@@ -344,7 +345,7 @@ public:
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
-    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (fountains) fountains->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
+    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
         const Json j=Json::parse(text); const int first=int(space.bodies.size());
@@ -362,7 +363,7 @@ public:
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
             if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
-            if (b.id=="earth") { earth=int(space.bodies.size()); if (fountains) fountains->body(earth); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
+            if (b.id=="earth") { earth=int(space.bodies.size()); if (fountains) fountains->body(earth); if (smokes) smokes->body(earth); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
             if (q.has("at")) b.at=vec(q["at"]);
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
             b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
@@ -488,6 +489,9 @@ public:
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
+        // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
+        auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
+            [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         // After the rings: seen from within, they lie behind the air.
@@ -1424,6 +1428,9 @@ EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
+/// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).
+EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->dirty=true; return app->epoch && app->epoch->sheets(*app->device(),v,corners); }
+EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
@@ -1602,6 +1609,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_swarm_pick(double x, double y, double f
 }
 EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->dirty=true; }
 // ---- under water. depth: metres; heading and look in degrees, look up from the level; nothing happens where there is no sea.
+/// The place whose card is open: the trail of a meteor is shown only then; an empty name: none. 1: it has one.
+EMSCRIPTEN_KEEPALIVE int world_smoke(const char* id) { app->dirty=true; return app->smokes && app->smokes->choose(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void world_dive(int body, double lat, double lon, double depth, double heading, double look) { app->sinkTo(body,planet::direction(lat,lon),depth,heading*kPi/180,look*kPi/180); }
 // ---- places of disasters and what lies on the bed there (Wrecks.h, examples/places)
 /// The file of a body; before its ground is opened, for the bed is laid at the measured depths: world_wreck_deeps(), four numbers each.

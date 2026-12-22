@@ -48,6 +48,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"fallen",planet::felled::grow},
     {"vents",world::growVentTile},
+    {"smokes",world::growTape},
     {"floes",world::Keels::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},

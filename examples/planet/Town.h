@@ -141,12 +141,15 @@ inline bool read(const std::uint8_t* data, std::size_t size, Cell& c) {
 
 /// Habits of a place, for houses about which only the outline is known.
 struct Habit { float pitched=.7f, mansard=0; int palette=0; float storey=3.1f; };     // palettes: 0 plaster, 1 Paris stone, 2 brick, 3 sand, 4 panels and plaster, 5 pale concrete
+/// The Netherlands and Flanders: narrow houses of dark brick, their gables to the street.
+inline bool dutch(double lat, double lon) { return lat>50.75 && lat<53.6 && lon>2.6 && lon<(lat>52.3 ? 7.05 : 6.15); }
 inline Habit habit(double lat, double lon) {
     const auto in=[&](double a, double b, double c, double d) { return lat>a && lat<b && lon>c && lon<d; };
     if (in(48.5,49.2,1.8,2.9)) return {.35f,.86f,1,3.2f};
     if (in(40.3,41.2,-74.6,-73.4)) return {.05f,0,2,3.2f};
     if (in(37.2,38.1,-122.7,-121.7)) return {.15f,0,0,3.1f};
     if (in(49.8,59,-8,1.8)) return {.8f,0,2,3};
+    if (dutch(lat,lon)) return {.85f,0,2,3.1f};
     if (in(41.5,42.3,12,13)) return {.45f,0,0,3.3f};
     if (in(54.5,57,35,40.5) || in(50,75,40.5,180)) return {.25f,0,4,3};
     if (in(59,60.5,28.5,31.5)) return {.8f,0,0,3.5f};
@@ -400,6 +403,7 @@ inline void finish(Cell& c) {
             h.roof=FlatRoof;
             if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<7000 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
             else if (russian(c.lat,c.lon) && h.height<19 && h.area>60 && h.area<6000 && !h.part && h.use!=Works && h.use!=Canopy && r<.88f) h.roof=h.area<140 && q<.4f ? Gabled : Hipped;     // sheet iron over a loft: the old streets have hardly a flat roof
+            else if (dutch(c.lat,c.lon) && h.area>28 && h.area<300 && h.height<21 && !h.part && h.use!=Works && h.use!=Canopy && r<.88f) h.roof=Gabled;
             else if (small && h.area>28 && h.use!=Shop && h.use!=Works && h.use!=Canopy && r<way.pitched) h.roof=h.use==Shed ? (q<.5f ? Lean : Gabled) : q<.55f ? Gabled : Hipped;
             else if (way.palette==0 && way.pitched>.4f && h.height<26 && h.area<1500 && h.use!=Works && h.use!=Shop && h.use!=Canopy && !h.part && r<way.pitched*.9f) h.roof=Hipped;
             else if (h.use==Temple && h.area<1800 && way.palette!=3 && !h.part) h.roof=Gabled;
@@ -441,6 +445,7 @@ inline void finish(Cell& c) {
         }
         if (h.hasWall) h.wall=paint(h.made ? h.wall : calm(h.wall));
         else if (h.stuff==Glass) h.wall=paint(jitter(hex(tall[h.seed&7]),s));
+        else if (h.stuff==Brick && dutch(c.lat,c.lon)) { static constexpr std::uint32_t brick[8]={0x5d4236,0x6e4b3b,0x7f4c3b,0x4b3c36,0x8a6450,0x3c3836,0x965f48,0xc6bba8}; h.wall=paint(jitter(hex(brick[(h.seed>>1)&7]),s)); }
         else if (h.stuff==Brick) h.wall=paint(jitter(hex(walls[2][(h.seed>>1)%5]),s));
         else if (h.use==Works) h.wall=paint(jitter(hex(q<.5f ? 0xb9bcbc : 0xa8a096),s));
         else if (h.front==Classical && russian(c.lat,c.lon)) { static constexpr std::uint32_t old[16]={0xe8d29c,0xe6cda0,0xdfc08a,0xe9dcc0,0xdcc0a8,0xc3ccb4,0xe2dccd,0xd9b48c,0x8cc0bb,0xdfa48e,0xc9785c,0xa5bf9c,0xe6c26c,0xb4c4d2,0xefe6d4,0xd6a86e}; h.wall=paint(jitter(hex(old[h.seed&15]),s)); }       // the plaster of the old towns: ochre, cream, rose, pale green
@@ -920,6 +925,13 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             form[2]=std::uint8_t(std::clamp(across*40,1.0,255.0));
             // A gable needs a point under the ridge.
             std::vector<P2> way{a}; if (rise>0 && (roof==Gabled || roof==Round)) { const double p=-(a.x-mid.x)*ay+(a.y-mid.y)*ax, q=-(b.x-mid.x)*ay+(b.y-mid.y)*ax; const int cuts=roof==Round ? 6 : 1; for (int k=1;k<=cuts;++k) { const double want=(roof==Round ? (k*2./(cuts+1)-1)*wide*(p<q ? 1 : -1) : 0.)/unit; if ((p<want)!=(q<want)) { const double t=(want-p)/(q-p); way.push_back({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t}); } } }
+            // A stepped gable: brick stairs up to the ridge under slabs of pale stone.
+            if (!detail && way.size()==2 && roof==Gabled && l>3.5 && l<11 && eaves>6 && (h.seed>>3&7)<5 && dutch(c.lat,c.lon)) {
+                const double ux=(b.x-a.x)*unit/l, uy=(b.y-a.y)*unit/l, m=std::hypot(way[1].x-a.x,way[1].y-a.y)*unit; constexpr int S=4;
+                for (int k=-S;k<=S;++k) { const double reach=k<0 ? m : l-m, step=reach/(S+.5), up=rise*(1-(std::abs(k)-.5)/(S+.5))+(k ? .25 : .55), w=step*.5; if (k==0 ? std::min(m,l-m)<.4 : w<.12) continue;
+                    const double at=m+k*step, x=a.x+ux*at/unit, y=a.y+uy*at/unit; paintWith(h.wall,h.seed); box(x,y,ux,uy,k ? w : std::min(m,l-m)/(S+.5)*.5,.16,floor+eaves-.1,eaves-.1,up,20); paintWith({196,186,166},h.seed); box(x,y,ux,uy,(k ? w : std::min(m,l-m)/(S+.5)*.5)+.05,.21,floor+eaves-.1+up,eaves-.1+up,.13,20); }
+                paintWith(h.wall,h.seed);
+            }
             way.push_back(b); double s=0;
             for (std::size_t k=1;k<way.size();++k) {
                 const auto p=corner(way[k-1].x,way[k-1].y), q=corner(way[k].x,way[k].y); const double d=std::hypot(way[k].x-way[k-1].x,way[k].y-way[k-1].y)*unit;

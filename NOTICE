@@ -89,6 +89,17 @@ opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA Wo
 examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
 and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
 
+Positions of the continents of the past (examples/planets/earth-plates.json and
+earth-plates.png, made by tools/globe/earth_plates.py) are derived from the plate model of
+Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Mueller (2024), "Earth's tectonic and
+plate boundary evolution over 1.8 billion years", Geoscience Frontiers 15, 101922,
+https://doi.org/10.5281/zenodo.13628813, CC BY 4.0: small plates are joined to their
+neighbours and turns are given against today's places. Heights of the past
+(examples/planets/earth-past.png) are derived from the PaleoDEMs of Scotese and Wright
+(2018), https://doi.org/10.5281/zenodo.5460860, CC BY 4.0: resampled and moved to the
+places of today. Relief before 540 million years ago, positions before 1.8 billion years
+ago and all of the future are assumptions of this project, not of those authors.
+
 Spacecraft models in examples/craft/models and examples/solar that come from NASA 3D
 Resources, and the maps, shapes, orbits and catalogues of the Solar System, are listed one
 by one, with authors and licences, in examples/solar/CREDITS.md. These files there are
