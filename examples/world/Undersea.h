@@ -313,7 +313,7 @@ private:
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
         }
     }
-    static constexpr double kFlakes=10, kLampPower=9, kHalfLight=3.4, kRedReach=6;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
+    static constexpr double kFlakes=10, kLampPower=9, kHalfLight=3.4, kRedReach=8;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
@@ -323,7 +323,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00010,.00105,.00165)*min(1.,.62*length(lLamp.xyz)))
+#define GLOWING (vec3(.00010,.00080,.00165)*min(1.,.62*length(lLamp.xyz)))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
