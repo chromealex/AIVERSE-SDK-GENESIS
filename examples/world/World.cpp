@@ -3,6 +3,7 @@
 #include "Course.h"
 #include "Grass.h"
 #include "Craft.h"
+#include "FaunaLayer.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "Stroll.h"
@@ -29,6 +30,7 @@ EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['w
 EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
+EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
 EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
@@ -46,7 +48,7 @@ class World {
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr; 
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
-    Herd* herd=nullptr; Stroll stroll; Grass* grass=nullptr;
+    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -214,9 +216,11 @@ public:
         auto t=std::make_unique<Stones>(); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         auto c=std::make_unique<Clouds>();
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
-        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(stroll.body())].air.bind(g,n); }},
+        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
             [this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
+        auto w=std::make_unique<FaunaLayer>();
+        if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         return true;
@@ -227,6 +231,41 @@ public:
     void walk(int body, Vec place) { if (herd) stroll.open(body,place,space.bodies[std::size_t(body)].radius); dirty=true; }
     void walkers(const Stroll::Group& g) { if (herd && stroll.body()>=0) stroll.add(*herd,g); dirty=true; }
     void walkOver() { if (herd) stroll.close(*herd); dirty=true; }
+
+    // ---- animals that live on a planet by its own rules
+    int animals(int body, const std::string& table, const std::string& key) {
+        if (!fauna) return 0;
+        auto k=faunaKinds(planet::Json(table),key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
+        if (n) fauna->kinds(body,seed,std::move(k)); dirty=true; return n;
+    }
+    void animal(int body, int kind, int beast) { if (fauna && herd && beast>=0) fauna->model(body,kind,beast,herd->stride(beast)); dirty=true; }
+    void seek(int body, int kind, Vec from) {
+        if (!fauna || !fauna->has(body)) return;
+        need(body,4); fauna->turnTo(body,space.bodies[std::size_t(body)].radius); if (kind>=0 && kind<fauna->rules.kinds()) { fauna->rules.seek(kind,from); seeking=true; } dirty=true;
+    }
+    bool found(Fauna::Found& f) { if (!fauna || !fauna->rules.found(f)) return false; seeking=false; return true; }
+    /// One frame of them; true while some are in the picture.
+    bool wild(int near, Vec dir, double dt) {
+        if (!fauna || !herd || stroll.on()) return false;
+        if (!seeking && altitude<Fauna::kTop && fauna->has(near)) fauna->turnTo(near,space.bodies[std::size_t(near)].radius);
+        const int b=fauna->body(); if (b<0) return false;
+        const bool here=b==near && altitude<Fauna::kTop; auto& rules=fauna->rules;
+        const Vec look=here && course.body()==near ? normalize(course.spot().direction) : dir; const double R=space.bodies[std::size_t(b)].radius;
+        const auto& list=rules.step(dir,look,here ? altitude : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); });
+        herd->show(here ? b : -1,here ? list : std::vector<Beast>{});
+        for (int k:fauna->wishes()) pageAnimal(b,k);
+        if (!rules.asks().empty() || seeking) dirty=true;
+        return here && !list.empty();
+    }
+    bool seeking=false;
+    /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
+    std::vector<float> herds() const {
+        std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
+        const auto& f=views[std::size_t(fauna->body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        for (const auto& n:fauna->rules.herds()) { const float3 c=v.transformPoint(f.toScene(n.over*(f.radius+n.lift))); if (c.z>=0) continue;
+            o.insert(o.end(),{float(n.kind),float(n.count),float(n.distance),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
+        return o;
+    }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
@@ -320,7 +359,8 @@ public:
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
-        const bool waves=among || (extra[std::size_t(near)].sea && altitude<3000);
+        const bool alive=wild(near,dir,dt);
+        const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000);
         if (still>1.2 && !waves) { pageFrame(0); return; }
         if (moved) prisma.resetMotionHistory();
 
@@ -391,6 +431,7 @@ public:
             if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v);
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
+        if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
         ask();
         tiles=0; for (const auto& i:items) tiles+=int(views[std::size_t(i.body)].tiles.size());
 
@@ -398,12 +439,12 @@ public:
         const auto& front=views[std::size_t(near)];
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=front.frame.sunColor.x;
         // At the height of a man the shadows of animals forty metres away are in the picture too.
-        const double reach=std::max(clampd(altitude*2.6,1.5,60000),among ? 34.0 : 0.0);
+        const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
         const bool shadows=!front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
         renderer.setShadowQuality(shadows ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
-            const float3 f=cz*-1.f; if (f.y<-.05f || among) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
+            const float3 f=cz*-1.f; if (f.y<-.05f || among || alive) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among || alive ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
             const float s=float(reach/unit);
             renderer.setShadowBounds(mid-float3{s,s*.35f,s},mid+float3{s,s*.35f,s});
         }
@@ -523,6 +564,19 @@ EMSCRIPTEN_KEEPALIVE void world_walk(int body, double lat, double lon) { if (bod
 EMSCRIPTEN_KEEPALIVE void world_walkers(int kind, int count, double east, double north, double heading, double spread, double speed, double young, int grazes) {
     app->walkers({kind,count,east,north,heading*kPi/180,spread,speed,1,float(young),grazes!=0});
 }
+/// Who lives on a body: the whole fauna.json and the body's key in it. Returns how many kinds.
+EMSCRIPTEN_KEEPALIVE int world_animals(int body, const char* table, const char* key) { return app->animals(body,table,key); }
+/// The model a page was asked for with animal(): beast is the answer of world_beast().
+EMSCRIPTEN_KEEPALIVE void world_animal(int body, int kind, int beast) { app->animal(body,kind,beast); }
+/// Looks for the nearest herd of a kind; the answer comes through world_found().
+EMSCRIPTEN_KEEPALIVE void world_seek(int body, int kind, double lat, double lon) { app->seek(body,kind,planet::direction(lat,lon)); }
+/// Null while the search goes on; then once: kind (-1: nobody), lat, lon, distance, tilt.
+EMSCRIPTEN_KEEPALIVE const double* world_found() {
+    static double o[5]; Fauna::Found f; if (!app->found(f)) return nullptr;
+    const Vec d=f.kind<0 ? Vec{0,1,0} : f.dir; o[0]=f.kind; o[1]=planet::latitude(d); o[2]=planet::longitude(d); o[3]=f.distance; o[4]=f.tilt; return o;
+}
+/// Rows of five floats, see herds().
+EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }
 /// Rows of the daily feed, six numbers each: Craft::Track.
 EMSCRIPTEN_KEEPALIVE void world_track(int body, const char* id, double gm, double from, double step, int oblate, int count, const double* rows) {

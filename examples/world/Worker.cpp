@@ -1,4 +1,5 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "FaunaPlace.h"
 #include "../planet/Heights.h"
 #include "Meadow.h"
 #include "Sheet.h"
@@ -27,6 +28,7 @@ world::Sheet sheet;
 /// What the layers grow on a tile: the name of the layer and its rule. Bytes as Layer::give() takes them.
 struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
 constexpr Grow kGrow[]{
+    {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
     {"stones",planet::Scree::grow},
 };
