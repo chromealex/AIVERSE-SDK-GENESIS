@@ -9,52 +9,23 @@
 // this program only takes away what WebGL has no use for (the uniform block and the normal map under a grain) and
 // lets the lattice of the grains start anywhere on a planet.
 // GPU-TWIN: exempt — offline asset authoring only.
+#include "EngineGlsl.h"
 #include "engine/render/MacroAnalytic.h"
-#include "engine/render/MacroAnalyticShaders.h"
 #include "engine/render/MacroMaterial.h"
-#include "engine/render/graph/TextureGraphMacroSurface.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <regex>
 #include <sstream>
 
 namespace m=aiverse::render::macro;
 namespace g=aiverse::render::texture_graph;
 using aiverse::Json;
 
-constexpr double Block=8;   // metres: the chart starts anew this often, so that a float is enough for a grain
+constexpr double Block=genesis::macro::kBlock;
 
 static std::string read(const std::filesystem::path& p) {
     std::ifstream f(p,std::ios::binary); if (!f) throw std::runtime_error("cannot read "+p.string());
     std::stringstream s; s<<f.rdbuf(); return s.str();
-}
-static void swap(std::string& s,const std::string& a,const std::string& b) {
-    const auto at=s.find(a); if (at==std::string::npos || s.find(a,at+1)!=std::string::npos) throw std::runtime_error("the shader of the engine has changed: "+a);
-    s.replace(at,a.size(),b);
-}
-static void all(std::string& s,const std::string& a,const std::string& b) {
-    size_t at=s.find(a); if (at==std::string::npos) throw std::runtime_error("the shader of the engine has changed: "+a);
-    for (;at!=std::string::npos;at=s.find(a,at+b.size())) s.replace(at,a.size(),b);
-}
-// The code without comments and indents.
-static std::string bare(const std::string& s) {
-    std::stringstream in(s); std::string line,out;
-    while (std::getline(in,line)) {
-        const auto c=line.find("//"); if (c!=std::string::npos) line.erase(c);
-        const auto a=line.find_first_not_of(" \t"),b=line.find_last_not_of(" \t\r"); if (a!=std::string::npos) out+=line.substr(a,b-a+1)+"\n";
-    }
-    return out;
-}
-static std::string shader() {
-    std::string s=std::string(m::kAppearanceGlsl)+std::string(m::kAnalyticGlsl);
-    swap(s,"layout(std140) uniform U6 { vec4 macro_metric; vec4 macro_detail; uvec4 macro_keys; };\n","ivec2 macroStart=ivec2(0);\n");
-    const auto a=s.find("vec3 macroSiteNormal("),b=s.find("\n}",a); if (a==std::string::npos || b==std::string::npos) throw std::runtime_error("the shader of the engine has changed: macroSiteNormal");
-    s.replace(a,b+2-a,"vec3 macroSiteNormal(vec2 uv,float h){return vec3(0,0,1);}");
-    all(s,"macroSiteNormal(supportTex,normalOptions,","macroSiteNormal("); all(s,",highp sampler2D supportTex,vec2 normalOptions",""); all(s,",supportTex,normalOptions","");
-    swap(s,"ivec2 origin=ivec2(floored);","ivec2 origin=ivec2(floored)+macroStart;");
-    std::string h=g::macroMorphShader; all(h,"float2","vec2"); h=std::regex_replace(h,std::regex("([0-9.])f\\b"),"$1");
-    return bare(s+h);
 }
 static std::string num(double v) { char b[32]; std::snprintf(b,sizeof b,"%.7g",v); return b; }
 template<class T> static std::string list(const T* v,size_t n) { std::string s="["; for (size_t i=0;i<n;++i) s+=(i ? "," : "")+num(double(v[i])); return s+"]"; }
@@ -85,7 +56,7 @@ int main(int argc,char** argv) try {
     std::string table="{\n"; int n=0;
     for (const auto& [name,j]:lib["materials"].members()) table+=(n++ ? ",\n\"" : "\"")+name+"\":"+material(name,j);
     table+="\n}\n";
-    const std::string code="/* Written by tools/macro/Export.cpp from the MACRO shaders of the AIVERSE engine (MIT). Do not edit. */\nglobalThis.GenesisMacroEngine={block:"+num(Block)+",glsl:`"+shader()+"`};\n";
+    const std::string code="/* Written by tools/macro/Export.cpp from the MACRO shaders of the AIVERSE engine (MIT). Do not edit. */\nglobalThis.GenesisMacroEngine={block:"+num(Block)+",glsl:`"+genesis::macro::engineGlsl()+"`};\n";
     if (argc>2 && std::string(argv[2])=="--check") {
         if (read(dir/"materials.json")!=table || read(dir/"engine.js")!=code) { std::cerr<<"genesis_macro: materials.json or engine.js is out of date, run genesis_macro "<<"examples/atlas/macro\n"; return 1; }
     } else { std::ofstream(dir/"materials.json",std::ios::binary)<<table; std::ofstream(dir/"engine.js",std::ios::binary)<<code; }
