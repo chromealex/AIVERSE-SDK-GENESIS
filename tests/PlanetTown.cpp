@@ -90,6 +90,18 @@ int main() {
     check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+std::size_t(head.mask)*head.mask/8,"parcel of the streets",double(s.size()));
     const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+head.trees*sizeof(town::Tree)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
 
+    {   // A place made by hand: the map gives way inside its outline, ways are cut there, the rest stays.
+        static constexpr town::Spot outline[]={{-60,-60},{60,-60},{60,60},{-60,60}};
+        const town::Place place[]={{"test",48.8566,2.3522,outline,4,town::GoneAll,[](town::Dresser& d) { d.area({{-50,-50},{50,-50},{50,50},{-50,50}},{120,120,120},town::Cobbles); d.lamp(5,5); d.row({-40,0},{40,0},10,.6f,0); d.thing(0,9,town::Bench,90); d.house({{{20,20},{30,20},{30,30},{20,30}}},8,{200,190,170},{90,90,90}); }}};
+        const double n=16384; const double fx=(2.3522+180)/360*n, fy=(.5-std::log(std::tan(planet::kPi/4+48.8566*planet::kPi/360))/(2*planet::kPi))*n;
+        town::Cell q; q.z=14; q.x=std::uint32_t(fx); q.y=std::uint32_t(fy); q.place(); town::Dresser d(q,place[0]);
+        const auto box=[&](double e, double m) { town::House_ h; h.rings={d.ring({{e,m},{e+10,m},{e+10,m+10},{e,m+10}})}; town::detail::measure(h,q.metres/town::kUnit); q.houses.push_back(h); }; box(0,0); box(100,0);
+        d.way({{-200,3},{200,3}},town::Residential,7); q.lamps={d.at(1,1),d.at(90,1)}; town::detail::clearPlaces(q,place); town::detail::settle(q,town::GoneLamps); town::detail::settle(q,town::GoneTrees|town::GoneThings);
+        double inside=0; for (const auto& r:q.roads) for (const auto& v:r.line) inside=std::max(inside,60-std::fabs(double(v.x)-d.at(0,0).x)*q.metres/town::kUnit);
+        check(q.houses.size()==2 && q.houses[1].made && std::fabs(q.houses[1].area-100)<3,"houses of a place",double(q.houses.size())); check(q.roads.size()==2 && inside<.5,"ways cut at a place",inside);
+        check(q.lamps.size()==2 && q.wood.size()==9 && q.cars.size()==1 && q.patches.size()==1,"what a place puts",double(q.wood.size()));
+    }
+
     // Broken bytes: cut short and spoiled, the reader stays inside them.
     std::uint32_t seed=7; for (int k=0;k<4000;++k) {
         Bytes u=k%3==0 ? b : k%3==1 ? t : g; seed=seed*1664525u+1013904223u; if (k&1) u.resize(seed%u.size()); else for (int i=0;i<4;++i) { seed=seed*1664525u+1013904223u; u[(seed>>8)%u.size()]=std::uint8_t(seed>>24); }
