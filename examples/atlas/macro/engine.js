@@ -1,5 +1,6 @@
 /* Written by tools/macro/Export.cpp from the MACRO shaders of the AIVERSE engine (MIT). Do not edit. */
 globalThis.GenesisMacroEngine={block:8,glsl:`ivec2 macroStart=ivec2(0);
+uint macroPlanes=5u;
 bool macroFinite2(vec2 v){return !any(isnan(v))&&!any(isinf(v));}
 bool macroFinite3(vec3 v){return !any(isnan(v))&&!any(isinf(v));}
 uint macroMix32(uint x) {
@@ -423,7 +424,7 @@ float root=sqrt(disc),lo=(-b-root)/a,hi=(-b+root)/a;
 if(!(!isnan(lo)&&!isinf(lo))||!(!isnan(hi)&&!isinf(hi)))return false;
 bool facet=false;
 vec3 g=vec3(0.0);
-for(uint plane=0u;plane<5u;++plane){
+for(uint plane=0u;plane<macroPlanes;++plane){
 vec3 normal=macroFacetNormal(plane);
 float offset=plane==4u?0.72+0.24*macroRandom(seed,cell,11u):
 0.68+0.24*macroRandom(seed,cell,7u+plane);
@@ -473,7 +474,7 @@ float root=sqrt(disc);
 float lo=max(0.002,(-b-root)/a),hi=min(limit,(-b+root)/a);
 if(d.z>1e-8)lo=max(lo,-q.z/d.z);else if(d.z < -1e-8)hi=min(hi,-q.z/d.z);else if(q.z<=0.0)return false;
 if(!(!isnan(lo)&&!isinf(lo))||!(!isnan(hi)&&!isinf(hi))||lo>=hi)return false;
-if(grainLayout==3u||grainLayout==4u||grainLayout==10u)for(uint plane=0u;plane<5u;++plane){
+if(grainLayout==3u||grainLayout==4u||grainLayout==10u)for(uint plane=0u;plane<macroPlanes;++plane){
 vec3 normal=macroFacetNormal(plane);
 float offset=plane==4u?0.72+0.24*macroRandom(seed,cell,11u):
 0.68+0.24*macroRandom(seed,cell,7u+plane);

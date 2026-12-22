@@ -54,7 +54,7 @@ function core(send) {
       if (performance.now() < quiet) throw new Error("offline"); let got;
       try { got = await file(SERVERS[server] + key + ".png"); } catch (e) { server = 1 - server; try { got = await file(SERVERS[server] + key + ".png"); } catch (e2) { if (++failed > 5) { quiet = performance.now() + 15000; failed = 0; } throw e2; } }
       failed = 0; loaded++; const names = got[1] ? got[1].split(",").map(s => s.trim()) : []; let step = names.length ? 1e9 : 30, rock = false; for (const n of names) { const s = STEPS.find(q => q[0].test(n)); step = Math.min(step, s ? s[1] : 30); rock = rock || /^etopo1/.test(n); }
-      const arctic = names.some(n => /^pgdc/.test(n)), h = await png(got[0]); return { h, step, rock, names, arctic };
+      const arctic = names.some(n => /^pgdc/.test(n)), shore = names.some(n => /^(ned_topobathy|uk_lidar)/.test(n)), h = await png(got[0]); return { h, step, rock, names, arctic, shore };
     }).then(t => t.arctic && z > 9 ? level(t, z, x, y) : t);
     tiles.set(key, t); t.catch(() => tiles.delete(key)); while (tiles.size > conf.limit) tiles.delete(tiles.keys().next().value); return t;
   }
@@ -106,7 +106,8 @@ function core(send) {
     for (let i = 0; i < n; i++) {
       if (dryIce(i)) { H[i] = ice[i]; best = Math.min(best, 2000); continue; } if (lat[i] >= 85.05) { H[i] = SEA * 0 - 4000; continue; }
       const [h, empty, t] = hi(i), low = codeAt(X[i], Y[i]) === 1; if (ice[i] === ice[i] && t.rock && !t.arctic) { H[i] = ice[i]; best = Math.min(best, 2000); continue; }
-      H[i] = lat[i] < -60 ? Math.min(h, -10) : h; if ((empty || Math.abs(h) < .5) && (z > 10 || t.arctic) && !low) holes.push(i); else if (h > 0 || low) best = Math.min(best, t.step);
+      H[i] = lat[i] < -60 ? Math.min(h, -10) : h; const flat = z > 10 && t.rock && !t.shore && h < -.5, torn = z > 8 && !t.rock && !t.shore && h < -30;   // the finest tiles have the coarse floor as squares of a kilometre, and at some seams of their sources pits of 16 km
+      if (((empty || Math.abs(h) < .5) && (z > 10 || t.arctic) || flat || torn) && !low) holes.push(i); else if (h > 0 || low) best = Math.min(best, t.step);
     }
     // The finest tiles leave the sea at zero: its floor comes from coarser ones.
     if (holes.length) { const pick = new Uint8Array(n); for (const i of holes) pick[i] = 1; const lo = await grid(8, i => pick[i]); for (const i of holes) H[i] = Math.min(lo(i)[0], (Math.max(H[i], 0) - .5) * 4); }   // resampling smears the shore line over a few pixels just above zero: that is still water
