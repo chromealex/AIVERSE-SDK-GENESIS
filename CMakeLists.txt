@@ -566,6 +566,10 @@ add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
 add_test(NAME world_granules COMMAND world_granules)
+
+# Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
+add_executable(world_hole examples/world/hole_check.cpp)
+add_test(NAME world_hole COMMAND world_hole)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
