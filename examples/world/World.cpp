@@ -361,7 +361,7 @@ public:
         const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { town->side=256; town->most=200u<<20; }
+        if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { known->side=512; known->finest=1; known->near=.5; }

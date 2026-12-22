@@ -8,7 +8,7 @@ from iron import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 
 FAR = True
-BROWN, DARK, STONE, PANE = srgb('#8d7350'), srgb('#5d4c37'), srgb('#c4b496'), srgb('#46525a')
+BROWN, DARK, STONE, PANE = srgb('#5d544b'), srgb('#443e39'), srgb('#c4b496'), srgb('#46525a')
 OUT = ([4, 57.6, 115.7, 135, 160, 190, 220, 250, 276], [62.0, 33.0, 18.6, 14.6, 11.2, 8.8, 7.1, 5.8, 5.1])
 IN = ([4, 57.6, 115.7, 135, 160, 190], [37.4, 18.4, 8.7, 5.6, 2.6, 0.])
 o = lambda z: float(np.interp(z, *OUT)); i = lambda z: float(np.interp(z, *IN))
