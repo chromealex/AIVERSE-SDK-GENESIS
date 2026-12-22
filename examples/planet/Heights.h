@@ -112,6 +112,7 @@ public:
         const Spot s=spot(d);
         const int code=s.lat<-60 ? 0 : codeAt(s.x,s.y);
         o.water=code<int(levels.size()) ? levels[std::size_t(code)] : 0;
+        o.east=o.north=std::numeric_limits<double>::quiet_NaN();
         double finer=0;
         if (s.lat>kEdge) {
             if (!polar || !coarse(s,o.height)) return false;
@@ -123,11 +124,13 @@ public:
         } else {
             const Zoom z=zoom(s,step);
             double other=0, wide=0;
-            if (look(z.a,s,o.height,finer) && (z.a==z.b || look(z.b,s,other,wide))) {
-                if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; }
+            Slope one{}, two{};
+            if (look(z.a,s,o.height,finer,one) && (z.a==z.b || look(z.b,s,other,wide,two))) {
+                if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; one.east+=(two.east-one.east)*z.mix; one.north+=(two.north-one.north)*z.mix; }
+                if (s.lat<=84) { o.east=one.east; o.north=one.north; }
             } else {                                 // not what this mesh needs, but a camera may ask for any: the nearest there is
                 bool found=false;
-                for (int k=1;k<6 && !found;++k) found=(z.b>=k && look(z.b-k,s,o.height,finer)) || (z.b+k<=kFinest && look(z.b+k,s,o.height,finer));
+                for (int k=1;k<6 && !found;++k) found=(z.b>=k && look(z.b-k,s,o.height,finer,one)) || (z.b+k<=kFinest && look(z.b+k,s,o.height,finer,one));
                 if (!found) return false;
             }
             finer=std::exp(finer);
@@ -138,7 +141,11 @@ public:
             const Vec a=d-m.at;
             if (std::fabs(a.y)>.002) continue;       // twelve kilometres at most
             const double r=dot(a,a)*kRadius*kRadius, q=1-r/(m.reach*m.reach);
-            if (q>0) o.height+=m.add*std::clamp(m.reach/step/1.5-.4,0.,1.)*q*q;
+            if (q<=0) continue;
+            const double add=m.add*std::clamp(m.reach/step/1.5-.4,0.,1.)*q;
+            o.height+=add*q;
+            const Vec e=normalize({d.z+1e-9,0,-d.x}), down=a*(-4*add*kRadius/(m.reach*m.reach));
+            o.east+=dot(down,e); o.north+=dot(down,cross(d,e));
         }
         const double deep=o.water>dry ? smooth(0,40,o.water-o.height) : 0;      // the floor of the sea was measured far more coarsely
         o.spacing=finer+(std::max(finer,kSea)-finer)*deep;
@@ -150,6 +157,7 @@ private:
     static constexpr int kFinest=15, kSeam=16;       // pixels on both sides of a border over which the spacing of one tile turns into the other's
     static constexpr int kNone=-32768;
     struct Spot { double lat, lon, x, y, narrow; };  // degrees; the place on the square map of the tiles, 0..1; cosine of the latitude
+    struct Slope { double east, north; };            // metres a metre
     struct Zoom { int a, b; double mix; };
     struct Mark { Vec at; double add, reach; };
     struct Piece {
@@ -385,6 +393,9 @@ private:
     static void weights(double t,double* w) {        // through the samples: a summit keeps its height
         w[0]=((2-t)*t-1)*t/2; w[1]=((3*t-5)*t*t+2)/2; w[2]=((4-3*t)*t+1)*t/2; w[3]=(t-1)*t*t/2;
     }
+    static void changes(double t,double* w) {        // of the weights, a pixel on
+        w[0]=((4-3*t)*t-1)/2; w[1]=(9*t-10)*t/2; w[2]=((8-9*t)*t+1)/2; w[3]=(3*t-2)*t/2;
+    }
     const Piece* whole(std::uint64_t k) const {
         if (recent && k==last) return recent;        // most places follow one another
         const auto i=all.find(k);
@@ -393,12 +404,12 @@ private:
         return recent;
     }
     // Height at one zoom and the logarithm of the distance between the measurements.
-    bool look(int z,const Spot& s,double& h,double& finer) const {
+    bool look(int z,const Spot& s,double& h,double& finer,Slope& slope) const {
         const int side=256<<z;
         const double u=s.x*side-.5, v=s.y*side-.5;
         const int i=int(std::floor(u)), j=int(std::floor(v));
-        double wx[4], wy[4];
-        weights(u-i,wx); weights(v-j,wy);
+        double wx[4], wy[4], sx[4], sy[4], gx=0, gy=0;
+        weights(u-i,wx); weights(v-j,wy); changes(u-i,sx); changes(v-j,sy);
         const int px=((i%side)+side)%side, py=std::clamp(j,0,side-1);
         const Piece* own=whole(key(z,px>>8,py>>8));
         if (!own) return false;
@@ -406,13 +417,19 @@ private:
         const int ox=px&255, oy=py&255;
         if (ox>0 && ox<254 && oy>0 && oy<254) {
             const float* p=own->height.data()+(oy-1)*256+ox-1;
-            for (int b=0;b<4;++b,p+=256) h+=wy[b]*(p[0]*wx[0]+p[1]*wx[1]+p[2]*wx[2]+p[3]*wx[3]);
+            for (int b=0;b<4;++b,p+=256) {
+                const double line=p[0]*wx[0]+p[1]*wx[1]+p[2]*wx[2]+p[3]*wx[3];
+                h+=wy[b]*line; gy+=sy[b]*line; gx+=wy[b]*(p[0]*sx[0]+p[1]*sx[1]+p[2]*sx[2]+p[3]*sx[3]);
+            }
         } else for (int b=0;b<4;++b) for (int a=0;a<4;++a) {
             const int x=((i+a-1)%side+side)%side, y=std::clamp(j+b-1,0,side-1);
             const Piece* p=whole(key(z,x>>8,y>>8));
             if (!p) return false;
-            h+=double(p->height[std::size_t((y&255)*256+(x&255))])*wx[a]*wy[b];
+            const double q=p->height[std::size_t((y&255)*256+(x&255))];
+            h+=q*wx[a]*wy[b]; gx+=q*sx[a]*wy[b]; gy+=q*wx[a]*sy[b];
         }
+        const double wide=side/(2*kPi*kRadius*std::max(s.narrow,.05));
+        slope={gx*wide,-gy*wide};
         const double pixel=2*kPi*6378137*s.narrow/side, near=smooth(80,50,pixel);     // coarse tiles name coarse sources; closer there is better
         const auto log=[&](const Piece& p) { const double fine=std::min(p.step,30.); return std::log(std::max(fine+(p.step-fine)*near,pixel)); };
         finer=log(*own);
