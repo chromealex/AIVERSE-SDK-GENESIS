@@ -120,7 +120,7 @@ Ice landIce(vec3 P,vec3 n,vec3 slope,float map,vec3 wind){
 // The crust of an icy moon: double ridges along old cracks, rafts of broken plates, a rough skin of frost.
 Ice crustIce(vec3 P,vec3 n,vec3 wind){
   Ice o=Ice(1.,0.,0.,0.,0.,0.,.5); vec3 P1=P+iceWarp(P)*1.4; for(int k=0;k<4;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.,5.,lam/uTexel); P1+=transpose(rot(k))*noised(uCell[k],iceX(k,P),uSeed+905u+uint(k)).yzw*lam*.075*w; } float calm=1.;
-  float ch=smoothstep(.16,.34,iceN(0,P,881u)+.7*iceN(1,P,882u)+.4*iceN(3,P,883u)); if(ch>0.) for(int k=4;k<9;k+=2){ float lam=L0/exp2(float(k)), w=smoothstep(4.,9.,lam/uTexel); if(w<=0.) break; vec4 v=iceCell(k,P1,n,uSeed+885u+uint(k),.55,.03); float in_=v.z<.55?smoothstep(.04,.07,v.x):0.; o.up+=ch*w*lam*(in_*(.020+.030*fract(v.z*9.))-.012+(1.-in_)*.012*iceN(k+2,P,887u)); o.cav+=ch*w*(in_-.55)*.35; calm*=1.-ch*w*.8; o.bare=max(o.bare,(1.-in_)*ch*w*.4); }
+  float ch=smoothstep(.16,.34,iceN(0,P,881u)+.7*iceN(1,P,882u)+.4*iceN(3,P,883u)); if(ch>0.) for(int k=4;k<9;k+=2){ float lam=L0/exp2(float(k)), w=smoothstep(4.,9.,lam/uTexel); if(w<=0.) break; vec4 v=iceCell(k,P1,n,uSeed+885u+uint(k),.55,.03); float in_=v.z<.55?smoothstep(.03,.11,v.x):0.; o.up+=ch*w*lam*(in_*(.020+.030*fract(v.z*9.))-.012+(1.-in_)*.012*iceN(k+2,P,887u)); o.cav+=ch*w*(in_-.55)*.35; calm*=1.-ch*w*.8; o.bare=max(o.bare,(1.-in_)*ch*w*.4); }
   for(int k=1;k<12;k+=2){ float lam=L0/exp2(float(k)), wide=lam*.022, w=iceSeen(wide*1.5); if(w<=0.) break; vec4 v=iceCell(k,P1,n,uSeed+889u+uint(k),1.,.004); float on=iceFork*step(.52,v.w)*(k<6?mix(1.,calm,.7):1.)*w, x=v.x*lam/wide, wd=.5+fract(v.w*13.); x/=wd; float r=exp(-(x-1.)*(x-1.)*4.), tr=exp(-x*x*5.); o.up+=on*wide*wd*(.30*r-.16*tr); o.cav+=on*(r*.35-tr*.8); o.bare=max(o.bare,on*tr*.6); }
   if(uTexel<4.){ float heap=smoothstep(.05,.5,iceN(8,P,893u)+.6*iceN(10,P,894u)); for(int k=13;k<20;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.5,6.,lam/uTexel); if(w<=0.) break; vec2 q=iceSlabs(k,P,n,uSeed+895u+uint(k),mix(.05,.42,heap)); if(q.x>0.){ o.up+=q.x*lam*w*.8; o.cav+=(q.y-.4)*.35*w; o.tint=q.y; } } }
   float was=o.bare; iceSkin(P,n,wind,.22,o); o.bare=max(was,o.bare*.6); return o; }
@@ -148,9 +148,9 @@ vec3 iceLight(vec3 q,vec3 N,vec3 V,vec3 S,vec3 E,vec3 sky,float bare,float dist)
   return L; }
 `;
 const LAND = `
-  if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=0.)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
+  if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=level)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
 const END = `
-  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin+iceCalm>0.){ bool floe=i.cover>=.5, young=!floe&&i.thin>.4; float top=floe?max(i.up*smoothstep(0.,-1.5,coarse+fine),.005):young?.012:max(coarse+fine,-mix(.12+1.2*min(iceFoot,2.),2.5,smoothstep(.4,2.,iceFoot))/max(iceCalm,1e-4));   // a floe has a foot under water, and the dark below it is a floor: a wall down to the true bed would show
+  if(uIce.x>0.&&uSeaOn>0.&&level==0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin+iceCalm>0.){ bool floe=i.cover>=.5, young=!floe&&i.thin>.4; float top=floe?max(i.up*smoothstep(0.,-1.5,coarse+fine),.005):young?.012:max(coarse+fine,-mix(.12+1.2*min(iceFoot,2.),2.5,smoothstep(.4,2.,iceFoot))/max(iceCalm,1e-4));   // a floe has a foot under water, and the dark below it is a floor: a wall down to the true bed would show
       if(coarse>-30.) fine=top-coarse; else { coarse=0.; fine=top; } if(floe||young) wall=1.;   // near a shore the long waves stay whole for the land beside; no stones on a floe
       life=vec4(floe?i.glow:exp(-iceFoot*iceFoot*12.),i.thin,life.b,0.); sand=i.bare; keep=i.cover; rockM=iceCalm; cav=i.cav; tint=i.tint; mt=-1.; } }   // mt below 0 says: ice at sea`;
 const COLOR_END = `
@@ -167,12 +167,19 @@ const COLOR_END = `
     else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.94,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;
 // Grains of snow finer than any tile: the lattice repeats every four metres.
 const SURFACE = `
-  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,1.,cr); if(w<=0.) continue;
+#ifdef GROUND_SNOW
+#define SNOW_OWN (1.-GROUND_SNOW)   // ground.js lays the snow of macro.js here, one and the same on ice and on land
+#else
+#define SNOW_OWN 1.
+#endif
+  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,SNOW_OWN,cr); if(w<=0.) continue;
       vec3 q=(vP+uIceAt)*s*.25, i=floor(q), f=q-i; int m=int(s)-1; float d1=9., d2=9.; vec3 to=vec3(0); float id=0.; for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec3 o=vec3(x,y,z); uint h=hsh((ivec3(i)+ivec3(x,y,z))&m,uint(781+k)); vec3 e=o+.5+(h3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; d1=d; to=e; id=h1(h); } else d2=min(d2,d); }
       float gap=smoothstep(.0,.25,sqrt(d2)-sqrt(d1)); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.70)); alb*=1.+w*((gap-.8)*.20+(id-.5)*.16); } }`;
 const LIT = `
   if(mat>.935){ L+=E*max(mu,0.)*(1.-sh)*alb/3.14159*vec3(-.012,-.005,.06); L+=iceLight(vP+uIceAt,N,V,uSun,E*sh,skyL(reflect(-V,N),up),1.-smoothstep(.945,.995,mat),length(vP)); }`;
-const of = g => { const crust = !!(g.ground && g.ground.kind === "ice") && g.pressurePa < 2000 && g.rocky, thin = g.pressurePa < 2000; return [g.shares.ice > 0 && g.sea !== "none" && g.shares.ocean > 0 ? 1 : 0, thin ? .22 : 1, crust ? 1 : 0, thin ? 1 : 0]; };
+const of = g => { const icy = !!(g.ground && g.ground.kind === "ice") && g.pressurePa < 2000 && g.rocky;
+  const t = Math.min(1, Math.max(0, (.55 - (g.craters === undefined ? g.cratered ? 1 : 0 : g.craters)) / .3)), crust = icy ? t * t * (3 - 2 * t) : 0;   // a crust that still breaks has few craters: Europa, Enceladus, Triton; Mimas and Callisto died long ago
+  const thin = g.pressurePa < 2000; return [g.shares.ice > 0 && g.sea !== "none" && g.shares.ocean > 0 ? 1 : 0, thin ? .22 : 1, crust, thin ? 1 : 0]; };
 const layer = {
   order: 10, of,
   glsl: { "height.head": HEIGHT + "vec3 iceSlope=vec3(0);   // of the land without its small waves", "height.octave": "      if(k<6) iceSlope=g;", "height.land": LAND, "height.end": END, "color.head": COLOR, "color.end": COLOR_END, "mesh.head": SHADE, "mesh.surface": SURFACE, "mesh.light": LIT },
