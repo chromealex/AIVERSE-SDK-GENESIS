@@ -58,6 +58,7 @@ EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
+EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
 EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
@@ -399,7 +400,7 @@ public:
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
-        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
+        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         // After the rings: seen from within, they lie behind the air.
