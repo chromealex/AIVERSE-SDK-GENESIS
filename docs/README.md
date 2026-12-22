@@ -146,6 +146,7 @@ Labels:
 | The lifeless twin of a planet: photochemistry, abiotic oxygen, which gases are evidence | `exoplanet` key `lifeless`, CTest `exoplanet_lifeless` | [lifeless.md](lifeless.md) |
 | Transit spectra with and without life, transits JWST needs, dated forecast for TRAPPIST-1 e | `exoplanet` key `spectrum`, CTest `exoplanet_spectrum` | [spectrum.md](spectrum.md), [forecast](forecast-trappist-1e.md) |
 | Limits of Earth's organisms against known places and Apai et al. 2025 | CTest `exoplanet_organisms` | [organisms.md](organisms.md) |
+| Is there water: density, day-side heat, starspots of a real planet | `exoplanet` key `water`, CTest `exoplanet_water` | [water.md](water.md) |
 | Validation of the exoplanet column against line-by-line, Earth, Mars, Venus, THAI, JWST | CTest `exoplanet_validation` | [validation.md](validation.md) |
 
 ## Research archive (legacy methods)
