@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Cargando más detalle",
+"Детали загружены":"Detalle cargado",
+"Не загрузилось, пробуем ещё раз":"Error al cargar, reintentando",
 "Погружение":"Inmersión",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Junto a bloques de hielo en los anillos y luego, entre bruma y nubes, hasta donde el gas está al rojo vivo.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"A través de nubes de amoníaco y de agua, con relámpagos, hasta donde el gas está al rojo vivo.",
@@ -1649,7 +1652,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Del lado nocturno al diurno",
 "Местное время в середине вида":"Hora local en el centro de la vista",
 "Каталог":"Catálogo",
-"Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos"
+"Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos",
+"до поверхности":"hasta la superficie",
+"до облаков":"hasta las nubes",
+"глубина под облаками":"profundidad bajo las nubes",
+"глубина под водой":"profundidad bajo el agua",
+"до аппарата":"hasta la nave",
+"до колец":"hasta los anillos",
+"до середины пояса":"hasta el centro del cinturón"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({

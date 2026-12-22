@@ -91,6 +91,7 @@ body.diving{overflow:hidden}`;document.head.append(css);
     bar.innerHTML=`<b></b><span>${T(touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.')} <i style="font-style:normal"></i></span><button type="button">${T('Вернуться')}</button>`;
     document.body.append(bar);const high=bar.querySelector('b'),stay=header.style.zIndex;let kept=null;
     const clock=window.GenesisDaytime&&window.GenesisDaytime.mount(document.body,{open:true,view:()=>view});   // the time of day, when the page has daytime.js
+    if(window.GenesisDetail)window.GenesisDetail.mount(document.body,{alone:true,view:()=>view,idle:()=>bar.hidden});   // how sharp the ground is by now
     const set=on=>{
       if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
       box.classList.toggle('dive',on);document.body.classList.toggle('diving',on);header.style.zIndex=on?60:stay;
