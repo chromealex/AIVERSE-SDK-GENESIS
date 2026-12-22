@@ -227,8 +227,12 @@ inline void plant(Cell& c) {
             for (;s<l;s+=8.4) for (const double side:{-1.,1.}) { const double off=(r.wide*.5+1.5)*side, x=r.line[i-1].x+ux*s-uy*off, y=r.line[i-1].y+uy*s+ux*off; const auto k=mix(std::uint32_t(int(x))*31u+std::uint32_t(int(y))); if (chance(k^5)>.8f || told(x,y) || at(x,y)>=Street || wallNear(x,y,2.4) || c.wood.size()>kMost) continue; stand(x,y,.24f+.2f*street,k); }
             s-=l; } }
     // Who drew the trees of a park drew all of them: none are added near those.
+    // Open ground has trees of yards only where people live, fifty metres and more round a house; beyond that the forest of the planet knows better, and a map may call a tidal flat land.
+    std::vector<std::uint8_t> lived(64*64,0); const int yard=std::max(1,int(std::ceil(50/(c.metres/64))));
+    for (const auto& h:c.houses) { const int i=h.middle.x>>9, j=h.middle.y>>9; for (int b=std::max(j-yard,0);b<=std::min(j+yard,63);++b) for (int o=std::max(i-yard,0);o<=std::min(i+yard,63);++o) lived[std::size_t(b*64+o)]=1; }
     const int G=std::max(int(c.metres/7),8); const double g=double(kUnit)/G;
     for (int j=0;j<G;++j) for (int i=0;i<G;++i) { const auto k=mix(std::uint32_t(j*G+i)+c.x*7919u+c.y*104729u); const double x=(i+.1+.8*chance(k))*g, y=(j+.1+.8*chance(k^1))*g; const auto w=at(x,y); if (w>=Hard || c.wood.size()>kMost) continue;
+        if (w==Open && !lived[std::size_t(std::clamp(int(y)>>9,0,63)*64+std::clamp(int(x)>>9,0,63))]) continue;
         const float want=w==Grove ? (told(x,y,6) ? .12f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y,w==Grass ? 5 : 1) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
 }
 }

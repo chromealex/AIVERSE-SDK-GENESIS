@@ -32,9 +32,9 @@ def build(B):
                 [B.box(g, x - .45, x + .45, 0, min(a, b) * .8, 0, .28, 'plaster', ROSE) for x in (-l / 2 + .5, l / 2 - .5)]
         B.prism([(x * .97 + c[0] * .03, y * .97 + c[1] * .03) for x, y in p], 0, .06, 'concrete', OLD)
         heap(B, c, 3.2, 3.2, 1.8, 70, 7 + s, color=OLD, bars=30)
-    for k in range(15):      # steps down to the street, which lies lower than the floor
-        B.prism([(-3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * k), (-3.4, Y - .7 - .36 * k)], -4.9, .03 - .3 * k if k else .03, 'concrete', BARE)
-    B.prism([(-3.4, Y - .7), (3.4, Y - .7), (3.4, Y), (-3.4, Y)], -4.9, .04, 'concrete', BARE)
+    for k in range(24):      # steps down to the street, which lies lower than the floor
+        B.prism([(-3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * k), (-3.4, Y - .7 - .36 * k)], -9.9, .03 - .3 * k if k else .03, 'concrete', BARE)
+    B.prism([(-3.4, Y - .7), (3.4, Y - .7), (3.4, Y), (-3.4, Y)], -9.9, .04, 'concrete', BARE)
     # Long walls, windows open to the sky; the transept's arms; the round apse.
     way = [((14.2, Y + 7), (14.2, 11), (7.5, 5.2, 8.4, 6.2)), ((14.2, 11), (22.8, 11), (6.2, 7.5, 9.0)), ((22.8, 11), (22.8, 27), (9.0, 14.2, 13.0, 8.2)), ((22.8, 27), (13.2, 27), (8.2, 5.0, 6.0)),
            ((-13.2, 27), (-22.8, 27), (6.2, 4.4, 7.4)), ((-22.8, 27), (-22.8, 11), (7.4, 12.0, 15.2, 9.4)), ((-22.8, 11), (-14.2, 11), (9.4, 6.0, 7.0)), ((-14.2, 11), (-14.2, Y + 7), (7.0, 8.6, 4.2, 7.8))]

@@ -550,7 +550,7 @@ public:
         if (!undersea || dive.on() || course.flying() || !extra[std::size_t(i)].sea) return false;
         const Vec to=course.spot().direction; const double bed=bedAt(i,to);
         if (bed>Dive::kShallow) return false;
-        dive.start(i,to,-clampd(depth,.35,-bed-.4),heading,look,splash); dirty=true; return true;
+        dive.start(i,to,-clampd(depth,.35,-bed-.4),heading,look,splash); if (!splash) dive.sent(-depth); dirty=true; return true;
     }
     /// The camera that circles a point takes over, from where the free one is.
     void surfaced() {

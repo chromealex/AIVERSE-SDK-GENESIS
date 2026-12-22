@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
     }
     double rough=-7490; const auto floor=[&](Vec) { return rough; }; gw::Dive dive;
     const auto swim=[&](double seconds) { for (double t=0;t<seconds;t+=.05) dive.step(.05,R,floor); };
-    dive.start(3,{0,0,1},-7522,0,0,false); swim(1); check(std::fabs(dive.height()+7490-gw::Dive::kClear)<.01,"a diver stands in the coarse bed");
+    dive.start(3,{0,0,1},rough+.4,0,0,false); dive.sent(-7522); swim(1); check(std::fabs(dive.height()+7490-gw::Dive::kClear)<.01,"a diver stands in the coarse bed");
     rough=-7533; swim(.05); check(dive.swimming(),"the picture rests before the diver is down"); swim(5); check(std::fabs(dive.height()+7522)<.05 && !dive.swimming(),"a diver stays where the coarse bed has lifted him");
     rough=-7490; swim(1); dive.stroke(0,1,false); dive.stroke(0,0,false); rough=-7533; swim(5); check(dive.height()>-7491,"a hand at the controls does not keep its height");
     std::printf("%zu places, %d hulls and pieces, %d wrong\n",wrecks.places().size(),parts,wrong);

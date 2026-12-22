@@ -28,6 +28,8 @@ public:
         on_=true; body_=body; to_=planet::normalize(direction); height_=height; heading_=heading; look_=look;
         level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; landing_=false; way_={}; ahead_=aside_=0; glide_.time=0; led_=false; meant_=splash ? 0 : std::min(height,0.);
     }
+    /// The height it was sent to, when a coarse bed did not let it start there.
+    void sent(double height) { meant_=std::min(height,0.); }
     /// On to another place in the same water, over what stands between the two; a touch of the controls ends it.
     void glide(double radius, Vec direction, double height, double heading, double look) {
         const Vec to=planet::normalize(direction); const double way=std::hypot(planet::length(to-to_)*radius,height-height_);
