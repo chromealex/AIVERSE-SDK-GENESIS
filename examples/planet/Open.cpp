@@ -4,6 +4,7 @@
 #include "Rock.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
+#include <algorithm>
 #include <charconv>
 #include <string>
 
