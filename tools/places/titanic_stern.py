@@ -207,14 +207,14 @@ class Stern(wrecks.Ship):
 
     def clay(self, g, flip=False):
         """A bank of clay (a, b, 3). Where it runs out on the bed it frays into tongues and crumbs, so no line shows where it ends."""
-        thin = .085 + .075 * wob(g, 1.7, 63) + .055 * wob(g, .6, 64)
-        w = clip(.5 + (thin - g[..., 1]) * 5.5, 0, 1)
+        thin = .0 + .022 * wob(g, 1.7, 63) + .016 * wob(g, .6, 64)
+        w = clip(.5 + (thin - g[..., 1]) * 9, 0, 1)
         self.grid("mud", g, np.where(w > .62, 1, w), flip=flip)                  # what is torn away whole would still throw a shadow
         r, (a, b) = self.rng, g.shape[:2]
         n = a * b // 2
         i, j = r.integers(0, a, n), r.integers(0, b, n)
         q = g[i, j] + np.stack([r.normal(0, .25, n), 0 * i, r.normal(0, .25, n)], 1)
-        k = np.abs(g[i, j, 1] - .06) < r.uniform(.02, .22, n)
+        k = np.abs(g[i, j, 1] - .02) < r.uniform(.02, .22, n)
         q, n = q[k], int(k.sum())
         size = .012 + .10 * r.random(n) ** 7
         q[:, 1] = np.maximum(q[:, 1], .0)
