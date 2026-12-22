@@ -196,7 +196,7 @@ def main():
     find = lambda name: next(iter(sorted(a.folder.rglob(name))))
     turns = Turns([find("1000_0_rotfile.rot"), find("1800_1000_rotfile.rot")])
 
-    dems = {int(re.search(r"_(\d+)Ma\.nc$", f.name)[1]): f for f in a.folder.rglob("*Ma.nc")}
+    dems = {int(re.search(r"_(\d+)(\.\d+)?Ma\.nc$", f.name)[1]): f for f in a.folder.rglob("*Ma.nc")}   # 385.2 and 390.5 are 385 and 390
     today = sample(grid(dems[0]), places(W, H))
 
     land = list(shapes(find("shapes_continents.gpmlz")))
@@ -224,9 +224,8 @@ def main():
         print("joined to a neighbour:", len(small), f"{sum(size[p] for p in small):.3%}")
     rows, known = [], {}
     for p in kept:
-        q = [k for k in path[p] if k is not None]
-        known[p] = ages[len(q) - 1] if None not in path[p][:len(q)] else ages[path[p].index(None) - 1]
-        n = ages.index(known[p]) + 1
+        n = next((i for i, k in enumerate(path[p]) if k is None), len(ages))
+        known[p] = ages[n - 1]
         # Older than its record the plate stays with the largest one that has a turn there.
         hold = max((k for k in kept if path[k][-1] is not None), key=lambda k: size[k]) if n < len(ages) else None
         line = list(path[p][:n])
