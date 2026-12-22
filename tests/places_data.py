@@ -49,6 +49,11 @@ def check(p, seen, said):
             bounds(q["model"])
         said.add(q.get("name", ""))
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
+    for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
+        assert set(s) <= {"name", "text", "lat", "lon", "distance", "tilt", "heading", "hour"} and 30 < len(s["text"]) < 220, where
+        assert -90 <= s["lat"] <= 90 and -180 <= s["lon"] <= 180 and 2 <= s["distance"] <= 60000 and 0 <= s["tilt"] <= 89 and 0 <= s["heading"] < 360, where
+        assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
+        said.update([s["name"], s["text"]])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
 
 

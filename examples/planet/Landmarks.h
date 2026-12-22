@@ -21,6 +21,14 @@ inline constexpr std::array kLandmarks{
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
+    // What earthquakes and their waves left (docs/places.md).
+    Landmark{"carmo",38.7121331,-9.1402697,64.2,14,0.6f},
+    Landmark{"portauprince",18.5490590,-72.3386602,101,15,0.f},
+    Landmark{"catalani",38.1912463,15.5562487,129.5,10,0.7f},
+    Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
+    Landmark{"rikuzentakata",39.0034667,141.6251194,0,6,0.f},
+    Landmark{"olema",38.0408000,-122.7987000,325,4,0.f},
+    Landmark{"yaodong",34.4390400,109.7006100,60,25,0.f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -32,5 +40,9 @@ inline constexpr std::array kCleared{
     Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
     Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
+    Cleared{38.712031,-9.140539,14}, Cleared{38.712082,-9.140404,14}, Cleared{38.712184,-9.140135,14}, Cleared{38.712235,-9.140000,14},      // the Carmo
+    Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
+    Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
+    Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
 };
 }
