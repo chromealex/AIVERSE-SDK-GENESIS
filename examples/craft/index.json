@@ -23,6 +23,14 @@
   "liciacube",
   "hera"
  ],
+ "earth": [
+  "vanguard-1",
+  "hubble",
+  "iss",
+  "chandra",
+  "xmm-newton",
+  "tiangong"
+ ],
  "enceladus": [
   "cassini-enceladus"
  ],
@@ -77,6 +85,13 @@
  ],
  "miranda": [
   "voyager-2-miranda"
+ ],
+ "moon": [
+  "lro",
+  "artemis-p1",
+  "artemis-p2",
+  "chandrayaan-2",
+  "danuri"
  ],
  "neptune": [
   "voyager-2-neptune"

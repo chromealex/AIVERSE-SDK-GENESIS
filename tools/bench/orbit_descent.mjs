@@ -1,9 +1,10 @@
 // How smooth is the way from orbit to the ground? Runs examples/atlas/orbit.js in the installed Chrome on
 // the real GPU, turns the wheel down to the grass and prints the time between frames for every height.
 //
-//   node tools/bench/orbit_descent.mjs --maps DIR [--orbit FILE] [--size 2560x1300] [--dpr 2] [--shots DIR] [--chrome PATH] [--at 46.5,9.5] [--trace]
+//   node tools/bench/orbit_descent.mjs --maps DIR [--orbit FILE] [--size 2560x1300] [--dpr 2] [--shots DIR] [--chrome PATH] [--at 46.5,9.5] [--herds]
 //   node tools/bench/orbit_descent.mjs --maps DIR --dive -16.6,145.85 [--dive 9.83,-104.29 ...]     through the surface and down to the bed
 //
+// --herds then visits every animal of the planet and measures the same view with the herds and without them.
 // DIR holds globe.json and the maps of genesis_globe. Needs Node 22 and nothing else.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { spawn } from "node:child_process";
 const here = path.dirname(new URL(import.meta.url).pathname), arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; };
@@ -11,7 +12,7 @@ const maps = path.resolve(arg("maps", ".")), orbit = path.resolve(arg("orbit", p
 const chrome = arg("chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find(f => fs.existsSync(f)));
 const page = `<!doctype html><body style="margin:0;background:#000"><canvas id=c style="width:100vw;height:100vh;display:block"></canvas><script src="/orbit.js"></script>`;
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]); if (u === "/") { r.setHeader("content-type", "text/html; charset=utf-8"); return r.end(page); }
-  const f = u === "/orbit.js" ? orbit : /^\/([\w-]+\.js|plants\/|sea\/|ground\/)/.test(u) ? path.join(here, "../../examples/atlas", path.normalize(u)) : path.join(maps, path.normalize(u.replace(/^\/maps/, ""))); fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".json") ? "application/json" : "application/octet-stream"); r.end(d); }); });
+  const f = u === "/orbit.js" ? orbit : /^\/([\w-]+\.js|plants\/|sea\/|ground\/|macro\/|fauna\/)/.test(u) ? path.join(here, "../../examples/atlas", path.normalize(u)) : path.join(maps, path.normalize(u.replace(/^\/maps/, ""))); fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".json") ? "application/json" : "application/octet-stream"); r.end(d); }); });
 await new Promise(ok => server.listen(0, ok));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "orbit-")), soft = process.argv.includes("--software");
 const run = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + home, "--no-first-run", "--mute-audio", `--window-size=${W},${H}`, `--force-device-scale-factor=${dpr}`, ...(soft ? ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : process.platform === "darwin" ? ["--use-angle=metal"] : []), "--ignore-gpu-blocklist", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });

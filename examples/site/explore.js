@@ -126,9 +126,10 @@ box.addEventListener('wheel',e=>{
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',what='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
+const away=m=>m&&m<1?fmt(m*100)+' '+T('см'):m&&m<1e3||now.sizeM&&m<2e3?fmt(m,m<10?1:0)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');   // as in atlas/orbit.js, which the Solar System does not load
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||flight&&flight.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high b').textContent=shown=t;
+  const t=away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
   const giant=now.kind==='planet'&&now.radiusKm>20000&&!now.atlas,craft=now.kind==='craft'&&!now.swarm,q=s.rings?'до колец':giant?(h<0?'глубина под облаками':'до облаков'):h<0?'глубина под водой':craft?'до аппарата':now.kind==='belt'?'до середины пояса':'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);}
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
@@ -161,7 +162,7 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 // From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
 let flight=null,landed=null;
-const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+const wings=()=>need('galaxy.js').then(()=>need('course.js')).then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
 async function glance(){
@@ -193,8 +194,12 @@ async function bring(w){
     if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
   }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
+// A craft looked at close by belongs to the view under the demo (craft.js): the demo leaves for that time.
+let apart=false;
+addEventListener('genesis:craft',e=>{const {open,world}=e.detail;if(!world||world.id!=='moon'){apart=false;return;}apart=open;if(open){if(moon){moon.dispose();moon=null;clock();}}else if(now&&now.id==='moon'&&landed===world&&!moon){solar.home();dock(mine);}});
+addEventListener('genesis:leave',()=>{apart=false;});
 async function dock(me){                   // the Moon goes on into the lunar demo: craters, landing sites, tracks, LRO (moon.js)
-  try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine)return;   // not for a Moon that only passes by on the arc
+  try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine||apart||moon)return;   // not for a Moon that only passes by on the arc
     moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;}});}catch(e){console.warn(e);}
 }
 const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;if(moon&&moon.on)return moon;return w&&!w.solar?view:solar;};

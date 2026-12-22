@@ -105,7 +105,7 @@ in vec3 vP;
   E=uSunE*T*day*cs*(under?.25:1.); sh=shade(N); hor=-sqrt(max(0.,1.-pow(uRg/max(r,uRg),2.)));
   float air=uOver>.5?(under?1.:0.):exp(-alt/uHr); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb*air; vec3 grey=mix(skyE,vec3(dot(skyE,vec3(.33))),.4), glow=uGlow.rgb*uGlow.a*(under?1.:0.);
   vec3 floor_=uOver>.5&&!under?uDeckCol:uGround; float near=1.-hor*hor*.0; low=floor_/3.14159*(uSunE*max(mu,0.)*(uOver>.5&&under?.25:cs)+skyE)*near+uGround*glow*.8; high=grey/3.14159*2.4+glow*.42;
-  float hemi=.5+.5*dot(N,up); amb=(grey*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi))/3.14159+low*3.14159/3.14159*(1.-hemi)*(1.+hor)+glow*mix(.45,1.,hemi); if(out_){ amb+=vec3(.035); high+=vec3(.03); } }
+  float hemi=.5+.5*dot(N,up); amb=(grey*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi))/3.14159+low*3.14159/3.14159*(1.-hemi)*(1.+hor)+glow*mix(.45,1.,hemi); if(out_){ amb+=vec3(.065); high+=vec3(.03); } }
 vec3 finish(vec3 c){ return c; }
 `;
 const FOOT_VS = head => head + `void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.); }`;
@@ -197,7 +197,7 @@ const on = (o, f) => { if (o.e === Infinity) return add(mul(o.P, o.rp), o.Q, o.r
 /* ---------- the fleet of one body ----------------------------------------------------------------------- */
 const GROUPS = [["ground", "На поверхности"], ["air", "В атмосфере"], ["orbit", "На орбите"], ["pass", "Пролетели мимо"]];
 const KIND = { lander: "посадочный аппарат", rover: "самоходный аппарат", helicopter: "вертолёт", balloon: "аэростат", probe: "атмосферный зонд", impactor: "ударный аппарат", sample: "аппарат для забора грунта", orbiter: "орбитальный аппарат", flyby: "пролётный аппарат" };
-const STATE = { stands: "Стоит на месте", wreck: "Разбился", gone: "Разрушен", unknown: "Что с ним, неизвестно", active: "Работает сейчас", left: "Улетел дальше" };
+const STATE = { stands: "Стоит на месте", wreck: "Разбился", gone: "Разрушен", unknown: "Что с ним, неизвестно", active: "Работает сейчас", left: "Улетел дальше", silent: "Молчит, но летит" };
 const nameOf = c => (T.code || "ru") === "ru" ? c.name.ru : c.name.en, say = o => o == null ? "" : typeof o === "string" ? T(o) : o[T.code || "ru"] || o.en;
 function when(s) { if (!s) return ""; const [y, m, d] = s.split("-").map(Number), t = new Date(Date.UTC(y, (m || 1) - 1, d || 1)); return m ? new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(t) : String(y); }
 const metres = m => m >= 1e6 ? T("{x} тыс. км", { x: T.num(m / 1e6, m < 1e7 ? 1 : 0) }) : m >= 1000 ? T("{x} км", { x: T.num(m / 1000, m < 1e4 ? 1 : 0) }) : T("{x} м", { x: T.num(m, m < 10 ? 1 : 0) });
@@ -228,10 +228,10 @@ class Fleet {
   find(id) { return this.list.concat(this.extra).find(c => c.id === id || c.live === id); }
   // A craft at work flies where the layer of the orbits (solar.js) has it now. `row` is its line there, `track` turns
   // that into the same kind of orbit the others have, in the axes of the turning map; the time is the layer's.
-  row(c) { const o = this.over; return c.live && o && o.host && o.host.id === this.data.body && o.rows.find(r => r.probe && r.id === c.live) || null; }
+  row(c) { const o = this.over; return c.live && o && o.host && o.host.id === this.data.body && o.rows.find(r => r.kind === "craft" && r.id === c.live) || null; }
   track(c) {
     const r = this.row(c), o = this.over; if (!r) return null; if (c.stamp === o.t && c.conic) return r; c.stamp = o.t; const S = o.spin(), own = p => [0, 1, 2].map(i => S[i] * p[0] + S[i + 3] * p[1] + S[i + 6] * p[2]), p = o.at(r);
-    c.conic = { rp: Math.abs(r.a) * Math.abs(1 - r.e) * this.v.R, e: r.e, P: own(r.P), Q: own(r.Q), f: Math.atan2(dot(p, r.Q), dot(p, r.P)), real: true }; return r;
+    c.conic = { rp: Math.abs(r.a) * Math.abs(1 - r.e) * this.v.R, e: r.e, P: own(r.P), Q: own(r.Q), f: Math.atan2(dot(p, r.Q), dot(p, r.P)), real: !r.old }; return r;
   }
   // Before the camera of a frame: it stays with the craft that moves on.
   follow() {
@@ -259,7 +259,7 @@ class Fleet {
     const m = c.model && this.paint.model(c.model); if (!m) return null; const p = this.place(c); if (c.conic) { const o = c.conic, r = mul(unit(p), this.data.body === "sun" ? -1 : 1), t = o.e === Infinity ? o.Q : unit(add(mul(o.P, -Math.sin(o.f)), o.Q, Math.cos(o.f) + o.e)), y = unit(add(r, t, -dot(r, t))); if (this.data.body === "sun" && m.broad) return { model: m, at: p, M: [...cross(t, y), ...t, ...y] }; return { model: m, at: p, M: [...cross(y, t), ...y, ...t] }; }
     if (this.height(c)) return { model: m, at: p, M: this.frameOf(c.dir, null, c.at.heading) }; const f = this.foot(c.id, c.dir, m.size); if (!f) return null; return { model: m, at: mul(c.dir, this.v.R + f.h), M: this.frameOf(c.dir, f.up, c.at.heading), stands: true, dust: this.airless() ? .25 : .5 }; }
   airless() { const f = this.facade.body && this.facade.body.facts; return !f || !(f.pressurePa > 100); }
-  reach(c) { const m = c.model && this.paint.models.get(c.model); return m ? m.size : c.tall; }
+  reach(c) { const m = c.model && this.paint.models.get(c.model); return c.viewM || (m ? m.size : c.tall); }
   // The camera looks at the craft, not at the ground under it; further off it lets go little by little.
   lift(view, ground) { return this.lifted = this.raise(view, ground); }
   raise(view, ground) {
@@ -275,7 +275,7 @@ class Fleet {
 
   /* ----- a flight: speed goes with the height, so far ways are flown high and fast ----- */
   fly(id) {
-    const c = this.find(id), v = this.v; if (!c) return; const live = this.track(c), star = this.data.body === "sun"; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), rise = this.lifted || 0, top = Math.max(Math.min(th * v.R * 1.3, v.R * 1.8), c.conic ? len(add(this.place(c), mul(from, -v.R - rise))) * .5 : 0), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
+    const c = this.find(id), v = this.v; if (!c) return; const live = this.track(c), star = this.data.body === "sun"; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); this.tell(true); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), rise = this.lifted || 0, top = Math.max(Math.min(th * v.R * 1.3, v.R * 1.8), c.conic ? len(add(this.place(c), mul(from, -v.R - rise))) * .5 : 0), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
     const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = star ? mul(to, -1) : this.sun(), high = c.conic || this.height(c), want = !live && !star && dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want; if (want) this.facade.sunny = false;   // else solar.js puts the Sun back where it is now
     const w = v.cam, N = this.north(to), E = cross(N, to), h2 = high || !(v.g && v.g.overcast) ? Math.atan2(-dot(sun1, E), -dot(sun1, N)) + .75 : 35 * RAD, h1 = w.head + (((h2 - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI);   // the sun behind the shoulder
     const ball = high ? Math.asin(v.R / Math.max(len(this.place(c)), v.R)) : 0; this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, lift: rise, tilt1: star ? 2.45 : high ? clamp(ball > .35 ? ball - .05 : ball + .14, .1, 1.22) : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
@@ -323,7 +323,9 @@ class Fleet {
 
   /* ----- the panel: all craft as pictures, then one card ----- */
   show(html) { this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = 0; this.box.classList.add("crafts"); this.button.setAttribute("aria-pressed", true); this.wake(); }
-  close() { this.shown = null; this.panel.hidden = true; this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); this.wake(); }
+  // The Moon shows another page over this view (site/explore.js): it steps aside for a craft and comes back after.
+  tell(open) { if (this.near_ !== open) { this.near_ = open; dispatchEvent(new CustomEvent("genesis:craft", { detail: { open, world: this.world } })); } }
+  close() { this.tell(false); this.shown = null; this.panel.hidden = true; this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); this.wake(); }
   browse() { this.shown = null; this.catalog(); }
   catalog() {
     const has = GROUPS.filter(([k]) => this.list.some(c => c.group === k)); if (!has.some(([k]) => k === this.tab)) this.tab = has[0][0]; const rows = this.list.filter(c => c.group === this.tab).sort((a, b) => a.arrival < b.arrival ? -1 : 1);
