@@ -280,6 +280,12 @@ millimetre are drawn per pixel of the screen below about a metre.
 The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
 wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
 
+The heights of the ice take several times as long to build as all other heights, so they are programs of their own: `HEIGHT_FS` once
+more under `#define ICE` with `ICE_SEA` and `ICE_LAND` (`heightIce`) or `ICE_CRUST` (`heightCrust`, moons of ice). A tile where the map
+has ice asks for its program through the hook `form`, stands bare while it is built aside and is made again by the hook `stale`. New
+code of the ice belongs under the same guards, or `height` grows again. Loops run to a multiple of `uIceN` (always 1): with a constant
+end the compiler unrolls them into copies.
+
 What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
@@ -331,3 +337,17 @@ library: only the standard library, so it builds for wasm as it is.
   shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
   slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
   opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
+
+### Ice
+
+`Ice.h` lays ice on the tiles: floes of the sea (seven sizes from 10 km to 2.5 m, each with its own thickness, a ledge under the
+water and an underside), glaciers with crevasses and icefalls, double ridges and rafts on icy moons that still break. Snow covers
+the calm middle of an ice sheet, clear ice shows at its rims and on slopes. `Cover::ice` is the share of clear ice above the
+water, and of floating ice too small for the mesh below it. A tile under ice costs about one and a half to two times a mountain one.
+
+`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
+The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
+`bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
+eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
+
+Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).

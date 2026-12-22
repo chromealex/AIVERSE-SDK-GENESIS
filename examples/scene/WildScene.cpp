@@ -91,6 +91,7 @@
 #include "Crowd.h"
 #include "Slalom.h"
 #include "SmallLife.h"
+#include "LakeIce.h"
 #include "Player.h"
 #include "CrowdGpu.h"
 #include "Wild.h"
@@ -197,6 +198,7 @@ struct App {
     render::Mesh sea, avatar, helmet;   // helmet: a suit's glass dome where the air is not breathable
     bool nereid=false;                          // the engine's water on the sea (else a flat tinted plane)
     aiverse::lib::nereid::WaterSurfaceStyle seaStyle;
+    LakeIce lakeIce;                         // the water plane's winter sheet (LakeIce.h)
     PlayerFigure figure;   // the lofted humanoid (Player.h); the capsule `avatar` stands in when it fails
     std::array<PlayerFigure,WildNet::kMaxPlayers> others;   // the other players of a network session
     WildNet net;
@@ -447,6 +449,7 @@ struct App {
             v2=s.addVertex({e,ground.sea,e},{0,1,0},c), v3=s.addVertex({-e,ground.sea,e},{0,1,0},c);
         s.addTriangle(v0,v3,v1); s.addTriangle(v1,v3,v2);
         sea=s.upload(*dev);
+        lakeIce.build(*dev,ground.sea,e);
         // Start on dry land near the origin.
         player=living::Player{};
         for (int r=0;r<600 && player.x==0;r+=4) for (int a=0;a<16;++a) {
@@ -618,6 +621,9 @@ struct App {
         const auto& sl=spec.look.soil;
         float3 ground{std::pow(float(sl[0])*1e-3f,2.2f)*.7f,std::pow(float(sl[1])*1e-3f,2.2f)*.7f,std::pow(float(sl[2])*1e-3f,2.2f)*.7f};
         if (const auto* g=spec.plant("ground")) ground=ground*.45f+float3{g->leafColor[0],g->leafColor[1],g->leafColor[2]}*.55f;
+        // Snow lies on that land too.
+        const float snow=std::clamp(float(land.snowPermille())*.001f,0.f,1.f);
+        ground=ground*(1-snow)+float3{.8f,.8f,.82f}*snow;
         auto s=atmosphere::settings(sky,spec.environment,45,ground);
         s.enabled=s.enabled && envInt("GENESIS_WILD_SKY",1)!=0;   // off under an overcast glow (Atmosphere.h)
         return s;
@@ -1284,6 +1290,8 @@ struct App {
                 const auto& fog=renderer.lighting.fogColor;
                 renderer.drawMesh(sea,mat4::translate({0,2*wild->sea()+wild->flood(),0})*mat4::rotateX(3.14159265f),{fog.x*1.8f,fog.y*1.8f,fog.z*1.8f,1},
                     render::kDrawNoCastShadow|render::kDrawNoReceiveShadow|render::kDrawUnlit);
+            } else if (LakeIce::frozen(land.waterIceMm())) {
+                lakeIce.draw(renderer,land.snowPermille(),wild->flood());
             } else if (nereid) {
                 // The engine's water (NEREID): wind waves, sun glitter, the sky and shore mirrored, the bed
                 // seen through the shallows and lost with depth, foam where the water meets the land.
@@ -1625,7 +1633,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { small.release(*dev); realmView.release(*dev); craftModels.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
+        if (dev) { small.release(*dev); realmView.release(*dev); craftModels.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); lakeIce.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }

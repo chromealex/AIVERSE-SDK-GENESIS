@@ -1,0 +1,309 @@
+#pragma once
+// Ice of a planet for the ground's tiles: floes of the sea, glaciers, the crust of icy moons.
+// No renderer, no allocation, eight places at once (Lanes.h). Every floe, crack and drift belongs to a wavelength and to a cell
+// of the planet's lattice, never to a tile: a finer mesh only adds, and the same point asked twice gives the same bits.
+//
+//   sea()     floes with cliffs, leads, young grey ice, ridges, ponds of meltwater (icebergs are bodies: Iceberg.h)
+//   land()    crevasses, icefalls, bands of flow, blue ice; polygons where it never thaws
+//   crust()   double ridges, rafts of broken plates and blocks of an icy moon
+//
+// Sizes are those of the Earth: floes from 10 km to a metre in falling numbers (Rothrock & Thorndike 1984), 0.1-0.6 m of ice
+// above the water, ridges of 1-3 m. Where they lie is drawn; how much ice there is comes from the map.
+#include "Noise.h"
+#include "Tile.h"
+#include <algorithm>
+#include <limits>
+
+namespace genesis::planet {
+
+/// How the ice of a planet behaves. flow: 1 where glaciers creep, .22 in air too thin for meltwater; frost: 1 where the cold cracks the ground.
+struct IceKind { double radius=6371000; std::uint32_t seed=1; double flow=1, frost=0; };
+
+/// The ice at eight places. `up` is metres above the ground, or above the still sea.
+template<class F> struct IceAt {
+    F share{0.}, up{0.};    // of the place under ice, pieces too small for the mesh included
+    F bare{0.};             // clear ice without snow
+    F pond{0.}, young{0.};  // meltwater on it; thin grey ice between the floes
+    F light{0.};            // -1 a crack, +1 a crest
+    F tint{.5};             // tells one piece from another
+    F away{1e6};            // metres to the nearest floe the mesh shows, 0 on it
+    F pack{0.};             // 1 inside the ice fields, 0 in the open sea
+    F deep{0.}, thick{0.};  // metres from the edge of the floe inwards; its height over the water with the ridges, without snow and grains
+    F ledge{.9};            // how far its foot stands out under the water, metres
+};
+
+/// Waves melt a floe at the water line, so under it stands a ledge, wider than the floe. The ground's mesh carries its upper side
+/// down to kIceLedge metres; the wall of the mesh from there to the bed is to be left out (iceCut in examples/world/Ice.h), and
+/// the underside is a mesh of its own (under()).
+inline constexpr double kIceLedge=.5;
+
+template<class F> class IceField : Lattice {
+public:
+    using V=Vec3<F>;
+
+    /// The frame is the tile's own; it has to outlive this. When F holds doubles it is the empty one, the centre of the planet.
+    IceField(const IceKind& kind, const Frame<F>& frame, double step) : kind_(kind), step_(step), from_(frame.plain) {
+        const Vec middle=frame.middle*kind.radius;
+        for (int k=0;k<3;++k) { const Vec q=turned(k,middle); const double v[3]={q.x,q.y,q.z}; for (int i=0;i<3;++i) { const int j=(i+1)%3; less_[k][i]=v[i]-v[j]; more_[k][i]=v[i]+v[j]; } }
+    }
+
+    /// P: the places, metres from the frame's middle; n: their directions. closeness: share of the sea under ice in the map.
+    IceAt<F> sea(const V& P, const V& n, const F& closeness) const {
+        IceAt<F> o; const F unit(1), none(0); if (!any(closeness>F(.004))) return o;
+        // How closely the ice is packed: the map, torn by currents.
+        V torn=P; for (int k=0;k<5;++k) { const double w=drawn(k,2,4); if (w<=0) break; torn=torn+slope(k,torn,881u+unsigned(k))*F(wave(k)*.09*w); }
+        const F edge=F(4)*closeness*(unit-closeness), tear=value(0,torn,891)+F(.75)*value(1,torn,892)+F(.6)*value(2,torn,893)+F(.45)*value(3,torn,894)+F(.32)*value(4,torn,895)+F(.2)*value(5,torn,896);
+        const F c=pick(closeness>F(.004),closeness*F(1.16)+tear*(F(.17)+F(.52)*edge)-F(.07),F(-1)); o.pack=smooth(0,.12,c);
+        if (!any(c>F(.01)) && !any(closeness>F(.02))) return o;
+        const V bent=bend(P), q=P+bent;
+        // Sizes from 10 km to 2.5 m, large to small; each fills what the larger ones left. A size the mesh cannot carry enters as its mean share.
+        constexpr double freeboard[7]={.52,.50,.42,.34,.26,.17,.09};
+        const double foot=std::min(1.5*step_,.06);
+        const F slack=mix(F(.085),F(.011),smooth(.45,1.06,c))*(unit+F(1.1)*value(3,P,897)+F(.8)*value(5,P,898)), loose=F(.42)*(unit-smooth(.75,1.05,c)), tight=smooth(.6,1,c), drift=F(.13)*(unit-smooth(.55,.85,c));
+        const bool fields=any(loose>none);
+        F rest(1), open(1e6), large(3), d(0), size(0), id(.5), was=fields ? value(3,torn,854) : none;
+        for (int l=0;l<7;++l) {
+            const int k=2+l*2; const double lam=wave(k), s=l/6., w=drawn(k,3,8); F some(0);
+            if (l>1 && fields) { const F v=value(k-3,torn,853); some=loose*most(F(.25)-v-F(.6)*was,none); was=v; }       // small floes lie in fields
+            const F p=smooth(lerp(.48,.12,s),lerp(.98,.56,s),c-some); if (!any(p*rest>F(.002))) continue;
+            F gap=most(slack*F(lerp(1,2.2,s)),F(.0015)); const F mean=p*most(unit-gap*F(4.5),none);
+            if (w<=0) { o.share+=rest*mean; rest*=unit-mean; continue; }
+            const Piece v=piece(k,q,n,801u+unsigned(l),p,lerp(.035,.11,s)); gap*=mix(unit,F(.18)+F(2.6)*v.border*v.border,tight);
+            const F live=p-v.id; F in=pick(live>none,v.edge-gap-F(.42)*(unit-clamp01(live*F(6))),-v.other-gap)*F(lam);
+            in=least(in,open-F(std::max(lam*.012,.10)))-F(lam)*drift*fract(v.id*F(93.1));
+            const F on=pick(p>none,smooth(-.6,.6,(in+F(foot))*F(1/step_)),none), first=pick(on>F(.5),pick(size>none,none,unit),none);
+            size=pick(first>none,F(lam),size); d=pick(first>none,in,d); id=pick(first>none,fract(v.id*F(37.7)),id); o.up=pick(first>none,F(freeboard[l]*w)*(F(.40)+F(1.5)*id*id),o.up);     // each its own age and thickness
+            { const auto closer=pick(p>none,pick(in<none,-in,open),open)<open; open=pick(closer,-in,open); large=pick(closer,F(lam),large); }
+            const F m=mix(mean,on,F(w)); o.share+=rest*m; rest*=unit-m; if (!any(rest>F(.004))) break;
+        }
+        o.away=pick(size>none,none,open); o.tint=id; o.ledge=least(pick(size>none,size,large)*F(.13),F(1.2))*clamp(F(.7)+F(.6)*value(11,P,871)+F(.7)*value(13,P,872)+F(.3)*value(15,P,873),F(.2),F(1.5));
+        const F floe=pick(size>none,unit,none);
+        if (any(floe>none)) {
+            const F rim=least(size*F(.022),F(.30))*(unit+F(.8)*value(16,P,855)+F(.5)*value(18,P,856));
+            { const F t=clamp01((d+F(foot))/most(rim,least(F(6*step_),size*F(.12)))); o.up*=F(.04)+F(.96)*t*(F(2)-t); }      // the cliff leans over a few steps, the mesh can follow it
+            { const F hump=F(.45)*value(9,q,861)+F(.35)*value(11,q,862)+F(.25)*value(13,q,863); o.up*=(F(.78)+F(.5)*smooth(none,size*F(.3),d))*(F(1)+hump*smooth(none,F(3),d)); }      // no top is flat: thicker to the middle, with old swells
+            if (any(size>F(1000))) {        // leads that have frozen over
+                const Piece v=piece(5,q,n,821,unit,.02); const F x=v.edge*F(wave(5)), wide=F(6)+F(30)*fract(v.border*F(7.7));
+                const F on=pick(size>F(1000),pick(v.border>F(.42),v.fork*(unit-smooth(wide*F(.8),wide,x))*seen(wide),none),none);
+                o.bare=on*F(.5); o.light-=on*F(.12); o.up*=unit-F(.45)*on;
+            }
+            if (step_<30 && any(size>F(100))) {
+                const F push=pick(size>F(100),smooth(.35,.95,c),none); Piece v=piece(7,q,n,823,unit,.015);
+                ridge(P,n,v.edge*F(wave(7)),F(1.2)+F(1.9)*fract(v.border*F(9.1)),4.2,smooth(.40,.62,v.border+F(.35)*value(9,P,825))*push*v.fork,o);
+                if (step_<8) { v=piece(9,q,n,827,unit,.02); ridge(P,n,v.edge*F(wave(9)),F(.45)+F(.7)*fract(v.border*F(9.1)),1.6,smooth(.55,.72,v.border+F(.4)*value(11,P,829))*push*v.fork,o); }
+                if (any(size>F(600)) && any(d<F(14))) ridge(P,n,d,F(1.4),3.5,pick(size>F(600),smooth(.10,.5,value(8,P,831)+F(.1))*push,none),o);
+            }
+            if (step_<2 && any(size>F(30))) {       // cracks of the cold
+                const Piece v=piece(10,q,n,833,unit,.004); const F t=fract(v.border*F(5.3)), on=pick(size>F(30),pick(v.border>F(.45),line(v.edge*F(wave(10)),F(.02)+F(.16)*t*t)*v.fork,none),none);
+                o.up-=on*o.up*F(.55); o.light-=on*F(1.1); o.bare=most(o.bare,on);
+            }
+            o.deep=pick(size>none,d,none); o.thick=o.up*floe; skin(P,n,F(.14)*clamp01(size*F(1/300.)),o); o.up=most(o.up,F(.02));
+            o.up=least(o.up,(F(.04)+F(.96)*clamp01((d+F(foot))*F(10)))*F(.06)+most(d+F(foot),none)*F(3.5));     // a ridge at the edge slopes down to it
+            if (any(size>F(30))) {          // meltwater lies in the hollows of ice near the open sea
+                const F wet=F(.7)*value(11,q,842)+F(.35)*value(13,q,843)+value(9,q,841)-smooth(.45,.95,c)*F(.5)-F(.25)*value(5,P,844)-F(.2)*value(7,P,850);
+                o.pond=pick(size>F(30),smooth(.27,.33,wet)*smooth(1,4,d),none); o.up=mix(o.up,most(o.up*F(.45),F(.02)),o.pond); o.light*=unit-o.pond;
+            }
+            o.up*=floe; o.bare*=floe; o.light*=floe; o.pond*=floe;
+        }
+        if (any(floe<unit)) {               // young grey ice in the leads: sheets with sharp edges, cracked again
+            const F cold=smooth(.70,1,c+F(.40)*value(3,P,846)+F(.30)*value(5,P,847))*(unit-floe);
+            if (any(cold>none)) {
+                const double w=ramp(3,7,40/step_); o.young=cold;
+                if (w>0) {
+                    const Piece v=piece(10,q,n,849,cold,.02); F t=smooth(-.6,.6,(pick(v.id<cold,v.edge,-v.other)-F(.004))*F(40/step_));
+                    if (step_<1.5) { const Piece u=piece(13,q,n,851,unit,.01); t*=unit-F(.8)*line(u.edge*F(5),F(.02)+F(.08)*u.border*u.border); }
+                    o.young=pick(cold>none,mix(cold,t*(F(.7)+F(.3)*v.border),F(w)),none);
+                }
+            }
+        }
+        o.share=clamp01(o.share); return o;
+    }
+
+    /// Ice on land. share: of the ground under ice in the map; uphill: slope of the large relief, metres per metre, along the ground.
+    IceAt<F> land(const V& P, const V& n, const F& share, const V& uphill) const {
+        IceAt<F> o; const F unit(1), none(0); o.share=smooth(.40,.62,share); if (!any(o.share>none)) return o;
+        const F steep=root(dot(uphill,uphill)), run=F(kind_.flow)*smooth(.003,.05,steep); const V flow=uphill*(unit/(steep+F(1e-6))), q=P+bend(P); const bool runs=any(run>none);
+        F blue=smooth(.12,.5,value(3,P,861)+F(.8)*value(5,P,862)+F(.55)*value(7,P,863)+F(.4)*value(9,P,864)-F(.06)+run*F(.12));
+        if (runs) for (int k=5;k<8;k+=2) { const double w=drawn(k,3,7); if (w<=0) break; const F v=stripe(k,q,flow,1.3,865u+unsigned(k)).c*run*F(w); o.up+=v*F(wave(k)*.006); o.light+=v*F(.10); blue+=v*F(.18); }
+        const F rim=most(smooth(.05,.14,steep),unit-smooth(.72,.92,share)); o.bare=clamp01(blue)*F(.8)*rim;     // the calm middle of an ice sheet lies under snow, clear ice is for its slopes and rims
+        if (runs) for (int k=8;k<12;k+=k==8 ? 1 : 2) {      // crevasses
+            const double wide=wave(k)*.030, shown=ramp(.35,1.6,wide*1.6/step_); if (shown<=0) break;
+            const F m=smooth(.02,.40,value(k-3,P,871)+F(.6)*value(k-1,P,872)+run*F(.55)-F(.22))*run; if (!any(m>none)) continue;
+            const V dir=unitary(flow+cross(n,flow)*(F(.35)*value(4,P,873))); const F v=stripe(k,q,dir,1.55,875u+unsigned(k)).c, th=mix(F(1.02),F(.90),m), crack=smooth(th,th+F(.05),v)*F(shown);
+            o.up-=crack*F(std::min(wide*3.2,9.))*m; o.light+=F(.12*shown)*smooth(th-F(.25),th,v)*(unit-crack)*m-crack*F(1.5); o.bare=most(o.bare,crack);
+        }
+        if (kind_.flow>0) if (const F fall=smooth(.16,.42,steep)*F(kind_.flow); any(fall>none)) for (int k=10;k<13;++k) {     // blocks of an icefall
+            const double lam=wave(k), w=drawn(k,4,9); if (w<=0) break;
+            const Piece v=piece(k,q,n,877u+unsigned(k),unit,.02); const F gap=unit-smooth(.02,.07,v.edge), lean=(v.id-F(.5))*smooth(0,.12,v.edge), on=fall*F(w);
+            o.up+=(lean*F(.22)-gap*F(.20))*F(lam)*on; o.light+=((v.id-F(.5))*F(.5)-gap*F(1.1))*on; o.bare=most(o.bare,gap*on);
+        }
+        if (kind_.frost>0) for (int k=11;k<14;k+=2) { const double w=drawn(k,4,9)*kind_.frost; if (w<=0) break; const Piece v=piece(k,q,n,879u+unsigned(k),unit,.05); const F t=bell(v.edge*v.edge*F(260)); o.up+=(F(.35)-t)*F(wave(k)*.022*w); o.light-=t*F(.45*w); }
+        skin(P,n,F(.10)-F(.10)*run+F(.9)*(unit-rim),o); o.up*=o.share; o.bare*=o.share; o.light*=o.share; return o;
+    }
+
+    /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, a rough skin of frost.
+    IceAt<F> crust(const V& P, const V& n) const {
+        IceAt<F> o; const F unit(1), none(0); o.share=unit; V bent=bend(P)*F(1.4);
+        for (int k=0;k<4;++k) { const double w=drawn(k,2,5); if (w<=0) break; bent=bent+slope(k,P,905u+unsigned(k))*F(wave(k)*.075*w); }
+        const V q=P+bent; F calm(1);
+        if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883)); any(chaos>none)) for (int k=4;k<9;k+=2) {
+            const double shown=drawn(k,4,9); if (shown<=0) break;
+            const F w=chaos*F(shown); const Piece v=piece(k,q,n,885u+unsigned(k),F(.55),.03,2); const F raft=pick(v.id<F(.55),smooth(.03,.11,v.edge),none);
+            o.up+=w*F(wave(k))*(raft*(F(.020)+F(.030)*fract(v.id*F(9)))-F(.012)+(unit-raft)*F(.012)*value(k+2,P,887)); o.light+=w*(raft-F(.55))*F(.35); calm*=unit-w*F(.8); o.bare=most(o.bare,(unit-raft)*w*F(.4));
+        }
+        for (int k=1;k<12;k+=2) {
+            const double lam=wave(k), shown=ramp(.35,1.6,lam*.033/step_); if (shown<=0) break;
+            const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*.022)*half, x=v.edge*F(1/.022)/half;
+            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5));
+            o.up+=on*wide*(F(.30)*crest-F(.16)*trough); o.light+=on*(crest*F(.35)-trough*F(.8)); o.bare=most(o.bare,on*trough*F(.6));
+        }
+        if (step_<4) {
+            const F heap=mix(F(.05),F(.42),smooth(.05,.5,value(8,P,893)+F(.6)*value(10,P,894)));
+            for (int k=13;k<20;++k) { const double w=drawn(k,2.5,6); if (w<=0) break; const Slab v=slabs(k,P,n,895u+unsigned(k),heap); o.up+=v.up*F(wave(k)*w*.8); o.light+=pick(v.up>none,(v.id-F(.4))*F(.35*w),none); o.tint=pick(v.up>none,v.id,o.tint); }
+        }
+        const F was=o.bare; skin(P,n,F(.22),o); o.bare=most(was,o.bare*F(.6)); return o;
+    }
+
+    /// Linear reflectance of ice or of the snow on it. tone: of the ground, about -1..1.
+    static V color(const IceAt<F>& i, const F& tone) {
+        const F unit(1); const auto rgb=[](double r, double g, double b) { return V{F(r),F(g),F(b)}; };
+        const V clear=mix(rgb(.30,.51,.62),rgb(.50,.68,.75),clamp01(i.tint*F(.8)+tone*F(.3)));
+        const V c=mix(mix(rgb(.69,.74,.79)*(unit+F(.045)*tone),clear,clamp01(i.bare)*F(.86)),rgb(.07,.27,.42),clamp01(-i.light)*F(.85))*(unit+F(.13)*clamp01(i.light));
+        return mix(c,rgb(.12,.42,.50)*(unit+F(.2)*tone),i.pond*F(.75));
+    }
+
+    /// Lays sea ice on the ground of a tile. height: above the sea level, in the bed, out what the mesh shows; ground: its linear colour.
+    /// Returns Cover::ice: above the water the share of clear ice without snow, below it the floating ice the mesh leaves out.
+    F lay(const IceAt<F>& i, const F& tone, F& height, V& ground) const {
+        const F unit(1), none(0), bed=height; const auto rgb=[](double r, double g, double b) { return V{F(r),F(g),F(b)}; };
+        const F water=pick(bed<none,unit,none), floe=pick(i.away<=none,pick(i.share>=F(.5),water,none),none), thin=pick(floe>none,none,pick(i.young>F(.4),pick(bed<F(-.05),unit,none),none));
+        // The ledge passes through the water line where the floe ends, however coarse the mesh is.
+        const F wide=i.ledge, down=step_<.5 ? F(.015)+F(kIceLedge)*root(clamp01(i.away/wide)) : least(F(.8/std::max(.3,6*step_))*i.away,F(kIceLedge));
+        const F shelf=pick(floe+thin>none,none,pick(i.away<most(wide,F(1.6*step_+std::min(1.5*step_,.06))),pick(-down>bed,water,none),none));
+        height=pick(floe>none,most(i.up,F(.005)),pick(thin>none,F(.012),pick(shelf>none,-down,bed)));
+        const auto choose=[&](const F& on, const V& a, const V& b) { return V{pick(on>none,a.x,b.x),pick(on>none,a.y,b.y),pick(on>none,a.z,b.z)}; };
+        const V top=mix(rgb(.012,.03,.045),color(i,tone),i.share), grey=rgb(.17,.215,.25)*(F(.55)+F(.45)*i.young), ledge=mix(rgb(.42,.62,.68),rgb(.006,.05,.075),smooth(.05,.95,i.away/wide));       // sea between the floes too small to see counts too
+        ground=choose(floe,top,choose(thin,grey,choose(shelf,ledge,ground)));
+        return water*pick(floe>none,most(most(i.bare,i.pond),F(.02)),pick(thin>none,F(.35),most(i.share,shelf*F(.02))));
+    }
+
+    /// The underside of a floe and of its ledge. low: metres from the sea level down to it, minus; there: more than a half where it is.
+    /// One step beyond the edge it goes on, so that a shader that drops there<.5 draws the edge itself and not the squares of the mesh.
+    struct Under { F low, there; };
+    Under under(const IceAt<F>& i) const {
+        const F none(0), unit(1), half(.5), in=i.ledge-i.away, keel=F(kIceLedge)+i.thick*F(6.5);       // nine tenths of ice are under water, less the snow; ridges have keels
+        const F deep=(keel-F(kIceLedge))*(unit-bell(most(i.deep,none)/most(keel*F(.6),F(.3))));
+        const F have=pick(i.share>=half,unit,pick(i.away>none,unit,none));
+        return {F(-kIceLedge)-pick(i.away<=none,i.ledge*F(.8)+deep,most(in,none)*F(.8)),have*clamp01(half+in*F(.25/step_))};
+    }
+
+private:
+    IceKind kind_; double step_;
+    const std::array<typename Frame<F>::Origin,sizes+2>& from_;
+    double less_[3][3], more_[3][3];    // of the middle: differences and sums of its turned axes, for the borders where the pieces change their axis
+
+    static GENESIS_LANES F bell(const F& x) { return exp2(x*F(-1.4426950409)); }
+    static GENESIS_LANES V unitary(const V& a) { return a*(F(1)/root(dot(a,a))); }
+    /// 0 for waves the mesh cannot carry, 1 for those it draws in full.
+    double drawn(int k, double a, double b) const { return ramp(a,b,wave(k)/step_); }
+    /// A thing narrower than a step fades out of the ground.
+    F seen(const F& size) const { return smooth(.35,1.6,size*F(1/step_)); }
+    /// A line of width w at d metres, never thinner than the mesh.
+    F line(const F& d, const F& w) const { const F q=most(w,F(step_*.8)); return bell(d*d/(q*q))*least(F(1),w/q); }
+    GENESIS_LANES V lattice(int k, const V& P) const { return Lattice::lattice<F>(from_[std::size_t(k)],k,P); }
+    F value(int k, const V& P, std::uint32_t s) const { const double w=drawn(k,2,4); return w<=0 ? F(0) : noise<false>(from_[std::size_t(k)].c,lattice(k,P),kind_.seed+s).v*F(w); }
+    V slope(int k, const V& P, std::uint32_t s) const { return back(k,noise<true>(from_[std::size_t(k)].c,lattice(k,P),kind_.seed+s).d); }
+    Stripes<F> stripe(int k, const V& P, const V& dir, double often, std::uint32_t s) const { return stripes(from_[std::size_t(k)].c,lattice(k,P),turned(k,dir),often,kind_.seed+s); }
+
+    /// The piece of a broken sheet a place belongs to. The pieces are flat: seen along the axis of the lattice nearest to the
+    /// zenith, 9 neighbours to look at instead of 27; where that axis changes runs a wavy border like any other.
+    struct Piece {
+        F edge;         // way to its border, in cells; zero or less is outside
+        F other;        // way to the nearest piece that is kept
+        F id;           // its hash
+        F border;       // hash of the nearest border, the same from both sides
+        F fork;         // 0 where a third piece is as near as the second: what differs from border to border has to end there, or it stands as a wall
+    };
+    Piece piece(int k, const V& P, const V& n, std::uint32_t s, const F& keep, double round, int reach=1) const {
+        const double lam=wave(k); s+=kind_.seed; const V t=turned(k,n), at=lattice(k,P), p=turned(k,P); const F none(0), unit(1);
+        // |a|-|b| for each pair of axes, exact near zero, where the choice between them turns.
+        const F a[3]={p.x,p.y,p.z}; F gap[3];
+        const auto pairs=[&](const V& push) { const F w[3]={push.x,push.y,push.z}; for (int i=0;i<3;++i) { const int j=(i+1)%3; const F l=F(less_[k%3][i])+(a[i]+w[i]-a[j]-w[j]), m=F(more_[k%3][i])+(a[i]+w[i]+a[j]+w[j]); const F far=least(planet::size(l),planet::size(m)); gap[i]=pick(l*m<none,-far,far); } };
+        const auto lead=[&](const F& x, const F& y, const F& z) { return most(least(x,-z),most(least(y,-x),least(z,-y))); };      // how far the greatest axis is ahead
+        pairs({none,none,none}); F seam=lead(gap[0],gap[1],gap[2])*F(.707);
+        if (any(seam<F(lam*.8))) { const V d=noise<true>(from_[std::size_t(k)].c,at,s+77u).d; const F on=pick(seam<F(lam*.8),F(.1*lam),none); pairs(d*on); seam=lead(gap[0],gap[1],gap[2])*F(.707); }
+        const auto ax=gap[0]>=none, ay=gap[1]>=none, az=gap[2]>=none;       // x>=y, y>=z, z>=x
+        const auto choose=[&](const auto& x, const auto& y, const auto& z) { return pick(ax,pick(az,z,x),pick(ay,y,z)); };       // the greatest axis gives x, y or z
+        const V fl{whole(at.x),whole(at.y),whole(at.z)}, w=at-fl; const auto& o=from_[std::size_t(k)];
+        const Bits X=cells(fl.x)+Bits(o.c[0]), Y=cells(fl.y)+Bits(o.c[1]), Z=cells(fl.z)+Bits(o.c[2]);
+        const auto bits=[&](const Bits& x, const Bits& y, const Bits& z) { Bits r; for (int i=0;i<kLanes;++i) r[i]=ax[i] ? az[i] ? z[i] : x[i] : ay[i] ? y[i] : z[i]; return r; };
+        const Bits iu=bits(Y,Z,X), iv=bits(Z,X,Y), which=bits(Bits(0u),Bits(1u),Bits(2u)), ten(1023u);
+        const F wu=choose(w.y,w.z,w.x), wv=choose(w.z,w.x,w.y), nu=choose(t.y,t.z,t.x), nv=choose(t.z,t.x,t.y), spread(.72/1023), first(.14);
+        const bool shared=alike(which) && alike(iu) && alike(iv);
+        F best(99), bx(0), by(0), ox(0), oy(0); Bits ih(0u);
+        const auto seat=[&](const F& x, const F& y, F& cx, F& cy) { const Bits a=iu+cells(x), b=iv+cells(y), h=shared && alike(a) && alike(b) ? Bits(hash(a.v[0],b.v[0],which.v[0],s)) : hash(a,b,which,s); cx=x+first-wu+number<F>(h&ten)*spread; cy=y+first-wv+number<F>((h>>10)&ten)*spread; return h; };
+        for (int y=-1;y<2;++y) for (int x=-1;x<2;++x) {
+            F cx, cy; const Bits h=seat(F(double(x)),F(double(y)),cx,cy); const F d=cx*cx+cy*cy; const auto near=d<best;
+            best=pick(near,d,best); bx=pick(near,F(double(x)),bx); by=pick(near,F(double(y)),by); ox=pick(near,cx,ox); oy=pick(near,cy,oy); for (int i=0;i<kLanes;++i) ih[i]=near[i] ? h[i] : ih[i];
+        }
+        F d1(9), d2(9), near(9), next(9); Bits with(0u); const F half(.5), soft(.5/round);
+        for (int y=-reach;y<=reach;++y) for (int x=-reach;x<=reach;++x) {
+            if (!x && !y) continue;
+            F cx, cy; const Bits h=seat(bx+F(double(x)),by+F(double(y)),cx,cy);
+            const F ex=cx-ox, ey=cy-oy, l2=ex*ex+ey*ey, lean=ex*nu+ey*nv, d=((cx+ox)*ex+(cy+oy)*ey)*half/root(most(l2-lean*lean,l2*F(.08))), d0=cx*cx+cy*cy;
+            const auto closer=d0<near; next=pick(closer,near,least(next,d0)); near=pick(closer,d0,near); for (int i=0;i<kLanes;++i) with[i]=closer[i] ? h[i] : with[i];
+            const F j=clamp01(half+(d-d1)*soft); d1=mix(d,d1,j)-F(round)*j*(unit-j); d2=pick(one<F>(h)<keep,least(d2,d),d2);
+        }
+        seam=most(seam*F(1/lam),none);
+        return {most(least(d1,seam),none),least(d2,seam),one<F>(ih),one<F>(ih+with),smooth(0,.09,next-near)*smooth(0,.25,seam)};
+    }
+
+    /// Broken slabs lying across each other: height in cells, and which one.
+    struct Slab { F up, id; };
+    Slab slabs(int k, const V& P, const V& up, std::uint32_t s, const F& keep) const {
+        const F none(0), half(.5), unit(1); s+=kind_.seed; Slab best{none,none}; if (!any(keep>none)) return best;
+        const V f=lattice(k,P)-V{half,half,half}, fl{whole(f.x),whole(f.y),whole(f.z)}, w=f-fl, n=turned(k,up); const auto& o=from_[std::size_t(k)];
+        const Bits x=cells(fl.x)+Bits(o.c[0]), y=cells(fl.y)+Bits(o.c[1]), z=cells(fl.z)+Bits(o.c[2]);
+        for (unsigned j=0;j<8;++j) {
+            const Bits h=hash(x+Bits(j&1),y+Bits((j>>1)&1),z+Bits(j>>2),s); const F id=one<F>(h); if (!any(id<keep)) continue;
+            const V r=three<F>(h); const F q(.6); V c{F(double(j&1))+(r.x-half)*q-w.x,F(double((j>>1)&1))+(r.y-half)*q-w.y,F(double(j>>2))+(r.z-half)*q-w.z};
+            const F off=dot(c,n), aside=planet::size(off); c=c-n*off; V e{r.y-half,r.z-half,r.x-half}; e=unitary(e-n*dot(e,n)+V{F(1e-4),F(2e-4),none});
+            const F b=dot(c,cross(n,e)), t=fract(id*F(71.3)), u=fract(id*F(31.7)), a=dot(c,e)+b*(t-half)*half;
+            const F d=most(most(planet::size(a)-(F(.24)+F(.20)*t),planet::size(b)-(F(.15)+F(.17)*u)),(planet::size(a)+planet::size(b)-F(.46)-F(.1)*u)*F(.75));
+            const F high=most((F(.10)+F(.20)*r.x+a*(F(.25)+F(.7)*r.y)+b*(r.z-half)*half)*smooth(.45,.33,aside),F(.02))*smooth(0,-.022,d)*smooth(none,F(.10)*keep+F(.004),keep-id)*pick(aside<F(.45),unit,none);
+            const auto over=high>best.up; best.up=pick(over,high,best.up); best.id=pick(over,fract(id*F(17.9)),best.id);
+        }
+        return best;
+    }
+
+    /// Bends the borders of all pieces, so that they are not straight.
+    V bend(const V& P) const { V w{F(0),F(0),F(0)}; for (int k=3;k<19;k+=3) { const double on=drawn(k,6,14); if (on<=0) break; w=w+slope(k,P,901u+unsigned(k))*F(wave(k)*(k<13 ? .040 : .026)*on); } return w; }
+
+    /// The skin of old ice and snow: drifts along the wind, sastrugi, crust, grains.
+    void skin(const V& P, const V& n, const F& deep, IceAt<F>& o) const {
+        const F unit(1); const V wind=cross(n,V{F(.31),F(.2),F(.93)}), side=unitary(cross(n,wind)+n*F(1e-5));
+        const F ten=value(10,P,922), drift=value(8,P,921)+F(.6)*ten+F(.45)*value(12,P,923), bare=smooth(.10,.42,drift-deep+F(.15)*value(14,P,924));
+        o.bare=most(o.bare,bare); const F snow=unit-bare*F(.85), on=mix(F(.25),unit,smooth(-.25,.35,value(10,P,941)+F(.6)*value(13,P,942)+F(.1)));
+        for (int k=11;k<18;k+=k<13 ? 2 : 1) {
+            const double lam=wave(k), w=drawn(k,2.4,5); if (w<=0) break;
+            const auto st=stripe(k,P,side,k<13 ? .9 : 1.25,930u+unsigned(k)); F c=st.c*F(.5)+F(.5); c=(c*c+smooth(.15,.95,c)*(F(.75)+F(.25)*st.s))*F(.5);
+            o.up+=F(lam*(k<13 ? .011 : .020)*w)*snow*on*(c-F(.3)); o.light+=(c-F(.45))*F(.30*w)*snow*on;
+        }
+        for (int k=15;k<sizes;++k) { const double lam=wave(k), w=drawn(k,2,4); if (w<=0) break; const F v=value(k,P,951u+unsigned(k)); o.up+=v*F(lam*(k<21 ? .022 : .10))*mix(unit,F(.16),bare); o.light+=v*F(.18)*snow; }
+    }
+
+    /// A pressure ridge at d metres from its line: a low swell of snow with a wall of slabs on it.
+    void ridge(const V& P, const V& n, const F& d, const F& high, double wide, const F& much, IceAt<F>& o) const {
+        const F none(0), unit(1), on=pick(d<F(wide*4),much,none); const double shown=ramp(.35,1.6,wide*1.4/step_); if (shown<=0 || !any(on>none)) return;
+        const F x=d*F(1/wide), body=bell(x*x), swell=most(bell(x*F(1/1.7))-F(.096),none);
+        o.up+=high*on*F(shown)*(body*F(.42)+swell*F(.18)); o.bare*=unit-swell*on; o.light+=body*on*F(.22*shown);
+        const F heap=on*bell(x*x*F(1/1.7)); if (!any(heap>F(.004))) return;
+        for (int k=13;k<17;++k) {
+            const double lam=wave(k), w=drawn(k,2.5,6); if (w<=0) break;
+            const Slab q=slabs(k,P,n,961u+unsigned(k),heap*F(k<14 ? .62 : .9)); const auto there=q.up>none;
+            o.up+=q.up*F(lam*w)*least(unit,high*F(.55)); o.tint=pick(there,mix(o.tint,q.id,F(w)),o.tint); o.light+=pick(there,(q.id-F(.35))*F(.5*w),heap*F(-.16*w)); o.bare=pick(q.id>F(.66),most(o.bare,F(.75*w)),o.bare);
+        }
+    }
+};
+
+} // namespace genesis::planet
