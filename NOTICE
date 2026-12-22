@@ -75,6 +75,20 @@ saturated, reduced.
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
 
+examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
+are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
+which contains data of Geoscience Australia, CC BY 4.0; simplified. The points of Challenger
+and the strip of Columbia are read from the reports of the Presidential Commission (1986) and
+of the Columbia Accident Investigation Board (2003), works of the U.S. Government. The letters
+on the hull of the airship in examples/world/landmarks/hindenburg-*.bin are shapes from the
+fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
+
+examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
+opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
+2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
+examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
+and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
+
 Spacecraft models in examples/craft/models and examples/solar that come from NASA 3D
 Resources, and the maps, shapes, orbits and catalogues of the Solar System, are listed one
 by one, with authors and licences, in examples/solar/CREDITS.md. These files there are

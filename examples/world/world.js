@@ -74,7 +74,7 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille, miePermille: DUST }); };
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
-const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
+const LAYER_FILES = { traces: 'traces.txt', grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
 // The engine asks the driver "any error?", "is this target complete?" and "what was set here?" dozens of times a frame. In a page each
 // question waits until the other process has done all that was sent to it: nine tenths of the time of a frame. Once the scene stands
@@ -135,7 +135,7 @@ async function mount(canvas, o) {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  let unhand = () => {}; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null;
+  let unhand = () => {}; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null; const skins = [];
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && open[names.indexOf('earth')] === pool.length;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
@@ -278,10 +278,11 @@ async function mount(canvas, o) {
       hulls = hulls || (async () => {
         const [text, shapes] = await Promise.all([fetch(o.wreck + 'skin.json').then(r => r.text()), fetch(o.wreck + 'rusticles.bin').then(r => r.arrayBuffer())]), names = heapText(text, p => M.UTF8ToString(M._world_wreck_skins(p))).split(',').filter(Boolean);
         heap(new Uint8Array(shapes), p => M._world_wreck_shapes(p, shapes.byteLength));
-        await Promise.all(names.map(async (n, i) => { const [form, look] = await Promise.all([exact(o.wreck + n + '_form.webp'), exact(o.wreck + n + '_look.webp')]); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l))); }));
+        const skin = async (n, i) => { const [form, look] = await Promise.all([exact(o.wreck + n + '_form.webp'), exact(o.wreck + n + '_look.webp')]); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l))); };
+        return lime => skins[+lime] = skins[+lime] || Promise.all(names.map((n, i) => i > 4 === lime && skin(n, i)));        // the last three are the lime and the rock of the Lost City
       })();
       try {
-        await hulls.catch(e => console.warn('world: wrecks: ' + e.message)); const r = await fetch(o.places + 'models/' + name + '.glb'); if (!r.ok) throw new Error(name + '.glb: ' + r.status);
+        await hulls.then(f => f(name.startsWith('lost-city'))).catch(e => console.warn('world: wrecks: ' + e.message)); const r = await fetch(o.places + 'models/' + name + '.glb'); if (!r.ok) throw new Error(name + '.glb: ' + r.status);
         const b = new Uint8Array(await r.arrayBuffer()); if (!heapText(name, n => heap(b, p => M._world_wreck_model(n, p, b.length)))) throw new Error(name + '.glb does not open');
       } catch (e) { console.warn('world: ' + e.message); heapText(name, n => M._world_wreck_model(n, 0, 0)); }
     },
@@ -438,6 +439,8 @@ async function mount(canvas, o) {
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
       return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    /// Searched areas, strips and finds of a place of a disaster (Traces.h); no name: none. True: it has some.
+    trace(id = '') { const b = new TextEncoder().encode(id + '\0'); return !!heap(b, p => M._world_trace(p)); },
     /// Airliners and trains (Traffic.h): what to draw; true, false or nothing: as it was.
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
     /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds

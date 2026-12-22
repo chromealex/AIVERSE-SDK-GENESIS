@@ -12,7 +12,7 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 FOOT = 2.5
-STUFFS = ('brick', 'plaster', 'ashlar', 'paint', 'seam', 'scales', 'gold', 'lead', 'glass', 'iron', 'flowers', 'rubble', 'wood', 'copper', 'concrete', 'cast', 'lime')
+STUFFS = ('brick', 'plaster', 'ashlar', 'paint', 'seam', 'scales', 'gold', 'lead', 'glass', 'iron', 'flowers', 'rubble', 'wood', 'copper', 'concrete', 'cast', 'incertum', 'basalt', 'tiles', 'lime')
 ID = {n: i for i, n in enumerate(STUFFS)}
 SMALL = (.0, .16, .45, 3., 6.)       # what is thinner is left out, by detail
 SIDES = (1., .55, .3, .16, .1)
@@ -94,7 +94,7 @@ def grow(poly, d):
 class Build:
     def __init__(self, detail=0):
         self.detail, self.small = detail, SMALL[detail]
-        self.p, self.n, self.uv, self.c, self.m, self.f = [], [], [], [], [], []; self.count = 0; self.shift = (0., 0., 0.); self.foot = FOOT
+        self.p, self.n, self.uv, self.c, self.m, self.f = [], [], [], [], [], []; self.count = 0; self.shift = (0., 0., 0.); self.foot = FOOT; self.deep = -math.inf      # what stands lower than `deep` is where it should be and is not drawn down
 
     def fine(self, size):
         return size >= self.small
@@ -231,7 +231,7 @@ class Build:
         p, n, uv, c, m, f = (np.concatenate(v) for v in (self.p, self.n, self.uv, self.c, self.m, self.f))
         f = f[np.linalg.norm(np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), axis=1) > 1e-7]; n = np.where(np.linalg.norm(n, axis=1)[:, None] > .5, n, (0., 0., 1.))
         # The ground is not level: what stands on it goes on below, and the picture on it goes on as it was.
-        low = p[:, 2] < .02; t = f[low[f].any(1) & ~low[f].all(1)]; a, b, d = (p[t[:, k]] for k in range(3)); e1, e2 = b - a, d - a; N = np.cross(e1, e2); l = np.maximum((N * N).sum(1), 1e-18); down = np.array([0, 0, -self.foot])
+        low = (p[:, 2] < .02) & (p[:, 2] > self.deep); t = f[low[f].any(1) & ~low[f].all(1)]; a, b, d = (p[t[:, k]] for k in range(3)); e1, e2 = b - a, d - a; N = np.cross(e1, e2); l = np.maximum((N * N).sum(1), 1e-18); down = np.array([0, 0, -self.foot])
         u = (np.cross(down, e2) * N).sum(1) / l; v = (np.cross(e1, down) * N).sum(1) / l; move = u[:, None] * (uv[t[:, 1]] - uv[t[:, 0]]) + v[:, None] * (uv[t[:, 2]] - uv[t[:, 0]])
         shift = np.zeros_like(uv)
         for k in range(3):

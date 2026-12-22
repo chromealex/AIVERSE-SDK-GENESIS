@@ -69,8 +69,8 @@ struct Tile {
 /// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
 /// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
-/// `open`: share of the sky seen from there, less in the cracks between slabs.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0; };
+/// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0; };
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.
@@ -101,6 +101,7 @@ struct Wood;
 struct Climate {
     double warmC=15;            // of the warm half of the year, at the ground's own height
     double trees=1;             // share of the land under trees for tens of kilometres round it; small in savannas and steppes
+    double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
 };
 
 /// The ground of one body. fill() is called from several workers at once, each with its own Surface.

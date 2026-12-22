@@ -1,6 +1,7 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Cities.h"
 #include "Landmarks.h"
+#include "Traces.h"
 #include "Traffic.h"
 
 #include "Rings.h"
@@ -9,6 +10,7 @@
 #include "Clouds.h"
 #include "Course.h"
 #include "Giant.h"
+#include "Fallen.h"
 #include "Grass.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
@@ -96,7 +98,7 @@ class World {
     Rings* rings=nullptr;
     Floes* floes=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
+    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -243,6 +245,13 @@ public:
         if (!add(std::move(t))) { traffic=nullptr; return; }
         if (cities) cities->onTracks=[this](int z, int x, int y, const std::vector<town::RailLine>& l) { if (traffic) traffic->rails(z,x,y,l); };
     }
+    /// Searched areas, strips and finds of the place whose card is open.
+    Traces* traces=nullptr;
+    void addTraces() {
+        auto t=std::make_unique<Traces>([this](Vec dir) { double h=0; return earth>=0 && ground.height(earth,dir,space.bodies[std::size_t(earth)].radius,h) ? h : NAN; },
+            [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean ? 512 : 1024);
+        traces=t.get(); if (!add(std::move(t))) traces=nullptr;
+    }
     int earth=-1;
     void addCraft() {
         auto c=std::make_unique<Craft>(
@@ -352,8 +361,7 @@ public:
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
             if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
-            if (b.id=="earth" && fountains) fountains->body(int(space.bodies.size()));
-            if (b.id=="earth" && traffic) traffic->body(earth=int(space.bodies.size()));
+            if (b.id=="earth") { earth=int(space.bodies.size()); if (fountains) fountains->body(earth); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
             if (q.has("at")) b.at=vec(q["at"]);
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
             b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
@@ -496,6 +504,9 @@ public:
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);
+        auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl);
+        if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
+        if (fallen && lean) fallen->quality(350,2.5f);
         return true;
     }
     bool file(const std::string& layer, const std::uint8_t* p, std::size_t size) { for (const auto& l:layers) if (layer==l->name()) { dirty=true; return l->file(*dev,p,size); } return false; }
@@ -722,6 +733,9 @@ public:
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, renewed_=0;
     struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; std::string wreck; int part=0; bool near=false; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
+        // Between places of one water the way is under it, not up to the air and down again.
+        const double R=space.bodies[std::size_t(body)].radius;
+        if (dive.on() && dive.body()==body && !dive.air() && planet::length(planet::normalize(to)-dive.direction())*R<kGlide) { later.on=false; after_={}; dive.glide(R,to,-depth,heading,look); dirty=true; return; }
         hold();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
     }
@@ -731,8 +745,11 @@ public:
         const int b=wrecks->body(); const Vec up=planet::normalize(eye), to=planet::normalize(look-eye);
         const Vec east=planet::normalize(cross({0,1,0},up)), north=cross(up,east);
         sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)));
-        later.wreck=name; later.part=part; later.near=near; return true;
+        later.wreck=name; later.part=part; later.near=near;
+        if (dive.gliding() && !near) later.on=true, later.body=b, later.waited=0;      // nearer still once the hull is there
+        return true;
     }
+    static constexpr double kGlide=2500;       // metres swum from one part of a wreck to another
     static constexpr double kLampReach=9;      // metres: farther off the searchlight shows no plates
     double clear_=0;
     void thin(double k) { clear_=k; if (sea) sea->thin(k); dirty=true; }
@@ -769,7 +786,12 @@ public:
     }
     /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
     void waitForBed(double dt) {
-        if (!later.on || course.body()!=later.body) return;
+        if (later.on && dive.on()) {
+            if (!dive.led() || (later.waited+=dt)>60) later.on=false;
+            else if (wrecks && wrecks->ready()>=1) { later.on=false; if (clear_<=.5) { const std::string id=later.wreck; wreck(id.c_str(),later.part,true); } }
+            return;
+        }
+        if (!later.on || course.body()!=later.body || course.flying()) return;
         if (!ground.has(later.body) || frames<3) return;
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
         // Without the water's own layer or any bed at all there is nowhere to dive yet; a first visit waits for them, not forever.
@@ -777,7 +799,7 @@ public:
         // The hull has come while the camera flew: in the dark the place to look from is nearer to it.
         if (!later.near && !later.wreck.empty() && clear_<=.5) { const std::string id=later.wreck; if (wreck(id.c_str(),later.part,true)) return; }
         later.on=false; const double bed=bedAt(later.body,later.to); if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || bed>Dive::kShallow) return;
-        after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dirty=true;
+        after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dive.sent(-later.depth); dirty=true;
     }
 
     // ---- another age of a body
@@ -1399,6 +1421,8 @@ EMSCRIPTEN_KEEPALIVE void world_track(int body, const char* id, double gm, doubl
 }
 EMSCRIPTEN_KEEPALIVE int world_visit(int body, const char* id, int fly) { return app->visit(body,id,fly); }
 /// Id of the craft the camera is at or flies to; empty over a body.
+/// The place of a disaster whose traces are shown (traces.txt); none for a name that has none.
+EMSCRIPTEN_KEEPALIVE int world_trace(const char* id) { app->dirty=true; return app->traces && app->traces->choose(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void world_traffic(int planes, int trains) { if (app->traffic) { app->traffic->planes=planes; app->traffic->railways=trains; } app->dirty=true; }
 /// Data of the airliner under a point of the page, or (x<0) of the one with this address; empty: none.
 EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao) {
@@ -1604,7 +1628,7 @@ int aiverseMain(int,char**) {
     cb.init=[](gfx::Device& d) {
         app=std::make_unique<World>();
         if (!app->init(d)) { const std::string e="init: "+std::string(d.lastError()); pageFail(e.c_str()); return; }
-        app->addCraft(); app->addTraffic(app->lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }));
+        app->addCraft(); app->addTraces(); app->addTraffic(app->lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }));
         EM_ASM({ Module['world'].started(); });
     };
     cb.frame=[](gfx::Device&,double dt) { if (app) app->frame(dt); };
