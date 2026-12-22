@@ -8,13 +8,14 @@
 here from the state vector and the GM of the body. `pole` = [right ascension, declination] of the body's north pole. A flyby of a small body is a straight line: {"jd", "line": [x, y, z km, vx, vy, vz km/s]}
 at the closest point. `nearKm` is the distance to the centre there: it checks the card against Horizons.
 """
-import csv, datetime as dt, json, math, pathlib, sys, time, urllib.parse, urllib.request
+import csv, datetime as dt, json, math, pathlib, sys, time, urllib.parse, urllib.request, zlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CRAFT = ROOT / "examples/craft"
 TDB = 69.184 / 86400
 # Horizons centre, GM km3/s2
 BODIES = {
+    "sun": ("500@10", 1.32712440042e11),
     "mercury": ("500@199", 22031.87), "jupiter": ("500@599", 126686534.), "saturn": ("500@699", 37931208.), "uranus": ("500@799", 5793951.),
     "neptune": ("500@899", 6835100.), "pluto": ("500@999", 869.6), "titan": ("500@606", 8978.14), "io": ("500@501", 5959.92), "europa": ("500@502", 3202.74),
     "ganymede": ("500@503", 9887.83), "callisto": ("500@504", 7179.29), "enceladus": ("500@602", 7.211), "triton": ("500@801", 1428.5),
@@ -24,7 +25,7 @@ BODIES = {
     "didymos": ("500@2065803", 3.5e-8), "churyumov-gerasimenko": ("500@1000012", 6.662e-7),
 }
 # North poles of these bodies on the ICRF, degrees (IAU report of 2015, pck00011; Triton with its precession in 1989; Arrokoth from the New Horizons team)
-POLE = dict(mercury=(281.01, 61.414), jupiter=(268.057, 64.495), io=(268.05, 64.5), europa=(268.08, 64.51), ganymede=(268.2, 64.57), callisto=(268.72, 64.83), saturn=(40.589, 83.537), titan=(39.483, 83.428),
+POLE = dict(sun=(286.13, 63.87), mercury=(281.01, 61.414), jupiter=(268.057, 64.495), io=(268.05, 64.5), europa=(268.08, 64.51), ganymede=(268.2, 64.57), callisto=(268.72, 64.83), saturn=(40.589, 83.537), titan=(39.483, 83.428),
             enceladus=(40.66, 83.52), iapetus=(318.16, 75.03), uranus=(257.311, -15.175), miranda=(257.43, -15.08), neptune=(299.36, 43.46), triton=(296.9, 20.3), pluto=(132.993, -6.163), charon=(132.993, -6.163), arrokoth=(317.5, -24.9),
             ceres=(291.418, 66.764), vesta=(309.031, 42.235), eros=(11.35, 17.22), bennu=(85.65, -60.17), **{"churyumov-gerasimenko": (69.54, 64.11)})
 # Not in Horizons as vectors past the body: Mariner 10, Galileo at Ida, Rosetta at Lutetia. The spin axis of Mathilde is not known, so its flyby has no place among its rocks.
@@ -44,7 +45,20 @@ WANT = [
     ("galileo-ganymede", "ganymede", -77, "2000-05-20 10:10", 5), ("galileo-callisto", "callisto", -77, "2001-05-25 11:24", 5),
     ("juno-ganymede", "ganymede", -61, "2021-06-07 16:56", 5), ("juno-europa", "europa", -61, "2022-09-29 09:36", 5), ("juno-io", "io", -61, "2023-12-30 08:36", 5),
     ("cassini-enceladus", "enceladus", -82, "2015-10-28 15:23", 4), ("cassini-titan", "titan", -82, "2010-06-21 01:27", 5), ("cassini-iapetus", "iapetus", -82, "2007-09-10 14:16", 6),
+    # Round the Sun, silent: the orbit goes on by itself from the last day Horizons has. Tianwen-2 keeps to its asteroid.
+    *((i, "sun", number, "2026-12-22 00:00", 0) for i, number in (("ulysses", -55), ("pioneer-10", -23), ("pioneer-11", -24), ("kepler", -227), ("spitzer", -79), ("gaia", -139479), ("tianwen-2", "469219;"))),
+    ("genesis-probe", "sun", -47, "2020-01-01 00:00", 0), ("ice", "sun", -111, "2015-12-30 00:00", 0), ("deep-space-1", "sun", -30, "2003-12-30 00:00", 0), ("stardust", "sun", -29, "2011-03-12 00:00", 0), ("deep-impact", "sun", -140, "2020-01-09 00:00", 0),
 ]
+
+
+# Horizons does not know these: perihelion, aphelion (au) and tilt to the ecliptic as published (Helios, Vega, Giotto, Sakigake:
+# their pages in Wikipedia; Suisei: NSSDC). The turn of the orbit and the place on it are made up, `shape` says so.
+SHAPES = {"helios-1": (.31, .99, .02), "helios-2": (.29, .98, 0), "vega-1-halley": (.70, .98, 2.3), "vega-2-halley": (.70, .98, 2.3), "giotto": (.73, 1.04, 2.09), "suisei": (.68, 1.01, .9), "sakigake": (.92, 1.15, .07)}
+
+
+def shape(i, low, high, tilt):
+    a, luck = (low + high) / 2 * 149597870.7, lambda what: zlib.crc32((i + what).encode()) % 3600 / 10
+    return {"jd": 2451545.0, "els": [round(a), round((high - low) / (high + low), 6), round(23.4393 + tilt, 4), 0, luck("w"), luck("M")], "shape": True}
 
 
 def horizons(number, centre, start, stop, step):
@@ -93,7 +107,7 @@ def fetch(out):
 
 
 def apply(source):
-    paths = json.loads(source.read_text("utf-8"))
+    paths = json.loads(source.read_text("utf-8")) | {i: {"body": "sun", "path": shape(i, *v)} for i, v in SHAPES.items()}
     for file in sorted(CRAFT.glob("*.json")):
         data = json.loads(file.read_text("utf-8")); hit = 0
         for c in data["craft"] if "craft" in data else []:
