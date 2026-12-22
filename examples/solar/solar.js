@@ -146,10 +146,11 @@ class Far {
     [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
     const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = cam.dist = 1 / Math.sin(Math.atan(rad)) - 1; }
     const k = this.orbit ? 1 : this.shift = this.shift < .002 ? 0 : this.shift * .88, ox = (a.x - .5) * 2 * k, oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));
-    const g = this.ground(up), back = unit(add(mul(up, Math.cos(cam.tilt)), fwd, -Math.sin(cam.tilt))); let eye = add(mul(up, g), back, cam.dist); const lift = len(eye) - this.ground(unit(eye)); if (lift < this.min * .5) eye = mul(unit(eye), this.ground(unit(eye)) + this.min * .5);
+    const g = this.focus(up), back = unit(add(mul(up, Math.cos(cam.tilt)), fwd, -Math.sin(cam.tilt))); let eye = add(mul(up, g), back, cam.dist); const lift = len(eye) - this.ground(unit(eye)); if (lift < this.min * .5) eye = mul(unit(eye), this.ground(unit(eye)) + this.min * .5);
     const z = unit(add(eye, mul(up, g), -1)), x = unit(cross(cam.tilt < .001 ? fwd : up, z)), y = cross(z, x); this.eye = eye; this.altitude = (len(eye) - this.ground(unit(eye))) * this.R; this.axes = { x, y, z, th, asp, ox, oy };
   }
   ground(d) { return 1 / Math.hypot(d[0], d[1] / this.flat, d[2]); }                    // distance from the centre to the spheroid
+  focus(d) { return this.ground(d); }                                                   // the height the camera looks at
   draw() {
     const gl = this.gl, v = this.v, a = this.axes, star = v.type === "star", q = star ? this.program("star", STAR) : this.program("giant", GIANT), u = q.u, e = this.eye, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x), t = (n, i, x) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(u[n], i); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(q.p); gl.bindVertexArray(this.vao);
@@ -291,9 +292,9 @@ class Solar {
   }
   async show(id) {
     const token = this.token = {}; if (!this.bodies) { const d = await json(this.base + "bodies.json"); this.bodies = new Map((d.bodies || d).filter(b => b.ready !== false).map(b => [b.id, b])); } const b = this.bodies.get(id); if (!b) throw new Error("no body " + id); const at = b.view.as ? { ...this.bodies.get(b.view.as), view: { ...this.bodies.get(b.view.as).view, ...b.view } } : b;
-    const kind = at.view.type === "globe" ? "globe" : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind]; v.anchor = { ...v.anchor, ...this.anchor }; this.over.show(at, this.base, this.lang).then(() => { if (token === this.token) this.widen(); });
+    const kind = at.view.type === "globe" || at.view.type === "rock" ? at.view.type : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind]; v.anchor = { ...v.anchor, ...this.anchor }; this.over.show(at, this.base, this.lang).then(() => { if (token === this.token) this.widen(); });
     if (kind === "globe") await v.show((this.o.maps || {})[id] || at.view.maps || this.base + id + "/globe/"); else await v.show(at, this.base); if (token !== this.token) return this;
-    this.body = at; this.live = v; for (const k of ["globe", "space"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = word(b.caption || ""); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); this.wake(); return this;
+    this.body = at; this.live = v; for (const k of ["globe", "space", "rock"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = word(b.caption || ""); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); this.wake(); return this;
   }
   hover(e) {
     if (e.buttons || e.pointerType === "touch" || !this.live) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y) || this.over.pin || null, tell = this.o.onHover || (() => {});
@@ -303,7 +304,7 @@ class Solar {
   }
   async make(kind) {
     const c = document.createElement("canvas"); c.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block"; this.el.insertBefore(c, this.over.canvas); const o = { ...this.o, anchor: this.anchor, interactive: false, wheel: this.o.wheel || "always", maps: undefined, onFrame: (v, dt) => { if (v === this.live) { this.trace(dt); if (this.o.onFrame) this.o.onFrame(this, dt); } } };
-    if (kind === "space") { this.space = new Far(c, o); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = await window.GenesisOrbit.mount(c, { ...o, start });
+    if (kind === "space") { this.space = new Far(c, o); return; } if (kind === "rock") { if (!window.GenesisRock) await script(this.base + "rock.js"); this.rock = new (window.GenesisRock(Far, HEAD))(c, o); return; } if (!window.GenesisOrbit) await script(this.o.orbit || this.base + "../atlas/orbit.js"); const start = {}; for (const b of this.bodies.values()) if (b.view.type === "globe" && b.view.from) start[b.name.en] = { lat: b.view.from[0], lon: b.view.from[1] }; this.globe = await window.GenesisOrbit.mount(c, { ...o, start });
   }
   widen() { const v = this.live, r = this.over.reach; if (!v || !this.body) return; const reach = r ? r * 3.6 : 0; if (v === this.globe) v.reach = reach * v.R; else v.v = { ...v.v, far: Math.max(v.v.far || 6, reach) }; }
   eye() { const v = this.live, k = v === this.globe ? 1 / v.R : 1; return { eye: mul(v.eye, k), axes: v.axes, sun: v === this.globe ? v.sunDir : v.sun, altitude: v.altitude / v.R }; }
@@ -313,7 +314,7 @@ class Solar {
   get far() { return this.live ? this.live.far * (this.live === this.globe ? 1 : this.live.R) : 0; }   // metres to the body in the overview
   state() { return this.live ? { ...this.live.state(), body: this.body.id } : { altitude: NaN, orbit: true }; }
   layout(a) { Object.assign(this.anchor, a); if (this.live) this.live.layout({ ...this.anchor }); this.wake(); }
-  interact(on = true) { this.on = !!on; for (const v of [this.globe, this.space]) if (v && v !== this.live) v.interact(false); if (this.live && !!this.live.off !== this.on) this.live.interact(this.on); return this; }
+  interact(on = true) { this.on = !!on; for (const v of [this.globe, this.space, this.rock]) if (v && v !== this.live) v.interact(false); if (this.live && !!this.live.off !== this.on) this.live.interact(this.on); return this; }
   go(o) { this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
   home() { this.live.home(); this.wake(); }
@@ -321,7 +322,7 @@ class Solar {
   mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.live.capture(); this.trace(0); }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); for (const v of [this.globe, this.space]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
+  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
 window.GenesisSolar = { async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; } };
 })();

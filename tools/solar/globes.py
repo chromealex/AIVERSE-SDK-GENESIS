@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Maps of the solid round bodies of the Solar System for examples/atlas/orbit.js.
 
-    python3 tools/solar/globes.py CACHE [--out examples/solar] [id ...]
+    python3 tools/solar/globes.py CACHE [--celestia CONTENT] [--out examples/solar] [id ...]
 
-Takes the mosaics and height models of USGS Astrogeology (public domain) into CACHE and writes
+Takes the mosaics and height models of USGS Astrogeology (public domain) into CACHE, the moons of Uranus from
+github.com/CelestiaProject/CelestiaContent (CC BY-SA 4.0), and writes
 examples/solar/<id>/globe/ in the format of genesis_globe (docs/globe.md): globe.json, height.bin,
 color.jpg, life.jpg, ground.jpg, clouds.jpg. What was measured and what is drawn is written in
 globe.json (`relief`, `color`, `gap`) and repeated in the captions of examples/solar/bodies.json.
@@ -36,6 +37,11 @@ BODIES = {
     "triton": dict(name="Triton", km=1353.4, g=.0794, albedo=.72, tint=(1.05, .99, .97), sat=.16, map="Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif", au=30.1, craters=.1, ice=1),
     "pluto": dict(name="Pluto", km=1188.3, g=.063, albedo=.52, tint=(1.17, 1.0, .78), dem="Pluto_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif", map="Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif", au=39.5, craters=.6, ice=1),
     "charon": dict(name="Charon", km=606.0, g=.029, albedo=.37, tint=(1.03, 1.0, .95), dem="Charon_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif", map="Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif", au=39.5, craters=1, ice=.6),
+    "miranda": dict(name="Miranda", km=235.8, g=.0079, albedo=.32, tint=(1.01, 1.0, .97), map="celestia:hires/miranda.jpg", au=19.2, craters=1, ice=.8),
+    "ariel": dict(name="Ariel", km=578.9, g=.0254, albedo=.53, tint=(1.03, 1.0, .95), map="celestia:hires/ariel.jpg", au=19.2, craters=.7, ice=.8),
+    "umbriel": dict(name="Umbriel", km=584.7, g=.0204, albedo=.26, tint=(1.01, 1.0, .97), map="celestia:medres/umbriel.jpg", au=19.2, craters=1, ice=.5),
+    "titania": dict(name="Titania", km=788.9, g=.0378, albedo=.35, tint=(1.05, 1.0, .92), map="celestia:medres/titania.jpg", au=19.2, craters=1, ice=.6),
+    "oberon": dict(name="Oberon", km=761.4, g=.0365, albedo=.31, tint=(1.07, 1.0, .90), map="celestia:medres/oberon.jpg", au=19.2, craters=1, ice=.6),
     "ceres": dict(name="Ceres", km=469.7, g=.029, albedo=.09, tint=(1.0, 1.0, .97), dem="Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016.tif", map="Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif", au=2.77, craters=1),
 }
 
@@ -91,6 +97,26 @@ class Tif:
         return np.roll(out, round((self.left + 180) % 360 / 360 * w), 1) * self.scale
 
 
+def voyager(path, w):
+    """A map of a moon of Uranus from CelestiaContent. Its north is the pole of the spin; the names on the maps go by
+    the IAU north, the other one, so the map is turned over. The plain half that nobody has seen becomes NaN."""
+    v = np.asarray(Image.open(path).convert("L")).astype(np.float64)[::-1, ::-1]; h0, w0 = v.shape
+    plain = np.bincount(v.astype(int)[:h0 // 3].ravel()).argmax(); hole = np.zeros_like(v, bool); near = np.abs(v - plain) <= 1.5
+    box = lambda m, r: np.asarray(Image.fromarray(np.uint8(m * 255)).resize((w0 // r, h0 // r), Image.BOX).resize((w0, h0), Image.BILINEAR)) / 255.
+    hole = box(near, 16) > .97; hole = box(hole, 8) > .02; v = np.where(hole, np.nan, v)
+    im = np.asarray(Image.fromarray(np.where(hole, plain, v).astype(np.float32)).resize((w, w // 2), Image.BICUBIC)); hole = np.asarray(Image.fromarray(hole).resize((w, w // 2)))
+    return np.where(hole, np.nan, im)[..., None]
+
+
+def drawn(shape, seed):
+    """Soft blotches over the globe, without a seam: tone for ground that nobody has seen."""
+    from scipy.ndimage import map_coordinates
+    h, w = shape; a = np.pi / 2 - (np.arange(h) + .5) / h * np.pi; o = (np.arange(w) + .5) / w * 2 * np.pi; g = np.random.default_rng(seed); out = np.zeros(shape)
+    d = np.stack([np.cos(a)[:, None] * np.cos(o), np.sin(a)[:, None] * np.ones(w), np.cos(a)[:, None] * np.sin(o)])
+    for k in range(6): n = 5 * 2 ** k; out += map_coordinates(g.normal(size=(64,) * 3), d * n / 2 + 100, order=1, mode="wrap") * .72 ** k
+    return out / out.std()
+
+
 def filled(a):
     """Pixels nobody saw take the mean of their surroundings, from fine to coarse; returns the share of the globe."""
     hole = np.isnan(a[..., 0]); lat = np.cos((np.arange(a.shape[0]) + .5) / a.shape[0] * np.pi - np.pi / 2)
@@ -127,8 +153,11 @@ def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2
 
 def make(key, cache, out):
     b = BODIES[key]; to = out / key / "globe"; to.mkdir(parents=True, exist_ok=True)
-    a = Tif(cache, b["map"]).reduced(CW)
-    a, gap = filled(a); a = np.clip(round_poles(a) / 255, 0, 1) ** 1.9                          # mosaics are stretched for the eye
+    own = b["map"].startswith("celestia:"); a = voyager(CELESTIA / "textures" / b["map"][9:], CW) if own else Tif(cache, b["map"]).reduced(CW)
+    hole = np.isnan(a[..., 0]); a, gap = filled(a)
+    if own:                                               # these maps keep the true, weak contrast: a little more for the eye, and the unseen half gets quiet blotches
+        m, sd = a[~hole].mean(), a[~hole].std(); a = m + (a - m) * 1.7 + (hole * drawn(hole.shape, len(key)) * sd * .6)[..., None]
+    a = np.clip(round_poles(a) / 255, 0, 1) ** 1.9                          # mosaics are stretched for the eye
     Y = a @ [.3, .59, .11] if a.shape[2] == 3 else a[..., 0]
     lat = np.cos((np.arange(CW // 2) + .5) / (CW // 2) * np.pi - np.pi / 2); w = lat[:, None] / (lat.sum() * CW)
     if a.shape[2] == 3: a = Y[..., None] + (a - Y[..., None]) * b["sat"]           # colour mosaics are stretched too: closer to what an eye would see
@@ -162,6 +191,6 @@ def make(key, cache, out):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); p.add_argument("cache", type=pathlib.Path); p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); p.add_argument("ids", nargs="*")
-    o = p.parse_args(); o.cache.mkdir(parents=True, exist_ok=True)
+    p = argparse.ArgumentParser(); p.add_argument("cache", type=pathlib.Path); p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); p.add_argument("--celestia", type=pathlib.Path, help="a checkout of CelestiaContent, for the moons of Uranus"); p.add_argument("ids", nargs="*")
+    o = p.parse_args(); CELESTIA = o.celestia; o.cache.mkdir(parents=True, exist_ok=True)
     for k in o.ids or BODIES: print(make(k, o.cache, o.out), flush=True)
