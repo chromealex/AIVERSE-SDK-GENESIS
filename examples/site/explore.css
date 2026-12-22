@@ -68,7 +68,7 @@
   .arc{-webkit-mask:none;mask:none;overflow:hidden}.wheel{inset:38px 0 auto;height:154px;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);touch-action:pan-y}
   .world-item{gap:0;flex-direction:column;transform-origin:50% 44px;width:120px}.world-item b{font-size:20px;margin-top:6px;text-align:center}.world-item small{display:none}
   .name{position:relative;left:0;top:0;transform:none;max-width:none;padding:4px 20px 18px;text-align:center}.name h1{font-size:clamp(34px,10vw,52px)}
-  .gauges{position:relative;right:0;top:0;bottom:auto;width:auto;margin:0 20px;grid-template-rows:150px;grid-auto-rows:184px}.gauge .go{padding:0 14px;font-size:15px}
+  .gauges{position:relative;right:0;top:0;bottom:auto;width:auto;margin:0 20px;grid-template-rows:150px;grid-auto-rows:212px}.gauge .go{padding:0 14px;font-size:15px}
   .lift{right:10px;top:29svh}.explore.near .lift{right:10px}.rod{height:20svh}
   .spots,.explore.near .spots{position:relative;left:0;right:0;bottom:auto;padding:0 20px 20px}.spots div{gap:0 16px}.spots button{min-height:44px}
   .foot{position:absolute;left:20px!important;right:70px!important;top:calc(58svh - 58px);bottom:auto}.foot details{display:none}
@@ -79,6 +79,10 @@
 .explore.near .foot summary{color:#fff;text-shadow:0 0 6px #000}
 .foot .down{pointer-events:auto;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-weight:500;font-size:16px;text-decoration:none}
 .foot .down::after{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.explore.near .down{display:none}@media(max-width:820px){.foot .down{display:none}}
+.gauge.plain{justify-content:center}.gauge.plain canvas{display:none}
+.spots .clock{display:block;max-width:62ch;margin:8px auto 0;font-size:14px;line-height:1.4;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000}.spots .clock[hidden]{display:none}
+.explore .clock button{pointer-events:auto;min-height:32px;padding:0 4px;border-radius:0;background:none;color:#fff;font-weight:400;font-size:14px;border-bottom:1px solid #ffffff70}.explore .clock button[hidden]{display:none}
+@media(max-width:820px){.clock{font-size:13px}.explore .clock button{min-height:44px}}
 /* The flight from world to world (flight.js): over the live views, under the wheel and the instruments. */
 .explore .sky canvas.flight{opacity:1;transition:none;cursor:default}.flight-words{pointer-events:none;overflow:hidden}.sky .flight[hidden],.flight-words[hidden]{display:none}
 .flight-words span{position:absolute;left:0;top:0;font-size:13px;line-height:18px;font-weight:500;color:#dfe7fa;white-space:nowrap;text-shadow:0 0 6px #000,0 0 2px #000;will-change:transform}

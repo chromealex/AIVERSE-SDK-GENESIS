@@ -85,6 +85,10 @@ A request needs a star temperature (or luminosity and radius), an orbit
   frozen, dry, airless, runaway, envelope), `liquidWater`, `habitablePermille`,
   `stage` (none, subsurface, microbial, plants, animals): the furthest life the
   **conditions allow**, on Earth's clock. It does not say that life is there.
+  Life needs liquid water no hotter than 122 °C; plants light as well; large
+  animals 2.1 kPa of O2, at most 5 kPa of CO2 and no more than 50 °C, all at
+  once (`limits` and `Allows` in `src/Exoplanet.h`). `uncertainty`, `odds`,
+  `biosphere` and `organisms` use the same limits.
   `claim` tells the two apart: `conditions`, or `observed` for today's Earth
   only; `means` is the verdict as a sentence.
 * `odds` (with `"odds": true`): how likely life is, in three separate numbers.
@@ -178,7 +182,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   twice: `gated` (Earth's waits typical once the environment allows each step,
   Mills et al. 2025) and `hard` (conditioned on our own existence, Snyder-Beattie
   et al. 2021). The block: `atGyr`, `window` (`onsetGyr`, `endGyr`, `closedBy`,
-  `liquidGyr`, `lightGyr`, `preMainSequenceGyr`), and per hypothesis `steps`
+  `liquidGyr`, `lightGyr`, `animalGyr` (years whose CO2 and heat animals stand),
+  `preMainSequenceGyr`), and per hypothesis `steps`
   (`step`, `byAge` with `byAgeLow`/`byAgeHigh` over the rate posterior, `ever`
   before the window closes or 20 Gyr, `medianGyr`/`lowGyr`/`highGyr` given it
   happens); `curves` adds `[ageGyr, life, oxygenic, oxygen, complexCells,
@@ -195,7 +200,11 @@ A request needs a star temperature (or luminosity and radius), an orbit
   and temperature for a luminosity without error, or the isotropic
   `inclination` when only m sin i is measured), the measured values held
   `fixed`, `climatePermille` and `stagePermille` (share of samples per
-  verdict: how sure the conditions are, not how likely life is),
+  verdict: how sure the conditions are, not how likely life is; `stageMeans`
+  says so in the reply. With `odds` in the same request both read the same
+  samples, and the share of `animals` is one number in both. Lower levels can
+  differ: a stage also waits for the dates of Earth's history, life from 0.7 and
+  photosynthesis from 1.5 Gyr, and in `odds` that time is part of the chance),
   `liquidWaterPermille`, `organismsPermille` (share of samples inside
   each organism group's limits, [organisms.md](organisms.md)), and `quantities` with `median`, `low`,
   `high`, `low95`, `high95` for every number. Sampling is a Latin hypercube
@@ -212,7 +221,8 @@ A request needs a star temperature (or luminosity and radius), an orbit
   `plants` stage; biome kinds by area; animals (evolved `bodyplan` plans with a
   description) at the `animals` stage.
 * `future`: for a world with plants but too little oxygen, the same planet at
-  the age its air would carry animals (the star brightened to that age), with its life.
+  the age its air has the oxygen of animals (the star brightened to that age), with its life.
+  Its verdict may still be `plants`, where CO2 or heat keeps animals out.
 * `timeline`: `[{ageGyr, luminositySun, surfaceC, pressurePa, oxygenPermille, verdict, life}]`.
 
 ## Physics and sources
@@ -308,7 +318,8 @@ or B data change.
 
 The parts of a reply are separate models, so they can disagree. A check of all
 15 catalogue planets with every key on (December 2026) found eight such places;
-`agreement()` in `tests/Exoplanet.cpp` now holds each of them.
+`agreement()` in `tests/Exoplanet.cpp` now holds each of them. A ninth came from
+the Studio window and is held by `tests/ExoplanetOdds.cpp`.
 
 | Where | What disagreed | Now |
 |---|---|---|
@@ -320,6 +331,7 @@ The parts of a reply are separate models, so they can disagree. A check of all
 | Venus, Mars | Venus kept 0.56 oceans; Mars lost its air only at 6.75 Gyr | Venus: the vapour measured, else the escape of its steam; Mars: a thin air measured today pins the planet's distance from the shoreline at every age |
 | `atmosphere: retained` | silently ignored where the pressure is given | a note says so |
 | Trace oxygen (Proxima b) | 2×10⁻⁹ from the climate, 6×10⁻⁴ from the photochemistry | both, named: `oxygenPermille` is that of photosynthesis, `oxygenChemistryPermille` (with `lifeless`) adds what starlight splits from CO2. Neither reaches an ozone layer |
+| Large animals (Kepler-442 b) | the stage asked for oxygen alone, the odds also for CO2 and heat animals stand: 27 and 17 % of the same samples | one set of limits: O2 at least 2.1 kPa (Catling et al. 2005), CO2 at most 5 kPa (Schwieterman et al. 2019), 50 °C (Clarke 2014). Oxygen does not help an animal that CO2 kills. The clocks of `biosphere` count only the years that meet the last two |
 
 ## In the live scene
 
