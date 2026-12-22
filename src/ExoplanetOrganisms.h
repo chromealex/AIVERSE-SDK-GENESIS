@@ -90,7 +90,7 @@ struct Group {
 inline const std::vector<Group>& groups() {
     static const std::vector<Group> all{
         {"methanogens","methane-making archaea; they need H2 (volcanoes, water on rock) or methyl compounds, no light, no O2",
-         273.15-16.5,273.15+122,0.80,700,75e6,4.0,10.2,0,0,1e300,{ref::rivkina07,ref::takai08,ref::miller88,ref::oren99,ref::brauer06,ref::khomyakova23}},
+         273.15-16.5,limits::lifeK,0.80,700,75e6,4.0,10.2,0,0,1e300,{ref::rivkina07,ref::takai08,ref::miller88,ref::oren99,ref::brauer06,ref::khomyakova23}},
         {"bacteria","bacteria living on chemistry or organic matter",
          273.15-15,273.15+100,0.748,700,140e6,0.29,12.5,0,0,1e300,{ref::mykytczuk13,ref::clarke14,ref::kusube17,ref::schuerger13,ref::stevenson15,ref::hynek18,ref::merino19}},
         {"cyanobacteria","oxygen-making bacteria",
@@ -98,9 +98,9 @@ inline const std::vector<Group>& groups() {
         {"algae","single-celled plants (eukaryotes)",
          273.15-2,273.15+56,0.739,700,140e6,0.2,12,0.04,0,1e300,{ref::clarke14,ref::stevenson15,ref::hoppe24,ref::toplin08,ref::roesler02}},
         {"animals","many-celled animals, from sponges and worms up; large active ones need far more O2 (the model's 2.1 kPa)",
-         273.15-2,273.15+50,0.632,700,110e6,2.7,10,0,0.005*21230,5070,{ref::clarke14,ref::stevenson15,ref::mills14,ref::schwieterman19,ref::weisse13,ref::shih19}},
+         273.15-2,limits::animalK,0.632,700,110e6,2.7,10,0,0.005*21230,limits::animalCo2Pa,{ref::clarke14,ref::stevenson15,ref::mills14,ref::schwieterman19,ref::weisse13,ref::shih19}},
         {"any-cell","the outer envelope of every group measured: no single organism reaches all its ends",
-         273.15-16.5,273.15+122,0.585,700,140e6,-0.06,12.5,0,0,1e300,{ref::rivkina07,ref::takai08,ref::stevenson17,ref::kusube17,ref::merino19}},
+         273.15-16.5,limits::lifeK,0.585,700,140e6,-0.06,12.5,0,0,1e300,{ref::rivkina07,ref::takai08,ref::stevenson17,ref::kusube17,ref::merino19}},
     };
     return all;
 }

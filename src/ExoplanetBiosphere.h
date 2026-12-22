@@ -20,8 +20,10 @@
 //                 respire it)
 //   animal air    a second geochemical delay from oxygen (Earth's
 //                 Neoproterozoic rise to ~10 % of today's oxygen)
-//   animals       exponential wait from the later of complex cells and animal air
-//   intelligence  exponential wait from animals
+//   animals       exponential wait on the animal clock (liquid water, CO2 and heat within the
+//                 limits of Earth's animals: Exoplanet.h's `allows.animalAir`), from the
+//                 later of complex cells and animal air
+//   intelligence  exponential wait on the animal clock, from animals
 // The window closes when the planet runs away, loses its air or its last water
 // (nothing liquid at the surface and none left under ice: then nothing lives on
 // either) or its star leaves the main sequence. A frozen spell over an ocean only
@@ -110,13 +112,13 @@ struct Settings {
 struct Track {
     std::vector<double> age;        // Gyr
     // Cumulative clocks (Gyr of the kind that counts) at each age.
-    std::vector<double> liquid, light, oxygen;
+    std::vector<double> liquid, light, oxygen, animal;
     double onsetGyr=0;               // habitability begins (ocean, pre-main-sequence runaway over)
     double endGyr=std::numeric_limits<double>::infinity();   // window closes (runaway, airless, giant star)
     const char* endWhy="";           // climate that closed it
     double nowGyr=4.57;              // the planet's age (star's measured age)
     double preMainSequenceGyr=0;     // how long the star took to settle
-    double liquidGyr=0, lightGyr=0;  // totals inside the window
+    double liquidGyr=0, lightGyr=0, animalGyr=0;  // totals inside the window
 };
 
 // Pre-main-sequence: a contracting star is brighter than on the main sequence,
@@ -204,7 +206,7 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
     t.nowGyr=known(planet.ageGyr) ? planet.ageGyr : 4.57;
     double massSun=std::numeric_limits<double>::quiet_NaN(), runaway=0, flux0=0;
     // The oxygen clock's pace is productivity / sqrt(outgassing): 1 for Earth today.
-    struct Sample { double age; bool liquid, light, closed; double pace; const char* climate; };
+    struct Sample { double age; bool liquid, light, animal, closed; double pace; const char* climate; };
     // Every age is independent: run them on all cores, gather in order.
     std::vector<Planet> planets(ages.size());
     {
@@ -247,7 +249,7 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
         // Outgassing as in Exoplanet.h: mass x (age / 4.57 Gyr)^-0.5.
         const double outgassing=mass*dmath::pow(std::max(age,0.05)/4.57,-0.5);
         const double pace=p.liquidWater ? prod/std::sqrt(std::max(outgassing,0.05)) : 0;
-        s.push_back({age,p.liquidWater,p.liquidWater && prod>0.02,closed,pace,p.climate});
+        s.push_back({age,p.allows.life,p.allows.photosynthesis,p.allows.animalAir,closed,pace,p.climate});
         if (c=="giant-star") break;
     }
     // Onset: the ocean has condensed (Earth: 0.17 Gyr, Wilde et al. 2001) and the
@@ -262,7 +264,7 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
     // The window closes at the first closed climate after the onset.
     for (const auto& x : s) if (x.age>=onset && x.closed) { t.endGyr=x.age; t.endWhy=x.climate; break; }
     t.age.push_back(0);
-    t.liquid.push_back(0); t.light.push_back(0); t.oxygen.push_back(0);
+    t.liquid.push_back(0); t.light.push_back(0); t.oxygen.push_back(0); t.animal.push_back(0);
     double prev=0;
     for (std::size_t i=0;i<s.size();++i) {
         const double a=s[i].age, from=std::max(prev,onset), to=std::min(a,t.endGyr);
@@ -272,10 +274,12 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
         t.liquid.push_back(t.liquid.back()+(s[i].liquid ? dt : 0));
         t.light.push_back(t.light.back()+(s[i].light ? dt : 0));
         t.oxygen.push_back(t.oxygen.back()+s[i].pace*dt);
+        t.animal.push_back(t.animal.back()+(s[i].animal ? dt : 0));
         prev=a;
     }
     t.liquidGyr=t.liquid.back();
     t.lightGyr=t.light.back();
+    t.animalGyr=t.animal.back();
     return t;
 }
 
@@ -381,10 +385,10 @@ inline std::array<double,stepCount> chance(const Track& t,const Rates& r,const D
     if (!(air<=by)) return p;
     p[animalAir]=w; if (when) (*when)[animalAir]=air;
     gate=std::max(at,air);
-    wait(t.liquid,r.rate[3],d.u[3],at);
+    wait(t.animal,r.rate[3],d.u[3],at);
     if (!(w>0)) return p;
     p[animals]=w; if (when) (*when)[animals]=at; gate=at;
-    wait(t.liquid,r.rate[4],d.u[4],at);
+    wait(t.animal,r.rate[4],d.u[4],at);
     if (!(w>0)) return p;
     p[intelligence]=w; if (when) (*when)[intelligence]=at;
     return p;
@@ -410,9 +414,9 @@ inline std::array<double,stepCount> history(const Track& t,const Rates& r,const 
     at[complexCells]=wait(t.liquid,r.rate[2],d.u[2],goe);
     if (air<t.endGyr) at[animalAir]=air;
     if (!std::isfinite(at[complexCells]) || !std::isfinite(at[animalAir])) return at;
-    at[animals]=wait(t.liquid,r.rate[3],d.u[3],std::max(at[complexCells],air));
+    at[animals]=wait(t.animal,r.rate[3],d.u[3],std::max(at[complexCells],air));
     if (!std::isfinite(at[animals])) return at;
-    at[intelligence]=wait(t.liquid,r.rate[4],d.u[4],at[animals]);
+    at[intelligence]=wait(t.animal,r.rate[4],d.u[4],at[animals]);
     return at;
 }
 

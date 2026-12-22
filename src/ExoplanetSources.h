@@ -203,7 +203,7 @@ inline const std::vector<How>& table() {
         {"photonsEarth","S x photons of 400 nm..edge per watt of a Planck spectrum vs the Sun's 400-750 nm",{r::lehmer18,r::kiang07}},
         {"photosynthesisPermille","photons x warmth of the producer belt x water x thawed area",{r::lehmer18}},
         {"oxygenPermille","photosynthesis only (the trace starlight splits from CO2 is oxygenChemistryPermille of the `lifeless` key): O2 = 21 % x logistic((t - 0.7 Gyr) / tau_ox) / Earth's, tau_ox ~ 1 / productivity",{r::lyons14,r::lehmer18}},
-        {"animalsFromAgeGyr","the age when O2 passes 2.1 kPa on the same logistic",{r::catling05}},
+        {"animalsFromAgeGyr","the age when O2 passes 2.1 kPa on the same logistic (oxygen alone: CO2 above 5 kPa or heat above 50 C still keep large animals out)",{r::catling05}},
         {"radiationPermille","surface dose ~ XUV_now^(1/4) / (air column + 0.05)",{}},
         {"magneticPermille","field ~ sqrt(M) min(1, (24 h / day)^0.2), rough",{}},
         {"uvbEarthTop","S x Planck share of 280-315 nm vs the Sun's: UV-B at the top of the air",{r::rugheimer15,r::segura03}},
