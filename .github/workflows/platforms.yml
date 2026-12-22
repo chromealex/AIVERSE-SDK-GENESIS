@@ -34,6 +34,7 @@ jobs:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
       BUILD_ROOT: ${{ github.workspace }}/build
       PYTHONUTF8: '1'   # Windows: sources and docs are UTF-8, not the ANSI code page
+      GENESIS_TIME_SCALE: '4'   # shared runners, ctest --parallel 4: wall-clock budgets x4 (morph_blend)
     steps:
       - uses: actions/checkout@v4
         with:
