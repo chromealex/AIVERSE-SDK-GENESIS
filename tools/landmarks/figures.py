@@ -143,9 +143,9 @@ def leude(k):
     c.path([(.31, -k * .30, 1.10), (.31, -k * .30, .12)], (.022, .014), .006); c.path([(.31, -k * .30 - .09, 1.0), (.31, -k * .30 + .09, 1.0)], (.015, .015), .006); c.d = np.maximum(c.d, -c.z); return c.mesh()
 
 
-KINDS = dict(king0=lambda: standing(1, True, 1., 'sceptre'), king1=lambda: standing(2, True, .8, 'book'), king2=lambda: standing(3, True, 1.2, 'sceptre'), saint0=lambda: standing(4, False, 1.1, 'book'), saint1=lambda: standing(5, False, .9, 'pray'), saint2=lambda: standing(6, False, .0, 'book'),
+KINDS = dict(prince=lambda: standing(11, False, 1.0, 'sceptre'), princess=lambda: standing(12, False, .0, 'pray', True, True), king0=lambda: standing(1, True, 1., 'sceptre'), king1=lambda: standing(2, True, .8, 'book'), king2=lambda: standing(3, True, 1.2, 'sceptre'), saint0=lambda: standing(4, False, 1.1, 'book'), saint1=lambda: standing(5, False, .9, 'pray'), saint2=lambda: standing(6, False, .0, 'book'),
              angel=lambda: standing(8, False, 0, 'pray', cloak=False), virgin=lambda: standing(9, True, 0, 'child', veil=True), rider=rider, leude0=lambda: leude(1), leude1=lambda: leude(-1))
-MORE = dict(rider=(9000, 2600, 700), leude0=(5000, 1500, 400), leude1=(5000, 1500, 400), horse=(16000, 4500, 1200), virgin=(6000, 1500, 400))
+MORE = dict(prince=(7000, 1800, 400), princess=(7000, 1800, 400), rider=(9000, 2600, 700), leude0=(5000, 1500, 400), leude1=(5000, 1500, 400), horse=(16000, 4500, 1200), virgin=(6000, 1500, 400))
 
 
 def horse(path):

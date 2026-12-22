@@ -64,7 +64,7 @@ def floors(B, outline, z0, z1, roof='concrete', color=srgb('#8b8880'), parapet=0
 def opening(B, f, x, y, w, h, frame, round_=False, deep=.32, trim=.18, cross=(2, 3), stuff='plaster', head=0., bars=srgb('#e8e4da')):
     """A window of an old house in its frame; returns the hole."""
     o = arch(w, h - w / 2, x, y, B.round(12, 4)) if round_ else rect(w, h, x, y); B.sides(f, o, -deep, 0, stuff, frame, True); B.face(f, o, (), -deep, 'glass', PANE)
-    if B.fine(.12):
+    if B.fine(.16):
         for k in range(1, cross[0]):
             B.box(f, x - w / 2 + w * k / cross[0] - .035, x - w / 2 + w * k / cross[0] + .035, y, y + h, -deep, -deep + .07, 'paint', bars)
         for k in range(1, cross[1]):
@@ -81,3 +81,30 @@ def hipped(B, p, z0, z1, inset, stuff, color, top=True):
     B.moulding(p, [(0, z0), (-inset, z1)], stuff, color)
     if top:
         B.face(Frame((0, 0, z1), (1, 0, 0), (0, 1, 0)), [tuple(q) for q in grow(p, -inset)], (), 0, stuff, color)
+
+
+def lantern(B, x, y, arms=4, high=4.6, iron=srgb('#1f2224')):
+    """A black iron post with glazed lanterns on curled arms and one on top, as on the squares of old Russian towns."""
+    B.lathe((x, y), [(.34, 0), (.34, .14), (.24, .2), (.24, .5), (.3, .56), (.3, .64), (.13, .85), (.11, 1.1), (.075, 1.3), (.065, high * .62), (.1, high * .64), (.1, high * .67), (.055, high * .7), (.045, high - .35), (.09, high - .3), (.05, high - .2)], B.round(14, 5), 'iron', iron)
+    for k in range(arms + 1):
+        t = 2 * math.pi * k / max(arms, 1) + .4; r = .72 if k < arms else 0; z = high * .8 if k < arms else high; c, s = math.cos(t), math.sin(t); at = (x + r * c, y + r * s)
+        if r and B.fine(.05):
+            B.tube([(x + u * c, y + u * s, z - .2 + v) for u, v in ((.05, -.5), (.25, -.62), (.5, -.55), (.68, -.3), (.72, -.02))], .028, 6, 'iron', iron); B.tube([(x + u * c, y + u * s, z - .2 + v) for u, v in ((.05, -.2), (.2, -.12), (.33, -.22), (.3, -.38), (.2, -.36))], .02, 5, 'iron', iron)
+        z -= .2; B.lathe(at, [(.05, z - .04), (.13, z), (.13, z + .03)], 6, 'iron', iron, smooth=False); B.lathe(at, [(.115, z + .03), (.2, z + .42)], 6, 'glass', srgb('#cfc9b4'), smooth=False); B.lathe(at, [(.235, z + .42), (.235, z + .45), (.12, z + .58), (.05, z + .62), (.05, z + .68), (.01, z + .78)], 6, 'iron', iron, smooth=False)
+        if B.fine(.03):
+            for i in range(6):
+                a = 2 * math.pi * i / 6; B.beam((at[0] + .118 * math.cos(a), at[1] + .118 * math.sin(a), z + .03), (at[0] + .205 * math.cos(a), at[1] + .205 * math.sin(a), z + .42), .014, .014, 'iron', iron)
+
+
+def posts(B, line, step, body, cap, iron=srgb('#1f2224'), high=1.9, foot=.55, w=.5):
+    """A garden fence: square posts under caps, a low wall and an iron railing between them."""
+    for a, b in zip(line, line[1:]):
+        f, l = wall(a, b); n = max(1, round(l / step)); s = l / n; B.box(f, -l / 2, l / 2, -.8, foot, -.16, .16, 'lime', body, True); B.box(f, -l / 2, l / 2, foot, foot + .08, -.21, .21, 'lime', cap, True)
+        for k in range(n + 1):
+            x = -l / 2 + k * s; B.box(f, x - w / 2, x + w / 2, -.8, high, -w / 2, w / 2, 'lime', body, True); B.box(f, x - w / 2 - .08, x + w / 2 + .08, high, high + .12, -w / 2 - .08, w / 2 + .08, 'lime', cap, True)
+            B.moulding([tuple(f(x + u * w / 2, 0, v * w / 2)[:2]) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))], [(.02, high + .12), (-w * .45, high + .36)], 'lime', cap)
+        if B.detail < 3:
+            for k in range(n):
+                x0, x1 = -l / 2 + k * s + w / 2, -l / 2 + (k + 1) * s - w / 2; [B.beam(f(x0, y, 0), f(x1, y, 0), .04, .04, 'iron', iron) for y in (foot + .2, high - .2)]
+                if B.fine(.09):
+                    m = max(1, int((x1 - x0) / .14)); [B.beam(f(x0 + (x1 - x0) * i / m, foot + .08, 0), f(x0 + (x1 - x0) * i / m, high - .06, 0), .02, .02, 'iron', iron) for i in range(1, m)]
