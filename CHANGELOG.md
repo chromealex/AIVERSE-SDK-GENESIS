@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [the cities of the Earth](docs/cities.md) with the roads and railways between them: lights from orbit, houses and streets of the open map anywhere on the Earth, fronts with depth from Blender, worn plaster and brick, rooms behind the windows, Terra's trees along the streets, cars and lamps; what is measured and what is made up is told apart in the document.
 - World viewer on AIVERSE: [the sea from below](docs/sea.md#в-просмотрщике-на-aiverse): dive and come up with the keys, a cloud of small bubbles, water that runs off the lens, schools of fish that each decide for themselves, sea animals with relief skins, a diver's lamp in the deep, the bed down to its pebbles (`Undersea.h`, `Dive.h`, `Shoal.h`, `WetLens.h`, `examples/planet/Seabed.h`).
 - Site: a lander that has fallen lies on its side or leans as it does on the Moon: `at.tilt` in [the craft format](docs/craft.md), for SLIM, IM-1, IM-2 and Luna 23.
 - Rover ruts and footprints for the viewer on AIVERSE ([docs/craft.md](docs/craft.md#колеи-и-следы)): `examples/planet/Tracks.h` presses routes into the ground of any body, with the 2132 sections of the Moon in `examples/craft/moon.tracks.bin`. 19 models of lunar craft joined the common set with pictures for the cards. A walker for the same viewer (`examples/world/Foot.h`): pace and jump by the body's gravity, fresh prints behind.
