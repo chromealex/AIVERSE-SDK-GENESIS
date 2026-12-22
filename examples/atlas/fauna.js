@@ -14,7 +14,7 @@
 (function () {
 "use strict";
 const P = window.GenesisOrbit ? window.GenesisOrbit.parts : null, FILES = document.currentScript.src.replace(/[^/]*$/, "") + "fauna/", V = window.GENESIS_V || "";
-const CELL = 1300, RANGE = 3200, TOP = 9000;          // metres: a cell of the planet, how far herds are kept, the height they appear below
+const CELL = 1300, RANGE = 4500, TOP = 20000;          // metres: a cell of the planet, how far herds are kept, the height they appear below
 
 /* Lands: [south, north, west, east] in degrees, or a list of them. Ground: what the maps must say about a place:
  * trees, grass, ice, sand from 0 to 1, warm the mean temperature in degrees. herd: from, to. */
@@ -169,12 +169,12 @@ class Fauna {
 
   /* ----- a frame ----- */
   gather() { // the herds around the camera
-    const v = this.v, R = v.R; this.shown = []; if (!this.kinds.length || v.orbit || v.altitude > TOP * 2) return; if (!this.life) { this.read(); return; } if (v.altitude > TOP) return;
+    const v = this.v, R = v.R; this.shown = []; if (!this.kinds.length || v.orbit || v.altitude > 3e5) return; if (!this.life) { this.read(); return; } if (v.altitude > TOP) return;
     const foot = unit(v.eye), look = unit(v.base), seen = new Set(), from = len(add(look, foot, -1)) * R < RANGE * 1.5 ? unit(add(foot, look)) : look, e = unit(cross(Math.abs(from[1]) > .99 ? [1, 0, 0] : [0, 1, 0], from)), n = cross(from, e), step = CELL * .6, k = Math.ceil(RANGE / step);
     for (let y = -k; y <= k; y++) for (let x = -k; x <= k; x++) { if (x * x + y * y > k * k) continue; const c = this.cell(unit(add(add(from, e, x * step / R), n, y * step / R))); if (seen.has(c.key)) continue; seen.add(c.key);
-      for (const air of [false, true]) { const key = air ? c.key + "^" : c.key; seen.add(key); let h = this.cells.get(key); if (h === undefined) this.cells.set(key, h = this.herd(c, air)); if (!h) continue; h.d = len(add(mulS(h.dir, R + h.base), v.eye, -1)); if (h.d < RANGE + 400 && h.dry !== false) this.shown.push(h); } }
+      for (const air of [false, true]) { const key = air ? c.key + "^" : c.key; seen.add(key); let h = this.cells.get(key); if (h === undefined) this.cells.set(key, h = this.herd(c, air)); if (!h) continue; h.d = len(add(mulS(h.dir, R + h.base), v.eye, -1)); if (h.dry === false) continue; this.body(h.kind.body); if (h.d < RANGE + 400 || h.dry === null) this.shown.push(h); } }     // from high up: models and places are made ready
     if (this.cells.size > 3000) for (const key of this.cells.keys()) if (!seen.has(key)) this.cells.delete(key);
-    this.shown.sort((a, b) => a.d - b.d);
+    this.shown.sort((a, b) => a.d - b.d); if (this.stood && len(add(look, this.stood, -1)) * R > 20000 && !(v.goal || v.guest && v.guest.flight || v.places && v.places.flight)) this.cut = v.time; this.stood = look;     // put down at once: the ground is still coming too
   }
   live(h, dt) { // what every animal does
     const b = this.index[h.kind.body], rnd = h.rnd, all = h.all; if ((h.wait -= dt) < 0) { h.wait = 50 + 70 * rnd(); const a = h.face += (rnd() - .5) * 2; h.goal = [h.goal[0] + Math.sin(a) * 30, h.goal[1] + Math.cos(a) * 30]; const l = Math.hypot(...h.goal), most = Math.max(5, h.reach - h.room); if (l > most) { h.goal = h.goal.map(q => q * most / l); h.face += Math.PI * .8; } }
@@ -225,8 +225,8 @@ class Fauna {
       if (h.dry !== true) continue; const f = this.index[h.kind.body], b = this.body(h.kind.body); if (!b) continue; h.seen = 0;
       const row = (does, t) => { const c = f.clips[does === "raise" ? "lower" : does], n = c[1], one = does === "lower" || does === "raise"; if (one) { const q = clamp(t / 1.25, 0, 1) * (n - 1), k = does === "raise" ? n - 1 - q : q, i = Math.min(Math.floor(k), n - 2); return [c[0] + i, c[0] + i + 1, k - i]; } const q = t / (does === "walk" ? f.beat : does === "flap" ? f.beat : does === "graze" ? 6.5 : 7.5) % 1 * n, i = Math.floor(q); return [c[0] + i % n, c[0] + (i + 1) % n, q - i]; };
       for (const m of h.all) {
-        let at = m.at; if (!at || at.x !== m.x || at.y !== m.y || at.q.t.last !== mark) at = m.at = this.stand(h, m, mark, f.long * 5); if (!at) continue; const { dir, q } = at, t = q.t, rel = add(mulS(dir, R + (t.h0 === undefined ? h.base : t.h0) + m.lift), v.eye, -1), d = len(rel), tall = Math.max(f.top, f.long, f.wide || 0) * m.size, px = tall * size / d; if (px < 1.5 || d > RANGE + 500) continue;
-        m.out = false; for (const p of v.planes) if (dot(p, rel) + p[3] < -tall * 1.2 - (t.hr || 0) * .5) { m.out = true; break; } if (!m.out) h.seen++;
+        let at = m.at; if (!at || at.x !== m.x || at.y !== m.y || at.q.t.last !== mark) at = m.at = this.stand(h, m, mark, f.long * 5); if (!at) continue; const { dir, q } = at, t = q.t, rel = add(mulS(dir, R + (t.h0 === undefined ? h.base : t.h0) + m.lift), v.eye, -1), d = len(rel), tall = Math.max(f.top, f.long, f.wide || 0) * m.size, px = tall * size / d; if (px < 1.5 || d > RANGE + 500) { m.on = m.on || px < 3; continue; }
+        m.out = false; for (const p of v.planes) if (dot(p, rel) + p[3] < -tall * 1.2 - (t.hr || 0) * .5) { m.out = true; break; } if (!m.on && !m.out && px > 6 && !v.instant && !v.o.manual && h.d < RANGE) { if (!(v.time - this.cut < 12)) continue; } m.on = true; if (!m.out) h.seen++;     // nobody appears before the eye: it waits until its place is out of the picture
         const l = px > (v.mobile ? 420 : 230) ? 0 : px > 46 ? 1 : 2, key = h.kind.body + "|" + l + "|" + t.face + "/" + t.level + "/" + t.x + "/" + t.y; let r = runs.get(key); if (!r) runs.set(key, r = { b, f, l, t, d, h, at: [], casts: [] });
         const now = row(m.does, m.t), was = m.mix > 0 && m.was ? row(...m.was) : null;
         (m.out ? r.casts : r.at).push(q.u, q.v, m.yaw, m.size, at.e[0], at.e[1], at.n[0], at.n[1], now[0], now[1], was ? was[0] : 0, 0, now[2], was ? m.mix * m.mix * (3 - 2 * m.mix) : 0, m.lift, m.tint);
@@ -251,7 +251,7 @@ class Fauna {
     }
     gl.bindVertexArray(null);
   }
-  ask() { let left = this.v.instant || this.v.o.manual ? 99 : 2; for (const h of this.shown) if (h.dry === null) { this.survey(h); if (!--left) break; } }
+  ask() { let left = this.v.instant || this.v.o.manual ? 99 : 6; for (const h of this.shown) if (h.dry === null) { this.survey(h); if (!--left) break; } }
 
   /* ----- for the page ----- */
   near() {
@@ -268,6 +268,7 @@ class Fauna {
         for (let i = 0; i < k; i++) { const a = i / k * P.TAU + r, s = Math.sin(r / R), dir = unit(add(add(mulS(c, Math.cos(r / R)), e, Math.cos(a) * s), n, Math.sin(a) * s)), q = this.cell(dir); let h = this.herd(q, flies); if (!h || h.dry === false || body && h.kind.body !== body) continue; if (flies && this.place(h.dir).trees > .12 + r / 2e6) continue;   // birds are looked at from a glade
           if (flies) { h.base = v.height(h.dir, 2); if (v.wet && h.base < 1.5) continue; h.dry = true; } if (h.dry === null) { if (!tries--) return null; const z = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].map(([x, y]) => v.height(this.spot(h, x, y), 2)); if (v.wet && Math.min(...z) < 1.5 || Math.max(...z.map(q => Math.abs(q - z[0]))) > 28) { h.dry = false; this.cells.set(q.key, h); continue; } }
           if (flies) this.cells.set(q.key + "^", h).get(q.key + "^").all.forEach((m, i) => { m.lift = h.kind.fly[0] + i * 1.3; m.x = 15 * Math.sin(i * 2.4 + 1); m.y = i * 6 - 14; m.yaw = i % 2 ? 1.2 : -.9; });   // somebody comes to look: the flock is low and in front of them
+          for (let i = 0; i < 80 && !this.body(h.kind.body); i++) await new Promise(r => setTimeout(r, 100));     // the model first, then the way there
           const f = this.index[h.kind.body], far = flies ? 45 : h.room * 1.5 + f.top * 5; return { lat: latOf(h.dir), lon: lonOf(h.dir), distance: far, tilt: flies ? 88 : 80, heading: 0, name: h.kind.name, latin: f.latin || null }; } }
       return null;
   }

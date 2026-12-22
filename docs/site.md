@@ -10,13 +10,13 @@
 ```sh
 npm i gltfpack                                    # в папке вне репозитория, ниже она NODE
 python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE examples/planets/atlas.json
-python3 examples/site.py --atlas atlas --out site --stage STAGE --world WORLD --animals ANIMALS \
+python3 examples/site.py --atlas atlas --out site --stage STAGE --world WORLD \
   --gltfpack NODE/node_modules/gltfpack/cli.js --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
 python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
 ```
 
-`WORLD` — [общая сцена на AIVERSE](world-viewer.md) (`examples/world/build.sh`), `ANIMALS` — модели животных для неё.
+`WORLD` — [общая сцена на AIVERSE](world-viewer.md) (`examples/world/build.sh`), животные для неё уже внутри.
 
 **Две сцены, пока телефоны не готовы.** Компьютеры получают общую сцену (`explore.js` и `scene.js`), телефоны
 (`pointer: coarse`) прежний просмотрщик (`explore-old.js`, `orbit.js` и его слои). Выбор делает `index.html`, вручную его
