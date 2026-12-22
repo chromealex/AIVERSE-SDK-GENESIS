@@ -149,9 +149,10 @@ private:
     /// Hollows and ridges of the surface, metres; more is less ice.
     template<class F> F relief(const Vec3<F>& P, const F& f, double step) const {
         const F none(0), unit(1), y=P.y, wet=smooth(.8,-1.2,y), dry=unit-wet; const Vec3<F> q=moved(P); const double soft=kind_==Berg::Dome ? .55 : 1; F o(0);
+        const F shells=kind_==Berg::Tabular ? unit-F(.72)*smooth(tall_-.075,tall_-.02,y*F(1/half_)+F(water_)) : unit;      // the snow on a table is nearly even
         // Broken ice is a set of shells: smooth hollows with sharp edges between them, large to small.
         const double first=half_*.50; std::uint32_t id=seed_*31u+7u;
-        for (double l=first;l>.04;l*=.5,++id) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,turned(int(id%3u),q)*F(1/l),id).v; const double a=l*(l>first*.3 ? .055 : l>1 ? .075 : .045)*w; const F shell=root(n*n+F(.0016))-F(.24); o+=F(a*soft)*mix(shell*F(1.5),n*F(.55),wet*F(l>2 ? .8 : .35)); }
+        for (double l=first;l>.04;l*=.5,++id) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,turned(int(id%3u),q)*F(1/l),id).v; const double a=l*(l>first*.3 ? .055 : l>1 ? .075 : .045)*w; const F shell=root(n*n+F(.0016))-F(.24); o+=F(a*soft)*shells*mix(shell*F(1.5),n*F(.55),wet*F(l>2 ? .8 : .35)); }
         // Meltwater runs down the walls, waves of the sea lick them; both only where it is not flat.
         if (any(dry>none)) for (double l=std::min(6.,half_*.2);l>.12;l*=.40) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,Vec3<F>{q.x*F(1/l),q.y*F(.10/l),q.z*F(1/l)},id++).v; o+=F(l*.10*w*soft)*planet::size(n)*dry; }
         if (kind_==Berg::Tabular || kind_==Berg::Blocky) for (double l=3.2;l>.3;l*=.45) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,Vec3<F>{q.x*F(.035/l),(q.y+q.x*F(.02))*F(1/l),q.z*F(.035/l)},id++).v; o+=F(l*.07*w)*n*dry; }     // years of snow
