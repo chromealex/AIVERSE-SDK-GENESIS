@@ -259,7 +259,7 @@ private:
         const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
         dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
         bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
-        // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m a fifth is left, from 1000 m on nothing.
+        // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m (.2 % of the light) the picture has a fifth of its brightness, from 1000 m on none.
         const double open=std::exp(-std::pow(z/140,1.2))*1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
         const Vec want{open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),open,open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
         const double k=instant_ ? 1 : 1-std::exp(-f.dt/.45);
