@@ -83,6 +83,7 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;pad
 .slide select{font:16px Geologica;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px;max-width:100%}
 .slide input{width:100%;accent-color:var(--acc);min-height:36px}
 .src{font-size:13px;color:var(--mute)}
+#timeline[hidden]{display:none}
 section.band{padding:26px 20px 40px}
 section.band h2{font-size:clamp(28px,3.4vw,52px);margin:26px 0 20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -125,6 +126,7 @@ section.band h2{font-size:clamp(28px,3.4vw,52px);margin:26px 0 20px}
 <script>T.page();{const n=document.querySelector('nav.site');if(n)n.append(T.menu());}</script>
 <script src="planets.js"></script>
 <script src="space.js"></script>
+<script src="time.js"></script>
 <script src="glbs.js" onerror="window.GLBURL={}"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script>
@@ -359,6 +361,7 @@ function swatch(v){const m=/rgb (\S+) (\S+) (\S+)/.exec(v);if(!m)return '';const
 function srcLink(k){const s=A.sources.find(x=>x.key===k);if(!s)return '';return s.link?`<a href="${esc(s.link)}">${esc(s.cite.split(':')[0])}</a>`:esc(s.cite.split(':')[0]);}
 
 const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap'),dive:$('#dive')});
+const time=GenesisTime.mount($('#timeline'));   // hides itself on a planet without evolution/
 function renderHeader(){
   $('#planets').innerHTML=planets.map(p=>`<button aria-pressed="${p.slug===P.slug}" data-p="${esc(p.slug)}">${esc(NAME(p.name))}${p.request&&(p.request.exoplanet||{}).atmosphere==='retained'?T(' (с атмосферой)'):''}</button>`).join('');
   const rail=$('#planets'),on=rail.querySelector('[aria-pressed=true]');if(on)rail.scrollLeft=on.offsetLeft-rail.clientWidth/2+on.offsetWidth/2;
@@ -371,6 +374,7 @@ function renderHeader(){
   $('#verdict').textContent=head[0].toUpperCase()+head.slice(1)+'. '+(A.stage!=='none'&&!observed()?T('Зародилась ли там жизнь, неизвестно; ниже — какой она могла бы быть. '):'')+(A.stage==='animals'?`${T.n(n('animal'),'вид животных')}, ${T.n(n('plant'),'форма растений')}, ${T.n(A.forms.length,'3D-модель')}.`:A.stage==='plants'?`${T.n(n('plant'),'форма растений')}; ${(A.exoplanet&&A.exoplanet.future)?T('животные — позже, когда в воздухе накопится кислород.'):T('для животных не хватает кислорода.')}`:A.stage==='none'?T('Ниже — почему.'):'');
   renderOdds();
   space.show({base:base(),globe:!!P.globe,disc:P.disc,environment:A.environment,starK:d.starTemperatureK&&d.starTemperatureK.value});
+  if(P.evolution)time.show({base:base()});else $('#timeline').hidden=true;
   const e=A.environment;const v=(k,f)=>d[k]?f(d[k].value):null;
   const figs=[[T('Поверхность'),v('surfaceK',x=>fmt(x-273.15)+' °C')||fmt(e.temperatureC,0)+' °C'],[T('Давление'),fmt(e.pressurePa/101325,2)+T(' атм')],[T('Тяжесть'),fmt(e.gravityMilliG/1000,2)+' g'],[T('Кислород'),fmt(e.oxygenPermille/10)+' %'],[T('Свет звезды'),fmt(e.lightPermille/1000,2)+T(' × Земли')],[T('Красного в свете'),fmt(e.redPermille/10,0)+' %'],[T('Океан'),fmt(e.oceanPermille/10,0)+' %']];
   $('#figs').innerHTML=figs.map(([k,x])=>`<div class="fig"><b>${esc(x)}</b><span>${esc(k)}</span></div>`).join('');
