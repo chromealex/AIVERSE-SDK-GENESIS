@@ -1700,6 +1700,7 @@ GENESIS_LANG({
 "Ширина диска на вид":"Largeur apparente",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"On ignore où se trouve l’engin : les orbites récentes n’ont pas pu être chargées",
 "не работает":"hors service",
+"дно на глубине {h}":"fond à {h}",
 "Солнечная зона":"Zone éclairée",
 "Сумеречная зона":"Zone crépusculaire",
 "Полуночная зона":"Zone de minuit",
@@ -2913,4 +2914,6 @@ GENESIS_LANG({
 "Восточный склон":"Versant est",
 "Полиприон (каменный окунь)":"Cernier commun",
 "Размеры и облик башен взяты из описаний и снимков экспедиций. Каждый отдельный шпиль и расстояния между башнями нарисованы на глаз.":"La taille et l’aspect des tours viennent des descriptions et des photos des expéditions. Chaque flèche et les distances entre les tours sont dessinées à l’œil.",
+"Подробнее":"En savoir plus",
+"Эверест":"Everest"
 });

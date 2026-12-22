@@ -1604,6 +1604,7 @@ GENESIS_LANG({
 "Ширина диска на вид":"How wide it looks",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
 "не работает":"no longer working",
+"дно на глубине {h}":"sea floor at {h}",
 "Солнечная зона":"Sunlight zone",
 "Сумеречная зона":"Twilight zone",
 "Полуночная зона":"Midnight zone",
@@ -2817,4 +2818,6 @@ GENESIS_LANG({
 "Восточный склон":"Eastern slope",
 "Полиприон (каменный окунь)":"Wreckfish",
 "Размеры и облик башен взяты из описаний и снимков экспедиций. Каждый отдельный шпиль и расстояния между башнями нарисованы на глаз.":"The size and look of the towers come from descriptions and photographs of the expeditions. Every single spire and the distances between the towers are drawn by eye.",
+"Подробнее":"More",
+"Эверест":"Everest"
 });
