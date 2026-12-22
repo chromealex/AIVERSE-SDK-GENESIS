@@ -40,7 +40,7 @@ group,check,model,reference,low,high,unit,result,source
 "JWST","LHS 3844 b surface pressure",1.22264e-07,0,0,0.1,"bar","pass","Kreidberg et al. 2019"
 "JWST","GJ 1132 b surface pressure",2.21931e-05,0,0,0.1,"bar","pass","Xue et al. 2024"
 "JWST","GJ 486 b surface pressure",0.000124696,0,0,0.1,"bar","pass","Weiner Mansfield et al. 2024"
-"JWST","LTT 1445 A b surface pressure",0.00611,0,0,0.1,"bar","pass","Wachiraphan et al. 2025"
+"JWST","LTT 1445 A b surface pressure",0.0965291,0,0,0.1,"bar","pass","Wachiraphan et al. 2025"
 "JWST","GJ 367 b surface pressure",7.18568e-11,0,0,0.1,"bar","pass","Zhang et al. 2024"
 "JWST","LHS 1140 c surface pressure",0.0046471,0,0,0.1,"bar","pass","Fortune et al. 2025"
 "JWST","GJ 1252 b surface pressure",6.71883e-09,0,0,0.1,"bar","pass","Crossfield et al. 2022"
