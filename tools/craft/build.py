@@ -9,6 +9,8 @@
 from pathlib import Path
 import importlib
 import json
+import math
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,14 +24,37 @@ def index():
         if path.name != "index.json":
             data = json.loads(path.read_text("utf-8"))
             bodies[data["body"]] = [c["id"] for c in data["craft"]]
+    sites()
     (CRAFT / "index.json").write_text(json.dumps(bodies, indent=1) + "\n", "utf-8")
     print("index:", {k: len(v) for k, v in bodies.items()})
+
+
+# Worlds whose fine ground is grown from noise; the names are those of globe.json.
+GROWN = {"mars": "Mars"}
+
+
+def places():
+    """Where something stands: one place for all that stands closer than 40 m."""
+    table = {}
+    for body, name in GROWN.items():
+        path, out = CRAFT / (body + ".json"), []
+        spots = [q for c in json.loads(path.read_text("utf-8"))["craft"] for q in [c.get("at"), *(c.get("parts") or [])] if q and not q.get("altitudeKm")] if path.exists() else []
+        for q in spots:
+            if all(math.hypot(q["lat"] - a, (q["lon"] - b) * math.cos(math.radians(a))) * 59274 > 40 for a, b in out):
+                out.append([round(q["lat"], 5), round(q["lon"], 5)])
+        table[name] = out
+    return table
+
+
+def sites():
+    path = ROOT / "examples/atlas/sites.js"
+    text = path.read_text("utf-8")
+    path.write_text(re.sub(r"/\*places\*/.*?/\*end\*/", lambda m: "/*places*/" + json.dumps(places()) + "/*end*/", text), "utf-8")
 
 
 def pictures(names):
     """A picture of every model on a clear ground, three quarters from above."""
     import bpy
-    import math
     import tempfile
     from mathutils import Vector
     from PIL import Image

@@ -32,7 +32,8 @@
 Rings rings;  rings.init(dev);
 rings.add(dev, body, {.radius=60268e3, .flattening=.098, .inner=1.23631, .outer=2.32943, .gain=1.2, .profile=rgba, .profileWidth=8192});
 const auto b=rings.pick(body, place, 1);     // настоящая глыба рядом с местом: туда летит камера
-rings.away(body, eye);                       // до ближайшего: из этого берётся единица сцены
+rings.nearest(body, eye, jd);                // до ближайшего: из этого берётся единица сцены
+rings.closest(body, eye);                    // ближайшая глыба: место, радиус, зазор
 Rings::shadeGlsl(slot, tex);                 // float ringShade(vec3 p, vec3 sun): тень колец на планете
 ```
 

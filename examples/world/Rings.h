@@ -110,7 +110,7 @@ public:
     /// The block nearest to a place, no smaller than `least` (radius, m): the camera keeps its distance from it. Known once a
     /// frame has been prepared there; radius 0 when there is none around. gap: from the place to the surface, below zero inside.
     struct Nearest { Vec at; double radius=0, gap=1e9; };
-    Nearest nearest(int body, Vec p, double least=0) const {
+    Nearest closest(int body, Vec p, double least=0) const {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end()) return n;
         for (const auto& [key,c]:i->second->chunks) for (const Stone& b:c.blocks) if (b.a>=least) {
             const Vec at=c.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap};
@@ -127,10 +127,11 @@ public:
         return n;
     }
     /// How far the nearest thing of these rings is: the scene takes its unit from it, so that nothing near is cut off.
-    double away(int body, Vec eye) const {
+    bool roams(int body) const override { return has(body); }
+    double nearest(int body, Vec eye, double) override {
         const auto i=rings_.find(body); if (i==rings_.end()) return 1e30;
         const RingSet& s=i->second->set; const double r=std::hypot(eye.x,eye.z), side=std::max({s.inner*s.radius-r,r-s.outer*s.radius,0.0}), over=std::max(std::fabs(eye.y)-(s.blocks ? 8 : 0),0.0);
-        return std::max(std::hypot(side,over),s.blocks ? std::min(std::max(nearest(body,eye).gap,.02),20.0) : 1.0);
+        return std::max(std::hypot(side,over),s.blocks ? std::min(std::max(closest(body,eye).gap,.02),20.0) : 1.0);
     }
     bool has(int body) const { return rings_.count(body)>0; }
     int drawn() const { return drawnCount_; }

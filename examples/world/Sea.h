@@ -156,8 +156,9 @@ private:
         u_.x=pack(lens.x); u_.y=pack(lens.y); u_.z=pack(lens.z);
         const double pixel=2*lens.wide[1]/f.height, gap=std::max(std::fabs(high-wave),.02);
         u_.up=pack(up,high); u_.a=pack(a,R); u_.b=pack(b,pixel); u_.sun=pack(sun,planet::dot(up,sun));
-        // Rings: each wider than the last by as much as a sector is wide. They end behind the horizon.
-        const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::max(gap*.12,.03))/ratio), top=std::max(std::fabs(high),0.0)+12;
+        // Rings: each wider than the last by as much as a sector is wide. They end behind the horizon. The flat one in the
+        // middle stays small, or from orbit it cuts through the planet under its own sea.
+        const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::clamp(gap*.12,.03,2e4))/ratio), top=std::max(std::fabs(high),0.0)+12;
         const double last=R*std::acos(R/(R+top))+R*std::acos(R/(R+12))*.5; rings_=std::clamp(int(std::ceil(std::log(last)/ratio-first))+1,8,kRings);
         // Sectors the view can see.
         const Vec look=lens.z*-1.0; const double wide=std::atan(std::hypot(lens.wide[0]+std::fabs(lens.wide[2]),lens.wide[1]+std::fabs(lens.wide[3])))+.04, tilt=std::asin(std::clamp(planet::dot(look,up),-1.0,1.0));
@@ -277,7 +278,13 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   vec3 Ed=E*max(mu,0.)*.95+skyE, k=vec3(.34,.055,.022), deepC=vec3(.0028,.0125,.0245)*mix(vec3(1.),vec3(1.5,1.6,.95),smoothstep(120.,8.,dep));
   float swell=dot(vP-vStill,up), crest=clamp((swell+.25)*1.1,0.,1.6)*wState.x; vec3 thin=vec3(.004,.034,.026)*crest*(pow(max(dot(-V,normalize(uSun.xyz-up*mu+1e-4)),0.),3.)*1.1+.12)*(1.-.6*nv);
   vec3 body=(deepC+vec3(.02,.075,.07)*clamp(foam,0.,1.)*.45)/3.14159*Ed+thin*(E+skyE)/3.14159, Lw=body; float film=1.;
-  if(dep<90.||sheet.a>-90.){ float d1=max(dep,0.); vec3 lit=sheet.rgb/3.14159*Ed*exp(-k*2.1*d1), farL=lit+body*(1.-exp(-(k*2.+.03)*d1)); Lw=farL;
+  // Bodies afloat (a of the marks is 0: icebergs, undersides of floes) have walls, no bed: the bent ray walks through the picture until it meets one.
+  bool solid=uMore.y>0.&&dist<6e3&&sheet.a>-3e3&&sheet.a<4.&&textureLod(tex7,uv,0.).a<.5;
+  if(solid){ vec3 Rr=refract(-V,normalize(mix(M,up,smoothstep(60.,600.,dist))),.75); float t=.12, was=0., hitAt=-1.; vec4 s=vec4(0.);
+    for(int i=0;i<20;i++){ vec3 B=vP+Rr*t; vec3 b=vec3(dot(B,uX.xyz),dot(B,uY.xyz),dot(B,uZ.xyz)); vec2 u1=(b.xy/max(-b.z,1e-3)/uLens.xy+uLens.zw)*.5+.5; if(any(lessThan(u1,vec2(0.)))||any(greaterThan(u1,vec2(1.)))) break;
+      bool in_=textureLod(tex7,u1,0.).a<.5&&length(B)>groundFar(u1,normalize(B)); if(in_){ s=sheetAt(u1); hitAt=t; } if(i>13||(in_&&i<13)) { if(i<14) i=13; if(in_) t=(was+t)*.5; else { was=t; t=hitAt>0.?(t+hitAt)*.5:t; } if(hitAt<0.) break; } else { was=t; t*=1.65; if(t>70.) break; } }
+    if(hitAt>0.){ float dv=max(swell-max(s.a,-80.),0.); Lw=s.rgb/3.14159*Ed*exp(-(k+vec3(0.,.004,.012))*(dv*1.1+hitAt)-.02*hitAt)*smoothstep(66.,18.,hitAt)+body*(1.-exp(-(k*2.+.03)*max(dv,hitAt*.5))); } }
+  else if(dep<90.||sheet.a>-90.){ float d1=max(dep,0.); vec3 lit=sheet.rgb/3.14159*Ed*exp(-k*2.1*d1), farL=lit+body*(1.-exp(-(k*2.+.03)*d1)); Lw=farL;
     float nearB=smoothstep(2600.,1200.,dist)*uMore.x; if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+swell,0.)/ct,60.); vec3 b=vec3(dot(B,uX.xyz),dot(B,uY.xyz),dot(B,uZ.xyz)); vec2 u1=(b.xy/max(-b.z,1e-3)/uLens.xy+uLens.zw)*.5+.5;
       vec2 in1=min(u1,1.-u1); u1=mix(uv,clamp(u1,.002,.998),smoothstep(.002,.05,min(in1.x,in1.y)));                     // what lies outside the picture gives way to the bed straight behind
       vec4 s=sheetAt(u1); if(s.a>swell) s=sheet;                      // land before the water, or the sky
