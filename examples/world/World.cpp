@@ -34,18 +34,19 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
+    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr;
-    Sea* sea=nullptr; int seaOf=-1;
+    Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
     std::uint64_t submitted=0, prior=0;
-    double elapsed=0, still=0, lastFloor=0;
+    double expected=0; int goal=-1;             // how long a flight has waited for its destination
+    double exposure=1, elapsed=0, still=0, lastFloor=0;
     Axes lastAxes; int lastBody=-1; double lastUnit=0; Vec lastEye;
 
-    std::vector<std::unique_ptr<Layer>> layers;
+    std::vector<std::unique_ptr<Layer>> layers, asleep;
     gfx::TextureHandle groundDepth, groundSheet, groundMarks; int depthW=0, depthH=0;
 
     /// The ground alone, half the size, for the marches of the layers.
@@ -87,6 +88,12 @@ public:
         pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); l->shutdown(*dev); return false;
     }
 
+    /// For checks: a layer by its name, off or on again (then the last one).
+    void layer(std::string_view name, bool on) {
+        auto &from=on ? asleep : layers, &to=on ? layers : asleep;
+        for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
+        dirty=true;
+    }
     void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); }
     void load(const std::string& text) {
         const Json j=Json::parse(text);
@@ -145,7 +152,9 @@ public:
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
         // Over the waves, not in them.
-        return std::max(h,sea && body==seaOf && altitude<200 ? std::max(0.0,sea->heightAt(dir*space.bodies[std::size_t(body)].radius)) : 0.0);
+        if (!sea || body!=seaOf || !waved || h>25) return std::max(h,0.0);
+        const double wave=sea->heightAt(dir*space.bodies[std::size_t(body)].radius);
+        return std::max(h,std::isfinite(wave) ? clampd(wave,0,25) : 0.0);
     }
     void go(int body, const Spot& at, bool fly) {
         const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
@@ -166,6 +175,12 @@ public:
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
         (what==1 ? x.skin.map : x.skin.rings)=dev->createTexture(t); dirty=true;
     }
+    /// The land as a satellite saw it, in pieces: a browser hands out a large picture only so.
+    void photo(int i, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* rgba) {
+        auto& t=extra[std::size_t(i)].photo;
+        if (!t.valid()) { gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.label="World photo"; t=dev->createTexture(d); }
+        gfx::TextureUploadDesc u; u.x=x; u.y=y; u.width=pw; u.height=ph; u.rowPitchBytes=pw*4; u.slicePitchBytes=pw*ph*4; u.data=rgba; dev->updateTextureRegion(t,u); dirty=true;
+    }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s); dirty=true; }
 
     // ---- one frame
@@ -179,7 +194,9 @@ public:
         {   // A flight waits far from a world whose ground is not there yet.
             const int to=course.wanted(); const bool globe=extra[std::size_t(to)].globe;
             if (globe) need(to,4);
-            course.ready(!globe || ground.has(to));
+            // Files that never come must not hold it for ever.
+            const bool has=!globe || ground.has(to); expected=has || to!=goal ? 0 : expected+dt; goal=to;
+            course.ready(has || expected>15);
         }
         course.step(worlds,dt);
         const View& look=course.view();
@@ -217,10 +234,20 @@ public:
         if (still>1.2 && !waves) { pageFrame(0); return; }
         if (moved) prisma.resetMotionHistory();
 
+        waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
+        if (const int next=course.wanted(); extra[std::size_t(next)].globe) ground.expect(next);
         views.resize(n);
         int sun=0; for (std::size_t i=0;i<n;++i) if (space.bodies[i].look==Body::Star) { sun=int(i); break; }
         const double reference=std::max(length(space.from(sun,near==sun ? course.body() : near,jd)),space.bodies[std::size_t(sun)].radius*3);
+        // A camera opens up for dark ground and a low star, as a photographer on the Moon would; slowly, like an eye.
+        {
+            const auto& c=space.bodies[std::size_t(near)].color; const double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
+            const double high=near==sun ? 1 : dot(normalize(space.from(near,sun,jd)),up), k=clampd(altitude/(R*.3),0,1), lit=std::lerp(std::max(high,.07),.7,k);
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(grey*lit),.75),1,5);
+            exposure=frames ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
+            if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
+        }
         float3 planes[4];
         {
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h, sx=camera.lensShift.x, sy=camera.lensShift.y;
@@ -244,7 +271,7 @@ public:
             const Vec light=space.from(int(i),sun,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==sun ? float3{0,1,0} : toScene(normalize(light));
             // The engine's tone curve lifts the middle greys, so white in the sun is given a little less than one.
-            const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f;
+            const float power=float(clampd(reference*reference/(far*far),.02,30)*exposure)*.85f;
             f.sunColor={power,power*.985f,power*.96f};
             if (int(i)==sun && b.look==Body::Star && px<4000) continue;     // the sky draws it
             if (!in || px<.02) continue;
@@ -265,6 +292,7 @@ public:
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
             items.push_back({int(i),d});
+            v.photo=x.photo;
             if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v);
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
@@ -380,6 +408,7 @@ std::unique_ptr<World> app;
 
 extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
+EMSCRIPTEN_KEEPALIVE void world_layer(const char* name, int on) { app->layer(name,on); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// distance 0: the overview; degrees and metres
@@ -396,6 +425,7 @@ EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app-
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
 EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
+EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.
 EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {

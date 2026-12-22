@@ -156,8 +156,9 @@ private:
         u_.x=pack(lens.x); u_.y=pack(lens.y); u_.z=pack(lens.z);
         const double pixel=2*lens.wide[1]/f.height, gap=std::max(std::fabs(high-wave),.02);
         u_.up=pack(up,high); u_.a=pack(a,R); u_.b=pack(b,pixel); u_.sun=pack(sun,planet::dot(up,sun));
-        // Rings: each wider than the last by as much as a sector is wide. They end behind the horizon.
-        const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::max(gap*.12,.03))/ratio), top=std::max(std::fabs(high),0.0)+12;
+        // Rings: each wider than the last by as much as a sector is wide. They end behind the horizon. The flat one in the
+        // middle stays small, or from orbit it cuts through the planet under its own sea.
+        const double ratio=2*planet::kPi/sectors_, first=std::floor(std::log(std::clamp(gap*.12,.03,2e4))/ratio), top=std::max(std::fabs(high),0.0)+12;
         const double last=R*std::acos(R/(R+top))+R*std::acos(R/(R+12))*.5; rings_=std::clamp(int(std::ceil(std::log(last)/ratio-first))+1,8,kRings);
         // Sectors the view can see.
         const Vec look=lens.z*-1.0; const double wide=std::atan(std::hypot(lens.wide[0]+std::fabs(lens.wide[2]),lens.wide[1]+std::fabs(lens.wide[3])))+.04, tilt=std::asin(std::clamp(planet::dot(look,up),-1.0,1.0));
