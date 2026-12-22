@@ -28,7 +28,11 @@ header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20p
 #stream{position:fixed;left:50%;top:142px;transform:translateX(-50%);margin:0!important;font:14px Geologica,system-ui,sans-serif!important;color:#fff!important;text-shadow:0 1px 4px #000}
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
-@media(max-height:560px){.controls{display:none!important}}`;
+@media(max-height:560px){.controls{display:none!important}}
+@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}header{justify-content:flex-start!important;margin:10px 0 0 142px}#clock{text-align:left}
+#touchHud .tools{position:fixed;left:12px;top:190px;bottom:auto;right:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}#touchHud .rail{flex-direction:column!important}#touchHud [data-tool="4"]{display:none!important}
+html.walking #touchHud .tools{top:252px}html.walking #touchHud .time{display:none}
+#guide{margin-top:-24px;left:66px!important;max-width:220px!important}#stream{top:auto!important;bottom:112px;white-space:nowrap}}`;
 
 // ---- the demo's English lines in the language of the site (moon-words.js)
 const LEGEND='Heights and images were measured by LRO, landing places come from catalogues. Small craters, stones, dust and some of the tracks near the ground are reconstructed.';
