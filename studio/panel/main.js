@@ -129,7 +129,7 @@ const count = (n, word, forms) => {
 // patterns as the atlas page (examples/atlas/words.js, packaged in front of this file as GENESIS_WORDS).
 const SAME = x => (x === undefined || x === null ? '' : String(x));
 const WORDS_EN = { why: SAME, ru: SAME, plan: SAME, planet: SAME, biome: SAME, liquid: SAME, where: SAME, topic: SAME, trait: SAME,
-  value: r => SAME(r.value), drawn: SAME, title: sp => (sp.group || '') + ' · ' + (sp.description || sp.id),
+  value: r => SAME(r.value), drawn: SAME, colour: SAME, title: sp => (sp.group || '') + ' · ' + (sp.description || sp.id),
   node: n => n.label || n.id, variant: (sp, v) => v.description || v.topology };
 function words(lang) {
   const R = lang === 'ru' && typeof globalThis !== 'undefined' ? globalThis.GENESIS_WORDS : null;
@@ -138,7 +138,7 @@ function words(lang) {
   return {
     why: R.why, ru: R.ru, plan: R.plan, planet: x => R.NAME(SAME(x)), biome: x => R.BIOME[x] || SAME(x), liquid: x => R.LIQ[x] || SAME(x),
     where: x => low(R.WHERE[x] || x), topic: x => R.TOPIC[x] || SAME(x), trait: x => R.TRAIT[x] || SAME(x), value: r => R.traitValue(r),
-    drawn: x => R.DRAWN[x] || SAME(x), title: sp => R.title(sp) + ' · ' + R.describe(sp),
+    drawn: x => R.DRAWN[x] || SAME(x), colour: x => R.colw(SAME(x)), title: sp => R.title(sp) + ' · ' + R.describe(sp),
     node: (n, sp, observed) => R.treeLabel(n, sp, observed), variant: (sp, v) => R.bodyWords(sp, v.topology),
   };
 }
@@ -763,7 +763,7 @@ function PlanetWindow({ studio }) {
   const populationView = h('section', { className: 'genesis-populate' },
     h('div', { className: 'genesis-toolbar' },
       h('label', null, t.area, ' ', h('input', { type: 'number', min: 50, max: 10000, step: 50, value: areaM, className: 'genesis-number',
-        onChange: e => setAreaM(Math.max(50, Math.min(10000, Math.round(Number(e.target.value) || 500)))) }), ' m'),
+        onChange: e => setAreaM(Math.max(50, Math.min(10000, Math.round(Number(e.target.value) || 500)))) }), unit(' m')),
       h(Button, { variant: 'primary', disabled: busy, onClick: populate, 'data-action': 'populate' }, busy ? t.populating : t.populate)),
     population ? h('div', { className: 'genesis-population' },
       h('p', null, population.spawn.agents + ' ' + t.agents + ', ' + population.spawn.plants + ' ' + t.plants +
@@ -1030,7 +1030,7 @@ function AgesStrip({ h, t, job, current, onSeek }) {
         title: `${s.ageGyr} ${t.gyr}: ${t.climates[s.verdict.climate] || s.verdict.climate}, ${t.stage[s.verdict.stage] || s.verdict.stage}, ${sig(s.surfaceC)} °C` },
         h('b', null, sig(s.ageGyr)), h('span', null, sig(s.surfaceC, 2) + '°'), h('i', null, t.stageShort[s.verdict.stage] || s.verdict.stage));
     })),
-    h('p', { className: 'genesis-muted' }, t.agesHint));
+    h('p', { className: 'genesis-muted genesis-ages-hint' }, t.agesHint));
 }
 
 function LeversView({ h, t, job, apply, ui }) {
@@ -1191,7 +1191,7 @@ function MindsView({ h, t, job }) {
     (m.ladder || []).length ? h('ol', { className: 'genesis-ladder' }, m.ladder.map(r => h('li', { key: r.rung, 'data-passed': r.passed ? '1' : '0' },
       h('b', null, (r.passed ? '✓ ' : '✗ ') + (t.rungs[r.rung] || r.rung)), ' ', h('span', { className: 'genesis-muted' }, W.why(r.because) + (r.basis ? ' [' + (t.basis[r.basis] || r.basis) + ']' : ''))))) : null,
     body.sense ? h('p', { className: 'genesis-muted' }, t.bodyLine + ': ' + [body.sizeVsEarth !== undefined ? sig(body.sizeVsEarth, 2) + '× ' + t.size : null,
-      body.supportLegs !== undefined ? count(body.supportLegs, t.supportLegs, t.supportForms) : null, W.why(body.sense), body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, W.why(body.days)].filter(Boolean).join(' · ')) : null);
+      body.supportLegs !== undefined ? count(body.supportLegs, t.supportLegs, t.supportForms) : null, W.why(body.sense), body.visionNm ? unit(Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm') : null, W.why(body.days)].filter(Boolean).join(' · ')) : null);
 }
 
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
@@ -1250,7 +1250,7 @@ function AtlasView({ h, React, studio, t, job }) {
   const node = n => h('li', { key: n.id, 'data-kind': n.kind },
     h('span', { className: 'genesis-tree-node' + (n.species && pick === n.species ? ' is-selected' : ''), onClick: () => n.species && setPick(n.species) },
       W.node(n, n.species ? species.find(s => s.id === n.species) : null, a.claim === 'observed'), n.kind === 'extinct' ? ' †' : '',
-      n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + ((t.causes && t.causes[n.cause]) || n.cause)) : null,
+      n.cause && n.cause !== 'alive' ? h('i', { className: 'genesis-muted' }, ' · ' + ((t.causes && t.causes[n.cause]) || n.cause)) : null,
       n.odds ? h('span', { className: 'genesis-chip genesis-odds-chip', 'data-odds': n.odds.step, title: t.oddsChip },
         oddsRange(n.odds)) : null),
     kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
@@ -1267,7 +1267,8 @@ function AtlasView({ h, React, studio, t, job }) {
         h('div', { className: 'genesis-legend genesis-muted' }, t.evLegend + ':', Object.keys(t.evLevel).map(k => h(EvLabel, { key: k, h, t, level: k }))),
         h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i, 'data-trait': r.trait },
           r.evidence ? h(EvLabel, { h, t, level: r.evidence.level }) : null, ' ',
-          h('b', null, W.trait(r.trait) + (r.value !== undefined ? ': ' + W.value(r) : '')), ' — ', W.ru(r.because),
+          h('b', null, W.trait(r.trait) + (r.value !== undefined && !(r.trait === 'colour' && /^rgb /.test(r.value)) ? ': ' + W.value(r) : '')),
+          r.trait === 'colour' && /^rgb /.test(r.value) ? h('span', { className: 'genesis-swatch', title: r.value, style: { background: rgb(r.value.split(' ').slice(1, 4).map(Number)) } }) : null, ' — ', W.ru(r.because),
           h(EvidenceLine, { h, t, r })))),
         sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawnRest + ': ' + sp.drawn.map(W.drawn).join(', ') + '.') : null,
         h(VariantsView, { h, t, sp, spread: (a.evidence && a.evidence.ensemble && a.evidence.ensemble.spreadPercent) || 200 })) : null));
@@ -1276,20 +1277,20 @@ function AtlasView({ h, React, studio, t, job }) {
 // Leaf pigments under this star and air (biochemistry.leaf, src/Pigment.h): reflectance 400-1150 nm,
 // the antenna, reaction centre and red edge, and the summer, autumn and frost colours.
 function LeafPigments({ h, t, leaf }) {
-  const W = 300, H = 90, x = nm => 10 + (nm - 400) / 750 * (W - 20), y = r => H - 14 - r / 600 * (H - 24);
+  const SW = 300, H = 90, x = nm => 10 + (nm - 400) / 750 * (SW - 20), y = r => H - 14 - r / 600 * (H - 24);
   const pts = (leaf.reflectance || []).map((r, i) => x(400 + 50 * i).toFixed(1) + ',' + y(r).toFixed(1)).join(' ');
   const mark = (nm, c) => h('line', { x1: x(nm), x2: x(nm), y1: 4, y2: H - 14, stroke: c, strokeDasharray: '3 3' });
   const sw = (c, label) => h('span', { className: 'genesis-chip' }, h('span', { className: 'genesis-swatch', style: { background: rgb(c) } }), ' ' + label);
   return h('div', { className: 'genesis-pigments', 'data-look': leaf.look },
-    h('h4', null, t.pigments + ': ' + leaf.look),
-    h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', style: { maxWidth: 420 } },
+    h('h4', null, t.pigments + ': ' + W.colour(leaf.look)),
+    h('svg', { viewBox: '0 0 ' + SW + ' ' + H, width: '100%', style: { maxWidth: 420 } },
       h('rect', { x: x(400), y: H - 12, width: x(700) - x(400), height: 5, fill: 'url(#genesis-visible)' }),
       h('defs', null, h('linearGradient', { id: 'genesis-visible' }, ['#7a2cff', '#2c5cff', '#22c8c8', '#3fd13f', '#f2e02a', '#ff8a1f', '#e3261b'].map((c, i) => h('stop', { key: i, offset: (i / 6 * 100) + '%', stopColor: c })))),
       h('polyline', { points: pts, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }),
       mark(leaf.peakNm, '#c0392b'), mark(leaf.coreNm, '#8e44ad'), mark(leaf.redEdgeNm, '#7f8c8d')),
     h('div', { className: 'genesis-understood' },
       sw(leaf.leafColor, t.leafNow), sw(leaf.autumnColor, t.leafAutumn), sw(leaf.chillColor, t.leafFrost),
-      h('span', { className: 'genesis-chip' }, t.antenna + ' ' + leaf.peakNm + ' nm · ' + t.redEdge + ' ' + leaf.redEdgeNm + ' nm · O₃ ' + leaf.ozoneDu + ' DU')));
+      h('span', { className: 'genesis-chip' }, t.antenna + ' ' + unit(leaf.peakNm + ' nm') + ' · ' + t.redEdge + ' ' + unit(leaf.redEdgeNm + ' nm') + ' · O₃ ' + leaf.ozoneDu + ' DU')));
 }
 
 function meshText(studio, group) {
@@ -1467,7 +1468,7 @@ function ExoplanetWindow({ studio }) {
       h('label', null, t.name, ' ', h('input', { value: name, className: 'genesis-number', 'data-key': 'name',
         onChange: e => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 48) || 'planet') })),
       h('label', null, tw.area, ' ', h('input', { type: 'number', min: 50, max: 10000, step: 50, value: areaM, className: 'genesis-number',
-        onChange: e => setAreaM(Math.max(50, Math.min(10000, Math.round(Number(e.target.value) || 500)))) }), ' m'),
+        onChange: e => setAreaM(Math.max(50, Math.min(10000, Math.round(Number(e.target.value) || 500)))) }), unit(' m')),
       h(Button, { variant: 'primary', 'data-action': 'populate', onClick: populate }, tw.populate),
       h(Button, { 'data-action': 'save-planet', onClick: save }, t.saveFor)),
     population ? h('p', null, population.spawn.agents + ' ' + tw.agents + ', ' + population.spawn.plants + ' ' + tw.plants +
