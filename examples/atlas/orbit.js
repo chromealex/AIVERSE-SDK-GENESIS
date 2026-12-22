@@ -197,7 +197,7 @@ void main(){
     for(int j=6;j>=2;j-=2){ int q=max(k-j,0); float lam=L0/exp2(float(q)), a=j==6?.55:j==4?.50:.38, w=smoothstep(2.,4.5,lam/uTexel); if(w>0.) grove+=a*w*noised(uCell[q],uFrac[q]+rot(q)*(P+warp)/lam,77u+uint(j)).x; lost+=a*(1.-w)*.35; }
     float river=uSeaOn>0.?exp(-pow((coarse-h*.55)/(10.+.06*h),2.))*smoothstep(12.,60.,h):0., moist=clamp(-cav*.45,-.12,.30)+.28*river;
     float e=.16+lost; keep=smoothstep(-e,e,grove+(life.r-.42)*1.25+moist)*mix(.5,1.,life.r)*(1.-smoothstep(.55,1.0,steep))+.03*life.r; if(uSeaOn>0.) keep*=smoothstep(3.,8.,coarse+fine); }
-  // What lies here, 0 loose sand, .47 plain ground, 1 bare rock, and where it is too st for loose things: the colour asks
+  // What lies here, 0 loose sand, .47 plain ground, 1 bare rock, and where it is too steep for loose things: the colour asks
   // the same, so relief and colour of small things agree. Only near the ground; from afar COLOR_FS decides by itself.
   float kind=.47, wall=0.;
   if(uTexel<.6&&coarse+fine>0.){ vec3 gt=g-n*dot(g,n); float st=1.-1./sqrt(1.+dot(gt,gt)); vec2 mt2=mottle(P); float tone=(gr.b-.5)*1.3+mt2.y*.22, bare=uPlants>0.||life.g>0.?0.:1.;
