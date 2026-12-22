@@ -11,5 +11,5 @@ em++ -std=c++20 -O3 -msimd128 -fno-exceptions "$src/Worker.cpp" "$src/../planet/
   -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
 wait %1
 cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$src/world.js" "$src/ground-worker.js" "$src/index.html" "$out/"
-cp -r "$src/plants" "$src/../atlas/heights" "$out/"
+cp -r "$src/plants" "$src/walk" "$src/../atlas/heights" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"

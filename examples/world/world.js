@@ -130,11 +130,12 @@ async function mount(canvas, o) {
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
-    /// The walk among animals. w: {body, lat, lon, distance, tilt, heading, herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
-    async walk(w, base = '') {
+    /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
+    async walk(w, base = HERE + 'walk/') {
       if (!w) { M._world_walk(-1, 0, 0); return this; }
       const kinds = this.beasts = this.beasts || {}, files = [...new Set(w.herds.map(h => h.file))];
       await Promise.all(files.filter(f => kinds[f] === undefined).map(async f => { const [glb, about] = await Promise.all([fetch(base + f + '.glb').then(r => r.arrayBuffer()), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; }));
+      if (w.hour != null) this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);     // by the sun of the place
       const body = names.indexOf(w.body); M._world_walk(body, w.lat, w.lon);
       for (const h of w.herds) if (kinds[h.file] >= 0) M._world_walkers(kinds[h.file], h.count || 1, h.east || 0, h.north || 0, h.heading || 0, h.spread || 6, h.pace || kinds[h.file + '.speed'], h.young || 0, h.grazes === false ? 0 : 1);
       M._world_go(body, w.lat, w.lon, w.distance || 30, w.tilt || 86, w.heading || 0, w.fly ? 1 : 0); return this;
