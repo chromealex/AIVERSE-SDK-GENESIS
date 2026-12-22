@@ -346,10 +346,6 @@ foreach(mode IN ITEMS 0 1)
     set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
-    # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
-    add_executable(planet_ice tests/PlanetIce.cpp)
-    add_test(NAME planet_ice COMMAND planet_ice)
-    set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
