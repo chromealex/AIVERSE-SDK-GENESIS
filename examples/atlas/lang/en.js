@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Loading finer detail",
+"Детали загружены":"Details loaded",
+"Не загрузилось, пробуем ещё раз":"Loading failed, trying again",
 "Погружение":"Dive",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Past blocks of ice in the rings, then through haze and clouds to where the gas glows red-hot.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Through clouds of ammonia and water, with lightning, to where the gas glows red-hot.",
@@ -1555,7 +1558,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"From the night side to the day side",
 "Местное время в середине вида":"Local time in the middle of the view",
 "Каталог":"Catalogue",
-"Каталог всех известных экзопланет":"Catalogue of all known exoplanets"
+"Каталог всех известных экзопланет":"Catalogue of all known exoplanets",
+"до поверхности":"to the surface",
+"до облаков":"to the clouds",
+"глубина под облаками":"depth below the clouds",
+"глубина под водой":"depth under water",
+"до аппарата":"to the spacecraft",
+"до колец":"to the rings",
+"до середины пояса":"to the middle of the belt"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
