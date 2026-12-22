@@ -12,6 +12,7 @@
 // surface stays dark, because this file knows nothing about it.
 (function(){
 'use strict';
+const T=window.T||(t=>t);   // i18n.js, when the page has it
 const here=(document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const css=(c,a)=>`rgba(${c.map(x=>Math.round(255*Math.max(0,Math.min(1,x)))).join(',')},${a})`;
@@ -88,10 +89,10 @@ function mount(header,opt){
 .dive-bar b{font-weight:500;font-size:24px;min-width:7em;font-variant-numeric:tabular-nums}.dive-bar span{flex:1 1 260px;max-width:60ch}
 .dive-go,.dive-bar button{font:500 17px Geologica,system-ui,sans-serif;min-height:56px;padding:0 28px;border-radius:99px;border:1.5px solid #ffffff80;background:#04060a80;color:#fff;cursor:pointer;transition:transform .2s,background-color .2s}.dive-go:hover,.dive-bar button:hover{background:#fff;color:#04060a}
 body.diving{overflow:hidden}`;document.head.append(css);
-    const go=document.createElement('button');go.type='button';go.className='dive-go';go.textContent='Спуститься к планете';go.hidden=true;opt.dive.append(go);
+    const go=document.createElement('button');go.type='button';go.className='dive-go';go.textContent=T('Спуститься к планете');go.hidden=true;opt.dive.append(go);
     const bar=document.createElement('div');bar.className='dive-bar';bar.hidden=true;bar.style.display='none';
     const touch=matchMedia('(pointer:coarse)').matches;
-    bar.innerHTML=`<b></b><span>${touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.'} <i style="font-style:normal"></i></span><button type="button">Вернуться</button>`;
+    bar.innerHTML=`<b></b><span>${T(touch?'Разведите два пальца, чтобы приблизиться, одним пальцем двигайте планету.':'Колесо приближает до самой земли, мышь двигает планету, правая кнопка наклоняет взгляд.')} <i style="font-style:normal"></i></span><button type="button">${T('Вернуться')}</button>`;
     document.body.append(bar);const high=bar.querySelector('b'),stay=header.style.zIndex;let kept=null;
     const set=on=>{
       if(!view)return;if(on)scrollTo({top:0,behavior:'instant'});
@@ -111,7 +112,7 @@ body.diving{overflow:hidden}`;document.head.append(css);
   }
   async function show(p){
     const mine=++turn;now=p;if(down)down.hidden=true;photo.hidden=true;live.hidden=true;draw();
-    say(p.globe?'':'Пока виден только край планеты: цвет и толщина каймы — из модели воздуха, поверхность не показана.');
+    say(p.globe?'':T('Пока виден только край планеты: цвет и толщина каймы — из модели воздуха, поверхность не показана.'));
     if(!p.globe){if(view){view.dispose();view=null;}return;}
     const maps=p.base+'globe/';
     photo.onload=()=>{if(mine===turn&&live.hidden){photo.hidden=false;draw();}};photo.src=maps+'orbit.jpg';

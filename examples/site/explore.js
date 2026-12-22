@@ -4,25 +4,24 @@
 'use strict';
 const $=s=>document.querySelector(s),S=window.SITE,box=$('#top'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(x,d=0)=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:d}).replace('-','\u2212');
+const fmt=(x,d=0)=>Number(x).toLocaleString(T.locale,{maximumFractionDigits:d}).replace('-','\u2212');
 const near2=x=>fmt(x,Math.max(0,1-Math.floor(Math.log10(Math.abs(x)||1))));                // two figures
-const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return fmt(n,1)+' '+(Number.isInteger(n)&&m==1&&h!=11?a:Number.isInteger(n)&&!(m>=2&&m<=4&&(h<12||h>14))?c:b);};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),thin=()=>innerWidth<821;
-const STAGE={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'};
+const STAGE={animals:T('Условия допускают животных'),plants:T('Условия допускают растения'),microbial:T('Условия допускают микробов'),subsurface:T('Микробы возможны под поверхностью'),none:T('Условий для жизни нет')};
 const HOME=['venus','earth','mars'];
 
 // ---- worlds ------------------------------------------------------------------
 function ofAtlas(p){
   const f=p.facts||{},e=p.environment,[title,...more]=p.title.replace(/ \((гипотетическая|с атмосферой)\)/,'').split(', '),sub=more.length?[0,more.join(', ')]:/\((.*)\)/.exec(p.title);
-  return {id:p.slug,title,sub:sub?sub[1]:HOME.includes(p.slug)?'':'экзопланета',set:HOME.includes(p.slug)?'solar':'far',kind:'planet',thumb:`atlas/${p.slug}/globe/thumb.webp`,
+  return {id:p.slug,title:T(title),sub:sub?T(sub[1]):HOME.includes(p.slug)?'':T('экзопланета'),set:HOME.includes(p.slug)?'solar':'far',kind:'planet',thumb:`atlas/${p.slug}/globe/thumb.webp`,
     still:`atlas/${p.slug}/globe/orbit.jpg`,maps:`atlas/${p.slug}/globe/`,line:STAGE[p.stage],atlas:p,starK:p.starK,starL:f.starL,starM:f.starM,
     gravity:e.gravityMilliG/1000,radiusKm:(p.radius||1)*6371,meanC:p.surfaceC,minC:f.warm&&f.warm[0],maxC:f.warm&&f.warm[1],pressurePa:e.pressurePa,gases:f.gases,au:f.au,
     periodDays:f.periodDays,dayHours:f.dayHours,locked:f.locked,parent:null};
 }
 function ofSolar(b){
   const f=b.facts||{},t=f.temperatureC||[];
-  return {id:b.id,title:b.name.ru,sub:({moon:'спутник',dwarf:'карликовая планета',belt:'пояс',asteroid:'астероид',comet:'комета',star:'звезда',ring:'кольца'})[b.kind]||'',set:'solar',kind:b.kind,parent:b.parent||null,order:b.order||0,
-    thumb:`solar/${b.id}/thumb.webp`,solar:b.id,line:b.blurb||'',starK:5772,starL:1,starM:1,gravity:f.gravityMs2&&f.gravityMs2/9.80665,radiusKm:f.radiusKm,minC:t[0],meanC:t[1],maxC:t[2],
+  return {id:b.id,title:b.name[T.code]||T(b.name.ru),sub:T(({moon:'спутник',dwarf:'карликовая планета',belt:'пояс',asteroid:'астероид',comet:'комета',star:'звезда',ring:'кольца'})[b.kind]||''),set:'solar',kind:b.kind,parent:b.parent||null,order:b.order||0,
+    thumb:`solar/${b.id}/thumb.webp`,solar:b.id,line:T(b.blurb||''),starK:5772,starL:1,starM:1,gravity:f.gravityMs2&&f.gravityMs2/9.80665,radiusKm:f.radiusKm,minC:t[0],meanC:t[1],maxC:t[2],
     pressurePa:f.pressurePa,gases:(b.air||[]).map(g=>[g.gas,g.share]),au:!b.parent||b.parent==='sun'?f.distanceKm&&f.distanceKm/1.495979e8:null,orbitKm:f.distanceKm,periodDays:f.yearDays,dayHours:f.dayHours&&Math.abs(f.dayHours),highlights:b.highlights};
 }
 let worlds=S.planets.map(ofAtlas);
@@ -69,7 +68,7 @@ addEventListener('pointermove',e=>{if(!grab)return;const d=thin()?e.clientX-grab
 addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it)turn(+it.dataset.i,true);}else turn(to,true);});
 addEventListener('pointercancel',()=>{if(grab){grab=null;turn(to,true);}});
 wheel.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
-function sets(){$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${t}</button>`).join('');}
+function sets(){$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');}
 $('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;set=b.dataset.set;open=null;sets();fill(set==='solar'?'earth':S.lead);choose(items[to]);});
 
 // ---- the world itself -----------------------------------------------------------
@@ -86,7 +85,7 @@ const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',level=1;
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h))return;const R=(now.radiusKm||6371)*1000,far=Math.max(R*2.2,v.far||0);
-  const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):fmt(h/1000)+' км';if(t!==shown)$('#high').textContent=shown=t;
+  const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):fmt(h/1000)+' '+T('км');if(t!==shown)$('#high').textContent=shown=t;
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   const near=!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;
@@ -104,7 +103,7 @@ async function land(w){
       if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,onFrame:height,onPick:id=>go(id)});
     }
     if(me!==mine)return;const v=w.maps?view:solar;v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
-  }catch(e){console.warn(e);$('#cap').textContent='Живой вид не запустился: нужен браузер с WebGL 2.';$('#lift').hidden=true;$('#about').open=true;}
+  }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>now&&now.maps?view:solar;
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
@@ -139,16 +138,16 @@ const draw={
     g.lineCap='round';g.lineWidth=5;g.globalAlpha=.28;g.strokeStyle=q;g.beginPath();g.moveTo(6,y);g.lineTo(W-6,y);g.stroke();g.globalAlpha=1;
     const a=pos(w.minC??w.meanC),b=pos(w.maxC??w.meanC),m=pos(w.meanC);g.lineWidth=11;g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke();
     g.fillStyle='#fff';g.beginPath();g.arc(m,y,8,0,7);g.fill();g.fillStyle='#a9b4cf';g.textAlign='center';
-    for(const [c,t] of [[0,'лёд тает'],[100,'вода кипит']]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-26:26),y+30);}
+    for(const [c,t] of [[0,T('лёд тает')],[100,T('вода кипит')]]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-26:26),y+30);}
     if(w.minC!=null&&b-a>24){g.fillStyle='#fff';g.textAlign='right';g.fillText(fmt(w.minC)+'°',Math.max(30,a-2),y-14);g.textAlign='left';g.fillText(fmt(w.maxC)+'°',Math.min(W-34,b+2),y-14);}},
   air(w){const p=pen('i-air');if(!p)return;const {g,w:W,h:H}=p,r=Math.min(H*.42,W*.22),x=r+6,y=H/2,l=clamp(4+4*Math.log10(1+(w.pressurePa||0)/1000),2,r*.8);
     const gs=(w.gases||[]).slice().sort((a,b)=>b[1]-a[1]);let a=-Math.PI/2;g.lineWidth=l;
     if(!gs.length||!(w.pressurePa>1e-6)){g.setLineDash([2,5]);g.lineWidth=1;g.strokeStyle='#a9b4cf';g.beginPath();g.arc(x,y,r*.8,0,7);g.stroke();g.setLineDash([]);}
     else for(const [n,s] of gs){g.strokeStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x,y,r-l/2,a,a+Math.max(.04,s*2*Math.PI)-(s<.98?.03:0));g.stroke();a+=s*2*Math.PI;}
-    g.textAlign='left';gs.slice(0,3).forEach(([n,s],i)=>{const yy=y-16+i*19;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?'следы':fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
+    g.textAlign='left';gs.slice(0,3).forEach(([n,s],i)=>{const yy=y-16+i*19;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
   jump(w,t){const p=pen('i-jump');if(!p||!w.gravity)return;const {g,w:W,h:H}=p,v=2.97,G=9.81*w.gravity,top=v*v/2/G,earth=.45,tall=Math.max(.7,top*1.1),r=clamp(H*.13,8,14),k=(H-10-2*r)/tall,y0=H-6;
     const T=2*v/G,u=calm?T/2:(t%(T+.5)),h=u<T?v*u-G*u*u/2:0,X=W*.3;
-    g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';g.fillText('на Земле',W,e+4);const q=W-g.measureText('на Земле').width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
+    g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';const er=T('на Земле');g.fillText(er,W,e+4);const q=W-g.measureText(er).width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
     g.fillStyle='#fff';g.fillRect(W*.12,y0-top*k-2*r,W*.36,1);g.fillStyle='#0008';g.beginPath();g.ellipse(X,y0+1,r*(1.2-.5*h/top),3,0,0,7);g.fill();
     const rgb=starRGB(w.starK),q=g.createRadialGradient(X-r*.4,y0-r-h*k-r*.45,r*.1,X,y0-r-h*k,r*1.05);q.addColorStop(0,`rgb(${rgb})`);q.addColorStop(.18,'#c9d0dc');q.addColorStop(.55,'#6c7686');q.addColorStop(.86,'#1d222d');q.addColorStop(1,'#475064');g.fillStyle=q;g.beginPath();g.arc(X,y0-r-h*k,r,0,7);g.fill();},
   star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W,h:H}=p,Rs=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2),size=Rs/w.au,k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
@@ -163,14 +162,14 @@ const draw={
 };
 function gauges(w){
   const G=[],cell=(id,h,b,s,wide)=>G.push(`<div class="gauge ${wide?'wide':''}"><h2>${h}</h2><b>${b}</b><canvas id="i-${id}" role="img" aria-label="${esc(h+': '+b.replace(/<[^>]*>/g,''))}"></canvas>${s?`<small>${s}</small>`:''}</div>`);
-  if(w.meanC!=null)cell('heat','На поверхности',fmt(w.meanC)+' °C','',true);
-  if(w.pressurePa!=null)cell('air','Воздух',w.pressurePa<1?'почти пустота':near2(w.pressurePa/101325)+' атм','');
-  if(w.gravity)cell('jump',`Прыжок при ${fmt(w.gravity,2)} g`,w.gravity>.05?(h=>h>=1?fmt(h,1)+' м':fmt(h*100)+' см')(.45/w.gravity):'улетите','');
-  if(w.au)cell('star','Звезда в небе',(x=>w.id==='earth'?'Солнце':'×'+fmt(x,x<10?1:0)+' Солнца')(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au),'');
-  if(w.au&&w.periodDays)cell('orbit','Год',w.periodDays>800?pl(+(w.periodDays/365.25).toFixed(1),'год','года','лет'):pl(+w.periodDays.toFixed(w.periodDays<20?1:0),'день','дня','дней'),w.locked?'Одна сторона всегда к звезде':w.dayHours?`Сутки ${w.dayHours>240?pl(Math.round(w.dayHours/24),'день','дня','дней'):fmt(w.dayHours,1)+' ч'}`:'');
-  if(w.radiusKm)cell('size','Размер рядом с Землёй',w.id==='earth'?'6 371 км':'×'+near2(w.radiusKm/6371),'');
+  if(w.meanC!=null)cell('heat',T('На поверхности'),fmt(w.meanC)+' °C','',true);
+  if(w.pressurePa!=null)cell('air',T('Воздух'),w.pressurePa<1?T('почти пустота'):near2(w.pressurePa/101325)+' '+T('атм'),'');
+  if(w.gravity)cell('jump',T('Прыжок при {g} g',{g:fmt(w.gravity,2)}),w.gravity>.05?(h=>h>=1?fmt(h,1)+' '+T('м'):fmt(h*100)+' '+T('см'))(.45/w.gravity):T('улетите'),'');
+  if(w.au)cell('star',T('Звезда в небе'),(x=>w.id==='earth'?T('Солнце'):T('×{x} Солнца',{x:fmt(x,x<10?1:0)}))(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au),'');
+  if(w.au&&w.periodDays)cell('orbit',T('Год'),w.periodDays>800?T.n(+(w.periodDays/365.25).toFixed(1),'год'):T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),w.locked?T('Одна сторона всегда к звезде'):w.dayHours?T('Сутки {t}',{t:w.dayHours>240?T.n(Math.round(w.dayHours/24),'день'):fmt(w.dayHours,1)+' '+T('ч')}):'');
+  if(w.radiusKm)cell('size',T('Размер рядом с Землёй'),w.id==='earth'?fmt(6371)+' '+T('км'):'×'+near2(w.radiusKm/6371),'');
   const p=w.atlas;
-  if(p){const has=p.crew&&p.crew.length;G.push(`<div class="gauge"><h2>${has?'Кто мог бы здесь жить':'Жизнь'}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">Открыть атлас</a></div>`);}
+  if(p){const has=p.crew&&p.crew.length;G.push(`<div class="gauge"><h2>${has?T('Кто мог бы здесь жить'):T('Жизнь')}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">${T('Открыть атлас')}</a></div>`);}
   $('#gauges').innerHTML=G.join('');
 }
 let t0=0,seen=true,tick=0;
@@ -192,5 +191,6 @@ function go(id){const w=worlds.find(x=>x.id===id);if(!w)return;set=w.set;open=w.
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();go(worlds.some(w=>w.id===location.hash.slice(1))?location.hash.slice(1):'earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
-window.GENESIS_EXPLORE={go,worlds,get view(){return active();}};
+window.GENESIS_EXPLORE={go,worlds,sorted,get view(){return active();}};
+dispatchEvent(new Event('genesis-worlds'));
 })();

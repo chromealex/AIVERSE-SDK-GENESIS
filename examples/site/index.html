@@ -15,9 +15,10 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="explore.css">
+<script src="atlas/i18n.js"></script>
 </head>
 <body>
-<a class="skip" href="#gravity">К содержанию</a>
+<a class="skip" href="#planets">К содержанию</a>
 <header class="explore" id="top">
   <div class="sky" id="sky"><img id="still" alt="" hidden></div>
   <div class="shade" aria-hidden="true"></div>
@@ -70,6 +71,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <p class="fine">Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.</p>
   </div>
 </section>
+<section class="all" id="planets"><div class="wrap"><h2>Все планеты</h2><div id="gallery"></div></div></section>
 <section class="more">
   <a class="tall" href="moon/"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
   <!--showcase--><a class="tall" href="toi-715b/"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy" width="1280" height="720"><div><h2>TOI-715 b целиком</h2><p>Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.</p></div></a><!--/showcase-->
@@ -79,12 +81,14 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <p>Числа звёзд и планет взяты из каталогов и статей, остальное считает GENESIS SDK. Что измерено, а что вычислено, видно на странице каждой планеты. Планеты с пометкой «гипотетическая» придуманы для сравнения.</p>
   <p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">Код</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/exoplanet.md">Модель планет</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/paper/A">Черновик статьи о модели</a> <span>Обновлено <span id="date"></span></span></p>
 </div></footer>
+<script>T.page();document.querySelector('nav.bar').append(T.menu())</script>
 <script src="site.js"></script>
 <script src="atlas/space.js"></script>
 <script src="lib/gsap.min.js"></script>
 <script src="lib/ScrollTrigger.min.js"></script>
 <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <script src="explore.js"></script>
+<script src="gallery.js"></script>
 <script src="home.js"></script>
 </body>
 </html>
