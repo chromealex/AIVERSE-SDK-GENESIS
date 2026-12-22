@@ -192,6 +192,34 @@ class Stern(wrecks.Ship):
         C = np.asarray(C, float)
         self.tris("rust", (C[:, None] + v[f][None] * a).reshape(-1, 3), np.tile(v[f], (len(C), 1)))
 
+    def scale(self, C, out=None, big=.16, few=1.):
+        """Scale on a casting: most of it finger-thick crumbs, few pieces large, in patches, never one size."""
+        r, C = self.rng, np.asarray(C, float).reshape(-1, 3)
+        k = r.random(len(C)) < few * clip(.35 + 1.2 * wob(C, .9, 61) + .6 * wob(C, .3, 62), 0, 1)
+        out = None if out is None else np.broadcast_to(np.asarray(out, float), C.shape)[k]
+        C, n = C[k], int(k.sum())
+        a = (.018 + (big - .018) * r.random(n) ** 4)[:, None] * np.stack([r.uniform(.7, 2.2, n), r.uniform(.6, 1.8, n), r.uniform(.25, .7, n)], 1)
+        o = out
+        kind = r.random(n)
+        for name, q in (("crust", kind < .72), ("clump", (kind >= .72) & (kind < .84)), ("lump", kind >= .84)):
+            if q.any():
+                self.grow("crust" if name == "lump" else name, C[q], a[q] * ([1.3, 1.2, .5] if name == "lump" else [1, 1, 1]), None if o is None else o[q], "drip")
+
+    def clay(self, g, flip=False):
+        """A bank of clay (a, b, 3). Where it runs out on the bed it frays into tongues and crumbs, so no line shows where it ends."""
+        thin = .085 + .075 * wob(g, 1.7, 63) + .055 * wob(g, .6, 64)
+        w = clip(.5 + (thin - g[..., 1]) * 5.5, 0, 1)
+        self.grid("mud", g, np.where(w > .62, 1, w), flip=flip)                  # what is torn away whole would still throw a shadow
+        r, (a, b) = self.rng, g.shape[:2]
+        n = a * b // 2
+        i, j = r.integers(0, a, n), r.integers(0, b, n)
+        q = g[i, j] + np.stack([r.normal(0, .25, n), 0 * i, r.normal(0, .25, n)], 1)
+        k = np.abs(g[i, j, 1] - .06) < r.uniform(.02, .22, n)
+        q, n = q[k], int(k.sum())
+        size = .012 + .10 * r.random(n) ** 7
+        q[:, 1] = np.maximum(q[:, 1], .0)
+        self.grow("lump", q, np.stack([size * r.uniform(.8, 1.6, n), size * r.uniform(.45, .9, n), size * r.uniform(.8, 1.6, n)], 1), None, "mud")
+
     def hang(self, line, count, long, thick=.04):
         self.tufts(np.asarray(line, float), count, long, thick, (3, 8))
 
@@ -363,6 +391,15 @@ def decks(m):
     y = -.6 + (roof + .6) * clip((1 - np.abs(Q)) / .55, 0, 1)
     inner = np.maximum(half_at(m, Z, np.maximum(y, -.6)) * .88 - .25, 0) * clip(np.abs(Q) / .45, 0, 1)
     m.grid("hole", np.stack([np.sign(Q) * inner, y, Z], -1), flip=True)
+    # What shows through the torn decks: the next deck down, crumpled and silted, with everything that fell on it.
+    U, Z = np.meshgrid(np.linspace(-1, 1, 41), np.linspace(-45, 30, 131), indexing="xy")
+    roof = np.maximum(top_of(Z) - 5.4, .2)
+    c = np.stack([U * 12, 0 * U, Z], -1)
+    g = np.stack([U * np.maximum(half_at(m, Z, roof) * .88 - .3, 0), roof + .35 + .45 * np.maximum(crease(c, 6, 241), -.4) + .25 * wob(c, 2.4, 242), Z], -1)
+    m.grid("rust", g, clip(.12 + .5 * wob(c, 5, 243), 0, .75), flip=True)
+    i = r.integers(0, len(g), 330), r.integers(3, 38, 330)
+    m.scraps(g[i][:90] + [0, .35, 0], .3 + 1.3 * r.random(90) ** 2, .6)
+    m.litter(g[i][90:] + [0, .3, 0], r.uniform(.6, 3.6, 240), lean=.45)
 
 
 def poop(m):
@@ -418,14 +455,14 @@ def after_end(m):
         m.pipes("rust", (a + (b - a) * t - np.array([0, .35, 0]) * np.sin(t * math.pi))[None], np.linspace(1.5, .72, 9)[None], 18)
         ax = unit(b - a)
         with m.at(kit.move(*b) @ kit.aim(ax)):
-            m.lathe("bronze", [(0, -.5), (.72, -.45), (.80, .0), (.74, .8), (.52, 1.25), (.22, 1.55), (0, 1.62)], 24)
+            m.lathe("bronze", [(0, -.5), (.72, -.45), (.80, .0), (.74, .8), (.52, 1.25), (.22, 1.55), (0, 1.62)], 48)
             m.ring("iron", (0, -.42, 0), .74, .06, n=24, m=6)
             for k in range(3):
                 q = math.tau * k / 3 + (.5 if s > 0 else 1.1)
                 blade(m, q, r, s)
                 for j in range(7):                                      # the blades are bolted to the boss
                     w = q + (j - 3) * .13
-                    m.lathe("bronze", [(0, 0), (.055, 0), (.055, .07), (0, .08)], 6, (math.sin(w) * .80, .12 + .5 * (j % 2), math.cos(w) * .80), (math.sin(w), 0, math.cos(w)))
+                    m.lathe("bronze", [(0, 0), (.055, 0), (.055, .07), (0, .08)], 6, (math.sin(w) * (.70 - .05 * (j % 2)), .12 + .5 * (j % 2), math.cos(w) * (.70 - .05 * (j % 2))), (math.sin(w), 0, math.cos(w)))
 
 
 def blade(m, angle, r, hand):
@@ -491,9 +528,9 @@ def engine(m, side, tilt=0.):
         else:                                                           # the open bay: every edge is thick with scale, rubbish and clay between
             q = m.rng.uniform(0, math.tau, 420)
             at = np.stack([np.sin(q) * .36, 1.35 + np.cos(q) * .36, z + m.rng.uniform(-3.4, 2.2, 420)], 1)
-            m.lumps(at, m.rng.uniform(.07, .26, 420), "rustpale", .8)
+            m.scale(at, np.stack([np.sin(q), 0 * q, 0 * q + .1], 1), .26, 1.6)
             at = np.stack([m.rng.choice([-1.95, 1.95], 380) + m.rng.uniform(-.5, .5, 380), m.rng.uniform(1.05, 1.22, 380), z + m.rng.uniform(-3.4, 2.4, 380)], 1)
-            m.lumps(at, m.rng.uniform(.06, .24, 380), "rustpale", .6)
+            m.scale(at, None, .24, 1.5)
             m.lumps(np.stack([m.rng.uniform(-1.6, 1.6, 90), m.rng.uniform(.5, 1.0, 90), z + m.rng.uniform(-3., 2.6, 90)], 1), m.rng.uniform(.2, .7, 90), "mud", .4)
             for s in (-1, 1):
                 m.hang(np.stack([np.full(12, s * 2.46), np.full(12, 1.1), z + np.linspace(-3.2, 2.2, 12)], 1), 26, .8, .045)
@@ -540,8 +577,8 @@ def engine(m, side, tilt=0.):
     m.box("iron", (0, 5.05, z), (1.62, .62, 1.25), .06)
     m.box("iron", (0, 5.70, z), (1.75, .07, 1.38), .03)
     r = m.rng
-    at = np.stack([r.uniform(-1.7, 1.7, 260), np.full(260, 5.77), z + r.uniform(-1.3, 1.35, 260)], 1)
-    m.lumps(at[np.hypot(at[:, 0], at[:, 2] - z) > .9], r.uniform(.05, .24, (np.hypot(at[:, 0], at[:, 2] - z) > .9).sum()), "rustpale", .5)
+    at = np.stack([r.uniform(-1.7, 1.7, 420), np.full(420, 5.77), z + r.uniform(-1.3, 1.35, 420)], 1)
+    m.scale(at[np.hypot(at[:, 0], at[:, 2] - z) > .9], None, .22, 1.6)
     a = np.linspace(-1, 1, 30)
     for y, c, l in ((5.62, 34, 1.5), (4.42, 40, 2.1)):
         m.hang(np.stack([a * 1.72, 0 * a + y, 0 * a + z + 1.36], 1), c, l, .05)
@@ -840,10 +877,10 @@ def mud(m):
     x = c[:, None] + n[:, None] * (wide * k[None, :, None] ** 1.35 - .8)
     q = np.stack([x[..., 0], 0 * x[..., 0], x[..., 1]], -1)
     fore = sm(30, 50, q[..., 2])
-    y = (1.35 - .9 * fore) * (1 - sm(0, 1, k)) * (1 + .5 * wob(q, 15, 4) + .30 * wob(q, 5, 6)) + (.20 * wob(q, 2.4, 2) + .10 * wob(q, 1.1, 3)) * (1 - k) - .55 * k ** 3
+    y = (1.35 - .9 * fore) * (1 - sm(0, 1, k)) * (1 + .5 * wob(q, 15, 4) + .30 * wob(q, 5, 6)) + (.20 * wob(q, 2.4, 2) + .10 * wob(q, 1.1, 3)) * (1 - k) - .22 * k ** 3
     q[..., 1] = y
     q[-1] = q[0]
-    m.grid("mud", q, flip=True)                                             # its foot goes under the bed, so no edge shows
+    m.clay(q, True)
     r = m.rng
     for count, spread, size, stuff in ((5200, .13, (.03, .12), "drip"), (1500, .3, (.15, .55), "mud"), (700, .12, (.03, .12), "fresh")):
         i, j = r.integers(0, 419, count), np.minimum(r.exponential(spread, count), .95)
@@ -897,12 +934,12 @@ def ground(m, reach, bars, plates, coal, long=1.7, big=1.4):
 def drift(m, c, a, high=.5, wide=2.2, yaw=0., b=None):
     """Clay heaped against a heavy thing that lies at c (x, z), an oval of half axes a and b."""
     b = b or a
-    t, k = np.meshgrid(np.linspace(0, math.tau, 73), np.linspace(0, 1, 14), indexing="ij")
-    w = k ** 1.3 * wide - .35
+    t, k = np.meshgrid(np.linspace(0, math.tau, 97), np.linspace(0, 1, 22), indexing="ij")
+    w = k ** 1.3 * wide * (1 + .45 * wob(np.stack([np.cos(t) * 3, 0 * t, np.sin(t) * 3], -1), 2.4, 65 + c[0])) - .35
     x, z = np.cos(t) * (a + w), np.sin(t) * (b + w)
     g = np.stack([c[0] + x * math.cos(yaw) + z * math.sin(yaw), 0 * x, c[1] - x * math.sin(yaw) + z * math.cos(yaw)], -1)
-    g[..., 1] = high * (1 - sm(0, 1, k)) * (1 + .7 * wob(g, 5, 2) + .3 * wob(g, 1.8, 3)) + .05 * wob(g, .9, 4) * (1 - k) - .40 * k ** 3
-    m.grid("mud", g)
+    g[..., 1] = high * (1 - sm(0, 1, k)) * (1 + .7 * wob(g, 5, 2) + .3 * wob(g, 1.8, 3)) + .05 * wob(g, .9, 4) * (1 - k) - .16 * k ** 3
+    m.clay(g)
 
 
 def boiler(m, c, yaw, roll, lie):
@@ -911,7 +948,8 @@ def boiler(m, c, yaw, roll, lie):
     with m.at(kit.move(c[0], r - lie, c[1]) @ kit.turn(yaw, "Y") @ kit.turn(math.pi / 2, "X") @ kit.turn(roll, "Y")):
         a, y = np.meshgrid(np.linspace(0, math.tau, 61), np.linspace(-L / 2 + .1, L / 2 - .1, 13), indexing="ij")
         p = np.stack([np.sin(a) * r, y, np.cos(a) * r], -1)
-        g = p * (1 - .03 * np.maximum(wob(p, 2.6, int(yaw * 9)), 0)[..., None] * [1, 0, 1])
+        g = p * (1 - (.045 * np.maximum(wob(p, 2.6, int(yaw * 9)), 0) + .012 * wob(p, .9, 5) + .05 * np.maximum(wob(p, 4., 11 + int(yaw * 7)) - .3, 0))[..., None] * [1, 0, 1])
+        g[-1] = g[0]
         m.grid("rust", g)
         m.lathe("rust", [(0, 0), (r * .80, 0), (r * .955, -.03), (r, -.11), (r, -.16)], 60, (0, -L / 2, 0), (0, -1, 0), 50.)
         q, k = np.meshgrid(np.linspace(0, math.tau, 97), np.concatenate([np.linspace(0, .93, 30), [.965, .985, 1.]]), indexing="ij")
@@ -921,8 +959,10 @@ def boiler(m, c, yaw, roll, lie):
         for y in (-L * .47, -L * .16, L * .16, L * .47):               # laps of the shell with their rivets
             m.lathe("rust", [(r, -.17), (r + .035, -.165), (r + .035, .165), (r, .17)], 60, (0, y, 0))
             for d in (-.09, .09):
-                q = np.arange(84) / 84 * math.tau
-                m.lumps_at(np.stack([np.sin(q) * (r + .035), 0 * q + y + d, np.cos(q) * (r + .035)], 1), .026)
+                q = (np.arange(84) + m.rng.normal(0, .08, 84)) / 84 * math.tau          # rivets: some are gone, some swollen with rust
+                q = q[m.rng.random(84) > .14 + .5 * (wob(np.stack([np.sin(q) * r, 0 * q + y, np.cos(q) * r], 1), 1.6, 66) > .55)]
+                for part in np.array_split(m.rng.permutation(q), 3):
+                    m.lumps_at(np.stack([np.sin(part) * (r + .035), 0 * part + y + d + m.rng.normal(0, .004, len(part)), np.cos(part) * (r + .035)], 1), m.rng.uniform(.017, .034))
         for q in (.4, 3.3):
             m.box_("rust", (math.sin(q) * (r + .03), 0, math.cos(q) * (r + .03)), (.18, L * .46, .03), kit.turn(q, "Y"))
         for a in (-.80, 0, .80):                                       # corrugated furnaces, their doors gone from two of them
@@ -939,20 +979,28 @@ def boiler(m, c, yaw, roll, lie):
             e = math.tau * np.arange(20) / 20
             m.hang(q + np.stack([.68 * np.sin(e), 0 * e + .19, .68 * np.cos(e)], 1), 18, .32, .03)
         t = np.arange(13) / 12 * math.tau
-        for i in range(-9, 10):                                        # the ends of the fire tubes
+        for i in range(-9, 10):                                        # the ends of the fire tubes, no two eaten alike, some choked
             for j in range(8):
-                x, z = i * .18, .12 + j * .18
-                if math.hypot(x, z) < r * .80 and abs(abs(i) - 3) > .5:
+                x, z = i * .18 + m.rng.normal(0, .007), .12 + j * .18 + m.rng.normal(0, .007)
+                choked = m.rng.random() < .10 + .5 * (wob(np.array([[x, 0., z]]), 1.1, 67)[0] > .5)
+                if math.hypot(x, z) < r * .80 and abs(abs(i) - 3) > .5 and not choked:
+                    R_ = .042 * m.rng.uniform(.82, 1.35)
                     o = np.stack([np.sin(t), 0 * t, np.cos(t)], 1)
                     c0 = np.array([x, L / 2 + .012, z])
-                    m.tris("hole", np.stack([np.repeat(c0[None], 12, 0), (c0 + .042 * o)[:-1], (c0 + .042 * o)[1:]], 1).reshape(-1, 3), np.repeat([[0, 1., 0]], 36, 0))
-                    m.sheet_("iron", np.stack([c0 + .042 * o + [0, .003, 0], c0 + .058 * o + [0, .012, 0]], 1))
-        e, d = m.rng.uniform(0, math.tau, 520), r * .93 * m.rng.random(520) ** .5       # silt and scale over the whole front
+                    ring = R_ * o * (1 + .16 * np.sin(t * 2 + i) * m.rng.random() + .10 * np.sin(t * 3 + j))[:, None]
+                    m.tris("hole", np.stack([np.repeat(c0[None], 12, 0), (c0 + ring)[:-1], (c0 + ring)[1:]], 1).reshape(-1, 3), np.repeat([[0, 1., 0]], 36, 0))
+                    if m.rng.random() < .62:                            # the lip of the tube still stands
+                        m.sheet_("iron", np.stack([c0 + ring + [0, .003, 0], c0 + ring * 1.18 + [0, m.rng.uniform(.012, .035), 0], c0 + ring * 1.45 + [0, .002, 0]], 1))
+        e, d = m.rng.uniform(0, math.tau, 1100), r * .95 * m.rng.random(1100) ** .5       # silt and scale over the whole front
         ok = np.min([np.hypot(np.sin(e) * d - math.sin(a) * r * .62, np.cos(e) * d + math.cos(a) * r * .62) for a in (-.80, 0, .80)], 0) > .7
-        size = m.rng.uniform(.04, .16, (ok.sum(), 1)) * [1, 1.3, .35]
-        m.grow("crust", np.stack([np.sin(e) * d, 0 * e + L / 2, np.cos(e) * d], 1)[ok], size, [0, 1, 0])
+        m.scale(np.stack([np.sin(e) * d, 0 * e + L / 2, np.cos(e) * d], 1)[ok], [0, 1, 0])
+        for a in (-.80, 0, .80):                                       # thick under the rims and round the edge, where nothing brushed it off
+            t2 = m.rng.uniform(0, math.tau, 130)
+            m.scale(np.stack([math.sin(a) * r * .62 + np.sin(t2) * .74, 0 * t2 + L / 2 + .02, -math.cos(a) * r * .62 + np.cos(t2) * .74], 1), [0, 1, 0], .12)
+        t2, y2 = m.rng.uniform(0, math.tau, 900), m.rng.uniform(-L / 2, L / 2, 900)
+        m.scale(np.stack([np.sin(t2) * r, y2, np.cos(t2) * r], 1), np.stack([np.sin(t2), 0 * t2, np.cos(t2)], 1), .2)
         for x, z in ((-.55, 1.55), (.55, 1.55), (-1.5, .0), (1.5, .0), (0, -1.1), (-.9, -1.9), (.9, -1.9)):     # stays
-            m.lathe("iron", [(0, 0), (.11, 0), (.11, .05), (.05, .06), (.05, .15), (0, .15)], 8, (x, L / 2, z))
+            m.lathe("rust", [(.13, -.03), (.12, .02), (.09, .045), (.055, .05), (.045, .10), (.02, .12), (0, .12)], 18, (x, L / 2, z))
         m.lathe("iron", [(.16, 0), (.16, .5), (.27, .5), (.27, .58), (.13, .58), (.13, .1)], 16, (0, .6, r - .02), (0, 0, 1))      # the stop valve's stub
     w = np.linspace(-L / 2, L / 2, 14)
     for q in np.linspace(-1.2, 1.2, 9):
@@ -1011,7 +1059,7 @@ def bottom(m, at, yaw, L, W, seed):
     drift(m, at, W * .47, .40, 2.6, yaw, L * .47)
 
 
-def dish(m, c, tilt, r=.13, k=14):
+def dish(m, c, tilt, r=.13, k=22):
     m.lathe("china", [(0, .004), (r * .62, .004), (r * .70, .0), (r * .72, .010), (r, .026), (r * .97, .031), (r * .64, .016), (0, .014)], k, c, tilt)
 
 
@@ -1051,13 +1099,13 @@ def debris():
         x, z = math.cos(t) * q, math.sin(t) * q
         kind = r.random()
         if kind < .55:
-            dish(m, (x, .012, z), (r.normal(0, .25), 1, r.normal(0, .25)), r.uniform(.07, .14), 12)
+            dish(m, (x, .012, z), (r.normal(0, .25), 1, r.normal(0, .25)), r.uniform(.07, .14), 26)
         elif kind < .72:                                               # bottles
             d = (r.normal(), r.normal(0, .12), r.normal())
-            m.lathe("bronze", [(0, 0), (.036, 0), (.038, .02), (.038, .18), (.016, .235), (.014, .29), (.017, .295), (0, .295)], 12, (x, .035, z), d)
+            m.lathe("bronze", [(0, 0), (.036, 0), (.038, .02), (.038, .18), (.016, .235), (.014, .29), (.017, .295), (0, .295)], 18, (x, .035, z), d)
         elif kind < .84:                                               # copper pots of the galleys
             R = r.uniform(.12, .24)
-            m.lathe("bronze", [(0, .012), (R, .012), (R, R * 1.1), (R * 1.05, R * 1.12), (R * 1.04, .0), (0, 0)], 22, (x, .03, z), (r.normal(0, .5), 1, r.normal(0, .5)))
+            m.lathe("bronze", [(0, .012), (R, .012), (R, R * 1.1), (R * 1.05, R * 1.12), (R * 1.04, .0), (0, 0)], 30, (x, .03, z), (r.normal(0, .5), 1, r.normal(0, .5)))
         else:                                                          # floor tiles, some still side by side
             for i in range(3):
                 for j in range(3):
