@@ -7,7 +7,7 @@ import numpy as np
 from kit import rect, srgb
 from works import *
 
-RUST, DEEP, OCHRE, WHITE, BLUE, SAND = (np.asarray(srgb(c)) for c in ('#7b452b', '#4b2e24', '#96603a', '#a59c8d', '#5b7078', '#b59a72'))
+RUST, DEEP, OCHRE, WHITE, BLUE = (np.asarray(srgb(c)) for c in ('#7b452b', '#4b2e24', '#96603a', '#a59c8d', '#5b7078'))
 
 
 def breadth(s, h, W, full):
@@ -86,23 +86,19 @@ def ship(B, L, W, D, seed, house=(.12, .36), color=RUST, paint=None, full=False,
             p = np.array([s - .15, 0, D * .28]); e = np.array([0, math.cos(a), math.sin(a)]); q = np.array([.18, -.24 * math.sin(a), .24 * math.cos(a)]); f = [p + (e * .1 - q * .4) * m, p + (e * .55 - q) * m, p + (e * .62 + q) * m, p + (e * .1 + q * .4) * m]; B.quad(*f, 'iron', OCHRE); B.quad(*f[::-1], 'iron', OCHRE)
 
 
-def drift(B, L, W, seed):
-    """Sand blown against the hull."""
-    r = np.random.default_rng(seed); n = 48 if B.detail < 2 else 16; a = np.linspace(0, 2 * math.pi, n + 1); w = sum(.07 / k * np.sin(k * a + r.uniform(0, 6)) for k in (1, 2, 3, 5)); P = np.array([[(L * .5 * k * (1 + q) * math.cos(t), (W * .5 + L * .12 * (k - .75)) * (1 + q) * math.sin(t), z) for t, q in zip(a, w)] for k, z in ((1.34, -.3), (1.22, -.02), (1.12, .16), (1.0, .36), (.92, .50), (.7, .55))]); B.grid(P, P[..., :2], 'rubble', SAND)
-
-
-# Thirteen outlines of the map: centre east and north of 43.79132 N 59.03379 E, length, breadth, the way the bow points (degrees from east to north; which end is the bow by eye).
+# Twelve outlines of the map: centre east and north of 43.79132 N 59.03379 E, length, breadth, the way the bow points (degrees from east to north; which end is the bow by eye).
 SHIPS = [(25.8, -104.6, 16.3, 3.9, 5), (21.2, -83.4, 16.8, 4.6, 2), (36.9, -128.2, 13.1, 4.3, 175), (53.3, -156.2, 8.4, 2.9, 23), (51.1, -146., 8.9, 3., 179), (41.8, -134.3, 8.7, 2.8, 9), (38.9, -115.2, 13., 3.2, 12), (60.9, -173.6, 20.6, 5.2, 1), (53.3, -185.3, 13., 4.3, 161),
          (98.9, -505.7, 26.2, 6.3, 29), (65.9, -521.4, 22.9, 6.4, 229), (96.7, -480.5, 22.9, 6.4, 69)]
+
+# How far the ground under each stands above the ground under the middle of its group (measured heights, zoom 15).
+FOOT = [-.1, .4, .07, .02, .14, .12, -.33, .7, .15, 0., 1.22, 0.]
 
 
 def fleet(B, ships, cx, cy, first):
     r = np.random.default_rng(1960 + first)
     for i, (x, y, L, W, a) in enumerate(ships):
         k = i + first; D = min(W * .52, L * .15) * r.uniform(.95, 1.1); a = math.radians(a); x, y = x - cx, y - cy
-        T = Turned(B, x, y, a, math.radians(r.normal(0, 4.5)), math.radians(r.normal(0, 1.2)), -.25 - r.uniform(0, .2)); ship(T, L, W, D, 100 + k, color=RUST * r.uniform(.85, 1.15), paint=(WHITE, None, BLUE, None)[k % 4], full=k % 5 in (1, 4), mast=L > 12 and k % 3 != 2, holes=.35 + r.uniform(0, .45))
-        if B.fine(.6):
-            drift(Turned(B, x, y, a), L, W, k)
+        T = Turned(B, x, y, a, math.radians(r.normal(0, 4.5)), math.radians(r.normal(0, 1.2)), FOOT[k] - .35 - r.uniform(0, .2)); ship(T, L, W, D, 100 + k, color=RUST * r.uniform(.85, 1.15), paint=(WHITE, None, BLUE, None)[k % 4], full=k % 5 in (1, 4), mast=L > 12 and k % 3 != 2, holes=.35 + r.uniform(0, .45))
 
 
 def build(B):
