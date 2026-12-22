@@ -274,7 +274,7 @@ const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg
 @container gt (min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
 .gt-in{box-sizing:border-box;max-width:calc(1480px + 7.2cqi);margin:0 auto;padding:34px var(--gt-pad,max(20px,3.6cqi));display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
 .gt h2{grid-area:head;font-size:clamp(26px,2.5cqi,40px);margin:0;color:#fff}
-.gt-aside :is(.gt-sky,.gt-shade,.gt-globe){display:none!important}.gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
+.gt-aside{background:none!important}.gt-aside :is(.gt-sky,.gt-shade,.gt-globe){display:none!important}.gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
 .gt-say{grid-area:say;padding-top:30px}
 .gt-when{font:500 clamp(28px,2.55cqi,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
 .gt-age{font-size:15px;color:#a9b4cf;margin:8px 0 22px;font-variant-numeric:tabular-nums}
