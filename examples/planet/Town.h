@@ -281,8 +281,9 @@ inline void finish(Cell& c) {
     const Habit way=habit(c.lat,c.lon); const double unit=c.metres/kUnit;
     double covered=0;
     for (auto& h:c.houses) measure(h,unit);
-    for (const auto& w:kLandmarks) if (c.z==14) {      // a model stands there instead
-        const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](House_& h) { if (std::hypot(h.middle.x-x,h.middle.y-y)*unit>=w.clear) return false; if (h.low<3) c.models.push_back(std::move(h.rings)); return true; }); }
+    const auto clear=[&](const auto& w, double metres) {      // a model stands there instead
+        const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](House_& h) { if (std::hypot(h.middle.x-x,h.middle.y-y)*unit>=metres) return false; if (h.low<3) c.models.push_back(std::move(h.rings)); return true; }); };
+    if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
     domes(c); const auto of=kin(c);
     for (auto& h:c.houses) { measure(h,unit); if (!h.part) covered+=h.area; }
     // How closely the houses stand where there are houses at all.

@@ -117,7 +117,7 @@ def gold(f):
 
 def lead(f):
     """Lead sheets with rolls every 60 cm, grey with a white bloom."""
-    k = 4; u = X * k; j = np.floor(u).astype(int) % k; t = np.abs((u + .5) % 1 - .5) * SIZE['lead'] / k; roll = np.sqrt(np.maximum(1 - (t / .028) ** 2, 0)); off = np.array([0, .5, .25, .75])[j]; s = ((Y - off) % 1); s = np.minimum(s, 1 - s) * SIZE['lead']; lap = step(.02, .0, s) * (1 - roll); fine, mid, big = fog(111, 80, 500, .3), fog(112, 3, 60, 1.1), fog(113, 1, 7, 1.); rain = streaks(114, 70, 2.); v = .5 * np.exp(mid * .08 + rain * .08 + big * .05 + fine * .03 - lap * .25); out(f, 'lead', flat(v) * (1 + rain[..., None] * np.array([-.01, 0, .02])), .2 + roll * .7 + lap * .1 + mid * .05, .034, np.clip(.55 + mid * .05 + rain * .03, 0, 1), 1., .35)
+    k = 4; u = X * k; j = np.floor(u).astype(int) % k; t = np.abs((u + .5) % 1 - .5) * SIZE['lead'] / k; roll = np.sqrt(np.maximum(1 - (t / .028) ** 2, 0)); off = np.array([0, .5, .25, .75])[j]; s = ((Y - off) % 1); s = np.minimum(s, 1 - s) * SIZE['lead']; lap = step(.02, .0, s) * (1 - roll); fine, mid, big = fog(111, 80, 500, .3), fog(112, 3, 60, 1.1), fog(113, 1, 7, 1.); rain = streaks(114, 70, 2.); v = .5 * np.exp(mid * .08 + rain * .08 + big * .05 + fine * .03 - lap * .25); out(f, 'lead', flat(v) * (1 + rain[..., None] * np.array([-.01, 0, .02])), .2 + roll * .7 + lap * .1 + mid * .05, .034, np.clip(.55 + mid * .05 + rain * .03, 0, 1), 1., .08)
 
 
 def glass(f):
