@@ -184,7 +184,7 @@ def make(key, cache, out):
          "stage": "none", "climate": "titan" if titan else "airless", "surfaceC": -179 if titan else 0, "pressurePa": 146700 if titan else 0, "heightM": [round(float((z + lift).min())), round(float((z + lift).max()))], "liftM": round(lift), "warmC": [0, 1],
          "relief": "measured" if "dem" in b else "drawn", "color": "measured", "gap": round(gap, 4), "reliefGap": round(zgap, 4), "plates": False, "sea": "none", "overcast": titan, "cratered": b["craters"] > 0, "craters": b["craters"], "rainMm": 0,
          "shares": {"ocean": 0, "ice": 0, "cloud": 0, "trees": 0}, "ground": {"kind": "ice" if b.get("ice") else "regolith", "soil": c, "rock": [round(v * .9, 4) for v in c], "sand": c},
-         "plants": {"canopy": None, "ground": None, "aquatic": None}, "star": {"temperatureK": 5772, "color": [1, .957, .92], "radiusRad": round(.00465 / b["au"], 6), "fluxEarth": round(1 / b["au"] ** 2, 5)}, "air": air}
+         "plants": {"canopy": None, "ground": None, "aquatic": None}, "star": {"temperatureK": 5772, "color": [1, 1, 1], "radiusRad": round(.00465 / b["au"], 6), "fluxEarth": round(1 / b["au"] ** 2, 5)}, "air": air}
     if titan: g["deckColor"] = [.80, .52, .20]; g["deckMarks"] = 0; g["deckAltM"] = 200000
     (to / "globe.json").write_text(json.dumps(g, ensure_ascii=False) + "\n", encoding="utf-8")
     return f"{key}: unseen {gap:.1%}, relief {'gap %.1f%%' % (100 * zgap) if 'dem' in b else 'drawn'} {g['heightM']}, {sum(f.stat().st_size for f in to.iterdir()) / 1e6:.1f} MB"

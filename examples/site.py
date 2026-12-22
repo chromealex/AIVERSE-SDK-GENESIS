@@ -166,12 +166,18 @@ def ticks(cards):
             marked.append(at)
 
 
+def luminosity(d):
+    """Of the star, in Suns, from the light at the planet: the printed one of a small star has a single digit (Proxima 0.002)."""
+    flux, au = d.get("fluxEarth"), d.get("semiMajorAU")
+    return float(f"{flux * au * au:.4g}") if flux and au else d.get("starLuminositySun")
+
+
 def facts(data, src):
     """The numbers behind the instruments of the main screen. A number the model does not give is left out."""
     d, e = {k: v.get("value") for k, v in data["exoplanet"]["derived"].items()}, data["environment"]
     air = {"CO₂": e["carbonDioxidePpm"] / 1e6, "O₂": e["oxygenPermille"] / 1000, "CH₄": (d.get("methanePpm") or 0) / 1e6}
     out = {"au": d.get("semiMajorAU"), "periodDays": d.get("periodDays"), "dayHours": d.get("dayHours"), "locked": bool(d.get("locked")),
-           "eccentricity": d.get("eccentricity"), "starL": d.get("starLuminositySun"), "starM": d.get("starMassSun"),
+           "eccentricity": d.get("eccentricity"), "starL": luminosity(d), "starM": d.get("starMassSun"),
            "ocean": e["oceanPermille"] / 1000, "gases": [["N₂", round(max(0, 1 - sum(air.values())), 4)], *([k, v] for k, v in air.items() if v > 1e-4)]}
     if data["exoplanet"]["derived"].get("eccentricity", {}).get("source") != "observed":
         out["roundAssumed"] = True               # nobody measured the shape of the orbit: the model takes a circle
@@ -279,8 +285,9 @@ def build(a):
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    if (HERE / "atlas" / "plants").is_dir():      # what orbit.js loads near the ground
-        shutil.copytree(HERE / "atlas" / "plants", atlas / "plants")
+    for models in ("plants", "sea", "ground"):      # what orbit.js loads near the ground and under water
+        if (HERE / "atlas" / models).is_dir():
+            shutil.copytree(HERE / "atlas" / models, atlas / models)
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
     page = replaced(page, "<!--site-nav-->", nav)
