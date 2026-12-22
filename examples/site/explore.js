@@ -121,10 +121,12 @@ function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [view,solar,moon])if(v&&v.layout)v.layout(a);}
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
-let shown='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
+let shown='',what='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||flight&&flight.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=(h<0?'\u2212':'')+(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high').textContent=shown=t;
+  const t=(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high b').textContent=shown=t;
+  const giant=now.kind==='planet'&&now.radiusKm>20000&&!now.atlas,craft=now.kind==='craft'&&!now.swarm,q=s.rings?'до колец':giant?(h<0?'глубина под облаками':'до облаков'):h<0?'глубина под водой':craft?'до аппарата':now.kind==='belt'?'до середины пояса':'до поверхности';   // what the number measures
+  if(q!==what){what=q;$('#high small').textContent=T(q);}
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
@@ -374,6 +376,6 @@ T.onchange(async()=>{                      // another language: the same world, 
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
   if(solar&&solar.speak)solar.speak(T.code);if(moon)moon.speak();name(w);places(w);modes(w);plot();if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
   company(w);if(w.tiny||w.swarm){const x=Object.values(await known()).flat().find(m=>m.id===id);if(x&&now===w){now=x;name(x);moons.show(id);}}
-  const v=active();shown='';if(v){height(v);$('#cap').textContent=v.caption||'';}
+  const v=active();shown=what='';if(v){height(v);$('#cap').textContent=v.caption||'';}
 });
 })();
