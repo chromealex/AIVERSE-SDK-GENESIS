@@ -3,6 +3,7 @@
 #include "Course.h"
 #include "Ground.h"
 #include "Heaven.h"
+#include "Stroll.h"
 #include "Sea.h"
 #include "Sky.h"
 #include "engine/data/Json.h"
@@ -38,6 +39,7 @@ class World {
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr;
     Sea* sea=nullptr; int seaOf=-1;
+    Herd* herd=nullptr; Stroll stroll;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -87,6 +89,9 @@ public:
         pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); l->shutdown(*dev); return false;
     }
 
+    void without(const std::string& name) {
+        for (auto i=layers.begin();i!=layers.end();++i) if (name==(*i)->name()) { if (i->get()==clouds) clouds=nullptr; if (i->get()==sea) { sea=nullptr; seaOf=-1; } if (i->get()==herd) herd=nullptr; (*i)->shutdown(*dev); layers.erase(i); return; }
+    }
     void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); }
     void load(const std::string& text) {
         const Json j=Json::parse(text);
@@ -136,8 +141,16 @@ public:
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         auto c=std::make_unique<Clouds>();
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
+        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(stroll.body())].air.bind(g,n); }},
+            [this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
+        if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         return true;
     }
+    /// The walk: animals of the page around the place the camera is at.
+    int beast(const std::string& name, const std::string& glb, double speed) { if (!herd) return -1; const int k=herd->kind(*dev,name,glb,speed); if (k<0) pageFail(herd->error().c_str()); return k; }
+    void walk(int body, Vec place) { if (herd) stroll.open(body,place,space.bodies[std::size_t(body)].radius); dirty=true; }
+    void walkers(const Stroll::Group& g) { if (herd && stroll.body()>=0) stroll.add(*herd,g); dirty=true; }
+    void walkOver() { if (herd) stroll.close(*herd); dirty=true; }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
@@ -213,7 +226,9 @@ public:
         lastBody=near; lastEye=to[std::size_t(near)]; lastAxes=e.turn; lastUnit=unit;
         if (moved || dirty || course.moving() || ground.fading()) still=0; else still+=dt;
         dirty=false;
-        const bool waves=extra[std::size_t(near)].sea && altitude<3000;
+        const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
+        if (among) stroll.step(*herd,dt);
+        const bool waves=among || (extra[std::size_t(near)].sea && altitude<3000);
         if (still>1.2 && !waves) { pageFrame(0); return; }
         if (moved) prisma.resetMotionHistory();
 
@@ -274,12 +289,13 @@ public:
         // ---- light and the shadow map: a square of ground around the place looked at
         const auto& front=views[std::size_t(near)];
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=front.frame.sunColor.x;
-        const double reach=clampd(altitude*2.6,1.5,60000);
+        // At the height of a man the shadows of animals forty metres away are in the picture too.
+        const double reach=std::max(clampd(altitude*2.6,1.5,60000),among ? 34.0 : 0.0);
         const bool shadows=!front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
         renderer.setShadowQuality(shadows ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
-            const float3 f=cz*-1.f; if (f.y<-.05f) { const float t=std::min(float(altitude/unit)/-f.y,float(reach*.7/unit)); mid=f*t; mid.y=float(-altitude/unit); }
+            const float3 f=cz*-1.f; if (f.y<-.05f || among) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
             const float s=float(reach/unit);
             renderer.setShadowBounds(mid-float3{s,s*.35f,s},mid+float3{s,s*.35f,s});
         }
@@ -381,10 +397,20 @@ std::unique_ptr<World> app;
 extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
+/// For pictures and checks on a slow machine: leaves a layer out for good.
+EMSCRIPTEN_KEEPALIVE void world_without(const char* layer) { app->without(layer); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// distance 0: the overview; degrees and metres
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
+}
+/// An animal of the walk; speed: metres a second of its clip. Returns its number, -1 when the file is broken.
+EMSCRIPTEN_KEEPALIVE int world_beast(const char* name, const char* glb, int size, double speed) { return app->beast(name,std::string(glb,std::size_t(size)),speed); }
+/// Opens the walk at a place; body -1 closes it.
+EMSCRIPTEN_KEEPALIVE void world_walk(int body, double lat, double lon) { if (body<0) app->walkOver(); else app->walk(body,planet::direction(lat,lon)); }
+/// A herd of it: how many, metres east and north, heading in degrees, metres around its middle, speed, share of young, whether it grazes.
+EMSCRIPTEN_KEEPALIVE void world_walkers(int kind, int count, double east, double north, double heading, double spread, double speed, double young, int grazes) {
+    app->walkers({kind,count,east,north,heading*kPi/180,spread,speed,1,float(young),grazes!=0});
 }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->course.wheel(f); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->course.zoom(app->worlds,f); app->dirty=true; }
