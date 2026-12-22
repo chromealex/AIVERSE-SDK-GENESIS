@@ -211,6 +211,7 @@ vec3 clouds(vec3 d,float px){ float l=log2(max(px*512.,1e-3)), a=veil(d,.33,l-1.
 in vec3 vD; layout(location=0) out vec4 o;
 void main(){
   vec3 d=normalize(vD), e=uEye.xyz; float ca=-dot(d,e); vec3 t=d+e*ca; float sa=length(t), a=atan(sa,ca), px=uBack.w/dot(vD,vD)*length(uBack.xyz); t=sa>1e-7?t/sa:normalize(cross(e,vec3(.3,.5,.81)));
+  if(abs(a-uRay.z)<px*.45){ a=uRay.z+(a>uRay.z?.45:-.45)*px; sa=sin(a); ca=cos(a); }      // light that goes round and round is finer than a pixel
   float E=uRay.x+uRay.y*ca, rim=a-uRay.z, b=uEye.w*sa/max(E,1e-6); bool sky=rim>0.; vec3 c=vec3(0.); float cover=0.;
   vec2 w=turned(a,sky?1.:0.); float turn=w.x, end=turn, whole=0.; bool deep=!sky && uEye.w<3., seen=E>1e-6 && (sky || (uEye.w>2. && (deep || b<5.19615242)));
   if(!sky && seen && !deep){ whole=way(b,0.).y; turn=mix(b/uEye.w,turn,smoothstep(.1,.36,b)); end=max(whole-turn,0.); }
