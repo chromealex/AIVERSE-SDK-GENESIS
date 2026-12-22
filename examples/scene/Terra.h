@@ -32,7 +32,6 @@
 #include "Forms.h"
 #include "Herd.h"
 #include "PlantLifeTerra.h"
-#include "Trees.h"
 #include "GroundBlend.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
@@ -273,7 +272,6 @@ struct Layer {
     plantlife::Growth growth;
     plantlife::Phase phase;
     bool tree=true;                    // Arbor tree with the engine's hierarchical wind; else a form (Forms.h)
-    bool rigged=false;                 // the engine's branch rig bends it (Terra's own mesh); else crown sway
     I neutral=1000;                    // linear grey of the leaves as authored
     int species=0;
     float rangeM=0;
@@ -493,12 +491,7 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         settings.view.impostorBlendWidthCm=std::min({settings.view.impostorBlendWidthCm,2*(cull-settings.view.lowRangeCm),2*(settings.view.lowRangeCm-settings.view.mediumRangeCm)});
         settings.view.cullRangeCm=cull;
         settings.treeGeometry=tw::ArborTreeGeometry::Merged;
-        // Which tree of the kit stands in for Terra's (Trees.h); none: Terra grows its own.
-        const bool conifer=p.leaf=="needle" || p.leaf=="scale";
-        const std::string kind=form ? "" : conifer ? "needle" : canopy || p.heightMm>3500 ? "broad" : "bush";
-        const int grown=form ? 0 : trees::Grove::get().variants(kind);
-        l.rigged=l.tree && !grown;
-        settings.hierarchicalWind=l.rigged;
+        settings.hierarchicalWind=l.tree;
         l.forest=std::make_unique<tw::TerraWeaveForestScene>(settings);
 
         const auto& preset=presetFor(p,canopy);
@@ -507,11 +500,10 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         const std::string bark(preset.barkMaterial), leaves(preset.leafMaterial);
         l.forest->setPrototypeDecorator([=](uint32_t prototype,render::Model& model) {
             if (form) { forms::replace(model,p,prototype,lattice.clump,lattice.clumpM); return; }
-            const bool blender=grown && trees::Grove::get().replace(model,kind,int(prototype));
             if (!vegetation.empty()) tw::applyBotanicalTexture(model,0,vegetation,bark,readFile);
             if (model.materials.size()<2) return;
             auto& leaf=model.materials[1];
-            if ((blender || (!vegetation.empty() && tw::applyBotanicalTexture(model,1,vegetation,leaves,readFile))) && leaf.baseTex>=0 &&
+            if (!vegetation.empty() && tw::applyBotanicalTexture(model,1,vegetation,leaves,readFile) && leaf.baseTex>=0 &&
                 std::size_t(leaf.baseTex)<model.images.size()) {
                 neutralise(model.images[std::size_t(leaf.baseTex)]);
                 *textured=true;
@@ -519,8 +511,8 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
             leaf.baseColor={1,1,1,leaf.baseColor.w};
             leaf.thinTransmission=.35f;   // sunlight through the crown: leaves against the light glow
         });
-        // Terra's own trees come in one prototype with 85..115 % of its size; the kit's in all of theirs, forms in three.
-        const int variants=form ? 3 : std::max(grown,1);
+        // Trees come in one prototype with 85..115 % of its size; forms in three.
+        const int variants=form ? 3 : 1;
         for (int k=0;k<variants;++k,++id) {
             const auto profile=treeProfile(p,preset,id);
             tw::FoliageSpecies placement;
@@ -663,7 +655,7 @@ inline void blowPlants(Plants& pl,float dt,I speedMms,I fromTenths) {
     pl.air=air;
     constexpr I ticks=120;
     for (auto& l:pl.layers) {
-        l.forest->setWind(plantlife::terra::plantWind(air,l.plan,ticks,l.rigged));
+        l.forest->setWind(plantlife::terra::plantWind(air,l.plan,ticks,l.tree));
         l.forest->setPresentationTick(uint64_t(pl.clock*double(ticks)));
     }
     if (pl.grass && pl.hasGround) {
