@@ -113,7 +113,7 @@ public:
     struct Nearest { Vec at; double radius=0, gap=1e9; };
     Nearest closest(int body, Vec p, double least=0) const {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end()) return n;
-        for (const auto& [key,c]:i->second->chunks) for (const Stone& b:c.blocks) if (b.a>=least) {
+        for (const auto& [key,c]:i->second->chunks) for (const Stone& b:c.blocks) if (b.a>=least && !b.sunk) {
             const Vec at=c.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap};
         }
         return n;
@@ -123,7 +123,7 @@ public:
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return n;
         for (int k=0;k<3;++k) {
             const double side=kKinds[k].cell*8; const auto x=std::int64_t(std::floor((p.x-shiftX(k))/side)), z=std::int64_t(std::floor((p.z-shiftZ(k))/side));
-            for (int c=0;c<9;++c) for (int y=0;y*side<2*kKinds[k].half;++y) { const Chunk& q=chunk(*i->second,k,x+c%3-1,y,z+c/3-1); for (const Stone& b:q.blocks) if (b.a>=least) { const Vec at=q.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap}; } }
+            for (int c=0;c<9;++c) for (int y=0;y*side<2*kKinds[k].half;++y) { const Chunk& q=chunk(*i->second,k,x+c%3-1,y,z+c/3-1); for (const Stone& b:q.blocks) if (b.a>=least && !b.sunk) { const Vec at=q.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap}; } }
         }
         return n;
     }
@@ -166,7 +166,7 @@ private:
     };
     // A shadow map stays as drawn until the eye leaves its middle: the blocks stand still, the star moves by days.
     struct Shade { Vec at, sun; bool there=false; };
-    struct Stone { float x, y, z, a; std::uint32_t id; };       // from the corner of its chunk while kept, from the eye while drawn
+    struct Stone { float x, y, z, a; std::uint32_t id; bool sunk=false; };       // sunk: its middle is in a larger one; from the corner of its chunk while kept, from the eye while drawn
     struct Chunk { Vec at; std::vector<Stone> blocks; std::uint32_t used=0; };
     struct Ring {
         RingSet set; std::vector<std::uint8_t> profile; gfx::TextureHandle map; Block block{}; Shade shade[2]; bool near=false;
@@ -263,6 +263,26 @@ private:
         }
     }
 
+    struct Lump { Vec at; double a; std::uint32_t id; };
+    static Lump stone(int kind, std::uint32_t h, Vec cell) {
+        const Kind& k=kKinds[kind]; std::uint32_t q=h*0x9E3779B1u; q^=q>>15; const double u=r01(q), a=k.radius*(.35+.65*u*u), room=std::max(k.cell*.5-a*.75,0.0);
+        const auto off=[&](int s) { return (double((q>>s)&255u)/127.5-1)*room; }; return {cell+Vec{off(0),off(8),off(16)},a,q};
+    }
+    // Every kind is dealt out by itself, so a small block may fall into a large one and show on it as a bubble.
+    static bool sunk(const RingSet& s, int kind, double open, double wake, Vec p) {
+        for (int j=0;j<kind;++j) {
+            const Kind& k=kKinds[j]; const double most=share(j,depthOf(open,wake*1.1)); const int high=int(std::lround(2*k.half/k.cell));
+            const double x=(p.x-shiftX(j))/k.cell, y=(p.y+k.half)/k.cell, z=(p.z-shiftZ(j))/k.cell; const auto bx=std::int64_t(std::floor(x-.5)), by=std::int64_t(std::floor(y-.5)), bz=std::int64_t(std::floor(z-.5));
+            for (int c=0;c<8;++c) {
+                const std::int64_t ix=bx+(c&1), iy=by+(c>>1&1), iz=bz+(c>>2); if (iy<0 || iy>=high) continue;
+                const std::uint32_t h=hash(std::uint32_t(ix),std::uint32_t(iy),std::uint32_t(iz),std::uint32_t(200+j)); if (r01(h)>=most) continue;
+                const Vec cell{(double(ix)+.5)*k.cell+shiftX(j),(double(iy)+.5)*k.cell-k.half,(double(iz)+.5)*k.cell+shiftZ(j)}; const Lump b=stone(j,h,cell);
+                if (planet::length(b.at-p)<b.a*.98 && (wake<=0 || r01(h)<share(j,depthOf(open,wake*clump(s,cell))))) return true;
+            }
+        }
+        return false;
+    }
+
     // Blocks of a cube of 8 cells a side, made once and kept while they are near.
     const Chunk& chunk(Ring& r, int kind, std::int64_t cx, int cy, std::int64_t cz) {
         const std::uint64_t key=(std::uint64_t(cx)&0x1ffffff)|((std::uint64_t(cz)&0x1ffffff)<<25)|(std::uint64_t(cy)<<50)|(std::uint64_t(kind)<<58);
@@ -279,9 +299,7 @@ private:
             const std::int64_t ix=cx*8+x, iz=cz*8+z; const std::uint32_t h=hash(std::uint32_t(ix),std::uint32_t(y),std::uint32_t(iz),std::uint32_t(200+kind));
             if (r01(h)>=std::min(most,here)) continue;
             const Vec cell=c.at+Vec{(x+.5)*k.cell,(y-cy*8+.5)*k.cell,(z+.5)*k.cell};
-            std::uint32_t q=h*0x9E3779B1u; q^=q>>15; const double u=r01(q), a=k.radius*(.35+.65*u*u), room=std::max(k.cell*.5-a*.75,0.0);
-            const auto off=[&](int s) { return (double((q>>s)&255u)/127.5-1)*room; };
-            const Vec v=cell+Vec{off(0),off(8),off(16)}-c.at; c.blocks.push_back({float(v.x),float(v.y),float(v.z),float(a),q});
+            const auto [v,a,q]=stone(kind,h,cell); const Vec o=v-c.at; c.blocks.push_back({float(o.x),float(o.y),float(o.z),float(a),q,kind>0 && sunk(r.set,kind,open,wake,v)});
           }
         }
         return c;
@@ -308,9 +326,10 @@ private:
                 if (!seen && !casts) continue;
                 const Chunk& q=chunk(r,k,x,y,z); const Vec o=q.at-f.eye; const float ox=float(o.x), oy=float(o.y), oz=float(o.z);
                 for (const Stone& s:q.blocks) {
-                    const Stone b{s.x+ox,s.y+oy,s.z+oz,s.a,s.id}; const double t=std::sqrt(double(b.x)*b.x+double(b.y)*b.y+double(b.z)*b.z);
+                    Stone b{s.x+ox,s.y+oy,s.z+oz,s.a,s.id}; const double t=std::sqrt(double(b.x)*b.x+double(b.y)*b.y+double(b.z)*b.z);
+                    if (s.sunk) { b.a*=float(soft(.6,1,t/end)); if (t>=end || b.a<.1f*s.a) continue; }      // goes into the large one by degrees; the march knows nothing of it
                     if (seen && t<end) { const double n=s.a/std::max(t-s.a,.02)/pixel; lists_[n>260 ? 0 : n>70 ? 1 : n>22 ? 2 : n>9 ? 3 : 4].push_back(b); }
-                    if (!casts) continue;
+                    if (!casts || s.sunk) continue;
                     const double u=std::max(std::fabs(b.x*sx.x+b.y*sx.y+b.z*sx.z),std::fabs(b.x*sy.x+b.y*sy.y+b.z*sy.z))-s.a;
                     if (fresh_[0] && u<kShadow[0]) casts_[std::size_t(s.a>.6 ? 1 : s.a>.2 ? 2 : s.a>.1 ? 3 : 4)].push_back(b);
                     if (fresh_[1] && k<3 && u<kShadow[1]) casts_[std::size_t(kLods+(s.a>1.2 ? 3 : s.a>.5 ? 4 : 5))].push_back(b);
@@ -430,11 +449,17 @@ vec3 lin(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c
 vec4 ring(vec3 p,float r,float w){                               // colour and how much light passes straight down, over a width w (radii)
   float u=(r-uBand.x)/(uBand.y-uBand.x); if(u<0.||u>1.) return vec4(0,0,0,1);
   vec4 c=textureLod(tex1,vec2(u,.5+atan(-p.z,p.x)/6.2831853),max(log2(w*1.2/uBand.z),0.)); c.rgb=lin(c.rgb); float t=c.a, keep=smoothstep(.004,.03,u)*smoothstep(1.,.985,u);
-  float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.20,0.,1.); c.rgb*=1.+n*f*.10; l*=.5; }
+  float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.20,0.,1.); c.rgb*=1.+n*f*.24; l*=.5; }
+  c.rgb*=mix(1.,mix(1.,.5,smoothstep(.62,.82,c.a)),smoothstep(.1,.3,c.r));      // C and Cassini's division: blocks about half as bright as in A and B
   return vec4(c.rgb,mix(1.,max(1.-(1.-t)*uBand.w,1e-4),keep)); }
 float clump(vec2 q,float foot){                           // q: metres outwards and around from the eye
   float a=0.; if(uSlab.w<=0.) return 0.; q.y*=1.2e8/(uSlab.y*uEye.w); for(int k=0;k<2;k++){ vec2 l=k==0?vec2(60.,340.):vec2(23.,95.); float f=smoothstep(.75*l.x,.2*l.x,foot); if(f<=0.) break; vec2 s=vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/l; a+=f*noisedAt(uWakeB[k].xyz,uWakeF[k].xyz+vec3(s,0.),uint(90+k)).x*(k==0?1.5:.8); } return a*uSlab.w; }
 vec2 around(vec3 p){ return vec2(dot(p.xz,uRadial.xy),dot(p.xz,vec2(-uRadial.y,uRadial.x))); }
+// Unevenness of the crowd that no single block shows any more, drawn out along the orbit: the cells of the clumps joined by twos, from 4 m to kilometres.
+float grain(vec3 p,float foot){
+  vec2 q=around(p); q.y*=1.2e8/(uSlab.y*uEye.w); vec2 x=uWakeF[0].xy+vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/vec2(60.,340.), b=floor(x); x-=b; ivec2 c=ivec2(b)+uWakeB[0].xy; float a=0.; foot=max(foot,1.); int n0=max(int(floor(log2(foot/20.))),-4);
+  for(int j=0;j<6;j++){ int n=n0+j; float l=60.*exp2(float(n)), w=smoothstep(foot,3.*foot,l); if(w<=0.) continue; ivec2 e; vec2 f; if(n<0){ f=x*exp2(float(-n)); vec2 g=floor(f); e=(c<<-n)+ivec2(g); f-=g; } else { e=c>>n; f=(vec2(c-(e<<n))+x)*exp2(float(-n)); } a+=noisedAt(ivec3(e,0),vec3(f,0.),uint(60+n)).x*w*min(9./sqrt(l),.8); }
+  return clamp(1.+a*.75,.35,1.7); }
 float depthOf(float held,float c,float foot){ return -log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); }
 float partOf(int k,float tau){ float rest=tau, part=0.; for(int j=0;j<=k;j++){ part=min(rest*TAKES[j],KIND[j].w); rest-=part; } return part; }
 float share(int k,float tau){ vec4 K=KIND[k]; return min(partOf(k,tau)*K.x*K.x*K.x/(1.055*K.y*K.y*2.*K.z),.8); }
@@ -449,11 +474,11 @@ float sheetLight(float T,float same,float ph){ return mix(.42*pow(T,.6),.52+.2*p
     // A block: a ball cut by planes, as things break, with ever finer relief. d: direction, finest: metres.
     static constexpr const char* kShape=R"(
 vec4 hull(vec3 d,uint id){                                // slope and size of a rounded polyhedron along d
-  float s=1.; vec3 g=d; for(int i=0;i<7;i++){ uint h=hash(ivec3(i,int(id&0xffffu),int(id>>16)),31u); vec3 n=grad(h); float k=1./(.60+.40*r01(h*7919u)), x=max(dot(d,n)*k,0.), y=x*x*x; y*=y*y*x; s+=y; g+=n*(k*y/max(x,1e-4)); }
-  float G=pow(s,.1); return vec4(normalize(g),1./G); }
+  float s=1.; vec3 g=d; for(int i=0;i<10;i++){ uint h=hash(ivec3(i,int(id&0xffffu),int(id>>16)),31u); vec3 n=grad(h); float k=1./(.52+.40*r01(h*7919u)), x=max(dot(d,n)*k,0.), y=x*x; y*=y; y*=y; y*=y*x*x; s+=y; g+=n*(k*y/max(x,1e-4)); }      // x^18: faces and edges, not a potato
+  float G=pow(s,1./18.); return vec4(normalize(g),1.10/G); }
 vec4 relief(vec3 d,uint id,float a,float finest,out vec3 slope){ // displacement, its slope, and hollows for the colour
-  slope=vec3(0.); float h=0., f=1.25, amp=.20, low=0., mid=0.; vec3 off=vec3(id&63u,id>>6&63u,id>>12&63u);
-  for(int j=0;j<12;j++){ float l=a/f, w=smoothstep(finest*1.5,finest*4.,l); if(w<=0.||l<.0022) break; vec4 n=noised(d*f+off,uint(3+j)); float r=j<3?1.:1.-.45*abs(n.x)*2.; h+=n.x*amp*w; slope+=n.yzw*(amp*f*w*r); if(j<3) low+=n.x*amp; else mid+=n.x*amp*w; f*=2.13; amp*=j<4?.44:.455; }
+  slope=vec3(0.); float h=0., f=1.25, amp=.12, low=0., mid=0.; vec3 off=vec3(id&63u,id>>6&63u,id>>12&63u);
+  for(int j=0;j<12;j++){ float l=a/f, w=smoothstep(finest*1.5,finest*4.,l); if(w<=0.||l<.0022) break; vec4 n=noised(d*f+off,uint(3+j)); float r=j<3?1.:1.-.45*abs(n.x)*2.; h+=n.x*amp*w; slope+=n.yzw*(amp*f*w*r); if(j<3) low+=n.x*amp; else mid+=n.x*amp*w; f*=2.13; amp*=j<2?.62:.47; }
   return vec4(h,low,mid,0.); }
 )";
     static constexpr const char* kVertex=R"(
@@ -474,7 +499,7 @@ void main(){ int n=int(uLight.w)+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); ve
 vec3 iceLight(vec3 ice,vec3 N,vec3 d,float y,float tau,float cover,float cave){
   float up=uSun.y>0.?1.:-1., deep=clamp((6.-y*up)/12.,0.,1.), nl=max(dot(N,uSun.xyz),0.), back=max(dot(-d,uSun.xyz),0.); back*=back; back*=back;
   float fill=exp(-tau*deep*.35); return ice*(nl*cover*1.7*(1.+.35*back*back)+(.09*fill+.015+(.13+.30*(1.-exp(-tau*.5)))*(.5+.5*N.y*up)*fill)*cave); }
-vec3 iceOf(vec3 c,uint id){ return mix(c*.92,vec3(dot(c,vec3(.33)))*1.05,r01(id*31u)*.45)*(.72+.42*r01(id*7919u)); }
+vec3 iceOf(vec3 c,uint id){ return mix(c*.95,vec3(dot(c,vec3(.33)))*1.02,r01(id*31u)*.25)*(.66+.48*r01(id*7919u)); }
 )";
     static constexpr const char* kFragment=R"(
 in vec3 vDir,vAt; flat in uint vId; flat in float vA; layout(location=0) out vec4 o;
@@ -483,7 +508,7 @@ vec3 inShade(vec3 p,int m){ return vec3(dot(p,uShadeX.xyz),dot(p,uShadeY.xyz),do
 float lit(vec3 p,vec3 N,out float seen){
   float turn=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283; vec2 k=vec2(cos(turn),sin(turn)); mat2 R=mat2(k.x,k.y,-k.y,k.x); const vec2 P[6]=vec2[6](vec2(.1,.2),vec2(-.6,.35),vec2(.5,-.55),vec2(.75,.5),vec2(-.35,-.7),vec2(-.1,.9));
   float w0=uMore.z, w1=uMore.w, s=0.; vec3 c0=inShade(p+N*w0*uMore.x*3.,0), c1=inShade(p+N*w1*uMore.x*3.,1);
-  float a=1.-smoothstep(w0*.85,w0*.97,max(abs(c0.x),abs(c0.y))), b=1.-smoothstep(w1*.85,w1*.97,max(abs(c1.x),abs(c1.y)));
+  float a=1.-smoothstep(w0*.85,w0*.97,max(abs(c0.x),abs(c0.y))), b=1.-smoothstep(w1*.85,w1*.97,max(abs(c1.x),abs(c1.y))), deep=1.-smoothstep(170.,210.,abs(c1.z)); a*=deep; b*=deep;      // the maps hold 220 m along the light: farther on all would be dark
   if(a>0.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex2,vec3(c0.xy/w0*.5+.5+R*P[i]*uMore.x*1.6,.5-(c0.z+.024)/440.)); s+=a*l/6.; }
   if(b>0.&&a<1.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex3,vec3(c1.xy/w1*.5+.5+R*P[i]*uMore.x*1.3,.5-(c1.z+.1)/440.)); s+=(1.-a)*b*l/6.; }
   seen=max(a,b); return s+1.-seen; }
@@ -525,12 +550,12 @@ float shaded(int k,vec3 p,float tau){                      // does a block of th
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
   float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.), beam=vec3(0.); float T=1., tz=max(tr,0.);
-  bool near=uSlab.z>0.&&(inside||tr*pix<4.);
-  if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
+  bool near=uSlab.z>0.&&(inside||tr*pix<5.6);
+  if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); if(uSlab.z>0.&&tr*pix<800.) g.rgb*=mix(grain(d*tr,tr*pix/max(sqrt(sl),.1)),1.,smoothstep(200.,800.,tr*pix)); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
-    float tm=clamp(tr>0.?tr:t0,t0,t1), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); held0=g.a; float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0;
+    float tm=clamp(tr>0.?tr:t0,t0,t1), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); held0=g.a; float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; vec3 sheet=g.rgb*grain(q,foot); bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0;
     for(int k=0;k<5;k++){ vec4 K=KIND[k]; float s0=k<4?uSplit[k]:uLast.x; vec2 z=vec2(-K.z-y,K.z-y)*inv; float a0=max(max(min(z.x,z.y),0.),s0-K.y), a1=min(min(max(z.x,z.y),best),reach(k)); if(a1<=a0) continue; float th, gone; vec3 n; uint i2; if(strike(k,d,a0,a1,tau,th,n,i2,gone)&&th<best){ best=th; hit=true; N=n; id=i2; kind=k; } late+=partOf(k,tau)*gone/(2.*K.z)*drawn(k,a1); }
-    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=g.rgb*sheetLight(g.a,same,ph)*(1.-T);
+    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
     if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
     c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
   if(T>.9995) discard; gl_FragDepth=lensDepth(tz,along); o=vec4(rtsEncodeScene(c*uLight.rgb+beam),1.-T); }
