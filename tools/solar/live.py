@@ -23,7 +23,8 @@ CRAFT = [
     ("jupiter", "500@599", 3, 60, [(-61, "juno-probe", "Juno", "Юнона")]),
     ("sun", "500@10", 3, 1440, [(-96, "parker", "Parker Solar Probe", "Паркер"), (-144, "solar-orbiter", "Solar Orbiter", "Solar Orbiter"), (-234, "stereo-a", "STEREO-A", "STEREO-A"), (-31, "voyager-1", "Voyager 1", "Вояджер-1"), (-32, "voyager-2", "Voyager 2", "Вояджер-2"), (-98, "new-horizons", "New Horizons", "Новые горизонты"),
                                (-49, "lucy", "Lucy", "Люси"), (-255, "psyche-probe", "Psyche (spacecraft)", "Психея (аппарат)"), (-28, "juice", "JUICE", "JUICE"), (-159, "europa-clipper", "Europa Clipper", "Европа-клипер"), (-91, "hera", "Hera", "Гера"), (-64, "osiris-apex", "OSIRIS-APEX", "OSIRIS-APEX"), (-37, "hayabusa2", "Hayabusa2", "Хаябуса-2"),
-                               (-170, "webb", "James Webb", "Джеймс Уэбб"), (-680, "euclid", "Euclid", "Евклид"), (-21, "soho", "SOHO", "SOHO"), (-121, "bepicolombo", "BepiColombo", "BepiColombo"), (-61, "juno-probe", "Juno", "Юнона")]),
+                               (-170, "webb", "James Webb", "Джеймс Уэбб"), (-680, "euclid", "Euclid", "Евклид"), (-21, "soho", "SOHO", "SOHO"), (-121, "bepicolombo", "BepiColombo", "BepiColombo"), (-61, "juno-probe", "Juno", "Юнона"),
+                               (-92, "ace", "ACE", "ACE"), (-8, "wind", "Wind", "Wind"), (-78, "dscovr", "DSCOVR", "DSCOVR"), (-231, "solar-1", "SOLAR-1", "SOLAR-1"), (-43, "imap", "IMAP", "IMAP"), (-156, "aditya-l1", "Aditya-L1", "Адитья-L1")]),
 ]
 
 SILENT = {"odyssey": "2026-12-07"}             # still flies, no longer works: the day it ended; the page says so
