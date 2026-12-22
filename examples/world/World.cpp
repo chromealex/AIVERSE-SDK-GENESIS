@@ -451,13 +451,13 @@ smooth(.9f);
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
-        if (here && length(dir-stood)*R>20000 && !course.flying()) cut_=seconds; stood=dir; herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
+        herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
         herd->show(here ? b : -1,here ? list : std::vector<Beast>{});
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
-    bool seeking=false; Vec stood; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing;      // the place a flight ends at
+    bool seeking=false; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing;      // the place a flight ends at
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -629,6 +629,7 @@ smooth(.9f);
         later.on=false; if (dive.on()) surfaced(); stand();
         const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
         worlds.date=jd; if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
+        if (!fly || !ready) cut_=seconds;
         if (spot) landing={body,normalize(spot->direction),spot->distance,seconds}; else landing.body=-1;
         dirty=true;
     }
