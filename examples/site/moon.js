@@ -17,12 +17,12 @@ const apart=(a,b)=>{const p=a.lat*RAD,q=b.lat*RAD;return Math.acos(clamp(Math.si
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
 html,body{background:#000!important}
-.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
+#clock,.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
 main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
 header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
 #eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
 #eva,header,footer,#guide,#markerList,#orbitInfo,#lro{font-family:Geologica,system-ui,sans-serif!important}
-#clock{font:500 15px Geologica,system-ui,sans-serif!important;color:#fff!important;text-align:right}#key{font:13px Geologica,system-ui,sans-serif!important}
+#key{font:13px Geologica,system-ui,sans-serif!important}
 .controls{flex-direction:column;align-items:flex-start!important;gap:8px!important;margin:0 auto 0 0;font-size:13px!important}
 #eva [data-tool]{border-radius:99px!important;padding:0 18px!important;background:#0006!important}#guide{font-size:13px!important}
 #markers span{width:calc(16px*var(--back,1));height:calc(16px*var(--back,1));left:calc(-8px*var(--back,1));top:calc(-8px*var(--back,1));font-size:calc(10px*var(--back,1))}
@@ -31,7 +31,7 @@ header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20p
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
 @media(max-height:560px){.controls{display:none!important}}
-@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}header{justify-content:flex-start!important;margin:10px 0 0 142px}#clock{text-align:left}
+@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}
 #touchHud .tools{position:fixed;left:12px;top:190px;bottom:auto;right:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}#touchHud .rail{flex-direction:column!important}#touchHud [data-tool="4"]{display:none!important}
 html.walking #touchHud .tools{top:252px}html.walking #touchHud .time{display:none}
 #guide{margin-top:-24px;left:66px!important;max-width:220px!important}#stream{top:auto!important;bottom:112px;white-space:nowrap}}`;
@@ -81,7 +81,7 @@ class Moon{
   }
   // ---- the demo's page: also after it reloads itself on another backend
   enter(){
-    const w=this.frame.contentWindow,d=w&&w.document,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
+    const w=this.frame.contentWindow,d=this.frame.contentDocument,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
     if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;this.dress();}
     if(!this.loaded&&d.getElementById('boot').hidden&&c.dataset.pose){this.loaded=true;this.meet().catch(e=>console.warn(e));}
   }

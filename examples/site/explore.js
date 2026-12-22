@@ -122,9 +122,10 @@ function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
 const once={};const need=src=>once[src]=once[src]||script(src);
 let shown='',level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
+const away=m=>m&&m<1?fmt(m*100)+' '+T('см'):m&&m<1e3||now.sizeM&&m<2e3?fmt(m,m<10?1:0)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');   // as in atlas/orbit.js, which the Solar System does not load
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||flight&&flight.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=(h<0?'\u2212':'')+(window.GenesisOrbit&&Math.abs(h)>=1?window.GenesisOrbit.distanceText(Math.abs(h)):now.sizeM&&Math.abs(h)<2e3?fmt(Math.abs(h))+' '+T('м'):fmt(Math.abs(h)/1000,Math.abs(h)<1e4?1:0)+' '+T('км'));if(t!==shown)$('#high').textContent=shown=t;
+  const t=(h<0?'\u2212':'')+away(Math.abs(h));if(t!==shown)$('#high').textContent=shown=t;
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
