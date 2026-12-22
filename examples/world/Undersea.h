@@ -280,7 +280,7 @@ private:
         // farther ones blue and dark. A lamp has its limits: past ten metres it can do no more.
         const Vec look=lens.z*-1; const double to=stage.ahead ? stage.ahead(f) : 1e9;
         // Halfway between the middle of the picture and the nearest thing in it; a slope of the bed may stand right before the eye.
-        const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<sea_.bed(q)) return t; } return 60.; };
+        const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<bedHeight(planet::normalize(q))) return t; } return 60.; };
         const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
