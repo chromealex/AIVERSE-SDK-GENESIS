@@ -542,6 +542,10 @@ struct App {
         if (prismaOk) prisma.setPhysicalSky(physicalSky());
         baseLight=l;
     }
+    // The profile's share of the device's resolution, times the engine governor's step (QualityGovernor).
+    void applyResolution() {
+        platform::setRenderScaleFactor(prof.look.renderScale*renderGovernor.resolutionScale());
+    }
     // PRISMA's sky for the planet; GENESIS_WILD_SKY=0 keeps the plain fog-coloured background.
     render::PhysicalSkySettings physicalSky() const {
         // Land beyond the drawn tiles: the ground layer's leaves over bare soil, as the sky sees it.
@@ -1187,7 +1191,8 @@ struct App {
             }
         }
         // The flood raises the water over the lowlands (Realm.h, Weather.h).
-        if (spec.look.sea==surface::Sea::water) {   // frozen seas are ice ground, dry planets have none (Surface.h)
+        static const bool seaOn=envInt("GENESIS_WILD_SEA",1)!=0;   // 0: the sea plane is not drawn (GPU A/B)
+        if (seaOn && spec.look.sea==surface::Sea::water) {   // frozen seas are ice ground, dry planets have none (Surface.h)
             const auto& w=spec.look.water;
             if (diving) {
                 // From below the surface is a bright ceiling in the water's own colour. Opaque: the
@@ -1233,7 +1238,9 @@ struct App {
         }
         if (adaptive && recordDir.empty() && renderGovernor.update(dt)) {
             applyShadows(renderGovernor.shadows());
-            std::printf("quality %s: shadows tier %d\n",quality::name(prof.tier),renderGovernor.shadows());
+            applyResolution();
+            std::printf("quality %s: shadows tier %d, resolution %.2f of the device's\n",quality::name(prof.tier),renderGovernor.shadows(),
+                double(prof.look.renderScale*renderGovernor.resolutionScale()));
         }
         frameCpu+=(t2-t0)*1e3; tickUs+=tick; collectUs+=wild->stats().collectUs; drawUs+=painted.us;
         if (!reportPath.empty()) {
@@ -1358,7 +1365,11 @@ struct App {
         look=prof.look;
         governor.reset(look);
         renderGovernor.reset(look.shadows,2);
+        // Phones shade every pixel at full cost (docs/bench/android: one full-screen lit layer is ~27 ms on
+        // an Adreno 610): once shadows and lights are down, the engine's ladder may lower the resolution too.
+        renderGovernor.setResolutionSteps(qd.mobileGpu || qd.weakGpu ? render::QualityGovernor::kResolutionLevels-1 : 0);
         adaptive=envInt("GENESIS_WILD_GOVERNOR",1)!=0;
+        applyResolution();
         std::printf("quality %s (gpu \"%s\", %d threads, %lld MB): load %.0f m, hot %.0f m, agents <= %d, drawn <= %d\n",
             quality::name(prof.tier),qd.gpu.c_str(),qd.cores,(long long)qd.memoryMb,prof.sim.loadM,prof.sim.hotM,prof.sim.maxAgents,look.maxDrawn);
         applyLook();

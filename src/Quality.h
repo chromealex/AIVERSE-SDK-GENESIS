@@ -58,6 +58,7 @@ struct Look {
     int grassSegments=3;              // bends per blade, 1..4 (set when the world is built)
     int shadows=2;                    // 0 off, 1 low, 2 medium, 3 high (render::ShadowQuality order)
     bool post=true;                   // HDR, bloom, grading, FXAA
+    float renderScale=1;              // render resolution, a share of the device's own (engine platform::setRenderScaleFactor, >= .5)
     int maxCatchUpSteps=4;            // simulation steps one frame may run to catch up with real time
     float frameBudgetMs=16.7f;        // the frame time the governor aims for
     std::int64_t maxTriangles=3000000;   // model triangles per frame the governor keeps under (0: no cap)
@@ -127,6 +128,9 @@ inline Tier pick(const Device& d) {
 // The profile of a tier on a device. A phone GPU shades every blade near the camera at full cost:
 // on an Adreno 610 the medium meadow (3072 blades per patch, 3 bends) was ~200 of a 480 ms frame,
 // a third of the blades ~120 ms less (docs/bench/android). Phone GPUs draw at most the mobile meadow (TerraWeave GrassTier::Mobile: 1024 blades, 2 bends).
+// An entry-level phone GPU pays for every pixel: on the Adreno 610 one full-screen layer of lit ground or
+// sea is ~27 ms at 1200x540, whatever is drawn on it. It starts at three quarters of the device's resolution
+// (the host's resolution governor may take that down to half).
 inline Profile profile(Tier t,const Device& d) {
     Profile p=profile(t);
     if (d.mobileGpu || d.weakGpu) {
@@ -134,6 +138,7 @@ inline Profile profile(Tier t,const Device& d) {
         p.look.grassBlades=std::min(p.look.grassBlades,phone.grassBlades);
         p.look.grassSegments=std::min(p.look.grassSegments,phone.grassSegments);
     }
+    if (d.weakGpu) p.look.renderScale=.75f;
     return p;
 }
 

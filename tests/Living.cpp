@@ -551,6 +551,10 @@ void qualities(const Spec& s,const std::vector<eco::Genome>& L) {
             CHECK(onDesk.grassBlades==quality::profile(Tier(t)).look.grassBlades && onDesk.grassSegments==quality::profile(Tier(t)).look.grassSegments);
         }
         CHECK(quality::profile(Tier::high).look.grassBlades==3072 && quality::profile(Tier::high).look.grassSegments==3);
+        // Only an entry-level phone GPU starts below the device's resolution.
+        quality::Device weak=phone; weak.weakGpu=true;
+        CHECK(quality::profile(Tier::mobile,weak).look.renderScale==.75f);
+        CHECK(quality::profile(Tier::mobile,phone).look.renderScale==1 && quality::profile(Tier::high,quality::Device{}).look.renderScale==1);
     }
     // Every tier runs the Earth world within its caps; lower tiers carry fewer animals and agents.
     I prevAnimals=0;
