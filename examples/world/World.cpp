@@ -297,6 +297,8 @@ public:
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
         dirty=true;
     }
+    /// How many times faster than in truth the clouds of a body move; 0: none.
+    double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -802,7 +804,7 @@ public:
         const bool alive=aged<0 && wild(near,dir,dt);
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool waves=busy || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
-        const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && clouds->pace(near)>0;
+        const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
         if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
         // A phone at rest draws the weather a third as often: it goes on by itself, and the battery lasts.
         if (lean && still>1.2 && !waves && ++rested%3) { held+=dt; pageFrame(0); return; }
@@ -1305,7 +1307,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     s[6]=app->space.bodies[std::size_t(app->hostOf(app->course.body()))].look==genesis::world::Body::Giant ? app->over : app->altitude; s[7]=app->share; s[8]=app->course.flying(); s[9]=app->frames; s[10]=app->tiles; s[11]=app->course.view().between; s[12]=app->course.view().galaxy;
     const int near=app->home_, sun=app->sunOf(near); s[13]=near!=sun;
     if (near!=sun) { const Vec v=app->space.axes(near,app->jd).in(app->starward(near,sun)); s[14]=planet::latitude(v); s[15]=planet::longitude(v); }
-    s[16]=app->starOf!=near; s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing; s[22]=app->clouds && app->aged<0 ? app->clouds->pace(near) : 0;
+    s[16]=app->starOf!=near; s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing; s[22]=app->cloudPace(near);
     return s;
 }
 }
