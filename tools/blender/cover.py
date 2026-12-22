@@ -280,6 +280,40 @@ def ropes(x, y):
     return .024 * rope * size * pushed + .10 * fbm(x, y, 3, 3, 168, 4) + skin * (1 - .6 * pushed) + .003 * fbm(x, y, 60, 60, 174, 4) + bubbles(x, y, 90, 175, .35, .5)
 
 
+def clinker(h):
+    """Blocky lava: the crust of a slow thick flow, broken into rough lumps that lie on each other with sharp corners up."""
+    k = stones("block"); h.scatter(k, 26, (.12, .20), (-.05, .01), .9, (.7, 1.1), (0, .5), 1., 1.3, None, .62); h.scatter(k, 220, (.045, .11), (-.02, .035), 1.2, (.65, 1.2), (0, .7), 1., 1.5, None, .55)
+    h.scatter(k, 1500, (.016, .045), (-.006, .03), 1.4, (.6, 1.3), (0, 1), 1., 1.6); h.scatter(k, 6000, (.005, .016), (-.003, .012), 1.5, (.6, 1.35), (0, 1), 1., 1.8)
+
+
+def burst(x, y):
+    """Where the film over a blister broke away: 1 inside, and how far from the rim."""
+    d, gap, who = cells(x, y, 5, 365, 1., .60); r = .36 * smooth(.62, 1., who) + .10 * (fbm(x, y, 16, 16, 370, 4) - .5) * (who > .62); return smooth(0, .035, r - d) * (who > .62), np.where(who > .62, r - d, -1.)
+
+
+def glassy(x, y):
+    """The skin of a fluid flow, chilled to glass: a thin film in drapes over the swells, blown up in blisters, some broken open to the froth below."""
+    swell = .050 * fbm(x, y, 3, 3, 361, 4) + .012 * fbm(x, y, 8, 8, 380, 3); arc = .10 * np.cos(TAU * (x + .3 * fbm(x, y, 2, 2, 381, 3))) + .05 * np.cos(TAU * 3 * x + 2)
+    p = (y + arc + .20 * (fbm(x, y, 3, 3, 362, 4) - .5)) * 26; drape = np.sqrt(np.abs(np.sin(np.pi * p))) * (.4 + fbm(x, y, 9, 9, 382, 3)) * smooth(.44, .62, fbm(x, y, 3, 3, 364, 4))
+    hole, rim = burst(x, y); froth = bubbles(x, y, 60, 366, .8, .8) + bubbles(x, y, 130, 383, .7, .8); split = 1 - cracks(x, y, 6, 384, .010, .6)
+    return swell + (.0060 * drape + .0012 * fbm(x, y, 40, 40, 385, 3) - .0022 * split + .0040 * np.exp(-(rim / .05) ** 2) * (rim > -.5)) * (1 - hole) + (-.010 + froth) * hole + .00015 * fbm(x, y, 150, 150, 367, 2)
+
+
+def lobe(rng):
+    """One pillow: a bent sack longer than wide, its rind wrinkled round it and split where it swelled on."""
+    n, m = 90, 72; s, t = np.meshgrid(np.linspace(.001, np.pi - .001, n), np.arange(m) * TAU / m, indexing="ij"); long = rng.uniform(1.0, 1.75); u = np.cos(s); c = np.sin(s) ** .72; q = (t / TAU) % 1; w = s / np.pi * .98
+    seed = int(rng.integers(1e6)); lump = 1 + .22 * (fbm(w, q, 2, 3, seed, 3) - .5); wrinkle = .020 * np.sin(u * rng.uniform(22, 34) + 5 * fbm(w, q, 3, 4, seed + 1, 3)) * smooth(.3, .6, fbm(w, q, 3, 3, seed + 2, 3))
+    gash = 1 - smooth(.01, .05, np.abs(fbm(w, q, 3, 4, seed + 3, 3) - .5)); r = lump * (1 + wrinkle + .030 * (fbm(w, q, 14, 18, seed + 4, 4) - .5) - .045 * gash); bend = rng.uniform(-.35, .35)
+    v = np.stack([u * long * lump, c * np.cos(t) * r * .82 + bend * u * u, c * np.sin(t) * r * .62], -1).reshape(-1, 3); i, j = np.meshgrid(np.arange(n - 1), np.arange(m), indexing="ij"); a, b = i * m + j, i * m + (j + 1) % m
+    f = np.concatenate([np.stack([a, a + m, b + m], -1).reshape(-1, 3), np.stack([a, b + m, b], -1).reshape(-1, 3)]); dust = smooth(.55, 1., np.sin(t)) * smooth(.45, .65, fbm(w, q, 6, 8, seed + 5, 4))
+    return join([(v, f, np.stack([(.95 - .35 * gash + .2 * (fbm(w, q, 9, 12, seed + 6, 3) - .5)).ravel(), (.10 + .55 * dust).ravel()], 1))])
+
+
+def pillows(h):
+    """Lava that came out under water: rounded lobes piled up, pale mud in the hollows between them."""
+    k = things("lobe", lobe, 14); h.scatter(k, 90, (.30, .52), (-.16, -.02), .22, (.8, 1.15), None, .9, 1.2, None, .46); h.scatter(k, 150, (.14, .28), (-.10, .10), .4, (.8, 1.2), None, .9, 1.2, None, .30); h.scatter(stones("block"), 700, (.010, .045), (-.004, .004), .6, (.6, 1.1), (.1, .7), .9, 1.8)
+
+
 def vesicles(x, y): return .010 * fbm(x, y, 4, 4, 181, 5) + .7 * bubbles(x, y, 22, 182, .55) + .7 * bubbles(x, y, 47, 185, .5) + .6 * bubbles(x, y, 100, 188, .4) + .0008 * fbm(x, y, 120, 120, 189, 3)
 
 
@@ -388,6 +422,9 @@ MATERIALS = {
     "mud": (1.5, puddles, lambda x, y, h: (.92 + .16 * fbm(x, y, 40, 40, 295, 4), smooth(.0246, .034, h)), None),
     "salt": (2.4, salt, lambda x, y, h: (.92 + .12 * norm(h) + .06 * fbm(x, y, 70, 70, 166, 3), smooth(.05, .45, norm(h))), None),
     "lava": (2.4, ropes, lambda x, y, h: (.85 + .3 * fbm(x, y, 30, 30, 177, 4), smooth(.4, .7, fbm(x, y, 4, 4, 178, 4))), None),
+    "lava_aa": (1.8, lambda x, y: .16 * fbm(x, y, 3, 3, 356, 4) + .03 * ridged(x, y, 11, 357, 4) + .008 * fbm(x, y, 70, 70, 358, 3), lambda x, y, h: (.75 + .3 * fbm(x, y, 40, 40, 359, 4), .15 + .5 * fbm(x, y, 6, 6, 360, 4)), clinker),
+    "lava_glass": (1.2, glassy, lambda x, y, h: (.85 + .3 * fbm(x, y, 12, 12, 368, 4), np.maximum(.9 * burst(x, y)[0], .5 * smooth(.35, .7, fbm(x, y, 5, 5, 369, 4)))), None),
+    "lava_pillow": (3.4, SOIL(2.), plain(1.), pillows),
     "basalt": (.5, vesicles, rough(0, 1), None),
     "sandstone": (1.6, beds, lambda x, y, h: (.86 + .3 * lattice((23,), 197)[np.floor(((y + .10 * (fbm(x, y, 2, 2, 191, 4) - .5)) % 1) * 23).astype(int) % 23] + .12 * (fbm(x, y, 200, 200, 198, 2) - .5), lattice((23,), 199)[np.floor(((y + .10 * (fbm(x, y, 2, 2, 191, 4) - .5)) % 1) * 23).astype(int) % 23]), None),
     "granite": (.45, granite, granite_look, None),
