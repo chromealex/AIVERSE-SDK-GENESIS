@@ -3,7 +3,7 @@
 // layer is drawn right after it, in the same light:
 //
 //   eye      it opens to the light that is left and finds white again; without that all below 60 m would be one dark blue
-//   lamp     a diver's lamp on the bed and on whoever comes near, from the twilight down
+//   lamp     a searchlight on the bed, on wrecks and on whoever comes near, from the twilight down; its shadows, bounce and glow: Lamp.h
 //   life     SeaLife.h: corals, weeds, fish, whales; models of tools/blender/sea.py, moved here vertex by vertex
 //   water    shafts of light under the waves, flakes that sink, bubbles of the plunge, sparks of living light in the dark
 //
@@ -14,6 +14,7 @@
 //
 // Add it after the sea. Air must not be drawn under water. To light the bed by the lamp in full detail, the host draws groundSheet at the
 // full size while under(), and the normal of the ground (body axes, n*.5+.5) in groundMarks; normals(true) says that it does.
+#include "Lamp.h"
 #include "Sea.h"
 #include "SeaLife.h"
 #include <map>
@@ -31,8 +32,15 @@ public:
     /// The cloud of bubbles of an entry through the surface, so many seconds old; the page never needs it, checks do.
     void splash(Vec at, double seconds) { entered_=at; air_=seconds; }
     void normals(bool on) { normals_=on; }
-    /// How much stronger than a diver's the lamp is: 8 beside a wreck, as a survey vessel has it.
-    void torch(double k) { torch_=k; }
+    /// What stands on the bed beside the animals: it throws shadows and light in the lamp.
+    Stage stage;
+    /// Beside a wreck the lamps are those of a survey vessel: on an arm to the side of the eye, so that things have shadows one can see.
+    void survey(bool on) { survey_=on; }
+    /// The light of the lamp from surface to surface; off for comparison.
+    void bounce(bool on) { bounce_=on; }
+    const Lamp& lamp() const { return lantern_; }
+    /// It is dark enough for the lamp to burn.
+    bool lit() const { return lamp_>4; }
     SeaLife& life() { return life_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
     void set(int body, double coldC=-19, double middleC=15) { body_=body; coldC_=coldC; middleC_=middleC; airC_=middleC; sst_.clear(); white_={}; }
@@ -83,15 +91,15 @@ public:
         gfx::TextureDesc d; d.width=kRow*3; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="sea life places"; places_=dev.createTexture(d);
         d={}; d.width=d.height=kRays; d.renderTarget=true; d.label="sea rays"; rays_=dev.createTexture(d);
         const std::uint32_t none=0; d={}; d.width=d.height=1; d.data=&none; none_=dev.createTexture(d);
-        const int slots=sea_.textures(), skin=slots, rows=slots+1;
-        const std::string optics=sea_.optics()+kBlock, light=optics+"uniform sampler2D tex"+std::to_string(skin)+";\n#define SKIN tex"+std::to_string(skin)+"\n"+kLit;
+        const int slots=sea_.textures(), skin=slots, rows=slots+1, map=slots+2, blocks=5;
+        const std::string optics=sea_.optics()+kBlock, light=optics+"uniform sampler2D tex"+std::to_string(skin)+";\n#define SKIN tex"+std::to_string(skin)+"\n"+Lamp::glsl(map,phone_)+kLit;
         vertex_=std::string(kPlaceGlsl)+kBlock+"uniform highp sampler2D tex"+std::to_string(rows)+";\n#define ROWS tex"+std::to_string(rows)+"\n"+kBeast;
-        beast_=light+"uniform sampler2D tex"+std::to_string(slots+2)+";\n#define RELIEF tex"+std::to_string(slots+2)+"\n"+kSkin; flakeV_=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kFlakeVertex; flakeF_=light+kFlake;
+        beast_=light+"uniform highp sampler2D tex"+std::to_string(map+1)+";\n#define LAMP_GLOW tex"+std::to_string(map+1)+"\n"+"uniform sampler2D tex"+std::to_string(map+2)+";\n#define RELIEF tex"+std::to_string(map+2)+"\n"+kSkin; flakeV_=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kFlakeVertex; flakeF_=light+kFlake;
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* label) {
-            gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=4; s.label=label;
+            gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
             const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
-        life3d_=shader(vertex_,beast_,rows+2,"sea life"); castShader_=shader(vertex_,"void main(){}\n",rows+1,"sea life shadow"); flake_=shader(flakeV_,flakeF_,slots+1,"sea flakes");
-        const std::string bubbleV=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kBubbleVertex; bubble_=shader(bubbleV,light+kBubble,slots+1,"sea bubbles");
+        life3d_=shader(vertex_,beast_,map+3,"sea life"); castShader_=shader(vertex_,"void main(){}\n",rows+1,"sea life shadow"); flake_=shader(flakeV_,flakeF_,map+1,"sea flakes");
+        const std::string bubbleV=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kBubbleVertex; bubble_=shader(bubbleV,light+kBubble,map+1,"sea bubbles");
         if (!life3d_.valid() || !castShader_.valid() || !flake_.valid() || !bubble_.valid()) return false;
         gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.cull=gfx::CullMode::None; p.label="sea life";
         for (std::uint32_t i=0;i<4;++i) p.attrs[i]={i,gfx::VertexFormat::UByte4,i*4};
@@ -102,9 +110,9 @@ public:
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const bool ok=eyePass_.init(dev,"sea eye",{std::string(kBlock)+"layout(location=0) out vec4 o; in vec2 vUv; void main(){ vec2 c=vUv-.5; o=vec4(lGain.rgb*(1.-.45*dot(c,c)*lMisc.w),1.); }\n",0,4,scene,gfx::BlendMode::Multiply}) &&
-            lampPass_.init(dev,"sea lamp",{light+kLamp,slots+1,4,scene,gfx::BlendMode::Additive}) &&
+            lantern_.init(dev,light,map+1,map,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define LOOKS 4\n" : "\n#define LOOKS 10\n")+Lamp::kGather+kCorners+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
-        if (!ok) error_=eyePass_.error()+lampPass_.error()+raysPass_.error();
+        if (!ok) error_=eyePass_.error()+lantern_.error()+lampPass_.error()+raysPass_.error();
         return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid();
     }
     const std::string& error() const { return error_; }
@@ -135,6 +143,16 @@ public:
             const int rows=(first_.back()+kRow-1)/kRow; a.resize(std::size_t(rows)*kRow*12);
             gfx::TextureUploadDesc u; u.width=kRow*3; u.height=rows; u.rowPitchBytes=kRow*48; u.slicePitchBytes=u.rowPitchBytes*rows; u.data=a.data(); dev.updateTextureRegion(places_,u);
         }
+        if (lamp_>0) {
+            const Vec up=planet::normalize(f.eye), at{u_.lamp.x,u_.lamp.y,u_.lamp.z}, to{u_.aim.x,u_.aim.y,u_.aim.z};
+            const auto beasts=[&](gfx::Device& d, const Frame& g) { Block b=u_; matrix(b.clip,g.sunClip,g); b.unit.y=0; d.setPipeline(cast_); draw(d,b,nullptr,Shadow); };
+            lantern_.shadow(dev,f,at,to,up,stage,[&](const Frame& g) { beasts(dev,g); },survey_ ? .11 : .05);
+            LampBounce::Lamp l; l.at=f.eye+at; l.to=to; l.half=kHalfLight; const Vec lost=sea_.lossAlong(); const double way=std::min(ahead_,12.);
+            l.colour={float(lamp_*u_.tint.x*std::exp(-lost.x*way)),float(lamp_*u_.tint.y*std::exp(-lost.y*way)),float(lamp_*u_.tint.z*std::exp(-lost.z*way))};
+            if (!bounce_) lantern_.bounce.off(); else lantern_.bounce.follow(dev,f.eye+lens.z*(-std::min(ahead_,8.)),l,[&](Vec c, double reach, Solids& q) { bedAround(c,reach,q); if (stage.solids) stage.solids(c,reach,q); },f.dt,phone_ ? 1. : 2.,instant_);
+            lantern_.set(f.eye);
+            lantern_.glow(dev,f.width,f.height,[&] { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); lantern_.bind(dev); dev.setUniforms(3,&u_,sizeof(u_)); });
+        } else lantern_.bounce.off();
         if (rayShare_>0 && openTargets(dev,{rays_},false,true)) { raysPass_.use(dev); sea_.bind(dev,f); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); dev.endPass(); }
         if (air_>=0 && (air_+=f.dt)>5) air_=-1;
     }
@@ -147,9 +165,10 @@ public:
         if (!shown_ || f.body!=body_) return;
         const auto pass=[&](const Program& p) { p.use(dev); sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); };
         pass(eyePass_);
-        if (lamp_>0 || rayShare_>0) pass(lampPass_);
+        lantern_.bind(dev);
+        if (lamp_>0 || rayShare_>0) { lampPass_.use(dev); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
         if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
-        dev.setPipeline(flakes_); sea_.bind(dev,f); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
+        dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
         if (air_>=0) { dev.setPipeline(bubbles_); dev.draw(phone_ ? 1800*6 : 7000*6); }
     }
     double ready() const override {
@@ -178,7 +197,7 @@ public:
     }
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
-        models_.clear(); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
+        models_.clear(); lantern_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
         for (auto* p:{&solid_,&clear_,&cast_,&flakes_,&bubbles_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&life3d_,&castShader_,&flake_,&bubble_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* p:{&eyePass_,&lampPass_,&raysPass_}) p->shutdown(dev);
@@ -188,11 +207,11 @@ private:
     static constexpr int kRow=256, kRows=16, kRays=128;             // places of 4096 bodies; the sheet of rays
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
     struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; };
-    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up; };
+    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint; };
     Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, torch_=1, rayShare_=0;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0; bool survey_=false, bounce_=true;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_;
@@ -201,7 +220,7 @@ private:
     Block u_{}; Vec white_{}, entered_{};
     gfx::TextureHandle places_, rays_, none_;
     gfx::ShaderHandle life3d_, castShader_, flake_, bubble_; gfx::PipelineHandle solid_, clear_, cast_, flakes_, bubbles_;
-    Program eyePass_, lampPass_, raysPass_;
+    Program eyePass_, lampPass_, raysPass_; Lamp lantern_;
     std::string error_, vertex_, beast_, flakeV_, flakeF_;
 
     static void free(gfx::Device& dev, Model& m) {
@@ -240,24 +259,44 @@ private:
         const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
         dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
         bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
-        // The eye opens as far as it can, and calls white the light it lives in.
-        const double open=1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
+        // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m a fifth is left, from 1000 m on nothing.
+        const double open=std::exp(-std::pow(z/140,1.2))*1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
         const Vec want{open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),open,open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
         const double k=instant_ ? 1 : 1-std::exp(-f.dt/.45);
         if (planet::length(white_)<=0) white_=instant_ ? want : Vec{1,1,1};
         white_=white_+(want-white_)*k;
-        const double lit=std::max(dark_,.4*life::smooth(90,210,z));
-        lamp_=kLampPower*lit*torch_; rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
+        const double lit=std::max(dark_,.8*life::smooth(90,280,z));
+        // The camera is set for what it looks at: so much light and so much more red as makes grey steel grey there. Nearer things turn warm,
+        // farther ones blue and dark. A lamp has its limits: past ten metres it can do no more.
+        const Vec look=lens.z*-1; const double to=stage.ahead ? stage.ahead(f) : 1e9;
+        // Halfway between the middle of the picture and the nearest thing in it; a slope of the bed may stand right before the eye.
+        const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<sea_.bed(q)) return t; } return 60.; };
+        const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
+        ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
+        const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
+        const Vec at=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
+        const double from=planet::length(lens.z*-set-at), way=set+from, red=std::min(way,2*kRedReach);
+        pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
+         u_.tint={float(std::exp(lost.x*red)*(survey_ ? 1.2 : 1.)),float(std::exp(lost.y*.95*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
+        rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        const Vec at=lens.x*.55+lens.y*.35+lens.z*.1;                           // it is held over the right shoulder and aims at what lies seven metres ahead
-        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.z*-7-at),dark_);
+        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.y*(survey_ ? -.22*arm : 0)+lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={0,float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
         const Vec q=f.eye*(1/kFlakes); u.second={float(q.x-std::floor(q.x)),float(q.y-std::floor(q.y)),float(q.z-std::floor(q.z)),float(f.width)/float(f.height)};
+    }
+    // Metres of water between the eye and the bed.
+    double z0(const Frame& f) const { return planet::length(f.eye)-f.radius-sea_.model().level-sea_.bed(f.eye); }
+    // The bed as the bounce needs it: every metre and a half, in the colour of silt.
+    void bedAround(Vec middle, double reach, Solids& s) const {
+        constexpr int n=14; const Vec up=planet::normalize(middle), x=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), y=planet::cross(up,x); const double R=sea_.model().radius+sea_.model().level, step=2*reach/n;
+        aiverse::render::float3 at[n+1][n+1]; const auto silt=s.paint({.30f,.27f,.21f});
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) { const Vec p=middle+x*((i-n*.5)*step)+y*((j-n*.5)*step), q=planet::normalize(p)*(R+sea_.bed(p))-middle; at[j][i]={float(q.x),float(q.y),float(q.z)}; }
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) { s.add(at[j][i],at[j][i+1],at[j+1][i+1],silt); s.add(at[j][i],at[j+1][i+1],at[j+1][i],silt); }
     }
     enum Part { Solid, Shadow, Clear };
     void draw(gfx::Device& dev, Block b, const Frame* f, int part) {
@@ -274,19 +313,22 @@ private:
             b.unit.w=float(first_[i]);
             b.body={float(m.shape.half),float(m.shape.length*k.form[0]),float(k.move),float(k.stroke)}; b.form={k.form[0],k.form[1],k.form[2],float(clear)};
             b.main={k.main[0],k.main[1],k.main[2],k.tinted ? 1.f : 0.f}; b.second={k.second[0],k.second[1],k.second[2],m.deep};
-            if (part!=Shadow) { dev.setTexture(skin,m.skin); dev.setTexture(skin+2,m.relief.valid() ? m.relief : none_); }
+            if (part!=Shadow) { dev.setTexture(skin,m.skin); dev.setTexture(skin+3,lamp_>0 ? lantern_.sheet() : none_); dev.setTexture(skin+4,m.relief.valid() ? m.relief : none_); }
             dev.setUniforms(3,&b,sizeof(b)); dev.setVertexBuffer(m.vertices[level]); dev.setIndexBuffer(m.indices[level]);
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
         }
     }
-    static constexpr double kFlakes=16, kLampPower=14;                          // metres of the box the flakes fill; light of the lamp a metre away, for an eye that looks at the day
+    static constexpr double kFlakes=10, kLampPower=8, kHalfLight=2., kRedReach=8;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp; };
+layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint; };
 // unit: metres, squeezed far things, seconds, first row; body: half size, length, motion, stroke; form.w: seen through; main.w: painted here; second.w: depth of the skin's relief in half sizes;
-// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye
+// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way
 #define RAYS 20.
+#define LAMP_SET 9.
+// a lamp at the shoulder is hooded, or the water before the glass would be all one sees
+#define GLOWING (vec3(.00030,.00042,.00140)*min(1.,.4*dot(lLamp.xyz,lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
@@ -313,11 +355,17 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
     // Light on a thing in the water: x the day's part, still to be dimmed on its way to the eye; the lamp's part is ready for the open eye.
     static constexpr const char* kLit=R"(
 float ign(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); }
-// What rust and mud lose of their red on the way back to the eye within sixteen metres, the lamp gives more of; the shine right before the glass is held back.
-vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3); return vec3(1.9,1.,.80)*lLamp.w*(smoothstep(.62,.96,dot(-l,lAim.xyz))*.94+.06)*mix(.42,1.,smoothstep(.6,5.,r))/(1.+r*r*.016)*exp(min(max(uLost.rgb-uLost.g,vec3(0.))*min(r,16.)*.66-uLost.g*r*.18,vec3(8.))); }
+// Light of the lamp in open water; what stands in its way says the map of Lamp.h.
+vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3); vec3 way=exp(-uLost.rgb*r), c=lTint.rgb*way;
+  // What comes nearer than the camera is set for: film gives in softly, it neither burns out nor turns red.
+  float full=lLamp.w/(1.+r*r*lTint.w), x=full*c.g*way.g/LAMP_SET; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05)); return c.g*full*(2.4/(x+1.4))*(k*way.g/way)*(smoothstep(.58,.95,dot(-l,lAim.xyz))*.98+.02); }
 vec3 dayAt(vec3 p){ return daylight(uA.w,uSun.w)*exp(-uKd.rgb*max(uKd.w-dot(p,uUp.xyz),0.)); }
 void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp){
-  vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l); float z=max(uKd.w-dot(p,up),0.), nl=max(dot(N,S),0.)/max(dot(up,S),.35), hemi=.5+.5*dot(N,up), foot=length(p)*uB.w, k=1.;
+  vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l);
+#ifdef LAMP_MAP
+  if(lLamp.w>0.) I*=lampShade(p,N,l,fract(ign()+kMore.x));
+#endif
+  float z=max(uKd.w-dot(p,up),0.), nl=max(dot(N,S),0.)/max(dot(up,S),.35), hemi=.5+.5*dot(N,up), foot=length(p)*uB.w, k=1.;
   float beam=.78*exp(-z*.018)*smoothstep(.02,.3,uSun.w); if(z<60.&&uSun.w>.02) k=mix(1.,seaCaustic(seaQ(p+S*(z/max(dot(S,up),.35))),z,foot),smoothstep(0.,.4,z)*exp(-z*.05)*smoothstep(.6,.15,foot)*smoothstep(.02,.2,uSun.w));
   day=alb*E*(beam*nl*k+(1.-beam*.85)*mix(.16,1.,hemi)*ao+beam*.10*(1.-hemi)*ao)*.3183; lamp=alb*I*max(dot(N,l),0.)*mix(.6,1.,ao)*.3183;
   if(gloss>0.){ vec3 H=normalize(V+S); float f=pow(1.-max(dot(N,V),0.),4.); day+=gloss*E*.35*(beam*k*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,S))+f*hemi*.06); lamp+=gloss*I*pow(max(dot(N,normalize(V+l)),0.),42.)*.15; } }
@@ -336,18 +384,26 @@ void main(){ vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain
   float dusk=smoothstep(40.,220.,uKd.w)*smoothstep(900.,600.,uKd.w); if(dusk>0.){ vec3 up=uUp.xyz; float h=.5+.5*dot(N,up), to=dot(reflect(-V,N),up), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
     d*=mix(1.,.22+.78*h*h,dusk);                                                                     // in the twilight light comes straight from above: a side gets a quarter of what a back gets
     vec3 flat_=normalize(-V+up*dot(V,up)); d=mix(d,waterGlow(flat_,300.,uKd.w,up,daylight(uA.w,uSun.w))*(.35+2.2*a*a)*exp(2.*to),m*dusk); }     // silver sides mirror the water around
-  l*=mix(vec3(.13,.19,.23),vec3(1.),smoothstep(1.,16.,length(lLamp.xyz-vP)));                        // the lamp is set for the bed some metres off: close by an animal would burn out, and orange
+  if(lLamp.w>0.){ vec3 q; l+=a*lampOn(vP,q)*mix(.05,.11,.5-.5*dot(N,uUp.xyz))*.3183*vAo; }                // what the bed and the water throw back: a side in the shade is not a black hole
+  l*=mix(.5,1.,smoothstep(.5,4.,length(lLamp.xyz-vP)));
   if(lForm.w>0.&&vK==5.){ float e=1.-abs(dot(N,V)); lit(a,-N,vP,1.,0.,d2,l2); d=d*.55+d2*.65; l=l*.55+l2*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,lForm.w,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(vK==4.) l+=a*.22*lAim.w*(.55+.45*sin(lUnit.z*1.7+vP.x));                                      // light organs
-  float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; o=vec4(rtsEncodeScene(seen(vP,d,l))*al,al); }
+  float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; l*=1.2/(1.+max(l.r*.6,l.g)*2.2); vec3 S=seen(vP,d,l); if(lLamp.w>0.){ float t=length(vP); S+=textureLod(LAMP_GLOW,gl_FragCoord.xy/uSize.xy,0.).rgb*GLOWING*(t*t/(t*t+7.)); } o=vec4(rtsEncodeScene(S)*al,al); }
+)";
+    // How open a place is to the water round it, read from the depth of the picture: for the light that comes from all sides, never for the lamp itself.
+    static constexpr const char* kCorners=R"(
+in vec2 vUv;
+float corners(vec3 p,vec3 N,float j){ float open=0., reach=clamp(length(p)*.13,.18,1.6);
+  for(int i=0;i<LOOKS;i++){ float k=(float(i)+.5)/float(LOOKS), a=6.2832*(float(i)*.618+j), s=1.-2.*k, c=sqrt(max(0.,1.-s*s)), R=reach*mix(.08,1.,fract(k*3.7+j)*fract(k*3.7+j)); vec3 q=p+normalize(N*1.02+vec3(c*cos(a),c*sin(a),s))*R; float b=-dot(q,uZ.xyz); vec2 u=(vec2(dot(q,uX.xyz),dot(q,uY.xyz))/max(b,1e-3)/uLens.xy+uLens.zw)*.5+.5;
+    if(b<.1||any(lessThan(u,vec2(.002)))||any(greaterThan(u,vec2(.998)))){ open+=1.; continue; } float gap=length(q)-groundFar(u,lensRay(u)); if(gap<.012*R+.004||gap>R*1.6+.1) open+=1.; }
+  return open/float(LOOKS); }
 )";
     // The lamp on the bed, its beam in the water, and the shafts of the sun.
     static constexpr const char* kLamp=R"(
-in vec2 vUv;
-void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=ign();
+void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=fract(ign()+kMore.x);
   if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
-      if(s.a<5e4) L+=s.rgb*I*max(dot(N,l),0.)*.3183*exp(-uLost.rgb*t); }
-    L+=lLamp.w*vec3(.22,.8,1.)*.0004*pow(smoothstep(.45,1.,dot(d,lAim.xyz)),3.)*(1.-exp(-.16*min(t,30.))); }
+      if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+.02*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
+    L+=glowAt(vUv,t)*GLOWING+vec3(.0040,.0016,.0007); }      // black water is never quite black for a camera at its highest gain
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
       s+=(texture(SKIN,u*.5+.5).r*4.-.85)*in1*exp(-.05*r); }
@@ -358,14 +414,14 @@ void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e
     static constexpr const char* kFlakeVertex=R"(
 out vec2 vQ; flat out vec4 vAt; flat out vec4 vHow;
 void main(){ int id=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); uint h=hsh(ivec3(id,3,5),19u); vec3 r=h3(h); float a=float(h>>8&0xffffu)/65535., time=lUnit.z;
-  vec3 up=normalize(lFlow.xyz), p=(fract(r-lSecond.xyz+vec3(sin(time*.2+a*40.),cos(time*.23+a*17.),cos(time*.17+a*31.))*.01)-.5)*16.; float d=length(p), big=.0006+.0022*a*a*a, blur=smoothstep(1.2,.25,d);
+  vec3 up=normalize(lFlow.xyz), p=(fract(r-lSecond.xyz+vec3(sin(time*.2+a*40.),cos(time*.23+a*17.),cos(time*.17+a*31.))*.01)-.5)*10.; float d=length(p), big=.0006+.0022*a*a*a, blur=smoothstep(1.2,.25,d);
   vec4 g=lClip*vec4(p/lUnit.x,1.); vec2 px=vec2(length(vec3(lClip[0][0],lClip[1][0],lClip[2][0])),length(vec3(lClip[0][1],lClip[1][1],lClip[2][1])));
   float s=max(big*(1.+blur*5.),d*.0011); vQ=q; vAt=vec4(p,min(1.,big*big/(s*s)*(1.+blur*2.))); vHow=vec4(a,blur,fract(a*77.7),0.); g.xy+=q*px*s/lUnit.x; gl_Position=g; }
 )";
     static constexpr const char* kFlake=R"(
 in vec2 vQ; flat in vec4 vAt; flat in vec4 vHow;
-void main(){ float r=length(vQ), d=length(vAt.xyz); if(r>1.) discard; if(dot(vAt.xyz,uUp.xyz)>uKd.w) discard; vec3 l; vec3 c=(dayAt(vAt.xyz)*lGain.rgb*.75*.3183*.6+lampOn(vAt.xyz,l)*.75*.3183)*exp(-uLost.rgb*d);
-  c*=vAt.w*2.2*smoothstep(8.,4.,d)*smoothstep(.12,.4,d); if(lAim.w>0.&&vHow.z>.965) c+=vec3(.05,.42,1.)*pow(max(0.,sin(lUnit.z*(.35+vHow.x)+vHow.x*90.)),14.)*lAim.w*.4;       // living light
+void main(){ float r=length(vQ), d=length(vAt.xyz); if(r>1.) discard; if(dot(vAt.xyz,uUp.xyz)>uKd.w) discard; vec3 l, I=lampOn(vAt.xyz,l)*exp(-uLost.rgb*d); I=min(I,vec3(1.,1.1,1.25)*max(I.g,1e-6)); vec3 c=dayAt(vAt.xyz)*lGain.rgb*.75*.3183*.6*exp(-uLost.rgb*d)+I*lampSees(vAt.xyz)*.75*.3183;
+  c*=vAt.w*2.2*smoothstep(5.,3.2,d)*smoothstep(.12,.4,d); if(lAim.w>0.&&vHow.z>.965) c+=vec3(.05,.42,1.)*pow(max(0.,sin(lUnit.z*(.35+vHow.x)+vHow.x*90.)),14.)*lAim.w*.4;       // living light
   o=vec4(rtsEncodeScene(c*smoothstep(1.,mix(.35,.75,vHow.y),r)),1.); }
 )";
     // Air that the diver takes along through the surface: a cloud of small bubbles, none like another, thrown down, slowed by the water at once

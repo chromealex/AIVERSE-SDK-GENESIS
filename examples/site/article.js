@@ -11,12 +11,12 @@ const once={};
 const json=u=>once[u]=once[u]||fetch(u+V).then(r=>r.ok?r.json():null).catch(()=>null);
 const script=u=>once[u]=once[u]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=u+V;s.onload=ok;s.onerror=()=>{delete once[u];no(new Error(u));};document.head.append(s);});
 const year=s=>s?String(s).slice(0,4):'';
-window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
-  let now=null,turn=0,life=null,time=null,watch=null;const home=gauges.parentNode,after=gauges.nextSibling;
+window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick,age}){
+  let now=null,turn=0,life=null,time=null,watch=null,aged=false;const home=gauges.parentNode,after=gauges.nextSibling;
   const bring=(e,behavior=calm?'auto':'smooth')=>{const box=thin()?document.scrollingElement:el;box.scrollTo({top:box.scrollTop+e.getBoundingClientRect().top-(thin()?0:el.getBoundingClientRect().top)-10,behavior});};
   const near=(e,fn)=>{const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect();fn();}},{root:thin()?null:el,rootMargin:'700px 0px'});io.observe(e);watch.push(()=>io.disconnect());};
   const part=(id,title,html='')=>{const s=document.createElement('section');s.id='a-'+id;s.className='part '+id;s.innerHTML=(title?`<h3>${esc(title)}</h3>`:'')+html;el.append(s);return s;};
-  function clean(){if(watch)watch.forEach(f=>f());watch=[];if(life)life.clear();life=time=null;if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
+  function clean(){if(watch)watch.forEach(f=>f());watch=[];if(life)life.clear();if(aged){aged=false;age()(null);}life=time=null;if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
   function contents(){                       // a short way to each part of a long article
     const nav=el.querySelector('.contents'),list=[...el.querySelectorAll('.part')].filter(s=>s.dataset.name&&!s.hidden);nav.hidden=list.length<3;
     nav.innerHTML=list.map(s=>`<button type="button" data-to="${s.id}">${esc(s.dataset.name)}</button>`).join('');
@@ -46,7 +46,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
   function living(w,me,species){
     const p=w.atlas,base=`atlas/${p.slug}/`;
     if(p.ages){const s=part('ages','');s.dataset.name=T('Эволюция');const box=document.createElement('section');s.append(box);
-      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(box);time.show({base});}catch(e){console.warn(e);s.hidden=true;contents();}});}
+      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;const turnTo=age&&age();time=window.GenesisTime.mount(box,turnTo?{age:t=>{aged=t!=null;turnTo(t,base);}}:{});time.show({base});}catch(e){console.warn(e);s.hidden=true;contents();}});}
     if(S.walks&&S.walks.includes(p.slug)){const s=part('walk','');s.dataset.name=T('Звери');
       near(s,async()=>{try{const {walk}=await import('./walk.js'+V);if(me!==turn)return;const q=await walk(s,p.slug);if(!q){s.hidden=true;contents();}else if(me!==turn)q.close();else watch.push(()=>q.close());}catch(e){console.warn(e);s.hidden=true;contents();}});}
     if(p.stage==='animals'&&S.gravity){const s=part('weight','');near(s,async()=>{try{await script('weight.js');if(me!==turn)return;const stop=await window.GenesisWeight(s,p);if(me!==turn)stop();else watch.push(stop);}catch(e){console.warn(e);s.hidden=true;}});}
