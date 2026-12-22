@@ -22,18 +22,19 @@ uniform vec4 uIce;   // sea ice, flow of glaciers, icy crust, cracks of the cold
 float iceN(int k,vec3 P,uint s){ float lam=L0/exp2(float(k)), w=smoothstep(2.,4.,lam/uTexel); return w<=0.?0.:noised(uCell[k],uFrac[k]+rot(k)*P/lam,uSeed+s).x*w; }
 vec3 iceX(int k,vec3 P){ return uFrac[k]+rot(k)*P*(exp2(float(k))/L0); }
 // The cell of a place. x: way to its border along the ground, y: way to the nearest cell of the living (hash below keep), z: its hash, w: hash of the border.
+// The cells are flat: seen along the axis of the lattice nearest to the zenith, nine to look at instead of 27. Where that axis changes runs a wavy border like any other, once or twice around the planet.
 // The border of the two nearest cells is the same seen from both sides. iceFork: 0 where a third is as near as the second; what differs from border to border has to end there, or it stands as a wall.
 float iceFork=1.;
-ivec3 iceStep(ivec3 a){ return ((a+1)>>1)*((a&1)*2-1); }   // 0 1 2 3 4: 0 1 -1 2 -2
+float iceAxis(vec3 m,out int ax){ ax=m.x>=m.y&&m.x>=m.z?0:m.y>=m.z?1:2; return (ax==0?m.x-max(m.y,m.z):ax==1?m.y-max(m.z,m.x):m.z-max(m.x,m.y))*uR*.707; }
 vec4 iceCell(int k,vec3 P,vec3 up,uint s,float keep,float round_){
-  vec3 f=iceX(k,P), n=rot(k)*up, fl=floor(f), w=f-fl, rb=vec3(9); ivec3 i=uCell[k]+ivec3(fl), ob=ivec3(0); uint ib=0u, iq=0u; float best=9., d1=9., d2=9., near=9., next=9.;
-  // Nearest first, and a cell whose nearest corner is too far to change the answer costs no hash.
-  for(int z=0;z<3;z++) for(int y=0;y<3;y++) for(int x=0;x<3;x++){ ivec3 o=iceStep(ivec3(x,y,z)); vec3 c=vec3(o)+.5-w, b=max(abs(c)-.36,0.); if(dot(b,b)>=best||abs(dot(c,n))>1.3) continue; uint q=hsh(i+o,s); c+=(h3(q)-.5)*.72; float d=dot(c,c); if(d<best){ best=d; rb=c; ob=o; ib=q; } }
-  int S=uIce.z>0.?5:3; float own=sqrt(best);   // the wide ridges of a crust need every neighbour, also two cells away
-  for(int z=0;z<S;z++) for(int y=0;y<S;y++) for(int x=0;x<S;x++){ if(x+y+z==0) continue; ivec3 o=ob+iceStep(ivec3(x,y,z)); vec3 c=vec3(o)+.5-w, b=max(abs(c)-.36,0.); float far=own+2.*max(d1+round_,d2), away=dot(b,b); if(away>far*far&&away>next||abs(dot(c,n))>1.7) continue; uint q=hsh(i+o,s); c+=(h3(q)-.5)*.72;
-    vec3 e=c-rb; float l=length(e); e/=l; float a=dot(e,n), d=dot(c+rb,e)*.5/sqrt(max(1.-a*a,.08)); float d0=dot(c,c); if(d0<near){ next=near; near=d0; iq=q; } else next=min(next,d0);
+  vec3 F=iceX(k,P), t=rot(k)*up; float lam=L0/exp2(float(k)); int ax; float seam=iceAxis(abs(t),ax); if(seam<lam*.8) seam=iceAxis(abs(t)+noised(uCell[k],F,s+77u).yzw*.1*lam/uR,ax);
+  ivec3 u=uCell[k]; vec2 f=ax==0?F.yz:ax==1?F.zx:F.xy, n=ax==0?t.yz:ax==1?t.zx:t.xy, fl=floor(f), w=f-fl, rb=vec2(9); ivec2 i=(ax==0?u.yz:ax==1?u.zx:u.xy)+ivec2(fl), ob=ivec2(0); uint ib=0u, iq=0u; float best=9., d1=9., d2=9., near=9., next=9.;
+  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 o=ivec2(x,y); uint q=hsh(ivec3(i+o,ax),s); vec2 c=vec2(o)+.5-w+(h3(q).xy-.5)*.72; float d=dot(c,c); if(d<best){ best=d; rb=c; ob=o; ib=q; } }
+  int R=uIce.z>0.?2:1;   // the wide ridges of a crust need every neighbour, also two cells away
+  for(int y=-R;y<=R;y++) for(int x=-R;x<=R;x++){ if(x==0&&y==0) continue; ivec2 o=ob+ivec2(x,y); uint q=hsh(ivec3(i+o,ax),s); vec2 c=vec2(o)+.5-w+(h3(q).xy-.5)*.72, e=c-rb; e/=length(e);
+    float a=dot(e,n), d=dot(c+rb,e)*.5/sqrt(max(1.-a*a,.08)), d0=dot(c,c); if(d0<near){ next=near; near=d0; iq=q; } else next=min(next,d0);
     float m=clamp(.5+.5*(d-d1)/round_,0.,1.); d1=mix(d,d1,m)-round_*m*(1.-m); if(h1(q)<keep) d2=min(d2,d); }
-  iceFork=smoothstep(0.,.09,next-near); return vec4(max(d1,0.),d2,h1(ib),h1(ib+iq)); }
+  seam=max(seam-1.,0.)/lam; iceFork=smoothstep(0.,.09,next-near)*smoothstep(0.,.25,seam); return vec4(max(min(d1,seam),0.),min(d2,seam),seam>0.?h1(ib):.5,h1(ib+iq)); }   // one metre of the seam is blank: a direction in 32 bits is no finer
 // Broken slabs lying across each other. x: height in cells, y: which one.
 vec2 iceSlabs(int k,vec3 P,vec3 up,uint s,float keep){
   vec3 f=iceX(k,P)-.5, n=normalize(rot(k)*up), fl=floor(f), w=f-fl; ivec3 i=uCell[k]+ivec3(fl); vec2 best=vec2(0);
@@ -47,11 +48,11 @@ const HEIGHT = CELLS + `
 struct Ice { float cover,up,bare,glow,thin,cav,tint; };   // share of ice, metres above the ground or the sea, bare blue ice, ice under water, new grey ice, light, which piece
 float iceSeen(float size){ return smoothstep(.35,1.6,size/uTexel); }        // a thing narrower than a texel fades out of the ground
 float iceLine(float d,float w){ float q=max(w,uTexel*.8); return exp(-d*d/(q*q))*min(1.,w/q); }
-vec3 iceWarp(vec3 P){ vec3 w=vec3(0); for(int k=3;k<19;k+=2){ float lam=L0/exp2(float(k)), a=smoothstep(6.,14.,lam/uTexel); if(a<=0.) break; w+=transpose(rot(k))*noised(uCell[k],iceX(k,P),uSeed+901u+uint(k)).yzw*lam*(k<13?.040:.026)*a; } return w; }
+vec3 iceWarp(vec3 P){ vec3 w=vec3(0); for(int k=3;k<19;k+=3){ float lam=L0/exp2(float(k)), a=smoothstep(6.,14.,lam/uTexel); if(a<=0.) break; w+=transpose(rot(k))*noised(uCell[k],iceX(k,P),uSeed+901u+uint(k)).yzw*lam*(k<13?.040:.026)*a; } return w; }
 // The skin of old ice and snow: drifts along the wind, sastrugi, crust, grains.
 void iceSkin(vec3 P,vec3 n,vec3 wind,float deep,inout Ice o){
-  vec3 side=normalize(cross(n,wind)+n*1e-5); float a=iceN(8,P,921u)+.6*iceN(10,P,922u)+.45*iceN(12,P,923u), bare=smoothstep(.10,.42,a-deep+.15*iceN(14,P,924u)); o.bare=max(o.bare,bare); float snow=1.-bare*.85;
-  for(int k=11;k<18;k+=(k<13?2:1)){ float lam=L0/exp2(float(k)), w=smoothstep(2.4,5.,lam/uTexel); if(w<=0.) break; vec3 r=rot(k)*side; vec2 st=stripes(uCell[k],iceX(k,P),r,k<13?.9:1.25,uSeed+930u+uint(k)); float c=st.x*.5+.5, on=smoothstep(-.25,.35,iceN(k-2,P,941u)+.1);
+  vec3 side=normalize(cross(n,wind)+n*1e-5); float a=iceN(8,P,921u)+.6*iceN(10,P,922u)+.45*iceN(12,P,923u), bare=smoothstep(.10,.42,a-deep+.15*iceN(14,P,924u)); o.bare=max(o.bare,bare); float snow=1.-bare*.85, on=smoothstep(-.25,.35,iceN(10,P,941u)+.6*iceN(13,P,942u)+.1);
+  for(int k=11;k<18;k+=(k<13?2:1)){ float lam=L0/exp2(float(k)), w=smoothstep(2.4,5.,lam/uTexel); if(w<=0.) break; vec3 r=rot(k)*side; vec2 st=stripes(uCell[k],iceX(k,P),r,k<13?.9:1.25,uSeed+930u+uint(k)); float c=st.x*.5+.5;
     c=mix(c*c,smoothstep(.15,.95,c)*(.75+.5*st.y*.5),.5); float am=lam*(k<13?.011:.020)*w*snow*mix(.25,1.,on); o.up+=am*(c-.3); o.cav+=(c-.45)*.30*w*snow*on; }
   for(int k=15;k<25;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.,4.,lam/uTexel); if(w<=0.) break; float v=noised(uCell[k],iceX(k,P),uSeed+951u+uint(k)).x; o.up+=v*lam*(k<21?.022:.10)*w*mix(1.,.16,bare); o.cav+=v*.18*w*snow; }
 }
@@ -61,14 +62,14 @@ void iceRidge(vec3 P,vec3 n,float d,float high,float wide,float on,inout Ice o){
   float heap=on*exp(-d*d/(wide*wide*1.7)); for(int k=13;k<17;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.5,6.,lam/uTexel); if(w<=0.) break; vec2 q=iceSlabs(k,P,n,uSeed+961u+uint(k),heap*(k<14?.62:.9)); if(q.x>0.){ o.up+=q.x*lam*w*min(1.,high*.55); o.tint=mix(o.tint,q.y,w); o.cav+=(q.y-.35)*.5*w; o.bare=max(o.bare,step(.66,q.y)*.75*w); } else o.cav-=heap*.16*w; }
 }
 // An iceberg in some of the cells: a slab of shelf ice with cliffs, or a weathered peak.
-void iceBerg(int k,vec3 P,vec3 up,vec3 wind,float keep,float afloat,inout Ice o,inout float wet){
+void iceBerg(int k,vec3 P,vec3 W,vec3 up,vec3 wind,float keep,float afloat,inout Ice o,inout float wet){
   float lam=L0/exp2(float(k)); if(iceSeen(lam*.10)<=0.) return; vec3 f=iceX(k,P)-.5, n=normalize(rot(k)*up), fl=floor(f), w=f-fl; ivec3 i=uCell[k]+ivec3(fl);
-  for(int j=0;j<8;j++){ ivec3 c0=ivec3(j&1,(j>>1)&1,j>>2); uint q=hsh(i+c0,uSeed+971u); float a=h1(q); if(a>keep) continue; vec3 r=h3(q), c=vec3(c0)+(r-.5)*.5-w; float off=dot(c,n); if(abs(off)>.4) continue; c-=n*off; float id=fract(a/keep*.999), rad=mix(.07,.24,id*id);
-    vec3 e=vec3(r.y-.5,r.z-.5,r.x-.5); e=normalize(e-n*dot(e,n)+vec3(1e-4,2e-4,0)); vec2 p=-vec2(dot(c,e)*mix(1.,.55,r.y),dot(c,cross(n,e))); float g=0.; for(int m=0;m<7;m++){ float v=fract(id*(91.7+37.3*float(m))+r.x), t=(float(m)+.7*(v-.5))*.8976; g=max(g,dot(p,vec2(cos(t),sin(t)))/(.74+.34*fract(v*7.3))); }
-    float d=(rad-g)*lam, seen=iceSeen(rad*lam*.8)*smoothstep(.4,.3,abs(off))*afloat; if(d<-lam*.05) continue; wet=max(wet,exp(min(d,0.)/(rad*lam*.10+3.))*seen); float m=smoothstep(-.6,.6,d/uTexel)*seen; if(m<=.01) continue;
+  for(int j=0;j<8;j++){ ivec3 c0=ivec3(j&1,(j>>1)&1,j>>2); uint q=hsh(i+c0,uSeed+971u); float a=h1(q); if(a>keep) continue; vec3 r=h3(q), c=vec3(c0)+(r-.5)*.5-w; float off=dot(c,n); if(abs(off)>.4) continue; c-=n*off; float id=fract(a/keep*.999), rad=mix(.07,.24,id*id)*smoothstep(.4,.3,abs(off))*afloat; if(rad<.02) continue;
+    vec3 e=vec3(r.y-.5,r.z-.5,r.x-.5); e=normalize(e-n*dot(e,n)+vec3(1e-4,2e-4,0)); vec2 p=-vec2(dot(c,e)*mix(1.,.55,r.y),dot(c,cross(n,e))); if(dot(p,p)*.45>(rad+.05)*(rad+.05)) continue; float g=0.; for(int m=0;m<7;m++){ float v=fract(id*(91.7+37.3*float(m))+r.x), t=(float(m)+.7*(v-.5))*.8976; g=max(g,dot(p,vec2(cos(t),sin(t)))/(.74+.34*fract(v*7.3))); }
+    float d=(rad-g)*lam, seen=iceSeen(rad*lam*.8); if(d<-lam*.05) continue; wet=max(wet,exp(min(d,0.)/(rad*lam*.10+3.))*seen); float m=smoothstep(-.6,.6,d/uTexel)*seen; if(m<=.01) continue;
     float R=rad*lam, high=clamp(R*.16,3.,42.)*(.7+.6*r.z), top; bool flat_=id>.45; float rough=iceN(8,P,981u)*3.+iceN(10,P,982u)*2.+iceN(11,P,983u)*1.4;
     if(flat_) top=high*(smoothstep(0.,high*.16+uTexel,d+rough*.3*smoothstep(0.,2.,d)))+(rough+p.x/rad*4.)*.35*min(1.,high/20.); else { float s=clamp(d/R,0.,1.), spine=1.-abs(p.y/rad+.25*sin(p.x/rad*4.+id*30.)); top=high*1.5*(.10+pow(s,.55)*spine*(.75+.5*r.y))+abs(rough)*high*.10; }
-    top=max(top,.6*smoothstep(0.,.6,d)); float crack=0.; { vec4 v=iceCell(k<6?10:11,P+iceWarp(P)*1.5,up,uSeed+985u,1.,.02); float l=L0/exp2(k<6?10.:11.); crack=iceLine(v.x*l,.35)*step(.70,v.w)*iceFork; }
+    top=max(top,.6*smoothstep(0.,.6,d)); float crack=0.; { vec4 v=iceCell(k<6?10:11,P+W*1.5,up,uSeed+985u,1.,.02); float l=L0/exp2(k<6?10.:11.); crack=iceLine(v.x*l,.35)*step(.70,v.w)*iceFork; }
     Ice b=Ice(1.,top,flat_?0.:.55,0.,0.,-crack*.8,id); if(flat_) iceSkin(P,up,wind,.12,b); else iceSkin(P,up,wind,-.05,b); b.up-=crack*min(2.5,top*.4); o.up=mix(o.up,max(max(b.up,0.),o.up*smoothstep(2.5,0.,d)),m); o.bare=mix(o.bare,b.bare,m); o.cav=mix(o.cav,b.cav,m); o.tint=mix(o.tint,b.tint,m); o.thin*=1.-m; o.cover=mix(o.cover,1.,m); }
 }
 Ice seaIce(vec3 P,vec3 n,float map,float depth,vec3 wind){
@@ -79,8 +80,10 @@ Ice seaIce(vec3 P,vec3 n,float map,float depth,vec3 wind){
   vec3 Q=P+iceWarp(P); float rem=1., open=1e6, d=0., size=0., id=.5; const float FREE[7]=float[7](.52,.50,.42,.34,.26,.17,.09);
   float foot=min(1.5*uTexel,.06);
   float slack=mix(.085,.011,smoothstep(.45,1.06,c))*(1.+1.1*iceN(3,P,897u)+.8*iceN(5,P,898u));
+  float loose=.42*(1.-smoothstep(.75,1.05,c)), was=iceN(3,sw,854u);   // small floes lie in fields
   for(int l=0;l<7;l++){
-    int k=2+l*2; float lam=L0/exp2(float(k)), s=float(l)/6., p=smoothstep(mix(.48,.12,s),mix(.98,.56,s),c-(l>1?.42*(1.-smoothstep(.75,1.05,c))*max(.25-iceN(k-3,sw,853u)-.6*iceN(k-4,sw,854u),0.):0.)), g=max(slack*mix(1.,2.2,s),.0015), w=smoothstep(3.,8.,lam/uTexel), f=p*max(1.-g*4.5,0.); if(p<=0.) continue;
+    int k=2+l*2; float some=0.; if(l>1&&loose>0.){ float q=iceN(k-3,sw,853u); some=loose*max(.25-q-.6*was,0.); was=q; }
+    float lam=L0/exp2(float(k)), s=float(l)/6., p=smoothstep(mix(.48,.12,s),mix(.98,.56,s),c-some), g=max(slack*mix(1.,2.2,s),.0015), w=smoothstep(3.,8.,lam/uTexel), f=p*max(1.-g*4.5,0.); if(p<=0.) continue;
     if(w<=0.){ o.cover+=rem*f; rem*=1.-f; continue; }
     vec4 v=iceCell(k,Q,n,uSeed+801u+uint(l),p,mix(.035,.11,s)); g*=mix(1.,.18+2.6*v.w*v.w,smoothstep(.6,1.,c)); float live=p-v.z, in_=(live>0.?v.x-g-.42*(1.-clamp(live*6.,0.,1.)):-v.y-g)*lam; in_=min(in_,open-max(lam*.012,.10));
     in_-=lam*.13*fract(v.z*93.1)*(1.-smoothstep(.55,.85,c)); float m=smoothstep(-.6,.6,(in_+foot)/uTexel); if(m>.5&&size<=0.){ size=lam; d=in_; id=fract(v.z*37.7); o.up=FREE[l]*(.65+.7*id)*w; } if(in_<0.) open=min(open,-in_);
@@ -100,7 +103,7 @@ Ice seaIce(vec3 P,vec3 n,float map,float depth,vec3 wind){
     float wd=.30+.12*iceN(14,P,845u); o.glow=.55*exp(-max(open-.05,0.)/wd)*iceSeen(wd*.8);
     // Young grey ice in the leads: sheets with sharp edges, cracked again.
     float cold=smoothstep(.70,1.0,c+.40*iceN(3,P,846u)+.30*iceN(5,P,847u)); if(cold>0.){ float w=smoothstep(3.,7.,40./uTexel); o.thin=cold; if(w>0.){ vec4 v=iceCell(10,Q,n,uSeed+849u,cold,.02); float q=smoothstep(-.6,.6,((v.z<cold?v.x:-v.y)-.004)*40./uTexel); if(uTexel<1.5){ vec4 u=iceCell(13,Q,n,uSeed+851u,1.,.01); q*=1.-.8*iceLine(u.x*5.,.02+.08*u.w*u.w); } o.thin=mix(cold,q*(.7+.3*v.w),w); } } }
-  if(depth<-60.&&map>.03){ float wet=0., afloat=smoothstep(-60.,-240.,depth); iceBerg(5,P,n,wind,.08,afloat,o,wet); iceBerg(7,P,n,wind,.05,afloat,o,wet); if(o.cover<.5) o.glow=max(o.glow,wet*.6); }
+  if(depth<-60.&&map>.03){ float wet=0., afloat=smoothstep(-60.,-240.,depth); iceBerg(5,P,Q-P,n,wind,.08,afloat,o,wet); iceBerg(7,P,Q-P,n,wind,.05,afloat,o,wet); if(o.cover<.5) o.glow=max(o.glow,wet*.6); }
   o.cover=clamp(o.cover,0.,1.); return o; }
 // Ice on land: crevasses across the flow, icefalls of leaning blocks, bands of the years, blue ice swept by the wind.
 Ice landIce(vec3 P,vec3 n,vec3 slope,float map,vec3 wind){
