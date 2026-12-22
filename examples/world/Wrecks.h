@@ -453,7 +453,8 @@ vec3 plates(inout vec3 n,float foot){
 void skCopy(int i,vec2 uv,vec2 gx,vec2 gy,float turn,float w,inout vec4 f,inout vec4 l){ float k=skForm[i].x; vec2 m=vec2(turn,1.); vec4 a=textureGrad(SK_FORM,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k), b=textureGrad(SK_LOOK,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k); a.xy=(a.xy*2.-1.)*skForm[i].z*m; f+=a*w; l+=vec4(b.rgb*b.rgb,b.a)*w; }
 // p in metres, N the normal of the shape. s: slope of the surface in the axes of the model; hao: height 0..1, openness.
 void skin(int i,vec3 p,vec3 N,vec3 px,vec3 py,out vec3 s,out vec2 hao,out vec4 look){
-  s=vec3(0.); hao=vec2(.5,1.); look=vec4(skMean[i].rgb,.9); if(skForm[i].w<.5) return; vec3 a=pow(abs(N),vec3(6.)); a/=a.x+a.y+a.z; vec4 L=vec4(0.); vec2 H=vec2(0.); float sum=0.;
+  s=vec3(0.); hao=vec2(.5,1.); look=vec4(skMean[i].rgb,.9); if(skForm[i].w<.5) return; vec3 a=pow(abs(N)*.3+abs(normalize(cross(px,py)+N*1e-12))*.7,vec3(6.)); a/=a.x+a.y+a.z; vec4 L=vec4(0.);      // by the face, not by the smoothed normal: that one smears the sheet over edges
+  vec2 H=vec2(0.); float sum=0.;
   for(int k=0;k<3;k++){ float w=k==0?a.x:k==1?a.y:a.z; if(w<.12) continue; bool lie=i==3&&k!=1;      // boards run along the ship, on a side too
     vec2 u=k==0?vec2(p.z,-p.y):k==1?p.xz:vec2(p.x,-p.y), gx=k==0?vec2(px.z,-px.y):k==1?px.xz:vec2(px.x,-px.y), gy=k==0?vec2(py.z,-py.y):k==1?py.xz:vec2(py.x,-py.y); if(lie){ u=u.yx; gx=gx.yx; gy=gy.yx; }
     float m=smoothstep(-.10,.10,nz(vec3(u*.75,float(i)*3.7),91u)); vec4 f=vec4(0.), l=vec4(0.); if(m<.99) skCopy(i,u,gx,gy,1.,1.-m,f,l); if(m>.01) skCopy(i,u,gx,gy,-1.,m,f,l);
