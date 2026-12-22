@@ -40,7 +40,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
     Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
     Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
-    Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
+    Landmark{"mesamota",28.50681,-16.31834,35,4,.1f},      // above La Laguna: a plain sign where the memorial of the collision on Tenerife stands
     Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
     // Volcanoes and craters (docs/land-places.md).
     Landmark{"saintpierre",14.7468780,-61.1761630,73,14,.4f},
