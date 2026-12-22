@@ -21,12 +21,13 @@ async function solar(o) {
   const known = list.bodies.filter(b => b.facts && b.facts.radiusKm && !['craft', 'belt'].includes(b.kind)), at = {}, out = [];
   known.sort((a, b) => (a.kind === 'star' ? 0 : a.parent ? 2 : 1) - (b.kind === 'star' ? 0 : b.parent ? 2 : 1)); known.forEach((b, i) => at[b.id] = i);
   for (const b of known) {
-    const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = b.facts.radiusKm * 1000;
+    const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = (v.type === 'giant' && v.radiusKm || b.facts.radiusKm) * 1000;      // giants are flat: the mean radius is not their equator's
     if (host && !row) console.warn('world: no orbit for ' + b.id);
     const pole = POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
     const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
       flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id], color: TINT[b.id] || v.color || [.2, .19, .18] };
     if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
+    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 });
     if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
     out.push(q);
   }
@@ -36,7 +37,7 @@ async function solar(o) {
 }
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
-const LAYER_FILES = { grass: 'plants/grass.bin' };
+const LAYER_FILES = { grass: 'plants/grass.bin', giants: 'giants.json' };
 
 async function mount(canvas, o) {
   o = Object.assign({ solar: 'solar/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
@@ -136,6 +137,13 @@ async function mount(canvas, o) {
   const view = {
     names, scene, crafts, lost: null, drawn: false,
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 13); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12] }; },
+    /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
+    get depth() {
+      const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = this.giants && this.giants[this.state().body], l = b && b.layers[s[4]];
+      return { pressurePa: s[0] * 1e5, temperatureC: s[1] - 273.15, windMs: s[2], light: s[3], layer: l ? l.name : null, basis: s[5] ? 'measured' : 'computed', altitude: s[6], end: s[7] };
+    },
+    /// Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
+sink(height, look = 82, fly = true) { const s = this.state(); return this.go({ distance: M._world_reach(names.indexOf(s.body), height, look), tilt: look, fly }); },
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}.
     names() { const n = M._malloc(4), p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); } return out; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
@@ -208,6 +216,7 @@ async function mount(canvas, o) {
   for (const [layer, f] of Object.entries(LAYER_FILES)) fetch(HERE + f).then(async r => {
     if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
+  json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
   gestures(canvas, view); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return view;
 }
 

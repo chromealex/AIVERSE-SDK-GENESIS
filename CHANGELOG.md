@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Down into Jupiter, Saturn, Uranus and Neptune](docs/giants.md) in the viewer on AIVERSE (`examples/world/Giant.h`, `GiantAir.h`): the wheel goes on through haze and three decks of volumetric clouds, rain and lightning to where the gas glows; pressure, temperature, wind and light at every depth. Giants keep their equator's radius, before the mean one was drawn.
 - [Saturn's rings up close](docs/rings.md) in the viewer on AIVERSE (`examples/world/Rings.h`): the measured sheet falls apart into single blocks of ice from 5 cm to 10 m with shape, relief, frost and shadows; the same blocks at every distance, one can fly between them. The viewer read the opacity of the rings the wrong way round, fixed.
 - World viewer on AIVERSE: animals of planets ([docs/world-viewer.md](docs/world-viewer.md#животные)): real species on the Earth, computed bodies on computed planets, herds and flocks bound to places, search for the nearest herd.
 - The arc beside a world holds all that has a name in its scene ([docs/solar.md](docs/solar.md)): moons, craft that fly there now, the rest in a group that unfolds; near the ground and under water satellites no longer answer the pointer.
