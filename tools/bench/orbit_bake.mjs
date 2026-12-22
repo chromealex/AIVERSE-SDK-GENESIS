@@ -3,7 +3,7 @@
 //
 //   node tools/bench/orbit_bake.mjs --maps DIR [--at "-62.3614,0.07 80.0008,0.004"] [--levels 6,9,12,15,18,21] [--layers "none ice.js"] [--times 60] [--software]
 //
-// A layer may be a path to another version of its file: "none ice.js /tmp/old/ice.js". Needs Playwright and Chrome.
+// A layer may be a path to another version of a file of the same name: "none ice.js /tmp/old/ice.js". Needs Playwright and Chrome.
 import { createRequire } from "node:module"; import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; }, here = path.dirname(new URL(import.meta.url).pathname), atlas = path.join(here, "../../examples/atlas"), maps = path.resolve(arg("maps", "."));

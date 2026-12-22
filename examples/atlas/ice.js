@@ -24,14 +24,15 @@ vec3 iceX(int k,vec3 P){ return uFrac[k]+rot(k)*P*(exp2(float(k))/L0); }
 // The cell of a place. x: way to its border along the ground, y: way to the nearest cell of the living (hash below keep), z: its hash, w: hash of the border.
 // The border of the two nearest cells is the same seen from both sides. iceFork: 0 where a third is as near as the second; what differs from border to border has to end there, or it stands as a wall.
 float iceFork=1.;
+ivec3 iceStep(ivec3 a){ return ((a+1)>>1)*((a&1)*2-1); }   // 0 1 2 3 4: 0 1 -1 2 -2
 vec4 iceCell(int k,vec3 P,vec3 up,uint s,float keep,float round_){
-  vec3 f=iceX(k,P), n=rot(k)*up, fl=floor(f), w=f-fl, rb=vec3(9); ivec3 i=uCell[k]+ivec3(fl); uint ib=0u, iq=0u; float best=9., d1=9., d2=9., near=9., next=9.;
-  vec3 C[27]; uint H[27]; int j=0, own=0;
-  for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int x=-1;x<2;x++,j++){ ivec3 o=ivec3(x,y,z); uint q=hsh(i+o,s); vec3 c=vec3(o)+.5-w+(h3(q)-.5)*.72; C[j]=c; H[j]=q; float d=dot(c,c); if(d<best&&abs(dot(c,n))<1.3){ best=d; own=j; } }
-  rb=C[own]; ib=H[own];
-  // The same 27 cells once more for the border: one that is missing stands more than a tenth of a cell behind it, deeper than anything that follows a border.
-  for(int j=0;j<27;j++){ if(j==own) continue; vec3 c=C[j], e=c-rb; float l=length(e); e/=l; float a=dot(e,n), d=dot(c+rb,e)*.5/sqrt(max(1.-a*a,.08)); float d0=dot(c,c); if(d0<near){ next=near; near=d0; iq=H[j]; } else next=min(next,d0);
-    float m=clamp(.5+.5*(d-d1)/round_,0.,1.); d1=mix(d,d1,m)-round_*m*(1.-m); if(h1(H[j])<keep) d2=min(d2,d); }
+  vec3 f=iceX(k,P), n=rot(k)*up, fl=floor(f), w=f-fl, rb=vec3(9); ivec3 i=uCell[k]+ivec3(fl), ob=ivec3(0); uint ib=0u, iq=0u; float best=9., d1=9., d2=9., near=9., next=9.;
+  // Nearest first, and a cell whose nearest corner is too far to change the answer costs no hash.
+  for(int z=0;z<3;z++) for(int y=0;y<3;y++) for(int x=0;x<3;x++){ ivec3 o=iceStep(ivec3(x,y,z)); vec3 c=vec3(o)+.5-w, b=max(abs(c)-.36,0.); if(dot(b,b)>=best||abs(dot(c,n))>1.3) continue; uint q=hsh(i+o,s); c+=(h3(q)-.5)*.72; float d=dot(c,c); if(d<best){ best=d; rb=c; ob=o; ib=q; } }
+  int S=uIce.z>0.?5:3; float own=sqrt(best);   // the wide ridges of a crust need every neighbour, also two cells away
+  for(int z=0;z<S;z++) for(int y=0;y<S;y++) for(int x=0;x<S;x++){ if(x+y+z==0) continue; ivec3 o=ob+iceStep(ivec3(x,y,z)); vec3 c=vec3(o)+.5-w, b=max(abs(c)-.36,0.); float far=own+2.*max(d1+round_,d2), away=dot(b,b); if(away>far*far&&away>next||abs(dot(c,n))>1.7) continue; uint q=hsh(i+o,s); c+=(h3(q)-.5)*.72;
+    vec3 e=c-rb; float l=length(e); e/=l; float a=dot(e,n), d=dot(c+rb,e)*.5/sqrt(max(1.-a*a,.08)); float d0=dot(c,c); if(d0<near){ next=near; near=d0; iq=q; } else next=min(next,d0);
+    float m=clamp(.5+.5*(d-d1)/round_,0.,1.); d1=mix(d,d1,m)-round_*m*(1.-m); if(h1(q)<keep) d2=min(d2,d); }
   iceFork=smoothstep(0.,.09,next-near); return vec4(max(d1,0.),d2,h1(ib),h1(ib+iq)); }
 // Broken slabs lying across each other. x: height in cells, y: which one.
 vec2 iceSlabs(int k,vec3 P,vec3 up,uint s,float keep){
