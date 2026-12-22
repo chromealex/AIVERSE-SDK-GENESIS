@@ -3,6 +3,7 @@
 #include "Air.h"
 #include "Forest.h"
 #include "Ice.h"
+#include "Mud.h"
 #include "Layer.h"
 #include "Macro.h"
 #include "Shade.h"
@@ -134,8 +135,8 @@ void main() {
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #ifdef NEAR
-    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up),base,look.a,kind.g,length(way));
-    else if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
+    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,look.a,kind.g,length(way));
+    else if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
 #ifdef NEAR
@@ -143,12 +144,12 @@ void main() {
     float shine=1.0-smoothstep(0.35,0.70,rough);
     if(!crust&&shine>0.0&&v_sea<0.0)c+=shine*open*(glint(n,v,max(rough,0.25))*shade+v_sky*(0.03+0.6*pow(1.0-max(dot(n,v),0.0),5.0)));
 #endif
-    if(aTorch.x>0.0)c+=base*torchLight(v_pos*g_offset.w,n)*open;
+    if(aTorch.x>0.0)c+=base*torchOn(v_pos,n,up,g_offset.w)*open;
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
         float nv0=max(dot(up,v),0.02),f=0.02+0.6*pow(1.0-nv0,5.0);
         vec3 deep=mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-below*0.035));
-        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade+deep*torchLight(v_pos*g_offset.w,up)+torchShine(v_pos*g_offset.w,up,60.0);
+        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade+deep*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
         c=mix(c,w,sea);
     }
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
@@ -252,9 +253,9 @@ public:
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high; out vec3 v_up;
+out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
 void main() {
-    vec3 up,s=knot(up);v_up=up;
+    vec3 up,s=knot(up);v_up=up;v_pos=s;
     int k=gl_VertexID,m=33;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
@@ -263,7 +264,7 @@ void main() {
 })";
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
-in vec2 v_uv; in highp float v_high; in vec3 v_up;
+in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
     vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv);
@@ -279,10 +280,12 @@ void main() {
         vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
         vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
-        o_marks=vec4(normalize(vec3(dot(n,g_turn[0].xyz),dot(n,g_turn[1].xyz),dot(n,g_turn[2].xyz)))*0.5+0.5,1.0);
+        mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz); n=normalize(n*turn);
+        if(high<0.0){ highp vec3 way=v_pos*g_offset.w,m=g_place.xyz+way*g_offset.w*turn; seaMud(m,normalize(up*turn),max(length(dFdx(way)),length(dFdy(way))),-high,kind.b,o_sheet.rgb,n); }
+        o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+kMudGlsl+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         if (!sheetShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
@@ -380,11 +383,17 @@ void main() {
         }
         return out;
     }
-    /// Height over the radius of the mesh that is loaded there; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out) const {
+    /// The bed of the sea: a floe is a body of the ground on fine tiles, and its top is no bed. From tiles so coarse that floes are a share there.
+    bool bed(int body, Vec dir, double radius, double& out) const {
+        if (!height(body,dir,radius,out)) return false;
+        if (double deep=0; out>-3 && out<5 && ice(body,dir)>.01 && height(body,dir,radius,deep,6) && deep<-30) out=deep;
+        return true;
+    }
+    /// Height over the radius of the mesh that is loaded there, not finer than a level; false when there is none.
+    bool height(int body, Vec dir, double radius, double& out, int finest=kFinest) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<=kFinest;++l) {
+        for (int l=0;l<=finest;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;
@@ -600,12 +609,12 @@ void main() {
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(kMesh*kMesh*6);
         }
     }
-    /// Depth alone, for the engine's sun shadow.
-    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const {
+    /// Depth alone, for the engine's sun shadow; bed: of the land under the sea, for a lamp under water.
+    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (const Vec c=t.node->centre-v.frame.eye; planet::length(c)-t.node->reach>within || !v.frame.column.meets(c,t.node->reach)) continue;
-            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0;
+            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t);
         }
     }

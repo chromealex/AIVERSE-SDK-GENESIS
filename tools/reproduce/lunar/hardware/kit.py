@@ -435,6 +435,9 @@ def write_glb(craft, path):
         extra = getattr(craft, "extra", {}).get(material)       # one more number of a vertex, in the spare fourth place of its position
         if extra is not None:
             table[:, 3] = np.round(np.array(extra) / scale * 32767)
+        worn = getattr(craft, "worn", {}).get(material)         # and one from 0 to 1 in the spare fourth place of its normal
+        if worn is not None:
+            table[:, 7] = np.round(np.clip(worn, 0, 1) * 127)
         faces = table.reshape(-1, 3, 8)
         a, b, c = (faces[:, k, :3].astype(int) for k in range(3))
         faces = faces[np.any(np.cross(b - a, c - a), axis=1)]

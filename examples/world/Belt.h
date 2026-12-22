@@ -79,15 +79,11 @@ public:
         for (int k=0;k<kKinds;++k) {
             const double A=kLargest*std::pow(.5,k), cell=A*kApart, end=cell*kCells;
             // Each size has a lattice of its own place, or all their walls meet and a seam runs through the field.
-            const Vec shift{cell*(.13+.37*k),cell*(.29+.23*k),cell*(.41+.31*k)}, q=(own+shift)*(1/cell); const std::int64_t n=std::int64_t(std::ceil(end/cell)), cx=std::int64_t(std::floor(q.x)), cy=std::int64_t(std::floor(q.y)), cz=std::int64_t(std::floor(q.z));
-            for (std::int64_t z=-n;z<=n;++z) for (std::int64_t y=-n;y<=n;++y) for (std::int64_t x=-n;x<=n;++x) {
-                if (double(x*x+y*y+z*z)>(double(n)+1)*(double(n)+1)) continue;
-                const std::uint32_t h=blocks::hash(std::uint32_t(cx+x),std::uint32_t(cy+y),std::uint32_t(cz+z),std::uint32_t(500+k+body*32));
-                if ((h&0xffffu)>=most*.4*65536) continue;
-                std::uint32_t s=h*0x9E3779B1u; s^=s>>15; const auto r=[&] { s=s*0x85EBCA77u+0x2F6E2B1u; return double((s^(s>>16))&0xffffu)/65536; };
-                const Vec at=(Vec{double(cx+x)+r(),double(cy+y)+r(),double(cz+z)+r()})*cell-shift; const double u=r(), a=A*(.5+.5*u);
-                // Room for the body the eye came to, and nothing larger than it close by.
-                const double from=planet::length(at); if (from<radius*3+a*4 || (a>radius*.6 && from<a*40)) continue;
+            const Vec shift{cell*(.13+.37*k),cell*(.29+.23*k),cell*(.41+.31*k)}, q=(own+shift)*(1/cell);
+            // The stones of the cells around stay the same until the eye enters the next cell: a tenth of the work of a frame.
+            Cells& near=cells_[std::size_t(k)]; const Key key{std::int64_t(std::floor(q.x)),std::int64_t(std::floor(q.y)),std::int64_t(std::floor(q.z)),body,int(std::ceil(most*.4*65536)),radius};
+            if (!(near.key==key)) { near.key=key; gather(near.stones,k,A,cell,shift,key); }
+            for (const auto& [at,a,h]:near.stones) {
                 const Vec p=at-own; const double d=planet::length(p), gap=d-a*1.25;
                 if (gap<a*.4) continue;
                 if (d>end) continue;
@@ -135,6 +131,9 @@ private:
     static constexpr double kLargest=24000, kApart=40, kCells=12;
     struct Piece { gfx::TextureHandle shape, place; std::uint32_t count=0; };
     struct Stone { Vec at; double a; std::uint32_t id; float light; };
+    struct Rock { Vec at; double a; std::uint32_t h; };
+    struct Key { std::int64_t x=0, y=0, z=0; int body=-1, most=-1; double radius=0; bool operator==(const Key&) const = default; };
+    struct Cells { Key key; std::vector<Rock> stones; };
     struct Block { float clip[16]; float4 sun, light; std::int32_t first[4]; };
     struct Dust { float clip[16]; float4 turn[3], eye, more; };
 
@@ -143,6 +142,19 @@ private:
     static void put(float* to, const aiverse::render::mat4& m) { for (int c=0;c<4;++c) for (int r=0;r<4;++r) to[c*4+r]=m.at(r,c); }
     gfx::ShaderHandle shader(gfx::Device& dev, const char* name, const std::string& v, const std::string& f, int textures, int uniforms) {
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=uniforms; d.label=name; const auto s=dev.createShader(d); if (!s.valid()) error_=std::string(name)+": "+dev.lastError(); return s;
+    }
+    static void gather(std::vector<Rock>& to, int k, double A, double cell, Vec shift, const Key& key) {
+        to.clear(); constexpr std::int64_t n=std::int64_t(kCells);
+        for (std::int64_t z=-n;z<=n;++z) for (std::int64_t y=-n;y<=n;++y) for (std::int64_t x=-n;x<=n;++x) {
+            if (double(x*x+y*y+z*z)>(double(n)+1)*(double(n)+1)) continue;
+            const std::uint32_t h=blocks::hash(std::uint32_t(key.x+x),std::uint32_t(key.y+y),std::uint32_t(key.z+z),std::uint32_t(500+k+key.body*32));
+            if (int(h&0xffffu)>=key.most) continue;
+            std::uint32_t s=h*0x9E3779B1u; s^=s>>15; const auto r=[&] { s=s*0x85EBCA77u+0x2F6E2B1u; return double((s^(s>>16))&0xffffu)/65536; };
+            const double u0=r(), u1=r(), u2=r(); const Vec at=Vec{double(key.x+x)+u0,double(key.y+y)+u1,double(key.z+z)+u2}*cell-shift; const double a=A*(.5+.5*r());
+            // Room for the body the eye came to, and nothing larger than it close by.
+            const double from=planet::length(at); if (from<key.radius*3+a*4 || (a>key.radius*.6 && from<a*40)) continue;
+            to.push_back({at,a,h});
+        }
     }
     void upload(gfx::Device& dev) {
         std::size_t n=0; for (const auto& l:lists_) n+=l.size();
@@ -159,7 +171,7 @@ private:
     bool ok_=false; std::string error_;
     gfx::ShaderHandle stoneShader_, dustShader_; gfx::PipelineHandle stonePipe_, dustPipe_; gfx::BufferHandle index_, dirs_;
     blocks::Range mesh_[kLods]{};
-    std::vector<Piece> pieces_; std::array<std::vector<Stone>,kLods> lists_; std::vector<float> data_;
+    std::vector<Piece> pieces_; std::array<std::vector<Stone>,kLods> lists_; std::vector<float> data_; std::array<Cells,kKinds> cells_;
     gfx::TextureHandle table_[3]; int high_[3]{}, at_=0, count_=0;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     double unit_=1, date_=0, epoch_=0, pixel_=1e-3, away_=1e30, shown_=0;

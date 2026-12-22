@@ -134,7 +134,7 @@ public:
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
             const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in) continue;
-            double k=1-smooth(height*.1,height*.2,s.px*(b.look==world::Body::Hole ? 12 : 1));
+            double k=b.look==world::Body::Hole ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }
@@ -230,16 +230,18 @@ private:
     template<int N, class Point> void curve(const View& view, const Point& point, double unit, double strength) {
         if(vertices_.size()+std::size_t(N+1)*2>65000) return;
         ++orbits_; bool had=false; const auto first=vertices_.size();
+        // Steps grow with the way from the body: at it they are a small part of its distance from the eye, be the orbit a billion times as long.
+        const Vec body=point(0,0); const double tight=std::clamp(std::asinh(length(point(.5,0)-body)/std::max(length(body),1e-3)),2.,24.), whole=2*std::sinh(tight);
         for(int k=0;k<=N;++k) {
-            // Close steps at the body, where the camera may be; behind it the line fades.
-            const double t=double(k)/N, back=t<.5 ? 2*t*t : 1-2*(1-t)*(1-t);
+            // Behind the body the line fades.
+            const double t=double(k)/N, back=t<.5 ? std::sinh(tight*2*t)/whole : 1-std::sinh(tight*2*(1-t))/whole, worn=back<.5 ? std::sqrt(back/2) : 1-std::sqrt((1-back)/2);
             const Vec r=point(back,0), c{dot(r,view.axes.x),dot(r,view.axes.y),-dot(r,view.axes.z)};
             const bool seen=c.z>length(r)*.02;
             // The direction on the screen, from the neighbours on the ellipse.
             const Vec r2=point(back,1e-3), c2{dot(r2,view.axes.x),dot(r2,view.axes.y),-dot(r2,view.axes.z)};
             double dx=c2.x*c.z-c.x*c2.z, dy=c2.y*c.z-c.y*c2.z; const double l=std::hypot(dx,dy); if(l>0) { dx/=l; dy/=l; }
             const double d=length(r)/unit, squeeze=d>kPlain ? kPlain*(1+std::log(d/kPlain))/d : 1; const Vec s=r*(squeeze/unit);
-            const double fade=strength*(seen ? 1 : 0)*course::mix(1.,.12,std::sqrt(t));
+            const double fade=strength*(seen ? 1 : 0)*course::mix(1.,.12,std::sqrt(worn));
             const float at[3]{float(dot(scene_[0],s)),float(dot(scene_[1],s)),float(dot(scene_[2],s))};
             for(const float side:{-1.f,1.f}) vertices_.push_back({{at[0],at[1],at[2],float(fade)},{float(-dy)*side,float(dx)*side,side,0}});
             if(k && seen && had) { const auto v=std::uint16_t(first+std::size_t(k)*2); for(const int o:{-2,-1,0,0,-1,1}) indices_.push_back(std::uint16_t(v+o)); }
