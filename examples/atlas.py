@@ -271,7 +271,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / "orbit.js") if path == "/orbit.js" else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path == "/orbit.js" or path.startswith("/plants/") else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -337,6 +337,7 @@ def main():
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
         for script in ("space.js", "orbit.js"):
             shutil.copy(HERE / "atlas" / script, a.out / script)
+        shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)
         return
     if not a.planets:
         ap.error("name a planet")
@@ -400,6 +401,7 @@ def main():
     for page in ("index.html", "space.js", "microbes.js", "orbit.js"):
         if (HERE / "atlas" / page).exists():
             shutil.copy(HERE / "atlas" / page, a.out / page)
+    shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
     log(f"wrote {a.out / 'index.html'}")
 
 
