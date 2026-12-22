@@ -127,13 +127,85 @@ lit forest, not post-processing. The first launch after installing an APK compil
 150 s in the first frame; once, that tripped an Android "not responding" dialog during the world
 build and the run was discarded.
 
+## Mobile toward 30 fps: the phone pays for every pixel
+
+Galaxy A05s, `mobile`, walk script, 900 frames, mean of frames 300-900 from logcat timestamps.
+898 of 900 frames reached the screen in every run, with no GPU faults.
+
+The GPU is the limit. Mid-run it sits at its top clock (1115 MHz) and reports 99 % busy, while the CPU
+takes 9-14 ms. The cost is per pixel, not per object:
+
+| A/B (300 frames, governor on) | ms/frame | draw calls |
+|---|---|---|
+| mobile as before ([ab-fill-m-base](ab-fill-m-base.json)) | 97 | 470 |
+| village off (`GENESIS_WILD_REALM=0`) | 97 | 130 |
+| forest off ([ab-fill-m-trees0](ab-fill-m-trees0.json)) | 73 | 436 |
+| render scale 0.25 ([ab-fill-m-s25](ab-fill-m-s25.json)) | 45 | 487 |
+| forest, ground, grass, village, small life off ([ab-fill-m-alloff](ab-fill-m-alloff.json)) | 44 | 18 |
+| the same and the sea off ([ab-fill-m-alloff-sea0](ab-fill-m-alloff-sea0.json)) | 17 | 12 |
+
+With 18 draw calls the frame still takes 44 ms: one full-screen layer of the engine's lit shading
+(the ground, or the sea's transparent water over it) costs about 27 ms at 1200x540 on an Adreno 610.
+Cutting draw calls changes nothing; cutting pixels does.
+
+The change:
+
+- `quality::Look::renderScale` starts entry-level phone GPUs (`gfx::isWeakMobileGpu`) at ¾ of the
+  device's resolution.
+- On phone GPUs `genesis_wild` lets the engine's `render::QualityGovernor` take resolution steps
+  (×0.8, ×⅔) once shadows and lights are already down. The result goes to
+  `platform::setRenderScaleFactor`, so with the ¾ start the floor is half: 270 lines on this phone.
+
+| 900 frames | ms/frame | fps | |
+|---|---|---|---|
+| before ([fps-mobile-before](fps-mobile-before.json)) | 89 | 10.7 | 540 lines |
+| governor resolution steps only | 50 | 20 | 360 lines at the end |
+| ¾ start + steps ([fps-mobile-after](fps-mobile-after.json)) | 35 | 28.6 | 270 lines at the end |
+
+A longer 2000-frame run of the same build ended at 37.9 fps. The picture is coarser but the same:
+
+![mobile before](fps-mobile-before.jpg)
+![mobile after](fps-mobile-after.jpg)
+
+Two possible next steps, both in the engine:
+
+- a cheaper lit path for weak GPUs (terrain, sea);
+- dropping NEREID optics on the sea.
+
+The sea alone is ~27 ms of the frame.
+
+## First launch: shader compiles and "not responding"
+
+The first frames compile the programs the scene needs, on the render thread:
+
+| tier | world build | programs | first frame |
+|---|---|---|---|
+| mobile | ~11 s | 25 in 16.5 s | — |
+| medium, fresh install | ~12 s | 50 in 42 s | 46-47 s |
+| medium, second launch | ~12 s | 50 in 34 s | 32 s |
+
+At the engine pin the platform reads Android's input queue only between frames. A key pressed during
+such a frame stays unanswered, and Android shows "not responding". This was reproduced with a key
+every second while medium loaded after a fresh install: 1 ANR.
+
+Engine PR chromealex/AIVERSE#659 (not merged into the pin yet) fixes both:
+
+- a watchdog thread finishes input that waits longer than 2 s. The same test gives 0 ANR, and 51
+  events were finished during long frames;
+- programs are kept as GLES program binaries in the app's files. On later launches, medium loads
+  its 50 programs from the cache in 0.5 s (first frame 0.55 s instead of 32-46 s), and mobile its 25
+  in 0.4 s instead of 16.5 s.
+
+The very first launch after an install still compiles everything.
+
 ## Other notes
 
 - Body loading: reading a creature GLB from the phone's storage takes about 300 ms on the background
   thread and the upload 25-40 ms on the render thread (one hitch each). Only 1-2 breeds become
   resident on the walk at these tiers.
 - RSS stays at 210-285 MiB.
-- First frames: the first 60-150 frames take 120-460 ms each (shader compilation on Adreno).
+- First frames: the first 60-150 frames take 120-460 ms each (shader compilation on Adreno; see
+  [First launch](#first-launch-shader-compiles-and-not-responding)).
 
 ## Reproduce
 
