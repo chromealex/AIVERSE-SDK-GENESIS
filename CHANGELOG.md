@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Engine pin raised to AIVERSE `9c56b836` (5.1.0 with PRs 663 and 664). The sea of the world viewer is now the engine's own: its waves, surf, bed and view from under water live in NEREID (`engine/render/NereidSea.h`), so games and the site draw the same water. `examples/world/Sea.h` only tells it the air, the heights and the searchlight, `Waves.h` is gone ([docs/sea.md](docs/sea.md#море-на-движке-aiverse)). Far from any shore no waves are counted.
 - Planet viewer: animals no longer appear before the camera; places and models are made ready from 20 km down, and a late herd waits until nobody looks at its place.
 - World viewer on AIVERSE: cities closer to photographs of the same places ([docs/cities.md](docs/cities.md)): true roofs and chimneys as far as houses are seen, sheet iron and coloured plaster in Russian towns, shutters, twin carriageways of the right width, cars, people, signs and furniture in the streets.
 - World viewer on AIVERSE: [famous buildings](docs/landmarks.md) stand in the cities with models of their own (St Basil's, the Kremlin, Notre-Dame, the GUM, the Historical Museum and the Kazan cathedral on Red Square, the Palais de Chaillot, the Dome of the Invalides, the Eiffel and Tokyo towers, three skyscrapers of New York, Lagos, Amsterdam, Tver): `examples/world/Landmarks.h`, `tools/landmarks`, sixteen stuffs, five levels of detail.
