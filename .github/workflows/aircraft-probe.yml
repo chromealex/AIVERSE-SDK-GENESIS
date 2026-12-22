@@ -1,0 +1,17 @@
+name: Aircraft source probe
+on:
+  push:
+    branches: [claude/project-thread-4cc68f]
+    paths: [tools/traffic/probe.py]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/traffic
+      - run: python3 tools/traffic/probe.py
