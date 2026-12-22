@@ -2,7 +2,7 @@
 """The Lost City hydrothermal field: towers of lime on the Atlantis Massif, models for examples/places and the layer Wrecks of the common scene.
 
     pip install numpy scipy numba scikit-image fast-simplification
-    python3 tools/places/lost_city.py [poseidon summit imax nature marker7 terrace]          # examples/places/models/lost-city-*.glb
+    python3 tools/places/lost_city.py [poseidon summit wall imax nature marker7 terrace]          # examples/places/models/lost-city-*.glb
 
 Measured (docs/places.md has the links): Poseidon is 60 m tall, about 100 m long and 50 m wide with four pinnacles at the summit, pinnacles on
 its walls reach 12 m; the flange of IMAX stands on its north side with a chimney of 8 m, flanges reach out 1 to 1.5 m; the Beehive is a little
@@ -106,6 +106,7 @@ class Field:
         self.seed = seed
         self.a, self.b, self.ra, self.rb, self.old = [], [], [], [], []
         self.shelves = []
+        self.rough = 1.                                                # how much of the ribs and drops is laid over the plain shape
 
     def limb(self, points, radii, old):
         p, r = np.asarray(points, float), np.asarray(radii, float)
@@ -188,6 +189,7 @@ class Field:
 
     def full(self, p, melt):
         d, age, wide = self.base(p, melt)
+        plain = d
         s, seed = np.clip(wide, .06, 6.), self.seed
         young = 1 - age
         # The large ones are pushed in and out in waves of their own width.
@@ -206,7 +208,7 @@ class Field:
         for w, k in ((1.6, .75), (.68, .42), (.30, .17), (.14, .07)):
             d = d - k * np.minimum(1, (s / w) ** 1.2) * np.maximum(much, .85 if w < .5 else 0) * (self.lobes(p + warp * w * .5, w, seed + int(w * 100)) - .42)
         d = d + .10 * np.minimum(1, s / .3) * np.clip(noise(p, .22, seed + 31) - .30, 0, 1) * 2
-        return d, age
+        return plain + (d - plain) * self.rough, age
 
 
 def surface(field, low, high, step, melt, band=None, extra=None):
@@ -257,9 +259,14 @@ class Model:
         self.parts.append((v, n, np.clip(old, 0, 1), t, finish))
         return n
 
-    def tower(self, field, low, high, step, melt, count, seed, dirt=.5, growth=1., tidy=4000):
+    def tower(self, field, low, high, step, melt, count, seed, dirt=.5, growth=1., tidy=4000, without=None):
         t0 = time.time()
         v, t = whole(*surface(field, low, high, step, melt), tidy)
+        if without:                                                    # a finer piece stands there, with a little overlap
+            c = v[t].mean(1)
+            t = t[((c < without[0]) | (c > without[1])).any(1)]
+            used, t = np.unique(t, return_inverse=True)
+            v, t = v[used], t.reshape(-1, 3)
         v, t = thin(v, t, count)
         v = np.float64(v)
         n = normals(v, t)
@@ -435,9 +442,12 @@ def massif():
     return f
 
 
+WALL = np.array([(-25.5, 17., 1.), (-10., 33.5, 13.)])                  # the piece of the north wall one swims up to
+
+
 def poseidon():
     m = Model(71)
-    m.tower(massif(), (-56, -3, -21), (56, 37, 21), .20, 1.7, 220000, 700, growth=1.)
+    m.tower(massif(), (-56, -3, -21), (56, 37, 21), .20, 1.7, 220000, 700, growth=1., without=(WALL[0] + .35, WALL[1] - .35))
     m.write("poseidon")
 
 
@@ -446,6 +456,12 @@ def summit():
     m = Model(73)
     m.tower(massif(), (-19, 35.6, -10), (18, 62, 10), .105, 1.7, 230000, 700, growth=1.6, tidy=3000)
     m.write("summit")
+
+
+def wall():
+    m = Model(79)
+    m.tower(massif(), *WALL, .080, 1.7, 230000, 700, growth=1.2, tidy=3000)
+    m.write("wall")
 
 
 def imax():
@@ -459,15 +475,22 @@ def imax():
     for _ in range(11):
         a, d = r.uniform(-.2, 3.3), r.uniform(.8, 2.1)
         f.spire(base + [math.cos(a) * d, -.1, math.sin(a) * d], r.uniform(.5, 2.4), r.uniform(.07, .19), (r.normal(0, .1), r.normal(0, .1)), (.25, 0.), 6, 1)
-    # The Beehive: a swelling cone of thin ledges, a little over a metre.
     hive = base + [5.2, -2.2, .5]
     f.spire(hive + [0, -3.4, -.9], 3.6, 1.25, (0, .5), (.95, .7), 6, 1, .7)
-    for k in range(9):
-        t = k / 8
-        f.limb([hive + [.02 * math.sin(k * 2), t * 1.25, .1], hive + [.02 * math.sin(k * 2), t * 1.25 + .085, .1]], [.40 * (1 - t) ** .75 + .05, (.40 * (1 - t) ** .75 + .05) * .72], .02)
-    f.spire(hive + [0, 1.2, .1], .35, .06, (0, 0), (.0, .0), 3, 1)
+    # The Beehive on it: a swelling cone of thin ledges, a little over a metre. It needs a finer net than the rest.
+    h = Field(23)
+    h.rough = .30
+    rows, at = 13, lambda t: hive + [.05 * math.sin(t * 5), -.12 + 1.22 * t, .12 + .03 * math.cos(t * 7)]
+    girth = lambda t: .47 * (1 - t) ** .62 * (1 - .22 * (1 - t) ** 6) + .035
+    h.limb([at(k / 9) for k in range(10)], [.66 * girth(k / 9) for k in range(10)], np.linspace(.45, .10, 10))
+    for k in range(rows):
+        t, a = (k + .3) / rows, h.r.uniform(0, math.tau)
+        h.shelf(at(t) + [math.cos(a) * .02, 0, math.sin(a) * .02], girth(t) * h.r.uniform(.90, 1.10), (math.cos(a), math.sin(a)), .10, h.r.uniform(.0, .35) + .2 * (1 - t))
+    for dx, dz, tall in ((0, 0, .42), (.05, .03, .24), (-.05, .02, .19)):
+        h.spire(at(.96) + [dx, -.06, dz], tall, .040, (dx, dz), (0, 0), 2, 1)
     m = Model(191)
-    m.tower(f, base + [-4.2, -6.4, -4.2], base + [8.2, 9., 4.4], .062, .12, 210000, 1900, growth=.45, tidy=1500)
+    m.tower(f, base + [-4.2, -6.4, -4.2], base + [8.2, 9., 4.4], .062, .12, 195000, 1900, growth=.45, tidy=1500)
+    m.tower(h, hive + [-.75, -.55, -.65], hive + [.75, 1.75, .85], .019, .02, 60000, 1950, growth=0., tidy=400)
     m.write("imax")
 
 
@@ -477,8 +500,8 @@ def nature():
     for dx, dz, tall, wide, lx, lz, tip in ((0, 0, 25, 2.7, -2.4, .6, .03), (1.4, -1.0, 27, 2.6, 2.6, -.5, .0), (-1.9, 1.3, 15, 2.0, -1.2, .8, .25), (2.6, 1.6, 18, 1.8, .6, .9, .10), (.4, -2.6, 13, 1.9, .2, -1.2, .35), (3.8, -1.5, 9, 1.4, 1., -.6, .5)):
         f.spire(c + [dx, -2.5, dz], tall, wide, (lx, lz), (1., tip), 24, 2, .12)
     for _ in range(12):
-        a, y = r.uniform(0, math.tau), r.uniform(8, 19)
-        f.shelf(c + [math.cos(a) * 1.9 * (1 - y / 40), y, math.sin(a) * 1.9 * (1 - y / 40)], r.uniform(.6, 1.4), (math.cos(a), math.sin(a)), .12, r.uniform(.05, .4))
+        a, y = r.uniform(0, math.tau), r.uniform(3, 11)                # below the fork, or a ledge would tie the two spires together
+        f.shelf(c + [math.cos(a) * 2.1 * (1 - y / 30), y, math.sin(a) * 2.1 * (1 - y / 30)], r.uniform(.6, 1.4), (math.cos(a), math.sin(a)), .12, r.uniform(.05, .4))
     m = Model(291)
     m.tower(f, c + [-8, -4, -7], c + [10, 26, 7], .092, .25, 240000, 2900, growth=.8)
     m.write("nature")
@@ -563,7 +586,7 @@ def terrace():
     m.write("terrace")
 
 
-ALL = dict(poseidon=poseidon, summit=summit, imax=imax, nature=nature, marker7=marker7, terrace=terrace)
+ALL = dict(poseidon=poseidon, summit=summit, wall=wall, imax=imax, nature=nature, marker7=marker7, terrace=terrace)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALL:

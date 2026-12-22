@@ -2707,5 +2707,15 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"La profondeur, le lieu et la taille de la montagne sont mesurés ; les roches, cheminées et coulées sont dessinées.",
 "Подводные вулканы":"Volcans sous-marins",
 "Все места":"Tous les lieux",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Le volcan sous l'eau n'est pas dessiné ici, seul son emplacement est marqué."
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Le volcan sous l'eau n'est pas dessiné ici, seul son emplacement est marqué.",
+"Вершина Посейдона":"Sommet de Poséidon",
+"Козырёк IMAX":"Corniche IMAX",
+"«Улей»":"La Ruche",
+"Башня Природы":"Tour Nature",
+"Маркер 7":"Marker 7",
+"Стена Посейдона":"Paroi de Poséidon",
+"Подножие Посейдона":"Pied de Poséidon",
+"Восточный склон":"Versant est",
+"Полиприон (каменный окунь)":"Cernier commun",
+"Размеры и облик башен взяты из описаний и снимков экспедиций. Каждый отдельный шпиль и расстояния между башнями нарисованы на глаз.":"La taille et l’aspect des tours viennent des descriptions et des photos des expéditions. Chaque flèche et les distances entre les tours sont dessinées à l’œil.",
 });

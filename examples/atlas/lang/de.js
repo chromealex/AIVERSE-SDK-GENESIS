@@ -2707,5 +2707,15 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"Tiefe, Ort und Größe des Berges sind gemessen; einzelne Felsen, Schlote und Ströme sind gezeichnet.",
 "Подводные вулканы":"Vulkane unter Wasser",
 "Все места":"Alle Orte",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Der Vulkan unter Wasser ist hier nicht gezeichnet, nur sein Ort ist markiert."
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Der Vulkan unter Wasser ist hier nicht gezeichnet, nur sein Ort ist markiert.",
+"Вершина Посейдона":"Gipfel von Poseidon",
+"Козырёк IMAX":"IMAX-Vorsprung",
+"«Улей»":"Der Bienenkorb",
+"Башня Природы":"Nature Tower",
+"Маркер 7":"Marker 7",
+"Стена Посейдона":"Wand von Poseidon",
+"Подножие Посейдона":"Fuß von Poseidon",
+"Восточный склон":"Osthang",
+"Полиприон (каменный окунь)":"Wrackbarsch",
+"Размеры и облик башен взяты из описаний и снимков экспедиций. Каждый отдельный шпиль и расстояния между башнями нарисованы на глаз.":"Größe und Aussehen der Türme stammen aus Beschreibungen und Aufnahmen der Expeditionen. Jede einzelne Spitze und die Abstände zwischen den Türmen sind nach Augenmaß gezeichnet.",
 });
