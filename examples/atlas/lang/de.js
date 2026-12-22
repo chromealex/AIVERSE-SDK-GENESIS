@@ -16,6 +16,9 @@ GENESIS_LANG({
 "Крупный травоядный":"Großer Pflanzenfresser",
 "Крупный хищник":"Großes Raubtier",
 "Летающее животное":"Fliegendes Tier",
+"Догружаются детали":"Details werden geladen",
+"Детали загружены":"Details geladen",
+"Не загрузилось, пробуем ещё раз":"Laden fehlgeschlagen, neuer Versuch",
 "Погружение":"Tauchgang",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Vorbei an Eisbrocken in den Ringen, dann durch Dunst und Wolken bis dorthin, wo das Gas rot glüht.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Durch Ammoniak- und Wasserwolken mit Blitzen bis dorthin, wo das Gas rot glüht.",
@@ -1666,7 +1669,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Von der Nachtseite zur Tagseite",
 "Местное время в середине вида":"Ortszeit in der Bildmitte",
 "Каталог":"Katalog",
-"Каталог всех известных экзопланет":"Katalog aller bekannten Exoplaneten"
+"Каталог всех известных экзопланет":"Katalog aller bekannten Exoplaneten",
+"до поверхности":"bis zur Oberfläche",
+"до облаков":"bis zu den Wolken",
+"глубина под облаками":"Tiefe unter den Wolken",
+"глубина под водой":"Tiefe unter Wasser",
+"до аппарата":"bis zur Sonde",
+"до колец":"bis zu den Ringen",
+"до середины пояса":"bis zur Gürtelmitte"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
