@@ -220,6 +220,25 @@ def pit(m, z, rise, shots=(), wreck=True, r=5.0):
             m.line("iron", np.stack([p - d, p + R.normal(0, .15, 3), p + d * .9]), R.uniform(.04, .14), 6)
 
 
+def stump(m, pts, w=.16, material="rust"):
+    """A torn length of angle iron along pts: two flanges, twisted, eaten away towards its end, with threads of rust under it."""
+    R, p = m.rng, np.asarray(pts, float)
+    t = np.linspace(0, 1, 7)
+    k = np.linspace(0, 1, len(p))
+    p = np.stack([np.interp(t, k, p[:, i]) for i in range(3)], 1) + np.cumsum(R.normal(0, .022, (7, 3)), 0) * np.linalg.norm(p[-1] - p[0])
+    d = np.gradient(p, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    a = R.uniform(0, TAU) + t[:, None] * R.normal(0, 1.1)
+    x = np.cross(d, [.13, .99, .07]); x /= np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-6)
+    y = np.cross(x, d)
+    u, v = x * np.cos(a) + y * np.sin(a), y * np.cos(a) - x * np.sin(a)
+    end, L = p[-1], np.linalg.norm(p[-1] - p[0])
+    eat = lambda P: np.clip(1.0 - 1.1 * np.linalg.norm(P - end, axis=1) / max(L, .3) + .35 * wob(P, .5, 3), 0, .93)
+    m.sheet_(material, np.stack([p + u * w, p, p + v * w * .8], 1), True, worn=eat)
+    if m.beards:
+        m.beard(p[:4] - [0, .03, 0], 8, .5)
+
+
 def tangle(m, box, y, count, long=(.6, 3.2), seed=0):
     """Collapsed steelwork on a deck: bent plates, frames, pipes, cables."""
     R = m.rng
@@ -235,9 +254,6 @@ def tangle(m, box, y, count, long=(.6, 3.2), seed=0):
             m.sheet_(("hullgrey", "rust")[R.random() < .45], g, True, worn=lambda P, c=c, L=L: np.clip(.18 + .75 * np.linalg.norm(P - c, axis=1) / L + .25 * wob(P, 1.1, a), 0, .95))
         elif kind < .7:
             s = np.linspace(-.5, .5, 6)[:, None]
-            m.line("iron", c + s * d + np.cumsum(R.normal(0, .07 * L, (6, 3)) * [1, .5, 1], 0), R.uniform(.03, .11), 4)
+            m.line("iron", c + s * d + np.cumsum(R.normal(0, .07 * L, (6, 3)) * [1, .5, 1], 0), R.uniform(.015, .06), 5)
         else:                                                                                           # a frame with its flange
-            s = np.linspace(-.5, .5, 7)[:, None]
-            p = c + s * d + np.cumsum(R.normal(0, .04 * L, (7, 3)), 0) * [1, .5, 1]
-            m.sheet_("rust", np.stack([p, p + [0, .26, 0]], 1), True)
-            m.sheet_("rust", np.stack([p + [-.07, .26, 0], p + [.07, .26, .03]], 1), True)
+            stump(m, c + np.linspace(-.5, .5, 4)[:, None] * d + np.cumsum(R.normal(0, .08 * L, (4, 3)), 0) * [1, .6, 1], R.uniform(.10, .24))

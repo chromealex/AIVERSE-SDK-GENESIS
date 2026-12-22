@@ -38,7 +38,7 @@ public:
         /// float wreckShade(vec3 place, vec3 normal): 1 in the sun. bind() sets its textures and blocks; U0 is ours.
         std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind;
     };
-    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1; };      // axes: port, up, bow in the body's
+    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1, growth=1; };      // axes: port, up, bow in the body's
     struct Place { std::string id, name, kind; Vec at; double depth=0; int rank=0; std::vector<Part> parts; };
 
     explicit Wrecks(Hooks h) : h_(std::move(h)) {}
@@ -68,6 +68,7 @@ public:
                 const double h=j.number(s+"heading")*planet::kPi/180;
                 a.bow=north*std::cos(h)+east*std::sin(h); a.side=planet::cross(a.up,a.bow);
                 a.rust=j.number(s+"rust",1);                                                // how far rust has come, 1 as on the Titanic
+                a.growth=j.number(s+"growth",1);                                            // how much the sea has settled on it, 1 after decades
                 for (int c=0;c<3;++c) { a.eye[c]=j.number(s+"eye."+std::to_string(c)); a.look[c]=j.number(s+"look."+std::to_string(c)); }
                 q.parts.push_back(std::move(a));
             }
@@ -353,7 +354,7 @@ private:
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,(normals_ ? 1 : -1)*(1+s.part->rust)); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
-            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
+            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float((1-rise(60,420,z))*s.part->growth),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
             const double far=rise(80,900,z), red=rise(4300,5300,z), shell[3]={.33,.28,.20}, mud[3]={.34,.30,.235}, clay[3]={.25,.155,.10};      // what has settled is the bed around it (Seabed.h)
             for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c],shell[c]+(mud[c]+(clay[c]-mud[c])*red-shell[c])*far);
             dev.setUniforms(0,&u,sizeof(u)); };
@@ -511,19 +512,23 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
   if(pl.z<8.){ float hollow=.5+.5*nz(vec3(vRise*.55,p.z*.4,3.),71u), a=6.2832*p.z/.91; vec3 T=normalize(cross(G,vec3(0.,1.,0.))+vec3(1e-4)); n=normalize(n+T*sin(a)*.11*hollow*sign(T.z)+vec3(0.,1.,0.)*nz(vec3(vRise*.8,p.z*.8,9.),72u)*.16); }
   // Which surface lies here, and which lies on it.
-  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0.;
+  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0., kept=0., stain=0.;
   float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.66+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
-  if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
+  if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.));
+    kept=1.-smoothstep(.70,1.15,rusty);                                      // paint that has held: small pits in flocks and thin runs of rust below them, no blotches
+    if(kept>0.){ float flock=.55*mid+.45*broad+(rusty-.3)*.35, pits=fb(p*vec3(4.7,3.4,4.7),88u,foot*4.7)*.8+.55*fb(p*17.,89u,foot*17.)+1.3*flock-.37+.25*pl.y;
+      stain=hang*smoothstep(-.05,.45,fb(p*vec3(4.3,.24,4.3),90u,foot*4.3)*1.1+.6*flock-.02+.25*exp(-pl.z*1.5)); worn=mix(worn,smoothstep(-.04,.10,max(pits,stain*1.2-1.05)),kept); } if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
   float mud=(fin==20||fin==19?0.:wHow.x*(1.+clamp(vRise,-1.,0.)))*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
-  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
+  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2&&kept>0.){ float whole=kept*.85*(1.-l.a); l.rgb=mix(l.rgb,skMean[2].rgb,whole); l.a=mix(l.a,1.,whole); } if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
   if(A==4) l.rgb*=bed; if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
     if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,(rusty-1.)*.3+nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
     if(steel){ float bare=hang*(1.-w)*min(rusty,1.); alb*=mix(vec3(1.),vec3(.62,.47,.37),bare); s*=1.-.55*bare; }                 // bare plates between the runs are nearly black
-    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.12,.22,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*vec3(2.75,.66,.16),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
-    if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
-    if(fin==17) alb*=.85; if(fin==13) alb*=.8;
+    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.14,1.13,.88)*1.6,y*vec3(1.30,.95,.64),smoothstep(-.24,.16,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*mix(vec3(2.6,.72,.17),vec3(2.45,.95,.24),smoothstep(-.25,.3,nz(p*2.1,68u)+.3*fine)),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
+    if(fin==15){ alb=mix(mix(alb,vec3(.21,.12,.05)*(.6+.9*fine)*mix(.45,1.,h.y),.7),alb*vec3(.75,1.10,.92),smoothstep(0.,.4,nz(p*4.3,69u)+.3*fine)*.7); s*=.28; }
+    if(kept>0.) alb=mix(alb,alb*vec3(1.02,.76,.40),stain*kept*.75);
+    if(fin==17) alb*=.85; if(fin==13) alb*=vTint.rgb*vec3(7.6,12.9,23.5);      // timber takes the paint of the ship
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
 #ifdef WRECK_NEAR
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }

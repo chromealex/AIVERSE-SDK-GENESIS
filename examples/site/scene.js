@@ -35,8 +35,8 @@ window.GenesisScene = async (canvas, o) => {
     }
     for (; k < tags.length; k++) tags[k].hidden = true;
   }
-  let last = 0;
-  function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } o.onFrame(scene); }
+  let last = 0, deep = null;      // the scale of layers in a giant (depths.js)
+  function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth; if (q || deep) (deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement)).show(q && view.giants && view.giants[view.state().body], q); o.onFrame(scene); }
 
   // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
@@ -48,7 +48,7 @@ window.GenesisScene = async (canvas, o) => {
 
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.loading; },
-    state() { const s = view.state(), u = view.under; return u ? { ...s, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, rings: s.body === 'saturn-rings', altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
+    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings', altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
     async show(w, fly = true) {
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
