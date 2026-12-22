@@ -1984,6 +1984,7 @@ GENESIS_LANG({
 "Что с ним, неизвестно":"Fate unknown",
 "Работает сейчас":"Working now",
 "Улетел дальше":"Flew on",
+"Модель не загрузилась. Проверьте связь и нажмите «Подлететь» ещё раз.":"The model did not load. Check the connection and press “Fly there” again.",
 "Лежит на поверхности":"Lies on the surface",
 "{x} тыс. км":"{x} thousand km",
 "{x} км":"{x} km",
