@@ -125,7 +125,7 @@ public:
         const F steep=root(dot(uphill,uphill)), run=F(kind_.flow)*smooth(.003,.05,steep); const V flow=uphill*(unit/(steep+F(1e-6))), q=P+bend(P); const bool runs=any(run>none);
         F blue=smooth(.12,.5,value(3,P,861)+F(.8)*value(5,P,862)+F(.55)*value(7,P,863)+F(.4)*value(9,P,864)-F(.06)+run*F(.12));
         if (runs) for (int k=5;k<8;k+=2) { const double w=drawn(k,3,7); if (w<=0) break; const F v=stripe(k,q,flow,1.3,865u+unsigned(k)).c*run*F(w); o.up+=v*F(wave(k)*.006); o.light+=v*F(.10); blue+=v*F(.18); }
-        const F rim=most(smooth(.006,.025,steep),unit-smooth(.72,.92,share)); o.bare=clamp01(blue)*F(.8)*rim;     // the calm middle of an ice sheet lies under snow, clear ice is for its slopes and rims
+        const F rim=most(smooth(.05,.14,steep),unit-smooth(.72,.92,share)); o.bare=clamp01(blue)*F(.8)*rim;     // the calm middle of an ice sheet lies under snow, clear ice is for its slopes and rims
         if (runs) for (int k=8;k<12;k+=k==8 ? 1 : 2) {      // crevasses
             const double wide=wave(k)*.030, shown=ramp(.35,1.6,wide*1.6/step_); if (shown<=0) break;
             const F m=smooth(.02,.40,value(k-3,P,871)+F(.6)*value(k-1,P,872)+run*F(.55)-F(.22))*run; if (!any(m>none)) continue;
@@ -239,8 +239,9 @@ private:
         const auto bits=[&](const Bits& x, const Bits& y, const Bits& z) { Bits r; for (int i=0;i<kLanes;++i) r[i]=ax[i] ? az[i] ? z[i] : x[i] : ay[i] ? y[i] : z[i]; return r; };
         const Bits iu=bits(Y,Z,X), iv=bits(Z,X,Y), which=bits(Bits(0u),Bits(1u),Bits(2u)), ten(1023u);
         const F wu=choose(w.y,w.z,w.x), wv=choose(w.z,w.x,w.y), nu=choose(t.y,t.z,t.x), nv=choose(t.z,t.x,t.y), spread(.72/1023), first(.14);
+        const bool shared=alike(which) && alike(iu) && alike(iv);
         F best(99), bx(0), by(0), ox(0), oy(0); Bits ih(0u);
-        const auto seat=[&](const F& x, const F& y, F& cx, F& cy) { const Bits h=hash(iu+cells(x),iv+cells(y),which,s); cx=x+first-wu+number<F>(h&ten)*spread; cy=y+first-wv+number<F>((h>>10)&ten)*spread; return h; };
+        const auto seat=[&](const F& x, const F& y, F& cx, F& cy) { const Bits a=iu+cells(x), b=iv+cells(y), h=shared && alike(a) && alike(b) ? Bits(hash(a.v[0],b.v[0],which.v[0],s)) : hash(a,b,which,s); cx=x+first-wu+number<F>(h&ten)*spread; cy=y+first-wv+number<F>((h>>10)&ten)*spread; return h; };
         for (int y=-1;y<2;++y) for (int x=-1;x<2;++x) {
             F cx, cy; const Bits h=seat(F(double(x)),F(double(y)),cx,cy); const F d=cx*cx+cy*cy; const auto near=d<best;
             best=pick(near,d,best); bx=pick(near,F(double(x)),bx); by=pick(near,F(double(y)),by); ox=pick(near,cx,ox); oy=pick(near,cy,oy); for (int i=0;i<kLanes;++i) ih[i]=near[i] ? h[i] : ih[i];
