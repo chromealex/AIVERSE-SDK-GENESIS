@@ -19,7 +19,8 @@ namespace gfx=aiverse::gfx;
 using aiverse::render::float3; using aiverse::render::mat4;
 
 /// Sun's shadow of the engine for whoever calls bindCustomSunFrame(): needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0.
-/// sunShade(place in the scene, normal): 1 in the sun.
+/// sunShade(place in the scene, normal): 1 in the sun. sunShadeOff: with a share of the usual step off the surface. The ground takes almost none:
+/// a step of centimetres is inside a wheel that stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
 inline constexpr const char* kShadowGlsl=R"(
 uniform highp sampler2D tex0;
 float sunCompare(vec2 uv,float d) {
@@ -29,10 +30,10 @@ float sunCompare(vec2 uv,float d) {
     for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),ivec2(0),top),0).r);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
-float sunShade(vec3 p,vec3 n) {
+float sunShadeOff(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5)return 1.0;
     float k=1.0-clamp(dot(n,aTo.xyz),0.0,1.0);
-    vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*(0.5+k*2.0),1.0);
+    vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*(0.5+k*2.0)*off,1.0);
     vec3 s=vec3(q.xy*0.5+0.5,q.z*u_shadow.y+u_shadow.z);
     if(u_shadow.x>0.5)s.y=1.0-s.y;
     vec2 e=abs(s.xy-0.5);
@@ -42,6 +43,7 @@ float sunShade(vec3 p,vec3 n) {
     for(int i=0;i<4;++i)l+=sunCompare(s.xy+vec2(float(i&1)-0.5,float(i>>1)-0.5)*2.0*t,s.z);
     return mix(l*0.25,1.0,fade);
 }
+float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
 
 class Ground {
@@ -144,7 +146,7 @@ void main() {
     if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
     open*=sky;
-    float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
+    float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShadeOff(v_pos,up,0.1);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     shade*=grain;
@@ -292,7 +294,7 @@ void main() {
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
-        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; castPipe=dev.createPipeline(q);
+        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
         std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1;
         const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e

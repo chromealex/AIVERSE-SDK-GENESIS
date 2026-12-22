@@ -286,6 +286,7 @@ GENESIS_LANG({
 "Открыть атлас":"Abrir o atlas",
 "Рассмотреть":"Ver de perto",
 "Спутники":"Luas",
+"Планеты и спутники":"Planetas e luas",
 "км":"km",
 "м":"m",
 "см":"cm",
@@ -2702,5 +2703,17 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"A profundidade, o lugar e o tamanho da montanha são medidos; as rochas, chaminés e correntes são desenhadas.",
 "Подводные вулканы":"Vulcões submarinos",
 "Все места":"Todos os lugares",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado."
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado.",
+"расчёт по измеренному у поверхности":"calculado a partir do medido na superfície",
+"расчёт по глубине":"calculado pela profundidade",
+"оценка по силе тяжести":"estimativa pela gravidade",
+"выше атмосферы":"acima da atmosfera",
+"воздуха здесь нет":"aqui não há ar",
+"вакуум":"vácuo",
+"Па":"Pa",
+"как на Земле у моря":"como na Terra ao nível do mar",
+"{n} больше, чем на Земле у моря":"{n} a da Terra ao nível do mar",
+"{n} меньше, чем на Земле у моря":"{n} menor que na Terra ao nível do mar",
+"в {n} раза":"{n} vezes",
+"в {n} раз":"{n} vezes"
 });
