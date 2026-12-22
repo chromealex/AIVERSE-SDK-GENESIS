@@ -175,8 +175,8 @@ inline Color calm(Color c) { const int m=(c[0]*3+c[1]*4+c[2])/8; for (auto& v:c)
 namespace detail {
 }
 }
-#include "Places.h"
 #include "Street.h"
+#include "Places.h"
 namespace genesis::town {
 namespace detail {
 /// Where a level line enters and leaves the rings, from the left.
@@ -539,7 +539,9 @@ public:
     explicit operator bool() const { return any_; }
     bool wet(double x, double y) const { const int i=int(std::floor(x*N/kUnit)), j=int(std::floor(y*N/kUnit)); return i>=0 && j>=0 && i<N && j<N && wet_[std::size_t(j*N+i)]; }
     /// A town stands here: a tenth of the land for a hundred metres around is under roofs.
-    bool town(double x, double y) const { double s=0; const int i=int(x*Y/kUnit), j=int(y*Y/kUnit); for (int b=j-3;b<=j+3;++b) for (int a=i-3;a<=i+3;++a) if (a>=0 && b>=0 && a<Y && b<Y) s+=near_[std::size_t(b*Y+a)]; const double q=c_.metres/Y*7; return s>q*q*.10; }
+    bool town(double x, double y) const {
+        const double o=12/unit_; for (const auto& p:c_.kept.places) for (const auto& [a,b]:{std::pair{o,0.},{-o,0.},{0.,o},{0.,-o}}) if (detail::within(p.outline,x+a,y+b)) return true;       // a place made by hand lies in the middle of its city
+        double s=0; const int i=int(x*Y/kUnit), j=int(y*Y/kUnit); for (int b=j-3;b<=j+3;++b) for (int a=i-3;a<=i+3;++a) if (a>=0 && b>=0 && a<Y && b<Y) s+=near_[std::size_t(b*Y+a)]; const double q=c_.metres/Y*7; return s>q*q*.10; }
     /// Piers of a bridge over the river: middle, direction of the bridge, half their length, metres along the bridge.
     template <class F> void piers(const Road& r, F&& f) const {
         if (!any_ || !r.bridge || r.tunnel || r.way==NoWay || r.wide<3) return; double whole=0; const auto& l=r.line; for (std::size_t i=1;i<l.size();++i) whole+=std::hypot(l[i].x-l[i-1].x,l[i].y-l[i-1].y)*unit_;

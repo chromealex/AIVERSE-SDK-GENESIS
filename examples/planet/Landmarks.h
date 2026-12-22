@@ -21,6 +21,8 @@ inline constexpr std::array kLandmarks{
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
+    Landmark{"charlemagne",48.8530929,2.3485719,-155.43,5,.25f},
+    Landmark{"virgin",48.8525606,2.3513817,24.57,6,.25f},      // of the island of the Cite: the square and the garden of Notre-Dame, places/NotreDame.h
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };

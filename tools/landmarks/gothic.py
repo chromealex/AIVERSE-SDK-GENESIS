@@ -139,7 +139,7 @@ def rose(B, f, r, y, rings, deep=.6, x=0., color=STONE, glass=PANE):
 
 def figure(B, name, at, h, face, color=STONE, stuff='plaster', up=None, uv=None):
     """A figure of figures.py: h its height (or its scale), `face` where it looks, radians; up, out: standing along another line, as in an arch."""
-    k = 0 if B.fine(h * .03) else 1 if B.fine(h * .07) else 2; q = kept(); p, n, f = (q[f'{name}{"abc"[k]}{c}'].astype(float if c != 'f' else int) for c in 'pnf')
+    k = 0 if B.fine(h * .03) and h > 1.4 else 1 if B.fine(h * .07) and h > .8 else 2; q = kept(); p, n, f = (q[f'{name}{"abc"[k]}{c}'].astype(float if c != 'f' else int) for c in 'pnf')
     if up is None:
         x, z = np.array((math.cos(face), math.sin(face), 0)), np.array((0, 0, 1.))
     else:
@@ -176,13 +176,13 @@ def flyer(B, inner, outer, zi, zo, t, color=STONE, rise=.45):
         u = np.array([l, 0]); g = [f(0, zi, 0), f(l, zo, 0)]; B.beam(g[0], g[1], t + .3, .28, S, color)
 
 
-def gable(B, f, w, h, y, t=.6, color=STONE, eye=0.):
+def gable(B, f, w, h, y, t=.6, color=STONE, eye=0., top=1.):
     """A steep gable with leaves on its edges and a flower on its tip."""
     o = [(-w / 2, y), (w / 2, y), (0, y + h)]; holes = [foil(eye, 3 if B.fine(.12) else 0, 0, y + h * .33, 12)] if eye and B.fine(eye) else []; plate(B, f, o, t, color, holes)
     for s in (-1, 1):
-        B.beam(f(s * w / 2, y, 0), f(0, y + h, 0), t + .16, .2, S, color) if B.fine(.2) else None; crockets(B, [f(s * w / 2, y + .1, 0), f(0, y + h + .1, 0)], .34, .8, color)
+        B.beam(f(s * w / 2, y, 0), f(0, y + h, 0), t + .16 * top, .2 * top, S, color) if B.fine(.2) else None; crockets(B, [f(s * w / 2, y + .1, 0), f(0, y + h + .1, 0)], .34 * top, .8 * top, color)
     if B.fine(.2):
-        e = f(0, y + h, 0); B.lathe(e[:2], [(.1, 0), (.1, .5), (.3, .75), (.12, .95), (.2, 1.15), (.0, 1.4)], 8, 'plaster', color, z=e[2])
+        e = f(0, y + h, 0); B.lathe(e[:2], [(r * top, u * top) for r, u in ((.1, 0), (.1, .5), (.3, .75), (.12, .95), (.2, 1.15), (.0, 1.4))], 8, 'plaster', color, z=e[2])
 
 
 def pitched(B, a, b, half, z0, z1, color=LEAD, stuff='lead', crest=True):

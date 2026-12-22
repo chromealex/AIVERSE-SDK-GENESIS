@@ -10,7 +10,7 @@
 namespace genesis::town {
 /// The order of tools/street/pack: cars first, then what stands.
 enum Thing : std::uint8_t { Hatch, Mini, Saloon, Old, Rover, Van, Lorry, Bus, Lamp, Lantern, Signal, Bench, Bin, BenchParis, BinParis, Dumpster, Wheelie, Bollard, BollardParis, Bicycle, Rack, Shelter, StopPole, SignPost, Cabinet,
-    Manhole, Grate, Morris, Kiosk, Postbox, Hydrant, Vending, Pole, Wire, CafeTable, CafeChair, Parasol, Planter, Cone, Bags, Blade, Board, SignalArm, Scooter, TreeGrate, kThings, Kerb=kThings };      // Kerb: no model, examples/world/Cities.h draws it; paint: twentieths of a metre, whether it sinks at its ends (1, 2)
+    Manhole, Grate, Morris, Kiosk, Postbox, Hydrant, Vending, Pole, Wire, CafeTable, CafeChair, Parasol, Planter, Cone, Bags, Blade, Board, SignalArm, Scooter, TreeGrate, Railing, RailingHigh, Hoops, Hedge, Flowers, kThings, Kerb=kThings };      // Kerb: no model, examples/world/Cities.h draws it; paint: twentieths of a metre, whether it sinks at its ends (1, 2)
 enum Kit : std::uint8_t { Europe, France, Russia, America, Japan, Britain, Africa, Asia, kKits };
 inline constexpr int kStreetPictures=12;            // cars, plates, road signs, shops, posters: tools/street/signs.py
 inline constexpr bool kGlazed[kThings]{true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,true};

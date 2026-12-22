@@ -5,8 +5,7 @@ from gothic import *
 from kit import grow, rect, srgb, wall
 
 PLACE = dict(name='charlemagne', lat=48.8530165, lon=2.3499099, turn=0)
-BRONZE, STAIN, PALE = srgb('#4d6b5c'), srgb('#3b4f45'), srgb('#b5ab96')
-; MOUTH = (1.37, 1.10)
+BRONZE, STAIN, PALE = srgb('#5c6b62'), srgb('#454e48'), srgb('#b5ab96'); MOUTH = (1.37, 1.10)
 
 
 def build(B):
