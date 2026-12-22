@@ -108,6 +108,7 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || !foamy_) return;
         if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(dev,f); dev.draw(3); }
+        if (under_ && thin_<=0 && over_>1200) return;      // no light of the surface comes down here
         dev.setPipeline(pipeline_); bind(dev,f); dev.setIndexBuffer(grid_);
         dev.drawIndexed(std::uint32_t(rings_*kBlock*6),0,0,std::uint32_t(drawn_));
     }
@@ -283,7 +284,8 @@ float seaCaustic(vec2 q,float dw,float foot){ vec2 c0=q, cq=q; float bend=.25*mi
 vec3 sunUnder(vec3 up){ float mu=dot(up,uSun.xyz); vec3 s=(uSun.xyz-up*mu)*.75; return normalize(s+up*sqrt(max(1.-dot(s,s),.05))); }
 vec3 daylight(float r,float mu){ return airSun(r,mu)*max(mu,0.)*.95+airSky(mu); }
 // Light the water throws to an eye in it, along a ray: closed form, for daylight that fades with depth. depth: of the water over the eye.
-vec3 waterGlow(vec3 d,float t,float depth,vec3 up,vec3 E0){ vec3 E=E0*exp(-uKd.rgb*depth), e=max(uLost.rgb-uKd.rgb*dot(d,up),uLost.rgb*.12), b=uLost.rgb*vec3(.224,.56,.924); float g=.86, c=dot(d,sunUnder(up)), k=1.+g*g-2.*g*c, beam=.78*exp(-depth*.018)*smoothstep(.02,.3,dot(up,uSun.xyz));
+// Up it is far brighter than down, as light under water is: a third more or less for every ten degrees near the horizon.
+vec3 waterGlow(vec3 d,float t,float depth,vec3 up,vec3 E0){ vec3 E=E0*exp(-uKd.rgb*depth), e=max(uLost.rgb-uKd.rgb*dot(d,up),uLost.rgb*.12), b=uLost.rgb*vec3(.05,.50,.924)*exp(1.25*dot(d,up)/(1.+max(dot(d,up),0.))); float g=.86, c=dot(d,sunUnder(up)), k=1.+g*g-2.*g*c, beam=.78*exp(-depth*.018)*smoothstep(.02,.3,dot(up,uSun.xyz));
   return E*b*(1.+beam*(1.-g*g)/(k*sqrt(k))*.24)*(1.-exp(-e*t))/e*.0796; }
 )";
     static constexpr const char* kSurface=R"(
@@ -334,7 +336,10 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
   float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, t3=texture(tex4,p/.75).g, near=smoothstep(.02,.004,pix), w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near), c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
     vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.85,.22+1.05*w*w+.30*t2*t3+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun.xyz),0.)*sh+skyE)/3.14159,c*.94); }
-  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); if(aTorch.x>0.) L+=torchShine(vP,M,clamp(1./var,12.,400.)); vec3 hL,hT; airHaze(-V,dist,hL,hT); L=L*hT+hL;
+  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); if(aTorch.x>0.) L+=torchShine(vP,M,clamp(1./var,12.,400.)); vec3 hL,hT;
+  // Between the points of a coarse mesh the surface sags by a hundred metres and the air over it grows thicker: from orbit that is a net over the sea.
+  float sag=(r-length(uUp.xyz*(uUp.w+r)+vStill))/max(dot(up,V),.12)*smoothstep(2e4,1e5,dist);
+  airHaze(-V,max(dist-sag,dist*.5),hL,hT); L=L*hT+hL;
   o=vec4(rtsEncodeScene(L)*cov,cov); }
 )";
     // The eye under water: what it sees loses its light on the way down to it and on the way to the eye, then the water's own glow.

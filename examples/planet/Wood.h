@@ -75,7 +75,8 @@ inline double soft(Vec p, int seed) {
 } // namespace wood
 inline double Wood::share(const WoodKind& k, const Climate& c) const {
     const double few=wood::smooth(.50,.25,c.trees);
-    return k.share*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : 1);
+    const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
+    return k.share*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : 1);
 }
 
 /// One tree, laid out for the video card. Metres from the middle of its tile, body axes.
@@ -147,7 +148,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };
-            const Climate here{blend(&Climate::warmC),blend(&Climate::trees)};
+            const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)};
             int kind=0; double sum=0;                                       // kinds keep to patches of their own
             for (std::size_t k=0;k<shares.size();++k) {
                 const auto& q=w.kinds[k]; double s=w.share(q,here);

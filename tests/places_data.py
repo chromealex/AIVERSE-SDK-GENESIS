@@ -48,7 +48,24 @@ def check(p, seen, said):
         if "model" in q:   # without one a layer of its own draws the place
             bounds(q["model"])
         said.add(q.get("name", ""))
+        for v in q.get("views") or []:      # what is looked at from close by on this part
+            assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
+            assert 1 < math.dist(v["eye"], v["look"]) < 20, (where, v["name"], "in the dark nothing is seen from farther off")
+            said.add(v["name"])
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
+    for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
+        view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}
+        assert {"name", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour", "year"} | view, (where, s["name"])
+        assert "text" not in s or 30 < len(s["text"]) < 220, (where, s["name"])
+        assert -90 <= s["lat"] <= 90 and -180 <= s["lon"] <= 180 and 0 <= s["heading"] < 360, where
+        if "eye" in s:
+            assert len(s["eye"]) == len(s["look"]) == 3 and s["eye"][1] > 0, where
+        elif "depth" in s:
+            assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90, where
+        else:
+            assert 2 <= s["distance"] <= 60000 and 0 <= s["tilt"] <= 89, where
+        assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
+        said.update([s["name"], s.get("text", "")])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
 
 

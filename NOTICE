@@ -51,3 +51,18 @@ examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular renderin
 foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less
 saturated, reduced.
+
+The bodies in examples/world/town/street/people.bin are derived from the base mesh and
+targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+
+examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
+are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
+which contains data of Geoscience Australia, CC BY 4.0; simplified. The points of Challenger
+and the strip of Columbia are read from the reports of the Presidential Commission (1986) and
+of the Columbia Accident Investigation Board (2003), works of the U.S. Government. The letters
+on the hull of the airship in examples/world/landmarks/hindenburg-*.bin are shapes from the
+fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
+
+examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
+opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
+2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
