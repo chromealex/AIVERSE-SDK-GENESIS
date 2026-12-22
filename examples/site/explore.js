@@ -20,9 +20,12 @@ function ofAtlas(p){
     gravity:e.gravityMilliG/1000,radiusKm:(p.radius||1)*6371,meanC:p.surfaceC,minC:f.warm&&f.warm[0],maxC:f.warm&&f.warm[1],pressurePa:e.pressurePa,gases:f.gases,au:f.au,
     periodDays:f.periodDays,dayHours:f.dayHours,locked:f.locked,parent:null};
 }
+const called=b=>{const k='name:'+b.id,t=T(k);return T.code==='ru'?b.name.ru:t===k?b.name.en:t;};
+// Asteroids of the belt are shown beside the belt, those that come close to the Earth and the comet beside the Sun.
+const NEAR=/^(eros|itokawa|ryugu|bennu|toutatis|didymos|churyumov-gerasimenko)$/,group=b=>b.parent?null:NEAR.test(b.id)?'sun':b.id==='arrokoth'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null;
 function ofSolar(b){
   const f=b.facts||{},t=f.temperatureC||[];
-  return {id:b.id,title:b.name[T.code]||T(b.name.ru),sub:T(({moon:'спутник',dwarf:'карликовая планета',belt:'пояс',asteroid:'астероид',comet:'комета',star:'звезда',ring:'кольца'})[b.kind]||''),set:'solar',kind:b.kind,parent:b.parent||null,order:b.order||0,
+  return {id:b.id,title:called(b),sub:T(({moon:'спутник',dwarf:'карликовая планета',belt:'пояс',asteroid:'астероид',comet:'комета',star:'звезда',ring:'кольца'})[b.kind]||''),set:'solar',kind:b.kind,parent:b.parent||null,order:b.order||0,
     thumb:`solar/${b.id}/thumb.webp`,solar:b.id,line:T(b.blurb||''),starK:5772,starL:1,starM:1,gravity:f.gravityMs2&&f.gravityMs2/9.80665,radiusKm:f.radiusKm,minC:t[0],meanC:t[1],maxC:t[2],
     pressurePa:f.pressurePa,gases:(b.air||[]).map(g=>[g.gas,g.share]),au:!b.parent||b.parent==='sun'?f.distanceKm&&f.distanceKm/1.495979e8:null,orbitKm:b.parent&&b.parent!=='sun'?f.distanceKm:null,periodDays:f.yearDays,dayHours:f.dayHours&&Math.abs(f.dayHours),highlights:b.highlights||[],layers:b.layers,moons:f.moons};
 }
@@ -30,7 +33,7 @@ let worlds=S.planets.map(ofAtlas),raw=[];const words=()=>{for(const p of S.plane
   for(const b of raw){const w=worlds.find(x=>x.id===b.id);if(w&&!w.atlas){const {title,sub,line}=ofSolar(b);Object.assign(w,{title,sub,line});}}};
 if(S.solar)try{
   const list=(await(await fetch('solar/bodies.json'+(window.GENESIS_V||''))).json()),bodies=(raw=(list.bodies||list).filter(b=>b.ready!==false)).map(ofSolar);
-  for(const b of bodies){if(b.parent==='sun')b.parent=null;const mine=worlds.find(w=>w.id===b.id);
+  for(const b of bodies){if(b.parent==='sun')b.parent=null;b.parent=b.parent||group(b);const mine=worlds.find(w=>w.id===b.id);
     if(mine){for(const k in b)if(mine[k]==null)mine[k]=b[k];mine.order=b.order;if(b.minC!=null)Object.assign(mine,{minC:b.minC,maxC:b.maxC});}else worlds.push(b);}
 }catch(e){console.warn(e);}
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
@@ -106,14 +109,30 @@ function height(v){
   const t=window.GenesisOrbit?window.GenesisOrbit.distanceText(h):fmt(h/1000)+' '+T('км');if(t!==shown)$('#high').textContent=shown=t;
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
+  where(s,h);
   const near=!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;
 }
+// The place under the camera, and a link that opens the same view
+const degrees=(x,a,b,n)=>T(x<0?b:a,{x:fmt(Math.abs(x),n).replace(/^(\d+)$/,'$1')});let spot='',told=0;
+function where(s,h){
+  const e=$('#spot'),on=!s.orbit&&isFinite(s.lat)&&now.kind!=='belt';if(e.hidden===on)e.hidden=!on;if(!on||told)return;const n=clamp(Math.ceil(Math.log10(1.1e5/Math.max(s.distance||h,1)))+2,1,6),lon=((s.lon+540)%360)-180;
+  const sea=now.id==='earth'&&s.ground!=null&&s.distance<2e5?' · '+T(s.ground<0?'под уровнем моря {h}':'над морем {h}',{h:window.GenesisOrbit.distanceText(Math.abs(s.ground))}):'';
+  const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n)+sea;if(t!==spot)e.firstChild.textContent=spot=t;
+}
+const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
+$('#spot').addEventListener('click',async()=>{const e=$('#spot'),text=spot+'\n'+link();try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
+  e.firstChild.textContent=T('Ссылка скопирована');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
+let arrive=null;                            // the view a link asks for, taken once its world is there
 const rodMarks=[...document.querySelectorAll('#rod span')];
 let stage='';
 async function land(w){
   const at=w.tiny||w.craft?host:w;if(stage===at.id&&active()&&sky.classList.contains('on')){mark(w);active().home&&active().home();return;}stage=at.id;await bring(at);if(now===w)mark(w);}
 function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.craft)solar.filter(null);}
+// Blocks that live inside the chosen world (craft around it, the lunar demo) listen on window:
+// 'genesis:leave' before a world is replaced, 'genesis:land' {world,view,sky,spots} when the new one is on the screen.
+const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 async function bring(w){
+  tellAll('genesis:leave',{world:w});
   const me=++mine,a=anchor();sky.classList.remove('on');box.classList.remove('near');$('#home').hidden=true;still.hidden=!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){
@@ -124,7 +143,8 @@ async function bring(w){
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
       if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell});
     }
-    if(me!==mine)return;const v=active();v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
+    if(me!==mine)return;const v=active();v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go(arrive);arrive=null;}
+    if(S.craft&&w.solar)need('craft/craft.js').then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});}).catch(e=>console.warn(e));else tellAll('genesis:land',{world:w,view:v,sky,spots});
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>{const w=now&&(now.tiny||now.craft)?host:now;return w&&!w.solar?view:solar;};
@@ -221,7 +241,7 @@ function cells(w){                         // what the panel says about a world;
   if(w.meanC!=null)cell('heat',giant?T('У верхушек облаков'):T('На поверхности'),fmt(w.meanC)+' °C','',true);
   if(w.pressurePa!=null)cell('air',T('Воздух'),giant?T('без дна'):w.pressurePa<1?T('почти пустота'):near2(w.pressurePa/101325)+' '+T('атм'));
   if(giant)cell('kids',T('Спутники'),fmt(w.moons));else if(w.gravity)cell('jump',T('Прыжок при {g} g',{g:fmt(w.gravity,2)}),2*w.gravity*9.81*(w.radiusKm||1e4)*1000>9?(h=>h>=1?fmt(h,h<20?1:0)+' '+T('м'):fmt(h*100)+' '+T('см'))(.45/w.gravity):T('улетите'));
-  if(w.au)cell('star',T('Звезда в небе'),(x=>w.id==='earth'&&!w.was?T('Солнце'):T('×{x} Солнца',{x:fmt(x,x<10?1:0)}))(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au));
+  if(w.au&&w.kind!=='belt')cell('star',T('Звезда в небе'),(x=>w.id==='earth'&&!w.was?T('Солнце'):T('×{x} Солнца',{x:fmt(x,x<10?1:0)}))(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au));
   if(w.au&&w.periodDays)cell('orbit',T('Год'),w.periodDays>800?T.n(+(w.periodDays/365.25).toFixed(1),'год'):T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),w.locked?T('Одна сторона всегда к звезде'):w.dayHours?T('Сутки {t}',{t:w.dayHours>240?T.n(Math.round(w.dayHours/24),'день'):fmt(w.dayHours,1)+' '+T('ч')}):'');
   if(w.orbitKm&&w.periodDays)cell('round',T('Оборот вокруг планеты'),T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),T('{d} км до неё',{d:fmt(w.orbitKm)}));
   if(w.radiusKm)cell('size',T('Размер рядом с Землёй'),w.id==='earth'&&!w.was?fmt(6371)+' '+T('км'):'×'+near2(w.radiusKm/6371));
@@ -266,7 +286,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tic
 const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
 function choose(w){
   if(!w||now===w)return;now=w;
-  company(w);wheel.show(host.id);
+  company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
   const r=document.documentElement.style,h=$('#h1');r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
   name(w);h.style.setProperty('--w',w.gravity?Math.round(100+800*clamp(Math.log2(Math.max(.25,w.gravity)/.25)/4,0,1)):400);
   gauges(w);places(w);modes(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
@@ -276,11 +296,14 @@ const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.
 function modes(w){const p=pairOf(w),e=$('#modes');e.hidden=!p;if(p)e.innerHTML=p.map(([id,t])=>`<button type="button" data-mode="${id}" aria-pressed="${id===w.id}">${esc(T(t))}</button>`).join('');}
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)choose(worlds.find(w=>w.id===b.dataset.mode));});
 function open(w){const on=w.parent||w.like||w.id;if(set!==w.set||!wheel.has(on)){set=w.set;sets();wheel.fill(sorted(set),on);}choose(w);}
-async function go(id){const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
+async function go(id){
+  const m=/^(.+)@(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+),(-?[\d.]+))?$/.exec(id);if(m){id=m[1];arrive={lat:+m[2],lon:+m[3],distance:+m[4],tilt:+(m[5]||0),heading:+(m[6]||0)};if(now&&now.id===id&&active()&&sky.classList.contains('on')){active().go(arrive);arrive=null;return true;}}
+  const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
-window.GENESIS_EXPLORE={get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
+addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1));if(h.includes('@'))go(h);});
+window.GENESIS_EXPLORE={link,get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
