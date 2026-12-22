@@ -270,7 +270,7 @@ async function mount(canvas, o) {
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
     /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds
     /// since a receiver heard it; the place of now is worked out from its course. The page has to say so, and view.sources with it.
-    pick(x, y) { return flightOf(M._world_flight(x, y, 0)); },
+    plane(x, y) { return flightOf(M._world_flight(x, y, 0)); },
     /// The same of one that is known by its address.
     flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
     /// To an airliner and on beside it. False when it is not in the last snapshot.
