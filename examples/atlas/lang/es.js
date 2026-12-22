@@ -1548,5 +1548,7 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Anillo verde: el agua puede ser líquida",
 "Ширина диска на вид":"Lo ancho que se ve",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"No se sabe dónde está ahora la nave: no se cargaron las órbitas recientes",
-"не работает":"fuera de servicio"
+"не работает":"fuera de servicio",
+"Каталог":"Catálogo",
+"Каталог всех известных экзопланет":"Catálogo de todos los exoplanetas conocidos"
 });
