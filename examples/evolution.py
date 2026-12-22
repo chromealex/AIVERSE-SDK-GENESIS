@@ -1,5 +1,5 @@
 """genesis_evolution: a planet from the disc it was born in to the death of its star, as data for the
-time slider of the atlas (examples/atlas/time.js, docs/evolution.md).
+time slider of the atlas (examples/atlas/time.js, docs/planet-time.md).
 
     python3 examples/evolution.py --bin BUILD --out atlas            # every planet of a finished atlas
     python3 examples/evolution.py --bin BUILD --out atlas earth mars # the named folders
@@ -31,6 +31,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import zlib
@@ -287,7 +288,7 @@ def build(bin_dir, folder, req, log):
     if name == "earth":
         for since, until in SNOWBALLS:
             t0, t1, soft = age - since, age - until, .003
-            near = min(frames, key=lambda f: abs(f["t"] - t0))
+            near = min((f for f in frames if f["t"] < past_plants), key=lambda f: abs(f["t"] - t0))
             here = cells[near["map"]].copy()
             here[:, :W, :2], here[:, :W, 2] = 0, 255
             here[:, W:, :2] = here[:, W:, :2] // 3
@@ -434,6 +435,9 @@ def main():
         p.pop("evolution", None)
         if build(a.bin, a.out / p["slug"], p["request"], lambda s: print(s, flush=True)):
             p["evolution"] = True
+    for name in ("index.html", "i18n.js", "time.js"):          # a page made before the slider learns it
+        shutil.copy(HERE / "atlas" / name, a.out / name)
+    shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
 
 

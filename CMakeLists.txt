@@ -320,6 +320,10 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
+    add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
+             "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
+    set_tests_properties(atlas_evolution PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)

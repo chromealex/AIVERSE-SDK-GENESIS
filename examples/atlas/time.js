@@ -342,6 +342,7 @@ function mount(box,opt){
       let a=0,b=0,say;
       if(past){const has=t>=d.record[k];a=b=has?1:0;say=has?T('есть'):T('следов нет');}
       else if(s.from!=='model'||!d.chances)say=s.from==='papers'?T('условий нет'):T('нет расчёта');
+      else if(s.climate!=='temperate')say=T('условий нет');   // the curves are coarser than a change of climate
       else{const v=[curve(d.chances.hard,t,n),curve(d.chances.gated,t,n)].sort((p,q)=>p-q);[a,b]=v;
         if(d.record){a=b=b>0?1:0;say=b?T('условия есть'):T('условий нет');}
         else say=b<.005?T(k==='life'||curve(d.chances.gated,t,1)<.005?'условий нет':'почти невозможно'):a<.01&&b<.01?pc(b):T('шанс {range}',{range:pc(a)===pc(b)?pc(a):num(a*100,a<.01?1:0)+'–'+num(b*100,0)+' %'});}
