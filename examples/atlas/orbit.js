@@ -307,7 +307,7 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
   for(int i=0;i<64;i++){ float z=sqrt((float(i)+.5)/64.), a=float(i)*2.39996; vec3 d=vec3(sqrt(1.-z*z)*cos(a),z,sqrt(1.-z*z)*sin(a)); float e=hit(p,d,uRt).y; vec3 T=vec3(1),L=vec3(0); float c=dot(d,s);
     for(int k=0;k<20;k++){ float u0=float(k)/20., u1=float(k+1)/20.; u0*=u0; u1*=u1; vec3 x=p+d*e*(u0+u1)*.5; float dt=e*(u1-u0), r=length(x); vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 S=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,dot(x,s)/r)+(uBr*q.x+uBms*q.y)*multiAt(r,dot(x,s)/r); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
     E+=L; }
-  o=vec4(E/64.*3.14159,1); }`;
+  o=vec4(E/64.*uSunE,1); }`;   // in the star's own colour: the sky of a red dwarf is not the blue of ours
 const CLOUD = `
 uniform sampler2D uCloud; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover; uniform vec4 uClear; uniform float uDrift;   // bottom, top, density per metre, on
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
