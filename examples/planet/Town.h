@@ -693,7 +693,7 @@ inline Net net(const Cell& c) {
 }
 
 /// What a mesh weighs little enough to send: centre, reach, low, high, counts, points, index. Layer Cities.h takes it as it is.
-struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0; };       // rails: bytes of railway lines at the end
+struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0, trees=0, mask=0; };       // rails: bytes of railway lines; trees: single ones of the map, one Vec each; mask: points a side of Mask, one bit each; all at the end
 inline std::vector<std::uint8_t> parcel(const Cell& c, const Mesh& m, int detail) {
     Parcel h; h.kind=1; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.detail=std::uint32_t(detail); h.points=std::uint32_t(m.points.size()); h.index=std::uint32_t(m.index.size()); std::copy(m.centre,m.centre+3,h.centre); h.reach=m.reach; h.low=m.low; h.high=m.high; h.metres=float(c.metres);
     std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4); std::memcpy(o.data(),&h,sizeof h);
@@ -719,33 +719,47 @@ inline std::vector<std::uint8_t> parcel(const Cell& c, const Net& f, const std::
     if (b) std::memcpy(o.data()+sizeof h+a,f.index.data(),b);
     o.insert(o.end(),rails.begin(),rails.end()); return o;
 }
-inline std::vector<std::uint8_t> parcel(const Cell& c, const Flat& f, const std::vector<RailLine>& lines={}) {
+/// Where nothing may grow or lie: houses, roads and water of a cell, 2 m a point. For the forest and the stones.
+class Mask {
+public:
+    Mask()=default;
+    explicit Mask(const Cell& c) : Mask(c,flat(c)) {}
+    Mask(const Cell& c, const Flat& f) : x_(c.x), y_(c.y), n_(std::ldexp(1.0,c.z)), side_(std::clamp(int(c.metres/16)*8,64,2048)), bits_(std::size_t(side_)*std::size_t(side_)/8,0) {
+        const auto fill=[&](int from, int to, bool wet) { for (auto i=f.first[from];i+2<f.first[to];i+=3) { const auto &a=f.points[f.index[i]], &b=f.points[f.index[i+1]], &d=f.points[f.index[i+2]]; if (!wet || a.kind==255) paint(a.x*side_,a.y*side_,b.x*side_,b.y*side_,d.x*side_,d.y*side_); } };
+        fill(Flat::Areas,Flat::Paths,true); fill(Flat::Kerbs,Flat::Marks,false); fill(Flat::Roofs,Flat::Crowns,false);
+    }
+    /// From the end of a parcel: side*side/8 bytes.
+    Mask(std::uint32_t x, std::uint32_t y, int z, int side, const std::uint8_t* bits) : x_(x), y_(y), n_(std::ldexp(1.0,z)), side_(side), bits_(bits,bits+std::size_t(side)*std::size_t(side)/8) {}
+    int side() const { return side_; }
+    const std::vector<std::uint8_t>& bits() const { return bits_; }
+    bool taken(Vec direction) const {
+        const double la=std::atan2(direction.y,std::hypot(direction.x,direction.z)), lo=std::atan2(-direction.z,direction.x);
+        const int i=int(std::floor(((lo/planet::kPi+1)*.5*n_-x_)*side_)), j=int(std::floor(((1-std::asinh(std::tan(la))/planet::kPi)*.5*n_-y_)*side_));
+        return i>=0 && j>=0 && i<side_ && j<side_ && (bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]>>(i&7)&1);
+    }
+private:
+    void paint(double ax, double ay, double bx, double by, double cx, double cy) {
+        const int x0=std::max(0,int(std::min({ax,bx,cx})-.5)), x1=std::min(side_-1,int(std::max({ax,bx,cx})+.5)), y0=std::max(0,int(std::min({ay,by,cy})-.5)), y1=std::min(side_-1,int(std::max({ay,by,cy})+.5));
+        for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { const double x=i+.5, y=j+.5, a=(bx-ax)*(y-ay)-(by-ay)*(x-ax), b=(cx-bx)*(y-by)-(cy-by)*(x-bx), c=(ax-cx)*(y-cy)-(ay-cy)*(x-cx); if ((a>=0 && b>=0 && c>=0) || (a<=0 && b<=0 && c<=0)) bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]|=std::uint8_t(1<<(i&7)); }
+    }
+    double x_=0, y_=0, n_=1; int side_=0; std::vector<std::uint8_t> bits_;
+};
+
+inline std::vector<std::uint8_t> parcel(const Cell& c, const Flat& f, const std::vector<RailLine>& lines={}, const std::vector<Vec>& trees={}, const Mask& mask={}) {
     Parcel h; h.kind=2; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.points=std::uint32_t(f.points.size()); h.index=std::uint32_t(f.index.size()); h.lights=std::uint32_t(f.lights.size()); const auto rails=packed(lines); h.rails=std::uint32_t(rails.size()); h.metres=float(c.metres); std::copy(f.first,f.first+Flat::Layers+1,h.first);
     const std::size_t a=f.points.size()*sizeof(FlatVertex), b=f.index.size()*4, d=f.lights.size()*sizeof(LightVertex); std::vector<std::uint8_t> o(sizeof h+a+b+d); std::memcpy(o.data(),&h,sizeof h);
     if (a) std::memcpy(o.data()+sizeof h,f.points.data(),a);
     if (b) std::memcpy(o.data()+sizeof h+a,f.index.data(),b);
     if (d) std::memcpy(o.data()+sizeof h+a+b,f.lights.data(),d);
-    o.insert(o.end(),rails.begin(),rails.end()); return o;
+    o.insert(o.end(),rails.begin(),rails.end());
+    const auto put=[&](const void* p, std::size_t n) { o.resize(o.size()+n); if (n) std::memcpy(o.data()+o.size()-n,p,n); };
+    put(trees.data(),trees.size()*sizeof(Vec)); put(mask.bits().data(),mask.bits().size());
+    const auto t=std::uint32_t(trees.size()), m=std::uint32_t(mask.side()); std::memcpy(o.data()+offsetof(Parcel,trees),&t,4); std::memcpy(o.data()+offsetof(Parcel,mask),&m,4); return o;
 }
-
-/// Where nothing may grow or lie: houses and roads of the cells near by, 2 m a point. For the forest and the stones.
-class Mask {
-public:
-    explicit Mask(const Cell& c) : x_(c.x), y_(c.y), n_(std::ldexp(1.0,c.z)), side_(std::clamp(int(c.metres/2),64,2048)), bits_(std::size_t(side_)*std::size_t(side_),0) {
-        const Flat f=flat(c); const auto fill=[&](int from, int to) { for (auto i=f.first[from];i+2<f.first[to];i+=3) { const auto &a=f.points[f.index[i]], &b=f.points[f.index[i+1]], &d=f.points[f.index[i+2]]; paint(a.x*side_,a.y*side_,b.x*side_,b.y*side_,d.x*side_,d.y*side_); } };
-        fill(Flat::Kerbs,Flat::Marks); fill(Flat::Roofs,Flat::Crowns);
-    }
-    bool taken(Vec direction) const {
-        const double la=std::atan2(direction.y,std::hypot(direction.x,direction.z)), lo=std::atan2(-direction.z,direction.x);
-        const int i=int(std::floor(((lo/planet::kPi+1)*.5*n_-x_)*side_)), j=int(std::floor(((1-std::asinh(std::tan(la))/planet::kPi)*.5*n_-y_)*side_));
-        return i>=0 && j>=0 && i<side_ && j<side_ && bits_[std::size_t(j)*std::size_t(side_)+std::size_t(i)];
-    }
-private:
-    void paint(double ax, double ay, double bx, double by, double cx, double cy) {
-        const int x0=std::max(0,int(std::min({ax,bx,cx})-.5)), x1=std::min(side_-1,int(std::max({ax,bx,cx})+.5)), y0=std::max(0,int(std::min({ay,by,cy})-.5)), y1=std::min(side_-1,int(std::max({ay,by,cy})+.5));
-        for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { const double x=i+.5, y=j+.5, a=(bx-ax)*(y-ay)-(by-ay)*(x-ax), b=(cx-bx)*(y-by)-(cy-by)*(x-bx), c=(ax-cx)*(y-cy)-(ay-cy)*(x-cx); if ((a>=0 && b>=0 && c>=0) || (a<=0 && b<=0 && c<=0)) bits_[std::size_t(j)*std::size_t(side_)+std::size_t(i)]=1; }
-    }
-    double x_, y_, n_; int side_; std::vector<std::uint8_t> bits_;
-};
+/// Everything of a cell but its houses, as the viewer takes it; height as in mesh().
+inline std::vector<std::uint8_t> streets(const Cell& c, double radius, const std::function<double(Vec)>& height) {
+    const Flat f=flat(c); std::vector<Vec> trees; trees.reserve(c.trees.size()); for (const auto& t:c.trees) { const Vec d=c.direction(t.x,t.y); trees.push_back(d*(radius+height(d))); }
+    return parcel(c,f,tracks(c,radius,height),trees,Mask(c,f));
+}
 
 } // namespace genesis::town

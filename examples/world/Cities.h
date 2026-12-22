@@ -39,6 +39,11 @@ public:
     void nets(const std::vector<std::array<int,2>>& cells) { for (const auto& c:cells) nets_[key(c[0],c[1])]; }
     /// Railways for whoever drives on them: zoom 14 around the eye with true heights, zoom 8 of the whole Earth on the sphere; none: the cell is gone.
     std::function<void(int z, int x, int y, const std::vector<town::RailLine>&)> onTracks;
+    /// For the forest and the stones: a house, a road or water of the map stands at this direction. False where no cell is loaded; `changes` grows when one comes or goes.
+    bool taken(Vec direction) const { const auto [x,y]=mercator(direction); const auto i=cells_.find(key(int(std::floor(x)),int(std::floor(y)))); return i!=cells_.end() && i->second.mask.taken(direction); }
+    unsigned changes=0;
+    /// Single trees of the map near a direction, body axes, metres from the centre, on the ground.
+    template <class F> void trees(Vec direction, double metres, F&& each) const { const Vec p=planet::normalize(direction); for (const auto& [k,c]:cells_) for (const auto& t:c.trees) { const Vec d=t-p*std::sqrt(planet::dot(t,t)); if (planet::dot(d,d)<metres*metres) each(t); } }
     /// Rows and columns of the window that hold anything.
     void rasters(const std::vector<std::array<int,2>>& list) { for (const auto& c:list) sheets_[c[0]*60+c[1]]; }
     /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).
@@ -73,12 +78,13 @@ public:
             if (onTracks) onTracks(8,int(p.x),int(p.y),town::railLines(d+a+b,p.rails)); return true;
         }
         const std::size_t a=std::size_t(p.points)*(flat ? sizeof(town::FlatVertex) : sizeof(town::Vertex)), b=std::size_t(p.index)*4, e=flat ? std::size_t(p.lights)*sizeof(town::LightVertex) : 0;
-        if ((!flat && (p.kind!=1 || p.detail>2)) || p.z!=14 || size!=sizeof p+a+b+e+(flat ? p.rails : 0)) return false;
+        if ((!flat && (p.kind!=1 || p.detail>2)) || p.z!=14 || size!=sizeof p+a+b+e+(flat ? p.rails+p.trees*sizeof(Vec)+std::size_t(p.mask)*p.mask/8 : 0)) return false;
         auto& c=cells_[key(int(p.x),int(p.y))]; c.x=int(p.x); c.y=int(p.y); c.metres=p.metres;
         auto& s=c.part[flat ? 3 : p.detail]; free(dev,s); s.there=true; s.bytes=a+b+e; s.used=now_; held_+=s.bytes; s.born=now_;
         const auto buffer=[&](gfx::BufferType t, std::size_t n, const std::uint8_t* data) { gfx::BufferDesc q; q.type=t; q.size=n; q.data=data; return n ? dev.createBuffer(q) : gfx::BufferHandle{}; };
         s.points=buffer(gfx::BufferType::Vertex,a,d); s.index=buffer(gfx::BufferType::Index,b,d+a); s.count=p.index;
-        if (flat) { s.lights=buffer(gfx::BufferType::Vertex,e,d+a+b); s.lightCount=p.lights; std::copy(p.first,p.first+town::Flat::Layers+1,s.first); for (auto& l:levels_) if (l.touches(c.x,c.y)) l.stale=true; if (onTracks) { onTracks(14,c.x,c.y,town::railLines(d+a+b+e,p.rails)); s.told=true; } }
+        if (flat) { s.lights=buffer(gfx::BufferType::Vertex,e,d+a+b); s.lightCount=p.lights; std::copy(p.first,p.first+town::Flat::Layers+1,s.first); for (auto& l:levels_) if (l.touches(c.x,c.y)) l.stale=true; const auto* t=d+a+b+e; if (onTracks) onTracks(14,c.x,c.y,town::railLines(t,p.rails));
+            c.trees.resize(p.trees); if (p.trees) std::memcpy(c.trees.data(),t+p.rails,p.trees*sizeof(Vec)); c.mask=town::Mask(p.x,p.y,14,int(p.mask),t+p.rails+p.trees*sizeof(Vec)); s.told=true; ++changes; }
         else { s.centre={p.centre[0],p.centre[1],p.centre[2]}; s.reach=p.reach; }
         return true;
     }
@@ -242,7 +248,7 @@ private:
     static std::pair<double,double> mercator(Vec d) { return {(planet::longitude(d)/360+.5)*kCells,(1-std::asinh(d.y/std::max(std::hypot(d.x,d.z),1e-9))/planet::kPi)*.5*kCells}; }
 
     struct Part { bool there=false, told=false; double asked=-1, used=0, born=0; std::size_t bytes=0; std::uint32_t count=0, lightCount=0, first[town::Flat::Layers+1]{}; Vec centre; float reach=0; gfx::BufferHandle points, index, lights; };
-    struct Cell { int x=0, y=0; float metres=1; double seen=0; Part part[4]; };       // three details of the houses and the flat sheet
+    struct Cell { int x=0, y=0; float metres=1; double seen=0; Part part[4]; std::vector<Vec> trees; town::Mask mask; };       // three details of the houses and the flat sheet
     struct Level { double x=-1e9, y=0, half=1; bool stale=true, drawn=false, live=false; bool touches(int cx, int cy) const { return cx+1>x-half && cx<x+half && cy+1>y-half && cy<y+half; } };
     struct Sheet6 { std::vector<std::uint8_t> share[3]; double used=0; bool asked=false, missing=false; };
     struct Block { gfx::TextureHandle color, light; double asked=-1; };        // 4 x 4 cells from above
@@ -263,7 +269,8 @@ private:
     void free(gfx::Device& dev, Part& s) { for (auto* b:{&s.points,&s.index,&s.lights}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; }
     void trim(gfx::Device& dev) {
         while (held_>most) { Part* old=nullptr; for (auto& [k,c]:cells_) for (auto& p:c.part) if (p.there && p.used<now_ && (!old || p.used<old->used)) old=&p; for (auto& [k,n]:nets_) if (n.part.there && n.part.used<now_ && (!old || n.part.used<old->used)) old=&n.part; if (!old) return;
-            if (onTracks) { for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) onTracks(14,c.x,c.y,{}); for (auto& [k,n]:nets_) if (old==&n.part) onTracks(8,int(k&0xfffff),int(k>>20),{}); }
+            for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { c.trees={}; c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
+            if (onTracks) { for (auto& [k,n]:nets_) if (old==&n.part) onTracks(8,int(k&0xfffff),int(k>>20),{}); }
             free(dev,*old); old->told=false; old->asked=-1; }
         if (cells_.size()>4000) std::erase_if(cells_,[&](const auto& c) { for (const auto& p:c.second.part) if (p.there) return false; return c.second.seen<now_-60; });
     }
