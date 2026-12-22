@@ -60,6 +60,9 @@ function footing(m) {
   return { n, S, out };
 }
 
+// Whether the wide sides, the panels most of all, look forward (+Z) and not up: that side is then turned to the Sun.
+function broadside(m) { let up = 0, on = 0; for (const { P, ix } of m.parts) for (let t = 0; t < ix.length; t += 3) { const [a, b, c] = [0, 1, 2].map(k => ix[t + k] * 3), u = [0, 1, 2].map(i => P[b + i] - P[a + i]), v = [0, 1, 2].map(i => P[c + i] - P[a + i]); up += Math.abs(u[2] * v[0] - u[0] * v[2]); on += Math.abs(u[0] * v[1] - u[1] * v[0]); } return on > 2 * up; }
+
 /* ---------- drawing ----------------------------------------------------------------------------------- */
 const VS = head => head + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aC;
 uniform mat4 uVP; uniform mat3 uM; uniform vec3 uRel; uniform float uK; out vec3 vP,vN,vO,vNo; out vec2 vU; out vec4 vC;
@@ -128,7 +131,7 @@ class Painter {
     get("models/" + name + ".glb", "arrayBuffer").then(parse).then(m => { if (this.dead) return; const gl = this.gl, pics = new Map(), buf = (d, at, n, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, !!norm, 0, 0); };
       const parts = m.parts.map(p => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(p.P, 0, 3, gl.FLOAT); buf(p.N, 1, 3, gl.FLOAT); if (p.UV) buf(p.UV, 2, 2, gl.FLOAT); buf(p.C, 3, 4, gl.UNSIGNED_BYTE, true); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.ix, gl.STATIC_DRAW); gl.bindVertexArray(null);
         if (p.image && !pics.has(p.image)) pics.set(p.image, this.texture(0, 0, p.image)); return { vao, n: p.ix.length, finish: p.finish, tint: p.tint, metal: p.metal, rough: p.rough, both: p.both, glow: p.glow, map: p.image ? pics.get(p.image) : null }; });
-      const f = footing(m); this.models.set(name, { parts, lo: m.lo, hi: m.hi, size: Math.max(...m.hi.map((h, i) => h - m.lo[i])), radius: Math.max(...m.hi, ...m.lo.map(l => -l)), foot: this.texture(f.n, f.n, f.out, true), footS: f.S }); if (this.onload) this.onload(name);
+      const f = footing(m); this.models.set(name, { parts, lo: m.lo, hi: m.hi, size: Math.max(...m.hi.map((h, i) => h - m.lo[i])), radius: Math.max(...m.hi, ...m.lo.map(l => -l)), broad: broadside(m), foot: this.texture(f.n, f.n, f.out, true), footS: f.S }); if (this.onload) this.onload(name);
     }).catch(e => console.warn("craft.js:", name, e.message)); return null;
   }
   // `list`: [{model, rel (metres from the eye), M (columns: right, up, front), dust, stands}]
@@ -137,7 +140,7 @@ class Painter {
     if (ground.length) { if (this.colour !== v.sceneC) { if (this.flat) gl.deleteFramebuffer(this.flat); this.flat = v.target([this.colour = v.sceneC]); } gl.bindFramebuffer(gl.FRAMEBUFFER, this.flat); gl.viewport(0, 0, v.w, v.h); this.use("foot"); gl.bindVertexArray(this.none); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
       v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uRes", v.w, v.h); v.tex("uDepth", v.sceneD); for (const q of ground) { if (len(q.rel) > q.model.footS * 90) continue; this.m3("uM", q.M); v.v3("uRel", q.rel); v.f("uS", q.model.footS); v.tex("uFoot", q.model.foot); this.quad(q); } gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); }
     this.use("craft"); v.air(); v.cloudUniforms(); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", v.sunDir); v.v3("uCam", v.eye); v.tex("uSkyE", v.skyE); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR); v.v3("uSB", v.SB); if (v.SM.length && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.f("uPixel", 1 / v.focal);
-    const up = unit(v.eye), mu = dot(up, v.sunDir), w = g.overcast ? Math.max(.03, smooth(-.25, .5, mu)) * 14 : 0, c = g.air.ground; v.f("uGlow", c[0] / 1000 * 3.2, c[1] / 1000 * 3.2, c[2] / 1000 * 3.2, w); v.f("uOver", g.overcast ? 1 : 0); v.v3("uDeckCol", g.deckColor || [.86, .76, .55]); v.v3("uGround", g.ground && g.ground.soil || [.2, .18, .15]);
+    const up = unit(v.eye), mu = dot(up, v.sunDir), w = g.overcast ? Math.max(.03, smooth(-.25, .5, mu)) * 14 : 0, c = g.air.ground; v.f("uGlow", ...(v.glow || [c[0] / 1000 * 3.2, c[1] / 1000 * 3.2, c[2] / 1000 * 3.2, w])); v.f("uOver", g.overcast ? 1 : 0); v.v3("uDeckCol", g.deckColor || [.86, .76, .55]); v.v3("uGround", g.ground && g.ground.soil || [.2, .18, .15]);
     this.solid(list);
   }
   solid(list) { const v = this.v, gl = this.gl; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); for (const q of list) { v.v3("uRel", q.rel); this.m3("uM", q.M); v.f("uDust", q.dust || 0); for (const p of q.model.parts) { gl.uniform1i(v.cur.u.uFin, p.finish); v.v3("uTint", p.tint); v.v3("uLight", p.glow); v.f("uMetal", p.metal); v.f("uRough", p.rough); v.f("uHas", p.map ? 1 : 0); v.tex("uMap", p.map || this.white); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null); }
@@ -151,12 +154,12 @@ class Painter {
 
 /* ---------- a sheet of our own over the viewers of rocks and giants ------------------------------------ */
 // Rock and Far keep their own depth, so craft there are drawn on a clear canvas above, lit by the sun and by the body.
-const PLAIN = `uniform vec3 uSun,uCam,uSunE; uniform float uR;
+const PLAIN = `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
 in vec3 vP;
 vec2 hitb(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r,q=b*b-c; return q<0.?vec2(1e30):vec2(-b-sqrt(q),-b+sqrt(q)); }
 void lit(vec3 up,vec3 N,out vec3 E,out float sh,out vec3 low,out vec3 high,out vec3 amb,out float hor){
   float r=length(vP+uCam), mu=dot(up,uSun); vec2 e=hitb((vP+uCam)/uR,uSun,.998); bool dark=e.x>0.&&e.x<1e29; E=uSunE*(dark?0.:1.); sh=1.; float q=min(uR/r,1.); hor=-sqrt(max(0.,1.-q*q));
-  low=uGround/3.14159*uSunE*max(mu,0.); high=vec3(.012); amb=low*(.5-.5*dot(N,up))*(1.+hor)+vec3(.02); }
+  low=uGround/3.14159*uSunE*max(mu,0.); high=vec3(.012); amb=low*(.5-.5*dot(N,up))*(1.+hor)+vec3(uFill); }
 vec3 finish(vec3 c){ c*=.62; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
 `;
 class Sheet {
@@ -173,7 +176,7 @@ class Sheet {
 }
 class SheetPainter extends Painter {
   constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN)); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
-  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); this.solid(list); }
+  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); this.solid(list); }
 }
 
 /* ---------- where a craft is ---------------------------------------------------------------------------- */
@@ -206,7 +209,7 @@ class Fleet {
   constructor(d, data) {
     this.world = d.world; this.facade = d.view; const v = this.v = d.view.live || d.view; this.data = data; this.sky = d.sky; this.spots = d.spots; this.moving = false; this.feet = new Map(); this.orbit = !!(v.air && v.follow && window.GenesisOrbit.GLSL);
     const f = d.view.body && d.view.body.facts || {}; this.gm = f.massKg ? f.massKg * 6.6743e-11 : 0; const R = v.R; this.list = data.craft; this.box = d.sky.closest(".explore") || d.sky.parentNode;
-    for (const c of this.list) { c.group = c.kind === "orbiter" ? "orbit" : c.kind === "flyby" || data.body === "sun" && !c.at ? "pass" : c.at && c.at.altitudeKm ? "air" : "ground"; c.conic = c.group === "orbit" || c.group === "pass" ? conic(c, R, data.pole, this.gm) : null; c.dir = c.at ? dirOf(c.at.lat, c.at.lon) : null; c.tall = c.sizeM || 3; }
+    this.over = d.view.over || null; this.extra = []; for (const c of this.list) this.ready(c, R);
     this.layer = document.createElement("div"); this.layer.className = "craft-layer"; this.ink = document.createElement("canvas"); this.layer.append(this.ink); d.sky.append(this.layer); this.tags = new Map();
     for (const c of this.list) if (c.dir || c.conic) { const b = document.createElement("button"); b.type = "button"; b.className = "craft-tag"; b.hidden = true; b.onclick = () => this.open(c.id, true); b.onpointerenter = () => { this.hot = c; this.wake(); }; b.onpointerleave = () => { this.hot = null; this.wake(); }; this.layer.append(b); this.tags.set(c, b); }
     this.panel = document.createElement("aside"); this.panel.className = "craft-panel"; this.panel.hidden = true; this.panel.onclick = e => this.click(e); this.box.append(this.panel);
@@ -215,14 +218,29 @@ class Fleet {
     over("pan", function (was, dx, dy) { own.free(); if (!own.held) { own.halt(); return was.call(this, dx, dy); } own.halt(); this.cam.head += dx * .006; this.cam.tilt = clamp(this.cam.tilt - dy * .006, .02, own.held.at && !own.held.at.altitudeKm ? 1.53 : 2.9); this.still = false; this.wake(); });
     over("turn", function (was, dx, dy) { own.halt(); return own.held ? this.pan(dx, dy) : was.call(this, dx, dy); });
     over("zoom", function (was, f, x, y) { own.halt(); own.free(); if (!own.held) return was.call(this, f, x, y); const m = own.reach(own.held) * .45; if (f < 1 && this.cam.dist * own.unit <= m) return; was.call(this, f); this.cam.dist = Math.max(this.cam.dist, m / own.unit); });
-    over("home", function (was) { own.halt(); own.held = null; return was.call(this); }); over("go", function (was, o) { own.halt(); own.held = null; return was.call(this, o); });
+    over("home", function (was) { own.halt(); own.held = null; own.facade.sunny = true; return was.call(this); }); over("go", function (was, o) { own.halt(); own.held = null; return was.call(this, o); });
     this.unit = this.orbit ? 1 : R;
     if (this.orbit) this.paint = new Painter(v);
     else { this.sheet = new Sheet(d.sky); this.layer.before(this.sheet.canvas); this.paint = new SheetPainter(this.sheet); over("draw", function (was) { was.call(this); own.frame(); }); over("focus", function (was, q) { const g = was.call(this, q); return own.lift(this, (g - 1) * R) / R + 1; }); this.floor = v.min; Object.defineProperty(v, "min", { configurable: true, get: () => own.held || own.flight ? Math.min(own.floor, .2 / R) : own.floor }); }
     v.guest = this; this.paint.onload = () => this.wake(); this.wake();
   }
+  ready(c, R) { c.group = c.kind === "orbiter" ? "orbit" : c.kind === "flyby" || this.data.body === "sun" && !c.at ? "pass" : c.at && c.at.altitudeKm ? "air" : "ground"; c.conic = c.group === "orbit" || c.group === "pass" ? conic(c, R, this.data.pole, this.gm) : null; c.dir = c.at ? dirOf(c.at.lat, c.at.lon) : null; c.tall = c.sizeM || 3; return c; }
+  find(id) { return this.list.concat(this.extra).find(c => c.id === id || c.live === id); }
+  // A craft at work flies where the layer of the orbits (solar.js) has it now. `row` is its line there, `track` turns
+  // that into the same kind of orbit the others have, in the axes of the turning map; the time is the layer's.
+  row(c) { const o = this.over; return c.live && o && o.host && o.host.id === this.data.body && o.rows.find(r => r.probe && r.id === c.live) || null; }
+  track(c) {
+    const r = this.row(c), o = this.over; if (!r) return null; if (c.stamp === o.t && c.conic) return r; c.stamp = o.t; const S = o.spin(), own = p => [0, 1, 2].map(i => S[i] * p[0] + S[i + 3] * p[1] + S[i + 6] * p[2]), p = o.at(r);
+    c.conic = { rp: Math.abs(r.a) * Math.abs(1 - r.e) * this.v.R, e: r.e, P: own(r.P), Q: own(r.Q), f: Math.atan2(dot(p, r.Q), dot(p, r.P)), real: true }; return r;
+  }
+  // Before the camera of a frame: it stays with the craft that moves on.
+  follow() {
+    const q = this.flight, c = q ? q.c : this.held; if (!c || !this.track(c)) return; const to = unit(this.place(c)), w = this.v.cam;
+    if (q) { q.to = to; q.th = Math.acos(clamp(dot(q.from, to), -1, 1)); q.axis = q.th > 1e-9 ? unit(cross(q.from, to)) : [0, 1, 0]; w.dir = q.far >= 1 ? to : unit(turned(q.from, q.axis, q.th * (q.far || 0))); } else w.dir = to;
+    clearTimeout(this.again); this.again = setTimeout(() => { if (!this.gone) this.wake(); }, this.over.rate === 1 ? 160 : 30);
+  }
   wake() { this.v.still = false; this.v.wake(); }
-  dispose() { const v = this.v; this.gone = true; for (const k in this.saved) { if (this.saved[k]) v[k] = this.saved[k]; else delete v[k]; } if (v.guest === this) v.guest = null; if (!this.orbit) delete v.min; if (this.module && this.module.dispose) this.module.dispose(this.ctx); this.paint.dispose(); if (this.sheet) this.sheet.dispose(); this.layer.remove(); this.panel.remove(); this.button.remove(); this.box.classList.remove("crafts"); }
+  dispose() { const v = this.v; this.gone = true; clearTimeout(this.again); if (this.over) this.over.close = null; for (const k in this.saved) { if (this.saved[k]) v[k] = this.saved[k]; else delete v[k]; } if (v.guest === this) v.guest = null; if (!this.orbit) delete v.min; if (this.module && this.module.dispose) this.module.dispose(this.ctx); this.paint.dispose(); if (this.sheet) this.sheet.dispose(); this.layer.remove(); this.panel.remove(); this.button.remove(); this.box.classList.remove("crafts"); }
   words() { this.button.textContent = T("Аппараты") + " · " + T.num(this.list.length); this.button.setAttribute("aria-pressed", !this.panel.hidden); let d = this.spots && this.spots.querySelector("div"); if (this.spots && !d) { d = document.createElement("div"); this.spots.append(d); } if (d) { d.prepend(this.button); this.spots.hidden = false; } for (const [c, b] of this.tags) { b.textContent = nameOf(c); b.wide = 0; } if (!this.panel.hidden) this.shown ? this.card(this.shown) : this.catalog(); this.wake(); }
   // Height of the map until the ground itself has answered.
   rough(dir) { const v = this.v; if (!this.orbit) return (v.ground(dir) - 1) * v.R; if (!v.z) return 0; const w = v.g.width, h = w / 2, x = Math.floor((Math.atan2(-dir[2], dir[0]) / TAU + .5) * w) % w, y = clamp(Math.floor((.5 - Math.asin(clamp(dir[1], -1, 1)) / Math.PI) * h), 0, h - 1), z = v.z[y * w + x]; return v.wet ? Math.max(z, 0) : z; }
@@ -236,34 +254,36 @@ class Fleet {
   frameOf(dir, up, heading) { const n = this.north(dir), e = cross(n, dir), a = (heading || 0) * RAD, f0 = add(mul(n, Math.cos(a)), e, Math.sin(a)), y = up || dir, z = unit(add(f0, y, -dot(f0, y))), x = cross(y, z); return [...x, ...y, ...z]; }
   height(c) { return c.at && c.at.altitudeKm ? c.at.altitudeKm * 1000 : 0; }
   place(c) { // metres from the centre
-    if (c.conic) return on(c.conic, c.conic.f); const h = this.height(c), f = this.feet.get(c.id); return mul(c.dir, this.v.R + (h || (f && f.ready ? f.h : this.rough(c.dir)))); }
+    this.track(c); if (c.conic) return on(c.conic, c.conic.f); const h = this.height(c), f = this.feet.get(c.id); return mul(c.dir, this.v.R + (h || (f && f.ready ? f.h : this.rough(c.dir)))); }
   pose(c) { // the model's place and axes in this frame, or null while the ground has not answered
-    const m = c.model && this.paint.model(c.model); if (!m) return null; const p = this.place(c); if (c.conic) { const o = c.conic, r = unit(p), t = o.e === Infinity ? o.Q : unit(add(mul(o.P, -Math.sin(o.f)), o.Q, Math.cos(o.f) + o.e)), y = unit(add(r, t, -dot(r, t))); return { model: m, at: p, M: [...cross(y, t), ...y, ...t] }; }
+    const m = c.model && this.paint.model(c.model); if (!m) return null; const p = this.place(c); if (c.conic) { const o = c.conic, r = mul(unit(p), this.data.body === "sun" ? -1 : 1), t = o.e === Infinity ? o.Q : unit(add(mul(o.P, -Math.sin(o.f)), o.Q, Math.cos(o.f) + o.e)), y = unit(add(r, t, -dot(r, t))); if (this.data.body === "sun" && m.broad) return { model: m, at: p, M: [...cross(t, y), ...t, ...y] }; return { model: m, at: p, M: [...cross(y, t), ...y, ...t] }; }
     if (this.height(c)) return { model: m, at: p, M: this.frameOf(c.dir, null, c.at.heading) }; const f = this.foot(c.id, c.dir, m.size); if (!f) return null; return { model: m, at: mul(c.dir, this.v.R + f.h), M: this.frameOf(c.dir, f.up, c.at.heading), stands: true, dust: this.airless() ? .25 : .5 }; }
   airless() { const f = this.facade.body && this.facade.body.facts; return !f || !(f.pressurePa > 100); }
   reach(c) { const m = c.model && this.paint.models.get(c.model); return m ? m.size : c.tall; }
   // The camera looks at the craft, not at the ground under it; further off it lets go little by little.
-  lift(view, ground) {
+  lift(view, ground) { return this.lifted = this.raise(view, ground); }
+  raise(view, ground) {
     if (view.orbit) { if (this.held && !this.flight) this.held = null; return ground; } const c = this.held; if (!c) return ground; const s = this.reach(c), d = view.cam.dist * this.unit, H = len(this.place(c)) - view.R, high = c.conic || this.height(c), target = high ? H + (c.model && this.paint.models.get(c.model) ? this.middle(c) : 0) : null;
+    if (high && this.flight) return view.R * (Math.exp(mix(Math.log(1 + this.flight.lift / view.R), Math.log(1 + target / view.R), smooth(0, .8, this.flight.s || 0))) - 1);
     if (high) { const k = 1 - smooth(Math.log(Math.max(H * .4, s * 20)), Math.log(Math.max(H * 6, s * 400)), Math.log(d)); return mix(ground, target, k); }
     const f = this.feet.get(c.id), g = f && f.ready ? f.h : ground, k = 1 - smooth(Math.log(s * 15), Math.log(s * 120), Math.log(d)); return mix(ground, g + this.middle(c), k);
   }
   free() { const c = this.held; if (c && !this.flight && this.v.cam.dist * this.unit > Math.max(this.reach(c) * 420, c.conic || this.height(c) ? 6.2 * (len(this.place(c)) - this.v.R) : 0)) this.held = null; }   // far enough away the hands move the planet again
-  aim(view) { const to = !view.orbit && !this.panel.hidden && innerWidth > 820 ? -this.panel.offsetWidth / Math.max(1, this.sky.clientWidth) : 0; this.side = calm.matches || view.instant ? to : mix(this.side || 0, to, .1); if (Math.abs(this.side - to) > .002) view.fading = view.busy = true; else { this.side = to; if (!this.orbit) view.busy = this.moving; } return this.side; }
+  aim(view) { this.follow(); const to = !view.orbit && !this.panel.hidden && innerWidth > 820 ? -this.panel.offsetWidth / Math.max(1, this.sky.clientWidth) : 0; this.side = calm.matches || view.instant ? to : mix(this.side || 0, to, .1); if (Math.abs(this.side - to) > .002) view.fading = view.busy = true; else { this.side = to; if (!this.orbit) view.busy = this.moving; } return this.side; }
   middle(c) { const m = this.paint.models.get(c.model); return m ? (m.lo[1] + m.hi[1]) / 2 : 0; }
   halt() { if (this.flight && this.flight.by) { this.flight = null; this.moving = false; } }
 
   /* ----- a flight: speed goes with the height, so far ways are flown high and fast ----- */
   fly(id) {
-    const c = this.list.find(x => x.id === id), v = this.v; if (!c) return; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), top = Math.min(th * v.R * 1.3, v.R * 1.8), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
-    const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = this.sun(), high = c.conic || this.height(c), want = dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want;
+    const c = this.find(id), v = this.v; if (!c) return; const live = this.track(c), star = this.data.body === "sun"; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) this.paint.model(c.model); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c), to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), rise = this.lifted || 0, top = Math.max(Math.min(th * v.R * 1.3, v.R * 1.8), c.conic ? len(add(this.place(c), mul(from, -v.R - rise))) * .5 : 0), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
+    const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = star ? mul(to, -1) : this.sun(), high = c.conic || this.height(c), want = !live && !star && dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want; if (want) this.facade.sunny = false;   // else solar.js puts the Sun back where it is now
     const w = v.cam, N = this.north(to), E = cross(N, to), h2 = high || !(v.g && v.g.overcast) ? Math.atan2(-dot(sun1, E), -dot(sun1, N)) + .75 : 35 * RAD, h1 = w.head + (((h2 - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI);   // the sun behind the shoulder
-    const ball = high ? Math.asin(v.R / Math.max(len(this.place(c)), v.R)) : 0; this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, tilt1: high ? clamp(ball > .35 ? ball - .05 : ball + .14, .1, 1.22) : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
+    const ball = high ? Math.asin(v.R / Math.max(len(this.place(c)), v.R)) : 0; this.flight = { c, t: 0, T: calm.matches ? 0 : 2.4 + .3 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, axis, th, to, tilt: w.tilt, lift: rise, tilt1: star ? 2.45 : high ? clamp(ball > .35 ? ball - .05 : ball + .14, .1, 1.22) : 1.27, head: w.head, head1: h1, sun0, sun1, by: true }; this.moving = true; this.last = performance.now(); this.wake();
   }
   sun() { return this.v.sunDir || this.v.sun; }
   shine(s) { if (this.v.sunDir) this.v.sunDir = s; else this.v.sun = s; }
   step() {
-    const q = this.flight, v = this.v; if (!q) return; const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, .2); this.last = now; q.t = q.T ? Math.min(1, q.t + dt / q.T * (v.pending > 8 ? .45 : 1)) : 1; const s = q.t * q.t * (3 - 2 * q.t), i = s * 128, k = Math.min(127, Math.floor(i)), far = mix(q.way[k], q.way[k + 1], i - k) / q.way[128], c = v.cam;
+    const q = this.flight, v = this.v; if (!q) return; const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, .2); this.last = now; q.t = q.T ? Math.min(1, q.t + dt / q.T * (v.pending > 8 ? .45 : 1)) : 1; const s = q.t * q.t * (3 - 2 * q.t), i = s * 128, k = Math.min(127, Math.floor(i)), far = q.far = mix(q.way[k], q.way[k + 1], i - k) / q.way[128], c = v.cam; q.s = s;
     c.dir = unit(turned(q.from, q.axis, q.th * far)); if (q.t >= 1) c.dir = q.to; c.dist = Math.exp(q.L(s)) / this.unit; const e = smooth(.45, 1, s); c.tilt = mix(q.tilt * (1 - smooth(0, .3, s)), q.tilt1, e); c.head = mix(q.head, q.head1, smooth(.15, .9, s)); if (q.sun0 !== q.sun1) this.shine(unit(add(mul(q.sun0, 1 - far), q.sun1, far + 1e-6)));
     if (q.t >= 1) { this.flight = null; this.moving = false; } if (!this.orbit) this.v.busy = this.moving; this.wake();
   }
@@ -271,13 +291,14 @@ class Fleet {
   /* ----- a frame of the planet ----- */
   gather() { // what is near enough to be more than a point
     const v = this.v, eye = mul(v.eye, this.unit), px = (this.sheet ? this.sheet.canvas.clientHeight || 800 : v.h) / 2 / v.axes.th, out = []; const put = (q, key) => { const rel = add(q.at, eye, -1), d = len(rel); if (q.model.size / d * px > 1.2 && dot(rel, v.axes.z) < q.model.radius) out.push({ ...q, rel, key }); };
-    for (const c of this.list) { if (c.group === "pass" && c !== this.shown) continue; if (c.model && (c.dir || c.conic)) { const d = len(add(this.place(c), eye, -1)); if (c.tall / d * px > .6 || c === this.held && d < 3e5) { const q = this.pose(c); if (q) put(q, c.id); } }
+    for (const c of this.list.concat(this.extra)) { if (c.group === "pass" && c !== this.shown) continue; if (c.model && (c.dir || c.conic)) { const d = len(add(this.place(c), eye, -1)); if (c.tall / d * px > .6 || c === this.held && d < 3e5) { const q = this.pose(c); if (q) put(q, c.id); } }
       for (const p of c.parts || []) { const dir = p.dir = p.dir || dirOf(p.lat, p.lon), at = mul(dir, v.R + this.rough(dir)); if (len(add(at, eye, -1)) > 6e3) continue; const m = this.paint.model(p.model), key = c.id + "/" + p.name; if (!m) continue; const f = this.foot(key, dir, m.size); if (f) { p.seen = mul(dir, v.R + f.h); put({ model: m, at: p.seen, M: this.frameOf(dir, f.up, p.heading), stands: true, dust: .4 }, key); } } }
     return out;
   }
   shadow(view, m, i) { if (!i) this.near = this.gather(); this.paint.shadow(this.near, m); if (this.module && this.module.shadow) this.module.shadow(this.ctx, m, i); }
   draw() { this.step(); if (!this.v.shadowOn) this.near = this.gather(); if (this.module && this.module.draw) this.module.draw(this.ctx); this.paint.draw(this.near || []); this.marks(); }
-  frame() { this.step(); const v = this.v; this.near = this.gather(); this.paint.paint(this.near, { eye: mul(v.eye, v.R), axes: v.axes, sun: v.sun, R: v.R, soil: [.16, .15, .14] }); this.marks(); }
+  frame() { this.step(); const v = this.v; this.near = this.gather(); this.paint.paint(this.near, { eye: mul(v.eye, v.R), axes: v.axes, sun: this.data.body === "sun" ? unit(mul(v.eye, -1)) : v.sun, R: this.data.body === "sun" ? 1e15 : v.R,   // so large that the Sun never shades its own craft
+      soil: [.16, .15, .14], fill: this.data.body === "sun" ? .06 : 0 }); this.marks(); }
 
   /* ----- marks above the picture ----- */
   see(p) { // metres from the centre -> css pixels, or null behind the body or the eye
@@ -286,8 +307,9 @@ class Fleet {
   line(g, pts, style, wide, dash) { g.strokeStyle = style; g.lineWidth = wide; g.setLineDash(dash || []); g.beginPath(); let up = true, last = null; for (const p of pts) { const s = p && !this.behind(p) ? this.see(p) : null; if (!s || Math.abs(s.x) > 2e4 || Math.abs(s.y) > 2e4) { up = true; continue; } if (up) g.moveTo(s.x, s.y); else g.lineTo(s.x, s.y); up = false; } g.stroke(); g.setLineDash([]); }
   marks() {
     const v = this.v, c = this.ink, W = this.W = c.clientWidth, H = this.H = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext("2d"); if (!W || !v.axes) return; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); this.eyeM = mul(v.eye, this.unit);
-    const pick = this.shown || this.hot, R = v.R, near = v.cam.dist * this.unit < R * .02; for (const q of this.shown && this.hot && this.hot !== this.shown ? [this.shown, this.hot] : [pick]) if (q) this.trace(g, q);
-    const kept = [], out = [], px = H / 2 / v.axes.th; for (const [q, b] of this.tags) { const main = q === this.shown || q === this.hot; let s = null; if (q.group === "pass" ? main : true) { const p = this.place(q); if (!this.behind(p)) s = this.see(p); if (s) s.size = this.reach(q) / s.d * px; } if (s && (s.x < -20 || s.y < -20 || s.x > W + 20 || s.y > H + 20)) s = null; if (s && near && !main && s.d > 4e5) s = null; out.push([q, b, s, main]); }
+    const pick = this.shown || this.hot, R = v.R, near = v.cam.dist * this.unit < R * .02; const close = this.held && this.row(this.held); if (this.over) this.over.close = close && this.reach(this.held) / Math.max(1, v.cam.dist * this.unit) * H / v.axes.th > 8 ? close.id : null;   // its point gives way to the model
+    for (const q of this.shown && this.hot && this.hot !== this.shown ? [this.shown, this.hot] : [pick]) if (q && !this.row(q)) this.trace(g, q);
+    const kept = [], out = [], px = H / 2 / v.axes.th; for (const [q, b] of this.tags) { const main = q === this.shown || q === this.hot; let s = null; if (this.row(q)) { b.hidden = true; continue; } if (q.group === "pass" ? main : true) { const p = this.place(q); if (!this.behind(p)) s = this.see(p); if (s) s.size = this.reach(q) / s.d * px; } if (s && (s.x < -20 || s.y < -20 || s.x > W + 20 || s.y > H + 20)) s = null; if (s && near && !main && s.d > 4e5) s = null; out.push([q, b, s, main]); }
     out.sort((a, b) => b[3] - a[3] || (a[0].group > b[0].group ? 1 : a[0].group < b[0].group ? -1 : 0)); if (!(this.count = (this.count || 0) + 1 & 15) || !this.gap) { const l = this.box.querySelector(".lift"), r = this.sky.getBoundingClientRect(); this.gap = l && !l.hidden && l.offsetWidth ? l.getBoundingClientRect().left - r.left - 6 : W; } const gap = Math.min(W, this.gap);
     for (const [q, b, s, main] of out) { let ok = !!s; if (s) { if (s.size < 26) { const live = q.state === "active", air = q.group !== "ground"; g.beginPath(); g.arc(s.x, s.y, main ? 5.5 : 3.6, 0, TAU); if (air) { g.lineWidth = 1.8; g.strokeStyle = main ? "#fff" : "#cfe0ff"; g.stroke(); } else { g.fillStyle = live ? "#7dffb0" : main ? "#fff" : "#ffe2a8"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#000a"; g.stroke(); } }
         if (!b.wide) { b.hidden = false; b.style.visibility = "hidden"; b.wide = b.offsetWidth; b.style.visibility = ""; } const w = b.wide, lift = s.size > 26 ? s.size * .55 + 16 : 0, left = s.x + w + 14 > gap, x = lift ? s.x - w / 2 : left ? s.x - w - 9 : s.x + 9, y = lift ? s.y - lift - 14 : s.y - 14; if (s.size > 60 && main) ok = false; const box = [x, y + 3, x + w, y + 25]; if (ok && !main) for (const k of kept) if (box[0] < k[2] && box[2] > k[0] && box[1] < k[3] && box[3] > k[1]) { ok = false; break; } if (x < 0 || x + w > gap) ok = false; if (ok) { kept.push(box); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.classList.toggle("on", main); } } if (b.hidden === ok) b.hidden = !ok; }
@@ -308,7 +330,7 @@ class Fleet {
     this.show(`<header><h2>${esc(T("Аппараты"))}</h2><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header><nav>${has.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="craft-grid">${rows.map(c => `<button type="button" data-id="${c.id}">${this.picture(c)}<b>${esc(nameOf(c))}</b><small>${esc((c.arrival || c.launch).slice(0, 4))} · ${esc(c.country.split(/, | и /).map(x => T(x)).join(", "))}</small></button>`).join("")}</div>`);
   }
   picture(c) { return c.model ? `<img src="${HERE}models/${c.model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : `<i></i>`; }
-  open(id, go) { const c = this.list.find(x => x.id === id); if (!c) return false; this.tab = c.group; this.card(c); if (go && !abroad(c)) this.fly(id); return true; }
+  open(id, go) { const c = this.find(id); if (c) this.track(c); if (!c) return false; this.tab = c.group; this.card(c); if (go && !abroad(c)) this.fly(id); return true; }
   card(c) {
     this.shown = c; const row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = c.at, notes = [];
     const place = at ? angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon > 180 ? at.lon - 360 : at.lon, "{x}° в. д.", "{x}° з. д.") : "";
@@ -333,6 +355,13 @@ function hide() { turn++; if (fleet) fleet.dispose(); fleet = null; }
 addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("craft.js:", x.message))); addEventListener("genesis:leave", hide);
 addEventListener("keydown", e => { if (e.key === "Escape" && fleet && !fleet.panel.hidden) fleet.close(); }); T.onchange(() => setTimeout(() => fleet && fleet.words(), 0));
 { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + "craft.css" + V; document.head.append(l); }
-// card(id) works at once on the body in sight, and otherwise as soon as its body is.
-window.GenesisCraft = { modules, show, hide, card: id => { if (!(fleet && fleet.open(id, true))) waiting = id; }, fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
+// Which body holds the card of a craft; known as soon as the index has come.
+let index_ = {}; get("index.json").then(d => { index_ = d; }).catch(() => {}); const homeOf = id => Object.keys(index_).find(b => index_[b].includes(id));
+// card(id) works at once for a craft of the body in sight, and for any craft that flies past here now: its card is
+// borrowed from the body it belongs to. Otherwise it waits for that body.
+async function card(id) {
+  const f = fleet, home = homeOf(id); if (f && f.open(id, true)) return; if (f && home && f.row({ live: id })) { const d = await get(home + ".json").catch(() => null), c = d && d.craft.find(x => x.id === id); if (f !== fleet) return; if (c && !f.find(id)) f.extra.push(f.ready({ ...c, live: id }, f.v.R)); if (f.open(id, true)) return; }
+  waiting = id; if (home && window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at !== home) window.GENESIS_EXPLORE.go(home);
+}
+window.GenesisCraft = { modules, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
 })();

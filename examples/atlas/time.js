@@ -168,7 +168,7 @@ vec3 ground(vec3 n,vec3 rd,float foot,out vec3 glow){
  vec3 sky=uLight*(uBr*uHr/(uBr*uHr+.25)*.22+.012)*smoothstep(-.18,.35,mu+wrap);
  vec3 c=S*(sun+sky);
  vec3 hv=normalize(uSun-rd);float sp=pow(max(dot(N,hv),0.),220.)*.42+pow(max(dot(N,hv),0.),50.)*.03;
- float fr=.02+.98*pow(1.-max(dot(n,-rd),0.),5.);c+=sea*(1.-froz)*(sun*sp*(.35+fr)+sky*fr*1.6);
+ float fr=.02+.98*pow(clamp(1.-dot(n,-rd),0.,1.),5.);c+=sea*(1.-froz)*(sun*sp*(.35+fr)+sky*fr*1.6);
  if(uMelt>.002){ // plates of crust on the melt: the hotter, the fewer
   vec3 q=n*3.1+vec3(0.,uTime*.012,0.)+.9*vec3(fbm(n*4.+uTime*.02,3),fbm(n*4.+8.,3),fbm(n*4.+15.-uTime*.015,3));
   float r=ridge(q*1.7,5),w=mix(.90,.40,uMelt),web=smoothstep(w-.06,w+.30,r+.10*fine);
@@ -201,10 +201,11 @@ void main(){
    float w=.03+.10*ph;gl+=vec3(1.,.62,.28)*exp(-pow(length(n-d)/w,2.))*(1.-ph)*(1.-ph)*4.*max(uDisc,.25);}
   c=mix(c,s*uGain+gl,cov);}
  // the air, seen as light scattered on the way
+ // The last f may come out as 1.0000001 on a GPU: without max() its pow() is NaN and the whole disc is black.
  float top=g+7.5*max(uHr,uHm);
  if(uAir>0.&&md<top){float half_=sqrt(max(top*top-m2,0.)),t0=-b-half_,t1=cov>.5?hit:-b+half_;vec3 od=vec3(0),L=vec3(0);float cs=dot(rd,uSun);
   float pr=.0597*(1.+cs*cs),pm=.0597*.42*(1.+cs*cs)/pow(1.5776-1.52*cs,1.5)*1.15+.045;const int S=12;float last=t0;
-  for(int i=0;i<S;i++){float f=(float(i)+1.)/float(S);float t=cov>.5?t1-(t1-t0)*pow(1.-f,2.2):-b+half_*sign(2.*f-1.)*pow(abs(2.*f-1.),1.6);float dt=t-last;vec3 x=eye+rd*(last+dt*.5);last=t;
+  for(int i=0;i<S;i++){float f=(float(i)+1.)/float(S);float t=cov>.5?t1-(t1-t0)*pow(max(0.,1.-f),2.2):-b+half_*sign(2.*f-1.)*pow(abs(2.*f-1.),1.6);float dt=t-last;vec3 x=eye+rd*(last+dt*.5);last=t;
    float r=length(x),e=max(r-g,0.);vec3 dr=uBr*exp(-e/max(uHr,1e-5));float dm=uBm*exp(-e/max(uHm,1e-5));vec3 st=(dr+dm)*dt;
    float mu=dot(x/r,uSun);vec3 a=dim(max(r,g),mu+uStar*.45);vec3 so=(dr*pr+uMt*dm*pm)*a+(dr+uMt*dm)*.014*smoothstep(-.25,.45,mu+uStar)*exp(-uBr*uHr*.5);
    L+=so*exp(-od-st*.5)*dt;od+=st;}
@@ -266,14 +267,15 @@ async function heights(blob){
 }
 
 // ---- the page's part -----------------------------------------------------------------------------------
-const CSS=`.gt{position:relative;background:#04060a;color:#f3f6fb;overflow:hidden;isolation:isolate;padding:34px max(20px,3.6vw) 34px}
+// The layout follows the width of the section, not of the window. The page may set --gt-bg and --gt-pad (the side margins).
+const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg,#04060a);color:#f3f6fb;overflow:hidden;isolation:isolate}
 .gt canvas.gt-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-@media(min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
-.gt-in{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
-.gt h2{grid-area:head;font-size:clamp(26px,2.5vw,40px);margin:0;color:#fff}
+@container gt (min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
+.gt-in{box-sizing:border-box;max-width:calc(1480px + 7.2cqi);margin:0 auto;padding:34px var(--gt-pad,max(20px,3.6cqi));display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
+.gt h2{grid-area:head;font-size:clamp(26px,2.5cqi,40px);margin:0;color:#fff}
 .gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
 .gt-say{grid-area:say;padding-top:30px}
-.gt-when{font:500 clamp(28px,2.55vw,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
+.gt-when{font:500 clamp(28px,2.55cqi,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
 .gt-age{font-size:15px;color:#a9b4cf;margin:8px 0 22px;font-variant-numeric:tabular-nums}
 .gt-say h3{font-size:22px;font-weight:500;color:#fff;line-height:1.2}.gt-say p.gt-text{margin:8px 0 0;font-size:17px;color:#d5ddf0;max-width:44ch;min-height:7.8em}
 .gt-src{font-size:14px;color:#a9b4cf;margin:0;max-width:52ch;min-height:3em}.gt-src b{font-weight:500;color:#f3f6fb}.gt-src a{color:inherit;text-underline-offset:3px}
@@ -292,8 +294,9 @@ const CSS=`.gt{position:relative;background:#04060a;color:#f3f6fb;overflow:hidde
 .gt-marks{position:relative;height:42px;font-size:14px;color:#a9b4cf;font-variant-numeric:tabular-nums}.gt-marks span{position:absolute;top:8px;transform:translateX(-50%);white-space:nowrap}.gt-marks span.now{color:#fff;font-weight:500}.gt-marks span.first{transform:none}.gt-marks span.last{transform:translateX(-100%)}
 .gt-foot{grid-area:foot;font-size:14px;color:#a9b4cf;max-width:none;columns:2 420px;gap:40px;margin-top:8px}.gt-foot p{margin:0 0 8px;break-inside:avoid}
 .gt :focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media(max-width:1000px){.gt-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"head head" "globe globe" "bar bar" "say life" "foot foot"}.gt-globe{min-height:min(64vw,60vh)}.gt-life{align-self:start;padding-top:36px}}
-@media(max-width:640px){.gt{padding-top:26px}.gt-in{grid-template-areas:"head head" "globe globe" "bar bar" "say say" "life life" "foot foot"}.gt-globe{min-height:88vw}.gt-say{padding-top:6px}.gt-when{min-height:0}.gt-say p.gt-text{min-height:0}.gt-src{margin-top:14px;min-height:0}.gt-life{padding-top:26px}
+@container gt (max-width:1000px){.gt-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"head head" "globe globe" "bar bar" "say life" "foot foot"}.gt-globe{min-height:0;height:max(200px,min(76cqi,80svh - 200px))}.gt-life{align-self:start;padding-top:36px}}
+@container gt (min-width:521px) and (max-width:700px){.gt-figs{gap:14px 12px}.gt-figs b{font-size:18px}.gt-in{column-gap:20px}}
+@container gt (max-width:520px){.gt-in{padding-top:26px;grid-template-areas:"head head" "globe globe" "bar bar" "say say" "life life" "foot foot"}.gt-globe{height:max(200px,min(88cqi,80svh - 252px))}.gt-say{padding-top:24px}.gt-when{min-height:0}.gt-say p.gt-text{min-height:0}.gt-src{margin-top:14px;min-height:0}.gt-life{padding-top:26px}
 .gt-bar{grid-template-columns:auto 1fr;gap:4px 10px}.gt-line{grid-column:1/-1;grid-row:1}.gt-steps{justify-self:end}.gt-bar{padding-top:4px}}`;
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4.4v14H6zM13.6 5H18v14h-4.4z"/></svg>';
 const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L9 12z"/></svg>',NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 5H19v14h-2.6zM5 5l10 7-10 7z"/></svg>';
@@ -320,7 +323,8 @@ function mount(box,opt){
     g.onpointerup=g.onpointercancel=()=>{last=null;};
     // Dead while nobody looks at it.
     if(part)part.disconnect();part=new IntersectionObserver(q=>{seen=q[q.length-1].isIntersecting;if(seen){start();wake();}},{rootMargin:'200px 0px'});part.observe(box);
-    if(size.on)removeEventListener('resize',size.on);addEventListener('resize',size.on=()=>{if(d){settle=1;wake();}});
+    // The section changes its width without the window too: a column that opens, a panel that slides away.
+    let wide=0;if(size.on)size.on.disconnect();size.on=new ResizeObserver(()=>{if(!d)return;const w=$('.gt-track').clientWidth;if(w&&w!==wide){wide=w;dress();words();}settle=0;wake();});size.on.observe(box);
   }
   // The language changed on an open page: new words, the same moment, the same picture.
   function relabel(){
@@ -375,7 +379,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     for(const n of [2,4,6,8,10,12,14,16,18]){const q=toX(d,n),t=small?num(n):span(n);if(n<d.endGyr&&free(q,t))m.push([q,t,'']);}
     $('.gt-marks').innerHTML=m.map(([q,t,k])=>`<span class="${k}" style="left:${q*100}%">${esc(t)}</span>`).join('');
     const land=d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
-    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
+    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
   }
 
   // ---- picture ----

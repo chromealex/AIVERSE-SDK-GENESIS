@@ -1,5 +1,7 @@
 GENESIS_LANG({
-"Газ и дымка внутри прозрачнее настоящих, иначе облаков не было бы видно, а дождь и вспышки молний нарисованы.":"Lá dentro, o gás e a névoa são mais transparentes que os reais; de outro modo as nuvens não seriam visíveis. A chuva e os relâmpagos são desenhados.",
+"Догружаются детали":"Carregando mais detalhes",
+"Детали загружены":"Detalhes carregados",
+"Не загрузилось, пробуем ещё раз":"Falha ao carregar, tentando de novo",
 "Погружение":"Mergulho",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Junto a blocos de gelo nos anéis e depois, através da névoa e das nuvens, até onde o gás está em brasa.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"Através de nuvens de amônia e de água, com relâmpagos, até onde o gás está em brasa.",
@@ -163,6 +165,7 @@ GENESIS_LANG({
 "сегодня":"hoje",
 "гибель звезды":"morte da estrela",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"O relevo é medido e é o de hoje em toda a linha: ninguém sabe ao certo onde os continentes estavam nem onde estarão.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"As florestas, as ervas e os gelos de hoje são mostrados a partir de imagens de satélite (ESA WorldCover 2021); para outras épocas o modelo altera esse mapa.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"Os continentes e as montanhas são supostos e ficam parados em toda a linha: os telescópios não os veem.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"Temperatura, ar, água, cor das plantas e a parte de mar vêm do cálculo do modelo para cada idade. Ele não calcula o nascimento nem a gigante vermelha: eles seguem trabalhos científicos.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"Lava, poeira, impactos, vapor e o desenho das nuvens foram pintados para mostrar o que acontece.",
@@ -1649,7 +1652,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Do lado noturno ao diurno",
 "Местное время в середине вида":"Hora local no centro da vista",
 "Каталог":"Catálogo",
-"Каталог всех известных экзопланет":"Catálogo de todos os exoplanetas conhecidos"
+"Каталог всех известных экзопланет":"Catálogo de todos os exoplanetas conhecidos",
+"до поверхности":"até a superfície",
+"до облаков":"até as nuvens",
+"глубина под облаками":"profundidade abaixo das nuvens",
+"глубина под водой":"profundidade sob a água",
+"до аппарата":"até a nave",
+"до колец":"até os anéis",
+"до середины пояса":"até o meio do cinturão"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
