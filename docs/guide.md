@@ -31,7 +31,8 @@ git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
 ```
 
 The second block goes into `game.json`. The plugin has no external dependencies; its licence
-(Apache-2.0) and notice are added to your app's `plugin-notices.txt` automatically.
+(Apache-2.0) and notice are added to your app's `plugin-notices.txt` automatically. The site, its scene and their
+models in the same repository are not part of the SDK and may not be used commercially ([LICENSE](../LICENSE)).
 
 ## 2. First call
 
