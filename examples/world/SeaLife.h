@@ -18,8 +18,14 @@ namespace genesis::world {
 
 /// Sizes of a model, metres: known as soon as it is loaded.
 struct LifeShape { double half=1, length=1, low=0, high=1; int levels=1; };
-/// One body in the frame: place in metres from the eye in the body's axes, size; which way its head points, phase; its back, share of the stroke.
-struct LifeRow { float at[3], size, ahead[3], phase, up[3], much; };
+/// One body in the frame: place in metres from the eye in the body's axes, size; which way its head points, phase; its back, share of the stroke
+/// and how much of it is drawn, see packed().
+struct LifeRow {
+    float at[3], size, ahead[3], phase, up[3], much;
+    /// much: whole hundredths. share: 1 all of it, .3 the first three tenths of its grains, -.3 all but those: two levels of detail that
+    /// change places add up to one body without a seam.
+    static float packed(double much, double share) { return float(std::floor(std::clamp(much,0.,9.)*100)+(std::clamp(share,-1.,1.)+1)*.49); }
+};
 struct LifeLot { const LifeModel* kind; int level; std::vector<LifeRow> rows; double half, length; };
 struct LifeSeen { const LifeModel* kind; Vec top; double distance, score; bool still; };
 
@@ -60,6 +66,17 @@ public:
         if (bed) p->bed.assign(bed,bed+std::size_t(kSide*kSide));
         patches_[key(t)]=std::move(p);
     }
+    /// What the bed is in a direction, as far as its tile is there; else half bare rock.
+    Bed kind(Vec d) const {
+        double a, b; const int face=planet::faceOf(d,a,b);
+        for (const auto& t:near_) {
+            if (t.face!=face) continue;
+            const double q=std::ldexp(1.,t.level-1), u=(a+1)*q-t.x, w=(b+1)*q-t.y; if (u<0 || u>1 || w<0 || w>1) continue;
+            const auto i=patches_.find(key(t)); if (i==patches_.end() || !i->second || i->second->bed.empty()) break;
+            const Patch& p=*i->second; return {float(lerp2(p,u,w,&Bed::height)),float(lerp2(p,u,w,&Bed::reef)),float(lerp2(p,u,w,&Bed::rock)),float(lerp2(p,u,w,&Bed::up))};
+        }
+        return {0,0,.5f,1};
+    }
     double ready() const { if (near_.empty()) return 1; int n=0; for (const auto& t:near_) { const auto i=patches_.find(key(t)); n+=i!=patches_.end() && i->second; } return double(n)/double(near_.size()); }
 
     /// Models that will be wanted here, the most useful first: to load them before the eye goes under.
@@ -73,7 +90,7 @@ public:
     }
     /// The bed around an eye that is on its way down: what ask() names then is what the dive begins with.
     void approach(const View& v) { move(v); around(v); }
-    void enter() { herds_.clear(); clock_=0; luck_=rnd_(); }
+    void enter() { herds_.clear(); clock_=0; luck_=rnd_(); first_=true; }
 
     /// A frame. The rows are sorted by model, kind and level of detail.
     const std::vector<LifeLot>& draw(const View& v) {
@@ -87,7 +104,8 @@ public:
             const auto i=patches_.find(key(t));
             if (i==patches_.end() || !i->second || i->second->bed.empty()) continue;
             Patch& p=*i->second;
-            if (!p.settled) { if (settledNow_ && !v.still) continue; settle(p,e,v); settledNow_=true; }     // one a frame
+            if (!p.settled) { if (settledNow_ && !v.still) continue; settle(p,e,v); p.age=0; settledNow_=true; }     // one a frame
+            p.age+=v.dt;
             for (const Seat& q:p.seats) {
                 const LifeShape* m=shapes_(q.kind->m.file);
                 if (!m) continue;
@@ -95,8 +113,10 @@ public:
                 const Vec at=q.dir*(v.radius+q.height-.05*q.size*half)-v.eye;
                 const double d=planet::length(at), most=std::min(v.sight,std::max(far,half*14));
                 if (d>most) continue;
-                const double k=q.size*life::smooth(most,most*.85,d);
-                put(v,q.kind->m,*m,true,1,k*s,at-q.up*(m->low*k*s*q.kind->m.form[1]),q.ahead,q.up,q.phase,1);
+                // What came late or is only just near enough takes shape, it does not jump out.
+                double& since=loaded_.try_emplace(q.kind,v.seconds).first->second; since=std::min(since,v.seconds);
+                const double k=q.size, share=v.still ? 1 : std::min(life::smooth(most,most*.75,d),life::smooth(0,.9,std::min(p.age,v.seconds-since)));
+                put(v,q.kind->m,*m,true,1,k*s,at-q.up*(m->low*k*s*q.kind->m.form[1]),q.ahead,q.up,q.phase,1,share);
             }
         }
         settledNow_=false;
@@ -165,7 +185,7 @@ private:
         double operator()() { h=(h^h>>15)*0x2C1B3C6Du+0x6D2B79F5u; const std::uint32_t t=(h^h>>14)*(h|61); return ((t^t>>12))/4294967296.; }
     };
     struct Seat { const Sitter* kind; Vec dir, ahead, up; double height, size, phase; };
-    struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; };
+    struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; double age=0; };
     using V3=std::array<double,3>;                      // metres east, up from the sea, north of where the dive began
     struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
     struct Herd { std::vector<Body> all; bool gone=false; std::vector<const Seat*> homes; };
@@ -188,9 +208,10 @@ private:
     Vec up_{0,1,0}, east_, north_, look_;               // at the eye
     Vec origin_, east0_, north0_;                       // where the dive began
     V3 here_{};
-    double radius_=1; bool settledNow_=false;
+    double radius_=1; bool settledNow_=false, first_=true;   // first_: nobody has looked yet, so they may be anywhere
+    std::map<const Sitter*,double> loaded_;             // when the model of a kind was there
 
-    void reset() { patches_.clear(); near_.clear(); herds_.clear(); lots_.clear(); seen_.clear(); origin_={}; reef_=0; clock_=0; }
+    void reset() { patches_.clear(); near_.clear(); herds_.clear(); lots_.clear(); seen_.clear(); loaded_.clear(); origin_={}; reef_=0; clock_=0; }
     static double scale(const LifeModel& m) { return m.scale>0 ? m.scale : 1; }
     static Haunt near(Haunt e) { e.ventM=0; return e; }
     static double hyp(const V3& a, const V3& b) { return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
@@ -305,6 +326,29 @@ private:
         }
         return false;
     }
+    /// How far a body still stands out from the water; in the dark no farther than the lamp shows it.
+    static double visible(double half, const View& v) { return v.dark>.5 ? std::min(v.sight,17+half*3) : v.sight; }
+    /// Out of the picture, with room to spare for a turn of the head.
+    bool aside(const V3& p, double r, const View& v) const {
+        const Vec at=place(p)-v.eye; const double far=planet::length(at);
+        for (const Vec& q:v.sides) if (planet::dot(q,at)<-r-.4-far*.05) return true;
+        return false;
+    }
+    /// The size of a kind with all who swim together.
+    double crowd(const Swimmer& s, double half) const { return s.way==Swims::School ? half*2*std::cbrt(double(s.count))*(s.m.file=="lanternfish" ? 7 : 1.2) : half; }
+    // A place where nobody sees them come from: past the side of the picture, or, for the large, out of the haze ahead.
+    bool hidden(const Swimmer& s, double half, const View& v, Dice& q, V3& out) const {
+        const double R=reach(s,half,v), all=crowd(s,half), edge=visible(half,v)+all, head=std::atan2(planet::dot(look_,east_),planet::dot(look_,north_));
+        const bool haze=q()<(half>=1 ? .7 : half>.25 || s.way==Swims::School ? .25 : 0) && s.way!=Swims::Walk;
+        for (int k=0;k<14;++k) {
+            const bool ahead=haze && k<6; const double a=ahead ? head+(q()-.5)*1.2 : q()*kTurn, d=ahead ? edge*(1+.05*q()) : std::max(all*1.6+1.5,R*(.7+.6*q()));
+            const double x=here_[0]+std::sin(a)*d, z=here_[2]+std::cos(a)*d, b=bedNear(x,z,v); double y;
+            if (s.way==Swims::Walk || s.way==Swims::Stand) y=b+s.off.from;
+            else { const double lo=std::max(-s.deep.to,b+s.off.from+half*.3), hi=std::min({-s.deep.from,b+s.off.to,-half*.6-.2}); if (lo>hi) continue; y=std::clamp(here_[1]+(q()-.5)*std::min(d*.5,14.),lo,hi); }
+            out={x,y,z}; if (ahead ? planet::length(place(out)-v.eye)>edge*.98 : aside(out,all,v)) return true;
+        }
+        return false;
+    }
     static bool fits(const Swimmer& s, const Haunt& e, const View& v) { return e.z>s.deep.from-12 && e.z<s.deep.to+15 && (s.off.to>200 || e.bed-e.z<std::min(s.off.to+22,v.sight*.8)) && s.where && s.where(e); }
     static Body body(const V3& p, Dice& q) { const double a=q()*kTurn; Body b; b.p=p; b.v={std::sin(a),0,std::cos(a)}; b.phase=q()*20; b.size=.82+.3*q(); b.luck=q(); return b; }
 
@@ -319,7 +363,7 @@ private:
             if (!fits(s,e,v)) {
                 if (i==herds_.end()) continue;
                 i->second.gone=true;
-                if (std::all_of(i->second.all.begin(),i->second.all.end(),[&](const Body& a) { return hyp(a.p,here_)>v.sight; })) herds_.erase(i);
+                if (std::all_of(i->second.all.begin(),i->second.all.end(),[&](const Body& a) { const double r=half(s); return hyp(a.p,here_)>visible(r,v)+crowd(s,r) || aside(a.p,crowd(s,r),v); })) herds_.erase(i);
                 continue;
             }
             if (i!=herds_.end()) { i->second.gone=false; continue; }
@@ -330,15 +374,18 @@ private:
             Dice fixed(std::int64_t(si),5,std::lround(e.lat*50)); Dice& q=v.still ? fixed : rnd_;
             const int n=std::max(1,int(std::lround(s.count*(v.phone ? .4 : 1)*(s.count>1 ? .75+.5*q() : 1))));
             Herd h; V3 p;
+            // Those who are there when the eye comes may be anywhere; whoever comes later swims in from where it was not seen.
+            const auto come=[&](double ahead) { return v.still || first_ ? spot(s,r,v.still || q()<ahead,v,q,p) : hidden(s,r,v,q,p); };
             if (s.way==Swims::School) {
-                if (!spot(s,r,v.still || q()<.6,v,q,p)) continue;
+                if (!come(.6)) continue;
                 Body a=body(p,q);
                 a.many=n;
                 h.all.push_back(std::move(a));
-            } else for (int k=0;k<n;++k) if (spot(s,r,v.still || q()<.5,v,q,p)) h.all.push_back(body(p,q));
+            } else for (int k=0;k<n;++k) if (come(.5)) h.all.push_back(body(p,q));
             if (!h.all.empty()) herds_[&s]=std::move(h);
         }
         if (earth_) clowns(v,e);
+        first_=false;
     }
     // They live in the arms of an anemone and nowhere else.
     void clowns(const View& v, const Haunt& e) {
@@ -369,15 +416,12 @@ private:
             if (!a.aims || hyp(a.goal,a.p)<.05 || rnd_()<dt*.5) { a.goal={a.home[0]+(rnd_()-.5)*.42,a.home[1]+rnd_()*.22,a.home[2]+(rnd_()-.5)*.42}; a.aims=true; }
             speed=.16;
         } else {
-            if ((far>std::max(R*1.9,6.) && far>v.sight*(half>1 ? 1.05 : .75)) || far>R*4) {        // left behind: it comes back at the edge of sight
+            const double all=crowd(s,half), gone=visible(half,v)+all;
+            if (far>std::max(R*1.9,6.) && (far>gone*1.12 || (far<gone*.9 && aside(a.p,all*1.5,v)))) {       // left behind and out of sight: it comes again from where one does not see it
                 if (h.gone) return;
-                if (V3 p;spot(s,half,rnd_()<.5,v,rnd_,p)) {
-                    const V3 was=a.p;
-                    const double u=v.dark>.5 || half<1 ? 1 : v.sight*.95/std::max(R,1.);
-                    a.p={here_[0]+(p[0]-here_[0])*u,p[1],here_[2]+(p[2]-here_[2])*u};
-                    a.p[1]=std::max(a.p[1],bedNear(a.p[0],a.p[2],v)+s.off.from); a.aims=false; a.school.move({a.p[0]-was[0],a.p[1]-was[1],a.p[2]-was[2]});
-                }
+                if (V3 p;hidden(s,half,v,rnd_,p)) { const V3 was=a.p; a.p=p; a.aims=false; a.school.move({a.p[0]-was[0],a.p[1]-was[1],a.p[2]-was[2]}); }
             }
+            speed*=1+1.3*life::smooth(R*1.1,R*2,far);       // who is on the way here does not dawdle
             if (!a.aims || hyp(a.goal,a.p)<std::max(length*.8,.25) || rnd_()<dt*.03) {
                 if (!spot(s,half,rnd_()<.55,v,rnd_,a.goal) && !a.aims) a.goal={a.p[0]+a.v[0],a.p[1],a.p[2]+a.v[2]};
                 a.aims=true;
@@ -397,17 +441,21 @@ private:
         a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);
     }
 
-    void put(const View& v, const LifeModel& kind, const LifeShape& m, bool still, int count, double k, Vec at, Vec ahead, Vec up, double phase, double much) {
+    void put(const View& v, const LifeModel& kind, const LifeShape& m, bool still, int count, double k, Vec at, Vec ahead, Vec up, double phase, double much, double share=1) {
         const double form=std::max({kind.form[0],kind.form[1],kind.form[2]}), r=m.half*k*form, d=planet::length(at);
         if (d-r>v.sight) return;
         for (const Vec& p:v.sides) if (planet::dot(p,at)<-r*1.1) return;
         const double size=r/std::max(d,.1)*v.pixels;
-        if (size<.7) return;
-        int level=still ? size>170 ? 0 : size>42 ? 1 : 2 : size>(count>20 ? 120 : 55) ? 0 : size>(count>100 ? 40 : 14) ? 1 : 2;
-        level=std::min(level+(v.phone ? 1 : 0),m.levels-1);
-        const auto [i,fresh]=index_.try_emplace({kind.file,&kind,level},lots_.size());
-        if (fresh) lots_.push_back({&kind,level,{},m.half,m.length});
-        lots_[i->second].rows.push_back({{float(at.x),float(at.y),float(at.z)},float(k),{float(ahead.x),float(ahead.y),float(ahead.z)},float(std::fmod(phase,kTurn*64)),{float(up.x),float(up.y),float(up.z)},float(much)});
+        if (size<.7 || share<=.01) return;
+        // Levels change places over a tenth of the size at which they do: both are drawn there, each with its share of the grains.
+        const double fine=still ? 170 : count>20 ? 120 : 55, mid=still ? 42 : count>100 ? 40 : 14; const int last=m.levels-1, more=v.phone ? 1 : 0;
+        const double a=life::smooth(fine*.9,fine*1.1,size), b=life::smooth(mid*.9,mid*1.1,size);       // 1: this fine
+        const auto add=[&](int level, double part) {
+            const auto [i,fresh]=index_.try_emplace({kind.file,&kind,level},lots_.size());
+            if (fresh) lots_.push_back({&kind,level,{},m.half,m.length});
+            lots_[i->second].rows.push_back({{float(at.x),float(at.y),float(at.z)},float(k),{float(ahead.x),float(ahead.y),float(ahead.z)},float(std::fmod(phase,kTurn*64)),{float(up.x),float(up.y),float(up.z)},LifeRow::packed(much,part)}); };
+        const int near=std::min((a>0 ? 0 : 1)+more,last), next=std::min((a>0 ? 1 : 2)+more,last); const double part=a>0 ? a : b;
+        if (near==next || part>=1 || share<1 || v.still) add(part>.5 ? near : next,share); else if (part<=0) add(next,1); else { add(near,part); add(next,-part); }
         const double score=size*life::smooth(v.sight,v.sight*.4,d);
         const auto q=std::find_if(seen_.begin(),seen_.end(),[&](const LifeSeen& o) { return o.kind->name==kind.name && o.kind->latin==kind.latin; });
         const LifeSeen now{&kind,at+up_*std::min(r*.75,m.high*k*kind.form[1]),d,score,still};

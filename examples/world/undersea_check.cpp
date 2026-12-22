@@ -5,6 +5,7 @@
 // horizon. FLY=n in the environment: n frames before it, as a viewer draws them, with the longest one told; PHONE=1: the phone's choices; DRAFT=1: a coarser bed, quicker.
 // WRECK="titanic 0" in the environment, from examples/places: the eye stands where its part 0 is looked at from, LAT to HEADING count for
 // nothing; FOV, ROLL: of the camera, radians; NEAR=.2: that much of the way to it; ROUND=20: degrees around it from there; THIN=1: Sea::thin(); BOUNCE=0: without the light from surface to surface.
+// SWIM=1.2 with FLY: the eye swims there that fast, LOW=.6 metres over the bed, RATE=25 frames a second, STOP=6 seconds, then TURN=160 degrees; FILM=folder, EVERY=2: pictures of the way.
 //   genesis_undersea_check --find MAPS LAT LON FROM TO      places near by with a bed so deep; ROCK=.3: rocky ones, WIDE=20: degrees around
 #include "CloudAir.h"
 #include "Vents.h"
@@ -199,7 +200,7 @@ int main(int argc, char** argv) {
     under.stage.ahead=[&](const gw::Frame& now) { return wrecks.ahead(now); }; under.stage.clear=[&](Vec a, Vec b) { return wrecks.clear(a,b); };
     under.stage.solids=[&](Vec p, double reach, gw::Solids& s) { wrecks.solids(p,reach,s); };
     under.stage.cast=[&](gfx::Device& d, const gw::Frame& now) {
-        aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
+        aiverse::render::mat4 turn; { const auto e=now.toSceneAxis((f.eye-now.eye)*(1/f.unit)); turn.at(0,3)=e.x; turn.at(1,3)=e.y; turn.at(2,3)=e.z; } const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto was=g; const auto m=now.sunClip*turn; std::copy(m.m,m.m+16,g.clip); g.unit.y=1; ground(drawCast); g=was; vents.shadow(d,now); wrecks.shadow(d,now); };
     if (std::getenv("BOUNCE")) under.bounce(std::atoi(std::getenv("BOUNCE"))!=0);
     double own=0, ownMost=0;
@@ -212,7 +213,21 @@ int main(int argc, char** argv) {
         vents.prepare(*dev,now);
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); vents.opaque(*dev,now); wrecks.opaque(*dev,now); sea.blend(*dev,now); under.blend(*dev,now); vents.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
-    for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } grow(false); worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
+    const double pace=std::getenv("SWIM") ? std::atof(std::getenv("SWIM")) : 0, low=std::getenv("LOW") ? std::atof(std::getenv("LOW")) : alt-floor, rate=std::getenv("RATE") ? std::atof(std::getenv("RATE")) : 60; int shotNo=0; double turned=0;
+    const int filmEvery=std::getenv("EVERY") ? std::atoi(std::getenv("EVERY")) : 1; const double stopAt=std::getenv("STOP") ? std::atof(std::getenv("STOP")) : 1e9, turnBy=(std::getenv("TURN") ? std::atof(std::getenv("TURN")) : 0)*rad;
+    under.stage.bed=[&](Vec d) { return surface.height(d,.05); }; double went=0;
+    // The bed was built around the last place; seen from another one its triangles move the other way.
+    const auto shift=[&](const gw::Frame& now) { const auto e=now.toSceneAxis((f.eye-now.eye)*(1/f.unit)); auto m=now.camera.proj(float(f.width)/float(f.height),false)*now.camera.view(); aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}};
+        for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; } turn.at(0,3)=e.x; turn.at(1,3)=e.y; turn.at(2,3)=e.z; m=m*turn; std::copy(m.m,m.m+16,g.clip); };
+    for (int i=fly;i>0;--i) { gw::Frame now=f; now.dt=float(1/rate); now.seconds=f.seconds-i/rate;
+        if (pace!=0) { const double since=(fly-i)/rate, go=pace*std::clamp((stopAt-since)/.4,0.,1.)*std::min(since/.5,1.); went+=go/rate; const Vec ahead=north*std::cos(heading)+east*std::sin(heading), d=gp::normalize(up*R+ahead*(went-pace*std::min(double(fly)/rate,stopAt)*.9)); now.eye=d*(R+surface.height(d,.3)+low);
+            if (since>stopAt+.3 && turned<1) turned=std::min(turned+1/rate/2.2,1.); const double a=turnBy*turned*turned*(3-2*turned);
+            now.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading-a))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); now.altitude=gp::length(now.eye)-R; shift(now); } const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } grow(false); worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); 
+        if (const char* to=std::getenv("FILM");to && (fly-i)%filmEvery==0) {
+            dev->beginFrame(f.width,f.height); const float light[4]={2.35f,0,0,0}; gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,light,sizeof(light)); dev->draw(3); dev->endPass();
+            char name[512]; std::snprintf(name,sizeof name,"%s/%04d.jpg",to,shotNo++); dev->captureTexture(shot,[&](int w,int h,Bytes out) { stbi_write_jpg(name,w,h,4,out.data(),93); }); dev->endFrame(); }
+        dev->beginFrame(f.width,f.height); }
+    if (pace!=0) { std::printf("%zu grains, %zu whirls\n",under.silt().grains().size(),under.silt().whirls().size()); std::printf("%.1f ms a frame under water\n",own/std::max(fly,1)); return 0; }
     // The mouths and chimneys, as the workers send them; one frame more, for they are in the sheet before the water is prepared.
     frame(f);
     std::vector<gw::Want> list2; vents.wants(list2); std::size_t bytes=0; { const auto t=std::chrono::steady_clock::now(); for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::growVents(surface,w.tile,b); bytes+=b.size(); vents.give(*dev,3,w.tile,b.data(),b.size()); }

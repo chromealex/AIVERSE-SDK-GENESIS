@@ -37,6 +37,8 @@ struct Stage {
     std::function<double(const Frame&)> ahead;
     /// Share of the way from one place to another (metres from the body's centre) that is free of plates: the lamp is not held out behind a deck.
     std::function<double(Vec from, Vec to)> clear;
+    /// Height of the ground in a direction over the radius of the body, in full detail; without it the sea's own coarse sheet of the bed.
+    std::function<double(Vec)> bed;
 };
 
 /// The light of the lamp from surface to surface. One lattice of probes near what is looked at; it moves by whole cells and a probe keeps

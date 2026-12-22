@@ -1,7 +1,9 @@
 // The diver and the schools without a renderer: the camera goes through the surface both ways and never through the bed, whatever the
-// length of a frame; the fish of a school turn one after another, keep apart and flee.
+// length of a frame; the fish of a school turn one after another, keep apart and flee; nobody comes into being in front of the eye.
 #include "Dive.h"
-#include "Shoal.h"
+#include "SeaLife.h"
+#include "Silt.h"
+#include <chrono>
 #include <cstdio>
 #include <random>
 
@@ -64,4 +66,59 @@ void school() {
 }
 }
 
-int main() { flight(); school(); return failed ? 1 : 0; }
+
+// Ten minutes of swimming with turns of the head: whoever is in the picture was at its edge or in the haze a moment ago.
+void arrivals(double depth, double sst, bool dark, std::uint32_t luck=7) {
+    constexpr double R=6371000; std::map<std::string,LifeShape> sizes; std::map<std::string,double> comes; double clock=0;      // half sizes of the models, metres
+    SeaLife life([&](const std::string& f) { static const std::map<std::string,double> half{{"amphipod",.03},{"anglerfish",.12},{"atolla",.42},{"blueshark",1.8},{"bluetang",.17},{"clownfish",.07},{"cod",.5},{"crownjelly",.34},{"dolphin",1.5},
+        {"dumbo",.21},{"hatchetfish",.05},{"humpback",7.7},{"idol",.15},{"isopod",.17},{"lanternfish",.06},{"manta",3},{"moonjelly",.17},{"oarfish",2.5},{"rattail",.35},{"reefshark",1.1},{"sardine",.13},{"seapig",.09},{"sergeant",.12},
+        {"snailfish",.11},{"spermwhale",8.5},{"squid",4.3},{"tripodfish",.33},{"tuna",.83},{"turtle",.85},{"vampire",.14},{"ventshrimp",.03}};
+        const auto i=half.find(f); const double h=i==half.end() ? .5 : i->second; auto& q=sizes[f]; q={h,h*2,-h*.4,h*.4,3};
+        const double due=comes.try_emplace(f,2+3*double(comes.size())).first->second; return clock<due ? nullptr : &q; });      // the files come one by one, as on the page
+    life.earth(); life.seed(luck);
+    SeaLife::View v; v.radius=R; v.sst=sst; v.sight=dark ? 45 : 70; v.dark=dark; v.bed=-depth-6; v.dt=1/20.;
+    Vec eye=genesis::planet::direction(-16.6,145.9)*(R-depth); double heading=0; std::map<std::string,std::vector<Vec>> before; int late=0, seen=0, frames=0; double nearest=1e9; std::string who; double jump=0;
+    for (double t=0;t<600;t+=v.dt,++frames) {
+        const Vec up=genesis::planet::normalize(eye), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
+        heading+=(std::fmod(t,40)<3 ? .5 : 0)*v.dt; const Vec look=north*std::cos(heading)+east*std::sin(heading), right=genesis::planet::cross(look,up);
+        eye=genesis::planet::normalize(eye+look*(std::fmod(t,60)<30 ? 1.2*v.dt : 0))*(R-depth); v.eye=eye; v.look=look; v.seconds=clock=t;
+        const auto side=[&](Vec a, double k) { return genesis::planet::normalize(a+look*k); }; v.sides={side(right,.95),side(right*-1,.95),side(up,.53),side(up*-1,.53)};
+        std::map<std::string,std::vector<Vec>> now; std::map<std::string,double> grains;
+        for (const auto& lot:life.draw(v)) for (const auto& r:lot.rows) {
+            const Vec at{r.at[0],r.at[1],r.at[2]}; now[lot.kind->file].push_back(at+eye); ++seen; if (t<1.2) continue;
+            const double d=genesis::planet::length(at), body=std::max(lot.half*r.size,.02); bool inside=true; for (const Vec& p:v.sides) inside&=genesis::planet::dot(p,at)>body*1.2+d*.06;      // well inside the picture
+            if (!inside || d>v.sight*(dark ? .35 : .9)) continue;
+            double least=1e9; for (const Vec& q:before[lot.kind->file]) least=std::min(least,genesis::planet::length(q-(at+eye))); if (least>.6+body) { ++late; if (d<nearest) { nearest=d; who=lot.kind->file; jump=least; } }
+        }
+        before.swap(now);
+    }
+    std::printf("%.0f m down: %d bodies in %d frames, %d out of nothing",depth,seen,frames,late); if (late) std::printf(", the nearest %s at %.1f m",who.c_str(),nearest); std::printf("\n"); (void)jump;
+    check(seen>frames/5,"there is life around"); check(!late,"none appears before the eye");
+}
+
+void levels() {
+    for (const double s:{1.,.3,-.3,.02,-.98}) { const float w=LifeRow::packed(1.27,s); const double back=(w-std::floor(w))/.49-1; if (std::fabs(back-s)>.01 || std::floor(w)!=127) { check(false,"the share of a level survives"); return; } }
+    check(true,"the share of a level survives");
+}
+
+// What a swimmer raises: more when low and fast, next to nothing over rock, sand down again in seconds and mud not.
+void clouds() {
+    constexpr double R=6371000; const Vec from=genesis::planet::direction(20,-50), up=genesis::planet::normalize(from), way=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up));
+    struct End { double mass=0, high=0, later=0; bool sound=true; };
+    const auto swim=[&](double gap, double pace, SiltBed kind, double wait) {
+        Silt s; kind.height=-20; const auto bed=[&](Vec) { return kind; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; End e; double t=0; Vec eye=up*(R-20+gap);
+        const auto all=[&] { double m=0; for (const auto& g:s.grains()) m+=g.mass*(1-g.age/g.life); return m; };
+        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
+        e.mass=all(); for (const auto& g:s.grains()) { e.high=std::max(e.high,double(g.at.y-g.floor)); e.sound&=std::isfinite(g.at.x+g.at.y+g.at.z) && g.at.y>=g.floor-.01; }
+        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
+    const End sand=swim(.6,1.6,{},15), high=swim(2.5,1.6,{},0), slow=swim(.6,.4,{},0), rock=swim(.6,1.6,{0,1,0},0), mud=swim(.6,1.6,{0,0,1},15), still=swim(.6,0,{},0);
+    std::printf("raised over sand %.0f (%.1f m high, %.0f after 15 s), from 2.5 m %.0f, slowly %.0f, over rock %.0f, over mud %.0f (%.0f after 15 s)\n",sand.mass,sand.high,sand.later,high.mass,slow.mass,rock.mass,mud.mass,mud.later);
+    check(sand.mass>50 && sand.sound && mud.sound,"sand rises after a swimmer and never lies under the bed"); check(sand.high>.3 && sand.high<4,"to about the height of a man");
+    check(high.mass<sand.mass*.15 && slow.mass<sand.mass*.5 && still.mass==0,"the nearer and the faster, the more"); check(rock.mass<sand.mass*.15,"next to nothing over rock");
+    check(sand.later<sand.mass*.25 && mud.later>mud.mass*.4,"sand lies down in seconds, mud hangs");
+    Silt s; Silt::Stir q; q.at=from*R; q.amount=60; for (int i=0;i<200;++i) s.stir(q); Silt::Sea sea; sea.bed=[](Vec) { return 0.; }; s.step(1/60.,sea,R);
+    Silt::Box b; b.corner={-6,-1,-6}; std::vector<std::uint16_t> cells; const auto t0=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.pack(b,cells); const auto t1=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.step(1/60.,sea,R); const auto t2=std::chrono::steady_clock::now();
+    const auto ms=[](auto d) { return std::chrono::duration<double,std::milli>(d).count()/20; }; std::printf("%zu grains: lattice %.2f ms, step %.2f ms\n",s.grains().size(),ms(t1-t0),ms(t2-t1));
+}
+
+int main() { flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
