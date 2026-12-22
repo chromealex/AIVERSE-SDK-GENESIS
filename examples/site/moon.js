@@ -1,0 +1,127 @@
+// The Moon of the main screen is the whole lunar demo (moon/, a separate WebGL 2 and WebGPU build). It loads only when
+// the Moon stays chosen, comes up behind the picture of GenesisSolar in the same place, size and light, and takes over
+// once it is sharp. dispose() removes its page, and the browser gives back all of its memory.
+//
+//   const view=GenesisMoon.mount(sky,{under,anchor,onFrame,onReady});   // under: the GenesisSolar view of the same Moon
+//   view.state(); view.go({lat,lon,distance}); view.zoom(.8); view.home(); view.layout(anchor); view.speak(); view.dispose();
+//
+// The demo's files are not touched: its page has the same origin, so this file reads its telemetry and sends it the
+// same mouse and key events a visitor would. moon/ keeps working on its own.
+(()=>{
+'use strict';
+const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
+const DISC=Math.tan(Math.asin(R/(R+ORBIT)))/Math.tan(.36)/2;                 // its disc at ORBIT: radius over the shorter side of the frame
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180;
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LOOK=`
+html,body{background:#000!important}
+.signature,footer>div:first-child,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot{display:none!important}
+main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
+header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
+#eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
+#eva,header,footer,#guide,#markerList,#orbitInfo,#lro{font-family:Geologica,system-ui,sans-serif!important}
+#clock{font:500 15px Geologica,system-ui,sans-serif!important;color:#fff!important;text-align:right}#key{font:13px Geologica,system-ui,sans-serif!important}
+.controls{flex-direction:column;align-items:flex-start!important;gap:8px!important;margin:0 auto 0 0;font-size:13px!important}
+#eva [data-tool]{border-radius:99px!important;padding:0 18px!important;background:#0006!important}#guide{font-size:13px!important}
+#markers span{width:calc(16px*var(--back,1));height:calc(16px*var(--back,1));left:calc(-8px*var(--back,1));top:calc(-8px*var(--back,1));font-size:calc(10px*var(--back,1))}
+#markers span:empty{width:calc(8px*var(--back,1));height:calc(8px*var(--back,1));left:calc(-4px*var(--back,1));top:calc(-4px*var(--back,1))}#lro{font-size:calc(11px*var(--back,1))!important}
+#orbitInfo{bottom:90px!important}
+html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
+@media(max-height:560px){.controls{display:none!important}}`;
+
+class Moon{
+  constructor(sky,o){
+    this.sky=sky;this.o=o;this.under=o.under;this.anchor={x:.5,y:.5,radius:.4,...o.anchor};this.on=false;this.pose={lat:.67416,lon:START,distance:ORBIT,altitude:ORBIT,heading:0,tilt:0};
+    const f=this.frame=document.createElement('iframe');f.title=T('Луна');f.allow='autoplay';
+    f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transform-origin:50% 50%;background:#000;transition:opacity '+(calm()?0:.7)+'s';
+    const q=new URLSearchParams(),mine=new URLSearchParams(location.search);for(const k of ['gfx','profile'])if(mine.get('moon-'+k))q.set(k,mine.get('moon-'+k));   // the root sends ?gfx= itself to moon/
+    const live=this.under&&this.under.live;if(live)live.spinning=false;            // from here the light on the ground stays the same
+    try{const s=this.under.eye().sun,hour=12+turn(START-Math.atan2(-s[2],s[0])/RAD)/15;q.set('time',(((hour%24)+24)%24).toFixed(3));}catch(e){}
+    f.src='moon/?'+q;sky.append(f);this.watch=setInterval(()=>this.enter(),40);this.place();
+  }
+  // ---- the demo's page: also after it reloads itself on another backend
+  enter(){
+    const w=this.frame.contentWindow,d=w&&w.document,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
+    if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;this.dress();}
+    if(!this.loaded&&d.getElementById('boot').hidden&&c.dataset.pose){this.loaded=true;this.meet().catch(e=>console.warn(e));}
+  }
+  dress(){
+    const d=this.doc,w=this.win,M=w.Module,css=d.createElement('style'),font=d.createElement('link');css.textContent=LOOK;font.rel='stylesheet';
+    font.href='https://fonts.googleapis.com/css2?family=Geologica:wght@400;500&display=swap';d.head.append(font,css);
+    const pose=M.lunarPose,sites=M.projectSites,at=M.siteAt;
+    M.lunarPose=(...a)=>{pose(...a);Object.assign(this.pose,{distance:a[2],lat:a[6],lon:a[7],altitude:a[10]===undefined?a[2]:a[10]});this.tell();};
+    M.projectSites=(...a)=>{Object.assign(this.pose,{heading:-a[2]/RAD,tilt:90-a[3]/RAD});return sites(...a);};
+    M.siteAt=(...a)=>this.aim===undefined?at(...a):this.aim;
+    w.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.stopImmediatePropagation();e.preventDefault();if(d.documentElement.classList.contains('walking'))this.key('f','KeyF');else this.home();},true);
+    this.speak();this.place();
+  }
+  tell(){if(!this.said)this.said=requestAnimationFrame(()=>{this.said=0;if(this.dead)return;this.place();if(this.on&&this.o.onFrame)this.o.onFrame(this);});}
+  get tracking(){return !!this.doc&&this.doc.body.classList.contains('tracking');}   // the camera flies with LRO
+  // ---- taking over
+  async until(test,ms){const end=performance.now()+ms;while(!this.dead&&performance.now()<end){if(test())return true;await new Promise(ok=>setTimeout(ok,60));}return false;}
+  get sharp(){let o;try{o=JSON.parse(this.canvas.dataset.orbitTiles||'{}');}catch(e){return false;}return !!o.visible&&o.visible.length>0&&o.visible.every(i=>o.loaded.includes(i)||o.failed.includes(i));}
+  get still(){const p=JSON.stringify(this.pose);if(p!==this.last){this.last=p;this.since=performance.now();}return performance.now()-this.since>250;}
+  async meet(){
+    const page=this.canvas,s=this.under&&this.under.state?this.under.state():null,cam=this.under&&this.under.live&&this.under.live.cam;
+    if(s&&isFinite(s.lat)){if(s.orbit&&cam){cam.head=-this.pose.heading*RAD;this.under.wake();}await this.go({lat:s.lat,lon:s.lon,distance:s.orbit?ORBIT:clamp(s.distance,.02,ORBIT)});}
+    if(this.pose.distance<650000)await this.until(()=>this.win.Module.surfaceReady&&this.still,15000);else await this.until(()=>this.sharp&&this.still,12000);
+    if(this.dead||this.on||page!==this.canvas)return;
+    const now=this.under&&this.under.state?this.under.state():null;                    // the visitor moved on meanwhile: follow once more
+    if(s&&now&&(Math.abs(turn(now.lon-s.lon))+Math.abs(now.lat-s.lat)>.5||Math.abs(Math.log(now.distance/s.distance))>.1)&&(this.tries=(this.tries||0)+1)<4)return this.meet();
+    if(s&&s.orbit&&!calm()){this.under.el.style.cssText+=';transition:filter 1s;filter:brightness(1.7) contrast(.8)';await this.until(()=>false,900);if(this.dead)return;}   // the demo's exposure is higher: the eye gets used to it
+    this.on=true;this.sky.classList.add('moon');this.place();this.frame.style.opacity=1;this.frame.style.pointerEvents='';if(this.o.onReady)this.o.onReady(this);this.tell();
+    setTimeout(()=>{if(!this.dead&&this.on&&this.under)this.under.el.hidden=true;},calm()?0:800);    // out of sight it draws nothing
+  }
+  // In the overview the disc stands where the other worlds stand; on the way down the frame grows to the whole screen.
+  place(){
+    const w=this.sky.clientWidth,h=this.sky.clientHeight,a=this.anchor,p=this.pose;if(!w||!h)return;const far=this.tracking?0:clamp(Math.log(p.distance/LOW)/Math.log(ORBIT/LOW),0,1),t=far*far*(3-2*far);
+    const k=1+(a.radius*h/(DISC*Math.min(w,h))-1)*t,css=t?`translate(${((a.x-.5)*w*t).toFixed(2)}px,${((a.y-.5)*h*t).toFixed(2)}px) scale(${k.toFixed(5)})`:'';
+    if(css!==this.css){this.css=css;this.frame.style.transform=css;}
+    if(this.doc){const e=this.doc.documentElement;e.classList.toggle('near',!this.state().orbit&&(p.distance<LOW||this.tracking));const b=(1/k).toFixed(3);if(b!==this.back){this.back=b;e.style.setProperty('--back',b);}}
+  }
+  // ---- the visitor's own mouse and keys
+  mouse(type,o={}){const c=this.canvas,x=c.clientWidth/2,y=c.clientHeight/2,E=type==='wheel'?this.win.WheelEvent:this.win.MouseEvent;c.dispatchEvent(new E(type,{bubbles:true,cancelable:true,view:this.win,clientX:x,clientY:y,screenX:x,screenY:y,button:0,...o}));}
+  key(key,code){for(const t of ['keydown','keyup'])setTimeout(()=>{if(!this.dead)this.canvas.dispatchEvent(new this.win.KeyboardEvent(t,{key,code,bubbles:true,cancelable:true}));},t==='keyup'?80:0);}
+  frames(n=1){return new Promise(ok=>{const f=()=>n-->0&&!this.dead?requestAnimationFrame(f):ok();f();});}
+  // Straight down the middle: without a pointer the demo does not hold the zoom to the point under it.
+  zoom(f){if(!this.canvas||!(f>0))return;this.win.dispatchEvent(new this.win.Event('blur'));this.mouse('wheel',{deltaY:Math.log(f)*100/.16});}
+  async click(aim){this.aim=aim;this.mouse('mousemove');await this.frames(2);this.mouse('mousedown',{buttons:1});await this.frames(2);this.mouse('mouseup');await this.frames(4);this.aim=undefined;}
+  async go(o){
+    if(!this.canvas)return this;const M=this.win.Module,all=M.sites,me=this.going={},ok=()=>!this.dead&&me===this.going;if(this.tracking){this.home();await this.until(()=>!this.tracking,4000);}
+    if(o.lat!==undefined||o.lon!==undefined){
+      const lat=o.lat??this.pose.lat,lon=o.lon??this.pose.lon;let i=all.findIndex(s=>Math.hypot(s[2]-lat,turn(s[3]-lon)*Math.cos(lat*RAD))<.02);
+      if(i>=0)await this.click(i);
+      else{                                                                       // any other place: the catalogue lends one entry for a moment
+        i=all.findIndex(s=>!M.hardware[s[5]]);const list=all.slice();list[i]=all[i].slice();list[i][2]=lat;list[i][3]=lon;
+        M.sites=list;await this.click(i);M.sites=all;if(ok())await this.click(-1);
+      }
+    }
+    if(o.distance&&ok()){                                                         // the demo eases towards its own goal: send the whole way once, then wait for it
+      const d=clamp(o.distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
+      for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
+      await this.until(()=>!ok()||there(),20000);
+    }
+    return this;
+  }
+  home(){this.going=null;this.key('Home','Home');return this;}
+  // ---- what the main screen asks of any viewer
+  get far(){return ORBIT;}
+  state(){const p=this.pose,l=this.tracking;return {...p,altitude:l?100000:p.altitude,orbit:!l&&p.distance>ORBIT*.98,body:'moon'};}
+  layout(a){Object.assign(this.anchor,a);this.place();}
+  interact(on=true){this.frame.style.pointerEvents=on&&this.on?'':'none';return this;}
+  wake(){}
+  get caption(){return T('Высоты и снимки измерены аппаратом LRO, места посадок взяты из каталогов. Мелкие кратеры, камни, пыль и часть следов у самого грунта достроены.');}
+  speak(){
+    const d=this.doc;if(!d)return;const put=(e,t)=>{if(!e)return;const n=[...e.childNodes].filter(n=>n.nodeType===3&&n.nodeValue.trim()).pop();if(n)n.nodeValue=t;else e.append(t);};
+    const g=[...d.querySelectorAll('.controls .group')],word=[T('время')+' ',T('движение'),T('быстрее'),T('ближе и дальше'),T('выбрать, осмотреться'),T('горизонт')];
+    g.forEach((e,i)=>{if(i===2){const b=e.querySelector('#boost');if(b)b.after(' '+word[i]);}else if(i)put(e,' '+word[i]);else{const k=[...e.childNodes].filter(n=>n.nodeType===3&&n.nodeValue.trim());if(k[0])k[0].nodeValue=' '+word[0];if(k[1])k[1].nodeValue=' '+T('вернуть');}});
+    put(d.querySelector('#eva [data-tool="8"]'),T('Астронавт'));put(d.querySelector('#eva [data-tool="9"]'),T('Прыжок'));
+    const life={operating:T('Работает'),inactive:T('Отработал'),failed:T('Не заработал'),unknown:T('Неизвестно')};for(const e of d.querySelectorAll('#key [data-life]'))e.textContent=life[e.dataset.life]||e.textContent;
+  }
+  dispose(){
+    if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;this.under.el.style.filter=this.under.el.style.transition='';}
+    f.remove();this.win=this.doc=this.canvas=this.frame=null;
+  }
+}
+window.GenesisMoon={mount:(sky,o)=>new Moon(sky,o)};
+})();

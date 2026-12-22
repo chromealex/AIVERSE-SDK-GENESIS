@@ -4,7 +4,7 @@
 .explore .sky canvas{opacity:0;transition:opacity .7s;cursor:grab}.explore .sky canvas:active{cursor:grabbing}.explore .sky.on canvas{opacity:1}
 .explore #still{position:absolute;max-width:none;transition:opacity .6s;pointer-events:none}.explore .sky.on #still{opacity:0}
 .shade{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s;background:linear-gradient(90deg,#000c,transparent 34%),linear-gradient(#000a,transparent 16%),linear-gradient(0deg,#000a,transparent 20%)}
-.explore.near .shade{opacity:1}.explore::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity .6s;background:linear-gradient(270deg,#000e calc(clamp(330px,27vw,430px) - 10px),transparent calc(clamp(330px,27vw,430px) + 130px)),linear-gradient(90deg,#000b 16vw,transparent 34vw)}.explore.near::before{opacity:0}
+.explore.near .shade{opacity:1}.sky.moon~.shade{background:linear-gradient(#000a,transparent 16%),linear-gradient(0deg,#0009,transparent 24%)}.explore::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity .6s;background:linear-gradient(270deg,#000e calc(clamp(330px,27vw,430px) - 10px),transparent calc(clamp(330px,27vw,430px) + 130px)),linear-gradient(90deg,#000b 16vw,transparent 34vw)}.explore.near::before{opacity:0}
 .explore .bar{position:relative;z-index:3;padding:10px var(--edge) 0}
 .dial{position:absolute;left:0;top:0;bottom:0;width:min(34vw,520px);z-index:2;transition:opacity .5s}
 .sets{position:absolute;left:var(--edge);top:84px;z-index:2;display:flex;gap:4px 22px;flex-wrap:wrap}
