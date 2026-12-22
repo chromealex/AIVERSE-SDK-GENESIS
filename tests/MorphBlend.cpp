@@ -128,6 +128,57 @@ int main(int argc, char** argv) try {
             std::printf("morph_blend: %s/%u %d skin + %zu loft faces, %d lofted parts, cell %.1f mm, %.0f ms mesh, %zu clips\n", name, seed,
                         m.gridFaces, m.faces.size() - size_t(m.gridFaces), m.lofted, m.cell*1000, ms, r.clips.size());
         }
+    // Two more ways to stand, on bodies the planet model makes (BodyPlan.h): legs out to the sides,
+    // and one pair of legs under a level trunk.
+    {
+        const auto body = [](const char* cover, double pitch, int pairs, int digits) {
+            std::string limbs;
+            for (int k = 0; k < pairs; ++k) {
+                char line[400];
+                const bool front = k > 0;
+                std::snprintf(line, sizeof line, "%s{\"kind\":\"limb\",\"layout\":\"paired\",\"count\":1,\"position\":%s,\"spacing\":0,"
+                    "\"length\":%s,\"width\":0.09,\"depth\":0.1,\"segments\":4,\"yaw\":1.571,\"pitch\":%.3f,\"bend\":%s,\"taper\":0.48,"
+                    "\"digits\":%d,\"color\":[0.3,0.2,0.1]}", k ? "," : "", pairs == 1 ? "0.42" : front ? "0.81" : "0.19",
+                    pairs == 1 ? "0.65" : "0.35", pitch, front ? "-0.52" : "0.52", front ? digits : 0);
+                limbs += line;
+            }
+            return std::string("{\"version\":\"morphospace/1\",\"plant\":0,\"symmetry\":\"bilateral\",\"segments\":14,\"length\":0.96,\"width\":0.24,"
+                "\"depth\":0.2,\"tilt\":0,\"bend\":0,\"taper\":0.78,\"head\":0.23,\"neck\":0.2,\"tail\":0.3,\"cover\":\"") + cover +
+                "\",\"color\":[0.4,0.3,0.2],\"accent\":[0.7,0.5,0.3],\"sensors\":2,\"sensorSize\":0.069,\"sensorPosition\":0.91,"
+                "\"variation\":0.05,\"appendages\":[" + limbs + "]}";
+        };
+        struct Case { const char* name; const char* cover; double pitch; int pairs, digits; bool sprawled; int ears; };
+        for (const Case& c : {Case{"lizard", "scales", -.7, 2, 3, true, 0}, Case{"newt", "skin", -.7, 2, 0, true, 0},
+                              Case{"dragon", "scales", -1.43, 2, 0, false, 0}, Case{"strider", "fur", -1.43, 1, 0, false, 2}}) {
+            const auto vector = body(c.cover, c.pitch, c.pairs, c.digits);
+            const auto plan = mo::buildPlan(mo::parseTraits(vector), 7), out = mo::fleshOut(plan);
+            const auto b = mo::sculpt::read(out);   // the posed body reads as what it was
+            CHECK(b.sprawled == c.sprawled && b.upright == !c.sprawled && b.biped == (c.pairs == 1));
+            CHECK(!mo::muscles(out).empty());
+            int ears = 0, left = 0;
+            double low = INFINITY, high = -INFINITY, belly = INFINITY;
+            for (size_t k = 0; k < out.parts.front().points.size(); ++k)
+                belly = std::min(belly, out.parts.front().points[k][1] - out.parts.front().radii[k][1]);
+            for (const auto& p : out.parts) {
+                ears += p.role == "flap";
+                if (p.role == "digit") CHECK(p.points.front() == out.parts[size_t(p.parent)].points.back());   // claws stay on the foot
+                if (p.role != "limb") continue;
+                left += p.points.front()[0] < 0;
+                CHECK((p.points.front()[0] < 0) == (p.points.back()[0] < 0));
+                low = std::min(low, p.points.back()[1]), high = std::max(high, p.points.back()[1]);
+            }
+            CHECK(ears == c.ears && left == c.pairs);
+            CHECK(high - low < .02 && high < belly);   // soles level, the belly off the ground
+            bake::Options o;
+            o.seed = 7;
+            o.blend = o.anatomy = true;
+            const auto r = bake::bake(vector, o);
+            CHECK(r.glb == bake::bake(vector, o).glb);
+            if (r.stripped) std::cerr << "morph_blend: " << c.name << " lost " << r.stripped << " faces\n";
+            CHECK(r.stripped == 0 && r.repaired >= 0 && !r.clips.empty());
+            std::printf("morph_blend: %s %d faces, %zu clips\n", c.name, r.faces, r.clips.size());
+        }
+    }
     // Crowns: a branched shrub with small leaves gets clumps; blades, fronds, a cactus and a tree whose
     // leaves already fill its crown keep their own leaves only.
     for (const char* name : {"shrub", "tree", "grass", "fern", "cactus"}) {

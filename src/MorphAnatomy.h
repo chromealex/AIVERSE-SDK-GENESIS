@@ -53,7 +53,7 @@ inline Plan fleshOut(const Plan& plan, const AnatomyOptions& o = {}) {
     Plan out = plan;
     if (plan.parts.empty() || plan.parts.front().plant) return out;
     pose(out);
-    if (!anatomy::fleshy(plan) || sculpt::read(plan).upright) return out;
+    if (const auto b = sculpt::read(plan); !anatomy::fleshy(plan) || b.upright || b.sprawled) return out;
     const Part& body = plan.parts.front();
     double bodyMax = 0;
     Vec2 bodyBig{0, 0};
