@@ -1,7 +1,7 @@
 // The atlas of the chosen world, the «Atlas» tab of the main screen: a flight round the living planet. Every chapter is one
 // screen of scrolling, and the camera flies to what it tells about; the strip of pictures below leads to any chapter.
 //   const article=GenesisArticle(element,{gauges,worlds,family,visit,dive,view,ring,open,onpick});
-//   article.show(world, species);  article.leave();  article.speak();   the page's words in another language: speak()
+//   article.show(world, species);  article.shelf(world): only the worlds at hand, for a page of another hand;  article.leave();  article.speak();   the page's words in another language: speak()
 // view() is the viewer when it shows the article's world, else null; dive(world,{lat,lon,distance}) leaves the article for a
 // place, visit(world,i) for a place of the world's own list; ring() are the worlds of the wheel, for the strip of a phone.
 // The text comes from stories/<language>.json, the numbers are the panel of the main screen itself (it moves in here),
@@ -163,6 +163,6 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   for(const e of [film,pins])e.addEventListener('click',x=>{const b=x.target.closest('[data-to]'),s=b&&document.getElementById(b.dataset.to);if(s)reach(s);});
   dock.addEventListener('click',e=>{const b=e.target.closest('[data-world]');if(b)open(b.dataset.world);});
   film.addEventListener('wheel',e=>{if(film.scrollWidth<=film.clientWidth)return;e.preventDefault();e.stopPropagation();film.scrollLeft+=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;},{passive:false});
-  return {show,leave(){turn++;const v=posed&&view();clean();dock.hidden=true;now=map=null;if(v){if(v.rise)v.rise();else v.home();}},speak(w){if(now){const b=scroller(),at=b.scrollTop;show(w||now).then(()=>{b.scrollTop=at;});}},get world(){return now;}};
+  return {show,shelf:w=>shelf(w,[]),leave(){turn++;const v=posed&&view();clean();dock.hidden=true;now=map=null;if(v){if(v.rise)v.rise();else v.home();}},speak(w){if(now){const b=scroller(),at=b.scrollTop;show(w||now).then(()=>{b.scrollTop=at;});}},get world(){return now;}};
 };
 })();
