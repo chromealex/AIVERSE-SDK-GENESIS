@@ -346,7 +346,10 @@ void main(){
   /*@color.end*/
   oHeight=water?wl-uBase:level+c.y; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
 }`;
-const LIGHT = `
+const Lamp = window.GenesisLamp, TORCH = Lamp ? Lamp.GLSL : `
+const vec3 uTorch=vec3(0); float torchBeam(vec3 p){ return 0.; } vec3 torchOn(vec3 p,vec3 n,vec3 alb){ return vec3(0); } vec3 torchShine(vec3 p,vec3 n,float sharp){ return vec3(0); }
+`;   // the searchlight, when the page has lamp.js
+const LIGHT = TORCH + `
 uniform float uRg,uRt,uHr,uHm; uniform vec3 uBr,uBms,uBme,uBo; uniform vec3 uSunE;
 uniform sampler2D uTrans,uMulti;
 vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }
@@ -426,7 +429,7 @@ void main(){ float seaA=1.;
     vec3 M=normalize(up-(wn-up*dot(wn,up))*uWaves); float a2=clamp((slope2-used)*2.,.0006,.2); vec3 H=normalize(V+uSun); float nh=max(dot(M,H),1e-3), nv=max(dot(M,V),.03), nls=max(dot(M,uSun),0.);
     float c2=nh*nh, D=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.); float vis=1./(4.*max(nv,.12)*max(nls,.12)+.02);
     float fr=.02+.98*pow(1.-nv,5.)/(1.+14.*a2); vec3 R=reflect(-V,M); R=normalize(R+up*max(0.,-dot(R,up))*1.02);
-    L=alb/3.14159*(E*max(mu,0.)*.96+skyE)+min(E*F*D*vis*nls,uSunE*40.)*sh+skyL(R,up)*fr*mix(1.,.8,1.-cs);
+    L=alb/3.14159*(E*max(mu,0.)*.96+skyE)+min(E*F*D*vis*nls,uSunE*40.)*sh+skyL(R,up)*fr*mix(1.,.8,1.-cs)+torchOn(vP,M,alb)+torchShine(vP,M,90.);
 #endif
   } else {
     float k=max(nl,0.); float nv=max(dot(N,V),.02);
@@ -434,7 +437,8 @@ void main(){ float seaA=1.;
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
     L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+bounce*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
-    if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
+    if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05+torchShine(vP,N,40.)*.3; }
+    L+=torchOn(vP,N,alb)*mix(.6,1.,ao);
   }
   /*@mesh.light*/
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up))*ao;
@@ -452,7 +456,8 @@ void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec3 m=texture(uC
   vec3 A=.5*(texture(uColor,vUv-g/6.).rgb+texture(uColor,vUv+g/6.).rgb), B=A*.5+.25*(texture(uColor,vUv-g*.5).rgb+texture(uColor,vUv+g*.5).rgb); float l=lum(B); o=vec4(l<lo||l>hi?A:B,1); }`;
 const FINAL_FS = HEAD + NOISE + LIGHT + CLOUD + `
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite,uStarCol; uniform sampler2D uStarFace;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite,uStarCol; uniform float uDazzle; uniform sampler2D uStarFace;
+float glare(float R){return max(R,.0075*pow(min(R/.00465,1.),.3));}   // a small Sun dazzles too: its glow shrinks less than its disc
 float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}   // the line of star.js
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
 float fluff(vec3 p,float s){ return texture(uFluff,p/s).r; }
@@ -487,7 +492,7 @@ void main(){
           vec3 st=vec3(q.x,q.y*3.4,q.z)*uRg; float s1=fluff(st,5.2e6), s2=fluff(st.zxy,1.9e6), s3=fluff(st.yzx,7.e5); float body=1.-smoothstep(.70,1.12,al);
           float arm=smoothstep(-.35,.95,q.x/max(length(q.xz),.01)+(s1-.5)*1.5), dark=clamp((arm*.95+(s1-.5)*.6+(s2-.5)*.45+(s3-.5)*.3)*body,0.,1.);
           col*=(1.-vec3(.13,.18,.29)*dark)*(1.+.07*smoothstep(.75,1.15,al)); }
-        L=col/3.14159*uSunE*l*mix(1.,1.7*nv/(nv+l+.05),.45); tEnd=h.x; sky=false; } }
+        L=col/3.14159*uSunE*l*mix(1.,1.7*nv/(nv+l+.05),.45)+torchOn(d*h.x,n,col); tEnd=h.x; sky=false; } }
     else { float t=min(tEnd,h.y); vec3 a=vec3(1)-exp(-uFogCol*0.-vec3(uFog.w)*t); vec3 up=cam/rc; vec3 gl=uFog.rgb*(sky?mix(1.,1.35,max(dot(d,up),0.)):1.)*max(.03,smoothstep(-.25,.5,dot(up,uSun))); if(sky) L=gl; else L=mix(L,gl,a); o=vec4(L,1); sky=false; at=vec2(1e30,-1e30); }
   }
   float t0=max(at.x,0.), t1=min(at.y,tEnd);
@@ -501,13 +506,13 @@ void main(){
         for(float i=0.;i<N;i++){ float t=s0+(i+mix(jit,.5,smoothstep(8e5,3e6,rc-uRg)))*dt; vec3 p=cam+d*t; float r=length(p), hf; float ds=cloudD(p,r,rc-uRg+t*.2,hf); if(ds<=.003) continue; float ext=ds*uDeck.z;
           vec3 n=p/r; float mu=dot(n,uSun); float od=0.; float st=(uDeck.y-uDeck.x)*.35/max(mu,.22), hh; for(int k=1;k<=3;k++) od+=cloudD(p+uSun*st*(float(k)-.4),length(p+uSun*st*(float(k)-.4)),1e7,hh); od*=st*uDeck.z;
           vec3 Ts=transAt(r,mu)*smoothstep(-.12,-.02,mu); vec3 light=uSunE*Ts*(exp(-od)*ph*2.6+exp(-od*.22)*.115+.022)*(mix(.72,1.,1.-exp(-ext*600.)));
-          light*=.85+.55*smoothstep(0.,.5,ds); light+=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*(.35+.45*hf);
+          light*=.85+.55*smoothstep(0.,.5,ds); light+=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*(.35+.45*hf); if(uTorch.x>0.) light+=uTorch*torchBeam(d*t)*.22;
           float a=1.-exp(-ext*dt); Sc+=Tc*a*light; tc+=Tc*a*t; wsum+=Tc*a; Tc*=1.-a; if(Tc<.01) break; }
         if(wsum>0.) tc/=wsum; }
       if(wide>0.){ float lie=uRg+mix(uDeck.x,uDeck.y,.6), t=hit(cam,d,lie).x, over=0.; if(tEnd<1e29&&t>tEnd){ t=tEnd; over=length(cam+d*t)-lie; }   // land above the clouds is not cut out of them: they thin out up its slopes
         if(t>0.&&t<1e29&&t<=tEnd){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover*smoothstep(9000.,300.,over);
           float od=sheet(x,cv,foot,8); vec3 side=uSun-n*mu; float rise=od-sheet(x+side*9000.,cv,max(foot,3000.),6);   // what stands between this place and the star
-          float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
+          float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5+torchOn(d*t,n,vec3(1));
           float a=R*mix(1.,1.25,1.-nv); a=min(a,.985); float t2=1.-a; vec3 S2=light*a*(.55+.75*od/(od+9.)); Sc=mix(Sc,S2,wide); Tc=mix(Tc,t2,wide); tc=mix(tc>0.?tc:t,t,wide); } else if(wide>=1.) { Sc=vec3(0); Tc=1.; } }
       vec2 h=hit(cam,d,uRg+uDeck.y*1.55); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<tEnd&&h.y>0.){ vec3 p=cam+d*tt, n=normalize(p); float ci=coverAt(n,0.).y; float e=texture(uFluff,p*vec3(1,2.5,1)/9e5).g*.7+texture(uFluff,p.yzx*vec3(1,1,3.)/2.7e5).g*.5; ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*uCover; if(uClear.w>0.) ci*=smoothstep(uClear.w*.6,uClear.w*3.,length(p-uClear.xyz)); float mu=dot(n,uSun);
         ci*=min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=uSunE*transAt(length(p),mu)*smoothstep(-.1,.0,mu)*.20; if(rc>uRg+uDeck.y*1.5){ Sc=l*a+Sc*(1.-a); tc=mix(tc,tt,a); } else Sc+=Tc*l*a; Tc*=1.-a; } }
@@ -517,12 +522,12 @@ void main(){
       vec3 x=cam+d*t; float r=length(x), mu=dot(x,uSun)/r; vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 s=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,mu)+(uBr*q.x+uBms*q.y)*multiAt(r,mu); S+=T*s*uSunE*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
     if(!did){ Sw+=T*Sc; T*=Tc; }
   }
-  if(sky) L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b))));
+  if(sky) L+=stars(d)*uStars*uDazzle*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b))));
   float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.46,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2));
   // The star as star.js draws it on the page: over the finished picture, in screen colours, reddened by the air in front.
-  if(sky&&!(g>0.&&g<1e29)){ float R=max(uSunR,uPix*1.3), a=2.*asin(min(length(d-uSun)*.5,1.)); vec3 air=pow(clamp(T,0.,1.),vec3(1./2.2));
+  if(sky&&!(g>0.&&g<1e29)){ float R=max(uSunR,uPix*1.3), G=glare(uSunR), a=2.*asin(min(length(d-uSun)*.5,1.)); vec3 air=pow(clamp(T,0.,1.),vec3(1./2.2));
     vec3 X=normalize(cross(abs(uSun.y)>.9?vec3(1,0,0):vec3(0,1,0),uSun)), Y=cross(uSun,X); vec2 w=vec2(dot(d,X),dot(d,Y))/R; vec3 f=texture(uStarFace,w*.5+.5).rgb;
-    L=1.-(1.-L)*(1.-uStarCol*air*halo(a/R)*.9); L=mix(L,max(L,f*air),clamp((R-a)/uPix+.5,0.,1.)); }
+    L=1.-(1.-L)*(1.-uStarCol*air*halo(a/G)*.9); L=mix(L,max(L,f*air),clamp((R-a)/uPix+.5,0.,1.)); }
   L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
@@ -698,7 +703,7 @@ class View {
     for (const [n, t, w, h] of [["trans", this.trans, 256, 64], ["multi", this.multi, 32, 32], ["skye", this.skyE, 128, 1]]) { const f = this.target([t]); gl.viewport(0, 0, w, h); this.use(n); this.air(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f); }
     const lit = this.g.locked ? 1 : 0; this.sun0 = lit ? [1, 0, 0] : unit([Math.cos(.35), .16, Math.sin(.35)]); this.sunDir = this.sun0;
   }
-  air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); }
+  air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); if (this.torch) { const t = this.torch; for (const k in t) this.f(k, ...t[k]); } }
   describe() {
     const g = this.g, m = [], c = []; if (g.caption) return g.caption;
     m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(g.cover === "measured" ? word("вид и цвет растений") : word("растения и их цвет"));
@@ -960,18 +965,22 @@ class View {
     const gl = this.gl, g = this.g, mu = dot(unit(this.eye), this.sunDir); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = this.dim(g.air.ground, 2.6 / Math.max(.05, dot(g.ground.soil, [.3, .59, .11]))); this.glow = [gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14]; this.f("uGlow", ...this.glow);
   }
+  // Eyes adapt: near the ground the exposure follows the light there.
+  eyes(mu) { const low = smooth(4e6, 2e5, this.altitude), adapt = this.g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1) * (1 + 5 * smooth(-.08, -.26, mu)); return mix(1, adapt * (this.airless ? .8 : 1.2), low); }
+  // The searchlight: as bright as the day for the eye as it is now.
+  beam() { if (!Lamp || !this.lamp && !this.torch) return; const E = this.sunE, R = len(this.eye) - this.altitude, guest = this.ride ? this.cam.dist : 0; this.torch = Lamp.beam(this.lamp, this.axes, (.21 * E[0] + .72 * E[1] + .07 * E[2]) * .55 * this.eyes(.7) / this.eyes(dot(unit(this.eye), this.sunDir)), d => guest || Math.min(Lamp.reach(this.eye, R, d), this.altitude * 9 + this.cam.dist * 2)); }
   frame(budget) {
     if (this.sea ? this.sea.frame(budget) : this.wet && this.g.sea === "water" && this.altitude < 2e5 && this.dip()) return;   // under water sea.js draws
-    const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); this.each("begin"); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
+    const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); this.beam(); this.each("begin"); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.each("aim"); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uDazzle", mix(1, .15, smooth(4e6, 2e5, this.altitude) * Math.max(smooth(-.01, .06, mu), smooth(-.01, .03, mu + Math.sqrt(Math.max(0, 1 - (this.R / len(this.eye)) ** 2))) * smooth(.85, .95, -dot(this.axes.z, this.sunDir))))); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = this.dim(g.air.ground, 24); this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
-    // Eyes adapt: near the ground the exposure follows the light there.
-    const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1) * (1 + 5 * smooth(-.08, -.26, mu)); this.f("uExposure", this.exposure * mix(1, adapt * (this.airless ? .8 : 1.2), low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const facing = this.airless ? 0 : smooth(.8, .97, -dot(this.axes.z, this.sunDir)) * smooth(-.05, .02, mu) * smooth(4e6, 2e5, this.altitude);   // looking into the light of the air round the star
+    this.f("uExposure", this.exposure * this.eyes(mu) * (1 - .78 * facing) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
   }
   // Everything the picture needs, at once; for stills and tests.
@@ -1043,6 +1052,6 @@ class View {
 const parts = { HEAD, NOISE, PLACE, MAP, LIGHT, CLOUD, SHADE, QUAD_VS, HEIGHT_FS, COLOR_FS, MESH_VS, flat, ROT, FACES, TAU, rotK, L0, OCT, INNER, EDGE, TEX, GRID, HERE, dot, add, cross, len, unit, mulS, clamp, mix, smooth, dirOf, latOf, lonOf, rotate, mul, invert, word, weave,
   // The ground's own program with the sea in it: ice on the water stays what the ground makes of it.
   sea(v) { const w = v.layers.find(([n]) => n === "water")[1].surface(parts); return weave(MESH_FS, [["water", { glsl: { "mesh.head": w.head, "mesh.surface": "  if(mat<.38) N=up;", "mesh.sea": w.sea } }]]).replace("\n", "\n#define SEA 1\n"); } };
-const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText, parts, GLSL: { HEAD, NOISE, LIGHT, CLOUD, SHADE } };
+const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText, parts, GLSL: { HEAD, NOISE, LIGHT, CLOUD, SHADE, TORCH } };
 if (typeof window !== "undefined") window.GenesisOrbit = api; if (typeof module !== "undefined") module.exports = api;
 })();

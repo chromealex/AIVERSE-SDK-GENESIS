@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: [a searchlight](docs/site.md#прожектор) (`examples/atlas/lamp.js`): over the dark side of a planet, moon, asteroid or craft a glass button turns on a beam from the camera that follows the pointer. A button in the panel of time takes the hour to daylight and turns the camera to the star; the small Sun of far worlds dazzles and is no longer lost among the stars.
 - Site: the time of day is a picture on glass (`examples/atlas/daytime.js`): the sky of every hour, the star on its true way over the horizon, signs for the time to sunset and the length of the day; the words open on hover. [One glass for all panels](docs/site.md#стекло-панелей) (`examples/atlas/glass.js`); the coordinates moved to the lower left corner.
 - `genesis_globe` writes clouds as a layer with a thickness ([docs/globe.md](docs/globe.md#карты)): `cloud-layer.jpg` (amount, cirrus, height of the tops) and `clouds` in `globe.json` (base, tropopause, wind, circulation cells), all from the planet's climate. The flat `clouds.jpg` is unchanged.
 - A box “Artificial satellites”, first on the arc of moons of the site ([docs/solar.md](docs/solar.md)): hides or shows the points, orbits and names of spacecraft round every world; the choice is kept in the browser.

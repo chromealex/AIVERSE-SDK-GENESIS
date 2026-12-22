@@ -176,7 +176,7 @@ void main(){ gP=vP+uSun*vQ.w*(1.-smoothstep(20.,90.,vQ.w/(length(vP)*uPixel))); 
   float ao=mix(.3,1.,vQ.x)*mix(.7,1.,look.z), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.), nl=dot(N,uSun), k=max(nl,0.)*smoothstep(-.12,.10,dot(G,uSun)), nv=max(dot(N,V),.02), hemi=.5+.5*dot(N,up), sh=k>0.&&day>0.?shade(G):0.; vec3 E=uSunE*T*day*cs;
   if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
   vec3 L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,d))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+(E*max(mu,0.)*.5+skyE*.4)*fines*(1.-hemi)*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao+E*max(mu,0.)*fines*.10*(1.-uAirless)*(1.-sh)*hemi*ao);
-  vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao;
+  vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao+torchOn(vP,N,alb)*mix(.4,1.,ao);
   o=vec4(L,smoothstep(-.02,.035,vQ.y+(look.x-.5)*.05)); }`;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

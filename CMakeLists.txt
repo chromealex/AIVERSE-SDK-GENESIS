@@ -524,6 +524,7 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # The panel of local time: known skies of the Earth and its words in every language (needs node for the sums).
 add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/daytime.py")
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")

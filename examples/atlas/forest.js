@@ -97,6 +97,7 @@ void main(){ float leafy=step(.5,vQ.z); vec4 c=vec4(1); vec3 m; vec3 bk=texture(
   vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.10,.115,.06)*(.35+.65*ao);
   vec3 L=(alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159;
   vec3 H=normalize(V+uSun); float nh=max(dot(N,H),0.), fr=.04+.96*pow(1.-max(dot(V,H),0.),5.); if(leafy>.5) L+=E*sh*max(nl,0.)*fr*pow(nh,22.)*(vQ.z>1.2?.10:.55)*ao+skyE*.012*ao*pow(1.-max(dot(N,V),0.),3.);
+  if(uTorch.x>0.) L+=alb*uTorch*torchBeam(vP)*(leafy>.5?.24*mix(.35,1.,abs(dot(N,V)))*mix(.4,1.,ao):.32*max(dot(N,V),0.));
   o=vec4(L,1); }`;
 // Far trees: every model photographed from eight sides and three heights when it loads, one card a tree, standing where
 // the model stands, as tall, with the same light. From here to where a crown is a pixel or two.
@@ -126,7 +127,7 @@ void main(){ vec4 c=skin(), m=texture(uShape,vU,-.7); vec3 alb=c.rgb*c.rgb*vTint
   float back=max(-nl,0.)*.12+.06+pow(max(dot(-V,uSun),0.),4.)*.5; vec3 through=alb*vec3(1.25,1.2,.45);
   vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.10,.115,.06)*(.35+.65*ao);
   sh*=smoothstep(.0,.62,ao)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*coarse(length(vP)));   // too far for shadow maps the lower half stands in the shade of the neighbours
-  o=vec4((alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159,1); }`;
+  o=vec4((alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159,1); if(uTorch.x>0.) o.rgb+=alb*uTorch*torchBeam(vP)*.24*mix(.35,1.,max(dot(N,V),0.))*mix(.4,1.,ao); }`;
 // What lies deeper than its surroundings in a picture is dark: the gaps between the sprays, which a card has no depth for.
 const HOLLOW_FS = HEAD + `
 in vec2 vUv; out vec4 o; uniform sampler2D uSkin,uShape,uDepth; uniform vec2 uCells;

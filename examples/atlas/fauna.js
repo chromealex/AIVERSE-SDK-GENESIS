@@ -96,6 +96,7 @@ void main(){
   vec3 L=alb/3.14159*(E*max(nl*.92+.08*step(0.,nl),0.)*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*3.4*mix(.4,1.,hemi)*ao+E*max(mu,0.)*vec3(.17,.155,.10)*(1.-hemi)*mix(1.,.6,sh)+E*max(mu,0.)*.10*ao);
   vec3 H=normalize(V+uSun); float nh=max(dot(N,H),0.), rim=pow(1.-max(dot(G,V),0.),4.);
   if(vPart>1.5) L+=E*sh*pow(nh,240.)*1.6+skyE*.02; else L+=E*sh*pow(nh,12.)*.012*max(nl,0.)+alb*(skyE*.35+E*sh*max(dot(-V,uSun),0.)*.35)*rim*ao;   // short hair shines a little at the edge
+  L+=torchOn(vP,N,alb)*mix(.6,1.,ao); if(vPart>1.5) L+=torchShine(vP,N,240.);
   o=vec4(L,1); }`;
 const DEPTH = P && P.HEAD + `void main(){}`;
 

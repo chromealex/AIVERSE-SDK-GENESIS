@@ -51,7 +51,7 @@ void main(){
   float m0=dot(N,uSun),flatten=smoothstep(-.03,.07,dot(N0,uSun)),mu=max(dot(N,V),.04),sh=flatten;
   if(m0>0.&&sh>0.){float a=uCast.w>0.?lit(uNear,uCast,vP,N0,2048.):-1.;if(a<0.)a=lit(uFar,vec4(0,0,0,1.03),vP,N0,2048.);sh*=max(a,0.);}
   float m=max(m0,0.),I=.62*2.*m/(m+mu+.02)+.38*m;I*=1.+.35*pow(max(dot(uSun,V),0.),6.);   // dust throws light back to where it came from
-  vec3 col=c*uGain*(I*sh*mix(1.,ao,.55)+vec3(.010,.011,.014)*ao);
+  vec3 col=c*uGain*(I*sh*mix(1.,ao,.55)+vec3(.010,.011,.014)*ao)+torchOn(vP-uEye,N,c*uGain*3.1416)*mix(.5,1.,ao);
   O=vec4(show(col),1.);
 }`;
 
@@ -113,7 +113,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
     for (const [i, c] of [[0, near], [1, [0, 0, 0, 1.03]]]) { if (!c[3]) continue; if (i && this.cast && dot(this.cast, S) > .9999999) continue; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadows[i].f); gl.clear(gl.DEPTH_BUFFER_BIT); set(dq)("uCast", ...c); this.meshes(dq.u); if (i) this.cast = S.slice(); } gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.t.ms); gl.viewport(0, 0, this.w, this.h); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.vao); set(this.program("sky", HEAD + SKY)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
     const q = this.program("body", HEAD.replace("in vec2 vP;", "").replace(/vec3 ray\(\)\{.*\n/, "") + BODY_F, BODY_V), f = set(q), t = (n, i, x) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(q.u[n], i); }, dist = this.cam.dist;
-    f("uClip", clamp(dist * .08, .0008, .5), len(e) + 1.1); t("uMap", 0, this.map || this.black); t("uNorm", 1, this.norm || this.black); t("uNear", 2, this.shadows[0].t); t("uFar", 3, this.shadows[1].t); f("uHasMap", this.map ? 1 : 0); f("uHasNorm", this.norm ? 1 : 0); f("uFlatCol", ...(v.color || [.3, .3, .3])); f("uCast", ...near); f("uGain", v.gain || 1.25); f("uStart", v.start || .12); f("uLook", v.craters === undefined ? .8 : v.craters, v.grit === undefined ? .5 : v.grit, v.spots === undefined ? .10 : v.spots, 0); f("uSeed", this.body.id.length * 131 + this.body.id.charCodeAt(0));
+    this.beam(f); f("uClip", clamp(dist * .08, .0008, .5), len(e) + 1.1); t("uMap", 0, this.map || this.black); t("uNorm", 1, this.norm || this.black); t("uNear", 2, this.shadows[0].t); t("uFar", 3, this.shadows[1].t); f("uHasMap", this.map ? 1 : 0); f("uHasNorm", this.norm ? 1 : 0); f("uFlatCol", ...(v.color || [.3, .3, .3])); f("uCast", ...near); f("uGain", v.gain || 1.25); f("uStart", v.start || .12); f("uLook", v.craters === undefined ? .8 : v.craters, v.grit === undefined ? .5 : v.grit, v.spots === undefined ? .10 : v.spots, 0); f("uSeed", this.body.id.length * 131 + this.body.id.charCodeAt(0));
     this.meshes(q.u); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.t.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.t.one); gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.vao); const c = this.program("copy", COPY); gl.useProgram(c.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t.x); gl.uniform1i(c.u.uMap, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
