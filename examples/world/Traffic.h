@@ -147,9 +147,11 @@ public:
         };
         pass(trailPipe_,ribbons_,0,count_.trails,kSteps*6); pass(signPipe_,quads_,0,count_.signs+count_.lights,6);
     }
+    bool roams(int body) const override { return body==body_; }
     double nearest(int body, Vec eye, double) override {
         if (body!=body_) return 1e300;
-        return planet::length(eye-lastEye_)<2000 ? std::max(nearest_-planet::length(eye-lastEye_),.5) : 1e300;
+        // The camera may fly with an airliner, a hundred metres a frame on a slow machine, and be no nearer to it.
+        return planet::length(eye-lastEye_)<2000 ? std::max({nearest_-planet::length(eye-lastEye_),nearest_*.2,.5}) : 1e300;
     }
     double ready() const override { return wants_ ? double(has_)/wants_ : 1; }
     void shutdown(gfx::Device& dev) override {
