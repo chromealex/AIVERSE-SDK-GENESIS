@@ -305,6 +305,8 @@ library: only the standard library, so it builds for wasm as it is.
   names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
   may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
   takes about 110 ms of one core instead of 45.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
