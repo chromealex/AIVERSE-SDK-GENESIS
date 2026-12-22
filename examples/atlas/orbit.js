@@ -68,6 +68,8 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
 const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js", "ice.js", "fauna.js", "sites.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+// A phone that cannot build shaders aside (Adreno 610: ice alone makes `height` take 20 s, the page stands still) goes without ice.js and
+// without stones (`view.weak`); after a lost context (GENESIS_LITE, set by the page) without the ground close up, trees and animals too.
 // Not yet here: macro/engine.js and macro.js. With them the first build of `mesh` holds the page for minutes on Metal.
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
@@ -598,7 +600,8 @@ class View {
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
-    this.layers = []; const files = this.o.layers || LAYERS;
+    this.weak = !!(this.mobile && !this.parallel || window.GENESIS_LITE); this.layers = [];
+    const files = this.o.layers || LAYERS.filter(f => !(this.weak && f === "ice.js" || window.GENESIS_LITE && ["ground.js", "forest.js", "fauna.js"].includes(f)));
     this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
       this.each("weave", parts); const own = src => weave(src, this.layers); this.program("height", QUAD_VS, own(HEIGHT_FS)); this.program("color", QUAD_VS, own(COLOR_FS)); this.program("mesh", own(MESH_VS), own(MESH_FS)); this.parts = parts;
@@ -617,6 +620,9 @@ class View {
     const gl = this.gl, p = gl.createProgram(), s = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; });
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
+  // Everything begun so far is linked. The first question about a program that is still being built stops the page until it is done, on a
+  // phone for most of a minute; asked this way the page goes on and shows its still picture.
+  async built() { for (let i = 0; i < 6000 && !this.dead && !Object.keys(this.programs).every(n => this.linked(n)); i++) await new Promise(r => setTimeout(r, 20)); }
   linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
   // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
   // the ground stands without grains. A browser that cannot build aside goes without them.
@@ -693,7 +699,7 @@ class View {
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life0, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const life = await thaw(life0, ground, g.warmC); const seen = g.color === "measured" ? await image("color.jpg") : null;
-    await this.begun;
+    await this.begun; await this.built();
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);

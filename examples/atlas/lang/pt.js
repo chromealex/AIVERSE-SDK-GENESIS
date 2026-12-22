@@ -1732,7 +1732,8 @@ GENESIS_LANG({
 "{n} тыс. км":"{n} mil km",
 "Орбиты на":"Órbitas em",
 "Орбиты примерные, на":"Órbitas aproximadas, em",
-"Что измерено":"O que foi medido"
+"Что измерено":"O que foi medido",
+"Живой вид остановился: не хватило памяти. Обновите страницу.":"A vista ao vivo parou: falta memória. Recarregue a página."
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
