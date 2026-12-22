@@ -87,7 +87,8 @@ const HERE_FS = `out vec4 o; uniform float uDepth; void main(){ vec2 q=vec2(0); 
 const surfaceVS = P => P.HEAD + P.NOISE + P.PLACE + WAVES + `
 layout(location=0) in vec3 aT; uniform sampler2D uTB,uPB,uTC; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade,uK,uPixel; uniform vec3 uPar; out vec2 vT; out vec3 vP; out vec3 vN; out vec3 vW;
 void main(){ vec3 n; vec3 d=offs(aT.xy,n), p=uRel+d*uR; vec2 e=vec2(${P.EDGE}.5), b=textureLod(uTB,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).rg; if(uFade<1.) b=mix(textureLod(uPB,((uPar.xy+aT.xy*uPar.z)*${P.INNER}.+e)/${P.TEX}.,0.).rg,b,uFade);
-  float l=length(p), free=1.-smoothstep(.1,.5,textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a)*step(b.x,0.); vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,max(l*uPixel*5.,uSpan*uR/90.))*free*smoothstep(2e4,8e3,l):vec3(0);
+  float l=length(p), mat=textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a, free=1.-max(smoothstep(.1,.5,mat)*step(b.x,0.),mat<.12?smoothstep(0.,.1,mat):smoothstep(.9,.93,mat));   // ice stills the waves: ice.js writes how far, 0 to .1
+   vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,max(l*uPixel*5.,uSpan*uR/90.))*free*smoothstep(2e4,8e3,l):vec3(0);
   vW=p; vP=p+uWE*m.x+uWN*m.y+n*m.z; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); gl_Position.z-=gl_Position.w*2e-5*smoothstep(400.,3000.,l); }`;
 const SURFACE_HEAD = `
 in vec3 vW; uniform sampler2D uTB,uPB,uScene,uSceneD,uSkyV,uFoamT; uniform mat4 uVPw,uInv; uniform float uK,uNearBed; uniform vec2 uRes; uniform vec3 uClearK;
