@@ -168,7 +168,7 @@ vec3 ground(vec3 n,vec3 rd,float foot,out vec3 glow){
  vec3 sky=uLight*(uBr*uHr/(uBr*uHr+.25)*.22+.012)*smoothstep(-.18,.35,mu+wrap);
  vec3 c=S*(sun+sky);
  vec3 hv=normalize(uSun-rd);float sp=pow(max(dot(N,hv),0.),220.)*.42+pow(max(dot(N,hv),0.),50.)*.03;
- float fr=.02+.98*pow(1.-max(dot(n,-rd),0.),5.);c+=sea*(1.-froz)*(sun*sp*(.35+fr)+sky*fr*1.6);
+ float fr=.02+.98*pow(clamp(1.-dot(n,-rd),0.,1.),5.);c+=sea*(1.-froz)*(sun*sp*(.35+fr)+sky*fr*1.6);
  if(uMelt>.002){ // plates of crust on the melt: the hotter, the fewer
   vec3 q=n*3.1+vec3(0.,uTime*.012,0.)+.9*vec3(fbm(n*4.+uTime*.02,3),fbm(n*4.+8.,3),fbm(n*4.+15.-uTime*.015,3));
   float r=ridge(q*1.7,5),w=mix(.90,.40,uMelt),web=smoothstep(w-.06,w+.30,r+.10*fine);
@@ -201,10 +201,11 @@ void main(){
    float w=.03+.10*ph;gl+=vec3(1.,.62,.28)*exp(-pow(length(n-d)/w,2.))*(1.-ph)*(1.-ph)*4.*max(uDisc,.25);}
   c=mix(c,s*uGain+gl,cov);}
  // the air, seen as light scattered on the way
+ // The last f may come out as 1.0000001 on a GPU: without max() its pow() is NaN and the whole disc is black.
  float top=g+7.5*max(uHr,uHm);
  if(uAir>0.&&md<top){float half_=sqrt(max(top*top-m2,0.)),t0=-b-half_,t1=cov>.5?hit:-b+half_;vec3 od=vec3(0),L=vec3(0);float cs=dot(rd,uSun);
   float pr=.0597*(1.+cs*cs),pm=.0597*.42*(1.+cs*cs)/pow(1.5776-1.52*cs,1.5)*1.15+.045;const int S=12;float last=t0;
-  for(int i=0;i<S;i++){float f=(float(i)+1.)/float(S);float t=cov>.5?t1-(t1-t0)*pow(1.-f,2.2):-b+half_*sign(2.*f-1.)*pow(abs(2.*f-1.),1.6);float dt=t-last;vec3 x=eye+rd*(last+dt*.5);last=t;
+  for(int i=0;i<S;i++){float f=(float(i)+1.)/float(S);float t=cov>.5?t1-(t1-t0)*pow(max(0.,1.-f),2.2):-b+half_*sign(2.*f-1.)*pow(abs(2.*f-1.),1.6);float dt=t-last;vec3 x=eye+rd*(last+dt*.5);last=t;
    float r=length(x),e=max(r-g,0.);vec3 dr=uBr*exp(-e/max(uHr,1e-5));float dm=uBm*exp(-e/max(uHm,1e-5));vec3 st=(dr+dm)*dt;
    float mu=dot(x/r,uSun);vec3 a=dim(max(r,g),mu+uStar*.45);vec3 so=(dr*pr+uMt*dm*pm)*a+(dr+uMt*dm)*.014*smoothstep(-.25,.45,mu+uStar)*exp(-uBr*uHr*.5);
    L+=so*exp(-od-st*.5)*dt;od+=st;}
@@ -375,7 +376,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     for(const n of [2,4,6,8,10,12,14,16,18]){const q=toX(d,n),t=small?num(n):span(n);if(n<d.endGyr&&free(q,t))m.push([q,t,'']);}
     $('.gt-marks').innerHTML=m.map(([q,t,k])=>`<span class="${k}" style="left:${q*100}%">${esc(t)}</span>`).join('');
     const land=d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
-    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
+    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
   }
 
   // ---- picture ----

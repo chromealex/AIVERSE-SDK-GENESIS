@@ -62,13 +62,27 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 
 ## Просмотрщик
 
-На живых планетах у земли стоят деревья и трава: место, размер и цвет берутся из карт и плана растений модели.
-Сами растения построены в Blender (`tools/blender/foliage.py`, `plants.py`): лиственные, хвойные, пальмы и кусты в
-трёх степенях подробности, листья сняты в бесцветный атлас, цвет даёт план планеты. Файлы лежат в папке `plants/`
-рядом с `orbit.js` (2,6 МБ) и загружаются только при спуске ниже 90 км; другое место задаёт `plants` в настройках.
+На живых планетах стоят леса, от травы под ногами до горизонта. Их ведёт `examples/atlas/forest.js`, слой рядом с `orbit.js`.
+
+| Что | Откуда |
+|---|---|
+| Где лес | Доля деревьев из карт модели; рощи и поляны рисованные. Гуще в низинах и у воды, реже на крутых склонах, нет там, где лето холоднее 7 °C |
+| Какие деревья | Главный вид, рост, крона и цвет листа из плана растений модели; один-два спутника и возраст условные |
+| Ближе 24 крон | Модели в трёх степенях подробности |
+| До нескольких километров | Карточки: каждая модель при загрузке снимается с 8 сторон и 3 высот, свет тот же |
+| Дальше | Земля сама получает цвет, высоту и неровность крон |
+
+У каждого дерева есть своё место на решётке планеты и свой номер; оно стоит, если номер меньше густоты леса в этом
+месте. Поэтому с любой высоты стоят одни и те же деревья. У опушек деревья моложе, между взрослыми растёт подрост.
+
+Дуб, ель и куст сделаны в Terra (движок AIVERSE), пальма и пучки травы в Blender (`tools/blender/foliage.py`,
+`plants.py`). Листья бесцветные, цвет даёт план планеты. Файлы лежат в `plants/` рядом с `orbit.js` и загружаются при
+спуске ниже 90 км, только нужные виды; другое место задаёт `plants` в настройках.
 
 ```sh
-python3 tools/blender/plants.py WORK --web examples/atlas/plants   # нужен пакет bpy; около 3 минут
+npm i meshoptimizer && node tools/plants/decode.mjs trees.glb WORK    # деревья из GLB, который пишет Terra
+python3 tools/plants/pack.py WORK examples/atlas/plants
+python3 tools/blender/plants.py WORK --web examples/atlas/plants      # пальма и трава; нужен пакет bpy, около 3 минут
 ```
 
 ```js
@@ -93,6 +107,18 @@ view.state(); view.home(); view.caption; view.dispose();
 Участки, которые понадобятся на шаг ниже и при повороте, пекутся заранее, пока у видеокарты есть время. Планета после
 рывка мышью вращается по инерции. Просмотрщик не ждёт видеокарту: высота грунта приходит через пару кадров, в очереди
 стоит не больше двух кадров. Если кадр не успевает, падает число пикселей и новых участков за кадр, рельеф остаётся.
+
+### Кратеры
+
+Форму даёт `craters()` в `orbit.js`, по одному слою размеров на октаву: при вдвое меньшем поперечнике кратеров вчетверо больше, как на древней
+поверхности Луны. У каждого свой возраст: свежий глубокий, с острым неровным валом, осыпями на стенках, бугристыми выбросами и светлыми
+лучами, старый стёрт до пологой чаши. Край не бывает кругом: его ведут три шума, привязанные к самому кратеру, каждый десятый вытянут косым ударом.
+Глубина простой чаши — пятая часть поперечника. Начиная с 18 км на Луне (размер обратен силе тяжести, у ледяных тел в семь раз меньше)
+стенки сползают террасами, дно плоское, в середине горка. Воздух не пропускает мелкие тела: на Марсе нет кратеров мельче нескольких
+метров, под воздухом Земли мельче двухсот. Там, где рельеф и цвет не измерены, те же кратеры заполняют размеры от 16 до 65 км, между октавами и картой.
+Места и возраст этих кратеров условны, измерены только крупные на телах с картой высот. Подробности внутри кратера появляются, когда на них
+хватает текселей. Уступы ищет `tools/bench/orbit_ground.mjs`. У астероидов неровный край делает `craters()` в `examples/solar/rock.js`.
+
 Облака с высоты больше 130 км — один слой с восемью октавами деталей, ниже — объёмные.
 
 Плавность на настоящей видеокарте меряет `node tools/bench/orbit_descent.mjs --maps earth/globe`: он сам открывает
@@ -164,6 +190,19 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+### Ice: `examples/atlas/ice.js`
+
+The map says where ice lies and how closely it is packed; the layer draws the rest, by seed: floes from 10 km to a metre
+with cliffs of 0.1-0.6 m, leads and young grey ice, pressure ridges of slabs, thermal cracks, sastrugi, ponds of meltwater,
+icebergs over water deeper than 60 m; on land crevasses across the slope, icefalls and swept blue ice; below 2 kPa of air
+polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
+millimetre are drawn per pixel of the screen below about a metre.
+
+The cells are flat: each size is seen along the axis of its lattice nearest to the zenith, nine neighbours instead of 27, and a
+wavy border runs where that axis changes. `node tools/bench/orbit_bake.mjs --maps <planet>/globe` prints what a tile costs.
+
+What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.
 
 ## Close to the ground: precision and shadows
 

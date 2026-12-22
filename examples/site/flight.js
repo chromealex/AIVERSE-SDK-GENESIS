@@ -12,7 +12,7 @@
 // from where the star is. The path is van Wijk's: away, across and down again at an even pace for the eye.
 (()=>{
 'use strict';
-const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,LY=9.4607e12,TH=Math.tan(.31),KM=3.0857e16,TOP=4.2e18,RHO=1.55,UNIT=1e6;
+const TAU=Math.PI*2,RAD=Math.PI/180,AU=149597870.7,SUN=695700,GROW=150,STAR=12,LY=9.4607e12,TH=Math.tan(.31),KM=3.0857e16,TOP=4.2e18,RHO=2.05,UNIT=1e6;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],NORTH=[0,1,0];
@@ -95,7 +95,9 @@ window.GenesisFlight=(box,o)=>{
   const round=w=>w.id==='webb'?'earth':w.parent;
   // {key, p, R, star, light, body}: the point, the radius as drawn, the star that lights it, the world whose face it shows
   function place(w){
-    if(!w)return null;if(w.kind==='craft'){const h=place(world(round(w)));return h&&{...h,craft:true};}
+    if(!w)return null;if(w.kind==='craft'){                 // beside its planet, on the lit side; how far and how large is for the eye
+      const h=place(world(round(w)));if(!h)return null;const sun=unit(h.p[0]||h.p[1]||h.p[2]?mul(h.p,-1):[1,0,0]),side=unit(cross(NORTH,sun)),k=[...w.id].reduce((q,c)=>(q*31+c.charCodeAt(0))%997,3)/997;
+      return {...h,key:w.id,host:h.key,body:w,craft:true,ring:null,R:h.R*.02,p:add(h.p,unit(add(add(mul(sun,.75),side,k<.5?.8:-.8),NORTH,.25+.5*k)),h.R*(w.id==='webb'?6:1.7+k*.5))};}
     if(w.set==='far'){const id=w.like||w.id,h=[...id].reduce((s,c)=>(s*31+c.charCodeAt(0))%9973,7),at0=G.where(w),star=mul(at0.made?sunward(h%360,h%80-40):sunward(at0.ra,at0.dec),(at0.made?6000:at0.ly)*LY),a=h*.7,d=(w.au||1)*AU;
       const at=k=>[Math.cos(a-k)*d,d*.05*Math.cos(k),Math.sin(a-k)*d];return {key:id,ring:k=>add(star,at(k)),p:add(star,at(0)),R:GROW*w.radiusKm,star,light:{K:w.starK,R:STAR*SUN*Math.sqrt(w.starL||1)*(5772/w.starK)**2},body:w};}
     const light={K:5772,R:STAR*SUN},star=[0,0,0];
@@ -157,7 +159,7 @@ const far=[to,now.from].find(a=>a.body.set==='far'),at=far&&G.where(far.body);
   const slerpZ=(a,b)=>axes(slerp(a,b,.5))[2];
   function cast(to,from){                    // who is on the stage: the planets, the moons of both ends, the ends themselves
     const near=new Set([to,from].flatMap(a=>[a.host,a.key]).filter(Boolean)),list=new Map(),solar=[to,from].some(a=>a.body.set==='solar');
-    if(solar)for(const w of o.worlds())if(w.set==='solar'&&(w.kind==='planet'||w.id==='pluto'||w.id==='ceres'||w.kind==='moon'&&near.has(w.parent))){const p=place(w);if(p)list.set(p.key,p);}
+    if(solar)for(const w of o.worlds())if(w.set==='solar'&&(w.kind==='planet'||w.id==='pluto'||w.id==='ceres'||w.kind==='moon'&&near.has(w.parent)||near.has(w.id))){const p=place(w);if(p)list.set(p.key,p);}
     if(trip)for(const b of trip.bodies)if(shots.has(b.key))list.set(b.key,b);
     for(const a of [from,to])if(a.star)list.set(a.key,a);return [...list.values()];
   }

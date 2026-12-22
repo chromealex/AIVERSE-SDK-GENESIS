@@ -27,7 +27,7 @@ void main(){vR=place();vP=vR+uEye;vN=uStone>0.?turn(iQ,aN.xyz):aN.xyz;vC=uStone>
   vL=uStone>0.?vec4(aP.xyz,mix(.45,1.,smoothstep(-.7,.5,dot(turn(iQ,aP.xyz),iU.xyz)))):vec4(0.,0.,0.,aP.w);
   vec3 r=vR;float w=-dot(r,uZ);gl_Position=vec4(dot(r,uX)/uLens.x+uLens.z*w,dot(r,uY)/uLens.y+uLens.w*w,(w*(uClip.y+uClip.x)-2.*uClip.x*uClip.y)/(uClip.y-uClip.x),w);}`;
 const DEPTH_V = PLACE + `
-uniform vec3 uSX,uSY,uSun;uniform vec4 uCast;uniform float uDeep;out float vZ;void main(){vec3 p=place()-uCast.xyz;gl_Position=vec4(dot(p,uSX)/uCast.w,dot(p,uSY)/uCast.w,0.,1.);vZ=-dot(p,uSun)/uDeep*.5+.5;}`   // uCast: the middle from the eye, half the width;
+uniform vec3 uSX,uSY,uSun;uniform vec4 uCast;uniform float uDeep;out float vZ;void main(){vec3 p=place()-uCast.xyz;gl_Position=vec4(dot(p,uSX)/uCast.w,dot(p,uSY)/uCast.w,0.,1.);vZ=-dot(p,uSun)/uDeep*.5+.5;}`;   // uCast: the middle from the eye, half the width
 const DEPTH_F = `#version 300 es
 precision highp float;in float vZ;void main(){gl_FragDepth=clamp(vZ+fwidth(vZ)*1.5,0.,1.);}`;   // by the pixel: a hill far up the sun is not cut off, and a triangle of kilometres stays flat
 const BODY_F = `
@@ -35,9 +35,10 @@ precision highp sampler2DShadow;in vec3 vR,vP,vN,vC;in vec4 vL;
 uniform sampler2D uMap,uNorm;uniform sampler2DShadow uNear,uFar;uniform vec3 uSX,uSY,uFlatCol;uniform vec4 uCast,uCastF,uLook;uniform float uDeep;uniform float uStone,uHasMap,uHasNorm,uGain,uStart,uSeed;   // uLook: craters, grit, spots, softness
 float lit(sampler2DShadow m,vec4 box,float deep,vec3 p,vec3 n,float size){vec3 q=p+n*box.w*(uStone>0.?.0036:.0014);q-=box.xyz;vec3 s=vec3(dot(q,uSX)/box.w,dot(q,uSY)/box.w,clamp(-dot(q,uSun)/deep,-1.,1.))*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return -1.;
   float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(m,vec3(s.xy+vec2(i,j)*1.1/size,s.z-.0004));return a/9.;}
-// Craters of one size: bowls round points scattered in space, where they meet the ground.
+// Craters of one size: uneven bowls round points scattered in space, where they meet the ground.
 vec4 craters(vec3 x,vec3 n,uint s){vec4 a=vec4(0);ivec3 b=ivec3(floor(x-.5));for(int k=0;k<8;k++){ivec3 c=b+ivec3(k&1,k>>1&1,k>>2);uint h=hash(c,s);vec3 at=vec3(float(h&1023u),float(h>>10&1023u),float(h>>20&1023u))/1023.;uint g=h*0x9E3779B1u;float u=float(g>>16)/65535.;
-    float r=mix(.10,.49,u*u);vec3 d=x-(vec3(c)+at);float up=dot(d,n),q=1.-smoothstep(.2,.62,abs(up)/r);if(q<=0.)continue;vec3 t=d-up*n;float l=length(t),e=l/r;if(e>1.7)continue;
+    float r=mix(.10,.49,u*u);vec3 d=x-(vec3(c)+at);float up=dot(d,n),q=1.-smoothstep(.2,.62,abs(up)/r);if(q<=0.)continue;vec3 t=d-up*n;float l=length(t),e=l/r;if(e>2.2)continue;
+    e*=1.+.16*noised(t/max(l,1e-5)*1.2+u*61.,h).x+.10*noised(t/r*2.4+u*37.,h+3u).x;if(e>1.7)continue;   // a rim gives way unevenly: it is never a circle
     float old=float(g&255u)/255.;q*=mix(1.,.25,old);float rim=exp(-(e-1.)*(e-1.)*mix(26.,11.,old)),in1=smoothstep(1.06,.86,e);
     a.xyz+=t/max(l,1e-5)*q*(.72*e*in1-rim*(e-1.)*2.4);a.w+=q*(.09*rim-.30*(1.-min(e*e,1.)));}return a;}
 // The ground from tens of metres to a grain. m: metres from the eye; g: slope, look: brightness and openness to the sky.
@@ -119,7 +120,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
   // Coming down, the camera leaves the outermost radius for the ground and the stones on it.
   ground(d) { const far = this.outer(d), k = this.cam && !this.orbit ? smooth(.16, .03, this.cam.dist) : 0; if (!k || !this.bins) return far; const h = this.hit(d); return mix(far, h ? h.l : far, k); }
   outer(d) { if (!this.f) return 1; const W = this.W, H = this.H, x = (Math.atan2(-d[2], d[0]) / TAU + .5) * W - .5, y = Math.acos(clamp(d[1], -1, 1)) / Math.PI * H - .5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (u, v) => this.f[clamp(v, 0, H - 1) * W + (u + W) % W]; return mix(mix(g(i, j), g(i + 1, j), a), mix(g(i, j + 1), g(i + 1, j + 1), a), b); }
-  focus(d) { return mix(this.ground(d), 1, this.orbit ? 1 : smooth(.35, 1.9, this.cam.dist)); }
+  focus(d) { return mix(this.ground(d), 1, smooth(.35, 1.5, this.cam.dist)); }
   get min() { return Math.min(.02, .04 / this.R); }
   // Near the ground the camera stands on the slope under it, not on a line from the middle: a comet has walls that a line grazes.
   setup() {
@@ -164,7 +165,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
       if (q === undefined) { if (!may()) return; const u = (i + rnd()) * c, v = (j + rnd()) * c, D = unit(F[0].map((x, w) => x + F[1][w] * u + F[2][w] * v)), g = this.hit(D); if (!g || keep > much * g.l * g.l) q = null; else {
           const o = this.upright(g), r = c * .2 * Math.pow(mix(.16, 1, rnd()), .8) * .9, sink = mix(-.1, .5, rnd()), A = rnd() * TAU, B = rnd() * TAU, C = rnd(); q = [...D.map((x, w) => x * g.l + o[w] * r * sink), r, Math.sqrt(1 - C) * Math.sin(A), Math.sqrt(1 - C) * Math.cos(A), Math.sqrt(C) * Math.sin(B), Math.sqrt(C) * Math.cos(B), ...o, Math.floor(rnd() * 64)]; }
         this.cells.set(id, q); }
-      if (!q) continue; const x = q[0] - e[0], y = q[1] - e[1], w = q[2] - e[2], d = Math.hypot(x, y, w), lim = reach * q[3] / (c * .2); if (d > lim ) continue; const deep = -(x * z[0] + y * z[1] + w * z[2]); if (deep < -q[3] * 6 || Math.sqrt(Math.max(0, d * d - deep * deep)) > wide * Math.max(deep, 0) + q[3] * 8) continue; const grow = smooth(1, .7, d / lim); if (grow < .05) continue; const s = grow === 1 ? q : q.slice(); s[3] = q[3] * grow; out.push(s); } }
+      if (!q) continue; const x = q[0] - e[0], y = q[1] - e[1], w = q[2] - e[2], d = Math.hypot(x, y, w), lim = reach * q[3] / (c * .2); if (d > lim) continue; const deep = -(x * z[0] + y * z[1] + w * z[2]); if (deep < -q[3] * 6 || Math.sqrt(Math.max(0, d * d - deep * deep)) > wide * Math.max(deep, 0) + q[3] * 8) continue; const grow = smooth(1, .7, d / lim); if (grow < .05) continue; const s = grow === 1 ? q : q.slice(); s[3] = q[3] * grow; out.push(s); } }
   }
   // The triangles underfoot, cut until none is much larger than its distance; places from the eye.
   cut() {
