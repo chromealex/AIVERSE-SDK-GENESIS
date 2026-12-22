@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Wrecks look like footage of the real ones: rusticles under every edge, portholes with rims, frames and pipes on the mud; the Titanic's bow ploughed into a wall of mud with its chains and anchors, her stern with crushed decks and the engines standing in the break ([docs/places.md](docs/places.md)). All models of `tools/places/wrecks.py` are built anew; a position's spare fourth number holds the height above the keel, for riveted plates.
 - Lizards, newts and two-legged animals have anatomy too ([docs/morph-runtime.md](docs/morph-runtime.md#game-anatomy-morphanatomyh)): sprawled thighs and flat feet with splayed toes, a trunk balanced over one pair of legs, scaled walkers with a reptile's skull and tail; claws stay on the feet. A bake whose mesh folds tries coarser grids. Bake version `genesis-bake/10`.
 - Still water of `genesis_wild` freezes in winter (`examples/scene/LakeIce.h`, `plantlife::Phase::iceMm` from the biome's monthly temperatures): dark ice, cracks and wind-drawn snow; the land at the horizon turns white with the snow.
 - Planet viewer: the ice no longer holds up the first picture. Its heights are programs of their own (`heightIce`, `heightCrust`), built aside after the planet is in the picture and only for worlds with ice; tiles with ice are made again when it is there. Without a video card the Earth opens in 9.5 s instead of 28, Europa in 9 instead of 31; not measured on a real one yet.
