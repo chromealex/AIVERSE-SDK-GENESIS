@@ -245,6 +245,11 @@ struct App {
         for (std::size_t i=0;i<planet.animals.size();++i) animals.push_back(take(baking->animals[i],planet.animals[i].niche()));
         for (std::size_t i=0;i<planet.plants.size();++i) plants.push_back(take(baking->plants[i],planet.plants[i].layer));
         figure=take(baking->player,"player");
+        // Start their shaders now rather than when each first comes into view.
+        render::Renderer3D::PipelineWarmForms forms;
+        forms.outline=forms.receiverPasses=false;
+        for (const auto* list:{&animals,&plants}) for (const auto& b:*list) if (b) renderer.warmModelPipelinesChecked(*b->model,nullptr,forms);
+        if (figure) renderer.warmModelPipelinesChecked(*figure->model,nullptr,forms);
         baking.reset();
         waiting=false;
         framed=false;
@@ -483,7 +488,7 @@ struct App {
 
     void draw() {
         renderer.drawMesh(ground,{},{1,1,1,1},render::kDrawStatic);
-        renderer.drawMesh(water,{},{1,1,1,.72f},render::kDrawTransparent|render::kDrawNoCastShadow);
+        renderer.drawMesh(water,{},{1,1,1,.72f},render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow);
         for (const auto& f:flora) {
             const auto& b=*plants[std::size_t(f.layer)];
             render::ModelDraw d;
@@ -580,6 +585,9 @@ struct App {
         dev=&d;
         renderer.init(d);
         renderer.setShadowQuality(render::ShadowQuality::Medium);
+        // A shader first needed in play compiles in the background and its body appears when it is ready,
+        // instead of stopping the game for seconds. A captured frame waits for everything.
+        renderer.setAsyncPipelineCompiles(std::getenv("AIVERSE_SCREENSHOT")==nullptr);
         if (prisma.init(d)) {
             std::vector<std::string> issues;
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.1},{"type":"fxaa"}]})"),Json(),&issues);
