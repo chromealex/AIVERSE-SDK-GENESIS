@@ -140,6 +140,7 @@ onmessage = async e => {
     let bytes = new Uint8Array(0); try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
+  if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);

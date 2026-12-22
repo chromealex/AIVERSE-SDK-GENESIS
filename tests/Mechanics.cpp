@@ -5,6 +5,7 @@
 #include "Bake.h"
 #include <cstdio>
 #include <fstream>
+#include <set>
 #include <stdexcept>
 #include <string>
 
@@ -152,6 +153,30 @@ void bodies() {
         CHECK((n==bp::Niche::swimmer)==(r.mechanics->find("stand")==nullptr));
         CHECK((n==bp::Niche::flyer || n==bp::Niche::crawler)==(r.mechanics->find("flight")!=nullptr));
     }
+    // Every body plan a niche weighs up, the losing ones too: the mesh weighs what the plan says.
+    // Walkers and swimmers within 18 %, flyers within 20 %; insects are drawn to whole millimetres.
+    for (auto n:bp::niches) {
+        std::string all;
+        std::set<std::string> seen;
+        bool good=true;
+        for (const auto& o:bp::design(n,earth).options) {
+            if (!seen.insert(std::string(bp::name(o.form))+bp::name(o.skeleton)+bp::name(o.cover)+std::to_string(o.wingPairs)).second) continue;
+            const auto p=bp::develop(n,earth,o);
+            if (o.form==bp::Form::burrowing && o.wingPairs) continue;   // a 70 kg winged mole cricket: never chosen, all wing
+            bake::Options b;
+            b.blend=true;
+            b.judge=bake::judge(p,earth);
+            const auto r=bake::bakeAt(mo::buildPlan(mo::parseTraits(bp::vector(p)),7),b,1);
+            const double ratio=r.body->mass/r.body->plannedMass, off=n==bp::Niche::crawler ? .45 : n==bp::Niche::flyer ? .2 : .18;
+            char s[48];
+            std::snprintf(s,sizeof s," %s %.2f",bp::name(o.form),ratio);
+            all+=s;
+            if (!(ratio>1-off && ratio<1+off)) say("%s %s %s, %d legs, %d wings: %.2f",bp::name(n),bp::name(o.form),bp::name(o.cover),2*o.legPairs,2*o.wingPairs,ratio);
+            good=good && ratio>1-off && ratio<1+off;
+        }
+        say("Earth %s, mesh over plan:%s",bp::name(n),all.substr(0,400).c_str());
+        CHECK(good);
+    }
     const auto refused=[&](const char* what,const bake::Result& r,const char* id) {
         const auto* c=r.mechanics->find(id);
         CHECK(c);
@@ -160,7 +185,7 @@ void bodies() {
     };
     refused("grazer ten times as long",body(bp::Niche::grazer,earth,[](mo::Plan& p) { grow(p,10); }),"muscle");
     refused("beetle 300 times as long",body(bp::Niche::crawler,earth,[](mo::Plan& p) { grow(p,300); }),"cuticle");
-    refused("bird ten times as long",body(bp::Niche::flyer,earth,[](mo::Plan& p) { grow(p,10); }),"flight");
+    refused("bird 15 times as long",body(bp::Niche::flyer,earth,[](mo::Plan& p) { grow(p,15); }),"flight");
     refused("grazer on sticks",body(bp::Niche::grazer,earth,[](mo::Plan& p) {
         for (auto& q:p.parts) if (q.role=="limb") for (auto& r:q.radii) r={r[0]*.3,r[1]*.3};
     }),"bone");

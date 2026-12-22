@@ -31,7 +31,7 @@ Three stars at par, two up to twice par, one after that.
 | Armoured herd | six-legged grazers in armour plates |
 | Serpent | a limbless predator |
 | Gliders | flyers on skin membranes |
-| Giant birds | flyers at least half a metre long |
+| Giant birds | flyers with a trunk at least 34 cm long |
 | Dark sea | cold-blooded grazers, swimmers with arms |
 
 ## How it uses the SDK

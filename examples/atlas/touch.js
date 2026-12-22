@@ -3,7 +3,7 @@
 //
 //   GenesisTouch.mount(parent, {view: () => view, idle: () => false});   // -> {box, words(), dispose()}
 //
-// A viewer gives two methods, both with shares of a full stroke, -1..1, and the seconds since the last call:
+// A viewer gives two methods, both with shares of a full stroke, -1..1, and the seconds since the last call (the last one of a stroke carries zeros):
 // `drive(x, y, dt)`, x to the right, y ahead, and `gaze(x, y, dt)`, x to the right, y up. A viewer whose object cannot be
 // flown over right now answers `steers` with false. From `state()` the sticks read `altitude`, `orbit` and `dive`.
 //
@@ -83,7 +83,7 @@ function mount(parent,o){
   function run(){if(!raf){then=performance.now();raf=requestAnimationFrame(step);}}
   function step(t){
     raf=0;const v=on?o.view():null,dt=clamp((t-then)/1000,0,.4),k=1-Math.exp(-dt*11);then=t;let busy=false;
-    for(const kind of ['go','look']){const s=sticks[kind];s.is=s.is.map((x,i)=>{const n=x+(s.want[i]-x)*k;return s.want[i]||Math.abs(n)>.004?n:0;});if(!s.is[0]&&!s.is[1]&&!s.want[0]&&!s.want[1])continue;busy=true;if(able(v)&&dt)v[kind==='go'?'drive':'gaze'](s.is[0],s.is[1],dt);}
+    for(const kind of ['go','look']){const s=sticks[kind],went=s.is[0]||s.is[1];s.is=s.is.map((x,i)=>{const n=x+(s.want[i]-x)*k;return s.want[i]||Math.abs(n)>.004?n:0;});if(!went&&!s.want[0]&&!s.want[1])continue;busy=true;if(able(v)&&dt)v[kind==='go'?'drive':'gaze'](s.is[0],s.is[1],dt);}
     if(busy)raf=requestAnimationFrame(step);
   }
   function look(){
