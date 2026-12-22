@@ -140,7 +140,9 @@ void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMai
   vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N), thin=(1.-texture(uRelief,vT).a)/.7; N=relief(N);
   vec3 c=lit(a,N,vP,vAo,sh,s.a*.45); float al=1.;
   c+=lit(a,-N,vP,vAo,sh,0.)*thin*.6;                                                        // fins, blades and soft bodies let light through
-  { float m=s.a*smoothstep(.22,.55,dot(a,vec3(.3,.4,.3)))*smoothstep(60.,220.,uDepth)*smoothstep(900.,600.,uDepth); c=mix(c,uBehind*(.55+1.5*a)+c*.10,m); }   // silver sides mirror the water around: in the twilight such a fish all but vanishes
+  { float dusk=smoothstep(40.,220.,uDepth)*smoothstep(900.,600.,uDepth), h=.5+.5*dot(N,uUp), up=dot(reflect(-V,N),uUp), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
+    c*=mix(1.,.22+.78*h*h,dusk);                                                       // in the twilight light comes straight from above: a side gets a quarter of what a back gets, a belly next to nothing
+    c=mix(c,uBehind*(.35+2.2*a*a)*exp(2.*up),m*dusk); }                                // silver sides mirror the water around: bright where they face up, dark below
   if(uClearJ>0.&&vK==5.){ float e=1.-abs(dot(N,V)); c=c*.55+lit(a,-N,vP,1.,1.,0.)*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,uClearJ,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(uClearJ>0.) c+=uBehind*(1.-al)/max(al,.05);                                        // the lit water one sees through it
   if(vK==4.) c+=a*uShine*(.55+.45*sin(uTime*1.7+vP.x));                                                  // light organs
