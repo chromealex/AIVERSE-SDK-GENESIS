@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Macro materials](docs/macro-materials.md) for close-up views: 41 materials of sand, soil, rock, snow, litter, moss, leaves and bark on the MACRO grains of the AIVERSE engine (`tools/macro/Export.cpp`, `examples/atlas/macro.js`) over shapes modelled in Blender (`tools/blender/cover.py`). Planets with air choose sand, soil, rock and snow by their climate, colour and volcanism; grains stay sharp below a centimetre. All materials: `atlas/macro/`.
 - Planet viewer: [real ground from 50 m down to 2 cm](docs/globe.md#грунт-вблизи) on every body with a solid surface (`examples/atlas/ground.js`, `tools/blender/ground.py`): sand, pebbles, soil, slabs, bare rock and regolith as real relief, twelve models of stones with shadows, the kind of ground by the body, steep slopes without loose material. `look` in `globe.json` sets the ground of a body by hand.
 - Planet viewer close to the ground ([docs/globe.md](docs/globe.md#close-to-the-ground-precision-and-shadows)): no black picture below about 15 cm, no lattices and stripes in the shadows or ripples on stones, shadows of ground outside the picture, and light of the sky in the colour of the star (shadows under a red dwarf were bright blue).
 - Game template: `./run.sh --bench 20 '<planet>'` measures the frame, processor and video card times on your machine (median, 95 %, 99 %, worst). Shaders are compiled in the background, so a new species entering the view no longer has to stop the game.

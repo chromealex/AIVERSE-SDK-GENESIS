@@ -53,7 +53,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["ground.js"];                        // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["macro/engine.js", "macro.js", "ground.js"];                        // files of layers, as "ice.js"; view option layers: [...] instead
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
 const Star = () => window.GenesisStar;                                             // star.js, fetched by the first planet
