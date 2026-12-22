@@ -131,7 +131,7 @@ list(APPEND files Surface.h Mineral.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
-  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetEnvelope.h Fire.h
+  ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
   ExoplanetOcean.h ExoplanetOrganisms.h ExoplanetOrganismsCheck.h)
 set(staged_files ${files})

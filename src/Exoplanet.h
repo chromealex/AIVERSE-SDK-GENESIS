@@ -13,7 +13,7 @@
 //
 //   star       L = R^2 (T/5772)^4; mass from L on the main sequence
 //   orbit      Kepler's third law; orbit-mean flux S = L / a^2 / sqrt(1-e^2)
-//   body       Earth-like rock R = M^0.27 (Zeng et al. 2016); a radius above
+//   body       Earth-like rock on the curves of Zeng et al. (2016); a radius above
 //              that line is water, then a gas envelope (no surface)
 //   zone       habitable-zone edges S_eff(T_eff) and the runaway edge for
 //              0.1-5 Earth masses as published (Kopparapu et al. 2014)
@@ -44,6 +44,7 @@
 // numbers give Earth's air, climate and so Earth's life. Doubles with only
 // +, -, *, /, sqrt and the portable exp/log of DetMath.h, so every platform and
 // both numeric modes give the same reply.
+#include "ExoplanetInterior.h"
 #include "BodyPlan.h"
 #include "DetMath.h"
 #include "ExoplanetColumn.h"
@@ -455,9 +456,27 @@ inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,doubl
     r.runawayMyr=was ? pow(10.0,std::min(lt,logEnd))/1e6 : 0;
     return r;
 }
+// Earth oceans of water a steam air loses between two ages on the main sequence
+// (Gyr): the escape of early() with the star's light lum0 x bright(t).
+template<class Bright>
+inline double steamLost(double lum0,Bright&& bright,double aAU,double e,double massEarth,double radiusEarth,const Track& xuvTrack,double from,double to) {
+    if (!(to>from)) return 0;
+    const double lsun=3.828e26, au=1.495978707e11, ocean=1.39e21, yr=3.15576e7, rm=radiusEarth*6.371e6;
+    constexpr int n=200;
+    const double step=log(to/from)/n;
+    double lost=0;
+    for (int i=0;i<n;++i) {
+        const double t=from*exp((i+0.5)*step), dt=from*(exp((i+1)*step)-exp(i*step));
+        const double fx=1e-3*xuvTrack.level*xuvNow(t,xuvTrack.tsat,xuvTrack.beta)*lum0*bright(t)*lsun/(4*pi*au*au*aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+        lost+=9*steamEscape(fx,massEarth,radiusEarth).hydrogen*1.6735e-27*4*pi*rm*rm*dt*1e9*yr/ocean;
+    }
+    return lost;
+}
 // Dry peridotite solidus at 1 bar, 1120 C (Hirschmann 2000).
 inline constexpr double solidusK=1393;
 
+// Water's triple point: no liquid water at a lower pressure.
+inline constexpr double waterTriplePa=611;
 // Boiling point of water at pressure p (same relation, 373 K at 1 atm).
 inline double boiling(double p) { return 1/(1/373.15-log(std::max(p,612.0)/earthPa)/5420); }
 // Snow and sea ice raise the albedo below ~262 K (smooth). Ice absorbs the near
@@ -481,10 +500,22 @@ inline double lockedDay(double tau,double pPa,double asr) {
     const double f=redistribution(tau,pPa,asr);
     return std::sqrt(std::sqrt(4*f))*(1+0.107*(f-0.25)/(5.0/12));
 }
-// Night side: what the day side does not keep, (2 - 4 f)^1/4 of the mean.
-inline double lockedNight(double tau,double pPa,double asr) {
-    const double f=redistribution(tau,pPa,asr);
-    return std::sqrt(std::sqrt(std::max(2-4*f,0.0)));
+// Share of the evenly spread heat that reaches the night, eps = X / (2 + X):
+// f = 2/3 - 5/12 eps is the day side as a distant observer sees it, weighted
+// towards the substellar point, so 2 - 4 f is not what is left for the night
+// (it goes to zero at eps = 0.4 already). The night side sends out eps / 4 of
+// the starlight, eps^1/4 of the mean temperature (Cowan & Agol 2011, eqs 4-5).
+inline double nightShare(double tau,double pPa,double asr) {
+    return clampd((2.0/3-redistribution(tau,pPa,asr))*12/5,0,1);
+}
+inline double lockedNight(double tau,double pPa,double asr) { return std::sqrt(std::sqrt(nightShare(tau,pPa,asr))); }
+// Average over the sphere of the temperature, against the mean. The same field
+// place by place: the ground at zenith angle z sends out eps / 4 + (1 - eps) cos z
+// of the starlight; its disc average is f above, its sphere average 1/4.
+inline double lockedArea(double tau,double pPa,double asr) {
+    const double e=nightShare(tau,pPa,asr), night=std::sqrt(std::sqrt(e)), hot=4-3*e;
+    const double day=e>0.9999 ? 1 : (hot*std::sqrt(std::sqrt(hot))-e*night)/(5*(1-e));
+    return (day+night)/2;
 }
 // Clouds from Earth's measured radiation budget, not from its temperature
 // (CERES EBAF Ed4.0, Loeb et al. 2018, 2005-2015 means of 340.0 W/m2 incoming):
@@ -585,6 +616,9 @@ inline constexpr const char* tilley19="Tilley et al. 2019, Astrobiology 19, 64: 
 inline constexpr const char* hunten73="Hunten 1973, J. Atmos. Sci. 30, 1481: the escape of light gases from planetary atmospheres (diffusion limit)";
 inline constexpr const char* ramirez14="Ramirez et al. 2014, Nature Geoscience 7, 59: warming early Mars with CO2 and H2 (diffusion-limited escape 1.6e13 f cm-2 s-1, Earth volcanic H2 ~1e10)";
 inline constexpr const char* watson81="Watson, Donahue & Walker 1981, Icarus 48, 150: energy-limited hydrodynamic escape";
+inline constexpr const char* kahn85="Kahn 1985, Icarus 62, 175: the evolution of CO2 on Mars (carbonates form until the air nears water's triple point)";
+inline constexpr const char* cowan11="Cowan & Agol 2011, ApJ 729, 54: albedo and heat recirculation, day and night temperatures";
+inline constexpr const char* agol21="Agol et al. 2021, PSJ 2, 1: TRAPPIST-1 masses and radii; dry rock with 21 % iron or an Earth-like core under 3-6 % of water";
 inline constexpr const char* walker81="Walker, Hays & Kasting 1981, JGR 86, 9776: carbonate-silicate thermostat";
 inline constexpr const char* abbot12="Abbot, Cowan & Ciesla 2012, ApJ 756, 178: weathering on partly ocean-covered planets";
 inline constexpr const char* manabe67="Manabe & Wetherald 1967, J. Atmos. Sci. 24, 241: radiative-convective column, fixed relative humidity";
@@ -724,22 +758,23 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         notes.push_back("Only the minimum mass is measured: the median orientation (sin i = 0.866) is assumed.");
     }
     if (!known(mass) && known(radius)) {
-        mass=pow(radius,1/0.27);
+        mass=interior::massAt(radius,interior::earthIron,0);
         massSource=Source::derived;
         notes.push_back("Mass not measured: an Earth-like rock of this radius is assumed (Zeng et al. 2016).");
     }
     if (!known(mass)) { mass=1; massSource=Source::assumed; }
     q.add("massEarth",mass,massSource,"M_earth");
-    const double rock=pow(mass,0.27);          // Earth-like composition, 33 % iron core
+    const double rock=interior::radius(mass,interior::earthIron,0);     // Earth-like composition, 32.5 % iron core
     radius=pick("radiusEarth",in.radiusEarth,rock,true,1,"R_earth");
     const double g=q.add("gravityG",mass/(radius*radius),Source::derived,"g");
     const double vesc=q.add("escapeKmS",11.186*std::sqrt(mass/radius),Source::derived,"km/s");
     q.add("densityEarth",mass/(radius*radius*radius),Source::derived,"rho_earth");
-    // Radius above the rock line: up to ~25 % more is water (50 % water by mass at
-    // +25 %, Zeng et al. 2016), beyond that a hydrogen envelope. 2 % is the
-    // rock line's own uncertainty (iron fraction).
+    // Water by mass: only where the density needs it, that is where even rock
+    // without iron is too small (ExoplanetInterior.h); half at most, as in the ices
+    // a planet can gather. A radius over 30 % above rock is a hydrogen envelope.
     const double excess=radius/rock-1;
-    const double waterFraction=q.add("waterMassPermille",1000*clampd((excess-0.02)/0.25*0.5,0,0.5),Source::derived,"permille");
+    const double waterFraction=q.add("waterMassPermille",1000*std::min(interior::neededWater(mass,radius),0.5),Source::derived,"permille");
+    const double waterAllowed=q.add("waterMassAllowedPermille",1000*std::min(interior::shareAt(mass,radius,interior::earthIron),0.5),Source::derived,"permille");
     const bool envelope=excess>0.30 && !hycean;
     p.surface=envelope ? "envelope" : hycean ? "hycean" : waterFraction>2 ? "water-world" : "rocky";
     if (hycean) notes.push_back("Hycean hypothesis (posed): a "+fmt("%.3g",in.pressurePa/1e5)+" bar hydrogen air over a water ocean instead of a deep envelope. "
@@ -748,6 +783,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         " % above an Earth-like rock of this mass: a hydrogen-helium envelope, no solid or liquid surface to live on.");
     else if (waterFraction>2) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock: about "+fmt("%.0f",waterFraction/10)+" % water by mass, a global ocean over high-pressure ice.");
+    else if (waterAllowed>2 && !hycean) notes.push_back("The radius is "+fmt("%.1f",excess*100)+" % above an Earth-like rock: "+fmt("%.2g",waterAllowed/10)+
+        " % of water over a core like Earth's would explain it, and so would a dry rock with less iron. The density does not decide, so no more water is assumed than Earth had.");
 
     // ---- habitable zone ------------------------------------------------------
     // Runaway and maximum-greenhouse edges of one-dimensional cloud-free models
@@ -783,8 +820,22 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Mars just on it (~6 mbar), Earth, Venus and the lava worlds inside. Zahnle & Catling's
     // v^4 was fitted on the Solar System alone. Kept share r^4 / (1 + r^4), Earth 1.
     const double vp=pow(vesc/11.186,in.shorelineExponent);
-    const double shore=q.add("shorelinePermille",1000*in.shorelineScale*vp/xuv,Source::derived,"permille");
     auto keep=[](double r) { const double r4=r*r*r*r; return r4/(1+r4); };
+    // A thin air measured today (Mars) pins the shoreline: at any other age the
+    // planet's own distance from it is used, so that its air passes through
+    // today's value instead of the fit's scatter. The share kept today is the
+    // pressure over what the whole inventory would give (the gas and the 1 % of the
+    // carbon that is not in carbonates, below); the dose at each age does the rest.
+    double pinned=1;
+    if (otherAge && known(measured.pressurePa) && !in.retained && !known(in.keptShare)) {
+        const double stock=(known(in.volatilesPermille) ? in.volatilesPermille/1000 : 1)*g*g, whole=stock*(earthPa+90e5/100);
+        if (measured.pressurePa<0.5*stock*earthPa) {
+            const double share=std::max(measured.pressurePa,1e-3)/whole*keep(in.shorelineScale);
+            const double doseNow=lumNow/(a*a)*track.level*xuvTotal(now,tsat,track.beta)/earthXuv;
+            pinned=std::sqrt(std::sqrt(share/(1-share)))/(in.shorelineScale*vp/doseNow);
+        }
+    }
+    const double shore=q.add("shorelinePermille",1000*in.shorelineScale*vp/xuv*pinned,Source::derived,"permille");
     // A global magma ocean (the whole surface above the peridotite solidus even
     // when the heat is spread round the planet) keeps most of its volatiles
     // dissolved: escape only reaches the thin share in the air, so the same
@@ -795,6 +846,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     q.add("magmaOcean",magma,Source::derived,"");
     const double shield=magma ? 1+in.meltShield : 1;
     const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    if (in.retained && known(in.pressurePa) && !hycean) notes.push_back("The surface pressure is given ("+fmt("%.3g",in.pressurePa)+
+        " Pa), so assuming that the air was retained changes nothing in it. Leave the pressure out to try that.");
     if (magma && !in.retained) notes.push_back("Hot enough for a global magma ocean ("+fmt("%.0f",meltK)+" K with the heat spread round the planet): "
         "the melt holds most of the volatiles and gives back what escapes, so air survives a dose that strips a solid rock.");
 
@@ -828,8 +881,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // The star's bright youth (early() above): water lost while the planet sat above the runaway
     // edge. Reported always; with youngWaterLoss the planet keeps the lower of the two estimates
     // (they count the same early XUV).
+    Early young;
     if (!in.retained && !envelope) {
-        const auto young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
+        young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
         if (young.runawayMyr>0 && !young.still) {
             q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
             q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
@@ -1012,9 +1066,13 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept;
         const double frozen=std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
-        auto wetAt=[&](double c) { return background+c>611 ? wetMax : 0; };
+        auto wetAt=[&](double c) { return background+c>waterTriplePa ? wetMax : 0; };
         const double rooted=in.lifeless ? in.bareWeathering : 1;
-        auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/(rooted*weathering(t,land)),2.0),1e-3,cap); };
+        // Below 611 Pa there is no liquid water to weather anything: the CO2 that
+        // volcanoes give then stays, so weathering cannot take the air under
+        // water's triple point (Kahn 1985 for Mars, whose air sits there).
+        const double floor=clampd(waterTriplePa-background,1e-3,cap);
+        auto weathered=[&](double t) { return clampd(earthCo2Pa*pow(outgassing/(rooted*weathering(t,land)),2.0),floor,cap); };
         if (known(in.carbonDioxidePpm)) {
             regime="measured";
             pressure=background+co2;
@@ -1057,6 +1115,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
             }
             pressure=background+co2;
             wet=wetAt(co2);
+            if (std::string(regime)=="thermostat" && wetMax>0 && pressure<=waterTriplePa*(1+1e-9)) regime="triple-point";
         }
         pressure=background+co2;
         bg=background;
@@ -1075,7 +1134,27 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         boilOff();
         notes.push_back("Under "+fmt("%.3g",pressure/1e5)+" bar of hydrogen the ocean finds no stable temperature below boiling: it turns to steam.");
     }
+    const bool triple=std::string(regime)=="triple-point";
     if (!known(in.pressurePa)) pressure+=ch4;
+    // Above the runaway edge the sea is steam and its hydrogen leaves: from the
+    // age the planet crossed the edge (from the start where it always was above it)
+    // the escape of early() runs on. Vapour measured in the air says what is left.
+    if (runaway && !envelope && !in.retained && !magma) {
+        double left=water;
+        if (known(in.waterVapourPpm)) {
+            const double rm=radius*6.371e6, xc=pressure>0 ? clampd(co2/pressure,0,1) : 0;
+            left=pressure/(9.80665*g)*in.waterVapourPpm*1e-6*18.015/(44.01*xc+28.013*(1-xc))*4*pi*rm*rm/1.39e21;
+        } else if (young.still) left=std::max(0.0,(waterFraction>2 ? water : w0)-young.lostOceans);
+        else {
+            const double limit=std::min(runawayEdge,flux);
+            auto above=[&](double t) { return flux*bright(t)/bright(age)>=limit; };
+            double lo=0.01, hi=age;
+            if (above(lo)) hi=lo; else for (int i=0;i<40;++i) { const double m=(lo+hi)/2; (above(m) ? hi : lo)=m; }
+            left=std::max(0.0,water-steamLost(lum/bright(age),bright,a,e,mass,radius,track,hi,age));
+        }
+        water=std::min(water,left);
+        for (auto& x : p.quantities) if (std::string(x.key)=="waterOceans") { x.value=water; x.source=known(in.waterVapourPpm) ? Source::observed : Source::derived; }
+    }
     if (known(in.temperatureC)) T=in.temperatureC+273.15;
     q.add("pressurePa",pressure,posed(measured.pressurePa,in.pressurePa) ? Source::assumed : known(in.pressurePa) ? Source::observed : in.retained ? Source::assumed : Source::derived,"Pa");
     q.add("carbonDioxidePpm",pressure>0 ? co2/pressure*1e6 : 0,posed(measured.carbonDioxidePpm,in.carbonDioxidePpm) ? Source::assumed :
@@ -1139,12 +1218,11 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (locked) {
         q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K");
         // What a 3D model or a thermometer network would average over the
-        // sphere: half the planet at the day-side mean, half at the night side.
-        const double f=redistribution(tauLw,pressure,asrNow);
-        q.add("areaMeanK",T*0.5*(std::sqrt(std::sqrt(4*f))+lockedNight(tauLw,pressure,asrNow)),Source::derived,"K");
+        // sphere: below the mean, for the heat goes with T^4.
+        q.add("areaMeanK",T*lockedArea(tauLw,pressure,asrNow),Source::derived,"K");
     }
     const double thaw=clampd((hottest-273)/30,0,1)*clampd((boil-T)/15,0,1);
-    const bool liquid=!envelope && !runaway && pressure>611 && ocean>0.002 && thaw>0;
+    const bool liquid=!envelope && !runaway && !triple && pressure>waterTriplePa && ocean>0.002 && thaw>0;
     p.liquidWater=liquid;
     p.habitablePermille=liquid ? 1000*thaw*clampd(0.3+ocean,0,1) : 0;
     ocean=liquid || T<273 ? ocean : 0;
@@ -1211,10 +1289,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (giant) { p.climate="giant-star"; p.stage=Stage::none; }
     else if (envelope) { p.climate="envelope"; p.stage=Stage::none; }
     else if (runaway) { p.climate="runaway"; p.stage=Stage::none; }
-    else if (pressure<611) {
+    else if (pressure<waterTriplePa || triple) {
         p.climate="airless";
         p.stage=water>0.01 ? Stage::subsurface : Stage::none;
-        notes.push_back("Surface pressure "+fmt("%.0f",pressure)+" Pa is below water's triple point (611 Pa): ice sublimates, no liquid water on the surface."+
+        if (triple) notes.push_back("Weathering has taken the air down to water's triple point (611 Pa) and stopped there: any lower and no liquid water is left to weather rock, any higher and it goes on."+
+                        std::string(water>0.01 ? " Brines and ice below ground could still hold microbes." : ""));
+        else notes.push_back("Surface pressure "+fmt("%.0f",pressure)+" Pa is below water's triple point (611 Pa): ice sublimates, no liquid water on the surface."+
                         (water>0.01 ? " Brines and ice below ground could still hold microbes." : ""));
     } else if (!liquid) {
         p.climate=T<273 ? "frozen" : "dry";
@@ -1365,7 +1445,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                          waterFraction>2 ? "Radius "+fmt("%.2f",radius)+" R_earth is "+fmt("%.0f",excess*100)+" % above rock of this mass: about "+
                                      fmt("%.0f",waterFraction/10)+" % of the mass is water, a deep global ocean." :
                                      "Mass "+fmt("%.2f",mass)+" M_earth and radius "+fmt("%.2f",radius)+" R_earth fit Earth-like rock: surface gravity "+
-                                     fmt("%.2f",g)+" g.",{ref::zeng16}});
+                                     fmt("%.2f",g)+" g.",{ref::zeng16,ref::agol21}});
     {
         std::vector<const char*> s{ref::zahnle17,ref::ribas05,ref::jackson12};
         std::string t=in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
@@ -1392,6 +1472,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         else if (std::string(regime)=="runaway") { t+=" Above the runaway edge the oceans evaporated and the carbon stayed in the air."; s.push_back(ref::goldblatt13); s.push_back(ref::kopparapu14); }
         else if (hycean && std::string(regime)=="measured") { t+=" The hydrogen layer over the ocean is posed (hycean hypothesis); its temperature is solved, with H2 pairs absorbing the far infrared."; s.push_back(solvent::ref::madhusudhan21); s.push_back(solvent::ref::leconte24); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
+        else if (triple) { t+=" Weathering took CO2 out until the air reached water's triple point, where liquid water and weathering end."; s.push_back(ref::walker81); s.push_back(ref::kahn85); }
         else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
         else if (std::string(regime)=="snowball-edge") { t+=" Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge."; s.push_back(ref::menou15); s.push_back(ref::shields13); }

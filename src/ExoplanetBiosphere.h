@@ -22,8 +22,10 @@
 //                 Neoproterozoic rise to ~10 % of today's oxygen)
 //   animals       exponential wait from the later of complex cells and animal air
 //   intelligence  exponential wait from animals
-// The window closes when the planet runs away, loses its air or its star leaves
-// the main sequence; a frozen spell only stops the clocks.
+// The window closes when the planet runs away, loses its air or its last water
+// (nothing liquid at the surface and none left under ice: then nothing lives on
+// either) or its star leaves the main sequence. A frozen spell over an ocean only
+// stops the clocks: life came through Earth's snowballs (Hoffman et al. 1998).
 //
 // The rates are unknown, so two readings of Earth's single history are kept
 // side by side (the subject of the paper):
@@ -236,7 +238,10 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
             flux0=value(p,"fluxEarth");
         }
         const std::string c=p.climate;
-        const bool closed=c=="runaway" || c=="giant-star" || c=="airless" || c=="envelope";
+        // Dry: neither a sea nor water under ice or rock (0.01 Earth oceans, as in
+        // Exoplanet.h's verdict). A frozen planet with an ocean under its ice stays open.
+        const bool dry=!p.liquidWater && value(p,"waterOceans")<=0.01;
+        const bool closed=dry || c=="runaway" || c=="giant-star" || c=="airless" || c=="envelope";
         const double prod=p.photosynthesisPermille/1000;
         const double mass=value(p,"massEarth");
         // Outgassing as in Exoplanet.h: mass x (age / 4.57 Gyr)^-0.5.
