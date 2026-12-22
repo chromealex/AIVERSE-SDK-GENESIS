@@ -204,7 +204,7 @@ float lampShade(vec3 p,vec3 N,vec3 l,float j){ if(kMap.z<=0.) return 1.; float t
     static constexpr const char* kGlow=R"(
 in vec2 vUv;
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), e=min(t,24.), j=fract(ign()+kMore.x);
-  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); if(max(I.g,I.b)<1e-5) continue; float c=dot(d,l); L+=I*exp(-uLost.rgb*r)*(lampSees(q)*(.75+.25*c*c)*2.*e*k/float(GLOW)); }
+  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); I.r=min(I.r,I.g); float c=dot(d,l); float n=dot(q-lLamp.xyz,q-lLamp.xyz); vec3 T=exp(-uLost.rgb*r)*2.*e*k/float(GLOW)*3./(1.+n); L+=min(lTint.rgb,lTint.ggb)*exp(-uLost.rgb*sqrt(n))*lLamp.w*.40*T; if(max(I.g,I.b)<1e-5) continue; L+=I*T*(1.+n*lTint.w)*(lampSees(q)*(.75+.25*c*c)); }
   o=vec4(L,min(t,1e3)); }
 )";
 public:
