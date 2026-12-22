@@ -7,6 +7,7 @@
 // Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 9 Gyr, red star),
 // N new seed, C camera close / far, H planet window. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
 // PLANET_GAME_CLOSE=1 near camera, PLANET_GAME_DISTANCE=metres far camera distance (default 20), PLANET_GAME_HUD=0 no window,
+// PLANET_GAME_BENCH=seconds measures frame times on the living planet, prints them and quits (run.sh --bench),
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
 //
 // Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::bakeAnimal / bakePlant /
@@ -24,6 +25,8 @@
 #include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
 #include "imgui.h"
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -122,7 +125,47 @@ std::unique_ptr<Body> upload(gfx::Device& dev,kit::Body baked,const std::string&
     return b;
 }
 
+// Frame times of PLANET_GAME_BENCH: wall time between frames, this file's CPU time, the GPU's time.
+struct Bench {
+    using Clock=std::chrono::steady_clock;
+    double seconds=0;                 // 0: off
+    Clock::time_point start{}, last{};
+    bool on=false;
+    std::vector<double> wall, cpu, gpu;
+    std::map<std::string,double> sections;
+    static double ms(Clock::time_point a,Clock::time_point b) { return std::chrono::duration<double,std::milli>(b-a).count(); }
+    static double at(std::vector<double>& v,double q) {
+        if (v.empty()) return 0;
+        std::sort(v.begin(),v.end());
+        return v[std::size_t(q*double(v.size()-1))];
+    }
+    // `begin`: when this frame's work started. True when the time is up.
+    bool frame(Clock::time_point begin,gfx::Device& d,const render::Renderer3D& r) {
+        constexpr double warm=5;      // seconds for shaders, grass and herds to settle
+        const auto now=Clock::now();
+        if (!on) { on=true; start=now; }
+        const double t=ms(start,now)*.001;
+        if (t>warm) {
+            if (last!=Clock::time_point{}) wall.push_back(ms(last,begin));
+            cpu.push_back(ms(begin,now));
+            if (d.gpuFrameMs()>0) gpu.push_back(d.gpuFrameMs());
+            for (const auto& s:r.renderSections()) sections[s.name]+=s.ms;
+        }
+        last=begin;
+        return t>warm+seconds;
+    }
+    void print(const std::string& planet,gfx::Device& d,const render::Renderer3D& r) {
+        const std::size_t n=std::max<std::size_t>(cpu.size(),1);
+        std::printf("bench %s: %dx%d, %zu frames, %u draw calls\n",planet.c_str(),d.framebufferWidth(),d.framebufferHeight(),cpu.size(),r.drawCalls());
+        for (auto* v:{&wall,&cpu,&gpu}) std::printf("  %-5s median %.2f  95%% %.2f  99%% %.2f  worst %.2f ms\n",
+            v==&wall ? "frame" : v==&cpu ? "cpu" : "gpu",at(*v,.5),at(*v,.95),at(*v,.99),at(*v,1));
+        for (const auto& [name,sum]:sections) if (sum/double(n)>.05) std::printf("  cpu %-24s %.2f ms\n",name.c_str(),sum/double(n));
+        std::fflush(stdout);
+    }
+};
+
 struct App {
+    Bench bench;
     render::Renderer3D renderer;
     render::Prisma prisma;
     render::ImGuiLayer gui;
@@ -503,6 +546,7 @@ struct App {
     }
 
     void frame(gfx::Device& d,double dt) {
+        const auto begin=Bench::Clock::now();
         plugins::pump();
         if (!pending.empty()) { bake(pending); pending.clear(); }
         if (baking && (autopilot || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
@@ -529,6 +573,7 @@ struct App {
         pass.clearColor[0]=fog.x; pass.clearColor[1]=fog.y; pass.clearColor[2]=fog.z;
         if (prismaOk) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
         if (guiOk && window) { gui.newFrame(dt); hud(); gui.render(); }
+        if (bench.seconds>0 && world && bench.frame(begin,d,renderer)) { bench.print(planet.name,d,renderer); bench.seconds=0; platform::requestQuit(); }
     }
 
     void init(gfx::Device& d) {
@@ -543,6 +588,7 @@ struct App {
         guiOk=gui.init(d,"");
         cam.distance=20; cam.pitch=.24f; cam.yaw=2.2f; cam.minDistance=3; cam.maxDistance=120; cam.zFar=1600;
         if (const char* a=std::getenv("PLANET_GAME_AUTOPILOT")) autopilot=std::string(a)=="1";
+        if (const char* a=std::getenv("PLANET_GAME_BENCH")) bench.seconds=std::atof(a);
         if (const char* a=std::getenv("PLANET_GAME_CLOSE")) close=std::string(a)=="1";
         if (const char* a=std::getenv("PLANET_GAME_DISTANCE")) distance=std::clamp(float(std::atof(a)),5.f,120.f);
         if (const char* a=std::getenv("PLANET_GAME_HUD")) window=std::string(a)!="0";
