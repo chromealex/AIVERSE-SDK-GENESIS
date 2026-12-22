@@ -98,7 +98,7 @@ class Small {
   async called() { return this.names = this.names || table(this.base + "names.json").then(parts => { const of = new Map(), all = []; parts.forEach((p, k) => { for (let i = 0; i < p.length; i += 2) { of.set(p[i], p[i + 1]); all.push({ id: p[i], name: p[i + 1], k, sound: sound(p[i + 1]) }); } }); return { of, all }; }).catch(e => { this.names = null; throw e; }); }
   async body(k, i) {
     const [{ n, a: big, w, c }, l, names, own] = await Promise.all([this.raw(k), this.list(k), this.called(), this.own()]), id = l.id[i], a = this.meta.low * Math.exp(big[i] * this.meta.step), e = w[i] / 65535, kind = c[i] & 63, M = w[4 * n + i] / 65536, P = 360 / .9856076686 * a ** 1.5, en = names.of.get(id), ring = [w[n + i] / 65535 * Math.PI, w[2 * n + i] / 65536 * TAU, w[3 * n + i] / 65536 * TAU], [X, Y] = axes(...ring, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    return { id, name: own.get(en) || en || title(id), latin: en, number: id < 2 ** 31 ? id : null, a, e, q: a * (1 - e), i: ring[0], P: X, Q: Y, tp: this.meta.jd - (M > .5 ? M - 1 : M) * P, kind, danger: c[i] > 63, H: c[n + i] / 8, km: l.km[i] ? Math.exp(l.km[i] / 5000) / 1000 : 0, year: l.year[i] ? 1800 + l.year[i] : 0 };
+    return { id, name: own.get(en) || en || title(id), latin: en, number: id < 2 ** 31 ? id : null, a, e, q: a * (1 - e), i: ring[0], P: X, Q: Y, tp: this.meta.jd - (M > .5 ? M - 1 : M) * P, kind, danger: c[i] > 63, H: c[n + i] / 8, km: l.km[i] ? Math.exp(l.km[i] / 4000) / 1000 : 0, year: l.year[i] ? 1800 + l.year[i] : 0 };
   }
   async own() { const l = this.over.data, w = this.over.names || {}, m = new Map(); if (l) for (const r of l.hosts.sun) if (w[r[0]]) m.set(r[1], w[r[0]]); return m; }       // names in the language of the page, for the few that have one
   // Bodies whose name, number or designation is like the text.
@@ -106,7 +106,7 @@ class Small {
     const keys = ways(text), n = number(text), out = [], [{ all, of }, own] = await Promise.all([this.called(), this.own()]); if (!text.trim()) return [];
     if (n !== null) { const home = await this.where(n); if (home) out.push({ id: n, name: own.get(of.get(n)) || of.get(n) || title(n), k: home[0], i: home[1] }); }
     if (keys[0].length > 1 && !/^\d+$/.test(text.trim())) { const score = x => { let best = 9; keys.forEach((s, i) => { const q = x === s ? 0 : x.startsWith(s) ? 1 : x.split(/[^a-z0-9]+/).some(p => p.startsWith(s)) ? 1.2 : x.includes(s) && s.length > 2 ? 2 : 9; best = Math.min(best, q + i * .5); }); return best; }, rows = []; for (const x of all) { const q = Math.min(score(x.sound), own.has(x.name) ? score(sound(own.get(x.name))) : 9); if (q < 9) rows.push([q, x.sound.length, { id: x.id, name: own.get(x.name) || x.name, k: x.k }]); }
-      for (const c of this.flock || []) { c.sound = c.sound || sound(c.name); c.label = own.get(c.name); const q = Math.min(score(c.sound), c.label ? score(sound(c.label)) : 9); if (q < 9) rows.push([q, c.sound.length + (/^\d+[pi]/i.test(c.name) ? -9 : 0), c]); }
+      for (const c of this.flock || []) { c.sound = c.sound || sound(c.name); c.label = own.get(c.name); const q = Math.min(score(c.sound), /^\d+[pi]/i.test(c.name) ? score(sound(c.name.replace(/^[^/]*\//, ""))) : 9, c.label ? score(sound(c.label)) : 9); if (q < 9) rows.push([q, c.sound.length + (/^\d+[pi]/i.test(c.name) ? -9 : 0), c]); }
       rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const r of rows.slice(0, most)) out.push(r[2]); }
     return out.slice(0, most);
   }

@@ -10,7 +10,7 @@ Planet Center's bodies, one set of elements a body. Writes, brightest bodies fir
   orbits-N.bin   gzip, little-endian; for n bodies eight columns, each whole, one after another (small.json says the same in `columns`):
                  uint32 a (low * exp(a * step), AU; fine enough for the mean motion to hold for centuries), uint16 e / 65535, inclination / 65535 * 180,
                  node, argument of perihelion, mean anomaly at jd (/ 65536 of a turn; ecliptic of J2000), uint8 class (+ 64: hazardous), uint8 H * 8
-  ids-N.bin      gzip; uint32 id (as differences), uint16 measured diameter (0: not measured; exp(d / 5000) / 1000, km), uint8 year of the first observation - 1800
+  ids-N.bin      gzip; uint32 id (as differences), uint16 measured diameter (0: not measured; exp(d / 4000) / 1000, km), uint8 year of the first observation - 1800
   names.json     for each N, [number, name, number, name, ...] of the asteroids that have one
   comets.json    {rows: [[designation, name, q, e, i, node, peri, time of perihelion (JD), class, diameter, year of the first observation], ...]}
 
@@ -25,6 +25,8 @@ OF = dict(MBA=0, IMB=1, OMB=2, TJN=4, AMO=5, APO=5, ATE=5, IEO=5, MCA=6, CEN=7, 
 LOW, STEP, CHUNK = .2, math.log(1e5) / (2 ** 32 - 1), 1 << 17
 COLUMNS = [["a", "uint32", "AU", "low * exp(x * step)"], ["e", "uint16", "", "x / 65535"], ["inclination", "uint16", "degrees", "x * 180 / 65535"], ["node", "uint16", "degrees", "x * 360 / 65536"],
            ["perihelion", "uint16", "degrees", "x * 360 / 65536"], ["anomaly", "uint16", "degrees at jd", "x * 360 / 65536"], ["class", "uint8", "", "kinds[x & 63], x & 64: hazardous"], ["H", "uint8", "magnitudes", "x / 8"]]
+# Bright icy bodies that JPL lists without a diameter: from star occultations, New Horizons and the heat measured by Herschel, km. A guess by brightness would make Eris three times too large.
+SIZES = {28978: 710, 50000: 1090, 90377: 995, 90482: 910, 120347: 850, 134340: 2377, 136108: 1560, 136199: 2326, 136472: 1430, 174567: 740, 225088: 1230, 486958: 18}
 SURVEYS = {"P-L": 1, "T-1": 2, "T-2": 3, "T-3": 4}
 FIELDS = dict(a="pdes,name,pha,class,H,diameter,e,a,i,om,w,ma,epoch,first_obs,q,tp", c="pdes,name,full_name,prefix,class,M1,diameter,q,e,i,om,w,tp,epoch,first_obs")
 
@@ -68,7 +70,7 @@ def main():
         if None in (a, e, i, node, w, m, t) or not 0 <= e < 1 or not LOW < a < LOW * 1e5: lost["orbit " + str(r["class"])] += 1; continue
         if c is None: lost["designation"] += 1; print("designation", r["pdes"], file=sys.stderr); continue
         H = num(r, "H"); k = OF.get(r["class"], 9); k = 3 if k in (0, 2) and 3.7 < a < 4.2 and e < .4 else k; m = (m + .9856076686 / a ** 1.5 * (jd - t)) / 360
-        rows.append((H if H is not None else 25, c, a, e, i, node, w, m, k, r["pha"] == "Y", num(r, "diameter") or 0, year(r)))
+        rows.append((H if H is not None else 25, c, a, e, i, node, w, m, k, r["pha"] == "Y", num(r, "diameter") or SIZES.get(c, 0), year(r)))
         if r["pdes"].isdigit() and r["name"]: names[c] = r["name"]
     rows.sort(); turn = lambda x: int(round(x % 1 * 65536)) & 65535; clip = lambda x, top: max(0, min(top, int(round(x)))); u16 = lambda it: array.array("H", it).tobytes()
     for old in [*o.out.glob("orbits-*.bin"), *o.out.glob("ids-*.bin")]: old.unlink()
@@ -76,7 +78,7 @@ def main():
     for at in range(0, len(rows), CHUNK):
         part = sorted(rows[at:at + CHUNK], key=lambda r: r[1]); H, c, a, e, i, node, w, m, k, pha, d, y = zip(*part)
         body = array.array("I", (clip(math.log(x / LOW) / STEP, 2 ** 32 - 1) for x in a)).tobytes() + u16(clip(x * 65535, 65535) for x in e) + u16(clip(x / 180 * 65535, 65535) for x in i) + b"".join(u16(turn(x / s) for x in col) for col, s in ((node, 360), (w, 360), (m, 1))) + bytes(x + 64 * p for x, p in zip(k, pha)) + bytes(clip(x * 8, 255) for x in H)
-        more = array.array("I", (b - a for a, b in zip((0, *c), c))).tobytes() + u16(clip(math.log(x * 1000) * 5000, 65535) if x > .001 else 0 for x in d) + bytes(clip(x - 1800, 255) for x in y)
+        more = array.array("I", (b - a for a, b in zip((0, *c), c))).tobytes() + u16(clip(math.log(x * 1000) * 4000, 65535) if x > .001 else 0 for x in d) + bytes(clip(x - 1800, 255) for x in y)
         for name, b in (("orbits", body), ("ids", more)): (o.out / f"{name}-{len(chunks)}.bin").write_bytes(gzip.compress(b, 9, mtime=0))
         chunks.append(len(part)); called.append([x for v in c if v in names for x in (v, names[v])])
     for r in ask("c", o.cache):
