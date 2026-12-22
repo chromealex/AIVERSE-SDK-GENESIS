@@ -281,7 +281,7 @@ def sunlit(kelvin, height, column):
 WORLDS = {
     # The sun of late June, half past four in the afternoon, over the visitor's right shoulder; dry season.
     "earth": {"star": (1, 1, 1), "warm": (1., .80, .58), "sun": 5.2, "sky": .11, "azimuth": 122, "height": 24, "air": 1., "dust": 1.6, "ozone": 1., "altitude": 1130, "exposure": 1.0,
-              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .40, "cloud": -.10, "seed": 3,
+              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .12, "cloud": -.10, "seed": 3,
               "soil": ((.30, .225, .145), (.215, .155, .095)), "far": (.20, .155, .085)},
 }
 
@@ -410,7 +410,7 @@ def build(world, out, plant_file, dem, draft):
     spec = WORLDS[world]
     out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(spec["seed"])
-    P = Place(spec, 12 if draft else 72, 1)
+    P = Place(spec, 12 if draft else 40, 1)
     k = .34 if draft else 1.
     kinds = plants(plant_file, spec)
     # ground to 130 m, its picture is taken with the small plants that lie flat on it
@@ -502,8 +502,10 @@ def build(world, out, plant_file, dem, draft):
     # far away: sky, mountain, plain
     w, low, high, ppm = 2 * (WIDE + .03), -.03, .60, SHARP * k * .9
     P.look(w, EYE + low, EYE + high, 1., ppm)
+    g.hide_render = True                                                   # it lies above the plain and would keep the light from it
     far = P.shoot("far", {"far"})
     dist = P.distance("distance", {"far"})
+    g.hide_render = False
     ty = high - (np.arange(far.shape[0]) + .5) / far.shape[0] * (high - low)
     tx = ((np.arange(far.shape[1]) + .5) / far.shape[1] - .5) * w
     TX, TY = np.meshgrid(tx, ty)
@@ -526,7 +528,7 @@ def build(world, out, plant_file, dem, draft):
 
     # the ground: everything below the horizon as seen from the eye
     w, low, top = 2 * (WIDE + STEP / 4.4), -EYE / 4., -EYE / END
-    P.look(w, EYE + low, EYE + top, 1., SHARP * k)
+    P.look(w, EYE + low, EYE + top, 1., SHARP * k * .75)
     a = P.shoot("ground", {"ground"})
     ty = top - (np.arange(a.shape[0]) + .5) / a.shape[0] * (top - low)
     d = np.repeat((EYE / -ty)[:, None], a.shape[1], 1)
@@ -567,12 +569,12 @@ WORLDS["earth"].update(
 WOOD = [("tree", 0, 12.5, 28, .55), ("tree", 1, -15., 28, .5), ("tree", 2, 24., 38, .7), ("tree", 0, -25., 38, .75), ("tree", 1, 3., 54, .62), ("tree", 2, -14., 54, .8), ("tree", 0, 36., 54, .8), ("tree", 1, -38., 54, .85),
         ("bush", 0, -7.2, 12, .9), ("bush", 1, 8.4, 12, .8), ("bush", 2, 5.2, 16, 1.), ("bush", 1, -12., 16, 1.1), ("bush", 0, 14.5, 21, 1.3), ("bush", 2, -4., 21, .9), ("bush", 0, -18., 28, 1.4), ("bush", 1, 6., 28, 1.3), ("bush", 2, 17., 38, 1.5), ("bush", 0, -6., 38, 1.4)]
 for _name, _spec in {
-    "f": {"kelvin": 6900, "air": 1.01, "sun": 5.6, "azimuth": 115, "height": 40, "hazeKm": (46, 36, 27), "hazeColour": (.40, .47, .60), "cloud": .10, "seed": 11, "pitch": .34, "mountains": 1500,
-          "soil": ((.17, .10, .055), (.095, .055, .032)), "far": (.115, .055, .024), "leaf": {"tree": (.150, .042, .013), "bush": (.170, .070, .022), "grass": (.215, .123, .051)}, "lanes": [(10.4, .55), (14., .6), (18.6, .8)], "front": .8, "belt": 700},
-    "kepler": {"kelvin": 5757, "air": 2.36, "sun": 4.8, "azimuth": 128, "height": 34, "hazeKm": (15, 12, 9), "hazeColour": (.52, .56, .60), "cloud": .04, "seed": 23, "pitch": -.20, "mountains": 520,
-               "soil": ((.21, .17, .105), (.12, .095, .058)), "far": (.060, .085, .030), "leaf": {"tree": (.040, .105, .016), "bush": (.060, .130, .030), "grass": (.080, .140, .030)}, "lanes": [(5.6, .45), (7.6, .45), (14., .5)], "front": .42, "belt": 500},
-    "k": {"kelvin": 4600, "air": 1.79, "sun": 4.6, "azimuth": 132, "height": 19, "hazeKm": (24, 18, 13), "hazeColour": (.56, .50, .44), "cloud": -.02, "seed": 37, "pitch": .12, "mountains": 800,
-          "soil": ((.18, .13, .080), (.10, .070, .045)), "far": (.050, .068, .022), "leaf": {"tree": (.040, .080, .012), "bush": (.055, .095, .018), "grass": (.075, .105, .022)}, "lanes": [(7.6, .5), (10.4, .5), (14., .5)], "front": .55, "belt": 650},
+    "f": {"kelvin": 6900, "air": 1.01, "sun": 5.6, "azimuth": 115, "height": 40, "hazeKm": (46, 36, 27), "hazeColour": (.40, .47, .60), "cloud": .10, "seed": 11, "pitch": .10, "mountains": 1500,
+          "soil": ((.17, .10, .055), (.095, .055, .032)), "far": (.115, .055, .024), "leaf": {"tree": (.150, .042, .013), "bush": (.170, .070, .022), "grass": (.215, .123, .051)}, "lanes": [(10.4, .55), (14., .6), (18.6, .8)], "front": .8, "belt": 700, "grass": 11.},
+    "kepler": {"kelvin": 5757, "air": 2.36, "sun": 4.8, "azimuth": 128, "height": 34, "hazeKm": (15, 12, 9), "hazeColour": (.52, .56, .60), "cloud": .04, "seed": 23, "pitch": -.35, "mountains": 520,
+               "soil": ((.21, .17, .105), (.12, .095, .058)), "far": (.060, .085, .030), "leaf": {"tree": (.040, .105, .016), "bush": (.060, .130, .030), "grass": (.080, .140, .030)}, "lanes": [(5.6, .32), (7.6, .32), (14., .4)], "front": .52, "belt": 500, "grass": 15., "stand": [(kind, i + 1, -x + 1.5, d, .72 * size) for kind, i, x, d, size in WOOD]},
+    "k": {"kelvin": 4600, "air": 1.79, "sun": 4.6, "azimuth": 132, "height": 19, "hazeKm": (24, 18, 13), "hazeColour": (.56, .50, .44), "cloud": -.02, "seed": 37, "pitch": -.05, "mountains": 800,
+          "soil": ((.18, .13, .080), (.10, .070, .045)), "far": (.050, .068, .022), "leaf": {"tree": (.040, .080, .012), "bush": (.055, .095, .018), "grass": (.075, .105, .022)}, "lanes": [(7.6, .4), (10.4, .4), (14., .5)], "front": .6, "belt": 650, "grass": 12., "stand": [(kind, i + 2, x + (5.5 if x < 0 else -4.), d, .92 * size) for kind, i, x, d, size in WOOD]},
 }.items():
     _leaf = _spec.pop("leaf")
     _dry = tuple(.72 * a + .28 * b for a, b in zip(_leaf["grass"], (.36, .28, .14)))

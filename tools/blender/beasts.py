@@ -509,7 +509,7 @@ def crawl(rig, g, limbs, keys=36):
 
 # ---- file ---------------------------------------------------------------------------------------------
 
-def write_glb(path, rig, prims, images, clips, eye=(.012, .007, .005)):
+def write_glb(path, rig, prims, images, clips, eye=(.012, .007, .005), tone=1.):
     """prims: dicts with v, n, f, uv or colour, joints, weights, material. Blender axes in, glTF axes out."""
     import json
     import struct
@@ -543,7 +543,7 @@ def write_glb(path, rig, prims, images, clips, eye=(.012, .007, .005)):
         doc["textures"].append({"source": len(doc["images"]) - 1, "sampler": 0})
         where[key] = {"index": len(doc["textures"]) - 1}
     doc["materials"] = [
-        {"name": "skin", "pbrMetallicRoughness": {"baseColorTexture": where["colour"], "metallicRoughnessTexture": where["orm"], "metallicFactor": 0},
+        {"name": "skin", "pbrMetallicRoughness": {"baseColorTexture": where["colour"], "baseColorFactor": [tone, tone, tone, 1], "metallicRoughnessTexture": where["orm"], "metallicFactor": 0},
          "normalTexture": where["normal"], "occlusionTexture": where["orm"], "extensions": {"KHR_materials_specular": {"specularFactor": .45}}},
         {"name": "hair", "doubleSided": True, "pbrMetallicRoughness": {"roughnessFactor": .75, "metallicFactor": 0}, "extensions": {"KHR_materials_specular": {"specularFactor": .4}}},
         {"name": "eye", "pbrMetallicRoughness": {"baseColorFactor": [*eye, 1], "roughnessFactor": .08, "metallicFactor": 0}}]
@@ -805,7 +805,7 @@ def make(name, kind, out, size, faces):
     prims.append({"v": v_, "n": normals(v_, f_), "f": f_, "joints": j, "weights": w, "material": 2})
     g = kind["gait"]
     clip = crawl(B.rig, g, kind["limbs"]) if "swing" in g else walk(B.rig, g)
-    write_glb(out / f"{name}.glb", B.rig, prims, images, {"Walk": clip}, kind.get("eye", (.012, .007, .005)))
+    write_glb(out / f"{name}.glb", B.rig, prims, images, {"Walk": clip}, kind.get("eye", (.012, .007, .005)), kind.get("tone", 1.))
     facts = {"speed": round(float(g["stride"] / g["period"]), 3), "ground": 0, "top": round(float(max(hv[:, 2].max(), v_[:, 2].max())), 3), "long": round(float(np.ptp(hv[:, 0])), 3), **kind["facts"]}
     (out / f"{name}.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1), encoding="utf-8")
     print(name, facts, "faces", sum(len(p["f"]) for p in prims), "leg short of the ground by", round(clip["worst"], 4))

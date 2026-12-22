@@ -153,7 +153,7 @@ GENESIS_LANG({
 "Тяжесть:":"Gravity:",
 "Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны для семи значений от 0,25 до 4 g, между ними — плавный переход.":"Only gravity changes, the rest is as on Earth. Mass and body plan are computed for seven values from 0.25 to 4 g, with a smooth transition between them.",
 "Рядом с животными четырёх планет":"Beside the animals of four planets",
-"На Земле показаны настоящие виды и настоящее место, рельеф из съёмки SRTM (Terrain Tiles). На других планетах размеры, число ног, покров и цвет животных посчитала модель, а лица, узор и пейзаж дорисованы.":"Earth shows real species in a real place, with terrain from the SRTM survey (Terrain Tiles). On the other planets the model computed the animals' size, number of legs, covering and colour; faces, patterns and scenery are drawn.",
+"На Земле и звери, и место настоящие (рельеф SRTM, Terrain Tiles). На других планетах размеры, число ног, покров и цвет посчитала модель, а морды, узор и пейзаж дорисованы.":"On Earth both the animals and the place are real (SRTM terrain, Terrain Tiles). On the other planets the model computed size, number of legs, covering and colour; faces, patterns and scenery are drawn.",
 "Настоящие жители":"Real inhabitants",
 "Национальный парк Амбосели, Кения. На горизонте Килиманджаро, до него 46 км. Рядом идут его настоящие обитатели в настоящий рост.":"Amboseli National Park, Kenya. Kilimanjaro stands on the horizon, 46 km away. The park's real animals walk beside you at their true size.",
 "Каких животных модель вывела для Земли":"Which animals the model derived for Earth",
