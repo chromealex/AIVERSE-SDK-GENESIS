@@ -388,7 +388,7 @@ private:
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
         if (!survey->at(n,step,q)) return false;
         Survey::Place a, b;
-        const double wide=std::max(q.spacing,1.);
+        const double wide=std::max(survey->spacing(step),1.);      // the mesh, not the measurements: two kilometres aside nothing may be at hand
         const Vec e=normalize({n.z+1e-9,0,-n.x})*(wide/R), o=cross(n,e);
         if (survey->at(normalize(n+e),step,a) && survey->at(normalize(n-e),step,b)) x=(a.height-b.height)/(2*wide)*px*std::max(c,.05);
         if (survey->at(normalize(n+o),step,a) && survey->at(normalize(n-o),step,b)) y=-(a.height-b.height)/(2*wide)*px;
@@ -502,8 +502,9 @@ private:
             // Gullies: water, or falling rock, carves stripes down the slope of two sizes back.
             if (running && l<24000 && l>24) {
                 const F turn=root(dot(s.earlier,s.earlier));
-                const F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
+                F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
+                if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
                 if (any(cut>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
@@ -590,6 +591,12 @@ private:
             const double e=.16+lost;
             s.keep=(smooth(-e,e,grove+(s.trees-F(.42))*F(1.25)+moist)*mix(F(.5),unit,s.trees)*(unit-smooth(.55,1.0,s.steep))+F(.03)*s.trees)*smooth(.0,.02,s.trees);
             if (look.sea) s.keep*=smooth(3,8,s.coarse+s.fine+level);
+        }
+        // A measured shore stays where it is: what is drawn neither lifts islands out of the water nor floods the land. Lakes keep their floor.
+        if (survey && look.sea && any(s.finer>zero)) {
+            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),F(.25));
+            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-unit,u)))-q;
+            s.coarse+=pick(s.finer>zero,pick(h<zero,under,most(u-q,zero)),zero);
         }
     }
 

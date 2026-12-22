@@ -1,6 +1,6 @@
 // The ground of planets for the viewer on AIVERSE (examples/planet): tiles meet, nothing jumps between the edge of a tile
 // and its inside, coming closer only adds detail, and the same place always has the same height.
-#include "../examples/planet/Ground.h"
+#include "../examples/planet/Heights.h"
 #include <cstdio>
 #include <string>
 
@@ -121,6 +121,99 @@ void survey(Ground& g) {
     g.measure(nullptr);
     check(g.water(direction(20,30),5)==0,"the sea without a survey",0);
 }
+// Made-up tiles of the Earth: a slope on land, a sea west of 20 degrees with the faults the real ones have. Zoom 15 leaves its
+// floor at zero, zoom 13 has it as one square a tile.
+struct Earth {
+    static double land(double lat,double lon) { return 900+20*lat+12*(lon-30)+150*std::sin(lat*90)*std::sin(lon*90); }
+    static double sea(double lat) { return -3000-10*lat; }
+    int asked=0;
+    bool give(Heights& to,const std::string& name) {
+        int z=0, x=0, y=0;
+        if (std::sscanf(name.c_str(),"terrarium/%d/%d/%d",&z,&x,&y)!=3) return false;
+        ++asked;
+        std::vector<std::uint8_t> p(65536*3);
+        const double size=std::ldexp(256.,z);
+        for (int j=0;j<256;++j) for (int i=0;i<256;++i) {
+            const double lat=std::atan(std::sinh(kPi*(1-2*(y*256.+j+.5)/size)))*180/kPi, lon=(x*256.+i+.5)/size*360-180;
+            const double h=lon>20 ? land(lat,lon) : z>13 ? 0 : z>10 ? -500-x%7*100 : sea(lat);
+            const int v=int(std::floor((h+32768)*256+.5)), at=(j*256+i)*3;
+            p[std::size_t(at)]=std::uint8_t(v>>16); p[std::size_t(at+1)]=std::uint8_t(v>>8); p[std::size_t(at+2)]=std::uint8_t(v);
+        }
+        return to.terrain(z,x,y,p,z>13 ? "srtm/N.tif, gmted/a_mea075.tif" : "etopo1/E.tif, srtm/N.tif");
+    }
+    bool load(Heights& to,const Tile& t) {
+        for (int round=0;round<4;++round) {
+            const auto list=to.wants(t,n);
+            if (list.empty()) return round<3;
+            for (const auto& name : list) if (!give(to,name)) return false;
+        }
+        return false;
+    }
+};
+void heights(Ground& g) {
+    Heights h;
+    Earth earth;
+    const std::vector<std::uint8_t> none, geoid(360*41*2);
+    check(!h.open("{}",none,none,geoid),"an empty list of corrections",0);
+    // A lake 200 m up in one block of the mask, round 10 N 30 E, and one summit cut by 80 m.
+    const Vec lake=direction(10,30);
+    const double x=30/360.+.5, y=.5-std::log((1+lake.y)/(1-lake.y))/(4*kPi);
+    const std::vector<std::uint8_t> names{std::uint8_t(x*256),std::uint8_t(y*256)};
+    std::vector<std::uint8_t> block(65536);
+    block[std::size_t((int(y*65536)&255)*256+(int(x*65536)&255))]=2;
+    check(h.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null,200],"points":[["Top",12.5,25.5,2000,80,400]]})",names,block,geoid),"the corrections open",0);
+    const auto tile=[](double lat,double lon,int level) {
+        double a=0, b=0;
+        const int face=faceOf(direction(lat,lon),a,b);
+        const double q=std::ldexp(1.,level-1);
+        return Tile{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)};
+    };
+    const auto place=[&](double lat,double lon,int level) {
+        const Tile t=tile(lat,lon,level);
+        Survey::Place p;
+        check(!h.at(direction(lat,lon),t.side(6371000)/n,p) || level<15,"no answer without tiles",lat);
+        check(earth.load(h,t),"a tile gets all it wants",level);
+        check(h.at(direction(lat,lon),t.side(6371000)/n,p),"an answer",level);
+        return p;
+    };
+    auto p=place(15.3,40.7,15);
+    check(std::fabs(p.height-Earth::land(15.3,40.7))<.1 && p.water==0,"land",p.height);
+    check(p.spacing>=29 && p.spacing<35,"spacing on land",p.spacing);
+    p=place(15.3,10.7,15);
+    check(std::fabs(p.height-Earth::sea(15.3))<2,"the floor under zeros",p.height);
+    check(p.spacing>1800,"spacing at sea",p.spacing);
+    p=place(-15.3,10.7,12);
+    check(std::fabs(p.height-Earth::sea(-15.3))<2,"the floor under squares",p.height);
+    p=place(10,30,16);
+    check(p.water==200,"the level of the lake",p.water);
+    p=place(12.5,25.5,16);
+    check(std::fabs(p.height-Earth::land(12.5,25.5)-80)<.1,"the top of a summit",p.height);
+    // One zoom fades into the next, with the latitude and with the mesh.
+    double last=0, jump=0;
+    for (int i=0;i<=4000;++i) {
+        const double step=20*std::exp2(i/4000.);
+        if (i==0) for (double s : {20.,28.,39.}) for (int k=0;k<9;++k) {
+            const Tile t=tile(15+(k%3-1)*.01,40+(k/3-1)*.01,int(std::lround(std::log2(6371000*kPi/2/n/s))));
+            check(earth.load(h,t),"tiles for a fade",s);
+        }
+        check(h.at(direction(15,40),step,p),"an answer at any mesh",step);
+        if (i) jump=std::max(jump,std::fabs(p.height-last));
+        last=p.height;
+    }
+    check(jump<.05,"no jump between zooms",jump);
+    // The ground on them: neighbours meet, on land and across the shore.
+    g.measure(&h);
+    for (const double lon : {40.,20.}) for (const int level : {9,13,17}) {
+        const Tile a=tile(15,lon,level), b{a.face,a.level,a.x+1,a.y}, c{a.face,a.level,a.x,a.y+1};
+        check(earth.load(h,a) && earth.load(h,b) && earth.load(h,c),"tiles of neighbours",level);
+        const Baked A=bake(g,a), B=bake(g,b), C=bake(g,c);
+        double gap=0;
+        for (int i=0;i<=n;++i) gap=std::max({gap,std::fabs(at(A,n,i)-at(B,0,i)),std::fabs(at(A,i,n)-at(C,i,0))});
+        check(gap==0,"neighbours meet on measured heights",gap);
+    }
+    g.measure(nullptr);
+    check(earth.asked<400,"tiles asked for",earth.asked);
+}
 // The files of genesis_globe as the page hands them over.
 void files() {
     constexpr int w=16;
@@ -147,7 +240,7 @@ int main() {
     Ground living=planet(false), bare=planet(true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:");
-    survey(living);
+    survey(living); heights(living);
     steps(living,"living:"); steps(bare,"airless:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;

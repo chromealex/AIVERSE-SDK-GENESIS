@@ -300,6 +300,11 @@ library: only the standard library, so it builds for wasm as it is.
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
+- For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
+  polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
+  names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
+  may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
+  takes about 110 ms of one core instead of 45.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
