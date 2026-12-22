@@ -6,9 +6,6 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-4cc68f]
-    paths: [tools/traffic/aircraft.py]
 permissions:
   contents: write
 concurrency: aircraft
