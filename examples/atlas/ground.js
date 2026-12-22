@@ -19,7 +19,7 @@
 (function () {
 "use strict";
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
-const TAU = Math.PI * 2, SIDE = 32, ROWS = 24, SLOTS = ROWS * 32, KEEP = .95, R0 = .062;   // stones of a tile: SIDE x SIDE places; R0: the smallest radius in cells
+const TAU = Math.PI * 2, SIDE = 32, ROWS = 24, SLOTS = ROWS * 32, KEEP = 1.9, R0 = .062;   // stones of a tile: SIDE x SIDE places; R0: the smallest radius in cells
 const STEPS = [.74, .17, .0135], WIDE = [6.3, 1.45];                                       // cells of the three sizes and of the slow variation, metres
 const FIRST = ["sand", "pebbles", "soil", "slabs", "rock", "regolith", "grains", "dust", "crystal"];
 
@@ -123,8 +123,9 @@ const FOOT_FS = H => H + `in vec3 vF; layout(location=0) out vec4 o; void main()
 const STONE_FS = (S) => S.HEAD + S.NOISE + S.LIGHT + S.CLOUD + `
 in vec3 vP; in vec3 vN; in vec3 vL; in vec3 vO; in vec3 vUp; in vec4 vQ; in vec3 vTint; flat in mat3 vM; layout(location=0) out vec4 o;
 uniform vec3 uSun,uCam,uStoneC,uFines; uniform sampler2D uSkyE; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn,uPixel,uDust,uTinted,uAirless; uniform vec4 uGlow; uniform highp sampler2DArray uPatch; uniform ivec2 uSkin; uniform vec2 uSkinM;
-${S.SHADE}
-void main(){ vec3 up=normalize(vUp), O=normalize(vO), V=normalize(-vP); float d=length(vP), px=d*uPixel; vec3 A=abs(O); int ax=A.y>A.x&&A.y>A.z?1:A.x>A.z?0:2;
+vec3 gP;   // where the shadow is read: the map is too coarse for a small stone, it would lie in its own shadow
+${S.SHADE.replace(/\bvP\b/g, "gP")}
+void main(){ gP=vP+uSun*vQ.w*(1.-smoothstep(20.,90.,vQ.w/(length(vP)*uPixel))); vec3 up=normalize(vUp), O=normalize(vO), V=normalize(-vP); float d=length(vP), px=d*uPixel; vec3 A=abs(O); int ax=A.y>A.x&&A.y>A.z?1:A.x>A.z?0:2;
   vec3 X=ax==0?vec3(0,0,1):vec3(1,0,0), Y=ax==1?vec3(0,0,1):vec3(0,1,0); vec2 u=vec2(dot(vL,X),dot(vL,Y)), gx=vec2(dot(dFdx(vL),X),dot(dFdx(vL),Y)), gy=vec2(dot(dFdy(vL),X),dot(dFdy(vL),Y)); vec3 look=vec3(.5,1,.9); vec2 s=vec2(0);
   float k1=1.-smoothstep(.002,.008,px), k2=1.-smoothstep(.0003,.0012,px);
   if(k1>0.){ float m=uSkinM.x*.30; vec3 a=textureGrad(uPatch,vec3(u/m,uSkin.x*2),gx/m,gy/m).rgb, b=textureGrad(uPatch,vec3(u/m,uSkin.x*2+1),gx/m,gy/m).rgb; s+=(a.xy*2.-1.)*k1*.55; look=mix(look,b,k1*.8); }
@@ -198,7 +199,7 @@ class Ground {
     for (const w of want) { if (!room--) { this.missing = want.length; v.fading = true; break; }
       if (!this.free.length) { const l = [...this.slots.values()].filter(s => s.used < this.tick).sort((a, b) => a.used - b.used).slice(0, 48); if (!l.length) break; for (const s of l) { this.slots.delete(s.id); this.free.push(s.i); } }
       const s = { id: w.id, i: this.free.pop(), t: w.t, used: this.tick, d: w.d * w.t.rad, h: v.ground, born: v.instant ? -9 : v.time, r: [], n: 0 }; const ids = new Uint32Array(SIDE * SIDE), r = new Float32Array(SIDE * SIDE), shape = new Uint8Array(SIDE * SIDE), px = new Float32Array(SIDE * SIDE * 2); let n = 0;
-      for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { const h = hash(w.x * SIDE + x, w.y * SIDE + y, w.f, w.level * 31 + 7), a = ((Math.imul(h ^ h >>> 13, 0x5bd1e995) >>> 8) & 0xffff) / 65535; if (a >= KEEP) continue; ids[n] = s.i << 10 | y * SIDE + x; r[n] = R0 * w.cell / Math.sqrt(1 - .75 * (a * 53.3 % 1)); shape[n] = this.mix[Math.floor(a * 977) % this.mix.length]; px[n * 2] = (x + .5 + ((h & 1023) / 1023 - .5) * .8) / SIDE; px[n * 2 + 1] = (y + .5 + ((h >>> 10 & 1023) / 1023 - .5) * .8) / SIDE; n++; }
+      for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { const h = hash(w.x * SIDE + x, w.y * SIDE + y, w.f, w.level * 31 + 7), a = ((Math.imul(h ^ h >>> 13, 0x5bd1e995) >>> 8) & 0xffff) / 65535; if (a >= KEEP * this.body.stony) continue; ids[n] = s.i << 10 | y * SIDE + x; r[n] = R0 * w.cell / Math.sqrt(1 - .75 * (a * 53.3 % 1)); shape[n] = this.mix[Math.floor(a * 977) % this.mix.length]; px[n * 2] = (x + .5 + ((h & 1023) / 1023 - .5) * .8) / SIDE; px[n * 2 + 1] = (y + .5 + ((h >>> 10 & 1023) / 1023 - .5) * .8) / SIDE; n++; }
       Object.assign(s, { ids, r, shape, px, n }); this.slots.set(w.id, s); this.bake(s, w); }
     // Sort what stands near by model and by detail.
     const N = this.models.length, lists = this.lists = Array.from({ length: N * 5 }, () => []), feet = this.feet = []; let big = 0;

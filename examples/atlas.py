@@ -272,7 +272,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path == "/orbit.js" or path.startswith("/plants/") else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path in ("/orbit.js", "/clouds.js") or path.startswith("/plants/") else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -350,7 +350,7 @@ def main():
             if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
                 p["globe"] = True
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
-        for script in ("space.js", "orbit.js"):
+        for script in ("space.js", "orbit.js", "clouds.js"):
             shutil.copy(HERE / "atlas" / script, a.out / script)
         shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)
         return
@@ -416,10 +416,11 @@ def main():
             index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
     (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
-    for page in ("index.html", "i18n.js", "space.js", "words.js", "microbes.js", "orbit.js", "time.js"):
+    for page in ("index.html", "i18n.js", "space.js", "words.js", "microbes.js", "orbit.js", "clouds.js", "ground.js", "time.js"):
         if (HERE / "atlas" / page).exists():
             shutil.copy(HERE / "atlas" / page, a.out / page)
-    shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
+    for part in ("plants", "ground"):      # what orbit.js loads near the ground
+        shutil.copytree(HERE / "atlas" / part, a.out / part, dirs_exist_ok=True)
     log(f"wrote {a.out / 'index.html'}")
 
 

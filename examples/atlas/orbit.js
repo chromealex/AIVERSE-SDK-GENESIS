@@ -18,10 +18,10 @@
  */
 (function () {
 "use strict";
-const TAU = Math.PI * 2, OCT = 25, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
+const TAU = Math.PI * 2, OCT = 25, L0 = 40960, SIDES = [150e3, 1200e3];       // octave k has wavelength L0 / 2^k metres; SIDES: half widths of the weather sheets
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
 const MODEL = { broad: [20, 6.6], needle: [24, 3.7], palm: [11, 3.1], bush: [2.2, 1.35] };   // height and crown radius of the models, metres
-const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
+const TEX = 261, INNER = 256, EDGE = 2, GRID = 64, SHEET = 1024;
 
 /* ---------- shaders ---------------------------------------------------------------------------------- */
 const HEAD = `#version 300 es
@@ -127,7 +127,7 @@ void main(){
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
       float small=smoothstep(400.,20.,lam);
       float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),mix(.115,.15,small),mt)*mix(1.,.45,ice)*(uAirless>0.?1.25:1.);
-      if(lam<1.) slope=mix(.030,.055,mt)*(1.-.75*ice);
+      if(lam<1.) slope=.022*lam*(1.-.75*ice)+.004;   // finer ground is ground.js
       float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
       if(mt>.02&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
@@ -138,15 +138,11 @@ void main(){
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); vec3 side=cross(n,gb/(length(gb)+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>.01){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
-      // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
-      if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
+      // Dunes: 1.3 km and 320 m apart, the ripples between them are ground.js.
+      if(sand>.25&&(k==5||k==7)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
-      // Stones: more of them on bare rock, none under ice; their size is the octave's.
-      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.||arid>.6?1.5:1.);
-        float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
-        if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       gb=ga; ga=g;
       if(lam>100.) coarse+=add; else fine+=add;
     }
@@ -210,7 +206,7 @@ void main(){
     float sandy=smoothstep(.36,.62,A.a*.80+mott*.42+tone*.45)*(1.-smoothstep(.12,.40,steep));
     vec3 sandC=mix(uSand,uSoil,.35*uBare), soil=uSoil*(1.+tone*mix(.75,1.05,uBare)+mott*.48+n4*.14), rock=uRock*(1.+tone*.45+mott*.34+n4*.20+(B.w-.5)*.35*B.y);
     float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*.6);   // beds of rock on cliffs
-    col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
+    mat=mix(mix(.60,.44,sandy),.78,rocky*(1.-.6*sandy)); col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
     if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h)),beach*.85); A.rg*=1.-beach; }
     if(uMeasured>0.){ // the colour a spacecraft saw; below its pixels the drawn ground gives the pattern
       vec2 z=vec2(textureSize(uSeen,0)), dm=mapAt(o,n), f=uFracC+dm*z; float px=uR*6.2831853/z.x, lod=log2(uTexel/px)+.4;
@@ -232,7 +228,7 @@ void main(){
     // Snow and glaciers.
     float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
-    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(.5,1.,step(.5,snow));
+    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     grown=snow>.4?0.:crown>0.&&B.x>.955?1.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
@@ -262,17 +258,54 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
     E+=L; }
   o=vec4(E/64.*3.14159,1); }`;
 const CLOUD = `
-uniform sampler2D uCloud; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover; uniform vec4 uClear; uniform float uDrift;   // bottom, top, density per metre, on
+uniform sampler2D uCloud,uWeather; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover; uniform vec3 uWx[4]; uniform vec2 uWs;   // uDeck: bottom, top, density per metre, on; uWx: middle and axes of the weather sheets, which of them are drawn; uWs: their half widths
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
-vec2 coverAt(vec3 n,float lod){ vec2 u=mapUv(n); u.x+=uDrift; return textureLod(uCloud,u,lod).rg; }`;
+vec2 coverAt(vec3 n,float lod){ return textureLod(uCloud,mapUv(n),lod).rg; }
+vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
+float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
+  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).r*gx.x+textureLod(uCloud,t.zy,0.).r*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).r*gx.x+textureLod(uCloud,t.zw,0.).r*gx.y)*gy.y; }
+// How much cloud stands over a place: the smooth cover of the map and eight octaves of torn detail, each turned so
+// that no pattern repeats, none finer than foot shows. Above 0 there is a cloud; the more, the higher it grows.
+float weather(vec3 n,float foot){ float s=1.7e6, a=.5, e=0., lost=0.; vec3 q=n*uRg; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
+  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
+  float x=(smoothCover(n)*uCover-.565)*1.8+e*1.3, w=.05+lost*.5; return x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w); }   // what is too fine to see still softens the edge
+// The same from the sheets drawn around the camera; past them, from space, it is worked out in place.
+float weatherAt(vec3 n,float foot){ float k=dot(n,uWx[0]); if(k>.9){ vec2 g=vec2(dot(n,uWx[1]),dot(n,uWx[2]))/k*uRg; float m=max(abs(g.x),abs(g.y)); vec2 z=vec2(textureSize(uWeather,0)), h=.5/z;
+    float e=max(m/uWs.x,foot/(uWs.x*.012)), f=max(m/uWs.y,foot/(uWs.y*.012)); if(uWx[3].y>0.&&f<.97){ vec2 u=g/uWs.y*.5+.5; float b=textureLod(uWeather,vec2(.5+u.x*.5,u.y),0.).r; if(e<.97){ u=g/uWs.x*.5+.5; b=mix(textureLod(uWeather,vec2(u.x*.5,u.y),0.).r,b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weather(n,foot),smoothstep(.8,.96,f)):b; } }
+  return weather(n,foot); }
+float cloudTop(float x){ return x<=0.?0.:1.-exp(-1.4*pow(x,.85)); }   // of the layer
+float cloudBody(float x){ x=clamp(x*1.15,0.,1.); return .012+.988*x*x; }   // thin edges let the ground through
+// Light that comes through the clouds above a place on the ground.
+float cloudShade(vec3 w,vec3 s,float foot){ float e=hit(w,s,uRg+mix(uDeck.x,uDeck.y,.22)).y; if(e<=0.) return 1.; float x=weatherAt(normalize(w+s*e),max(foot,120.)), od=cloudTop(x)*cloudBody(x)*(uDeck.y-uDeck.x)*uDeck.z*.8; return .68*exp(-od*.45)+.32/(1.+.055*od); }`;
+const WEATHER_FS = HEAD + LIGHT + CLOUD + `in vec2 vUv; out vec4 o; uniform float uSide; void main(){ vec2 g=(vUv*2.-1.)*uSide/uRg; o=vec4(weather(normalize(uWx[0]+uWx[1]*g.x+uWx[2]*g.y),uSide/${SHEET / 4}.),0,0,1); }`;
+// What clouds.js asks of a planet with one layer: places from the camera in metres, heights from differences.
+const CLOUD_HOOKS = LIGHT + CLOUD + `uniform sampler2D uDepth,uSkyE; uniform vec3 uCam,uSun,uAt[3]; uniform mat4 uInv; uniform float uK,uAlt,uRocky; uniform vec2 uNearFar;
+float high(vec3 p){ float a=length(uCam); return uAlt+(2.*dot(uCam,p)+dot(p,p))/(length(uCam+p)+a); }
+float cloudEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5, b=floor(q); q-=b; ivec2 i=ivec2(b), e=ivec2(n)-1; float A=1.-texelFetch(uDepth,clamp(i,ivec2(0),e),0).r, B=1.-texelFetch(uDepth,clamp(i+ivec2(1,0),ivec2(0),e),0).r, C=1.-texelFetch(uDepth,clamp(i+ivec2(0,1),ivec2(0),e),0).r, D=1.-texelFetch(uDepth,clamp(i+1,ivec2(0),e),0).r;
+  float z=max(max(A,B),max(C,D)); z=1.-(min(min(A,B),min(C,D))<z*.8?z:mix(mix(A,B,q.x),mix(C,D,q.x),q.y)); if(z<1.){ vec4 q=uInv*vec4(uv*2.-1.,z*2.-1.,1.); return length(q.xyz/q.w)/uK; } float g=uRocky>0.?hit(uCam,d,uRg).x:-1.; return g>0.&&g<1e29?g:1e30; }
+bool cloudSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(uCam,d,uRg+uDeck.y), b=hit(uCam,d,uRg+uDeck.x); if(a.y<=0.) return false; s=vec2(max(a.x,0.),a.y); if(b.x<1e29){ if(uAlt>uDeck.x){ if(b.x>0.) s.y=b.x; } else s.x=b.y; } s.y=min(min(s.y,s.x+5e5),end); return s.y>s.x; }
+float cloudStep(vec3 p,float t,float foot,float last){ float h=uDeck.y-uDeck.x, f=clamp(t*.022,h*.004,h*.05); return last>0.?max(f,foot):max(f*2.6,min(h*.12,t*.10+h*.01)); }
+float body(vec3 p,float foot,bool fine){ float a=high(p), hf=(a-uDeck.x)/(uDeck.y-uDeck.x); if(hf<=0.||hf>=1.) return 0.; float x=weatherAt(normalize(uCam+p),foot); if(x<-.14) return 0.;
+  // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top.
+  float s=(uDeck.y-uDeck.x)/6300., w=1.-smoothstep(400.*s,1800.*s,foot), e=0.; vec4 n=vec4(.46); if(w>0.){ n=mix(n,textureLod(uNoise,p/(11000.*s)+uAt[0],log2(max(foot/(86.*s),1.))),w); }
+  float v=x+((n.r-.46)*.54+(n.a-.5)*.34)*mix(.55,1.,hf), top=cloudTop(v), q=top-hf; if(q<=0.) return 0.;
+  if(fine&&foot<260.*s){ float m=textureLod(uNoise,(p+vec3(n.a,n.r,n.g)*500.*s)/(2300.*s)+uAt[1],log2(max(foot/(18.*s),1.))).g; e=(1.-m)*(1.-smoothstep(60.*s,260.*s,foot)); if(foot<34.*s){ float k=textureLod(uNoise,p/(410.*s)+uAt[2],log2(max(foot/(3.2*s),1.))).g; e+=(.5-k)*.34*(1.-smoothstep(9.*s,34.*s,foot)); } }
+  q-=max(e,0.)*(.105-.05*hf)*(1.-smoothstep(.10,.34,q)); if(q<=0.) return 0.;
+  return smoothstep(0.,.055+.10*hf,q)*smoothstep(0.,.035,hf+(n.a-.5)*.03)*cloudBody(v); }
+vec4 cloudMatter(vec3 p,float foot){ return vec4(1,1,1,body(p,foot,true)*uDeck.z); }
+vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=uCam+p; float r=length(w), mu=dot(w,uSun)/r, day=smoothstep(-.13,-.02,mu); vec3 sky=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb; float hf=clamp((high(p)-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec3 L=sky*.3183*(.22+.55*hf);
+  if(day<=0.) return L; float od=0., t=0., h=max((uDeck.y-uDeck.x)*.018,foot*.4); for(int k=0;k<5;k++){ od+=body(p+uSun*(t+h*.5),max(foot,h*.35),k<2)*h; t+=h; h*=2.5; }
+  od*=uDeck.z; L+=uSunE*transAt(r,mu)*day*cloudMany(od,dot(d,uSun)); return L; }
+vec3 cloudGlow(vec3 p,vec4 m){ return vec3(0); }
+`;
 const MESH_VS = HEAD + PLACE + `
-layout(location=0) in vec3 aT; uniform sampler2D uTH,uPH; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade; uniform vec3 uPar; uniform float uK;
-out vec2 vT; out vec3 vP; out vec3 vN;
+layout(location=0) in vec3 aT; uniform sampler2D uTH,uPH; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade; uniform vec3 uPar,uFoot; uniform float uK;
+out vec3 vS; out vec2 vT; out vec3 vP; out vec3 vN;
 float tent(sampler2D m,ivec2 i){ float s=0.; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) s+=texelFetch(m,i+ivec2(x,y),0).r*float((3-abs(x))*(3-abs(y))); return s/81.; }
 float bil(sampler2D m,vec2 q){ q+=${EDGE}.; vec2 f=floor(q); ivec2 i=ivec2(f); q-=f; return mix(mix(texelFetch(m,i,0).r,texelFetch(m,i+ivec2(1,0),0).r,q.x),mix(texelFetch(m,i+ivec2(0,1),0).r,texelFetch(m,i+ivec2(1,1),0).r,q.x),q.y); }
 void main(){ vec3 n; vec3 d=offs(aT.xy,n); float h=tent(uTH,ivec2(aT.xy*${INNER}.+.5)+${EDGE});
   if(uFade<1.) h=mix(bil(uPH,(uPar.xy+aT.xy*uPar.z)*${INNER}.),h,uFade);
-  vP=uRel+d*uR+n*h; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); }   // a skirt is lit as the edge it hangs from`;
+  vS=uFoot+d*uR; vP=uRel+d*uR+n*h; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); }   // a skirt is lit as the edge it hangs from`;
 const SHADE = `uniform vec3 uSB;                                               // how far a surface may sink before it shades itself, in depth
 float shade(vec3 N){ if(uShadowOn<.5) return 1.; float d=length(vP);
   for(int i=0;i<3;i++){ if(i==0&&uSR.x<=0.) continue; vec4 q=uSM[i]*vec4(vP+N*uSR[i]*.0022,1); vec3 c=q.xyz*.5+.5; if(any(lessThan(c.xy,vec2(.02)))||any(greaterThan(c.xy,vec2(.98)))||c.z>1.) continue;
@@ -335,20 +368,22 @@ void main(){ float leafy=step(.5,vQ.z); vec4 c=vec4(1); vec3 m; vec3 bk=texture(
   vec3 H=normalize(V+uSun); float nh=max(dot(N,H),0.), fr=.04+.96*pow(1.-max(dot(V,H),0.),5.); if(leafy>.5) L+=E*sh*max(nl,0.)*fr*pow(nh,22.)*(vQ.z>1.2?.10:.55)*ao+skyE*.012*ao*pow(1.-max(dot(N,V),0.),3.);
   o=vec4(L,1); }`;
 const DEPTH_FS = HEAD + `void main(){}`;
-const MESH_FS = HEAD + NOISE + LIGHT + CLOUD + `
+const MESH_FS = ground => HEAD + NOISE + LIGHT + CLOUD + `
 in vec2 vT; in vec3 vP; in vec3 vN; layout(location=0) out vec4 o;
 uniform sampler2D uTN,uTC,uPN,uPC,uSkyE; uniform float uFade; uniform vec3 uPar; uniform vec3 uSun,uCam; uniform float uTime,uAirless,uWaves,uPixel;
 uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn; uniform vec4 uGlow; uniform vec3 uAnchorF; uniform float uTopo;
 vec3 skyL(vec3 d,vec3 up){ // the sky a wave mirrors: horizon to zenith from the table of sky light
   float m=dot(up,uSun); vec3 e=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float z=max(dot(d,up),0.); return e*mix(2.1,.62,pow(z,.45)); }
-${SHADE}void main(){
+${SHADE}${ground}
+void main(){
   vec2 u=(vT*${INNER}.+${EDGE}.+.5)/${TEX}.; vec4 nn=texture(uTN,u), cc=texture(uTC,u);
   if(uFade<1.){ vec2 v=((uPar.xy+vT*uPar.z)*${INNER}.+${EDGE}.+.5)/${TEX}.; nn=mix(texture(uPN,v),nn,uFade); cc=mix(texture(uPC,v),cc,uFade); }
   vec3 up=normalize(vN), N=normalize(nn.xyz*2.-1.), V=normalize(-vP); vec3 alb=cc.rgb*cc.rgb; float mat=cc.a;
   float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float cs=1.; if(uDeck.w>0.&&mu>-.05){ vec3 w=vP+uCam; float e=hit(w,uSun,uRg+mix(uDeck.x,uDeck.y,.4)).y; vec2 cv=coverAt(normalize(w+uSun*max(e,0.)),1.); cs=1.-(.72*smoothstep(.38,.85,cv.x)+.06*cv.y)*uCover; }
+  float cs=uDeck.w>0.&&mu>-.05?cloudShade(vP+uCam,uSun,length(vP)*uPixel):1.;
+  float ao=1., lit=1.; vec3 N0=N; ground(up,N,alb,mat,ao,lit,uSun);
   float nl=dot(N,uSun), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.); vec3 L;
-  float sh=nl>0.&&day>0.?shade(N):0.; vec3 E=uSunE*T*day*cs;
+  float sh=nl>0.&&day>0.?shade(N0)*lit:0.; vec3 E=uSunE*T*day*cs;
   float water=1.-smoothstep(.12,.38,mat);
   if(water>.5){
     // Sea: roughness grows with the area a pixel covers (Cox & Munk 1954), waves appear when they are wide enough to see.
@@ -363,10 +398,10 @@ ${SHADE}void main(){
     // Airless dust throws light back towards the star (Lommel-Seeliger share, as on the Moon).
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
-    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless));
+    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+bounce*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
-  L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up));
+  L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up))*ao;
   o=vec4(L,1);
 }`;
 // Smooths the edges the mesh and the horizon leave (FXAA, Lottes 2009, the short form).
@@ -376,22 +411,10 @@ void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec3 m=texture(uC
   float lo=min(M,min(min(a,b),min(c,d))), hi=max(M,max(max(a,b),max(c,d))); if(hi-lo<max(.04,hi*.10)){ o=vec4(m,1); return; }
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.0078)),-8.,8.)*p;
   vec3 A=.5*(texture(uColor,vUv-g/6.).rgb+texture(uColor,vUv+g/6.).rgb), B=A*.5+.25*(texture(uColor,vUv-g*.5).rgb+texture(uColor,vUv+g*.5).rgb); float l=lum(B); o=vec4(l<lo||l>hi?A:B,1); }`;
-const FINAL_FS = HEAD + NOISE + LIGHT + CLOUD + `
-vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite;
+const FINAL_FS = at => HEAD + NOISE + LIGHT + CLOUD + at + `
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE,uCloudC,uCloudT; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite;
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
 float fluff(vec3 p,float s){ return texture(uFluff,p/s).r; }
-float cloudD(vec3 p,float r,float far,out float hf){ vec3 n=p/r; float a=r-uRg; hf=clamp((a-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec2 cv=coverAt(n,far>4e6?.6:0.);
-  float c=cv.x; if(uClear.w>0.) c*=smoothstep(uClear.w*.6,uClear.w*2.4,length(p-uClear.xyz)); if(c<.01) return 0.;
-  float d1=fluff(p+vec3(0,uDrift*uRg,0),190000.), d2=fluff(p.zxy,53000.); float e=(d1-.5)*.75+(d2-.5)*.55; if(far<3e6) e+=(fluff(p.yzx,15000.)-.5)*.42; if(far<2.5e5) e+=(fluff(p,3900.)-.5)*.30;
-  float top=mix(.35,1.,smoothstep(.1,.9,c+e*.4)); float prof=smoothstep(0.,.12,hf)*smoothstep(top,top*.55,hf);
-  float q=clamp(c*1.02+e*smoothstep(0.,.3,c)*(.62-.25*c)-.17,0.,1.); return q*q*(.35+.65*q)*mix(1.,.35+1.3*d2*d1*2.,smoothstep(.3,.9,q))*prof*uCover; }
-// Clouds from space: a sheet with the smooth cover of the map and eight octaves of torn detail, each turned so that no pattern repeats.
-float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
-  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).r*gx.x+textureLod(uCloud,t.zy,0.).r*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).r*gx.x+textureLod(uCloud,t.zw,0.).r*gx.y)*gy.y; }
-float sheet(vec3 p,float c,float foot,int oct){ float s=1.7e6, a=.5, e=0.; vec3 q=p; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
-  for(int k=0;k<oct;k++){ float w=smoothstep(1.2,4.,s*.125/foot); if(w<=0.) break; vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
-  float x=max((c-.55)*1.8+e*1.3,0.); return 34.*x*x; }   // optical depth
 // The Milky Way shows only from the ground at night: an exposure for a sunlit planet does not catch it.
 vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
   float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
@@ -418,21 +441,8 @@ void main(){
   if(t1>t0){
     // Clouds first: where they are and how they are lit, then the air in front of and behind them.
     float tc=0., Tc=1.; vec3 Sc=vec3(0);
-    if(uDeck.w>0.&&!deck){ vec2 a=hit(cam,d,uRg+uDeck.y), b=hit(cam,d,uRg+uDeck.x); float s0=max(a.x,0.), s1=min(a.y,tEnd); if(b.x<1e29){ if(rc>uRg+uDeck.x&&b.x>0.) s1=min(s1,b.x); else if(rc<=uRg+uDeck.x) s0=max(s0,b.y); }
-      s1=min(s1,s0+6e5);
-      float wide=smoothstep(5e4,1.3e5,rc-uRg);
-      if(wide<1.&&s1>s0){ float N=uSteps; float dt=(s1-s0)/N, wsum=0.; vec3 up=normalize(cam+d*s0); float ph=mix(phM(c)*1.0,.0795775,.55)*1.6+.02;
-        for(float i=0.;i<N;i++){ float t=s0+(i+mix(jit,.5,smoothstep(8e5,3e6,rc-uRg)))*dt; vec3 p=cam+d*t; float r=length(p), hf; float ds=cloudD(p,r,rc-uRg+t*.2,hf); if(ds<=.003) continue; float ext=ds*uDeck.z;
-          vec3 n=p/r; float mu=dot(n,uSun); float od=0.; float st=(uDeck.y-uDeck.x)*.35/max(mu,.22), hh; for(int k=1;k<=3;k++) od+=cloudD(p+uSun*st*(float(k)-.4),length(p+uSun*st*(float(k)-.4)),1e7,hh); od*=st*uDeck.z;
-          vec3 Ts=transAt(r,mu)*smoothstep(-.12,-.02,mu); vec3 light=uSunE*Ts*(exp(-od)*ph*2.6+exp(-od*.22)*.115+.022)*(mix(.72,1.,1.-exp(-ext*600.)));
-          light*=.85+.55*smoothstep(0.,.5,ds); light+=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*(.35+.45*hf);
-          float a=1.-exp(-ext*dt); Sc+=Tc*a*light; tc+=Tc*a*t; wsum+=Tc*a; Tc*=1.-a; if(Tc<.01) break; }
-        if(wsum>0.) tc/=wsum; }
-      if(wide>0.){ float t=hit(cam,d,uRg+mix(uDeck.x,uDeck.y,.6)).x; if(t>0.&&t<min(tEnd,1e29)){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover;
-          float od=sheet(x,cv,foot,8); vec3 side=uSun-n*mu; float rise=od-sheet(x+side*9000.,cv,max(foot,3000.),6);   // what stands between this place and the star
-          float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
-          float a=R*mix(1.,1.25,1.-nv); a=min(a,.985); float t2=1.-a; vec3 S2=light*a*(.55+.75*od/(od+9.)); Sc=mix(Sc,S2,wide); Tc=mix(Tc,t2,wide); tc=mix(tc>0.?tc:t,t,wide); } else if(wide>=1.) { Sc=vec3(0); Tc=1.; } }
-      vec2 h=hit(cam,d,uRg+uDeck.y*1.55); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<tEnd&&h.y>0.){ vec3 p=cam+d*tt, n=normalize(p); float ci=coverAt(n,0.).y; float e=texture(uFluff,p*vec3(1,2.5,1)/9e5).g*.7+texture(uFluff,p.yzx*vec3(1,1,3.)/2.7e5).g*.5; ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*uCover; if(uClear.w>0.) ci*=smoothstep(uClear.w*.6,uClear.w*3.,length(p-uClear.xyz)); float mu=dot(n,uSun);
+    if(uDeck.w>0.&&!deck){ vec4 cl=cloudAt(uCloudC,uCloudT,vUv,sky?1e30:tEnd,tc); Sc=cl.rgb; Tc=cl.a;
+      vec2 h=hit(cam,d,uRg+uDeck.y*1.55); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<tEnd&&h.y>0.){ vec3 p=cam+d*tt, n=normalize(p); float ci=coverAt(n,0.).y; float e=texture(uFluff,p*vec3(1,2.5,1)/9e5).g*.7+texture(uFluff,p.yzx*vec3(1,1,3.)/2.7e5).g*.5; ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*uCover; float mu=dot(n,uSun);
         ci*=min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=uSunE*transAt(length(p),mu)*smoothstep(-.1,.0,mu)*.20; if(rc>uRg+uDeck.y*1.5){ Sc=l*a+Sc*(1.-a); tc=mix(tc,tt,a); } else Sc+=Tc*l*a; Tc*=1.-a; } }
     float n=18., e=t1-t0; vec3 St=vec3(0); float low=rc<uRt?1.:0.; bool did=false; if(tc<=0.) tc=1e30;
     for(float i=0.;i<n;i++){ float u0=i/n,u1=(i+1.)/n; if(low>0.){ u0*=u0; u1*=u1; } float t=t0+e*mix(u0,u1,.5+.35*(jit-.5)), dt=e*(u1-u0);
@@ -440,8 +450,9 @@ void main(){
       vec3 x=cam+d*t; float r=length(x), mu=dot(x,uSun)/r; vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 s=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,mu)+(uBr*q.x+uBms*q.y)*multiAt(r,mu); S+=T*s*uSunE*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
     if(!did){ Sw+=T*Sc; T*=Tc; }
   }
+  float gain=1.; if(uDeck.w>0.&&!deck) gain=mix(pow(cloudShade(cam*(uRg+1.)/rc,uSun,500.),-.62),1.,smoothstep(uDeck.x,mix(uDeck.x,uDeck.y,.75),rc-uRg));   // eyes get used to an overcast day
   if(sky){ float a=acos(clamp(c,-1.,1.)); float disc=smoothstep(uSunR*1.04,uSunR*.96,a); float lim=sqrt(max(0.,1.-a*a/(uSunR*uSunR))); if(!(g>0.&&g<1e29)) L+=uSunE*disc*(90.*(.4+.6*lim))+uSunE*.012*pow(max(0.,1.-a*3.),6.)+uSunE*.35*exp(-a/max(uSunR,.002)*.55); L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b)))); }
-  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.46,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.52,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure*gain; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
@@ -471,6 +482,10 @@ function distanceText(m) {
   return m >= 1e5 ? f(Math.round(m / 1e4) * 10, 0) + " " + word("км") : m >= 1e4 ? f(m / 1e3, 0) + " " + word("км") : m >= 1e3 ? f(m / 1e3, 1) + " " + word("км") : m >= 10 ? f(m, 0) + " " + word("м") : m >= 1 ? f(m, 1) + " " + word("м") : f(m * 100, 0) + " " + word("см");
 }
 
+const parts = {};   // files that lie next to this one and add to it: name -> what the file leaves in window
+const part = (file, name) => parts[file] = parts[file] || (window[name] ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = HERE + file; s.onload = ok; s.onerror = () => { parts[file] = null; no(new Error(file)); }; document.head.append(s); }));
+const NO_GROUND = "void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){}";
+
 /* ---------- the view -------------------------------------------------------------------------------- */
 class View {
   constructor(canvas, o) {
@@ -483,8 +498,11 @@ class View {
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
-    this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("mesh", MESH_VS, MESH_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
-    this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
+    this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
+    this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("edge", QUAD_VS, EDGE_FS); this.program("weather", QUAD_VS, WEATHER_FS);
+    this.begun = Promise.all([part("clouds.js", "GenesisClouds").catch(e => console.warn("orbit.js: no clouds:", e.message)), part("ground.js", "GenesisGround").catch(e => console.warn("orbit.js: no details of the ground:", e.message))]).then(() => { if (this.dead) return; const G = window.GenesisGround;
+      this.program("mesh", MESH_VS, MESH_FS(G ? G.GLSL : NO_GROUND)); if (G) this.near = new G.Ground(this, { HEAD, NOISE, LIGHT, CLOUD, SHADE, QUAD_VS, HEIGHT_FS });
+      this.program("final", QUAD_VS, FINAL_FS(window.GenesisClouds ? window.GenesisClouds.GLSL : "vec4 cloudAt(sampler2D c,sampler2D f,vec2 u,float e,out float t){ t=-1.; return vec4(0,0,0,1); }")); });
     this.buffers(); this.interact(this.o.interactive);
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.visible = true; this.watch.observe(canvas);
     this.onVis = () => this.wake(); document.addEventListener("visibilitychange", this.onVis);
@@ -502,7 +520,7 @@ class View {
       if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error("orbit.js " + name + ": " + (q.s.map(h => gl.getShaderInfoLog(h)).join("\n") || gl.getProgramInfoLog(q.p)));
       q.u = {}; q.unit = {}; let unit = 0; gl.useProgram(q.p);
       for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(q.p, i), k = a.name.replace(/\[0\]$/, ""), l = gl.getUniformLocation(q.p, a.name); q.u[k] = l;
-        if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_2D_SHADOW) { q.unit[k] = unit; gl.uniform1i(l, unit++); } }
+        if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_2D_ARRAY || a.type === gl.SAMPLER_2D_SHADOW) { q.unit[k] = unit; gl.uniform1i(l, unit++); } }
     }
     gl.useProgram(q.p); return this.cur = q;
   }
@@ -615,6 +633,7 @@ class View {
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;
+    await this.begun;
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);
@@ -636,7 +655,7 @@ class View {
     this.airless = g.pressurePa < 60; if (this.airless) sc.Br = sc.Bms = sc.Bme = sc.Bo = [0, 0, 0];
     sc.Rt = this.R + (over || !g.rocky ? sc.deckAlt + sc.Hr * 7 : clamp(Math.max(sc.Hr, sc.Hm) * 8.5, 12000, 160000));
     const s = g.star.color; this.sunE = s.map(v => v * Math.PI);
-    const thick = !over && g.rocky && g.shares.cloud > .01, top = clamp(sc.Hr * .95, 3500, 14000); this.deck = [clamp(sc.Hr * .16, 700, 2500), over || !g.rocky ? sc.deckAlt : top, .0030 * 7000 / top, thick || over || !g.rocky ? 1 : 0];
+    const thick = !over && g.rocky && g.shares.cloud > .01, top = clamp(sc.Hr * .95, 3500, 14000); this.deck = [clamp(sc.Hr * .16, 700, 2500), over || !g.rocky ? sc.deckAlt : top, .012 * 7000 / top, thick || over || !g.rocky ? 1 : 0];
     // A camera balanced for daylight under this air: white clouds look white. The star keeps most of its own colour.
     { const s0 = sc, t = [0, 1, 2].map(i => Math.exp(-(s0.Br[i] * s0.Hr + s0.Bme[i] * s0.Hm * .1 + s0.Bo[i] * s0.Hr * 1.9) * 1.6)), y = t[1]; this.white = over || !g.rocky ? [1, 1, 1] : t.map(v => clamp(Math.pow(y / v, .7), .8, 1.3)); this.white = this.white.map((v, i) => v * Math.pow(s[1] / s[i], .62)); }
     this.exposure = 2.35 / (s[0] * .25 + s[1] * .65 + s[2] * .1); this.lapse = clamp(6.5 * g.gravityG, 0, 10);
@@ -701,8 +720,8 @@ class View {
   }
   where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); }
   lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
-  heightPass(t, texel) {
-    const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
+  heightPass(t, texel, program = "height") {
+    const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
     this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uTreeH", g.plants.canopy ? Math.min(g.plants.canopy.heightM * .75, g.plants.canopy.crownM) : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uFlat", !t.level || t.level >= this.treeLevel ? 1 : 0); this.wide(t);
   }
@@ -780,7 +799,7 @@ class View {
   drawTiles(list, VP, K, main) {
     const gl = this.gl; gl.bindVertexArray(this.vao); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R);
     for (const t of list) {
-      this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.treeLevel && t.level > this.treeLevel - 6 ? this.treeTop : 0) : 0);
+      this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); if (main && this.near) this.v3("uFoot", this.near.foothold(rel)); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.treeLevel && t.level > this.treeLevel - 6 ? this.treeTop : 0) : 0);
       this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); }
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }
@@ -794,30 +813,45 @@ class View {
       const eyeS = [dot(this.eye, sx), dot(this.eye, sy)], cx = Math.round((dot(cen, sx) + eyeS[0]) / snap) * snap - eyeS[0], cy = Math.round((dot(cen, sy) + eyeS[1]) / snap) * snap - eyeS[1], cz = dot(cen, s);
       const m = [sx[0] / r, sy[0] / r, -s[0] / (r + reach), 0, sx[1] / r, sy[1] / r, -s[1] / (r + reach), 0, sx[2] / r, sy[2] / r, -s[2] / (r + reach), 0, -cx / r, -cy / r, cz / (r + reach), 1]; this.SM.push(...m);
       const near = list.filter(t => { const p = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), a = dot(p, sx) - cx, b = dot(p, sy) - cy; return Math.abs(a) < r + t.rad * 1.4 && Math.abs(b) < r + t.rad * 1.4; });
-      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) { this.drawPlants(m, 1, false); this.use("depth"); } gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) { this.drawPlants(m, 1, false); this.use("depth"); } if (this.near && this.near.on && i < 2) { this.near.draw(m, 1, false); this.use("depth"); } gl.disable(gl.SCISSOR_TEST);
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
   cloudUniforms() {
-    const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uCover", this.o.cover === undefined ? 1 : this.o.cover); this.f("uDrift", 0);
-    // The sky opens over the place you come down to.
-    const open = !this.orbit && this.g.rocky ? smooth(4e5, 6e4, c.dist) : 0, w = open > 0 ? mix(1e3, clamp(c.dist * .9, 14000, 9e4), open) : 0, p = this.base; this.f("uClear", p[0], p[1], p[2], w);
+    const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uCover", this.o.cover === undefined ? 1 : this.o.cover);
+    this.tex("uWeather", this.weatherT || this.cTex); this.f("uWs", ...SIDES); const l = this.cur.u.uWx; if (l) gl.uniform3fv(l, [...(this.mid || [0, 1, 0]), ...(this.midX || [1, 0, 0]), ...(this.midY || [0, 0, 1]), 0, this.mid ? 1 : 0, 0]);
+  }
+  // The weather around the camera, worked out once for a stretch of the way: two sheets side by side, 150 and 1200 km to a side.
+  weather() {
+    const gl = this.gl, e = unit(this.eye), key = [this.g.name, this.cTex, this.o.cover]; if (this.altitude > 3e6) { this.mid = null; return; } if (this.mid && len(add(e, this.mid, -1)) * this.R < SIDES[0] * .2 && key.every((k, i) => k === this.midKey[i])) return;
+    if (!this.weatherT) { this.weatherT = this.texture(SHEET * 2, SHEET, gl.R16F, 0, 0, null, {}); this.weatherF = this.target([this.weatherT]); }
+    this.mid = null; const x = unit(cross(Math.abs(e[1]) > .9 ? [1, 0, 0] : [0, 1, 0], e)), y = cross(e, x); gl.bindFramebuffer(gl.FRAMEBUFFER, this.weatherF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); this.use("weather"); this.air(); this.cloudUniforms(); this.tex("uWeather", null); gl.uniform3fv(this.cur.u.uWx, [...e, ...x, ...y, 0, 0, 0]);
+    SIDES.forEach((d, i) => { this.f("uSide", d); gl.viewport(i * SHEET, 0, SHEET, SHEET); gl.drawArrays(gl.TRIANGLES, 0, 3); }); this.mid = e; this.midX = x; this.midY = y; this.midKey = key;
+  }
+  // The clouds themselves, walked through by clouds.js at half the resolution.
+  sky3d() {
+    const gl = this.gl, C = window.GenesisClouds, a = this.axes, eye = this.eye; if (!this.deck[3] || this.g.overcast || !this.g.rocky || !C) return this.pass = null;
+    const P = this.walker || (this.walker = new C.Pass(gl, { hooks: CLOUD_HOOKS, size: this.mobile ? 64 : 128 })), was = this.eye0 || eye, move = add(eye, was, -1), turn = this.axes0 ? len(add(a.x, this.axes0.x, -1)) + len(add(a.z, this.axes0.z, -1)) + Math.abs(a.ox - this.axes0.ox) : 1, k = (this.deck[1] - this.deck[0]) / 6300, s = this.deck[1] + this.R;
+    if (len(move) > this.altitude * 1e-4 || turn > 1e-5) this.settle = 24; else if (this.settle > 0) this.settle--;
+    const v = { x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.mobile ? .4 : .5, steps: this.mobile ? 30 : 64, instant: this.instant, reset: len(move) > this.altitude * .6 };
+    const set = q => { this.cur = q; this.air(); this.cloudUniforms(); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE); this.v3("uCam", eye); this.v3("uSun", this.sunDir); this.m4("uInv", this.inv); this.f("uK", this.K); this.f("uAlt", len(eye) - this.R); this.f("uRocky", this.altitude > 3e4 ? 1 : 0); const l = q.u.uAt; if (l) gl.uniform3fv(l, [11000, 2300, 410].flatMap(w => eye.map(e => { const t = e / (w * k); return t - Math.floor(t); }))); };
+    let on = false; for (let i = this.finish ? 14 : 1; i > 0; i--) { on = P.draw(v, set); v.move = [0, 0, 0]; v.reset = false; } this.eye0 = [...eye]; this.axes0 = a; this.pass = on ? P : null; if (!on) this.settle = 24;
   }
   frame(budget) {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
-    if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.deck[3] && g.rocky && !g.overcast) this.weather(); if (this.altitude < 9e4) this.plants(); this.stand(list); if (this.near) this.near.aim(); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
-      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
+      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.glow = [gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14]; if (this.near) this.near.uniforms(); this.drawTiles(list, this.VP, this.K, true); if (this.near) this.near.draw(this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
+    this.sky3d(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); if (this.pass) { this.tex("uCloudC", this.pass.color); this.tex("uCloudT", this.pass.far); } else if (g.rocky) { this.tex("uCloudC", null); this.tex("uCloudT", null); this.f("uDeck", this.deck[0], this.deck[1], this.deck[2], 0); } this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     // Eyes adapt: near the ground the exposure follows the light there.
     const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1); this.f("uExposure", this.exposure * mix(1, adapt * (this.airless ? .8 : 1.2), low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
   }
   // Everything the picture needs, at once; for stills and tests.
-  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
+  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.finish = true; this.frame(1e9); this.finish = this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
   warm() { // the programs the ground needs are built while the planet still turns far away, one per frame
@@ -826,7 +860,7 @@ class View {
   }
   pace(dt) {
     if (dt > 1 || dt < .002 || this.frames < 90) return; const late = dt > this.beat * 1.7; this.lates = late ? (this.lates || 0) + 1 : 0; if (late && this.lates < 4) return;   // one slow frame is a hitch, four in a row are a load
-    const b = this.beat = mix(this.beat, Math.min(dt, .25), .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 8); this.since++;
+    const b = this.beat = mix(this.beat, Math.min(dt, .25), .12); this.room = clamp(b > .032 ? this.room - 1 : b < .02 ? this.room + .2 : this.room, 1, this.mobile ? 3 : 20); this.since++;
     if (this.trial) { if (--this.trial.left) return; if (b > this.trial.beat * .9 && b < .045) { this.scale = this.trial.scale; this.hold = 900; } this.trial = null; return; }   // fewer pixels did not help: the screen itself is slow
     if (this.hold > 0) { this.hold--; return; }
     if (b > .024 && this.scale > .4) { if (this.since < 150) this.top = this.scale; this.trial = { scale: this.scale, beat: b, left: 20 }; this.scale = Math.max(.4, this.scale * clamp(Math.sqrt(.0165 / b), .65, .9)); this.good = 0; }
@@ -841,7 +875,7 @@ class View {
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.warm(); this.pace(gone);
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
-    const moving = moved || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
+    const moving = moved || this.pending || this.ahead || this.fading || this.shift || this.pass && this.settle || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); } else this.raf = 0;
   }
 
   /* ----- input ----- */
@@ -858,7 +892,8 @@ class View {
       const e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)), no = cross(n, e), f = rotate(this.forward(), ax, Math.min(l, .5)); c.dir = n; if (!this.orbit) c.head = Math.atan2(dot(f, e), dot(f, no)); } this.still = false; this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
   turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
-  glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -6 * dt, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
+  // The way down waits a little for the ground it leads to.
+  glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
   keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
