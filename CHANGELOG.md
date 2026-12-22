@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: no more forests of stone needles. Beds of rock follow the relief wider than a kilometre, hills of the sea floor the country and not its patches, nothing piles up on slopes steeper than rubble rests; [Mars has measured heights](docs/moon-heights.md#марс) (MOLA, 1.85 km, 463 m in Deuteronilus and Protonilus and round the landing places); `tools/world/relief_scan.py` looks for such forms on every solid body.
 - World viewer on AIVERSE: [loose ground is made of single grains](docs/macro-materials.md#песчинки-как-тела) in the last centimetres: sand, dust, soil and snow as whole bodies at their own heights with shadows, sizes and minerals of the body (Mars after MAHLI). Titan has rounded cobbles as at Huygens' site and seas of organic sand where Cassini's mosaic is dark.
 - World viewer on AIVERSE: on the time slider [the continents of the Earth move](docs/planet-time.md#материки-земли): Columbia, Rodinia, Pangaea, the opening Atlantic and an assumed future supercontinent, 120 plates by Cao et al. 2024 with heights by Scotese & Wright 2018 (`examples/drift.py`).
 - World viewer on AIVERSE: [what rises over the land](docs/volcanoes.md#на-суше-и-в-небе) (`examples/world/Smokes.h`): the jet of gas and water of Lake Nyos, steam over Anak Krakatau, and the double trail of the Chelyabinsk meteor, there while its card is open.

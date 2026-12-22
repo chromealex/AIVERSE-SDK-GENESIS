@@ -363,6 +363,8 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_moon_heights tests/PlanetMoonHeights.cpp)
     add_test(NAME planet_moon_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
              $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/moon/heights")
+    add_test(NAME planet_mars_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
+             $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/mars/heights" mars)
     # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
     add_executable(world_foot examples/world/foot_check.cpp)
     target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
