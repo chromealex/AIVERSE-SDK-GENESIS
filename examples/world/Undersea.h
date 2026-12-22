@@ -32,6 +32,8 @@ public:
     void normals(bool on) { normals_=on; }
     /// How much stronger than a diver's the lamp is: 8 beside a wreck, as a survey vessel has it.
     void torch(double k) { torch_=k; }
+    /// How far the lamp is held from the eye: 1 in a diver's hand, 3 on the arm of a survey vessel, so that things throw shadows one can see.
+    void arm(double k) { wide_=k; }
     SeaLife& life() { return life_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
     void set(int body, double coldC=-19, double middleC=15) { body_=body; coldC_=coldC; middleC_=middleC; airC_=middleC; sst_.clear(); white_={}; }
@@ -86,10 +88,12 @@ public:
         q=p; q.shader=castShader_; q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; cast_=dev.createPipeline(q);
         q={}; q.shader=flake_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Additive; q.depthWrite=false; q.label="sea flakes"; flakes_=dev.createPipeline(q);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
+        const std::string looks=phone_ ? "#define STEPS 8\n#define LOOKS 5\n" : "#define STEPS 22\n#define LOOKS 14\n";
         const bool ok=eyePass_.init(dev,"sea eye",{std::string(kBlock)+"layout(location=0) out vec4 o; in vec2 vUv; void main(){ vec2 c=vUv-.5; o=vec4(lGain.rgb*(1.-.45*dot(c,c)*lMisc.w),1.); }\n",0,4,scene,gfx::BlendMode::Multiply}) &&
-            lampPass_.init(dev,"sea lamp",{light+kLamp,slots+1,4,scene,gfx::BlendMode::Additive}) && plungePass_.init(dev,"sea plunge",{light+kPlunge,slots+1,4,scene,gfx::BlendMode::Premultiplied}) &&
+            lampPass_.init(dev,"sea lamp",{light+looks+kCorners+kLamp,slots+1,4,scene,gfx::BlendMode::Additive}) && plungePass_.init(dev,"sea plunge",{light+kPlunge,slots+1,4,scene,gfx::BlendMode::Premultiplied}) &&
+            cornersPass_.init(dev,"sea corners",{light+looks+kCorners+kShade,slots+1,4,scene,gfx::BlendMode::Multiply}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
-        if (!ok) error_=eyePass_.error()+lampPass_.error()+plungePass_.error()+raysPass_.error();
+        if (!ok) error_=eyePass_.error()+lampPass_.error()+plungePass_.error()+raysPass_.error()+cornersPass_.error();
         return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid();
     }
     const std::string& error() const { return error_; }
@@ -131,6 +135,7 @@ public:
         if (!shown_ || f.body!=body_) return;
         const auto pass=[&](const Program& p) { p.use(dev); sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); };
         pass(eyePass_);
+        if (wide_>1) pass(cornersPass_);
         if (lamp_>0 || rayShare_>0) pass(lampPass_);
         if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
         dev.setPipeline(flakes_); sea_.bind(dev,f); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
@@ -155,7 +160,7 @@ public:
         models_.clear(); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
         for (auto* p:{&solid_,&clear_,&cast_,&flakes_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&life3d_,&castShader_,&flake_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
-        for (auto* p:{&eyePass_,&lampPass_,&plungePass_,&raysPass_}) p->shutdown(dev);
+        for (auto* p:{&eyePass_,&lampPass_,&plungePass_,&raysPass_,&cornersPass_}) p->shutdown(dev);
     }
 
 private:
@@ -166,7 +171,7 @@ private:
     Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, plunge_=0, sight_=60, dark_=0, lamp_=0, torch_=1, rayShare_=0;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, plunge_=0, sight_=60, dark_=0, lamp_=0, torch_=1, wide_=1, rayShare_=0;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_;
@@ -175,7 +180,7 @@ private:
     Block u_{}; Vec white_{};
     gfx::TextureHandle places_, rays_, none_;
     gfx::ShaderHandle life3d_, castShader_, flake_; gfx::PipelineHandle solid_, clear_, cast_, flakes_;
-    Program eyePass_, lampPass_, plungePass_, raysPass_;
+    Program eyePass_, lampPass_, plungePass_, raysPass_, cornersPass_;
     std::string error_, vertex_, beast_, flakeV_, flakeF_;
 
     static void free(gfx::Device& dev, Model& m) {
@@ -230,7 +235,7 @@ private:
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        const Vec at=lens.x*.55+lens.y*.35+lens.z*.1;                           // it is held over the right shoulder and aims at what lies seven metres ahead
+        const Vec at=lens.x*(.55*wide_)+lens.y*(.35*wide_)+lens.z*.1;                           // it is held over the right shoulder and aims at what lies seven metres ahead
         u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.z*-7-at),dark_);
         u.gain=pack(white_,rayShare_); u.misc={float(plunge_),float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
@@ -310,13 +315,33 @@ void main(){ vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain
   if(vK==4.) l+=a*.22*lAim.w*(.55+.45*sin(lUnit.z*1.7+vP.x));                                      // light organs
   float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; o=vec4(rtsEncodeScene(seen(vP,d,l))*al,al); }
 )";
+    // What stands in the way of the lamp and of the light all round, read from the depth of the picture.
+    static constexpr const char* kCorners=R"(
+in vec2 vUv;
+vec2 lensAt(vec3 p){ return (vec2(dot(p,uX.xyz),dot(p,uY.xyz))/max(-dot(p,uZ.xyz),1e-3)/uLens.xy+uLens.zw)*.5+.5; }
+bool inside(vec2 u){ return all(greaterThan(u,vec2(.002)))&&all(lessThan(u,vec2(.998))); }
+vec3 turnIn(vec3 n,float a,float b){ float s=1.-2.*b, c=sqrt(max(0.,1.-s*s)); return normalize(n*1.02+vec3(c*cos(a),c*sin(a),s)); }
+// Does the lamp see p? Along the way to it, does the picture hold something nearer than the way?
+float lampSeen(vec3 p,vec3 N,float j,float j2){ vec3 at=lLamp.xyz+(uX.xyz*(j2-.5)+uY.xyz*(fract(j2*7.)-.5))*.12, to=at-p; float r=length(to), foot=length(p)*uB.w, D=min(r*.92,7.); to/=r; p+=N*(foot*2.+.012);
+  for(int i=0;i<STEPS;i++){ float k=(float(i)+j)/float(STEPS), s=D*k*k+foot*2.; vec3 q=p+to*s; if(-dot(q,uZ.xyz)<.12) return 1.; vec2 u=lensAt(q); if(!inside(u)) return 1.; float gap=length(q)-groundFar(u,lensRay(u)); if(gap>foot*2.+.012+s*.006&&gap<.18+s*.30) return 0.; }
+  return 1.; }
+// Openness of p to the water round it, and the lamplight that its neighbours throw on it.
+float corners(vec3 p,vec3 N,float j,bool bounce,out vec3 thrown){ float open=0.; thrown=vec3(0.); vec3 l; float reach=clamp(length(p)*.16,.35,2.6);
+  for(int i=0;i<LOOKS;i++){ float k=(float(i)+.5)/float(LOOKS), a=6.2832*(float(i)*.618+j), R=reach*mix(.06,1.,fract(k*3.7+j)*fract(k*3.7+j)); vec3 dir=turnIn(N,a,fract(float(i)*.7549+j)), q=p+dir*R; vec2 u=lensAt(q); if(-dot(q,uZ.xyz)<.1||!inside(u)){ open+=1.; continue; }
+    float h=groundFar(u,lensRay(u)), gap=length(q)-h; if(gap>.012*R+.004&&gap<R*1.6+.1){ if(bounce){ vec4 s=sheetAt(u); vec3 w=lensRay(u)*h; if(s.a<5e4) thrown+=s.rgb*lampOn(w,l)*max(dot(l,normalize(p-w)*-1.)*.5+.5,0.)*.3183; } } else open+=1.; }
+  thrown*=1./float(LOOKS); return open/float(LOOKS); }
+vec3 normalAt(vec3 p,vec3 d){ vec3 N; if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; } return N; }
+)";
+    static constexpr const char* kShade=R"(
+void main(){ vec3 d=lensRay(vUv), th; float t=min(groundFar(vUv,d),1e4); if(t>70.){ o=vec4(1.); return; } vec3 p=d*t; float a=corners(p,normalAt(p,d),ign(),false,th); a=mix(.10,1.,a*sqrt(a)); o=vec4(vec3(mix(1.,a,exp(-t*.030))),1.); }
+)";
     // The lamp on the bed, its beam in the water, and the shafts of the sun.
     static constexpr const char* kLamp=R"(
-in vec2 vUv;
-void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=ign();
-  if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
-      if(s.a<5e4) L+=s.rgb*I*max(dot(N,l),0.)*.3183*exp(-uLost.rgb*t); }
-    L+=lLamp.w*vec3(.22,.8,1.)*.0004*pow(smoothstep(.45,1.,dot(d,lAim.xyz)),3.)*(1.-exp(-.16*min(t,30.))); }
+void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=ign(), j2=fract(j*17.31+.37);
+  if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N=normalAt(p,d), th; vec4 s=sheetAt(vUv);
+      if(s.a<5e4){ float face=max(dot(N,l),0.); if(face>0.&&max(I.g,I.b)>1e-4) face*=lampSeen(p,N,j,j2); float a=corners(p,N,j2,true,th); L+=s.rgb*(I*face*.3183+th*1.2+I*.012*a)*exp(-uLost.rgb*t); } }
+    // Light the water itself throws back: nearer the lamp more, blue with the way.
+    float e=min(t,34.); vec3 G=vec3(0.); for(int i=0;i<6;i++){ float k=(float(i)+j)/6., r=e*k*k; vec3 q=d*r; G+=lampOn(q,l)*exp(-uLost.rgb*r)*(2.*e*k/6.); } L+=G*vec3(.35,.9,1.15)*.00075; }
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
       s+=(texture(SKIN,u*.5+.5).r*4.-.85)*in1*exp(-.05*r); }

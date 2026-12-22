@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
         air.prepare(*dev,now,gw::Lens::of(now)); scene=air.block();
         { const auto e=now.toSceneAxis(now.eye), s=now.toSceneAxis(sun); scene.eye={e.x,e.y,e.z,float(alt)}; scene.to={s.x,s.y,s.z,.0047f}; }
         gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); wrecks.sheet(*dev,now,now.camera.proj(float(now.width)/float(now.height),false)*now.camera.view()); dev->endPass();
-        if (!wreck.empty()) under.torch(gw::Wrecks::torch(wrecks.nearest(3,now.eye,0)));
+        if (!wreck.empty()) under.arm(3.2), under.torch(gw::Wrecks::torch(wrecks.nearest(3,now.eye,0)));
         sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); wrecks.opaque(*dev,now); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
