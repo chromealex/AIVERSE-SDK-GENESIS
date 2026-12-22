@@ -53,8 +53,8 @@ const CSS=`.daytime{position:absolute;z-index:4;display:grid;grid-template-colum
 .daytime p{grid-column:1/-1;margin:0;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000;text-wrap:pretty}.daytime .more{display:none}
 .daytime:hover .more,.daytime:focus-within .more,.near .daytime .more,.daytime.open .more{display:block}
 .explore>.daytime{top:74px;left:34vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 92px);max-width:560px;margin:0 auto}
-/* The map of the Galaxy (examples/site/galaxy.js) stands in the same corner: under the clock, then. */
-@media(min-width:821px){.explore:not(.near):has(.daytime:not([hidden])) .galaxy{top:162px}.explore:not(.near):has(.daytime:not([hidden])) .galaxy span{max-width:104px}}
+/* The map of the Galaxy (examples/site/galaxy.js) stands in the same corner: with the clock there it goes below the scale of height, free of the planet. */
+@media(min-width:821px){.explore:has(.daytime:not([hidden])) .galaxy{left:auto;right:calc(var(--edge) + clamp(300px,27vw,430px) + 34px);top:auto;bottom:clamp(28px,6svh,90px)}.explore:has(.daytime:not([hidden])) .galaxy span{display:none}}
 .explore.near>.daytime,.daytime.open{background:#0a0f1fd9;border-radius:22px;padding:4px 16px 12px 8px}.explore.near>.daytime{top:142px;left:20vw;right:20vw}.near .daytime p,.daytime.open p{padding-left:8px}
 .daytime.open{position:fixed;z-index:61;top:20px;left:20px;right:20px;max-width:560px;margin:0 auto;visibility:visible}
 @media(max-width:1100px) and (min-width:821px){.explore>.daytime{right:calc(var(--edge) + 345px);gap:0 8px;font-size:13px}.explore>.daytime:not(.fixed) output{font-size:20px}}

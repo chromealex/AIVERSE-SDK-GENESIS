@@ -25,23 +25,24 @@ const BED_HEIGHT = `
   if(uSeaOn>0.&&coarse+fine<level){
     float z=level-(coarse+fine), on=smoothstep(.4,7.,z), far=smoothstep(60.,900.,z);
     vec3 up=n; float broad=noised(uCell[4],uFrac[4]+rot(4)*P/(L0/16.),uSeed+901u).x, patchy=noised(uCell[7],uFrac[7]+rot(7)*P/(L0/128.),uSeed+902u).x;
-    float rocky=clamp(smoothstep(120.,900.,sd)*.75+smoothstep(.05,.55,broad+.45*patchy)*mix(.55,.35,far)+smoothstep(.10,.45,length(g))*.5,0.,1.); mt=rocky;
+    float rocky=clamp(smoothstep(120.,900.,sd)*.75+smoothstep(.05,.55,broad+.45*patchy)*mix(.55,.35,far)+smoothstep(.10,.45,steep)*.5,0.,1.);   // the slope of hills: that of pebbles made every big wave jump
+    mt=rocky;
     float warmSea=smoothstep(uReef-.03,uReef+.03,gr.g)*(1.-ice)*smoothstep(uReefLat+.05,uReefLat-.05,abs(n.y)), reef=warmSea*smoothstep(1.5,4.,z)*smoothstep(55.,25.,z)*smoothstep(-.80,-.25,patchy+.5*broad+.25*noised(uCell[10],uFrac[10]+rot(10)*P/40.,uSeed+903u).x);
     float add=0., bare=smoothstep(.35,.7,rocky)*(1.-reef);
     for(int k=2;k<uOct;k++){ float lam=L0/exp2(float(k)), w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break; if(known>0.) w*=1.-smoothstep(1.6,3.2,lam/known); if(w<=0.) continue; mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; vec4 nz=noised(uCell[k],x,uSeed+910u+uint(k));
       float small=smoothstep(200.,2.,lam), v=mix(nz.x,.42-1.5*sqrt(nz.x*nz.x+.01),bare*.75), slope=mix(mix(.022,.006,small),mix(.17,.13,small),max(rocky,reef*.55)), amp=min(lam*slope*w*mix(.25,1.,max(far,small)),z*.3)*on; add+=amp*v; cav+=v*w*.10*rocky*smoothstep(60.,4.,lam);
-      if(lam<2.6&&lam>.13&&rocky>.15){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+930u,(.10+.35*rocky)*smoothstep(-.3,.4,patchy+nz.x)*(1.-reef),.10,.34,.85); if(o.x>0.){ add+=min(o.x*lam,z*.5)*w*on; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }   // blocks fallen from the ledges
+      if(lam<2.6&&lam>.04){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+930u,(.10+.35*rocky)*smoothstep(-.35,.4,patchy*.5+nz.x)*(1.-reef),.10,.34,.55); if(o.x>0.){ add+=min(o.x*lam*(.45+.3*o.y)*mix(1.,.55,smoothstep(.7,2.4,lam)),z*.5)*w*on; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }   // blocks fallen from the ledges
       if(reef>.02&&k>=13&&k<=17){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+950u,(k<14?.40:.55)*reef,.20,.46,0.); if(o.x>0.){ float a=min(o.x*o.z*lam*(k<14?1.25:.9),z*.45)*w*on; add+=a; cav+=(o.z-.4)*w*.5; tint=mix(tint,o.y,.6); } }      // heads of coral grown over each other
       if(far>.5&&bare>.2&&(k==14||k==15||k==16)){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+960u,.92,.34,.52,0.); if(o.x>0.){ add+=o.x*mix(o.z,1.,.4)*lam*.75*w*bare; cav+=(o.z-.5)*w*.6; tint=o.y; } }                                               // pillows of lava
       if(z>3900.&&rocky<.4&&(k==18||k==19)){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+970u,.42*smoothstep(-.1,.4,patchy)*(1.-rocky*2.),.16,.36,0.); if(o.x>0.){ add+=max(o.x*lam-.02,0.)*w; rockM=max(rockM,w*step(.02,o.x*lam)*.99); tint=.02; } }   // nodules of manganese
-      if(k==15&&far>.3&&rocky<.5){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+980u,.14,.12,.30,0.); add+=o.x*lam*.32*w; }                                                                                                    // mounds of those who dig
+      if(k==15&&far>.3&&rocky<.5){ vec3 o=domes(uCell[k],x,normalize(r*up),uSeed+980u,.14,.12,.30,0.); add+=o.x*o.z*o.z*lam*.42*w; }                                                                                                    // mounds of those who dig
       if((k==16||k==17)&&z<70.){ vec3 wd=normalize(east+north*(patchy*1.5)); vec2 st=stripes(uCell[k],x,r*wd,1.6,uSeed+990u); add+=lam*.055*(st.x*.5+.18*st.y)*w*(1.-rocky)*(1.-reef)*smoothstep(70.,25.,z)*on; cav+=st.x*.18*w*(1.-rocky)*(1.-reef)*smoothstep(70.,25.,z); }   // ripples the waves leave on sand
     }
     fine+=min(add,z*.8); keep=reef; rockM*=on; }
 `;
 // Joins COLOR_FS in place of its water.
-const BED_COLOR = `if(uSeaOn>0.&&h<=level){
-    float z=level-h, reef=B.x, rocky=C.z, far=smoothstep(80.,900.,z), red=smoothstep(4300.,5300.,z), cold=1.-smoothstep(uReef-.18,uReef,C.x);
+const BED_COLOR = `if(uSeaOn>0.&&h<=wl){
+    float z=wl-h, reef=B.x, rocky=C.z, far=smoothstep(80.,900.,z), red=smoothstep(4300.,5300.,z), cold=1.-smoothstep(uReef-.18,uReef,C.x);
     vec3 shell=mix(vec3(.60,.52,.38),vec3(.33,.28,.20),cold), mud=mix(vec3(.34,.30,.235),vec3(.25,.155,.10),red); vec3 loose=mix(shell,mud,far)*(1.+n3*.10+n4*.10+mott*.12);
     vec3 stone=mix(uRock*.8,vec3(.045,.043,.043),far)*(1.+.5*(B.w-.5)+n3*.25+n4*.22);
     float settled=smoothstep(.62,.94,up+n3*.05+curv*-.12), bare=clamp(rocky*1.25-settled*mix(.85,.62,far),0.,1.); bare=max(bare,B.y*smoothstep(.35,.0,settled-.62));
@@ -78,7 +79,7 @@ const CAUS_FS = HEAD + `in vec2 vUv; out vec4 o; uniform float uTime; void main(
   c=1.17-pow(c/5.,1.4); o=vec4(min(pow(abs(c),8.),6.)*1.9+.42,0,0,1); }`;
 const ACES = `vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }`;
 const WATER_FS = HEAD + NOISE + LIGHT + LIT + ACES + `
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepthT,uSkyE; uniform mat4 uInv; uniform float uK,uTime,uExposure,uPlunge,uWaves,uIce,uClear,uAsp,uShafts,uPixel; uniform vec3 uCam,uSun,uB,uWhite; uniform vec2 uCOw;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepthT,uSkyE; uniform mat4 uInv; uniform float uK,uTime,uExposure,uBand,uPlunge,uWaves,uIce,uClear,uAsp,uShafts,uPixel; uniform vec3 uCam,uSun,uB,uWhite; uniform vec2 uCOw;
 /*WAVES*/
 uniform float uBedZ;
 vec3 waves(vec2 q,float pix){ vec2 s=vec2(0); float t=uTime; for(int k=0;k<6;k++){ float lam=42./pow(2.25,float(k)); if(lam<pix*2.) break; float w=smoothstep(2.,6.,lam/pix); vec4 z=noised(ivec3(k*17),vec3(q/lam,t*sqrt(9.8/lam)*.30+float(k)*3.1),uint(61+k)); s+=z.yz*w*(k<2?.045:.075); } return vec3(s*uWaves,0); }
@@ -110,7 +111,8 @@ void main(){
   if(uPlunge>0.){ // the crowd of bubbles that comes along through the surface
     vec2 v=(vUv-.5)*vec2(uAsp,1.); float b=0., g=0.; for(int k=0;k<4;k++){ float s=5.+5.*float(k); vec2 x=v*s+vec2(float(k)*7.3,-uTime*(1.6+.5*float(k))*s*.22); vec2 i=floor(x), f=x-i-.5; uint h=hsh(ivec3(ivec2(i),k),77u); vec3 r=h3(h); if(h1(h)>uPlunge*.95) continue; float a=length(f-(r.xy-.5)*.5)/(.12+.26*r.z); if(a<1.){ g=max(g,(1.-a*a)*.5); b=max(b,smoothstep(.55,.98,a)*.9+smoothstep(.35,.0,length(f-(r.xy-.5)*.5-.10)/(.12+.26*r.z))*.9); } }
     vec3 E=uEcam*.34; L=mix(L,L*.6+E*.4,min(g,1.)); L+=E*b*uPlunge*1.6; L=mix(L,E*.9,smoothstep(.75,1.,uPlunge)*.8); }
-  L*=uWhite*uExposure; vec2 c=vUv-.5; L*=1.-.55*dot(c,c); L=aces(L); L=mix(L,L*L*(3.-2.*L),.45); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.08),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.6; o=vec4(L,1); }`;
+  L*=uWhite*uExposure; L=mix(L,vec3(L.r+.05*L.b,L.g+.36*L.b,.86*L.b),uBand); vec2 c=vUv-.5;   // what is left deep down is light of 475 nm: the eye sees azure, not the blue lamp of a screen
+  L*=1.-.55*dot(c,c); L=aces(L); L=mix(L,L*L*(3.-2.*L),.45); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.08),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.6; o=vec4(L,1); }`;
 // Flakes that sink through every sea: they show that there is water between the eye and the dark.
 const SNOW_VS = HEAD + NOISE + LIT + `uniform mat4 uVP; uniform float uK,uTime,uPx,uExposure,uGlow; uniform vec3 uFl,uWhite; uniform sampler2D uDepthT; uniform vec2 uRes; out vec4 vC; out float vSoft;
 void main(){ uint h=hsh(ivec3(gl_VertexID,3,5),19u); vec3 r=h3(h); float a=h1(h); vec3 q=fract(r+uFl+vec3(sin(uTime*.2+a*40.)*.01,-uTime*(.002+.004*a),cos(uTime*.17+a*31.)*.01))-.5; vec3 p=(uEa*q.x+uUp*q.y+uNo*q.z)*${SNOW}.; float d=length(p); gl_Position=uVP*vec4(p*uK,1); gl_PointSize=1.; vC=vec4(0);
@@ -215,7 +217,8 @@ class Sea {
     this.white = this.see ? [1, 1, 1] : [clamp(Math.pow(E[2] / Math.max(E[0], 1e-9), .45), 1, 3.2) * mix(1, .5, this.dark), 1, clamp(Math.pow(E[1] / Math.max(E[2], 1e-9), .72), .96, 3)]; if (this.see) this.exposure = 1.05; if (this.dark > 0) this.white = this.white.map((q, i) => mix(q, [2.1, 1, .82][i], this.dark));   // a camera set for its own lamp
     this.sight = this.see ? 6e4 : clamp(4.6 / Math.min(...c), 14, 130) * mix(1, .5, this.dark); this.beam = clamp(.78 * Math.exp(-z * .018), 0, 1) * smooth(.02, .3, mu) * (1 - this.ice * .9); this.caus = this.see ? 0 : Math.exp(-z / 26) * smooth(.05, .4, mu) * (1 - this.ice);
     this.scatter = this.see ? [2e-6, 4e-6, 7e-6] : this.c.map((q, i) => q * [.16, .40, .66][i] * 1.4);
-    this.lamp = 26 * this.dark / this.exposure;
+    const lit = this.see ? 0 : Math.max(this.dark, .4 * smooth(90, 210, z)); this.lamp = 26 * lit / this.exposure;      // a diver's lamp goes on in the twilight already
+    if (lit > this.dark) { const k = smooth(0, .4, lit) * (1 - this.dark); this.white = this.white.map((q, i) => mix(q, [2, 1, .9][i], k)); }
   }
   common() { // what every shader of the sea asks for
     const v = this.v, { up, e, n } = this.frameAt(), a = v.axes, lampAt = add(add(mulS(a.x, .55), a.y, .35), a.z, .1), aim = unit(add(mulS(a.z, -7), lampAt, -1)), mod = (x, m) => x - Math.floor(x / m) * m;
@@ -231,7 +234,7 @@ class Sea {
     gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     v.use("bed"); this.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.drawTiles(list, v.VP, v.K, true);
     if (this.life) this.life.draw();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("undersea"); v.air(); this.common(); if (this.shared) { window.GenesisLayers.water.waves(v); v.f("uBedZ", -(this.bed || -4000)); } v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("undersea"); v.air(); this.common(); if (this.shared) { window.GenesisLayers.water.waves(v); v.f("uBedZ", -(this.bed || -4000)); } v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uBand", this.see ? 0 : smooth(8, 90, -this.y)); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
     v.v3("uB", this.scatter); v.f("uShafts", this.see ? 0 : this.caus * .9 * smooth(.3, 2, -this.y)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.see) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); v.use("snow"); this.common(); v.tex("uDepthT", v.sceneD); v.m4("uVP", v.VP); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uPx", v.focal); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uGlow", this.dark * (this.glows === undefined ? 1 : this.glows)); const m = x => x / SNOW - Math.floor(x / SNOW); v.f("uFl", m(-this.at[0]), m(-this.y), m(-this.at[1])); gl.drawArrays(gl.POINTS, 0, v.mobile ? 1100 : 3200); gl.disable(gl.BLEND); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); v.use("edge"); v.tex("uColor", v.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); v.frames++; this.instrument(); if (this.life) this.life.labels(); return true;

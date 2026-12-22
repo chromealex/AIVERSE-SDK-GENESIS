@@ -289,7 +289,7 @@ def globe(bin_dir, out_dir, folder, req, log):
     cmd = [str(exe), json.dumps(req), str(dst)]
     # Measured worlds: heights and, where the ground is seen from space, its colour.
     name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
-    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg")):
+    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg"), ("--cover", f"{name}-cover.jpg")):
         if name and (HERE / "planets" / data).is_file():
             cmd += [option, str(HERE / "planets" / data)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
@@ -315,7 +315,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/", "/heights/")) else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/", "/heights/", "/ground/")) else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -395,7 +395,7 @@ def main():
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
         for script in (HERE / "atlas").glob("*.js"):
             shutil.copy(script, a.out / script.name)
-        for models in ("plants", "sea", "heights"):
+        for models in ("plants", "sea", "ground", "heights"):
             shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
         return
     if not a.planets:
@@ -462,7 +462,7 @@ def main():
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     for page in [HERE / "atlas" / "index.html", *sorted((HERE / "atlas").glob("*.js"))]:
         shutil.copy(page, a.out / page.name)
-    for models in ("plants", "sea", "heights"):      # what orbit.js loads near the ground and under water, and what heights.js adds to the open tiles
+    for models in ("plants", "sea", "ground", "heights"):      # what orbit.js loads near the ground and under water, and what heights.js adds to the open tiles
         shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
     log(f"wrote {a.out / 'index.html'}")
 
