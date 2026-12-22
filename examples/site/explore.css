@@ -72,12 +72,20 @@
   .foot{position:absolute;left:20px!important;right:70px!important;top:calc(58svh - 58px);bottom:auto}.foot details{display:none}
   .explore.near .gauges,.explore.near .dial,.explore.near .name{opacity:1;transform:none;pointer-events:auto}
 }
-.spot{position:absolute;z-index:4;left:50%;top:86px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-radius:99px;background:#0a0f1fd9;color:#f3f6fb;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .3s}.spot[hidden]{display:none}.spot:hover{background:#1a2340}.spot svg{color:#a9b4cf}.spot.done{background:#f3f6fb;color:#0a0f1f}
-@media(max-width:820px){.spot{top:auto;bottom:auto;top:calc(58svh - 104px);left:20px;transform:none;font-size:14px;padding:0 12px;max-width:calc(100% - 100px)}.spot span{overflow:hidden;text-overflow:ellipsis}}
+/* The place under the camera, in the corner over the stamp of the build */
+.spot{position:absolute;z-index:4;left:var(--edge);bottom:30px;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}.spot.glass{--glass-r:22px}@media(min-width:821px){.explore:not(.near)>.spot{left:34vw}}   /* right of the wheel while that is still there */
+.spot[hidden]{display:none}.spot svg{opacity:.75}.spot:hover svg{opacity:1}.spot.done{color:#0a0f1f;background:#f3f6fbe6}
+@media(max-width:820px){.spot{bottom:auto;top:calc(58svh - 104px);left:20px;font-size:14px;padding:0 12px;max-width:calc(100% - 100px)}.spot span{overflow:hidden;text-overflow:ellipsis}}
 .explore.near .foot summary{color:#fff;text-shadow:0 0 6px #000}
 .down{pointer-events:auto;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-weight:500;font-size:16px;text-decoration:none}
 .down::after{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.explore.near .down{display:none}.under{display:none}@media(max-width:1100px){.under{display:flex;position:absolute;z-index:3;left:36vw;right:calc(var(--edge) + 390px);bottom:8px}}@media(max-width:820px){.foot .down{display:none}.under,.explore.near .under{display:flex;position:relative;left:0;right:0;bottom:auto;padding:8px 0 26px}}
 .gauge.plain{justify-content:center}.gauge.plain canvas{display:none}
+.crafts{position:absolute;left:0;top:0;width:0;height:0;z-index:1;cursor:pointer;font-size:14px;line-height:1.15;color:#dfe7fa;opacity:0;visibility:hidden;transition:opacity .5s}.two .crafts{opacity:1;visibility:visible}.crafts[hidden]{display:none}
+.crafts input{position:absolute;left:-22px;top:-22px;width:44px;height:44px;margin:0;opacity:0;cursor:inherit}.crafts::before{content:"";position:absolute;left:-11px;top:-11px;width:20px;height:20px;border:1.5px solid #b9c6e0;border-radius:6px;background:#0a0f1f;transition:background .2s,border-color .2s}.crafts::after{content:"";position:absolute;left:-4px;top:-7px;width:6px;height:11px;border:solid #0a0f1f;border-width:0 2.2px 2.2px 0;transform:rotate(43deg);opacity:0}
+.crafts:has(:checked)::before{background:#f3f6fb;border-color:#f3f6fb}.crafts:has(:checked)::after{opacity:1}.crafts:has(:focus-visible)::before{outline:2px solid var(--star);outline-offset:3px}.crafts:hover{color:#fff}
+.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;transform:translateY(-50%);text-shadow:0 0 8px #000,0 0 2px #000}
+@media(max-width:820px){.crafts span{left:0;top:18px;width:92px;padding:0 0 6px;text-align:center;transform:translateX(-50%);font-size:13px}}
+.explore.near .crafts{pointer-events:none}
 .spots .clock{display:block;max-width:62ch;margin:8px auto 0;font-size:14px;line-height:1.4;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000}.spots .clock[hidden]{display:none}
 .explore .clock button{pointer-events:auto;min-height:32px;padding:0 4px;border-radius:0;background:none;color:#fff;font-weight:400;font-size:14px;border-bottom:1px solid #ffffff70}.explore .clock button[hidden]{display:none}
 @media(max-width:820px){.clock{font-size:13px}.explore .clock button{min-height:44px}}
