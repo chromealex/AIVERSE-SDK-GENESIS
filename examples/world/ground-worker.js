@@ -3,7 +3,7 @@
 importScripts('ground.js');
 let ground = null; const bodies = {};
 const ready = GenesisGround().then(m => { ground = m; });
-async function pixels(blob, most) {
+async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
 }
@@ -148,7 +148,7 @@ onmessage = async e => {
   if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   if (m.grow === 'cities') {
-    let bytes = EMPTY; try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
+    let bytes = new Uint8Array(0); try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);
@@ -158,5 +158,5 @@ onmessage = async e => {
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = g.HEAPU8.slice(p, p + g._world_sheet_size());
-  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t }, [s.buffer]);
+  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

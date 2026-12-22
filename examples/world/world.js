@@ -61,7 +61,7 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
 const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', cities: HERE + 'cities/', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? 4 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', cities: HERE + 'cities/', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? 4 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
@@ -78,7 +78,7 @@ async function mount(canvas, o) {
     w.onmessage = e => {
       const m = e.data; if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; M._world_bare(m.failed); return; }
       if (m.grow) { w.jobs--; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
-      w.jobs--; jobs[m.body]--; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
+      w.jobs--; jobs[m.body]--; w.heap = m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
       heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
     };
   }
@@ -89,7 +89,7 @@ async function mount(canvas, o) {
   const inflate = async b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };   // some servers unpack it themselves
   const file = name => {
     if (files.has(name)) return files.get(name); files.set(name, 0);
-    fetch(o.craft + name + (packed.has(name) ? '.gz' : '')).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(b => packed.has(name) ? inflate(b) : b).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
+    fetch((name.startsWith('traffic/') ? HERE : o.craft) + name + (packed.has(name) ? '.gz' : '')).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(b => packed.has(name) ? inflate(b) : b).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
@@ -241,6 +241,7 @@ async function mount(canvas, o) {
   }
   const herdsOf = ids => { const t = view.wild.table, enc = new TextEncoder(); heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
   const box = () => view.satellites(window.GENESIS_SATELLITES.on);
+  const moving = { planes: true, trains: true }, flightOf = p => { const s = M.UTF8ToString(p); return s ? JSON.parse(s) : null; };
   const view = {
     others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet'}
     scene, crafts, lost: null, drawn: false,
@@ -266,15 +267,29 @@ async function mount(canvas, o) {
     /// The box “Artificial satellites”: marks and orbits of what flies. Follows window.GENESIS_SATELLITES by itself.
     satellites(on) { M._world_satellites(on ? 1 : 0); return this; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
-    go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
+    go(q) { if (q.body && !names.includes(q.body)) return this.fetch(q.body, () => this.go(q)); asked++; const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
+    /// A planet of another star joins the scene, then `on` runs, unless the visitor has asked for something else meanwhile.
+    fetch(id, on) { const n = ++asked; this.coming = join(id).then(() => { if (n === asked) on(); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
-    show(id, fly = true) { const n = ++asked; this.coming = null; if (!names.includes(id)) { this.coming = join(id).then(() => { if (n === asked) this.show(id, fly); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; } if (id === 'saturn-rings') return this.go({ body: id, lat: -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
+    /// How many times a world was asked for: tells whether somebody chose another one meanwhile.
+    get asked() { return asked; }, canvas,
+    show(id, fly = true) { if (!names.includes(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings') return this.go({ body: id, lat: -72, lon: 0, distance: 70, tilt: 1.05, heading: .6, fly });    // over the lit face, the planet on the horizon
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// To a craft; false when there is none of this name or its place is not known.
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
       return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    /// Airliners and trains (Traffic.h): what to draw; true, false or nothing: as it was.
+    traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
+    /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds
+    /// since a receiver heard it; the place of now is worked out from its course. The page has to say so, and view.sources with it.
+    plane(x, y) { return flightOf(M._world_flight(x, y, 0)); },
+    /// The same of one that is known by its address.
+    flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
+    /// To an airliner and on beside it. False when it is not in the last snapshot.
+    follow(icao, fly = true) { return !!this.flight(icao) && !!heapText('flight-' + icao, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
+    sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors' },
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
@@ -333,13 +348,19 @@ async function mount(canvas, o) {
     /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), without: [layers], herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
     async walk(w, base = HERE + 'walk/') {
       for (const l of this.hidden || []) this.layer(l, true); this.hidden = w && w.without || [];      // layers that have no place there
-      if (!w) { M._world_walk(-1, 0, 0); return this; } for (const l of this.hidden) this.layer(l, false);
+      if (this.strolled) { const q = this.strolled; this.strolled = null; if (q.sun) this.sunOver(null); if (q.jd) this.time(q.jd); }      // the sun goes on from where it was
+      if (!w) { M._world_walk(-1, 0, 0); return this; } if (!names.includes(w.body)) await join(w.body); for (const l of this.hidden) this.layer(l, false);
       const kinds = this.beasts = this.beasts || {}, files = [...new Set(w.herds.map(h => h.file))];
       await Promise.all(files.filter(f => kinds[f] === undefined).map(async f => { const [glb, about] = await Promise.all([fetch(base + f + '.glb').then(r => r.arrayBuffer()), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; }));
-      if (w.hour != null) this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);     // by the sun of the place
+      if (w.hour != null) {      // by the sun of the place; other worlds have their own day, there the sun is put by hand
+        this.strolled = w.body === 'earth' ? { jd: this.jd || o.jd } : { sun: true };
+        if (w.body === 'earth') this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);;
+      }
       const body = names.indexOf(w.body); M._world_walk(body, w.lat, w.lon);
       for (const h of w.herds) if (kinds[h.file] >= 0) M._world_walkers(kinds[h.file], h.count || 1, h.east || 0, h.north || 0, h.heading || 0, h.spread || 6, h.pace || kinds[h.file + '.speed'], h.young || 0, h.grazes === false ? 0 : 1);
-      M._world_go(body, w.lat, w.lon, w.distance || 30, w.tilt || 86, w.heading || 0, w.fly ? 1 : 0); return this;
+      M._world_go(body, w.lat, w.lon, w.distance || 30, w.tilt || 86, w.heading || 0, w.fly ? 1 : 0);
+      if (this.strolled && this.strolled.sun) { for (let i = 0; i < 600 && this.state().body !== w.body; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 50)); if (this.strolled) this.sunOver(w.sunLat || 0, w.lon + (12 - w.hour) * 15); }
+      return this;
     },
     /// Animals of the walk in the picture: {file, id, distance, x, y in shares of the page, above the head}.
     walkers() {
@@ -362,6 +383,8 @@ async function mount(canvas, o) {
     },
     /// The whole of a belt around the Sun: 'asteroids' or 'kuiper'.
     belt(which, fly = true) { return this.go({ body: 'sun', lat: 28, lon: 0, distance: which === 'kuiper' ? 1.1e13 : 1.5e12, tilt: 0, heading: 0, fly }); },
+    /// For checks, bytes: the engine's heap, those of the workers, the bodies whose maps they hold.
+    memory() { return { engine: M.HEAPU8.length, workers: pool.map(w => w.heap || 0), held: Object.keys(open).map(b => names[b]) }; },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
@@ -371,6 +394,11 @@ async function mount(canvas, o) {
     page.ok = ok; page.no = no; canvas.id = 'canvas';
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine'); s.onerror = () => no(new Error('engine.js')); document.head.append(s);
+  });
+  // The phone took the video memory away. A page that starts anew gives everything back; twice in a row it would not help.
+  canvas.addEventListener('webglcontextlost', () => {
+    view.lost = 'context'; if (o.onLost) return o.onLost(); let last = 0; try { last = +sessionStorage.getItem('genesis:lost') || 0; sessionStorage.setItem('genesis:lost', Date.now()); } catch (e) { return; }
+    if (Date.now() - last > 120000) setTimeout(() => location.reload(), 300);
   });
   scenery(scene.bodies);
   view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); systems().catch(e => console.warn('world: ' + e.message));
@@ -389,6 +417,11 @@ async function mount(canvas, o) {
   for (const [layer, f] of [...Object.entries(LAYER_FILES).map(([l, f]) => [l, HERE + f]), ['cities', o.cities + 'index.bin']]) fetch(f).then(async r => {
     if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
+  if (o.aircraft) {     // a new snapshot comes every quarter of an hour; a page that nobody looks at does not ask
+    const name = new TextEncoder().encode('traffic\0'); let asked = 0;
+    const look = async () => { if (document.hidden || Date.now() - asked < 290e3) return; asked = Date.now(); try { const r = await fetch(o.aircraft); if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open'); } catch (e) { console.warn('world: aircraft ' + e.message); } };
+    look(); setInterval(look, 300e3); document.addEventListener('visibilitychange', look);
+  }
   json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
   if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return window.GenesisWorld.view = view;
 }
