@@ -1390,5 +1390,18 @@ GENESIS_LANG({
 "Поперечник {d} км":"{d} km across",
 "Поперечник {d} км, справа Земля":"{d} km across, the Earth is on the right",
 "От центра до поверхности":"From the centre to the surface",
-"как {n} легковых машин":"as much as {n} cars"
+"как {n} легковых машин":"as much as {n} cars",
+"Белая точка: в среднем за год. Края полосы: рекорды холода и жары":"White dot: the yearly average. Ends of the bar: record cold and heat",
+"Белая точка: в среднем за год. Края полосы: самое холодное и самое тёплое место летом":"White dot: the yearly average. Ends of the bar: the coldest and the warmest place in summer",
+"холоднее всего":"coldest",
+"жарче всего":"hottest",
+"Зелёное кольцо: там вода может быть жидкой":"Green ring: where water can stay liquid",
+"{n} млрд км":"{n} bn km",
+"{n} млн км":"{n} M km",
+"Слева ближе всего к звезде, справа дальше":"Left: closest to the star, right: farthest",
+"Форма орбиты неизвестна, принят круг":"The orbit’s shape is unknown, a circle is assumed",
+"Зелёное кольцо: вода может быть жидкой":"Green ring: water can stay liquid",
+"Ширина диска на вид":"How wide it looks",
+"Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
+"не работает":"no longer working"
 });

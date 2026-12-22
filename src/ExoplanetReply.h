@@ -722,7 +722,7 @@ inline Value biosphereValue(const Input& in,const Options& o) {
     auto w=Value::object();
     w.set("onsetGyr",num(t.onsetGyr)).set("endGyr",std::isfinite(t.endGyr) ? num(t.endGyr) : Value{})
      .set("closedBy",Value::string(std::isfinite(t.endGyr) ? t.endWhy : "none before 20 Gyr"))
-     .set("liquidGyr",num(t.liquidGyr)).set("lightGyr",num(t.lightGyr)).set("preMainSequenceGyr",num(t.preMainSequenceGyr));
+     .set("liquidGyr",num(t.liquidGyr)).set("lightGyr",num(t.lightGyr)).set("animalGyr",num(t.animalGyr)).set("preMainSequenceGyr",num(t.preMainSequenceGyr));
     b.set("atGyr",num(at)).set("window",std::move(w));
     auto hs=Value::array();
     for (auto h : {bio::Hypothesis::gated,bio::Hypothesis::hard}) {
@@ -926,6 +926,9 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
                                    "low/high = 16th/84th percentile, low95/high95 = 2.5th/97.5th"))
        .set("inputs",std::move(inputs)).set("fixed",std::move(fixed))
        .set("climatePermille",shares(r.climate)).set("stagePermille",shares(r.stage))
+       .set("stageMeans",Value::string("Share of samples by the furthest stage their conditions allow at the dates of Earth's history "
+                                       "(life from 0.7 Gyr, photosynthesis from 1.5 Gyr). `odds` counts the same conditions per level without the dates of the first two: "
+                                       "its `conditions` for animals is the share of the stage `animals`."))
        .set("liquidWaterPermille",Value::number(int64_t(std::llround(1000.0*r.liquidWater/r.samples))))
        .set("habitablePermille",stat(r.habitablePermille,r.samples))
        .set("organismsPermille",std::move(life))
@@ -935,8 +938,9 @@ inline Value uncertaintyValue(const uncertainty::Result& r) {
 
 // The odds of life (ExoplanetOdds.h): per level the share of samples whose conditions
 // allow it and, apart from it, the chance that it is there if they do, as a range.
-inline Value oddsValue(const Input& in,const Options& o) {
-    const auto r=odds::assess(in,o.odds);
+// `drawn`: the samples of `uncertainty`, when the same request asks for it.
+inline Value oddsValue(const Input& in,const Options& o,const uncertainty::Draw* drawn=nullptr) {
+    const auto r=drawn ? odds::assess(in,*drawn) : odds::assess(in,o.odds);
     auto num=[](double x) { return Value::number(number(x)); };
     auto range=[&](double lo,double hi) { auto v=Value::object(); v.set("low",num(lo)).set("high",num(hi)); return v; };
     auto levels=Value::array();
@@ -1046,9 +1050,11 @@ inline std::string reply(const std::string& args) {
     auto out=Value::object();
     out.set("schema",Value::number(int64_t(1))).set("experiment",Value::string("exoplanet"));
     auto main=planetValue(p,o);
+    uncertainty::Draw drawn;
     if (o.uncertainty>0) {
         // Model and model-family limits are not in this spread: only the measurement errors.
-        const auto u=uncertainty::run(in,o.uncertainty,0x9E3779B97F4A7C15ull);
+        drawn=uncertainty::draw(in,o.uncertainty);
+        const auto u=uncertainty::run(in,drawn);
         for (auto& [k,v] : main.obj) if (k=="derived") for (auto& [key,x] : v.obj)
             for (const auto& [qk,st] : u.quantities) if (qk==key && st.count>0) {
                 x.set("low",Value::number(number(st.low))).set("high",Value::number(number(st.high)));
@@ -1058,7 +1064,7 @@ inline std::string reply(const std::string& args) {
     }
     if (o.organisms) main.set("organisms",organismsValue(p));
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
-    if (o.odds>0) main.set("odds",oddsValue(in,o));
+    if (o.odds>0) main.set("odds",oddsValue(in,o,drawn.planets.empty() ? nullptr : &drawn));
     const bool vapour=o.water && known(in.radiusEarth);
     if (o.water && !vapour) main.set("water",waterValue(nullptr,in,p));
     if (o.lifeless || o.spectrum || vapour) {
