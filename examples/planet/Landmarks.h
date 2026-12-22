@@ -25,7 +25,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
     Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
     Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
-    Landmark{"osutaka",36.00139,138.69389,270,16,.05f},       // the ridge of flight 123
+    Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };

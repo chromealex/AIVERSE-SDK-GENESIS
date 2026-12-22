@@ -317,6 +317,9 @@ private:
                 pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float((to-from)*4); q.lane.after=0; q.lane.id=k; q.lane.phase=128; q.lane.way=0; q.lane.most=std::uint8_t(8+int(chance(k^0x9)*10)); c_.lanes.push_back(q); }); } }
     }
 };
-inline void furnish(Cell& c) { Streets(c).grow(); }
+inline void furnish(Cell& c) {
+    Streets(c).grow();
+    for (const auto& p:c.kept.places) if (p.gone&GonePeople) std::erase_if(c.lanes,[&](const Course& w) { return w.lane.phase==128 && within(p.outline,w.at.x,w.at.y); });
+}
 } // namespace detail
 } // namespace genesis::town

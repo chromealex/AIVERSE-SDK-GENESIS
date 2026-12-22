@@ -3,7 +3,7 @@
 Known from visitors' accounts (4travel.jp 11059991, hood-online.co.uk 2020): the slope is cut to a flat place; on a raised part in front stands the great stone of 1986, a slab with
 the account of the accident behind it, a bell at its side, a statue of Kannon higher up, a wooden hut that has grown old, stairs of the path up from the valley.
 Not published, drawn here: every size and the shape of the stone. The graves on the slope and names are left out on purpose.
-y runs up the slope (west), x to the right of whoever looks up (north). The ground falls one metre in two; the flat place stands on two low walls of stones.
+y runs up the slope (west-south-west), x to the right of whoever looks up. The ground falls about as much as it runs, less steeply above; the flat place stands on two low walls of stones.
 """
 import math
 
@@ -12,7 +12,13 @@ import numpy as np
 from kit import Frame, rect, srgb
 
 GRANITE, DARK, WALL, GRAVEL, WOOD, OLD, ROOF, BRONZE, PALE = (np.array(srgb(h)) for h in ('#8f8d88', '#3b3d3e', '#7a766c', '#77705f', '#6d5a45', '#5b5045', '#4b4f4d', '#5c5a3c', '#9d998e'))
-SLOPE, TOP = .47, 2.3            # of the ground; the flat place over the ground at 0,0
+TOP = 2.3            # the flat place over the ground at 0,0
+
+
+
+def ground(y):
+    """Measured heights round the place, metres."""
+    return y * (.93 if y < 0 else .72)
 
 
 def stone(B, at, w, d, h, seed, color, n=9, lean=.0, stuff='rubble'):
@@ -25,9 +31,9 @@ def stone(B, at, w, d, h, seed, color, n=9, lean=.0, stuff='rubble'):
 
 
 def build(B):
-    up = Frame((0, 0, TOP), (1, 0, 0), (0, 1, 0)); w, y0, y1 = 13., -4.6, 5.4
+    up = Frame((0, 0, TOP), (1, 0, 0), (0, 1, 0)); w, y0, y1 = 11.5, -2.6, 3.9
     # The flat place and its wall of laid stones towards the valley.
-    for tier, (half, front, back, low, top) in enumerate(((w, y0, y1, y0 * SLOPE - 1.2, TOP), (w - 2.6, y0 - 2.4, y0 + .5, (y0 - 2.4) * SLOPE - 1.4, y0 * SLOPE + .75))):
+    for tier, (half, front, back, low, top) in enumerate(((w, y0, y1, ground(y0) - 2.5, TOP), (w - 2.2, y0 - 1.5, y0 + .5, ground(y0 - 1.5) - 3.5, TOP - 2.9))):
         B.box(Frame((0, 0, 0), (1, 0, 0), (0, 1, 0)), -half, half, front + .1, back, low, top, 'concrete', GRAVEL); B.box(Frame((0, 0, 0), (1, 0, 0), (0, 1, 0)), -half, half, front + .06, front + .1, low, top - .02, 'rubble', WALL * .45)
         if B.detail < 3:
             r = np.random.default_rng(12 + tier); z = low
@@ -38,7 +44,7 @@ def build(B):
                     B.box(Frame((0, front + .1, 0), (1, 0, 0), (0, 0, 1)), x + g, x + l - g, z + g, z + h - g, 0, r.uniform(.08, .22), 'rubble', c); x += l
                 z += h
     # The raised part, two steps, the great stone, the slab behind it.
-    for i, (a, b, c) in enumerate(((4.4, -.6, 4.9), (3.9, 0, 4.7))):
+    for i, (a, b, c) in enumerate(((4.4, -.6, 3.8), (3.9, 0, 3.7))):
         B.box(up, -a, a, b, c, i * .2, .2 + i * .2, 'ashlar', PALE)
     B.box(up, -1.5, 1.5, 1.5, 3.1, .4, 1.1, 'ashlar', GRANITE); stone(B, (0, 2.3, TOP + 1.1), 1.9, .85, 3.1, 5, GRANITE)
     face = Frame((0, 1.88, TOP + 2.55), (1, 0, 0), (0, .06, 1)); B.box(face, -.34, .34, -.95, 1.05, -.05, .03, 'ashlar', DARK)
@@ -46,7 +52,7 @@ def build(B):
         B.box(up, -.55, .55, .55, .95, .4, 1.0, 'ashlar', GRANITE); B.lathe((0, .75), [(.10, 0), (.16, .08), (.15, .16), (.13, .16)], B.round(16, 6), 'copper', BRONZE, z=TOP + 1.0)
         for s in (-1, 1):
             B.lathe((s * 1.0, .8), [(.09, 0), (.12, .2), (.08, .38), (.11, .42)], B.round(14, 6), 'ashlar', DARK, z=TOP + .4)
-    B.box(up, 2.0, 3.6, 3.6, 3.85, .4, 1.9, 'ashlar', DARK); B.box(up, 1.9, 3.7, 3.5, 3.95, .4, .55, 'ashlar', GRANITE)
+    B.box(up, 2.0, 3.6, 3.15, 3.4, .4, 1.9, 'ashlar', DARK); B.box(up, 1.9, 3.7, 3.05, 3.5, .4, .55, 'ashlar', GRANITE)
     # The bell in its frame of posts.
     for x, y in ((-6.6, 1.2), (-5.2, 1.2), (-6.6, 2.6), (-5.2, 2.6)):
         B.beam((x, y, TOP), (x, y, TOP + 2.3), .13, .13, 'wood', WOOD)
@@ -65,10 +71,10 @@ def build(B):
             if abs(x + .1) > .6 and abs(abs(x + .1) - 1.5) > .56:
                 B.box(wall, x + .008, x + .19, 0, 2.28, 0, .022, 'wood', OLD * r.uniform(.8, 1.2))
     # Kannon, higher on the slope: a pale figure on a block, no features.
-    z = 13 * SLOPE; k = Frame((-3.5, 13, 0), (1, 0, 0), (0, 1, 0)); B.box(k, -.6, .6, -.6, .6, z - 1.2, z + .7, 'ashlar', GRANITE); B.lathe((-3.5, 13), [(.42, 0), (.45, .1), (.30, .2), (.34, .5), (.30, 1.1), (.33, 1.5), (.27, 1.75), (.10, 1.86), (.13, 1.96), (.14, 2.1), (.09, 2.24), (.0, 2.3)], B.round(28, 8), 'ashlar', PALE, z=z + .7)
-    # Stairs of the path: logs set into the slope, a rope on posts beside them.
-    for i in range(34):
-        y = y0 - 3.4 - i * .62 if i < 17 else y1 + 1. + (i - 17) * .62; x = 5.2 + .5 * math.sin(i * .35) if i < 17 else -1.6 - .03 * (i - 17) ** 1.2; z = y * SLOPE + .05
+    z = ground(9); k = Frame((-3.5, 9, 0), (1, 0, 0), (0, 1, 0)); B.box(k, -.6, .6, -.6, .6, z - 1.2, z + .7, 'ashlar', GRANITE); B.lathe((-3.5, 9), [(.42, 0), (.45, .1), (.30, .2), (.34, .5), (.30, 1.1), (.33, 1.5), (.27, 1.75), (.10, 1.86), (.13, 1.96), (.14, 2.1), (.09, 2.24), (.0, 2.3)], B.round(28, 8), 'ashlar', PALE, z=z + .7)
+    # Stairs of the path beside the walls: logs set into the slope, a rope on posts beside them.
+    for i in range(24):
+        y = y0 - 1.9 - i * .42; x = w + 1.2 + .4 * math.sin(i * .35); z = ground(y) + .05
         if B.detail < 3:
             B.tube([(x - .75, y, z), (x + .75, y, z)], .075, B.round(8, 5), 'wood', WOOD * (.85 + .3 * ((i * 7) % 5) / 5), caps=True)
         if i % 4 == 0:

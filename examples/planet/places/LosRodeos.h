@@ -9,7 +9,7 @@ inline constexpr Spot kLosRodeos[]={losRodeosAt(-90,-130),losRodeosAt(3480,-130)
 inline void losRodeos(Dresser& d) {
     const Color white{224,224,218}, yellow{206,160,40};
     const auto box=[&](double a0, double a1, double l0, double l1, Color c) { d.area({losRodeosAt(a0,l0),losRodeosAt(a1,l0),losRodeosAt(a1,l1),losRodeosAt(a0,l1)},c,Marking); };
-    const auto meadow=[&](double l0, double l1) { d.area({losRodeosAt(-60,l0),losRodeosAt(kStripLength+60,l0),losRodeosAt(kStripLength+60,l1),losRodeosAt(-60,l1)},Color{116,112,72},Grass); };
+    const auto meadow=[&](double l0, double l1) { d.area({losRodeosAt(-60,l0),losRodeosAt(kStripLength+60,l0),losRodeosAt(kStripLength+60,l1),losRodeosAt(-60,l1)},Color{104,108,82},Grass); };
     meadow(25,111); meadow(-120,-25);                                                 // mown and half dry on both sides; taxiways lie over it
     const double first=110, last=kStripLength-112;                                   // thresholds, 3171 m apart
     for (double s:{-1.,1.}) box(first,last,s*21.6-.45,s*21.6+.45,white);             // edges

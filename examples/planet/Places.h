@@ -9,7 +9,7 @@
 #include <span>
 namespace genesis::town {
 /// What of the map is taken away inside an outline.
-enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63 };
+enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63, GonePeople=64 };
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
 /// Stuff of the ground; colours are given apart.
@@ -55,15 +55,15 @@ private:
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
 #include "places/LosRodeos.h"
-namespace genesis::town::places { inline constexpr Spot kOsutaka[]={{-22,-9},{-9,-15},{10,-15},{20,-1},{20,9},{10,15},{-9,15},{-22,2}}; }      // no wood of the climate among the stones of remembrance, tools/landmarks/osutaka.py
+#include "places/Osutaka.h"
 namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare)*0,GoneAll,places::redSquare},
     {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
     {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
-    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings,nullptr},
-    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings,nullptr},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).
