@@ -17,7 +17,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3]; };
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
@@ -45,6 +45,7 @@ public:
         if (std::fabs(sun.x-drawn_)>drawn_*.005f) { fresh_=false; drawn_=sun.x; }
         at_.sun=sun; at_.eye=pack(f.eye);
         at_.to=pack(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)); (void)lens;
+        f.torch.pack(at_.torch,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); });
         if (fresh_) return;
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
@@ -61,7 +62,7 @@ public:
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
         const auto t=[&](int i) { return "tex"+std::to_string(first+i); };
-        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n"+kAir;
+        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n"+kAirBlock+kTorchGlsl+kAir;
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drawTrans_.shutdown(dev); drawMulti_.shutdown(dev); drawSky_.shutdown(dev); }
@@ -73,7 +74,6 @@ private:
     Program drawTrans_, drawMulti_, drawSky_;
 
     static constexpr const char* kAir=R"(
-layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo; };   // aSize: radius, top of the air, scale heights
 vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }
 vec3 airDens(float a){ return vec3(exp(-max(a,0.)/aSize.z),exp(-max(a,0.)/aSize.w),max(0.,1.-abs(a-3.1*aSize.z)/(1.9*aSize.z))); }
 vec3 airTrans(float r,float mu){ float x=clamp((r-aSize.x)/(aSize.y-aSize.x),0.,1.); return textureLod(AIR_TRANS,vec2(.5+.5*sign(mu)*sqrt(abs(mu)),sqrt(x)),0.).rgb; }

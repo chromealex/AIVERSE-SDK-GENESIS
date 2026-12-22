@@ -1,9 +1,11 @@
 // Stills of the layer of icebergs, with the real air and the real sea of the viewer, on a headless GLES 3 context.
 //   genesis_bergs_check OUT.jpg LAT LON HEIGHT PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [SUN_AZIMUTH]]
 // AT="LENGTH DISTANCE" in the environment: the eye goes to the nearest berg at least so long and stands so far from it.
+// ICE=SHARE: that much of the sea lies under floes, 0..1; their lower side is drawn (Floes.h), their tops belong to the viewer's ground.
 // HEIGHT: of the eye over the still sea, below zero under it. PITCH: degrees above the horizon. SUN_AZIMUTH: from the way looked at.
 #include "Air.h"
 #include "Bergs.h"
+#include "Floes.h"
 #include "Sea.h"
 #include <EGL/egl.h>
 #include <cstdio>
@@ -53,10 +55,19 @@ int main(int argc, char** argv) {
     gw::CloudAir air; gw::AirModel am; am.ozone=true; gw::CloudAir::Block scene{};
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[](Vec, double) { return -4000.0; }); sea.instant(true); sea.set(3,model);
     gw::Bergs bergs({gw::airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); },[](Vec) { return gw::Bergs::Water{-4000,.3}; },{}}); bergs.instant(true); bergs.set(3);
+    // A deep sea with as much ice everywhere, for the floes.
+    const double share=std::getenv("ICE") ? std::atof(std::getenv("ICE")) : 0;
+    gp::Look look; look.radiusM=f.radius; look.sea=look.earth=true; look.seed=7;
+    gp::Fields maps; maps.width=256; maps.height.assign(256*128,-4000.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,0);
+    for (std::size_t i=2;i<maps.life.size();i+=3) maps.life[i]=std::uint8_t(std::clamp(share,0.0,1.0)*255);
+    const gp::Ground ground(look,std::move(maps),128);
+    gw::Floes floes({gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); }});
     dev->beginFrame(f.width,f.height);
+    if (!floes.init(*dev)) { std::fprintf(stderr,"%s\n",floes.error().c_str()); return 1; }
+    if (share>0) floes.set(*dev,3);
     if (!sea.init(*dev) || !bergs.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),bergs.error().c_str()); return 1; }
     if (const char* at=std::getenv("AT")) {
-        double least=100, away=300; std::sscanf(at,"%lf %lf",&least,&away); gw::Frame g=f; g.altitude=1000; g.eye=up*(f.radius+1000); g.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({1,0,0},1.5f)); bergs.prepare(*dev,g); const auto b=bergs.nearest(least);
+        double least=100, away=300; std::sscanf(at,"%lf %lf",&least,&away); gw::Frame g=f; g.altitude=1000; g.eye=up*(f.radius+1000); g.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({1,0,0},1.5f)); bergs.prepare(*dev,g); const auto b=bergs.closest(least);
         if (b.length>0) { const Vec u=gp::normalize(b.at), e=gp::normalize(gp::cross({0,1,0},u)), n=gp::cross(u,e); up=gp::normalize(b.at-(e*std::sin(heading)+n*std::cos(heading))*away); stand(); std::printf("berg of %.0f m, ",b.length); }
     }
     air.init(*dev); air.set(am,f.radius);
@@ -68,15 +79,23 @@ int main(int argc, char** argv) {
     f.groundDepth=depth(hw,hh); f.groundSheet=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA16F,false,"sheet"); f.groundMarks=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA8,false,"marks"); f.groundWidth=hw; f.groundHeight=hh;
     const auto lens=gw::Lens::of(f); air.prepare(*dev,f,lens); scene=air.block(); { const auto s=[&](Vec v, float w) { const auto q=f.toSceneAxis(v); return gw::float4{q.x,q.y,q.z,w}; }; const auto e=f.toSceneAxis(f.eye); scene.eye={e.x,e.y,e.z,float(alt)}; scene.to=s(sun,.0047f); }
     const auto t0=std::chrono::steady_clock::now(); bergs.prepare(*dev,f); const auto t1=std::chrono::steady_clock::now();
+    int grown=0; double spent=0; std::vector<gw::Want> wants; std::vector<std::uint8_t> bytes;
+    for (;;) {
+        floes.prepare(*dev,f); wants.clear(); floes.wants(wants); if (wants.empty()) break;
+        const auto t=std::chrono::steady_clock::now();
+        for (const auto& w:wants) { bytes.clear(); gw::Keels::grow(ground,w.tile,bytes); floes.give(*dev,w.body,w.tile,bytes.data(),bytes.size()); ++grown; }
+        spent+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();
+    }
     const auto clip=f.camera.proj(float(f.width)/float(f.height),dev->info().clipDepthZeroToOne)*f.camera.view();
-    gfx::RenderTargetPassDesc g; g.colorCount=2; g.colors[0].texture=f.groundSheet; g.colors[0].clearColor[3]=-4000; g.colors[1].texture=f.groundMarks; g.depth.texture=f.groundDepth; dev->beginRenderTargets(g); bergs.sheet(*dev,f,clip); dev->endPass();
+    gfx::RenderTargetPassDesc g; g.colorCount=2; g.colors[0].texture=f.groundSheet; g.colors[0].clearColor[3]=-4000; g.colors[1].texture=f.groundMarks; g.depth.texture=f.groundDepth; dev->beginRenderTargets(g); bergs.sheet(*dev,f,clip); floes.sheet(*dev,f,clip); dev->endPass();
     sea.prepare(*dev,f);
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
     struct { float lens[4]; gw::float4 x, y, z; float clip[4]; } v{}; std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip); v.x=gw::pack(lens.x); v.y=gw::pack(lens.y); v.z=gw::pack(lens.z);
-    back.use(*dev); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3); bergs.opaque(*dev,f); sea.blend(*dev,f); dev->endPass();
+    back.use(*dev); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3); bergs.opaque(*dev,f); floes.opaque(*dev,f); sea.blend(*dev,f); dev->endPass();
     const float gain[4]={float(sea.under() ? 2.4*std::exp(-alt*.04) : 1.5),0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w, int h, std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("%s: %d bergs, %d parts, made in %.1f s, ready %.2f %s\n",argv[1],bergs.bergs(),bergs.parts(),std::chrono::duration<double>(t1-t0).count(),bergs.ready(),dev->lastError().c_str());
+    if (grown) std::printf("floes: %d tiles drawn, %d grown, %.1f ms each\n",floes.parts(),grown,spent/grown);
     return saved ? 0 : 1;
 }

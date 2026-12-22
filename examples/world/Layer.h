@@ -8,6 +8,19 @@
 namespace genesis::world {
 using planet::Vec;
 
+/// The searchlight that hangs beside the eye. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
+struct Torch {
+    aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
+    float rim=1, full=1, reach=1;                                   // cosines: where the beam ends and where its full light does; metres it is set for
+    bool on() const { return colour.x>0; }
+    /// The three vectors aTorch, aTorchAt, aTorchTo of a shader. axis: turns a direction of the scene into the axes of that shader.
+    template<class Out, class Axis> void pack(Out out[3], const Axis& axis) const {
+        const auto a=axis(at), t=axis(to);
+        out[0]={colour.x,colour.y,colour.z,full}; out[1]={float(a.x),float(a.y),float(a.z),reach}; out[2]={float(t.x),float(t.y),float(t.z),rim};
+    }
+};
+
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
 /// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.
@@ -21,6 +34,7 @@ struct Frame {
     double pixels=0;            // radius of the body on the screen
     aiverse::render::Camera camera;     // stands at the scene's zero
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    Torch torch;
     double seconds=0, julianDay=0;
     float dt=0;
     int width=1, height=1;      // pixels of the scene
@@ -37,6 +51,7 @@ struct Frame {
         const Vec d=body-eye;
         return {float(planet::dot(turn[0],d)/unit),float(planet::dot(turn[1],d)/unit),float(planet::dot(turn[2],d)/unit)};
     }
+    Vec toBodyAxis(aiverse::render::float3 v) const { return turn[0]*double(v.x)+turn[1]*double(v.y)+turn[2]*double(v.z); }
     aiverse::render::float3 toSceneAxis(Vec v) const { return {float(planet::dot(turn[0],v)),float(planet::dot(turn[1],v)),float(planet::dot(turn[2],v))}; }
 };
 
@@ -46,6 +61,17 @@ inline constexpr float kNear=.2f, kPlain=50.f, kFar=2200.f;
 inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
+
+/// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo; };\n";
+
+// The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
+// torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
+inline constexpr const char* kTorchGlsl=R"(
+float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return smoothstep(aTorchTo.w,aTorch.w,dot(normalize(p),aTorchTo.xyz))*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-12),2.2); }
+vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)):vec3(0.); }
+vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
+)";
 
 /// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
 struct Want { int body=0; planet::Tile tile; double weight=0; };

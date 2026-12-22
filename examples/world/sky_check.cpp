@@ -1,5 +1,5 @@
 // Stills of the sky alone on a headless GLES 3 context, with the camera of Course.h, without the engine's renderer.
-//   sky_check DATA GALAXY OUT.png toward RA DEC FOV        from the Earth, for comparing with a star chart
+//   sky_check DATA GALAXY OUT.png toward RA DEC FOV [WxH]  from the Earth, for comparing with a star chart
 //   sky_check DATA GALAXY OUT.png flight FROM TO SHARE      a moment of a flight; names are printed: name x y strength rank
 // DATA: examples/world/data. GALAXY: examples/site/galaxy.webp saved as png or jpg.
 #include "Sky.h"
@@ -33,7 +33,7 @@ static const char* kFilm="uniform sampler2D tex0; in vec2 vUv; layout(location=0
 int main(int argc, char** argv) {
     if(argc<8) return 2;
     if(!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
-    auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const int W=1280, H=720;
+    auto dev=gfx::createGLDevice(gfx::Backend::GLES3); int W=1280, H=720; if(argc>8) std::sscanf(argv[8],"%dx%d",&W,&H);
     // Mean elements of J2000 (Standish), enough for a picture.
     gw::Space space; const double au=1.495978707e11, r=genesis::planet::kPi/180, tilt=23.4393*r;
     const auto add=[&](const char* id, int parent, B::Look look, double km, double a, double e, double inc, double node, double peri, double l, double days) {

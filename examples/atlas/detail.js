@@ -46,7 +46,7 @@ const CSS=`.detail{position:absolute;right:0;top:calc(100% + 12px);width:max-con
 .detail i{display:block;height:3px;margin-top:6px;border-radius:3px;background:#ffffff40;overflow:hidden;box-shadow:0 0 6px #0008}
 .detail i::before{content:"";display:block;height:100%;width:100%;border-radius:3px;background:var(--star,#fff6e0);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .25s}
 .detail.wait i{animation:detail 1.4s ease-in-out infinite}@keyframes detail{50%{background:#ffffff80}}
-.explore>.detail{z-index:4;top:43px;right:66px}   /* a phone: beside the scale, over the picture, clear of the buttons */
+.explore>.detail{z-index:4;top:96px;right:66px}   /* a phone: beside the scale, over the picture, clear of the buttons */
 .detail.alone{position:fixed;z-index:61;right:20px;top:50%}
 @media(prefers-reduced-motion:reduce){.detail.wait i{animation:none}.detail,.detail i::before{transition:none}}`;
 let styled=false;

@@ -45,23 +45,34 @@ public:
         int textures=0, uniforms=1;
         std::vector<gfx::PixelFormat> colors{gfx::PixelFormat::RGBA16F};
         gfx::BlendMode blend=gfx::BlendMode::Opaque;
-        bool depthTest=false;
+        bool depthTest=false, depthWrite=false;
+        bool behind=false;          // built behind the picture: use() only after ready()
     };
     bool init(gfx::Device& dev, const char* label, Desc d) {
         text_=std::move(d.fragment);
         gfx::ShaderDesc s;
         s.glslVertex=kFullScreen; s.glslFragment=text_.c_str(); s.textureSlots=d.textures; s.uniformSlots=d.uniforms; s.label=label;
-        shader_=dev.createShader(s);
-        if (!shader_.valid()) { error_=std::string(label)+": "+dev.lastError(); return false; }
+        if (d.behind) dev.setDeferredShaderBuild(true);
+        shader_=dev.createShader(s); first_=d.colors[0]; waits_=d.behind;
+        if (!shader_.valid()) { error_=std::string(label)+": "+dev.lastError(); if (d.behind) dev.setDeferredShaderBuild(false); return false; }
         gfx::PipelineDesc p;
         p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=d.blend;
-        p.depthTest=d.depthTest; p.depthWrite=false; p.label=label;
+        p.depthTest=d.depthTest; p.depthWrite=d.depthWrite; p.label=label;
         p.colorFormat=d.colors[0]; p.colorAttachmentCount=int(d.colors.size());
         for (std::size_t i=1;i<d.colors.size();++i) p.additionalColorFormats[i-1]=d.colors[i];
         pipeline_=dev.createPipeline(p);
+        if (d.behind) dev.setDeferredShaderBuild(false);
         if (!pipeline_.valid()) error_=std::string(label)+": "+dev.lastError();
         return pipeline_.valid();
     }
+    /// One that is built behind the picture: may it be used now. Ask once a frame; broken() when it never will.
+    bool ready(gfx::Device& dev) {
+        if (!waits_) return valid();
+        dev.setDeferredShaderBuild(true); const auto s=dev.warmPipelineColorStatus(pipeline_,first_); dev.setDeferredShaderBuild(false);
+        using S=gfx::Device::PipelineColorWarmStatus; if (s==S::Pending) return false;
+        waits_=false; if (s==S::Failed) { error_=dev.lastError(); broken_=true; } return !broken_;
+    }
+    bool broken() const { return broken_; }
     void use(gfx::Device& dev) const { dev.setPipeline(pipeline_); }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
@@ -74,6 +85,7 @@ private:
     std::string text_, error_;
     gfx::ShaderHandle shader_;
     gfx::PipelineHandle pipeline_;
+    gfx::PixelFormat first_=gfx::PixelFormat::RGBA16F; bool waits_=false, broken_=false;
 };
 
 /// Opens a pass over textures of its own; `keep`: draws once into something that stays, so it waits for its program.
@@ -176,11 +188,15 @@ float lensDepth(float t,float along){ float s=length(place(vec3(0.,0.,t/uClip.w)
 /// (first two numbers, see farGet) and to what is behind it.
 class VolumePass {
 public:
-    bool init(gfx::Device& dev, const std::string& hooks, int textures) {
+    /// behind: the programs are built behind the picture; draw() only after ready().
+    bool init(gfx::Device& dev, const std::string& hooks, int textures, bool behind=false) {
         textures_=textures;
-        return march_.init(dev,"volume march",{std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}}) &&
-               gather_.init(dev,"volume gather",{std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+kGather,3,2,{gfx::PixelFormat::RGBA16F}});
+        const auto of=[&](Program::Desc d) { d.behind=behind; return d; };
+        return march_.init(dev,"volume march",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}})) &&
+               gather_.init(dev,"volume gather",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+kGather,3,2,{gfx::PixelFormat::RGBA16F}}));
     }
+    bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev); return a && b; }
+    bool broken() const { return march_.broken() || gather_.broken(); }
     struct Shot {
         Lens lens; Vec move;            // metres the eye went since the last frame, body axes
         int width=1, height=1;          // of the march
