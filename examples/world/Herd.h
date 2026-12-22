@@ -2,7 +2,9 @@
 // Animals of the world viewer, drawn by AIVERSE: the skin and bones of tools/blender/beasts.py through the engine's glTF loader and
 // animation code, feet on the ground that is loaded, light, shadow and haze of the scene. Who stands where is not decided here:
 // show() takes the list every frame, from the walk or from the rules of a planet's fauna.
-//   tools/world/herd.mjs makes the files: meshes near, middle, far.
+//   tools/world/herd.mjs makes the files: meshes near, middle, far and mark, the last one for animals of a few pixels.
+// Nobody appears before the eye: an animal grows out of less than a pixel in the distance, or waits until nobody looks at its place.
+// Copies change by a mask of noise over a third of a second.
 #include "Beast.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
@@ -32,6 +34,13 @@ public:
             kinds_.push_back(std::move(k)); return int(kinds_.size())-1;
         } catch (const std::exception& e) { error_=e.what(); return -1; }
     }
+    /// A picture of a model that came without them: 0 colour, 1 normals, 2 roughness.
+    bool picture(gfx::Device& dev, int kind, int which, int w, int h, const std::uint8_t* rgba) {
+        if (kind<0 || kind>=int(kinds_.size()) || which<0 || which>2) return false; auto& t=kinds_[std::size_t(kind)]->tex[which]; if (t.valid()) return true;
+        gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.repeat=false; d.data=rgba; t=dev.createTexture(d); return t.valid();
+    }
+    /// The camera was put here at once and the ground itself is still coming: animals may come with it.
+    void settling(bool on) { settling_=on; }
     double stride(int kind) const { return kinds_[std::size_t(kind)]->stride; }
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
@@ -67,23 +76,30 @@ public:
         rows_=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
         // Which are in sight or may throw a shadow into it, and how detailed.
-        struct Seen { int beast, level; float far; }; std::vector<Seen> seen; seen.reserve(all_.size());
+        struct Seen { int beast, level; float far, fade; }; std::vector<Seen> seen; seen.reserve(all_.size());
         const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), pixel=2*th/float(f.height);
         for (std::size_t i=0;i<all_.size();++i) {
-            const Beast& b=all_[i]; const Kind& k=*kinds_[std::size_t(b.kind)]; const float r=float(k.reach*b.size/f.unit);
-            const float3 at=f.toScene(b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5)), c=view.transformPoint(at); const float d=length(at);
-            if (c.z>r*3 || std::fabs(c.x)>-c.z*wide*1.15f+r*4 || std::fabs(c.y)>-c.z*th*1.3f+r*4) continue;
-            const float px=r/std::max(d,r)/pixel; if (px<1.5f) continue;
-            seen.push_back({int(i),px>210 ? 0 : px>60 ? 1 : 2,d});
+            const Beast& b=all_[i]; const Kind& k=*kinds_[std::size_t(b.kind)]; if (!k.dressed()) continue; const float r=float(k.reach*b.size/f.unit);
+            auto& p=place(b,f); const float3 at=f.toScene(b.dir*(f.radius+p.height+b.lift+k.top*b.size*.5)), c=view.transformPoint(at); const float d=length(at);
+            const float px=r/std::max(d,r)/pixel;
+            const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
+            if (!p.on) { if (looked && px>kTiny && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=copy(px,-1); }
+            p.shown=std::min(1.f,p.shown+float(f.dt)*2);
+            const int want=copy(px,p.level); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }
+            if (c.z>r*3 || std::fabs(c.x)>-c.z*wide*1.15f+r*4 || std::fabs(c.y)>-c.z*th*1.3f+r*4) { p.turn=0; continue; }
+            const float faint=std::clamp((px-least_)/(least_*1.6f),0.f,1.f)*p.shown; if (faint<=0) continue;
+            seen.push_back({int(i),p.level,d,p.turn>0 ? std::max(1-p.turn,.001f) : faint}); if (p.turn>0) seen.push_back({int(i),p.before,d,-std::max(1-p.turn,.001f)});
         }
+        // Too many for the texture: the smallest fade, a little sooner every frame.
+        least_=std::clamp(least_*(seen.size()>std::size_t(kMost)*9/10 ? 1.03f : seen.size()<std::size_t(kMost)*7/10 ? .99f : 1.f),kFaint,12.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
         if (seen.size()>std::size_t(kMost)) seen.resize(std::size_t(kMost));
         // One draw takes neighbouring rows: sorted by kind and copy.
-        std::stable_sort(seen.begin(),seen.end(),[&](const Seen& a, const Seen& b) { const int x=all_[std::size_t(a.beast)].kind*3+a.level, y=all_[std::size_t(b.beast)].kind*3+b.level; return x<y; });
+        std::stable_sort(seen.begin(),seen.end(),[&](const Seen& a, const Seen& b) { const int x=all_[std::size_t(a.beast)].kind*kCopies+a.level, y=all_[std::size_t(b.beast)].kind*kCopies+b.level; return x<y; });
         for (const auto& s:seen) {
             const Beast& b=all_[std::size_t(s.beast)]; Kind& k=*kinds_[std::size_t(b.kind)]; auto& l=k.levels[std::size_t(s.level)];
             if (!l.count++) l.first=int(rows_);
-            pose(k,b,f,s.level,rowsData_.data()+std::size_t(rows_)*kWide*4); ++rows_;
+            float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (!rows_) return;
         dev.updateTexture(bones_,0,0,kWide,int(rows_),rowsData_.data(),kWide*16);
@@ -117,18 +133,23 @@ public:
     }
 private:
     using Pose=aiverse::render::Pose; using quat=aiverse::render::quat;
-    static constexpr int kMost=256, kJoints=64, kHead=2, kWide=kHead+kJoints*3;
+    static constexpr int kMost=768, kCopies=4, kBeats=16, kJoints=64, kHead=2, kWide=kHead+kJoints*3;
+    static constexpr float kTiny=2.5f, kFaint=.8f;        // pixels of half the body: nobody notices it come; it is gone
+    /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
+    static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
     struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye
     struct Level { std::vector<Part> parts; int first=0, count=0; };
     struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 at; };
     struct Kind {
         std::unique_ptr<aiverse::render::Model> model;
         gfx::BufferHandle vb, ib; gfx::TextureHandle tex[3];
-        Level levels[3]; std::vector<Leg> legs; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1;
+        Level levels[kCopies]; std::vector<Leg> legs; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1;
+        std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
+        bool dressed() const { return tex[0].valid() && tex[1].valid() && tex[2].valid(); }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
         double speed=1, stride=1, top=1, length=1, reach=1; float bend=0;
     };
-    struct Place { Vec dir; double height=0, slope=0, heading=1e9, seen=0, asked=-1; };
+    struct Place { Vec dir; double height=0, slope=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[3]; };
 
     bool prepare(gfx::Device& dev, Kind& k, double speed) {
@@ -150,7 +171,7 @@ private:
 
         // Palettes of the parts become bones of the skin, so that one row of the texture serves all of them.
         std::vector<std::uint32_t> index; float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f}, muzzle{0,0,-1e9f};
-        for (std::size_t level=0;level<3 && level<m.meshes.size();++level) for (const auto& p:m.meshes[level].primitives) {
+        for (std::size_t level=0;level<std::size_t(kCopies) && level<m.meshes.size();++level) for (const auto& p:m.meshes[level].primitives) {
             const auto& mat=m.materials[std::size_t(p.material)]; Part part; part.first=p.firstIndex; part.count=p.indexCount; part.two=mat.doubleSided; part.look=mat.name=="hair" ? 1 : mat.name=="eye" ? 2 : 0; part.rough=mat.roughness;
             part.color[0]=mat.baseColor.x; part.color[1]=mat.baseColor.y; part.color[2]=mat.baseColor.z; k.levels[level].parts.push_back(part);
             for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) { auto& x=m.vertices[v];
@@ -158,7 +179,7 @@ private:
                 lo={std::min(lo.x,x.pos.x),std::min(lo.y,x.pos.y),std::min(lo.z,x.pos.z)}; hi={std::max(hi.x,x.pos.x),std::max(hi.y,x.pos.y),std::max(hi.z,x.pos.z)};
                 if (k.head>=0 && m.skins[0].joints[x.joints[0]]==k.head && x.weights[0]>200 && x.pos.z>muzzle.z) muzzle=x.pos; }
         }
-        for (int l=1;l<3;++l) if (k.levels[l].parts.empty()) k.levels[l]=k.levels[l-1];
+        for (int l=1;l<kCopies;++l) if (k.levels[l].parts.empty()) k.levels[l]=k.levels[l-1];
         k.top=hi.y; k.length=hi.z-lo.z; k.reach=.5*double(aiverse::render::length(hi-lo));
         // How far the neck bends for the muzzle to touch the grass. A trunk does the work instead of a neck.
         if (k.head>=0 && !k.neck.empty() && k.nose.empty() && muzzle.z>-1e8f) {
@@ -172,7 +193,7 @@ private:
             for (int i=0;i<3;++i) if (of[i]>=0) { const auto& im=m.images[std::size_t(of[i])]; const auto* px=im.sharedRgba ? im.sharedRgba->data() : im.rgba.data();
                 gfx::TextureDesc t; t.width=im.width; t.height=im.height; t.mipmaps=true; t.repeat=false; t.data=px; k.tex[i]=dev.createTexture(t); if (!k.tex[i].valid()) return false; } }
         m.images.clear(); m.vertices={}; m.indices={};
-        return k.vb.valid() && k.ib.valid() && k.tex[0].valid();
+        return k.vb.valid() && k.ib.valid();
     }
 
     /// Turns a bone about an axis of the model as it stands at rest.
@@ -200,20 +221,29 @@ private:
     }
     Vec east(Vec dir) const { Vec e=cross({0,1,0},dir); return length(e)>1e-9 ? normalize(e) : Vec{1,0,0}; }
     /// The ground under an animal; asked again only while it moves or finer tiles may have come.
-    const Place& place(const Beast& b, const Frame& f) {
+    Place& place(const Beast& b, const Frame& f) {
         auto& p=places_[b.id]; p.seen=f.seconds;
-        if (length(b.dir-p.dir)*f.radius<.01 && std::fabs(p.heading-b.heading)<.01 && f.seconds-p.asked<.5) return p;
+        const bool tiny=p.on && p.level==kCopies-1; const double most=tiny ? .5 : .01;       // far away a step is less than a pixel
+        if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
         const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
         double front=0, back=0; const bool a=height_(f.body,normalize(b.dir+way*(half/f.radius)),front), c=height_(f.body,normalize(b.dir-way*(half/f.radius)),back);
         const double h=(front+back)/2, s=std::clamp((front-back)/(2*half),-.6,.6), k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
-        if (a && c) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 ? 1 : k); p.slope+=(s-p.slope)*k; }
+        if (a && c) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; }
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
+    const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
+        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : -1;
+        const double ph=d==Deed::Walk ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
+        auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
+        Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
+        act(k,q,d,at,then_); std::vector<mat4> w; aiverse::render::worldMatrices(*k.model,then_,w);
+        const auto& skin=k.model->skins[0]; for (std::size_t j=0;j<skin.joints.size();++j) out.push_back(aiverse::render::modelSkinJointMatrix(skin,j,w)); return out;
+    }
     void pose(Kind& k, const Beast& b, const Frame& f, int level, float* out) {
-        const auto& m=*k.model; const float t=float(std::fmod(f.seconds,4096.0)), blend=std::clamp(b.blend,0.f,1.f);
-        act(k,b,b.act,t,now_);
-        if (blend<1) { act(k,b,b.was,t,then_); const float w=blend*blend*(3-2*blend); for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
-        aiverse::render::worldMatrices(m,now_,world_);
+        const auto& m=*k.model; const float t=float(std::fmod(f.seconds,4096.0)), blend=std::clamp(b.blend,0.f,1.f); const bool mark=level==kCopies-1;
+        if (!mark) act(k,b,b.act,t,now_);
+        if (!mark && blend<1) { act(k,b,b.was,t,then_); const float w=blend*blend*(3-2*blend); for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
+        if (!mark) aiverse::render::worldMatrices(m,now_,world_);
         const Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading);
         // The trunk lies along the slope, the legs stand on what is under each of them.
         const Vec fore=normalize(way+b.dir*p.slope), up=normalize(b.dir-way*p.slope), side=cross(up,fore); const double size=b.size; const Vec root=b.dir*(f.radius+p.height+b.lift);
@@ -228,9 +258,9 @@ private:
         const float3 X=f.toSceneAxis(side), Y=f.toSceneAxis(up), Z=f.toSceneAxis(fore), at=f.toScene(root); const float s=float(size/f.unit);
         const float3 middle=f.toScene(root+b.dir*(k.top*size*.5));
         out[0]=middle.x; out[1]=middle.y; out[2]=middle.z; out[3]=float(b.id%61); for (int i=0;i<3;++i) out[4+i]=b.tint[i]; out[7]=0;
-        const auto& skin=m.skins[0];
+        const auto& skin=m.skins[0]; const std::vector<mat4>* bones=mark ? &beat(k,b,t) : nullptr;
         for (std::size_t j=0;j<skin.joints.size();++j) {
-            const mat4 q=aiverse::render::modelSkinJointMatrix(skin,j,world_); float* o=out+(kHead+int(j)*3)*4;
+            const mat4 q=mark ? (*bones)[j] : aiverse::render::modelSkinJointMatrix(skin,j,world_); float* o=out+(kHead+int(j)*3)*4;
             for (int c=0;c<4;++c) { const float x=q.at(0,c)*s, y=q.at(1,c)*s, z=q.at(2,c)*s; const float3 v=X*x+Y*y+Z*z+(c==3 ? at : float3{0,0,0}); o[c]=v.x; o[4+c]=v.y; o[8+c]=v.z; }
         }
     }
@@ -254,23 +284,25 @@ void bones(int row,out vec4 x,out vec4 y,out vec4 z){ vec4 w=a_weight/max(dot(a_
 )"
     static constexpr const char* kVertex=GENESIS_HERD_SKIN R"(
 uniform highp sampler2D tex5;
-out vec3 v_pos; out vec3 v_nrm; out vec4 v_tan; out vec2 v_uv; flat out vec3 v_haze; flat out vec3 v_left; flat out vec3 v_sun; flat out vec3 v_sky; out vec3 v_col; flat out vec3 v_up; out float v_side;
+out vec3 v_pos; out vec3 v_nrm; out vec4 v_tan; out vec2 v_uv; flat out vec3 v_haze; flat out vec3 v_left; flat out vec3 v_sun; flat out vec3 v_sky; out vec3 v_col; flat out vec3 v_up; out float v_side; flat out float v_fade;
 void main(){
   int row=int(h_misc.x+0.5)+gl_InstanceID; vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(a_pos,1.0); v_pos=vec3(dot(x,p),dot(y,p),dot(z,p));
   mat3 m=transpose(mat3(x.xyz,y.xyz,z.xyz)); v_nrm=m*a_nrm; v_tan=vec4(m*a_tan.xyz,a_tan.w); v_uv=a_uv;
   v_haze=texelFetch(tex5,ivec2(0,row),0).rgb; v_left=texelFetch(tex5,ivec2(1,row),0).rgb; v_sun=texelFetch(tex5,ivec2(2,row),0).rgb; v_sky=texelFetch(tex5,ivec2(3,row),0).rgb;
-  v_col=a_col.rgb*texelFetch(tex4,ivec2(1,row),0).rgb*h_color.rgb; v_up=vec3(0.0,1.0,0.0); v_side=a_nrm.y;
+  vec4 own=texelFetch(tex4,ivec2(1,row),0); v_fade=own.a; v_col=a_col.rgb*own.rgb*h_color.rgb; v_up=vec3(0.0,1.0,0.0); v_side=a_nrm.y;
   gl_Position=u_viewProj*vec4(place(v_pos),1.0); }
 )";
     static constexpr const char* kCast=GENESIS_HERD_SKIN R"(
-void main(){ vec4 x,y,z; bones(int(h_misc.x+0.5)+gl_InstanceID,x,y,z); vec4 p=vec4(a_pos,1.0); gl_Position=h_clip*vec4(dot(x,p),dot(y,p),dot(z,p),1.0); }
+void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if(fade>0.0 ? fade<0.5 : fade<=-0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+  vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(a_pos,1.0); gl_Position=h_clip*vec4(dot(x,p),dot(y,p),dot(z,p),1.0); }
 )";
 #undef GENESIS_HERD_SKIN
     static constexpr const char* kFragment=R"(
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
-in vec3 v_pos; in vec3 v_nrm; in vec4 v_tan; in vec2 v_uv; flat in vec3 v_haze; flat in vec3 v_left; flat in vec3 v_sun; flat in vec3 v_sky; in vec3 v_col; flat in vec3 v_up; in float v_side;
+in vec3 v_pos; in vec3 v_nrm; in vec4 v_tan; in vec2 v_uv; flat in vec3 v_haze; flat in vec3 v_left; flat in vec3 v_sun; flat in vec3 v_sky; in vec3 v_col; flat in vec3 v_up; in float v_side; flat in float v_fade;
 layout(location=0) out vec4 o_color;
 void main(){
+  if(abs(v_fade)<0.999){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); if(v_fade>0.0 ? grain>=v_fade : grain<-v_fade) discard; }
   vec3 N=normalize(v_nrm), V=-normalize(v_pos), L=aTo.xyz, base=v_col; if(!gl_FrontFacing) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z; int look=int(h_misc.y+0.5);
   if(look==0){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
@@ -296,7 +328,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
   else o=vec4((q.x==2?airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu):airSky(mu))*0.31830989,1.0); }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_;
-    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0;
+    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_;
 };

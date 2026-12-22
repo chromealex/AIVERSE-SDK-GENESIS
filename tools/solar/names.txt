@@ -1,0 +1,288 @@
+# Wikidata labels, CC0 1.0; made by names.py
+achilles	Q155704	ru=Ахиллес	pt=Aquiles	fr=Achille	ja=アキレス
+adonis	Q147561	ru=Адонис	zh=阿多尼斯	ja=アドニス
+adrastea	Q16757	ru=Адрастея	pt=Adrasteia	fr=Adrastée	zh=木卫十五	ja=アドラステア
+aegaeon	Q17762	ru=Эгеон	es=Egeón	fr=Égéon	zh=土卫五十三	ja=アイガイオン
+aegir	Q18201	ru=Эгир	fr=Ægir	zh=土卫三十六	ja=エーギル
+agamemnon	Q157843	ru=Агамемнон	ja=アガメムノン
+aitne	Q16974	ru=Этне	es=Aitné	fr=Aitné	zh=木卫三十一	ja=アイトネ
+ajax	Q138810	ru=Аякс
+albion	Q140980
+albiorix	Q17995	ru=Альбиорикс	zh=土卫二十六	ja=アルビオリックス
+alvaldi	Q70141937
+amalthea	Q3257	ru=Амальтея	es=Amaltea	pt=Amalteia	fr=Amalthée	zh=木卫五	ja=アマルテア
+amor	Q137114	ru=Амур	zh=阿莫尔	ja=アモール
+ananke	Q16960	ru=Ананке	es=Ananké	fr=Ananké	zh=木卫十二	ja=アナンケ
+anchises	Q136761	ru=Анхис	fr=Anchise
+aneas	Q136740	ru=Эней	es=Äneas	pt=Äneas	fr=Énée	de=Äneas	ja=アエネアス
+angrboda	Q70072703	ru=Ангрбода
+annefrank	Q155500	ru=Аннафранк	ja=アンネフランク
+anthe	Q17788	ru=Анфа	fr=Anthée	zh=土卫四十九	ja=アンテ
+aoede	Q17077	ru=Аойде	es=Aedea	fr=Aoédé	zh=木卫四十一	ja=アオエデ
+apollo	Q144927	ru=Аполлон	es=Apolo	fr=Apollon	zh=阿波罗	ja=アポロ
+apophis	Q118931	ru=Апофис	zh=毁神星	ja=アポフィス
+arche	Q17429	ru=Архе	es=Arce	pt=Arque	fr=Arché	zh=木卫四十三	ja=アーケ
+ariel	Q3343	ru=Ариэль	zh=天卫一	ja=アリエル
+arrokoth	Q18325885	ja=アロコス
+asbolus	Q157368	ru=Асбол	es=Asbolo	pt=Asbolo	fr=Asbolos	ja=アスボルス
+aten	Q147274	ru=Атон	es=Atón	pt=Aton	fr=Aton	ja=アテン
+atira	Q141774	ru=Атира	ja=アティラ
+atlas	Q17707	ru=Атлас	zh=土卫十五	ja=アトラス
+aurora	Q208090	ru=Аврора	fr=Aurore	zh=彩神星	ja=アウロラ
+autonoe	Q17439	ru=Автоное	es=Autónoe	fr=Autonoé	zh=木卫二十八	ja=アウトノエ
+bamberga	Q151102	ru=Бамберга	ja=バンベルガ
+bebhionn	Q17999	ru=Бефинд	zh=土卫三十七	ja=ベビォン
+beli	Q70072817	ru=Бели
+belinda	Q15658	ru=Белинда	zh=天卫十四	ja=ベリンダ
+bennu	Q11558	ru=Бенну	fr=Bénou	ja=ベンヌ
+bergelmir	Q18195	ru=Бергельмир	zh=土卫三十八	ja=ベルゲルミル
+bestla	Q18213	ru=Бестла	zh=土卫三十九	ja=ベストラ
+bianca	Q15629	ru=Бианка	zh=天卫八	ja=ビアンカ
+bienor	Q2632238	ru=Биенор	fr=Biénor	ja=ビエノール
+braille	Q158518	ru=Брайль	ja=ブライユ
+caliban	Q18481	ru=Калибан	es=Calibán	zh=天卫十六	ja=キャリバン
+callirrhoe	Q17396	ru=Каллирое	es=Calírroe	pt=Caliroe	fr=Callirrhoé	zh=木卫十七	ja=カリロエ
+callisto	Q3134	ru=Каллисто	es=Calisto	pt=Calisto	de=Kallisto	zh=木卫四	ja=カリスト
+calypso	Q17869	ru=Калипсо	es=Calipso	pt=Calipso	zh=土卫十四	ja=カリプソ
+camilla	Q107695	ru=Камилла	pt=Camila	fr=Camille	zh=驶神星	ja=カミラ
+carme	Q17111	ru=Карме	es=Carmé	fr=Carmé	zh=木卫十一	ja=カルメ
+carpo	Q16870	ru=Карпо	zh=木卫四十六	ja=カルポ
+ceres	Q596	ru=Церера	fr=Cérès	zh=谷神星	ja=ケレス
+chaldene	Q17035	ru=Халдене	es=Caldona	pt=Caldene	fr=Chaldéné	zh=木卫二十一	ja=カルデネ
+chaos	Q146337	ru=Хаос	pt=Caos	ja=カオス
+chariklo	Q11559	ru=Харикло	es=Cariclo	fr=Chariclo	ja=カリクロー
+charon	Q6604	ru=Харон	es=Caronte	pt=Caronte	zh=冥卫一	ja=カロン
+chicago	Q151343	ru=Чикаго	ja=シカゴ
+chiron	Q15611	ru=Хирон	pt=Quíron	ja=キロン
+cordelia	Q15613	ru=Корделия	pt=Cordélia	fr=Cordélia	zh=天卫六	ja=コーディリア
+cressida	Q15633	ru=Крессида	es=Crésida	pt=Créssida	zh=天卫九	ja=クレシダ
+cruithne	Q152091	ru=Круитни	ja=クルースン
+cupid	Q15655	ru=Купидон	es=Cupido	pt=Cupido	zh=天卫二十七	ja=キューピッド
+cybele	Q156149	ru=Кибела	pt=Cibele	fr=Cybèle	zh=原神星	ja=キュベレー
+cyllene	Q17420	ru=Киллене	es=Cilene	pt=Cilene	fr=Cyllène	zh=木卫四十八	ja=キレーネ
+daphne	Q207305	ru=Дафна	pt=Dafne	fr=Daphné	zh=桂神星	ja=ダフネ
+daphnis	Q17706	ru=Дафнис	es=Dafne	pt=Dafne	zh=土卫三十五	ja=ダフニス
+davida	Q155017	ru=Давида	ja=ダビダ
+deimos	Q7548	ru=Деймос	fr=Déimos	zh=火卫二	ja=ダイモス
+desdemona	Q15637	ru=Дездемона	es=Desdémona	pt=Desdêmona	fr=Desdémone	zh=天卫十	ja=デズデモーナ
+despina	Q19454	ru=Деспина	zh=海卫五	ja=デスピナ
+dia	Q190536	ru=Дия	ja=ディア
+didymos	Q2265762	ru=Дидим	ja=ディディモス
+dinkinesh	Q63240864	ru=Динкинеш	zh=丁基内什星	ja=ディンキネシュ
+diomedes	Q139165	ru=Диомед	fr=Diomède
+dione	Q15040	ru=Диона	fr=Dioné	zh=土卫四	ja=ディオネ
+dione-106	Q132884	ru=Диона	fr=Dioné	zh=坤神星	ja=ディオネ
+donaldjohanson	Q15163754	ja=ドナルドジョハンソン
+doris	Q154672	ru=Дорида	pt=Dóris	zh=昏神星	ja=ドリス
+duende	Q211960	ru=Дуэнде
+earth	Q2	ru=Земля	es=Tierra	pt=Terra	fr=Terre	de=Erde	zh=地球	ja=地球
+echeclus	Q155823	ru=Эхекл	pt=Equeclo	fr=Échéclos	ja=エケクルス
+egeria	Q107548	ru=Эгерия	pt=Egéria	fr=Égérie	zh=芙女星	ja=エゲリア
+eggther	Q70072812	ru=Эггтер
+eirene	Q214002	ru=Эйрене	fr=Eiréné
+elara	Q16865	ru=Элара	fr=Élara	zh=木卫七	ja=エララ
+enceladus	Q3303	ru=Энцелад	es=Encélado	pt=Encélado	fr=Encelade	zh=土卫二	ja=エンケラドゥス
+epimetheus	Q17751	ru=Эпиметей	es=Epimeteo	pt=Epimeteu	fr=Épiméthée	zh=土卫十一	ja=エピメテウス
+erinome	Q17068	ru=Эриноме	es=Erínome	fr=Érinomé	zh=木卫二十五	ja=エリノメ
+eris	Q611	ru=Эрида	pt=Éris	fr=Éris	zh=阋神星	ja=エリス
+eros	Q16711	ru=Эрос	fr=Éros	zh=爱神星	ja=エロス
+erriapus	Q18004	ru=Эррипо	es=Erriapo	pt=Erriapo	zh=土卫二十八	ja=エリアポ
+ersa	Q55594492	zh=木卫七十一
+euanthe	Q16886	ru=Эванте	es=Euante	pt=Euante	fr=Euanthé	zh=木卫三十三	ja=エウアンテ
+eugenia	Q154334	ru=Евгения	fr=Eugénie	ja=ウジェニア
+eukelade	Q17421	ru=Эвкеладе	es=Eukélade	pt=Euquelade	fr=Eukéladé	zh=木卫四十七	ja=エウケラデ
+eunomia	Q107528	ru=Эвномия	pt=Eunômia	fr=Eunomie	zh=司法星	ja=エウノミア
+eupheme	Q204283
+euphrosyne	Q150863	ru=Евфросина	pt=Eufrosina	zh=丽神星	ja=エウフロシネ
+euporie	Q16884	ru=Эвпорие	es=Euporia	pt=Euporia	zh=木卫三十四	ja=エウポリエ
+europa	Q3143	ru=Европа	fr=Europe	zh=木卫二	ja=エウロパ
+europa-52	Q155100	ru=Европа	fr=Europe	zh=欧女星	ja=エウロパ
+eurybates	Q116663	fr=Eurybate	ja=エウリバテス
+eurydome	Q17406	ru=Эвридоме	es=Eurídome	pt=Euridome	fr=Eurydomé	zh=木卫三十二	ja=エウリドメ
+farbauti	Q18217	ru=Фарбаути	zh=土卫四十	ja=ファールバウティ
+fenrir	Q18229	ru=Фенрир	zh=土卫四十一	ja=フェンリル
+ferdinand	Q18501	ru=Фердинанд	es=Ferdinando	zh=天卫二十四	ja=ファーディナンド
+florence	Q150892	ru=Флоренс	ja=フローレンス
+fornjot	Q18234	ru=Форньот	zh=土卫四十二	ja=フォルニョート
+fortuna	Q145557	ru=Фортуна	fr=Fortune	zh=命神星	ja=フォルトゥナ
+francisco	Q18465	ru=Франциско	zh=天卫二十二	ja=フランシスコ
+galatea	Q19464	ru=Галатея	pt=Galateia	fr=Galatée	zh=海卫六	ja=ガラテア
+ganymed	Q121510	ru=Ганимед	pt=Ganimedes	fr=Ganymède	ja=ガニュメート
+ganymede	Q3169	ru=Ганимед	es=Ganimedes	pt=Ganímedes	fr=Ganymède	de=Ganymed	zh=木卫三	ja=ガニメデ
+gaspra	Q158244	ru=Гаспра	ja=ガスプラ
+geirrod	Q70142016
+geographos	Q141554	ru=Географ	fr=Géographos	zh=地理星	ja=ジオグラフォス
+gerd	Q70072808	ru=Герд
+golevka	Q156131	ru=Голевка	ja=ゴレブカ
+gonggong	Q6587	ru=Гун-гун	zh=共工星
+greip	Q18016	ru=Грейп	zh=土卫五十一	ja=グレイプ
+gridr	Q70012792
+gunnlod	Q70141886	ru=Гуннлед
+halimede	Q19507	ru=Галимеда	fr=Halimède	zh=海卫九	ja=ハリメデ
+harpalyke	Q16942	ru=Гарпалике	es=Harpálice	pt=Harpalique	fr=Harpalycé	zh=木卫二十二	ja=ハルパリケ
+hati	Q18220	ru=Хати	zh=土卫四十三	ja=ハティ
+haumea	Q601	ru=Хаумеа	fr=Hauméa	zh=妊神星	ja=ハウメア
+hegemone	Q17426	ru=Гегемоне	es=Hegémone	fr=Hégémone	zh=木卫三十九	ja=ヘゲモネ
+hektor	Q155957	ru=Гектор	fr=Hector	ja=ヘクトル
+helene	Q17875	ru=Елена	es=Helena	fr=Hélène	zh=土卫十二	ja=ヘレネ
+helike	Q16898	ru=Гелике	es=Heliké	pt=Helique	fr=Hélicé	zh=木卫四十五	ja=ヘリケ
+hermes	Q144505	ru=Гермес	fr=Hermès	ja=ヘルメス
+hermione	Q137019	ru=Гермиона	zh=赫女星	ja=ヘルミオネ
+hermippe	Q16949	ru=Гермиппе	es=Hermipé	pt=Hermipe	fr=Hermippé	zh=木卫三十	ja=ヘルミッペ
+herse	Q16968	ru=Герсе	fr=Hersé	zh=木卫五十	ja=ヘルセ
+himalia	Q16841	ru=Гималия	zh=木卫六	ja=ヒマリア
+hippocamp	Q13938622	ru=Гиппокамп	es=Hipocampo	pt=Hipocampo	fr=Hippocampe	ja=ヒッポカンプ
+huya	Q15606	zh=雨神星	ja=フヤ
+hydra	Q102701	ru=Гидра	es=Hidra	pt=Hidra	fr=Hydre	zh=冥卫三	ja=ヒドラ
+hygiea	Q2640	ru=Гигея	pt=Hígia	fr=Hygie	zh=健神星	ja=ヒギエア
+hylonome	Q121521	ru=Хилонома	pt=Hilónome	fr=Hylonomé	ja=ヒュロノメ
+hyperion	Q15037	ru=Гиперион	es=Hiperión	pt=Hipérion	fr=Hypérion	zh=土卫七	ja=ヒペリオン
+hyrrokkin	Q18032	ru=Гироккин	es=Hyrokkin	zh=土卫四十四	ja=ヒュロッキン
+iapetus	Q17958	ru=Япет	es=Jápeto	pt=Jápeto	fr=Japet	zh=土卫八	ja=イアペトゥス
+icarus	Q140874	ru=Икар	fr=Icare	zh=伊卡洛斯	ja=イカルス
+ida	Q149012	ru=Ида	zh=艾女星	ja=イダ
+ijiraq	Q17971	ru=Иджирак	zh=土卫二十二	ja=イジラク
+interamnia	Q156655	ru=Интерамния	ja=インテラムニア
+io	Q3123	ru=Ио	es=Ío	zh=木卫一	ja=イオ
+iocaste	Q16913	ru=Иокасте	es=Yocasta	pt=Iocasta	fr=Jocaste	zh=木卫二十四	ja=イオカステ
+iris	Q107495	ru=Ирида	pt=Íris	zh=虹神星	ja=イリス
+isonoe	Q17432	ru=Исоное	es=Isonoé	fr=Isonoé	zh=木卫二十六	ja=イソノエ
+itokawa	Q149374	ru=Итокава	ja=イトカワ
+ixion	Q15591	ru=Иксион	pt=Íxion	ja=イクシオン
+janus	Q17754	ru=Янус	es=Jano	pt=Jano	zh=土卫十	ja=ヤヌス
+jarnsaxa	Q18178	ru=Ярнсакса	zh=土卫五十	ja=ヤルンサクサ
+juliet	Q15643	ru=Джульетта	es=Julieta	pt=Julieta	fr=Juliette	zh=天卫十一	ja=ジュリエット
+juno	Q3009	ru=Юнона	fr=Junon	zh=婚神星	ja=ジュノー
+jupiter	Q319	ru=Юпитер	es=Júpiter	pt=Júpiter	zh=木星	ja=木星
+kale	Q17002	ru=Кале	es=Calé	pt=Cale	fr=Calé	zh=木卫三十七	ja=カレ
+kallichore	Q17091	ru=Каллихоре	pt=Calicore	fr=Callichore	zh=木卫四十四	ja=カリコレ
+kalyke	Q17109	ru=Калике	es=Cálice	pt=Calique	fr=Calycé	zh=木卫二十三	ja=カリュケ
+kamooalewa	Q24646251	es=Kamoʻoalewa	pt=Kamoʻoalewa	fr=Kamoʻoalewa	de=Kamoʻoalewa
+kari	Q18236	ru=Кари	zh=土卫四十五	ja=カーリ
+kerberos	Q105636	ru=Кербер	fr=Kerbéros	zh=冥卫四	ja=ケルベロス
+kiviuq	Q17965	ru=Кивиок	zh=土卫二十四	ja=キビウク
+kore	Q17446	ru=Коре	pt=Coré	fr=Coré	zh=木卫四十九	ja=コレ
+laomedeia	Q19527	ru=Лаомедея	fr=Laomédie	zh=海卫十二	ja=ラオメデイア
+larissa	Q19471	ru=Ларисса	es=Larisa	zh=海卫七	ja=ラリッサ
+leda	Q16837	ru=Леда	fr=Léda	zh=木卫十三	ja=レダ
+leleakuhonua	Q56855015	es=Leleākūhonua	pt=Leleākūhonua	de=Leleākūhonua
+leucus	Q4540923	fr=Leucos	ja=レウカス
+loge	Q18239	ru=Логи	zh=土卫四十六	ja=ロゲ
+lomia	Q136712	ru=Ломия	zh=罗女星	ja=ロミア
+lutetia	Q107556	ru=Лютеция	pt=Lutécia	fr=Lutèce	zh=司琴星	ja=ルテティア
+lysithea	Q16863	ru=Лиситея	es=Lisitea	pt=Lisiteia	fr=Lysithéa	zh=木卫十	ja=リシテア
+mab	Q15667	ru=Маб	zh=天卫二十六	ja=マブ
+makemake	Q604	ru=Макемаке	fr=Makémaké	zh=鸟神星	ja=マケマケ
+mani	Q150802	ru=Мани	fr=Máni	de=Máni	ja=マーニ
+margaret	Q18496	ru=Маргарита	es=Margarita	zh=天卫二十三	ja=マーガレット
+mars	Q111	ru=Марс	es=Marte	pt=Marte	zh=火星	ja=火星
+masursky	Q149960	ru=Мазурский	ja=マサースキー
+mathilde	Q149417	ru=Матильда	zh=梅西尔德星	ja=マティルド
+megaclite	Q17448	ru=Мегаклите	fr=Mégaclité	zh=木卫十九	ja=メガクリテ
+menelaus	Q141885	ru=Менелай	fr=Ménélas	ja=メネラオス
+mercury	Q308	ru=Меркурий	es=Mercurio	pt=Mercúrio	fr=Mercure	de=Merkur	zh=水星	ja=水星
+methone	Q17782	ru=Мефона	es=Metone	fr=Méthone	zh=土卫三十二	ja=メトネ
+metis	Q16755	ru=Метида	pt=Métis	fr=Métis	zh=木卫十六	ja=メティス
+mimas	Q15034	ru=Мимас	zh=土卫一	ja=ミマス
+miranda	Q3352	ru=Миранда	zh=天卫五	ja=ミランダ
+mneme	Q16946	ru=Мнеме	es=Mnemea	fr=Mnémé	zh=木卫四十	ja=ムネメ
+moon	Q405	ru=Луна	es=Luna	pt=Lua	fr=Lune	de=Mond	zh=月球	ja=月
+mundilfari	Q18183	ru=Мундильфари	zh=土卫二十五	ja=ムンディルファリ
+naiad	Q16062	ru=Наяда	es=Náyade	pt=Náiade	fr=Naïade	zh=海卫三	ja=ナイアド
+narvi	Q18207	ru=Нарви	zh=土卫三十一	ja=ナルビ
+neptune	Q332	ru=Нептун	es=Neptuno	pt=Netuno	de=Neptun	zh=海王星	ja=海王星
+nereid	Q16076	ru=Нереида	es=Nereida	pt=Nereida	fr=Néréide	zh=海卫二	ja=ネレイド
+nereus	Q154560	ru=Нерей	fr=Nérée	ja=ネレウス
+neso	Q19574	ru=Несо	fr=Néso	zh=海卫十三	ja=ネソ
+nessus	Q156664	ru=Несс	pt=Nesso	fr=Nessos	ja=ネッスス
+nestor	Q156259	ru=Нестор	ja=ネストル
+nix	Q102694	ru=Никта	zh=冥卫二	ja=ニクス
+oberon	Q3332	ru=Оберон	es=Oberón	fr=Obéron	zh=天卫四	ja=オベロン
+odysseus	Q136430	ru=Одиссей	fr=Odyssée	ja=オデュッセウス
+ophelia	Q15616	ru=Офелия	es=Ofelia	pt=Ofélia	fr=Ophélie	zh=天卫七	ja=オフィーリア
+orcus	Q15603	ru=Орк	pt=Orco	zh=亡神星	ja=オルクス
+orthosie	Q16904	ru=Ортозие	es=Ortosia	pt=Ortósia	zh=木卫三十五	ja=オーソシエ
+orus	Q5193217	pt=Oros	fr=Oros	ja=オラス
+paaliaq	Q17979	ru=Палиак	zh=土卫二十	ja=パーリアク
+pallas	Q3002	ru=Паллада	es=Palas	pt=Palas	zh=智神星	ja=パラス
+pallene	Q17850	ru=Паллена	es=Palene	pt=Palene	fr=Pallène	zh=土卫三十三	ja=パレネ
+pan	Q17705	ru=Пан	pt=Pã	zh=土卫十八	ja=パン
+pandia	Q55594494	ru=Пандия	zh=木卫六十五
+pandora	Q17746	ru=Пандора	fr=Pandore	zh=土卫十七	ja=パンドラ
+pasiphae	Q17425	ru=Пасифе	es=Pasífae	pt=Pasife	fr=Pasiphaé	zh=木卫八	ja=パシファエ
+pasithee	Q17414	ru=Пазифее	es=Pasítea	pt=Pasite	fr=Pasithée	zh=木卫三十八	ja=パシテー
+patientia	Q154348	ru=Пациенция	ja=パティエンティア
+patroclus	Q155906	ru=Патрокл	pt=Pátroclo	fr=Patrocle	ja=パトロクロス
+perdita	Q15660	ru=Пердита	zh=天卫二十五	ja=ペルディータ
+phaethon	Q18944	ru=Фаэтон	es=Faetón	pt=Faetonte	fr=Phaéton	ja=ファエトン
+philophrosyne	Q216770	es=Filofrósine
+phobos	Q7547	ru=Фобос	es=Fobos	pt=Fobos	zh=火卫一	ja=フォボス
+phoebe	Q17975	ru=Феба	es=Febe	pt=Febe	fr=Phœbé	zh=土卫九	ja=フェーベ
+pholus	Q155042	ru=Фол	pt=Folo	fr=Pholos	ja=フォルス
+pluto	Q339	ru=Плутон	es=Plutón	pt=Plutão	fr=Pluton	zh=冥王星	ja=冥王星
+polydeuces	Q17882	ru=Полидевк	es=Pollux	pt=Polideuces	fr=Pollux	zh=土卫三十四	ja=ポリデウケス
+polymele	Q8221733	fr=Polymèle	ja=ポリュメーレー
+portia	Q15644	ru=Порция	es=Porcia	pt=Pórcia	zh=天卫十二	ja=ポーシャ
+praxidike	Q16936	ru=Праксидике	es=Praxídice	pt=Praxidique	fr=Praxidiké	zh=木卫二十七	ja=プラクシディケ
+priamus	Q157620	ru=Приам	fr=Priam	ja=プリアムス
+prometheus	Q17739	ru=Прометей	es=Prometeo	pt=Prometeu	fr=Prométhée	zh=土卫十六	ja=プロメテウス
+prospero	Q18497	ru=Просперо	es=Próspero	zh=天卫十八	ja=プロスペロー
+proteus	Q16081	ru=Протей	es=Proteo	pt=Proteu	fr=Protée	zh=海卫八	ja=プロテウス
+psamathe	Q19535	ru=Псамафа	es=Psámate	pt=Psámata	fr=Psamathée	zh=海卫十	ja=プサマテ
+psyche	Q107517	ru=Психея	pt=Psique	fr=Psyché	zh=灵神星	ja=プシケ
+puck	Q15662	ru=Пак	zh=天卫十五	ja=パック
+quaoar	Q15586	ru=Квавар	zh=创神星	ja=クワオアー
+rhea	Q15050	ru=Рея	es=Rea	pt=Reia	fr=Rhéa	zh=土卫五	ja=レア
+rosalind	Q15646	ru=Розалинда	es=Rosalinda	pt=Rosalinda	fr=Rosalinde	zh=天卫十三	ja=ロザリンド
+ryugu	Q1385178	ja=リュウグウ
+salacia	Q136964	ru=Салация	pt=Salácia	fr=Salacie	zh=海妃星	ja=サラキア
+sao	Q19517	ru=Сао	zh=海卫十一	ja=サオ
+saturn	Q193	ru=Сатурн	es=Saturno	pt=Saturno	fr=Saturne	zh=土星	ja=土星
+sedna	Q15610	ru=Седна	zh=赛德娜	ja=セドナ
+setebos	Q18500	ru=Сетебос	zh=天卫十九	ja=セティボス
+siarnaq	Q18024	ru=Сиарнак	zh=土卫二十九	ja=シャルナク
+sinope	Q17433	ru=Синопе	fr=Sinopé	zh=木卫九	ja=シノーペ
+skathi	Q17982	ru=Скади	es=Skadi	zh=土卫二十七	ja=スカジ
+skoll	Q18001	ru=Сколл	zh=土卫四十七	ja=スコル
+skrymir	Q70072804	ru=Скрюмир
+sponde	Q17436	ru=Спонде	es=Spondé	pt=Esponde	fr=Spondé	zh=木卫三十六	ja=スポンデ
+steins	Q150249	ru=Штейнс	es=Šteins	pt=Šteins	fr=Šteins	ja=シュテインス
+stephano	Q18488	ru=Стефано	es=Stefano	zh=天卫二十	ja=ステファノー
+styx	Q105713	ru=Стикс	zh=冥卫五	ja=ステュクス
+surtur	Q18235	ru=Сурт	zh=土卫四十八	ja=スルト
+suttungr	Q18214	ru=Суттунг	zh=土卫二十三	ja=スットゥングル
+sycorax	Q18495	ru=Сикоракса	es=Sicorax	zh=天卫十七	ja=シコラクス
+sylvia	Q107673	ru=Сильвия	pt=Sílvia	zh=林神星	ja=シルヴィア
+tarqeq	Q18010	ru=Таркек	zh=土卫五十二	ja=タルクェク
+tarvos	Q18039	ru=Тарвос	zh=土卫二十一	ja=タルボス
+taygete	Q17011	ru=Тайгете	es=Táigete	pt=Taigete	fr=Taygète	zh=木卫二十	ja=タイゲテ
+telesto	Q17857	ru=Телесто	fr=Télesto	zh=土卫十三	ja=テレスト
+tethys	Q15047	ru=Тефия	es=Tetis	pt=Tétis	fr=Téthys	zh=土卫三	ja=テティス
+thalassa	Q19447	ru=Таласса	es=Talasa	pt=Talassa	zh=海卫四	ja=タラッサ
+thebe	Q16765	ru=Фива	es=Tebe	pt=Tebe	fr=Thébé	zh=木卫十四	ja=テーベ
+thelxinoe	Q16885	ru=Тельксиное	es=Telxínoe	pt=Telxinoi	fr=Telxinoé	zh=木卫四十二	ja=テルクシノエ
+themis	Q108361	ru=Фемида	pt=Têmis	fr=Thémis	zh=司理星	ja=テミス
+themisto	Q16829	ru=Фемисто	es=Temisto	pt=Temisto	fr=Thémisto	zh=木卫十八	ja=テミスト
+thereus	Q2712120	fr=Thérée	de=Thérée	ja=テレウス
+thiazzi	Q70141904	ru=Тьяцци
+thisbe	Q109954	ru=Фисба	pt=Tisbe	fr=Thisbé	zh=尽女星	ja=シズビー
+thrymr	Q18223	ru=Трюм	zh=土卫三十	ja=スリュムル
+thyone	Q16956	ru=Тионе	es=Tione	pt=Tione	fr=Thyoné	zh=木卫二十九	ja=スィオネ
+titan	Q2565	ru=Титан	es=Titán	pt=Titã	zh=土卫六	ja=タイタン
+titania	Q3322	ru=Титания	pt=Titânia	zh=天卫三	ja=チタニア
+torifune	Q15194896	ru=Торифунэ	ja=トリフネ
+toro	Q142343	ru=Торо	ja=トロ
+toutatis	Q152907	ru=Таутатис	ja=トータティス
+trinculo	Q18494	ru=Тринкуло	es=Trínculo	zh=天卫二十一	ja=トリンキュロー
+triton	Q3359	ru=Тритон	es=Tritón	pt=Tritão	zh=海卫一	ja=トリトン
+typhon	Q153102	ru=Тифон	pt=Tifão	zh=台神星	ja=テュフォン
+umbriel	Q3338	ru=Умбриэль	zh=天卫二	ja=ウンブリエル
+uranus	Q324	ru=Уран	es=Urano	pt=Urano	zh=天王星	ja=天王星
+ursula	Q152077	ru=Урсула	ja=ウルスラ
+valetudo	Q55594346	ru=Валетудо	fr=Valétudo
+varda	Q143133	ja=ヴァルダ
+varuna	Q15609	ru=Варуна	ja=ヴァルナ
+venus	Q313	ru=Венера	pt=Vênus	fr=Vénus	zh=金星	ja=金星
+vesta	Q3030	ru=Веста	zh=灶神星	ja=ベスタ
+wilson-harrington	Q250683	ru=Вильсон — Харрингтон	ja=ウィルソン・ハリントン彗星
+ymir	Q18238	ru=Имир	zh=土卫十九	ja=ユミル

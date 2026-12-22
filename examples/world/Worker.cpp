@@ -151,12 +151,14 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const double wide=std::clamp((std::log2(t.side(R)/N)-9)/3,0.0,1.0); const float relief=float(1+1.2*wide);
     for (int k=0;k<world::kTexels*world::kTexels;++k) { nx[k]*=relief; ny[k]*=relief; const float n=std::hypot(nx[k],ny[k]); if (n>.95f) { nx[k]*=.95f/n; ny[k]*=.95f/n; } }
     most=std::min(most*relief,.95f);
-    const double shore=2*t.side(R)/N;
+    const double shore=2*t.side(R)/N; const bool dry=!std::isfinite(sea);
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
+    // Skin of lava: sand and rock both high, which no other ground has. What their sum has over 255 is its share (Macro.h).
+    const auto flow=[](int c, int lava) { return std::uint8_t(c+(255-c)*lava/255); };
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
         const int k=j*world::kTexels+i; const auto& c=cover[at(i,j)];
         const double deep=std::clamp((sea-heights[at(i,j)])/shore,-1.0,1.0);
-        const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(128+std::lround(deep*127))}, l[4]{c.color[0],c.color[1],c.color[2],c.snow}, q[4]{c.sand,c.ice,c.rock,c.grass};
+        const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+std::lround(deep*127))}, l[4]{c.color[0],c.color[1],c.color[2],c.snow}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
@@ -216,5 +218,9 @@ EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, 
     if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&](Vec v) { return s.height(v,30); };
     grown=kind==4 ? town::streets(c,R,high) : town::parcel(c,town::mesh(c,detail,R,high,sub),detail,sub); return int(grown.size());
 }
+/// Famous buildings, Landmarks.h: the name of the i-th, the cell of zoom 14 it stands in (y<<16|x), the height of the ground there.
+EMSCRIPTEN_KEEPALIVE const char* world_landmark(int i) { return i>=0 && i<int(town::kLandmarks.size()) ? town::kLandmarks[std::size_t(i)].name : ""; }
+EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return int((.5-std::asinh(std::tan(w.lat*planet::kPi/180))/(2*planet::kPi))*16384)<<16|int((w.lon/360+.5)*16384); }
+EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }

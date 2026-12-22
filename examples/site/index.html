@@ -16,6 +16,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="explore.css">
 <link rel="stylesheet" href="article.css">
+<link rel="stylesheet" href="stars.css">
 <script src="atlas/i18n.js"></script>
 </head>
 <body>
@@ -24,10 +25,11 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
-    <a href="catalog/">Каталог</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+    <a href="toi-715b/" data-showcase>TOI-715 b</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
   </nav>
   <div class="dial" id="dial">
     <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
+    <form class="seek" id="seek" role="search"></form>
     <svg class="arc" id="arc" aria-hidden="true"><circle/><circle class="second"/></svg>
     <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
     <div class="wheel moons" id="moons" role="listbox" aria-label="Спутники" tabindex="0"></div>
@@ -55,12 +57,15 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="atlas/lamp.js"></script>
 <script src="atlas/touch.js"></script>
 <script src="atlas/detail.js"></script>
+<script src="atlas/manometer.js"></script>
 <script src="atlas/thermometer.js"></script>
 <script src="article.js"></script>
 <script src="satellites.js"></script>
 <script src="arc.js"></script>
 <script src="holes.js"></script>
-<script src="explore.js"></script>
+<script>/* The scene on AIVERSE is for computers so far: a phone keeps the old viewer until the new one runs well there. ?scene=old, ?scene=new choose by hand. */
+window.GENESIS_SCENE=(q=>/^(old|new)$/.test(q)?q:matchMedia('(pointer:coarse)').matches?'old':'new')(new URLSearchParams(location.search).get('scene'));
+document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>');</script>
 <script src="sound.js"></script>
 <script src="wildlife.js"></script>
 </body>

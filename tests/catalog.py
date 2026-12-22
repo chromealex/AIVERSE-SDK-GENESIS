@@ -27,17 +27,10 @@ for i, r in enumerate(rows):
     if col["ground"][i] is not None and col["model"][i]:   # an end of the model's search is not a climate
         assert col["ground"][i] > col["model"][i] * .97 or col["ground"][i] >= 2490, (r["name"], col["ground"][i], col["model"][i])
 
-# view.js fills the block of the engine's shader by hand: the same vectors in the same order
-glsl = re.search(r"uniform U0 \{ vec4 (.*?); \}", (HERE.parent / "world" / "Look.h").read_text(encoding="utf-8")).group(1).split(",")
-view = (HERE / "view.js").read_text(encoding="utf-8")
-sent = re.search(r"opt\.sun\|\|S,(.*?)\]\.forEach", view).group(1)
-assert [n[1:].lower() for n in glsl[4:]] == re.findall(r"o\.(\w+)", sent) and f"SIZE={4 * len(glsl)}" in view and "getContext('webgl" not in view
-
 page = (HERE / "index.html").read_text(encoding="utf-8")
 used = {re.sub(r"\s+", " ", t).strip() for t in re.findall(r">([^<>]*[а-яё][^<>]*)<", page)}
 used |= set(re.findall(r'(?:aria-label|placeholder|content)="([^"]*[а-яё][^"]*)"', page))
-used |= {t for t in re.findall(r"'([^'\n]*[а-яё][^'\n]*)'", (HERE / "catalog.js").read_text(encoding="utf-8"))}
-used -= {"экзопланет", "экзопланеты"}
+used |= {t for t in re.findall(r"'([^'\n]*[а-яё][^'\n]*)'", (HERE.parent / "site" / "stars.js").read_text(encoding="utf-8"))}
 for code in ("en", "es", "pt", "fr", "de", "zh", "ja"):
     known = set()
     for f in (HERE / "lang" / f"{code}.js", HERE.parent / "atlas" / "lang" / f"{code}.js"):

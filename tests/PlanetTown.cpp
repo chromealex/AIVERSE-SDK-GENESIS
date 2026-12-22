@@ -66,12 +66,12 @@ int main() {
             for (const auto i:m.index) if (i>=m.points.size()) { check(false,"index of the houses",double(i)); break; }
             const Vec mid{m.centre[0],m.centre[1],m.centre[2]}; for (const auto& p:m.points) top=std::max(top,std::sqrt(planet::dot(mid+Vec{p.at[0],p.at[1],p.at[2]},mid+Vec{p.at[0],p.at[1],p.at[2]}))-R-40);
             const auto o=detail ? town::parcel(c,m,detail) : town::parcel(c,m,0,sub); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); const std::uint32_t z=detail ? 1 : 4;
-            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
+            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand)+m.lanes.size()*sizeof(town::Lane) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
         }
         check(points<=last,"farther is lighter",double(points)); if (detail) last=points; if (detail<2) check(top>18 && top<32,"the tallest roof",top); if (!detail) check(stands>0 && stands<=c.cars.size(),"what stands in the streets",double(stands));
     }
     // Lamps keep off the carriageway, and nothing of the invented is in a house.
-    for (const auto& q:c.cars) if (q.kind==5 || q.kind==6) for (const auto& r:c.roads) if (r.way<town::Pedestrian) for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy),1e-9), t=std::clamp(((q.at.x-r.line[i-1].x)*dx+(q.at.y-r.line[i-1].y)*dy)/(l*l),0.,1.);
+    for (const auto& q:c.cars) if (q.kind==town::Lamp || q.kind==town::Lantern) for (const auto& r:c.roads) if (r.way<town::Pedestrian) for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy),1e-9), t=std::clamp(((q.at.x-r.line[i-1].x)*dx+(q.at.y-r.line[i-1].y)*dy)/(l*l),0.,1.);
         if (const double d=std::hypot(r.line[i-1].x+dx*t-q.at.x,r.line[i-1].y+dy*t-q.at.y)*c.metres/town::kUnit; d<r.wide*.5) { check(false,"a lamp stands on the road",d); break; } }
     for (const auto& p:c.wood) for (const auto& h:c.houses) { bool in=false; for (const auto& q:h.rings) for (std::size_t i=0,k=q.size()-1;i<q.size();k=i++) if ((q[i].y>p.at.y)!=(q[k].y>p.at.y) && p.at.x<double(q[k].x-q[i].x)*(p.at.y-q[i].y)/(q[k].y-q[i].y)+q[i].x) in=!in; if (in) check(false,"a tree in a house",p.at.x); }
     // A dome drawn as a pile of slices becomes one; a part that hangs over nothing comes down.
@@ -89,6 +89,27 @@ int main() {
     const auto back=town::railLines(tail,head.rails); bool same=back.size()==lines.size(); for (std::size_t i=0;same && i<back.size();++i) same=back[i].line.size()==lines[i].line.size() && !std::memcmp(back[i].line.data(),lines[i].line.data(),back[i].line.size()*sizeof(Vec)); check(same,"rails through the parcel",double(back.size()));
     check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+std::size_t(head.mask)*head.mask/8,"parcel of the streets",double(s.size()));
     const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+head.trees*sizeof(town::Tree)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
+
+    {   // A place made by hand: the map gives way inside its outline, ways are cut there, the rest stays.
+        static constexpr town::Spot outline[]={{-60,-60},{60,-60},{60,60},{-60,60}};
+        const town::Place place[]={{"test",48.8566,2.3522,outline,4,town::GoneAll,[](town::Dresser& d) { d.area({{-50,-50},{50,-50},{50,50},{-50,50}},{120,120,120},town::Cobbles); d.lamp(5,5); d.row({-40,0},{40,0},10,.6f,0); d.thing(0,9,town::Bench,90); d.house({{{20,20},{30,20},{30,30},{20,30}}},8,{200,190,170},{90,90,90}); }}};
+        const double n=16384; const double fx=(2.3522+180)/360*n, fy=(.5-std::log(std::tan(planet::kPi/4+48.8566*planet::kPi/360))/(2*planet::kPi))*n;
+        town::Cell q; q.z=14; q.x=std::uint32_t(fx); q.y=std::uint32_t(fy); q.place(); town::Dresser d(q,place[0]);
+        const auto box=[&](double e, double m) { town::House_ h; h.rings={d.ring({{e,m},{e+10,m},{e+10,m+10},{e,m+10}})}; town::detail::measure(h,q.metres/town::kUnit); q.houses.push_back(h); }; box(0,0); box(100,0);
+        d.way({{-200,3},{200,3}},town::Residential,7); q.lamps={d.at(1,1),d.at(90,1)}; town::detail::clearPlaces(q,place); town::detail::settle(q,town::GoneLamps); town::detail::settle(q,town::GoneTrees|town::GoneThings);
+        double inside=0; for (const auto& r:q.roads) for (const auto& v:r.line) inside=std::max(inside,60-std::fabs(double(v.x)-d.at(0,0).x)*q.metres/town::kUnit);
+        check(q.houses.size()==2 && q.houses[1].made && std::fabs(q.houses[1].area-100)<3,"houses of a place",double(q.houses.size())); check(q.roads.size()==2 && inside<.5,"ways cut at a place",inside);
+        check(q.lamps.size()==2 && q.wood.size()==9 && q.cars.size()==1 && q.patches.size()==1,"what a place puts",double(q.wood.size()));
+    }
+
+    {   // A street eight metres wide from wall to wall keeps pavements on both sides, with a stone along each of them.
+        town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
+        for (int side=0;side<2;++side) for (int k=0;k<6;++k) { town::House_ h; const double y0=side ? 4 : -16, x0=k*15; h.rings={{at(x0,y0),at(x0+15,y0),at(x0+15,y0+12),at(x0,y0+12)}}; h.height=15; h.measured=true; town::detail::measure(h,u); q.houses.push_back(h); }
+        town::Road r; r.way=town::Residential; r.wide=8; r.line={at(0,0),at(90,0)}; q.roads={r}; town::detail::furnish(q);
+        const double wide=q.roads[0].wide; check(wide>=2.8 && wide<5.4,"the carriageway between the houses",wide); double length[2]{}; int off=0, ends=0;
+        for (const auto& s:q.cars) if (s.kind==town::Kerb) { const double y=(s.at.y-12000)*u; length[y>0]+=s.paint[0]*.05; ends+=(s.paint[1]&1)+(s.paint[1]>>1); off+=std::fabs(std::fabs(y)-wide*.5)>.06 || (s.dx>0)!=(y<0); }       // on the edge, the pavement on its left
+        check(std::fabs(length[0]-90)<1 && std::fabs(length[1]-90)<1,"the kerb is as long as the street",length[0]+length[1]); check(off==0,"stones off the edge",off); check(ends==4,"a kerb sinks only at its ends",ends);
+    }
 
     // Broken bytes: cut short and spoiled, the reader stays inside them.
     std::uint32_t seed=7; for (int k=0;k<4000;++k) {
