@@ -15,6 +15,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"lagos",6.4764630,3.3694866,-48.25,80,.5f},
     Landmark{"westerkerk",52.3745172,4.8839843,3.07,22,.8f},
     Landmark{"tverpalace",56.8621970,35.8998448,-83.6,35,.8f},
+    Landmark{"tvercathedral",56.8616180,35.8998086,-7.44,14,.8f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
