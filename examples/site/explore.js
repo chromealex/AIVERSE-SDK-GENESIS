@@ -277,7 +277,7 @@ function life(w){const p=w.atlas;if(!p)return '';const has=p.crew&&p.crew.length
 // The panel is built once and flows from world to world: every number runs, every drawing is redrawn on the way.
 const LOG=['pressurePa','gravity','au','starL','radiusKm','orbitKm','periodDays','dayHours','hot','sizeM','massKg','speedKmS'],EVEN=['meanC','minC','maxC','starK','moons'],parts={};
 let cur=null,from=null,goal=null,went=0,span=0,bounce=0;
-const letter=(e,s)=>{if(e.textContent!==s)e.textContent=s;};
+const letter=(e,s)=>{s=s.replace(/(\d) (см|м|км|атм)(?![а-я])/g,'$1\u00a0$2');if(e.textContent!==s)e.textContent=s;};
 function between(a,b,k){
   const w={...b,melt:k,was:a,toK:b.starK};for(const f of EVEN)if(a[f]!=null&&b[f]!=null)w[f]=a[f]+(b[f]-a[f])*k;
   for(const f of LOG)if(a[f]>0&&b[f]>0)w[f]=Math.exp(Math.log(a[f])+(Math.log(b[f])-Math.log(a[f]))*k);else if(f==='pressurePa'&&a[f]!=null&&b[f]!=null)w[f]=Math.exp(Math.log(a[f]+1e-3)*(1-k)+Math.log(b[f]+1e-3)*k);
