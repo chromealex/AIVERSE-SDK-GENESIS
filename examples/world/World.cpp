@@ -778,7 +778,8 @@ smooth(.9f);
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
             // Clouds and sea make a blue planet bright from afar; down on its land there is only soil and grass.
             if (body==near && extra[std::size_t(body)].sea && solid>1) grey=std::lerp(.085,grey,clampd((std::log(std::max(altitude,1.0))-std::log(300.))/std::log(100.),0,1));
-            if (paved>0 && body==near) grey=std::lerp(grey,.21,std::min(paved*1.5,1.));
+            // Roofs seen from above are bright; down between the houses there is shade.
+            if (paved>0 && body==near) grey=std::lerp(grey,.21,std::min(paved*1.5,1.)*clampd(std::log(std::max(altitude,1.)/15)/std::log(8.),0,1));
             return grey;
         };
         // A camera opens up for dark ground and a low star, as a photographer on the Moon would; slowly, like an eye.
