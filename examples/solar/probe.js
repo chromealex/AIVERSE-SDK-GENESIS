@@ -39,17 +39,21 @@ return class Probe {
   get altitude() { return this.dist * this.R; }
   // Where the craft is and how it stands: called before each frame of the planet.
   place() {
-    const over = this.host.over, r = over.rows && over.rows.find(q => q.id === this.body.id); this.lost = !r; if (!r || !this.mesh) return false; over.tick(0); const p = turnBy(over.spin(), over.at(r)), t0 = over.t; over.t = t0 + 1e-4; const q = turnBy(over.spin0 || over.spin(), over.at(r)); over.t = t0;
+    const over = this.host.over, r = over.rows && over.rows.find(q => q.id === this.body.id); this.lost = !r; if (!this.mesh) return false; if (!r) { this.stand(); return false; } over.tick(0); const p = turnBy(over.spin(), over.at(r)), t0 = over.t; over.t = t0 + 1e-4; const q = turnBy(over.spin0 || over.spin(), over.at(r)); over.t = t0;
     const star = over.host.id === "sun", sun = star ? unit(mul(p, -1)) : over.sunlight() || [1, 0, 0]; let up = this.v.faces === "sun" ? sun : unit(p), go = add(q, p, -1); go = unit(add(go, up, -dot(go, up))); if (!isFinite(go[0])) go = unit(cross(up, [0, 1, 0]));
     const side = cross(go, up); this.turn = [...go, ...up, ...side]; this.p = p; this.sun = sun; this.up = unit(p); this.km = over.host.view.radiusKm || over.host.facts.radiusKm;
     const top = star || over.host.id === "jupiter" ? sun : unit(p), fore = unit(add(go, top, -dot(go, top))), left = cross(fore, top); if (this.yaw === null) { const f = this.v.from; this.pitch = f ? f[0] * RAD : .34; this.yaw = f && f[1] !== undefined ? f[1] * RAD : top === sun ? Math.atan2(dot(p, left), dot(p, fore)) + .3 : Math.atan2(dot(sun, left), dot(sun, fore)) + .8; }        // the camera starts on the lit side
+    this.lit = star ? 1 : dot(p, sun) < 0 ? clamp((len(add(p, sun, -dot(p, sun))) - .992) / .012, 0, 1) : 1; this.disc = star ? 0 : 1 / dot(p, p); this.shine = star ? 0 : clamp(dot(this.up, sun) * 1.2 + .12, 0, 1); this.aim(fore, left, top); this.eye = add(p, mul(this.local, 1 / (this.km * 1000))); return true;
+  }
+  // Its orbit is not known now: the craft alone in sunlight, with no planet that would be a guess.
+  stand() { const sun = unit([.55, .5, .67]), go = [1, 0, 0], up = this.v.faces === "sun" ? sun : [0, 1, 0], ahead = unit(add(go, up, -dot(go, up))), side = cross(ahead, up); this.turn = [...ahead, ...up, ...side]; this.sun = sun; this.up = [0, 1, 0]; this.p = null; this.lit = 1; this.disc = this.shine = 0; if (this.yaw === null) { const f = this.v.from; this.yaw = f && f[1] !== undefined ? f[1] * RAD : 2.3; if (f) this.pitch = f[0] * RAD; } this.aim(ahead, side, up); this.eye = [0, 0, 1e4]; }
+  aim(fore, left, top) {
     const cp = Math.cos(this.pitch), b = add(add(mul(fore, cp * Math.cos(this.yaw)), left, cp * Math.sin(this.yaw)), top, Math.sin(this.pitch)), x = unit(cross(top, b)), y = cross(b, x); this.local = mul(b, this.dist * this.R);
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1, k = this.orbit ? 1 : (this.shift = this.shift < .002 ? 0 : this.shift * .88), a = this.anchor; this.axes = { x, y, z: b, th: Math.tan(.31), asp: this.o.size ? this.o.size[0] / this.o.size[1] : w / h, ox: (a.x - .5) * 2 * k, oy: (.5 - a.y) * 2 * k }; if (this.orbit) this.dist = this.far = this.fit();
-    this.eye = add(p, mul(this.local, 1 / (this.km * 1000))); const s = dot(p, sun), miss = len(add(p, sun, -s)); this.lit = star ? 1 : s < 0 ? clamp((miss - .992) / .012, 0, 1) : 1; this.disc = star ? 0 : 1 / dot(p, p); this.shine = star ? 0 : clamp(dot(this.up, sun) * 1.2 + .12, 0, 1); return true;
   }
   fit() { return 1.08 / Math.sin(Math.atan(Math.max(this.anchor.radius * 2 * Math.tan(.31), .02))); }
   draw(over) {
-    if (!this.mesh || !this.axes || this.lost) return; const gl = over.gl, m = this.mesh, a = this.axes, W = over.canvas.width, H = over.canvas.height, s = this.sun, sx = unit(cross(Math.abs(s[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s)), sy = cross(s, sx), R = m.size * 1.75, cast = [0, 1, 2].flatMap(i => [sx[i] / R, sy[i] / R, -s[i] / R, 0]).concat([0, 0, 0, 1]);
+    if (!this.mesh || !this.axes) return; const gl = over.gl; if (this.lost) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); } const m = this.mesh, a = this.axes, W = over.canvas.width, H = over.canvas.height, s = this.sun, sx = unit(cross(Math.abs(s[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s)), sy = cross(s, sx), R = m.size * 1.75, cast = [0, 1, 2].flatMap(i => [sx[i] / R, sy[i] / R, -s[i] / R, 0]).concat([0, 0, 0, 1]);
     const set = q => { gl.useProgram(q.p); const f = (n, ...x) => q.u[n] && gl["uniform" + x.length + "f"](q.u[n], ...x); gl.uniformMatrix4fv(q.u.uCast, false, cast); gl.uniformMatrix3fv(q.u.uTurn, false, this.turn); f("uSize", m.size); return f; };
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindVertexArray(m.vao);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadeF); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); set(this.cast); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -57,7 +61,7 @@ return class Probe {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.map); gl.uniform1i(this.paint.u.uMap, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shade); gl.uniform1i(this.paint.u.uShade, 1); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
   }
   /* ----- the same calls as the other views ----- */
-  state() { const l = this.p ? unit(this.p) : [1, 0, 0]; return { lat: Math.asin(l[1]) / RAD, lon: Math.atan2(-l[2], l[0]) / RAD, distance: this.altitude, tilt: 90 - this.pitch / RAD, heading: this.yaw / RAD, altitude: this.altitude, orbit: this.orbit, shadow: this.lit < .5, heightKm: this.p ? (len(this.p) - 1) * this.km : NaN }; }
+  state() { const l = this.p ? unit(this.p) : [1, 0, 0]; return { lat: Math.asin(l[1]) / RAD, lon: Math.atan2(-l[2], l[0]) / RAD, distance: this.altitude, tilt: 90 - this.pitch / RAD, heading: this.yaw / RAD, altitude: this.altitude, orbit: this.orbit, shadow: this.lit < .5, lost: this.lost, heightKm: this.p ? (len(this.p) - 1) * this.km : NaN }; }
   layout(a) { Object.assign(this.anchor, a); this.wake(); }
   leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.wake(); }
   zoom(f) { const was = this.dist; this.leave(); this.dist = clamp(was * f, .35, 40); if (f > 1 && was < this.far && this.dist >= this.far * .98) { this.orbit = true; } this.wake(); }

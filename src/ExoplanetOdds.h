@@ -26,8 +26,11 @@
 // A sample can meet the conditions now and still have boiled when it was young:
 // its clocks start again at zero chance, as in ExoplanetBiosphere.h.
 //
-// Animals need more here than for the stage `animals`: beside the oxygen, the CO2
-// and temperature limits measured on Earth's animals (ExoplanetOrganisms.h).
+// The conditions are those of the verdict (Exoplanet.h, `Allows`): the share of
+// samples at the stage `animals` (`uncertainty`) and the share with conditions for
+// animals are one number on the same samples. The lower stages also ask for the
+// dates of Earth's history (life from 0.7 Gyr, photosynthesis from 1.5 Gyr); here
+// time is in `given`, so a young planet can have the conditions before the stage.
 //
 // Water under ice or rock is reported as conditions only: Earth's record holds
 // no origin of life there to learn a rate from.
@@ -65,7 +68,7 @@ enum Kind { life, photosynthesis, animals, kindCount };
 inline constexpr const char* names[kindCount]={"life","photosynthesis","animals"};
 inline constexpr const char* needs[kindCount]={
     "liquid water at the surface, no hotter than 122 C",
-    "liquid water and enough light",
+    "liquid water no hotter than 122 C and enough light",
     "at least 2.1 kPa of oxygen if photosynthesis started as early as on Earth, at most 5 kPa of CO2 and no more than 50 C"};
 inline constexpr biosphere::Step steps[kindCount]={biosphere::life,biosphere::oxygenic,biosphere::animals};
 inline constexpr biosphere::Hypothesis readings[2]={biosphere::Hypothesis::gated,biosphere::Hypothesis::hard};
@@ -93,16 +96,7 @@ struct Report {
 
 // What a level needs, met now.
 inline bool allows(const Planet& p,Kind k) {
-    if (!p.liquidWater) return false;
-    if (k==life) return value(p,"surfaceK")<=273.15+122;   // the hottest known growth (Takai et al. 2008)
-    if (!(p.photosynthesisPermille>20)) return false;
-    if (k==photosynthesis) return true;
-    if (!(value(p,"oxygenPermille")/1000*value(p,"pressurePa")>2100)) return false;
-    // The verdict's stage looks at oxygen only; animals also die of heat and CO2.
-    const auto fits=organisms::assess(p);
-    for (std::size_t i=0;i<fits.size();++i)
-        if (std::string(organisms::groups()[i].id)=="animals") return fits[i].surface.anywhere;
-    return false;
+    return k==life ? p.allows.life : k==photosynthesis ? p.allows.photosynthesis : p.allows.animals;
 }
 inline bool hiddenWater(const Planet& p) {
     for (const auto& h : p.habitats) if (std::string(h.where)=="subsurface" && h.knownLife) return true;
@@ -125,13 +119,12 @@ inline constexpr int defaultSamples=64;
 inline constexpr std::size_t tracksPerLevel=8;   // samples whose whole history is run, per level
 inline constexpr int trackAges=10;
 
-inline Report assess(const Input& in,int samples=defaultSamples) {
-    const auto varied=uncertainty::plan(in);
+inline Report assess(const Input& in,const uncertainty::Draw& drawn) {
+    const auto& inputs=drawn.inputs;
+    const auto& planets=drawn.planets;
     Report r;
-    r.samples=varied.empty() ? 1 : samples;       // nothing to vary: one planet
+    r.samples=int(planets.size());
     r.atGyr=known(in.atAgeGyr) ? in.atAgeGyr : known(in.ageGyr) ? in.ageGyr : 4.57;
-    const auto inputs=uncertainty::sample(in,varied,r.samples,0x9E3779B97F4A7C15ull);
-    const auto planets=uncertainty::deriveAll(inputs);
     // The same samples with the young star's water loss taken out, where there was any.
     auto dried=planets;
     if (!in.youngWaterLoss && !in.retained) {
@@ -200,6 +193,9 @@ inline Report assess(const Input& in,int samples=defaultSamples) {
         }
     }
     return r;
+}
+inline Report assess(const Input& in,int samples=defaultSamples) {
+    return assess(in,uncertainty::draw(in,uncertainty::plan(in).empty() ? 1 : samples));   // nothing to vary: one planet
 }
 
 // ---- words ---------------------------------------------------------------------------

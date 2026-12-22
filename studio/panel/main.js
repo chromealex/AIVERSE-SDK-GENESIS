@@ -955,7 +955,7 @@ const EXO_TEXT = {
     evMiss: 'Сверка с Землёй: {n} из {m} не сходится.', evRepaired: 'С земными данными сходится, но только после правки модели, поэтому доказательством не считается.',
     evOutside: 'Планета вне диапазона земных данных: это экстраполяция.', evDrawnRest: 'ни планета, ни модель этого не решают',
     evVariants: 'Кто ещё мог бы здесь жить', evVariantsNote: 'Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×{x}. Доли говорят об устойчивости выбора внутри модели, а не о вероятности встретить такое существо.',
-    levelNeeds: { life: 'жидкая вода на поверхности, не горячее 122 °C', photosynthesis: 'жидкая вода и достаточно света', animals: 'не меньше 2,1 кПа кислорода, если фотосинтез начался так же рано, как на Земле; не больше 5 кПа CO₂ и не горячее 50 °C' },
+    levelNeeds: { life: 'жидкая вода на поверхности, не горячее 122 °C', photosynthesis: 'жидкая вода не горячее 122 °C и достаточно света', animals: 'не меньше 2,1 кПа кислорода, если фотосинтез начался так же рано, как на Земле; не больше 5 кПа CO₂ и не горячее 50 °C' },
     surfaceKind: { rocky: 'каменная', 'water-world': 'мир-океан', hycean: 'океан под водородом', envelope: 'газовая оболочка' },
     evShown: 'показан', evLegend: 'Метки', evNoEnsemble: 'Доли прогонов приходят с ансамблем.',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
@@ -1446,7 +1446,7 @@ function ExoplanetWindow({ studio }) {
     h('div', { className: 'genesis-card-text' }, p.viable ? W.plan(p.description) : tw.notViable),
     h('div', { className: 'genesis-card-facts' }, fact(h, false, count(2 * p.legPairs, tw.legs, tw.legForms)), fact(h, false, metres(p.lengthMm)), fact(h, false, mass(p.massMg))))) : [];
   const meshPlan = world && (world.bodyPlans || []).find(p => p.niche === selected && p.viable);
-  const futureAge = derived.animalsFromAgeGyr && derived.animalsFromAgeGyr.value <= 20 ? derived.animalsFromAgeGyr.value : null;
+  const futureAge = derived.animalsFromAgeGyr && derived.animalsFromAgeGyr.value <= 20 && reply.future && reply.future.verdict.stage === 'animals' ? derived.animalsFromAgeGyr.value : null;
   const lifeView = life ? h('section', { className: 'genesis-cards' }, h('h3', null, t.life),
     life.microbes ? h('p', null, h('b', null, t.microbes + ': '), [life.microbes.where, life.microbes.energy, life.microbes.look].filter(Boolean).map(W.why).join(' · ')) : null,
     (life.biomes || []).length ? h('div', { className: 'genesis-share' }, life.biomes.map(b => h('span', { key: b.kind, style: { flexGrow: b.areaPpm, background: `hsl(${(b.kind.length * 47) % 360},35%,38%)` },

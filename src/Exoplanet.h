@@ -191,6 +191,26 @@ inline const char* name(Stage s) {
     return "none";
 }
 
+// What each level of life needs. One set of limits for the verdict's `stage`, the
+// samples of ExoplanetUncertainty.h, the chances of ExoplanetOdds.h, the clocks of
+// ExoplanetBiosphere.h and the groups of ExoplanetOrganisms.h.
+namespace limits {
+inline constexpr double lifeK=273.15+122;       // the hottest known growth (Takai et al. 2008)
+inline constexpr double animalK=273.15+50;      // the hottest animals (Clarke 2014)
+inline constexpr double animalCo2Pa=5070;       // fish die acutely at 0.03-0.05 bar (Schwieterman et al. 2019)
+inline constexpr double largeAnimalO2Pa=2100;   // ~10 % of today's (Catling et al. 2005)
+inline constexpr double photosynthesis=0.02;    // oxygenic productivity, share of Earth's
+}
+// Which of those needs a planet meets now. A temperature limit is met if any part of the
+// surface meets it. No dates of Earth's history here: the stage adds them, the odds
+// put a waiting time in their place.
+struct Allows {
+    bool life=false;                    // liquid water at the surface, no hotter than 122 C
+    bool photosynthesis=false;          // and light enough for oxygenic photosynthesis
+    bool animalAir=false;               // CO2 and heat within the limits of Earth's animals (O2 apart)
+    bool animals=false;                 // photosynthesis, animalAir and O2 for large animals
+};
+
 // One conclusion and why: the numbers that decided it and where the physics comes from.
 struct Reason {
     const char* topic;
@@ -228,6 +248,7 @@ struct Planet {
     const char* climate="temperate";      // temperate, frozen, runaway, airless, envelope
     bool liquidWater=false;
     Stage stage=Stage::none;
+    Allows allows;
     double habitablePermille=0;           // liquid-water share of the surface, rough
     double photosynthesisPermille=0;      // oxygenic productivity vs Earth
     bool landPlants=true;                 // false: producers stay in the water (no ozone against the star's UV)
@@ -239,8 +260,8 @@ using dmath::log;
 using dmath::pow;
 inline constexpr double sigma=5.670374419e-8, solarK=5772, earthFlux=1361, pi=3.14159265358979323846;
 inline constexpr double earthPa=101325, earthCo2Pa=420e-6*101325, earthAgeGyr=4.57;
-inline constexpr double c2=0.014387769;
-inline constexpr double lifeFromGyr=0.7, oxygenicFromGyr=1.5;   // Dodd et al. 2017; Planavsky et al. 2014           // second radiation constant, m K
+inline constexpr double c2=0.014387769;           // second radiation constant, m K
+inline constexpr double lifeFromGyr=0.7, oxygenicFromGyr=1.5;   // Dodd et al. 2017; Planavsky et al. 2014
 inline double clampd(double x,double lo,double hi) { return std::min(std::max(x,lo),hi); }
 
 // Planck spectral radiance shape, energy per wavelength (any scale).
@@ -660,6 +681,8 @@ inline constexpr const char* catling05="Catling et al. 2005, Astrobiology 5, 415
 inline constexpr const char* kiang07="Kiang et al. 2007, Astrobiology 7, 222: pigments tuned to the star's photon peak";
 inline constexpr const char* kiang07b="Kiang et al. 2007, Astrobiology 7, 252: pigments under F, K and M stars through their planets' air, doi:10.1089/ast.2006.0108";
 inline constexpr const char* lehmer21="Lehmer et al. 2021, Front. Astron. Space Sci. 8, 689441: peak absorbance of pigments around other stars, doi:10.3389/fspas.2021.689441";
+inline constexpr const char* schwieterman19="Schwieterman et al. 2019, ApJ 878, 19: CO2 limits for complex life (fish die acutely at 0.03-0.05 bar), doi:10.3847/1538-4357/ab1d52";
+inline constexpr const char* clarke14="Clarke 2014, Int. J. Astrobiology 13, 141: the thermal limits to life on Earth (animals to ~50 C), doi:10.1017/S1473550413000438";
 inline constexpr const char* takai08="Takai et al. 2008, PNAS 105, 10949: growth at 122 C, the upper limit known";
 inline constexpr const char* mykytczuk13="Mykytczuk et al. 2013, ISME J 7, 1211: growth at -15 C, the lower limit known";
 inline constexpr const char* gillooly01="Gillooly et al. 2001, Science 293, 2248: metabolic rate vs temperature (0.65 eV)";
@@ -985,9 +1008,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         }
         return cooling ? lo : hi;
     };
-    constexpr double coldest=40, thermostatTop=420;    // K, the ends of the searches
+    constexpr double searchFloor=40, thermostatTop=420;    // K, the ends of the searches
     auto surfaceT=[&](double c,double w,double bg) {
-        return warmRoot([&](double t) { return net(t,c,w,bg); },coldest,w>0 ? 400.0 : 2500.0);
+        return warmRoot([&](double t) { return net(t,c,w,bg); },searchFloor,w>0 ? 400.0 : 2500.0);
     };
     // The warmest belt above the global mean: the tropics (~15 K) of a spinning
     // planet; on a locked one the day side, from the heat-redistribution scaling
@@ -1112,7 +1135,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                     co2=clampd(frozen,1e-3,cap);
                     regime="frozen";
                     T=surfaceT(co2,wetAt(co2),background);
-                    if (T<=coldest*1.001) {
+                    if (T<=searchFloor*1.001) {
                         // No balance down to the floor of the search: the CO2 would be
                         // colder than its own frost point. It snows out until what is
                         // left in the air is in balance with the ice on the ground.
@@ -1236,9 +1259,11 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     net(T,co2,wet,bg,&tauLw);
     q.add("longwaveTau",tauLw,Source::derived,"");
     const double asrNow=asrAt(T,co2,wet,bg);
+    // A spinning planet's coldest belt is not modelled: its range starts at the mean.
+    double coldest=T;
     const double hottest=q.add("warmestK",T+offset(T,tauLw,asrNow,pressure),Source::derived,"K");
     if (locked) {
-        q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K");
+        coldest=std::min(T,q.add("nightK",T*lockedNight(tauLw,pressure,asrNow),Source::derived,"K"));
         // What a 3D model or a thermometer network would average over the
         // sphere: below the mean, for the heat goes with T^4.
         q.add("areaMeanK",T*lockedArea(tauLw,pressure,asrNow),Source::derived,"K");
@@ -1277,9 +1302,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (reducing) o2=0;
     o2=q.add("oxygenPermille",1000*o2,known(in.oxygenPpm) ? Source::observed : Source::derived,"permille")/1000;
     const double o2Pa=o2*pressure;
-    // When the air could first carry large animals (O2 at 2.1 kPa), on this model's clock.
+    // When the air first has the oxygen of large animals (2.1 kPa), on this model's clock.
+    // Oxygen alone: CO2 or heat may still keep them out (the `future` block of a reply tells).
     if (prod>0.02 && !known(in.oxygenPpm) && pressure>0) {
-        const double need=2100/pressure/0.2095*earthS;
+        const double need=limits::largeAnimalO2Pa/pressure/0.2095*earthS;
         if (need<0.99) {
             const double x=std::sqrt(std::sqrt(std::sqrt(need/(1-need))));
             q.add("animalsFromAgeGyr",0.7+x*tox,Source::derived,"Gyr");
@@ -1307,6 +1333,18 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double magnetic=pick("magneticPermille",in.magneticPermille,
         clampd(1000*std::sqrt(mass)*std::min(1.0,pow(24/std::max(spin,1.0),0.2)),0,5000),true,1000,"permille");
 
+    // ---- what the conditions allow ----------------------------------------------------
+    p.allows.life=liquid && !giant && coldest<=limits::lifeK;
+    p.allows.photosynthesis=p.allows.life && prod>limits::photosynthesis;
+    p.allows.animalAir=p.allows.life && co2<=limits::animalCo2Pa && coldest<=limits::animalK;
+    // The oxygen counts photosynthesis that began as early as on Earth.
+    const bool oxygenated=p.allows.photosynthesis && age>=oxygenicFromGyr && o2Pa>limits::largeAnimalO2Pa;
+    p.allows.animals=oxygenated && p.allows.animalAir;
+    // What besides oxygen keeps large animals out.
+    std::string unfit;
+    if (p.allows.life && co2>limits::animalCo2Pa) unfit+=" The "+fmt("%.3g",co2/1000)+" kPa of CO2 in the air would kill large animals (fish die at 3-5 kPa).";
+    if (p.allows.life && coldest>limits::animalK) unfit+=" Even the coolest part of the surface, "+fmt("%.0f",coldest-273.15)+" C, is hotter than any animal stands (50 C).";
+
     // ---- verdict ----------------------------------------------------------------------
     if (giant) { p.climate="giant-star"; p.stage=Stage::none; }
     else if (envelope) { p.climate="envelope"; p.stage=Stage::none; }
@@ -1327,16 +1365,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                                : "No surface water left: life could survive only underground.");
     } else {
         p.climate="temperate";
-        p.stage=Stage::microbial;
+        p.stage=p.allows.life ? Stage::microbial : Stage::none;
         // Oxygenic photosynthesis took Earth ~1.5 Gyr to invent (by ~3.0 Ga).
-        if (prod>0.02 && age>=oxygenicFromGyr) p.stage=Stage::plants;
-        // Complex animals need oxygen: ~10 % of today's partial pressure (Catling et al. 2005).
-        if (prod>0.02 && age>=oxygenicFromGyr && o2Pa>2100) p.stage=Stage::animals;
-        if (p.stage==Stage::microbial && prod>0.02) notes.push_back("Light enough for oxygenic photosynthesis, but at "+fmt("%.2g",age)+
+        if (p.allows.photosynthesis && age>=oxygenicFromGyr) p.stage=Stage::plants;
+        // Large animals need oxygen, and die of CO2 and heat.
+        if (p.allows.animals) p.stage=Stage::animals;
+        if (p.stage==Stage::none) notes.push_back("Liquid water under pressure, but even the coolest part of the surface, "+fmt("%.0f",coldest-273.15)+
+                        " C, is hotter than any known life stands (122 C).");
+        else if (p.stage==Stage::microbial && prod>0.02) notes.push_back("Light enough for oxygenic photosynthesis, but at "+fmt("%.2g",age)+
                         " Gyr too early for it on Earth's clock (~1.5 Gyr): conditions allow microbial mats only.");
         else if (p.stage==Stage::microbial) notes.push_back("Liquid water but too little usable light for oxygenic photosynthesis: conditions allow microbial mats only.");
+        else if (p.stage==Stage::plants && oxygenated) notes.push_back("Conditions allow plants (oxygenic photosynthesis) and "+fmt("%.0f",o2Pa)+
+                        " Pa of O2, but no large animals."+unfit);
         else if (p.stage==Stage::plants) notes.push_back("Conditions allow plants (oxygenic photosynthesis), but by now their air would not hold enough oxygen ("+
-                        fmt("%.0f",o2Pa)+" Pa O2) for large animals.");
+                        fmt("%.0f",o2Pa)+" Pa O2) for large animals."+unfit);
     }
 
     // Land needs a UV shield: ozone forms once O2 passes ~1 % of today's
@@ -1511,16 +1553,18 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         "Photosynthesis, if life has begun, gets "+fmt("%.2f",photons)+" times Earth's usable photons (400-"+fmt("%.0f",edge)+" nm) and makes "+fmt("%.0f",100*prod)+
         " % of Earth's output; over "+fmt("%.2g",age)+" Gyr that gives "+fmt("%.2g",o2*100)+" % O2 ("+fmt("%.0f",o2Pa)+" Pa). Earth needed ~3.9 Gyr of life to reach 21 %.",
         {ref::lehmer18,ref::lyons14}});
-    why.push_back({"life",std::string("Conditions allow ")+(p.stage==Stage::none ? "no life" : p.stage==Stage::subsurface ? "microbes under ice or rock" : p.stage==Stage::microbial ? "microbes" : p.stage==Stage::plants ? "life up to plants" : "life up to animals")+", which is not a claim that it is there: "+(p.stage==Stage::animals ? "liquid water, light for producers and, if they have been at work as long as on Earth, enough oxygen (above 2.1 kPa) for large animals." :
-        p.stage==Stage::plants ? "liquid water and light for producers, but large animals need about 2.1 kPa of O2 and the air would have "+fmt("%.0f",o2Pa)+" Pa." :
+    why.push_back({"life",std::string("Conditions allow ")+(p.stage==Stage::none ? "no life" : p.stage==Stage::subsurface ? "microbes under ice or rock" : p.stage==Stage::microbial ? "microbes" : p.stage==Stage::plants ? "life up to plants" : "life up to animals")+", which is not a claim that it is there: "+(p.stage==Stage::animals ? "liquid water, light for producers and, if they have been at work as long as on Earth, enough oxygen (above 2.1 kPa) for large animals. Its CO2 and heat are within what animals stand (5 kPa, 50 C)." :
+        p.stage==Stage::plants && oxygenated ? "liquid water, light for producers and "+fmt("%.0f",o2Pa)+" Pa of O2, but no large animals."+unfit :
+        p.stage==Stage::plants ? "liquid water and light for producers, but large animals need about 2.1 kPa of O2 and the air would have "+fmt("%.0f",o2Pa)+" Pa."+unfit :
         p.stage==Stage::microbial ? (prod>0.02 ? "liquid water and light, but on Earth's clock it is too early for oxygenic photosynthesis."
                                                : "liquid water, but too little usable light for oxygenic photosynthesis.") :
         p.stage==Stage::subsurface ? "the surface is hostile, but water under the ice or rock could host microbes fed by rock chemistry." :
         giant ? "the star has become a red giant." : liquid && age<lifeFromGyr ? "liquid water, but the planet is too young for life to have begun." :
+        liquid ? "liquid water under pressure, but even the coolest part of the surface is hotter than any known life stands (122 C)." :
         "no liquid water anywhere this model can see.")+" Age "+fmt("%.3g",age)+" Gyr (life from ~"+fmt("%.1f",lifeFromGyr)+
         ", oxygenic photosynthesis from ~"+fmt("%.1f",oxygenicFromGyr)+" Gyr, as on Earth)." +(p.stage>=Stage::plants ? (p.landPlants ? std::string(" Land plants: an ozone layer or a star weak in UV-B ("+fmt("%.2g",uvb)+" of Earth's) would let them leave the water.")
                                               : std::string(" Producers would stay in the water: the star's UV-B is "+fmt("%.2g",uvb)+" of Earth's and there is no ozone yet.")) : std::string()),
-        {ref::catling05,ref::dodd17,ref::planavsky14,ref::segura03,ref::rugheimer15}});
+        {ref::catling05,ref::schwieterman19,ref::clarke14,ref::dodd17,ref::planavsky14,ref::segura03,ref::rugheimer15}});
     {
         std::vector<const char*> s{ref::gillooly01,ref::kiang07,ref::kiang07b,ref::lehmer21};
         if (bio.solvent==std::string("water")) { s.push_back(ref::takai08); s.push_back(ref::mykytczuk13); }
