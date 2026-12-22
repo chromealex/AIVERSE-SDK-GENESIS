@@ -343,6 +343,10 @@ foreach(mode IN ITEMS 0 1)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
+    add_executable(world_foot examples/world/foot_check.cpp)
+    target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
+    add_test(NAME world_foot COMMAND world_foot)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
