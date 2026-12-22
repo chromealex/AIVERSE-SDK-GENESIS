@@ -153,21 +153,34 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 // Blocks that live inside the chosen world (craft around it, the lunar demo) listen on window:
 // 'genesis:leave' before a world is replaced, 'genesis:land' {world,view,sky,spots} when the new one is on the screen.
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
+// From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
+let flight=null,landed=null;
+const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+// The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
+let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
+async function glance(){
+  const w=landed,v=active(),me=mine;if(!w||w!==(now.tiny?host:now)||!S.solar||calm||flight&&flight.flying)return;
+  try{await wings();if(me!==mine)return;box.classList.remove('near');if(await flight.leave(v,w,w,true)&&me===mine){v.home();await flight.arrive(v,w);}}catch(e){console.warn(e);if(flight)flight.stop();}
+}
 async function bring(w){
   tellAll('genesis:leave',{world:w});
-  const me=++mine,a=anchor();sky.classList.remove('on');box.classList.remove('near');$('#home').hidden=true;still.hidden=!w.still;if(w.still)still.src=w.still;lay();
+  const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
+  let trip=false;if(S.solar&&was&&!calm&&!arrive)try{await wings();if(me!==mine)return;trip=await flight.leave(was.solar?solar:view,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();
+  sky.classList.remove('on');still.hidden=trip||!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){
-      await need('atlas/orbit.js');if(me!==mine)return;other.hidden=true;live.hidden=false;
+      if(!window.GenesisOrbit)await need('atlas/orbit.js');if(me!==mine)return;other.hidden=true;live.hidden=false;
       if(view)await view.show(w.maps);
       else view=await window.GenesisOrbit.mount(live,{maps:w.maps,anchor:a,interactive:true,wheel:'always',onFrame:height});
     }else{
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
       if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,panel:box,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell,onLive:clock});
     }
-    if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go({...arrive,hour:11});arrive=null;}
+    if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
+    if(trip)await flight.arrive(v,w);if(me!==mine)return;landed=w;if(arrive){v.go({...arrive,hour:11});arrive=null;}
     if(S.craft&&w.solar)need('craft/craft.js').then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});}).catch(e=>console.warn(e));else tellAll('genesis:land',{world:w,view:v,sky,spots});
-  }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+    if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
+  }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;return w&&!w.solar?view:solar;};
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
@@ -341,7 +354,7 @@ function choose(w){
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
   const r=document.documentElement.style;r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
   name(w);
-  gauges(w);places(w);modes(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
+  gauges(w);places(w);modes(w);plot();history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
 }
 // The switch between two answers for one planet
 const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.id);return e&&worlds.some(x=>x.id===e[0])&&worlds.some(x=>x.id===e[1][0])?[[e[1][0],e[1][1]],[e[0],e[1][2]]]:null;};
@@ -355,11 +368,11 @@ new ResizeObserver(()=>{wheel.refit();moons.refit();lay();place();paint();}).obs
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{fits.clear();wheel.refit();moons.refit();place();paint();});
 addEventListener('hashchange',()=>{const h=decodeURIComponent(location.hash.slice(1));if(h.includes('@'))go(h);});
-window.GENESIS_EXPLORE={link,get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
+window.GENESIS_EXPLORE={link,get flight(){return flight;},get at(){return now&&now.id;},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
-  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
+  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);plot();if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
   company(w);if(w.tiny||w.swarm){const x=Object.values(await known()).flat().find(m=>m.id===id);if(x&&now===w){now=x;name(x);moons.show(id);}}
   const v=active();shown='';if(v){height(v);$('#cap').textContent=v.caption||'';}
 });
