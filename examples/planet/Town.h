@@ -339,7 +339,7 @@ inline void finish(Cell& c) {
             {0xd8d6d0,0xc8c8c4,0xbfb9ae,0xe0ddd6,0xb4b2ac,0xd2c8b8,0xa9a49a,0xcdd0d0}};
         static constexpr std::uint32_t tall[8]={0x8fa0aa,0x7c8b96,0xa8aeb0,0x6d7780,0xb7b3a8,0x9aa7a8,0x5f6a74,0xc3c2bc};
         const bool tower=h.height>45 && (h.use==Office || h.use==Unknown || h.height>90);
-        if (h.stuff==AnyStuff) h.stuff=tower && r<.75f ? Glass : way.palette==2 && r<.6f ? Brick : way.palette==1 ? Stone : h.use==Works ? Metal : Plaster;
+        if (h.stuff==AnyStuff) h.stuff=tower && r<(h.height>130 ? .8f : c.lon<-60 && c.lat>24 ? .5f : way.palette==5 ? .42f : way.palette==3 ? (c.lon>45 && c.lon<60 ? .6f : .2f) : .4f) ? Glass : way.palette==2 && r<.6f ? Brick : way.palette==1 ? Stone : h.use==Works ? Metal : Plaster;
         // Which hands built it: by country, by use, by height, and among those by chance.
         {
             const float t=chance(s^21); const bool russia=way.palette==4 || (c.lat>50 && c.lon>28 && c.lon<180), america=c.lon<-60 && c.lat>24, low=h.height<9 && h.area<320;
@@ -350,7 +350,7 @@ inline void finish(Cell& c) {
             else if (h.height>45) h.front=t<.35f ? Bureau : way.palette==5 ? East : way.palette==2 && t<.8f ? Terrace : Panels;
             else if (h.use==Office && t<.6f && way.palette!=1) h.front=Bureau;
             else if (way.palette==1) h.front=h.height>11 && t<.86f ? Haussmann : h.height>24 ? Panels : Classical;
-            else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.45f ? BrickBlock : Classical) : t<.12f ? BrickBlock : Classical;
+            else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.28f ? BrickBlock : Classical) : t<.06f ? BrickBlock : Classical;
             else if (way.palette==2) h.front=h.height>28 && !america && t<.6f ? Panels : t<.12f ? Classical : Terrace;
             else if (way.palette==3) h.front=h.height>16 && t<.5f ? East : t<.8f ? South : East;
             else if (way.palette==5) h.front=t<.16f ? Bureau : East;

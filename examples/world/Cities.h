@@ -32,6 +32,10 @@ public:
     const char* name() const override { return "cities"; }
     /// Which of the bodies is the Earth.
     void body(int b) { body_=b; }
+    /// How green the ground between the houses is: rain by latitude, without the great deserts.
+    static double green(double lat, double lon) {
+        const double a=std::fabs(lat); double g=a<12 ? 1 : a<18 ? 1-(a-12)/6*.5 : a<33 ? .3 : a<42 ? .3+(a-33)/9*.6 : 1; if (lat>12 && lat<33 && lon>85) g=.9; if (lat>20 && lat<33 && lon<-75 && lon>-98) g=.8; if (lat>12 && lat<42 && lon>-17 && lon<72 && a<38) g=std::min(g,.2); return g;
+    }
     int body() const { return body_; }
     const std::string& error() const { return error_; }
 
@@ -418,7 +422,7 @@ private:
         const auto up=f.toSceneAxis(planet::normalize(f.eye));
         // A camera in orbit is set for the lights, one in a street for the street.
         const double open=std::clamp((std::log(std::max(f.altitude,1.))-std::log(2e3))/std::log(2e5/2e3),0.,1.);
-        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1u<<kFronts)-1 ? 1.f : 0.f,0,0};
+        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1u<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))),0};
     }
     HouseBlock block(const Frame& f, const Part& p) const {
         HouseBlock h{}; const auto col=[&](Vec v, float* o) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -548,6 +552,8 @@ void main(){
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5;
+  // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
+  float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.115,.092,.064),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
   if(foot<.6&&cover>0.&&!wet){ float near=1.-smoothstep(.15,.6,foot);
     float n=grain(pm*1.,256.)*.5+grain(pm*8.,2048.)*.5*(1.-smoothstep(.03,.12,foot)), fine=grain(pm*64.,16384.)*(1.-smoothstep(.004,.016,foot));
@@ -561,13 +567,13 @@ void main(){
     vec3 east=normalize(uEast.xyz), north=normalize(uNorth.xyz); float along=abs(dot(dir,vec2(1.,0.))); gx=dir*foot/nv*.5; gy=vec2(-dir.y,dir.x)*foot*.5;
     vec4 look=textureGrad(tex11,vec3(q,layer),gx,gy), form=textureGrad(tex12,vec3(q,layer),gx,gy);
     if(loose){ vec2 q2=vec2(q.x*.6-q.y*.8,q.x*.8+q.y*.6)+.37; vec2 g2x=vec2(gx.x*.6-gx.y*.8,gx.x*.8+gx.y*.6), g2y=vec2(gy.x*.6-gy.y*.8,gy.x*.8+gy.y*.6); vec4 l2=textureGrad(tex11,vec3(q2,layer),g2x,g2y), f2=textureGrad(tex12,vec3(q2,layer),g2x,g2y); float w=smoothstep(-.12,.12,grain(pm*.9,256.)-.5+(l2.a-look.a)*.35); f2.rg=vec2(f2.r*2.-1.,f2.g*2.-1.)*mat2(.6,-.8,.8,.6)*.5+.5; look=mix(look,l2,w); form=mix(form,f2,w); }
-    base*=mix(vec3(1.),look.rgb*2.,near); vec2 t=(form.rg*2.-1.)*near; gn=normalize(up+east*t.x+north*t.y);
+    if(layer==27.) look.rgb=mix(vec3(.5),look.rgb,.6); base*=mix(vec3(1.),look.rgb*2.,near); vec2 t=(form.rg*2.-1.)*near; gn=normalize(up+east*t.x+north*t.y);
     if(kind<16.){ float a=abs(grain(pm*.45+7.,256.)+.35*grain(pm*3.1,1024.)-.68), crack=smoothstep(.004+foot*.15,.0,a*.35)*step(.55,grain(pm*.11,256.)); base*=1.-.55*crack*near; float patched=smoothstep(.70,.71,grain(floor(pm*vec2(.28,.17)),64.)); base*=1.-.16*patched; float oil=smoothstep(.62,.9,grain(pm*.7+31.,256.)); base*=1.-.25*oil; }
     else if(kind>30.&&kind<60.){ float spot=smoothstep(.80,.84,grain(pm*5.+3.,2048.)); base*=1.-.18*spot*near; base*=.90+.2*grain(pm*.4+11.,256.); }
     rub=mix(1.,smoothstep(.0,.55,look.a)*.35+.65,near*(kind>60.&&kind<110.?1.:.4)); }
   float shade=sunShade(P/uClip.w,up); vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*2.2;                   // light of the lamps on the ground
-  vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*max(mu,0.)*.05*cover*(1.-shade)+e);
+  vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e);
   if(wet){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(up,h),0.); r=vec3(.010,.022,.022)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
@@ -671,11 +677,11 @@ void main(){
       float dark=1., sz=dot(aTo.xyz,wall); if(foot<.03&&sz>.05){ vec2 sun=vec2(dot(aTo.xyz,side),dot(aTo.xyz,up))/max(sz,.12)/vec2(W,H); for(int i=1;i<=7;i++){ float e=d*(1.-float(i)/8.); vec2 q=uv+sun*(d-e); float h=max(.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),dx,dy).b,0.); dark=min(dark,smoothstep(-.03,.03,h-e+.02)); } dark=mix(dark,1.,smoothstep(.015,.03,foot)); }
       hidden=dark;
       // Weather: rain draws dust down from under the sills, splashes climb from the pavement, no two bays aged alike.
-      float dry=grain(vec2(m.x*2.6,m.y*.22)+seed*31.,4096.), spot=grain(m*.31+seed*17.,4096.); base*=1.-(front>6.5&&front<7.5?.06:.46)*smoothstep(.45,.95,dry)*(.4+.6*fract(uv.y))*(1.-smoothstep(.3,1.5,foot)); base*=.86+.28*mix(spot,.5,smoothstep(1.,4.,foot)); if(look.a>.5) n=normalize(mix(wall,n,.6)); base*=1.-.46*smoothstep(1.7,0.,v_tall+.8*(spot-.5));
+      float dry=grain(vec2(m.x*2.6,m.y*.22)+seed*31.,4096.), spot=grain(m*.31+seed*17.,4096.); base*=1.-(front>6.5&&front<7.5?.06:.20+.28*fract(seed*53.))*smoothstep(.45,.95,dry)*(.4+.6*fract(uv.y))*(1.-smoothstep(.3,1.5,foot)); base*=.86+.28*mix(spot,.5,smoothstep(1.,4.,foot)); if(look.a>.5) n=normalize(mix(wall,n,.6)); base*=1.-.46*smoothstep(1.7,0.,v_tall+.8*(spot-.5));
       if(front<6.5||front>7.5){      // plaster and stone age: hairline cracks, patches of repair, here and there the brick shows
         float age=fract(seed*53.), thin=1.-smoothstep(.006,.03,foot); float cr=abs(grain(m*.55+seed*71.,4096.)+.30*grain(m*2.9,4096.)+.12*grain(m*11.,4096.)-.70); base*=1.-.6*look.a*thin*smoothstep(.010+foot*.3,.0,cr*.5)*step(.35,age);
         float mend=smoothstep(.71,.725,grain(m*.23+seed*13.,4096.)); base*=mix(vec3(1.),vec3(1.10,1.08,1.05)*.92,mend*look.a*(1.-smoothstep(.1,.5,foot)));
-        float bare=smoothstep(.735,.75,grain(m*.42+seed*29.,4096.)+.10*grain(m*3.7,4096.)-.10*smoothstep(2.,14.,v_tall))*look.a*step(.55,age)*step(front,3.4); if(bare>0.){ float r=floor(m.y/.075); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.06),step(b.y,.16)); base=mix(base,mix(vec3(.23,.085,.05)*(.7+.6*hash(vec2(r,floor(m.x/.25+mod(r,2.)*.5)))),vec3(.32,.29,.25),mix(line,.2,1.-thin)),bare); } }
+        float bare=smoothstep(.735,.75,grain(m*.42+seed*29.,4096.)+.10*grain(m*3.7,4096.)-.10*smoothstep(2.,14.,v_tall))*look.a*step(.7,age)*(front>1.5&&front<2.5||front>7.5&&front<8.5?1.:0.)*step(v_tall,14.); if(bare>0.){ float r=floor(m.y/.075); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.06),step(b.y,.16)); base=mix(base,mix(vec3(.23,.085,.05)*(.7+.6*hash(vec2(r,floor(m.x/.25+mod(r,2.)*.5)))),vec3(.32,.29,.25),mix(line,.2,1.-thin)),bare); } }
       if(stuff==2&&layer<5.5||stuff==2&&layer>9.5){ float close=1.-smoothstep(.012,.06,foot), r=floor(m.y/.075), c2=floor(m.x/.25+mod(r,2.)*.5); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.05),step(b.y,.15)); base*=mix(1.,mix(.72+.56*hash(vec2(r,c2)),1.7,line),close*look.a*.85); }
       if(layer>5.5&&layer<9.5||front>4.5&&front<5.5) base*=1.+(hash(floor(vec2(m.x*4.,m.y/.075)))-.5)*.18*(1.-smoothstep(.02,.08,foot));
       float glass=form.a, h=mix(hash(id+seed*91.),.5,calm), h2=mix(hash(id.yx+seed*57.),.5,calm); bool shop=layer>19.5&&layer<21.5, tower=front>6.5&&front<7.5; base*=1.-glass;
@@ -689,7 +695,9 @@ void main(){
         vec3 lamp=mix(vec3(1.,.58,.25),tower||use==3||shop?vec3(1.,.92,.78):vec3(1.,.74,.45),h2), day=(v_sky*.75+v_sun*max(sz,0.)*.10)*mix(.55,.05,sqrt(deep));
         vec3 room=paint*day, warm=paint*lamp*lit*night*(shop?1.15:.10+.75*h2*h2)*(1.1-.5*deep);
         if(!tower&&!shop&&use!=5){ float w=fract(uv.x)-.5, open2=mix(.05,.5,h2*h2), fold=.82+.18*sin(uv.x*140.+h*9.); float veil=smoothstep(open2,open2+.02,abs(w))*step(.25,h); vec3 cloth=mix(vec3(.60,.57,.50),h>.8?vec3(.38,.16,.13):vec3(.62,.58,.48),step(.6,h))*fold; room=mix(room,cloth*(v_sky*.42+v_sun*max(sz,0.)*.16),veil*.92); warm=mix(warm,cloth*lamp*lit*night*.16*(.3+h2),veil*.92); }
-        vec3 low=v_sky*.30+v_sun*max(mu,0.)*.07, seen=mix(low,v_sky*1.15,smoothstep(-.10,.30,dot(re,up)+(grain(vec2(dot(re,side)*6.+seed*9.,seed*50.),4096.)-.5)*.35)); float hot=pow(max(dot(re,aTo.xyz),0.),1800.);
+        vec3 low=v_sky*.30+v_sun*max(mu,0.)*.07, seen=mix(low,v_sky*1.15,smoothstep(-.10,.30,dot(re,up)+(grain(vec2(dot(re,side)*6.+seed*9.,seed*50.),4096.)-.5)*.35));
+        // A tower mirrors the houses across the street: blocks of unlike height with rows of windows.
+        if(tower){ vec3 re=reflect(-v,normalize(wall+side*bend.x*.005+up*bend.y*.005)); seen=mix(low,v_sky*1.15,smoothstep(-.05,.15,dot(re,up))); vec2 to=vec2(atan(dot(re,side),max(dot(re,wall),.02)),dot(re,up)/max(length(vec2(dot(re,side),dot(re,wall))),.05)); to.x+=m.x*.012; to.y+=(floors*H*.35-m.y)*.012; float b2=floor(to.x*3.2+seed*7.), rise2=.10+.75*hash(vec2(b2,seed*31.)); vec2 w2=fract(vec2(to.x*3.2*7.,to.y*26.)); float hole=step(.28,w2.x)*step(.30,w2.y)*(1.-smoothstep(.15,.6,foot)), in2=smoothstep(rise2+.012,rise2-.012,to.y); vec3 k2=1.7*mix(vec3(.30,.27,.23),vec3(.42,.40,.36),hash(vec2(b2,3.)))*(v_sky*.55+v_sun*(.10+.22*hash(vec2(b2,7.)))*max(mu,0.)); seen=mix(seen,k2*(1.-.55*hole)+vec3(1.,.74,.45)*night*.25*hole*step(.7,hash(floor(vec2(to.x*22.4,to.y*26.)))),in2*step(.0,dot(re,wall))); } float hot=pow(max(dot(re,aTo.xyz),0.),1800.);
         mirror=glass*(seen*f*(tower?mix(vec3(1.),v_tint.rgb*v_tint.rgb*3.5,.5):vec3(1.))+v_sun*hot*f*24.*sunShade(v_pos,wall)+room*(1.-f)*(tower?.35:.9)); glow=glass*warm*(tower?.55:1.); }
       if(shop){ float sign=smoothstep(.75,.77,fract(uv.y))*smoothstep(.93,.91,fract(uv.y)); float white=step(.5,look.g); float own=fract(seed*23.+hash(vec2(floor(uv.x/6.),seed))); vec3 hue=.5+.5*cos(6.28*(own+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.55)*(own>.6?.35:.8); base=mix(base,mix(hue*.34,vec3(.75),white),sign*(1.-look.a)*.85); glow+=mix(hue,vec3(1.),white)*sign*(1.-look.a)*night*(white>.5?1.1:.10)*step(.3,fract(seed*41.)); }
       relief=true; open*=mix(.90,1.,fract(uv.y)); } else {
