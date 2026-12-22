@@ -39,6 +39,7 @@ public:
         for (std::size_t i=1;i<l.size();++i) { const double e=l[i].e-l[i-1].e, n=l[i].n-l[i-1].n, d=std::max(std::hypot(e,n),1e-6), a=-n/d*wide*.5, b=e/d*wide*.5, f=i>1 ? wide*.2/d : 0; const Spot s{l[i-1].e-e*f,l[i-1].n-n*f}; area({{s.e+a,s.n+b},{s.e-a,s.n-b},{l[i].e-a,l[i].n-b},{l[i].e+a,l[i].n+b}},srgb,look); } }
     /// A way that is driven or walked on: it is drawn as those of the map are and gets their traffic.
     Road& way(const std::vector<Spot>& line, Way kind, double wide) { Road r; r.way=kind; r.wide=float(wide); r.line=ring(line); c_.roads.push_back(std::move(r)); return c_.roads.back(); }
+    void glow(double e, double n) { c_.kept.glows.push_back(at(e,n)); }                         // only the pool of light: the post is in a model
     void lamp(double e, double n) { c_.kept.lamps.push_back(at(e,n)); }                          // a post of the country with its pool of light
     void tree(double e, double n, float age, std::uint32_t kind) { Sapling p; p.at=at(e,n); const auto h=mix(std::uint32_t(p.at.x*31+p.at.y)); p.a=chance(h)*.7f; p.age=age; p.kind=kind; c_.kept.wood.push_back(p); }      // age and kind: of Sapling
     void row(Spot a, Spot b, double gap, float age, std::uint32_t kind) { const double l=std::hypot(b.e-a.e,b.n-a.n); const int n=int(l/gap); for (int i=0;i<=n;++i) { const double f=n ? double(i)/n : 0; tree(a.e+(b.e-a.e)*f,a.n+(b.n-a.n)*f,age*(.92f+.16f*chance(std::uint32_t(i)*7919u+std::uint32_t(int(a.e*10)))),kind); } }

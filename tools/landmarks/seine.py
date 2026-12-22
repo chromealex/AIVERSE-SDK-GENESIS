@@ -114,14 +114,14 @@ def quays(B):
                 c = lift(26.); t = lift(high - (1.2 if under else 0)); B.quad(c[0], c[1], t[1], t[0], 'ashlar', STONE, [(u, 0), (u + l, 0), (u + l, high - 26), (u, high - 26)]); u += l
                 if under:
                     continue
-                e = lift(high); bar(B, *e, n, -.45, .03, -.05, .30, 'ashlar', PALE); bar(B, *e, n, .03, .98, -.42, .02, 'ashlar', STONE, False); r = [v - n * 8. for v in e]; B.quad(e[0] + (0, 0, .06), e[1] + (0, 0, .06), r[1] + (0, 0, .06), r[0] + (0, 0, .06), 'concrete', srgb('#a09a8c'))
+                e = lift(high); bar(B, *e, n, -.45, .03, -.05, .30, 'ashlar', PALE); bar(B, *e, n, .03, .98, -.42, .02, 'ashlar', STONE, False); r = [v - n * 11. for v in e]; B.quad(e[0] + (0, 0, .06), e[1] + (0, 0, .06), r[1] + (0, 0, .06), r[0] + (0, 0, .06), 'concrete', srgb('#a09a8c'))
                 if B.fine(.16):
                     bar(B, *e, n, .98, 1.12, -.47, .07, 'ashlar', PALE, False)
         p = line(edge, -REACH, REACH, 8 if B.detail < 3 else 40); u = 0.
         for a, b in zip(p, p[1:]):      # the edge by the water: a wall, big coping stones, setts behind
             q = [np.array([*v, 0.]) for v in (a, b)]; l = np.linalg.norm(q[1] - q[0]); d = (q[1] - q[0]) / l; n = np.array([d[1], -d[0], 0]); n = n if n[0] * s > 0 else -n; q = q if np.dot(np.cross(d, (0, 0, 1)), n) > 0 else q[::-1]; lift = lambda y, k=0.: [v + n * k + (0, 0, y) for v in q]
             c, t = lift(24.5, .2), lift(LOW + .08, .1); B.quad(c[0], c[1], t[1], t[0], 'ashlar', WORN, [(u, 0), (u + l, 0), (u + l, LOW - 24.4), (u, LOW - 24.4)]); u += l
-            i = lift(LOW + .08, -.7); B.quad(t[0], t[1], i[1], i[0], 'ashlar', PALE); i, j = lift(LOW + .06, -.7), lift(LOW + .06, -2.2); B.quad(i[0], i[1], j[1], j[0], 'rubble', SETTS)
+            i = lift(LOW + .08, -.7); B.quad(t[0], t[1], i[1], i[0], 'ashlar', PALE); i, j = lift(LOW + .06, -.7), lift(LOW + .06, -8.); B.quad(i[0], i[1], j[1], j[0], 'rubble', SETTS)
             if B.fine(.16) and int(u / 8) % 3 == 0:      # a ring and a bollard
                 p0 = (q[0] + q[1]) / 2; B.lathe(p0[:2] - n[:2] * 1.1, [(.18, 0), (.14, .1), (.12, .4), (.2, .48), (.18, .58), (0, .62)], 10, 'cast', IRON, z=LOW + .06); B.tube([p0 + n * .19 + d * .14 * math.cos(t) + (0, 0, LOW - .7 + .14 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 11)], .025, 5, 'iron', IRON)
     # Stairs from the upper quay to the low one, along the wall, on both sides of the bridge.

@@ -21,7 +21,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8582603,2.2945005,44.2,1,0.5f},      // it and the three below are built round the tower's place: x along the axis to the Ecole militaire
     Landmark{"varsovie",48.8582603,2.2945005,44.2,1,0.35f},
-    Landmark{"iena",48.8582603,2.2945005,44.2,1,0.3f},
+    Landmark{"iena",48.8582603,2.2945005,44.2,1,0.8f},
     Landmark{"seine",48.8582603,2.2945005,44.2,1,0.1f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
 };

@@ -66,8 +66,10 @@ inline bool relief(double lat, double lon, double step, double& height) {
         const bool front=p.a<-556, basin=!front && p.a<-528 && std::fabs(p.b)<34; const double r=std::min(1.2*step,front ? 10. : basin ? 6. : 4.); double other;
         for (int i=-1;i<=1;++i) for (int j=-1;j<=1;++j) if ((front || basin || !i) && (i || j)) h=std::min(h,lie::eiffel(p.a+i*r,p.b+j*r,other));
     }
-    else if (step>.6 && (p.a<-300 || p.a>-210) && p.a<-90 && p.a>-370) { const double wall=lie::along(p.a<-250 ? lie::kRightWall : lie::kLeftWall,p.b), r=std::min(1.2*step,5.); double other;      // so do the walls of the quays
-        if (std::fabs(p.a-wall)<14) for (const double d:{-r,r}) h=std::min(h,std::max(lie::eiffel(p.a+d,p.b,other),lie::kLow)); }
+    else if (step>.6 && p.a<-90 && p.a>-370) {      // so do the walls of the quays and the edge of the water
+        const bool right=p.a<-255; const double wall=right ? lie::along(lie::kRightWall,p.b) : lie::along(lie::kLeftWall,p.b), edge=right ? lie::along(lie::kRightEdge,p.b) : lie::along(lie::kLeftEdge,p.b), r=std::min(1.45*step,7.); double other;
+        if (std::fabs(p.a-wall)<11) for (const double d:{-r,r}) h=std::min(h,std::max(lie::eiffel(p.a+d,p.b,other),lie::kLow));
+        if (std::fabs(p.a-edge)<9) for (const double d:{-r,r}) h=std::min(h,lie::eiffel(p.a+d,p.b,other)); }
     height+=(h-height)*share; return true;
 }
 }

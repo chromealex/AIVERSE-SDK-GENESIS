@@ -57,7 +57,7 @@ namespace detail { struct Course; }
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff
-struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps; std::vector<Sapling> wood; std::vector<Car> things; };
+struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps, glows; std::vector<Sapling> wood; std::vector<Car> things; };
 struct Cell {
     int z=14; std::uint32_t x=0, y=0;
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches;
@@ -709,6 +709,7 @@ inline Flat flat(const Cell& c) {
     const auto light=[&](Point p, double radius, int tone, int power) {
         for (int k=0;k<4;++k) f.lights.push_back({float(p.x)/kUnit,float(p.y)/kUnit,std::uint8_t(k&1 ? 255 : 0),std::uint8_t(k>>1 ? 255 : 0),std::uint8_t(std::min(radius*4,255.0)),std::uint8_t(tone),std::uint8_t(power),{}}); };
     for (const auto& p:c.lamps) { const auto s=mix(std::uint32_t(p.x/3000*7919+p.y/3000)); light(p,17+chance(s)*5,int(60+chance(s^5)*130),150+int(chance(std::uint32_t(p.x))*60)); }
+    for (const auto& p:c.kept.glows) if (p.x>=0 && p.y>=0 && p.x<kUnit && p.y<kUnit) light(p,19,95,205);
     // Shop windows and doors throw some light on the pavement.
     for (const auto& h:c.houses) if (h.low<1 && h.area>90 && h.use!=Shed && h.use!=Canopy) light(h.middle,std::min(6+std::sqrt(h.area)*.8,60.0),h.use==Shop || h.use==Office ? 215 : 150,h.use==Shop ? 70 : 26);
     return f;

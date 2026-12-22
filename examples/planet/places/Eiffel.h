@@ -15,7 +15,7 @@ inline constexpr Spot kSeine[]={onAxis(-352,-430),onAxis(-90,-430),onAxis(-140,4
 
 namespace champ {
 inline constexpr int kBenchThing=13, kBinThing=14;      // BenchParis, BinParis of Street.h, which comes later
-inline constexpr Color kGrass{92,122,50}, kRough{88,112,54}, kSand{206,192,164}, kPath{190,176,150}, kStone{186,178,162}, kTar{128,125,119}, kPond{40,60,52};
+inline constexpr Color kGrass{100,114,62}, kRough{92,106,60}, kSand{206,192,164}, kPath{190,176,150}, kStone{186,178,162}, kTar{128,125,119}, kPond{40,60,52};
 inline Spot spot(std::int16_t e, std::int16_t n) { return {e*.1,n*.1}; }
 inline bool in(const Spot* o, std::size_t count, Spot p) { bool q=false; for (std::size_t i=0,j=count-1;i<count;j=i++) if ((o[i].n>p.n)!=(o[j].n>p.n) && p.e<(o[j].e-o[i].e)*(p.n-o[i].n)/(o[j].n-o[i].n)+o[i].e) q=!q; return q; }
 inline double a(Spot p) { return p.e*.716911-p.n*.697165; }
@@ -29,7 +29,7 @@ template <std::size_t N> void lay(Dresser& d, const Spot (&o)[N], Color ground) 
         if ((kind==3)!=water || !here(r[0][0])) continue; if (kind==3) { d.area(r,kPond,Water_); continue; }
         const bool formal=std::fabs(b(r[0][0]))<20 && a(r[0][0])>0; d.area(r,kind==0 ? (formal ? kGrass : kRough) : kind==1 ? kRough : kind==2 ? Color{150,96,88} : kind==4 ? Color{172,120,84} : Color{160,104,70},kind<3 ? Grass : Gravel); } };
     areas(false);
-    for (std::size_t i=0;i<std::size(map::kWays);) { const int broad=map::kWays[i++]; std::vector<Spot> l; for (int n=map::kWays[i++];n>0;--n,i+=2) l.push_back(spot(map::kWays[i],map::kWays[i+1])); if (here(l[l.size()/2]) && !(a(l[0])<0 && std::fabs(b(l[0]))<58)) d.band(l,broad ? 7 : 2.8,broad ? kTar : kPath,broad ? Asphalt : Gravel); }
+    for (std::size_t i=0;i<std::size(map::kWays);) { const int broad=map::kWays[i++]; std::vector<Spot> l; for (int n=map::kWays[i++];n>0;--n,i+=2) l.push_back(spot(map::kWays[i],map::kWays[i+1])); if (here(l[l.size()/2]) && !(a(l[0])<0 && std::fabs(b(l[0]))<58)) { const Spot m=l[l.size()/2]; const bool walk=broad && a(m)>76 && std::fabs(b(m))<42; d.band(l,broad ? 7 : 2.8,walk ? kSand : broad ? kTar : kPath,broad && !walk ? Asphalt : Gravel); } }      // along the lawns one walks on sand
     areas(true);
     for (std::size_t i=0;i+1<std::size(map::kTrees);i+=2) { Spot p=spot(map::kTrees[i],map::kTrees[i+1]); if (!here(p)) continue; const double u=a(p), v=std::fabs(b(p)); const bool pool=u<-400 && v<18; if (pool) p=onAxis(u,b(p)>0 ? 17.2 : -17.2); const auto h=mix(std::uint32_t(map::kTrees[i]*7919+map::kTrees[i+1]));
         const bool row=u>75 && (v<42 || v>110) && v>22, troc=u<-380; d.tree(p.e,p.n,pool ? .12f : row ? .50f+.06f*chance(h) : troc ? .44f+.1f*chance(h) : u<75 ? .55f+.4f*chance(h) : .42f+.4f*chance(h),row || pool ? 6 : troc ? 7 : chance(h^77u)<.05f ? 3 : 0); }
@@ -73,6 +73,9 @@ inline void trocadero(Dresser& d) {
     std::vector<Spot> rim, pool, arc; const auto bow=[&](std::vector<Spot>& o, double half, double end, double deep, double from) { o.push_back(onAxis(from,half)); o.push_back(onAxis(from,-half)); for (int k=0;k<=16;++k) { const double t=-planet::kPi/2+k*planet::kPi/16; o.push_back(onAxis(end+deep*std::cos(t),half*std::sin(t))); } };
     bow(arc,22,-414,20.5,-414); d.area(arc,pale,Slabs); arc.clear(); bow(arc,20.6,-414,19.2,-414); d.area(arc,{44,82,92},Water_); bow(rim,14,-414,14,-523.7); d.area(rim,pale,Slabs); bow(pool,12.1,-414,12.1,-523.4); d.area(pool,{44,82,92},Water_);
     both(d,-396,-385,24,33,kStone,Slabs); for (const double s:{-1.,1.}) d.disc(onAxis(-389,s*51),5.5,kStone,Slabs); d.disc(onAxis(-379,-45),7,kTar,Asphalt);      // where the map is silent a tree of the wild wood would stand
+    // The lanterns of varsovie.py.
+    const auto glow=[&](double u, double v) { for (const double k:{-v,v}) { const Spot p=onAxis(u,k); d.glow(p.e,p.n); } };
+    for (double u=-545;u<-390;u+=19) glow(u,32.9); for (double u=-684;u<-592;u+=13) glow(u,34); for (double u=-560;u<-400;u+=22) glow(u,50.5);
 }
 inline void iena(Dresser&) {}
 /// Water from quay to quay, setts on the low quays.
