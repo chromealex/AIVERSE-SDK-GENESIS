@@ -383,7 +383,8 @@ void main(){ vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain
   float dusk=smoothstep(40.,220.,uKd.w)*smoothstep(900.,600.,uKd.w); if(dusk>0.){ vec3 up=uUp.xyz; float h=.5+.5*dot(N,up), to=dot(reflect(-V,N),up), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
     d*=mix(1.,.22+.78*h*h,dusk);                                                                     // in the twilight light comes straight from above: a side gets a quarter of what a back gets
     vec3 flat_=normalize(-V+up*dot(V,up)); d=mix(d,waterGlow(flat_,300.,uKd.w,up,daylight(uA.w,uSun.w))*(.35+2.2*a*a)*exp(2.*to),m*dusk); }     // silver sides mirror the water around
-  l*=mix(vec3(.13,.19,.23),vec3(1.),smoothstep(1.,16.,length(lLamp.xyz-vP)));                        // the lamp is set for the bed some metres off: close by an animal would burn out, and orange
+  if(lLamp.w>0.){ vec3 q; l+=a*lampOn(vP,q)*mix(.05,.11,.5-.5*dot(N,uUp.xyz))*.3183*vAo; }                // what the bed and the water throw back: a side in the shade is not a black hole
+  l*=mix(.5,1.,smoothstep(.5,4.,length(lLamp.xyz-vP)));
   if(lForm.w>0.&&vK==5.){ float e=1.-abs(dot(N,V)); lit(a,-N,vP,1.,0.,d2,l2); d=d*.55+d2*.65; l=l*.55+l2*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,lForm.w,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(vK==4.) l+=a*.22*lAim.w*(.55+.45*sin(lUnit.z*1.7+vP.x));                                      // light organs
   float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; l*=1.3/(1.+max(l.r*.6,l.g)*1.3); vec3 S=seen(vP,d,l); if(lLamp.w>0.){ float t=length(vP); S+=textureLod(LAMP_GLOW,gl_FragCoord.xy/uSize.xy,0.).rgb*GLOWING*(t*t/(t*t+7.)); } o=vec4(rtsEncodeScene(S)*al,al); }
@@ -418,7 +419,7 @@ void main(){ int id=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4
 )";
     static constexpr const char* kFlake=R"(
 in vec2 vQ; flat in vec4 vAt; flat in vec4 vHow;
-void main(){ float r=length(vQ), d=length(vAt.xyz); if(r>1.) discard; if(dot(vAt.xyz,uUp.xyz)>uKd.w) discard; vec3 l, I=lampOn(vAt.xyz,l)*exp(-uLost.rgb*d); I=min(I,vec3(1.6,1.3,1.5)*max(I.g,1e-6)); vec3 c=dayAt(vAt.xyz)*lGain.rgb*.75*.3183*.6*exp(-uLost.rgb*d)+I*lampSees(vAt.xyz)*.75*.3183;
+void main(){ float r=length(vQ), d=length(vAt.xyz); if(r>1.) discard; if(dot(vAt.xyz,uUp.xyz)>uKd.w) discard; vec3 l, I=lampOn(vAt.xyz,l)*exp(-uLost.rgb*d); I=min(I,vec3(1.,1.1,1.25)*max(I.g,1e-6)); vec3 c=dayAt(vAt.xyz)*lGain.rgb*.75*.3183*.6*exp(-uLost.rgb*d)+I*lampSees(vAt.xyz)*.75*.3183;
   c*=vAt.w*2.2*smoothstep(5.,3.2,d)*smoothstep(.12,.4,d); if(lAim.w>0.&&vHow.z>.965) c+=vec3(.05,.42,1.)*pow(max(0.,sin(lUnit.z*(.35+vHow.x)+vHow.x*90.)),14.)*lAim.w*.4;       // living light
   o=vec4(rtsEncodeScene(c*smoothstep(1.,mix(.35,.75,vHow.y),r)),1.); }
 )";
