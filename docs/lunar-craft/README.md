@@ -1,5 +1,21 @@
 # Spacecraft on the Moon
 
+![Models in Blender](blender.jpg)
+
+The web demo uses 17 models built in Blender: the Apollo rover, Lunokhod,
+Yutu, Pragyan, nine landers and four Apollo experiments. The scripts in
+[hardware](../../tools/reproduce/lunar/hardware) author them at the published
+dimensions and store them as [GLB files](../lunar/craft/hardware) that open in
+Blender. Part names carry the finish. The web build adds the shared material
+maps and checks that every wheel and footpad touches the ground. Small parts,
+blanket folds and cable runs are illustrative. The Apollo descent stage keeps
+its NASA mesh. The native viewer still draws the earlier procedural models.
+
+```sh
+pip install bpy numpy
+python3 tools/reproduce/lunar/hardware/build.py            # or: build.py lrv yutu
+```
+
 These are native AIVERSE captures with PRISMA on Metal. The terrain and
 the smaller hardware details are illustrative. The Apollo descent stage
 starts with the NASA mesh described in [landing sites](../lunar-sites.md).

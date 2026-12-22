@@ -95,20 +95,4 @@ int main(int argc,char** argv) {
         }
         b.reset();
     });
-    emit(dir,"lrv",detail::lrv);
-    emit(dir,"alsep",detail::alsep);
-    emit(dir,"pse",detail::pse);
-    emit(dir,"lrrr",detail::lrrr);
-    emit(dir,"sep",detail::sep);
-    emit(dir,"lunokhod",detail::lunokhod);
-    emit(dir,"surveyor",detail::surveyor);
-    emit(dir,"luna_return",detail::lunaReturn);
-    emit(dir,"luna_rover",detail::lunaRover);
-    emit(dir,"change_lander",detail::changeLander);
-    emit(dir,"change_return",detail::changeReturn);
-    emit(dir,"yutu",detail::yutu);
-    emit(dir,"vikram",detail::vikram);
-    emit(dir,"slim",detail::slim);
-    emit(dir,"nova_c",detail::novaC);
-    emit(dir,"blue_ghost",detail::blueGhost);
 }
