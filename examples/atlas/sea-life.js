@@ -110,7 +110,7 @@ function computed(data) {
 /* ---------- drawing ------------------------------------------------------------------------------------------ */
 const BEAST_VS = HEAD + `
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aN; layout(location=2) in float aK; layout(location=3) in vec2 aT; layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC;
-uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec3 uForm; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK;
+uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec3 uForm; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; uniform float uDeep;
 void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,0.), L=uLong, ph=iB.w, m=uWay.x, A=iC.w*uWay.y; int k=int(aK+.5); vAo=1.; vec3 sway=vec3(0);
   float s=clamp(.5-p.x/L,0.,1.3);
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x+=n.z*(a/L)*5.6*cos(w)*-1.; if(k==1) p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.), p.y+=f*L*.02*sin(ph*.6); }
@@ -124,15 +124,23 @@ void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,
   vec3 F=iB.xyz, U=iC.xyz, R=cross(F,U); vec3 q=(F*p.x+U*p.y+R*p.z)*iA.w; q+=(F*sway.x+U*sway.y+R*sway.z)*iA.w;
   if(m==6.){ float g=f*f*uHalf*iA.w*A; q+=uFlow*g*(.55+uSurge*sin(uTime*.9+ph)+.18*sin(uTime*2.3+ph*3.+f*4.)); q+=cross(uFlow,U)*g*.25*sin(uTime*1.3+ph*2.+f*5.); }
   if(m==0.||m==6.) vAo=mix(.45,1.,smoothstep(0.,.45,(p.y/uHalf+.1)));
-  vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vT=aT; vK=aK; gl_Position=uVP*vec4(vP*uK,1); }`;
+  vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vT=aT; vK=aK; vDeep=uDeep*uHalf*iA.w; gl_Position=uVP*vec4(vP*uK,1); }`;
 const beastFS = LIT => HEAD + NOISE + `
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
+uniform vec3 uNear;   // lamp and white balance are set for the bed some metres off: an animal close by would burn out, and orange
+#define LAMP_NEAR(r) mix(uNear,vec3(1.),smoothstep(.8,14.,r))
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; uniform sampler2D uRelief; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
 ${SHADE}${LIT}
+// The height of the skin tilts the normal: scales, folds, suckers. uRelief: rgb height, a 1 - .7 of the light that comes through.
+// A step of one in 255 is the grain of the picture itself, not relief: it would draw contour lines on a smooth shell.
+vec3 relief(vec3 N){ vec2 z=1./vec2(textureSize(uRelief,0)), g=vec2(texture(uRelief,vT+vec2(z.x,0.)).r-texture(uRelief,vT-vec2(z.x,0.)).r,texture(uRelief,vT+vec2(0.,z.y)).r-texture(uRelief,vT-vec2(0.,z.y)).r);
+  g=(g-clamp(g,-.006,.006))/z*.5*vDeep;
+  vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
 void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMainC*a.r+uSecond*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uDepth)*smoothstep(200.,90.,uDepth)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));   // yellow in blue light is a dull olive, not a green lamp
-  vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
-  vec3 c=lit(a,N,vP,vAo,sh,s.a*.9); float al=1.;
-  if(vK==2.||vK==6.||vK==1.) c+=lit(a,-N,vP,vAo,sh,0.)*.35;                                  // thin fins, blades and tentacles let light through
+  vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N), thin=(1.-texture(uRelief,vT).a)/.7; N=relief(N);
+  vec3 c=lit(a,N,vP,vAo,sh,s.a*.45); float al=1.;
+  c+=lit(a,-N,vP,vAo,sh,0.)*thin*.6;                                                        // fins, blades and soft bodies let light through
+  { float m=s.a*smoothstep(.22,.55,dot(a,vec3(.3,.4,.3)))*smoothstep(60.,220.,uDepth)*smoothstep(900.,600.,uDepth); c=mix(c,uBehind*(.55+1.5*a)+c*.10,m); }   // silver sides mirror the water around: in the twilight such a fish all but vanishes
   if(uClearJ>0.&&vK==5.){ float e=1.-abs(dot(N,V)); c=c*.55+lit(a,-N,vP,1.,1.,0.)*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,uClearJ,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(uClearJ>0.) c+=uBehind*(1.-al)/max(al,.05);                                        // the lit water one sees through it
   if(vK==4.) c+=a*uShine*(.55+.45*sin(uTime*1.7+vP.x));                                                  // light organs
@@ -144,17 +152,18 @@ class Model {
   constructor(life, name) { this.life = life; this.name = name; this.state = "asked"; this.load().catch(e => { this.state = "none"; console.warn("sea-life.js " + name + ":", e.message); }); }
   async load() {
     const base = HERE + "sea/" + this.name, get = async q => { const r = await fetch(base + q); if (!r.ok) throw new Error(r.status); return r; };
-    const [bin, img] = await Promise.all([get(".bin").then(r => new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), get(".webp").then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))]);
-    if (this.life.gone) return; const gl = this.life.gl, n = new Uint32Array(bin, 0, 1)[0], h = new DataView(bin); let at = 4 + 12 * n; this.half = h.getFloat32(12, true); this.levels = [];
+    const pic = end => get(end).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", ...(this.life.v.mobile ? { resizeWidth: 768, resizeHeight: 576 } : {}) }));
+    const [bin, img, low] = await Promise.all([get(".bin").then(r => new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), pic(".webp"), pic(".r.webp")]);
+    if (this.life.gone) return; const gl = this.life.gl, n = new Uint32Array(bin, 0, 1)[0], h = new DataView(bin); let at = 4 + 12 * n; this.half = h.getFloat32(12, true); this.deep = h.getFloat32(bin.byteLength - 4, true) / this.half; this.levels = [];
     for (let i = 0; i < n; i++) {
       const nv = h.getUint32(4 + i * 12, true), ni = h.getUint32(8 + i * 12, true), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, at, nv * 16), gl.STATIC_DRAW);
       if (!i) { const q = new Int16Array(bin, at, nv * 8); let a = 0, b = 0, lo = 0, hi = 0; for (let j = 0; j < nv; j++) { a = Math.min(a, q[j * 8]); b = Math.max(b, q[j * 8]); lo = Math.min(lo, q[j * 8 + 1]); hi = Math.max(hi, q[j * 8 + 1]); } this.long = (b - a) / 32767 * this.half; this.low = lo / 32767 * this.half; this.high = hi / 32767 * this.half; }
       [[0, 4, gl.SHORT, true, 0], [1, 3, gl.BYTE, true, 8], [2, 1, gl.UNSIGNED_BYTE, false, 11], [3, 2, gl.UNSIGNED_SHORT, true, 12]].forEach(([l, c, t, z, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, t, z, 16, o); }); at += nv * 16;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, at, ni * 2), gl.STATIC_DRAW); at += ni * 2 + 3 & ~3; [4, 5, 6].forEach(l => { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null); this.levels.push({ vao, vb, ib, count: ni });
     }
-    this.skin = this.life.v.texture(img.width, img.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img, { mips: 5 }); this.state = "ready"; this.life.v.still = false; this.life.v.wake();
+    [this.skin, this.relief] = [img, low].map(i => { const t = this.life.v.texture(i.width, i.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i, { mips: 7 }); i.close(); return t; }); this.state = "ready"; this.life.v.still = false; this.life.v.wake();
   }
-  dispose() { const gl = this.life.gl; for (const l of this.levels || []) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } if (this.skin) gl.deleteTexture(this.skin); }
+  dispose() { const gl = this.life.gl; for (const l of this.levels || []) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } for (const t of [this.skin, this.relief]) if (t) gl.deleteTexture(t); }
 }
 const hash = (a, b, c) => { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA77) ^ Math.imul(c | 0, 0xC2B2AE3D); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D); h = Math.imul(h ^ h >>> 12, 0x297A2D39); h ^= h >>> 15; return () => { h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D) + 0x6D2B79F5 | 0; const t = Math.imul(h ^ h >>> 14, h | 61); return ((t ^ t >>> 12) >>> 0) / 4294967296; }; };
 
@@ -178,7 +187,7 @@ class Life {
     const v = this.v, sea = this.sea, slow = v.instant || v.o.manual, level = this.level = this.level || Math.round(Math.log2(2 * v.R / 36)), S = 2 ** level, d = sea.dir, q = v.probeTile(d), face = q.q0 && [0, 1, 2, 3, 4, 5].reduce((a, f) => { const t = v.tile(f, 0, 0, 0, null); const n = add(add(t.q0, t.U), t.V); return dot(n, d) > a[1] ? [f, dot(n, d)] : a; }, [0, -9])[0];
     const F = v.tile(face, 0, 0, 0, null), n = add(add(F.q0, F.U), F.V), w = dot(d, n), u = (dot(d, F.U) / w + 1) / 2 * S, y = (dot(d, F.V) / w + 1) / 2 * S, r = want; const list = [];
     for (let i = Math.floor(u - r); i <= Math.floor(u + r); i++) for (let j = Math.floor(y - r); j <= Math.floor(y + r); j++) { if (i < 0 || j < 0 || i >= S || j >= S) continue; const dx = Math.max(i - u, u - i - 1, 0), dy = Math.max(j - y, y - j - 1, 0); if (Math.hypot(dx, dy) < r) list.push([Math.hypot(i + .5 - u, j + .5 - y), i, j]); }
-    list.sort((a, b) => a[0] - b[0]); const keep = new Set(), out = []; for (const [, i, j] of list) { const key = face + "/" + i + "/" + j; keep.add(key); let p = this.patches.get(key); if (!p && (slow || !this.asking)) { p = this.readPatch(face, level, i, j, slow); this.patches.set(key, p); } if (p && p.h) out.push(p); }
+    list.sort((a, b) => a[0] - b[0]); const keep = new Set(), out = []; for (const [, i, j] of list) { const key = face + "/" + i + "/" + j; keep.add(key); let p = this.patches.get(key); if (p && p.h && !this.asking && p.t.on !== undefined && v.lands && p.t.on !== v.landOf(p.t)) p = null; if (!p && (slow || !this.asking)) { p = this.readPatch(face, level, i, j, slow); this.patches.set(key, p); } if (p && p.h) out.push(p); }
     if (this.patches.size > 40) for (const k of this.patches.keys()) if (!keep.has(k)) this.patches.delete(k); return out;
   }
   readPatch(face, level, i, j, slow) {
@@ -229,7 +238,7 @@ class Life {
     this.swims.forEach((s, si) => {
       const fits = this.fits(s, e), herd = this.herds.get(s); if (!fits) { if (herd) { herd.gone = true; if (herd.all.every(a => Math.hypot(a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]) > this.sea.sight)) this.herds.delete(s); } return; }
       if (herd) { herd.gone = false; return; } const m = this.modelOf(s); if (m.state !== "ready") return; if (m.half > 2 && s.model !== "manta") { if (big || !slow && this.rnd() > .12) return; big++; } const q = slow ? hash(si, 5, Math.round(e.lat * 50)) : this.rnd, n = Math.max(1, Math.round(s.n * (this.v.mobile ? .4 : 1) * (s.n > 1 ? .75 + .5 * q() : 1))); const h = { s, m, all: [], shape: null };
-      if (s.way === "school") { const p = this.spot(s, m, slow || q() < .6, q); if (!p) return; const a = this.agent(p, q); a.n = n; a.r = Math.cbrt(n) * m.long * (n > 100 ? .62 : 1.05); a.at = Float32Array.from({ length: n * 4 }, () => 0); for (let i = 0; i < n; i++) { let x, y, z; do { x = q() * 2 - 1; y = q() * 2 - 1; z = q() * 2 - 1; } while (x * x + y * y + z * z > 1); a.at.set([x * 1.5, y * .62, z, q()], i * 4); } h.all.push(a); }
+      if (s.way === "school") { const p = this.spot(s, m, slow || q() < .6, q); if (!p) return; const a = this.agent(p, q); a.n = n; const loose = s.model === "lanternfish"; a.r = Math.cbrt(n) * m.long * (n > 100 ? .62 : loose ? 3.4 : 1.05); a.trail = []; /* lantern fish hang in a thin layer, not in a ball */ a.at = Float32Array.from({ length: n * 4 }, () => 0); for (let i = 0; i < n; i++) { let x, y, z; do { x = q() * 2 - 1; y = q() * 2 - 1; z = q() * 2 - 1; } while (x * x + y * y + z * z > 1); a.at.set([x * 1.25, y * (loose ? .3 : .62), z, q()], i * 4); } h.all.push(a); }
       else for (let i = 0; i < n; i++) { const p = this.spot(s, m, slow || q() < .5, q); if (p) h.all.push(this.agent(p, q)); } if (h.all.length) this.herds.set(s, h);
     });
     if (this.earth) this.clowns(e, slow);
@@ -243,12 +252,19 @@ class Life {
   swim(h, a, dt) {
     const { s, m } = h, c = this.here, q = this.rnd; let speed = s.speed; const dx = c[0] - a.p[0], dy = c[1] - a.p[1], dz = c[2] - a.p[2], far = Math.hypot(dx, dy, dz), R = this.reach(s, m);
     if (s.way === "stand") return; if (a.home) { if (!a.goal || Math.hypot(a.goal[0] - a.p[0], a.goal[1] - a.p[1], a.goal[2] - a.p[2]) < .05 || q() < dt * .5) a.goal = [a.home[0] + (q() - .5) * .42, a.home[1] + q() * .22, a.home[2] + (q() - .5) * .42]; speed = .16; }
-    else { if (far > Math.max(R * 1.9, 6) && far > this.sea.sight * (m.half > 1 ? 1.05 : .75) || far > R * 4) { if (h.gone) return; const p = this.spot(s, m, q() < .5); if (p) { const u = this.sea.dark > .5 || m.half < 1 ? 1 : this.sea.sight * .95 / Math.max(R, 1); a.p = [c[0] + (p[0] - c[0]) * u, p[1], c[2] + (p[2] - c[2]) * u]; const b = this.bedNear(a.p[0], a.p[2]) + s.off[0]; a.p[1] = Math.max(a.p[1], b); a.goal = null; } }
+    else { if (far > Math.max(R * 1.9, 6) && far > this.sea.sight * (m.half > 1 ? 1.05 : .75) || far > R * 4) { if (h.gone) return; const p = this.spot(s, m, q() < .5); if (p) { const u = this.sea.dark > .5 || m.half < 1 ? 1 : this.sea.sight * .95 / Math.max(R, 1); a.p = [c[0] + (p[0] - c[0]) * u, p[1], c[2] + (p[2] - c[2]) * u]; const b = this.bedNear(a.p[0], a.p[2]) + s.off[0]; a.p[1] = Math.max(a.p[1], b); a.goal = null; if (a.trail) a.trail.length = 0; } }
       if (!a.goal || Math.hypot(a.goal[0] - a.p[0], a.goal[1] - a.p[1], a.goal[2] - a.p[2]) < Math.max(m.long * .8, .25) || q() < dt * .03) a.goal = this.spot(s, m, q() < .55) || a.goal || [a.p[0] + a.v[0], a.p[1], a.p[2] + a.v[2]]; }
     const g = [a.goal[0] - a.p[0], a.goal[1] - a.p[1], a.goal[2] - a.p[2]], l = Math.max(1e-4, Math.hypot(...g)); let w = g.map(x => x / l); w[1] = clamp(w[1], -.45, .45);
     const shy = m.half < 1 && !a.home ? smooth(1.3, .4, far) : m.half >= 1 ? smooth(m.half * 1.5 + 1.2, m.half, far) : 0; if (shy > 0) { w = [w[0] - dx / far * 2 * shy, w[1] - dy / far * shy, w[2] - dz / far * 2 * shy]; speed *= 1 + 1.6 * shy; }   // nobody swims through the lens
     const turn = 1 - Math.exp(-dt * clamp(speed / Math.max(m.long, .08) * 1.6, .25, 5)); a.v = unit(a.v.map((x, i) => mix(x, w[i], turn))); const pull = s.way === "drift" ? .6 + .4 * Math.sin(a.ph) : 1, st = speed * pull * dt; a.p[0] += a.v[0] * st; a.p[1] += a.v[1] * st; a.p[2] += a.v[2] * st;
     const b = this.bedNear(a.p[0], a.p[2]); if (s.way === "walk") a.p[1] = mix(a.p[1], b + s.off[0], .3); else { a.p[1] = clamp(a.p[1], b + Math.max(s.off[0], m.half * .35), -m.half * .5 - .1); } a.ph += dt * s.stroke[0] * (.7 + .6 * a.luck) * (1 + shy);
+    if (a.trail && dt > 0) { const t = a.trail; a.age = (a.age || 0) + dt; t.push([a.age, ...a.p, ...a.v]); while (t.length > 2 && t[1][0] < a.age - 4) t.shift(); }
+  }
+
+  // Where the school was `ago` seconds before: place and heading. A turn runs through it from fish to fish, nobody turns with the whole.
+  was(a, ago) {
+    const l = a.trail, t = (a.age || 0) - ago; if (!l || !l.length || l[0][0] >= t) { const o = l && l[0], k = o ? o[0] - t : ago, p = o ? o.slice(1, 4) : a.p, v = o ? o.slice(4) : a.v, s = a.pace || 0; return [p.map((x, i) => x - v[i] * s * k), v]; }
+    let i = l.length - 1; while (i > 0 && l[i][0] > t) i--; const p = l[i], q = l[Math.min(i + 1, l.length - 1)], k = q[0] > p[0] ? clamp((t - p[0]) / (q[0] - p[0]), 0, 1) : 0, at = j => mix(p[j], q[j], k); return [[at(1), at(2), at(3)], [at(4), at(5), at(6)]];
   }
 
   /* ----- a frame ----- */
@@ -262,16 +278,16 @@ class Life {
     const { e, n } = sea.frameAt(), c = this.here, W = (x, y, z) => add(add(mulS(e, x), up, y), n, z);
     for (const h of this.herds.values()) for (const a of h.all) {
       this.swim(h, a, Math.min(dt, .05)); const { s, m } = h, rel = W(a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]), F = W(...a.v);
-      if (s.way === "school") { const t = v.time * .35, q = a.at, sp = a.r, sd = unit(cross(F, up)), U2 = cross(sd, F); for (let i = 0; i < a.n; i++) { const o = q[i * 4 + 3] * TAU, x = q[i * 4] + .22 * Math.sin(t + o * 3), y = q[i * 4 + 1] + .16 * Math.sin(t * .8 + o * 5), z = q[i * 4 + 2] + .22 * Math.cos(t * .9 + o * 4); let r = add(add(add(rel, F, x * sp), U2, y * sp), sd, z * sp); const d = len(r), away = 1.1 + m.half * 1.5; if (d < away) r = mulS(r, away / Math.max(d, .01)); const high = dot(r, up) + sea.y; if (high > -m.half) r = add(r, up, -m.half - high); const f = unit(add(add(F, sd, .16 * Math.sin(t * 1.3 + o * 7)), up, .10 * Math.sin(t + o * 2))); put(s, m, a.k * (.88 + .24 * q[i * 4 + 3]), r[0], r[1], r[2], f, unit(add(up, f, -dot(up, f))), a.ph + o * 3, 1); } continue; }
+      if (s.way === "school") { const t = v.time * .35, q = a.at, sp = a.r, wave = clamp(2.2 * sp / Math.max(s.speed, .2), .5, 2.4); a.pace = s.speed; for (let i = 0; i < a.n; i++) { const o = q[i * 4 + 3] * TAU, x = q[i * 4] + .22 * Math.sin(t + o * 3), y = q[i * 4 + 1] + .16 * Math.sin(t * .8 + o * 5), z = q[i * 4 + 2] + .22 * Math.cos(t * .9 + o * 4); const [P0, V0] = this.was(a, wave * (.5 + .3 * q[i * 4] + .2 * q[i * 4 + 2]) + .25 * q[i * 4 + 3]), sd = add(mulS(e, V0[2]), n, -V0[0]); let r = W(P0[0] - c[0] + x * sp, P0[1] - c[1] + y * sp, P0[2] - c[2] + z * sp); const d = len(r), away = 1.1 + m.half * 1.5; if (d < away) r = mulS(r, away / Math.max(d, .01)); const high = dot(r, up) + sea.y; if (high > -m.half) r = add(r, up, -m.half - high); const f = unit(add(add(W(...V0), sd, .07 * Math.sin(t * 1.3 + o * 7)), up, .05 * Math.sin(t + o * 2))); put(s, m, a.k * (.88 + .24 * q[i * 4 + 3]), r[0], r[1], r[2], f, unit(add(up, f, -dot(up, f))), a.ph + o * 3, 1); } continue; }
       let f = F, u; if (s.way === "drift" || s.way === "stand") { f = unit(add(F, up, -dot(F, up))); u = unit(add(up, f, .22 * Math.sin(a.ph * .13 + a.luck * 9))); f = unit(add(f, u, -dot(f, u))); if (s.move === 1) { f = F; u = unit(add(up, f, -dot(up, f))); } } else u = unit(add(up, f, -dot(up, f))); put(s, m, a.k, rel[0], rel[1], rel[2], f, u, a.ph, 1);
     }
     this.lots = [...bins.values()].sort((a, b) => (CLEARLY[a.s.model] || 0) - (CLEARLY[b.s.model] || 0)); let at = 0; const all = new Float32Array(this.lots.reduce((x, b) => x + b.a.length, 0)); for (const b of this.lots) { b.first = at; all.set(b.a, at); at += b.a.length; } const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW);
   }
   pass(VP, K, main, cut) {
     const v = this.v, gl = this.gl, sea = this.sea; v.use(main ? "beast" : "beastDark"); v.m4("uVP", VP); v.f("uK", K); v.f("uTime", v.time % 4096); v.f("uSurge", 1.2 * Math.exp(sea.y / 18) + .25); v.v3("uFlow", unit(add(sea.frameAt().e, sea.frameAt().n, .4)));
-    if (main) { sea.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.f("uShine", .5 / sea.exposure); v.v3("uBehind", sea.E.map((q, i) => q * sea.scatter[i] / sea.c[i] * .0796)); }
+    if (main) { sea.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.f("uShine", .5 / sea.exposure); const band = sea.see ? 0 : smooth(8, 90, -sea.y) * (1 - (sea.veil || 0)); v.v3("uNear", [.63, .28, .64].map((q, i) => Math.min(1, mix(.5, q, band) / sea.white[i]))); /* what the camera makes white again */ v.v3("uBehind", sea.E.map((q, i) => q * sea.scatter[i] / sea.c[i] * .0796)); }
     for (const b of this.lots || []) {
-      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.bare || b.m.half); v.v3("uForm", b.m.form || [1, 1, 1]); if (main) { v.f("uTinted", b.s.tint ? 1 : 0); if (b.s.tint) { v.v3("uMainC", b.s.tint[0]); v.v3("uSecond", b.s.tint[1]); } } v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.f("uClearJ", clear); }
+      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.bare || b.m.half); v.v3("uForm", b.m.form || [1, 1, 1]); if (main) { v.f("uTinted", b.s.tint ? 1 : 0); if (b.s.tint) { v.v3("uMainC", b.s.tint[0]); v.v3("uSecond", b.s.tint[1]); } } v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.tex("uRelief", b.m.relief); v.f("uDeep", b.m.deep); v.f("uClearJ", clear); }
       gl.bindVertexArray(l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); [4, 5, 6].forEach((a, i) => gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, b.first * 4 + i * 16));
       if (clear && main) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, 0, b.a.length / 12); if (clear && main) gl.disable(gl.BLEND);
     }
