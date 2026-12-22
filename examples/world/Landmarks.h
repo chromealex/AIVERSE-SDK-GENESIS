@@ -176,6 +176,7 @@ void main(){
     if(fine>0.){ vec3 g=vec3(uv*3.7+.31,1.); vec4 q=textureGrad(tex5,g,ux*3.7,uy*3.7); b+=(q.xy*2.-1.)*fine*.8; look.rgb*=1.+(q.a-.5)*.25*fine; }
     // Along the stuff's own axes on this face.
     vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1); vec3 T=(r1*ux.x+r2*uy.x)*sign(det), B=(r1*ux.y+r2*uy.y)*sign(det); float big=max(dot(T,T),dot(B,B)); if(big>0.) n=normalize(n*sqrt(max(1.-dot(b,b),.05))+(T*b.x+B*b.y)*inversesqrt(big)); }
+  if(s==0&&v_gloss<.5) look.a=mix(look.a,1.,.8);        // painted bricks, their joints too
   vec3 base=look.rgb*look.rgb; base=mix(base,base*2.*v_c,look.a); rough=clamp(rough*mix(1.35,.65,v_gloss),.06,1.);
   // Soot and rain: darker in the hollows, dust near the pavement.
   float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));

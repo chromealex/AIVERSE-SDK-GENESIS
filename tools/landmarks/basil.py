@@ -6,7 +6,12 @@ import numpy as np
 import shapely
 
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
-from russian import (BRICK, DARK, GOLD, GREEN, ROOF, WHITE, Skin, cross, crown, foot, kokoshnik, lobes, neck, slit, spikes, tent, valance, zigzag)
+import russian
+from russian import (DARK, GOLD, WHITE, Skin, cross, crown, foot, kokoshnik, lobes, neck, slit, spikes, tent, valance, zigzag)
+
+# The bricks are painted, and so are the joints between them.
+BRICK, GREEN, ROOF = srgb('#9e4936'), srgb('#2f7a5c'), srgb('#3d6350')
+russian.BRICK, russian.GREEN = BRICK, GREEN
 
 AXIS = math.atan2(2.47 + 10.82, 11.27 + 14.72)      # the way the church looks: its altar to the east by north
 STONE, CREAM = srgb('#b9b2a2'), srgb('#d9d3ae')
@@ -76,7 +81,7 @@ def big(B, at, dome):
                     B.globe(f(q * w * .27, 3.0, .02), .09, 10, 'plaster', WHITE)
     q = grow(p, .02); string(B, q, z + 5.65, .14, .22); panels(B, q, z + 5.85, .95, 4); string(B, q, z + 6.8, .16, .2)
     B.moulding(q, [(0, z + 7.0), (.12, z + 7.05), (.14, z + 7.15), (.36, z + 7.3), (.42, z + 7.4)], 'brick', BRICK); B.moulding(q, [(.42, z + 7.4), (.5, z + 7.45), (.5, z + 7.55), (.40, z + 7.6)], 'plaster', WHITE)
-    c = octagon(at, 4.42); top = z + 7.6; B.prism(c, top - .1, top, 'seam', GREEN); crown(B, c, top, 1.95, 1.7, style='brick' if dome == 'S' else 'white', dots=True, tip=0)
+    c = octagon(at, 4.42); top = z + 7.6; B.prism(c, top - .1, top, 'seam', GREEN); crown(B, c, top, 1.95, 1.7, style='white' if dome == 'E' else 'brick', dots=dome == 'E', tip=0)
     # gables between the windows of the drum
     d = ring(16, 3.11 * 1.02, AXIS + math.pi / 16, at); foot_ = 19.6
     for i in range(16):
@@ -94,10 +99,18 @@ def big(B, at, dome):
     if dome == 'N':
         lobes(B, skin, 32, (BLUE, PURE), .02, .075)
     elif dome == 'E':
-        lobes(B, skin, 24, (srgb('#3f7d4a'), srgb('#d6dcc4')), .30, .10)
+        lobes(B, skin, 24, (srgb('#3f7d4a'), srgb('#c9b978')), .30, .10)
     else:
         zigzag(B, skin, 18, 21, (srgb('#a83a48'), PURE))
     foot(B, skin, 0); cross(B, x, y, 38.7, 5.0, AXIS + math.pi / 2, chains=4.56)
+
+
+def podium(B, at, area, turn=0.):
+    """The broad foot of a great chapel over the roof of the gallery: brick between courses of white."""
+    p = octagon(at, area); B.prism(p, 9.6, 12.25, 'brick', BRICK, False)
+    for z, out in ((10.55, .16), (11.15, .26), (11.75, .40)):
+        string(B, p, z, out, .2)
+    dentils(B, p, 11.42, .26, .36, .16); B.moulding(p, [(.40, 11.95), (.62, 12.2), (.62, 12.22)], 'brick', BRICK)
 
 
 def west(B, at):
@@ -265,6 +278,7 @@ def gallery(B):
                 bay(B, q, s, 'arch' if (i * 3 + j) % 5 < 2 and s > 2 else 'slit', True)
     B.moulding(p, [(0, 5.3), (.12, 5.35), (.16, 5.5), (.1, 5.6), (0, 5.68)], 'plaster', WHITE); B.moulding(p, [(0, 7.4), (.14, 7.44), (.16, 7.52), (0, 7.56)], 'plaster', WHITE)
     B.moulding(p, [(0, 9.95), (.1, 10.0), (.16, 10.12), (.3, 10.2)], 'brick', BRICK); B.moulding(p, [(.3, 10.2), (.5, 10.24), (.5, 10.34)], 'seam', ROOF)
+    valance(B, grow(p, .36), 10.24, .3)
     # a green sheet climbs from the eaves to the terrace of the chapels
     eave = [tuple(v) for v in grow(p, .5)]; deck = shapely.geometry.polygon.orient(g.buffer(-2.3, join_style='mitre').simplify(.4)); deck = max(deck.geoms, key=lambda v: v.area) if deck.geom_type == 'MultiPolygon' else deck; d = list(deck.exterior.coords)[:-1]
     lid(B, eave, d, 10.34, 11.85, 'seam', ROOF); B.moulding(d, [(0, 11.7), (.0, 12.0), (.18, 12.05), (.18, 12.2), (0, 12.25)], 'plaster', WHITE); B.face(Frame((0, 0, 12.22), (1, 0, 0), (0, 1, 0)), d, (), 0, 'seam', GREEN)
@@ -314,7 +328,7 @@ def porch(B, at):
             f, w = wall(base(.70)[i], base(.70)[(i + 1) % 4])
             if B.fine(.15):
                 for z in (1.3, 2.25):
-                    B.slab(f, rect(.95, .58, 0, z), 0, .07, 'plaster', WHITE, [rect(.62, .36, 0, z + .11)]); flowers(B, f, -.31, .31, z + .11, z + .47, .02)
+                    B.slab(f, rect(1.12, .68, 0, z - .05), 0, .05, 'plaster', WHITE); B.slab(f, rect(.86, .56, 0, z + .01), .05, .09, 'brick', BRICK, [rect(.62, .36, 0, z + .11)]); flowers(B, f, -.31, .31, z + .11, z + .47, .06)
     p = [tuple(q) for q in (np.array(at) + u * a * (hx + .62) + v * b * (hy + .62) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)))]
     for i in range(4):
         f, w = wall(p[i], p[(i + 1) % 4]); k = 2 if w > 5 else 1; s = (w - 2.6) / k; high = 7.0; y0 = 3.55; holes = [arch(s - .06, .2, (j - (k - 1) / 2) * s, y0, B.round(14, 5)) for j in range(k)]
@@ -329,8 +343,10 @@ def porch(B, at):
                 B.hood(f, arc(r + .3, 0, math.pi, 14, cx, y0 + .2), arc(r + .12, 0, math.pi, 14, cx, y0 + .2), 0, .07, 'brick', BRICK)
         if k == 2 and B.fine(.15):
             B.lathe(f(0, 0, -.35)[:2], [(.05, y0 - .5), (.2, y0 - .35), (.26, y0 - .1), (.3, y0 + .05)], 12, 'plaster', WHITE); B.hood(f, arc(s * 1.02, 0, math.pi, 20, 0, y0 + .35, 2.2), arc(s * 1.02 - .22, 0, math.pi, 20, 0, y0 + .35, 2.0), 0, .1, 'brick', BRICK)
-        flowers(B, f, -w / 2 + .7, w / 2 - .7, 6.2, 6.75, .012)
-    hipz = 7.0; e = p; B.moulding(e, [(0, 6.8), (.14, 6.9), (.14, 7.02), (.42, 7.12)], 'plaster', WHITE); B.moulding(e, [(.42, 7.12), (.42, 7.22)], 'seam', ROOF)
+        if B.fine(.12):      # painted leaves over the arches, in a red frame
+            o = [(x, y) for x, y in arc((w - 1.7) / 2, 0, math.pi, 20, 0, y0 + .5, 2.5)]; q = [(w / 2 - .85, y0 + 1.1), (w / 2 - .85, 6.72), (-w / 2 + .85, 6.72), (-w / 2 + .85, y0 + 1.1)]; up = [v for v in o if v[1] > y0 + 1.15]; B.face(f, [q[1], q[2], q[3]] + up[::-1] + [q[0]], (), .014, 'flowers', (1, 1, 1)); B.box(f, -w / 2 + .75, w / 2 - .75, 6.72, 6.82, 0, .06, 'brick', BRICK)
+            [B.box(f, d * (w / 2 - .8) - .05, d * (w / 2 - .8) + .05, y0 + 1., 6.82, 0, .06, 'brick', BRICK) for d in (-1, 1)]
+    hipz = 7.0; e = p; B.moulding(e, [(0, 6.8), (.14, 6.9), (.14, 7.02), (.42, 7.12)], 'plaster', WHITE); B.moulding(e, [(.42, 7.12), (.42, 7.22)], 'seam', ROOF); valance(B, grow(e, .3), 7.14, .3)
     o = ring(4, 1, 0); g = grow(e, .42); d = np.array(at) + (np.array(g) - at) * .55
     for i in range(4):
         j = (i + 1) % 4; B.quad((*g[i], 7.22), (*g[j], 7.22), (*d[j], 8.35), (*d[i], 8.35), 'seam', ROOF)
@@ -338,7 +354,7 @@ def porch(B, at):
 
 
 def tower(B, at, z, r, high):
-    tent(B, 8, HALF, at, r, .13, z, z + high, 'scales', srgb('#3b6847'), (srgb('#d9b65a'), WHITE), rib=.05); B.lathe(at, [(.12, z + high - .1), (.2, z + high + .1), (.1, z + high + .25)], 8, 'gold', GOLD); B.globe((*at, z + high + .42), .2, B.round(14, 5), 'gold', GOLD); B.beam((*at, z + high + .5), (*at, z + high + 1.6), .05, .05, 'gold', GOLD)
+    tent(B, 8, HALF, at, r, .13, z, z + high, 'scales', srgb('#2a4636'), (srgb('#d9b65a'), WHITE), rib=.05); B.lathe(at, [(.12, z + high - .1), (.2, z + high + .1), (.1, z + high + .25)], 8, 'gold', GOLD); B.globe((*at, z + high + .42), .2, B.round(14, 5), 'gold', GOLD); B.beam((*at, z + high + .5), (*at, z + high + 1.6), .05, .05, 'gold', GOLD)
     if B.fine(.12):
         for k in range(5):
             t = AXIS + math.pi / 2; q = np.array([*at, z + high + .9 + k * .13]); s = .28 * math.sin(k * 1.3 + .5); B.beam(q, q + (math.cos(t) * s, math.sin(t) * s, .12), .03, .03, 'gold', GOLD)
@@ -367,7 +383,18 @@ def stairs(B, a, b, low, up, wide=4.4):
         else:
             B.quad((*q, z1), (*p, z0), m0, m1, 'seam', ROOF)
         B.beam((*p, z0 + .02), (*q, z1 + .02), .1, .22, 'seam', ROOF)
-    B.quad((*(lo - s * wide / 2), low), (*(lo + s * wide / 2), low), (*(hi + s * wide / 2), up), (*(hi - s * wide / 2), up), 'rubble', STONE)
+    B.quad((*(lo - s * wide / 2), low - .05), (*(lo + s * wide / 2), low - .05), (*(hi + s * wide / 2), up - .05), (*(hi - s * wide / 2), up - .05), 'rubble', STONE)
+    m = wide / 2 - .5; n = int((up - low) / .165) if B.fine(.12) else 1      # the way up: from the ground in the porch, then between the walls
+    if B.fine(.3):
+        F = lambda t, x, z: (*(a + d * t + s * x), z); first = 12 if B.fine(.12) else 3; run = 3.7
+        for i in range(first):
+            t, h, z = -run + run * i / first, run / first, low * (i + 1) / first; B.quad(F(t, -m - .4, 0), F(t, m + .4, 0), F(t, m + .4, z), F(t, -m - .4, z), 'ashlar', STONE); B.quad(F(t, -m - .4, z), F(t, m + .4, z), F(t + h, m + .4, z), F(t + h, -m - .4, z), 'ashlar', STONE)
+        [B.quad(*(F(t, x * (m + .4), z) for t, z in (((0, 0), (0, low), (-run, .1), (-run, 0)) if x < 0 else ((-run, 0), (-run, .1), (0, low), (0, 0)))), 'ashlar', STONE) for x in (-1, 1)]
+        for i in range(n):
+            t, h, z = L * i / n, L / n, low + (up - low) * (i + 1) / n; B.quad(F(t, -m, z - (up - low) / n), F(t, m, z - (up - low) / n), F(t, m, z), F(t, -m, z), 'ashlar', STONE); B.quad(F(t, -m, z), F(t, m, z), F(t + h, m, z), F(t + h, -m, z), 'ashlar', STONE)
+        for x in (-1, 1):      # painted walls and the boards of the roof
+            q = [F(0, x * m, low), F(L, x * m, up), F(L, x * m, up + 1.25), F(0, x * m, low + 1.25)]; B.quad(*(q if x < 0 else q[::-1]), 'plaster', srgb('#b9785a')); r = [F(-.4, x * (wide / 2 + .2), low + 3.55), F(-.4, 0, low + 4.8), F(L, 0, up + 4.8), F(L, x * (wide / 2 + .2), up + 3.55)]; B.quad(*(r if x < 0 else r[::-1]), 'wood', srgb('#5a4330'))
+        B.quad(F(L, -m - .5, up - .1), F(L, m + .5, up - .1), F(L, m + .5, up + 4.6), F(L, -m - .5, up + 4.6), 'plaster', srgb('#8d5a43')); g = Frame(F(L - .03, 0, up), (*s, 0), (0, 0, 1)); B.face(g, arch(1.7, 1.7, 0, 0, 10), (), 0, 'wood', srgb('#2c2019'))
 
 
 def saint(B):
@@ -408,7 +435,8 @@ def bell(B):
 
 
 def build(B):
-    centre(B); big(B, N, 'N'); big(B, S, 'S'); big(B, E, 'E'); west(B, W)
+    add = B.add; B.add = lambda p, n, uv, f, stuff, color, gloss=1.: add(p, n, uv, f, stuff, color, .4 if stuff == 'brick' else gloss)
+    [podium(B, at, r) for at, r in ((N, 4.05), (S, 4.05), (E, 4.05), (W, 4.42))]; centre(B); big(B, N, 'N'); big(B, S, 'S'); big(B, E, 'E'); west(B, W)
     for at, k in ((NW, 'NW'), (NE, 'NE'), (SE, 'SE'), (SW, 'SW')):
         small(B, at, k)
     gallery(B); bell(B); saint(B)

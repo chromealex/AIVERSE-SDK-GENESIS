@@ -43,7 +43,23 @@ class Stones:
 LETTERS = {'Л': ((0, 0, .16, .62), (.16, .62, .52, .62), (.52, .62, .52, 0)), 'Е': ((0, 0, 0, .62), (0, .04, .42, .04), (0, .31, .36, .31), (0, .58, .42, .58)), 'Н': ((0, 0, 0, .62), (.48, 0, .48, .62), (0, .31, .48, .31)), 'И': ((0, 0, 0, .62), (.48, 0, .48, .62), (0, .04, .48, .58))}
 
 
+def polish(B):
+    """Stone rubbed to a mirror: the stuff of glass, its picture standing still, in the colour of the stone. Rough stones stay as they are."""
+    add = B.add
+
+    def shine(p, n, uv, f, stuff, color, gloss=1.):
+        if stuff == S and gloss >= 1.25:
+            uv = np.asarray(uv, float); uv = (uv - uv.mean(0)) * .002 + .075; stuff, gloss = 'glass', 1.; color = np.minimum(np.asarray(color, float) * 2.4, 1)      # glass keeps less than half of the light
+        return add(p, n, uv, f, stuff, color, gloss)
+    B.add = shine
+    return add
+
+
 def mausoleum(B):
+    add = polish(B); tomb(B); B.add = add
+
+
+def tomb(B):
     K = Stones(B); y0, y1 = 147., 170.8; m = 158.8
     K.course(yard(23.2, 48., 145.9, 171.9), 0, .6, GREY, 2.4, 1, 1.2)      # the platform
     # The lower storey: red wings on both sides of the entrance, a black polished wall between them, the black belt over all.
