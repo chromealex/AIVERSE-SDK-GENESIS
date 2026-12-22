@@ -186,10 +186,6 @@ class Dive extends Far {
   }
   // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
-  loop(now) { // two frames may wait for the GPU, not more: a longer queue answers the hand late and looks like a hang
-    const gl = this.gl, run = this.running = this.running || []; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift());
-    if (run.length > 1 && this.visible && !this.dead && !document.hidden && !gl.isContextLost()) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; } super.loop(now); run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
-  }
   setup() {
     this.cap = (this.mode === "rings" && this.ringCam.dist < 4e3 ? 1.2e6 : this.mode === "dive" ? 3e6 : 4.2e6) * (this.mobile ? .3 : 1);   // pixels: single bodies cost the most
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;

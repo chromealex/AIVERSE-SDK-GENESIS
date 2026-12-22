@@ -128,7 +128,9 @@ void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,
 const beastFS = LIT => HEAD + NOISE + `
 in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
 ${SHADE}${LIT}
-void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMainC*a.r+uSecond*a.g+vec3(a.b); vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
+void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMainC*a.r+uSecond*a.g+vec3(a.b);
+  a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uDepth)*smoothstep(200.,90.,uDepth)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));   // yellow in blue light is a dull olive, not a green lamp
+  vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
   vec3 c=lit(a,N,vP,vAo,sh,s.a*.9); float al=1.;
   if(vK==2.||vK==6.||vK==1.) c+=lit(a,-N,vP,vAo,sh,0.)*.35;                                  // thin fins, blades and tentacles let light through
   if(uClearJ>0.&&vK==5.){ float e=1.-abs(dot(N,V)); c=c*.55+lit(a,-N,vP,1.,1.,0.)*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,uClearJ,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
