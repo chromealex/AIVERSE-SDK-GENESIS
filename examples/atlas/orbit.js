@@ -41,6 +41,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *
  * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
  *   height.head
+ *   height.start   before the octaves: change sand, ice, arid, mt, all 0..1
  *   height.octave  once per octave k, wavelength lam, weight w (0 where the tile is too coarse), lattice place x (turned
  *                  by r), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
  *   height.land    after the octaves, land and shore: coarse (waves over 100 m) and fine, metres
@@ -49,7 +50,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile)
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = [];                                   // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js"];                                   // files of layers, as "ice.js"; view option layers: [...] instead
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
 function script(file) { return scripts[file] = scripts[file] || new Promise(done => { const e = document.createElement("script"); e.src = HERE + file; e.onload = done; e.onerror = () => { console.warn("orbit.js: no " + file); done(); }; document.head.append(e); }); }
@@ -147,10 +148,11 @@ void main(){
   vec3 g=east*(g2.x/(px*max(c1,.05)))-north*(g2.y/px);         // slope of the map, metres per metre
   float inland=uSeaOn>0.?smoothstep(-20.,260.,h):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,h):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
-  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0.;
+  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
   vec3 P=d*uR, warp=vec3(0);
   float relief=1./max(uG,.35);
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
+  /*@height.start*/
   if(deep<1.){
     vec3 ga=g, gb=g;                                             // slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
@@ -172,9 +174,9 @@ void main(){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
         if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
+      if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
-      if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
+      if(sand>.25&&(k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
       if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
