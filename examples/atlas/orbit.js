@@ -330,7 +330,7 @@ void main(){ float leafy=step(.5,vQ.z); vec4 c=vec4(1); vec3 m; vec3 bk=texture(
   float nl=dot(N,uSun), ao=clamp(vAo,0.,1.), k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,uSun))):max(nl,0.);
   // Light that comes through a leaf is yellower and strongest against the sun.
   float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,uSun),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);
-  vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.06,.07,.035)*(.35+.65*ao);
+  vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.10,.115,.06)*(.35+.65*ao);
   vec3 L=(alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159;
   vec3 H=normalize(V+uSun); float nh=max(dot(N,H),0.), fr=.04+.96*pow(1.-max(dot(V,H),0.),5.); if(leafy>.5) L+=E*sh*max(nl,0.)*fr*pow(nh,22.)*(vQ.z>1.2?.10:.55)*ao+skyE*.012*ao*pow(1.-max(dot(N,V),0.),3.);
   o=vec4(L,1); }`;
@@ -363,7 +363,7 @@ ${SHADE}void main(){
     // Airless dust throws light back towards the star (Lommel-Seeliger share, as on the Moon).
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
-    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce+E*max(mu,0.)*vec3(.05,.058,.034)*(1.-sh)*(1.-uAirless));
+    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless));
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up));
@@ -441,7 +441,7 @@ void main(){
     if(!did){ Sw+=T*Sc; T*=Tc; }
   }
   if(sky){ float a=acos(clamp(c,-1.,1.)); float disc=smoothstep(uSunR*1.04,uSunR*.96,a); float lim=sqrt(max(0.,1.-a*a/(uSunR*uSunR))); if(!(g>0.&&g<1e29)) L+=uSunE*disc*(90.*(.4+.6*lim))+uSunE*.012*pow(max(0.,1.-a*3.),6.)+uSunE*.35*exp(-a/max(uSunR,.002)*.55); L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b)))); }
-  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.46,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure; L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.46,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
