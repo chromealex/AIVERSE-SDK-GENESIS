@@ -28,8 +28,9 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   </nav>
   <div class="dial" id="dial">
     <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
-    <svg class="arc" id="arc" aria-hidden="true"><circle/></svg>
+    <svg class="arc" id="arc" aria-hidden="true"><circle/><circle class="second"/></svg>
     <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
+    <div class="wheel moons" id="moons" role="listbox" aria-label="Спутники" tabindex="0"></div>
   </div>
   <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p></div>
   <div class="lift" id="lift">

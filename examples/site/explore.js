@@ -33,43 +33,58 @@ if(S.solar)try{
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
 const sorted=set=>worlds.filter(w=>w.set===set&&!w.parent).sort((a,b)=>(a.order??ORDER[a.id]??50)-(b.order??ORDER[b.id]??50));
 
-// ---- wheel --------------------------------------------------------------------
-const wheel=$('#wheel'),arc=$('#arc circle');
-let set='solar',items=[],at=0,to=0,now=null,open=null,raf=0;
-function fill(id){
-  items=[];for(const w of sorted(set)){items.push(w);if(w.id===open)items.push(...worlds.filter(m=>m.parent===w.id).sort((a,b)=>a.order-b.order));}
-  wheel.innerHTML=items.map((w,i)=>`<div class="world-item ${w.parent?'moon':''}" role="option" id="w-${esc(w.id)}" data-i="${i}">${`<img src="${esc(w.thumb)}" alt="" width="88" height="88" draggable="false" onerror="this.outerHTML='<i class=orb></i>'">`}<span><b>${esc(w.title)}</b><small>${esc(w.sub)}</small></span></div>`).join('');
-  at=to=Math.max(0,items.findIndex(w=>w.id===id));place();
+// ---- wheels: the planets, and beside them the moons of the chosen one -------------
+const svg=s=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'+s+'</svg>');
+const ROCK=svg('<defs><radialGradient id="a" cx=".3" cy=".3" r=".8"><stop offset="0" stop-color="#b4b2ad"/><stop offset=".5" stop-color="#66635f"/><stop offset="1" stop-color="#0c0b0b"/></radialGradient></defs><path d="M30 16c14-8 34-4 42 8s14 26 6 38-26 22-42 18S10 62 12 46s6-24 18-30z" fill="url(#a)"/><g fill="#0004"><circle cx="40" cy="38" r="7"/><circle cx="58" cy="54" r="5"/><circle cx="34" cy="60" r="4"/></g>');
+const CRAFT_ICON=svg('<defs><linearGradient id="p" x2="0" y2="1"><stop stop-color="#5f86d8"/><stop offset="1" stop-color="#16295c"/></linearGradient><linearGradient id="b" x2="1" y2="1"><stop stop-color="#ffe2a0"/><stop offset="1" stop-color="#8d6424"/></linearGradient></defs><g transform="rotate(-28 48 48)"><path d="M4 38h28v20H4zM64 38h28v20H64z" fill="url(#p)"/><path d="M13 38v20M22 38v20M73 38v20M82 38v20M4 48h28M64 48h28" stroke="#0b1533"/><path d="M32 47h32v2H32z" fill="#cfd6e4"/><path d="M39 34h18v28H39z" fill="url(#b)"/><path d="M41 34q7-13 14 0z" fill="#e9edf5"/></g>');
+const edge=()=>Math.max(20,innerWidth*.026),gap=()=>clamp(innerWidth*.15,190,270);
+let set='solar',now=null,host=null;
+// One arc of round faces that turns under a finger, a mouse wheel or the arrow keys. Only the faces in sight are in the page.
+function ring(el,circle,small,pick){
+  let items=[],at=0,to=0,raf=0,settle=0,grab=null;const shown=new Map(),last=()=>items.length-1;
+  function place(){
+    const W=el.clientWidth,H=el.clientHeight,flat=thin(),X=el.offsetLeft,Y=el.offsetTop;if(!W||!items.length)return;
+    const base=flat?Math.max(420,innerWidth*1.1):Math.max(430,H*.86),R=flat||!small?base:base+gap(),step=flat?(small?84:100)/R:Math.min(.24,(small?78:126)/R),cx=flat?W/2:edge()+44-base-X,cy=flat?(small?28:48)+R:H*.5,half=small?28:44,keep=new Set();
+    circle.setAttribute('cx',cx+X);circle.setAttribute('cy',cy+Y);circle.setAttribute('r',R);
+    for(let i=Math.max(0,Math.ceil(at-5));i<=Math.min(last(),at+5);i++){
+      const w=items[i],d=i-at,a=d*step,big=Math.max(0,1-Math.abs(d)),k=(flat?.7:small?.78:.68)+(flat?.3:small?.22:.32)*big;keep.add(i);let e=shown.get(i);
+      if(!e){e=document.createElement('div');e.className='world-item'+(small?' moon':'');e.setAttribute('role','option');e.id=(small?'m-':'w-')+w.id;e.dataset.i=i;
+        e.innerHTML=`<img src="${esc(w.thumb)}" alt="" width="88" height="88" draggable="false"><span><b>${esc(w.title)}</b><small>${esc(w.tiny?'':w.sub)}</small></span>`;e.firstChild.onerror=function(){this.onerror=null;this.src=ROCK;};shown.set(i,e);el.append(e);}
+      const x=flat?cx+R*Math.sin(a):cx+R*Math.cos(a),y=flat?cy-R*Math.cos(a):cy+R*Math.sin(a);
+      e.style.transform=flat?`translate(${(x-(small?46:60)).toFixed(1)}px,${(y-half).toFixed(1)}px) scale(${k.toFixed(3)})`:`translate(${(x-half).toFixed(1)}px,${(y-half).toFixed(1)}px) rotate(${(a*.55).toFixed(4)}rad) scale(${k.toFixed(3)})`;
+      e.style.opacity=clamp(1.15-Math.abs(d)*.24,0,1);e.setAttribute('aria-selected',w===now||(!small&&w===host));}
+    for(const [i,e] of shown)if(!keep.has(i)){e.remove();shown.delete(i);}
+  }
+  function spin(){raf=0;const d=to-at;if(Math.abs(d)<.002){at=to;place();return;}at+=d*(calm?1:.16);place();raf=requestAnimationFrame(spin);}
+  const wake=()=>{if(!raf)raf=requestAnimationFrame(spin);};
+  function turn(x,snap){to=clamp(x,-.35,last()+.35);if(snap)to=clamp(Math.round(to),0,last());wake();clearTimeout(settle);
+    settle=setTimeout(()=>{to=clamp(Math.round(to),0,last());wake();pick(items[to]);},snap?170:240);}
+  el.addEventListener('wheel',e=>{const d=e.deltaY*(e.deltaMode?30:1);if(!items.length||(to<=0&&d<0)||(to>=last()&&d>0))return;   // at the ends the page scrolls on
+    e.preventDefault();turn(to+clamp(d,-120,120)/150);},{passive:false});
+  el.addEventListener('pointerdown',e=>{grab={x:e.clientX,y:e.clientY,to,moved:0};});
+  addEventListener('pointermove',e=>{if(!grab)return;const d=thin()?e.clientX-grab.x:e.clientY-grab.y;grab.moved=Math.max(grab.moved,Math.abs(d));if(grab.moved>6)turn(grab.to-d/(thin()?100:small?78:126));});
+  addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it&&el.contains(it))turn(+it.dataset.i,true);}else turn(to,true);});
+  addEventListener('pointercancel',()=>{if(grab){grab=null;turn(to,true);}});
+  el.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
+  return {place,has:id=>items.some(w=>w.id===id),
+    fill(list,id){clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();},
+    show(id){const i=items.findIndex(w=>w.id===id);if(i>=0&&i!==Math.round(to)){to=i;wake();}else place();el.setAttribute('aria-activedescendant',(small?'m-':'w-')+id);}};
 }
-function place(){
-  const W=wheel.clientWidth,H=wheel.clientHeight,flat=thin(),pad=wheel.offsetTop;
-  const R=flat?Math.max(420,W*1.1):Math.max(430,H*.86),step=flat?100/R:Math.min(.24,126/R);
-  const cx=flat?W/2:edge()+44-R,cy=flat?48+R:H*.5;
-  arc.setAttribute('cx',cx);arc.setAttribute('cy',cy+pad);arc.setAttribute('r',R);
-  box.style.setProperty('--mid',(cy+pad)+'px');
-  [...wheel.children].forEach((e,i)=>{
-    const d=i-at,a=d*step,big=Math.max(0,1-Math.abs(d)),s=(flat?.7:.68)+(flat?.3:.32)*big;
-    if(Math.abs(d)>(flat?3:4.6)){e.style.visibility='hidden';return;}e.style.visibility='';
-    const x=flat?cx+R*Math.sin(a):cx+R*Math.cos(a),y=flat?cy-R*Math.cos(a):cy+R*Math.sin(a);
-    e.style.transform=flat?`translate(${(x-60).toFixed(1)}px,${(y-44).toFixed(1)}px) scale(${s.toFixed(3)})`:`translate(${(x-44).toFixed(1)}px,${(y-44).toFixed(1)}px) rotate(${(a*.55).toFixed(4)}rad) scale(${s.toFixed(3)})`;
-    e.style.opacity=clamp(1.15-Math.abs(d)*.24,.0,1);e.setAttribute('aria-selected',i===Math.round(at));});
+const wheel=ring($('#wheel'),$('#arc circle'),false,w=>choose(w)),moons=ring($('#moons'),$('#arc .second'),true,w=>choose(w));
+const place=()=>{box.style.setProperty('--gap',gap()+'px');wheel.place();moons.place();};
+// Every known moon, the large ones first. Those without a map of their own are dots on their orbits.
+let tiny=null;const known=()=>tiny=tiny||Promise.all(['orbits','names'].map(n=>fetch(`solar/${n}.json`).then(r=>r.json()))).then(([o,n])=>{
+  const names=n[T.code]||{},out={};for(const [p,rows] of Object.entries(o.hosts)){const h=worlds.find(w=>w.id===p);if(p==='sun'||!h)continue;
+    out[p]=rows.filter(r=>r[13]!=='craft').map(r=>worlds.find(w=>w.id===r[0])||{id:r[0],title:names[r[0]]||r[1],sub:T('спутник'),set:'solar',kind:'moon',tiny:true,parent:p,thumb:ROCK,radiusKm:r[12]||null,orbitKm:r[2]*h.radiusKm,periodDays:360/r[5],starK:5772,starL:1,line:T('Маленький спутник. Отсюда виден только точкой на своей орбите.')}).sort((a,b)=>(b.radiusKm||0)-(a.radiusKm||0));}
+  if(out.earth)out.earth.push({id:'satellites',title:T('Искусственные спутники'),sub:'',set:'solar',kind:'craft',parent:'earth',thumb:CRAFT_ICON,starK:5772,starL:1,craft:true,line:T('Каждая точка — настоящий спутник, ступень ракеты или обломок на своей орбите. Наведите на точку, чтобы узнать имя.')});
+  return out;}).catch(e=>{console.warn(e);return {};});
+async function company(w){                 // the second arc for a planet, or for the planet of a moon
+  const h=w.parent?worlds.find(x=>x.id===w.parent):w;if(h===host){moons.show(w.id);return;}host=h;
+  const near=worlds.filter(m=>m.parent===h.id).sort((a,b)=>b.radiusKm-a.radiusKm),put=l=>{$('#dial').classList.toggle('two',!!l.length);place();moons.fill(l,w.id);};
+  put(near);if(S.solar&&h.set==='solar'){const all=(await known())[h.id];if(all&&host===h){put(all);moons.show(now.id);}}
 }
-const edge=()=>Math.max(20,innerWidth*.026);
-function spin(){raf=0;const d=to-at;if(Math.abs(d)<.002){at=to;place();return;}at+=d*(calm?1:.16);place();raf=requestAnimationFrame(spin);}
-const wake=()=>{if(!raf)raf=requestAnimationFrame(spin);};
-let settle=0;
-function turn(x,snap){to=clamp(x,-.35,items.length-.65);if(snap)to=clamp(Math.round(to),0,items.length-1);wake();clearTimeout(settle);
-  settle=setTimeout(()=>{to=clamp(Math.round(to),0,items.length-1);wake();choose(items[to]);},snap?170:240);}
-$('#dial').addEventListener('wheel',e=>{const d=e.deltaY*(e.deltaMode?30:1);if((to<=0&&d<0)||(to>=items.length-1&&d>0))return;   // at the ends the page scrolls on
-  e.preventDefault();turn(to+clamp(d,-120,120)/150);},{passive:false});
-let grab=null;
-wheel.addEventListener('pointerdown',e=>{grab={x:e.clientX,y:e.clientY,to,moved:0};});
-addEventListener('pointermove',e=>{if(!grab)return;const d=thin()?e.clientX-grab.x:e.clientY-grab.y;grab.moved=Math.max(grab.moved,Math.abs(d));if(grab.moved>6)turn(grab.to-d/(thin()?100:126));});
-addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it)turn(+it.dataset.i,true);}else turn(to,true);});
-addEventListener('pointercancel',()=>{if(grab){grab=null;turn(to,true);}});
-wheel.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
 function sets(){$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');}
-$('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;set=b.dataset.set;open=null;sets();fill(set==='solar'?'earth':S.lead);choose(items[to]);});
+$('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;set=b.dataset.set;sets();const id=set==='solar'?'earth':S.lead;wheel.fill(sorted(set),id);choose(worlds.find(w=>w.id===id));});
 
 // ---- the world itself -----------------------------------------------------------
 const sky=$('#sky'),still=$('#still');let view=null,solar=null,mine=0;
@@ -91,7 +106,11 @@ function height(v){
   const near=!s.orbit&&h<R*1.1;box.classList.toggle('near',near);$('#home').hidden=!near;
 }
 const rodMarks=[...document.querySelectorAll('#rod span')];
+let stage='';
 async function land(w){
+  const at=w.tiny||w.craft?host:w;if(stage===at.id&&active()&&sky.classList.contains('on')){mark(w);active().home&&active().home();return;}stage=at.id;await bring(at);if(now===w)mark(w);}
+function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.craft)solar.filter(null);}
+async function bring(w){
   const me=++mine,a=anchor();sky.classList.remove('on');box.classList.remove('near');$('#home').hidden=true;still.hidden=!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){
@@ -121,8 +140,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#home').hidden)$('#home'
 const spots=$('#spots'),CRAFT=[[null,'Все спутники'],[[1],'Starlink'],[[2],'Навигация'],[[3],'Геостационарные'],[[0],'Другие действующие'],[[4],'Отключённые'],[[5],'Ступени ракет'],[[6],'Обломки']];
 let story='';
 function places(w){
-  const list=w.id==='earth'&&w.solar?CRAFT.map(c=>T(c[1])):(w.highlights||[]).map(h=>T(h.title));story='';spots.hidden=!list.length;
-  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${w.id==='earth'&&!i}">${esc(t)}</button>`).join('')}</div>`;
+  const list=w.craft?CRAFT.map(c=>T(c[1])):(w.highlights||[]).map(h=>T(h.title));story='';spots.hidden=!list.length;
+  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${!!w.craft&&!i}">${esc(t)}</button>`).join('')}</div>`;
 }
 const say=t=>{const p=$('#story');if(p&&p.textContent!==t)p.textContent=t;};
 function tell(o){                          // what the pointer is on: a moon, an artificial satellite
@@ -132,7 +151,7 @@ function tell(o){                          // what the pointer is on: a moon, an
 }
 spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active();if(!b||!v)return;
   for(const x of spots.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);
-  if(now.id==='earth'){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.home();return;}
+  if(now.craft){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.home();return;}
   const h=now.highlights[+b.dataset.i];say(story=T(h.text));
   if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000});
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
@@ -152,73 +171,106 @@ const discs={};const disc=k=>discs[k]=discs[k]||starDisc(k);
 const thumbs={};const thumb=u=>{if(!thumbs[u]){thumbs[u]=new Image();thumbs[u].onload=()=>paint();thumbs[u].src=u;}return thumbs[u];};
 const GAS={'N₂':'#6f8fe8','N2':'#6f8fe8','O₂':'#5fd0c5','O2':'#5fd0c5','CO₂':'#e59a5b','CO2':'#e59a5b','CH₄':'#c98be0','CH4':'#c98be0','H₂':'#f0d9a8','H2':'#f0d9a8','He':'#f3b7a4','Ar':'#9cb0c9','H₂O':'#8fd2ff','SO₂':'#e8d85c'};
 function glow(g,x,y,r,rgb,a){const q=g.createRadialGradient(x,y,r*.9,x,y,r*1.9);q.addColorStop(0,`rgba(${rgb},${a})`);q.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=q;g.beginPath();g.arc(x,y,r*1.9,0,7);g.fill();}
+const pic=(g,im,x,y,r)=>{if(im.complete&&im.naturalWidth)g.drawImage(im,x-r,y-r,2*r,2*r);};
+const melt=(g,w,was,is)=>{const k=w.melt??1;if(k<1&&w.was){g.globalAlpha=1-k;was(w.was);g.globalAlpha=k;}is();g.globalAlpha=1;};   // the last world dissolves into the next
+const face=(g,w,x,y,r)=>melt(g,w,o=>pic(g,thumb(o.thumb),x,y,r),()=>pic(g,thumb(w.thumb),x,y,r));
+const sun=(g,w,x,y,r)=>melt(g,w,o=>g.drawImage(disc(o.starK),x-r,y-r,2*r,2*r),()=>g.drawImage(disc(w.toK||w.starK),x-r,y-r,2*r,2*r));
 const draw={
-  heat(w){const p=pen('i-heat');if(!p)return;const {g,w:W,h:H}=p,y=H*.5,hot=w.maxC>520?6000:500,pos=c=>{const v=Math.asinh(c/60),a=Math.asinh(-260/60),b=Math.asinh(hot/60);return clamp((v-a)/(b-a),0,1)*(W-12)+6;};
-    const q=g.createLinearGradient(6,0,W-6,0);for(const [c,k] of [[-260,'#3a4a9e'],[-60,'#6fa7ff'],[0,'#dff0ff'],[25,'#b9e28c'],[60,'#ffd36a'],[150,'#ff8a3c'],[500,'#d8291c'],...(hot>500?[[1500,'#ff9d4a'],[6000,'#fff3d6']]:[])])q.addColorStop((pos(c)-6)/(W-12),k);
+  heat(w){const p=pen('i-heat');if(!p)return;const {g,w:W,h:H}=p,y=H*.5,hot=w.hot||500,pos=c=>{const v=Math.asinh(c/60),a=Math.asinh(-260/60),b=Math.asinh(hot/60);return clamp((v-a)/(b-a),0,1)*(W-12)+6;};
+    const q=g.createLinearGradient(6,0,W-6,0);for(const [c,k] of [[-260,'#3a4a9e'],[-60,'#6fa7ff'],[0,'#dff0ff'],[25,'#b9e28c'],[60,'#ffd36a'],[150,'#ff8a3c'],[500,'#d8291c'],...(hot>505?[[1500,'#ff9d4a'],[6000,'#fff3d6']]:[])])q.addColorStop((pos(c)-6)/(W-12),k);
     g.lineCap='round';g.lineWidth=5;g.globalAlpha=.28;g.strokeStyle=q;g.beginPath();g.moveTo(6,y);g.lineTo(W-6,y);g.stroke();g.globalAlpha=1;
     const a=pos(w.minC??w.meanC),b=pos(w.maxC??w.meanC),m=pos(w.meanC);g.lineWidth=11;g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke();
     g.fillStyle='#fff';g.beginPath();g.arc(m,y,8,0,7);g.fill();g.fillStyle='#a9b4cf';g.textAlign='center';
     for(const [c,t] of [[0,T('лёд тает')],[100,T('вода кипит')]]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-26:26),y+30);}
     if(w.minC!=null&&b-a>24){g.fillStyle='#fff';g.textAlign='right';g.fillText(fmt(w.minC)+'°',Math.max(30,a-2),y-14);g.textAlign='left';g.fillText(fmt(w.maxC)+'°',Math.min(W-34,b+2),y-14);}},
   air(w){const p=pen('i-air');if(!p)return;const {g,w:W,h:H}=p,r=Math.min(H*.42,W*.22),x=r+6,y=H/2,l=clamp(4+4*Math.log10(1+(w.pressurePa||0)/1000),2,r*.8);
-    const gs=(w.gases||[]).slice().sort((a,b)=>b[1]-a[1]);let a=-Math.PI/2;g.lineWidth=l;
+    const gs=w.gases||[];let a=-Math.PI/2;g.lineWidth=l;
     if(!gs.length||!(w.pressurePa>1e-6)){g.setLineDash([2,5]);g.lineWidth=1;g.strokeStyle='#a9b4cf';g.beginPath();g.arc(x,y,r*.8,0,7);g.stroke();g.setLineDash([]);}
-    else for(const [n,s] of gs){g.strokeStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x,y,r-l/2,a,a+Math.max(.04,s*2*Math.PI)-(s<.98?.03:0));g.stroke();a+=s*2*Math.PI;}
-    g.textAlign='left';gs.slice(0,3).forEach(([n,s],i)=>{const yy=y-16+i*19;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
+    else for(const [n,q] of gs){const s=q/gs.reduce((k,x)=>k+x[1],0);g.strokeStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x,y,r-l/2,a,a+Math.max(.04,s*2*Math.PI)-(s<.98?.03:0));g.stroke();a+=s*2*Math.PI;}
+    g.textAlign='left';gs.slice(0,3).forEach(([n,s],i)=>{if(!s)return;const yy=y-16+i*19;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
   jump(w,t){const p=pen('i-jump');if(!p||!w.gravity)return;const {g,w:W,h:H}=p,v=2.97,G=9.81*w.gravity,top=v*v/2/G,earth=.45,tall=Math.max(.7,top*1.1),r=clamp(H*.13,8,14),k=(H-10-2*r)/tall,y0=H-6;
-    const air=2*v/G,u=calm?air/2:(t%(air+.5)),h=u<air?v*u-G*u*u/2:0,X=W*.3;
+    const air=2*v/G,u=calm?air/2:(bounce%1)*(air+.5),h=u<air?v*u-G*u*u/2:0,X=W*.3;
     g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';const er=T('на Земле');g.fillText(er,W,e+4);const q=W-g.measureText(er).width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
     g.fillStyle='#fff';g.fillRect(W*.12,y0-top*k-2*r,W*.36,1);g.fillStyle='#0008';g.beginPath();g.ellipse(X,y0+1,r*(1.2-.5*h/top),3,0,0,7);g.fill();
     const rgb=starRGB(w.starK),q=g.createRadialGradient(X-r*.4,y0-r-h*k-r*.45,r*.1,X,y0-r-h*k,r*1.05);q.addColorStop(0,`rgb(${rgb})`);q.addColorStop(.18,'#c9d0dc');q.addColorStop(.55,'#6c7686');q.addColorStop(.86,'#1d222d');q.addColorStop(1,'#475064');g.fillStyle=q;g.beginPath();g.arc(X,y0-r-h*k,r,0,7);g.fill();},
   star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W,h:H}=p,Rs=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2),size=Rs/w.au,k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
-    glow(g,x1,y,a,starRGB(w.starK),.5);g.drawImage(disc(w.starK),x1-a,y-a,2*a,2*a);if(w.id!=='earth'){glow(g,x2,y,b,starRGB(5772),.4);g.drawImage(disc(5772),x2-b,y-b,2*b,2*b);}},
+    glow(g,x1,y,a,starRGB(w.starK),.5);sun(g,w,x1,y,a);if(w.id!=='earth'){glow(g,x2,y,b,starRGB(5772),.4);g.drawImage(disc(5772),x2-b,y-b,2*b,2*b);}},
   orbit(w,t){const p=pen('i-orbit');if(!p||!w.au)return;const {g,w:W,h:H}=p,L=w.starL||1,T=clamp(w.starK||5772,2600,7200)-5780,S0=(a,b,c,d,e)=>a+T*(b+T*(c+T*(d+T*e)));
     const inn=Math.sqrt(L/S0(1.107,1.332e-4,1.58e-8,-8.308e-12,-1.931e-15)),out=Math.sqrt(L/S0(.356,6.171e-5,1.698e-9,-3.198e-12,-5.575e-16)),max=Math.max(w.au,out)*1.06,sx=W/2-3,sy=H/2-3,q=.46,k=Math.min(sx/max,sy/max/q),x=W/2,y=H/2;
     const el=r=>{g.beginPath();g.ellipse(x,y,r*k,r*k*q,0,0,7);};g.fillStyle='#7fd8a72e';g.beginPath();g.ellipse(x,y,out*k,out*k*q,0,0,2*Math.PI);g.closePath();g.moveTo(x+inn*k,y);g.ellipse(x,y,inn*k,inn*k*q,0,0,2*Math.PI);g.fill('evenodd');
-    g.strokeStyle='#ffffff8c';g.lineWidth=1;el(w.au);g.stroke();const f=t*.35+1,px=x+w.au*k*Math.cos(f),py=y+w.au*k*q*Math.sin(f),back=Math.sin(f)<0,im=thumb(w.thumb),r=9;
-    const body=()=>{if(im.complete&&im.naturalWidth)g.drawImage(im,px-r,py-r,2*r,2*r);};if(back)body();const sr=clamp(Math.sqrt(L)*4+3,4,9);glow(g,x,y,sr,starRGB(w.starK),.7);g.drawImage(disc(w.starK),x-sr,y-sr,2*sr,2*sr);if(!back)body();},
-  size(w){const p=pen('i-size');if(!p||!w.radiusKm)return;const {g,w:W,h:H}=p,q=w.radiusKm/6371,k=Math.min((H-4)/2/Math.max(1,q),(W-14)/2/(1+q)),a=q*k,b=k,x1=(W-2*a-2*b-12)/2+a,x2=x1+a+12+b,base=(H+2*Math.max(a,b))/2,e=thumb('atlas/earth/globe/thumb.webp'),im=thumb(w.thumb),put=(i,x,r)=>{if(i.complete&&i.naturalWidth){const s=r/.92;g.drawImage(i,x-s,base-r-s,2*s,2*s);}};
-    put(im,x1,a);if(w.id!=='earth')put(e,x2,b);},
+    g.strokeStyle='#ffffff8c';g.lineWidth=1;el(w.au);g.stroke();const f=t*.35+1,px=x+w.au*k*Math.cos(f),py=y+w.au*k*q*Math.sin(f),back=Math.sin(f)<0,r=9;
+    const body=()=>face(g,w,px,py,r);if(back)body();const sr=clamp(Math.sqrt(L)*4+3,4,9);glow(g,x,y,sr,starRGB(w.starK),.7);sun(g,w,x,y,sr);if(!back)body();},
+  size(w){const p=pen('i-size');if(!p||!w.radiusKm)return;const {g,w:W,h:H}=p,q=w.radiusKm/6371,k=Math.min((H-4)/2/Math.max(1,q),(W-14)/2/(1+q)),a=q*k,b=k,x1=(W-2*a-2*b-12)/2+a,x2=x1+a+12+b,base=(H+2*Math.max(a,b))/2,e=thumb('atlas/earth/globe/thumb.webp');
+    face(g,w,x1,base-a,a/.92);if(w.id!=='earth')pic(g,e,x2,base-b,b/.92);},
   round(w,t){const p=pen('i-round'),host=worlds.find(x=>x.id===w.parent);if(!p||!host||!w.orbitKm)return;const {g,w:W,h:H}=p,q=.3,x=W/2,y=H/2,ry=Math.min(H/2-10,(W/2-12)*q),rx=ry/q,R=Math.max(5,Math.min(H*.42,rx*host.radiusKm/w.orbitKm)),r=clamp(R*w.radiusKm/host.radiusKm,3.5,11),f=t*.6+.6,px=x+rx*Math.cos(f),py=y+ry*Math.sin(f),back=Math.sin(f)<0;
-    const put=(im,X,Y,s)=>{s/=.92;if(im.complete&&im.naturalWidth)g.drawImage(im,X-s,Y-s,2*s,2*s);},half=(a,b)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,a,b);g.stroke();};g.strokeStyle='#ffffff8c';g.lineWidth=1;
-    half(Math.PI,2*Math.PI);if(back)put(thumb(w.thumb),px,py,r);put(thumb(host.thumb),x,y,R);half(0,Math.PI);if(!back)put(thumb(w.thumb),px,py,r);},
-  inside(w){const p=pen('i-inside');if(!p||!w.layers)return;const {g,w:W,h:H}=p,L=w.layers.slice().sort((a,b)=>b.toKm-a.toKm),R=Math.min(H*.94,W*.62),full=L[0].toKm,x=2,y=H/2+R/2;   // a quarter cut out of the ball
-    const col=L.map((l,i)=>LAYER.find(c=>c[0].test(l.name))||[0,'#7a7f8e','#4d5262']);
+    const half=(a,b)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,a,b);g.stroke();};g.strokeStyle='#ffffff8c';g.lineWidth=1;
+    half(Math.PI,2*Math.PI);if(back)face(g,w,px,py,r/.92);pic(g,thumb(host.thumb),x,y,R/.92);half(0,Math.PI);if(!back)face(g,w,px,py,r/.92);},
+  kids(w){const p=pen('i-kids');if(!p)return;const {g,w:W,h:H}=p,n=Math.max(1,Math.round(w.moons)),k=Math.min(W,H)/2.1/Math.sqrt(n),big=worlds.filter(m=>m.parent===w.id);   // one dot a moon, the known faces in the middle
+    for(let i=n-1;i>=0;i--){const a=i*2.39996,d=k*Math.sqrt(i+.5),x=W*.42+d*Math.cos(a),y=H/2+d*Math.sin(a),r=k*.62,im=big[i]&&thumb(big[i].thumb);if(im&&im.complete&&im.naturalWidth){const s=Math.max(r*1.5,5);g.drawImage(im,x-s,y-s,2*s,2*s);}else{g.fillStyle=i%3?'#8d97ad':'#c5cfe4';g.beginPath();g.arc(x,y,Math.min(3,r*.7),0,7);g.fill();}}},
+  inside(w){const p=pen('i-inside');if(!p||!w.layers)return;const {g,w:W,h:H}=p,L=w.layers.slice().sort((a,b)=>b.toKm-a.toKm),R=Math.min(H*.94,W<260?W*.44:W*.5),full=L[0].toKm,m=w.melt??1,x=2,y=H/2+R/2;   // a quarter cut out of the ball
+    g.globalAlpha=m;const col=L.map((l,i)=>LAYER.find(c=>c[0].test(l.name))||[0,'#7a7f8e','#4d5262']);
     L.forEach((l,i)=>{const r=R*l.toKm/full,q=g.createRadialGradient(x,y,R*l.fromKm/full,x,y,r);q.addColorStop(0,col[i][1]);q.addColorStop(1,col[i][2]);g.fillStyle=q;g.beginPath();g.moveTo(x,y);g.arc(x,y,r,-Math.PI/2,0);g.closePath();g.fill();});
-    g.textAlign='left';g.textBaseline='middle';const n=L.length,row=Math.min(30,(H-4)/n),lx=x+R+16;L.forEach((l,i)=>{const yy=H/2+(i-(n-1)/2)*row;g.fillStyle=col[i][1];g.beginPath();g.arc(lx,yy,4,0,7);g.fill();g.fillStyle='#e4e9f5';let s=T(l.name),cut=s;while(g.measureText(cut).width>W-lx-10&&cut.length>3)cut=cut.slice(0,-2);g.fillText(cut===s?s:cut.trimEnd()+'…',lx+10,yy);});g.textBaseline='alphabetic';}
+    g.textAlign='left';g.textBaseline='middle';const n=L.length,row=Math.min(34,(H-4)/n),lx=x+R+16;L.forEach((l,i)=>{const yy=H/2+(i-(n-1)/2)*row;g.fillStyle=col[i][1];g.beginPath();g.arc(lx,yy,4,0,7);g.fill();g.fillStyle='#e4e9f5';const lines=[''];for(const word of T(l.name).split(/(?<= )|(?<=[\u3040-\u9fff：])/)){const at=lines.length-1;if(lines[at]&&g.measureText(lines[at]+word).width>W-lx-10)lines.push(word);else lines[at]+=word;}lines.forEach((s,k)=>g.fillText(s.trim(),lx+10,yy+(k-(lines.length-1)/2)*13));});g.textBaseline='alphabetic';}
 };
 const LAYER=[[/лёд|лед/,'#cfe6f5','#8fb6d0'],[/океан/,'#3f8fd0','#1f5a98'],[/водород|гелий/,'#e9c79a','#a9794f'],[/синтез/,'#fffbe8','#ffd98a'],[/лучистого/,'#ffc766','#f08a34'],[/конвекции/,'#f08a34','#c9471c'],[/ядро/,'#ffd9a0','#c8743a'],[/мантия/,'#c2603a','#7d3521'],[/камень/,'#a8937d','#6d5c4d'],[/кора/,'#8b8175','#5d564f']];
-function gauges(w){
-  const G=[],cell=(id,h,b,s,wide)=>G.push(`<div class="gauge ${wide?'wide':''}"><h2>${h}</h2><b>${b}</b><canvas id="i-${id}" role="img" aria-label="${esc(h+': '+b.replace(/<[^>]*>/g,''))}"></canvas>${s?`<small>${s}</small>`:''}</div>`);
-  if(w.meanC!=null)cell('heat',T('На поверхности'),fmt(w.meanC)+' °C','',true);
-  if(w.pressurePa!=null)cell('air',T('Воздух'),w.pressurePa<1?T('почти пустота'):near2(w.pressurePa/101325)+' '+T('атм'),'');
-  if(w.gravity)cell('jump',T('Прыжок при {g} g',{g:fmt(w.gravity,2)}),2*w.gravity*9.81*(w.radiusKm||1e4)*1000>9?(h=>h>=1?fmt(h,h<20?1:0)+' '+T('м'):fmt(h*100)+' '+T('см'))(.45/w.gravity):T('улетите'),'');
-  if(w.au)cell('star',T('Звезда в небе'),(x=>w.id==='earth'?T('Солнце'):T('×{x} Солнца',{x:fmt(x,x<10?1:0)}))(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au),'');
+function cells(w){                         // what the panel says about a world; `w` may be halfway between two of them
+  const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas&&!!w.moons,G=[],cell=(id,h,b,s,wide)=>G.push({id,h,b,s:s||'',wide});
+  if(w.meanC!=null)cell('heat',giant?T('У верхушек облаков'):T('На поверхности'),fmt(w.meanC)+' °C','',true);
+  if(w.pressurePa!=null)cell('air',T('Воздух'),giant?T('без дна'):w.pressurePa<1?T('почти пустота'):near2(w.pressurePa/101325)+' '+T('атм'));
+  if(giant)cell('kids',T('Спутники'),fmt(w.moons));else if(w.gravity)cell('jump',T('Прыжок при {g} g',{g:fmt(w.gravity,2)}),2*w.gravity*9.81*(w.radiusKm||1e4)*1000>9?(h=>h>=1?fmt(h,h<20?1:0)+' '+T('м'):fmt(h*100)+' '+T('см'))(.45/w.gravity):T('улетите'));
+  if(w.au)cell('star',T('Звезда в небе'),(x=>w.id==='earth'&&!w.was?T('Солнце'):T('×{x} Солнца',{x:fmt(x,x<10?1:0)}))(Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au));
   if(w.au&&w.periodDays)cell('orbit',T('Год'),w.periodDays>800?T.n(+(w.periodDays/365.25).toFixed(1),'год'):T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),w.locked?T('Одна сторона всегда к звезде'):w.dayHours?T('Сутки {t}',{t:w.dayHours>240?T.n(Math.round(w.dayHours/24),'день'):fmt(w.dayHours,1)+' '+T('ч')}):'');
   if(w.orbitKm&&w.periodDays)cell('round',T('Оборот вокруг планеты'),T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),T('{d} км до неё',{d:fmt(w.orbitKm)}));
-  if(w.radiusKm)cell('size',T('Размер рядом с Землёй'),w.id==='earth'?fmt(6371)+' '+T('км'):'×'+near2(w.radiusKm/6371),'');
-  const p=w.atlas;if(!p&&w.layers)cell('inside',T('Внутри'),w.radiusKm?fmt(w.radiusKm)+' '+T('км'):'','');
-  if(p){const has=p.crew&&p.crew.length;G.push(`<div class="gauge"><h2>${has?T('Кто мог бы здесь жить'):T('Жизнь')}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">${T('Открыть атлас')}</a></div>`);}
-  $('#gauges').innerHTML=G.join('');
+  if(w.radiusKm)cell('size',T('Размер рядом с Землёй'),w.id==='earth'&&!w.was?fmt(6371)+' '+T('км'):'×'+near2(w.radiusKm/6371));
+  if(!w.atlas&&w.layers)cell('inside',T('Внутри'),w.radiusKm?fmt(w.radiusKm)+' '+T('км'):'');
+  return G;
+}
+function life(w){const p=w.atlas;if(!p)return '';const has=p.crew&&p.crew.length;
+  return `<h2>${has?T('Кто мог бы здесь жить'):T('Жизнь')}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">${T('Открыть атлас')}</a>`;}
+// The panel is built once and flows from world to world: every number runs, every drawing is redrawn on the way.
+const LOG=['pressurePa','gravity','au','starL','radiusKm','orbitKm','periodDays','dayHours','hot'],EVEN=['meanC','minC','maxC','starK','moons'],parts={};
+let cur=null,from=null,goal=null,began=0,span=0,bounce=0;
+const letter=(e,s)=>{if(e.textContent!==s)e.textContent=s;};
+function between(a,b,k){
+  const w={...b,melt:k,was:a,toK:b.starK};for(const f of EVEN)if(a[f]!=null&&b[f]!=null)w[f]=a[f]+(b[f]-a[f])*k;
+  for(const f of LOG)if(a[f]>0&&b[f]>0)w[f]=Math.exp(Math.log(a[f])+(Math.log(b[f])-Math.log(a[f]))*k);else if(f==='pressurePa'&&a[f]!=null&&b[f]!=null)w[f]=Math.exp(Math.log(a[f]+1e-3)*(1-k)+Math.log(b[f]+1e-3)*k);
+  if(a.gases&&b.gases){const x=new Map(a.gases),y=new Map(b.gases);w.gases=[...b.gases.map(([n,s])=>[n,(x.get(n)||0)*(1-k)+s*k]),...a.gases.filter(([n])=>!y.has(n)).map(([n,s])=>[n,s*(1-k)])];}
+  return w;
+}
+function write(w){                         // the words and numbers; only what changed touches the page
+  for(const c of cells(w)){const q=parts[c.id];if(!q)continue;letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}}
+function gauges(w,ms=900){
+  goal={...w,hot:w.maxC>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;began=performance.now();span=calm||!from?0:ms;
+  const list=cells(goal),box=$('#gauges'),keep=new Set(list.map(c=>c.id));let at=0;
+  for(const id in parts)if(id!=='life'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
+  for(const c of list){let q=parts[c.id];if(!q){const e=document.createElement('div');e.className='gauge fresh'+(c.wide?' wide':'');e.innerHTML=`<h2></h2><b></b><canvas id="i-${c.id}" role="img"></canvas><small></small>`;const [h,b,i,s]=e.children;q=parts[c.id]={e,h,b,i,s};}
+    q.i.setAttribute('aria-label',c.h+': '+c.b);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}
+  const html=life(goal),old=parts.life;if(!old||old.html!==html){if(old)old.e.remove();delete parts.life;if(html){const e=document.createElement('div');e.className='gauge fresh';e.innerHTML=html;box.append(e);parts.life={e,html};}}else box.append(old.e);
+  if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);paint();if(!tick)tick=requestAnimationFrame(beat);
 }
 let t0=0,seen=true,tick=0;
-function paint(t=performance.now()/1000){if(now)for(const k in draw)draw[k](now,t);}
-function beat(ms){tick=0;if(!seen||document.hidden||calm)return;if(ms-t0>30&&!box.classList.contains('near')){t0=ms;draw.jump(now,ms/1000);draw.orbit(now,ms/1000);draw.round(now,ms/1000);}tick=requestAnimationFrame(beat);}
+function paint(t=performance.now()/1000){if(cur)for(const k in draw)draw[k](cur,t);}
+function beat(ms){tick=0;if(!seen||document.hidden)return;const flow=!!from;if(calm&&!flow)return;
+  if(ms-t0>(flow?15:30)&&!box.classList.contains('near')){const t=ms/1000;if(cur&&cur.gravity)bounce+=Math.min(.1,(ms-t0)/1000)/(2*2.97/9.81/cur.gravity+.5);t0=ms;
+    if(flow){const x=clamp((performance.now()-began)/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);paint(t);}else{draw.jump(cur,t);draw.orbit(cur,t);draw.round(cur,t);}}
+  tick=requestAnimationFrame(beat);}
+// Other blocks (the evolution slider) send their numbers here: dispatchEvent(new CustomEvent('genesis:world',{detail:{meanC,pressurePa,gases,…}})); no detail brings today back.
+addEventListener('genesis:world',e=>{if(now&&cur)gauges({...now,...(e.detail||{})},e.detail?260:700);});
 new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)tick=requestAnimationFrame(beat);}).observe($('#gauges'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 
 // ---- choice ------------------------------------------------------------------------
 function choose(w){
   if(!w||now===w)return;now=w;
-  const kids=worlds.some(m=>m.parent===w.id)?w.id:w.parent;if(kids!==open){open=kids||null;fill(w.id);}
+  company(w);wheel.show(host.id);
   const r=document.documentElement.style,h=$('#h1');r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
   h.textContent=w.title;h.style.setProperty('--w',w.gravity?Math.round(100+800*clamp(Math.log2(Math.max(.25,w.gravity)/.25)/4,0,1)):400);$('#stage').textContent=w.line;
-  wheel.setAttribute('aria-activedescendant','w-'+w.id);
-  gauges(w);places(w);paint();history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
+  gauges(w);places(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
 }
-function go(id){const w=worlds.find(x=>x.id===id);if(!w)return;set=w.set;open=w.parent||null;sets();fill(id);choose(w);}
+function open(w){if(set!==w.set||!wheel.has(w.parent||w.id)){set=w.set;sets();wheel.fill(sorted(set),w.parent||w.id);}choose(w);}
+async function go(id){const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
-sets();go(worlds.some(w=>w.id===location.hash.slice(1))?location.hash.slice(1):'earth');
+sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
 window.GENESIS_EXPLORE={go,worlds,sorted,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
