@@ -937,11 +937,11 @@ public:
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) need(int(i),64);
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
-            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
+            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
             if (px>30 && x.globe && int(i)!=aged) {
-                // Under water nothing is seen far; by the lamp still less, and its bed of mud does with half the tiles: each is drawn three times.
+                // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
                 const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
-                ground.choose(f,lamp ? pixel*1.4 : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),30.,260.) : under ? 260 : 1e30);
+                ground.choose(f,lamp ? pixel*2.6 : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),30.,260.) : under ? 260 : 1e30);
             }
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
@@ -1007,7 +1007,7 @@ public:
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (i->body==aged && epoch->stands()) continue;
-                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,(lean ? .06 : .6)/pixel,forest);
+                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,forest);      // the layer of the deep lays its own bed over this one
                 else if (star && space.bodies[k].look==Body::Star) continue;
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);

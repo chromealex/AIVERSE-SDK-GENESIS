@@ -3,6 +3,7 @@
 #include "Air.h"
 #include "Forest.h"
 #include "Ice.h"
+#include "Mud.h"
 #include "Layer.h"
 #include "Macro.h"
 #include "Shade.h"
@@ -228,9 +229,9 @@ public:
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high; out vec3 v_up;
+out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
 void main() {
-    vec3 up,s=knot(up);v_up=up;
+    vec3 up,s=knot(up);v_up=up;v_pos=s;
     int k=gl_VertexID,m=33;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
@@ -239,7 +240,7 @@ void main() {
 })";
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
-in vec2 v_uv; in highp float v_high; in vec3 v_up;
+in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
     vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv);
@@ -252,10 +253,12 @@ void main() {
         vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
         vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
-        o_marks=vec4(normalize(vec3(dot(n,g_turn[0].xyz),dot(n,g_turn[1].xyz),dot(n,g_turn[2].xyz)))*0.5+0.5,1.0);
+        mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz); n=normalize(n*turn);
+        if(high<0.0){ highp vec3 way=v_pos*g_offset.w,m=g_place.xyz+way*g_offset.w*turn; seaMud(m,normalize(up*turn),max(length(dFdx(way)),length(dFdy(way))),-high,kind.b,o_sheet.rgb,n); }
+        o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+kMudGlsl+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         if (!sheetShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;

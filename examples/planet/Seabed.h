@@ -259,15 +259,17 @@ private:
             const F nz=noise<false>(from,x,m_.seed+910u+unsigned(k)).v;
             const double small=ramp(200,2,l);
             const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,bare*F(.75));       // bare rock breaks into ledges
-            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),hard);
+            // On a plain of mud rock shows through in places, but the lie of the land stays gentle: only broken country is steep.
+            const F firm=mix(hard,most(rough*rough,most(young,o.reef*F(.55))),far*F(ramp(5,30,l)));
+            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),firm);
             add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v*(unit-own*F(.85*ramp(12,60,l)));
             o.hollow+=v*F(shown*.10*ramp(60,4,l))*o.rocky;
             if (reefs && l<1.6) {                       // knobs and folds of the colonies themselves
                 const F knob=F(.45)-F(1.9)*root(nz*nz+F(.0016));
                 add+=knob*F(l*(l>.3 ? .20 : .13))*w*o.reef*(F(.6)+F(.8)*o.tint); below+=knob*F(shown*(l>.3 ? .5 : .35));
             }
-            if (l<2.6 && l>.04) {                       // blocks fallen from the ledges
-                const auto d=domes(from,x,n,m_.seed+930u,(F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef),.10,.34,true);
+            if (l<2.6 && l>.04) {                       // blocks fallen from the ledges; in the deep the smaller ones, as the nodules, are stones of Scree.h
+                const auto d=domes(from,x,n,m_.seed+930u,(F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef)*(l<1 ? smooth(90,60,z) : unit-far*smooth(.75,.35,o.rocky)),.10,.34,true);
                 const F h=least(d.high*F(l)*(F(.45)+F(.3)*d.tone)*F(lerp(1,.55,ramp(.7,2.4,l))),z*F(.5))*w;
                 add+=h; o.stone=most(o.stone,smooth(0,.05,d.high)*F(shown)); o.tint=pick(d.high>zero,d.tone,o.tint);
             }
@@ -280,10 +282,6 @@ private:
                 const F there=most(bare*smooth(.4,.7,far),young);
                 const auto d=domes(from,x,n,m_.seed+960u,F(.92)*smooth(.1,.3,there),.34,.52,false);
                 add+=d.high*mix(d.round,unit,F(.4))*F(l*.75)*w*there; o.hollow+=pick(d.high>zero,(d.round-F(.5))*F(shown*.6),zero)*there; o.tint=pick(d.high>zero,d.tone,o.tint);
-            }
-            if ((k==18 || k==19) && any(z>F(3900))) {   // nodules of manganese
-                const auto d=domes(from,x,n,m_.seed+970u,F(.42)*smooth(-.1,.4,patchy)*most(unit-o.rocky*F(2),zero)*smooth(3900,4300,z),.16,.36,false);
-                add+=most(d.high*F(l)-F(.02),zero)*w; o.stone=most(o.stone,smooth(.01,.03,d.high*F(l))*F(shown)); o.tint=pick(d.high>zero,F(.02),o.tint);
             }
             if (k==15 && abyss && plain) {              // mounds of those who dig
                 const auto d=domes(from,x,n,m_.seed+980u,F(.14)*smooth(.3,.5,far)*smooth(.5,.4,o.rocky),.12,.30,false);
@@ -362,8 +360,8 @@ private:
             if (!under) continue;
             bend=clamp(bend,Real(-1),Real(1));
             const Real n2=patch(8,P,34)+patch(9,P,35)*Real(.6)+patch(10,P,36)*Real(.4), n3=patch(12,P,37)+patch(13,P,38)*Real(.7)+patch(14,P,39)*Real(.5), n4=patch(16,P,40)+patch(18,P,41)*Real(.7);
-            const Real far=smooth(80,900,z), red=smooth(4300,5300,z), hollow=clamp(s.hollow,Real(-.5),Real(.5));
-            const Three<Real> shell=mix(rgb(.60,.52,.38),rgb(.33,.28,.20),cold), mud=mix(rgb(.34,.30,.235),rgb(.25,.155,.10),red);
+            const Real far=smooth(80,900,z), red=smooth(4800,5900,z), hollow=clamp(s.hollow,Real(-.5),Real(.5));
+            const Three<Real> shell=mix(rgb(.60,.52,.38),rgb(.33,.28,.20),cold), mud=mix(rgb(.265,.215,.155),rgb(.235,.165,.115),red);
             const Three<Real> loose=mix(shell,mud,far)*(unit+n3*Real(.10)+n4*Real(.10)+n2*Real(.05));
             const Three<Real> stone=mix(rgb(m_.rock[0]*.8,m_.rock[1]*.8,m_.rock[2]*.8),rgb(.045,.043,.043),far)*(unit+(s.tint-Real(.5))*Real(.5)+n3*Real(.25)+n4*Real(.22));
             // Mud and sand settle on what lies flat; steep faces stay bare.
@@ -376,8 +374,6 @@ private:
                 const Three<Real> rust=mix(rgb(.055,.048,.043),mix(rgb(.30,.115,.03),rgb(.42,.27,.07),smooth(-.2,.6,n4)),smooth(-.25,.45,n3+n4*Real(.4))), lime=mix(rgb(.62,.60,.54),rgb(.55,.50,.27),smooth(.1,.6,n3)*(unit-pale));
                 col=mix(col,mix(rust,lime,pale),crust*smooth(-.55,.25,n3+n4*Real(.5)+crust-Real(.35)));
             }
-            const Real ore=pick(s.stone>Real(.9),unit,zero)*pick(s.tint<Real(.03),unit,zero)*smooth(3900,4300,z);
-            col=mix(col,rgb(.035,.028,.024),ore*(unit-settled*Real(.35)));
             if (any(s.reef>zero)) {                     // a skin of coralline pink, brown and ochre colonies with sand between
                 const Real a=patch(13,P,71)+patch(15,P,72)*Real(.6), b=patch(14,P,73)+patch(16,P,74)*Real(.6);
                 // Every head has the colour of its own kind: brown and ochre most of all, some olive, some pink or violet.
