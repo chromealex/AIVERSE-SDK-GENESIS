@@ -19,7 +19,7 @@ inline std::string airGlsl(int first) {
     return CloudAir::glsl(first)+R"(
 #define AIR_WHITE (aSun.rgb*0.31830989)
 bool airy(){ return aRay.x+aLost.x>0.; }
-void airThrough(vec3 d,float t,out vec3 L,out vec3 T){ if(airy()) { airHaze(d,t,L,T); L*=aOzone.w; } else { L=vec3(0.); T=vec3(1.); } }
+void airThrough(vec3 d,float t,out vec3 L,out vec3 T){ if(airy()) airHaze(d,t,L,T); else { L=vec3(0.); T=vec3(1.); } }
 vec3 airSunAt(float r,float mu){ return airy()?airSun(r,mu):aSun.rgb; }
 )";
 }

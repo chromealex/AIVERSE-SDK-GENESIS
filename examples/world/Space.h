@@ -32,6 +32,7 @@ struct Body {
     float color[3]{.3f,.3f,.3f};            // mean reflectance, linear
     double rings[2]{0,0};                   // inner and outer, m
     double starK=5772;
+    Vec at;                                 // of a system's star, from the Sun, m, axes of space
 };
 
 struct Space {
@@ -54,9 +55,9 @@ struct Space {
     }
     Vec fromHost(int i, double jd) const {
         const Body& b=bodies[std::size_t(i)];
-        if (b.a<=0) return {};
+        if (b.a<=0) return b.at;
         const Vec v=ellipse(b,jd-epoch);
-        return b.parent<0 ? v : still(bodies[std::size_t(b.parent)]).out(v);
+        return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
     }
     Vec place(int i, double jd) const {
         Vec v;

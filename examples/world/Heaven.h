@@ -1,5 +1,5 @@
 #pragma once
-// What is seen from afar: stars, the star of the system, whole planets and moons, their rings, and the air against space.
+// What is seen from afar: the star of the system, whole planets and moons, their rings, and the air against space.
 #include "Ground.h"
 
 namespace genesis::world {
@@ -80,7 +80,7 @@ void main() {
     // Seen slantwise the same ice hides more; on the dark side only what shines through is left.
     float a=1.0-pow(max(1.0-c.a,1e-3),min(1.0/max(abs(nv),0.05),12.0)*0.6);
     vec3 base=pow(c.rgb/max(c.a,0.02),vec3(2.2))*b_rings.z;
-    float g=max(dot(v,s),0.0),lit=same>0.0?0.55+0.35*g*g*g*g:0.42*(1.0-c.a)*c.a*2.0;
+    float g=max(dot(v,s),0.0),lit=same>0.0?0.38+0.25*g*g*g*g:0.3*(1.0-c.a)*c.a*2.0;
     lit*=smoothstep(0.0,0.03,abs(ns));
     float b=dot(p,s);vec3 q=p-s*b;                          // the shadow of the planet
     q+=b_axis.xyz*dot(q,b_axis.xyz)*(1.0/max(1.0-b_colour.w,0.5)-1.0);
@@ -92,22 +92,12 @@ layout(location=0) in vec3 a_pos;
 out vec3 v_dir;
 void main() { v_dir=d_right.xyz*(a_pos.x+d_right.w)*d_back.w+d_up.xyz*(a_pos.y+d_up.w)*d_pole.w-d_back.xyz;gl_Position=vec4(a_pos.xy,DEPTH,1.0); }
 )";
-        const std::string stars=R"(
-uint mixed(ivec3 p,uint s){uint h=s*0x9E3779B1u;h=(h^uint(p.x))*0x85EBCA77u;h^=h>>15;h=(h^uint(p.y))*0xC2B2AE3Du;h^=h>>13;h=(h^uint(p.z))*0x27D4EB2Fu;h^=h>>16;return h*0x165667B1u^h>>11;}
-)";
-        const std::string spaceF=shared+domeBlock+stars+R"(
+        const std::string spaceF=shared+domeBlock+R"(
 in vec3 v_dir;
 layout(location=0) out vec4 o_color;
 void main() {
     vec3 d=normalize(v_dir),c=vec3(0);
     float px=length(fwidth(d));
-    for(int k=0;k<2;++k) {
-        float s=k==0?90.0:230.0;vec3 q=d*s;ivec3 i=ivec3(floor(q));uint h=mixed(i,uint(k+7));
-        if((h&255u)>(k==0?5u:3u))continue;
-        vec3 p=(vec3(i)+0.2+0.6*vec3(float(h>>8&255u),float(h>>16&255u),float(h>>24))/255.0)/s;
-        float r=length(normalize(p)-d)/max(px*0.9,0.0002),m=pow(float(h*7919u>>16)/65535.0,7.0)*(k==0?1.6:0.6)+0.03;
-        c+=m*exp(-r*r)*mix(vec3(1.0,0.78,0.6),vec3(0.72,0.84,1.0),float(h*31u>>16)/65535.0);
-    }
     float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8);
     float x=a/R;
     // Its true size; the glow is what a lens adds.

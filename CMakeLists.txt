@@ -336,6 +336,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # The same for the asteroids, small moons and comet of examples/solar.
+    add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
+    set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")

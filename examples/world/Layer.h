@@ -47,6 +47,9 @@ inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
+/// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
+struct Want { int body=0; planet::Tile tile; double weight=0; };
+
 /// Called in this order; each may do nothing. Colours are linear HDR through rtsEncodeScene().
 class Layer {
 public:
@@ -54,9 +57,16 @@ public:
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
+    /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
+    /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
+    virtual void wants(std::vector<Want>&) {}
+    virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
     virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
+    /// Inside the pass of groundSheet, groundMarks and groundDepth, after the ground: what the water has to refract, such as the lower part
+    /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
+    virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
