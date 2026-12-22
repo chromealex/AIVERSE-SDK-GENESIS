@@ -260,6 +260,8 @@ GENESIS_LANG({
 "По измерениям: рельеф (MOLA) и цвет поверхности (Viking).":"Mesuré : relief (MOLA) et couleur de la surface (Viking).",
 "По измерениям: рельеф под облаками (Magellan).":"Mesuré : relief sous les nuages (Magellan).",
 "По измерениям: рельеф (NASA).":"Mesuré : relief (NASA).",
+"По измерениям: высоты суши (SRTM, 3DEP, EU-DEM, ArcticDEM), льдов (Copernicus) и дна (ETOPO1); без сети видны только высоты через 20 км.":"Mesuré : altitudes des terres (SRTM, 3DEP, EU-DEM, ArcticDEM), des glaces (Copernicus) et des fonds marins (ETOPO1) ; hors ligne, seules les altitudes tous les 20 km sont visibles.",
+"детали мельче 30 м на суше и 2 км на дне":"les détails de moins de 30 m sur terre et de 2 km au fond de la mer",
 "Из модели:":"D’après le modèle :",
 ". Условно:":". Illustratif :",
 "Спуститься к планете":"Descendre vers la planète",

@@ -272,7 +272,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path == "/orbit.js" or path.startswith("/plants/") else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path in ("/orbit.js", "/heights.js") or path.startswith(("/plants/", "/heights/")) else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -350,9 +350,10 @@ def main():
             if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
                 p["globe"] = True
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
-        for script in ("space.js", "orbit.js"):
+        for script in ("space.js", "orbit.js", "heights.js"):
             shutil.copy(HERE / "atlas" / script, a.out / script)
         shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)
+        shutil.copytree(HERE / "atlas" / "heights", a.out / "heights", dirs_exist_ok=True)
         return
     if not a.planets:
         ap.error("name a planet")
@@ -419,6 +420,7 @@ def main():
     for page in [HERE / "atlas" / "index.html", *sorted((HERE / "atlas").glob("*.js"))]:
         shutil.copy(page, a.out / page.name)
     shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
+    shutil.copytree(HERE / "atlas" / "heights", a.out / "heights", dirs_exist_ok=True)    # what heights.js adds to the open tiles
     log(f"wrote {a.out / 'index.html'}")
 
 
