@@ -62,6 +62,9 @@ const BED_COLOR = `if(uSeaOn>0.&&h<=wl){
 /* ---------- light under water ------------------------------------------------------------------------- */
 // p from the eye, metres. uEcam: light on a level plane at the eye's depth, uKd its loss per metre of depth, uC loss along a ray.
 const LIT = `
+#ifndef LAMP_NEAR
+#define LAMP_NEAR(r) vec3(1.)
+#endif
 uniform vec3 uEcam,uKd,uC,uSunW,uUp,uEa,uNo,uLampP,uLampD,uLampI; uniform float uDepth,uBeam,uCausA; uniform vec2 uCO; uniform sampler2D uCaus;
 vec2 surf(vec3 p){ float z=max(uDepth-dot(p,uUp),0.); vec3 q=p+uSunW*(z/max(dot(uSunW,uUp),.35)); return (vec2(dot(q,uEa),dot(q,uNo))+uCO)/${TILE.toFixed(1)}; }
 float dapple(vec3 p,float foot){ float z=max(uDepth-dot(p,uUp),0.); vec2 u=surf(p); float lod=log2(max(foot,.006+z*.0045)*${(256 / TILE).toFixed(2)}); return textureLod(uCaus,u,max(lod,0.)).r*.62+textureLod(uCaus,u*.37+.3,max(lod-1.4,0.)).r*.38; }
@@ -69,7 +72,7 @@ vec3 lit(vec3 alb,vec3 N,vec3 p,float ao,float sh,float gloss){
   float dy=dot(p,uUp); vec3 E=uEcam*exp(uKd*min(dy,uDepth)), V=normalize(-p); float nl=max(dot(N,uSunW),0.)/max(dot(uUp,uSunW),.35), hemi=.5+.5*dot(N,uUp);
   float k=uCausA>.001?mix(1.,dapple(p,length(p)*.0012),uCausA*1.25):1.;
   vec3 L=E*1.35*(uBeam*nl*k*sh+(1.-uBeam*.85)*mix(.16,1.,hemi)*ao+uBeam*.10*(1.-hemi)*ao);
-  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*cone/(1.+r*r*.022)*exp(-uC*r*.4); L+=I*max(dot(N,l),0.)*mix(.6,1.,ao);
+  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*LAMP_NEAR(r)*cone/(1.+r*r*.022)*exp(-uC*r*.4); L+=I*max(dot(N,l),0.)*mix(.6,1.,ao);
   vec3 o=alb*L/3.14159; if(gloss>0.){ vec3 H=normalize(V+uSunW); float f=pow(1.-max(dot(N,V),0.),4.); o+=gloss*(E*uBeam*k*sh*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,uSunW))+E*f*hemi*.06+I*pow(max(dot(N,normalize(V+l)),0.),42.)*.22); } return o; }
 `;
 const BED_FS = HEAD + NOISE + `

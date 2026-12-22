@@ -110,7 +110,7 @@ function computed(data) {
 /* ---------- drawing ------------------------------------------------------------------------------------------ */
 const BEAST_VS = HEAD + `
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aN; layout(location=2) in float aK; layout(location=3) in vec2 aT; layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC;
-uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec3 uForm; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK;
+uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec3 uForm; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; uniform float uDeep;
 void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,0.), L=uLong, ph=iB.w, m=uWay.x, A=iC.w*uWay.y; int k=int(aK+.5); vAo=1.; vec3 sway=vec3(0);
   float s=clamp(.5-p.x/L,0.,1.3);
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x+=n.z*(a/L)*5.6*cos(w)*-1.; if(k==1) p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.), p.y+=f*L*.02*sin(ph*.6); }
@@ -124,15 +124,21 @@ void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,
   vec3 F=iB.xyz, U=iC.xyz, R=cross(F,U); vec3 q=(F*p.x+U*p.y+R*p.z)*iA.w; q+=(F*sway.x+U*sway.y+R*sway.z)*iA.w;
   if(m==6.){ float g=f*f*uHalf*iA.w*A; q+=uFlow*g*(.55+uSurge*sin(uTime*.9+ph)+.18*sin(uTime*2.3+ph*3.+f*4.)); q+=cross(uFlow,U)*g*.25*sin(uTime*1.3+ph*2.+f*5.); }
   if(m==0.||m==6.) vAo=mix(.45,1.,smoothstep(0.,.45,(p.y/uHalf+.1)));
-  vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vT=aT; vK=aK; gl_Position=uVP*vec4(vP*uK,1); }`;
+  vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vT=aT; vK=aK; vDeep=uDeep*uHalf*iA.w; gl_Position=uVP*vec4(vP*uK,1); }`;
 const beastFS = LIT => HEAD + NOISE + `
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
+#define LAMP_NEAR(r) mix(vec3(.30,.28,.78),vec3(1.),smoothstep(.8,14.,r))   // lamp and white balance are set for the bed some metres off: an animal close by would burn out, and orange
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; uniform sampler2D uRelief; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
 ${SHADE}${LIT}
+// The height of the skin tilts the normal: scales, folds, suckers. uRelief: rgb height, a 1 - .7 of the light that comes through.
+// A step of one in 255 is the grain of the picture itself, not relief: it would draw contour lines on a smooth shell.
+vec3 relief(vec3 N){ vec2 z=1./vec2(textureSize(uRelief,0)), g=vec2(texture(uRelief,vT+vec2(z.x,0.)).r-texture(uRelief,vT-vec2(z.x,0.)).r,texture(uRelief,vT+vec2(0.,z.y)).r-texture(uRelief,vT-vec2(0.,z.y)).r);
+  g=(g-clamp(g,-.006,.006))/z*.5*vDeep;
+  vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
 void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMainC*a.r+uSecond*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uDepth)*smoothstep(200.,90.,uDepth)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));   // yellow in blue light is a dull olive, not a green lamp
-  vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
-  vec3 c=lit(a,N,vP,vAo,sh,s.a*.9); float al=1.;
-  if(vK==2.||vK==6.||vK==1.) c+=lit(a,-N,vP,vAo,sh,0.)*.35;                                  // thin fins, blades and tentacles let light through
+  vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N), thin=(1.-texture(uRelief,vT).a)/.7; N=relief(N);
+  vec3 c=lit(a,N,vP,vAo,sh,s.a*.45); float al=1.;
+  c+=lit(a,-N,vP,vAo,sh,0.)*thin*.6;                                                        // fins, blades and soft bodies let light through
   if(uClearJ>0.&&vK==5.){ float e=1.-abs(dot(N,V)); c=c*.55+lit(a,-N,vP,1.,1.,0.)*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,uClearJ,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(uClearJ>0.) c+=uBehind*(1.-al)/max(al,.05);                                        // the lit water one sees through it
   if(vK==4.) c+=a*uShine*(.55+.45*sin(uTime*1.7+vP.x));                                                  // light organs
@@ -144,17 +150,18 @@ class Model {
   constructor(life, name) { this.life = life; this.name = name; this.state = "asked"; this.load().catch(e => { this.state = "none"; console.warn("sea-life.js " + name + ":", e.message); }); }
   async load() {
     const base = HERE + "sea/" + this.name, get = async q => { const r = await fetch(base + q); if (!r.ok) throw new Error(r.status); return r; };
-    const [bin, img] = await Promise.all([get(".bin").then(r => new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), get(".webp").then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))]);
-    if (this.life.gone) return; const gl = this.life.gl, n = new Uint32Array(bin, 0, 1)[0], h = new DataView(bin); let at = 4 + 12 * n; this.half = h.getFloat32(12, true); this.levels = [];
+    const pic = end => get(end).then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", ...(this.life.v.mobile ? { resizeWidth: 768, resizeHeight: 576 } : {}) }));
+    const [bin, img, low] = await Promise.all([get(".bin").then(r => new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), pic(".webp"), pic(".r.webp")]);
+    if (this.life.gone) return; const gl = this.life.gl, n = new Uint32Array(bin, 0, 1)[0], h = new DataView(bin); let at = 4 + 12 * n; this.half = h.getFloat32(12, true); this.deep = h.getFloat32(bin.byteLength - 4, true) / this.half; this.levels = [];
     for (let i = 0; i < n; i++) {
       const nv = h.getUint32(4 + i * 12, true), ni = h.getUint32(8 + i * 12, true), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, at, nv * 16), gl.STATIC_DRAW);
       if (!i) { const q = new Int16Array(bin, at, nv * 8); let a = 0, b = 0, lo = 0, hi = 0; for (let j = 0; j < nv; j++) { a = Math.min(a, q[j * 8]); b = Math.max(b, q[j * 8]); lo = Math.min(lo, q[j * 8 + 1]); hi = Math.max(hi, q[j * 8 + 1]); } this.long = (b - a) / 32767 * this.half; this.low = lo / 32767 * this.half; this.high = hi / 32767 * this.half; }
       [[0, 4, gl.SHORT, true, 0], [1, 3, gl.BYTE, true, 8], [2, 1, gl.UNSIGNED_BYTE, false, 11], [3, 2, gl.UNSIGNED_SHORT, true, 12]].forEach(([l, c, t, z, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, t, z, 16, o); }); at += nv * 16;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, at, ni * 2), gl.STATIC_DRAW); at += ni * 2 + 3 & ~3; [4, 5, 6].forEach(l => { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null); this.levels.push({ vao, vb, ib, count: ni });
     }
-    this.skin = this.life.v.texture(img.width, img.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img, { mips: 5 }); this.state = "ready"; this.life.v.still = false; this.life.v.wake();
+    [this.skin, this.relief] = [img, low].map(i => { const t = this.life.v.texture(i.width, i.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i, { mips: 7 }); i.close(); return t; }); this.state = "ready"; this.life.v.still = false; this.life.v.wake();
   }
-  dispose() { const gl = this.life.gl; for (const l of this.levels || []) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } if (this.skin) gl.deleteTexture(this.skin); }
+  dispose() { const gl = this.life.gl; for (const l of this.levels || []) { gl.deleteVertexArray(l.vao); gl.deleteBuffer(l.vb); gl.deleteBuffer(l.ib); } for (const t of [this.skin, this.relief]) if (t) gl.deleteTexture(t); }
 }
 const hash = (a, b, c) => { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b | 0, 0x85EBCA77) ^ Math.imul(c | 0, 0xC2B2AE3D); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D); h = Math.imul(h ^ h >>> 12, 0x297A2D39); h ^= h >>> 15; return () => { h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D) + 0x6D2B79F5 | 0; const t = Math.imul(h ^ h >>> 14, h | 61); return ((t ^ t >>> 12) >>> 0) / 4294967296; }; };
 
@@ -271,7 +278,7 @@ class Life {
     const v = this.v, gl = this.gl, sea = this.sea; v.use(main ? "beast" : "beastDark"); v.m4("uVP", VP); v.f("uK", K); v.f("uTime", v.time % 4096); v.f("uSurge", 1.2 * Math.exp(sea.y / 18) + .25); v.v3("uFlow", unit(add(sea.frameAt().e, sea.frameAt().n, .4)));
     if (main) { sea.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.f("uShine", .5 / sea.exposure); v.v3("uBehind", sea.E.map((q, i) => q * sea.scatter[i] / sea.c[i] * .0796)); }
     for (const b of this.lots || []) {
-      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.bare || b.m.half); v.v3("uForm", b.m.form || [1, 1, 1]); if (main) { v.f("uTinted", b.s.tint ? 1 : 0); if (b.s.tint) { v.v3("uMainC", b.s.tint[0]); v.v3("uSecond", b.s.tint[1]); } } v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.f("uClearJ", clear); }
+      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.bare || b.m.half); v.v3("uForm", b.m.form || [1, 1, 1]); if (main) { v.f("uTinted", b.s.tint ? 1 : 0); if (b.s.tint) { v.v3("uMainC", b.s.tint[0]); v.v3("uSecond", b.s.tint[1]); } } v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.tex("uRelief", b.m.relief); v.f("uDeep", b.m.deep); v.f("uClearJ", clear); }
       gl.bindVertexArray(l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); [4, 5, 6].forEach((a, i) => gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, b.first * 4 + i * 16));
       if (clear && main) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, 0, b.a.length / 12); if (clear && main) gl.disable(gl.BLEND);
     }

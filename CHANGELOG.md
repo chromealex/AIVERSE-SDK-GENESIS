@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Sea animals and plants of the site have [real skins](docs/sea.md#жизнь-земли): all 52 models remade in Blender with scales, folds, scars and fin rays, a relief picture and light that comes through thin parts (`NAME.r.webp`); the sea pig, isopod, octopuses, anglerfish, turtle and whales are sculpted anew as one skin (`tools/blender/sea_form.py`). The folder grew from 6 to 24 MB, a dive loads only the kinds that live there.
 - Site: [every known asteroid and comet](docs/solar.md#все-известные-астероиды-и-кометы) on its own orbit (`examples/solar/small.js`, data of JPL by `tools/solar/small.py`), as dull stones instead of bright dots. A search by name, number or designation, groups with counts, a card and the whole orbit of the chosen body; a new world «Comets».
 - [Places of known disasters](docs/places.md) on the site's Earth: 68 marks with cards and a flight, and 24 wrecks to dive to at their true place and depth (the Titanic in four parts, Britannic, Lusitania, Estonia, Endurance, Bismarck, Yorktown, Yamato, the submarines Scorpion, K-129, Komsomolets and others). `sea.js` takes measured depths (`view.places.deeps`) and can show the water thin and lit (`sea.veil`).
 - Planet viewer: the programs of the stones are built while the planet is far and the pictures of the ground go to the video card one a frame, so the first descent does not stop there (`warm` in the layers' contract of `orbit.js`). Not measured on a real video card yet.
