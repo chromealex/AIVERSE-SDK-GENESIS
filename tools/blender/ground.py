@@ -281,12 +281,24 @@ def patch(name, meshes, out, size):
     lo, hi = np.percentile(h, .1), np.percentile(h, 99.95); tone = tone / tone.mean(); n = np.sqrt(gx * gx + gy * gy + 1)
     save = lambda kind, chans, q: Image.fromarray((np.clip(np.stack(chans, -1), 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(out / f"{name}_{kind}.webp", quality=q, method=6, exact=True)
     save("shape", [gx / n * .5 + .5, gy / n * .5 + .5, (h - lo) / (hi - lo)], 90); save("tone", [tone * .5, mask, sky], 86)
-    # Heights again, exact and at half the size: depth seen from close by needs finer steps than a picture holds.
-    half = np.clip((h - lo) / (hi - lo), 0, 1)[::-1].reshape(size // 2, 2, size // 2, 2).mean((1, 3)); q = np.round(half * 4095).astype(np.int32); d = np.diff(q, axis=1, prepend=0).astype(np.int16).view(np.uint16)
+    # Heights again, exact and at half the size: they become the relief of the ground, which needs finer steps than a picture holds.
+    half = np.clip((h - lo) / (hi - lo), 0, 1)[::-1].reshape(size // 2, 2, size // 2, 2).mean((1, 3)); half = slope(half, (hi - lo) / (L / (size // 2)), 1.5); q = np.round(half * 4095).astype(np.int32); d = np.diff(q, axis=1, prepend=0).astype(np.int16).view(np.uint16)
     if L > .1: (out / f"{name}_deep.bin").write_bytes(zlib.compress((d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes(), 9))
     for ob in made: bpy.data.objects.remove(ob)
     print(name, len(placed), "stones", [(out / f"{name}_{k}.webp").stat().st_size for k in ("shape", "tone")], flush=True)
     return {"side": L, "deep": round(float(hi - lo), 6), "middle": round(float((h.mean() - lo) / (hi - lo)), 4), "stone": round(float(mask.mean()), 4), "sky": round(float(sky.mean()), 4)}
+
+
+def slope(h, m, s):
+    """No face steeper than s: halfway between the ground filled up to that slope and cut down to it. An upright side has
+    no room on a map of heights, whatever lies on it is drawn out into stripes. m: heights to texels."""
+    for axis in (0, 1): h = (np.roll(h, 1, axis) + 2 * h + np.roll(h, -1, axis)) / 4
+    n = int(np.ceil((h.max() - h.min()) * m / s)); up, down = h.copy(), h.copy()
+    for y in range(-n, n + 1):
+        for x in range(-n, n + 1):
+            f = math.hypot(x, y) * s / m
+            if 0 < f < 1: r = np.roll(h, (y, x), (0, 1)); np.maximum(up, r - f, out=up); np.minimum(down, r + f, out=down)
+    return (up + down) / 2
 
 
 def as_mesh(rows, faces):

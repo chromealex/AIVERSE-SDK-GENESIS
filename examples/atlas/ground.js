@@ -61,11 +61,12 @@ vec2 cellsAt(int p,int l,vec2 m,float s){ vec3 f=uLf[l]; return p==0?f.xy+uJi*m/
 ivec2 cellOf(int p,int l){ ivec3 b=uLb[l]; return p==0?b.xy:p==1?b.xz:b.yz; }
 // The three sizes in one plane, k how much of each. shape: slopes, those of the two larger sizes only when all is asked for; look: what they change.
 void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,inout vec3 look,out vec2 slope){
-  mat2 J=planeJ(p); vec3 q, s, shape=vec3(0); vec2 x;
+  mat2 J=planeJ(p); vec3 q, s, shape=vec3(0), fine=vec3(0); vec2 x;
+  if(k.z>0.){ x=cellsAt(p,2,m,LS.z); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[2][i],1.,cellOf(p,2),x,J,LS.z,dx,dy,1.,true,s,q); fine+=w[i]*k.z*s; look+=w[i]*k.z*vec3((q.x-.5)*1.15,0.,q.z-.78); }
+    m+=fine.xy*.0008; }   // a picture of a stone is coarser than a grain: its edges get the shape of the grains
   if(k.x>0.){ x=cellsAt(p,0,m,LS.x); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[0][i],1.,cellOf(p,0),x,J,LS.x,dx,dy,1.,true,s,q); shape+=w[i]*k.x*s; look+=w[i]*k.x*(q-vec3(.5,uStone[uCoat[0][i]],uSkyM[uCoat[0][i]])); } }
-  if(k.y>0.){ x=cellsAt(p,1,m,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=s=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,s,q); shape+=w[i]*k.y*s*.8; look+=w[i]*k.y*vec3((q.x-.5)*.8,0.,q.z-.9); } }
-  if(!all) shape=vec3(0);
-  if(k.z>0.){ x=cellsAt(p,2,m,LS.z); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[2][i],1.,cellOf(p,2),x,J,LS.z,dx,dy,1.,true,s,q); shape+=w[i]*k.z*s*.8; look+=w[i]*k.z*vec3((q.x-.5)*.75,0.,(q.z-.78)*.8); } }
+  if(k.y>0.){ x=cellsAt(p,1,m-fine.xy*.0006,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=s=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,s,q); shape+=w[i]*k.y*s*.8; look+=w[i]*k.y*vec3((q.x-.5)*.8,0.,q.z-.9); } }
+  if(!all) shape=vec3(0); shape+=fine*.95;
   slope=shape.xy; }
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
 void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){
