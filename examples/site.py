@@ -30,8 +30,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-FOLDER = "genesis"
-URL = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/genesis/"
+MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
+MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
+<script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
+"""
+URL = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
 LEAD = "kepler-452b"
 NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Planet of an F star": "Планета звезды класса F",
          "Super-Earth of a K star": "Суперземля звезды класса K",
@@ -44,7 +47,7 @@ BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
 # The GENESIS player figure and its size in metres (the accessors of the packed human.glb are not in metres).
 HUMAN, HUMAN_BOX = {"glb": "human.glb"}, ([-.248, 0, -.12], [.248, 1.781, .163])
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../../">Луна</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../moon/">Луна</a></nav>"""
 
 
 def title(entry):
@@ -84,25 +87,48 @@ def leaf(data):
     return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
 
 
+def walkers(data):
+    """The animals of the walk: the largest one of each niche."""
+    forms, out = {f["id"]: f for f in data["forms"]}, []
+    for group in WALK:
+        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
+        if kind:
+            out.append(max(kind, key=lambda s: s["massMg"]))
+    return out if len(out) > 1 else []
+
+
+def coated(src, name):
+    """The dressed body of examples/coats.py, if it was made: the file and its ground and speed."""
+    table = src / "coats" / "coats.json"
+    facts = json.loads(table.read_text(encoding="utf-8")).get(name) if table.exists() else None
+    return {"coat": f"atlas/{src.name}/coats/{name}.glb", "ground": facts["ground"], "pace": facts["speed"]} if facts else {}
+
+
 def cast(src, slug, data):
     """The walk of the home page: the largest animal of each niche and the plants around it."""
     forms, animals, out = {f["id"]: f for f in data["forms"]}, [], {}
-    for group, label in WALK.items():
-        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
-        if not kind:
-            continue
-        s = max(kind, key=lambda s: s["massMg"])
+    for s in walkers(data):
+        group, label = s["group"], WALK[s["group"]]
         form = forms[s["mesh"]]
         low, high = box(src / form["glb"])
         animals.append({"id": s["id"], "label": label, "kg": s["massMg"] / 1e6, "glb": f"atlas/{slug}/{form['glb']}",
                         "png": f"atlas/{slug}/{form['png']}", "top": round(high[1], 3), "flies": group == "flyer",
-                        "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3)})
+                        "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3), **coated(src, s["mesh"])})
     for group, key in (("ground", "ground"), ("shrub", "shrub"), ("canopy", "tree")):
         kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
         if kind:
             s = max(kind, key=lambda s: (s["habit"] == "tuft", s["leaf"] in BROAD, s["coverPermille"]))
             out[key] = f"atlas/{slug}/{forms[s['mesh']]['glb']}"
     return {"animals": animals, **out} if len(animals) > 1 else None
+
+
+def slider_forms(data, species):
+    """The body of every plan the animal takes along the gravity slider."""
+    forms, out = {f["id"]: f for f in data["forms"] + data.get("variantForms", [])}, {}
+    for body in dict.fromkeys(species["sliders"]["gravityMilliG"]["body"]):
+        form = forms.get(species["mesh"]) if body == species["topology"] else None
+        out[body] = form or forms.get(f"v.{species['group']}.{body.replace('/', '-')}")
+    return out
 
 
 def slider(atlas):
@@ -113,13 +139,11 @@ def slider(atlas):
     if not species:
         raise SystemExit(f"{slug} no longer has {name}: pick another animal for SLIDER in examples/site.py")
     steps, bodies = species["sliders"]["gravityMilliG"], {}
-    forms = {f["id"]: f for f in data["forms"] + data.get("variantForms", [])}
-    for body in dict.fromkeys(steps["body"]):
-        form = forms.get(species["mesh"]) if body == species["topology"] else None
-        form = form or forms.get(f"v.{species['group']}.{body.replace('/', '-')}")
+    for body, form in slider_forms(data, species).items():
         if not form or not form.get("png"):
             raise SystemExit(f"no picture of the body {body}: pick another animal for SLIDER in examples/site.py")
         bodies[body] = {"png": f"atlas/{slug}/{form['png']}", "kg": form["export"]["mechanics"]["plannedMassKg"],
+                        **coated(atlas / slug, "slider-" + re.sub(r"\W+", "-", body)),
                         **framing(*box(atlas / slug / form["glb"]))}
     kg = [m / 1e6 for m in steps["massMg"]]
     reach = max(bodies[b]["r"] * (m / bodies[b]["kg"]) ** (1 / 3) for b, m in zip(steps["body"], kg))
@@ -228,6 +252,8 @@ def build(a):
                 models.append((src / form["glb"], dst / form["glb"]))
         if (src / "globe").is_dir():
             shutil.copytree(src / "globe", dst / "globe")
+        if (src / "coats").is_dir():               # dressed bodies of examples/coats.py
+            shutil.copytree(src / "coats", dst / "coats", ignore=shutil.ignore_patterns("*.json"))
         cards.append(card(entry, data, src))
     ticks(cards)
 
@@ -255,7 +281,7 @@ def build(a):
     page = replaced(page, "https://unpkg.com/three@0.160.0/", "../three/")
     page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
     (atlas / "index.html").write_text(page, encoding="utf-8")
-    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), HERE / "site" / "diorama.js"]] + [page]
+    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), *(HERE / "site").glob("*.js")]] + [page]
     for f in three_files(a.three, pages):
         (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(Path(a.three) / f, a.out / "three" / f)
@@ -275,6 +301,10 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.name != "index.html":
             shutil.copy(f, a.out)
+    (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
+    for kind in ("earth", "rock"):
+        for part in ("colour", "normal", "orm"):
+            shutil.copy(a.kit / f"{kind}_{part}.jpg", a.out / "ground")
     (a.out / "lib").mkdir()
     for name in ("gsap.min.js", "ScrollTrigger.min.js"):
         if a.gsap:
@@ -300,18 +330,29 @@ def publish(a):
     git("fetch", "--depth", "1", "origin", "gh-pages")
     git("worktree", "add", "--detach", str(tree), "FETCH_HEAD")
     try:
-        if (tree / FOLDER).exists():
-            shutil.rmtree(tree / FOLDER)
-        shutil.copytree(a.out, tree / FOLDER)
-        git("add", "-A", "-f", FOLDER, cwd=tree)
-        changed = git("status", "--porcelain", cwd=tree).splitlines()
-        if not changed:
+        moving = not (tree / MOON).exists()
+        if moving:                                 # once: the lunar demo used to live at the root of the address
+            (tree / MOON).mkdir()
+            for f in list(tree.iterdir()):
+                if f.name not in (".git", ".nojekyll", MOON, OLD):
+                    f.rename(tree / MOON / f.name)
+        for f in list(tree.iterdir()):
+            if f.name not in (".git", ".nojekyll", MOON):
+                shutil.rmtree(f) if f.is_dir() else f.unlink()
+        shutil.copytree(a.out, tree, dirs_exist_ok=True)
+        for page in ("", "atlas/", "toi-715b/"):   # links given out before the move
+            (tree / OLD / page).mkdir(parents=True, exist_ok=True)
+            (tree / OLD / page / "index.html").write_text(MOVED.format(to="../" * (1 + page.count("/")) + page), encoding="utf-8")
+        (tree / "vsm").mkdir()
+        (tree / "vsm" / "index.html").write_text(MOVED.format(to=f"../{MOON}/vsm/"), encoding="utf-8")
+        git("add", "-A", "-f", ".", cwd=tree)
+        if not git("status", "--porcelain", cwd=tree):
             print("nothing to publish")
             return
-        # The lunar demo owns everything outside the folder.
         names = git("diff", "--cached", "--name-only", "--no-renames", cwd=tree).splitlines()
-        if any(not n.startswith(FOLDER + "/") for n in names) or len(names) != len(set(names)):
-            raise SystemExit("the commit would touch files outside " + FOLDER)
+        # The lunar thread owns moon/: after the move the site never touches it.
+        if not moving and any(n.startswith(MOON + "/") for n in names):
+            raise SystemExit("the commit would touch files of " + MOON)
         git("commit", "-m", f"Publish the GENESIS site from {source}" + (f"\n\n{a.trailer}" if a.trailer else ""), cwd=tree)
         git("push", "origin", "HEAD:gh-pages", cwd=tree)
         print(f"{len(names)} files changed, {git('rev-parse', '--short', 'HEAD', cwd=tree)}: {URL}")
@@ -327,6 +368,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()

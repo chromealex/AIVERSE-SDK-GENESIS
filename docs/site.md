@@ -1,8 +1,9 @@
 # Сайт GENESIS
 
-Адрес: <https://chromealex.github.io/AIVERSE-SDK-GENESIS/genesis/>. Главная, [атлас планет](atlas.md) (`genesis/atlas/`)
-и страница TOI-715 b ([showcase.md](showcase.md), `genesis/toi-715b/`). Корень адреса занимает
-[лунная демка](lunar-web/README.md), её файлы сайт не трогает.
+Адрес: <https://chromealex.github.io/AIVERSE-SDK-GENESIS/>. Главная, [атлас планет](atlas.md) (`atlas/`)
+и страница TOI-715 b ([showcase.md](showcase.md), `toi-715b/`). [Лунная демка](lunar-web/README.md) живёт в `moon/`,
+её публикует лунный тред, сайт эту папку не трогает. До 22 декабря 2026 было наоборот (демка в корне, сайт в `genesis/`), поэтому
+со старых страниц `genesis/` и `vsm/` стоят перенаправления, а ссылки на демку с параметрами (`?site=`, `?track=`…) корень уводит в `moon/`.
 
 ## Собрать и опубликовать
 
@@ -12,7 +13,7 @@ python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three NODE/n
 python3 examples/site.py --atlas atlas --out site --three NODE/node_modules/three \
   --gltfpack NODE/node_modules/gltfpack/cli.js --gsap NODE/node_modules/gsap --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
-python3 examples/site.py --out site --publish     # в ветку gh-pages, только папка genesis/
+python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
 ```
 
 Список планет сайта: `examples/planets/atlas.json` (id каталога или запрос со своим `slug`, он же адрес
@@ -21,7 +22,7 @@ python3 examples/site.py --out site --publish     # в ветку gh-pages, то
 
 `gltfpack` сжимает 196 моделей с 212 до 46 МБ, имена костей остаются: по ним страница красит части тела.
 Three.js лежит на самом сайте, без CDN. `--publish` не переписывает историю ветки и останавливается, если
-меняется что-то вне `genesis/`.
+меняется что-то в `moon/`.
 
 ## Главная
 

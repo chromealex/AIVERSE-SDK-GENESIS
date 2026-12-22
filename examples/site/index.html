@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<script>// Shared links to the lunar demo, which lived at this address before
+if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search))location.replace('moon/'+location.search+location.hash)</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GENESIS: другие миры вблизи</title>
@@ -21,7 +23,7 @@
   <div class="shade" aria-hidden="true"></div>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
-    <a href="atlas/">Атлас жизни</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="../">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+    <a href="atlas/">Атлас жизни</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="moon/">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
   </nav>
   <div class="dial" id="dial">
     <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
@@ -40,12 +42,12 @@
 </header>
 <main>
 <section class="gravity" id="gravity">
+  <canvas id="beast" role="img" aria-label="Травоядное на фоне равнины, рядом рейка высотой два метра"></canvas>
   <div class="wrap">
     <h2 class="weigh" id="gh">Тяжесть лепит тело</h2>
-    <p class="lead">Одно и то же травоядное, рассчитанное для разной тяжести. Подвиньте ползунок: меняются масса, рост и число ног.</p>
+    <p class="lead">Одно и то же травоядное, рассчитанное для разной тяжести. Подвиньте ползунок: меняются масса, рост и число ног. Рейка рядом — два метра.</p>
   </div>
   <div class="field wrap" id="field">
-    <img class="man" src="human.png" alt="Человек ростом 1,78 м для сравнения"><div class="beast" id="beast"></div>
     <div class="weight"><b id="kg"></b><span id="body"></span></div>
   </div>
   <div class="wrap slider">
@@ -61,15 +63,15 @@
     <div class="veil" id="veil"></div>
     <div class="tags" id="tags"></div>
     <div class="told">
-      <h2 id="wh">Кто гулял бы рядом с вами</h2>
+      <h2 id="wh">Кто живёт на этих планетах</h2>
       <div id="told"></div>
     </div>
     <div class="steps" id="steps" role="group" aria-label="Планета в сцене"></div>
-    <p class="fine">Тела, походка и размеры — из атласа, человек для масштаба. Небо, почва и расстановка условные.</p>
+    <p class="fine">Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.</p>
   </div>
 </section>
 <section class="more">
-  <a class="tall" href="../"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
+  <a class="tall" href="moon/"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
   <!--showcase--><a class="tall" href="toi-715b/"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy" width="1280" height="720"><div><h2>TOI-715 b целиком</h2><p>Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.</p></div></a><!--/showcase-->
 </section>
 </main>
