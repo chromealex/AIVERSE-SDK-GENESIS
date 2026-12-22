@@ -204,7 +204,7 @@ void main(){
     vec3 grass=mix(mix(uHerb,uSoil,.24)+.006,mix(uHerb,uSoil,.70)*1.15,dry)*(1.+n3*.28+n4*.34+tone*.25);
     col=mix(col,grass,herb*.93);
     float tr=A.r*uPlants, crown=B.x>0.?1.:0.;
-    float far=smoothstep(uTreeM*.42,uTreeM*1.1,uTexel); vec3 leaf=uLeaf*.52+uSoil*.055;
+    float far=smoothstep(uTreeM*.42,uTreeM*1.1,uTexel); vec3 leaf=mix(uLeaf,vec3(1.02,1.05,.52)*dot(uLeaf,vec3(.3,.6,.1)),.5)*.6+uSoil*.025;
     float wood=clamp(tr*1.25+mott*.75+tone*.25-.10,0.,1.)*smoothstep(.55,.3,steep);
     col=mix(col,leaf*(1.+mott*.35+tone*.35),wood*far*.96);
     if(crown>0.&&uFlat>0.) col=mix(col,uSoil*.42+uLeaf*.12,.65*smoothstep(.1,.9,(B.x-.5)*2.+n3*.35));                                             // litter under a standing tree
@@ -296,9 +296,9 @@ const PLANT_FS = HEAD + NOISE + LIGHT + CLOUD + LEAVES + `
 layout(location=0) out vec4 o; uniform vec3 uSun,uCam,uLeaf,uBark; uniform sampler2D uSkyE; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
 ${SHADE}
 void main(){ if(gone()) discard; vec3 up=normalize(vUp), N=normalize(vN), V=normalize(-vP); float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu), skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(N):0.; vec3 E=uSunE*T*day, alb=vQ.z<.5?uBark*(.85+.75*noised(ivec3(0),vec3(vQ.x*46.,vQ.w*14.,3.),8u).x+.4*noised(ivec3(0),vec3(vQ.x*110.,vQ.w*70.,1.),8u).x):vQ.z<1.5?mix(uLeaf,vec3(.42,.38,.16)*dot(uLeaf,vec3(.3,.6,.1)),.38)*vTint*1.05+.003:vTint;
+  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(N):0.; vec3 E=uSunE*T*day, alb=vQ.z<.5?uBark*(.85+.75*noised(ivec3(0),vec3(vQ.x*46.,vQ.w*14.,3.),8u).x+.4*noised(ivec3(0),vec3(vQ.x*110.,vQ.w*70.,1.),8u).x):vQ.z<1.5?mix(uLeaf,vec3(1.02,1.05,.52)*dot(uLeaf,vec3(.3,.6,.1)),.5)*.6*vTint*(.75+.5*fract(vQ.w*91.7))+.002:vTint;
   float nl=dot(N,uSun), k=max(nl*.8+.2,0.), back=vQ.z<.5?0.:pow(max(dot(-V,uSun),0.),3.)*.9+max(-nl,0.)*.35; if(vQ.z<.5) k=max(nl,0.);
-  vec3 through=alb*vec3(1.15,1.35,.6); vec3 L=(alb*(E*k*sh*mix(.6,1.,vAo)+mix(skyE,vec3(dot(skyE,vec3(.33))),.55)*5.5*mix(.35,1.,.5+.5*dot(N,up))*vAo)+through*E*back*sh*vAo)/3.14159;
+  vec3 through=alb*vec3(1.2,1.25,.6); vec3 L=(alb*(E*k*sh*mix(.6,1.,vAo)+mix(skyE,vec3(dot(skyE,vec3(.33))),.55)*5.5*mix(.45,1.,.5+.5*dot(N,up))*mix(.4,1.,vAo)+E*mu*.10*mix(.5,1.,vAo))+through*E*back*sh*vAo)/3.14159;
   if(vQ.z>.5) L+=E*sh*pow(max(dot(N,normalize(V+uSun)),0.),24.)*(vQ.z>1.5?.018:.003)*vAo;
   o=vec4(L,1); }`;
 const DEPTH_FS = HEAD + `void main(){}`;
@@ -330,7 +330,7 @@ ${SHADE}void main(){
     // Airless dust throws light back towards the star (Lommel-Seeliger share, as on the Moon).
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
-    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*3.6*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce);
+    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce);
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up));
@@ -390,7 +390,7 @@ void main(){
     if(!did){ S+=T*Sc; T*=Tc; }
   }
   if(sky){ float a=acos(clamp(c,-1.,1.)); float disc=smoothstep(uSunR*1.04,uSunR*.96,a); float lim=sqrt(max(0.,1.-a*a/(uSunR*uSunR))); if(!(g>0.&&g<1e29)) L+=uSunE*disc*(90.*(.4+.6*lim))+uSunE*.012*pow(max(0.,1.-a*3.),6.)+uSunE*.35*exp(-a/max(uSunR,.002)*.55); L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r,max(S.g,S.b)))); }
-  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut); L*=uWhite; L*=uExposure; L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.28*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut); L*=uWhite; L*=uExposure; L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
