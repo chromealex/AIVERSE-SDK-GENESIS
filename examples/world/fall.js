@@ -13,8 +13,11 @@ const CSS = `
 .g-fall .faces{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
 .g-fall svg{display:block;margin:0 auto}
 .g-fall .faces b{display:block;font-weight:600;margin-top:6px}.g-fall .faces span{color:#dfe5f1}
-.g-fall .rate{margin:10px 0 0;text-align:center;font-size:15px;font-weight:600}
-.g-fall .rate b{display:block;font-weight:600}.g-fall small{display:block;font-size:12px;font-weight:500;color:#d2d9e8}
+.g-fall .rate{margin:6px 0 0;text-align:center;font-size:15px;font-weight:600}
+.g-fall .why{display:flex;justify-content:center;align-items:flex-start;gap:7px;margin-top:10px;text-align:center}.g-fall .why b{display:block;font-size:17px;font-weight:650;white-space:nowrap}.g-fall .why i{font-style:normal;font-size:17px;color:#d2d9e8}
+.g-fall .up b,.g-fall .fast b{color:#9fe3b4}.g-fall .up b::before,.g-fall .fast b::before{content:"▲";font-size:10px;margin-right:3px;vertical-align:2px}
+.g-fall .down:not(.fast) b,.g-fall .slow b{color:#ffc27d}.g-fall .down:not(.fast) b::before,.g-fall .slow b::before{content:"▼";font-size:10px;margin-right:3px;vertical-align:2px}
+.g-fall small{display:block;font-size:12px;font-weight:500;color:#d2d9e8}
 .g-fall .say{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;margin-top:12px;min-height:54px}
 .g-fall .say p{margin:0}
 .g-fall .do{display:flex;gap:8px;margin-top:12px}
@@ -23,7 +26,7 @@ const CSS = `
 .g-fall button[aria-pressed=true]{background:#f6f8fc;color:#10162a}
 .g-fall-dark{position:absolute;inset:0;z-index:5;background:#000;pointer-events:none;opacity:0}
 @media (max-width:640px){.g-fall{right:50%;transform:translateX(50%);bottom:12px;width:min(336px,calc(100% - 24px));padding:12px}.g-fall .faces svg{width:56px;height:56px}.g-fall .say{margin-top:8px}}
-@media (max-height:480px){.g-fall{right:12px;transform:none;bottom:12px;width:232px;padding:12px}.g-fall .faces svg{width:48px;height:48px}.g-fall .say{margin-top:6px;min-height:44px}.g-fall .do{margin-top:8px}}
+@media (max-height:480px){.g-fall{right:12px;transform:none;bottom:12px;width:300px;padding:10px 12px}.g-fall .faces svg{width:44px;height:44px}.g-fall .faces b{margin-top:2px}.g-fall .light{display:none}.g-fall .why{margin-top:4px}.g-fall .rate{margin-top:2px}.g-fall .say{margin-top:2px;min-height:44px}.g-fall .do{margin-top:8px}}
 `;
 const num = (x, d = 0) => x.toLocaleString(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 /// 28 s, 4 min 12 s, 11 h 52 min, 3 days.
@@ -34,7 +37,7 @@ function span(s) {
 }
 /// A large number in words: 3,6 млн.
 const large = x => x >= 1e12 ? num(x / 1e12, x < 1e13 ? 1 : 0) + ' ' + T('трлн') : x >= 1e9 ? num(x / 1e9, x < 1e10 ? 1 : 0) + ' ' + T('млрд') : x >= 1e6 ? num(x / 1e6, x < 1e7 ? 1 : 0) + ' ' + T('млн') : x >= 1e4 ? num(x / 1e3) + ' ' + T('тыс.') : num(x, x < 10 ? 1 : 0);
-const times = x => x >= 100 || Math.abs(x - 1) < 5e-3 ? num(x) : num(x, x < 10 ? 2 : 1);
+const times = x => x >= 1e4 ? large(x) : x < .1 ? x.toLocaleString(T.locale, { maximumSignificantDigits: 2 }) : x >= 100 || Math.abs(x - 1) < 5e-3 ? num(x) : num(x, x < 10 ? 2 : 1);
 const FACE = `<svg width="72" height="72" viewBox="-36 -36 72 72" aria-hidden="true"><circle r="34" fill="#0b1020" fill-opacity=".55" stroke="#fff" stroke-opacity=".55"/>${Array.from({ length: 12 }, (_, i) => `<path d="M0-31V${i % 3 ? -28 : -25}" stroke="#fff" stroke-width="${i % 3 ? 1 : 2}" transform="rotate(${i * 30})"/>`).join('')}<path class="h" d="M0 4V-16" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path class="m" d="M0 5V-25" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path class="s" d="M0 7V-28" stroke="#ffb35c" stroke-width="1.2" stroke-linecap="round"/><circle r="2.2" fill="#ffb35c"/></svg>`;
 const CRAFT = `<svg width="34" height="54" viewBox="-17 -27 34 54" aria-hidden="true"><g class="a"><path d="M0-15C4-11 5-7 5-3V0H-5V-3C-5-7-4-11 0-15Z" fill="#f6f8fc"/><circle cy="-5" r="1.8" fill="#28406e"/></g><g class="b"><path d="M-5 0H5V9H-5Z" fill="#c9d3e6"/><path d="M-5 3L-10 11H-5ZM5 3L10 11H5Z" fill="#8fa0bf"/></g><path class="fire" d="M-3 10H3L0 21Z" fill="#ffb35c"/></svg>`;
 
@@ -46,11 +49,21 @@ function mount(parent, o) {
   const $ = q => box.querySelector(q);
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
-    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('Часы на Земле')}</b><span></span></div></div><p class="rate"><b></b><small></small></p><div class="say">${CRAFT}<p role="status"></p></div></div>`
+    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('Часы Земли')}</b><span></span><small>${T('какими вы их видите')}</small></div></div><div class="why"><div class="up"><b></b><small>${T('тяготение')}</small></div><i class="dot">·</i><div class="down"><b></b><small>${T('скорость')}</small></div><i class="is">=</i><div class="sum"><b></b><small>${T('видимый ход')}</small></div></div><p class="rate"><small class="light"></small><small class="pace"></small></p><div class="say">${CRAFT}<p role="status"></p></div></div>`
       + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Зависнуть')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
     $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.out').onclick = () => o.view().home(); was = '';
   }
   const hands = (el, s) => { const f = q => el.querySelector(q); f('.h').setAttribute('transform', `rotate(${s / 120 % 360})`); f('.m').setAttribute('transform', `rotate(${s / 10 % 360})`); f('.s').setAttribute('transform', `rotate(${s * 6 % 360})`); el.querySelector('span').textContent = span(s); };
+  /// Why the Earth's clock is seen so. Over the horizon the rate is a product: gravity speeds it up against one who hangs there, 1/sqrt(1-2/r);
+  /// the way down past him makes its light catch up more seldom, sqrt((1-w)/(1+w)). Inside nobody can hang and only the whole is left.
+  function why(f) {
+    const up = f.r > 2 ? 1 / Math.sqrt(1 - 2 / f.r) : 0, down = up ? f.rate / up : 0, both = up && Math.abs(down - 1) > .01;
+    for (const q of ['.up', '.down', '.dot', '.is']) $(q).hidden = !both;
+    if (both) { $('.up b').textContent = '×' + times(up); $('.down b').textContent = '×' + times(down); $('.down').classList.toggle('fast', down > 1); }
+    $('.sum small').textContent = up && !both ? T('тяготение') : T('видимый ход');
+    $('.sum b').textContent = '×' + times(f.rate); $('.sum').classList.toggle('fast', f.rate > 1.005); $('.sum').classList.toggle('slow', f.rate < .995);
+    $('.light').textContent = f.rate > 1.005 ? T('на Земле время идёт быстрее вашего') : f.rate < .995 ? T('сами часы не замедлились: их свет с трудом догоняет вас') : '';
+  }
   /// The one thing worth saying now, and a line under it.
   function say(f) {
     const g = f.felt / 9.80665, broken = f.r <= f.craft, hour = f.left === null ? '' : T('до центра') + ' ' + span(f.left);
@@ -68,7 +81,7 @@ function mount(parent, o) {
     $('.run').hidden = $('.out').hidden = !f; $('.fall').setAttribute('aria-pressed', !!f && f.mode === 'fall'); $('.hang').setAttribute('aria-pressed', !!f && f.mode !== 'fall'); $('.hang').hidden = !!f && f.inside; if (!f) return;
     if (f.dark < 1) { hands($('.own'), f.own); hands($('.far'), f.far); }
     const pace = f.tempo > 1.05 ? T('показ ускорен в') + ' ' + large(f.tempo) + ' ' + T('раз') : f.tempo < .95 ? T('показ замедлен в') + ' ' + large(1 / f.tempo) + ' ' + T('раз') : T('показ в настоящем времени');
-    $('.rate b').textContent = T('Земные идут') + ' ×' + times(f.rate); $('.rate small').textContent = pace;
+    why(f); $('.pace').textContent = pace;
     const [a, b] = say(f), line = a + '|' + b; if (line !== was) { was = line; const p = $('.say p'), s = document.createElement('small'); s.textContent = b; p.replaceChildren(a, s); }
     // The craft is drawn out as the stretch comes near to what breaks it, then it is in two pieces.
     const k = Math.min(1, (f.craft / f.r) ** 3), torn = k >= 1, gap = torn ? Math.min(9, 3 + 3 * Math.log2(f.craft / f.r)) : 0;
