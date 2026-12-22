@@ -2,7 +2,7 @@
 // Famous buildings that have models of their own (examples/world/Landmarks.h): where they stand, and round which place the houses of the map are left out.
 #include <array>
 namespace genesis::town {
-struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night
+struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; double level=-1e9; };     // level: height of its foot above the sea where the ground does not tell it; turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night
 inline constexpr std::array kLandmarks{
     Landmark{"basil",55.75252,37.62309,0,36,1.f},
     Landmark{"notredame",48.8530165,2.3499099,24.57,26,1.f},
@@ -21,6 +21,21 @@ inline constexpr std::array kLandmarks{
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
+    // Places of disasters, docs/places.md.
+    Landmark{"nsc",51.389234,30.098782,.4,70,.5f},
+    Landmark{"chnpp",51.389181,30.104513,.2,60,.3f},
+    Landmark{"pripyatpark",51.40839,30.05577,-25.6,1,.2f},
+    Landmark{"energetik",51.40685,30.05641,0,24,.2f},
+    Landmark{"moynaq",43.790148,59.034288,0,1,.2f},
+    Landmark{"moynaqsouth",43.786795,59.034873,0,1,.2f},
+    Landmark{"banqiao",32.98,113.62329,0,1,.2f,70},
+    Landmark{"halifaxbell",44.66577,-63.60111,0,1,.4f},
+    Landmark{"vajont",46.26723,12.32894,0,1,.2f,461},
+    Landmark{"bhopal",23.28092,77.41006,0,20,.1f},
+    Landmark{"beirutsilos",33.90081,35.51811,-11.8,20,.4f},
+    Landmark{"fukushima",37.421294,141.033126,0,1,.4f},
+    Landmark{"fukutanks",37.420438,141.026798,0,1,.4f},
+    Landmark{"fukutanksouth",37.420438,141.026798,0,1,.4f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -32,5 +47,21 @@ inline constexpr std::array kCleared{
     Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
     Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
+    Cleared{51.389453,30.098404,5}, Cleared{51.389513,30.099386,5}, Cleared{51.389636,30.099362,5}, Cleared{51.389245,30.106802,5}, Cleared{51.389413,30.107006,5}, Cleared{51.389308,30.107808,5}, Cleared{51.389117,30.107622,5}, Cleared{51.389686,30.107642,5}, Cleared{51.389309,30.105664,5}, Cleared{51.389182,30.105613,5}, Cleared{51.389409,30.104617,5}, Cleared{51.389244,30.104416,5}, Cleared{51.388769,30.104479,5}, Cleared{51.389522,30.100609,5}, Cleared{51.389217,30.100220,5},      // the station of Chernobyl
+    Cleared{51.406590,30.055993,5}, Cleared{51.406744,30.055683,5}, Cleared{51.407116,30.056297,5}, Cleared{51.407355,30.056695,5}, Cleared{51.407373,30.057031,5}, Cleared{51.406798,30.057550,5}, Cleared{51.406861,30.058054,5}, Cleared{51.406825,30.058179,5}, Cleared{51.407061,30.058361,5}, Cleared{51.406974,30.058456,5}, Cleared{51.407163,30.058248,5}, Cleared{51.407176,30.058163,5}, Cleared{51.407215,30.058191,5}, Cleared{51.408389,30.055766,5}, Cleared{51.408118,30.055485,5},      // Pripyat: the palace of culture, the hotel, the wheel and the bumper cars
+    Cleared{37.423433,141.033986,4}, Cleared{37.422709,141.033917,4}, Cleared{37.422137,141.033899,4}, Cleared{37.422272,141.033973,4}, Cleared{37.422103,141.034060,4}, Cleared{37.422538,141.034016,4}, Cleared{37.420441,141.033909,4}, Cleared{37.420258,141.033992,4}, Cleared{37.420862,141.034041,4}, Cleared{37.421413,141.033997,4}, Cleared{37.421935,141.034063,4}, Cleared{37.421971,141.033911,4}, Cleared{37.421807,141.033918,4}, Cleared{37.420904,141.033523,4}, Cleared{37.419855,141.033488,4}, Cleared{37.419764,141.032747,4}, Cleared{37.421051,141.032821,4}, Cleared{37.423014,141.032932,4}, Cleared{37.422129,141.033428,4}, Cleared{37.423062,141.033519,4}, Cleared{37.422202,141.032669,4}, Cleared{37.420542,141.032111,4}, Cleared{37.421825,141.032362,4},      // Fukushima Daiichi, units 1 to 4,
+    Cleared{23.280920,77.410070,5}, Cleared{23.280478,77.410314,5}, Cleared{23.280307,77.410471,5}, Cleared{23.281055,77.409962,5},      // the works of Bhopal
+    Cleared{43.790377,59.034111,2}, Cleared{43.790568,59.034054,2}, Cleared{43.790165,59.034249,2}, Cleared{43.789912,59.034453,2}, Cleared{43.790004,59.034426,2}, Cleared{43.790110,59.034310,2}, Cleared{43.790282,59.034274,2}, Cleared{43.789755,59.034548,2}, Cleared{43.789650,59.034453,2}, Cleared{43.786762,59.035021,2}, Cleared{43.786621,59.034610,2}, Cleared{43.786989,59.034993,2}      // the ships of Moynaq
+};
+/// Places that do not live as other towns do. Guarded: works behind a fence, plain houses of the works, hardly a car. Left: people went away, nothing drives,
+/// nobody walks, no lamp burns; panes are gone and trees come up through the courts.
+enum Zone : unsigned char { Lived, Guarded, Deserted };
+struct Ringed { double lat, lon, metres; Zone zone; bool tanks=false; };       // tanks: the round houses of the map are tanks, and a model has them
+inline constexpr std::array kZones{
+    Ringed{51.4053,30.0585,1750,Deserted},      // Pripyat, left on 27 April 1986
+    Ringed{51.3893,30.1000,1500,Guarded},       // the station of Chernobyl
+    Ringed{37.4225,141.0310,1500,Guarded,true}, // Fukushima Daiichi
+    Ringed{55.7050,60.8200,6000,Guarded},       // Mayak
+    Ringed{23.27990,77.40975,150,Deserted},     // the works of Bhopal, not the quarters about them
 };
 }
