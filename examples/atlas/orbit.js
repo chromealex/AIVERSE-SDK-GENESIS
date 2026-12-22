@@ -486,7 +486,7 @@ void main(){
   vec3 up=normalize(vN), N=normalize(nn.xyz*2.-1.), V=normalize(-vP); vec3 alb=cc.rgb*cc.rgb; float mat=cc.a;
   /*@mesh.surface*/
   float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float cs=1.; if(uDeck.w>0.&&mu>-.05){ vec3 w=vP+uCam; float e=hit(w,uSun,uRg+mix(uDeck.x,uDeck.y,.4)).y; vec2 cv=coverAt(normalize(w+uSun*max(e,0.)),1.); cs=1.-(.72*smoothstep(.38,.85,cv.x)+.06*cv.y)*uCover; }
+  float cs=uDeck.w>0.&&mu>-.05?cloudShade(vP+uCam,uSun,length(vP)*uPixel):1.;
   float nl=dot(N,uSun), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.); vec3 L;
   float sh=nl>0.&&day>0.?shade(N):0.; vec3 E=uSunE*T*day*cs;
   float water=1.-smoothstep(.12,.38,mat);
@@ -521,17 +521,6 @@ in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE,uCloudC,uCloudT; 
 float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}   // the line of star.js
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
 float fluff(vec3 p,float s){ return texture(uFluff,p/s).r; }
-float cloudD(vec3 p,float r,float far,out float hf){ vec3 n=p/r; float a=r-uRg; hf=clamp((a-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec2 cv=coverAt(n,far>4e6?.6:0.);
-  float c=cv.x; if(uClear.w>0.) c*=smoothstep(uClear.w*.6,uClear.w*2.4,length(p-uClear.xyz)); if(c<.01) return 0.;
-  float d1=fluff(p+vec3(0,uDrift*uRg,0),190000.), d2=fluff(p.zxy,53000.); float e=(d1-.5)*.75+(d2-.5)*.55; if(far<3e6) e+=(fluff(p.yzx,15000.)-.5)*.42; if(far<2.5e5) e+=(fluff(p,3900.)-.5)*.30;
-  float top=mix(.35,1.,smoothstep(.1,.9,c+e*.4)); float prof=smoothstep(0.,.12,hf)*smoothstep(top,top*.55,hf);
-  float q=clamp(c*1.02+e*smoothstep(0.,.3,c)*(.62-.25*c)-.17,0.,1.); return q*q*(.35+.65*q)*mix(1.,.35+1.3*d2*d1*2.,smoothstep(.3,.9,q))*prof*uCover; }
-// Clouds from space: a sheet with the smooth cover of the map and eight octaves of torn detail, each turned so that no pattern repeats.
-float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
-  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).r*gx.x+textureLod(uCloud,t.zy,0.).r*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).r*gx.x+textureLod(uCloud,t.zw,0.).r*gx.y)*gy.y; }
-float sheet(vec3 p,float c,float foot,int oct){ float s=1.7e6, a=.5, e=0.; vec3 q=p; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
-  for(int k=0;k<oct;k++){ float w=smoothstep(1.2,4.,s*.125/foot); if(w<=0.) break; vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
-  float x=max((c-.55)*1.8+e*1.3,0.); return 34.*x*x; }   // optical depth
 // The Milky Way shows only from the ground at night: an exposure for a sunlit planet does not catch it.
 vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
   float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
@@ -1025,7 +1014,7 @@ class View {
   }
   frame(budget) {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
-    if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.deck[3] && g.rocky && !g.overcast) this.weather(); if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.each("bind", "mesh"); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); }
@@ -1037,7 +1026,7 @@ class View {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
   }
   // Everything the picture needs, at once; for stills and tests.
-  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
+  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.finish = true; this.frame(1e9); this.finish = this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
   warm() { // the programs the ground needs are built while the planet still turns far away, one per frame

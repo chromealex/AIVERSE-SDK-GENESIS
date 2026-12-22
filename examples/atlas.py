@@ -350,7 +350,7 @@ def main():
             if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
                 p["globe"] = True
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
-        for script in ("star.js", "space.js", "orbit.js"):
+        for script in ("star.js", "space.js", "orbit.js", "clouds.js"):
             shutil.copy(HERE / "atlas" / script, a.out / script)
         shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)
         return
