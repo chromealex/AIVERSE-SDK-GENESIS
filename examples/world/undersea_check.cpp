@@ -241,7 +241,7 @@ int main(int argc, char** argv) {
         if (!bytes) break;
         frame(f); frame(f);
     }
-    int beds2=0; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
+    int beds2=0; std::vector<gw::Want> list2; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
     std::printf("%d beds of stones, %d drawn\n",beds2,stones.drawn(3));
     const float gain[4]={2.35f,0,0,0};
     if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twelve pictures a second
