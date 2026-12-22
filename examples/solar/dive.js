@@ -88,12 +88,12 @@ vec4 slab(vec3 d,float tr,float dark,float same,float ph,vec4 g,vec4 tone){
   return vec4(c,through);}
 `;
 const VIEW = GIANT.slice(0, HEAD.length) + FUNCS + NOISED + RINGS + `
-uniform float uVolume,uExpose,uFade,uDim,uHot;uniform vec3 uWhite;uniform vec2 uRes;
+uniform float uVolume,uExpose,uDim,uHot;uniform vec3 uWhite;uniform vec2 uRes;
 /*CLOUDS*/
 void main(){
   vec3 d=ray(),c=vec3(0);vec2 b=body(d);float tr=abs(d.y)<1e-7?-1.:-uEye.y/d.y;float edge=clamp(b.y*uFlat/(uPix*max(length(uEye)-.9,.0)+1e-9)+.5,0.,1.);
   vec3 back=stars(d);float tb=b.x,fr=max(abs(dFdx(length(uEye.xz+d.xz*tr))),abs(dFdy(length(uEye.xz+d.xz*tr))));
-  float sa=acos(clamp(dot(d,uSun),-1.,1.));vec3 disc=vec3(1.,.97,.92)*(smoothstep(uFade*1.05+uPix*.7,uFade*.95-uPix*.1,sa)*14.+.55*exp(-sa/.006)+.10*exp(-sa/.03));   // the Sun, as small as it is out here
+  float open=tb>0.?1.-edge*(1.-uVolume):1.;                                          // how much of the Sun gets through, sunny() of solar.js
   if(uVolume<1.){vec3 e=vec3(uEye.x,uEye.y/uFlat,uEye.z),g=normalize(vec3(d.x,d.y/uFlat,d.z));float t=max(-dot(e,g),0.);vec3 m=e+g*t;float h=length(m)-1.,s=dot(normalize(m),uSun);float k=h>0.?exp(-h/uAir):1.;if(t>0.){k*=1.-uVolume;back=back*(1.-k*.9)+uHaze*k*smoothstep(-.12,.35,s)*.55;}}
   if(tb>0.&&uVolume<1.){
     vec3 p=uEye+d*tb,n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)),sl;float mu=max(-dot(n,d),.0),m0=dot(n,uSun),w=uPix*tb/max(sqrt(mu),.12);
@@ -102,20 +102,20 @@ void main(){
     if(uRings.y>0.&&abs(uSun.y)>.002){float ts=-p.y/uSun.y;if(ts>0.){float r=length(p.xz+uSun.xz*ts);vec4 g=rings(r,max(w,ts*.0011));day*=mix(1.,pow(g.a,1./max(abs(uSun.y),.08)),.96);}}
     vec3 col=a*day*uGain;float fog=1.-exp(-.10*(1./max(mu,.03)-1.));col=mix(col,uHaze*max(m0,0.)*.8,fog*.55);
     float shine=uRings.y>0.?.012*smoothstep(-.6,.0,m0+.4):.0;col+=a*shine;c=mix(back,col,edge);
-  }else c=back+disc;
+  }else c=back;
   if(uRings.y>0.&&(tr>0.||abs(uSlab.x)<8.)&&(tb<0.||tr<tb||uVolume>.5)){
     bool near=uSlab.z>0.&&(abs(uSlab.x)<8.||tr*uM*uPix<4.);if(tr<0.)tr=0.;
     vec3 p=uEye+d*tr;float r=length(p.xz),sl=max(abs(d.y),.012),w=max(min(fr,uPix*tr*60.),uPix*tr*.5);
     vec4 g=rings(r,w);float same=step(0.,d.y*uSun.y*-1.);
     vec3 e=vec3(p.x,0.,p.z),s=vec3(uSun.x,uSun.y/uFlat,uSun.z);float sb=dot(e,s)/dot(s,s);vec3 m=e-s*sb;float dark=sb<0.?smoothstep(-.0012*max(1.,w*300.),.0012*max(1.,w*300.),length(m)-1.):1.;
     float ph=max(dot(d,-uSun),0.);
-    if(near){vec4 s4=slab(d,tr*uM,dark,abs(uSlab.x)<8.?step(0.,uSlab.x*uSun.y):same,ph,g,vec4(uHaze,.10));c=c*s4.a+s4.rgb;}
-    else{float T=pow(max(g.a,1e-4),min(1./sl,12.));vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);c=c*T+col*(dark*.985+.015);}
+    if(near){vec4 s4=slab(d,tr*uM,dark,abs(uSlab.x)<8.?step(0.,uSlab.x*uSun.y):same,ph,g,vec4(uHaze,.10));c=c*s4.a+s4.rgb;open*=s4.a;}
+    else{float T=pow(max(g.a,1e-4),min(1./sl,12.));vec3 col=g.rgb*(1.-T)*mix(.42*pow(g.a,.6),.72+.2*ph*ph,same);c=c*T+col*(dark*.985+.015);open*=T;}
   }
 #ifdef VOLUME
-  if(uVolume>0.){vec2 uv=gl_FragCoord.xy/uRes;float t;vec4 v=cloudAt(uCloudColor,uCloudFar,uv,1e30,t);if(uHot>0.){vec2 e=1./vec2(textureSize(uCloudColor,0));vec4 m=vec4(0);for(int k=0;k<16;k++){float a=float(k)*2.39996;m+=texture(uCloudColor,uv+vec2(cos(a),sin(a))*sqrt(float(k)+.5)*1.5*e);}v=mix(v,m/16.,uHot);}v.a=max(v.a-.012,0.)*1.0122;if(tb<=0.)c-=min(c,back)*(1.-exp(-14.*dot(v.rgb,vec3(.33))));vec3 deep=c*v.a*uExpose+v.rgb*uWhite*uExpose;deep=mix(deep,vec3(dot(deep,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),uDim);c=mix(c,deep,uVolume);}
+  if(uVolume>0.){vec2 uv=gl_FragCoord.xy/uRes;float t;vec4 v=cloudAt(uCloudColor,uCloudFar,uv,1e30,t);if(uHot>0.){vec2 e=1./vec2(textureSize(uCloudColor,0));vec4 m=vec4(0);for(int k=0;k<16;k++){float a=float(k)*2.39996;m+=texture(uCloudColor,uv+vec2(cos(a),sin(a))*sqrt(float(k)+.5)*1.5*e);}v=mix(v,m/16.,uHot);}v.a=max(v.a-.012,0.)*1.0122;if(tb<=0.)c-=min(c,back)*(1.-exp(-14.*dot(v.rgb,vec3(.33))));vec3 deep=c*v.a*uExpose+v.rgb*uWhite*uExpose;deep=mix(deep,vec3(dot(deep,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),uDim);c=mix(c,deep,uVolume);open*=1.-v.a*uVolume;}
 #endif
-  O=vec4(show(c),1.);
+  O=vec4(sunny(show(c),d,open),1.);
 }`;
 
 /* The volumes: haze, ices and gas of dive.json, shaped by the map near the eye. p is metres from the eye, along the planet's axes. */
@@ -167,11 +167,12 @@ const RING_NAMES = [[91980, "Кольцо C", "Редкие глыбы, скво
 const OVER = 1.6e6, BEND = 25000, RINGS_OUT = .9;                                    // metres: below this height the clouds are volumes; where wheel steps turn from shares to metres
 class Dive extends Far {
   async show(body, base) {
-    this.leaveAll(); const all = this.book = this.book || await fetch(base + "dive.json").then(r => { if (!r.ok) throw new Error("dive.json: " + r.status); return r.json(); }); this.data = body.view.type === "giant" ? all[body.id] : null; this.bodies = (all.ringBodies || {})[body.id]; this.air = this.data ? new Air(this.data, (1.496e8 / body.facts.distanceKm) ** 2) : null; this.sunWidth = 695700 / body.facts.distanceKm;
+    this.leaveAll(); const all = this.book = this.book || await fetch(base + "dive.json").then(r => { if (!r.ok) throw new Error("dive.json: " + r.status); return r.json(); }); this.data = body.view.type === "giant" ? all[body.id] : null; this.bodies = (all.ringBodies || {})[body.id]; this.air = this.data ? new Air(this.data, (1.496e8 / body.facts.distanceKm) ** 2) : null;
     this.reset = true; if (this.air && !window.GenesisClouds) await tools.script(base + "../atlas/clouds.js").catch(e => console.warn("volumes are off:", e.message)); await super.show(body, base); if (this.body !== body) return this; if (this.air) this.prepare(); this.drawPanel(true); return this;
   }
   leaveAll() { this.mode = "far"; this.flight = null; this.easing = null; this.lookP = 0; }
   home() { this.leaveAll(); this.reset = true; super.home(); }
+  rise(quick) { this.stopFlight(); this.flight = null; if (this.air && this.mode !== "far" && !this.calm.matches) this.toFar(quick ? 1.2 : 2, this.mode === "rings"); return super.rise(quick); }
   prepare() { /* compiled while the planet is still far, so that the way down does not stop for it */ if (this.view) return; if (window.GenesisClouds) this.prepareVolume(); this.view = this.view || this.build("view", VIEW); }
   build(name, fs) { // compiles without stopping the page where the browser can
     const gl = this.gl, p = gl.createProgram(), par = gl.getExtension("KHR_parallel_shader_compile"), s = []; for (const [t, x] of [[gl.VERTEX_SHADER, tools.VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, x); gl.compileShader(h); gl.attachShader(p, h); s.push(h); } gl.linkProgram(p);
@@ -180,10 +181,6 @@ class Dive extends Far {
   }
   // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
-  loop(now) { // two frames may wait for the GPU, not more: a longer queue answers the hand late and looks like a hang
-    const gl = this.gl, run = this.running = this.running || []; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift());
-    if (run.length > 1 && this.visible && !this.dead && !document.hidden && !gl.isContextLost()) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; } super.loop(now); run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
-  }
   setup() {
     this.cap = (this.mode === "rings" && this.ringCam.dist < 4e3 ? 1.2e6 : this.mode === "dive" ? 3e6 : 4.2e6) * (this.mobile ? .3 : 1);   // pixels: single bodies cost the most
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;
@@ -214,7 +211,7 @@ class Dive extends Far {
     if (this.mode === "rings") { const c = this.ringCam, was = c.dist; c.dist = clamp(was * f, 3, 3 * this.R); if (f < 1 && px !== undefined) { const p = this.pickRing(px, py); if (p) this.pullRing(p, 1 - c.dist / was); } if (f > 1 && c.dist > RINGS_OUT * this.R) this.toFar(2, true); this.wake(); return; }
     if (this.mode === "dive") { const s = this.dv; s.alt = Math.max(BEND * Math.sinh(Math.asinh(s.alt / BEND) + Math.log(f)), this.air.end); if (s.alt > OVER * 1.08) this.toFar(); this.wake(); return; }
     if (f < 1 && this.ring && px !== undefined && !this.easing) { const p = this.pickRing(px, py); if (p && !this.blocked(p)) { this.toRings(p); this.wake(); return; } }
-    super.zoom(f, px, py); if (!this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
+    super.zoom(f, px, py); if (f < 1 && !this.orbit && this.cam.dist * this.R < OVER && this.view && this.view.ready) { super.setup(); this.toDive(); }
   }
   rayAt(px, py) { const a = this.axes, r = this.canvas.getBoundingClientRect(), x = ((px - r.left) / r.width * 2 - 1 - a.ox) * a.th * a.asp, y = (1 - (py - r.top) / r.height * 2 - a.oy) * a.th; return unit(add(add(mul(a.x, x), a.y, y), a.z, -1)); }
   pickRing(px, py) { const r = this.v.rings; if (!r) return null; const d = this.rayAt(px, py), t = -this.eye[1] / d[1]; if (!(t > 0)) return null; const p = add(this.eye, d, t), l = Math.hypot(p[0], p[2]); return l < r[0] || l > r[1] || (this.body.id !== "saturn") ? null : p; }
@@ -270,7 +267,7 @@ class Dive extends Far {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(q.p); gl.bindVertexArray(this.vao);
     f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...this.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uC", e[0] * e[0] + e[1] * e[1] / this.flat / this.flat + e[2] * e[2] - 1); f("uPix", 2 * a.th / this.h); f("uTime", this.time); f("uBack", this.o.back === undefined ? -1 : this.o.back);
     t("uMap", 0, this.map); t("uRing", 1, this.ring || this.black); f("uGain", v.gain || 1); f("uDetail", ...(v.detail || [.006, .1, 2])); f("uHaze", ...(v.haze || [.5, .5, .5])); f("uAir", v.air || .0006); const r = v.rings; if (r) f("uRings", r[0], r[1], (r[1] - r[0]) / 8192, 0); else f("uRings", 0, 0, 1, 0); f("uRingGain", v.ringGain || 1);
-    f("uVolume", this.force ?? volume); f("uExpose", this.exposure || 1); f("uFade", this.sunWidth); f("uDim", this.dim || 0); f("uHot", this.hot || 0); f("uWhite", ...(this.white || [1, 1, 1])); f("uRes", this.w, this.h); f("uM", R); this.ringUniforms(q, f); if (this.volumeUniforms) this.volumeUniforms(q, f, t);
+    f("uVolume", this.force ?? volume); f("uExpose", this.exposure || 1); f("uSunR", this.sunR); f("uDim", this.dim || 0); f("uHot", this.hot || 0); f("uWhite", ...(this.white || [1, 1, 1])); f("uRes", this.w, this.h); f("uM", R); this.ringUniforms(q, f); if (this.volumeUniforms) this.volumeUniforms(q, f, t);
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.drawPanel();
   }
   ringUniforms(q, f) {

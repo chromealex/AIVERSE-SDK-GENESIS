@@ -8,7 +8,7 @@
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-const SKY = `void main(){O=vec4(show(stars(ray())),1.);}`;
+const SKY = `void main(){vec3 d=ray();O=vec4(sunny(show(stars(d)),d,1.),1.);}`;
 const COPY = `#version 300 es
 precision mediump float;uniform sampler2D uMap;out vec4 O;void main(){O=vec4(texelFetch(uMap,ivec2(gl_FragCoord.xy),0).rgb,1.);}`;
 // The place of a vertex: of the body itself, or of a boulder set on it.
@@ -30,9 +30,10 @@ precision highp sampler2DShadow;in vec3 vP,vN,vC;in vec4 vL;
 uniform sampler2D uMap,uNorm;uniform sampler2DShadow uNear,uFar;uniform vec3 uSX,uSY,uFlatCol;uniform vec4 uCast,uLook;uniform float uStone,uHasMap,uHasNorm,uGain,uStart,uSeed;   // uLook: craters, grit, spots, softness
 float lit(sampler2DShadow m,vec4 box,vec3 p,vec3 n,float size){vec3 q=p+n*box.w*(uStone>0.?.0036:.0014);q-=box.xyz;vec3 s=vec3(dot(q,uSX)/box.w,dot(q,uSY)/box.w,-dot(q+box.xyz,uSun)/1.25)*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return -1.;
   float a=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a+=texture(m,vec3(s.xy+vec2(i,j)*1.1/size,s.z-.0004));return a/9.;}
-// Craters of one size: bowls round points scattered in space, where they meet the ground.
+// Craters of one size: uneven bowls round points scattered in space, where they meet the ground.
 vec4 craters(vec3 x,vec3 n,uint s){vec4 a=vec4(0);ivec3 b=ivec3(floor(x-.5));for(int k=0;k<8;k++){ivec3 c=b+ivec3(k&1,k>>1&1,k>>2);uint h=hash(c,s);vec3 at=vec3(float(h&1023u),float(h>>10&1023u),float(h>>20&1023u))/1023.;uint g=h*0x9E3779B1u;float u=float(g>>16)/65535.;
-    float r=mix(.10,.49,u*u);vec3 d=x-(vec3(c)+at);float up=dot(d,n),q=1.-smoothstep(.2,.62,abs(up)/r);if(q<=0.)continue;vec3 t=d-up*n;float l=length(t),e=l/r;if(e>1.7)continue;
+    float r=mix(.10,.49,u*u);vec3 d=x-(vec3(c)+at);float up=dot(d,n),q=1.-smoothstep(.2,.62,abs(up)/r);if(q<=0.)continue;vec3 t=d-up*n;float l=length(t),e=l/r;if(e>2.2)continue;
+    e*=1.+.16*noised(t/max(l,1e-5)*1.2+u*61.,h).x+.10*noised(t/r*2.4+u*37.,h+3u).x;if(e>1.7)continue;   // a rim gives way unevenly: it is never a circle
     float old=float(g&255u)/255.;q*=mix(1.,.25,old);float rim=exp(-(e-1.)*(e-1.)*mix(26.,11.,old)),in1=smoothstep(1.06,.86,e);
     a.xyz+=t/max(l,1e-5)*q*(.72*e*in1-rim*(e-1.)*2.4);a.w+=q*(.09*rim-.30*(1.-min(e*e,1.)));}return a;}
 void main(){
@@ -77,7 +78,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
   field(m) { const W = this.W = 96, H = this.H = 48, f = new Float32Array(W * H), n = m.p.length / 4; for (let i = 0; i < n; i++) { const x = m.p[i * 4], y = m.p[i * 4 + 1], z = m.p[i * 4 + 2], r = Math.hypot(x, y, z), u = Math.floor((Math.atan2(-z, x) / TAU + .5) * W) % W, v = Math.min(H - 1, Math.floor(Math.acos(clamp(y / r, -1, 1)) / Math.PI * H)); f[v * W + u] = Math.max(f[v * W + u], r); }
     for (let k = 0; k < 12; k++) { const g = f.slice(); let hole = false; for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) if (!g[v * W + u]) { let s = 0, c = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = g[clamp(v + b, 0, H - 1) * W + (u + a + W) % W]; if (q) { s += q; c++; } } if (c) f[v * W + u] = s / c; else hole = true; } if (!hole) break; } this.f = f; }
   ground(d) { if (!this.f) return 1; const W = this.W, H = this.H, x = (Math.atan2(-d[2], d[0]) / TAU + .5) * W - .5, y = Math.acos(clamp(d[1], -1, 1)) / Math.PI * H - .5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, g = (u, v) => this.f[clamp(v, 0, H - 1) * W + (u + W) % W]; return mix(mix(g(i, j), g(i + 1, j), a), mix(g(i, j + 1), g(i + 1, j + 1), a), b); }
-  focus(d) { return mix(this.ground(d), 1, this.orbit ? 1 : smooth(.35, 1.9, this.cam.dist)); }
+  focus(d) { return mix(this.ground(d), 1, smooth(.35, 1.5, this.cam.dist)); }
   get min() { return this.v.near || .02; }
   home() { super.home(); const at = this.v.from || [8, 0], a = (at[0] + 14) * Math.PI / 180, o = (at[1] + 50) * Math.PI / 180; if (!this.v.sun) this.sun = [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; this.wake(); }
   // A place to look at is shown by day: no body here has a known hour.
@@ -105,7 +106,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
   }
   draw() {
     const gl = this.gl, v = this.v, a = this.axes, e = this.eye, S = this.sun, sx = unit(cross(Math.abs(S[1]) > .99 ? [1, 0, 0] : [0, 1, 0], S)), sy = cross(S, sx); this.target(); this.gather();
-    const set = q => { const u = q.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(q.p); f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...S); f("uSX", ...sx); f("uSY", ...sy); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uPix", 2 * a.th / this.h); f("uBack", this.o.back === undefined ? -1 : this.o.back); f("uFlat", 1); return f; };
+    const set = q => { const u = q.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(q.p); f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...S); f("uSX", ...sx); f("uSY", ...sy); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uPix", 2 * a.th / this.h); f("uSunR", this.sunR); f("uBack", this.o.back === undefined ? -1 : this.o.back); f("uFlat", 1); return f; };
     // Two shadow maps: of the whole body, and of the ground in view when the camera is low.
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.viewport(0, 0, 2048, 2048); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); const dq = this.program("depth", DEPTH_F, DEPTH_V); let near = [0, 0, 0, 0];
     if (this.cam.dist < .6) { const size = Math.pow(2, Math.ceil(Math.log2(clamp(this.cam.dist * 1.5, .01, .7)) * 2) / 2), g = this.ground(this.cam.dir), c = this.cam.dir.map(x => x * g), k = 2 * size / 2048, X = Math.round(dot(c, sx) / k) * k, Y = Math.round(dot(c, sy) / k) * k; near = [0, 1, 2].map(i => sx[i] * X + sy[i] * Y).concat(size); }

@@ -1,5 +1,5 @@
 // genesis_globe: a planet's globe from the model's numbers, for the viewer examples/atlas/orbit.js.
-//   genesis_globe '{"planet":"toi-700d"}' OUT [--seed N] [--width 2048] [--relief examples/planets/earth-relief.bin] [--color examples/planets/mars-color.jpg]
+//   genesis_globe '{"planet":"toi-700d"}' OUT [--seed N] [--width 2048] [--relief examples/planets/earth-relief.bin] [--color examples/planets/mars-color.jpg] [--cover examples/planets/earth-cover.jpg]
 //
 // Writes to OUT:
 //   globe.json    the numbers the viewer draws with: radius, sea, air, star, colours, plants, caption
@@ -9,6 +9,7 @@
 //   clouds.jpg    red thick cloud, green cirrus
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
+// `--cover`: what covers the land, an equirectangular JPEG: red trees, green herbs, blue ice, each a share of the ground.
 // `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
 // it goes to OUT/color.jpg and its white places are the ice.
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -130,15 +131,16 @@ std::string heights(const g::globe::Maps& m) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg]\n"; return 2; }
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg]\n"; return 2; }
     g::globe::Input in;
-    std::string relief, color;
+    std::string relief, color, cover;
     for (int i=3;i+1<argc;i+=2) {
         const std::string k=argv[i];
         if (k=="--seed") in.seed=std::stoull(argv[i+1]);
         else if (k=="--width") in.width=std::clamp(std::stoi(argv[i+1])/4*4,64,8192);
         else if (k=="--relief") relief=argv[i+1];
         else if (k=="--color") color=argv[i+1];
+        else if (k=="--cover") cover=argv[i+1];
         else throw std::runtime_error("unknown option "+k);
     }
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -201,12 +203,31 @@ int main(int argc,char** argv) try {
                 const auto at=(std::size_t(std::int64_t(2*y+1)*ch/(2*m.h))*std::size_t(cw)+std::size_t(std::int64_t(2*x+1)*cw/(2*m.w)))*3;
                 const double t=std::clamp((px[at+2]/255.0-.42)/.24,0.0,1.0);         // dust is dark in blue, frost is not
                 const float ice=float(t*t*(3-2*t));
-                m.ice[std::size_t(y)*std::size_t(m.w)+std::size_t(x)]=ice; white+=area*(ice>.5f); all+=area;
+                if (cover.empty()) m.ice[std::size_t(y)*std::size_t(m.w)+std::size_t(x)]=ice;
+                white+=area*(ice>.5f); all+=area;
             }
         }
         std::free(px);
         m.iceShare=white/all;
         save(out/"color.jpg",jpg);
+    }
+    if (!cover.empty()) {                                      // what grows and lies on the land as satellites saw it
+        std::ifstream f(cover,std::ios::binary);
+        const std::string jpg{std::istreambuf_iterator<char>(f),{}};
+        int cw=0, ch=0, n=0;
+        unsigned char* px=stbi_load_from_memory(reinterpret_cast<const unsigned char*>(jpg.data()),int(jpg.size()),&cw,&ch,&n,3);
+        if (!px || cw!=2*ch) throw std::runtime_error("cover: expected an equirectangular picture: "+cover);
+        double white=0, all=0;
+        for (int y=0;y<m.h;++y) {
+            const double area=std::sin((y+.5)/m.h*3.14159265358979);
+            for (int x=0;x<m.w;++x) {
+                const auto i=std::size_t(y)*std::size_t(m.w)+std::size_t(x), at=(std::size_t(std::int64_t(2*y+1)*ch/(2*m.h))*std::size_t(cw)+std::size_t(std::int64_t(2*x+1)*cw/(2*m.w)))*3;
+                if (m.height[i]>0) { m.trees[i]=px[at]/255.f; m.grass[i]=px[at+1]/255.f; m.ice[i]=px[at+2]/255.f; }
+                white+=area*(m.ice[i]>.5f); all+=area;
+            }
+        }
+        std::free(px);
+        m.iceShare=white/all;
     }
     save(out/"height.bin",heights(m));
     const int w=m.w/2, h=m.h/2;
@@ -221,7 +242,8 @@ int main(int argc,char** argv) try {
     jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,84);
 
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
-    const double starR=std::sqrt(std::max(lum,1e-9))*(5772/starK)*(5772/starK);
+    // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
+    const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
     auto plant=[&](const Value& p) {
         if (!p.isObject()) return std::string("null");
         const auto& L=p["leafColor"].arr; const auto& S=p["stemColor"].arr;
@@ -234,13 +256,13 @@ int main(int argc,char** argv) try {
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
         ",\"heightM\":["+fix(m.low,6)+","+fix(m.high,6)+"],\"warmC\":["+fix(cold)+","+fix(hot)+"]"+
-        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"plates\":"+(m.plates ? "true" : "false")+
+        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"cover\":"+quote(!cover.empty() ? "measured" : "model")+",\"plates\":"+(m.plates ? "true" : "false")+
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
         ",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
         ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
-        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(.00465*starR/std::max(au,1e-4))+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
+        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
         ",\"air\":"+g::sky::json(air)+"}\n";
     save(out/"globe.json",j);
     std::cout<<text(sum,"name")<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)

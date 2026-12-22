@@ -506,7 +506,15 @@ add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/scene-behavior-0.txt" "${CMAKE_BINARY_DIR}/scene-behavior-1.txt")
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # The Solar System of the site: bodies, orbits, satellites (docs/solar.md).
+# The panel of local time: known skies of the Earth and its words in every language (needs node for the sums).
+add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/daytime.py")
+set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
+set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+# Spacecraft on the bodies: data, models, words (docs/craft.md).
+add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")
