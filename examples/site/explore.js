@@ -202,24 +202,15 @@ spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 
 // ---- instruments -----------------------------------------------------------------
-const starRGB=k=>GenesisSpace.starColour(k||5772).map(c=>Math.round(255*c));
+const starRGB=k=>GenesisStar.colour(k).map(c=>Math.round(255*c)),inSky=w=>GenesisStar.size(w.starL,w.starK,w.au)/GenesisStar.size(1,5772,1);   // atlas/star.js: the card and the planet's sky show one star
 function pen(id){const c=$('#'+id);if(!c)return null;const d=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return null;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
   const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.font='400 12px Geologica,sans-serif';return {g,w,h};}
-function starDisc(k){                      // a photosphere: limb darkening, granules, colour of a black body
-  const n=220,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),im=g.createImageData(n,n),rgb=starRGB(k);let s=9;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
-  const m=40,grid=Array.from({length:m*m},rnd),noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,q=(a,b)=>grid[((b%m+m)%m)*m+(a%m+m)%m],e=u*u*(3-2*u),f=v*v*(3-2*v);return (q(i,j)*(1-e)+q(i+1,j)*e)*(1-f)+(q(i,j+1)*(1-e)+q(i+1,j+1)*e)*f;};
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=(x-n/2+.5)/(n/2),b=(y-n/2+.5)/(n/2),r=Math.hypot(a,b),i=(y*n+x)*4;if(r>1){im.data[i+3]=0;continue;}
-    const mu=Math.sqrt(1-r*r),dark=1-.62*(1-mu)-.12*(1-mu)*(1-mu),q=1/(mu+.35),t=.93+.16*(noise(a*q*14+20,b*q*14+20)-.5)+.12*(noise(a*q*31+7,b*q*31+3)-.5),l=dark*t*1.12;
-    for(let k=0;k<3;k++)im.data[i+k]=255*Math.min(1,Math.pow(rgb[k]/255,1+(1-mu)*.9)*l);im.data[i+3]=255*clamp((1-r)*n/2,0,1);}
-  g.putImageData(im,0,0);return c;}
-const discs={};const disc=k=>discs[k]=discs[k]||starDisc(k);
 const thumbs={};const thumb=u=>{if(!thumbs[u]){thumbs[u]=new Image();thumbs[u].onload=()=>paint();thumbs[u].src=u;}return thumbs[u];};
 const GAS={'N₂':'#6f8fe8','N2':'#6f8fe8','O₂':'#5fd0c5','O2':'#5fd0c5','CO₂':'#e59a5b','CO2':'#e59a5b','CH₄':'#c98be0','CH4':'#c98be0','H₂':'#f0d9a8','H2':'#f0d9a8','He':'#f3b7a4','Ar':'#9cb0c9','H₂O':'#8fd2ff','SO₂':'#e8d85c'};
-function glow(g,x,y,r,rgb,a){const q=g.createRadialGradient(x,y,r*.9,x,y,r*1.9);q.addColorStop(0,`rgba(${rgb},${a})`);q.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=q;g.beginPath();g.arc(x,y,r*1.9,0,7);g.fill();}
 const pic=(g,im,x,y,r)=>{if(im.complete&&im.naturalWidth)g.drawImage(im,x-r,y-r,2*r,2*r);};
 const melt=(g,w,was,is)=>{const k=w.melt??1;if(k<1&&w.was){g.globalAlpha=1-k;was(w.was);g.globalAlpha=k;}is();g.globalAlpha=1;};   // the last world dissolves into the next
 const face=(g,w,x,y,r)=>melt(g,w,o=>pic(g,thumb(o.thumb),x,y,r),()=>pic(g,thumb(w.thumb),x,y,r));
-const sun=(g,w,x,y,r)=>melt(g,w,o=>g.drawImage(disc(o.starK),x-r,y-r,2*r,2*r),()=>g.drawImage(disc(w.toK||w.starK),x-r,y-r,2*r,2*r));
+const sun=(g,w,x,y,r)=>melt(g,w,o=>GenesisStar.paint(g,x,y,r,o.starK),()=>GenesisStar.paint(g,x,y,r,w.toK||w.starK));
 const draw={
   heat(w){const p=pen('i-heat');if(!p)return;const {g,w:W,h:H}=p,y=H*.5,hot=w.hot||500,pos=c=>{const v=Math.asinh(c/60),a=Math.asinh(-260/60),b=Math.asinh(hot/60);return clamp((v-a)/(b-a),0,1)*(W-12)+6;};
     const q=g.createLinearGradient(6,0,W-6,0);for(const [c,k] of [[-260,'#3a4a9e'],[-60,'#6fa7ff'],[0,'#dff0ff'],[25,'#b9e28c'],[60,'#ffd36a'],[150,'#ff8a3c'],[500,'#d8291c'],...(hot>505?[[1500,'#ff9d4a'],[6000,'#fff3d6']]:[])])q.addColorStop((pos(c)-6)/(W-12),k);
@@ -239,8 +230,8 @@ const draw={
     g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';const er=T('на Земле');g.fillText(er,W,e+4);const q=W-g.measureText(er).width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
     g.fillStyle='#fff';g.fillRect(W*.12,y0-top*k-2*r,W*.36,1);g.fillStyle='#0008';g.beginPath();g.ellipse(X,y0+1,r*(1.2-.5*h/top),3,0,0,7);g.fill();
     const rgb=starRGB(w.starK),q=g.createRadialGradient(X-r*.4,y0-r-h*k-r*.45,r*.1,X,y0-r-h*k,r*1.05);q.addColorStop(0,`rgb(${rgb})`);q.addColorStop(.18,'#c9d0dc');q.addColorStop(.55,'#6c7686');q.addColorStop(.86,'#1d222d');q.addColorStop(1,'#475064');g.fillStyle=q;g.beginPath();g.arc(X,y0-r-h*k,r,0,7);g.fill();},
-  star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W}=p,H=Math.max(12,p.h-20),Rs=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2),size=Rs/w.au,k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
-    glow(g,x1,y,a,starRGB(w.starK),.5);sun(g,w,x1,y,a);if(w.id!=='earth'){glow(g,x2,y,b,starRGB(5772),.4);g.drawImage(disc(5772),x2-b,y-b,2*b,2*b);
+  star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W}=p,H=Math.max(12,p.h-20),size=inSky(w),k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
+    sun(g,w,x1,y,a);if(w.id!=='earth'){GenesisStar.paint(g,x2,y,b,5772,.6);
       g.fillStyle='#c5cfe4';g.textAlign='center';const l=T('отсюда'),m=T('с Земли'),d=(g.measureText(l).width+g.measureText(m).width)/2+14-(x2-x1),q=Math.max(0,d/2);g.fillText(l,Math.max(x1-q,g.measureText(l).width/2),p.h-6);g.fillText(m,Math.min(x2+q,W-g.measureText(m).width/2),p.h-6);}},
   // The orbit from above, with its true shape: the star in the focus, the nearest point on the left, the farthest on
   // the right. The planet starts where it is today and keeps Kepler's pace, faster near the star.
@@ -251,7 +242,7 @@ const draw={
     g.fillStyle='#7fd8a72e';g.beginPath();g.arc(x,y,out*k,0,2*Math.PI);g.closePath();g.moveTo(x+inn*k,y);g.arc(x,y,inn*k,0,2*Math.PI);g.fill('evenodd');
     g.strokeStyle='#ffffff8c';g.lineWidth=1;g.beginPath();g.ellipse(cx,y,a*k,b*k,0,0,7);g.stroke();
     if(w.M0!=null){const [u,v]=spot(w.M0);g.setLineDash([2,3]);g.beginPath();g.arc(u,v,11,0,7);g.stroke();g.setLineDash([]);}
-    const sr=clamp(Math.sqrt(L)*4+3,4,9);glow(g,x,y,sr,starRGB(w.starK),.7);sun(g,w,x,y,sr);
+    const sr=clamp(Math.sqrt(L)*4+3,4,9);sun(g,w,x,y,sr);
     const [u,v]=spot((w.M0||0)+(calm?0:t*.35));face(g,w,u,v,9);
     const d=au=>{const m=au*149.5979;return m>=1000?T('{n} млрд км',{n:near2(m/1000)}):T('{n} млн км',{n:fmt(m,m<10?1:0)});};g.fillStyle='#c5cfe4';
     if(w.guess){g.textAlign='center';g.fillText(d(a),W/2,p.h-6);}
@@ -292,7 +283,7 @@ function cells(w){                         // what the panel says about a world;
   if(giant)cell('kids',T('Спутники'),fmt(w.moons),T('Одна точка: один спутник'));
   else if(w.gravity){const fly=2*w.gravity*9.81*(w.radiusKm||1e4)*1000<=9,h=.45/w.gravity;cell('jump',T('Высота прыжка'),fly?T('улетите'):h>=1?fmt(h,h<20?1:0)+' '+T('м'):fmt(h*100)+' '+T('см'),
     w.id==='earth'&&!w.was?T('Обычный человек без разбега'):fly?T('Толчок ног сильнее притяжения'):T('На Земле тот же прыжок 45 см'));}
-  if(w.au&&w.kind!=='belt'){const x=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2)/w.au,far=w.set==='far';cell('star',far?T('Звезда в небе'):T('Солнце в небе'),share(x),
+  if(w.au&&w.kind!=='belt'){const x=inSky(w),far=w.set==='far';cell('star',far?T('Звезда в небе'):T('Солнце в небе'),share(x),
     w.id==='earth'&&!w.was?T('Таким мы видим его с Земли'):T('Ширина диска на вид'));}
   if(w.orbitKm&&w.periodDays)cell('round',T('Оборот вокруг планеты'),T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),T('{d} км до неё',{d:fmt(w.orbitKm)}));
   if(w.radiusKm)cell('size',T('Размер рядом с Землёй'),share(w.radiusKm/6371),w.id==='earth'&&!w.was?T('Поперечник {d} км',{d:fmt(12742)}):T('Поперечник {d} км',{d:near2(2*w.radiusKm)}));

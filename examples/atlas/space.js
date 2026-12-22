@@ -18,13 +18,7 @@ const T=window.T||(t=>t);   // i18n.js, when the page has it
 const here=(document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const css=(c,a)=>`rgba(${c.map(x=>Math.round(255*Math.max(0,Math.min(1,x)))).join(',')},${a})`;
-// Display colour of a black body, by eye-friendly interpolation: red dwarf, Sun, F star.
-function starColour(k){
-  const at=[[2500,[1,.62,.36]],[3500,[1,.77,.55]],[4600,[1,.88,.74]],[5800,[1,.98,.94]],[7000,[.93,.95,1]]];
-  if(k<=at[0][0])return at[0][1];
-  for(let i=1;i<at.length;i++)if(k<=at[i][0])return mix(at[i-1][1],at[i][1],(k-at[i-1][0])/(at[i][0]-at[i-1][0]));
-  return at[at.length-1][1];
-}
+const starColour=k=>window.GenesisStar.colour(k);   // star.js: one colour for the page and the sky of the planet
 // The rim: how much air stands above the ground (pressure over gravity, Earth = 1) and what colours it.
 function rim(e,starK){
   const column=(e.pressurePa||0)/101325/Math.max(.05,(e.gravityMilliG||1000)/1000);
