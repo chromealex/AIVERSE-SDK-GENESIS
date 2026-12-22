@@ -45,6 +45,9 @@ public:
     bool take(aiverse::gfx::Device&, std::uint64_t key, Thing);
     /// The sun and sky, light on a white wall as in Daylight. Traces again only after a change that shows.
     void shine(float3 toSun, float3 sun, float3 sky);
+    /// Lamps and searchlights with cones, their shadows by the same rays: places and radii in metres from the foot of the thing,
+    /// intensity at one metre. Call it when they have visibly changed, for every ray starts anew.
+    bool lamps(std::vector<aiverse::render::GiMovingLight> lights);
     /// A few rays; nothing at all once everything has been traced.
     void trace(double milliseconds);
     /// After beginScene(). foot: of the thing in the scene; unit: metres in a unit of the scene.

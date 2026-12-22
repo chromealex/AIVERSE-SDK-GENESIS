@@ -138,6 +138,14 @@ void Bounce::shine(float3 toSun, float3 sun, float3 sky) {
     if (bridge_.publishEnvironment(e)) { shone_=e; ready_=0; }
 }
 
+bool Bounce::lamps(std::vector<render::GiMovingLight> lights) {
+    if (!bridge_.ready()) return false;
+    const float k=1/spacing_;      // the rays are traced in cells
+    for (auto& l:lights) { l.position=(l.position-origin_)*k; l.radius*=k; l.intensity*=k*k; }
+    if (!bridge_.publishLights(std::move(lights))) return false;
+    ready_=0; return true;
+}
+
 void Bounce::trace(double milliseconds) {
     if (!bridge_.ready() || !bridge_.reference().scheduler().pending()) return;
     const auto until=std::chrono::steady_clock::now()+std::chrono::duration<double,std::milli>(milliseconds);
