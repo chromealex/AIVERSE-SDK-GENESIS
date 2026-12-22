@@ -28,6 +28,7 @@ public:
     int side=512;                                   // of a module of a front, dots; 256 on a phone
     bool live=true;                                 // cells that are not on the site may be asked for
     double lamps=1;                                 // brightness of the night
+    bool lean=false;                                // a phone: before init(). Half the streets' dots, models near by only, houses to 3.5 km
     int instant=0;                                  // for stills: every sheet in one frame
 
     Cities(int body, aiverse::render::Renderer3D& r, std::function<const Air*(int)> air) : body_(body), renderer_(r), air_(std::move(air)) {}
@@ -144,9 +145,9 @@ public:
 
     bool init(gfx::Device& dev) override {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
-        gfx::TextureDesc t; t.width=t.height=kSide; t.dimension=gfx::TextureDimension::Texture2DArray; t.arrayLayers=kLevels; t.renderTarget=true; t.mipLevels=1;
+        gfx::TextureDesc t; const int dots=lean ? kSide/2 : kSide; t.width=t.height=dots; t.dimension=gfx::TextureDimension::Texture2DArray; t.arrayLayers=kLevels; t.renderTarget=true; t.mipLevels=1;
         t.label="streets"; color_=dev.createTexture(t); t.label="street lights"; mark_=dev.createTexture(t);
-        big_=target(dev,2*kSide,2*kSide,gfx::PixelFormat::RGBA8,false,"streets, fine"); bigKind_=target(dev,2*kSide,2*kSide,gfx::PixelFormat::RGBA8,false,"street kinds, fine"); glow_=target(dev,kSide,kSide,gfx::PixelFormat::RGBA8,false,"pools of light");
+        big_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"streets, fine"); bigKind_=target(dev,2*dots,2*dots,gfx::PixelFormat::RGBA8,false,"street kinds, fine"); glow_=target(dev,dots,dots,gfx::PixelFormat::RGBA8,false,"pools of light");
         if (!color_.valid() || !mark_.valid() || !big_.valid() || !bigKind_.valid() || !glow_.valid()) return fail("cities: sheets");
         gfx::ShaderDesc d; d.uniformSlots=1; d.textureSlots=0;
         d.glslVertex=kFlatVertex; d.glslFragment=kFlatFragment; d.label="Cities flat"; flatShader_=dev.createShader(d);
@@ -165,7 +166,8 @@ public:
         const std::string sky=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kGlow;
         d.glslVertex=kGlowVertex; d.glslFragment=sky.c_str(); d.uniformSlots=4; d.textureSlots=10; d.label="Cities glow"; skyShader_=dev.createShader(d); if (!skyShader_.valid()) return fail("cities: glow of the sky");
         { gfx::PipelineDesc q; q.shader=skyShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities glow"; skyPipe_=dev.createPipeline(q); if (!skyPipe_.valid()) return fail("cities: glow of the sky"); }
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+kHouseBlock+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+kHouseBlock+kHouse, cast=std::string(kHouseBlock)+kCast;
+        const std::string block=(lean ? "#define FAR 3500.\n#define PLAIN 1300.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n")+std::string(kHouseBlock);      // where houses rise: as in prepare()
+        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+block+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities shadow"; castShader_=dev.createShader(d);
@@ -210,7 +212,7 @@ public:
         if (f.altitude<kHigh && !polar) for (int y=int(std::floor((my-40)/64));y<=int(std::floor((my+40)/64));++y) for (int x=int(std::floor((mx-40)/64));x<=int(std::floor((mx+40)/64));++x) {
             const auto i=nets_.find(key(x&255,y)); if (i==nets_.end()) continue; auto& s=i->second.part; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({f.altitude<4500 ? 3. : 40.,{Wish::Net,x&255,y,0}}); }
         if (f.altitude<9500 && !polar) {
-            const double far=8000/metres; const int n=int(std::ceil(far));
+            const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 3000, near=lean ? 260 : kNear, far=end/metres; const int n=int(std::ceil(far));
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
                 const double dx=std::max({x-ex,ex-x-1,0.})*metres, dy=std::max({y-ey,ey-y-1,0.})*metres, side=std::hypot(dx,dy), d=std::hypot(side,f.altitude);
@@ -218,11 +220,11 @@ public:
                 auto& c=cells_[k]; c.x=x; c.y=y; c.metres=float(metres); c.seen=now_;
                 const auto want=[&](int part, double weight) { auto& s=c.part[part]; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({weight*(1.5-(ready ? 0 : .5)),{part==3 ? Wish::Flat : Wish::Mesh,x,y,part}}); };
                 if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,3e4/(d+300));
-                const int part=d<3000 ? 1 : 2; if (part==2 && d>8000) continue;
+                const int part=d<plain ? 1 : 2; if (part==2 && d>end) continue;
                 want(part,(part==2 ? .3 : 1)*4e4/(d+300));
                 bool full[16]{};
-                if (d<kNear) for (int q=0;q<16;++q) {
-                    const double x0=x+(q&3)*.25, y0=y+(q>>2)*.25, sx=std::max({x0-ex,ex-x0-.25,0.})*metres, sy=std::max({y0-ey,ey-y0-.25,0.})*metres, e=std::hypot(sx,sy,f.altitude); if (e>kNear) continue;
+                if (d<near) for (int q=0;q<16;++q) {
+                    const double x0=x+(q&3)*.25, y0=y+(q>>2)*.25, sx=std::max({x0-ex,ex-x0-.25,0.})*metres, sy=std::max({y0-ey,ey-y0-.25,0.})*metres, e=std::hypot(sx,sy,f.altitude); if (e>near) continue;
                     const Wish w{Wish::Mesh,x*4+(q&3),y*4+(q>>2),0}; auto& s=this->part(w); s.used=now_; if (s.there) { full[q]=true; draw_.push_back({&s,e,0,s.count}); } else if (now_>s.asked) wishes.push_back({3e4/(e+300),w});
                 }
                 const int i=c.part[part].there ? part : c.part[1].there ? 1 : 2; auto& s=c.part[i]; if (!s.there) continue; s.used=now_;
@@ -592,7 +594,7 @@ layout(std140) uniform U0 { vec4 hTurn[3]; vec4 hOffset; vec4 hUp; mat4 hClip; }
 vec3 risen(vec3 p,vec4 normal,vec4 form,float deep,out float tall){
   vec3 s=hOffset.xyz+mat3(hTurn[0].xyz,hTurn[1].xyz,hTurn[2].xyz)*p; float dist=length(s)*hOffset.w, real=(form.x+form.y*256.)*.1; tall=real;
   if(normal.w<2.5) tall+=fract(deep)*16.*smoothstep(260.,430.,dist); else if(normal.w>15.5) tall-=deep*smoothstep(260.,430.,dist);
-  float k=smoothstep(.5,2.,tall/(dist*hUp.w))*smoothstep(8000.,5500.,dist); if(mod(form.w,16.)>7.5) k=min(k,smoothstep(3000.,1900.,dist));
+  float k=smoothstep(.5,2.,tall/(dist*hUp.w))*smoothstep(FAR,FAR*.6875,dist); if(mod(form.w,16.)>7.5) k=min(k,smoothstep(PLAIN,PLAIN*.633,dist));
   return s+hUp.xyz*(tall*k-real)/hOffset.w; }
 )";
     static constexpr const char* kCast=R"(
