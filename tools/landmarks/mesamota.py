@@ -11,7 +11,7 @@ PAVE, STONE, PLATE = (srgb(h) for h in ('#8f867b', '#85817a', '#54483a'))
 
 
 def build(B):
-    up = Frame((0, 0, 0), (1, 0, 0), (0, 1, 0)); B.prism(ring(B.round(48, 12), 2.6), -.6, .1, 'ashlar', PAVE); B.box(up, -.95, .95, -.4, .4, .1, .28, 'ashlar', np.array(STONE) * .85)
+    up = Frame((0, 0, 0), (1, 0, 0), (0, 1, 0)); B.prism(ring(B.round(48, 12), 1.7), -.9, .14, 'ashlar', PAVE); B.box(up, -.95, .95, -.4, .4, .14, .28, 'ashlar', np.array(STONE) * .85)
     # The slab, a little narrower at its top, and the plate without words.
     lean = Frame((0, -.2, .28), (1, 0, 0), (0, .05, 1)); B.box(lean, -.7, .7, 0, 1.35, -.34, 0, 'ashlar', STONE)
     if B.detail < 3:
