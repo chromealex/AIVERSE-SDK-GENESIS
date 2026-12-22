@@ -245,8 +245,11 @@ def globe(bin_dir, out_dir, folder, req, log):
         log(f"  no {exe.name} in {bin_dir}: no globe")
         return
     cmd = [str(exe), json.dumps(req), str(dst)]
-    if (req.get("planet") or (req.get("exoplanet") or {}).get("planet")) == "earth":
-        cmd += ["--relief", str(HERE / "planets" / "earth-relief.bin")]
+    # Measured worlds: heights and, where the ground is seen from space, its colour.
+    name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
+    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg")):
+        if name and (HERE / "planets" / data).is_file():
+            cmd += [option, str(HERE / "planets" / data)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     log(f"  globe: {(r.stdout if r.returncode == 0 else r.stderr).strip()}")
     if r.returncode:
@@ -296,7 +299,7 @@ def sky_of(data):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("planets", nargs="+")
+    ap.add_argument("planets", nargs="*")
     ap.add_argument("--bin", type=Path, required=True, help="build directory with genesis_exoplanet and genesis_export")
     ap.add_argument("--out", type=Path, default=Path("atlas"))
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
@@ -305,6 +308,7 @@ def main():
     ap.add_argument("--ensemble", type=int, default=1024, help="runs behind the share of every trait, 0..4096 (docs/evidence.md)")
     ap.add_argument("--no-mesh", action="store_true", help="atlas data and page only")
     ap.add_argument("--no-globe", action="store_true", help="no planet from orbit (globe/)")
+    ap.add_argument("--globe-only", action="store_true", help="draw globe/ again for the folders of a finished atlas in --out (all, or the named ones)")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     index = []
@@ -313,6 +317,27 @@ def main():
     def log(s):
         with lock:
             print(s, flush=True)
+
+    if a.globe_only:
+        page = a.out / "planets.js"
+        listed = json.loads(re.search(r"=(\[.*\]);", page.read_text(encoding="utf-8"), re.S).group(1))
+        missing = set(a.planets) - {p["slug"] for p in listed}
+        if missing:
+            ap.error(f"not in {page}: {', '.join(sorted(missing))}")
+        for p in listed:
+            if a.planets and p["slug"] not in a.planets:
+                continue
+            log(p["slug"])
+            globe(a.bin, a.out, a.out / p["slug"], p["request"], log)
+            p.pop("globe", None)
+            if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
+                p["globe"] = True
+        page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
+        for script in ("space.js", "orbit.js"):
+            shutil.copy(HERE / "atlas" / script, a.out / script)
+        return
+    if not a.planets:
+        ap.error("name a planet")
 
     # A file with a "planets" list (examples/planets/atlas.json, the public atlas) stands for its planets.
     args = []

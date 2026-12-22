@@ -1,5 +1,5 @@
 // genesis_globe: a planet's globe from the model's numbers, for the viewer examples/atlas/orbit.js.
-//   genesis_globe '{"planet":"toi-700d"}' OUT [--seed N] [--width 2048] [--relief examples/planets/earth-relief.bin]
+//   genesis_globe '{"planet":"toi-700d"}' OUT [--seed N] [--width 2048] [--relief examples/planets/earth-relief.bin] [--color examples/planets/mars-color.jpg]
 //
 // Writes to OUT:
 //   globe.json    the numbers the viewer draws with: radius, sea, air, star, colours, plants, caption
@@ -9,6 +9,8 @@
 //   clouds.jpg    red thick cloud, green cirrus
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
+// `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
+// it goes to OUT/color.jpg and its white places are the ice.
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_STATIC
 #if defined(__GNUC__)
@@ -18,7 +20,8 @@
 #include "third_party/stb_image_write/stb_image_write.h"
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
-#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_SUPPORT_ZLIB
 #include "third_party/stb/stb_image.h"
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
@@ -127,14 +130,15 @@ std::string heights(const g::globe::Maps& m) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm]\n"; return 2; }
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg]\n"; return 2; }
     g::globe::Input in;
-    std::string relief;
+    std::string relief, color;
     for (int i=3;i+1<argc;i+=2) {
         const std::string k=argv[i];
         if (k=="--seed") in.seed=std::stoull(argv[i+1]);
         else if (k=="--width") in.width=std::clamp(std::stoi(argv[i+1])/4*4,64,8192);
         else if (k=="--relief") relief=argv[i+1];
+        else if (k=="--color") color=argv[i+1];
         else throw std::runtime_error("unknown option "+k);
     }
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -181,9 +185,29 @@ int main(int argc,char** argv) try {
     if (request.find("planet") && in.seed==1) for (char c:text(request,"planet")) in.seed=in.seed*1099511628211ull^std::uint64_t((unsigned char)c);
     if (!relief.empty()) in.relief=readRelief(relief,in.width);
 
-    const auto m=g::globe::make(in);
+    auto m=g::globe::make(in);
     const std::filesystem::path out=argv[2];
     std::filesystem::create_directories(out);
+    if (!color.empty()) {
+        std::ifstream f(color,std::ios::binary);
+        const std::string jpg{std::istreambuf_iterator<char>(f),{}};
+        int cw=0, ch=0, n=0;
+        unsigned char* px=stbi_load_from_memory(reinterpret_cast<const unsigned char*>(jpg.data()),int(jpg.size()),&cw,&ch,&n,3);
+        if (!px || cw!=2*ch) throw std::runtime_error("color: expected an equirectangular JPEG: "+color);
+        double white=0, all=0;
+        for (int y=0;y<m.h;++y) {
+            const double area=std::sin((y+.5)/m.h*3.14159265358979);
+            for (int x=0;x<m.w;++x) {
+                const auto at=(std::size_t(std::int64_t(2*y+1)*ch/(2*m.h))*std::size_t(cw)+std::size_t(std::int64_t(2*x+1)*cw/(2*m.w)))*3;
+                const double t=std::clamp((px[at+2]/255.0-.42)/.24,0.0,1.0);         // dust is dark in blue, frost is not
+                const float ice=float(t*t*(3-2*t));
+                m.ice[std::size_t(y)*std::size_t(m.w)+std::size_t(x)]=ice; white+=area*(ice>.5f); all+=area;
+            }
+        }
+        std::free(px);
+        m.iceShare=white/all;
+        save(out/"color.jpg",jpg);
+    }
     save(out/"height.bin",heights(m));
     const int w=m.w/2, h=m.h/2;
     const auto trees=half(m.trees,m.w,m.h), grass=half(m.grass,m.w,m.h), ice=half(m.ice,m.w,m.h), sand=half(m.sand,m.w,m.h), temp=half(m.warm,m.w,m.h), tone=half(m.tone,m.w,m.h);
@@ -210,8 +234,8 @@ int main(int argc,char** argv) try {
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
         ",\"heightM\":["+fix(m.low,6)+","+fix(m.high,6)+"],\"warmC\":["+fix(cold)+","+fix(hot)+"]"+
-        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"plates\":"+(m.plates ? "true" : "false")+
-        ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 ? "true" : "false")+
+        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"plates\":"+(m.plates ? "true" : "false")+
+        ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
         ",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+

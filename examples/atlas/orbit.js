@@ -54,18 +54,29 @@ const PLACE = `
 uniform vec3 uQ0,uU,uV; uniform float uSpan; uniform vec3 uN0; uniform float uR;   // cube point, axes, size on the cube
 vec3 offs(vec2 t, out vec3 n){ vec3 d=(uU*t.x+uV*t.y)*uSpan, q=uQ0+d; float l0=length(uQ0), l=length(q);
   n=q/l; return d/l-uQ0*(dot(d,uQ0+q)/(l*l0*(l+l0))); }`;
-const HEIGHT_FS = HEAD + NOISE + PLACE + `
-uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
-uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
-uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uTreeH,uAirless,uFlat; uniform vec4 uProbe; uniform uint uSeed; uniform float uWide;
-layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
-const float L0=${L0}.;
-mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
+const MAP = `
+uniform float uWide;
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
-vec4 ds(float t){ float s=1.-t; return vec4(-s*s,3.*t*t-4.*t,-3.*s*s+4.*s,t*t)*.5; }
 vec4 fetchW(sampler2D m, ivec2 p, ivec2 z){ p.x=(p.x+z.x*4)%z.x; p.y=clamp(p.y,0,z.y-1); return texelFetch(m,p,0); }
 vec4 cubic(sampler2D m, ivec2 b, vec2 f){ ivec2 z=textureSize(m,0); vec2 fl=floor(f); b+=ivec2(fl); f-=fl; vec4 wx=bs(f.x), wy=bs(f.y), r=vec4(0);
   for(int j=0;j<4;j++) for(int i=0;i<4;i++) r+=fetchW(m,b+ivec2(i-1,j-1),z)*wx[i]*wy[j]; return r; }
+// The two-argument atan of some drivers turns a zero into half a circle.
+float ang(float y,float x){ return x>0.?atan(y/x):y>=0.?3.14159265-atan(y/max(-x,1e-20)):-3.14159265+atan(-y/max(-x,1e-20)); }
+// Map coordinates, exact near the tile's corner; from the direction itself for large tiles and for a corner on a pole.
+vec2 mapAt(vec3 d,vec3 n){
+  vec3 a=uN0; float c0=length(a.xz), c1=length(n.xz), dl=ang(d.x*a.z-d.z*a.x,n.x*a.x+n.z*a.z);
+  float dphi=ang(d.y*c0+a.y*d.y*(2.*a.y+d.y)/(c0+c1+1e-9),c0*c1+a.y*n.y);
+  if(uWide>0.){ dl=ang(-n.z,n.x)-(c0<1e-9?0.:ang(-a.z,a.x)); dphi=ang(n.y,c1)-ang(a.y,c0); }
+  return vec2(dl/6.2831853,-dphi/3.14159265);
+}`;
+const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
+uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
+uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
+uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uTreeH,uAirless,uFlat; uniform vec4 uProbe; uniform uint uSeed;
+layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
+const float L0=${L0}.;
+mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
+vec4 ds(float t){ float s=1.-t; return vec4(-s*s,3.*t*t-4.*t,-3.*s*s+4.*s,t*t)*.5; }
 float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
   f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; float h=0.;
   for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
@@ -82,16 +93,10 @@ vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, floa
     vec3 e2=cross(n,e); float d=mix(length(c),max(abs(dot(c,normalize(e2+n*.001))),abs(dot(c,normalize(cross(n,e2)+.001))))*1.08,square*.55)/rad;
     if(d>=1.) continue; float h=rad*mix(sqrt(1.-d*d),min(1.,(1.-d)*2.6)*(.75+.35*r.x+.5*dot(c,e)/rad),square); if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
   return best; }
-// The two-argument atan of some drivers turns a zero into half a circle.
-float ang(float y,float x){ return x>0.?atan(y/x):y>=0.?3.14159265-atan(y/max(-x,1e-20)):-3.14159265+atan(-y/max(-x,1e-20)); }
 void main(){
   vec2 t=uProbe.z>0.?uProbe.xy:(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
   vec3 n; vec3 d=offs(t,n);
-  // Map coordinates, exact near the tile's corner; from the direction itself for large tiles and for a corner on a pole.
-  vec3 a=uN0; float c0=length(a.xz), c1=length(n.xz), dl=ang(d.x*a.z-d.z*a.x,n.x*a.x+n.z*a.z);
-  float dphi=ang(d.y*c0+a.y*d.y*(2.*a.y+d.y)/(c0+c1+1e-9),c0*c1+a.y*n.y);
-  if(uWide>0.){ dl=ang(-n.z,n.x)-(c0<1e-9?0.:ang(-a.z,a.x)); dphi=ang(n.y,c1)-ang(a.y,c0); }
-  vec2 dm=vec2(dl/6.2831853,-dphi/3.14159265);
+  float c1=length(n.xz); vec2 dm=mapAt(d,n);
   vec2 f=uFracH+dm*uSize; vec2 fl=floor(f); ivec2 b=uBaseH+ivec2(fl); f-=fl;
   ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.; vec2 g2=vec2(0);
   for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
@@ -153,7 +158,8 @@ void main(){
   oB=vec4(tree>0.?.5+.5*dome:0.,rockM,clamp(cav*.5+.5,0.,1.),tint);
   oC=vec4(gr.g,gr.b,mt,h);
 }`;
-const COLOR_FS = HEAD + NOISE + PLACE + `
+const COLOR_FS = HEAD + NOISE + PLACE + MAP + `
+uniform sampler2D uSeen; uniform ivec2 uBaseC; uniform vec2 uFracC; uniform float uMeasured;
 uniform sampler2D uH,uA,uB,uC; uniform float uTexel; uniform vec2 uTemp; uniform float uLapse,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare,uFlat;
 uniform vec3 uSoil,uRock,uSand,uLeaf,uHerb,uSea; uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform uint uSeed;
 layout(location=0) out float oHeight; layout(location=1) out vec4 oNormal; layout(location=2) out vec4 oColor;
@@ -198,6 +204,11 @@ void main(){
     float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*.6);   // beds of rock on cliffs
     col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
     if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h)),beach*.85); A.rg*=1.-beach; }
+    if(uMeasured>0.){ // the colour a spacecraft saw; below its pixels the drawn ground gives the pattern
+      vec2 z=vec2(textureSize(uSeen,0)), dm=mapAt(o,n), f=uFracC+dm*z; float px=uR*6.2831853/z.x, lod=log2(uTexel/px)+.4;
+      vec3 seen=lod>0.?textureLod(uSeen,(vec2(uBaseC)+f+.5)/z,lod).rgb:cubic(uSeen,uBaseC,f).rgb; seen*=seen;
+      const vec3 Y=vec3(.3,.59,.11); float near=smoothstep(8000.,200.,uTexel), k=dot(col,Y)/dot(uSoil,Y);
+      col=mix(seen,mix(seen,col*dot(seen,Y)/max(dot(col,Y),.01),.3*near)*clamp(k,.45,1.7),mix(.12,.8,near)); }
     // Life: herbs between the stones, crowns above them.
     float dry=smoothstep(.85,.15,A.g+mott*.45+tone*.3);
     float herb=clamp(A.g*1.2+(mott*.62+tone*.3)*(1.-A.g*.5),0.,1.)*smoothstep(.46,.20,steep)*(1.-B.y*.95)*uPlants;
@@ -344,7 +355,7 @@ void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec3 m=texture(uC
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.0078)),-8.,8.)*p;
   vec3 A=.5*(texture(uColor,vUv-g/6.).rgb+texture(uColor,vUv+g/6.).rgb), B=A*.5+.25*(texture(uColor,vUv-g*.5).rgb+texture(uColor,vUv+g*.5).rgb); float l=lum(B); o=vec4(l<lo||l>hi?A:B,1); }`;
 const FINAL_FS = HEAD + NOISE + LIGHT + CLOUD + `
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky; uniform float uDither,uVeil,uReach,uNear; uniform vec3 uWhite;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars,uSteps; uniform vec3 uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uDither,uVeil,uReach,uNear; uniform vec3 uWhite;
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
 float fluff(vec3 p,float s){ return texture(uFluff,p/s).r; }
 float cloudD(vec3 p,float r,float far,out float hf){ vec3 n=p/r; float a=r-uRg; hf=clamp((a-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec2 cv=coverAt(n,far>4e6?.6:0.);
@@ -365,6 +376,11 @@ void main(){
     float rd=uRg+uDeck.y; vec2 h=hit(cam,d,rd);
     if(rc>rd){ if(h.x>0.&&h.x<1e29&&h.x<tEnd+1e9){ vec3 x=cam+d*h.x, n=normalize(x); vec2 cv=coverAt(n,0.); float w=(cv.x-.5), y=(cv.y-.5); float e=(fluff(x,210000.)-.5)*.5+(fluff(x.zxy,60000.)-.5)*.4+(fluff(x.yzx,17000.)-.5)*.25;
         float mu=dot(n,uSun), nv=max(-dot(d,n),.05), l=max(mu+.04,0.)/1.04; vec3 col=uDeckCol*(1.+vec3(.10,.17,.42)*w+vec3(.03,.05,.12)*y+e*.035);
+        if(uMarks>0.){ // sulfuric clouds that race around the planet in days: dark arms open away from the equator, streaks trail behind, a pale collar at the poles
+          float la=asin(clamp(n.y,-1.,1.)), al=sqrt(la*la+.006), a=2.1*al; vec3 q=vec3(n.x*cos(a)-n.z*sin(a),n.y,n.x*sin(a)+n.z*cos(a));
+          vec3 st=vec3(q.x,q.y*3.4,q.z)*uRg; float s1=fluff(st,5.2e6), s2=fluff(st.zxy,1.9e6), s3=fluff(st.yzx,7.e5); float body=1.-smoothstep(.70,1.12,al);
+          float arm=smoothstep(-.35,.95,q.x/max(length(q.xz),.01)+(s1-.5)*1.5), dark=clamp((arm*.95+(s1-.5)*.6+(s2-.5)*.45+(s3-.5)*.3)*body,0.,1.);
+          col*=(1.-vec3(.13,.18,.29)*dark)*(1.+.07*smoothstep(.75,1.15,al)); }
         L=col/3.14159*uSunE*l*mix(1.,1.7*nv/(nv+l+.05),.45); tEnd=h.x; sky=false; } }
     else { float t=min(tEnd,h.y); vec3 a=vec3(1)-exp(-uFogCol*0.-vec3(uFog.w)*t); vec3 up=cam/rc; vec3 gl=uFog.rgb*(sky?mix(1.,1.35,max(dot(d,up),0.)):1.)*max(.03,smoothstep(-.25,.5,dot(up,uSun))); if(sky) L=gl; else L=mix(L,gl,a); o=vec4(L,1); sky=false; at=vec2(1e30,-1e30); }
   }
@@ -433,7 +449,7 @@ class View {
     this.programs = {}; this.free = []; this.dead = false; this.time = 0; this.frames = 0; this.slow = 0;
     this.program("height", QUAD_VS, HEIGHT_FS); this.program("color", QUAD_VS, COLOR_FS); this.program("mesh", MESH_VS, MESH_FS); this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS);
     this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
-    this.buffers(); this.input();
+    this.buffers(); this.interact(this.o.interactive);
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.visible = true; this.watch.observe(canvas);
     this.onVis = () => this.wake(); document.addEventListener("visibilitychange", this.onVis);
     this.resize = new ResizeObserver(() => { this.still = false; this.wake(); }); this.resize.observe(canvas);
@@ -543,14 +559,14 @@ class View {
     const token = this.token = {}; maps = maps.replace(/\/?$/, "/");
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-    const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]);
+    const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);
     for (let y = 0, i = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++, i++) { const q = raw[i] | raw[n + i] << 8; a = a + ((q >> 1) ^ -(q & 1)) << 16 >> 16; z[i] = a > 0 ? a * 2 : a * 8; } }
     const gl = this.gl, img = (b, mips) => { const t = this.texture(b.width, b.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b, { wrap: true, mips }); return t; };
     if (this.maps) this.maps.forEach(t => gl.deleteTexture(t));
-    this.hTex = this.texture(w, h, gl.R32F, gl.RED, gl.FLOAT, z, { nearest: true, wrap: true }); this.lTex = img(life); this.gTex = img(ground); this.cTex = img(clouds, 6); this.maps = [this.hTex, this.lTex, this.gTex, this.cTex];
+    this.hTex = this.texture(w, h, gl.R32F, gl.RED, gl.FLOAT, z, { nearest: true, wrap: true }); this.lTex = img(life); this.gTex = img(ground); this.cTex = img(clouds, 6); this.sTex = seen ? img(seen, 8) : this.gTex; this.seen = seen ? seen.width : 0; this.maps = [this.hTex, this.lTex, this.gTex, this.cTex, ...(seen ? [this.sTex] : [])];
     this.g = g; this.wet = g.sea !== "none" && g.shares.ocean > 0; this.z = z; this.R = g.radiusKm * 1000; this.grow(); this.drop(); this.physics(); this.caption = this.describe();
     this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
   }
@@ -576,15 +592,16 @@ class View {
   air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); }
   describe() {
     const g = this.g, m = [], c = [];
-    m.push("размер", "воздух", "свет звезды"); if (g.sea !== "none") m.push(g.sea === "ice" ? "лёд" : "доля моря и льда"); if (g.shares.cloud > .01) m.push("облачность"); m.push("климат", "цвет грунта"); if (g.plants.ground || g.plants.canopy) m.push("растения и их цвет");
-    if (g.relief !== "measured") c.push(g.rocky ? "расположение материков и гор" : "рисунок облаков"); else m.push("рельеф: измерения NASA"); if (g.rocky) c.push("детали мельче 20 км"); if (g.shares.cloud > .01 && g.rocky) c.push("рисунок облаков");
-    return "Из модели: " + m.join(", ") + ". Условно: " + c.join(", ") + ".";
+    m.push("размер", "воздух", "свет звезды"); if (g.sea !== "none") m.push(g.sea === "ice" ? "лёд" : "доля моря и льда"); if (g.shares.cloud > .01) m.push("облачность"); m.push("климат"); if (g.color !== "measured") m.push("цвет грунта"); if (g.plants.ground || g.plants.canopy) m.push("растения и их цвет");
+    if (g.relief !== "measured") c.push(g.rocky ? "расположение материков и гор" : "рисунок облаков");  if (g.rocky) c.push("детали мельче 20 км"); if (g.shares.cloud > .01 && g.rocky) c.push("рисунок облаков");
+    const seen = g.relief !== "measured" ? "" : g.color === "measured" ? "По измерениям: рельеф (MOLA) и цвет поверхности (Viking). " : g.name === "Venus" ? "По измерениям: рельеф под облаками (Magellan). " : "По измерениям: рельеф (NASA). ";
+    return seen + "Из модели: " + m.join(", ") + ". Условно: " + c.join(", ") + ".";
   }
 
   /* ----- camera: a point on the ground, a distance to it, a tilt and a heading ----- */
   home() {
     const g = this.g, s = this.sunDir; this.spinning = true;
-    const at = this.o.start && this.o.start[g.name] || (g.name === "Earth" ? { lat: 14, lon: 12 } : null);
+    const at = this.o.start && this.o.start[g.name] || (g.name === "Earth" ? { lat: 14, lon: 12 } : g.name === "Mars" && g.relief === "measured" ? { lat: 4, lon: -78 } : null);
     let dir; if (at) { dir = dirOf(at.lat, at.lon); this.sunDir = g.locked ? this.sun0 : unit(add(add(mulS(unit(dir), .74), unit(cross([0, 1, 0], dir)), -.62), [0, 1, 0], .10)); }
     else dir = unit(rotate(s, [0, 1, 0], g.locked ? .95 : .85)); if (!at) dir = unit(add(dir, [0, 1, 0], .22));
     this.cam = { dir, dist: this.R * 3.2, tilt: 0, head: 0 }; this.ground = 0; this.orbit = true; this.goal = null;
@@ -622,14 +639,16 @@ class View {
   heightPass(t, texel) {
     const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uTreeH", g.plants.canopy ? Math.min(g.plants.canopy.heightM * .75, g.plants.canopy.crownM) : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uFlat", !t.level || t.level >= this.treeLevel ? 1 : 0); this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uTreeH", g.plants.canopy ? Math.min(g.plants.canopy.heightM * .75, g.plants.canopy.crownM) : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uFlat", !t.level || t.level >= this.treeLevel ? 1 : 0); this.wide(t);
   }
+  wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
     const gl = this.gl, g = this.g; this.place(t); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX);
     const texel = t.texel = this.R * t.span / INNER * .82; gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); this.heightPass(t, texel); gl.drawArrays(gl.TRIANGLES, 0, 3);
     t.tex = this.free.pop() || [this.texture(TEX, TEX, gl.R32F, 0, 0, null, { nearest: true }), this.texture(TEX, TEX, gl.RGB10_A2, 0, 0, null, {}), this.texture(TEX, TEX, gl.RGBA8, 0, 0, null, {})];
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
-    this.use("color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]);
+    this.use("color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
+    if (this.seen) { const s = this.seen / g.width, u = (t.bh[0] + t.fh[0] + .5) * s - .5, v = (t.bh[1] + t.fh[1] + .5) * s - .5, a = Math.floor(u), b = Math.floor(v), c = this.cur.u; gl.uniform2i(c.uBaseC, a, b); this.f("uFracC", u - a, v - b); }
     const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uFlat", t.level >= this.treeLevel ? 1 : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.live++; t.born = this.time; t.fresh = true;
@@ -718,7 +737,7 @@ class View {
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : this.cam.dist > 3e6 ? 14 : 20); this.f("uDither", 0); this.f("uVeil", mix(1, .30, smooth(5e2, 3e4, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
-    this.v3("uDeckCol", g.overcast ? [.86, .76, .55] : [.62, .80, .86]); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
+    this.f("uMarks", g.overcast ? 1 : 0); this.v3("uDeckCol", g.overcast ? [.86, .76, .55] : [.62, .80, .86]); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     // Eyes adapt: near the ground the exposure follows the light there.
     const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1); this.f("uExposure", this.exposure * mix(1, adapt * 1.2, low)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
@@ -728,7 +747,7 @@ class View {
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   loop(now) {
     this.raf = 0; if (this.dead || !this.visible || document.hidden) return; const dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = this.keysMove(dt) || this.glide(dt);
-    if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .012)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .012)); }
+    if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .02)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .02)); }
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     // Keep it moving: a slow machine gets fewer pixels, never less ground.
     if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .45) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
@@ -753,8 +772,13 @@ class View {
   keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
     for (const [q, a] of [["KeyJ", 1], ["KeyL", -1]]) if (k.has(q) && !this.g.locked) { this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], a * dt * .5)); on = true; } return on; }
+  // Hands on or off. Off, the planet only turns: wheel, swipes and clicks belong to the page.
+  interact(on = true) {
+    const had = !!this.off, c = this.canvas; if (this.off) { this.off.forEach(f => f()); this.off = null; this.keys = null; c.style.touchAction = ""; c.style.cursor = ""; if (document.activeElement === c) c.blur(); c.removeAttribute("tabindex"); }
+    if (on) this.input(); else if (had && this.g) { this.home(); this.speed = 0; this.wake(); } return this;
+  }
   input() {
-    if (!this.o.interactive) return; const c = this.canvas, on = (n, f, o) => { c.addEventListener(n, f, o); (this.off = this.off || []).push(() => c.removeEventListener(n, f, o)); }, ptr = new Map(); let pinch = null; this.keys = new Set(); c.style.touchAction = this.o.touch || "none"; if (!c.hasAttribute("tabindex")) c.tabIndex = 0; c.style.outline = "none";
+    const c = this.canvas, on = (n, f, o) => { c.addEventListener(n, f, o); (this.off = this.off || []).push(() => c.removeEventListener(n, f, o)); }, ptr = new Map(); let pinch = null; this.keys = new Set(); c.style.touchAction = this.o.touch || "none"; if (!c.hasAttribute("tabindex")) c.tabIndex = 0; c.style.outline = "none";
     on("wheel", e => { if (!this.g || ((this.o.wheel ? this.o.wheel === "focus" : c.clientHeight < innerHeight * .9) && document.activeElement !== c && !e.ctrlKey)) return; e.preventDefault(); this.at = [e.clientX, e.clientY]; this.speed = clamp((this.speed || 0) + clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * (e.ctrlKey ? .008 : .0024), -2.4, 2.4); this.wake(); }, { passive: false });
     on("pointerdown", e => { c.focus({ preventScroll: true }); c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = null; });
     on("pointermove", e => { const p = ptr.get(e.pointerId); if (!p || !this.g) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (ptr.size === 1) { ptr.set(e.pointerId, [e.clientX, e.clientY]); if (e.buttons & 6 || e.ctrlKey || e.altKey) this.turn(dx, dy); else this.pan(dx, dy); return; }

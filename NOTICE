@@ -19,3 +19,10 @@ examples/planets/earth-relief.bin is made from NASA Visible Earth topography (as
 packaged by three-globe, MIT), the NOAA GLOBE land mask (as packaged by
 global-land-mask) and depths read from a NOAA ETOPO1 picture. The source files
 are not included. No endorsement is implied.
+
+examples/planets/mars-relief.bin (MGS MOLA DEM 463 m, Goddard Space Flight Center, MOLA
+Team), mars-color.jpg (Viking Global Color Mosaic 925 m, NASA/JPL/USGS) and
+venus-relief.bin (Magellan Global Topography 4641 m, Ford, Pettengill, Liu and Quigley,
+Magellan Team) are resampled from public domain products of the USGS Astrogeology
+Science Center. The colour is brought to natural hues from the red channel; gaps of the
+Magellan altimeter are filled from their surroundings.
