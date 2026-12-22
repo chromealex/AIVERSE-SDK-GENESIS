@@ -7,14 +7,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(x,d=0)=>Number(x).toLocaleString(T.locale,{maximumFractionDigits:d}).replace('-','\u2212');
 const near2=x=>fmt(x,Math.max(0,1-Math.floor(Math.log10(Math.abs(x)||1))));                // two figures
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),thin=()=>innerWidth<821;
-const STAGE={animals:T('Условия допускают животных'),plants:T('Условия допускают растения'),microbial:T('Условия допускают микробов'),subsurface:T('Микробы возможны под поверхностью'),none:T('Условий для жизни нет')};
+const STAGES={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'},STAGE=k=>T(STAGES[k]);
+// Two answers for one planet: a single world with a switch. The first of each pair is the planet itself.
+const MODES={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без воздуха','с атмосферой']};
 const HOME=['venus','earth','mars'];
 
 // ---- worlds ------------------------------------------------------------------
 function ofAtlas(p){
   const f=p.facts||{},e=p.environment,[title,...more]=p.title.replace(/ \((гипотетическая|с атмосферой)\)/,'').split(', '),sub=more.length?[0,more.join(', ')]:/\((.*)\)/.exec(p.title);
   return {id:p.slug,title:T(title),sub:sub?T(sub[1]):HOME.includes(p.slug)?'':T('экзопланета'),set:HOME.includes(p.slug)?'solar':'far',kind:'planet',thumb:`atlas/${p.slug}/globe/thumb.webp`,
-    still:`atlas/${p.slug}/globe/orbit.jpg`,maps:`atlas/${p.slug}/globe/`,line:STAGE[p.stage],atlas:p,starK:p.starK,starL:f.starL,starM:f.starM,
+    still:`atlas/${p.slug}/globe/orbit.jpg`,maps:`atlas/${p.slug}/globe/`,line:STAGE(p.stage),like:(MODES[p.slug]||[])[0],atlas:p,starK:p.starK,starL:f.starL,starM:f.starM,
     gravity:e.gravityMilliG/1000,radiusKm:(p.radius||1)*6371,meanC:p.surfaceC,minC:f.warm&&f.warm[0],maxC:f.warm&&f.warm[1],pressurePa:e.pressurePa,gases:f.gases,au:f.au,
     periodDays:f.periodDays,dayHours:f.dayHours,locked:f.locked,parent:null};
 }
@@ -24,20 +26,21 @@ function ofSolar(b){
     thumb:`solar/${b.id}/thumb.webp`,solar:b.id,line:T(b.blurb||''),starK:5772,starL:1,starM:1,gravity:f.gravityMs2&&f.gravityMs2/9.80665,radiusKm:f.radiusKm,minC:t[0],meanC:t[1],maxC:t[2],
     pressurePa:f.pressurePa,gases:(b.air||[]).map(g=>[g.gas,g.share]),au:!b.parent||b.parent==='sun'?f.distanceKm&&f.distanceKm/1.495979e8:null,orbitKm:b.parent&&b.parent!=='sun'?f.distanceKm:null,periodDays:f.yearDays,dayHours:f.dayHours&&Math.abs(f.dayHours),highlights:b.highlights||[],layers:b.layers,moons:f.moons};
 }
-let worlds=S.planets.map(ofAtlas);
+let worlds=S.planets.map(ofAtlas),raw=[];const words=()=>{for(const p of S.planets){const w=worlds.find(x=>x.id===p.slug),{title,sub,line}=ofAtlas(p);Object.assign(w,{title,sub,line});}
+  for(const b of raw){const w=worlds.find(x=>x.id===b.id);if(w&&!w.atlas){const {title,sub,line}=ofSolar(b);Object.assign(w,{title,sub,line});}}};
 if(S.solar)try{
-  const list=(await(await fetch('solar/bodies.json')).json()),bodies=(list.bodies||list).filter(b=>b.ready!==false).map(ofSolar);
+  const list=(await(await fetch('solar/bodies.json')).json()),bodies=(raw=(list.bodies||list).filter(b=>b.ready!==false)).map(ofSolar);
   for(const b of bodies){if(b.parent==='sun')b.parent=null;const mine=worlds.find(w=>w.id===b.id);
     if(mine){for(const k in b)if(mine[k]==null)mine[k]=b[k];mine.order=b.order;if(b.minC!=null)Object.assign(mine,{minC:b.minC,maxC:b.maxC});}else worlds.push(b);}
 }catch(e){console.warn(e);}
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
-const sorted=set=>worlds.filter(w=>w.set===set&&!w.parent).sort((a,b)=>(a.order??ORDER[a.id]??50)-(b.order??ORDER[b.id]??50));
+const sorted=set=>worlds.filter(w=>w.set===set&&!w.parent&&!w.like).sort((a,b)=>(a.order??ORDER[a.id]??50)-(b.order??ORDER[b.id]??50));
 
 // ---- wheels: the planets, and beside them the moons of the chosen one -------------
 const svg=s=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'+s+'</svg>');
 const ROCK=svg('<defs><radialGradient id="a" cx=".3" cy=".3" r=".8"><stop offset="0" stop-color="#b4b2ad"/><stop offset=".5" stop-color="#66635f"/><stop offset="1" stop-color="#0c0b0b"/></radialGradient></defs><path d="M30 16c14-8 34-4 42 8s14 26 6 38-26 22-42 18S10 62 12 46s6-24 18-30z" fill="url(#a)"/><g fill="#0004"><circle cx="40" cy="38" r="7"/><circle cx="58" cy="54" r="5"/><circle cx="34" cy="60" r="4"/></g>');
 const CRAFT_ICON=svg('<defs><linearGradient id="p" x2="0" y2="1"><stop stop-color="#5f86d8"/><stop offset="1" stop-color="#16295c"/></linearGradient><linearGradient id="b" x2="1" y2="1"><stop stop-color="#ffe2a0"/><stop offset="1" stop-color="#8d6424"/></linearGradient></defs><g transform="rotate(-28 48 48)"><path d="M4 38h28v20H4zM64 38h28v20H64z" fill="url(#p)"/><path d="M13 38v20M22 38v20M73 38v20M82 38v20M4 48h28M64 48h28" stroke="#0b1533"/><path d="M32 47h32v2H32z" fill="#cfd6e4"/><path d="M39 34h18v28H39z" fill="url(#b)"/><path d="M41 34q7-13 14 0z" fill="#e9edf5"/></g>');
-const edge=()=>Math.max(20,innerWidth*.026),gap=()=>clamp(innerWidth*.15,190,270);
+const edge=()=>Math.max(20,innerWidth*.026),gap=()=>clamp(innerWidth*.166,200,290);
 let set='solar',now=null,host=null;
 // One arc of round faces that turns under a finger, a mouse wheel or the arrow keys. Only the faces in sight are in the page.
 function ring(el,circle,small,pick){
@@ -79,7 +82,7 @@ let tiny=null;const known=()=>tiny=tiny||Promise.all(['orbits','names'].map(n=>f
   if(out.earth)out.earth.push({id:'satellites',title:T('Искусственные спутники'),sub:'',set:'solar',kind:'craft',parent:'earth',thumb:CRAFT_ICON,starK:5772,starL:1,craft:true,line:T('Каждая точка — настоящий спутник, ступень ракеты или обломок на своей орбите. Наведите на точку, чтобы узнать имя.')});
   return out;}).catch(e=>{console.warn(e);return {};});
 async function company(w){                 // the second arc for a planet, or for the planet of a moon
-  const h=w.parent?worlds.find(x=>x.id===w.parent):w;if(h===host){moons.show(w.id);return;}host=h;
+  const h=w.parent||w.like?worlds.find(x=>x.id===(w.parent||w.like)):w;if(h===host){moons.show(w.id);return;}host=h;
   const near=worlds.filter(m=>m.parent===h.id).sort((a,b)=>b.radiusKm-a.radiusKm),put=l=>{$('#dial').classList.toggle('two',!!l.length);place();moons.fill(l,w.id);};
   put(near);if(S.solar&&h.set==='solar'){const all=(await known())[h.id];if(all&&host===h){put(all);moons.show(now.id);}}
 }
@@ -124,7 +127,7 @@ async function bring(w){
     if(me!==mine)return;const v=active();v.layout(anchor());sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
-const active=()=>now&&!now.solar?view:solar;
+const active=()=>{const w=now&&(now.tiny||now.craft)?host:now;return w&&!w.solar?view:solar;};
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
   const rod=$('#rod');let held=false,want=0,run=0;
@@ -207,7 +210,7 @@ const draw={
     half(Math.PI,2*Math.PI);if(back)face(g,w,px,py,r/.92);pic(g,thumb(host.thumb),x,y,R/.92);half(0,Math.PI);if(!back)face(g,w,px,py,r/.92);},
   kids(w){const p=pen('i-kids');if(!p)return;const {g,w:W,h:H}=p,n=Math.max(1,Math.round(w.moons)),k=Math.min(W,H)/2.1/Math.sqrt(n),big=worlds.filter(m=>m.parent===w.id);   // one dot a moon, the known faces in the middle
     for(let i=n-1;i>=0;i--){const a=i*2.39996,d=k*Math.sqrt(i+.5),x=W*.42+d*Math.cos(a),y=H/2+d*Math.sin(a),r=k*.62,im=big[i]&&thumb(big[i].thumb);if(im&&im.complete&&im.naturalWidth){const s=Math.max(r*1.5,5);g.drawImage(im,x-s,y-s,2*s,2*s);}else{g.fillStyle=i%3?'#8d97ad':'#c5cfe4';g.beginPath();g.arc(x,y,Math.min(3,r*.7),0,7);g.fill();}}},
-  inside(w){const p=pen('i-inside');if(!p||!w.layers)return;const {g,w:W,h:H}=p,L=w.layers.slice().sort((a,b)=>b.toKm-a.toKm),R=Math.min(H*.94,W<260?W*.44:W*.5),full=L[0].toKm,m=w.melt??1,x=2,y=H/2+R/2;   // a quarter cut out of the ball
+  inside(w){const p=pen('i-inside');if(!p||!w.layers)return;const {g,w:W,h:H}=p,L=w.layers.slice().sort((a,b)=>b.toKm-a.toKm),R=Math.min(H*.94,W*.5,W-34-Math.max(...w.layers.flatMap(l=>T(l.name).split(/ |(?<=[\u3040-\u9fff：])/)).map(t=>g.measureText(t).width))),full=L[0].toKm,m=w.melt??1,x=2,y=H/2+R/2;   // a quarter cut out of the ball
     g.globalAlpha=m;const col=L.map((l,i)=>LAYER.find(c=>c[0].test(l.name))||[0,'#7a7f8e','#4d5262']);
     L.forEach((l,i)=>{const r=R*l.toKm/full,q=g.createRadialGradient(x,y,R*l.fromKm/full,x,y,r);q.addColorStop(0,col[i][1]);q.addColorStop(1,col[i][2]);g.fillStyle=q;g.beginPath();g.moveTo(x,y);g.arc(x,y,r,-Math.PI/2,0);g.closePath();g.fill();});
     g.textAlign='left';g.textBaseline='middle';const n=L.length,row=Math.min(34,(H-4)/n),lx=x+R+16;L.forEach((l,i)=>{const yy=H/2+(i-(n-1)/2)*row;g.fillStyle=col[i][1];g.beginPath();g.arc(lx,yy,4,0,7);g.fill();g.fillStyle='#e4e9f5';const lines=[''];for(const word of T(l.name).split(/(?<= )|(?<=[\u3040-\u9fff：])/)){const at=lines.length-1;if(lines[at]&&g.measureText(lines[at]+word).width>W-lx-10)lines.push(word);else lines[at]+=word;}lines.forEach((s,k)=>g.fillText(s.trim(),lx+10,yy+(k-(lines.length-1)/2)*13));});g.textBaseline='alphabetic';}
@@ -226,7 +229,7 @@ function cells(w){                         // what the panel says about a world;
   return G;
 }
 function life(w){const p=w.atlas;if(!p)return '';const has=p.crew&&p.crew.length;
-  return `<h2>${has?T('Кто мог бы здесь жить'):T('Жизнь')}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE[p.stage])}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">${T('Открыть атлас')}</a>`;}
+  return `<h2>${has?w.id==='earth'?T('Кого вывела бы модель'):T('Кто мог бы здесь жить'):T('Жизнь')}</h2>${has?`<div class="crew">${p.crew.slice(0,2).map(c=>`<a href="atlas/#${esc(p.slug)}" tabindex="-1" aria-hidden="true"><img src="atlas/${esc(p.slug)}/${esc(c)}" alt=""></a>`).join('')}</div>`:`<b style="white-space:normal;font-size:19px;flex:1">${esc(STAGE(p.stage))}</b>`}<a class="go" href="atlas/#${esc(p.slug)}">${T('Открыть атлас')}</a>${has&&w.id==='earth'?`<small>${T('Это расчёт, а не настоящие земные виды')}</small>`:''}`;}
 // The panel is built once and flows from world to world: every number runs, every drawing is redrawn on the way.
 const LOG=['pressurePa','gravity','au','starL','radiusKm','orbitKm','periodDays','dayHours','hot'],EVEN=['meanC','minC','maxC','starK','moons'],parts={};
 let cur=null,from=null,goal=null,began=0,span=0,bounce=0;
@@ -250,7 +253,7 @@ function gauges(w,ms=900){
 }
 let t0=0,seen=true,tick=0;
 function paint(t=performance.now()/1000){if(cur)for(const k in draw)draw[k](cur,t);}
-function beat(ms){tick=0;if(!seen||document.hidden)return;const flow=!!from;if(calm&&!flow)return;
+function beat(ms){tick=0;if(!seen||document.hidden||!cur)return;const flow=!!from;if(calm&&!flow)return;
   if(ms-t0>(flow?15:30)&&!box.classList.contains('near')){const t=ms/1000;if(cur&&cur.gravity)bounce+=Math.min(.1,(ms-t0)/1000)/(2*2.97/9.81/cur.gravity+.5);t0=ms;
     if(flow){const x=clamp((performance.now()-began)/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);paint(t);}else{draw.jump(cur,t);draw.orbit(cur,t);draw.round(cur,t);}}
   tick=requestAnimationFrame(beat);}
@@ -260,18 +263,29 @@ new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)ti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 
 // ---- choice ------------------------------------------------------------------------
+const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
 function choose(w){
   if(!w||now===w)return;now=w;
   company(w);wheel.show(host.id);
   const r=document.documentElement.style,h=$('#h1');r.setProperty('--star',`rgb(${starRGB(w.starK).map(c=>Math.round(c*.8+51))})`);
-  h.textContent=w.title;h.style.setProperty('--w',w.gravity?Math.round(100+800*clamp(Math.log2(Math.max(.25,w.gravity)/.25)/4,0,1)):400);$('#stage').textContent=w.line;
-  gauges(w);places(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
+  name(w);h.style.setProperty('--w',w.gravity?Math.round(100+800*clamp(Math.log2(Math.max(.25,w.gravity)/.25)/4,0,1)):400);
+  gauges(w);places(w);modes(w);history.replaceState(null,'',w.id==='earth'?location.pathname:'#'+w.id);land(w);
 }
-function open(w){if(set!==w.set||!wheel.has(w.parent||w.id)){set=w.set;sets();wheel.fill(sorted(set),w.parent||w.id);}choose(w);}
+// The switch between two answers for one planet
+const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.id);return e&&worlds.some(x=>x.id===e[0])&&worlds.some(x=>x.id===e[1][0])?[[e[1][0],e[1][1]],[e[0],e[1][2]]]:null;};
+function modes(w){const p=pairOf(w),e=$('#modes');e.hidden=!p;if(p)e.innerHTML=p.map(([id,t])=>`<button type="button" data-mode="${id}" aria-pressed="${id===w.id}">${esc(T(t))}</button>`).join('');}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)choose(worlds.find(w=>w.id===b.dataset.mode));});
+function open(w){const on=w.parent||w.like||w.id;if(set!==w.set||!wheel.has(on)){set=w.set;sets();wheel.fill(sorted(set),on);}choose(w);}
 async function go(id){const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
 new ResizeObserver(()=>{lay();place();paint();}).observe(box);
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
 if(document.fonts)document.fonts.ready.then(()=>{place();paint();});
-window.GENESIS_EXPLORE={go,worlds,sorted,get view(){return active();}};
+window.GENESIS_EXPLORE={go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
+T.onchange(async()=>{                      // another language: the same world, the same view, other words
+  words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();wheel.fill(sorted(set),h.id);host=null;
+  if(solar&&solar.speak)solar.speak(T.code);name(w);places(w);modes(w);if(cur){write(cur);if(parts.life){const t=life(goal);parts.life.e.innerHTML=t;parts.life.html=t;}paint();}
+  company(w);if(w.tiny||w.craft){const x=Object.values(await known()).flat().find(m=>m.id===id);if(x&&now===w){now=x;name(x);moons.show(id);}}
+  const v=active();shown='';if(v){height(v);$('#cap').textContent=v.caption||'';}
+});
 })();

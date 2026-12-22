@@ -317,6 +317,7 @@ class Solar {
   go(o) { this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
   home() { this.live.home(); this.wake(); }
+  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = word(this.body.caption || ""); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; this.mark(pin); }   // the moons' names in another language
   mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.live.capture(); this.trace(0); }

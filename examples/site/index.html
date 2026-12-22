@@ -32,7 +32,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
     <div class="wheel moons" id="moons" role="listbox" aria-label="Спутники" tabindex="0"></div>
   </div>
-  <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p></div>
+  <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p><div class="modes" id="modes" hidden></div></div>
   <div class="lift" id="lift">
     <button type="button" data-zoom="0.45" aria-label="Приблизить">+</button>
     <div class="rod" id="rod"><i></i><span data-km="1e7">орбита</span><span data-km="1e5">100 км</span><span data-km="1e3">1 км</span><span data-km="10">10 м</span></div>
@@ -83,7 +83,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <p>Числа звёзд и планет взяты из каталогов и статей, остальное считает GENESIS SDK. Что измерено, а что вычислено, видно на странице каждой планеты. Планеты с пометкой «гипотетическая» придуманы для сравнения.</p>
   <p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">Код</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/exoplanet.md">Модель планет</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/paper/A">Черновик статьи о модели</a> <span>Обновлено <span id="date"></span></span></p>
 </div></footer>
-<script>T.page();document.querySelector('nav.bar').append(T.menu())</script>
+<script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
 <script src="site.js"></script>
 <script src="atlas/space.js"></script>
 <script src="lib/gsap.min.js"></script>

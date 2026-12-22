@@ -12,7 +12,7 @@
 .sets button:hover,.sets button[aria-pressed=true]{color:#fff}.sets button[aria-pressed=true]{border-color:var(--star)}
 .arc{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;-webkit-mask:linear-gradient(transparent 12%,#000 34%,#000 66%,transparent 92%);mask:linear-gradient(transparent 12%,#000 34%,#000 66%,transparent 92%)}
 .arc circle{fill:none;stroke:#ffffff40;stroke-width:1}
-.wheel{position:absolute;inset:250px 0 0;cursor:grab;touch-action:none;outline-offset:-6px;-webkit-mask:linear-gradient(transparent,#000 14%,#000 88%,transparent);mask:linear-gradient(transparent,#000 14%,#000 88%,transparent)}
+.wheel{position:absolute;inset:clamp(230px,32svh,300px) 0 0;cursor:grab;touch-action:none;outline-offset:-6px;-webkit-mask:linear-gradient(transparent 6%,#000 26%,#000 88%,transparent);mask:linear-gradient(transparent 6%,#000 26%,#000 88%,transparent)}
 .wheel:active{cursor:grabbing}
 .world-item{position:absolute;left:0;top:0;display:flex;align-items:center;gap:16px;will-change:transform;white-space:nowrap;text-align:left;transform-origin:44px 50%}
 .world-item img,.world-item .orb{width:88px;height:88px;flex:none;display:block;border-radius:50%;pointer-events:none}
@@ -20,7 +20,8 @@
 .world-item span{max-width:270px;white-space:normal}.world-item b{display:block;font-weight:400;font-size:25px;line-height:1.1}.world-item small{display:block;font-size:19px;line-height:1.2;color:#9aa6c2;font-weight:400;margin-top:4px}
 .world-item[aria-selected=true] b{font-weight:600}
 .moons,.arc .second{opacity:0;visibility:hidden;transition:opacity .5s}.two .moons,.two .arc .second{opacity:1;visibility:visible}.arc .second{stroke-dasharray:2 6}
-@media(min-width:821px){.two #wheel{right:auto;width:calc(var(--edge) + var(--gap) + 10px)}.two .moons{left:calc(var(--edge) + var(--gap) + 10px);right:-40px}.two #wheel .world-item span{max-width:150px}}
+@media(min-width:821px){.two #wheel{right:auto;width:calc(var(--edge) + var(--gap) + 20px)}.two .moons{left:calc(var(--edge) + var(--gap) - 130px);right:-40px;pointer-events:none}.two .moons .world-item{pointer-events:auto}.two #wheel .world-item span{max-width:150px}}
+.modes{display:inline-flex;margin-top:14px;padding:3px;border-radius:99px;background:#ffffff14;pointer-events:auto}.modes[hidden]{display:none}.modes button{min-height:38px;padding:0 14px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.modes button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .world-item.moon{gap:12px;transform-origin:28px 50%}.world-item.moon img{width:56px;height:56px}.world-item.moon b{font-size:18px}.world-item.moon small{display:none}.world-item.moon span{max-width:150px}
 .world-item.moon[aria-selected=true] img{outline:1.5px solid var(--star);outline-offset:4px;border-radius:50%}
 .name{position:absolute;z-index:2;left:var(--edge);top:148px;max-width:min(30vw,420px);pointer-events:none}
