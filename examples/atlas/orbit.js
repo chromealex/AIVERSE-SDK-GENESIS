@@ -205,6 +205,7 @@ void main(){
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice*(1.-.7*mt))*(1.-.8*sand)*mix(1.,.25+1.1*smoothstep(-.30,.35,nz.x),mt)*mix(1.,.45,smoothstep(1500.,150.,lam)*mt);   // some flanks are cut to ribs, some are one wall
+        if(uLandOn>0.) cut*=.6*smoothstep(-.05,.45,nz.x);      // a measured flank turns too little to break the stripes up: here and there, not a comb
         if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*light*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       /*@height.octave*/
@@ -239,7 +240,7 @@ void main(){
 }`;
 const COLOR_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uSeen; uniform ivec2 uBaseC; uniform vec2 uFracC; uniform float uMeasured;
-uniform sampler2D uH,uA,uB,uC; uniform float uTexel,uBase; uniform vec2 uTemp; uniform float uLapse,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare,uFar;
+uniform sampler2D uH,uA,uB,uC; uniform float uTexel,uBase; uniform vec2 uTemp; uniform float uLapse,uEarth,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare,uFar;
 uniform vec3 uSoil,uRock,uSand,uLeaf,uHerb,uSea; uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform uint uSeed;
 layout(location=0) out float oHeight; layout(location=1) out vec4 oNormal; layout(location=2) out vec4 oColor; layout(location=3) out float oKeep;
 vec2 hAt(ivec2 p){ return texelFetch(uH,clamp(p,ivec2(0),ivec2(${TEX - 1})),0).rg; }
@@ -276,6 +277,8 @@ void main(){
   vec3 col; float mat=.5, grown=0., keep=0.;                                 // what stands here: 1 a tree, .67 and .33 thick and thin grass
   float hbase=C.w;
   float temp=mix(uTemp.x,uTemp.y,C.x)-uLapse*max(h-max(hbase,0.),-3000.)/1000.;
+  // Snow on the Earth lies as low as it does: annual mean by latitude (North 1975), 9 C of summer above it, warmer over high plateaus.
+  if(uEarth>0.) temp=min(temp,23.9-28.6*(1.5*n.y*n.y-.5)+(1.6*max(hbase,0.)-6.5*max(h,0.))/1000.);
   /*SEA:color*/if(water){
     float dep=wl-h; vec3 k=vec3(.34,.055,.022)*1.0;                                     // clear water absorbs red first
     vec3 bed=mix(uSand,uSoil,.35)*.8; col=uSea+(bed-uSea)*exp(-k*2.*dep)*exp(-dep*.03);
@@ -291,7 +294,7 @@ void main(){
     float sandy=smoothstep(.36,.62,A.a*.80+mott*.42+tone*.45)*(1.-smoothstep(.12,.40,steep));
     float kind=min(B.y/.75,1.), wall=max(B.y*4.-3.,0.), told=smoothstep(.55,.25,uTexel); rocky=mix(rocky,max(kind-.47,0.)/.53,told); sandy=mix(sandy,max(1.-kind/.47,0.),told);
     vec3 sandC=mix(uSand,uSoil,.35*uBare), soil=uSoil*(1.+tone*mix(.75,1.05,uBare)+mott*.48+n4*.14), rock=uRock*(1.+tone*.45+mott*.34+n4*.20);
-    float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*.6);   // beds of rock on cliffs
+    float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*(uEarth>0.?.15:.6));   // beds of rock on cliffs
     mat=mix(mix(.60,.44,sandy),.78,rocky*(1.-.6*sandy))+.055*wall*told; col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
     if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h-wl+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h-wl)),beach*.85); A.rg*=1.-beach; }
     if(uMeasured>0.){ // the colour a spacecraft saw; below its pixels the drawn ground gives the pattern
@@ -947,7 +950,7 @@ class View {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
     this.use(this.dry ? "colorDry" : "color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
     if (this.seen) { const s = this.seen / g.width, u = (t.bh[0] + t.fh[0] + .5) * s - .5, v = (t.bh[1] + t.fh[1] + .5) * s - .5, a = Math.floor(u), b = Math.floor(v), c = this.cur.u; gl.uniform2i(c.uBaseC, a, b); this.f("uFracC", u - a, v - b); }
-    const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uFar", this.farLevel > 90 || t.level < this.farLevel ? 1 : t.level === this.farLevel ? .45 : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
+    const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uEarth", g.name === "Earth" && g.relief === "measured" ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uFar", this.farLevel > 90 || t.level < this.farLevel ? 1 : t.level === this.farLevel ? .45 : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); this.each("bind", "color", t); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.live++; t.born = this.time; t.fresh = true;
   }
