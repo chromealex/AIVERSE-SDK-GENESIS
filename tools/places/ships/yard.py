@@ -208,7 +208,7 @@ class Yard(Ship):
             r = R.uniform(*size) if R.random() < .7 else size[1] * R.uniform(.8, 1.5)
             holes.append((u, R.uniform(y0 + .5, y1 - .4), min(r, (y1 - y0) * .3), R.uniform(.8, 1.5)))
         t = 1.05 * worn
-        done = self.skin(material, f, U, V, True, holes, worn=self.eaten(seed, t, 4) if worn else None)
+        done = self.skin(material, f, U, V, True, holes, plated=True, worn=self.eaten(seed, t, 4) if worn else None)
         clear = lambda u, y, r: all(math.hypot((u - h[0]) / h[3], y - h[1]) > h[2] * 1.5 + r for h in done)
         inside = lambda u, r: min(abs(u - d)) > r                                                       # not over a corner
         if ports:
@@ -220,6 +220,7 @@ class Yard(Ship):
             for u in np.arange(2.7, d[-1] - 1, doors):
                 if clear(u, y0 + 1.1, 1.) and inside(u, .5):
                     self.door(f, u, y0 + .25, open_=R.random() < .55)
+        self.dress(f, d, y0, y1, material, lambda u, y, r: clear(u, y, r) and inside(u, r), eave)
         # the roof: a deck with an edge, sagging and holed
         z = steps(zw[0, 0] - eave * .6, zw[-1, 0] + eave * .6, 1.1)
         k = np.linspace(-1, 1, 13)
@@ -238,6 +239,71 @@ class Yard(Ship):
         for q in (0, -1):
             self.sheet_(material, np.stack([g[q], g[q] - [0, .14, 0]], 1), True)
         return f, d
+
+    def dress(self, f, d, y0, y1, material, clear, eave):
+        """What is bolted to the wall of a deckhouse: the bar at its foot, cables on their clips, pipes, junction boxes, lamps, ladders, brackets under the roof."""
+        R, L, h = self.rng, d[-1], y1 - y0
+        near = np.unique(np.concatenate([d, steps(0, L, 2.)]))
+        on = lambda u, y, out: (lambda c, a, b, n: c + n * out)(*self.frame_at(f, u, y))
+        self.line(material, np.stack([on(min(max(u, .06), L - .06), y0 + .06, .03) for u in near]), .045, 4)
+        for row in range(2):                                                                                      # cables, sagging where their clips have gone
+            y, u = y1 - .28 - .13 * row, 0.3
+            while u < L - 1:
+                e = min(u + R.uniform(3, 9), L - .1)
+                q = np.unique(np.concatenate([steps(u, e, .7), d[(d > u) & (d < e)]]))
+                slack = np.clip(wob(np.stack([q, 0 * q + row, 0 * q], 1), 2.6, 5 + y0), 0, 1) * .35
+                self.line("iron", np.stack([on(min(max(k, .06), L - .06), y - t, .05 + .2 * t) for k, t in zip(q, slack)]), R.choice([.014, .022, .03]), 4)
+                u = e + R.uniform(.3, 3)
+        for u in np.arange(R.uniform(.5, 1.5), L - .4, 1.45):
+            if not clear(u, y1 - .3, .1):
+                continue
+            a, b = on(u, y1 - .06, .02), on(u, y1 - .06, max(eave - .08, .1))
+            c = on(u, y1 - .10 - .7 * eave, .02)
+            if eave > .3 and R.random() < .85:                                                                    # a bracket: web and flange
+                self.sheet_(material, np.array([[a, b], [c, b]]), True)
+                self.line(material, [c, b], .022, 4)
+            k = R.random()
+            if k < .16 and clear(u, y0 + h / 2, .25):                                                             # a pipe from deck to deck
+                r, o = R.choice([.03, .045, .07]), R.uniform(.08, .14)
+                self.line(R.choice(["iron", material]), [on(u, y0 + .05, o), on(u, y0 + h * .5, o), on(u, y1 - .05, o)], r, 7)
+                for y in (y0 + .4, y1 - .5):
+                    self.bar("iron", on(u, y - .03, o), on(u, y + .03, o), r * 1.6, 7)
+            elif k < .34 and clear(u, y0 + 1.35, .3):                                                             # a box with its cable
+                c, a, b, n = self.frame_at(f, u, y0 + R.uniform(1.1, 1.6))
+                w, t = R.uniform(.09, .24), R.uniform(.12, .3)
+                g = np.array([[c + a * x + b * y + n * z for y, z in ((-t, 0), (-t, .12), (t, .12), (t, 0))] for x in (-w, w)])
+                self.sheet_("iron", g, True)
+                for x in (-w, w):
+                    self.sheet_("iron", np.array([[c + a * x + b * y + n * z for y in (-t, t)] for z in (0, .12)]), True)
+                self.line("iron", [c + b * t + n * .05, on(u, y1 - .3, .05)], .012, 4)
+            elif k < .42 and clear(u, y0 + h / 2, .35):                                                           # rungs
+                for x in (-.2, .2):
+                    self.line("iron", [on(u + x, y0 + .1, .16), on(u + x, y1 + .1, .16)], .022, 4)
+                for y in np.arange(y0 + .3, y1, .32):
+                    if R.random() < .9:
+                        self.line("iron", [on(u - .2, y, .16), on(u + .2, y, .16)], .012, 4)
+            elif k < .54 and clear(u, y1 - .75, .2):                                                              # a lamp in its cage
+                c, a, b, n = self.frame_at(f, u, y1 - .75)
+                t = np.linspace(0, TAU, 9)
+                o = np.cos(t)[:, None] * a + np.sin(t)[:, None] * b
+                self.sheet_("iron", np.stack([c + n * z + o * r for r, z in ((.13, 0), (.13, .05), (.09, .07), (.085, .16), (0, .2))], 1), True)
+
+    def bulwark(self, line, h, material="hullgrey", every=1.1, seed=3, worn=.3, flare=0.):
+        """The splinter shield of an open bridge or a gun tub: plate, rolled edge, stays inside. The line runs with the outside on its right."""
+        p = np.asarray(line, float)
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        q = np.unique(np.concatenate([d, steps(0, d[-1], .8)]))
+        p = np.stack([np.interp(q, d, p[:, k]) for k in range(3)], 1)
+        t = np.gradient(p, axis=0)
+        out = np.stack([-t[:, 2], 0 * q, t[:, 0]], 1)
+        out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
+        v = steps(0, h, .45)
+        g = p[:, None] + v[None, :, None] * np.array([0, 1., 0]) + out[:, None] * (flare * v / h)[None, :, None]
+        self.sheet_(material, g, True, worn=self.eaten(seed, worn, 3))
+        self.line(material, g[:, -1], .035, 6)
+        for k in range(1, len(q) - 1, max(1, round(every / .8))):
+            self.sheet_(material, np.array([[p[k], p[k] - out[k] * .38], [g[k, -2], g[k, -2] - out[k] * .05]]), True)
+        self.tufts(g[:, 0], len(q), .35, .02, (3, 7), .2)
 
     def frame_at(self, f, u, y, flip=True):
         """Origin and axes on a wall: along it, up, outwards."""

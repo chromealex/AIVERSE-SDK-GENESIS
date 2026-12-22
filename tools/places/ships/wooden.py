@@ -6,7 +6,106 @@ import numpy as np
 from fleet import TAU, Hulk, kit, sm, steps, wob, wrecks  # noqa: F401
 
 
+kit.MATERIALS.update({"timberpale": (wrecks.TIMBER, (.185, .094, .033)), "timberdark": (wrecks.TIMBER, (.044, .025, .0135)), "timbergrey": (wrecks.TIMBER, (.165, .098, .052)),
+                      "brass": (wrecks.METAL, (.95, .70, .26)), "sponge": (wrecks.LIFE, (.40, .39, .34)), "anemone": (wrecks.LIFE, (.50, .33, .24))})
+
+
 class Wood(Hulk):
+    def round_stern(self, z, long, drop=1.9, post=-1.0, rail=1.0, deck="planks"):
+        """A round stern: strakes bent about an ellipse of `long` metres abaft z, the dark hollow under it down to the sternpost, two mouldings,
+        a bright board between them, the taffrail on iron stanchions. Returns face(angle, height over the deck) and the outline of the rail."""
+        R, s = self.rng, self.s_of(z)
+        y, w = float(self.top(s)), float(self.half(s, .9)) + .03
+        rise = .22                                                                       # the sheer goes on
+        k = lambda h: 1 - .16 * np.clip(-np.asarray(h) / drop, 0, 1.2) ** 1.3 + .02 * np.clip(h, 0, 2)
+
+        def face(a, h, out=0.):
+            a, h = np.broadcast_arrays(np.asarray(a, float), np.asarray(h, float))
+            c = np.maximum(np.cos(a), 0)
+            wide = np.where(h < 0, self.half(s, np.clip((y + h) / y, 0, 1)) + .03, w * k(h))
+            return np.stack([(wide + out) * np.sin(a), y + h + rise * c, z - (long * k(h) + out) * c - .02 * h], -1)
+        a = np.linspace(-math.pi / 2, math.pi / 2, 41)
+        rows = np.linspace(-drop, 0, 9)
+        for i, (p, q) in enumerate(zip(rows, rows[1:])):
+            cut = [0] + sorted(R.choice(np.arange(6, 35), 2, replace=False).tolist()) + [40]
+            for u, v in zip(cut, cut[1:]):
+                h = np.array([p, p + .012, q - .012, q])
+                g = face(a[u:v + 1, None], h[None], np.array([-.03, 0, 0, -.03])[None] + R.normal(0, .005))
+                self.sheet_("timber" if i % 3 else "timberdark", g, True)
+        g = face(a[:, None], np.array([.13, .30, .47])[None], .01)
+        self.sheet_("timberpale", g, True)
+        for h, r in ((.06, .075), (.56, .085), (-drop + .10, .07)):
+            self.line("timbergrey", face(a, 0 * a + h, .03), r, 8)
+        # under it: from the knuckle in to the sternpost
+        t = np.linspace(0, 1, 9)
+        e = face(a, 0 * a - drop)
+        k0 = np.abs(a) / (math.pi / 2)
+        v = .30 + ((y - drop) / y - .30) * k0 ** 1.5
+        f = np.stack([np.sign(a) * self.half(s, v) * k0 ** .55, v * y, 0 * a + z + post], 1)                       # where the hull goes on
+        for i, (p, q) in enumerate(zip(t, t[1:])):
+            m = np.array([p, p + .01, q - .01, q])[None, :, None]
+            b = e[:, None] * (1 - m) + f[:, None] * m
+            b[..., 1] += .35 * np.sin(math.pi * m[..., 0]) * np.cos(a)[:, None]
+            b[..., 1] += np.array([.02, 0, 0, .02])
+            self.sheet_("timberdark", b, True)
+        q = np.linspace(0, 1, 7)
+        d = face(a, 0 * a + .05, -.03)
+        c = np.array([0, y + .10, z + .3])
+        self.sheet_(deck, (c + (d - c)[:, None] * q[None, :, None])[::-1], True)
+        # the taffrail
+        r = face(a, 0 * a + rail, .02)
+        self.line("timbergrey", r + [0, .02, 0] + .02 * np.stack([0 * a, wob(r, 1.7, 3), 0 * a], 1), .085, 9)
+        low = face(a, 0 * a + rail * .55, .02)
+        self.line("iron", low + np.stack([0 * a, .05 * wob(low, 1.1, 7), 0 * a], 1), .022, 5)
+        for i in range(2, 40, 4):
+            b, t_ = face(a[i], .6, .0), face(a[i], rail, .02)
+            self.bar("iron", b, t_, .035, 7)
+            self.tufts(np.array([b, b * .7 + t_ * .3]), 3, .16, .014, (3, 6), .05)
+        self.tufts(face(a, 0 * a + .5, .11), 24, .45, .02, (3, 8), .2)
+        return face, r
+
+    def chain(self, pts, size=.15, r=.032, sag=0.):
+        p = np.asarray(pts, float)
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        u = np.arange(0, d[-1], size * 1.55)
+        p = np.stack([np.interp(u, d, p[:, i]) for i in range(3)], 1)
+        p[:, 1] -= sag * np.sin(math.pi * u / d[-1])
+        for i in range(len(p) - 1):
+            self.link("iron", (p[i] + p[i + 1]) / 2 + self.rng.normal(0, .008, 3), p[i + 1] - p[i], size, r, i % 2 == 0)
+
+    def life(self, at, out=None, big=1.):
+        """What sits on a wreck where nothing gnaws the timber: sponges on stalks, cups, anemones with their arms spread."""
+        R, at = self.rng, np.asarray(at, float).reshape(-1, 3)
+        out = np.tile([0, 1., 0], (len(at), 1)) if out is None else np.broadcast_to(np.asarray(out, float), at.shape)
+        for p, o in zip(at, out):
+            o = o / np.linalg.norm(o)
+            x = np.cross(o, [.3, .2, 1.]); x /= np.linalg.norm(x)
+            z, t = np.cross(x, o), np.linspace(0, TAU, 11)
+            ring = np.cos(t)[:, None] * x + np.sin(t)[:, None] * z
+            kind, s = R.random(), big * R.uniform(.45, 1.1)
+            ring = ring * (1 + .16 * np.sin(2 * t + R.uniform(0, 6)) + .08 * np.sin(5 * t))[:, None]
+            if kind < .62:                                                                  # a stalk with a disc or a ball on it
+                up = np.array([0, 1., 0])
+                q = p + o * .10 * s + up * R.uniform(.10, .34) * s + R.normal(0, .03, 3)
+                self.line("sponge", [p, (p + q) / 2 + o * .02, q], .006 * s, 4)
+                f, h = R.uniform(.035, .085) * s, R.uniform(.2, .8)
+                d = up + R.normal(0, .5, 3); d /= np.linalg.norm(d)
+                a = np.cross(d, [1., .1, .2]); a /= np.linalg.norm(a)
+                b = np.cross(a, d)
+                g = np.cos(t)[:, None] * a + np.sin(t)[:, None] * b
+                self.sheet_("sponge", np.stack([q + g * f * c + d * f * h * e for c, e in ((0, -.4), (.6, -.3), (1, .1), (.9, .35), (.45, .3), (0, .2))], 1), True)
+            elif kind < .84:                                                                 # a cup, a fan
+                f = R.uniform(.05, .13) * s
+                self.sheet_("sponge", np.stack([p + ring * f * c + o * f * e for c, e in ((.2, 0), (.3, .35), (.8, .65), (1., .85), (.9, .80), (.3, .45))], 1), True)
+            else:
+                f = R.uniform(.045, .08) * s
+                self.sheet_("anemone", np.stack([p + ring * f * c + o * f * e for c, e in ((1., 0), (.8, .5), (.8, 1.6), (1.1, 2.), (.5, 2.1), (0, 1.9))], 1), True)
+                for _ in range(26):
+                    a = R.uniform(0, TAU)
+                    d = math.cos(a) * x + math.sin(a) * z
+                    b, L = p + o * f * 2. + d * f, f * R.uniform(1.6, 3.4)
+                    self.line("anemone", [b, b + d * L * .55 + o * L * .35, b + d * L + o * L * .1 - [0, .12 * L, 0]], .0045 * s, 3)
+
     def planked(self, wide=.24, long=6.5, step=.55, low=0., high=1., worn=0., gone=None, colours=("timber",), z=(-.992, .992)):
         """The sides, strake by strake: planks with butts, each a little proud of its neighbour or behind it."""
         R = self.rng
@@ -33,7 +132,7 @@ class Wood(Hulk):
                     self.sheet_(colours[min(len(colours) - 1, int(i / n * len(colours)))], e if side < 0 else e[::-1], False, worn=gone or (lambda x: 0 * x[:, 0] + worn))
             q = self.at_(s[::4, None], np.linspace(low + .02, high, 7)[None], side)
             q[..., 0] = side * np.maximum(np.abs(q[..., 0]) - .30, 0)
-            self.sheet_("hole", q if side < 0 else q[::-1], True)
+            self.sheet_("hole", q if side < 0 else q[::-1], True, worn=gone)
 
     def transom(self, s=-.99, low=.02, round_=.30, up=.95, m="timber"):
         """Boards that close the stern, bowed outwards, up to the rail. Returns the point of its face at (x, height)."""

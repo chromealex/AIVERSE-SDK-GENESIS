@@ -491,7 +491,7 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
     if(steel){ float bare=hang*(1.-w)*min(rusty,1.); alb*=mix(vec3(1.),vec3(.62,.47,.37),bare); s*=1.-.55*bare; }                 // bare plates between the runs are nearly black
     if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.12,.22,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*vec3(2.75,.66,.16),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
-    if(fin==17) alb*=.85; if(fin==13) alb*=.8;
+    if(fin==17) alb*=.85; if(fin==13) alb*=vTint.rgb*vec3(7.6,12.9,23.5);      // timber takes the paint of the ship
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
 #ifdef WRECK_NEAR
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
