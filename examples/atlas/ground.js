@@ -52,8 +52,12 @@ function materialsOf(g, b, lib) {
  * from the point under the eye) and uPixel. */
 // g: 0 loose sand, .47 plain ground, 1 bare rock.
 const KINDS = `vec3 kinds(float g){ vec3 w; w.x=1.-smoothstep(.16,.32,g); w.z=smoothstep(.64,.80,g); w.y=1.-w.x-w.z; w=max(w-.02,0.); return w/(w.x+w.y+w.z); }`;
-const GLSL = () => KINDS + (Macro() ? Macro().GLSL(4) : "") + `
-uniform vec3 uGndPal[9],uGndMf; uniform ivec3 uGndMb; uniform float uGndMc; uniform int uGndSnow; vec3 gndHue;
+const GLSL = () => KINDS + `
+#ifdef NEAR_GRAINS${Macro() ? "\n" + Macro().GLSL(4, true) + "\nuniform vec3 uGndMf; uniform ivec3 uGndMb; uniform float uGndMc;" : ""}
+#else
+const float uGndMc=0.;
+#endif
+uniform vec3 uGndPal[9]; uniform int uGndSnow; vec3 gndHue;
 #define GROUND_SNOW (uGndMc*uMacro)
 uniform vec3 uGndQ,uGndU,uGndV,uGndFoot; uniform float uGndSpan,uGndR; uniform highp sampler2DArray uPatch; uniform vec4 uLayer[${MOST}]; uniform ivec3 uCoat[3]; uniform float uStone[${MOST}],uSkyM[${MOST}],uMacro;
 uniform vec3 uT1,uT2,uT3; uniform mat2 uJ,uJi; uniform ivec3 uLb[5]; uniform vec3 uLf[5];
@@ -84,13 +88,16 @@ void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,inout vec3 look,ou
   if(!all) shape=vec3(0); shape+=fine*.95;
   slope=shape.xy; }
 // Material i of macro.js on the ground, or on an upright plane where it is steep; z: height over the point under the eye.
-void grains(int i,vec2 m,vec2 dx,vec2 dy,float z,vec2 dz,float side,float px,float much,inout vec3 N,inout vec3 alb,inout float lit,vec3 sun){ ${Macro() ? `
+void grains(int i,vec2 m,vec2 dx,vec2 dy,float z,vec2 dz,float side,float px,float much,inout vec3 N,inout vec3 alb,inout float lit,vec3 sun){
+#ifdef NEAR_GRAINS${Macro() ? `
   much*=uGndMc*uMacro*(1.-smoothstep(.003,.006,px)); if(much<=0.) return; vec3 X=uT1, Y=uT2, Z=uT3, f=uGndMf; ivec3 b=uGndMb; vec2 p=uJi*m, gx=uJi*dx, gy=uJi*dy, o=f.xy; ivec2 c=b.xy;
   if(side>.5){ vec2 xg=vec2(dx.x/uJ[0][0],dz.x), xh=vec2(dy.x/uJ[0][0],dz.y), yg=vec2(dx.y/uJ[1][1],dz.x), yh=vec2(dy.y/uJ[1][1],dz.y); float t=abs(gx.x*gy.y-gx.y*gy.x), a=abs(xg.x*xh.y-xg.y*xh.x), e=abs(yg.x*yh.y-yg.y*yh.x);   // the plane the pixel covers most of: seen in another the grains become streaks
     if(a>t&&a>=e){ p=vec2(m.x/uJ[0][0],z); gx=xg; gy=xh; o=f.xz; c=b.xz; Y=uT3; Z=uT2; } else if(e>t){ p=vec2(m.y/uJ[1][1],z); gx=yg; gy=yh; o=f.yz; c=b.yz; X=uT2; Y=uT3; Z=uT1; } }
   if(dot(N,Z)<0.) Z=-Z; p+=o; vec2 n=floor(p/${GenesisMacroEngine.block}.); p-=n*${GenesisMacroEngine.block}.; mat3 R=mat3(X,Y,Z); vec3 V=normalize(-vP), h=N*R, a=alb; float rough=uMcT[i].y, l=1.; macroSkin(i,c+ivec2(n),p,gx,gy,1.,normalize(V*R),normalize(sun*R),a,h,rough,l);
-  float flat0=max(dot(N,sun),0.); N=normalize(mix(N,R*h,much)); N=normalize(N+sun*max(0.,flat0*.32-dot(N,sun))*much*.9);   // sand passes light on: a side turned from the star gets it from the neighbouring grains
-  alb=mix(alb,a,much); lit*=mix(1.,l,much); ` : ""}}
+  float flat0=max(dot(N,sun),0.); N=normalize(mix(N,R*h,much)); N=normalize(N+sun*max(0.,flat0*(i==3?.6:.32)-dot(N,sun))*much*.9);   // sand passes light on: a side turned from the star gets it from the neighbouring grains
+  alb=mix(alb,a,much); lit*=mix(1.,l,much); ` : ""}
+#endif
+}
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
 void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout float lit,vec3 sun){
   float d=length(vP), px=d*uPixel, white=uGndMc>0.?smoothstep(.95,.99,mat):0., land=smoothstep(.36,.42,mat)*(1.-smoothstep(.86,.93,mat)); if(uMacro<=0.||land+white<=0.||px>.22) return;
@@ -102,8 +109,9 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   vec3 w=kinds(g);
   // A steep slope takes everything from the side; the sides of stones and plates on level ground only the grains.
   float wall=clamp((mat-.785)/.05,0.,1.), side=max(wall,smoothstep(.22,.42,1.-dot(N,uT3))); vec3 tilt=vec3(0), kt=k*vec3(1.-wall,1.-wall,1.-side), ks=k*vec3(wall,wall,side); vec2 s; w=mix(w,vec3(0,0,1),wall);
+  int which=3; float share=white*broad;   // one call of grains() for all: the shader holds it once
   if(land<=0.){ vec3 q=vec3(0), f=vec3(0); if(uGndSnow>=0&&k.x>0.){ lay(uGndSnow,1.,cellOf(0,0),cellsAt(0,0,m,LS.x),uJ,LS.x,dx,dy,1.,true,f,q); vec3 t=(uT1*f.x+uT2*f.y)*k.x; t-=N*dot(t,N); N=normalize(N-t*white); alb*=mix(1.,clamp(q.x*2.,.6,1.3),k.x*white); ao*=mix(1.,clamp(q.z/uSkyM[uGndSnow],.3,1.1),k.x*white); }
-    grains(3,m,dx,dy,z,dz,side,px,white*broad,N,alb,lit,sun); return; }
+  } else {
   vec3 mean=vec3(.5,0,0); for(int i=0;i<3;i++) mean.yz+=w[i]*vec2(uStone[uCoat[0][i]],uSkyM[uCoat[0][i]]); vec3 look=mean;
   if(wall<1.){ coat(0,m,dx,dy,w,kt,false,look,s); tilt+=uT1*s.x+uT2*s.y; }   // the relief of the two larger sizes is in the ground itself: RELIEF
   if(side>0.){ float a=abs(dot(N,uT2)), b=abs(dot(N,uT1)), e=smoothstep(.40,.60,b/(a+b+1e-4));
@@ -112,7 +120,8 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   tilt-=N*dot(tilt,N); N=normalize(N-tilt*land);
   vec3 hue=clamp(gndHue,.2,2.6);
   alb*=mix(vec3(1),clamp(look.x*2.,.25,2.4)*hue,land); ao*=mix(1.,clamp(look.z/max(mean.z,.3),.12,1.25),land);
-  grains(w.z>w.x&&w.z>w.y?2:w.y>w.x?1:0,m,dx,dy,z,dz,side,px,land*broad,N,alb,lit,sun);
+  which=w.z>w.x&&w.z>w.y?2:w.y>w.x?1:0; share=land*broad; }
+  grains(which,m,dx,dy,z,dz,side,px,share,N,alb,lit,sun);
 }`;
 
 /* The two larger sizes as relief: the shader of the heights (slots height.head and height.end) lays down the same patches
@@ -199,7 +208,9 @@ class Ground {
       const deepOf = async n => { const b = new Uint8Array(await new Response((await (await get(n + "_deep.bin")).blob()).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), m = b.length / 2, w = Math.sqrt(m), o = new Float32Array(m); for (let y = 0, i = 0; y < w; y++) for (let x = 0, a = 0; x < w; x++, i++) { a += (b[i] | b[m + i] << 8) << 16 >> 16; o[i] = a / 4095; } return o; };
       const [table, bin, deeps, ...pics] = await Promise.all([this.table || get("ground.json").then(r => r.json()), this.models ? null : get("stones.bin").then(async r => new Response((await r.blob()).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), Promise.all(high.map(deepOf)), ...need.flatMap(n => ["shape", "tone"].map(async k => createImageBitmap(await (await get(n + "_" + k + ".webp")).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none", resizeWidth: size, resizeHeight: size, resizeQuality: "high" })))]);
       if (v.dead || v.g !== g) return; this.table = table; if (bin) this.models = this.unpack(bin);
-      if (this.patch) gl.deleteTexture(this.patch); this.patch = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) - 1, gl.RGBA8, size, size, pics.length); pics.forEach((p, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); p.close(); }); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      if (this.patch) gl.deleteTexture(this.patch); this.patch = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) - 1, gl.RGBA8, size, size, pics.length);
+      for (let i = 0; i < pics.length; i++) { gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, pics[i]); pics[i].close(); if (!v.instant) await new Promise(r => setTimeout(r, 12)); if (v.dead || v.g !== g || this.asked !== g) return pics.slice(i + 1).forEach(p => p.close()); }   // one a frame: together they stop the picture
+      gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, v.mobile ? 4 : 8);
       if (this.deep) gl.deleteTexture(this.deep); { const w = Math.sqrt(deeps[0].length); this.deep = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.deep); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 8, gl.R16F, w, w, deeps.length); deeps.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, w, 1, gl.RED, gl.FLOAT, d)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       const id = n => n ? need.indexOf(n) : -1, G = g.ground; this.high = new Float32Array([b.loose, b.plain, b.bare, ...b.hand].flatMap(n => n ? [table[n].side, table[n].deep, table[n].middle, id(n) | high.indexOf(n) << 4] : [1, 0, 0, -1])); this.layers = new Float32Array(MOST * 4); this.stone = new Float32Array(MOST); this.sky = new Float32Array(MOST); need.forEach((n, i) => { const t = table[n]; this.layers.set([t.side, t.deep, t.middle, i], i * 4); this.stone[i] = t.stone; this.sky[i] = t.sky; });
@@ -217,6 +228,16 @@ class Ground {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, at, ni * 2), gl.STATIC_DRAW); at += ni * 2 + (ni * 2) % 4; gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); out[i].push({ vao, count: ni }); } }
     this.foot = gl.createVertexArray(); gl.bindVertexArray(this.foot); gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); gl.bindVertexArray(null); return out;
   }
+  // The first picture with a program waits until the driver has built it, up to a second: build them while the planet is far.
+  warm() {
+    const v = this.v, gl = v.gl, [n, target] = [["places", null], ["stoneDepth", v.shadowF], ["foot", v.sceneF], ["stone", v.sceneF]][this.warmed || 0] || []; if (!n) return false; if (!v.sceneF || !v.linked(n)) return true; this.warmed = (this.warmed || 0) + 1;
+    if (!target) this.sheets(); const main = target === v.sceneF, vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, target || this.atlasF); v.use(n); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (v.cur.u.uShadow) v.tex("uShadow", v.shadowT);
+    if (target) { gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 64, gl.STATIC_DRAW); if (n !== "foot") { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, false, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 12, 8); } gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_INT, 0, 0); } else { gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(v.empty); }
+    if (main) { gl.enable(gl.BLEND); if (n === "foot") { gl.depthMask(false); gl.blendFunc(gl.DST_COLOR, gl.ZERO); } else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+    if (n === "foot") gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); else if (target) gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1); else { gl.viewport(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }   // all numbers are zero: nothing is seen
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.deleteVertexArray(vao); gl.deleteBuffer(b); return true;
+  }
+  sheets() { const v = this.v, gl = v.gl; if (!this.atlas) { this.atlas = [gl.RGBA32F, gl.RGBA32F, gl.RGBA16F].map(f => v.texture(32 * SIDE, ROWS * SIDE, f, 0, 0, null, { nearest: true })); this.atlasF = v.target(this.atlas); } }
   drop() { this.slots.clear(); this.free = [...Array(SLOTS).keys()].reverse(); this.lists = null; this.key = null; }
   // Where the eye is on the lattices, in doubles; once a frame, before anything is drawn.
   aim() {
@@ -268,7 +289,7 @@ class Ground {
     if (!this.infoT) this.infoT = v.texture(3, SLOTS, gl.RGBA32F, 0, 0, null, { nearest: true }); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D, this.infoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, SLOTS, gl.RGBA, gl.FLOAT, d);
   }
   bake(s, w) {
-    const v = this.v, gl = v.gl, g = v.g, t = v.place(s.t); if (!this.atlas) { this.atlas = [gl.RGBA32F, gl.RGBA32F, gl.RGBA16F].map(f => v.texture(32 * SIDE, ROWS * SIDE, f, 0, 0, null, { nearest: true })); this.atlasF = v.target(this.atlas); }
+    const v = this.v, gl = v.gl, g = v.g, t = v.place(s.t); this.sheets();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); const x = (s.i & 31) * SIDE, y = (s.i >> 5) * SIDE; gl.viewport(x, y, SIDE, SIDE);
     v.heightPass(t, w.cell * .04, "places"); const u = v.cur.u; v.f("uFlat", 1); gl.uniform4i(u.uWho, w.x * SIDE, w.y * SIDE, w.f, w.level); gl.uniform2i(u.uAt, x, y); v.f("uCellM", w.cell); v.f("uKeep", this.body.stony * Math.min(1, (w.cell / .3) ** -.28)); v.f("uTinted", v.seen ? 1 : 0); v.tex("uSeen", v.sTex); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Which places really hold a stone, and how high the ground is there, comes back some frames later.
@@ -276,7 +297,8 @@ class Ground {
     const b = this.packs.pop() || gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, SIDE * SIDE * 16, gl.STREAM_READ); gl.readPixels(x, y, SIDE, SIDE, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.waiting.push({ b, s, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) });
   }
   collect() { const gl = this.v.gl; while (this.waiting.length) { const q = this.waiting[0]; if (gl.getSyncParameter(q.sync, gl.SYNC_STATUS) !== gl.SIGNALED) { this.v.fading = true; break; } this.waiting.shift(); gl.deleteSync(q.sync); const a = this.back = this.back || new Float32Array(SIDE * SIDE * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.packs.push(q.b); if (this.slots.get(q.s.id) === q.s) this.know(q.s, a); } }
-  know(s, a) { let n = 0, h = 0; for (let k = 0; k < s.n; k++) { const p = (s.ids[k] & 1023) * 4; if (s.rnd[k] >= a[p + 3]) continue; s.ids[n] = s.ids[k]; s.r[n] = s.r[k]; s.shape[n] = s.shape[k]; s.px[n * 2] = s.px[k * 2]; s.px[n * 2 + 1] = s.px[k * 2 + 1]; s.up[n] = a[p]; h += a[p]; n++; } s.n = n; if (n) s.h = h / n; s.known = true; s.born = this.v.instant ? -9 : this.v.time; this.young = true; }
+  know(s, a) { let n = 0, h = 0; const sites = (window.GenesisLayers || {}).sites, bare = sites && sites.bare ? sites.bare(s.t, this.v.R) : null;   // no boulder under the feet of a craft (sites.js)
+    for (let k = 0; k < s.n; k++) { const p = (s.ids[k] & 1023) * 4; if (s.rnd[k] >= a[p + 3] || bare && bare(s.px[k * 2], s.px[k * 2 + 1], s.r[k])) continue; s.ids[n] = s.ids[k]; s.r[n] = s.r[k]; s.shape[n] = s.shape[k]; s.px[n * 2] = s.px[k * 2]; s.px[n * 2 + 1] = s.px[k * 2 + 1]; s.up[n] = a[p]; h += a[p]; n++; } s.n = n; if (n) s.h = h / n; s.known = true; s.born = this.v.instant ? -9 : this.v.time; this.young = true; }
   // How far the top of a stone stands above the ground at a direction from the middle of the planet: the eye stays out of it.
   top(dir) {
     if (!this.on) return 0; const R = this.v.R; let best = 0; for (const s of this.slots.values()) { if (!s.known || !s.n) continue; const t = s.t, w = dot(dir, FACES[t.face][0]); if (w <= 0) continue; const u = (dot(dir, t.U) / w + 1) / t.span - t.x, y = (dot(dir, t.V) / w + 1) / t.span - t.y; if (u < -.03 || u > 1.03 || y < -.03 || y > 1.03) continue; const l = Math.hypot(...t.q0), side = R * t.span / l;
@@ -298,7 +320,7 @@ if (typeof window !== "undefined") {
     order: 50, glsl: { "height.head": RELIEF, "height.end": RELIEF_END, get "mesh.head"() { return GLSL(); }, "mesh.surface": "  ground(up,N,alb,mat,ao,lit,uSun);" },
     ready(v, shaders) { v.near = new Ground(v, shaders); },
     aim(v) { v.near.aim(); }, top: (v, dir) => v.near.top(dir), bind(v, stage, t) { if (stage === "mesh") v.near.uniforms(); if (stage === "height") v.near.relief(t); }, tile(v, t) { v.near.tile(t); },
-    shadow(v, m, i) { if (i < 2) v.near.draw(m, 1, false); }, draw(v) { v.near.draw(v.VP, v.K, true); },
+    shadow(v, m, i) { if (i < 2) v.near.draw(m, 1, false); }, draw(v) { v.near.draw(v.VP, v.K, true); }, warm: v => v.near.warm(),
   };
 }
 })();

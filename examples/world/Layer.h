@@ -56,7 +56,11 @@ public:
     virtual ~Layer()=default;
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
+    /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
+    virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
+    /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
+    virtual void light(aiverse::render::Renderer3D&, const Frame&) {}
     /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
     /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
     virtual void wants(std::vector<Want>&) {}
@@ -70,6 +74,10 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
+    virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
+    /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
+    virtual bool roams(int /*body*/) const { return false; }
     /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
     virtual double ready() const { return 1; }
     virtual void shutdown(aiverse::gfx::Device&) {}

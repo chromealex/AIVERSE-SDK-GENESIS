@@ -6,9 +6,12 @@
 //   height.bin    relief, width x width/2 int16 (metres / 2 above sea level, metres / 8 below), each row
 //                 as differences, low and high bytes apart, zlib
 //   life.jpg      red trees, green grass, blue ice;   ground.jpg  red loose sand, green warm month, blue tone
-//   clouds.jpg    red thick cloud, green cirrus
+//   clouds.jpg    red thick cloud, green cirrus: a flat picture of the sky
+//   cloud-layer.jpg  the same sky for clouds with a body, only on planets with separate clouds: red amount (the edge of a
+//                 cloud at a fifth), green cirrus, blue how high the clouds of the place reach in the layer `clouds` of globe.json
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
+// `--photo`: the land as it looks from above, black where unknown; goes along as photo.jpg for the viewer on AIVERSE.
 // `--cover`: what covers the land, an equirectangular JPEG: red trees, green herbs, blue ice, each a share of the ground.
 // `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
 // it goes to OUT/color.jpg and its white places are the ice.
@@ -27,6 +30,7 @@
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
+#include "Exoplanet.h"
 #include "Globe.h"
 #include "Mineral.h"
 #include "Sky.h"
@@ -131,9 +135,9 @@ std::string heights(const g::globe::Maps& m) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg]\n"; return 2; }
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n"; return 2; }
     g::globe::Input in;
-    std::string relief, color, cover;
+    std::string relief, color, cover, photo;
     for (int i=3;i+1<argc;i+=2) {
         const std::string k=argv[i];
         if (k=="--seed") in.seed=std::stoull(argv[i+1]);
@@ -141,6 +145,7 @@ int main(int argc,char** argv) try {
         else if (k=="--relief") relief=argv[i+1];
         else if (k=="--color") color=argv[i+1];
         else if (k=="--cover") cover=argv[i+1];
+        else if (k=="--photo") photo=argv[i+1];
         else throw std::runtime_error("unknown option "+k);
     }
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -185,6 +190,8 @@ int main(int argc,char** argv) try {
     }
     in.landPlants=herbs.isObject() || canopy.isObject();
     if (request.find("planet") && in.seed==1) for (char c:text(request,"planet")) in.seed=in.seed*1099511628211ull^std::uint64_t((unsigned char)c);
+    // The cloud cover the climate was solved with (Exoplanet.h).
+    if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : g::exoplanet::detail::earthShortwave().cover*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
     if (!relief.empty()) in.relief=readRelief(relief,in.width);
 
     auto m=g::globe::make(in);
@@ -239,7 +246,14 @@ int main(int argc,char** argv) try {
         b[3*i]=byte(sand[i]); b[3*i+1]=byte((temp[i]-cold)/(hot-cold)); b[3*i+2]=byte(tone[i]);
     }
     for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
-    jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,84);
+    if (!photo.empty()) std::filesystem::copy_file(photo,out/"photo.jpg",std::filesystem::copy_options::overwrite_existing);
+    jpeg(out/"life.jpg",a,w,h,95); jpeg(out/"ground.jpg",b,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
+    jpeg(out/"clouds.jpg",c,m.w,m.h,84);
+    const bool bodies=!m.cloudAmount.empty();
+    if (bodies) {
+        for (std::size_t i=0;i<m.cloudAmount.size();++i) { c[3*i]=byte(m.cloudAmount[i]); c[3*i+1]=byte(m.cloudVeil[i]); c[3*i+2]=byte(m.cloudTop[i]); }
+        jpeg(out/"cloud-layer.jpg",c,m.w,m.h,91);
+    }
 
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
     // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
@@ -256,10 +270,11 @@ int main(int argc,char** argv) try {
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
         ",\"heightM\":["+fix(m.low,6)+","+fix(m.high,6)+"],\"warmC\":["+fix(cold)+","+fix(hot)+"]"+
-        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"cover\":"+quote(!cover.empty() ? "measured" : "model")+",\"plates\":"+(m.plates ? "true" : "false")+
+        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"cover\":"+quote(!cover.empty() ? "measured" : "model")+",\"photo\":"+(photo.empty() ? "false" : "true")+",\"plates\":"+(m.plates ? "true" : "false")+
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
         ",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
+        (bodies ? ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+",\"windMS\":"+fix(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+"}" : std::string())+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
         ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
         ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+

@@ -1,61 +1,13 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Ground.h"
 #include "Rock.h"
+#include "Json.h"
+#include <algorithm>
 #include <charconv>
-#include <cstdlib>
-#include <map>
 #include <string>
 
 namespace genesis::planet {
 namespace {
-// Every number, word and switch of a JSON text under its path: "air.starK", "ground.soil.0". Our own files only: a text
-// that is not JSON gives fewer entries, never a fault.
-class Paths {
-public:
-    explicit Paths(std::string_view text) : t(text) { value({},0); }
-    double number(const std::string& path,double other=0) const {
-        const auto i=all.find(path);
-        if (i==all.end()) return other;
-        char* end=nullptr;
-        const double v=std::strtod(i->second.c_str(),&end);      // from_chars reads no doubles in Apple's library
-        return end==i->second.c_str() ? other : v;
-    }
-    std::string word(const std::string& path) const { const auto i=all.find(path); return i==all.end() ? std::string() : i->second; }
-    bool yes(const std::string& path) const { return word(path)=="true"; }
-    bool has(const std::string& path) const { return all.contains(path); }
-    Color color(const std::string& path,Color other) const {
-        if (!has(path+".2")) return other;
-        return {float(number(path+".0")),float(number(path+".1")),float(number(path+".2"))};
-    }
-
-private:
-    std::string_view t;
-    std::size_t at=0;
-    std::map<std::string,std::string> all;
-    void blank() { while (at<t.size() && (t[at]==' ' || t[at]=='\n' || t[at]=='\r' || t[at]=='\t')) ++at; }
-    bool take(char c) { blank(); if (at<t.size() && t[at]==c) { ++at; return true; } return false; }
-    std::string text() {
-        std::string s;
-        while (at<t.size() && t[at]!='"') { if (t[at]=='\\') ++at; if (at<t.size()) s+=t[at++]; }
-        ++at;
-        return s;
-    }
-    void value(const std::string& path,int depth) {
-        if (depth>16) { at=t.size(); return; }
-        const auto below=[&](const std::string& name) { return path.empty() ? name : path+"."+name; };
-        if (take('{')) {
-            while (at<t.size() && !take('}')) { take(','); if (!take('"')) { at=t.size(); return; } const auto name=text(); take(':'); value(below(name),depth+1); }
-        } else if (take('[')) {
-            for (int i=0;at<t.size() && !take(']');++i) { take(','); value(below(std::to_string(i)),depth+1); }
-        } else if (take('"')) all[path]=text();
-        else {
-            const auto from=at;
-            while (at<t.size() && t[at]!=',' && t[at]!='}' && t[at]!=']' && t[at]>' ') ++at;
-            if (at==from) { at=t.size(); return; }
-            all[path]=std::string(t.substr(from,at-from));
-        }
-    }
-};
 std::vector<std::uint8_t> three(const Picture& p) {
     std::vector<std::uint8_t> o;
     if (!p.rgba) return o;
@@ -67,7 +19,7 @@ std::vector<std::uint8_t> three(const Picture& p) {
 } // namespace
 
 std::unique_ptr<Surface> open(const Maps& m) {
-    const Paths g(m.globe);
+    const Json g(m.globe);
     if (!m.relief || m.width<8 || m.height*2!=m.width || !g.has("radiusKm")) return nullptr;
     Look l;
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
@@ -86,13 +38,18 @@ std::unique_ptr<Surface> open(const Maps& m) {
     f.width=m.width;
     f.height=Fields::heights({m.relief,std::size_t(m.width)*std::size_t(m.height)*2},m.width);
     f.life=three(m.life); f.ground=three(m.ground);
+    // The packing of the pictures puts blue, which means ice, along coasts. No ice outlives a warm month above 13 C.
+    if (f.life.size()==f.ground.size()) for (std::size_t i=0;i<f.life.size();i+=3) {
+        const double warm=l.coldC+(l.hotC-l.coldC)*f.ground[i+1]/255.0, t=std::clamp((warm-8)/5,0.0,1.0);
+        f.life[i+2]=std::uint8_t(std::max(f.life[i+2]-8,0)*(255/247.0)*(1-t*t*(3-2*t)));
+    }
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
     return std::make_unique<Ground>(l,std::move(f));
 }
 
 std::unique_ptr<Surface> openRock(const Shape& m) {
-    const Paths g(m.body);
+    const Json g(m.body);
     const double km=g.number("facts.radiusKm");
     if (!m.mesh || !(km>0)) return nullptr;
     RockLook l;

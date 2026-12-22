@@ -152,7 +152,7 @@ void main(){ int k=int(uAt.z+.5); vec3 a=vec3(floor(gl_FragCoord.xy),uAt.x); vec
 struct Lens {
     Vec x, y, z;                // z points back
     float wide[4]{};            // half width and height of the view at one metre, shift of its middle
-    float clip[4]{};            // depth to distance along the view (k=x/(1-depth+y), either clip space), metres in a scene unit
+    float clip[4]{};            // depth to distance along the view (k=x/(1-depth+y), either clip space), kPlain, metres in a scene unit
     static Lens of(const Frame& f) {
         const auto v=f.camera.view();
         const auto p=f.camera.proj(float(f.width)/float(f.height),false);
@@ -160,7 +160,7 @@ struct Lens {
         Lens l; l.x=axis(0); l.y=axis(1); l.z=axis(2);
         l.wide[0]=1/p.at(0,0); l.wide[1]=1/p.at(1,1); l.wide[2]=-p.at(0,2); l.wide[3]=-p.at(1,2);
         const double n=f.camera.zNear, r=f.camera.zFar;             // 1-depth keeps its digits near the far end
-        l.clip[0]=float(n*r/(r-n)); l.clip[1]=float(n/(r-n)); l.clip[3]=float(f.unit);
+        l.clip[0]=float(n*r/(r-n)); l.clip[1]=float(n/(r-n)); l.clip[2]=kPlain; l.clip[3]=float(f.unit);
         return l;
     }
 };
@@ -169,7 +169,7 @@ vec3 lensRay(vec2 uv){ vec2 s=(uv*2.-1.-uLens.zw)*uLens.xy; return normalize(uX.
 float lensAlong(vec3 d){ return max(-dot(d,uZ.xyz),1e-4); }
 // Metres to what the depth of the scene shows along a ray, and back.
 float lensFar(float back,float along){ return back<=0.?1e30:unplace(uClip.x/(back+uClip.y)/along)*uClip.w; }
-float lensDepth(float t,float along){ float s=t/uClip.w; s=s>50.?50.*(1.+log(s/50.)):s; return clamp(1.-(uClip.x/max(s*along,1e-6)-uClip.y),0.,.9999999); }
+float lensDepth(float t,float along){ float s=length(place(vec3(0.,0.,t/uClip.w))); return clamp(1.-(uClip.x/max(s*along,1e-6)-uClip.y),0.,.9999999); }
 )";
 
 /// The march and what it gathered. Afterwards color() holds light and transmittance; far() the distance to the body

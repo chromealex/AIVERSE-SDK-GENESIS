@@ -268,13 +268,13 @@ private:
             const Shade& s=shades[at(i,j)];
             const Vec up=normalize(cross(point(i+1,j)-point(i-1,j),point(i,j+1)-point(i,j-1)));
             const double steep=1-std::clamp(dot(up,s.n),0.,1.);
-            // Fine ground slides off slopes and gathers in the smooth fields.
-            const double rock=std::clamp(ramp(.03,.16,steep)+ramp(.25,.8,s.rough)*.45,0.,1.), sand=ramp(-.25,-.8,s.rough)*(1-rock);
+            // Fine ground slides off slopes and gathers in the smooth fields; a heap of rubble is stones between them.
+            const double sand=ramp(-.25,-.8,s.rough), rock=std::clamp(ramp(.03,.16,steep)+ramp(.25,.8,s.rough)*.45+ramp(.5,1.,look.grit)*.75*(1-sand),0.,1.);
             double c[3];
             colour(s.d,c);
             const double light=std::clamp(1+s.tone*look.spots,.55,1.7);
             Cover o;
-            o.rock=std::uint8_t(std::lround(rock*255)); o.sand=std::uint8_t(std::lround(sand*255));
+            o.rock=std::uint8_t(std::lround(rock*255)); o.sand=std::uint8_t(std::lround(sand*(1-rock)*255));
             for (int k=0;k<3;++k) o.color[k]=std::uint8_t(std::lround(std::sqrt(std::clamp(c[k]*light,0.,1.))*255));
             cover[at(i,j)]=o;
         }
