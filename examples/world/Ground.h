@@ -100,7 +100,7 @@ uniform mediump sampler2D tex11;
 // The land as a satellite saw it, longitude by latitude, black where nothing is known. It has the say as long as a pixel holds
 // more than some tens of metres; below its own grain the drawn ground gives the pattern and the picture the tone.
 vec3 seen(vec3 base,vec3 up) {
-    vec3 d=up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz),dx=dFdx(v_pos),dy=dFdy(v_pos);
+    vec3 d=normalize(up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)),dx=dFdx(v_pos),dy=dFdy(v_pos);
     float x=length(dx),y=length(dy),pixel=max(x,y)*g_offset.w;
     if(g_misc.w<0.5||pixel<20.0)return base;
     vec2 size=vec2(textureSize(tex11,0));
@@ -129,7 +129,7 @@ void main() {
     // What lies there, down to single grains.
     float rough=0.92;
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
-    vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
+    vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
     float frost=max(kind.g,look.a);
     if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
