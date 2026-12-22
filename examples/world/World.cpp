@@ -920,6 +920,9 @@ EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->se
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->wheel(f,false); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->wheel(std::log(f),true); }
 EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else app->course.pan(x,y,height); app->dirty=true; }
+/// Sticks: shares of a full stroke and seconds. Under water the same two hands swim and look.
+EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->dive.on()) app->dive.swim(y,x,5.3*dt,app->space.bodies[std::size_t(app->dive.body())].radius); else app->course.drive(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->dive.on()) app->dive.look(x,y); else app->course.turn(x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->dive.on()) app->surfaced(); app->course.rise(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->dirty=true; }
