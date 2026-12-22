@@ -1,7 +1,7 @@
 #pragma once
 // The camera falls into a black hole that does not turn, or hangs over its edge on an engine. Only numbers, no renderer and no page.
 //
-//   Fall fall;  fall.start(body, kilograms, eye, axes, lens, false);     // eye and axes as in View; true: hang here instead
+//   Fall fall;  fall.start(body, radius, eye, axes, lens, false);     // radius of the horizon, m; eye and axes as in View; true: hang here instead
 //   fall.push(ahead); fall.look(dx,dy); fall.release(); fall.hang();
 //   each frame:  if (fall.on() && !fall.step(dt)) ...over, back to the overview;   fall.view() -> View;  fall.r(), fall.v() -> Holes.h
 //
@@ -46,8 +46,8 @@ public:
     bool on() const { return on_; }
     int body() const { return body_; }
 
-    void start(int body, double kilograms, Vec eye, Axes axes, const double lens[2], bool hang) {
-        *this=Fall{}; on_=true; body_=body; unit_=fall::seconds(kilograms); up_=course::unit(eye);
+    void start(int body, double radius, Vec eye, Axes axes, const double lens[2], bool hang) {
+        *this=Fall{}; on_=true; body_=body; unit_=radius/2/fall::kLight; up_=course::unit(eye);
         r_=std::max(length(eye)/metres(),kClosest); n_=fall::still(r_); hang_=true; q_=course::quat(axes); lens_[0]=lens[0]; lens_[1]=lens[1];
         tempo_=want(); if(!hang) release();
     }

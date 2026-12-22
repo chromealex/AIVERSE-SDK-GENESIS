@@ -250,7 +250,7 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance}.
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
     /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
-    fall(what = 0) { const b = scene.bodies[names.indexOf(this.state().body)]; return !!M._world_fall(names.indexOf(this.state().body), b && b.hole ? b.hole.massKg : 0, what); },
+    fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
     hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
     /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and far clocks in seconds, their rate,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.

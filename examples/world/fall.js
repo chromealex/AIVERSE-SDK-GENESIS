@@ -2,7 +2,7 @@
 //
 //   const f = GenesisFall.mount(parent, {view: () => view});  f.words();  f.dispose();
 //
-// `view` is the viewer of examples/world: falling, fall(), hang(), gazeFree(), home(), state(), and a body with `hole`.
+// `view` is the viewer of examples/world: falling, fall(), hang(), gazeFree(), home(), state(), and a body whose look is 'hole'.
 // The panel is there only beside a black hole; the picture goes dark at the centre and the camera is back in its orbit.
 (function () {
 'use strict';
@@ -42,7 +42,7 @@ function mount(parent, o) {
   if (!document.getElementById('g-fall-css')) { const s = document.createElement('style'); s.id = 'g-fall-css'; s.textContent = CSS; document.head.append(s); }
   const dark = document.createElement('div'), box = document.createElement('section'); dark.className = 'g-fall-dark'; box.className = 'g-fall'; box.hidden = true; parent.append(dark, box);
   let live = true, lit = 0, last = 0, was = '';
-  const hole = v => { const id = v.state().body, b = v.scene.bodies.find(b => b.id === id); return b && b.hole || null; };
+  const hole = v => { const id = v.state().body, b = v.scene.bodies.find(b => b.id === id); return !!b && b.look === 'hole'; };
   const $ = q => box.querySelector(q);
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));

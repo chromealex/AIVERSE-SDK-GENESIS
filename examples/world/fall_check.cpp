@@ -1,6 +1,7 @@
 // The fall into a black hole against what is known in closed form, and the camera as a hand would drive it.
 //   c++ -std=c++20 -O2 -I. examples/world/fall_check.cpp -o fall_check && ./fall_check
 #include "Fall.h"
+#include "Hole.h"
 #include <cstdio>
 #include <string>
 
@@ -14,7 +15,7 @@ using genesis::planet::kPi;
 constexpr double kSgrA=4.30e6*fall::kSun, kM87=6.5e9*fall::kSun, dt=1/60.;
 const double none[2]{0,0};
 Fall over(double mass, double r, bool hang) {
-    Fall f; const double m=fall::seconds(mass)*fall::kLight; f.start(3,mass,Vec{0,0,1}*(r*m),course::axes(course::looking({0,0,1},{0,1,0})),none,hang); return f;
+    Fall f; const double m=fall::seconds(mass)*fall::kLight; f.start(3,2*m,Vec{0,0,1}*(r*m),course::axes(course::looking({0,0,1},{0,1,0})),none,hang); return f;
 }
 /// Light that comes straight down, by the clock of free fall: T + this is the time it left.
 double sent(double r) { const double x=std::sqrt(r/2); return 4*(x*x/2-x+std::log1p(x)); }
@@ -33,7 +34,7 @@ int main() {
     // From far away in free fall, in true time.
     { Fall f=over(kSgrA,30,false); bool in=false; double wall=0, page=0, own=0, sky=0, r0=0, own0=0, far0=0, most=0; View was=f.view(); std::string slow;
       while(f.step(dt) && page<600) {
-          page+=dt; const View v=f.view(); must(std::isfinite(length(v.eye)+f.v()+f.rate()+f.felt()+f.left()),"a number"); most=std::max(most,turned(was,v)); was=v;
+          page+=dt; const View v=f.view(); near("the far clock against the light of Hole.h",f.rate(),hole::Eye(f.r(),f.v()).look(kPi).shift,1e-6); must(std::isfinite(length(v.eye)+f.v()+f.rate()+f.felt()+f.left()),"a number"); most=std::max(most,turned(was,v)); was=v;
           if(!r0 && f.r()<5 && std::fabs(f.v())<1e-3) { r0=f.r(); own0=f.own(); far0=f.far(); }
           if(!in && f.inside()) { in=true; wall=page; own=f.own(); sky=f.left(); near("seen from the horizon the far clock goes at half pace",f.rate(),.5,.02); near("tempo",f.tempo(),1,1e-6); must(!f.hang(),"no hanging inside"); }
           if(f.dark()<1 && in) wall+=0;

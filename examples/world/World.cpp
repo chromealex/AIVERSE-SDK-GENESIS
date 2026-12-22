@@ -935,12 +935,12 @@ EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->
 EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->fall.on()) app->fall.look(-x,-y); else if (app->dive.on()) app->dive.look(x,y); else app->course.turn(x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->fall.on()) { app->fall.leave(); app->course.start(app->worlds,app->fall.body()); } if (app->dive.on()) app->surfaced(); app->course.rise(); app->dirty=true; }
-/// Into a black hole of that many kilograms from where the camera stands. what: 0 let go, 1 hang on the engine, 2 the head goes by itself again. 0: not possible here.
-EMSCRIPTEN_KEEPALIVE int world_fall(int body, double kilograms, int what) {
+/// Into a black hole from where the camera stands. what: 0 let go, 1 hang on the engine, 2 the head goes by itself again. 0: not possible here.
+EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
     auto& f=app->fall; app->dirty=true;
     if (!f.on()) {
-        if (what>1 || app->dive.on() || app->course.flying() || app->course.body()!=body || !(kilograms>0)) return 0;
-        const auto& v=app->course.view(); if (v.body!=body) return 0; f.start(body,kilograms,v.eye,v.axes,v.lens,what==1); return 1;
+        if (what>1 || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; f.start(body,app->space.bodies[std::size_t(body)].radius,v.eye,v.axes,v.lens,what==1); return 1;
     }
     if (what==0) f.release(); else if (what==1) return f.hang(); else f.gaze();
     return 1;
