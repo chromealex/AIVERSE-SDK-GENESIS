@@ -146,9 +146,44 @@ void keels() {
     check(over>under*.97,"every keel has its floe above",double(over)/std::max(under,1));
     check(apart<.05,"keels of two tiles meet",apart);
 }
+// The crust of an icy moon: beside the edge two tiles share there is no step, frost and clear ice and dust fill the ground, and each has its place.
+void crusts() {
+    for (const bool young : {true,false}) {
+        Look look;
+        look.radiusM=young ? 1560800 : 2410300; look.pressurePa=0; look.icy=true; look.seed=5; look.coldC=-220; look.hotC=-140;
+        if (young) { look.crust.salt=1; look.crust.clear=.2; look.crust.dust=.05; } else { look.crust.ridges=look.crust.chaos=0; look.crust.dust=.8; look.crust.pits=.5; }
+        Fields maps;
+        maps.width=256; maps.height.assign(256*128,0.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,128);
+        const Ground ground(look,std::move(maps),128);
+        constexpr int n=64, row=n+3;
+        static double one[row*row], two[row*row];
+        static Cover here[row*row], there[row*row];
+        double worst=0, most=0, least=2;
+        for (const int level : {10,14,18,21}) for (const auto& [lat,lon] : {std::pair{7.756882,65.902039},{-40.,120.},{61.,-20.}}) {
+            double a=0, b=0;
+            const int face=faceOf(direction(lat,lon),a,b);
+            const double q=std::ldexp(1.,level-1);
+            const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y};
+            ground.fill(t,n,one,here); ground.fill(right,n,two,there);
+            const double step=t.side(look.radiusM)/n;
+            for (int j=0;j<=n;++j) {
+                const auto i=std::size_t((j+1)*row);
+                check(one[i+n+1]==two[i+1],"tiles of a crust share their edge",one[i+n+1]-two[i+1]);
+                worst=std::max({worst,std::fabs(one[i+n+2]-two[i+2])/step,std::fabs(one[i+n]-two[i])/step});
+            }
+            for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) {
+                const Cover& c=here[j*row+i];
+                check(int(c.snow)+int(c.ice)<=257,"frost and clear ice share the ground",c.snow+c.ice);
+                most=std::max(most,(c.snow+c.ice)/255.); least=std::min(least,(c.snow+c.ice)/255.);
+            }
+        }
+        check(worst<.1,"no step beside the edge of two tiles of a crust",worst);
+        check(most>.9 && least<.1,"a crust has white places and dusty ones",most-least);
+    }
+}
 }
 int main() {
-    bergs(); parts(); places(); fields(); keels();
+    bergs(); parts(); places(); fields(); keels(); crusts();
     if (!failures) std::puts("planet ice: ok");
     return failures!=0;
 }

@@ -46,7 +46,10 @@ def check(c, body, seen, said):
             magic, version, size = struct.unpack("<4sII", data[:12])
             assert magic == b"glTF" and version == 2 and size == len(data), name
             assert (CRAFT / "models" / (name + ".webp")).exists(), name + ": python3 tools/craft/build.py --pictures"
-    if c["model"] and c["model"] != "impact":     # what is left of a crash has no size of its own
+    if c.get("crater"):     # what is left of a crash has no size of its own
+        k = c["crater"]
+        assert c["state"] in ("wreck", "unknown") and k["longM"] >= k["wideM"] > k["deepM"] > 0 and c["viewM"] > 0 and c["modelNote"], where
+    elif c["model"]:
         assert c["sizeM"] > 0, where
     said.update(re.split(r", | и ", c["country"]))
     said.update(c[k] for k in ("worked", "fate", "found", "modelNote") if c.get(k))
@@ -73,6 +76,8 @@ def main():
     from build import places
     text = (ROOT / "examples/atlas/sites.js").read_text("utf-8")
     assert json.loads(re.search(r"/\*places\*/(.*?)/\*end\*/", text)[1]) == places(), "sites.js: python3 tools/craft/build.py --index"
+    from moon_craters import tracks
+    assert (CRAFT / "moon.tracks.bin").read_bytes() == tracks()[0], "python3 tools/craft/moon_craters.py"
     print(f"{len(seen)} craft on {len(files)} bodies")
 
 

@@ -2798,4 +2798,16 @@ GENESIS_LANG({
 "тыс.":"mil",
 "Масса дыры":"Massa do buraco",
 "Масса звезды":"Massa da estrela",
+"расчёт по измеренному у поверхности":"calculado a partir do medido na superfície",
+"расчёт по глубине":"calculado pela profundidade",
+"оценка по силе тяжести":"estimativa pela gravidade",
+"выше атмосферы":"acima da atmosfera",
+"воздуха здесь нет":"aqui não há ar",
+"вакуум":"vácuo",
+"Па":"Pa",
+"как на Земле у моря":"como na Terra ao nível do mar",
+"{n} больше, чем на Земле у моря":"{n} a da Terra ao nível do mar",
+"{n} меньше, чем на Земле у моря":"{n} menor que na Terra ao nível do mar",
+"в {n} раза":"{n} vezes",
+"в {n} раз":"{n} vezes"
 });

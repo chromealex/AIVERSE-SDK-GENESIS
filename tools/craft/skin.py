@@ -266,7 +266,7 @@ def hidden(obj, rays=26):
     for f in bm.faces:                                      # a large plate may be covered in its middle and bare at a corner
         n, c, corners = f.normal, f.calc_center_median(), [v.co for v in f.verts]
         spots = [c]
-        if f.calc_area() > 2e-5:
+        if f.calc_area() > 2e-5 * min(1, (size / 2) ** 2):
             spots += [c.lerp(v, t) for v in corners for t in (.45, .9)] + [c.lerp((v + w) / 2, .85) for v, w in zip(corners, corners[1:] + corners[:1])]
         if not any(tree.ray_cast(c + n * (2e-4 if w.dot(n) > 0 else -2e-4), w, size)[0] is None for c in spots for w in ways):
             shut.append(f.index)
