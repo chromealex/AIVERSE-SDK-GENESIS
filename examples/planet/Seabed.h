@@ -56,6 +56,10 @@ public:
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
         return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(rugged(d,step)),Exact(skin.lava),Exact(skin.own),Exact(skin.crust*(1-skin.pale)),Exact(skin.stack),step).add[0];
     }
+    void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
+        land_->heights(d,step,h);
+        for (std::size_t i=0;i<8;++i) if (h[i]<sea_) h[i]=height(d[i],step);
+    }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
@@ -409,7 +413,7 @@ private:
                 const int i=g*kLanes+l;
                 if (i>=row || !(z[l]>0)) continue;
                 Cover& c=cover[j*row+i];
-                c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f));
+                c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f)); c.lava=byte(bare[l]*std::max(young[l],.7f*far[l])*(1-crust[l]));
                 c.color[0]=byte(std::sqrt(std::max(col.x[l],.002f))); c.color[1]=byte(std::sqrt(std::max(col.y[l],.002f))); c.color[2]=byte(std::sqrt(std::max(col.z[l],.002f)));
             }
         }

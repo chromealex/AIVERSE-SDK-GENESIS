@@ -23,9 +23,36 @@ struct Ball final : Surface {
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); *c++=cover; }
     }
 };
+/// Steps a metre high with upright sides, narrower than the lattice of the larger stones sees.
+struct Stairs final : Surface {
+    double radius() const override { return 6.05e6; }
+    double height(Vec d,double) const override { const double x=d.x*6.05e6/1.7; return .5*std::clamp((std::fabs(x-std::floor(x)-.5)-.25)*40,-1.,1.); }
+    double sea() const override { return -1e30; }
+    void fill(const Tile& t,int n,double* h,Cover* c) const override {
+        Cover rock; rock.rock=255;
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); *c++=rock; }
+    }
+};
 } // namespace
 
 int main() {
+    {   // Under every small stone the ground is whole: no side of it hangs over an edge.
+        const Stairs stairs;
+        double hangs=0;
+        std::size_t count=0;
+        for (int l=Scree::last(6.05e6)-2;l<=Scree::last(6.05e6);++l) {
+            const auto at=std::int32_t(std::ldexp(.37,l));
+            Vec middle;
+            for (const auto& s : Scree::scatter(stairs,Tile{2,l,at,at},middle)) {
+                const Vec p=middle+Vec{s.at[0],s.at[1],s.at[2]}, d=normalize(p), e=normalize(cross(d,Vec{0,1,0})), n=cross(d,e);
+                double low=1e9;
+                for (int k=0;k<16;++k) low=std::min(low,stairs.height(normalize(d+(e*std::cos(k*.3927)+n*std::sin(k*.3927))*(s.size*.6/6.05e6)),.01));
+                hangs=std::max(hangs,(length(p)-6.05e6-low)/s.size); ++count;
+            }
+        }
+        check(count>300,"stones between the edges",double(count));
+        check(hangs<.8,"no stone hangs over an edge, in its radii",hangs);
+    }
     Cover rock; rock.rock=255; rock.color[0]=120; rock.color[1]=110; rock.color[2]=100;
     Cover sand=rock; sand.rock=0; sand.sand=255;
     Cover snow=rock; snow.snow=255;

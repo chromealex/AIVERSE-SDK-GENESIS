@@ -13,6 +13,7 @@
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
+#include "Slabs.h"
 #include "Wood.h"
 #include <functional>
 #include <algorithm>
@@ -95,6 +96,7 @@ public:
         larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0;
         airless=p<2000;
         beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
+        paved=look.overcast && !look.sea && !look.icy && look.coldC>300;   // Venus: slabs of basalt and dark soil (Slabs.h)
         lapse=std::clamp(6.5*look.gravityG,0.,10.);
         const double weak=1/std::max(look.gravityG,.35);
         for (int k=0;k<sizes;++k) light[std::size_t(k)]=std::pow(weak,lerp(.12,.65,ramp(800,20000,wave(k))));   // weak gravity holds higher mountains, but rubble rests at the same angle
@@ -132,7 +134,14 @@ public:
         direct(s,d,step);
         return s.coarse[0]+s.fine[0];
     }
+    void heights(const std::array<Vec,8>& d,double step,std::array<double,8>& h) const override {
+        static_assert(kLanes==8);
+        State<Exact> s;
+        direct(s,d,step);
+        for (int l=0;l<kLanes;++l) h[std::size_t(l)]=s.coarse[l]+s.fine[l];
+    }
     const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
+    bool slabby() const override { return paved; }
     Climate climate(Vec direction) const override {
         std::array<Vec,kLanes> d;
         d.fill(normalize(direction));
@@ -147,6 +156,7 @@ public:
         const Frame<Real> frame=blend(tile,n,step);
         const double base=frame.base;
         const IceField<Real> ice(iceKind(),frame,step);
+        const SlabField<Real> slabs(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
             if (frame.nodes) rowOfNodes(n,j-1);
@@ -168,6 +178,7 @@ public:
                 climb(p.s,frame,P,p.n,step,frame.first,sizes);
                 land(p.s,frame,P,step);
                 freeze(p.s,ice,P,p.n,base);
+                if (paved) pave(p.s,slabs,P,p.n);
             }
         }
         const auto value=[&](int i,int j) -> std::pair<Point&,int> {     // i, j from -1 to n+1
@@ -230,7 +241,7 @@ private:
     int largest, larger=0;
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
-    bool beds=false;
+    bool beds=false, paved=false;
     std::array<double,sizes> light{};
 
     // All that one size of relief hands to the next. Only numbers: nodes are blended field by field.
@@ -245,6 +256,7 @@ private:
         Three<F> slope, before, earlier, bend;       // slopes now, one and two sizes back; how far the ground is pushed aside
         F bedRock, keep;
         F iced, glaze;                               // ice on it, 2 on water, 1 on land, below zero a crust; Cover::ice
+        F slab, glow, sky;                           // paved ground: share of stone, its brightness, the open part of the sky
         Three<F> broad, icing;                       // the slope of the wide relief, the way ice flows; its colour
     };
     static constexpr std::size_t numbers=sizeof(State<Real>)/sizeof(Real);
@@ -617,6 +629,12 @@ private:
         }
     }
 
+    // Slabs and soil lie on what the relief left.
+    template<class F> void pave(State<F>& s,const SlabField<F>& field,const Three<F>& P,const Three<F>& n) const {
+        const auto a=field.at(P,n,s.steep,clamp01(s.sand));
+        s.fine+=a.up; s.slab=a.rock; s.glow=a.light; s.sky=a.open;
+    }
+
     // ----- frames --------------------------------------------------------------------------------------------------
     template<class F> void origins(Frame<F>& f,Vec bend) const {
         for (int k=0;k<sizes+2;++k) for (int moved=0;moved<2;++moved) {
@@ -640,7 +658,7 @@ private:
         P=n*Exact(R);
         start(s,d,step,0);
         climb(s,whole,P,n,step,0,upto);
-        if (upto==sizes) { land(s,whole,P,step); freeze(s,IceField<Exact>(iceKind(),whole,step),P,n,0); }
+        if (upto==sizes) { land(s,whole,P,step); freeze(s,IceField<Exact>(iceKind(),whole,step),P,n,0); if (paved) pave(s,SlabField<Exact>(iceKind(),whole,step),P,n); }
     }
     // Relief many times wider than the tile is smooth over it: it is worked out at every eighth sample and blended.
     Frame<Real> blend(const Tile& tile,int n,double step) const {
@@ -813,6 +831,13 @@ private:
             col=mix(col,strand*mix(Real(.62),Real(1.05),smooth(.2,2,above)),beach*Real(.85));
             sandy=most(sandy,beach); trees*=unit-beach; herbMap*=unit-beach;
         }
+        if (paved) {                                 // the slabs are paler than the soil between them; from afar their mean
+            const double near=ramp(3,.1,step);
+            const Real pale=(unit+tone*Real(.30)+mott*Real(.22)+finest*Real(.10));
+            const Three<Real> dark=uSoil*Real(.52)*pale, stone=color(look.rock)*Real(1.25)*pale*(unit+s.glow*Real(.30));
+            col=mix(col,mix(dark,stone,s.slab),Real(near));
+            rocky=mix(rocky,s.slab,Real(near)); sandy=mix(sandy,(unit-s.slab)*Real(.55),Real(near));
+        }
         Three<Real> seen{zero,zero,zero};
         if (!maps.seen.empty()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
             for (int l=0;l<kLanes;++l) {
@@ -881,6 +906,7 @@ private:
             Cover& c=out[l];
             c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]);
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
+            if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
         }
     }

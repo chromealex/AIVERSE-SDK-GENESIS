@@ -65,6 +65,12 @@ public:
         climb(o,all,Origins{},Vec{},step);
         return o.base[0]+double(o.up[0])-R;
     }
+    void heights(const std::array<Vec,8>& d,double step,std::array<double,8>& h) const override {
+        static_assert(kLanes==8);
+        Relief<Exact> o;
+        climb(o,d,Origins{},Vec{},step);
+        for (int l=0;l<kLanes;++l) h[std::size_t(l)]=o.base[std::size_t(l)]+double(o.up[l])-R;
+    }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         const double step=tile.side(R)/n;
         const int row=n+3;

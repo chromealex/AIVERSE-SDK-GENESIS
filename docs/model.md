@@ -129,7 +129,7 @@ from Grab3D are provided under [CC0](https://creativecommons.org/publicdomain/ze
 The example embeds the tree textures, moves the branch UVs into channel zero,
 uses a cutout for leaves and varies all three meshes. Source file digests are in
 [sources.json](../examples/sources.json). These licences apply to the assets.
-The repository does not grant a separate licence to the SDK code.
+The SDK code is under Apache-2.0; [LICENSE](../LICENSE) says what covers the rest of the repository.
 
 ## Independent reference comparison
 

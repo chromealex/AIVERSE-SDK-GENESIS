@@ -105,6 +105,10 @@ public:
         for (const Peak& p:peaks_) h=lift(p,d,step,h);
         return h;
     }
+    void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
+        land_->heights(d,step,h);
+        for (const Peak& p:peaks_) for (std::size_t i=0;i<8;++i) h[i]=lift(p,d[i],step,h[i]);
+    }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const Vec mid=tile.at(.5,.5);
