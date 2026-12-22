@@ -4510,7 +4510,8 @@
     "ice": {
      "base": 0.44,
      "threads": 1,
-     "heightKm": 50
+     "heightKm": 50,
+     "ringShadow": false
     }
    },
    "ready": true

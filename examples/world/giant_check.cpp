@@ -43,10 +43,10 @@ int main(int argc, char** argv) {
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     const std::string solar=std::string(argv[1])+"/", id=argv[2]; const double rad=genesis::planet::kPi/180; const auto arg=[&](int i) { return std::atof(argv[i]); };
     const auto text=[](const std::string& p) { std::ifstream in(p,std::ios::binary); return std::string{std::istreambuf_iterator<char>(in),{}}; };
-    const auto list=aiverse::Json::parse(text(solar+"bodies.json")); gw::GiantLook look; double au=1;
+    const auto list=aiverse::Json::parse(text(solar+"bodies.json")); gw::GiantLook look; double au=1, outer=0;
     for (const auto& b:list["bodies"].items()) if (b["id"].str()==id) {
         const auto& v=b["view"]; look.radius=v["radiusKm"].toDouble()*1000; look.flat=v["flattening"].toDouble(); look.gain=v["gain"].toDouble(1); look.air=v["air"].toDouble(.001); au=b["facts"]["distanceKm"].toDouble()/1.496e8;
-        look.read(v); if (v.has("rings")) { look.inner=v["rings"][std::size_t(0)].toDouble(); look.outer=v["rings"][1].toDouble(); look.ringGain=v["ringGain"].toDouble(1); }
+        if (v.has("rings")) { look.inner=v["rings"][std::size_t(0)].toDouble(); outer=look.outer=v["rings"][1].toDouble(); look.ringGain=v["ringGain"].toDouble(1); } look.read(v);
     }
     gw::Giant giant; giant.instant(true); dev->beginFrame(960,540); const std::string book=text(solar+"dive.json");
     if (!giant.init(*dev) || !giant.file(*dev,reinterpret_cast<const std::uint8_t*>(book.data()),book.size())) { std::fprintf(stderr,"%s\n",giant.error().c_str()); return 1; }
@@ -59,8 +59,8 @@ int main(int argc, char** argv) {
     const double h=arg(8)*rad, to=h+50*rad, high=arg(9)*rad; const Vec ahead=north*std::cos(h)+east*std::sin(h); f.turn[0]=genesis::planet::cross(ahead,up); f.turn[1]=up; f.turn[2]=ahead*-1.0;
     f.camera.setPose({0,0,0},render::quat::axisAngle({1,0,0},float(arg(7)*rad))); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))*rad) : .85f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(up*std::sin(high)+(north*std::cos(to)+east*std::sin(to))*std::cos(high));
-    gw::Rings rings; bool around=false; if (look.outer>0) {       // as World.cpp does it
-        gw::RingSet s; s.radius=look.radius; s.flattening=look.flat; s.inner=look.inner; s.outer=look.outer; s.gain=id=="saturn" ? 1.2 : look.ringGain; s.blocks=id=="saturn" || id=="uranus"; if (id!="saturn") { s.wakes.clear(); s.lift=6; }
+    gw::Rings rings; bool around=false; if (outer>0) {       // as World.cpp does it
+        gw::RingSet s; s.radius=look.radius; s.flattening=look.flat; s.inner=look.inner; s.outer=outer; s.gain=id=="saturn" ? 1.2 : look.ringGain; s.blocks=id=="saturn" || id=="uranus"; if (id!="saturn") { s.wakes.clear(); s.lift=6; }
         int n=0; auto* p=stbi_load((solar+id+"/rings.png").c_str(),&s.profileWidth,&s.profileHeight,&n,4); s.profile=p; around=p && rings.init(*dev) && rings.add(*dev,0,s); stbi_image_free(p); if (!around) std::fprintf(stderr,"%s\n",rings.error().c_str());
     }
     gw::Program film; if (!film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) return 1;
