@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Solar System's data (examples/solar, docs/solar.md): every body has what the page needs, and orbits stand where the sky has them."""
-import json, math, pathlib, struct, sys
+import datetime, importlib.util, json, math, pathlib, struct, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "examples/solar"
 bad = []
@@ -24,6 +24,9 @@ for k, b in bodies.items():
             for a, c in zip(tri, tri[1:] + tri[:1]): edges[a, c] = edges.get((a, c), 0) + 1
         open_ = sum((c, a) not in edges for a, c in edges); check(open_ < t * .001, f"{k}: {open_} open edges"); check(.03 < volume < 4.19, f"{k}: volume {volume:.2f}"); check(max(sum(x * x for x in p[i:i + 3]) for i in range(0, n * 3, 3)) > .9, f"{k}: not scaled to its largest radius")
         check((ROOT / k / "color.jpg").exists() == (v.get("map", True) is not False) and ("color" in v or v.get("map", True)), f"{k}: picture and view disagree"); check((ROOT / k / "normal.webp").exists() == bool(v.get("normal")), f"{k}: map of normals")
+    elif v["type"] == "craft":                           # a spacecraft of its true size, flying round a body that exists
+        raw = (ROOT / k / "model.bin").read_bytes(); n, t, scale = struct.unpack_from("<2If", raw); check(len(raw) == 12 + n * 16 + t * 12, f"{k}: broken model"); check(max(struct.unpack_from(f"<{t * 3}I", raw, 12 + n * 16)) < n, f"{k}: a triangle outside the model")
+        p = list(struct.iter_unpack("<3h10x", raw[12:12 + n * 16])); size = max(max(q[i] for q in p) - min(q[i] for q in p) for i in range(3)) / 32767 * scale; check(abs(size / b["facts"]["sizeM"] - 1) < .03, f"{k}: {size:.1f} m long, {b['facts']['sizeM']} in the facts"); check((ROOT / k / "color.webp").exists() and v["over"] in bodies, f"{k}: no picture or no host")
     elif "as" not in v: check((ROOT / k / "color.jpg").exists(), f"{k}: no map"); check("rings" not in v or (ROOT / k / "rings.png").exists(), f"{k}: no rings")
     f = b["facts"]
     if all(x in f for x in ("massKg", "radiusKm", "gravityMs2")) and k not in ("jupiter", "saturn", "uranus", "neptune"): check(abs(6.6743e-11 * f["massKg"] / (f["radiusKm"] * 1e3) ** 2 / f["gravityMs2"] - 1) < .03, f"{k}: gravity does not follow from mass and radius")
@@ -46,4 +49,11 @@ check(len(sats) == len(names) > 30000, "satellites and their names differ in num
 def longitude(name):
     a, e, i, node, w, m, *_ = sats[next(k for k, n in enumerate(names) if n.startswith(name))]; return ((node + w + m) / 65536 * 360 - (280.46061837 + 360.98564736629 * (d["satellitesJd"] - 2451545)) + 180) % 360 - 180
 for n, lon in {"ASTRA 1KR": 19.2, "INTELSAT 10-02": -1, "GOES 18": -137}.items(): check(abs(longitude(n) - lon) < .7, f"{n} stands at {longitude(n):.1f}, its slot is {lon}")
+# The daily feed (tools/solar/live.py), on answers written here in the form of CelesTrak and Horizons.
+spec = importlib.util.spec_from_file_location("live", ROOT.parent.parent / "tools/solar/live.py"); live = importlib.util.module_from_spec(spec); spec.loader.exec_module(live)
+epoch = datetime.datetime(2026, 12, 21, 12, tzinfo=datetime.timezone.utc); head = "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT\n"
+live.get = lambda url, tries=3: head + "ISS (ZARYA),1998-067A,2026-12-21T12:00:00,15.5,.0005,51.63,100,50,10,0,U,25544,999,1,0,0,0\n" + "".join(f"STARLINK-{i},x,2026-12-21T12:00:00,15.06,.0001,53,{i % 360},0,{i % 360},0,U,{100000 + i},999,1,0,0,0\n" for i in range(9000)) if "celestrak" in url else json.dumps(dict(result="$$SOE\n2461396.000800740, A.D. 2026-Dec-21, 1.0E-02, 1800.0, 86.0, 30.0, 270.0, 2461396.0, .05, 80.0, 81.0, 1837.0, 1870.0, .08,\n$$EOE"))
+raw, words, named, about = live.satellites(live.julian(epoch) + 1); first = struct.unpack_from("<f5H2B", raw); check(about["count"] == 9001 and len(raw) == 9001 * 16 and words.startswith("ISS"), "the feed loses satellites")
+check(abs(first[0] - 1.0657) < .001 and abs(first[3] / 65535 * 360 - (100 - 4.98)) < .1 and abs(first[5] / 65535 - (10 / 360 + .5)) < 1e-4 and named[0]["id"] == "iss", f"a day of drift of the ISS: {first}")   # its node goes back 5 degrees a day
+at, row = live.horizons(-85, "500@301", epoch, epoch, 30)[0]; check(abs(at - 2461396) < 1e-6 and row == [1837.0, .01, 86.0, 30.0, 270.0, 80.0], f"Horizons is read wrong: {at} {row}")
 print(f"{len(bodies)} bodies, {len(rows)} orbits, {len(main)} + {len(kuiper)} small bodies, {len(sats)} satellites"); print("\n".join(bad)); sys.exit(bool(bad))

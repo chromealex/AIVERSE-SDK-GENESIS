@@ -68,7 +68,6 @@ class Moon{
     if(this.dead||this.on||page!==this.canvas)return;
     const now=this.under&&this.under.state?this.under.state():null;                    // the visitor moved on meanwhile: follow once more
     if(s&&now&&(Math.abs(turn(now.lon-s.lon))+Math.abs(now.lat-s.lat)>.5||Math.abs(Math.log(now.distance/s.distance))>.1)&&(this.tries=(this.tries||0)+1)<4)return this.meet();
-    if(s&&s.orbit&&!calm()){this.under.el.style.cssText+=';transition:filter 1s;filter:brightness(1.7) contrast(.8)';await this.until(()=>false,900);if(this.dead)return;}   // the demo's exposure is higher: the eye gets used to it
     this.on=true;this.sky.classList.add('moon');this.place();this.frame.style.opacity=1;this.frame.style.pointerEvents='';if(this.o.onReady)this.o.onReady(this);this.tell();
     setTimeout(()=>{if(!this.dead&&this.on&&this.under)this.under.el.hidden=true;},calm()?0:800);    // out of sight it draws nothing
   }
@@ -77,6 +76,8 @@ class Moon{
     const w=this.sky.clientWidth,h=this.sky.clientHeight,a=this.anchor,p=this.pose;if(!w||!h)return;const far=this.tracking?0:clamp(Math.log(p.distance/LOW)/Math.log(ORBIT/LOW),0,1),t=far*far*(3-2*far);
     const k=1+(a.radius*h/(DISC*Math.min(w,h))-1)*t,css=t?`translate(${((a.x-.5)*w*t).toFixed(2)}px,${((a.y-.5)*h*t).toFixed(2)}px) scale(${k.toFixed(5)})`:'';
     if(css!==this.css){this.css=css;this.frame.style.transform=css;}
+    // From afar the demo is paler than the other worlds of the screen; the difference fades out before the ground is near.
+    if(this.canvas){const l=t?`brightness(${(1-.29*t).toFixed(3)}) contrast(${(1+.75*t).toFixed(3)}) sepia(${(.12*t).toFixed(3)})`:'';if(l!==this.look){this.look=l;this.canvas.style.filter=l;}}
     if(this.doc){const e=this.doc.documentElement;e.classList.toggle('near',!this.state().orbit&&(p.distance<LOW||this.tracking));const b=(1/k).toFixed(3);if(b!==this.back){this.back=b;e.style.setProperty('--back',b);}}
   }
   // ---- the visitor's own mouse and keys
@@ -119,7 +120,7 @@ class Moon{
     const life={operating:T('Работает'),inactive:T('Отработал'),failed:T('Не заработал'),unknown:T('Неизвестно')};for(const e of d.querySelectorAll('#key [data-life]'))e.textContent=life[e.dataset.life]||e.textContent;
   }
   dispose(){
-    if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;this.under.el.style.filter=this.under.el.style.transition='';}
+    if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;}
     f.remove();this.win=this.doc=this.canvas=this.frame=null;
   }
 }

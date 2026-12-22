@@ -1441,7 +1441,15 @@ struct App {
 
     void init(gfx::Device& d) {
         dev=&d;
+        // GLES (phones): each GL program is built when it is first drawn, and a model program that is not
+        // ready yet skips its draws instead of holding the frame. Where the engine has background build
+        // threads (Android without KHR_parallel_shader_compile) the first launch after an install shows
+        // the world while its programs compile, instead of one frame of 50 s. GENESIS_WILD_ASYNC_SHADERS=0
+        // builds every program before its first draw, as before.
+        const bool asyncShaders=d.info().backend==gfx::Backend::GLES3 && envInt("GENESIS_WILD_ASYNC_SHADERS",1)!=0;
+        if (asyncShaders) d.setDeferredShaderBuild(true);
         renderer.init(d);
+        if (asyncShaders) renderer.setAsyncPipelineCompiles(true);
         // Quality profile for this machine (src/Quality.h): Sim fixed for the world, Look adapted to frame time.
         quality::Device qd;
         qd.gpu=d.info().name;
