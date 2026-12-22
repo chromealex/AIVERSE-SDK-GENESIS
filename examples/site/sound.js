@@ -46,6 +46,15 @@ function star(w){
   return {peak,gap,tones,R};
 }
 
+// ---- black holes ---------------------------------------------------------------------------------------------------
+// A struck hole rings with gravitational waves. A hole that does not turn, l=2 and l=3, the slowest to die (Leaver 1985; Berti et al. 2009):
+// M w = .37367-.08896i and .59944-.09270i, so 12074 Hz over the mass in suns, gone in two thirds of a period: a knock more than a note.
+const RING=[[12074.27,55.366e-6,1],[19369.51,53.132e-6,.35]];
+// Holes of stars ring where people hear. The great ones are speeded up a million times, those over a billion suns a billion times: one step cannot hold them all.
+const hole=w=>{const m=w.massSun,faster=m<1e4?1:m<1e9?1e6:1e9;return {faster,seconds:m/RING[0][0],hz:RING[0][0]/m*faster,with:{m:m/faster,busy:!!w.gas&&w.gas!=='none'}};};
+// How a traveller hears waves that come in from outside, as the light of the sky: r in GM/c2, v against free fall from far away (examples/world/Fall.h).
+const caught=f=>Math.sqrt((1+f.v)/(1-f.v))/(1+Math.sqrt(2/f.r));
+
 // ---- sounds, sample by sample --------------------------------------------------------------------------------------
 const RATE=22050;
 function dice(seed){let s=seed>>>0||1;return ()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
@@ -90,7 +99,16 @@ function makeStar({peak,tones},sec=24){                                     // e
   }
   return level(loop(x,3*RATE),.1*Math.pow(clamp(300/(peak*1e-6*FASTER),.05,1),.45));
 }
-const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar};
+// Knocks at random, each a ring that dies: rare for a hole that eats nothing, thick as rain where gas falls in. How often and how hard is made up.
+function makeHole({m,busy},sec=busy?16:31){
+  const rnd=dice(19),n=(sec+3)*RATE,x=new Float32Array(n);
+  for(let at=.4;at<sec+3;at-=Math.log(1-rnd()*.999)/(busy?26:.55)){
+    const size=.35+.65*rnd()*rnd(),from=Math.floor(at*RATE);
+    for(const [hz,tau,share] of RING){const w=TAU*hz/m/RATE,k=1/(tau*m*RATE),turn=rnd()*TAU,rise=1.5*k;for(let i=0,e=Math.min(n-from,Math.ceil(9/k));i<e;i++)x[from+i]+=size*share*Math.sin(w*i+turn)*Math.exp(-k*i)*(1-Math.exp(-rise*i));}
+  }
+  const y=loop(x,3*RATE);if(busy)return level(y);let top=0;for(const v of y)top=Math.max(top,Math.abs(v));for(let i=0;i<y.length;i++)y[i]*=.8/top;return y;
+}
+const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,hole:makeHole};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -116,6 +134,13 @@ const HEAR=1e3,LOST=1e5,AFAR=dB(-8),beside=m=>{const k=clamp(Math.log(LOST/Math.
 const times=x=>T.num(x,x<10?1:0);
 function pick(w,s,choice){
   if(!w||!s)return null;const none=(title,text)=>({key:'none',kind:'none',title,text,layers:[]}),file=(id,o)=>({key:id,kind:'data',...o,layers:[{file:id,gain:1}],...FILES[id]});
+  if(w.kind==='hole'){
+    const q=hole(w),f=s.fall,k=f?caught(f):1,t=q.seconds,span=t<5400?T('{x} мин',{x:T.num(t/60,t<600?1:0)}):t<172800?T('{x} ч',{x:T.num(t/3600,t<36e3?1:0)}):T('{x} сут',{x:T.num(t/86400,t<864e3?1:0)});
+    const pitch=f?T(f.inside?'Горизонт позади. Волны снаружи ещё догоняют вас, обратно не выйдет ни одна. В центре расчёт кончается, и наступает тишина.':f.mode==='hang'?'Вы висите над дырой: время снаружи идёт быстрее, и тон выше. У самого горизонта он уходит за предел слуха.':'Вы падаете вместе с волнами, поэтому тон ниже: у горизонта вдвое.')
+      :q.faster===1?T('Высота настоящая, {hz} Гц: чем тяжелее дыра, тем ниже.',{hz:T.num(q.hz)}):T(q.faster===1e6?'Одно колебание длится {t}, мы ускорили его в миллион раз. Чем тяжелее дыра, тем оно дольше.':'Одно колебание длится {t}, мы ускорили его в миллиард раз. Чем тяжелее дыра, тем оно дольше.',{t:span});
+    return {key:'hole:'+w.id,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
+      layers:[{make:'hole',with:q.with,gain:AFAR*(q.hz*k>9e3?0:1)*(f?1-clamp(f.dark||0,0,1):1),rate:clamp(k,.05,30)}]};}
+  if(w.kind==='companion')return none(T('Здесь тихо'),T('Звенит сама чёрная дыра рядом: перейдите к ней.'));
   const a=air(w,s.dive&&s.dive.windMs!=null?s.dive:null),h=s.orbit||!isFinite(s.altitude)?Infinity:s.altitude,R=(w.radiusKm||6371)*1000,body=!/^(star|belt|craft)$/.test(w.kind||''),wet=s.dive&&s.dive.depthM!=null,giant=w.radiusKm>20000&&!w.atlas;
   if(body&&wet){const z=s.dive.depthM;return {key:'deep',kind:'model',title:T('Под водой'),text:T('Так слышен издалека шум волн и ветра наверху: чем глубже, тем он тише и глуше. Живых голосов в расчёте нет.'),layers:[{make:'deep',with:{},gain:dB(-3-clamp(z/250,0,14)),low:clamp(4000/(1+z/60),260,4000)}]};}
   if(body&&s.dive&&s.dive.windMs!=null&&a.P>THIN){                          // down in a giant: the wind the descent itself reports
@@ -149,12 +174,12 @@ const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(
 // What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
-  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw)s.fall=v.view.falling||null;
   if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={pick,place,beside,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+const api={pick,place,beside,hole,caught,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 
@@ -193,8 +218,8 @@ function play(layers){                       // the wanted layers rise, the othe
   for(const [id,v] of playing)if(!want.has(id)){playing.delete(id);v.gone=true;if(v.gain){v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,1.1);v.src.stop(now+7);}}
   for(const [id,l] of want){
     let v=playing.get(id);
-    if(!v){playing.set(id,v={gone:false});const me=v;sample(l).then(b=>{lost='';if(me.gone)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.loop=true;low.type='lowpass';low.frequency.value=me.low;gain.gain.value=0;src.connect(low).connect(gain).connect(out);src.start(0,b.duration*Math.random()*(l.make?1:0));gain.gain.setTargetAtTime(me.level,ctx.currentTime,1.2);Object.assign(me,{src,gain,lowpass:low});}).catch(e=>{console.warn(e);if(!me.gone){playing.delete(id);lost=id;shown='';}});}
-    v.low=l.low||20000;if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.8);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
+    if(!v){playing.set(id,v={gone:false});const me=v;sample(l).then(b=>{lost='';if(me.gone)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.loop=true;low.type='lowpass';low.frequency.value=me.low;src.playbackRate.value=me.rate;gain.gain.value=0;src.connect(low).connect(gain).connect(out);src.start(0,b.duration*Math.random()*(l.make?1:0));gain.gain.setTargetAtTime(me.level,ctx.currentTime,1.2);Object.assign(me,{src,gain,lowpass:low});}).catch(e=>{console.warn(e);if(!me.gone){playing.delete(id);lost=id;shown='';}});}
+    v.low=l.low||20000;if(v.rate!==(l.rate||1)){v.rate=l.rate||1;if(v.src)v.src.playbackRate.setTargetAtTime(v.rate,now,.25);}if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.8);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
   }
 }
 let retry=0;
