@@ -65,6 +65,9 @@ private:
 #include "places/NotreDame.h"
 #include "places/Tver.h"
 #include "places/WorldTrade.h"
+#include "places/Tokyo.h"
+#include "places/Westermarkt.h"
+#include "places/Lagos.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
@@ -74,6 +77,10 @@ inline constexpr Place kPlaces[]={
     {"memorial",40.7129991,-74.0131895,places::kMemorial,std::size(places::kMemorial),GoneAll&~GoneTrees,places::memorial},
     {"station",40.7129991,-74.0131895,places::kStation,std::size(places::kStation),GoneHouses|GoneAreas|GoneThings,places::station},
     {"pit",40.7129991,-74.0131895,places::kPit,std::size(places::kPit),GoneAll,places::pit},
+    {"zojoji",35.6577,139.7487,places::kZojoji,std::size(places::kZojoji),GoneAll,places::zojoji},
+    {"tokyotower",35.6585908,139.7454460,places::kTokyoTower,std::size(places::kTokyoTower),GoneAll&~GoneWays,places::tokyoTower},
+    {"westermarkt",52.3745172,4.8839843,places::kWestermarkt,std::size(places::kWestermarkt),GoneAll&~GoneTrees,places::westermarkt},
+    {"lagos",6.4764630,3.3694866,places::kLagos,std::size(places::kLagos),GoneHouses|GoneThings|GoneLamps,places::lagos},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).

@@ -9,6 +9,8 @@ inline constexpr std::array kLandmarks{
     Landmark{"kremlin",55.752509,37.621357,-47.094,11,.7f},
     Landmark{"eiffel",48.8582603,2.2945005,-45.8,75,.15f},      // lit at night only as the city lights it: its light show has an author
     Landmark{"tokyotower",35.6585908,139.7454460,34,45,.8f},
+    Landmark{"zojohall",35.6574215,139.7483562,-83.4,30,.7f},
+    Landmark{"zojogate",35.6572625,139.7499991,-83.4,12,.8f},
     Landmark{"esb",40.7484420,-73.9856589,-60.93,30,.35f},
     Landmark{"chrysler",40.7515955,-73.9753400,-61.01,28,.4f},
     Landmark{"onewtc",40.7129991,-74.0131895,-62.61,28,.15f},
