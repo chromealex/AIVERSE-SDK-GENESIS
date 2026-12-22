@@ -85,6 +85,11 @@ std::unique_ptr<Surface> open(const Maps& m) {
     f.width=m.width;
     f.height=Fields::heights({m.relief,std::size_t(m.width)*std::size_t(m.height)*2},m.width);
     f.life=three(m.life); f.ground=three(m.ground);
+    // The packing of the pictures puts blue, which means ice, along coasts. No ice outlives a warm month above 13 C.
+    if (f.life.size()==f.ground.size()) for (std::size_t i=0;i<f.life.size();i+=3) {
+        const double warm=l.coldC+(l.hotC-l.coldC)*f.ground[i+1]/255.0, t=std::clamp((warm-8)/5,0.0,1.0);
+        f.life[i+2]=std::uint8_t(std::max(f.life[i+2]-8,0)*(255/247.0)*(1-t*t*(3-2*t)));
+    }
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
     return std::make_unique<Ground>(l,std::move(f));
