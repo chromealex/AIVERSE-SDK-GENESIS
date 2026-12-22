@@ -278,6 +278,15 @@ async function mount(canvas, o) {
     get under() { const p = M._world_under() >> 3, s = M.HEAPF64.subarray(p, p + 12); return s[0] ? { depthM: s[1], bedM: -s[2], pressurePa: s[3], temperatureC: s[4], light: s[5], measured: !!s[6], level: s[7], look: s[8], heading: s[9], lat: s[10], lon: s[11] } : null; },
     /// Who is near under water: {name, latin, distance}.
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
+    /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
+    fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
+    hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
+    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and far clocks in seconds, their rate,
+    /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
+    get falling() {
+      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 14); if (!s[0]) return null;
+      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], inside: s[1] <= 2 };
+    },
     home() { M._world_rise(); return this; },
     /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
     get steers() { const s = this.state(); return !s.craft && !s.flying; },
@@ -400,10 +409,10 @@ function gestures(c, view) {
   });
   c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
-  // On the ground W A S D walk, Space jumps, Esc or the wheel ends it. Under water the keys swim: W A S D or the arrows, faster with Shift. Over a giant W A S D fly into its clouds and out of them.
+  // In a black hole W and S push down and up. On the ground W A S D walk, Space jumps, Esc or the wheel ends it. Under water the keys swim: W A S D or the arrows, faster with Shift. Over a giant W A S D fly into its clouds and out of them.
   const keys = new Set(), way = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], ArrowRight: [0, 1], KeyA: [0, -1], ArrowLeft: [0, -1] }; let last = 0;
-  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.under) view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } else view.step(a, b, swim.fast); requestAnimationFrame(swim); };
-  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (view.afoot && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); e.stopPropagation(); e.code === 'Space' ? view.jump() : view.stand(); return; } if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.under || (view.airy && /^Key/.test(e.code)) || view.afoot || (/^Key/.test(e.code) && view.step(...way[e.code], e.shiftKey)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
+  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.falling) view.drive(0, a, dt); else if (view.under) view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } else view.step(a, b, swim.fast); requestAnimationFrame(swim); };
+  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (view.afoot && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); e.stopPropagation(); e.code === 'Space' ? view.jump() : view.stand(); return; } if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.under || view.falling || (view.airy && /^Key/.test(e.code)) || view.afoot || (/^Key/.test(e.code) && view.step(...way[e.code], e.shiftKey)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
   addEventListener('keyup', e => { swim.fast = e.shiftKey; keys.delete(e.code); }); addEventListener('blur', () => keys.clear());
 }
 window.GenesisWorld = { mount };

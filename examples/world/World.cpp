@@ -11,6 +11,7 @@
 #include "Dive.h"
 #include "Foot.h"
 #include "../planet/Tracks.h"
+#include "Fall.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "Stroll.h"
@@ -147,6 +148,7 @@ public:
     Eyes worlds{*this};
     Course course;
     Dive dive; Foot foot; Swarm* swarm=nullptr;
+    Fall fall;
     Undersea* undersea=nullptr;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
@@ -505,6 +507,7 @@ smooth(.9f);
     void wheel(double f, bool fingers) {
         dirty=true;
         if (dive.on()) { dive.wheel(f); return; }
+        if (fall.on()) { fall.push(-f*4); return; }
         if (foot.on()) { if (f<=0) return; stand(); }
         const auto& s=course.spot();
         if (f<0 && altitude<Dive::kTouch && s.distance*std::exp(f)<Dive::kTouch && plunge(.35,s.heading,clampd(s.tilt-kPi/2,-1.5,.2),true)) return;
@@ -553,7 +556,7 @@ smooth(.9f);
         return std::max(h,std::isfinite(wave) ? clampd(wave,0,25) : 0.0);
     }
     void go(int body, const Spot& at, bool fly) {
-        later.on=false; if (dive.on()) surfaced(); stand();
+        later.on=false; fall.leave(); if (dive.on()) surfaced(); stand();
         const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
         worlds.date=jd; if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
         dirty=true;
@@ -617,6 +620,7 @@ smooth(.9f);
             course.ready(has || expected>15);
         }
         course.step(worlds,dt); waitForBed();
+        if (fall.on() && (fall.body()!=course.body() || !fall.step(dt))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
         if (dive.on() && !dive.step(dt,bedAt(dive.body(),dive.direction()))) { surfaced(); course.step(worlds,0); }
         if (foot.on()) stride(dt);
         View look=course.view();
@@ -628,6 +632,7 @@ smooth(.9f);
             const Axes a=space.axes(foot.body(),jd); const auto t=foot.axes();
             look=View{}; look.body=foot.body(); look.eye=a.out(foot.direction()*(space.bodies[std::size_t(foot.body())].radius+foot.height()+drop_)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)};
         }
+        if (fall.on()) look=fall.view();
         struct { int body; Vec at; Axes turn; } e{hostOf(look.body),look.eye+worlds.inside(look.body),look.axes};
         if (craft) { const auto* c=craftAt(course.wanted()); craft->aim(c ? c->body : -1,c ? c->id : ""); }
         const auto n=space.bodies.size();
@@ -643,6 +648,7 @@ smooth(.9f);
         altitude=length(to[std::size_t(near)])-R-solid;
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
+        if (fall.on()) altitude=std::max(look.altitude,fall.metres()*.01);       // there is no ground at the horizon
         if (altitude<least) { const Vec lift=own.out(dir)*(least-altitude); e.at=e.at+lift; for (auto& v:to) v=v+lift; altitude=least; }
         const int sun=sunOf(near);
         // The body the view is about; `near` may be a small moon that happens to fly by before it.
@@ -660,7 +666,7 @@ smooth(.9f);
         const Axes scene{east,up,north*-1};
         const auto toScene=[&](Vec v) { return float3{float(dot(scene.x,v)),float(dot(scene.y,v)),float(dot(scene.z,v))}; };
         camera=render::Camera{};
-        camera.fovY=float(dive.on() ? .62+.30*dive.wide() : .62); camera.zNear=kNear; camera.zFar=kFar; camera.distance=1;
+        camera.fovY=float(dive.on() ? .62+.30*dive.wide() : fall.on() ? .62+.30*fall.wide() : .62); camera.zNear=kNear; camera.zFar=kFar; camera.distance=1;
         const float3 cx=toScene(e.turn.x), cy=toScene(e.turn.y), cz=toScene(e.turn.z);
         camera.setPose({0,0,0},quaternion(cx,cy,cz));
         camera.lensShift={float(look.lens[0]),float(look.lens[1])};
@@ -669,7 +675,7 @@ smooth(.9f);
         // Beside a craft the camera moves with it: only the way around it counts.
         const bool beside=craftAt(look.body) && !course.flying(); const Vec eye=beside ? look.eye : to[std::size_t(near)]; const int base=beside ? look.body : near;
         // So does the picture slid aside for a panel: the frames before no longer lie under it.
-        const bool moved=dive.on() || base!=lastBody || std::fabs(look.lens[0]-lastLens[0])+std::fabs(look.lens[1]-lastLens[1])>pixel*.1 || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
+        const bool moved=dive.on() || fall.on() || base!=lastBody || std::fabs(look.lens[0]-lastLens[0])+std::fabs(look.lens[1]-lastLens[1])>pixel*.1 || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
         lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit; lastLens[0]=look.lens[0]; lastLens[1]=look.lens[1];
         if (moved || dirty || course.moving() || ground.fading()) still=0; else still+=dt;
         dirty=false;
@@ -991,12 +997,28 @@ EMSCRIPTEN_KEEPALIVE void world_sun(int on, double lat, double lon) { app->sunOv
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->wheel(f,false); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->wheel(std::log(f),true); }
-EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->fall.on()) app->fall.look(-x,-y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
 /// Sticks: shares of a full stroke and seconds. Under water the same two hands swim and look.
-EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->dive.on()) app->dive.swim(y,x,5.3*dt,app->space.bodies[std::size_t(app->dive.body())].radius); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(x,y); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->dive.on()) app->surfaced(); app->stand(); app->course.rise(); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { if (app->fall.on()) app->fall.push(y); else if (app->dive.on()) app->dive.swim(y,x,5.3*dt,app->space.bodies[std::size_t(app->dive.body())].radius); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->fall.on()) app->fall.look(-x,-y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(x,y); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->fall.on()) { app->fall.leave(); app->course.start(app->worlds,app->fall.body()); } if (app->dive.on()) app->surfaced(); app->stand(); app->course.rise(); app->dirty=true; }
+/// Into a black hole from where the camera stands. what: 0 let go, 1 hang on the engine, 2 the head goes by itself again. 0: not possible here.
+EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
+    auto& f=app->fall; app->dirty=true;
+    if (!f.on()) {
+        if (what>1 || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; f.start(body,app->space.bodies[std::size_t(body)].radius,v.eye,v.axes,v.lens,what==1); return 1;
+    }
+    if (what==0) f.release(); else if (what==1) return f.hang(); else f.gaze();
+    return 1;
+}
+/// Fall.h in numbers, the first one: 0 not falling, 1 falling, 2 hanging, 3 braking.
+EMSCRIPTEN_KEEPALIVE const double* world_falling() {
+    static double s[14]; const auto& f=app->fall; s[0]=!f.on() ? 0 : f.hanging() ? 2 : f.braking() ? 3 : 1; if (!f.on()) return s;
+    s[1]=f.r(); s[2]=f.v(); s[3]=f.own(); s[4]=f.far(); s[5]=f.rate(); s[6]=f.tempo(); s[7]=f.felt(); s[8]=f.tide(); s[9]=f.left(); s[10]=f.dark(); s[11]=f.person(); s[12]=f.craft(); s[13]=f.metres();
+    return s;
+}
 /// On foot over any solid ground: a step (false: nobody can walk here), a jump, back to the camera.
 EMSCRIPTEN_KEEPALIVE int world_step(double ahead, double aside, int fast) { return app->step(ahead,aside,fast); }
 EMSCRIPTEN_KEEPALIVE void world_jump() { app->foot.jump(); app->dirty=true; }
