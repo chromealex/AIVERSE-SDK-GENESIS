@@ -13,6 +13,7 @@
 // only on long exposures against the Sun: how the light depends on the Sun's side is kept. The page has to say so (docs/plumes.md).
 #include "../planet/Plumes.h"
 #include "Gas.h"
+#include "Lava.h"
 #include "Volume.h"
 #include <functional>
 #include <map>
@@ -45,7 +46,7 @@ public:
     bool init(gfx::Device& dev) override {
         if (!noise_.init(dev,phone_ ? 32 : 64)) { error_=noise_.error(); return false; }
         const std::string head=std::string(kPlaceGlsl)+kBlock, rays=std::string(kPlaceGlsl)+kBlock+kLensGlsl+kGround;
-        const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+kLava, gas="#define GAS\n"+rays+"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kItems+kDust, grain=head+kGrain, ring=rays+kRing;
+        const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+planet::kLakeGlsl+kLavaGlsl+kLava, gas="#define GAS\n"+rays+"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kItems+kDust, grain=head+kGrain, ring=rays+kRing;
         const auto pipe=[&](gfx::PipelineHandle& out, const std::string& v, const std::string& f, gfx::CullMode cull, gfx::BlendMode blend, const char* label) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=3; s.uniformSlots=2; s.label=label;
             const auto h=dev.createShader(s); if (!h.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return false; }
@@ -193,7 +194,12 @@ private:
             if (!sees(base,std::max(p.tall,p.wide)*2)) continue;
             if (p.kind==planet::Plume::Umbrella) {
                 put(m.items,Umbrella,base,d,p.tall,p.wide,p.lava>0 && std::hypot(p.lavaEast,p.lavaNorth)<p.lava*2 ? p.lava : 0,p.thick,seed,p.tint,0);
-                if (p.lava>0) { const Vec c=planet::normalize(d+a.east*(p.lavaEast/R)+a.north*(p.lavaNorth/R)); const float none[3]{0,0,0}; put(m.lakes,Lake,c*(R+level(m,f,-3,n,c))-f.eye,c,p.lava,p.lava,0,1,seed,none,0); }
+                if (p.lava>0) {
+                    // Its level is the floor of the caldera, asked where there is no island.
+                    const bool loki=p.lava>3e4; const auto o=planet::lakeOf(p,R); const Vec at=loki ? planet::normalize(o.up-o.north*(72e3/R)) : o.up; const double z=R+level(m,f,-3,n,at), over=planet::length(f.eye)-z;
+                    if (over>0) { const double e=planet::dot(f.eye,o.east), w=planet::dot(f.eye,o.north), wide=loki ? 125e3 : p.lava*1.7; const auto part=[](double v) { return float(v-512*std::floor(v/512)); };
+                        m.lakes.push_back({pack(o.up*z-f.eye,Lake),pack(o.up,p.lava),{float(wide),float(over),float(z),loki ? 0.f : float(n)},{float(e),float(w),part(e),part(w)}}); }
+                }
             } else if (p.kind==planet::Plume::Vapour) {
                 put(m.items,Jet,base,planet::leaning(a,p.tilt,p.azimuth),p.tall,p.wide,.27,p.thick,seed,p.tint,-1);
             } else {
@@ -326,25 +332,34 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
     // Lakes of lava: crust in plates that drift and break, melt in the cracks and along the shore.
     static constexpr const char* kLava=R"(
 flat in int vId; layout(location=0) out vec4 o;
-vec3 hot(float h){ return vec3(1.,.07+.26*h*h,.004+.05*h*h*h*h)*h*h; }
-float soft(vec2 p,float k){ return textureLod(tex0,vec3(p,k),0.).a; }
-uint h2(ivec2 p,uint s){ uvec2 q=uvec2(p); uint h=s*0x9E3779B1u; h=(h^q.x)*0x85EBCA77u; h^=h>>15; h=(h^q.y)*0xC2B2AE3Du; h^=h>>13; h*=0x27D4EB2Fu; return h^(h>>16); }
-vec2 r2(uint h){ return vec2(h&0xffffu,h>>16)/65535.; }
-// Noise reckoned and not read from a texture: that gives only 256 steps between two texels, metres on a lake of kilometres.
-float fine(vec2 p,uint s){ vec2 b=floor(p), f=p-b; f=f*f*f*(f*(f*6.-15.)+10.); ivec2 c=ivec2(b); return mix(mix(r2(h2(c,s)).x,r2(h2(c+ivec2(1,0),s)).x,f.x),mix(r2(h2(c+ivec2(0,1),s)).x,r2(h2(c+ivec2(1,1),s)).x,f.x),f.y); }
-// xy: ways to the two nearest seeds, z: a number of the plate
-vec3 plates(vec2 p,uint s,float time){ vec2 b=floor(p), f=p-b; vec3 m=vec3(9.,9.,0.); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 c=ivec2(x,y); uint h=h2(ivec2(b)+c,s); vec2 r=r2(h), e=vec2(c)+.5+.42*sin(time*(.4+r.yx)+r*6.283)-f; float d=length(e); if(d<m.x) m=vec3(d,m.x,r.x); else if(d<m.y) m.y=d; } return m; }
-void main(){ Item q=pAll[vId]; vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv), a=q.axis.xyz, u, v; float t=groundFar(uv,d); if(t>1e29) discard; frameOf(a,u,v); vec3 w=d*t-q.base.xyz; if(abs(dot(w,a))>600.+q.how.x*.08) discard; vec2 p=vec2(dot(w,u),dot(w,v)); float R=q.axis.w, seed=q.how.w, foot=pLight.w*t/max(-dot(d,normalize(pEye.xyz+d*t)),.08);
-  float edge=length(p)/R+(soft(p/R*.21+seed,seed)-.5)*.9+(soft(p/R*.8+seed,seed+.3)-.5)*.35, isle=soft(p/R*.45-seed,seed+.6); bool loki=R>3e4;
-  // Loki Patera is on the map: a dark horseshoe 190 km across round a pale island (p runs to the west and the south).
-  if(loki){ edge=length(p)/95e3*.585+(soft(p/9e4+.3,.4)-.5)*.10+(soft(p/2.4e4,.7)-.5)*.05; isle=.60-(length((p-vec2(30e3,-25e3))*vec2(1.,.86))/53e3-1.+(soft(p/7e4,.2)-.5)*.35)*.5; }
-  float in_=smoothstep(.62,loki?.60:.56,edge)*smoothstep(loki?.61:.63,loki?.59:.57,isle); if(in_<=0.) discard;
-  float heat=0., shade=0., all=0., time=pSun.w*.05; vec2 pp=p+vec2(fine(p*.0031,1u)-.5,fine(p*.0031,2u)-.5)*260.;
-  float keep=0.; for(int k=0;k<5;k++){ float size=k==0?1400.:k==1?310.:k==2?70.:k==3?14.:2.6, on=smoothstep(1.2,4.,size/foot); if(on<=0.) break; pp+=(vec2(fine(p/size*.9,uint(k)+3u),fine(p/size*.9,uint(k)+11u))-.5)*size*.8+(vec2(fine(p/size*3.1,uint(k)+19u),fine(p/size*3.1,uint(k)+27u))-.5)*size*.22; vec3 c=plates(pp/size,uint(k)+31u,time*(k<2?.15:.5)); float gap=(c.y-c.x), wide=k==0?.045:.07; float crack=smoothstep(wide,0.,gap)*(.35+.85*fine(p/size*.8,uint(k)+41u)); if(k>1) heat*=1.-on*.34*(1.-smoothstep(wide*3.,0.,gap)); heat=max(heat,on*crack*(k<2?1.:k==2?.80:.62)); shade+=on*(c.z-.5)*.5; heat=max(heat,on*(k==1||k==2?1.:0.)*step(.90,c.z)*(.40+.45*fine(p/size*2.3,51u))*smoothstep(0.,.10,gap)); keep=max(keep,on); }
-  float shore=smoothstep(.50,.555,edge)*smoothstep(.62,.575,edge); heat=max(heat,shore*(.35+.8*soft(p/R*3.1,.4)));
-  float mean_=loki?.05:.26; heat=mix(mean_*(.7+.8*soft(p/R*1.3,.25)),heat,keep); heat*=.92+.16*sin(pSun.w*1.7+soft(p*.01,.3)*20.);
-  vec3 n=normalize(pEye.xyz+d*t); vec3 crust=vec3(.030,.027,.026)*(1.+shade)*(pLight.rgb*max(dot(n,pSun.xyz),0.)*lit(d*t+n*50.)+lamp(d*t)*2.+.002);
-  o=vec4(rtsEncodeScene((crust+hot(heat)*3.2)*in_),in_); }
+// how: the hull, the eye over the melt, radius of its level, the lake (0: Loki); look: the eye from the middle, east and north, m, and the same modulo 512.
+void main(){ Item q=pAll[vId]; vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv), a=q.axis.xyz, east=normalize(cross(vec3(0.,1.,0.),a)), north=cross(a,east), n0=normalize(pEye.xyz);
+  // The level of the melt is a ball: met along the ray itself, exact close by where the depth of the ground is coarse.
+  float h=q.how.y, Rf=q.how.z, B=dot(n0,d)*(Rf+h), c=h*(2.*Rf+h), D=B*B-c; if(h<=0.||B>=0.||D<=0.) discard; float t=c/(-B+sqrt(D)), g=groundFar(uv,d); if(g<t*.985-.03) discard;
+  bool loki=q.how.w==0.; float R=q.axis.w; vec2 ray=vec2(dot(d,east),dot(d,north)); vec3 n=normalize(pEye.xyz+d*t); float down=max(-dot(d,n),.05), foot=pLight.w*t/max(down,.12);
+  vec2 p=(q.look.xy+ray*t)*(pEye.w/Rf); if(dot(p,p)>q.how.x*q.how.x) discard; float e=lakeShore(p,R,loki,foot);
+  // Where the crust founders against the wall: a few metres, in stretches; the longest in the south and by the northern capes.
+  float place=fine(p/(loki?8200.:1500.),21u)*.65+fine(p/(loki?1900.:420.),22u)*.35, act=smoothstep(loki?.60:.42,loki?.74:.62,place+(loki?.10*exp(-pow((p.y+88e3)/26e3,2.))+.10*exp(-pow((p.y-78e3)/22e3,2.)):0.));
+  float lip=(1.5+5.*fine(p/60.,23u))*act;
+  if(e<=0.){ // the wall and the rubble in its light
+    float s=26.+foot; if(lip<=.05||e<-6.*s) discard; o=vec4(rtsEncodeScene(vec3(1.,.27,.05)*.16*act*lip/(lip+foot)*exp(e/s)*min(1.,-e/6.+.2)),0.); return; }
+  // The front of renewal: the crust sinks along it and the melt lies open behind; on Loki it goes round the island from the south-west against the clock, 1..3 km a day.
+  float w; { vec2 k=vec2(0.); float warp=(fine(p/9000.,24u)-.5)*7000.+(fine(p/2100.,25u)-.5)*1900.+(fine(p/480.,26u)-.5)*430.+(fine(p/110.,27u)-.5)*90.+(fine(p/26.,28u)-.5)*20.; if(foot<2.) warp+=(fine(p/6.,29u)-.5)*4.;
+    if(loki) w=(-1.02-atan(p.y,p.x))*length(p)+warp; else { float x=fine(p/R*1.7,35u)*3.+warp/R*.35+pSun.w*2e-5; w=fract(x)*R*.33; } }
+  float age=w>0.?w/.03:4e7, near=min(age,e<lip?(e+.3)*20.:4e7), stir=loki?max(act*exp(-e/160.)*.75,w>0.?.85*exp(-w/1300.):0.):max(.42*exp(-e/(R*.5)),.34); 
+  vec2 fp=q.look.zw+ray*t;
+  // Close by the crust has a height of its own: march down the ray from the top of its folds.
+  float lift=0.; if(foot<.05&&h>.02){ float top=min(.17,h*.8), k0=t*(h-top)/h, k1=t*(h+.42)/h, was=0., x=k0; for(int i=1;i<=30;i++){ float u=float(i)/30., s=mix(k0,k1,u*u*.6+u*.4); vec2 at=q.look.zw+ray*s; float y=h-s*down; if(y<lavaLift(at,foot,near)){ float lo=was>0.?was:k0, hi=s; for(int j=0;j<5;j++){ float m=(lo+hi)*.5; if(h-m*down<lavaLift(q.look.zw+ray*m,foot,near)) hi=m; else lo=m; } s=hi; x=s; break; } was=s; x=s; } t=x; fp=q.look.zw+ray*t; p=(q.look.xy+ray*t)*(pEye.w/Rf); }
+  Lava m=lavaAt(p,fp,foot,near,stir);
+  if(foot>1.5){ float s=foot*.6+7.; m.glow+=vec3(1.,.30,.05)*.55*(7./s*(w>0.||s>w?exp(-abs(w)/s):0.)*float(loki)*smoothstep(1.5,6.,foot)+lip/(lip+foot)*exp(-e/(lip+foot*.6+.1))*.9); }
+  // Rafts of different age, and pale frost of sulphur dioxide where the crust is old and cold.
+  { vec2 k=mat2(.8,.6,-.6,.8)*p+vec2(fine(p/5200.,55u),fine(p/5200.,56u))*4200.+vec2(fine(p/1300.,57u),fine(p/1300.,58u))*900.*smoothstep(320.,90.,foot); float r1=fine(k/11000.+3.,51u), r2=mix(fine(k.yx/2600.,52u),.5,smoothstep(130.,420.,foot)), r3=mix(fine(k/640.,53u),.5,smoothstep(35.,100.,foot)); vec3 raft=lavaPlates(p+vec2(r1,r2)*2600.,5200.,54u,0); m.skin*=.72+.75*raft.z*r2+.35*(r3-.5); float veil=smoothstep(.56,.80,r1*.6+r2*.3+r3*.2)*smoothstep(0.,60000.,loki?abs(w):0.); m.skin=mix(m.skin,vec3(.20,.16,.095),veil*.13); }
+  vec3 v=n; float dark=1.; if(foot<.6){ float k=max(foot*1.2,.0015), h0=lavaLift(fp,foot,near); vec2 dh=vec2(lavaLift(fp+vec2(k,0.),foot,near)-h0,lavaLift(fp+vec2(0.,k),foot,near)-h0)/k; dh*=smoothstep(.6,.2,foot); v=normalize(n-east*dh.x-north*dh.y); dark=mix(1.,clamp(1.+h0*2.6,.25,1.),smoothstep(.6,.22,foot));
+    float up=dot(n,pSun.xyz); if(foot<.05&&up>.02){ vec2 to=vec2(dot(pSun.xyz,east),dot(pSun.xyz,north))/up; for(int i=1;i<=8;i++){ float s=float(i*i)*.0055; dark*=1.-.55*smoothstep(0.,.012,lavaLift(fp+to*s,foot,near)-h0-s); } } }
+  // Glass of a quick chill: black, but it throws the Sun back.
+  vec3 light=pLight.rgb*lit(d*t+n*40.), half_=normalize(pSun.xyz-d); float up=max(dot(v,pSun.xyz),0.), nh=max(dot(v,half_),0.), r2=.055, x=nh*nh*(r2-1.)+1., fres=.045+.955*pow(1.-max(dot(-d,half_),0.),5.), spec=up>0.?r2/(3.1416*x*x)*fres*.22:0.;
+  vec3 L=(m.skin*up+vec3(spec)*step(.0,up))*light*dark; vec3 torch=lamp(d*t); L+=torch*(m.skin*1.8+.05*pow(max(dot(v,-d),0.),18.)); L+=m.skin*(.004+vec3(1.,.30,.06)*(w<0.?3.2*exp(w/9.):0.)*float(foot<8.)*(.35+.65*clamp(dot(v,n)*1.6-.9,0.,1.)))+m.glow*2.6*mix(1.,.6+.4*dark,.5);
+  float in_=smoothstep(0.,max(foot*.7,.04),e); o=vec4(rtsEncodeScene(L)*in_,in_); }
 )";
     static constexpr const char* kGrain=R"(
 out vec2 vQ; flat out float vK;

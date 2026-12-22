@@ -221,8 +221,9 @@ async function bring(w){
   try{
     if(!scene){still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('galaxy.js')]);
       const made=await window.GenesisScene(live,{herds:S.herds,worlds:()=>worlds,start:w.id,anchor:anchor(),onFrame:height,onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||{}).title,
-        onPick:async n=>{const x=n.craft?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(x)choose(x);else go(n.id);}});
-      scene=made;still.hidden=true;sky.classList.add('on');if(me!==mine)return;lay();}
+        onPick:async n=>{const x=n.craft?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(x)choose(x);else go(n.id);},
+        onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();}});
+      scene=made;pins(now);still.hidden=true;sky.classList.add('on');if(me!==mine)return;lay();}
     if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
@@ -249,8 +250,11 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#home').hidden)$('#home'
 // ---- places and satellites: where to look on this body --------------------------------
 const spots=$('#spots'),CRAFT=[[null,'Все спутники'],[[1],'Starlink'],[[2],'Навигация'],[[3],'Геостационарные'],[[0],'Другие действующие'],[[4],'Отключённые'],[[5],'Ступени ракет'],[[6],'Обломки']];
 let story='';
+// The same places stand in the picture; those of the Earth have marks of their own.
+const pins=w=>{if(scene&&scene.places)scene.places(w.id,w.id==='earth'||w.swarm?[]:(w.highlights||[]).map((h,at)=>({at,title:h.title,lat:h.mark?h.mark[0]:h.lat,lon:h.mark?h.mark[1]:h.lon})).filter(h=>h.lat!=null));};
 function places(w){
   const v=active();if(v&&v.maybe)v.maybe(false);
+  pins(w);
   const list=w.swarm?CRAFT.map(c=>T(c[1])):(w.highlights||[]).map(h=>T(h.title));story='';spots.hidden=!list.length;
   spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${!!w.swarm&&!i}">${esc(t)}</button>`).join('')}</div>`;spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;
 }

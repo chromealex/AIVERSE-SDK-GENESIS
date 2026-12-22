@@ -8,6 +8,7 @@
 //
 // Places, heights and widths are measured where `source` says so (docs/plumes.md); shapes smaller than that are drawn.
 // Vented lays the mouths into the ground of the moon. All is worked out in doubles from the direction alone, so tiles meet.
+#include "Lake.h"
 #include "PlumeTables.h"
 #include "Tile.h"
 #include <algorithm>
@@ -41,7 +42,7 @@ inline constexpr Plume kPlumes[]={
     {"io","pele",-18.72,104.72,Plume::Umbrella,Plume::Measured,300e3,560e3,{.86f,.62f,.42f},.055f,9000,0,0,0,0,1979},
     {"io","prometheus",-1.52,206.07,Plume::Umbrella,Plume::Measured,75e3,125e3,{.80f,.86f,1.f},.24f,5200,3000,0,0,0,1996},
     {"io","tvashtar",62.77,236.47,Plume::Umbrella,Plume::Measured,330e3,520e3,{.70f,.82f,1.f},.075f,14000,0,0,0,0,2007},
-    {"io","loki",17.9,57.4,Plume::Umbrella,Plume::Seen,90e3,140e3,{.92f,.88f,.80f},.16f,100e3,-190e3,-155e3,0,0,1979},
+    {"io","loki",17.9,57.4,Plume::Umbrella,Plume::Seen,90e3,140e3,{.92f,.88f,.80f},.16f,100e3,-194.37e3,-153.13e3,0,0,1979},
     {"io","amirani",24.47,245.32,Plume::Umbrella,Plume::Seen,80e3,120e3,{.86f,.88f,.95f},.17f,5000,0,0,0,0,1979},
     {"io","marduk",-29.28,150.27,Plume::Umbrella,Plume::Seen,85e3,130e3,{.92f,.80f,.66f},.15f,4000,0,0,0,0,1979},
     {"io","masubi",-49.6,303.82,Plume::Umbrella,Plume::Measured,100e3,150e3,{.84f,.88f,1.f},.15f,4500,0,0,0,0,1979},
@@ -137,6 +138,9 @@ inline const std::vector<Jet>& jetsOfEnceladus() {
     return all;
 }
 
+/// Where the lava of a plume of Io lies: the axes of its middle.
+inline Axes3 lakeOf(const Plume& p, double R) { const auto a=standing(direction(p.lat,p.lon)); return standing(normalize(a.up+a.east*(p.lavaEast/R)+a.north*(p.lavaNorth/R))); }
+
 class Vented final : public Surface {
 public:
     static bool knows(std::string_view name) { return name=="Enceladus" || name=="Io" || name=="Triton"; }
@@ -146,7 +150,7 @@ public:
     }
     Vented(std::unique_ptr<Surface> land, std::string_view name) : land_(std::move(land)), R_(land_->radius()), ice_(name=="Enceladus") {
         for (const auto& p:kPlumes) if (std::string_view(p.body)==(name=="Io" ? "io" : name=="Triton" ? "triton" : "")) {
-            const auto a=standing(direction(p.lat,p.lon)); spots_.push_back({&p,a,p.kind==Plume::Wind ? 26000. : std::max(p.lava*2.2+std::hypot(p.lavaEast,p.lavaNorth),3000.)});
+            const auto a=standing(direction(p.lat,p.lon)); const double wide=p.lava>3e4 ? 210e3 : p.lava*4; spots_.push_back({&p,a,lakeOf(p,R_),p.kind==Plume::Wind ? 26000. : std::max(wide+std::hypot(p.lavaEast,p.lavaNorth),3000.),wide});
         }
         if (ice_) for (const auto& j:jetsOfEnceladus()) { mouths_.push_back(j.at); axes_.push_back(standing(j.at)); }
     }
@@ -155,19 +159,19 @@ public:
     double radius() const override { return R_; }
     double sea() const override { return land_->sea(); }
     double warmth(Vec d) const override { return land_->warmth(d); }
-    double height(Vec direction, double step) const override { const Vec d=normalize(direction); return land_->height(d,step)+shape(d,step,nullptr); }
+    double height(Vec direction, double step) const override { const Vec d=normalize(direction); const double h=land_->height(d,step); return h+shape(d,step,h,nullptr); }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
         const Vec mid=tile.at(.5,.5); const double step=tile.side(R_)/n, half=length(tile.at(0,0)-mid)*1.15*R_;
         if (ice_ ? mid.y>-.9+half/R_ || (std::fabs(Stripes::get().nearest(mid,half+kReach).away)>half+kReach && !anyMouth(mid,half+400))
                  : std::none_of(spots_.begin(),spots_.end(),[&](const Spot& s) { return length(s.axes.up-mid)*R_<half+s.reach; })) return;
         std::vector<int> near; for (std::size_t i=0;i<mouths_.size();++i) if (length(mouths_[i]-mid)*R_<half+410) near.push_back(int(i));
-        for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { const std::size_t k=std::size_t(j*(n+3)+i); height[k]+=shape(normalize(tile.at(double(i-1)/n,double(j-1)/n)),step,&cover[k],&near); }
+        for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { const std::size_t k=std::size_t(j*(n+3)+i); height[k]+=shape(normalize(tile.at(double(i-1)/n,double(j-1)/n)),step,height[k],&cover[k],&near); }
     }
 
 private:
     static constexpr double kReach=4200;
-    struct Spot { const Plume* plume; Axes3 axes; double reach; };
+    struct Spot { const Plume* plume; Axes3 axes, lake; double reach, wide; mutable double level=1e30; };
     std::unique_ptr<Surface> land_; double R_; bool ice_;
     std::vector<Spot> spots_; std::vector<Vec> mouths_; std::vector<Axes3> axes_;
 
@@ -184,7 +188,7 @@ private:
         return mix(mix(corner(0,0),corner(1,0),fade(u)),mix(corner(0,1),corner(1,1),fade(u)),fade(w))*1.5;
     }
     static void tint(Cover& c, const double* linear, double k) { for (int i=0;i<3;++i) { const double was=c.color[i]/255., v=was*was*(1-k)+linear[i]*k; c.color[i]=std::uint8_t(std::lround(std::sqrt(std::clamp(v,0.,1.))*255)); } }
-    double shape(Vec d, double step, Cover* c, const std::vector<int>* near=nullptr) const { return ice_ ? stripe(d,step,c,near) : spots(d,step,c); }
+    double shape(Vec d, double step, double land, Cover* c, const std::vector<int>* near=nullptr) const { return ice_ ? stripe(d,step,c,near) : spots(d,step,land,c); }
 
     double stripe(Vec d, double step, Cover* c, const std::vector<int>* near) const {
         const auto seen=[&](double l) { return ramp(1.5,3.5,l/step); };
@@ -232,7 +236,52 @@ private:
         return h;
     }
 
-    double spots(Vec d, double step, Cover* c) const {
+    /// A caldera with steep walls and a level floor; the melt on the floor is drawn by the viewer's layer inside the same shore.
+    double patera(std::size_t i, Vec d, double step, double land, Cover* c) const {
+        const Spot& s=spots_[i]; const auto& a=s.lake; if (dot(d,a.up)<.9) return 0;
+        const double x=dot(d,a.east)*R_, y=dot(d,a.north)*R_, R=s.plume->lava; const bool loki=R>3e4;
+        if (std::hypot(x,y)>s.wide) return 0;
+        const auto seen=[&](double l) { return ramp(1.5,3.5,l/step); };
+        const double e=shoreOfLake(x,y,R,loki,step), wide=(loki ? 420 : 210)*(.75+.5*lake::fine(x/1900,y/1900,31u)), t=std::clamp(-e/wide,0.,1.4);
+        // Rubble at the foot, then the cliff, broken into steps where it slid.
+        const double step1=.5+.5*lake::fine(x/700,y/700,32u); double up=t<.30 ? .22*ramp(0,.30,t)*(.4+t/.5) : .22+.78*(step1*ramp(.30,.52,t)+(1-step1)*ramp(.72,1.0,t));
+        double h=(floorOf(i)-land)*(1-std::min(up,1.));
+        const double wall=ramp(.02,.15,t)*ramp(1.3,.95,t);
+        if (wall>0) h+=wall*(seen(120)*16*wavy(x,y,120,41)+seen(34)*7*wavy(x,y,34,42)+seen(10)*2.4*wavy(x,y,10,43)+seen(3)*.7*wavy(x,y,3,44)+seen(1)*.2*wavy(x,y,1,45));
+        // Old flows lie one over another round the lake, thin, with lobed fronts.
+        const double out=ramp(0,1500,-e)*ramp(s.wide,s.wide*.6,std::hypot(x,y)); double flow=0, edge=0, paint[3]{};
+        if (out>0) for (int k=0;k<4;++k) { const double l=(loki ? 21000 : 5200)/std::pow(3.1,k); if (seen(l*.3)<=0) break; const double n=wavy(x,y,l,50u+unsigned(k))+.45*wavy(x,y,l*.31,60u+unsigned(k))+.2*wavy(x,y,l*.09,70u+unsigned(k)), w=std::max(.012,2.2*step/l);
+            flow+=ramp(-w,w,n)*(26/std::pow(1.9,k)); paint[k%3]+=ramp(-w,w,n-.10-.12*k)*ramp(.9,.5,n)*seen(l*.2)/(1+.4*k); edge+=std::exp(-std::pow(n/.05,2))*seen(l*.1)/(k+1.); }
+        h+=out*flow*seen(200);
+        if (out>0) for (double l=1100, tall=26;l>1.5;l*=.30, tall*=.33) { if (seen(l)<=0) break; h+=out*seen(l)*tall*wavy(x,y,l,100u+unsigned(l)); }
+        // Three narrow troughs cross the island of Loki from the north-east; the picture shows them.
+        double trough=0; if (loki && e<0 && std::hypot(x+9000,y-6000)<70000) {
+            static constexpr double line[3][4]={{3e3,24e3,-42e3,-3e3},{3e3,24e3,-27e3,-11e3},{5e3,25e3,-37e3,15e3}};
+            for (int k=0;k<3;++k) { const double ax=line[k][0], ay=line[k][1], bx=line[k][2]-ax, by=line[k][3]-ay, l=bx*bx+by*by, q=std::clamp(((x-ax)*bx+(y-ay)*by)/l,0.,1.);
+                const double r=std::hypot(x-ax-bx*q,y-ay-by*q)+900*wavy(x,y,9000,91)+260*wavy(x,y,1700,92)+60*wavy(x,y,300,93), half=(260+160*wavy(x,y,5000,94+unsigned(k)))*ramp(1.0,.8,q)*ramp(0,.05,q)+step*.5; trough=std::max(trough,ramp(half*1.6,half*.4,std::fabs(r))*std::min(1.,500/half)); }
+            h-=trough*seen(500)*130; }
+        if (c) {
+            const double basalt[3]{.030,.027,.026}, plain[3]{.47,.35,.13}, frost[3]{.74,.70,.60}, rust[3]{.36,.17,.055}, olive[3]{.27,.23,.085};
+            const double in=ramp(-.02*wide,.03*wide+step*.3,e), lum=(c->color[0]*c->color[0]+c->color[1]*c->color[1]+c->color[2]*c->color[2])/195075.;
+            if (loki && e<0) {      // the lake on the picture is blurred over its shore
+                const double m=std::clamp(.5+.55*wavy(x,y,26000,88)+.35*wavy(x,y,7000,89)+.2*wavy(x,y,1900,90),0.,1.); double land3[3]; for (int k=0;k<3;++k) land3[k]=(plain[k]*(1-m)+(m>.5 ? olive[k]*1.25 : rust[k])*m)*.85;
+                tint(*c,land3,ramp(-14000,-6000,e)*ramp(.24,.12,lum)); }
+            const double sort=wavy(x,y,loki ? 9000 : 3000,81)+.5*wavy(x,y,2100,82)+.35*wavy(x,y,420,83)*seen(420)+.25*wavy(x,y,90,84)*seen(90);
+            tint(*c,frost,out*.30*ramp(.1,1.3,sort)); tint(*c,olive,out*.45*ramp(-.2,-.8,sort)); tint(*c,rust,out*.35*std::min(edge,1.)); tint(*c,olive,out*.60*std::min(paint[0],1.)); tint(*c,plain,out*.45*std::min(paint[1],1.)); tint(*c,rust,out*.42*std::min(paint[2],1.));
+            if (trough>0) { const double floor3[3]{.10,.075,.035}; tint(*c,floor3,.75*trough); }
+            if (wall>0) { const double band=std::sin((land+h)*.055+3*wavy(x,y,600,85)); tint(*c,basalt,wall*(.72+.2*band)); tint(*c,plain,wall*.38*ramp(.55,.95,band)); tint(*c,frost,wall*.5*ramp(.35,.8,wavy(x,y,160,86)+.4*wavy(x,y,30,87))*ramp(.5,1,t)); c->rock=std::max(c->rock,std::uint8_t(230*wall)); }
+            tint(*c,basalt,.97*in); c->snow=std::uint8_t(c->snow*(1-in));
+        }
+        return h;
+    }
+    /// Level of a lake: under the mean land of its shore.
+    double floorOf(std::size_t i) const {
+        const Spot& s=spots_[i]; if (s.level<1e29) return s.level; const double R=s.plume->lava; double sum=0;
+        for (int k=0;k<12;++k) { const double a=k*kPi/6, r=(R>3e4 ? 1.12 : 1.2)*R; sum+=land_->height(normalize(s.lake.up+s.lake.east*(std::cos(a)*r/R_)+s.lake.north*(std::sin(a)*r/R_)),R*.2)/12; }
+        return s.level=sum-(R>3e4 ? 420 : 240);
+    }
+
+    double spots(Vec d, double step, double land, Cover* c) const {
         const auto seen=[&](double l) { return ramp(1.5,3.5,l/step); }; double h=0;
         for (std::size_t i=0;i<spots_.size();++i) {
             const Spot& s=spots_[i]; const Vec o=(d-s.axes.up)*R_; if (dot(o,o)>s.reach*s.reach) continue;
@@ -244,13 +293,7 @@ private:
                 h+=seen(500)*38*std::exp(-std::pow(r/420,2))+seen(60)*9*std::exp(-std::pow((e-size-16)/18,2))-seen(60)*70*ramp(size+6,size*.4,e);
                 if (c) { const double a=std::max(down,0.)+std::max(-down,0.)*4, soot=std::exp(-std::pow(a/9000,1.2)-std::pow(over/(900+.22*std::fabs(down)),2))*(.75+.5*wavy(down*.3,over,1700,k+2)+.25*wavy(down*.3,over,380,k+3)*seen(380));
                     const double dark[3]{.12,.10,.085}, hole[3]{.02,.018,.016}; tint(*c,dark,std::clamp(.72*soot,0.,.85)); tint(*c,hole,.9*ramp(size,size*.5,e)*seen(60)); c->snow=std::uint8_t(c->snow*(1-std::clamp(soot,0.,1.))); }
-            } else if (s.plume->lava>0 && s.plume->lava<30e3) {      // the lake of Loki is on the map itself
-                // A shallow caldera with a floor of cooled basalt; what is open and hot is drawn by the viewer's layer over it.
-                const double u=x-s.plume->lavaEast, w=y-s.plume->lavaNorth, q=std::hypot(u,w)/s.plume->lava, e=q*(1+.22*wavy(u,w,s.plume->lava*.9,k+4)+.10*wavy(u,w,s.plume->lava*.3,k+5)+.03*wavy(u,w,s.plume->lava*.08,k+6));
-                const double in=ramp(1.22,1.10,e);
-                h+=-seen(s.plume->lava)*in*320+seen(400)*in*9*wavy(u,w,400,k+7)+seen(60)*in*2.4*wavy(u,w,60,k+8)+seen(12)*in*.7*wavy(u,w,12,k+9)+seen(3)*in*.18*wavy(u,w,3,k+10);
-                if (c) { const double basalt[3]{.034,.031,.029}, sulphur[3]{.62,.52,.20}; tint(*c,sulphur,.35*ramp(1.9,1.25,e)*(1-in)); tint(*c,basalt,.94*in); c->snow=std::uint8_t(c->snow*(1-in)); }
-            }
+            } else if (s.plume->lava>0) h+=patera(i,d,step,land,c);
         }
         return h;
     }

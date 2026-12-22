@@ -235,6 +235,18 @@ public:
     std::vector<Sign> signs_; std::vector<Craft::Mark> marks_;
     bool satellites=true;                       // the page's box: off, only what stands on the ground is marked
     /// Marks and orbits of the craft of the body at hand. Behind it, under the horizon or filling the picture: no mark.
+    /// Named places of the body the camera is at: x, y in shares of the page, strength, metres from the eye; strength 0: not in sight.
+    struct Placed { Vec dir; float x=0, y=0, strength=0, metres=0; };
+    std::vector<Placed> spots; int spotsOf=-1;
+    void point(const Frame& f, int w, int h) {
+        for (auto& s:spots) {
+            s.strength=0; if (f.body!=spotsOf || f.pixels<60) continue;
+            double up=0; ground.height(f.body,s.dir,f.radius,up); const Vec at=s.dir*(f.radius+up), way=at-f.eye; const double d=planet::length(way), far=planet::length(f.eye);
+            const auto v=f.camera.view().transformPoint(f.toScene(at)); if (v.z>=0) continue;
+            const double t=std::tan(f.camera.fovY*.5), slant=-planet::dot(way,s.dir)/d;       // over the horizon it goes, and out where one stands at it
+            s.x=float(.5+.5*(v.x/(-v.z*t*w/h)+f.camera.lensShift.x)); s.y=float(.5-.5*(v.y/(-v.z*t)+f.camera.lensShift.y)); s.metres=float(d); if (s.x<0 || s.x>1 || s.y<0 || s.y>1) continue;
+            s.strength=float(course::smooth(60,140,f.pixels)*course::smooth(.0,.06,slant)*(far>f.radius ? 1 : 0)*course::smooth(300,900,d)); }
+    }
     void signs(const View& look, int body, Vec eye, double unit, int w, int h) {
         using course::smooth;
         signs_.clear(); marks_.clear();
@@ -940,7 +952,7 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
         }
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
-        signs(look,e.body,e.at,unit,w,h);
+        signs(look,e.body,e.at,unit,w,h); point(front.frame,w,h);
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
@@ -1213,6 +1225,9 @@ EMSCRIPTEN_KEEPALIVE const float* world_marks(int* count) {
     for (const auto& s:app->marked()) o.insert(o.end(),{float(s.body),float(s.card),s.x,s.y,s.strength,float(s.rank)});
     *count=int(app->marked().size()); return o.data();
 }
+/// Named places on a body, rows of latitude and longitude in degrees; then where they are in the picture, rows of x, y, strength, metres.
+EMSCRIPTEN_KEEPALIVE void world_spots(int body, const double* rows, int count) { app->spotsOf=body; app->spots.clear(); for (int i=0;i<count;++i) app->spots.push_back({planet::direction(rows[2*i],rows[2*i+1])}); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE const float* world_spotted() { static std::vector<float> o; o.assign(1,0); for (const auto& s:app->spots) o.insert(o.end(),{s.x,s.y,s.strength,s.metres}); return o.data()+1; }
 /// Points on orbits round a body (Swarm.h): the number of the list. Then the kinds that are drawn, and the one at a place of the picture:
 /// list, index, height in km, period in min, inclination in degrees, x, y, kind; list -1: none.
 EMSCRIPTEN_KEEPALIVE int world_swarm(int body, const float* rows, int count, double epoch, double j2) { app->dirty=true; return app->swarm ? app->swarm->put(*app->device(),body,rows,count,epoch,j2) : -1; }

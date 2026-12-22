@@ -58,7 +58,17 @@ int main() {
         if (body=="io" && p.lava<30e3 && p.lava>0) io.push_back(direction(p.lat,p.lon));
         if (body=="triton") triton.push_back(direction(p.lat,p.lon));
     }
+    // Loki Patera: a level floor under its shores, the island stands over it, and the shore is where the picture has it.
+    {
+        const auto io1=Vented::over(std::make_unique<Swell>(1821600),"Io"); const Plume* loki=nullptr; for (const auto& p:kPlumes) if (std::string(p.id)=="loki") loki=&p;
+        const auto a=lakeOf(*loki,1821600); const auto at=[&](double x, double y) { return io1->height(normalize(a.up+a.east*(x/1821600)+a.north*(y/1821600)),30); };
+        check(std::fabs(latitude(a.up)-13.02)<.1 && std::fabs(longitude(a.up)-51.17)<.1,"middle of Loki Patera",latitude(a.up));
+        const double floor=at(20e3,-75e3); check(std::fabs(at(-35e3,-72e3)-floor)<2 && std::fabs(at(72e3,10e3)-floor)<2,"the floor of Loki is level, m",at(72e3,10e3)-floor);
+        check(at(-10e3,10e3)-floor>100 && at(0,-125e3)-floor>100,"its island and its shore stand over it, m",at(-10e3,10e3)-floor);
+        check(shoreOfLake(0,-80e3,1e5,true)>0 && shoreOfLake(0,-110e3,1e5,true)<0 && shoreOfLake(-9e3,6e3,1e5,true)<0,"the shore of Loki");
+    }
     check(suspected==3,"candidates on Europa",suspected);
+    for (const auto& p:kPlumes) if (std::string(p.id)=="loki") { const auto a=lakeOf(p,1821600); for (const double y:{-98e3,-75e3,-45e3,20e3}) io.push_back(normalize(a.up+a.north*(y/1821600))); }      // over shore, melt and island of Loki
     ground("Io",1821600,io); ground("Triton",1353400,triton);
     check(dynamic_cast<const Vented*>(Vented::over(std::make_unique<Swell>(1560800),"Europa").get())==nullptr,"no mouth is dug on Europa");
     if (!failures) std::printf("plumes: %zu geysers, %zu on the stripes\n",jets.size(),on);

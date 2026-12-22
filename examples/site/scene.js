@@ -21,15 +21,15 @@ window.GenesisScene = async (canvas, o) => {
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer);
   const tag = i => tags[i] || (tags[i] = (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.append(document.createElement('i'), document.createElement('span'));
-    b.onclick = () => { if (b.row) o.onPick(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
+    b.onclick = () => { if (b.row) (b.row.place ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.place ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
   function names() {
-    const W = canvas.clientWidth, H = canvas.clientHeight, busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
+    const W = canvas.clientWidth, H = canvas.clientHeight, busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().concat(view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, place: true, radius: 0, rank: 3 }))).sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
     if (!names.count || !(++names.count & 15)) { names.count = names.count || 1; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,.here,.name,.lift,.daytime,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
-      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
+      const x = n.x * W, y = n.y * H, text = n.place ? T(n.title) : n.craft ? said(n.craft.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
       const b = tag(k++), wide = text.length * 7.6 + 22, left = x + wide > W, at = [left ? x - wide : x + 6, y - 11, left ? x - 6 : x + wide, y + 11];
       const word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (word) { busy.push(at); words++; }
-      b.row = n; b.hidden = false; b.className = (n.craft ? 'craft' : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
+      b.row = n; b.hidden = false; b.className = (n.place ? 'place' : n.craft ? 'craft' : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
       b.style.opacity = n.id === hot ? 1 : clamp(n.strength, .25, .95); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
     for (; k < tags.length; k++) tags[k].hidden = true;
@@ -62,7 +62,7 @@ window.GenesisScene = async (canvas, o) => {
       return this;
     },
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
-    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, maybe(on) { view.plumes(on); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
+    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, maybe(on) { view.plumes(on); }, places(id, list) { view.spots(id, list); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
