@@ -1,7 +1,7 @@
 /* GENESIS: the places of known disasters on the Earth, and what is left of them on the sea floor: the list and the cards.
  *
  *   The site tells which world is on the screen: 'genesis:land' {world: {id}, view, sky, spots} and 'genesis:leave'.
- *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
+ *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part, view);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
  *
  * Data, models and their fields: docs/places.md. The marks, the wrecks and the way down are those of the scene (site/scene.js, world/Wrecks.h).
  * The panel looks like the one of the spacecraft and takes its style from craft/craft.css.
@@ -93,5 +93,5 @@ async function show(d) { hide(); const me = ++turn; if (d.world.id !== "earth" |
 function hide() { turn++; if (atlas) atlas.dispose(); atlas = null; }
 addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("places.js:", x.message))); addEventListener("genesis:leave", hide); T.onchange(() => setTimeout(() => atlas && atlas.words(), 0));
 for (const f of [document.querySelector('link[href*="craft/craft.css"]') ? "" : "../craft/craft.css", "places.css"]) if (f) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + f + V; document.head.append(l); }
-window.GenesisPlaces = { show, hide, open: (id, go = true) => !!atlas && atlas.open(id, go), dive: (id, i) => atlas && atlas.dive(id, i), get atlas() { return atlas; } };
+window.GenesisPlaces = { show, hide, open: (id, go = true) => !!atlas && atlas.open(id, go), dive: (id, i, view) => atlas && atlas.dive(id, i, view), get atlas() { return atlas; } };
 })();
