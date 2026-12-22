@@ -2,7 +2,7 @@
 """Orbits of planets, moons, small bodies and artificial satellites for examples/solar/solar.js.
 
     python3 -I tools/solar/orbits.py --moons WAKUSEI/dist/data --belts belts.json --outer COSMOS/public/data/outer
-        --satellites COSMOS/public/data/orbital/catalog.json --names STELLARIUM/po/stellarium-sky [--out examples/solar]
+        --satellites COSMOS/public/data/orbital/catalog.json [--out examples/solar]
 
 Nothing here is executed from those checkouts, their tables are read as text. Writes
   orbits.json  one ellipse per named body, already turned into the host's own frame (x: longitude 0, y: north pole, z: 90 W);
@@ -13,10 +13,10 @@ Nothing here is executed from those checkouts, their tables are read as text. Wr
   satellites.txt  the satellites' names, one a line, in the same order.
 Sources and terms: docs/solar.md.
 """
-import argparse, json, math, pathlib, re, struct
+import argparse, json, math, pathlib, re, struct, sys
 
 RAD, AU = math.pi / 180, 149597870.7
-LANGS = {"ru": "ru", "en": None, "es": "es", "pt": "pt_BR", "fr": "fr", "de": "de", "zh": "zh_CN", "ja": "ja"}
+LANGS = "ru en es pt fr de zh ja".split()
 KM = dict(sun=695700, earth=6378.137, mars=3396.19, jupiter=71492, saturn=60268, uranus=25559, neptune=24764, pluto=1188.3)
 POLE = dict(sun=(286.13, 63.87), earth=(0, 90), mars=(317.681, 52.887), jupiter=(268.057, 64.495), saturn=(40.589, 83.537), uranus=(257.311, -15.175), neptune=(299.36, 43.46), pluto=(132.993, -6.163))   # IAU: the pole north of the ecliptic, as on the maps
 MOONS_JD, BELT_JD, SAT_JD = 2461041.5, 2461200.5, 2461330.5     # 2026-01-01, 2026-06-09, 2026-10-17
@@ -26,7 +26,7 @@ PLANETS = dict(mercury=((.38709927, .20563593, 7.00497902, 252.25032350, 77.4577
                jupiter=((5.20288700, .04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909), 3034.74612775), saturn=((9.53667594, .05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448), 1222.49362201),
                uranus=((19.18916464, .04725744, .77263783, 313.23810451, 170.95427630, 74.01692503), 428.48202785), neptune=((30.06992276, .00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574), 218.45945325),
                pluto=((39.48211675, .24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684), 145.20780515))
-# Russian names Stellarium has no translation for.
+# Russian names set by hand; they go before Wikidata's.
 RU = dict(x.strip().split(" ", 1) for x in """Callirrhoe Каллирое; Themisto Фемисто; Megaclite Мегаклите; Taygete Тайгете; Chaldene Халдене; Harpalyke Гарпалике; Kalyke Калике; Iocaste Иокасте;
 Erinome Эриноме; Isonoe Исоное; Praxidike Праксидике; Autonoe Автоное; Thyone Тионе; Hermippe Гермиппе; Aitne Этне; Eurydome Эвридоме; Euanthe Эванте;
 Euporie Эвпорие; Orthosie Ортозие; Sponde Спонде; Kale Кале; Pasithee Пазифее; Hegemone Гегемоне; Mneme Мнеме; Aoede Аойде; Thelxinoe Тельксиное;
@@ -42,7 +42,8 @@ Ferdinand Фердинанд; Hippocamp Гиппокамп; Pholus Фол; Arrok
 Динкинеш; Donaldjohanson Дональдджохансон; Masursky Мазурский; Torifune Торифунэ; Florence Флоренс; Apollo Аполлон; Golevka Голевка; Eurybates
 Эврибат; Polymele Полимела; Leucus Левк; Orus Ор; Patroclus Патрокл; Agamemnon Агамемнон; Nestor Нестор; Priamus Приам; Diomedes Диомед; Odysseus
 Одиссей; Ajax Аякс; Menelaus Менелай; Aneas Эней; Anchises Анхис; Chariklo Харикло; Nessus Несс; Asbolus Асбол; Hylonome Хилонома; Echeclus Эхекл;
-Bienor Биенор; Thereus Терей; Ixion Иксион; Mani Мани; Albion Альбион; Leleakuhonua Лелеакухонуа; Chaos Хаос; Typhon Тифон""".replace("\n", " ").split(";"))
+Bienor Биенор; Thereus Терей; Ixion Иксион; Mani Мани; Albion Альбион; Leleakuhonua Лелеакухонуа; Chaos Хаос; Typhon Тифон;
+Ryugu Рюгу; Kamo`oalewa Камоалева; Varda Варда; Huya Уйя""".replace("\n", " ").split(";"))
 COMETS = {k.replace("_", " "): v for k, v in (x.strip().split(" ", 1) for x in """1P/Halley Комета Галлея;
 2P/Encke Комета Энке;
 7P/Pons-Winnecke Комета Понса — Виннеке;
@@ -101,8 +102,18 @@ def pack(rows):                          # a, e, i, node, peri, M (turns), class
     return b"".join(struct.pack("<f5H2B", a, min(65535, int(e * 65536)), min(65535, int(i / 180 * 65536)), q(n / 360), q(w / 360), q(m), c, max(0, min(255, int(h)))) for a, e, i, n, w, m, c, h in rows)
 
 
+def called(names):
+    """Names from Wikidata (names.txt), in Russian ours first; a designation is the same in every language."""
+    sys.path.insert(0, str(pathlib.Path(__file__).parent)); import names as wiki; have = wiki.read(); words = {}
+    for lang in LANGS:
+        w = {k: have[k][1][lang] for k in names if k in have and lang in have[k][1]}
+        if lang == "ru": w.update((k, s) for k, v in names.items() if (s := RU.get(v) or COMETS.get(v)))
+        words[lang] = {k: w[k] for k, v in names.items() if k in w and w[k] != v}
+    return words
+
+
 def main():
-    p = argparse.ArgumentParser(); [p.add_argument("--" + n, type=pathlib.Path, required=True) for n in ("moons", "belts", "outer", "satellites", "names")]; p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); o = p.parse_args()
+    p = argparse.ArgumentParser(); [p.add_argument("--" + n, type=pathlib.Path, required=True) for n in ("moons", "belts", "outer", "satellites")]; p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); o = p.parse_args()
     hosts, names = {}, {}
     def put(host, key, name, a, e, m, n, el, km, kind): hosts.setdefault(host, []).append([key, name, round(a, 5), round(e, 6), round(m % 360, 4), n, *el, km, kind]); names[key] = name
     # Moons: JPL mean elements at 2026-01-01 in their own reference plane.
@@ -150,16 +161,7 @@ def main():
             put("earth", key, en, s[0], s[1], s[5] * 360 + days * (MOONS_JD - SAT_JD), round(days, 6), ellipse("earth", [[1, 0, 0], [0, 1, 0], [0, 0, 1]], s[2], s[3], s[4]), None, "craft"); RU[en] = ru
     (o.out / "satellites.bin").write_bytes(pack(sats)); (o.out / "satellites.txt").write_text("\n".join(lines))
     (o.out / "orbits.json").write_text(json.dumps(dict(jd=MOONS_JD, satellitesJd=SAT_JD, fields="id name a e M n Px Py Pz Qx Qy Qz radiusKm kind".split(), ecliptic=matrix("sun", ECL), equator=matrix("earth", [[1, 0, 0], [0, 1, 0], [0, 0, 1]]), hosts=hosts), ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n["))
-    # Names from Stellarium's translations; a designation is the same in every language.
-    words = {}
-    for lang, f in LANGS.items():
-        have = {}
-        if f:
-            s = (o.names / (f + ".po")).read_text(encoding="utf8")
-            for a, b in re.findall(r'^msgid "(.*)"\nmsgstr "(.+)"$', s, flags=re.M): have.setdefault(a, b)
-        if lang == "ru": have = {**RU, **have, **COMETS}
-        words[lang] = {k: have[v] for k, v in names.items() if v in have and have[v] != v}
-    (o.out / "names.json").write_text(json.dumps(words, ensure_ascii=False, separators=(",", ":")))
+    (o.out / "names.json").write_text(json.dumps(words := called(names), ensure_ascii=False, separators=(",", ":")))
     from collections import Counter
     print({h: len(v) for h, v in hosts.items()}, "main", len(rows), "kuiper", len(kuiper), "satellites", len(sats), Counter(s[6] for s in sats)); print({k: len(v) for k, v in words.items()}, "no Russian:", [n for k, n in names.items() if k not in words["ru"] and not re.match(r"S/|\d", n)])
 
