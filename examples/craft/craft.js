@@ -93,6 +93,7 @@ void main(){
   vec3 L=E*nl*sh*(alb*(1.-metal)/3.14159*(1.-F)+min(F*D(nh,a)*G,vec3(30.)));
   L+=alb*(1.-metal)*amb*ao;
   vec3 R=reflect(-V,N), Fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); L+=around(R,up,low,high,hor,rough)*Fr*mix(ao,1.,.25);
+  if(uTorch.x>0.) L+=torchOn(vP,N,alb*(1.-metal))+uTorch*torchBeam(vP)*Fr*mix(.10,.5,pow(nv,2./max(a,.05)))*mix(ao,1.,.25);
   L+=uLight*uTint; o=vec4(finish(L),1);
 }`;
 // Light on a craft of a round planet: the same sun, sky, clouds and glow of a deck that the ground has.
@@ -154,7 +155,7 @@ class Painter {
 
 /* ---------- a sheet of our own over the viewers of rocks and giants ------------------------------------ */
 // Rock and Far keep their own depth, so craft there are drawn on a clear canvas above, lit by the sun and by the body.
-const PLAIN = `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
+const PLAIN = G => G.TORCH + `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
 in vec3 vP;
 vec2 hitb(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r,q=b*b-c; return q<0.?vec2(1e30):vec2(-b-sqrt(q),-b+sqrt(q)); }
 void lit(vec3 up,vec3 N,out vec3 E,out float sh,out vec3 low,out vec3 high,out vec3 amb,out float hor){
@@ -175,8 +176,8 @@ class Sheet {
   dispose() { this.canvas.remove(); const x = this.gl && this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
 class SheetPainter extends Painter {
-  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN)); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
-  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); this.solid(list); }
+  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN(G))); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
+  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); const L = window.GenesisLamp; if (L) { const t = L.beam(q.lamp, q.axes, 2.6, () => Math.min(...list.map(m => len(m.rel)))); for (const k in t) v.f(k, ...t[k]); } this.solid(list); }
 }
 
 /* ---------- where a craft is ---------------------------------------------------------------------------- */

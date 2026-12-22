@@ -24,7 +24,7 @@ OUT = ROOT / "examples/places/models"
 RUST, PAINT, PLANKS, TIMBER, METAL, BRONZE, HOLE, IRON, ROPE = range(10, 19)
 kit.MATERIALS.update({
     "rust": (RUST, (.115, .052, .026)), "rustpale": (RUST, (.20, .105, .055)), "hullblack": (PAINT, (.030, .030, .032)), "hullred": (PAINT, (.17, .035, .025)),
-    "hullwhite": (PAINT, (.46, .45, .41)), "hullblue": (PAINT, (.05, .09, .17)), "planks": (PLANKS, (.13, .095, .06)), "timber": (TIMBER, (.105, .062, .034)),
+    "hullwhite": (PAINT, (.46, .45, .41)), "hullblue": (PAINT, (.05, .09, .17)), "hullgrey": (PAINT, (.17, .185, .20)), "planks": (PLANKS, (.13, .095, .06)), "timber": (TIMBER, (.105, .062, .034)),
     "aluminium": (METAL, (.52, .54, .56)), "bronze": (BRONZE, (.20, .22, .13)), "hole": (HOLE, (.006, .007, .008)), "iron": (IRON, (.075, .040, .024)),
     "rope": (ROPE, (.10, .085, .06))})
 clip, sm = np.clip, lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -773,6 +773,262 @@ def endurance():
     return m.done()
 
 
+# ------------------------------------------------------------ warships -----
+def prism(m, material, outline, y0, y1, top=1., roof=None):
+    """An upright box over a convex outline of (x, z), narrowing to `top` of it."""
+    o = np.array(outline, float)
+    c = o.mean(0)
+    a, b = np.column_stack([o[:, 0], np.full(len(o), y0), o[:, 1]]), np.column_stack([c[0] + (o[:, 0] - c[0]) * top, np.full(len(o), y1), c[1] + (o[:, 1] - c[1]) * top])
+    P, N, mid = [], [], np.array([c[0], (y0 + y1) / 2, c[1]])
+
+    def face(q, stuff):
+        n = np.cross(q[1] - q[0], q[2] - q[0])
+        n /= np.linalg.norm(n)
+        if n @ (q.mean(0) - mid) < 0:
+            q, n = q[::-1], -n
+        k = [i for j in range(1, len(q) - 1) for i in (0, j, j + 1)]
+        m.tris(stuff, q[k], np.repeat(n[None], len(k), 0))
+    for i in range(len(o)):
+        j = (i + 1) % len(o)
+        face(np.stack([a[i], a[j], b[j], b[i]]), material)
+    face(b, roof or material)
+
+
+def oval(w, l, n=20, p=2.6):
+    """Outline of a tower: half width, half length, squarer with a larger power."""
+    t = np.arange(n) / n * math.tau
+    e = lambda q: np.sign(q) * np.abs(q) ** (2 / p)
+    return np.stack([w * e(np.cos(t)), l * e(np.sin(t))], 1)
+
+
+def turret(m, at, w, l, h, guns, long, r, yaw=0., up=.03, material="hullgrey"):
+    with m.at(kit.move(at) @ kit.turn(yaw, "Y")):
+        prism(m, material, [(-w * .62, l), (w * .62, l), (w, l * .25), (w, -l * .7), (w * .6, -l), (-w * .6, -l), (-w, -l * .7), (-w, l * .25)], 0, h, .90)
+        for k in range(guns):
+            x = (k - (guns - 1) / 2) * w * (1.05 if guns == 2 else .68)
+            m.bar("iron", (x, h * .52, l * .7), (x, h * .52 + long * up, l + long), (r * 1.5, r), 12)
+
+
+def barbette(m, z, y, r, h=1.2):
+    """The round pit a turret has fallen out of."""
+    t = np.linspace(0, math.tau, 33)
+    for q, mat in ((r, "hullgrey"), (r * .9, "rust")):
+        g = np.stack([np.repeat((q * np.cos(t))[:, None], 3, 1), np.repeat(np.linspace(y, y + h, 3)[None], 33, 0), np.repeat((z + q * np.sin(t))[:, None], 3, 1)], -1)
+        m.sheet_(mat, g, True)
+    k = np.linspace(0, r * .9, 3)
+    m.sheet_("hole", np.stack([k[None] * np.cos(t)[:, None], np.full((33, 3), y + .35), z + k[None] * np.sin(t)[:, None]], -1), True)
+
+
+def bismarck():
+    """Upright and in the mud up to her waterline. The stern, the heavy turrets, the funnel and the masts are gone."""
+    m = Ship("bismarck").lines(251, 36, 15.2, sheer=(.6, 2.6), stem=.035, counter=.03, fore=(.95, .62), aft=(.85, .42), bilge=.22)
+    dents = lambda p: (np.abs(p[..., 1] - 11.4) < 1.5) & (wob(p, 7, 6) > .93)
+    m.hull(-.915, 1, below="hullred", above="hullgrey", water=.57, step=2., holes=dents)
+    top = lambda z: float(m.top(m.s_of(z)))
+    for z, up in ((74, .2), (57, 2.9), (-52, 2.9), (-70, .2)):
+        if up > 1:
+            prism(m, "hullgrey", oval(6.4, 6.4, 28, 2) + [0, z], top(z), top(z) + up, 1.)
+        barbette(m, z, top(z) + up, 5.6)
+    y = 15.2
+    m.house(-42, 46, 11.5, y, y + 2.8, "hullgrey", (3.4, .5, .5), "iron", 3.)
+    m.house(-34, 40, 9.2, y + 2.8, y + 5.6, "hullgrey", (3.0, .6, .5), "iron", 2.5)
+    m.house(20, 37, 6.4, y + 5.6, y + 8.4, "hullgrey", (2.2, .8, .6), "iron", 2.)
+    prism(m, "hullgrey", oval(3.3, 4.2) + [0, 27], y + 8.4, y + 15.5, .86, "iron")                   # what is left of the tower
+    prism(m, "rust", oval(2.6, 2.2) + [0, 34], y + 8.4, y + 11.2, .95, "iron")                       # the armoured conning tower
+    prism(m, "hullgrey", oval(3.6, 5.) + [0, -26], y + 5.6, y + 9.4, .9, "iron")
+    m.sheet_("hole", np.stack([*np.meshgrid(np.linspace(-2.8, 2.8, 4), np.linspace(-1, 1, 4), indexing="ij"), np.zeros((4, 4))], -1)[..., [0, 2, 1]] * [1, 1, 4.2] + [0, y + 5.72, 3], True)
+    for z in (33, 14, -9):                                                                        # the secondary guns still stand
+        for s in (-1, 1):
+            turret(m, (s * 13.4, top(z), z), 2.9, 3.6, 2.6, 2, 6.6, .16, s * (.5 if z > 0 else 2.4))
+    for z in (24, 6, -4, -20):
+        for s in (-1, 1):
+            turret(m, (s * 10.2, y + 2.8, z), 1.5, 1.8, 1.9, 2, 4.6, .1, s * 1.2, .35)
+    for s in (-1, 1):
+        m.bar("iron", (s * 3, y + 5.8, -12), (s * 15, y + 3.4, -8), (.35, .2), 8)                    # cranes over the side
+        for a, b in ((.55, .99), (-.9, -.6)):
+            m.rail("iron", m.at_(np.linspace(a, b, 14), 1., s), gone=.55)
+        p = m.at_(.93, .84, s)
+        m.line("iron", [p, p - [0, 4, .5], p - [0, 9, 0]], .16, 6)
+    m.spikes(260, -.88, .95)
+    m.bend(lambda p: p + np.stack([.25 * wob(p, 26, 3), .35 * sm(16, 24, p[:, 1]) * wob(p, 9, 2), 0 * p[:, 0]], 1))
+    lay(m, 2.5, 8.2)
+    m.spill(170, (-34, 34, -124, 118), ("hullgrey", "rust", "iron"), 2.6)
+    return m.done()
+
+
+def yorktown():
+    """An aircraft carrier, upright with a list of twenty degrees to starboard, part of her flight deck broken off."""
+    m = Ship("yorktown").lines(246, 25.4, 16.6, sheer=(.3, 1.6), stem=.05, counter=.05, fore=(.95, .55), aft=(.75, .34), bilge=.24)
+    m.hull(-1, 1, below="hullred", above="hullgrey", water=.44, step=2., holes=lambda p: np.hypot((p[..., 2] - 6) / 8, (p[..., 1] - 6) / 2.6) + .2 * wob(p, 5, 2) < np.where(p[..., 0] > 0, 1, -9))
+    m.ports(.80, -.8, .85, 4.)
+    y0, y1 = 16.6, 23.6
+    z = np.linspace(-108, 92, 81)
+    w = np.minimum(12.2, m.half(m.s_of(z), .98) * 1.0)
+    for s in (-1, 1):                                                                             # the hangar with its open bays
+        g = np.stack([np.repeat((s * w)[:, None], 6, 1), np.repeat(np.linspace(y0, y1, 6)[None], 81, 0), np.repeat(z[:, None], 6, 1)], -1)
+        c = (z[:-1] + z[1:]) / 2
+        keep = np.ones((80, 5), bool)
+        keep[(np.abs((c + 100) % 26 - 13) < 7.5), 1:4] = False
+        m.sheet_("hullgrey", g if s < 0 else g[::-1], True, keep if s < 0 else keep[::-1])
+        d = g * [.55, 1, 1]
+        m.sheet_("hole", d if s < 0 else d[::-1], True)
+    for q, sign in ((-108, -1), (92, 1)):
+        k = float(np.interp(q, z, w))
+        g = np.stack([*np.meshgrid(np.linspace(-k, k, 5), np.linspace(y0, y1, 4), indexing="ij"), np.full((5, 4), float(q))], -1)
+        m.sheet_("hullgrey", g[::-1] if sign > 0 else g, True)
+    x, z = np.linspace(-1, 1, 15), np.linspace(-119, 118, 120)                                       # the flight deck
+    half = 13.4 - 2.6 * sm(96, 118, z) - 2. * sm(-104, -119, z)
+    g = np.stack([x[None] * half[:, None], np.full((120, 15), y1 + .5), np.repeat(z[:, None], 15, 1)], -1)
+    g[..., 1] -= 3.4 * sm(88, 118, g[..., 2]) * sm(0, 1, np.abs(x[None])) * .8 + 1.0 * sm(98, 118, g[..., 2])
+    c = (g[:-1, :-1] + g[1:, 1:]) / 2
+    keep = ~((np.hypot((c[..., 2] + 14) / 5, (c[..., 0] - 2) / 4) + .3 * wob(c, 5, 2) < 1) | (c[..., 2] < -92) & (c[..., 0] > 2 + 3 * wob(c, 9, 4)))
+    m.sheet_("planks", g[:, ::-1], True, keep[:, ::-1])
+    for e in np.arange(-88, 100, 7.5):                                                               # beams under its edge
+        for s in (-1, 1):
+            k = float(np.interp(e, z, half))
+            m.bar("hullgrey", (s * k, y1 + .2, e), (s * min(12, k - 1), y1 - 2.6, e), .16, 5)
+    for s in (-1, 1):                                                                             # galleries with the guns
+        for q in (82, 72, -78, -88):
+            m.box_("hullgrey", (s * 14.6, y1 - 1.6, q), (2.2, .15, 3.4))
+            m.bar("iron", (s * 14.4, y1 - 1.4, q), (s * 14.4, y1 - .2, q), .7, 10)
+            m.bar("iron", (s * 14.6, y1, q), (s * 18.4, y1 + 1.8, q + 1.5), (.2, .13), 8)
+        for q in np.arange(-60, 62, 9.):
+            m.box_("hullgrey", (s * 14.2, y1 - 1.1, q), (1.2, .1, 3.2))
+            m.bar("iron", (s * 14.4, y1 - 1, q), (s * 15.8, y1 + .9, q), .06, 6)
+    X = -11.2                                                                                     # the island, to starboard
+    prism(m, "hullgrey", oval(2.5, 17, 24, 5) + [X, 14], y1 + .5, y1 + 6, .97, "iron")
+    prism(m, "hullgrey", oval(2.7, 6, 20, 3) + [X, 22], y1 + 6, y1 + 11.5, .92, "iron")
+    prism(m, "hullgrey", oval(2.5, 9.5, 24, 3) + [X, 6], y1 + 6, y1 + 15.5, .90, "hole")
+    for h in (7.6, 10.2):
+        for q in np.arange(17.4, 27, 1.5):
+            for s in (-1, 1):
+                m.box_("hole", (X + s * 2.52, y1 + h, q), (.12, .35, .42))
+    m.bar("iron", (X, y1 + 11, 16.5), (X, y1 + 17, 16.5), (1.0, .7), 10)
+    m.bar("iron", (X, y1 + 17, 16.5), (X + 2, y1 + 22, 13), (.35, .15), 8)
+    m.screws(-112, 3.4, 5.4, 2.2)
+    m.spikes(200, -.9, .9)
+    m.bend(lambda p: p + np.stack([.2 * wob(p, 30, 3), .3 * sm(21, 26, p[:, 1]) * wob(p, 21, 2), 0 * p[:, 0]], 1))
+    lay(m, 20, 6.5)
+    m.spill(130, (-34, 34, -120, 118), ("hullgrey", "rust", "iron"), 2.4)
+    return m.done()
+
+
+def hood():
+    """The largest piece, the middle of the ship: keel up in the pit she made."""
+    m = Ship("hood").lines(262.3, 31.8, 15.5, sheer=(1., 2.), stem=.03, counter=.03, fore=(.95, .6), aft=(.85, .4), bilge=.24)
+    a, b = -.38, .44
+    torn = lambda p: (np.minimum(p[..., 2] - a * 131, b * 131 - p[..., 2]) < 5 + 6 * wob(p, 9, 3)) & (wob(p, 6, 5) > -.4)
+    m.hull(a, b, below="hullred", above="hullgrey", water=.6, step=1.6, holes=torn)
+    for s in (-1, 1):                                                                             # bilge keels and the torpedo bulge
+        p = m.at_(np.linspace(a + .1, b - .1, 40), .10, s)
+        g = np.stack([p, p + [s * .7, -.6, 0]], 1)
+        m.sheet_("hullred", g if s < 0 else g[::-1], True)
+    for x in (-5.5, 5.5):
+        m.bar("rust", (x, 1.2, -50), (x * .9, .9, -20), .4, 10)
+    m.spikes(160, a + .05, b - .05, v=(.45, .8))
+    m.bend(lambda p: p + np.stack([.5 * wob(p, 18, 3), .6 * wob(p, 21, 2), 0 * p[:, 0]], 1))
+    m.bend(lambda p: np.stack([p[:, 0], p[:, 1] - 3.2 * (1 - sm(-50, -34, p[:, 2])) * (p[:, 1] < 8), p[:, 2]], 1))
+    lay(m, 171, 5.)
+    m.spill(330, (-42, 42, -78, 84), ("hullgrey", "rust", "iron"), 3.)
+    turret(m, (27, -.6, 34), 5., 6.4, 3.6, 2, 13, .42, 2.2, .02, "rust")
+    return m.done()
+
+
+def yamato():
+    """Two pieces: the bow with the forward third of the ship on her starboard side, the stern keel up."""
+    m = Ship("yamato")
+    bow = Ship("yamato").lines(263, 38.9, 19, sheer=(.8, 3.6), stem=.045, counter=.05, fore=(1.05, .66), aft=(.85, .42), bilge=.2)
+    torn = lambda z: lambda p: (np.abs(p[..., 2] - z) < 8 + 6 * wob(p, 9, 3)) & (wob(p, 6, 5) > -.35)
+    bow.hull(.30, 1, below="hullred", above="hullgrey", water=.55, step=2., holes=torn(.30 * 131.5))
+    for z, up in ((66, .4), (46, 3.2)):
+        t = float(bow.top(bow.s_of(z)))
+        prism(bow, "hullgrey", oval(7.4, 7.4, 28, 2) + [0, z], t, t + up, 1.)
+        barbette(bow, z, t + up, 7., 1.)
+    t = np.linspace(0, math.tau, 25)                                                                # the crest: sixteen petals on the stem
+    c = bow.at_(.997, .93, 1)
+    bow.sheet_("bronze", np.stack([k * .75 * (1 + .12 * np.cos(8 * t)) * np.array([np.cos(t), np.sin(t), 0 * t]) for k in (0, .5, 1)], 0).transpose(2, 0, 1) + [0, c[1], c[2] + .5], True)
+    bow.pose(kit.move(0, 0, -40))
+    lay(bow, 62, 5.)
+    stern = Ship("yamato2").lines(263, 38.9, 19, sheer=(.8, 3.6), stem=.045, counter=.05, fore=(1.05, .66), aft=(.85, .42), bilge=.2)
+    stern.hull(-1, -.06, below="hullred", above="hullgrey", water=.55, step=2., holes=torn(-.06 * 131.5))
+    for x, z in ((-9, -92), (9, -92), (-4.6, -104)):                                                 # four shafts, one propeller is missing
+        stern.bar("rust", (x, 3.0, z + 22), (x, 2.4, z), .5, 10)
+        c = np.array([x, 2.4, z])
+        stern.bar("bronze", c + [0, 0, .6], c - [0, 0, 1.4], (.9, .3), 12)
+        for k in range(3):
+            a = math.tau * k / 3
+            u, w = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            q, e = np.linspace(.18, 1, 7), np.linspace(-1, 1, 5)
+            stern.sheet_("bronze", c + (q[:, None, None] * 2.5) * u + (e[None, :, None] * (.8 * np.sin(np.clip(q, .1, 1) * 2.9 + .1) ** .7)[:, None, None]) * (w * .8 + [0, 0, .6]), True)
+    stern.bar("rust", (4.6, 3.0, -82), (4.6, 2.4, -103), .5, 10)
+    g = np.stack(np.meshgrid(np.linspace(-108, -116, 5), np.linspace(.4, 7.5, 5), indexing="ij"), -1)
+    stern.sheet_("hullred", np.stack([0 * g[..., 0], g[..., 1], g[..., 0]], -1), True)
+    stern.bend(lambda p: p + np.stack([.6 * wob(p, 20, 3), 2.4 * sm(-60, -20, p[:, 2]) * (p[:, 1] < 9) + .5 * wob(p, 17, 2), 0 * p[:, 0]], 1))
+    stern.pose(kit.move(0, 0, 70))
+    lay(stern, 176, 5.5)
+    for tmp, at, yaw in ((bow, (12, 0, 62), .35), (stern, (-10, 0, -62), -.12)):
+        with m.at(kit.move(at) @ kit.turn(yaw, "Y")):
+            for k, (p, n) in tmp.parts.items():
+                m.tris(k, m.flat(p), m.flat(n))
+    turret(m, (36, -.9, 2), 7.2, 9.5, 5., 3, 15, .62, 1.0, .03, "rust")
+    m.spill(340, (-46, 46, -110, 100), ("hullgrey", "rust", "iron"), 3.2)
+    return m.done()
+
+
+def armenia():
+    """A motor ship upright in the silt, whole, with her upper works crushed amidships."""
+    m = liner("armenia", 107.7, 15.5, 8.4, 2, (-.50, .44), [(.13, 1.6, 0, False), (-.12, 1.6, 0, False)], [], screw=(2, 1.7), stem=.01, counter=.04, rows=(.62, .84), sheer=(1., 2.2), step=1.6)
+    mid = lambda p: sm(-26, -14, p[:, 2]) * (1 - sm(12, 22, p[:, 2]))
+    m.bend(lambda p: np.stack([p[:, 0] * (1 + .22 * mid(p) * sm(8, 11, p[:, 1])), np.where(p[:, 1] > 6.5, 6.5 + (p[:, 1] - 6.5) * (1 - .78 * mid(p)), p[:, 1]) + mid(p) * sm(6, 9, p[:, 1]) * .8 * wob(p, 6, 3), p[:, 2]], 1))
+    m.mast(33, 8.6, 13, .3, fall=(7, 9.5, 21))
+    lay(m, 3, 2.6)
+    m.spill(120, (-14, 14, -46, 46), ("rust", "iron", "hullwhite"), 1.8)
+    return m.done()
+
+
+def terror():
+    """A bomb vessel fitted out for the ice: bluff bows, thick planks, iron on the stem. Decks whole, masts broken short."""
+    m = Ship("terror").lines(31.6, 8.2, 6.2, sheer=(1.1, 1.), stem=.05, counter=.06, fore=(.42, .22), aft=(.62, .24), bilge=.40)
+    m.hull(-1, 1, above="timber", below="timber", water=.6, step=.6)
+    for v in np.arange(.34, 1.0, .06):
+        for side in (-1, 1):
+            m.line("timber", m.at_(np.linspace(-.985, .985, 40), v, side) + [side * .014, 0, 0], .035, 4)
+    s = np.linspace(-.985, .985, 36)
+    for side in (-1, 1):
+        a = m.at_(s, 1., side)
+        g = np.stack([a, a + [0, .5, 0], a + [0, 1.05, 0]], 1)
+        m.sheet_("timber", g if side < 0 else g[::-1], True)
+        m.line("timber", a + [0, 1.08, 0], .11, 6)
+        q = m.at_(np.linspace(.70, .99, 9)[:, None], np.linspace(.2, .8, 5)[None], side) + [side * .03, 0, .02]
+        m.sheet_("iron", q if side < 0 else q[::-1], True)
+    y = lambda z: float(m.top(m.s_of(z)))
+    for z, w, h, l in ((8.5, .9, .35, 1.), (3.4, .8, .3, .8), (-2, .9, .4, 1.1), (-7.5, .8, .5, 1.2), (-11.6, 1.0, .55, .8)):          # hatches, skylights
+        m.box_("timber", (0, y(z) + h, z), (w, h, l))
+        m.box_("hole", (0, y(z) + 2 * h + .01, z), (w * .75, .02, l * .75))
+    for z, h in ((9.8, 1.6), (.8, 2.2), (-9.4, 1.4)):
+        m.bar("timber", (0, y(z), z), (.1, y(z) + h, z - .1), (.30, .27), 12)
+    m.bar("timber", (0, y(13.5) + .8, 13.4), (0, y(13.5) + 2.6, 21.5), (.28, .15), 12)                 # the bowsprit still stands
+    m.bar("timber", (3.9, 1.6, 6), (7.5, .5, -6), (.26, .13), 10)
+    m.bar("timber", (-3.4, 3.0, -1), (-8, .5, 7), (.24, .12), 10)
+    k = np.arange(0, 25) / 24 * math.tau                                                               # the wheel
+    m.line("timber", np.stack([.62 * np.cos(k), y(-12.9) + 1.1 + .62 * np.sin(k), np.full(25, -12.9)], 1), .05)
+    for q in range(8):
+        a = math.tau * q / 8
+        m.bar("timber", (0, y(-12.9) + 1.1, -12.9), (.85 * math.cos(a), y(-12.9) + 1.1 + .85 * math.sin(a), -12.9), .03, 5)
+    for side in (-1, 1):                                                                               # the capstan, an anchor
+        m.bar("iron", (side * 3.2, y(11) + .2, 10.5), (side * 3.7, y(11) + .4, 13), .10, 8)
+    m.bar("timber", (0, y(5.8), 5.8), (0, y(5.8) + 1., 5.8), (.45, .38), 12)
+    m.box_("timber", (0, 2.6, -15.6), (.15, 2.5, .6))
+    r = m.rng
+    for _ in range(26):
+        z0, side = r.uniform(-12, 11), r.choice([-1, 1])
+        p = m.at_(float(m.s_of(z0)), 1., side) + [side * .12, 1.05, 0]
+        m.line("rope", [p + [-side * r.uniform(.4, 1.4), -.9, r.uniform(-1, 1)], p, p + [side * .15, -r.uniform(.5, 3.), r.uniform(-.3, .3)]], .025, 4)
+    lay(m, 4, .8)
+    m.spill(26, (-8, 8, -15, 16), ("timber",), 1.)
+    return m.done()
+
+
 # ------------------------------------------------- submarines and the airliner -----
 def tube_hull(m, material, z0, z1, R, nose=.16, tail=.36, ry=1., n=40, a=48, holes=None, full=None):
     """A body of revolution along z; `full` is the whole length it was cut from."""
@@ -829,6 +1085,167 @@ def thresher():
     return m.done()
 
 
+def fin(m, z, y, w, l, h, slope=.12, material="hullblack", rake=0.):
+    """A sail: half width, half length, height."""
+    x, k = np.linspace(-1, 1, 17), np.linspace(0, 1, 6)
+    for s in (-1, 1):
+        g = np.stack([s * w * np.sqrt(np.clip(1 - np.abs(x) ** 3, 0, 1))[:, None] * (1 - .2 * k[None]), y + h * np.repeat(k[None], 17, 0), z + rake * h * k[None] + l * x[:, None] * (1 - slope * k[None])], -1)
+        m.sheet_(material, g if s < 0 else g[::-1], True)
+    e = w * np.sqrt(np.clip(1 - np.abs(x) ** 3, 0, 1)) * .8
+    q = np.linspace(-1, 1, 5)
+    m.sheet_(material, np.stack([e[:, None] * q[None], np.full((17, 5), y + h), np.repeat((z + rake * h + l * x * (1 - slope))[:, None], 5, 1)], -1)[:, ::-1], True)
+
+
+def put(m, tmp, at, yaw=0., roll=0., sink=1.2, pitch=0.):
+    """A piece of a hull, rolled and pressed into the mud."""
+    lay(tmp, roll, sink, pitch)
+    with m.at(kit.move(at) @ kit.turn(yaw, "Y")):
+        for k, (p, n) in tmp.parts.items():
+            m.tris(k, m.flat(p), m.flat(n))
+
+
+def cut(name, z0, z1, R, full, nose, tail, bite=2., dent=.35, wave=5., material="hullblack", ry=1.):
+    """Part of a submarine's hull with torn ends, centred on its own middle; the wall of darkness closes the ends."""
+    tmp = Ship(name)
+    a, b = z0 > full[0], z1 < full[1]
+    far = lambda p: np.minimum(p[..., 2] - z0 if a else 9e9, z1 - p[..., 2] if b else 9e9)
+    tube_hull(tmp, material, z0, z1, R, nose, tail, ry, a=max(24, int((z1 - z0) * 1.1)), holes=lambda p: far(p) < bite * (.7 + .8 * wob(p, 4, 3)), full=full)
+    for on, z in ((a, z0 + 1.6 * bite), (b, z1 - 1.6 * bite)):
+        if on:
+            u = (z - full[0]) / (full[1] - full[0])
+            r = R * math.sqrt(max(0, 1 - min(1, max(0, (u - 1 + nose) / nose)) ** 2)) * (1 - min(1, max(0, (tail - u) / tail)) ** 1.9 * .96) * .97
+            t, k = np.linspace(0, math.tau, 25), np.linspace(0, r, 4)
+            tmp.sheet_("hole", np.stack([k[None] * np.cos(t)[:, None], R * ry + k[None] * ry * np.sin(t)[:, None], np.full((25, 4), z)], -1), True)
+    tmp.bend(lambda p: p + dent * np.stack([wob(p, wave, 1), wob(p, wave * 1.2, 2), 0 * p[:, 0]], 1))
+    return tmp
+
+
+def scorpion():
+    """Two pieces of the hull on the port side, the sail torn off beside them."""
+    m = Ship("scorpion")
+    R, full = 4.82, (-38.4, 38.4)
+    fore = cut("fore", 2, 38.4, R, full, .20, .52, 1.6)
+    fore.pose(kit.move(0, 0, -20))
+    put(m, fore, (0, 0, 24), .10, -72, 2.2)
+    aft = cut("aft", -38.4, -6, R, full, .20, .52, 1.6)
+    aft.box_("hullblack", (0, R, -32), (4.8, .2, 1.3))
+    aft.box_("hullblack", (0, R, -32), (.2, 4.6, 1.5))
+    aft.screws(-38.2, R, 0, 2.3, 5)
+    aft.pose(kit.move(0, 0, 22))
+    put(m, aft, (5, 0, -22), -.35, -58, 2.0)
+    sail = Ship("sail")
+    fin(sail, 0, 0, .95, 3.6, 5.4)
+    sail.box_("hullblack", (0, 2.7, 1.2), (4.6, .12, .9))
+    put(m, sail, (17, 0, 9), 1.1, 82, .4)
+    m.spill(230, (-26, 26, -44, 48), ("hullblack", "rust", "iron"), 1.7)
+    return m.done()
+
+
+def k129():
+    """The after part, which the lift of 1974 left on the bottom, with the missile sail broken beside it."""
+    m = Ship("k129")
+    R, full = 4.25, (-49.2, 49.2)
+    aft = cut("aft", -49.2, 4, R, full, .10, .42, 2.4)
+    aft.box_("hullblack", (0, R, -43), (4.6, .2, 1.6))
+    aft.box_("hullblack", (0, R, -43), (.2, 4.2, 1.8))
+    aft.screws(-46, R * .8, 1.9, 1.5)
+    aft.box_("planks", (0, 2 * R - .1, -14), (1.6, .12, 15))
+    for z in np.arange(-26, 0, 2.6):
+        for s in (-1, 1):
+            aft.box_("hole", (s * 2.5, 7.6, z), (.35, .14, .6), kit.turn(-s * .8, "Z"))
+    aft.pose(kit.move(0, 0, 22))
+    put(m, aft, (0, 0, -8), 0, 14, 2.2)
+    sail = Ship("sail")
+    fin(sail, 0, 0, 1.7, 8.2, 5.2, .06)
+    for z in (-5.2, -2.4, .4):                                                                      # three silos behind the bridge
+        sail.bar("hole", (0, 5.21, z), (0, 5.27, z), .85, 20)
+        sail.bar("rust", (0, 5.0, z), (0, 5.24, z), 1.0, 20)
+    put(m, sail, (13, 0, 27), .7, 74, .8)
+    m.spill(300, (-26, 26, -30, 52), ("hullblack", "rust", "iron"), 2.)
+    return m.done()
+
+
+def san_juan():
+    """The pressure hull crushed in one piece, with the bow, the sail and the propeller scattered around it."""
+    m = Ship("san-juan")
+    R, full = 3.65, (-32.8, 32.8)
+    hull = cut("hull", -27, 17, R, full, .14, .34, 1.8, .55, 3.6)
+    hull.bend(lambda p: p * [1, 1, 1] + np.stack([0 * p[:, 0], -np.maximum(0, p[:, 1] - 3.2) * .42 * (.7 + .3 * wob(p, 9, 2)), 0 * p[:, 0]], 1))
+    put(m, hull, (0, 0, 0), 0, 8, 1.4)
+    nose = cut("nose", 19, 32.8, R, full, .14, .34, 1.4)
+    for x in (-1.1, 0, 1.1):
+        for y in (3.2, 4.5):
+            nose.bar("hole", (x, y, 31.6), (x, y, 32.0), .3, 14)
+    nose.pose(kit.move(0, 0, -26))
+    put(m, nose, (-17, 0, 25), .9, 24, 1.)
+    sail = Ship("sail")
+    fin(sail, 0, 0, 1.0, 5.2, 5., .1)
+    put(m, sail, (15, 0, 12), 2.0, 80, .3)
+    tail = Ship("tail")
+    tail.bar("hullblack", (0, 2.4, 3), (0, 2.4, 0), (1.3, .7), 20)
+    c = np.array([0, 2.4, -.5])
+    for k in range(5):
+        a = math.tau * k / 5
+        u, w = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+        q, e = np.linspace(.15, 1, 8), np.linspace(-1, 1, 5)
+        tail.sheet_("bronze", c + (q[:, None, None] * 2.1) * u + (e[None, :, None] * (.42 * np.sin(np.clip(q, .1, 1) * 2.8 + .1) ** .6)[:, None, None]) * (w * .75 + [0, 0, .65]), True)
+    put(m, tail, (12, 0, -27), .6, 10, .8)
+    m.spill(330, (-30, 30, -38, 38), ("hullblack", "rust", "iron", "aluminium"), 1.5)
+    return m.done()
+
+
+def nanggala():
+    """Three pieces: the bow, the hull with the sail lying apart, the stern."""
+    m = Ship("nanggala")
+    R, full = 3.1, (-29.8, 29.8)
+    for z0, z1, at, yaw, roll in ((13, 29.8, (6, 0, 28), .5, 30), (-15, 11, (0, 0, 0), 0, 12), (-29.8, -17, (-9, 0, -29), -.6, -26)):
+        part = cut("part", z0, z1, R, full, .13, .36, 1.4, .4, 4.)
+        if z0 < -20:
+            part.box_("hullblack", (0, R, -25), (3.4, .15, 1.1))
+            part.box_("hullblack", (0, R, -25), (.15, 3.4, 1.2))
+            part.screws(-29.4, R, 0, 1.7, 5)
+        if z1 > 20:
+            for x in (-.9, .9):
+                for y in (2.4, 3.5):
+                    part.bar("hole", (x, y, 28.2), (x, y, 28.9), .3, 14)
+        part.pose(kit.move(0, 0, -(z0 + z1) / 2))
+        put(m, part, at, yaw, roll, 1.1)
+    sail = Ship("sail")
+    fin(sail, 0, 0, .85, 3.9, 4.2, .12)
+    put(m, sail, (-13, 0, 9), 1.9, 78, .3)
+    m.spill(210, (-24, 24, -38, 40), ("hullblack", "rust", "iron"), 1.4)
+    return m.done()
+
+
+def k159():
+    """Upright, her light outer hull rusted through, hatches missing, a break near the stern."""
+    m = Ship("k159")
+    R, full = 3.95, (-53.7, 53.7)
+    rot = lambda p: (p[..., 1] > 3.6) & (wob(p, 6, 2) + .55 * wob(p, 2.6, 5) > .82)
+    tube_hull(m, "rust", -40, 53.7, R, .12, .30, a=110, holes=rot, full=full)
+    tube_hull(m, "hole", -39, 50, R * .86, .12, .30, a=60, full=(-51, 51))
+    tail = cut("tail", -53.7, -41, R, full, .12, .30, 1.1, .3, 5., "rust")
+    tail.box_("rust", (0, R, -48), (4.4, .18, 1.5))
+    tail.box_("rust", (0, R, -48), (.18, 4., 1.7))
+    tail.screws(-51, R * .85, 1.7, 1.6)
+    tail.pose(kit.move(0, 0, 47))
+    fin(m, 12, 7.5, 1.45, 7.4, 4.2, .10, "rust")
+    for q in np.arange(6.5, 18, 2.2):
+        for s in (-1, 1):
+            m.box_("hole", (s * 1.42, 9.9, q), (.06, .28, .35))
+    m.box_("rust", (0, 2 * R - .02, -8), (1.5, .1, 30))
+    for z in (-30, -20, -9, 1, 24, 35):                                                              # hatches without covers
+        m.bar("hole", (0, 2 * R + .05, z), (0, 2 * R + .14, z), .55, 16)
+        m.bar("iron", (0, 2 * R, z), (0, 2 * R + .11, z), .68, 16)
+    for s in (-1, 1):
+        for z in np.arange(-30, 44, 2.4):
+            m.box_("hole", (s * 3.35, 1.95, z), (.4, .16, .7), kit.turn(s * .55, "Z"))
+    lay(m, 3, 1.4)
+    put(m, tail, (1.6, 0, -48.5), .12, -9, 1.2)
+    m.spill(90, (-13, 13, -56, 50), ("rust", "iron", "rustpale"), 1.5)
+    return m.done()
+
+
 def airbus():
     """The largest pieces the search found on the plain: engines, a landing gear, skin of the fuselage and of a wing. Nothing else is shown."""
     m = Wreck("af447")
@@ -863,7 +1280,9 @@ def airbus():
 
 MODELS = {"titanic-bow": titanic_bow, "titanic-stern": titanic_stern, "titanic-boilers": titanic_boilers, "titanic-debris": titanic_debris, "britannic": britannic, "lusitania": lusitania,
           "empress-of-ireland": empress, "andrea-doria": doria, "admiral-nakhimov": nakhimov, "dona-paz": dona_paz, "wilhelm-gustloff": gustloff, "estonia": estonia, "endurance": endurance,
-          "komsomolets": komsomolets, "thresher": thresher, "af447": airbus}
+          "komsomolets": komsomolets, "thresher": thresher, "af447": airbus,
+          "bismarck": bismarck, "yorktown": yorktown, "hood": hood, "yamato": yamato, "armenia": armenia, "terror": terror, "scorpion": scorpion, "k129": k129, "san-juan": san_juan,
+          "nanggala": nanggala, "k159": k159}
 
 
 ON_STARBOARD = ("britannic", "lusitania", "empress-of-ireland", "andrea-doria", "admiral-nakhimov")
