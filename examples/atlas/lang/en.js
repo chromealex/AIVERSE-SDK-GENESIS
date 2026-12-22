@@ -1401,5 +1401,7 @@ GENESIS_LANG({
 "Слева ближе всего к звезде, справа дальше":"Left: closest to the star, right: farthest",
 "Форма орбиты неизвестна, принят круг":"The orbit’s shape is unknown, a circle is assumed",
 "Зелёное кольцо: вода может быть жидкой":"Green ring: water can stay liquid",
-"Ширина диска на вид":"How wide it looks"
+"Ширина диска на вид":"How wide it looks",
+"Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
+"не работает":"no longer working"
 });

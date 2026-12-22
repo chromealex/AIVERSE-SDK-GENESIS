@@ -1495,5 +1495,7 @@ GENESIS_LANG({
 "Слева ближе всего к звезде, справа дальше":"À gauche, au plus près de l’étoile ; à droite, au plus loin",
 "Форма орбиты неизвестна, принят круг":"Forme de l’orbite inconnue, on suppose un cercle",
 "Зелёное кольцо: вода может быть жидкой":"Anneau vert : l’eau peut rester liquide",
-"Ширина диска на вид":"Largeur apparente"
+"Ширина диска на вид":"Largeur apparente",
+"Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"On ignore où se trouve l’engin : les orbites récentes n’ont pas pu être chargées",
+"не работает":"hors service"
 });
