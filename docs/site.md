@@ -9,8 +9,8 @@
 
 ```sh
 npm i three@0.160.0 gltfpack gsap                      # в папке вне репозитория, ниже она NODE
-python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three NODE/node_modules/three examples/planets/atlas.json
-python3 examples/site.py --atlas atlas --out site --three NODE/node_modules/three \
+python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE examples/planets/atlas.json
+python3 examples/site.py --atlas atlas --out site --stage STAGE --three NODE/node_modules/three \
   --gltfpack NODE/node_modules/gltfpack/cli.js --gsap NODE/node_modules/gsap --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
 python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
@@ -21,7 +21,7 @@ python3 examples/site.py --out site --publish     # в ветку gh-pages, вс
 После правок модели заново запускайте все шаги: главная берёт числа и картинки из атласа.
 
 `gltfpack` сжимает 196 моделей с 212 до 46 МБ, имена костей остаются: по ним страница красит части тела.
-Three.js лежит на самом сайте, без CDN. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
+`STAGE` — сборка [сцены одной модели](stage.md): карточки существ, микробы и животное у рейки рисует AIVERSE. Three.js нужен только прогулке (`diorama.js`), лежит на самом сайте и уйдёт вместе с ней. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
 меняется что-то в `moon/`.
 
 ## Главная
@@ -193,7 +193,7 @@ node tools/bench/site_home.mjs --site site --size 2180x1230 --dpr 2        # --w
 Числа в них измеренные; после правки модели проверяйте только пять экзопланет и две выдуманные планеты. `atlas/life.js` (дерево жизни,
 карточка вида, шанс) — отдельный модуль: `GenesisLife.mount(элемент,{base,onpick}).show(планета,атлас,вид)`, им же живёт `examples/atlas/index.html`.
 
-Сцена «Тяжесть» — `beast.js` на общем `real.js` (небо и свет звезды, грунт из `examples/scene/kit`). Зверей одевает `examples/coats.py`:
+Сцена «Тяжесть» — `weight.js`, рисует её движок ([stage.md](stage.md)), грунт из `examples/scene/kit`. Зверей одевает `examples/coats.py`:
 запустите его после `atlas.py`, перед `site.py` (`--atlas atlas --bin "$BUILD_ROOT/genesis" --gltfpack …`, нужны Pillow и цель `genesis_bake`).
 Масса и строение травоядного берутся из `sliders` атласа, вид задан в `SLIDER` (`examples/site.py`); если модель его больше не выводит,
 сборка остановится и попросит выбрать другой.
@@ -213,8 +213,10 @@ const w=await walk(element,'earth');   // null, если у планеты пр�
 
 - **Земля** — настоящее место и настоящие виды: Амбосели (Кения), Килиманджаро по измеренным высотам, бурчеллова зебра, саванный слон,
   масайский жираф. Виды, которые модель вывела по условиям Земли, здесь не показываются: на Земле таких нет.
-- **Расчётные планеты** получат прогулку, когда их тела появятся в общем просмотрщике. Их звери уже есть (`examples/world/fauna.json`),
-  масса, размеры, число и постановка ног, чешуя, рога и цвет взяты из атласа, морда, узор и пальцы дорисованы.
+- **Kepler-452b, планеты F- и K-звёзд** подписаны «Расчёт: кто мог бы здесь жить»: масса, размеры, число и постановка ног, чешуя, рога и
+  цвет взяты из атласа, морда, узор, пальцы и расстановка стада дорисованы. Место выбрано по карте планеты: трава, рядом холмы.
+- Движок на странице один. Если у страницы своя сцена (`GenesisWorld.view`), прогулка берёт её холст, пока блок виден, и возвращает
+  вместе с миром, камерой и временем.
 
 ```sh
 pip install bpy numpy scipy scikit-image pillow

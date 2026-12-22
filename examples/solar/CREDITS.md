@@ -37,6 +37,7 @@
 | `kuiper.bin` | тела за Нептуном: JPL Small-Body Database (проект Cosmos) | числа |
 | `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender; крылья и нутро трубы «Хаббла» и мелкая фактура обшивки (`skin.webp`) сделаны для GENESIS | свободно, с указанием NASA |
 | `examples/craft/models`: Messenger, Cassini, Galileo, Voyager, Pioneer, Ulysses, Dawn, NEAR, OSIRIS-REx, Rosetta, Deep Impact, Deep Space 1, Stardust, Parker, STEREO, SOHO, ACE, Wind, DSCOVR, Kepler, Spitzer, Juno | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены `tools/craft/nasa.mjs` | свободно, с указанием NASA |
+| `examples/craft/models`: Perseverance, Curiosity, Spirit и Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS, MAVEN | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, поверхность дорисована `tools/craft/mars_skin.py` | свободно, с указанием NASA |
 | `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | как SDK |
 | `examples/craft/<тело>.json`: траектории `path` | JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, `tools/craft/paths.py` | с указанием источника |
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |

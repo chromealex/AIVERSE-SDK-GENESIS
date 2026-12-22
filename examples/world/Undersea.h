@@ -39,6 +39,8 @@ public:
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
+    /// It is dark enough for the lamp to burn.
+    bool lit() const { return lamp_>1; }
     SeaLife& life() { return life_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
     void set(int body, double coldC=-19, double middleC=15) { body_=body; coldC_=coldC; middleC_=middleC; airC_=middleC; sst_.clear(); white_={}; }
@@ -266,19 +268,21 @@ private:
         const double lit=std::max(dark_,.4*life::smooth(90,210,z));
         // The camera is set for what it looks at: so much light and so much more red as makes grey steel grey there. Nearer things turn warm,
         // farther ones blue and dark. A lamp has its limits: past ten metres it can do no more.
-        const Vec look=lens.z*-1; const double fall=planet::dot(look,up), to=stage.ahead ? stage.ahead(f) : 1e9;
-        // Halfway between the middle of the picture and the nearest thing in it.
-        const double over=std::max(z0(f),.1), bed=std::sqrt(over/std::max(-fall,.05)*over/std::max(-fall*.9+.44*std::sqrt(std::max(1-fall*fall,0.)),.05)), want2=std::clamp(std::min(to,bed),.8,40.); ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
+        const Vec look=lens.z*-1; const double to=stage.ahead ? stage.ahead(f) : 1e9;
+        // Halfway between the middle of the picture and the nearest thing in it; a slope of the bed may stand right before the eye.
+        const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<sea_.bed(q)) return t; } return 60.; };
+        const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
+        ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), red=std::min(ahead_,kRedReach), way=2*set;
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+set*set/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
-         u_.tint={float(std::exp(lost.x*2*red)),float(std::exp(lost.y*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
+         u_.tint={float(std::exp(lost.x*1.85*red)),float(std::exp(lost.y*.93*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
         rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        const Vec at=survey_ ? lens.x*(-.34*std::min(ahead_,5.))+lens.y*(.36*std::min(ahead_,5.)) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; on the arm of a vessel
+        const Vec at=survey_ ? lens.x*(-.52*std::min(ahead_,5.))+lens.y*(.40*std::min(ahead_,5.))+lens.z*(-.38*std::min(ahead_,5.)) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; on the arm of a vessel
         u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={0,float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
@@ -313,7 +317,7 @@ private:
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
         }
     }
-    static constexpr double kFlakes=10, kLampPower=9, kHalfLight=3.4, kRedReach=6;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
+    static constexpr double kFlakes=10, kLampPower=8, kHalfLight=2., kRedReach=8;                          // metres of the box the flakes fill; light of the lamp on what the eye looks at (LAMP_SET); metres where the lamp has half its light, where it still shows red
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
@@ -323,7 +327,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00010,.00105,.00165)*min(1.,.62*length(lLamp.xyz)))
+#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
@@ -353,7 +357,7 @@ float ign(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.0
 // Light of the lamp in open water; what stands in its way says the map of Lamp.h.
 vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3); vec3 way=exp(-uLost.rgb*r), c=lTint.rgb*way;
   // What comes nearer than the camera is set for: film gives in softly, it neither burns out nor turns red.
-  float full=lLamp.w/(1.+r*r*lTint.w), x=full*c.g*way.g/LAMP_SET; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05)); return c.g*full*(2.4/(x+1.4))*(k*way.g/way)*vec3(1.08,1.,.90)*(smoothstep(.58,.95,dot(-l,lAim.xyz))*.98+.02); }
+  float full=lLamp.w/(1.+r*r*lTint.w), x=full*c.g*way.g/LAMP_SET; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05)); return c.g*full*(2.4/(x+1.4))*(k*way.g/way)*(smoothstep(.58,.95,dot(-l,lAim.xyz))*.98+.02); }
 vec3 dayAt(vec3 p){ return daylight(uA.w,uSun.w)*exp(-uKd.rgb*max(uKd.w-dot(p,uUp.xyz),0.)); }
 void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp){
   vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l);
