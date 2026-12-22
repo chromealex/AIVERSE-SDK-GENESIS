@@ -41,7 +41,7 @@ window.GenesisScene = async (canvas, o) => {
   canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
 
   const scene = {
-    engine: true, view, canvas, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.loading; },
+    engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, rings: s.body === 'saturn-rings', altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
     async show(w, fly = true) {
       const id = w.id, me = ++trip, belt = BELTS[id];
@@ -51,14 +51,19 @@ window.GenesisScene = async (canvas, o) => {
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
     go(q) {
+      if (q.ring) { view.show('saturn-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
       const { hour, ...at } = q; view.go({ fly: !still, ...at }); const s = view.state().sun;      // a place opens by daylight: its own if it has it now
       if (hour != null && s && s.real !== undefined && at.lat != null) { const c = Math.sin(at.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(at.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((at.lon - s.lon) * RAD); if (c < .2) view.sunOver(s.lat, at.lon + (12 - hour) * 15); }
       return this;
     },
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
-    sink(level) { view.sink(level); }, dive(q) { view.dive(q); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
+    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter() {}, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
   };
+  // Herds near the ground, in the words of site/wildlife.js
+  if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
+    await view.animals('world/fauna.json', 'world/animals/').catch(e => console.warn(e));
+    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: f => view.find(f), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   const tales = {}; scene.age = async (t, base) => { const s = base ? await (tales[base] = tales[base] || window.GenesisTime.story(base)) : null; if (t == null) { if (scene.aged) view.age(scene.aged[0], null, scene.aged[1]); scene.aged = null; } else { scene.aged = [s, base]; view.age(s, t, base); } };
   return scene;

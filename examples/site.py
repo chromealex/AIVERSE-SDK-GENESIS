@@ -347,6 +347,9 @@ def build(a):
     walks = {}
     if a.world:
         shutil.copytree(a.world, a.out / "world")
+        if a.animals:
+            shutil.copy(HERE / "world" / "fauna.json", a.out / "world")
+            shutil.copytree(a.animals, a.out / "world" / "animals")
         walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"]} for c in cards
                  if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
@@ -366,7 +369,7 @@ def build(a):
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
              "places": (places / "places.js").exists(),
-             "world": bool(a.world),                       # the one scene on AIVERSE (site/scene.js)
+             "herds": bool(a.world and a.animals), "world": bool(a.world),                       # the one scene on AIVERSE (site/scene.js)
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     stamp(a.out)
@@ -440,6 +443,7 @@ def main():
     ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh; without it the site has no walk")
+    ap.add_argument("--animals", type=Path, help="models of the herds for the viewer on AIVERSE (tools/world/herd.mjs)")
     ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
