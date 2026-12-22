@@ -15,7 +15,7 @@ The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
 docs/site.md has the details. The pages are in Russian.
 """
-import argparse, datetime
+import argparse
 import concurrent.futures as cf
 import datetime
 import hashlib

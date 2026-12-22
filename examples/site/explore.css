@@ -26,7 +26,7 @@
 .name{position:absolute;z-index:2;left:var(--edge);top:148px;max-width:min(30vw,420px);pointer-events:none}
 .name h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .name p{max-width:min(24vw,360px);margin-top:10px;font-size:16px;line-height:1.35;color:#c5cfe4;text-shadow:0 1px 12px #000}
-.gauges{position:absolute;z-index:2;right:var(--edge);top:78px;bottom:20px;width:clamp(330px,27vw,430px);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,.95fr);grid-auto-rows:minmax(0,1fr);transition:opacity .5s,transform .5s}
+.gauges{position:absolute;z-index:2;right:var(--edge);top:78px;bottom:20px;width:clamp(330px,27vw,430px);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.2fr);grid-auto-rows:minmax(0,1fr);transition:opacity .5s,transform .5s}
 .explore.near .gauges{opacity:0;transform:translateX(40px);pointer-events:none}.explore.near .dial,.explore.near .name{opacity:0;pointer-events:none}.name{transition:opacity .5s}
 .gauge{position:relative;padding:12px 0 10px 16px;border-top:1px solid #ffffff24;display:flex;flex-direction:column;min-height:0}
 .gauge.left{padding:12px 16px 10px 0;border-right:1px solid #ffffff24}.gauge.wide{grid-column:1/-1;padding:12px 0 10px;border-right:0}
