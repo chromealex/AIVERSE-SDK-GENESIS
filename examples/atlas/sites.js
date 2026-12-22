@@ -17,6 +17,11 @@ float sites(vec3 P){ float c=0.; for(int i=0;i<uSitesN;i++) c=max(c,smoothstep($
     "height.octave": `      if(uSitesN>0){ if(sitesCalm<0.) sitesCalm=sites(P); float c=1.-.86*sitesCalm*smoothstep(420.,110.,lam)*smoothstep(.5,2.5,lam); add*=c; rockM*=c; }`
   },
   show(view, globe) { this.dirs = (PLACES[globe.name] || []).map(dirOf); },
+  // Which stones of a tile (place in it 0..1, radius in metres) a craft would stand on; null where no craft is.
+  bare(t, R) {
+    const near = (this.dirs || []).filter(d => Math.hypot(d[0] - t.c[0], d[1] - t.c[1], d[2] - t.c[2]) * R < t.rad + 30); if (!near.length) return null;
+    return (x, y, r) => { if (r < .05) return false; const q = [0, 1, 2].map(i => t.q0[i] + (t.U[i] * x + t.V[i] * y) * t.span), l = Math.hypot(...q); return near.some(d => Math.hypot(d[0] - q[0] / l, d[1] - q[1] / l, d[2] - q[2] / l) * R < 3 + r * 1.1); };
+  },
   bind(view, stage, tile) { // places near the tile, from its corner in metres: a direction alone has no digits for centimetres
     if (stage !== "height") return; const u = view.cur.u; if (!u.uSitesN) return; const n = tile.n0, R = view.R, reach = tile.span * R * 1.8 + FAR, out = [];
     for (const d of this.dirs || []) { const q = [0, 1, 2].map(i => (n[i] - d[i]) * R), l = Math.hypot(...q); if (l < reach) out.push([l, q]); }
