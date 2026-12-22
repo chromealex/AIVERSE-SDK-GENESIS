@@ -2,6 +2,7 @@
 
     pip install bpy numpy
     python3 tools/craft/build.py venus [model ...]
+    python3 tools/craft/build.py --pictures [model ...]    # models/<model>.webp for the cards
     python3 tools/craft/build.py --index
 """
 # GPU-TWIN: exempt — offline asset authoring only.
@@ -25,10 +26,45 @@ def index():
     print("index:", {k: len(v) for k, v in bodies.items()})
 
 
+def pictures(names):
+    """A picture of every model on a clear ground, three quarters from above."""
+    import bpy
+    import math
+    import tempfile
+    from mathutils import Vector
+    from PIL import Image
+    for name in names:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        scene.render.engine = "CYCLES"; scene.cycles.samples = 48; scene.cycles.use_denoising = False
+        scene.render.resolution_x = scene.render.resolution_y = 640; scene.render.film_transparent = True
+        scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = .6
+        world = bpy.data.worlds.new("world"); scene.world = world; world.use_nodes = True
+        world.node_tree.nodes["Background"].inputs[0].default_value = (.42, .47, .58, 1)
+        bpy.ops.import_scene.gltf(filepath=str(CRAFT / "models" / (name + ".glb")))
+        box = [o.matrix_world @ Vector(c) for o in scene.objects if o.type == "MESH" for c in o.bound_box]
+        low, high = (Vector([f(p[i] for p in box) for i in range(3)]) for f in (min, max))
+        way = Vector((.75, -1, .5)).normalized()
+        eye = bpy.data.objects.new("eye", bpy.data.cameras.new("eye")); scene.collection.objects.link(eye); scene.camera = eye
+        eye.data.angle = .5; eye.data.clip_end = 1000
+        eye.location = (low + high) / 2 + way * (high - low).length / 2 / math.sin(.25) * .95
+        eye.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
+        sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 4.5; sun.data.angle = .02
+        sun.rotation_euler = (.75, .25, .95); scene.collection.objects.link(sun)
+        with tempfile.TemporaryDirectory() as folder:
+            scene.render.filepath = folder + "/picture.png"; bpy.ops.render.render(write_still=True)
+            image = Image.open(scene.render.filepath).convert("RGBA")
+        x0, y0, x1, y1 = image.getchannel("A").getbbox(); side = int(max(x1 - x0, y1 - y0) * 1.08); x, y = (x0 + x1 - side) // 2, (y0 + y1 - side) // 2
+        image.crop((x, y, x + side, y + side)).resize((320, 320), Image.LANCZOS).save(CRAFT / "models" / (name + ".webp"), quality=84, method=6)
+        print("picture:", name)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    if sys.argv[1] != "--index":
+    if sys.argv[1] == "--pictures":
+        pictures(sys.argv[2:] or [p.stem for p in sorted((CRAFT / "models").glob("*.glb")) if not p.with_suffix(".webp").exists()])
+    elif sys.argv[1] != "--index":
         sys.path[:0] = [str(ROOT / "tools/reproduce/lunar/hardware"), str(ROOT / "tools/craft")]
         from kit import write_glb
         models = importlib.import_module(sys.argv[1]).CRAFT
