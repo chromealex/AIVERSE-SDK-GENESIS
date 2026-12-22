@@ -208,7 +208,9 @@ class Ground {
       const deepOf = async n => { const b = new Uint8Array(await new Response((await (await get(n + "_deep.bin")).blob()).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), m = b.length / 2, w = Math.sqrt(m), o = new Float32Array(m); for (let y = 0, i = 0; y < w; y++) for (let x = 0, a = 0; x < w; x++, i++) { a += (b[i] | b[m + i] << 8) << 16 >> 16; o[i] = a / 4095; } return o; };
       const [table, bin, deeps, ...pics] = await Promise.all([this.table || get("ground.json").then(r => r.json()), this.models ? null : get("stones.bin").then(async r => new Response((await r.blob()).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), Promise.all(high.map(deepOf)), ...need.flatMap(n => ["shape", "tone"].map(async k => createImageBitmap(await (await get(n + "_" + k + ".webp")).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none", resizeWidth: size, resizeHeight: size, resizeQuality: "high" })))]);
       if (v.dead || v.g !== g) return; this.table = table; if (bin) this.models = this.unpack(bin);
-      if (this.patch) gl.deleteTexture(this.patch); this.patch = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) - 1, gl.RGBA8, size, size, pics.length); pics.forEach((p, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); p.close(); }); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      if (this.patch) gl.deleteTexture(this.patch); this.patch = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) - 1, gl.RGBA8, size, size, pics.length);
+      for (let i = 0; i < pics.length; i++) { gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, pics[i]); pics[i].close(); if (!v.instant) await new Promise(r => setTimeout(r, 12)); if (v.dead || v.g !== g || this.asked !== g) return pics.slice(i + 1).forEach(p => p.close()); }   // one a frame: together they stop the picture
+      gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.patch); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, v.mobile ? 4 : 8);
       if (this.deep) gl.deleteTexture(this.deep); { const w = Math.sqrt(deeps[0].length); this.deep = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.deep); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 8, gl.R16F, w, w, deeps.length); deeps.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, w, 1, gl.RED, gl.FLOAT, d)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       const id = n => n ? need.indexOf(n) : -1, G = g.ground; this.high = new Float32Array([b.loose, b.plain, b.bare, ...b.hand].flatMap(n => n ? [table[n].side, table[n].deep, table[n].middle, id(n) | high.indexOf(n) << 4] : [1, 0, 0, -1])); this.layers = new Float32Array(MOST * 4); this.stone = new Float32Array(MOST); this.sky = new Float32Array(MOST); need.forEach((n, i) => { const t = table[n]; this.layers.set([t.side, t.deep, t.middle, i], i * 4); this.stone[i] = t.stone; this.sky[i] = t.sky; });
@@ -226,6 +228,16 @@ class Ground {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, at, ni * 2), gl.STATIC_DRAW); at += ni * 2 + (ni * 2) % 4; gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); out[i].push({ vao, count: ni }); } }
     this.foot = gl.createVertexArray(); gl.bindVertexArray(this.foot); gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); gl.bindVertexArray(null); return out;
   }
+  // The first picture with a program waits until the driver has built it, up to a second: build them while the planet is far.
+  warm() {
+    const v = this.v, gl = v.gl, [n, target] = [["places", null], ["stoneDepth", v.shadowF], ["foot", v.sceneF], ["stone", v.sceneF]][this.warmed || 0] || []; if (!n) return false; if (!v.sceneF || !v.linked(n)) return true; this.warmed = (this.warmed || 0) + 1;
+    if (!target) this.sheets(); const main = target === v.sceneF, vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, target || this.atlasF); v.use(n); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (v.cur.u.uShadow) v.tex("uShadow", v.shadowT);
+    if (target) { gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 64, gl.STATIC_DRAW); if (n !== "foot") { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, false, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 12, 8); } gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_INT, 0, 0); } else { gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(v.empty); }
+    if (main) { gl.enable(gl.BLEND); if (n === "foot") { gl.depthMask(false); gl.blendFunc(gl.DST_COLOR, gl.ZERO); } else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+    if (n === "foot") gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); else if (target) gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1); else { gl.viewport(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); }   // all numbers are zero: nothing is seen
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.deleteVertexArray(vao); gl.deleteBuffer(b); return true;
+  }
+  sheets() { const v = this.v, gl = v.gl; if (!this.atlas) { this.atlas = [gl.RGBA32F, gl.RGBA32F, gl.RGBA16F].map(f => v.texture(32 * SIDE, ROWS * SIDE, f, 0, 0, null, { nearest: true })); this.atlasF = v.target(this.atlas); } }
   drop() { this.slots.clear(); this.free = [...Array(SLOTS).keys()].reverse(); this.lists = null; this.key = null; }
   // Where the eye is on the lattices, in doubles; once a frame, before anything is drawn.
   aim() {
@@ -277,7 +289,7 @@ class Ground {
     if (!this.infoT) this.infoT = v.texture(3, SLOTS, gl.RGBA32F, 0, 0, null, { nearest: true }); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D, this.infoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, SLOTS, gl.RGBA, gl.FLOAT, d);
   }
   bake(s, w) {
-    const v = this.v, gl = v.gl, g = v.g, t = v.place(s.t); if (!this.atlas) { this.atlas = [gl.RGBA32F, gl.RGBA32F, gl.RGBA16F].map(f => v.texture(32 * SIDE, ROWS * SIDE, f, 0, 0, null, { nearest: true })); this.atlasF = v.target(this.atlas); }
+    const v = this.v, gl = v.gl, g = v.g, t = v.place(s.t); this.sheets();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); const x = (s.i & 31) * SIDE, y = (s.i >> 5) * SIDE; gl.viewport(x, y, SIDE, SIDE);
     v.heightPass(t, w.cell * .04, "places"); const u = v.cur.u; v.f("uFlat", 1); gl.uniform4i(u.uWho, w.x * SIDE, w.y * SIDE, w.f, w.level); gl.uniform2i(u.uAt, x, y); v.f("uCellM", w.cell); v.f("uKeep", this.body.stony * Math.min(1, (w.cell / .3) ** -.28)); v.f("uTinted", v.seen ? 1 : 0); v.tex("uSeen", v.sTex); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Which places really hold a stone, and how high the ground is there, comes back some frames later.
@@ -308,7 +320,7 @@ if (typeof window !== "undefined") {
     order: 50, glsl: { "height.head": RELIEF, "height.end": RELIEF_END, get "mesh.head"() { return GLSL(); }, "mesh.surface": "  ground(up,N,alb,mat,ao,lit,uSun);" },
     ready(v, shaders) { v.near = new Ground(v, shaders); },
     aim(v) { v.near.aim(); }, top: (v, dir) => v.near.top(dir), bind(v, stage, t) { if (stage === "mesh") v.near.uniforms(); if (stage === "height") v.near.relief(t); }, tile(v, t) { v.near.tile(t); },
-    shadow(v, m, i) { if (i < 2) v.near.draw(m, 1, false); }, draw(v) { v.near.draw(v.VP, v.K, true); },
+    shadow(v, m, i) { if (i < 2) v.near.draw(m, 1, false); }, draw(v) { v.near.draw(v.VP, v.K, true); }, warm: v => v.near.warm(),
   };
 }
 })();
