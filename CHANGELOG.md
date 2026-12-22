@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [rubble and drifts of dry bodies](docs/world-viewer.md#россыпи-и-наносы) (`examples/planet/Drifts.h`): stones in swarms with bare dust between them, half buried, with banks and wind tails of sand; new material `rubble` in place of pale specks on Mars.
 - [Set lava](docs/macro-materials.md#застывшая-лава) close up on AIVERSE: ropes, sharp blocks, a skin of glass with burst blisters and pillows under water, sculpted in Blender and carried on by the engine's grains; `Cover::lava` says where, the bed of the deep has it.
 - World viewer on AIVERSE: [Venus close up](docs/world-viewer.md#плиты-венеры) (`examples/planet/Slabs.h`): slabs of layered basalt with cracks, true edges and rubble, dark soil between them, orange light of the thick sky that fades in cracks; sharp down to a millimetre. Stones of all bodies no longer stand on upright sides or hang over edges, and darken the ground under them where the sky gives the light.
 - Licence: the SDK stays under Apache-2.0. The site, the common scene, the demos (PolyForm Noncommercial 1.0.0) and their models, textures and pictures (CC BY-NC 4.0) may no longer be sold; versions published earlier stay under Apache-2.0. The border is in [LICENSE](LICENSE) and `LICENSE.map`, `tests/licences.py` keeps it.

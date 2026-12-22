@@ -25,7 +25,7 @@ inline Ground* groundOf(Surface* s) {
         if (auto* g=dynamic_cast<Ground*>(s)) return g;
         if (auto* b=dynamic_cast<Seabed*>(s)) s=const_cast<Surface*>(&b->land());
         else if (auto* v=dynamic_cast<Volcanoes*>(s)) s=const_cast<Surface*>(&v->land());
-        else return nullptr;
+        else s=const_cast<Surface*>(s->under());
     }
     return nullptr;
 }
