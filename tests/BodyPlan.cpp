@@ -201,9 +201,15 @@ void planetDrivers() {
     CHECK(bp::factors(thick).wind<700 && bp::factors(thin).wind>1300);
     auto set=base; set.wind_permille=2500;
     CHECK(bp::factors(set).wind==2500);
-    // Winter: Earth's representative swing (10 C under a 15 C mean) changes nothing.
+    // Winter: Earth's representative swing (10 C under a 15 C mean) changes no body; the
+    // table of alternatives loses the warm-blooded ones that a winter would chill.
     auto earthSeasons=base; earthSeasons.swing_C=10;
-    for (auto n:bp::niches) CHECK(bp::json(bp::design(n,earthSeasons))==bp::json(bp::design(n,base)));
+    for (auto n:bp::niches) {
+        auto a=bp::design(n,earthSeasons), b=bp::design(n,base);
+        CHECK(a.options.size()<=b.options.size());
+        a.options.clear(); b.options.clear();
+        CHECK(bp::json(a)==bp::json(b));
+    }
     // A hard continental winter: fat, stockier bodies, dormant cold-blooded walkers.
     auto cont=base; cont.temperature_C=2; cont.swing_C=25;
     const auto deer=bp::design(bp::Niche::grazer,cont);

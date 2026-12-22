@@ -230,29 +230,38 @@ public:
     const std::vector<Sign>& marked() const { return signs_; }
     std::vector<Sign> signs_; std::vector<Craft::Mark> marks_;
     bool satellites=true;                       // the page's box: off, only what stands on the ground is marked
+    /// Whether a ball of radius R leaves the line between two places free, from its middle. The ball is as low as the lower of the two:
+    /// places on the ground lose each other at the horizon, not at the far side.
+    static bool faces(Vec eye, Vec at, double R) {
+        const Vec v=at-eye; const double t=-dot(eye,v)/std::max(dot(v,v),1e-9);
+        return t<=0 || t>=1 || length(eye+v*t)>std::min({length(eye),length(at),R})-std::min(100.,R*.003);
+    }
+    double open_=1;                             // what the clouds around the camera leave of the sky: 0 deep in a giant or under the cover of a Venus
     /// Marks and orbits of the craft of the body at hand. Behind it, under the horizon or filling the picture: no mark.
     void signs(const View& look, int body, Vec eye, double unit, int w, int h) {
         using course::smooth;
         signs_.clear(); marks_.clear();
         const double there=(1-look.between)*(1-smooth(.02,.3,look.galaxy));
-        if (!craft || there<=.01 || body==aged) return;
+        if (!craft || there<=.01 || body==aged || submerged) return;
         craft->marks(body,jd,marks_);
         const auto& b=space.bodies[std::size_t(body)]; const Axes own=space.axes(body,jd); const bool star=b.look==world::Body::Star;
         const double far=length(eye), focal=h/(2*Course::kLens), aspect=double(w)/h, disc=b.radius/far*focal;
-        const double near=there*(star ? 1 : 1-smooth(60,120,far/b.radius)), lines=near*smooth(.02,.2,far/b.radius-1);
+        const double near=there*(star ? 1 : 1-smooth(60,120,far/b.radius)), lines=open_*near*smooth(.02,.2,far/b.radius-1);
+        const double under=far-altitude, floor=std::fabs(under-b.radius)<b.radius*.02 ? under : b.radius;       // the ground below, the ball that hides
         const auto* aimed=craftAt(course.body());
         const double hz=dot(eye,look.axes.z), hx=look.lens[0]-dot(eye,look.axes.x)/(hz*Course::kLens*aspect), hy=look.lens[1]-dot(eye,look.axes.y)/(hz*Course::kLens);
         for (const auto& m:marks_) {
-            if (m.way && !satellites) continue;
-            const Vec at=own.out(m.at), v=at-eye; const double d=length(v), z=-dot(v,look.axes.z);
             const bool mine=aimed && (aimed->id==*m.id || aimed->id==*m.live);
+            if (m.way && !mine && (!satellites || aimed)) continue;       // a chosen one is alone, and is seen whatever the box says
+            const Vec at=own.out(m.at), v=at-eye; const double d=length(v), z=-dot(v,look.axes.z);
             if (m.way) stars.way(look,eye,m.way->lowest,m.way->e,own.out(m.way->low),own.out(m.way->along),m.way->anomaly,unit,lines*(m.works ? .34 : .14)*(mine ? smooth(2e3,2e5,d) : 1));
             if (z<=0) continue;
             const double x=dot(v,look.axes.x)/(z*Course::kLens*aspect)+look.lens[0], y=dot(v,look.axes.y)/(z*Course::kLens)+look.lens[1];
             if (std::fabs(x)>1 || std::fabs(y)>1) continue;
             double k=near*(1-smooth(4,12,m.size*.5/d*focal));
-            if (m.way) { const double t=-dot(eye,v)/(d*d); if (t>0 && t<1) k*=smooth(b.radius*.99,b.radius*1.01,length(eye+v*t)); }
-            else k*=smooth(.0,.12,dot(v*-1,at)/(d*length(at))+(far<b.radius*1.02 ? .12 : 0));
+            if (!faces(eye,at,floor)) continue;
+            if (!m.way && far>b.radius*1.02) k*=smooth(.0,.12,dot(v*-1,at)/(d*length(at)));
+            if (d>3e4) k*=open_;
             if (disc<8 && hz>0) k*=smooth(8,20,std::hypot((x-hx)*w/2,(y-hy)*h/2));
             if (k>.01) signs_.push_back({body,m.card,float(x*.5+.5),float(.5-y*.5),float(k),m.works ? 4 : 5});
         }
@@ -344,6 +353,7 @@ public:
         m.rayleighPermille=a["rayleighPermille"].toDouble(); m.miePermille=a["miePermille"].toDouble(); m.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); m.mieHeightM=a["mieHeightM"].toDouble(1200);
         if (m.rayleighPermille<=.01 && m.miePermille<=.01) return;
         for (int i=0;i<3;++i) m.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000);
+        for (int i=0;i<3;++i) m.groundPermille[i]=a["ground"][std::size_t(i)].toDouble(0);
         m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble();
         e.airy=true;
     }
@@ -356,6 +366,7 @@ public:
         finish.set(prisma,{.lean=lean});
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(lean ? 1024 : 2048)) return false;
+        renderer.setShadowPrecision(.1f,40,10,1.5f);    // the engine's margin of two units is metres beside a craft: a third of the map would lie beside the picture
         if (!vacuum.init(d)) return false;
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         if (!ground.init(d) || !heaven.init(d)) return false;
@@ -512,7 +523,7 @@ public:
         dive.stroke(ahead,aside,fast); return dirty=true;
     }
     Swarm::Found circling(double x, double y, double far) const {
-        const std::size_t b=std::size_t(hostOf(course.body())); if (!swarm || b>=views.size() || (!satellites && space.bodies[b].id=="earth")) return {};
+        const std::size_t b=std::size_t(hostOf(course.body())); if (!swarm || b>=views.size() || !shows(*swarm,int(b)) || submerged || open_<.3) return {};
         return swarm->pick(views[b].frame,x,y,far);
     }
     // ---- on foot
@@ -601,7 +612,7 @@ public:
         light.radius=std::min(today.star*double(s->star),.97*length(space.from(body,sun,jd)));
         if (star) { StarSpec q=specOf(light); q.kelvin=s->kelvin; q.gravity*=std::pow(today.star/light.radius,2); q.spots=false; star->change(sun,q); }
     }
-    bool shows(const Layer& l, int body) const { return open(l) && (&l!=swarm || satellites || space.bodies[std::size_t(body)].id!="earth") && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
+    bool shows(const Layer& l, int body) const { return open(l) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
@@ -776,6 +787,7 @@ public:
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
+        if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
         const auto greyOf=[&](int body) {
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
@@ -789,11 +801,11 @@ public:
         {
             const double high=near==sun ? 1 : dot(starward(near,sun),up), k=clampd(altitude/(R*.3),0,1), sunlit=std::lerp(std::max(high,.07),.7,k);
             // Between houses the camera measures the light there is: a street in the shade is not a black one.
-            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.75,.03,1.),clampd(2-altitude/300,0,1)) : sunlit;
+            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.66,.02,1.),clampd(2-altitude/300,0,1)) : sunlit;
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
-            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),.75),1,5)*(1-.78*facing);
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),1,street>0 ? 9 : 5)*(1-.78*facing);
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
@@ -914,6 +926,11 @@ public:
         ours=-1; for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
+        {
+            const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
+            open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
+            if (open_<1) for (auto& l:labels) if (l.body!=near) l.strength*=float(open_);
+        }
         signs(look,e.body,e.at,unit,w,h);
         if (submerged) labels.clear();
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);

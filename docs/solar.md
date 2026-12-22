@@ -55,8 +55,9 @@ const view = await GenesisSolar.mount(div, {body: "saturn", anchor: {x: .5, y: .
 python3 tools/solar/globes.py CACHE                        # мозаики USGS, качает сама, нужны rasterio и Pillow
 python3 tools/solar/globes.py CACHE --celestia CONTENT miranda ariel umbriel titania oberon
 python3 tools/solar/rocks.py --celestia CONTENT --usgs CACHE --tables SHAPES   # нужен pip install bpy
-python3 tools/solar/giants.py CELESTIA COSMOS STELLATA STELLARIUM
-python3 -I tools/solar/orbits.py --moons … --belts … --outer … --satellites … --names …
+python3 tools/solar/giants.py CELESTIA COSMOS STELLATA STELLARIUM --rings RINGS   # RINGS: два файла NASA, названы в начале скрипта
+python3 tools/solar/names.py                               # названия на языках сайта из Wikidata
+python3 -I tools/solar/orbits.py --moons … --belts … --outer … --satellites …
 node tools/solar/thumbs.js                                 # нужен Playwright
 python3 tests/solar_bodies.py                              # проверка данных
 ```
@@ -108,12 +109,15 @@ python3 tools/solar/skin.py examples/solar/skin.webp
 
 ## Галка «Искусственные спутники»
 
-Первая на дуге спутников (`examples/site/satellites.js`). Она прячет точки, орбиты и подписи аппаратов у всех тел. Сами аппараты по-прежнему открываются с дуги и из списка «Аппараты». Выбор хранится в браузере (`genesis-satellites`: `on` или `off`) и принадлежит странице, а не просмотрщику:
+Первая на дуге спутников (`examples/site/satellites.js`), сначала снята: рой точек появляется, только когда её поставили. Без неё не видно точек, орбит и подписей аппаратов у всех тел. Сами аппараты по-прежнему открываются с дуги и из списка «Аппараты». Выбор хранится в браузере (`genesis-satellites`: `on` или `off`) и принадлежит странице, а не просмотрщику:
 
 - `window.GENESIS_SATELLITES.on` — показывать ли аппараты; `.set(on)` меняет выбор;
+- пока выбран один аппарат, `on` равно `false` при любой галке (`.alone`, ставит `explore.js`): в кадре только он, планета и её подписи, ни роя, ни поясов астероидов;
 - событие `genesis:satellites` на `window` (`detail: {on}`) приходит после каждой перемены: просмотрщик должен перерисовать кадр.
 
-Любой просмотрщик, который рисует искусственные спутники, должен читать этот признак. Если его нет, спутники рисуются. Метки аппаратов из `examples/craft` тоже: летающие прячутся, севшие и марсоходы остаются. Галка видна у миров, на дуге которых есть аппараты или вокруг которых они летают. Открытие пункта «Искусственные спутники» с разбором по видам включает её само.
+Любой просмотрщик, который рисует искусственные спутники, должен читать этот признак. Если его нет, спутники рисуются. Метки аппаратов из `examples/craft` тоже: летающие прячутся, севшие и марсоходы остаются. Галка видна у миров, на дуге которых есть аппараты или вокруг которых они летают. У Земли с галкой появляется ряд кнопок с видами спутников. Ссылка `#satellites` ведёт к Земле и ставит галку сама.
+
+При выборе аппарата обе дуги остаются слева, аппарат стоит посередине между ними и карточкой. На экране уже 1100 пикселей они сворачиваются в кнопку «Планеты и спутники». Карточка, открытая с точки или из списка, поворачивает к своему аппарату и дугу (событие `genesis:card`).
 
 ## Список слева и сцена
 

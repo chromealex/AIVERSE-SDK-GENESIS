@@ -1,0 +1,138 @@
+// «Другие звёзды»: every known planet of the archive (catalog/planets.json) on the wheel of the main screen, with a search and a few filters.
+//   const stars=await GenesisStars({sky,anchor,onFrame,atlas,open});   atlas: worlds of the atlas at other stars, they stand first
+//   stars.list                 worlds that pass the filters now;  stars.find(id) one by its address, whatever the filters
+//   stars.seek(form,changed)   draws the search and the filters, calls changed(list,typing)
+//   stars.view                 the picture of a planet without a ground of its own: the same calls as the other viewers
+//   stars.paper(el,w)          its page for the «Атлас» tab: what is measured and what is not, its family, links
+//   stars.speak()              the same in another language
+// Nobody has seen these planets: catalog/view.js draws them from their numbers, and the page says so.
+window.GenesisStars=async function({sky,anchor,onFrame,atlas,open}){
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,LY=3.26156,AU=149597870.7;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),two=x=>T.num(x,Math.max(0,2-Math.floor(Math.log10(Math.abs(x)||1))-1));
+const slug=n=>n.toLowerCase().replace(/'/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const r=await fetch('catalog/planets.json'+(window.GENESIS_V||''));if(!r.ok)throw new Error('catalog: '+r.status);
+const doc=await r.json(),C=doc.columns,keys=Object.keys(C),ENUM=['surface','climate','stage','zone'],all=[];
+for(let i=0;i<doc.count;i++){const p={};for(const k of keys)p[k]=C[k][i];p.id=slug(p.name);p.stageNo=Math.max(0,p.stage);for(const k of ENUM)p[k]=p[k]<0?null:doc.lists[k][p[k]];all.push(p);}
+const KIND={giant:'Газовый гигант',neptune:'Планета типа Нептуна',mini:'Мини-нептун',ocean:'Планета-океан',rock:'Каменная планета',none:'Размер неизвестен'};
+// The archive writes "bet Pic" and "KOI-351"; people look for "beta Pic" and "Kepler-90".
+const GREEK={alf:'alpha',bet:'beta',gam:'gamma',gam1:'gamma',del:'delta',eps:'epsilon',zet:'zeta',tet:'theta',iot:'iota',kap:'kappa',lam:'lambda',ksi:'xi',omi:'omicron',sig:'sigma',ups:'upsilon',ome:'omega'};
+const ALSO={'KOI-351':'Kepler-90','Proxima Cen':'Proxima Centauri','HD 160691':'mu Arae','51 Peg':'51 Pegasi','HD 39091':'pi Mensae','bet Pic':'beta Pictoris','eps Eri':'epsilon Eridani','tau Cet':'tau Ceti','GJ 273':"Luyten's Star",'GJ 887':'Lacaille 9352'};
+for(const p of all){
+  p.type=!p.radius?'none':p.surface==='rocky'?'rock':p.surface==='water-world'?'ocean':p.surface==null&&p.radius<1.64?'rock':p.radius>=8?'giant':p.radius>=4?'neptune':'mini';
+  p.solid=p.type==='rock'||p.type==='ocean';p.t=p.solid?p.ground||p.teq||p.model:p.teq||p.model;
+  const g=GREEK[p.host.split(' ')[0]],more=ALSO[p.host];p.ly=p.pc?p.pc*LY:null;
+  p.find=[p.name,p.host,g&&p.name.replace(/^\S+/,g),more&&p.name.replace(p.host,more)].filter(Boolean).join(' ').toLowerCase();
+}
+const METHOD={'Transit':'Транзит','Radial Velocity':'Качание звезды','Microlensing':'Микролинзирование','Imaging':'Прямой снимок','Astrometry':'Астрометрия','Transit Timing Variations':'Сбои транзитов','Eclipse Timing Variations':'Сбои затмений',
+  'Orbital Brightness Modulation':'Яркость по орбите','Pulsar Timing':'Сигналы пульсара','Pulsation Timing Variations':'Пульсации звезды','Disk Kinematics':'Движение диска'};
+const method=p=>p.method<0?'':T(METHOD[doc.lists.method[p.method]]||doc.lists.method[p.method]);
+const deg=k=>T.num(Math.round((k-273.15)/(Math.abs(k-273.15)>200?10:1))*(Math.abs(k-273.15)>200?10:1))+' °C';
+const ground=k=>(k>2490?'> ':'')+deg(k);                 // the model's climate ends at 2500 K
+const light=y=>T('{n} св. лет',{n:y<100?T.num(y,1):T.num(+y.toPrecision(3))});
+const limit=(p,m)=>p.lim.includes(m+'<')?'< ':p.lim.includes(m+'>')?'> ':'',how=(p,m)=>p.lim.includes(m)?'измерен только предел':p.est.includes(m)?'оценка':'измерено';
+const looks=new Map(),look=p=>{let l=looks.get(p);if(!l)looks.set(p,l=GenesisView.look(p));return l;};
+const paint=(p,size,fill,opt)=>{const c=document.createElement('canvas');c.width=c.height=size;GenesisView.paint(c,look(p),{fill,...opt});return c;};
+function say(p){
+  if(p.type==='none')return T('Ни размер, ни масса этой планеты ещё не измерены, поэтому её вид неизвестен.');
+  if(!p.solid)return T(!p.t?'Твёрдой поверхности, скорее всего, нет. Температура неизвестна, поэтому цвет условный.':p.t>1400?'Твёрдой поверхности нет. Так горячо, что облака состоят из каменной пыли, а сама планета светится.':p.radius<5&&p.t>220&&p.t<1100?'Твёрдой поверхности нет. Высокая дымка прячет облака и делает цвет бледным.':p.t>800?'Твёрдой поверхности нет. Горячий тёмный газ почти не отражает свет.':p.t>300?'Твёрдой поверхности нет. Для водяных облаков здесь слишком тепло, и чистый газ выглядит синим.':p.t>150?'Твёрдой поверхности нет. Небо закрывают белые облака из воды.':'Твёрдой поверхности нет. Холодный мир под облаками из аммиака и метана.');
+  if(p.melt||p.ground>1350)return T('Так жарко, что камень на поверхности плавится.');
+  return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты воздух, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотный воздух держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
+}
+
+// ---- worlds for the wheel and the instruments: numbers nobody knows stay empty --------------------
+const C0=273.15,worlds=[],byId=new Map(),own=new Map();       // own: a planet of the atlas and its line in the archive
+for(const [id,link] of Object.entries(doc.atlas)){const w=atlas.find(w=>link==='atlas/#'+w.id||slug(w.id)===slug(link.replace('/','')));if(w)own.set(id,w);}
+const linesOf=new Map([...own].map(([id,w])=>[w,all.find(p=>p.id===id)]));
+function words(w){const p=w.cat;w.title=p.name;w.sub=T(KIND[p.type]);w.line=say(p);w.caption=p.type==='none'?T('Вид неизвестен'):T('Вид рассчитан, снимков планеты нет');
+  w.notes={heat:p.solid&&p.ground?T('расчёт GENESIS'):p.teq&&!p.est.includes('t')?T('по публикации'):T('оценка'),size:T(how(p,'r')),mass:T(how(p,'m'))};
+  w.massText=p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)});w.massName=T(p.kind==='msini'?'Масса, не меньше':'Масса');w.found=method(p);}
+for(const p of all){
+  if(own.has(p.id)){byId.set(p.id,own.get(p.id));continue;}
+  const w={id:p.id,cat:p,set:'far',kind:'planet',parent:null,order:99,gassy:!p.solid,gravity:p.solid&&p.g||undefined,radiusKm:p.radius?p.radius*6371:undefined,meanC:p.t?p.t-C0:undefined,
+    minC:p.solid&&p.ground&&p.night?p.night-C0:undefined,maxC:p.solid&&p.ground&&p.warm?p.warm-C0:undefined,au:p.au||undefined,periodDays:p.period||undefined,ecc:p.ecc??undefined,guess:p.ecc==null,locked:!!p.locked,
+    starK:p.teff||5772,starL:p.teff&&p.lum||null,starM:p.mstar||undefined,ly:p.ly||undefined,star:p.ly?[p.ra,p.dec,p.ly]:null,year:p.year};
+  let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=paint(p,176,.92).toDataURL('image/png'))});
+  words(w);worlds.push(w);byId.set(w.id,w);
+}
+
+// ---- search and filters ---------------------------------------------------------------------------
+const want={q:'',on:new Set()},TYPE={rock:['rock','ocean'],neptune:['mini','neptune'],giant:['giant']},NEAR=50;
+const CHIPS=[['rock','Каменные'],['neptune','Нептуны'],['giant','Газовые гиганты'],['water','Возможна жидкая вода'],['near','до {n} св. лет']];
+const usual=new Intl.Collator('en',{numeric:true}).compare;
+function fits(p){const kinds=['rock','neptune','giant'].filter(k=>want.on.has(k));
+  return (!want.q||want.q.split(/\s+/).every(q=>p.find.includes(q)))&&(!kinds.length||kinds.some(k=>TYPE[k].includes(p.type)))&&(!want.on.has('water')||p.climate==='temperate')&&(!want.on.has('near')||p.ly!=null&&p.ly<=NEAR);}
+// A whole word first: "kepler-90" is the star Kepler-90, then Kepler-900 and the rest.
+const whole=p=>{for(let i=p.find.indexOf(want.q);i>=0;i=p.find.indexOf(want.q,i+1))if(!/[\p{L}\d]/u.test(p.find[i-1]||' ')&&!/[\p{L}\d]/u.test(p.find[i+want.q.length]||' '))return 0;return 1;};
+const free=()=>!want.q&&!want.on.size,mine=w=>{const p=linesOf.get(w);return p?fits(p)||want.q&&!want.on.size&&w.title.toLowerCase().includes(want.q):free()||!want.on.size&&w.title.toLowerCase().includes(want.q);};
+let list=[];
+function choose(){const got=worlds.filter(w=>fits(w.cat)),k=new Map(got.map(w=>[w,want.q?whole(w.cat):0]));
+  list=[...atlas.filter(mine),...got.sort((a,b)=>k.get(a)-k.get(b)||(a.ly??1e9)-(b.ly??1e9)||usual(a.id,b.id))];return list;}
+choose();
+let form=null,tell=null,typing=0;
+function draw(){
+  if(!form)return;const at=document.activeElement===form.q;
+  if(!form.q){form.innerHTML='<input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="chips"></div><p><output></output><button type="button" data-reset></button></p>';
+    form.addEventListener('submit',e=>{e.preventDefault();clearTimeout(typing);want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,false);form.q.blur();});
+    form.q.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,true);},160);});
+    form.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('reset' in b.dataset){reset();draw();}else{const k=b.dataset.f;want.on.has(k)?want.on.delete(k):want.on.add(k);b.setAttribute('aria-pressed',want.on.has(k));choose();count();}tell(list,false);});}
+  form.q.placeholder=T('Имя планеты или звезды');form.q.setAttribute('aria-label',form.q.placeholder);if(!at)form.q.value=want.q;
+  form.querySelector('.chips').innerHTML=CHIPS.map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${want.on.has(k)}">${esc(T(t,{n:NEAR}))}</button>`).join('');
+  form.querySelector('[data-reset]').textContent=T('Сбросить отбор');count();
+}
+function count(){if(!form)return;form.querySelector('output').textContent=list.length?T('Найдено: {n}',{n:T.num(list.length)}):T('Таких планет в каталоге нет. Попробуйте убрать часть условий.');form.querySelector('[data-reset]').hidden=free();}
+function reset(){want.q='';want.on.clear();if(form&&form.q)form.q.value='';choose();}
+
+// ---- the picture: a ball that turns, comes nearer and goes away -------------------------------------
+const canvas=document.createElement('canvas');canvas.className='far-planet';canvas.hidden=true;sky.append(canvas);
+const LOW=.45,HIGH=2.6,FILL=.8,view={canvas,caption:'',far:0,on:false};let w=null,scale=1,turn=0,raf=0,last=0,slow=0,fine=1,held=null,box=anchor();
+const R=()=>(w&&w.radiusKm||6371)*1000;
+function place(){const h=sky.clientHeight,W=sky.clientWidth,size=2*box.radius*h*scale/FILL;Object.assign(canvas.style,{width:size+'px',height:size+'px',left:box.x*W-size/2+'px',top:box.y*h-size/2+'px'});
+  const n=Math.round(clamp(size*Math.min(2,devicePixelRatio||1)*fine,120,1100));if(Math.abs(canvas.width-n)>n*.12){canvas.width=canvas.height=n;}}
+function shot(){if(w)GenesisView.paint(canvas,look(w.cat),{turn,fill:FILL});}
+function frame(t){raf=0;if(canvas.hidden)return;raf=requestAnimationFrame(frame);if(document.hidden||t-last<32)return;const d=last?Math.min(t-last,200):33;last=t;if(!held)turn+=d*4e-5;const a=performance.now();shot();if(d>70&&performance.now()-a>25&&++slow===12&&fine>.4){fine*=.65;slow=0;place();}}
+const wake=()=>{if(calm)shot();else if(!raf)raf=requestAnimationFrame(frame);};
+function set(s){scale=clamp(s,LOW,HIGH);place();if(calm)shot();onFrame(view);}
+Object.assign(view,{
+  show(x){w=x;scale=1;turn=0;view.caption=w.caption;canvas.hidden=false;place();shot();wake();return view;},hide(){canvas.hidden=true;cancelAnimationFrame(raf);raf=0;last=0;w=null;},
+  layout(a){box=a;if(!canvas.hidden){place();if(calm)shot();}},zoom:f=>set(scale/f),home:()=>set(1),wake,dispose(){view.hide();},go(){},
+  state:()=>({orbit:true,altitude:R()*2.2/scale,distance:R()*2.2/scale,lat:NaN,lon:NaN,level:Math.log(scale/LOW)/Math.log(HIGH/LOW)}),sink:k=>set(LOW*Math.pow(HIGH/LOW,k)),capture(){shot();return canvas;}});
+canvas.addEventListener('pointerdown',e=>{held={x:e.clientX,turn};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!held)return;turn=held.turn+(held.x-e.clientX)/canvas.clientWidth*2.6;if(calm)shot();});
+for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>{held=null;});
+sky.addEventListener('wheel',e=>{if(canvas.hidden)return;e.preventDefault();view.zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-120,120)*.0016));},{passive:false});
+
+// ---- its page ------------------------------------------------------------------------------------------
+const EARTH={id:'earth-like',surface:'rocky',climate:'temperate',radius:1,ground:288,warm:300,night:270,pa:101325,ocean:700,stageNo:4,stage:4,teff:5772};
+const STAGE=['','Микробы возможны под поверхностью','Условия допускают микробов','Условия допускают растения','Условия допускают животных'];
+function rows(p){
+  const out=[],MOD='расчёт GENESIS',row=(name,value,tag)=>out.push(`<div><dt>${T(name)}</dt>${value==null||value===''||value===false?`<dd class="blank">${T('неизвестно')}</dd>`:`<dd>${value}${tag?`<small${/^(измерено|измерен только предел|по публикации)$/.test(tag)?' class="got"':''}>${T(tag)}</small>`:''}</dd>`}</div>`);
+  row('Радиус',p.radius&&limit(p,'r')+T('×{x} Земли',{x:two(p.radius)}),how(p,'r'));
+  row(p.kind==='msini'?'Масса, не меньше':'Масса',p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)}),!/[rm]/.test(p.est+p.lim)&&p.mass>2*(p.radius/.77)**3.7?'опубликовано, но тяжелее железного шара того же размера':how(p,'m'));
+  if(p.ground&&p.solid)row('На поверхности',ground(p.ground),MOD);
+  row(p.solid?'Без учёта воздуха':'Температура',(p.teq||p.model)&&deg(p.teq||p.model),p.teq&&!p.est.includes('t')?'по публикации':'оценка');
+  if(p.g&&p.solid)row('Тяжесть',two(p.g)+' g',MOD);
+  row('Год',p.period&&limit(p,'p')+(p.period>800?T.n(+(p.period/365.25).toPrecision(3),'год'):T.n(+p.period.toPrecision(3),'день',2)),how(p,'p'));
+  row('До своей звезды',p.au&&limit(p,'a')+T('{n} а. е.',{n:T.num(p.au,p.au<.1?4:p.au<10?2:0)}),how(p,'a'));
+  if(p.flux)row('Свет звезды',T('×{x} земного',{x:two(p.flux)}),MOD);
+  row('Расстояние от нас',p.ly&&light(p.ly),'измерено');
+  row('Звезда',esc([p.host,p.spectrum].filter(Boolean).join(', '))+(p.teff?`<small>${deg(p.teff)}</small>`:''));
+  row('Открыта',p.year+`<small>${esc(method(p))}<br>${esc(doc.lists.facility[p.facility]||'')}</small>`);
+  return out.join('');
+}
+function family(p){
+  const kin=all.filter(q=>q.host===p.host&&q.radius).sort((a,b)=>(a.au||0)-(b.au||0));if(!kin.length)return '';
+  const top=Math.max(1,...kin.map(q=>q.radius)),k=clamp(300/kin.length,60,130)/top,disc=(q,r)=>{const n=Math.max(5,Math.round(r*k));return `<canvas data-kin="${q.id}" style="width:${n}px;height:${n}px" width="${n*2}" height="${n*2}"></canvas>`;};
+  return `<h3>${kin.length>1?T('Планеты этой звезды и Земля, в одном масштабе'):T('Рядом с Землёй, в одном масштабе')}</h3><div class="kin">${kin.map(q=>`<button type="button" data-open="${q.id}" ${q===p?'aria-current="true"':''}>${disc(q,q.radius)}<span>${esc(q.name.replace(q.host,'').trim()||q.name)}</span></button>`).join('')}<div>${disc(EARTH,1)}<span>${T('Земля')}</span></div></div>`;
+}
+function paper(el,w){
+  const p=w.cat,link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящим воздухом вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
+  el.innerHTML=`<section class="far-paper"><p class="kind">${T(KIND[p.type])}</p><h2>${esc(p.name)}</h2><p>${esc(say(p))}${zone?' '+T(zone):''}</p>${p.stageNo?`<p class="fine">${T(STAGE[p.stageNo])}. ${T('Есть ли там жизнь на самом деле, никто не знает.')}</p>`:''}
+<dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
+<p class="ways">${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>
+<p class="fine" lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p></section>`;
+  for(const c of el.querySelectorAll('[data-kin]'))GenesisView.paint(c,c.dataset.kin==='earth-like'?GenesisView.look(EARTH):look(all.find(q=>q.id===c.dataset.kin)),{fill:.96});
+  el.querySelector('.far-paper').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open);});el.scrollTop=0;
+}
+return {view,paper,reset,get list(){return list;},has:w=>list.includes(w),find:id=>byId.get(id)||null,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);if(w)view.caption=w.caption;draw();}};
+};

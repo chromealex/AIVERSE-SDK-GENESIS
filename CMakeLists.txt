@@ -58,6 +58,8 @@ add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
+# Which file is the SDK and which the noncommercial site and scene (LICENSE, LICENSE.map).
+add_test(NAME licences COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/licences.py")
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -162,9 +164,9 @@ add_custom_command(OUTPUT ${staged_files}
   COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
-  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${project_dir}/plugins/genesis"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-APACHE.txt" "${project_dir}/plugins/genesis"
   COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
-  DEPENDS pack ${files} plugin.json NOTICE LICENSE VERBATIM)
+  DEPENDS pack ${files} plugin.json NOTICE LICENSE-APACHE.txt VERBATIM)
 add_custom_target(package_genesis DEPENDS ${staged_files})
 foreach(mode IN ITEMS 0 1)
   add_library(genesis_package${mode} OBJECT ${staged_files})
@@ -357,6 +359,10 @@ foreach(mode IN ITEMS 0 1)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # Measured heights of the Moon: known places, no steps at borders, slopes that agree.
+    add_executable(planet_moon_heights tests/PlanetMoonHeights.cpp)
+    add_test(NAME planet_moon_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
+             $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/moon/heights")
     # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
     add_executable(world_foot examples/world/foot_check.cpp)
     target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -569,7 +575,12 @@ add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
+set_tests_properties(atlas_manometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
+# The camera's way between worlds (needs node).
+add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
+set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 # The camera of the common scene (docs/world-viewer.md).
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")

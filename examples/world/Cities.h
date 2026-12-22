@@ -304,6 +304,9 @@ public:
         renderer_.bindCustomSunFrame(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);
         dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(11+i,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_); light_.bind(dev,13,14);
     }
+    /// For the page: milliseconds of the light in the last frame, probes that wait, faces known to the rays.
+    const TownLight& light() const { return light_; }
+    TownLight& light() { return light_; }
     /// The step between road and pavement, for the eye of a walker.
     void kerbs(gfx::Device& dev, const Frame& f) {
         if (!kerbPipe_.valid() || f.altitude>60 || draw_.empty() || !sLookReady()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
@@ -317,8 +320,6 @@ public:
         send();
     }
     bool sLookReady() const { return shared_.look.y>.5f; }
-    /// For the page: milliseconds of the light in the last frame, probes that wait, faces known to the rays.
-    const TownLight& light() const { return light_; }
     double ready() const override { return shown_ ? share_ : 1; }
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }
@@ -466,7 +467,8 @@ private:
         const auto up=f.toSceneAxis(planet::normalize(f.eye));
         // A camera in orbit is set for the lights, one in a street for the street.
         const double open=std::clamp((std::log(std::max(f.altitude,1.))-std::log(2e3))/std::log(2e5/2e3),0.,1.);
-        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1ull<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))),street_.named() ? float(town::kit(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))+1) : 0.f};
+        const Vec here=planet::normalize(f.eye);        // the country and its climate: the Earth's axes, not the scene's
+        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1ull<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(here),planet::longitude(here))),street_.named() ? float(town::kit(planet::latitude(here),planet::longitude(here))+1) : 0.f};
     }
     HouseBlock block(const Frame& f, const Part& p) const {
         HouseBlock h{}; const auto col=[&](Vec v, float* o) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -665,7 +667,13 @@ void main(){
     vec3 east=normalize(uEast.xyz), north=normalize(uNorth.xyz); gx=dir*foot/nv*.5; gy=vec2(-dir.y,dir.x)*foot*.5;
     vec4 look=textureGrad(tex11,vec3(q,layer),gx,gy), form=textureGrad(tex12,vec3(q,layer),gx,gy);
     if(loose){ vec2 q2=vec2(q.x*.6-q.y*.8,q.x*.8+q.y*.6)+.37; vec2 g2x=vec2(gx.x*.6-gx.y*.8,gx.x*.8+gx.y*.6), g2y=vec2(gy.x*.6-gy.y*.8,gy.x*.8+gy.y*.6); vec4 l2=textureGrad(tex11,vec3(q2,layer),g2x,g2y), f2=textureGrad(tex12,vec3(q2,layer),g2x,g2y); float w=smoothstep(-.12,.12,grain(pm*.9,256.)-.5+(l2.a-look.a)*.35); f2.rg=vec2(f2.r*2.-1.,f2.g*2.-1.)*mat2(.6,-.8,.8,.6)*.5+.5; look=mix(look,l2,w); form=mix(form,f2,w); }
-    if(layer==27.) look.rgb=mix(vec3(.5),look.rgb,.6); else if(layer==26.) look.rgb=mix(vec3(.5),look.rgb,.55); else if(layer==28.) look.rgb=mix(vec3(dot(look.rgb,vec3(.3,.5,.2))),look.rgb,.45); base*=mix(vec3(1.),look.rgb*2.,near); vec2 t=(form.rg*2.-1.)*near; gn=normalize(gn+east*t.x+north*t.y);
+    if(kind>52.&&kind<58.){      // setts laid in straight rows, the old squares of Russia: 10 x 20 cm, each of its own tone and a little askew
+      vec2 g=vec2(dot(pm,vec2(.8,.6)),dot(pm,vec2(.6,-.8))); g.x+=.008*(grain(pm*2.,512.)-.5); float row=mod(floor(g.x*10.),512.), slip=fract(sin(row*12.9898)*43758.5453), u=g.y*5.+slip+.12*sin(g.y*3.+slip*40.), col=mod(floor(u),256.); vec2 f=vec2(fract(g.x*10.),fract(u));
+      // What a pixel covers across the rows and along them: joints finer than that melt into their mean, or rings run over the square.
+      vec2 way=vec2(dot(dir,vec2(.8,.6)),dot(dir,vec2(.6,-.8))), wide=abs(way)*foot/nv+abs(way.yx)*foot, stay=1.-smoothstep(vec2(.02,.04),vec2(.06,.12),wide), gap=.004*(grain(pm*24.,6144.)-.5)+min(f,1.-f)*vec2(.1,.2), open=smoothstep(vec2(.002),.013+wide,gap); open=mix(vec2(.86,.93),open,stay);
+      float own=mix(.5,fract(sin(row*78.233+col*37.719)*43758.5453),stay.x*stay.y), up1=open.x*open.y; vec3 k=vec3((.72+.56*own)*(.40+.60*up1)*(.88+.24*mix(.5,grain(pm*40.,10240.),stay.x)));
+      look=vec4(.5*k*mix(vec3(1.),vec3(1.05,1.,.94),fract(own*7.)),up1); vec2 b=(vec2(pow(abs(f.x*2.-1.),3.)*sign(f.x-.5),pow(abs(f.y*2.-1.),6.)*sign(f.y-.5))*.55+(vec2(own,fract(own*13.))-.5)*.10)*stay; form.rg=(b.x*vec2(.8,-.6)+b.y*vec2(.6,.8))*.5+.5; }      // pm runs to the south
+    if(layer==27.) look.rgb=mix(vec3(.5),look.rgb,.6); else if(layer==26.) look.rgb=mix(vec3(.5),look.rgb,.55); else if(layer==28.&&!(kind>52.&&kind<58.)) look.rgb=mix(vec3(dot(look.rgb,vec3(.3,.5,.2))),look.rgb,.45); base*=mix(vec3(1.),look.rgb*2.,near); vec2 t=(form.rg*2.-1.)*near; gn=normalize(gn+east*t.x+north*t.y);
     if(kind<16.){ float a=abs(grain(pm*.125+7.,32.)+.10*grain(pm*1.5,384.)+.05*grain(pm*6.,1536.)-.55)*3., crack=smoothstep(.004+foot*.15,.0,a*.35)*step(.55,grain(pm*.11,256.)); base*=1.-.55*crack*near; float oil=smoothstep(.62,.9,grain(pm*.7+31.,256.)); base*=1.-.25*oil; }
     else if(kind>30.&&kind<60.){ float spot=smoothstep(.80,.84,grain(pm*5.+3.,2048.)); base*=1.-.18*spot*near; base*=.90+.2*grain(pm*.4+11.,256.);
       if(layer==27.){ float row=floor(pm.y*2.); vec2 stone=vec2(floor(pm.x*2.+mod(row,2.)*.5),row); float a=hash(mod(stone,512.)); base*=(.86+.26*a)*(a>.955?.72:1.);           // no two stones alike, some of them newer
@@ -755,7 +763,7 @@ void main(){
     if(sLook.y>.5&&!blank&&front>.5&&y>-1.&&y<floors+.02){
       // The front is a relief .9 m deep whose outermost things lie on the wall of the map: the eye's ray runs into it.
       vec3 side=normalize(cross(up,n)), wall=n; float vz=max(dot(v,n),.16), near=1.-smoothstep(.05,.16,foot); vec2 run=vec2(dot(v,side),dot(v,up))/vz/vec2(W,H)*near, uv=v_way-run*.45; bool trade=use==4||use==3||((use==1||use==0)&&seed>(front<1.5?.3:.55)&&floors>2.5); float d=.45;
-      if(foot<.05){ float last=0., gap=0., steps=mix(34.,12.,smoothstep(.15,.7,vz)); d=0.; for(int i=0;i<34;i++){ if(float(i)>=steps) break; vec2 q=v_way-run*d; float at=.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),vec2(gx.x,-gx.y),vec2(gy.x,-gy.y)).b; at=max(at,0.); if(at<=d){ float k=clamp(gap/max(gap+d-at,1e-4),0.,1.); d=mix(last,d,k); break; } gap=at-d; last=d; d+=.9/steps; } d=min(d,.9); uv=v_way-run*d; }
+      if(foot<.05){ float last=0., gap=0., steps=mix(48.,12.,smoothstep(.15,.7,vz)); d=0.; for(int i=0;i<48;i++){ if(float(i)>=steps) break; vec2 q=v_way-run*d; float at=.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),vec2(gx.x,-gx.y),vec2(gy.x,-gy.y)).b; at=max(at,0.); if(at<=d){ if(i>0) for(int k=0;k<5;k++){ float mid=(last+d)*.5; q=v_way-run*mid; if(max(.9-1.1*textureGrad(tex7,vec3(q.x,-q.y,module(floor(q),front,floors,seed,trade)),vec2(gx.x,-gx.y),vec2(gy.x,-gy.y)).b,0.)<=mid) d=mid; else last=mid; } break; } gap=at-d; last=d; d+=.9/steps; } d=min(d,.9); uv=v_way-run*d; }
       vec2 id=floor(uv); float calm=smoothstep(.35,.9,max(fw.x,fw.y)), layer=module(id,front,floors,seed,trade); vec3 at=vec3(uv.x,-uv.y,layer); float melt=1.+1.6*smoothstep(.16,.45,max(fw.x,fw.y)); vec2 dx=vec2(gx.x,-gx.y)*melt, dy=vec2(gy.x,-gy.y)*melt;      // far off the windows run together before they make stripes
       vec4 look=textureGrad(tex6,at,dx,dy), form=textureGrad(tex7,at,dx,dy); vec3 k=look.rgb*look.rgb; bool wood=layer>32.5&&layer<34.5; float trade2=hash(vec2(floor((id.x+floor(seed*7.))*.5)+9.,seed*19.)); if(wood) base=joinery(trade2)*(.8+.4*grain(vec2(uv.x*2.,uv.y*30.),4096.)); base=mix(k,base*k/.6,look.a); if(front>1.5&&front<2.5&&base.r>base.b*1.12) base=mix(base,vec3(.60,.585,.54)*dot(k,vec3(.55)),look.a*smoothstep(.415,.36,.9-1.1*form.b)*.85);      // what stands out of coloured plaster is painted white
      
@@ -791,8 +799,8 @@ void main(){
         if(tower){ vec3 re=reflect(-v,normalize(wall+side*bend.x*.005+up*bend.y*.005)); seen=mix(low,v_sky*1.15,smoothstep(-.05,.15,dot(re,up))); vec2 to=vec2(atan(dot(re,side),max(dot(re,wall),.02)),dot(re,up)/max(length(vec2(dot(re,side),dot(re,wall))),.05)); to.x+=m.x*.012; to.y+=(floors*H*.35-m.y)*.012; float b2=floor(to.x*3.2+seed*7.), rise2=.10+.75*hash(vec2(b2,seed*31.)); vec2 w2=fract(vec2(to.x*3.2*7.,to.y*26.)); float hole=step(.28,w2.x)*step(.30,w2.y)*(1.-smoothstep(.15,.6,foot)), in2=smoothstep(rise2+.012,rise2-.012,to.y); vec3 k2=1.7*mix(vec3(.30,.27,.23),vec3(.42,.40,.36),hash(vec2(b2,3.)))*(v_sky*.55+v_sun*(.10+.22*hash(vec2(b2,7.)))*max(mu,0.)); seen=mix(seen,k2*(1.-.55*hole)+vec3(1.,.74,.45)*night*.25*hole*step(.7,hash(floor(vec2(to.x*22.4,to.y*26.)))),in2*step(.0,dot(re,wall))); } float hot=pow(max(dot(re,aTo.xyz),0.),1800.);
         mirror=glass*(seen*f*(tower?mix(vec3(1.),v_tint.rgb*v_tint.rgb*3.5,.5):vec3(1.))+v_sun*hot*f*24.*sunShade(v_pos,wall)+room*(1.-f)*(tower?.35:.9)); glow=glass*warm*(tower?.55:1.); }
       if(wood&&sLook.w>.5&&foot<.25){ // gilt letters on the fascia
-        float n=floor((id.x+floor(seed*7.))*.5), pick=floor(hash(vec2(n,seed*77.))*7.99), x2=(uv.x+floor(seed*7.))*.5-n; vec2 cell=vec2(pick,sLook.w-1.), at=vec2((x2-.5)*2.*W/1.15*.92+.5,.70-.40*clamp((fract(uv.y)-.775)/.12,0.,1.)); vec3 board=textureLod(tex8,vec3((cell+vec2(.5,.13))*.125,10.),2.).rgb, name=abs(at.x-.5)<.44?textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*110.,1.))).rgb:board;
-        float ink=smoothstep(.12,.45,length(name-board))*step(.775,fract(uv.y))*step(fract(uv.y),.895)*(1.-smoothstep(.10,.25,foot)); base=mix(base,trade2>.68&&trade2<.78?vec3(.02):trade2<.38?vec3(.50,.38,.14):vec3(.62,.58,.48),ink); }
+        float n=floor((id.x+floor(seed*7.))*.5), pick=1.+floor(hash(vec2(n,seed*77.))*6.99), x2=fract(uv.x); vec2 cell=vec2(pick,sLook.w-1.), at=vec2((x2-.5)*W/1.15*.92+.5,.70-.40*clamp((fract(uv.y)-.775)/.12,0.,1.)); vec3 board=textureLod(tex8,vec3((cell+vec2(.5,.13))*.125,10.),2.).rgb, name=abs(at.x-.5)<.44?textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*110.,1.))).rgb:board;
+        float ink=smoothstep(.12,.45,length(name-board))*step(abs(at.y-.5),.145)*(1.-mod(id.x+floor(seed*7.),2.))*step(.775,fract(uv.y))*step(fract(uv.y),.895)*(1.-smoothstep(.10,.25,foot)); base=mix(base,trade2>.68&&trade2<.78?vec3(.02):trade2<.38?vec3(.50,.38,.14):vec3(.62,.58,.48),ink); }
       if(shop&&layer<21.5){ float sign=smoothstep(.75,.77,fract(uv.y))*smoothstep(.93,.91,fract(uv.y)); float white=step(.5,look.g); float own=fract(seed*23.+hash(vec2(floor(uv.x/6.),seed))); vec3 hue=.5+.5*cos(6.28*(own+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.55)*(own>.6?.35:.8); base=mix(base,mix(hue*.34,vec3(.75),white),sign*(1.-look.a)*.85); float named=sLook.w>.5?sign*(1.-look.a)*(1.-smoothstep(.10,.25,foot)):0.; sign*=1.-named; glow+=mix(hue,vec3(1.),white)*sign*(1.-look.a)*night*(white>.5?1.1:.10)*step(.3,fract(seed*41.));
         // Close by the name of the shop in the language of the place: one of the eight of its country, half as high as the board.
         if(named>0.){ float n=floor(uv.x/3.), pick=floor(hash(vec2(n,seed*77.))*7.99), lod=log2(max(foot*110.,1.)); vec2 cell=vec2(pick,sLook.w-1.), at=vec2((uv.x/3.-n-.5)*3.*W/1.15+.5,.70-.40*clamp((fract(uv.y)-.765)/.145,0.,1.));
@@ -843,9 +851,11 @@ void main(){
     mirror=(seen+v_sun*hot*3.*sunShade(v_pos,n))*mix(vec3(fr*.6),vec3(1.,.74,.32)*.75,gold); base*=1.-.7*gold; }
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
-  vec3 wn=townWay(n), wall=townWay(normalize(v_n)); if(shade>0.&&known>0.) shade*=mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known);
+  vec3 wn=townWay(n), wall=townWay(normalize(v_n)); float sunny=dot(normalize(v_n),aTo.xyz)>0.&&mu>0.?(known>0.?mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known):1.):0.; if(known>0.) shade*=sunny;
   sees*=mix(1.,(.56+.44*dot(n,up))/max(over,.12),relief?.6:1.); vec4 back=townBounce(stead,relief?normalize(wn+wall):wn);      // what hangs over a wall has light from the wall
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*sees+mix((v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*mix(.42,1.,clamp(v_tall/16.,0.,1.)),back.rgb,back.a)*open;
+  // The hollows of a relief are lit by the sunny wall around them, too small a thing for the probes.
+  if(relief) light+=v_sun*max(dot(normalize(v_n),aTo.xyz),0.)*(1.-hidden)*sunny*.16;
   { float lamps=known*smoothstep(130.,80.,dist); light+=mix(vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2),townLamps(stead,wn),lamps); }
   light+=vec3(1.,.74,.5)*night*.03;
   vec3 c=base*light+mirror+glow; o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }

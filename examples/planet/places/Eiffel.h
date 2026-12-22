@@ -74,7 +74,7 @@ inline void trocadero(Dresser& d) {
     bow(arc,22,-414,20.5,-414); d.area(arc,pale,Slabs); arc.clear(); bow(arc,20.6,-414,19.2,-414); d.area(arc,{44,82,92},Water_); bow(rim,14,-414,14,-523.7); d.area(rim,pale,Slabs); bow(pool,12.1,-414,12.1,-523.4); d.area(pool,{44,82,92},Water_);
     both(d,-396,-385,24,33,kStone,Slabs); for (const double s:{-1.,1.}) d.disc(onAxis(-389,s*51),5.5,kStone,Slabs); d.disc(onAxis(-379,-45),7,kTar,Asphalt);      // where the map is silent a tree of the wild wood would stand
     // The lanterns of varsovie.py.
-    const auto glow=[&](double u, double v) { for (const double k:{-v,v}) { const Spot p=onAxis(u,k); d.glow(p.e,p.n); } };
+    const auto glow=[&](double u, double v) { for (const double k:{-v,v}) { const Spot p=onAxis(u,k); d.pool(p.e,p.n,19,95,205); } };
     for (double u=-545;u<-390;u+=19) glow(u,32.9); for (double u=-684;u<-592;u+=13) glow(u,34); for (double u=-560;u<-400;u+=22) glow(u,50.5);
 }
 inline void iena(Dresser&) {}

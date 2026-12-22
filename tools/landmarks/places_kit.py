@@ -10,9 +10,9 @@ _figures = {}
 
 
 def figure(B, name, at, high, turn, stuff, color, gloss=1.):
-    """A statue `high` metres tall (a horse: to its withers and head) that looks along `turn`, degrees from x; names are those of figures.npz."""
+    """A statue `high` metres tall (a horse: to its withers and head) that looks along `turn`, degrees from x; names are those of standing.npz."""
     if not _figures:
-        with np.load(Path(__file__).with_name('figures.npz')) as z:
+        with np.load(Path(__file__).with_name('standing.npz')) as z:
             _figures.update({k: z[k] for k in z.files})
     d = min((0, 1, 2, 2, 2)[B.detail], 2); v, f = _figures[f'{name}{d}v'].astype(float), _figures[f'{name}{d}f'].astype(int); a = math.radians(turn); c, s = math.cos(a), math.sin(a); p = v @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) * (high / v[:, 2].max()) + np.asarray(at, float)
     n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); q = np.zeros_like(p)

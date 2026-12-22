@@ -14,7 +14,7 @@ Every task must point at an item below. New stages start only after stage 3.
 - [x] Remove `earth*`, `chemistry`, `geochemistry`, `elements`, `intelligence`, `planetHistory`, `coevolution` and diagnostic methods from the plugin.
 - [x] Replace the 81 KB handoff with [STATUS.md](STATUS.md); rewrite this roadmap; simplify README in all nine languages.
 - [~] Back up and prune branches. GitHub, Dec 15: 152 branches; 60 whose work is in `main` (merged PRs and ancestors) are listed for deletion, 90 kept (one open PR, the integration branch, an unmerged engine-pin attempt, 88 Codex branches of the frozen science and Morphospace tracks that were never merged). See the [inventory](docs/branch-inventory.md).
-- [x] Choose a code licence: Apache-2.0 (Dec 14).
+- [x] Choose a code licence: Apache-2.0 (Dec 14); since Dec 22 for the SDK only, the site and its scene are noncommercial ([LICENSE](LICENSE)).
 - [x] Update the engine pin (`5c337ff1` from 5.1.0, Dec 18) and run `consumer_check.py`.
 - [x] Close Core 2.0 minimally: one reproducible ECS population run through the plugin in both numeric modes, under CTest (`ecosystem`).
 
@@ -90,7 +90,7 @@ Delivered scope (Dec 16, 2026)
 
 - [x] Planet panel in Studio ([docs/studio.md](docs/studio.md)): sliders for the planet, every step re-runs `world` (cached) and redraws the five animal and four plant plans with what changed; draft 3D mesh of the selected animal on a background worker, cached by plan vector; “Populate map” (`genesis_populate`). Checked headless; live Studio check on macOS pending.
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
-- [~] Public site ([docs/site.md](docs/site.md)): home page, atlas and TOI-715 b on GitHub Pages beside the lunar demo. Open: photoreal planets from orbit in the headers.
+- [~] Public site ([docs/site.md](docs/site.md)): home page, atlas and TOI-715 b on GitHub Pages beside the lunar demo. The flight between planets no longer freezes on a first visit. Open: photoreal planets from orbit in the headers.
 - [~] 2e. Photoreal planets ([docs/globe.md](docs/globe.md)): `genesis_globe` draws relief, climate, forests, ice and clouds from the model, `examples/atlas/orbit.js` shows them from orbit to centimetres. Trees and grass stand near the eye. Earth, Mars and Venus from measurements; the Earth's heights to 30 m on land and 2 km on the sea floor. Open: sea floor finer than 2 km, a near forest that reads as a photograph, speed on phones.
 - [~] 2e. Under the sea ([docs/sea.md](docs/sea.md)): through the surface to the bed on every planet with liquid water, life of the Earth by place and depth, the model's own life elsewhere. The bed of the Earth by ETOPO1 (2 km). Open: plants from Terra, seas under ice, speed on phones.
 - [~] 2g. Places of known disasters on the Earth ([docs/places.md](docs/places.md)): marks, cards, flights, wrecks on the sea floor at their measured depth. Open: speed on phones, the same layer on AIVERSE.
@@ -394,6 +394,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 
 - [x] Keep distant sunward terrain in the aerial shadow volume during cursor zoom.
 
+- [x] World viewer: shadows of craft and stones start at the ground contact ([docs](docs/craft.md#на-aiverse)).
 - [x] Seat spacecraft supports, connect struts and preserve temporal AA and nearby spacecraft shadow coverage during ground-level camera tilt.
 - [x] Reconstruct impact sites and Apollo flags and the Eagle plaque, hide occluded markers and localize the lunar web UI in English.
 - [x] Match the low Sun reference with depth-tested optical rays.

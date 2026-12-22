@@ -210,7 +210,7 @@ private:
     /// Trees that people plant. Metres of a grown one in a street: height, radius of the crown.
     struct Park { std::string_view model; float high, wide, tint, hue; };
     enum Planted { Linden, Maple, Plane, Chestnut, Poplar, Birch, BlueSpruce, kPlanted };
-    static constexpr std::array<Park,kPlanted> kPark{{{"linden",13,4.3f,1,.05f},{"maple",12,4.8f,1.08f,.08f},{"plane",17,5.8f,1.05f,.12f},{"chestnut",14,5.4f,.86f,0},{"poplar",21,2,.95f,.04f},{"silver-birch",14,2.9f,1.15f,.15f},{"blue-spruce",12,2.6f,1.1f,-.28f}}};
+    static constexpr std::array<Park,kPlanted> kPark{{{"linden",13,4.3f,1,.05f},{"maple",12,4.8f,1.08f,.08f},{"plane",17,5.8f,1.05f,.12f},{"chestnut",14,5.4f,.86f,0},{"poplar",21,2,.95f,.04f},{"silver-birch",14,2.9f,1.15f,.15f},{"blue-spruce",12,2.6f,.92f,-.85f}}};
     /// Shares of the broad trees in the streets of a place, in hundredths; the rest are oaks of the wood.
     using Mix=std::array<int,kPlanted>;
     static Mix mix(double lat, double lon) {

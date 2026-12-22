@@ -25,7 +25,7 @@ public:
         // The radius follows the view in steps, so a slow approach does not set everything anew each frame.
         const double wide=n.corners ? std::exp2(std::round(std::log2(std::max(n.reach*.12,1e-4))*2)/2)/n.unit : 0;
         // Film and eye are set for the light of the street: in the shade of houses the sky is what is white. Greens of a town are dusty.
-        const int shade=n.street>0 ? 1+int(std::lround(8*std::clamp((.75-n.street)/.6,0.,1.))) : n.street<0 ? -1 : 0;
+        const int shade=n.street>0 ? 1+int(std::lround(8*std::clamp((.62-n.street)/.55,0.,1.))) : n.street<0 ? -1 : 0;
         if (n.history==history_ && shade==shade_ && std::fabs(wide-wide_)<=.02*wide_) return;
         history_=n.history; shade_=shade; char grade[128]=""; if (shade) std::snprintf(grade,sizeof grade,R"({"type":"colorGrade","saturation":0.88,"temperature":%.3f},)",shade<0 ? -.16 : .03+.022*(shade-1));
         wide_=wide;
