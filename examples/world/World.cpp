@@ -358,9 +358,10 @@ smooth(.9f);
         if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
         // Cities lie on the bare ground, so they come before everything that stands on it.
-        auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         const bool small=EM_ASM_INT({ return matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 4; });
+        auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
+        if (small) { town->side=256; town->most=200u<<20; }
+        if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.

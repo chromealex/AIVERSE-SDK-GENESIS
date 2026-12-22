@@ -57,13 +57,28 @@ int main() {
     const auto ground=[](Vec d) { return 40+d.y*3; }; const std::function<double(Vec)> high=ground;
     const auto f=town::flat(c); double roofs=0; for (const auto& h:c.houses) roofs+=h.area; const double drawn=areaOf(f,town::Flat::Roofs,town::Flat::Crowns,c.metres); check(std::fabs(drawn/roofs-1)<.02,"roofs on the sheet cover the houses",drawn/roofs);
     for (const auto i:f.index) if (i>=f.points.size()) { check(false,"index of the sheet",double(i)); break; }
+    // The nearest houses come by sixteenths of the cell; together they hold everything that the lighter mesh holds.
     std::size_t last=1u<<30;
     for (int detail=0;detail<3;++detail) {
-        const auto m=town::mesh(c,detail,R,high); check(m.points.size()<=last,"farther is lighter",double(m.points.size())); last=m.points.size();
-        for (const auto i:m.index) if (i>=m.points.size()) { check(false,"index of the houses",double(i)); break; }
-        double top=0; const Vec mid{m.centre[0],m.centre[1],m.centre[2]}; for (const auto& p:m.points) top=std::max(top,std::sqrt(planet::dot(mid+Vec{p.at[0],p.at[1],p.at[2]},mid+Vec{p.at[0],p.at[1],p.at[2]}))-R-40);
-        if (detail<2) check(top>18 && top<32,"the tallest roof",top);
-        const auto o=town::parcel(c,m,detail); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4 && head.x==X && head.y==Y,"parcel of the houses",double(o.size()));
+        std::size_t points=0, stands=0; double top=0;
+        for (int sub=0;sub<(detail ? 1 : 16);++sub) {
+            const auto m=detail ? town::mesh(c,detail,R,high) : town::mesh(c,0,R,high,sub); points+=m.points.size(); stands+=m.stands.size();
+            for (const auto i:m.index) if (i>=m.points.size()) { check(false,"index of the houses",double(i)); break; }
+            const Vec mid{m.centre[0],m.centre[1],m.centre[2]}; for (const auto& p:m.points) top=std::max(top,std::sqrt(planet::dot(mid+Vec{p.at[0],p.at[1],p.at[2]},mid+Vec{p.at[0],p.at[1],p.at[2]}))-R-40);
+            const auto o=detail ? town::parcel(c,m,detail) : town::parcel(c,m,0,sub); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); const std::uint32_t z=detail ? 1 : 4;
+            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
+        }
+        check(points<=last,"farther is lighter",double(points)); if (detail) last=points; if (detail<2) check(top>18 && top<32,"the tallest roof",top); if (!detail) check(stands>0 && stands<=c.cars.size(),"what stands in the streets",double(stands));
+    }
+    // Lamps keep off the carriageway, and nothing of the invented is in a house.
+    for (const auto& q:c.cars) if (q.kind==5 || q.kind==6) for (const auto& r:c.roads) if (r.way<town::Pedestrian) for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy),1e-9), t=std::clamp(((q.at.x-r.line[i-1].x)*dx+(q.at.y-r.line[i-1].y)*dy)/(l*l),0.,1.);
+        if (const double d=std::hypot(r.line[i-1].x+dx*t-q.at.x,r.line[i-1].y+dy*t-q.at.y)*c.metres/town::kUnit; d<r.wide*.5) { check(false,"a lamp stands on the road",d); break; } }
+    for (const auto& p:c.wood) for (const auto& h:c.houses) { bool in=false; for (const auto& q:h.rings) for (std::size_t i=0,k=q.size()-1;i<q.size();k=i++) if ((q[i].y>p.at.y)!=(q[k].y>p.at.y) && p.at.x<double(q[k].x-q[i].x)*(p.at.y-q[i].y)/(q[k].y-q[i].y)+q[i].x) in=!in; if (in) check(false,"a tree in a house",p.at.x); }
+    // A dome drawn as a pile of slices becomes one; a part that hangs over nothing comes down.
+    {
+        town::Cell d; d.z=14; d.x=X; d.y=Y; d.place(); const auto part=[&](int x, int y, int half, float low, float high) { town::House_ h; h.part=h.measured=true; h.low=low; h.height=high; h.rings={{{x-half,y-half},{x+half,y-half},{x+half,y+half},{x-half,y+half}}}; d.houses.push_back(h); };
+        part(9000,9000,90,0,20); for (int i=0;i<10;++i) part(9000,9000,100-i*9,20+float(i),21+float(i)); part(20000,20000,60,30,40); town::finish(d); int domes=0, hang=0; for (const auto& h:d.houses) { domes+=h.roof==town::Onion || h.roof==town::Dome; hang+=h.low>25; }
+        check(d.houses.size()==3 && domes==1,"a pile of slices is a dome",double(d.houses.size())); check(hang==0,"nothing hangs in the air",hang);
     }
     // Rails lie on the ground, pieces of one line meet, and the parcel gives them back bit for bit.
     const auto lines=town::tracks(c,R,high); check(lines.size()==3,"lines of rails",double(lines.size()));
@@ -72,13 +87,13 @@ int main() {
     const auto s=town::streets(c,R,high); town::Parcel head; std::memcpy(&head,s.data(),sizeof head);
     const auto* tail=s.data()+sizeof head+head.points*sizeof(town::FlatVertex)+head.index*4+head.lights*sizeof(town::LightVertex);
     const auto back=town::railLines(tail,head.rails); bool same=back.size()==lines.size(); for (std::size_t i=0;same && i<back.size();++i) same=back[i].line.size()==lines[i].line.size() && !std::memcmp(back[i].line.data(),lines[i].line.data(),back[i].line.size()*sizeof(Vec)); check(same,"rails through the parcel",double(back.size()));
-    check(head.trees==1 && s.size()==std::size_t(tail-s.data())+head.rails+sizeof(Vec)+std::size_t(head.mask)*head.mask/8,"parcel of the streets",double(s.size()));
-    const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+sizeof(Vec)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
+    check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+std::size_t(head.mask)*head.mask/8,"parcel of the streets",double(s.size()));
+    const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+head.trees*sizeof(town::Tree)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
 
     // Broken bytes: cut short and spoiled, the reader stays inside them.
     std::uint32_t seed=7; for (int k=0;k<4000;++k) {
         Bytes u=k%3==0 ? b : k%3==1 ? t : g; seed=seed*1664525u+1013904223u; if (k&1) u.resize(seed%u.size()); else for (int i=0;i<4;++i) { seed=seed*1664525u+1013904223u; u[(seed>>8)%u.size()]=std::uint8_t(seed>>24); }
-        town::Cell q; town::readTiles(X,Y,k%3==0 ? u : b,k%3==1 ? u : t,k%3==2 ? u : g,q); if (k<200) { town::finish(q); town::streets(q,R,high); town::mesh(q,0,R,high); }
+        town::Cell q; town::readTiles(X,Y,k%3==0 ? u : b,k%3==1 ? u : t,k%3==2 ? u : g,q); if (k<200) { town::finish(q); town::streets(q,R,high); town::mesh(q,0,R,high,k&15); town::mesh(q,1,R,high); }
         town::Cell r; Bytes w{'T','W','N','1'}; w.insert(w.end(),u.begin(),u.end()); town::read(w.data(),w.size(),r);
     }
     if (!failures) std::puts("towns: ok");
