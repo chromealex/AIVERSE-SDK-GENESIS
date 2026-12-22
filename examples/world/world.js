@@ -60,6 +60,18 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
 const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
+// The engine asks the driver "any error?", "is this target complete?" and "what was set here?" dozens of times a frame. In a page each
+// question waits until the other process has done all that was sent to it: nine tenths of the time of a frame. Once the scene stands
+// the answers are known, or kept here. mount(canvas, {check: true}) leaves the questions as they are.
+function quiet(gl) {
+  if (!gl || gl.quiet) return; gl.quiet = true;
+  const kept = {}; for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES, gl.UNPACK_ALIGNMENT, gl.PACK_ALIGNMENT, gl.PACK_ROW_LENGTH]) kept[k] = gl.getParameter(k);
+  const store = gl.pixelStorei, ask = gl.getParameter;
+  gl.pixelStorei = (k, v) => { if (k in kept) { if (kept[k] === v) return; kept[k] = v; } store.call(gl, k, v); };
+  gl.getParameter = k => k in kept ? kept[k] : ask.call(gl, k);
+  gl.getError = () => gl.isContextLost() ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => gl.isContextLost() ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
+}
+
 async function mount(canvas, o) {
   o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', cities: HERE + 'cities/', aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? 4 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
@@ -423,7 +435,7 @@ async function mount(canvas, o) {
     look(); setInterval(look, 300e3); document.addEventListener('visibilitychange', look);
   }
   json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
-  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return window.GenesisWorld.view = view;
+  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); if (!o.check) quiet(canvas.getContext('webgl2')); return window.GenesisWorld.view = view;
 }
 
 // sea.json in the lines SeaKinds.h reads; tools/world/undersea.py writes the same.

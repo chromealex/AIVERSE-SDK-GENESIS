@@ -322,6 +322,10 @@ private:
             s.direction=b.axes.in(unit(unit(dot(lit,lit)>1e-4 ? lit : d)*.9+up*.3+d*.35)); return s;
         }
         s.direction=unit(rotate(b.axes.in(sun),{0,1,0},.85)+Vec{0,.22,0});
+        if(b.fit>1.5) {                                               // rings: opened, from the side the star lights
+            const double lat=22*kPi/180, flat=std::hypot(s.direction.x,s.direction.z), k=std::cos(lat)/std::max(flat,1e-9);
+            s.direction=unit(Vec{s.direction.x*k,std::copysign(std::sin(lat),b.axes.in(sun).y),s.direction.z*k});
+        }
         return s;
     }
 
