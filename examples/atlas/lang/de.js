@@ -1802,6 +1802,7 @@ GENESIS_LANG({
 "Каталог":"Katalog",
 "Каталог всех известных экзопланет":"Katalog aller bekannten Exoplaneten",
 "до поверхности":"bis zur Oberfläche",
+"облака ускорены в {n} раз":"Wolken {n}-fach beschleunigt",
 "до облаков":"bis zu den Wolken",
 "глубина под облаками":"Tiefe unter den Wolken",
 "глубина под водой":"Tiefe unter Wasser",

@@ -3,6 +3,7 @@
 //   const deep = GenesisDepths(parent);
 //   deep.show(planet, reading);       // planet: a row of world/giants.json, reading: view.depth of world/world.js; null hides it
 //
+// Beside a chosen craft the left side belongs to the wheel (class `orbiting` of the page): only heat and pressure stay, on the right.
 // The scale is one of pressure, in powers of ten from the thin air above the haze to the last depth of the scene.
 (()=>{
 'use strict';
@@ -13,7 +14,8 @@ const CSS=`.dive-panel{position:absolute;z-index:3;left:var(--edge);top:84px;bot
 .dive-names{left:44px;right:0}.dive-names span{position:absolute;left:0;transform:translateY(-50%);color:#d5dcec;transition:color .3s;white-space:nowrap}.dive-names .now{color:#fff;font-weight:600}
 .dive-bead{position:absolute;left:-49px;width:36px;height:3px;margin-top:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 6px #000}
 @media(max-width:820px){.dive-panel{left:20px;top:104px;bottom:auto;width:62vw}.dive-panel b{font-size:26px}.dive-strip,.dive-names,.dive-note{display:none}}
-@media(max-height:560px){.dive-note{display:none}.dive-strip,.dive-names{top:96px}}`;
+@media(max-height:560px){.dive-note{display:none}.dive-strip,.dive-names{top:96px}}
+.orbiting>.dive-panel{left:auto;right:var(--edge);bottom:auto;width:auto;text-align:right}.orbiting>.dive-panel :is(.dive-strip,.dive-names,.dive-note){display:none}.reading>.dive-panel{opacity:0;visibility:hidden}`;
 // Colour of a glowing gas, nothing below 800 K.
 const glow=K=>{const k=clamp((K-800)/2600,0,1);return [Math.pow(k,.6),.75*k*k+.2*k,.45*k*k*k];};
 
