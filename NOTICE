@@ -1,15 +1,18 @@
 AIVERSE GENESIS SDK
 Copyright 2026 The AIVERSE GENESIS SDK authors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+The SDK is licensed under the Apache License, Version 2.0 (LICENSE-APACHE.txt). The site, the
+common scene, the demos and their models and pictures, which lie in the same repository but not
+in the plugin, are for noncommercial use only: LICENSE in the repository says which folder is
+which.
 
-The licence covers the work of the GENESIS authors. Maps, pictures, recordings, models,
+These licences cover the work of the GENESIS authors. Maps, pictures, recordings, models,
 catalogues and code of other people named below and in examples/solar/CREDITS.md and
 examples/site/sound/CREDITS.md keep their own terms and are not relicensed. Files under a
 share-alike licence (CC BY-SA, ODbL) stay under it, in changed form too.
 
 Names and logos. GENESIS and AIVERSE, their logos and the artwork in brand/ are not covered
-by this licence (see its section 6, Trademarks). You may use the names to say truthfully
+by these licences (see section 6, Trademarks, of the Apache License). You may use the names to say truthfully
 where the work comes from, not as the name or the mark of your own product, nor in a way
 that suggests approval by the authors.
 
@@ -84,6 +87,15 @@ The rings of Saturn in examples/solar/saturn/rings.png: optical depth from the o
 Beta Centauri, Cassini UVIS, data set CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System,
 Ring-Moon Systems Node (Colwell et al., 2010, Astron. J. 140, 1569); tint from PIA08389,
 NASA/JPL/Space Science Institute. Names in examples/solar/names.json: Wikidata, CC0 1.0.
+
+Buildings and monuments. Our models of existing buildings are ours, but a licence for the model
+gives no right to the building's or monument's own design. The authors or their heirs may still
+hold rights to these: One World Trade Center, the National Theatre in Lagos, Tokyo Tower, the
+Palais de Chaillot with its sculptures, the rebuilt Transfiguration Cathedral in Tver and Kazan
+Cathedral in Moscow (examples/world/landmarks); the monument on Mesa Mota, Tenerife, by Rudi van
+de Wint, and the memorial of Osutaka, if a version of the scene holds them. Clear these rights
+yourself before any use beyond this viewer. The night lighting of the Eiffel Tower is protected
+and is not shown.
 
 Recordings in examples/site/sound: NASA, and NASA / The University of Iowa (CC BY 4.0);
 see examples/site/sound/CREDITS.md.

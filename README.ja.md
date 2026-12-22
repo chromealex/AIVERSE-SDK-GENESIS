@@ -60,4 +60,4 @@ void experiment() {
 
 ## 制限とライセンス
 
-Linux、macOS、Windows で検証済みです。体には歩行・走行・遊泳・飛行のクリップが付きます。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK コードは Apache-2.0 ライセンスで提供されます（[LICENSE](LICENSE)）。第三者の地図、データ、モデルにはそれぞれの条件が適用されます（[NOTICE](NOTICE)）。GENESIS と AIVERSE の名称とロゴはライセンスの対象外です。Virtual Earth の研究トラックは SDK から分離され、凍結されました。
+Linux、macOS、Windows で検証済みです。体には歩行・走行・遊泳・飛行のクリップが付きます。写実性は元のモデルと照明に依存します。元のモデル 30 点は CC0 です。SDK は Apache-2.0 ライセンスで、これで作ったゲームは販売できます。サイト、そのシーン、モデル、画像は非商用利用に限ります（PolyForm Noncommercial 1.0.0、CC BY-NC 4.0）。フォルダーごとの区分は [LICENSE](LICENSE) にあります。商用利用の許可は [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues) でお問い合わせください。第三者の地図、データ、モデルにはそれぞれの条件が適用されます（[NOTICE](NOTICE)）。GENESIS と AIVERSE の名称とロゴはライセンスの対象外です。Virtual Earth の研究トラックは SDK から分離され、凍結されました。

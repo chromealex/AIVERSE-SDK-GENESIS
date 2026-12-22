@@ -1479,6 +1479,7 @@ GENESIS_LANG({
 "Внутри":"Por dentro",
 "{name}: высота {h} км, оборот за {t} мин":"{name}: altura {h} km, una vuelta en {t} min",
 "{name}: радиус {r} км, оборот за {t}":"{name}: radio {r} km, una vuelta en {t}",
+"Условия использования: продавать нельзя":"Condiciones de uso: prohibida la venta",
 "Авторы снимков, карт и каталогов":"Autores de las imágenes, mapas y catálogos",
 "У верхушек облаков":"En la cima de las nubes",
 "без дна":"sin fondo",

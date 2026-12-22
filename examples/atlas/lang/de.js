@@ -1479,6 +1479,7 @@ GENESIS_LANG({
 "Внутри":"Im Inneren",
 "{name}: высота {h} км, оборот за {t} мин":"{name}: Höhe {h} km, ein Umlauf in {t} min",
 "{name}: радиус {r} км, оборот за {t}":"{name}: Radius {r} km, ein Umlauf in {t}",
+"Условия использования: продавать нельзя":"Nutzungsbedingungen: kein Verkauf",
 "Авторы снимков, карт и каталогов":"Urheber der Bilder, Karten und Kataloge",
 "У верхушек облаков":"An der Wolkenobergrenze",
 "без дна":"ohne Boden",

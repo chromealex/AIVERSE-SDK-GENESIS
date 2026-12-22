@@ -1,8 +1,10 @@
 # Источники карт, орбит и имён
 
+Наша собственная работа на сайте: код под PolyForm Noncommercial 1.0.0, модели, картинки и тексты под CC BY-NC 4.0. Продавать их нельзя, за коммерческим разрешением обращайтесь через [GitHub](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues). Граница по папкам: [LICENSE](https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/LICENSE). Чужие работы ниже остаются на своих условиях.
+
 Сайт публикует этот файл вместе с данными. Как всё собрано: `docs/solar.md`. Полный список для SDK: [NOTICE](../../NOTICE).
 
-Код и свои модели GENESIS открыты по лицензии Apache 2.0. Чужое ниже остаётся на своих условиях, а файлы с пометкой CC BY-SA и ODbL
+Файлы с пометкой CC BY-SA и ODbL
 и после наших правок остаются под той же лицензией. Названия и логотипы GENESIS и AIVERSE лицензией не отдаются.
 
 ## Солнечная система
@@ -35,7 +37,7 @@
 | Карты Амальтеи, Фивы, Иды, Протея и малых спутников Сатурна, Гипериона | ItzImcool, 2024–2026; у спутников Сатурна по снимкам NASA / JPL-Caltech / Space Science Institute, у Протея NASA / JPL | CC BY 4.0 |
 | Карта Лютеции | ItzImcool, 2024, ESA 2010 MPS for OSIRIS Team MPS / UPD / LAM / IAA / RSSD / INTA / UPM / DASP / IDA | CC BY-SA 4.0, наш `lutetia/color.jpg` тоже |
 | Что изменено в формах и картах неправильных тел | швы сшиты, грубые формы скруглены, частые прорежены в Blender; карты переведены в серый, подкрашены, выровнена яркость | |
-| `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | как SDK |
+| `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | CC BY-NC 4.0 |
 | `orbits.json`: спутники, карликовые планеты, астероиды, кометы | NASA / JPL SSD, собрано в @johnmorrisdotca/wakusei-planets (MIT) | числа |
 | `small/`: все астероиды и кометы | NASA / JPL Small-Body Database, <https://ssd.jpl.nasa.gov/tools/sbdb_query.html>, по наблюдениям, собранным в Центре малых планет МАС; дата снимка в `small/small.json` | с указанием источника |
 | `main.bin` | Minor Planet Center, International Astronomical Union, MPCORB от 21.10.2026. Свежая копия: <https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT>. Заголовок каталога: `MPCORB-header.txt` | условия в заголовке |
@@ -43,7 +45,7 @@
 | `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender; крылья и нутро трубы «Хаббла» и мелкая фактура обшивки (`skin.webp`) сделаны для GENESIS | свободно, с указанием NASA |
 | `examples/craft/models`: Messenger, Cassini, Galileo, Voyager, Pioneer, Ulysses, Dawn, NEAR, OSIRIS-REx, Rosetta, Deep Impact, Deep Space 1, Stardust, Parker, STEREO, SOHO, ACE, Wind, DSCOVR, Kepler, Spitzer, Juno | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены `tools/craft/nasa.mjs` | свободно, с указанием NASA |
 | `examples/craft/models`: Perseverance, Curiosity, Spirit и Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS, MAVEN | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, поверхность дорисована `tools/craft/mars_skin.py` | свободно, с указанием NASA |
-| `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | как SDK |
+| `examples/craft/models`: остальные аппараты | сделаны в Blender для GENESIS (`tools/craft/far.py`) | CC BY-NC 4.0 |
 | `examples/craft/<тело>.json`: траектории `path` | JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, `tools/craft/paths.py` | с указанием источника |
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
