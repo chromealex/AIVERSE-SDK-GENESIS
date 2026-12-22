@@ -111,12 +111,12 @@ Ice landIce(vec3 P,vec3 n,vec3 slope,float map,vec3 wind){
   Ice o=Ice(1.,0.,0.,0.,0.,0.,.5); float st=length(slope), on=smoothstep(.40,.62,map); if(on<=0.) return o; vec3 flow=slope/(st+1e-6), P1=P+iceWarp(P); float run=uIce.y*smoothstep(.003,.05,st);
   float blue=smoothstep(.12,.5,iceN(3,P,861u)+.8*iceN(5,P,862u)+.55*iceN(7,P,863u)+.4*iceN(9,P,864u)-.06+run*.12); 
   for(int k=5;k<8;k+=2){ float lam=L0/exp2(float(k)), w=smoothstep(3.,7.,lam/uTexel); if(w<=0.) break; vec2 q=stripes(uCell[k],iceX(k,P1),rot(k)*flow,1.3,uSeed+865u+uint(k)); o.up+=q.x*lam*.006*w*run; o.cav+=q.x*.10*w*run; blue+=q.x*.18*w*run; }
-  o.bare=clamp(blue,0.,1.)*.8;
+  float edge=max(smoothstep(.05,.14,st),1.-smoothstep(.72,.92,map)); o.bare=clamp(blue,0.,1.)*.8*edge;   // the calm middle of an ice sheet lies under snow, clear ice is for its slopes and rims
   for(int k=8;k<12;k+=(k==8?1:2)){ float lam=L0/exp2(float(k)), wide=lam*.030, seen=iceSeen(wide*1.6); if(seen<=0.) break; float m=smoothstep(.02,.40,iceN(k-3,P,871u)+.6*iceN(k-1,P,872u)+run*.55-.22)*run; if(m<=0.) continue;
     vec3 dir=normalize(flow+.35*cross(n,flow)*iceN(4,P,873u)); vec2 q=stripes(uCell[k],iceX(k,P1),rot(k)*dir,1.55,uSeed+875u+uint(k)); float th=mix(1.02,.90,m), cr=smoothstep(th,th+.05,q.x)*seen; o.up-=cr*min(wide*3.2,9.)*m; o.cav-=cr*1.5; o.bare=max(o.bare,cr); o.cav+=.12*smoothstep(th-.25,th,q.x)*(1.-cr)*m*seen; }
   float fall=smoothstep(.16,.42,st)*uIce.y; if(fall>0.) for(int k=10;k<13;k++){ float lam=L0/exp2(float(k)), w=smoothstep(4.,9.,lam/uTexel); if(w<=0.) break; vec4 v=iceCell(k,P1,n,uSeed+877u+uint(k),1.,.02); float gap=1.-smoothstep(.02,.07,v.x); o.up+=((v.z-.5)*.22-gap*.20)*lam*fall*w; o.cav+=((v.z-.5)*.5-gap*1.1)*fall*w; o.bare=max(o.bare,gap*fall*w); }
   if(uIce.w>0.) for(int k=11;k<14;k+=2){ float lam=L0/exp2(float(k)), w=smoothstep(4.,9.,lam/uTexel); if(w<=0.) break; vec4 v=iceCell(k,P1,n,uSeed+879u+uint(k),1.,.05); float q=exp(-v.x*v.x*260.); o.up+=(.35-q)*lam*.022*uIce.w*w; o.cav-=q*.45*uIce.w*w; }
-  iceSkin(P,n,wind,.10-.10*run,o); o.up*=on; o.bare*=on; o.cav*=on; return o; }
+  iceSkin(P,n,wind,.10-.10*run+.9*(1.-edge),o); o.up*=on; o.bare*=on; o.cav*=on; return o; }
 // The crust of an icy moon: double ridges along old cracks, rafts of broken plates, a rough skin of frost.
 Ice crustIce(vec3 P,vec3 n,vec3 wind){
   Ice o=Ice(1.,0.,0.,0.,0.,0.,.5); vec3 P1=P+iceWarp(P)*1.4; for(int k=0;k<4;k++){ float lam=L0/exp2(float(k)), w=smoothstep(2.,5.,lam/uTexel); P1+=transpose(rot(k))*noised(uCell[k],iceX(k,P),uSeed+905u+uint(k)).yzw*lam*.075*w; } float calm=1.;
@@ -167,7 +167,12 @@ const COLOR_END = `
     else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.94,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4){ grown=0.; keep=0.; } } } }   // a crevasse is steep, but no rock shows in it`;
 // Grains of snow finer than any tile: the lattice repeats every four metres.
 const SURFACE = `
-  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,1.,cr); if(w<=0.) continue;
+#ifdef GROUND_SNOW
+#define SNOW_OWN (1.-GROUND_SNOW)   // ground.js lays the snow of macro.js here, one and the same on ice and on land
+#else
+#define SNOW_OWN 1.
+#endif
+  float iceNear=mat>.935?smoothstep(1.1,.25,length(vP)):0.; if(iceNear>0.){ float cr=smoothstep(.945,.995,mat); for(int k=0;k<3;k++){ float s=k==0?256.:k==1?1024.:4096.; float w=iceNear*smoothstep(1.2,4.,1./(s*length(vP)*uPixel*.25))*mix(.12,SNOW_OWN,cr); if(w<=0.) continue;
       vec3 q=(vP+uIceAt)*s*.25, i=floor(q), f=q-i; int m=int(s)-1; float d1=9., d2=9.; vec3 to=vec3(0); float id=0.; for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec3 o=vec3(x,y,z); uint h=hsh((ivec3(i)+ivec3(x,y,z))&m,uint(781+k)); vec3 e=o+.5+(h3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; d1=d; to=e; id=h1(h); } else d2=min(d2,d); }
       float gap=smoothstep(.0,.25,sqrt(d2)-sqrt(d1)); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.70)); alb*=1.+w*((gap-.8)*.20+(id-.5)*.16); } }`;
 const LIT = `

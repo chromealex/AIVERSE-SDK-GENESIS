@@ -1,0 +1,75 @@
+"""Known disasters on the Earth (docs/places.md): fields, places, links, wrecks, measured depths and words in every language."""
+import json
+import math
+import re
+import struct
+from pathlib import Path
+
+from craft_data import words
+
+ROOT = Path(__file__).resolve().parents[1]
+PLACES = ROOT / "examples/places"
+KINDS = {"ship", "sub", "air", "tech", "volcano", "quake", "impact"}
+DATE = re.compile(r"-?\d{4,}(-\d{2}(-\d{2})?)?$")
+
+
+def metres(a, b):
+    """Between two places on the ground."""
+    la, lb = math.radians(a["lat"]), math.radians(b["lat"])
+    h = math.sin((lb - la) / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin(math.radians(b["lon"] - a["lon"]) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def bounds(name):
+    data = (PLACES / "models" / (name + ".glb")).read_bytes()
+    magic, version, size = struct.unpack("<4sII", data[:12])
+    assert magic == b"glTF" and version == 2 and size == len(data), name
+    assert (PLACES / "models" / (name + ".webp")).exists(), name + ": python3 tools/places/wrecks.py --pictures " + name
+    return len(data)
+
+
+def check(p, seen, said):
+    where = p["id"]
+    assert re.fullmatch(r"[a-z0-9-]+", where) and where not in seen, where
+    seen.add(where)
+    assert p["kind"] in KINDS and DATE.match(p["date"]) and p["rank"] in (0, 1, 2), where
+    assert p.get("when") or re.match(r"1[5-9]|20", p["date"]), where + ": an old or loose date is said in words"
+    assert p["name"] and 60 < len(p["text"]) < 260, where
+    at = p["at"]
+    assert -90 <= at["lat"] <= 90 and -180 <= at["lon"] <= 180 and at.get("errorKm", 1) > 0, where
+    assert p["sources"] and all(s.startswith("https://") for s in p["sources"]), where
+    dead = p.get("dead", [0])
+    assert len(dead) < 3 and dead == sorted(dead), where
+    assert p.get("parts") or p["seeKm"] > 0, where + ": how far the camera stops"
+    for q in p.get("parts") or []:
+        assert p["depthM"] > 0 and len(q["eye"]) == len(q["look"]) == 3 and q["eye"][1] > 1, where
+        assert metres(at, q if "lat" in q else at) < 900, where + ": outside the level bed of sea.js"
+        assert math.dist(q["eye"], q["look"]) < 160, where
+        if "model" in q:   # without one a layer of its own draws the place
+            bounds(q["model"])
+        said.add(q.get("name", ""))
+    assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
+    said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
+
+
+def main():
+    data = json.loads((PLACES / "earth.json").read_text("utf-8"))
+    assert data["body"] == "earth"
+    seen, said = set(), set()
+    for p in data["places"]:
+        check(p, seen, said)
+    wrecks = [p for p in data["places"] if p.get("parts")]
+    room = int(re.search(r"DEEPS = (\d+)", (ROOT / "examples/atlas/sea.js").read_text("utf-8")).group(1))
+    for p in wrecks:   # places.js hands over the nearest ones
+        assert sum(metres(p["at"], q["at"]) < 5e4 for q in wrecks) <= room, p["id"] + ": too many measured depths side by side"
+    assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
+    code = (PLACES / "places.js").read_text("utf-8")
+    said.update(t for t in re.findall(r'"([^"\n]*)"', code) if re.search("[а-яё]", t, re.I) and "${" not in t)
+    for lang, have in words().items():
+        lost = sorted(t for t in said if re.search("[а-яё]", t, re.I) and t not in have)
+        assert not lost, (lang, len(lost), lost[:3])
+    print(f"{len(seen)} places, {len(wrecks)} of them on the sea floor")
+
+
+if __name__ == "__main__":
+    main()
