@@ -22,7 +22,7 @@ gl::Maps make(const char* name,const gl::Input& in) {
     out+=s; out+='\n'; std::printf("globe: %s\n",s);
     const auto n=std::size_t(m.w)*std::size_t(m.h);
     CHECK(m.h*2==m.w && m.height.size()==n);
-    for (const auto* v:{&m.trees,&m.grass,&m.ice,&m.sand,&m.tone,&m.cloud,&m.cirrus}) {
+    for (const auto* v:{&m.trees,&m.grass,&m.ice,&m.sand,&m.tone,&m.cloud,&m.cirrus,&m.cloudTop}) {
         CHECK(v->empty() || v->size()==n);
         for (const float x:*v) CHECK(x>=0 && x<=1);
     }
@@ -44,6 +44,19 @@ int main(int argc,char** argv) try {
     CHECK(world.iceShare>.01 && world.iceShare<.25);
     CHECK(world.treeShare>.03 && world.treeShare<.29);
     CHECK(world.cloudShare>.25 && world.cloudShare<.7);
+    // Clouds: a layer from the dew point to the tropopause, towers in the wet tropics, wind of three cells.
+    CHECK(world.cloudTop.size()==world.cloud.size() && world.cloudBaseM>500 && world.cloudBaseM<1500 && world.cloudTopM>9000 && world.cloudTopM<18000);
+    CHECK(world.cloudWindMS>7 && world.cloudWindMS<13 && world.cloudCells==3);
+    // The share of the sky is the caller's when the climate model knows it.
+    auto dull=earth(); dull.cloudCover=.35; auto wet=earth(); wet.cloudCover=.60;
+    CHECK(gl::make(wet).cloudShare>gl::make(dull).cloudShare+.12);
+    // Under a stronger pull the same air makes a thinner layer.
+    auto heavy=earth(); heavy.planet.env.gravity_mg=1600;
+    CHECK(gl::make(heavy).cloudTopM<world.cloudTopM);
+    // A locked planet has its clouds under the star and one jet.
+    auto locked=earth(); locked.planet.env.locked=1;
+    const auto eye=make("locked",locked);
+    CHECK(eye.cloudCells==0 && eye.cloud[std::size_t((eye.h/2)*eye.w+eye.w/2)]>eye.cloud[std::size_t((eye.h/2)*eye.w)]);
     CHECK(world.high>2500 && world.high<12000 && world.low<-3000 && world.plates);
     // Poles are colder than the equator, and the tropics carry more forest than the poles.
     const auto row=[&](const std::vector<float>& v,double latitude) { double a=0; const int y=int((90-latitude)/180*world.h); for (int x=0;x<world.w;++x) a+=v[std::size_t(y*world.w+x)]; return a/world.w; };
