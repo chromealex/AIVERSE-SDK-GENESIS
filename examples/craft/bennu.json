@@ -1,6 +1,10 @@
 {
  "body": "bennu",
  "module": null,
+ "pole": [
+  85.65,
+  -60.17
+ ],
  "craft": [
   {
    "id": "osiris-rex",
@@ -32,7 +36,18 @@
    "sources": [
     "https://iopscience.iop.org/article/10.3847/PSJ/ac5597",
     "https://science.nasa.gov/mission/osiris-rex/"
-   ]
+   ],
+   "path": {
+    "jd": 2458679.499199,
+    "els": [
+     0.926898855,
+     0.0117073104,
+     67.64482,
+     137.70235,
+     295.33577,
+     120.00865
+    ]
+   }
   }
  ]
 }

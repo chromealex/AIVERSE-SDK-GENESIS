@@ -1,6 +1,10 @@
 {
  "body": "churyumov-gerasimenko",
  "module": null,
+ "pole": [
+  69.54,
+  64.11
+ ],
  "craft": [
   {
    "id": "rosetta",
@@ -14,7 +18,7 @@
    "arrival": "2014-08-06",
    "end": "2016-09-30",
    "worked": "два года у кометы",
-   "state": "wreck",
+   "state": "stands",
    "fate": "Мягко опустилась на комету в области Маат и выключилась. Координаты точки посадки мы не нашли, поэтому показана орбита осени 2014 года.",
    "found": "Вода кометы не похожа на земную. Нашла кислород, глицин и фосфор.",
    "at": null,
@@ -28,7 +32,18 @@
    "sources": [
     "https://www.esa.int/Science_Exploration/Space_Science/Rosetta",
     "https://en.wikipedia.org/wiki/Rosetta_(spacecraft)"
-   ]
+   ],
+   "path": {
+    "jd": 2456950.499199,
+    "els": [
+     9.7237155,
+     0.0519825672,
+     63.03486,
+     211.99234,
+     147.63682,
+     300.28872
+    ]
+   }
   },
   {
    "id": "philae",

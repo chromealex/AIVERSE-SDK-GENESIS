@@ -2,10 +2,10 @@
 """True paths of orbiters and flybys past their body, from JPL Horizons, for examples/craft/<body>.json (docs/craft.md).
 
     python3 tools/craft/paths.py OUT.json          ask Horizons (run by .github/workflows/craft-paths.yml)
-    python3 tools/craft/paths.py --apply OUT.json  write the `path` field into the records
+    python3 tools/craft/paths.py --apply OUT.json  write `path` into the records and `pole` into their file
 
 `path` = {"jd": moment (UTC), "els": [a km, e, inclination, node, pericentre, mean anomaly]}, degrees on the ICRF equator, computed
-here from the state vector and the GM of the body. A flyby of a small body is a straight line: {"jd", "line": [x, y, z km, vx, vy, vz km/s]}
+here from the state vector and the GM of the body. `pole` = [right ascension, declination] of the body's north pole. A flyby of a small body is a straight line: {"jd", "line": [x, y, z km, vx, vy, vz km/s]}
 at the closest point. `nearKm` is the distance to the centre there: it checks the card against Horizons.
 """
 import csv, datetime as dt, json, math, pathlib, sys, time, urllib.parse, urllib.request
@@ -23,9 +23,14 @@ BODIES = {
     "ida": ("500@2000243", 2.75e-3), "mathilde": ("500@2000253", 6.9e-3), "lutetia": ("500@2000021", 0.1134), "arrokoth": ("500@2486958", 5e-8),
     "didymos": ("500@2065803", 3.5e-8), "churyumov-gerasimenko": ("500@1000012", 6.662e-7),
 }
+# North poles of these bodies on the ICRF, degrees (IAU report of 2015, pck00011; Triton with its precession in 1989; Arrokoth from the New Horizons team)
+POLE = dict(mercury=(281.01, 61.414), jupiter=(268.057, 64.495), io=(268.05, 64.5), europa=(268.08, 64.51), ganymede=(268.2, 64.57), callisto=(268.72, 64.83), saturn=(40.589, 83.537), titan=(39.483, 83.428),
+            enceladus=(40.66, 83.52), iapetus=(318.16, 75.03), uranus=(257.311, -15.175), miranda=(257.43, -15.08), neptune=(299.36, 43.46), triton=(296.9, 20.3), pluto=(132.993, -6.163), charon=(132.993, -6.163), arrokoth=(317.5, -24.9),
+            ceres=(291.418, 66.764), vesta=(309.031, 42.235), eros=(11.35, 17.22), bennu=(85.65, -60.17), **{"churyumov-gerasimenko": (69.54, 64.11)})
+# Not in Horizons as vectors past the body: Mariner 10, Galileo at Ida, Rosetta at Lutetia. The spin axis of Mathilde is not known, so its flyby has no place among its rocks.
 # record, body, Horizons number, moment; "near": the closest point within `hours` of it
 WANT = [
-    ("messenger", "mercury", -236, "2015-04-28 12:00", 0), ("mariner-10", "mercury", -76, "1974-03-29 20:47", 6),
+    ("messenger", "mercury", -236, "2015-04-28 12:00", 0),
     ("galileo", "jupiter", -77, "1997-06-26 00:00", 0), ("pioneer-10-jupiter", "jupiter", -23, "1973-12-04 02:26", 12), ("pioneer-11-jupiter", "jupiter", -24, "1974-12-03 05:21", 12),
     ("voyager-1-jupiter", "jupiter", -31, "1979-03-05 12:05", 12), ("voyager-2-jupiter", "jupiter", -32, "1979-07-09 22:29", 12), ("ulysses-jupiter", "jupiter", -55, "1992-02-08 12:02", 12),
     ("cassini-jupiter", "jupiter", -82, "2000-12-30 10:05", 48), ("new-horizons-jupiter", "jupiter", -98, "2007-02-28 05:43", 24),
@@ -33,8 +38,8 @@ WANT = [
     ("voyager-1-titan", "titan", -31, "1980-11-12 05:41", 6), ("voyager-2-uranus", "uranus", -32, "1986-01-24 17:59", 12), ("voyager-2-miranda", "miranda", -32, "1986-01-24 17:03", 3),
     ("voyager-2-neptune", "neptune", -32, "1989-08-25 03:56", 12), ("voyager-2-triton", "triton", -32, "1989-08-25 09:10", 5),
     ("new-horizons-pluto", "pluto", -98, "2015-07-14 11:49", 6), ("new-horizons-charon", "charon", -98, "2015-07-14 12:03", 6), ("new-horizons-arrokoth", "arrokoth", -98, "2019-01-01 05:33", 6),
-    ("dawn-vesta", "vesta", -203, "2012-03-01 00:00", 0), ("dawn", "ceres", -203, "2018-10-25 00:00", 0), ("near-shoemaker", "eros", -93, "2000-07-20 00:00", 0), ("near-mathilde", "mathilde", -93, "1997-06-27 12:56", 6),
-    ("galileo-ida", "ida", -77, "1993-08-28 16:52", 6), ("rosetta", "churyumov-gerasimenko", -226, "2014-10-20 00:00", 0), ("rosetta-lutetia", "lutetia", -226, "2010-07-10 15:45", 6),
+    ("dawn-vesta", "vesta", -203, "2012-03-01 00:00", 0), ("dawn", "ceres", -203, "2018-10-25 00:00", 0), ("near-shoemaker", "eros", -93, "2000-07-20 00:00", 0),
+    ("rosetta", "churyumov-gerasimenko", -226, "2014-10-20 00:00", 0),
     ("osiris-rex", "bennu", -64, "2019-07-15 00:00", 0), ("galileo-io", "io", -77, "2001-10-16 01:23", 5), ("galileo-europa", "europa", -77, "1997-12-16 12:03", 5),
     ("galileo-ganymede", "ganymede", -77, "2000-05-20 10:10", 5), ("galileo-callisto", "callisto", -77, "2001-05-25 11:24", 5),
     ("juno-ganymede", "ganymede", -61, "2021-06-07 16:56", 5), ("juno-europa", "europa", -61, "2022-09-29 09:36", 5), ("juno-io", "io", -61, "2023-12-30 08:36", 5),
@@ -93,6 +98,7 @@ def apply(source):
         data = json.loads(file.read_text("utf-8")); hit = 0
         for c in data["craft"] if "craft" in data else []:
             if c["id"] in paths and paths[c["id"]]["body"] == data["body"]: c["path"] = paths[c["id"]]["path"]; hit += 1
+        if hit: data = {"body": data["body"], "module": data.get("module"), "pole": POLE[data["body"]], "craft": data["craft"]}
         if hit: file.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", "utf-8"); print(file.name, hit)
 
 

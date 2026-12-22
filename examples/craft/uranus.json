@@ -1,6 +1,10 @@
 {
  "body": "uranus",
  "module": null,
+ "pole": [
+  257.311,
+  -15.175
+ ],
  "craft": [
   {
    "id": "voyager-2-uranus",
@@ -20,13 +24,24 @@
    "at": null,
    "pass": {
     "km": 81500,
-    "kmS": 18
+    "kmS": 18.0
    },
    "model": "voyager",
    "sizeM": 17,
    "sources": [
     "https://science.nasa.gov/mission/voyager/"
-   ]
+   ],
+   "path": {
+    "jd": 2446455.249199,
+    "els": [
+     -26693.9089,
+     5.01418127,
+     27.55413,
+     335.40891,
+     215.65361,
+     0.42582
+    ]
+   }
   }
  ]
 }

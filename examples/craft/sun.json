@@ -39,7 +39,7 @@
    "end": null,
    "worked": null,
    "state": "active",
-   "fate": "24 декабря 2026 года пролетит у Венеры, и она поднимет наклон его орбиты с 17 до 24 градусов.",
+   "fate": "Пролёт у Венеры 24 декабря 2026 года поднимает наклон его орбиты с 17 до 24 градусов.",
    "found": "Снял Солнце ближе всех камер и первым показал его южный полюс.",
    "at": null,
    "live": "solar-orbiter",
@@ -734,6 +734,205 @@
    "sizeM": 1.3,
    "sources": [
     "https://en.wikipedia.org/wiki/Deep_Impact_(spacecraft)"
+   ]
+  },
+  {
+   "id": "ace",
+   "name": {
+    "ru": "ACE",
+    "en": "ACE"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "1997-08-25",
+   "arrival": "1997-12-12",
+   "end": null,
+   "worked": null,
+   "state": "unknown",
+   "fate": "Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Работает ли он сейчас, мы не нашли.",
+   "found": "Почти тридцать лет за час предупреждал Землю о магнитных бурях.",
+   "at": null,
+   "model": "ace",
+   "sizeM": 8.3,
+   "sources": [
+    "https://science.nasa.gov/mission/ace/",
+    "https://www.weather.gov/media/notification/pdf_2026/scn26-66_Display_Product_NOAA_SOLAR-1_and_NASA_IMAP_In-Situ_Instruments_T2O.pdf"
+   ]
+  },
+  {
+   "id": "wind",
+   "name": {
+    "ru": "Wind",
+    "en": "Wind"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "1994-11-01",
+   "arrival": "2004-05",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Стоит между Землёй и Солнцем. Топлива хватит ещё на полвека.",
+   "found": "Измеряет солнечный ветер и поймал больше ста тысяч ударов космических пылинок.",
+   "at": null,
+   "model": "wind",
+   "sizeM": 100,
+   "modelNote": "Проволочные антенны размахом 100 метров показаны короче.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Wind_(spacecraft)"
+   ]
+  },
+  {
+   "id": "dscovr",
+   "name": {
+    "ru": "DSCOVR",
+    "en": "DSCOVR"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2015-02-11",
+   "arrival": "2015-06-08",
+   "end": "2025-07-15",
+   "worked": "10 лет",
+   "state": "left",
+   "fate": "Сломался в июле 2025 года, в июне 2026 года поддержку закончили. Место у Солнца занял SOLAR-1.",
+   "found": "Каждый день снимал всю освещённую Землю целиком.",
+   "at": null,
+   "model": "dscovr",
+   "sizeM": 6.8,
+   "sources": [
+    "https://www.weather.gov/media/notification/pdf_2026/scn26-66_Display_Product_NOAA_SOLAR-1_and_NASA_IMAP_In-Situ_Instruments_T2O.pdf",
+    "https://www.earthdata.nasa.gov/data/alerts-outages/dscovr-spacecraft-has-entered-safe-hold"
+   ]
+  },
+  {
+   "id": "solar-1",
+   "name": {
+    "ru": "SOLAR-1",
+    "en": "SOLAR-1"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2025-09-24",
+   "arrival": "2026-01-23",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работает с июня 2026 года в 1,5 миллиона километров от Земли.",
+   "found": "Первым предупреждает о выбросах Солнца, которые летят к Земле.",
+   "at": null,
+   "model": null,
+   "sources": [
+    "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"
+   ]
+  },
+  {
+   "id": "imap",
+   "name": {
+    "ru": "IMAP",
+    "en": "IMAP"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2025-09-24",
+   "arrival": "2026-01-10",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Стоит в 1,5 миллиона километров от Земли в сторону Солнца.",
+   "found": "Составляет карту границы, где солнечный ветер встречает межзвёздный газ.",
+   "at": null,
+   "model": null,
+   "sizeM": 2.4,
+   "sources": [
+    "https://science.nasa.gov/blogs/imap/2026/01/12/nasas-imap-mission-reaches-its-destination"
+   ]
+  },
+  {
+   "id": "aditya-l1",
+   "name": {
+    "ru": "«Адитья-L1»",
+    "en": "Aditya-L1"
+   },
+   "country": "Индия",
+   "kind": "orbiter",
+   "launch": "2023-09-02",
+   "arrival": "2024-01-06",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Стоит между Землёй и Солнцем и обходит эту точку за 178 дней.",
+   "found": "Первая солнечная обсерватория Индии. Смотрит на корону без перерывов.",
+   "at": null,
+   "model": null,
+   "sources": [
+    "https://www.isro.gov.in/ISRO_EN/Aditya_L1_Mission_Completion_of_First_Halo_Orbit.html"
+   ]
+  },
+  {
+   "id": "kepler",
+   "name": {
+    "ru": "«Кеплер»",
+    "en": "Kepler"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2009-03-07",
+   "arrival": "2009-03-07",
+   "end": "2018-11-15",
+   "worked": "9 лет",
+   "state": "left",
+   "fate": "Кончилось топливо. Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "found": "Нашёл больше 2700 планет у других звёзд. Многие из них есть в нашем каталоге.",
+   "at": null,
+   "model": "kepler",
+   "sizeM": 5,
+   "sources": [
+    "https://science.nasa.gov/mission/kepler/"
+   ]
+  },
+  {
+   "id": "spitzer",
+   "name": {
+    "ru": "«Спитцер»",
+    "en": "Spitzer Space Telescope"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2003-08-25",
+   "arrival": "2003-08-25",
+   "end": "2020-01-30",
+   "worked": "16 лет",
+   "state": "left",
+   "fate": "Его выключили в 2020 году. Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "found": "Видел тепло планет и звёзд. Нашёл большую часть семёрки планет TRAPPIST-1.",
+   "at": null,
+   "model": "spitzer",
+   "sizeM": 4.5,
+   "sources": [
+    "https://science.nasa.gov/mission/spitzer/"
+   ]
+  },
+  {
+   "id": "gaia",
+   "name": {
+    "ru": "«Гайя»",
+    "en": "Gaia"
+   },
+   "country": "Европа",
+   "kind": "orbiter",
+   "launch": "2013-12-19",
+   "arrival": "2014-01-08",
+   "end": "2025-03-27",
+   "worked": "11 лет",
+   "state": "left",
+   "fate": "Газ кончился, и его увели от Земли на свою орбиту вокруг Солнца. Точное место неизвестно.",
+   "found": "Измерил места и движение почти двух миллиардов звёзд.",
+   "at": null,
+   "model": null,
+   "sizeM": 10,
+   "sources": [
+    "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"
    ]
   }
  ]

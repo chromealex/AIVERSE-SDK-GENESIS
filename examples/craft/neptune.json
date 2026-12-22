@@ -1,6 +1,10 @@
 {
  "body": "neptune",
  "module": null,
+ "pole": [
+  299.36,
+  43.46
+ ],
  "craft": [
   {
    "id": "voyager-2-neptune",
@@ -20,13 +24,24 @@
    "at": null,
    "pass": {
     "km": 4950,
-    "kmS": 27
+    "kmS": 27.3
    },
    "model": "voyager",
    "sizeM": 17,
    "sources": [
     "https://science.nasa.gov/mission/voyager/"
-   ]
+   ],
+   "path": {
+    "jd": 2447763.663783,
+    "els": [
+     -24474.6828,
+     2.19454115,
+     104.4294,
+     122.86228,
+     135.80987,
+     0.93148
+    ]
+   }
   }
  ]
 }

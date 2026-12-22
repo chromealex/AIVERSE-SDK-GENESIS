@@ -35,17 +35,23 @@ const M = {
   pioneer: {file: 'Pioneer 10/Pioneer 10.glb', rules: [[/silver_0/, 'alloy'], [/norm_trans/, 'glass']]},
   ulysses: {file: 'Ulysses/Ulysses.glb', wires: 8},
   dawn: {file: 'Dawn/Dawn.glb'},
-  'near-shoemaker': {file: 'NEAR Shoemaker/NEAR Shoemaker.glb', ground: true},
-  'osiris-rex': {file: 'Origins, Spectral Interpretation, Resource Identification, and Security - Regolith Explorer (OSIRIS-REx)/OSIRIS-REx.glb', scale: 6.17 / 34.66, simplify: .25, crease: 35,
+  near_shoemaker: {file: 'NEAR Shoemaker/NEAR Shoemaker.glb', ground: true},
+  osiris_rex: {file: 'Origins, Spectral Interpretation, Resource Identification, and Security - Regolith Explorer (OSIRIS-REx)/OSIRIS-REx.glb', scale: 6.17 / 34.66, simplify: .25, crease: 35,
     rules: [[/SolarBack/, 'darkgrey'], [/mainbody\./, 'silverfoil'], [/Black/, 'black'], [/Bronze|dishbronze|SRC-Bottom|Tpp/, 'amber'], [/White/, 'white'], [/velcro/, 'webbing'], [/Silver-Puck/, 'alloy'], [/Silver|puck|Bottome/, 'alloy'], [/Grey/, 'grey'], [/./, 'grey']]},
   rosetta: {file: 'Rosetta/Rosetta.glb', rules: [[/dish_AO/, 'white'], [/^tex_01$/, 'grey'], [/^parts_AO/, 'grey']]},
-  'deep-impact': {file: 'Deep Impact (EPOXI)/EPOXI (without impactor).glb', rules: [[/tex_02/, 'white']]},
-  'deep-impact-impactor': {file: 'Deep Impact (EPOXI)/Deep Impact.glb', ground: true, rules: [[/aluminum/, 'copper']]},
-  'deep-space-1': {file: 'Deep Space 1/Deep Space 1.glb'},
+  deep_impact: {file: 'Deep Impact (EPOXI)/EPOXI (without impactor).glb', rules: [[/tex_02/, 'white']]},
+  deep_impact_impactor: {file: 'Deep Impact (EPOXI)/Deep Impact.glb', ground: true, rules: [[/aluminum/, 'copper']]},
+  deep_space_1: {file: 'Deep Space 1/Deep Space 1.glb'},
   stardust: {file: 'Stardust/Stardust.glb', rules: [[/tex_01\.001/, 'grey']]},
   parker: {file: 'Parker Solar Probe/Parker Solar Probe.glb', rules: [[/base metal/, 'titanium'], [/black matte/, 'black']]},
-  'stereo-a': {file: 'Solar TErrestrial RElations Observatory (STEREO)/Solar TErrestrial RElations Observatory (STEREO).glb', scale: .00206, rules: [[/gold/, 'gold'], [/bronze/, 'amber'], [/black|Dots/, 'black'], [/dkgrey|Edge/, 'darkgrey'], [/MainBody/, 'silverfoil'], [/silver/, 'alloy'], [/white|MainTube|Ins1|Dish/, 'white'], [/./, 'grey']]},
+  stereo_a: {file: 'Solar TErrestrial RElations Observatory (STEREO)/Solar TErrestrial RElations Observatory (STEREO).glb', scale: .00206, rules: [[/gold/, 'gold'], [/bronze/, 'amber'], [/black|Dots/, 'black'], [/dkgrey|Edge/, 'darkgrey'], [/MainBody/, 'silverfoil'], [/silver/, 'alloy'], [/white|MainTube|Ins1|Dish/, 'white'], [/./, 'grey']]},
   soho: {file: 'Solar and Heliospheric Observatory/Solar and Heliospheric Observatory.glb', scale: 9.5 / 43.26, crease: 35, rules: [[/SolarBack|darkGrey|saBlack/, 'darkgrey'], [/SOHO-Main-|gold/, 'gold'], [/SOHO-/, 'blackfoil'], [/brown/, 'amber'], [/darkblue/, 'cells'], [/black/, 'black'], [/white/, 'white'], [/./, 'grey']]},
+  ace: {file: 'Advanced Composition Explorer/Advanced Composition Explorer.glb', scale: 8.3 / 1345.3},
+  wind: {file: 'Wind/Wind.glb', wires: 8, scale: .8},
+  dscovr: {file: 'Deep Space Climate Observatory (DSCOVR) (Triana)/Deep Space Climate Observatory (DSCOVR) (Triana).glb', scale: .0254},
+  juno: {file: 'Juno (A)/Juno (A).glb'},
+  kepler: {file: 'Kepler (A)/Kepler (A).glb'},
+  spitzer: {file: 'Spitzer Space Telescope/Spitzer Space Telescope.glb', crease: 35, rules: [[/./, 'grey']]},
 };
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder': await draco3d.createDecoderModule()});
@@ -76,7 +82,7 @@ async function make(name, source) {
     const w = node.getWorldMatrix(); for (const p of node.getMesh()?.listPrimitives() || []) { transformPrimitive(p, w); transformPrimitive(p, m); transformPrimitive(p, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]); }
     node.setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
   }
-  if (o.wires) for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) { const a = p.getAttribute('POSITION'), v = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); if (Math.abs(v[0]) > o.wires) { v[0] = Math.sign(v[0]) * o.wires; a.setElement(i, v); } } }
+  if (o.wires) for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) { const a = p.getAttribute('POSITION'), v = []; for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); if (v.some(x => Math.abs(x) > o.wires)) a.setElement(i, v.map(x => Math.max(-o.wires, Math.min(o.wires, x)))); } }
   if (o.ground) { const b = getBounds(scene); for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) transformPrimitive(p, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -b.min[1], 0, 1]); }
   if (o.crease) for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) p.setAttribute('NORMAL', null);
   const steps = [weld()]; if (o.simplify) steps.push(simplify({simplifier: MeshoptSimplifier, ratio: o.simplify, error: .0008}));

@@ -1,6 +1,10 @@
 {
  "body": "eros",
  "module": null,
+ "pole": [
+  11.35,
+  17.22
+ ],
  "craft": [
   {
    "id": "near-shoemaker",
@@ -27,7 +31,18 @@
    "sources": [
     "https://www.nature.com/articles/35096507",
     "https://science.nasa.gov/mission/near-shoemaker/"
-   ]
+   ],
+   "path": {
+    "jd": 2451745.499199,
+    "els": [
+     35.955786,
+     0.0895762756,
+     50.76354,
+     206.10624,
+     283.24802,
+     214.76666
+    ]
+   }
   }
  ]
 }

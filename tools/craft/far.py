@@ -143,32 +143,6 @@ def drum(m, r, y0, y1, n=32, rows=6, cols=3, ends="alloy"):
 
 
 # --- Mercury ------------------------------------------------------------------
-def mariner_10():
-    m = Craft("mariner-10")
-    m.blanket("silverfoil", ngon(.70, 8), -.23, .23, cell=.06, crumple=.010, seed=2)
-    for i in range(8):
-        a = TAU * i / 8
-        radiator(m, polar(.655, a, 0), (.17, .15), polar(1, a), 6)
-    m.lathe("white", [(0, .26), (.55, .26), (.70, .30), (.72, .31), (.70, .32), (.54, .29), (0, .29)], 48)       # sunshade
-    m.nozzle((0, -.26, 0), .05, .14, .30, "steel")
-    for s in (-1, 1):
-        wing(m, (s * .62, .10, 0), (s, 0, 0), (0, 1, 0), (2.69,), .97, (14, 6), arm=.35, back="grey")
-    # Two telescopes on the scan platform look out of the shadow.
-    m.tube("alloy", (0, -.23, .35), (0, -.52, .42), .07, n=20)
-    for s in (-1, 1):
-        camera(m, (s * .17, -.58, .15), (0, -.12, 1), 1.05, .11, "white")
-        m.box("silverfoil", (s * .17, -.58, .12), (.13, .12, .12), .02)
-    m.box("blackfoil", (0, -.70, .30), (.10, .08, .20), .02)
-    mast(m, (0, .1, -.6), (0, .55, -6.2), .05, "alloy", bays=26)
-    m.box("silverfoil", (0, .40, -4.1), (.07, .07, .07), .02)
-    m.pipe("alloy", [(.45, .1, -.5), (.95, -.35, -1.35)], .03, 10)
-    m.dish("white", (.95, -.35, -1.35), (.2, -.75, -.6), .685, .19, 8, feed=.42)
-    m.tube("white", (0, .3, 0), (0, 2.1, 0), .035, n=16)
-    m.lathe("white", [(0, 0), (.10, 0), (.04, .18), (0, .18)], 24, (0, 2.1, 0))
-    corners(m, (.62, 0, .62), .02)
-    return m
-
-
 def bepicolombo():
     m = Craft("bepicolombo")
     body(m, (1.10, .85, 1.15), skin="white", cell=.10, seed=3)
@@ -818,9 +792,9 @@ def euclid():
 
 
 CRAFT = {
-    "mariner-10": mariner_10, "bepicolombo": bepicolombo, "mio": mio, "galileo-probe": galileo_probe, "huygens": huygens,
-    "philae": philae, "hayabusa": hayabusa, "hayabusa2": hayabusa2, "mascot": mascot, "minerva-ii": minerva, "sci": impactor_sci,
-    "dart": dart, "liciacube": liciacube, "giotto": giotto, "vega-bus": vega_bus, "suisei": suisei, "sakigake": sakigake, "ice": ice,
-    "change-2": change_2, "lucy": lucy, "psyche-probe": psyche_probe, "hera": hera, "tianwen-2": tianwen_2, "new-horizons": new_horizons,
-    "juice": juice, "europa-clipper": europa_clipper, "solar-orbiter": solar_orbiter, "helios": helios, "genesis": genesis, "euclid": euclid,
+    "bepicolombo": bepicolombo, "mio": mio, "galileo_probe": galileo_probe, "huygens": huygens,
+    "philae": philae, "hayabusa": hayabusa, "hayabusa2": hayabusa2, "mascot": mascot, "minerva_ii": minerva, "sci": impactor_sci,
+    "dart": dart, "liciacube": liciacube, "giotto": giotto, "vega_bus": vega_bus, "suisei": suisei, "sakigake": sakigake, "ice": ice,
+    "change_2": change_2, "lucy": lucy, "psyche_probe": psyche_probe, "hera": hera, "tianwen_2": tianwen_2, "new_horizons": new_horizons,
+    "juice": juice, "europa_clipper": europa_clipper, "solar_orbiter": solar_orbiter, "helios": helios, "genesis": genesis, "euclid": euclid,
 }
