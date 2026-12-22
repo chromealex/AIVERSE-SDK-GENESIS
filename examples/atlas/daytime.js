@@ -48,6 +48,7 @@ const CSS=`.daytime{position:absolute;z-index:4;display:grid;grid-template-colum
 .daytime input::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:var(--sky)}.daytime input::-moz-range-track{height:8px;border-radius:9px;background:var(--sky)}
 .daytime input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--star,#fff6e0);border:2px solid #04060a;box-shadow:0 0 14px var(--star,#fff6e0)}
 .daytime input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--star,#fff6e0);border:2px solid #04060a;box-shadow:0 0 14px var(--star,#fff6e0)}
+.daytime input:focus-visible{outline-offset:-9px;border-radius:12px}
 .daytime .today{padding:0 4px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff60}.daytime .today[hidden]{display:none}.daytime .today:disabled{text-decoration:none;color:#a9b4cf;cursor:default}
 .daytime p{grid-column:1/-1;margin:0;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000;text-wrap:pretty}.daytime .more{display:none}
 .daytime:hover .more,.daytime:focus-within .more,.near .daytime .more,.daytime.open .more{display:block}
