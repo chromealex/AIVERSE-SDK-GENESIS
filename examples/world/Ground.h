@@ -91,7 +91,12 @@ vec3 seen(vec3 base,vec3 up) {
     return mix(base,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,pixel)),known*smoothstep(20.0,200.0,pixel));
 }
 void main() {
+    // Where a tile gives way to its parent, its smallest waves fade as the mesh does (knot): no line where two levels meet.
+    float fade=g_misc.z>0.3?max(smoothstep(g_along.w*0.72,g_along.w*0.97,length(v_pos)),g_misc.x):0.0;
+    vec2 tx=dFdx(v_uv)*129.0,ty=dFdy(v_uv)*129.0;
+    float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
+    if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
     // The mesh hangs a wall from a floe to its water; the ice has an edge there and the sea goes on under it.
     if(iceCut(-v_sea,kind.g,v_pos*g_offset.w,normalize(v_up)))discard;
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
@@ -113,10 +118,13 @@ void main() {
 #ifdef NEAR
     // What lies there, down to single grains.
     float rough=0.92;
+    if(g_misc.z>0.3&&max(kind.g,look.a)>0.004)crustParts(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,length(fwidth(v_pos))*g_offset.w,look.a,kind.g,base);
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
     float frost=max(kind.g,look.a);
-    if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
+    bool crust=g_misc.z>0.3&&frost>0.02;
+    if(crust){crustSurface(ice,up,v,max(length(dFdx(way)),length(dFdy(way))),look.a,kind.g,n,base,rough);grain=mix(grain,1.0,0.25*look.a);}
+    else if(frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
 #endif
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShadeOff(v_pos,up,0.1);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
@@ -124,8 +132,10 @@ void main() {
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*(0.55+0.45*dot(n,up))*open);
 #ifdef NEAR
-    if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
+    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up),base,look.a,kind.g,length(way));
+    else if(frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade,v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
 #endif
+    if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
     if(aTorch.x>0.0)c+=base*torchLight(v_pos*g_offset.w,n)*open;
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
@@ -181,10 +191,14 @@ private:
     /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
     /// Tiles must come from near to far; what is said to be hidden is hidden for certain.
     struct Skyline {
-        static constexpr int kWays=512;
-        std::array<float,kWays> line{}; Vec up, x, y; double eye=0, radius=1, from=1e30; bool on=false;
+        static constexpr int kWays=512, kBands=26;
+        /// How high the ground nearer than a band's own distance reaches, by direction. Ground hides only what lies wholly behind it:
+        /// tiles come in the order of their centres, so the far end of a wide one is there before the near one beside it.
+        std::array<std::array<float,kWays>,kBands> line{};
+        static int band(double far) { return int(std::clamp(std::floor(2*std::log2(std::max(far,1.0)/8)),0.0,kBands-1.0)); }          // begins at 8*2^(band/2) m
+        Vec up, x, y; double eye=0, radius=1, from=1e30; bool on=false;
         void open(Vec at, double r, double nearest) {
-            on=true; line.fill(-1e9f); eye=planet::length(at); radius=r; from=nearest; up=at*(1/eye);
+            on=true; for (auto& l:line) l.fill(-1e9f); eye=planet::length(at); radius=r; from=nearest; up=at*(1/eye);
             x=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)); y=planet::cross(up,x);
         }
         /// Slope from the eye to a point `high` over the radius, `far` metres away along the ground.
@@ -196,7 +210,7 @@ private:
             double top=std::max(slope(high,nearest),slope(high,d+reach));
             if (radius+high<eye) { const double edge=std::acos((radius+high)/eye)*radius; if (edge>nearest && edge<d+reach) top=std::max(top,slope(high,edge)); }
             const double at=std::atan2(planet::dot(to,y),planet::dot(to,x)), half=std::asin(std::min(reach/d,1.0));
-            for (int i=int(std::floor((at-half)*kTurn)), last=int(std::floor((at+half)*kTurn));i<=last;++i) if (line[way(i)]<top) return false;
+            const auto& before=line[std::size_t(band(nearest))]; for (int i=int(std::floor((at-half)*kTurn)), last=int(std::floor((at+half)*kTurn));i<=last;++i) if (before[way(i)]<top) return false;
             return true;
         }
         /// A tile that is drawn: its corners as seen from the eye and its lowest place.
@@ -206,7 +220,7 @@ private:
             for (const Vec& c:corners) { double w=std::atan2(planet::dot(c,y),planet::dot(c,x))-at; w-=2*planet::kPi*std::round(w/(2*planet::kPi)); a=std::min(a,w); b=std::max(b,w); }
             if (b-a>3) return;
             const float v=float(std::min(slope(low,nearest),slope(low,d+reach)));
-            for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) { auto& z=line[way(i)]; z=std::max(z,v); }
+            for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) for (int b=band(d+reach)+1;b<kBands;++b) { auto& z=line[std::size_t(b)][way(i)]; z=std::max(z,v); }
         }
     } skyline;
     static constexpr int kBlind=2;      // levels guessed ahead
@@ -416,10 +430,11 @@ void main() {
             for (int c=0;c<4;++c) o[std::size_t(c)]={planet::length(planet::Tile{k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}.at(.5,.5)*eye-f.eye),c};
             std::sort(o.begin(),o.end()); return o;
         };
-        // A tile that is not there yet, by the heights of the one it lies in: surely out of sight?
+        // A tile that is not there yet, by the heights of the one it lies in: surely out of sight? Its finer ground may stand higher and
+        // lie lower than those; a mistake here is a hole in the ground, for the tile above is then not drawn either.
         const auto outside=[&](const Key& k, const Node& in) {
-            const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75+(in.high-in.low)*.5, low=R+floor, top=R+in.high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
-            return !side(at,half*1.05) || skyline.hides(at-f.eye,half,in.high+(in.high-in.low)*.1+1) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
+            const planet::Tile t{k.face,k.level,k.x,k.y}; const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
+            return !side(at,half*1.05) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const auto want=[&](const Key& k, double weight) {
             auto& n=nodes[k]; n.seen=now;

@@ -252,6 +252,13 @@ public:
         const Vec v=at-eye; const double t=-dot(eye,v)/std::max(dot(v,v),1e-9);
         return t<=0 || t>=1 || length(eye+v*t)>std::min({length(eye),length(at),R})-std::min(100.,R*.003);
     }
+    /// A hill between the eye and a mark: the way there passes under the loaded ground. The last twentieth is the mark's own place.
+    bool behindHill(int body, Vec eye, Vec at) const {
+        if (altitude>3e4) return false;
+        const auto& b=space.bodies[std::size_t(body)]; const Axes own=space.axes(body,jd); const Vec v=at-eye; const double d=length(v), end=std::min(d*.95,2e5); double h=0;
+        for (double s=std::max(3.0,altitude*.5);s<end;s*=1.35) { const Vec p=own.in(eye+v*(s/d)); const double r=length(p); if (ground.height(body,p*(1/r),b.radius,h) && r<b.radius+h-std::max(.3,s*.002)) return true; }
+        return false;
+    }
     double open_=1;                             // what the clouds around the camera leave of the sky: 0 deep in a giant or under the cover of a Venus
     /// Marks and orbits of the craft of the body at hand. Behind it, under the horizon or filling the picture: no mark.
     void signs(const View& look, int body, Vec eye, double unit, int w, int h) {
@@ -279,7 +286,7 @@ public:
             if (!m.way && far>b.radius*1.02) k*=smooth(.0,.12,dot(v*-1,at)/(d*length(at)));
             if (d>3e4) k*=open_;
             if (disc<8 && hz>0) k*=smooth(8,20,std::hypot((x-hx)*w/2,(y-hy)*h/2));
-            if (k>.01) signs_.push_back({body,m.card,float(x*.5+.5),float(.5-y*.5),float(k),m.works ? 4 : 5});
+            if (k>.01 && !(b.look==Body::Globe && behindHill(body,eye,at))) signs_.push_back({body,m.card,float(x*.5+.5),float(.5-y*.5),float(k),m.works ? 4 : 5});
         }
     }
     void addCards(int body, double gm, bool star, bool airless, const char* cards) { if (craft) craft->add(body,space.bodies[std::size_t(body)].radius,gm,cards,star,airless); }
@@ -335,7 +342,7 @@ public:
             }
             b.fit=q["fit"].toDouble();
             if (b.look==Body::Hole) {
-                if (!pits && !(pits=holes.init(*dev,lean ? 18 : 30))) pageFail(holes.error().c_str());
+                if (!pits && !(pits=holes.init(*dev,lean ? Holes::Quality::phone() : Holes::Quality{}))) pageFail(holes.error().c_str());
                 HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.watts=q["watts"].toDouble();
                 h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
                 holes.add(int(space.bodies.size()),h);
@@ -1028,6 +1035,7 @@ public:
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
             swirl+=fall.on() ? fell*fall.tempo()*fall.rate() : dt*holes.pace(pit);
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
+            if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
         {
