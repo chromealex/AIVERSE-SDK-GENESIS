@@ -51,7 +51,7 @@ def palace(B):
     sport = [(10, 43), (5, 50), (-32, 25), (-25, 15), (-21, 9), (0, 23), (16, 34)]; sport = ccw(sport); block(B, sport, 0, 11.2, PALE, ROOF, ribbons=((1., 3.4), (4.6, 10.)), **{**old, 'mullion': 1.7}); moss(B, sport, 11.2, 3)
     low = ccw([(10, 43), (12, 40), (33, 55), (32, 60), (36, 66), (31, 73), (23, 68), (3, 54)]); block(B, low, 0, 4.4, PALE, ROOF, ribbons=((.9, 3.2),), **old); moss(B, low, 4.4, 4)
     # ДК ЭНЕРГЕТИК on the roof over the square.
-    if B.fine(1.5):
+    if B.fine(9):
         g = f.move(0, 13.9, .4); letters(B, g, 'ДК  ЭНЕРГЕТИК', 2.3, .28, 'iron', RED, 1.12)
         if B.fine(.1):
             for x in np.arange(-17, 17.1, 2.2):
@@ -89,7 +89,7 @@ def hotel(B):
             for t in np.linspace(0, 1, 7)[:-1]:
                 x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t; B.box(Frame((x, y, z), (1, 0, 0), (0, 1, 0)), -.16, .16, -.16, .16, 0, 3.4, 'plaster', PALE)
             B.beam((x0, y0, z + 3.6), (x1, y1, z + 3.6), .5, .45, 'plaster', PALE)
-    if B.fine(1.5):
+    if B.fine(9):
         f, l = wall((133, 15), (143, 2)); f, l = wall((129, 21), (143, 2)); g = f.move(0, z + 4., -1.); letters(B, g, 'Готель ПОЛІССЯ', 1.9, .25, 'iron', RED, 1.05)
     link = ccw([(143, 2), (133, 15), (104, -2), (108, -7), (111, -20), (117, -16), (123, -12)]); block(B, link, 0, 4.6, PALE, ROOF, ribbons=((.5, 3.7),), **old); moss(B, link, 4.6, 9); upper = ccw([(121, 10), (104, -2), (108, -7), (125, 4)]); block(B, upper, 4.6, 8.6, STONE, ROOF, ribbons=((.6, 3.),), **old)
 

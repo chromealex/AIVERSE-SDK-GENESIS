@@ -10,13 +10,16 @@ TANKS = np.loadtxt(__file__.rsplit('/', 1)[0] + '/fukutanks.txt')
 SHADES = [srgb(c) for c in ('#a9b3b6', '#b4b8b6', '#9fb0b8', '#a7a9a5', '#8fa3ad')]; STEEL = srgb('#8c9294')
 
 
+FAR = True      # hundreds of separate drums do not collapse into fewer
+
+
 def field(B, north):
     """Half of the tanks, so that only the half that is near is drawn fully."""
     r0 = np.random.default_rng(37); n = B.round(22, 8)
     for x, y, r, g in TANKS[(TANKS[:, 1] > 60) == north]:
         k = int(abs(x) // 90 + abs(y) // 80) % len(SHADES); color = np.asarray(SHADES[k]) * math.exp(r0.normal(0, .035)); top = g + (11.4 if r < 5.8 else 10.4 if r < 7 else 9.); at = (x, y); turn = r0.uniform(0, 6.28)
         if B.detail == 4:
-            B.lathe(at, [(r, g - 3), (r, top), (.01, top + .3)], 6, 'paint', color, smooth=False); continue
+            B.lathe(at, [(r, g - 3), (r, top), (.01, top + r * .07)], 4, 'paint', color, smooth=False); continue
         B.lathe(at, [(r, g - 3), (r, top)], n, 'paint', color); B.lathe(at, [(r, top), (.01, top + r * .07)], n, 'paint', color * .92)
         if B.fine(.12):
             B.lathe(at, [(r + .35, g - 3), (r + .35, g + .25), (r, g + .25)], n, 'concrete', srgb('#8f8d86'), smooth=False)       # its foot

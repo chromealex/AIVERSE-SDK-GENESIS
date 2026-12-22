@@ -34,6 +34,13 @@ inline constexpr Plot kPlots[]={
     {"rikuzentakata",39.0035,141.6251,3000},
     {"cruces",-39.72,-73.25,8000},
     {"huashan",34.45,109.70,5000},
+    {"chernobyl",51.398,30.078,3600},       // the station, its pond and Pripyat
+    {"fukushima",37.4214,141.0325,1600},
+    {"beirut",33.9010,35.5185,1600},
+    {"vajont",46.2660,12.3400,3000},        // the dam, the slide behind it, Longarone
+    {"banqiao",32.984,113.621,2400},
+    {"moynaq",43.7890,59.0360,1500},
+    {"bhopal",23.2808,77.4100,450},
 };
 
 struct Spot { double lat, lon; };

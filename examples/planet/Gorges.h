@@ -17,7 +17,7 @@ inline constexpr std::array kGorges{
     // The Vajont below its dam: the stream of OpenStreetMap, 461 m at the foot of the dam (crest 722.5 m less 261.6 m), 438 m where it leaves the rock. The slope of the walls by eye.
     Gorge{46.26723,12.32894,1560,8,3.4,-41.6,4.6,79,{{{12,8,461},{-137,36,459},{-185,-44,458},{-318,-94,456},{-425,-119,454},{-474,-78,453},{-567,-95,452},{-644,-68,451},{-865,-76,448},{-1093,-73,444},{-1294,-82,440},{-1402,-61,437}}},12},
     // The pool under the spillway of Banqiao: its place from Sentinel-2, its depth by eye. The measured ground keeps the hills between which it was dug.
-    Gorge{32.98,113.62329,420,84,.6,1e9,0,0,{{{112,301,84},{168,318,84}}},2},
+    Gorge{32.98,113.62329,420,84,.6,1e9,0,0,{{{70,288,84},{90,294,84}}},2},
 };
 /// Cuts the height at a direction; true when it did, then the slopes to the east and north are those of the wall.
 inline bool carve(Vec d, double step, double& height, double& east, double& north) {

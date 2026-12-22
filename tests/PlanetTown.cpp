@@ -102,6 +102,11 @@ int main() {
         check(q.lamps.size()==2 && q.wood.size()==9 && q.cars.size()==1 && q.patches.size()==1,"what a place puts",double(q.wood.size()));
     }
 
+    {   // Where people went away nothing drives and no lamp burns; the towns beside live.
+        const double n=16384, la=51.4053, lo=30.0585; town::Cell p; p.z=14; p.metres=1526; p.x=std::uint32_t((lo+180)/360*n); p.y=std::uint32_t((.5-std::asinh(std::tan(la*planet::kPi/180))/(2*planet::kPi))*n); town::detail::Zones zones(p);
+        check(zones.at(16384,16384)==town::Deserted,"Pripyat lies deserted",zones.at(16384,16384)); p.x+=40; check(town::detail::Zones(p).near.empty(),"another town lives",0);
+    }
+
     // Broken bytes: cut short and spoiled, the reader stays inside them.
     std::uint32_t seed=7; for (int k=0;k<4000;++k) {
         Bytes u=k%3==0 ? b : k%3==1 ? t : g; seed=seed*1664525u+1013904223u; if (k&1) u.resize(seed%u.size()); else for (int i=0;i<4;++i) { seed=seed*1664525u+1013904223u; u[(seed>>8)%u.size()]=std::uint8_t(seed>>24); }

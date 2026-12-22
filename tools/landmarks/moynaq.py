@@ -69,7 +69,7 @@ def ship(B, L, W, D, seed, house=(.12, .36), color=RUST, paint=None, full=False,
         k = xb - (xb - xa) * .52; v = w * .82; block(B, [(k, -v / 2), (xb - .3, -v / 2), (xb - .3, v / 2), (k, v / 2)], zd + 2.3, zd + 4.5, tint * .95, DEEP, parapet=0, ribbons=((.95, 1.75),), **old)
         B.lathe((xa + (k - xa) * .5, 0), [(.55, zd + 2.3), (.5, zd + 4.4), (.58, zd + 4.45), (.44, zd + 4.4), (.42, zd + 2.6)], B.round(20, 6), 'iron', color)
         rails(B, [(xa, -w / 2, zd + 2.3), (k, -w / 2, zd + 2.3)], DEEP * 1.3, step=1.2); rails(B, [(xa, w / 2, zd + 2.3), (k, w / 2, zd + 2.3)], DEEP * 1.3, step=1.2)
-    if mast and B.fine(1):
+    if mast:
         x = (hold[1] + .03 - .5) * L; B.tube([(x, 0, zd), (x, 0, zd + min(6.5, L * .3))], [.14, .08], B.round(12, 5), 'iron', color); B.tube([(x - .1, 0, zd + 1.2), (x - L * .2, .6, zd + min(4.6, L * .2))], .07, B.round(8, 4), 'iron', OCHRE)
         if B.fine(.05):
             for y in (-W * .38, W * .38):

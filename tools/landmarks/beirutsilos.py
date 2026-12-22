@@ -79,7 +79,7 @@ def build(B):
     for k in (1, 2, 3, 6):       # low stumps of the eastern row
         shell(B, -5.6 + 2 * STEP, ys[k], lambda t, h=(9., 15., 12., 6.)[k % 4]: h * (.6 + .4 * abs(math.cos(t / 2))), 2.1, 4.4, seed=60 + k, color=CONC * .9)
     B.box(FLAT(TOP), -10.4, -.9, ys[0] - 4.6, ys[-1] + 4.6, 0, .45, 'concrete', DARK, back=True)
-    if B.fine(1):
+    if B.fine(9):
         for y in np.arange(ys[0] - 4, ys[-1] + 4, 4.4):     # posts of the gallery over the cells
             for x in (-9.8, -1.6):
                 h = r.uniform(1., 5.4); B.prism(rect(.5, .5, x, y - .25), TOP + .45, TOP + .45 + h, 'concrete', CONC * .9)

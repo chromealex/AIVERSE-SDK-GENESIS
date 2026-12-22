@@ -1,6 +1,7 @@
 // The ground of planets for the viewer on AIVERSE (examples/planet): tiles meet, nothing jumps between the edge of a tile
 // and its inside, coming closer only adds detail, and the same place always has the same height.
 #include "../examples/planet/Heights.h"
+#include "../examples/planet/Gorges.h"
 #include <cstdio>
 #include <string>
 
@@ -242,10 +243,17 @@ void files() {
     m.globe="{\"radiusKm\":[}"; check(open(m)==nullptr || true,"broken text is no fault",0);
     m.relief=nullptr; check(open(m)==nullptr,"no relief, no ground",0);
 }
+// The slot of the Vajont is cut under its dam and nowhere else (Gorges.h).
+void gorge() {
+    const auto cut=[](double east, double north, double step) { double h=720, x=0, y=0; carve(direction(46.26723+north/111195,12.32894+east/(111195*std::cos(46.26723*kPi/180))),step,h,x,y); return h; };
+    check(std::fabs(cut(0,8,2)-461)<2,"the foot of the dam",cut(0,8,2)); check(cut(-425,-119,2)<460,"the stream below it",cut(-425,-119,2));
+    check(cut(-425,60,2)==720 && cut(80,8,2)==720 && cut(3000,0,2)==720,"no cut beside it, above it, far from it",cut(80,8,2));
+    check(cut(-425,-119,100)==720 && cut(-425,-119,80)>cut(-425,-119,2),"coarse meshes bridge it",cut(-425,-119,80));
+}
 } // namespace
 
 int main() {
-    files();
+    files(); gorge();
     Ground living=planet(false), bare=planet(true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:");

@@ -35,6 +35,13 @@ SCENES = {
     "rikuzentakata": (640, "54/S/WJ/2025/7/S2C_54SWJ_20250725_0_L2A"),
     "cruces": (1024, "18/H/XB/2026/1/S2B_18HXB_20260107_0_L2A"),
     "huashan": (1024, "49/S/CU/2026/10/S2A_49SCU_20261006_1_L2A"),
+    "chernobyl": (768, "35/U/QT/2026/8/S2B_35UQT_20260822_0_L2A"),
+    "fukushima": (320, "54/S/WG/2026/5/S2C_54SWG_20260518_0_L2A"),
+    "beirut": (320, "36/S/YC/2025/8/S2B_36SYC_20250812_0_L2A"),
+    "vajont": (640, "32/T/QS/2025/8/S2A_32TQS_20250812_0_L2A"),
+    "banqiao": (480, "49/S/GS/2025/10/S2B_49SGS_20251028_0_L2A"),
+    "moynaq": (320, "40/T/FP/2026/8/S2B_40TFP_20260823_0_L2A"),
+    "bhopal": (96, "43/Q/GF/2025/12/S2A_43QGF_20251213_0_L2A"),
 }
 
 # Near infrared of a needle and of a broad leaf in the scene, where it is not .2 and .32.

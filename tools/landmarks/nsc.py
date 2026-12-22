@@ -77,6 +77,8 @@ def feet(B):
 
 
 def walks(B):
+    for x in np.linspace(-LONG + 8, LONG - 8, 7):       # masts against lightning: far off too, or the height of the whole would jump
+        B.tube([(x, 1.1, TOP - .1), (x, 1.1, TOP + 6.5)], [.09, .03], 6 if B.detail == 0 else 3, 'paint', STEEL)
     if not B.fine(.4):
         return
     # Steps with rails up both edges and along the crown.
@@ -98,8 +100,6 @@ def walks(B):
             for x in np.arange(-LONG + 2, LONG - 1.9, 2.):
                 B.beam((x, y, TOP - .02), (x, y, TOP + 1.12), .05, .05, 'paint', STEEL, up=(1, 0, 0))
     B.quad((-LONG + 2, -.6, TOP + .14), (LONG - 2, -.6, TOP + .14), (LONG - 2, .6, TOP + .14), (-LONG + 2, .6, TOP + .14), 'iron', STEEL)
-    for x in np.linspace(-LONG + 8, LONG - 8, 7):       # masts against lightning
-        B.tube([(x, 1.1, TOP - .1), (x, 1.1, TOP + 6.5)], [.09, .03], 6, 'paint', STEEL)
 
 
 def wound(B):
