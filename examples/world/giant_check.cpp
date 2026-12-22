@@ -48,12 +48,12 @@ int main(int argc, char** argv) {
         const auto& v=b["view"]; look.radius=v["radiusKm"].toDouble()*1000; look.flat=v["flattening"].toDouble(); look.gain=v["gain"].toDouble(1); look.air=v["air"].toDouble(.001); au=b["facts"]["distanceKm"].toDouble()/1.496e8;
         if (v.has("rings")) { look.inner=v["rings"][std::size_t(0)].toDouble(); outer=look.outer=v["rings"][1].toDouble(); look.ringGain=v["ringGain"].toDouble(1); } look.read(v);
     }
-    // GAS: a folder with ID.json and ID.bmp, its map, written by tools/world/gas_check.mjs: a planet of another star.
+    // GAS: a folder with ID.json and ID.tga, its map, written by tools/world/gas_check.mjs: a planet of another star.
     const char* gas=std::getenv("GAS"); aiverse::Json other; if (gas) { other=aiverse::Json::parse(text(std::string(gas)+"/"+id+".json")); look.radius=other["radiusKm"].toDouble()*1000; look.gain=other["mapGain"].toDouble(1); look.air=other["rim"].toDouble(.001); look.read(other); }
     gw::Giant giant; giant.instant(true); dev->beginFrame(960,540); const std::string book=text(solar+"dive.json");
     if (!giant.init(*dev) || !giant.file(*dev,reinterpret_cast<const std::uint8_t*>(book.data()),book.size())) { std::fprintf(stderr,"%s\n",giant.error().c_str()); return 1; }
     if (gas) giant.add(0,id,look,other["giant"]["sunlight"].toDouble(1),other["giant"]); else giant.add(0,id,look,1/(au*au));
-    const auto picture=[&](const std::string& name) { gfx::TextureDesc d; int n=0; auto* p=stbi_load((gas ? std::string(gas)+"/"+id+".bmp" : solar+id+"/"+name).c_str(),&d.width,&d.height,&n,4); if (!p) return gfx::TextureHandle{}; d.data=p; d.mipmaps=true; const auto t=dev->createTexture(d); stbi_image_free(p); return t; };
+    const auto picture=[&](const std::string& name) { gfx::TextureDesc d; int n=0; auto* p=stbi_load((gas ? std::string(gas)+"/"+id+".tga" : solar+id+"/"+name).c_str(),&d.width,&d.height,&n,4); if (!p) return gfx::TextureHandle{}; d.data=p; d.mipmaps=true; const auto t=dev->createTexture(d); stbi_image_free(p); return t; };
     giant.skin(0,picture("color.jpg"),look.outer>0 ? picture("rings.png") : gfx::TextureHandle{});
     gw::Frame f; f.width=argc>11 ? std::atoi(argv[10]) : 960; f.height=argc>11 ? std::atoi(argv[11]) : 540; f.radius=look.radius; f.pixels=1000; f.dt=1/60.f; f.seconds=std::getenv("SECONDS") ? std::atof(std::getenv("SECONDS")) : 0;
     const Vec d=genesis::planet::direction(arg(4),arg(5)); const double k=1-look.flat; const Vec up=genesis::planet::normalize({d.x,d.y/k/k,d.z}), north=genesis::planet::normalize(Vec{0,1,0}-up*up.y), east=genesis::planet::cross(north,up);
