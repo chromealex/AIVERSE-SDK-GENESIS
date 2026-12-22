@@ -153,6 +153,7 @@ inline Habit habit(double lat, double lon) {
     if (in(24,50,-125,-66)) return {.75f,0,2,3};
     return {.75f,0,0,3};
 }
+inline bool russian(double lat, double lon) { return lat>50 && lon>28 && lon<180; }
 inline float storey(Use u) { return u==Office || u==Hall ? 3.7f : u==Works ? 5.f : u==Shop ? 4.f : u==Temple ? 6.f : u==House || u==Shed ? 2.8f : 3.1f; }
 
 namespace detail {
@@ -204,7 +205,7 @@ inline void plant(Cell& c) {
             if (x<0 || y<0 || x>=kUnit || y>=kUnit || at(x,y)==Built) continue; stand(x,y,.5f,mix(std::uint32_t(i)+977u)); c.wood.back().kind=2; }
     }
     std::vector<std::uint8_t> has(64*64,0); for (const auto& t:c.trees) has[std::size_t(std::clamp(t.y>>9,0,63)*64+std::clamp(t.x>>9,0,63))]=1;
-    const auto told=[&](double x, double y) { return has[std::size_t(std::clamp(int(x)>>9,0,63)*1+std::clamp(int(y)>>9,0,63)*64)]!=0; };
+    const auto told=[&](double x, double y, int far=0) { const int i=std::clamp(int(x)>>9,0,63), j=std::clamp(int(y)>>9,0,63); for (int b=std::max(j-far,0);b<=std::min(j+far,63);++b) for (int a=std::max(i-far,0);a<=std::min(i+far,63);++a) if (has[std::size_t(b*64+a)]) return true; return false; };
     const float rows=way.palette==1 ? .55f : way.palette==4 ? .5f : way.palette==3 ? .2f : c.lon<-60 ? .5f : .38f;
     for (const auto& r:c.roads) {
         if (r.bridge || r.tunnel || r.link || r.strip || r.earth || r.way<Primary || r.way>Living || r.wide<(way.palette==1 ? 9 : 5)) continue;
@@ -212,9 +213,10 @@ inline void plant(Cell& c) {
         for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::hypot(dx,dy)*unit; if (l<.01) continue; const double ux=dx/l, uy=dy/l;
             for (;s<l;s+=8.4) for (const double side:{-1.,1.}) { const double off=(r.wide*.5+1.5)*side, x=r.line[i-1].x+ux*s-uy*off, y=r.line[i-1].y+uy*s+ux*off; const auto k=mix(std::uint32_t(int(x))*31u+std::uint32_t(int(y))); if (chance(k^5)>.8f || told(x,y) || at(x,y)>=Street || wallNear(x,y,2.4) || c.wood.size()>kMost) continue; stand(x,y,.24f+.2f*street,k); }
             s-=l; } }
+    // Who drew the trees of a park drew all of them: none are added near those.
     const int G=std::max(int(c.metres/7),8); const double g=double(kUnit)/G;
     for (int j=0;j<G;++j) for (int i=0;i<G;++i) { const auto k=mix(std::uint32_t(j*G+i)+c.x*7919u+c.y*104729u); const double x=(i+.1+.8*chance(k))*g, y=(j+.1+.8*chance(k^1))*g; const auto w=at(x,y); if (w>=Hard || c.wood.size()>kMost) continue;
-        const float want=w==Grove ? .85f : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
+        const float want=w==Grove ? .85f : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y,w==Grass ? 5 : 1) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
 }
 }
 
@@ -308,6 +310,11 @@ inline void finish(Cell& c) {
         if (!h.measured && h.counted && h.floors>0) h.height=h.floors*(h.use==Flats || h.use==Unknown ? way.storey : storey(h.use))+(h.use==House ? .5f : 1.2f);
         if (!h.part && h.height>0) known[h.use].push_back({h.middle,h.height,sizeOf(h.area)});
     }
+    // A nameless outline on a lawn is a kiosk or a pavilion, not a house of six storeys.
+    struct Green { const std::vector<Ring>* rings; int x0, y0, x1, y1; }; std::vector<Green> greens;
+    for (const auto& a:c.patches) if ((a.kind==Lawn || a.kind==Wood_ || a.kind==Pitch || a.kind==Playground) && !a.rings.empty()) { Green g{&a.rings,1<<30,1<<30,-(1<<30),-(1<<30)}; for (const auto& p:a.rings[0]) g.x0=std::min(g.x0,p.x), g.y0=std::min(g.y0,p.y), g.x1=std::max(g.x1,p.x), g.y1=std::max(g.y1,p.y); greens.push_back(g); }
+    const auto onLawn=[&](Point p) { for (const auto& g:greens) { if (p.x<g.x0 || p.y<g.y0 || p.x>g.x1 || p.y>g.y1) continue; bool in=false; for (const auto& q:*g.rings) for (std::size_t i=0,j=q.size()-1;i<q.size();j=i++) if ((q[i].y>p.y)!=(q[j].y>p.y) && p.x<double(q[j].x-q[i].x)*(p.y-q[i].y)/double(q[j].y-q[i].y)+q[i].x) in=!in; if (in) return true; } return false; };
+    for (auto& h:c.houses) if (h.height<=0 && h.use==Unknown && !h.part && h.area<1500 && onLawn(h.middle)) { h.height=h.area<250 ? 3.2f : 4.6f; if (h.roof==AnyRoof && h.area>250) h.roof=FlatRoof; }
     for (auto& h:c.houses) {
         const std::uint32_t s=std::uint32_t(std::uint32_t(h.middle.x)*73856093u)^std::uint32_t(std::uint32_t(h.middle.y)*19349663u);
         const float r=chance(s^11), q=chance(s^12); if (h.cut) h.roof=FlatRoof;
@@ -336,6 +343,7 @@ inline void finish(Cell& c) {
         if (h.roof==AnyRoof) {
             h.roof=FlatRoof;
             if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<7000 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
+            else if (russian(c.lat,c.lon) && h.height<19 && h.area>60 && h.area<6000 && !h.part && h.use!=Works && h.use!=Shop && h.use!=Canopy && r<.88f) h.roof=h.area<140 && q<.4f ? Gabled : Hipped;     // sheet iron over a loft: the old streets have hardly a flat roof
             else if (small && h.area>28 && h.use!=Shop && h.use!=Works && h.use!=Canopy && r<way.pitched) h.roof=h.use==Shed ? (q<.5f ? Lean : Gabled) : q<.55f ? Gabled : Hipped;
             else if (way.palette==0 && way.pitched>.4f && h.height<26 && h.area<1500 && h.use!=Works && h.use!=Shop && h.use!=Canopy && !h.part && r<way.pitched*.9f) h.roof=Hipped;
             else if (h.use==Temple && h.area<1800 && way.palette!=3 && !h.part) h.roof=Gabled;
@@ -357,7 +365,7 @@ inline void finish(Cell& c) {
         if (h.stuff==AnyStuff) h.stuff=tower && r<(h.height>130 ? .8f : c.lon<-60 && c.lat>24 ? .5f : way.palette==5 ? .42f : way.palette==3 ? (c.lon>45 && c.lon<60 ? .6f : .2f) : .4f) ? Glass : way.palette==2 && r<.6f ? Brick : way.palette==1 ? Stone : h.use==Works ? Metal : Plaster;
         // Which hands built it: by country, by use, by height, and among those by chance.
         {
-            const float t=chance(s^21); const bool russia=way.palette==4 || (c.lat>50 && c.lon>28 && c.lon<180), america=c.lon<-60 && c.lat>24, low=h.height<9 && h.area<320;
+            const float t=chance(s^21); const bool russia=way.palette==4 || russian(c.lat,c.lon), america=c.lon<-60 && c.lat>24, low=h.height<9 && h.area<320;
             if (h.use==Temple) h.front=way.palette==3 || way.palette==5 ? East : russia ? Classical : Church;
             else if (h.use==Works || h.use==Shed || h.use==Canopy) h.front=Plant;
             else if (h.stuff==Glass) h.front=Tower;
@@ -365,7 +373,7 @@ inline void finish(Cell& c) {
             else if (h.height>45) h.front=t<.35f ? Bureau : way.palette==5 ? East : way.palette==2 && t<.8f ? Terrace : Panels;
             else if (h.use==Office && t<.6f && way.palette!=1) h.front=Bureau;
             else if (way.palette==1) h.front=h.height>11 && t<.86f ? Haussmann : h.height>24 ? Panels : Classical;
-            else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.28f ? BrickBlock : Classical) : t<.06f ? BrickBlock : Classical;
+            else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.12f ? BrickBlock : Classical) : t<.04f ? BrickBlock : Classical;
             else if (way.palette==2) h.front=h.height>28 && !america && t<.6f ? Panels : t<.12f ? Classical : Terrace;
             else if (way.palette==3) h.front=h.height>16 && t<.5f ? East : t<.8f ? South : East;
             else if (way.palette==5) h.front=t<.16f ? Bureau : East;
@@ -377,8 +385,9 @@ inline void finish(Cell& c) {
         else if (h.stuff==Glass) h.wall=paint(jitter(hex(tall[h.seed&7]),s));
         else if (h.stuff==Brick) h.wall=paint(jitter(hex(walls[2][(h.seed>>1)%5]),s));
         else if (h.use==Works) h.wall=paint(jitter(hex(q<.5f ? 0xb9bcbc : 0xa8a096),s));
+        else if (h.front==Classical && russian(c.lat,c.lon)) { static constexpr std::uint32_t old[8]={0xe8d29c,0xe6cda0,0xdfc08a,0xe9dcc0,0xdcc0a8,0xc3ccb4,0xe2dccd,0xd9b48c}; h.wall=paint(jitter(hex(old[h.seed&7]),s)); }       // the plaster of the old towns: ochre, cream, rose, pale green
         else h.wall=paint(jitter(hex(walls[way.palette][h.seed&7]),s));
-        static constexpr std::uint32_t clay[4]={0xa3603f,0x96553a,0xb0714c,0x8a4d38}, slate[4]={0x5a5f66,0x4c5056,0x6b6a68,0x575049}, zinc[4]={0x8d959c,0x9aa1a6,0x7f878e,0x888d90}, felt[8]={0x8c8a84,0x9b988f,0x77756f,0xa9a69d,0x6a6964,0xb8b5ac,0x878a8a,0x9e958a}, dust[4]={0xb7a585,0xc4b292,0xa79373,0xbbaf99};
+        static constexpr std::uint32_t clay[4]={0x94654e,0x875a47,0xa07460,0x7a5244}, slate[4]={0x5a5f66,0x4c5056,0x6b6a68,0x575049}, zinc[4]={0x8d959c,0x9aa1a6,0x7f878e,0x888d90}, felt[8]={0x8c8a84,0x9b988f,0x77756f,0xa9a69d,0x6a6964,0xb8b5ac,0x878a8a,0x9e958a}, dust[4]={0xb7a585,0xc4b292,0xa79373,0xbbaf99};
         if (h.hasRoof) h.top=paint(calm(h.top),.42f);
         else {
             const int k=(h.seed>>3)&3;
@@ -508,7 +517,7 @@ inline Flat flat(const Cell& c) {
     };
     const auto close=[&](int layer) { f.first[layer+1]=std::uint32_t(f.index.size()); };
     const auto gray=[](int v, int warm=0) { return Color{std::uint8_t(v+warm),std::uint8_t(v),std::uint8_t(v-warm)}; };
-    const Color lawn{72,81,52}, wood{50,62,38}, pave=gray(128,4), road=gray(74,1), earth{128,108,82}, sand{176,156,122}, sea{26,46,50};
+    const Color lawn{84,99,55}, wood{50,62,38}, pave=gray(128,4), road=gray(74,1), earth{150,137,115}, sand{176,156,122}, sea{26,46,50};
     // Yards: between houses that stand close the ground is paved, whatever the map leaves out.
     constexpr int Y=48; std::vector<float> near(std::size_t(Y*Y),0); for (const auto& h:c.houses) if (!h.part && h.low<3) near[std::size_t(std::clamp(h.middle.y*Y/kUnit,0,Y-1)*Y+std::clamp(h.middle.x*Y/kUnit,0,Y-1))]+=h.area;
     const bool stones=habit(c.lat,c.lon).palette!=5 && c.lon>-30 && c.lon<60; const double plot=(c.metres/Y)*(c.metres/Y); const auto built=[&](int x, int y) { double s=0, n=0; for (int j=std::max(y-1,0);j<=std::min(y+1,Y-1);++j) for (int i=std::max(x-1,0);i<=std::min(x+1,Y-1);++i) { s+=near[std::size_t(j*Y+i)]; ++n; } return s/n/plot; };
@@ -571,9 +580,9 @@ inline Flat flat(const Cell& c) {
     for (const auto& h:c.houses) if (h.low<3) fill(h.rings,h.top,160);
     close(Flat::Roofs);
     for (const auto& w:c.wood) {            // crowns, for a view from afar
-        const Point t=w.at; const float s=w.age; const double r=(1.4+s*3.4)/unit; const Color k{std::uint8_t(48+s*14),std::uint8_t(66+s*12),std::uint8_t(33+s*8)}; std::uint32_t v[6];
+        const Point t=w.at; const float s=w.age; const double r=(2+s*5)/unit; const int q=int(chance(std::uint32_t(t.x*31+t.y))*12); const Color k{std::uint8_t(40+q+s*8),std::uint8_t(56+q+s*8),std::uint8_t(30+s*6)}; std::uint32_t v[6];
         for (int i=0;i<6;++i) v[i]=vertex(t.x+std::cos(i*1.0472)*r,t.y+std::sin(i*1.0472)*r,k,80);
-        for (int i=2;i<6;++i) for (const auto q:{v[0],v[i-1],v[i]}) f.index.push_back(q);
+        for (int i=2;i<6;++i) for (const auto e:{v[0],v[i-1],v[i]}) f.index.push_back(e);
     }
     close(Flat::Crowns);
     const auto light=[&](Point p, double radius, int tone, int power) {
@@ -705,6 +714,8 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         }
         if (rings.empty()) continue;
         // The roof: how high it stands over the eaves at a place. The ridge follows the long side of the narrowest box around.
+        const int iron=russian(c.lat,c.lon) || (lands.palette==1 && h.roof!=Lean) ? 2 : 0;       // what lies on a slope: 0 tiles, 1 zinc with dormers, 2 sheets with standing seams
+        bool skirt=false;       // a hipped roof over a crooked outline or round a court: every edge leans in as far as a wing is deep
         Roof roof=detail==2 || (detail && h.use==Shed) ? FlatRoof : h.roof; const auto& out=rings[0];
         P2 mid{}; for (const auto& p:out) mid.x+=p.x, mid.y+=p.y; mid.x/=double(out.size()); mid.y/=double(out.size());
         double ax=1, ay=0, half=0, wide=0; {
@@ -718,14 +729,14 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             }
             half*=unit; wide*=unit;
             const bool plain=rings.size()==1 && h.area>best*unit*unit*.72;
-            if (!plain && (roof==Gabled || roof==Hipped || roof==Lean || roof==HalfHipped || roof==Gambrel || roof==Saltbox || roof==Round)) roof=rings.size()==1 && roof!=Lean && h.area<1500 ? Mansard : FlatRoof;
+            if (!plain && (roof==Gabled || roof==Hipped || roof==Lean || roof==HalfHipped || roof==Gambrel || roof==Saltbox || roof==Round)) skirt=roof!=Lean && roof!=Round && h.area<8000, roof=skirt ? Mansard : FlatRoof;
             if (wide<=.5) roof=FlatRoof;
         }
         if (roof==HalfHipped) roof=Hipped;
         if (roof==Gambrel || roof==Saltbox) roof=Gabled;
-        double rise=0;
+        double rise=0, lean=0; if (skirt) { double round=0; for (const auto& q:rings) for (std::size_t i=0;i<q.size();++i) { const P2 a=q[i], b=q[(i+1)%q.size()]; round+=std::hypot(b.x-a.x,b.y-a.y)*unit; } lean=std::min(h.area/std::max(round,1.)*.92,9.); }
         if (roof!=FlatRoof) {
-            rise=h.roofHeight>=0 ? h.roofHeight : roof==Mansard ? std::min(3.4,h.height*.3) : roof==Dome || roof==Round ? wide : roof==Onion ? wide*2.2 : roof==Pyramid ? wide*(h.use==Temple ? 1.6 : .8) : wide*(c.lat>50 || h.use==Temple ? .8 : .5);
+            rise=h.roofHeight>=0 ? h.roofHeight : skirt ? lean*(c.lat>50 && !russian(c.lat,c.lon) ? .75 : .48) : roof==Mansard ? std::min(3.4,h.height*.3) : roof==Dome || roof==Round ? wide : roof==Onion ? wide*2.2 : roof==Pyramid ? wide*(h.use==Temple && h.area<260 ? 1.6 : .7) : wide*((c.lat>50 && !russian(c.lat,c.lon)) || h.use==Temple ? .8 : .5);
             rise=std::min(rise,(h.height-h.low)*(roof==Dome || roof==Onion || roof==Pyramid ? 1. : .55)); if (rise<.3) roof=FlatRoof, rise=0;
         }
         const double eaves=h.height-rise;
@@ -799,13 +810,13 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         }
         // Lift houses and fans, where they fit; from afar only the large ones.
         const auto roofThings=[&] {
-            const int many=detail ? std::min(1+int(h.area/700),4) : std::min(2+int(h.area/260),12); const double at0=h.height-(h.area>70 && h.height>6 ? .7 : 0);
+            const int few=std::min(1+int(h.area/600),18), many=detail ? few : std::max(few,std::min(2+int(h.area/260),12)); const double at0=h.height-(h.area>70 && h.height>6 ? .7 : 0);
             for (int k=0;k<many;++k) {
-                const std::uint32_t s=mix(std::uint32_t(h.middle.x*31+h.middle.y*17+k*101)); const double u=(chance(s)-.5)*1.5*half, v=(chance(s^1)-.5)*1.3*wide, w=k==0 ? 1.8+chance(s^2)*1.4 : .6+chance(s^2)*1.1, d=k==0 ? 1.6+chance(s^3) : .5+chance(s^3)*.9, t=k==0 ? 2.6 : .7+chance(s^4)*.9;
+                const std::uint32_t s=mix(std::uint32_t(h.middle.x*31+h.middle.y*17+k*101)); const double u=(chance(s)-.5)*1.5*half, v=(chance(s^1)-.5)*1.3*wide, big=h.area>2500 && k<few ? 1.+chance(s^8)*1.6 : 1., w=big*(k==0 ? 1.8+chance(s^2)*1.4 : .6+chance(s^2)*1.1), d=big*(k==0 ? 1.6+chance(s^3) : .5+chance(s^3)*.9), t=k==0 ? 2.6 : .7+chance(s^4)*.9+(big>1 ? .8 : 0);
                 const auto& at=place; bool ok=true;
                 for (const double p:{-1.4,1.4}) for (const double q:{-1.4,1.4}) { const auto e=at(u+p*w,v+q*d); ok&=inside(e.x,e.y); }
                 if (!ok) continue;
-                const int shade=k==0 ? h.wall[0] : 150+int(chance(s^6)*50); paintWith(k==0 ? h.wall : Color{std::uint8_t(shade),std::uint8_t(shade),std::uint8_t(shade)},h.seed); const auto e=at(u,v); if (detail) { lump(e.x,e.y,ax,ay,w,d,floor+at0,at0,t); continue; } stays=k<std::min(1+int(h.area/700),4); box(e.x,e.y,ax,ay,w,d,floor+h.height-.7,h.height-.7,t,20); stays=false;
+                const int shade=k==0 ? h.wall[0] : 150+int(chance(s^6)*50); paintWith(k==0 ? h.wall : Color{std::uint8_t(shade),std::uint8_t(shade),std::uint8_t(shade)},h.seed); const auto e=at(u,v); if (detail) { lump(e.x,e.y,ax,ay,w,d,floor+at0,at0,t); continue; } stays=k<few; box(e.x,e.y,ax,ay,w,d,floor+h.height-.7,h.height-.7,t,20); stays=false;
                 if (k==0) { paintWith({120,120,118},h.seed); box(e.x,e.y,ax,ay,w+.15,d+.15,floor+h.height-.7+t,h.height-.7+t,.12,20); if (h.use!=Office) antenna(e,h.height-.7+t); }
                 else if (k%3==1) { const double run=2+chance(s^7)*5; const auto f=at(u+w+run,v); if (inside(f.x,f.y)) { const auto g=at(u+w+run*.5,v); box(g.x,g.y,ax,ay,run*.5,.22,floor+h.height-.45,h.height-.45,.42,20); } }
             }
@@ -826,14 +837,14 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             if (!h.bare && h.use!=Works && h.area>=160) roofThings();
         } else if (roof==Mansard) {
             // Steep zinc for a storey, then almost flat; the outline shrinks where it may.
-            std::vector<std::vector<P2>> in; const double back=std::min(1.25,wide*.35)/unit;
+            std::vector<std::vector<P2>> in; const double back=(skirt ? lean : std::min(1.25,wide*.35))/unit;
             in=moved(back);
-            const double top=eaves+rise*.86;
+            const double top=eaves+rise*(skirt ? 1. : .86); const int dormers=skirt ? iron : 1; const double nx=skirt ? rise/std::hypot(rise,lean) : .9, nz=skirt ? lean/std::hypot(rise,lean) : .42;
             for (std::size_t k=0;k<rings.size();++k) { const auto n=rings[k].size(); double s=0; for (std::size_t i=0;i<n;++i) { const auto j=(i+1)%n; const P2 a=rings[k][i], b=rings[k][j]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<.02) continue; const auto p=corner(a.x,a.y), q=corner(b.x,b.y), t=corner(in[k][j].x,in[k][j].y), v=corner(in[k][i].x,in[k][i].y);
-                const Vec nn=planet::normalize(axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l)*.9+p.up*.42); form[2]=std::uint8_t(std::clamp(l/std::max(1.0,std::floor(l/2.9+.15))*40,1.0,255.0));
-                const double w=form[2]/40.; const auto A=put(p,floor+eaves,eaves,nn,2,s/w,0,1+missing(eaves)), B=put(q,floor+eaves,eaves,nn,2,(s+l)/w,0,1+missing(eaves)), C=put(t,floor+top,top,nn,2,(s+l)/w,1,1+missing(top)), D=put(v,floor+top,top,nn,2,s/w,1,1+missing(top)); tri(A,C,B); tri(A,D,C); s+=l;
+                const Vec nn=planet::normalize(axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l)*nx+p.up*nz); form[2]=std::uint8_t(std::clamp(l/std::max(1.0,std::floor(l/2.9+.15))*40,1.0,255.0));
+                const double w=skirt ? 1. : form[2]/40., slope=skirt ? std::hypot(rise,lean) : 1.; const auto A=put(p,floor+eaves,eaves,nn,2,s/w,0,dormers+missing(eaves)), B=put(q,floor+eaves,eaves,nn,2,(s+l)/w,0,dormers+missing(eaves)), C=put(t,floor+top,top,nn,2,(s+l)/w,slope,dormers+missing(top)), D=put(v,floor+top,top,nn,2,s/w,slope,dormers+missing(top)); tri(A,C,B); tri(A,D,C); s+=l;
                 // Dormers stand over the windows.
-                const int many=l>3 && !detail ? int(std::floor(l/2.9+.15)) : 0; const double bay=l/std::max(many,1), dh=std::min(rise*.74,2.05), ux=(b.x-a.x)/l*unit, uy=(b.y-a.y)/l*unit; if (dh<1.1) continue;
+                const int many=l>3 && !detail && !skirt ? int(std::floor(l/2.9+.15)) : 0; const double bay=l/std::max(many,1), dh=std::min(rise*.74,2.05), ux=(b.x-a.x)/l*unit, uy=(b.y-a.y)/l*unit; if (dh<1.1) continue;
                 for (int q=0;q<many;++q) {
                     const double along=(q+.5)*bay, x=a.x+ux*along/unit, y=a.y+uy*along/unit, ix=-uy, iy=ux; const Vec fore=axis((b.y-a.y)*unit/l,-(b.x-a.x)*unit/l), left=axis(-ux,-uy);
                     const auto at=[&](double side, double deep) { return corner(x+(side*ux+deep*ix)/unit,y+(side*uy+deep*iy)/unit); }; const double y0=eaves+.12, y1=y0+dh; const auto keep=form[2];
@@ -848,7 +859,8 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 paintWith(h.top,h.seed); } }
             cap(in,top,1);
             // Chimneys on the party walls.
-            for (const double e:{-1.,1.}) for (const double q:{-.45,.45}) { const P2 v=place(e*(half-.45),q*wide), t=place(e*(half-1.6),q*wide); if (wide>3 && inside(v.x,v.y) && inside(t.x,t.y)) chimney(v,-ay,ax,std::min(1.7,wide*.3),top-.4,1.9); }
+            if (skirt) { if (h.use!=Shed) for (int k=0;k<std::min(1+int(h.area/450),4);++k) { const auto u=mix(h.seed*131u+std::uint32_t(k)); const P2 v=place((chance(u)-.5)*1.5*half,(chance(u^1)-.5)*1.2*wide); if (inside(v.x,v.y)) chimney(v,ax,ay,.42,eaves+rise*.3,rise*.7+1.); } }
+            else for (const double e:{-1.,1.}) for (const double q:{-.45,.45}) { const P2 v=place(e*(half-.45),q*wide), t=place(e*(half-1.6),q*wide); if (wide>3 && inside(v.x,v.y) && inside(t.x,t.y)) chimney(v,-ay,ax,std::min(1.7,wide*.3),top-.4,1.9); }
         } else if (roof==Dome || roof==Onion || roof==Pyramid) {
             const int rows=roof==Pyramid ? 1 : detail ? 6 : 14; const int skin=roof==Pyramid ? 4 : 7; if (skin==7) form[2]=h.dome; const auto n=out.size(); std::vector<std::uint32_t> last;
             for (int k=0;k<=rows;++k) {
@@ -874,7 +886,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 const double e=.4/unit; const P2 q=[&] { P2 s{}; for (const auto& v:p) s.x+=v.x/double(p.size()), s.y+=v.y/double(p.size()); return s; }();
                 const double sx=(lift({q.x+e,q.y})-lift({q.x-e,q.y}))/(2*e*unit), sy=(lift({q.x,q.y+e})-lift({q.x,q.y-e}))/(2*e*unit); const Vec n=planet::normalize(up0-east0*sx+north0*sy);
                 const auto base=std::uint32_t(m.points.size()); const double sl=std::max(std::hypot(sx,sy),1e-6), k=std::sqrt(1+sl*sl);
-                for (const auto& v:p) { const double y=eaves+lift(v); put(corner(v.x,v.y),floor+y,y,n,2,(-(v.x-mid.x)*sy+(v.y-mid.y)*sx)/sl*unit,((v.x-mid.x)*sx+(v.y-mid.y)*sy)/sl*unit*k,missing(y)); }
+                for (const auto& v:p) { const double y=eaves+lift(v); put(corner(v.x,v.y),floor+y,y,n,2,(-(v.x-mid.x)*sy+(v.y-mid.y)*sx)/sl*unit,((v.x-mid.x)*sx+(v.y-mid.y)*sy)/sl*unit*k,iron); }
                 const auto t=ears({p}); for (std::size_t i=0;i+2<t.size();i+=3) tri(base+t[i],base+t[i+2],base+t[i+1]);
             }
             if (h.area>45 && h.use!=Shed && h.use!=Temple && roof!=Lean) { const double u=(chance(h.seed*7u)-.5)*half, x=mid.x+(u*ax-wide*.3*-ay)/unit, y=mid.y+(u*ay+wide*.3*ax)/unit; chimney({x,y},ax,ay,.42,eaves+rise*.5,rise*.5+.8); if (h.seed%3==0) antenna(place(u*.4,0),eaves+rise*.95); }
