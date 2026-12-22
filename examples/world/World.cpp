@@ -646,12 +646,13 @@ public:
     }
     /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
     void waitForBed(double dt) {
-        if (!later.on || course.body()!=later.body) return;
+        if (!later.on || course.body()!=later.body || course.flying()) return;
         if (!ground.has(later.body) || frames<3) return;
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
         // The hull has come while the camera flew: in the dark the place to look from is nearer to it.
         if (!later.near && !later.wreck.empty() && clear_<=.5) { const std::string id=later.wreck; if (wreck(id.c_str(),later.part,true)) return; }
-        later.on=false; plunge(later.depth,later.heading,later.look,false);
+        // Refused while the bed is not known yet: ask again, or the camera stays over the water for good. Half a minute of it means there is no sea here.
+        if (plunge(later.depth,later.heading,later.look,false) || later.waited>30) later.on=false;
     }
 
     // ---- another age of a body
