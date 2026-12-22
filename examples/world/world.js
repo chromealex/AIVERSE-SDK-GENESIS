@@ -34,7 +34,7 @@ async function solar(o) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', craft: 'craft/', live: 'live/live.json', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
@@ -112,7 +112,9 @@ async function mount(canvas, o) {
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview.
     show(id, fly = true) { M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// To a craft; false when there is none of this name or its place is not known.
-    craft(id, body, fly = true) { const c = crafts.find(c => c.id === id && (!body || c.body === body)); return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    craft(id, body, fly = true) {
+      const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
+      return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
     home() { M._world_rise(); return this; },
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.

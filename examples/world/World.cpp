@@ -472,6 +472,21 @@ EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->course.zoom(app->worlds,f)
 EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { app->course.pan(x,y,height); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { app->course.turn(x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() { app->course.rise(); app->dirty=true; }
+/// The nearest moment from now on with the Sun well above this place; the best one of the local day where it never is.
+EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
+    const auto& s=app->space; const auto& b=s.bodies[std::size_t(body)]; const double jd=app->jd;
+    int home=body; while (s.bodies[std::size_t(home)].parent>=0 && s.bodies[std::size_t(s.bodies[std::size_t(home)].parent)].look!=genesis::world::Body::Star) home=s.bodies[std::size_t(home)].parent;
+    int star=-1; for (std::size_t i=0;i<s.bodies.size();++i) if (s.bodies[i].look==genesis::world::Body::Star && (star<0 || int(i)==s.bodies[std::size_t(home)].parent)) star=int(i);
+    if (star<0 || body==star) return jd;
+    const double year=s.bodies[std::size_t(home)].n*180/kPi, rate=std::fabs(b.pole[3]-year), day=rate>1e-4 ? std::min(360/rate,4000.) : 0;
+    const Vec up=planet::direction(lat,lon); double best=jd, top=-2;
+    for (int i=0;i<=144;++i) {
+        const double t=jd+day*i/144; const double high=dot(up,s.axes(body,t).in(normalize(s.from(body,star,t))));
+        if (high>.5) return t;
+        if (high>top+1e-4) { top=high; best=t; }
+    }
+    return best;
+}
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }

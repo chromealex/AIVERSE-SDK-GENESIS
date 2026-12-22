@@ -395,6 +395,7 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         const Vec sun=body.star ? normalize(p.at)*-1 : f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
         if (it.onGround) {
             const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=body.airless ? .05f : .04f+.4f*day, low=.03f+.2f*day;
+            light.sunIntensity*=float(std::clamp(dot(it.direction,sun)*12+.1,0.,1.));      // the ground hides it
             light.skyColor={sky,sky,sky};
             light.groundColor={low,low*.95f,low*.88f};
             return;
