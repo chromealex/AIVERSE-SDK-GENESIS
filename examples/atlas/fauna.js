@@ -42,18 +42,18 @@ const WHO = {
     { body: "vulture", name: "Гриф-индейка", lands: [[-54, 50, -125, -35]], ground: air, herd: [3, 7], share: 1, fly: [14, 120] },
   ],
   "Planet of an F star (hypothetical)": [
-    { body: "planet-of-an-f-star-hypothetical.grazer", name: "Крупный травоядный", tone: .7, ground: open, herd: [6, 12], share: 5 },
-    { body: "planet-of-an-f-star-hypothetical.predator", name: "Крупный хищник", tone: .7, hunts: true, ground: open, herd: [1, 2], share: 1 },
+    { body: "planet-of-an-f-star-hypothetical.grazer", name: "Крупный травоядный", ground: open, herd: [6, 12], share: 5 },
+    { body: "planet-of-an-f-star-hypothetical.predator", name: "Крупный хищник", hunts: true, ground: open, herd: [1, 2], share: 1 },
     { body: "planet-of-an-f-star-hypothetical.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
   ],
   "Super-Earth of a K star (hypothetical)": [
-    { body: "super-earth-of-a-k-star-hypothetical.grazer", name: "Крупный травоядный", tone: .5, ground: open, herd: [6, 12], share: 5 },
-    { body: "super-earth-of-a-k-star-hypothetical.predator", name: "Крупный хищник", tone: .5, hunts: true, ground: open, herd: [1, 2], share: 1 },
+    { body: "super-earth-of-a-k-star-hypothetical.grazer", name: "Крупный травоядный", tone: .65, ground: open, herd: [6, 12], share: 5 },
+    { body: "super-earth-of-a-k-star-hypothetical.predator", name: "Крупный хищник", tone: .65, hunts: true, ground: open, herd: [1, 2], share: 1 },
     { body: "super-earth-of-a-k-star-hypothetical.flyer", name: "Летающее животное", tone: .5, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
   ],
   "Kepler-452 b": [
-    { body: "kepler-452b.grazer", name: "Крупный травоядный", tone: .7, ground: open, herd: [6, 12], share: 5 },
-    { body: "kepler-452b.predator", name: "Крупный хищник", tone: .7, hunts: true, ground: open, herd: [1, 2], share: 1 },
+    { body: "kepler-452b.grazer", name: "Крупный травоядный", ground: open, herd: [6, 12], share: 5 },
+    { body: "kepler-452b.predator", name: "Крупный хищник", hunts: true, ground: open, herd: [1, 2], share: 1 },
     { body: "kepler-452b.flyer", name: "Летающее животное", tone: .7, ground: air, herd: [5, 12], share: 1, fly: [10, 80] },
   ],
 };
