@@ -1,4 +1,4 @@
-"""The Kremlin as it stands on Red Square: the Saviour tower, the wall with its towers up to St Nicholas's, the mausoleum. Metres from the middle of the Saviour tower:
+"""The Kremlin as it stands on Red Square: the Saviour tower, the wall with its towers up to St Nicholas's. Metres from the middle of the Saviour tower:
 x out of the wall towards the square, y along it to the north-west. Plan and the heights of the tiers from the map; the white stone lace after photographs."""
 import math
 
@@ -6,9 +6,9 @@ import numpy as np
 
 from gothic import pinnacle, tip, foil
 from kit import Frame, arc, arch, grow, keel, rect, ring, srgb, wall
-from russian import BRICK, DARK, GOLD, GREEN, WHITE, slit, tent
+from russian import DARK, GOLD, GREEN, WHITE, slit, tent
 
-ROOF, RUBY = srgb('#35604f'), srgb('#97101c')
+BRICK, ROOF, RUBY = srgb('#a8523e'), srgb('#4c8a78'), srgb('#97101c')
 ENDS = [(-35.6, -75.2), (-13.7, -29.2), (0., 0.), (4.5, 157.4), (9.2, 314.8)]
 
 
@@ -208,6 +208,30 @@ def nicholas(B):
     B.face(Frame((0, 0, 15.5), (1, 0, 0), (0, 1, 0)), p, (), 0, 'seam', ROOF)
 
 
+def senate(B, at):
+    """The tower behind the Mausoleum: a tall plain body, a storey with paired arches, a steep green tent cut off by a belfry and a small tent above."""
+    w = 11.4; p = square(at, w); z = 15.4
+    for f, l in sides(p):
+        B.face(f, rect(l, z), [[(u + q, v) for u, v in slit(B, f.move(q), .5, 1.3, y)] for q, y in ((-2.6, 11.4), (2.6, 11.4), (0, 7.2))] if B.fine(.3) else (), 0, 'brick', BRICK); B.box(f, -l / 2 - .1, l / 2 + .1, 0, 1.2, 0, .25, 'ashlar', srgb('#b7ad9a')); B.box(f, -l / 2 - .12, l / 2 + .12, z - .4, z, 0, .3, 'plaster', WHITE)
+    for f, l in sides(square(at, w - 1.2)):
+        holes = [arch(1.5, 1.7, q, z + .8, B.round(12, 4)) for q in (-2.6, 0, 2.6)]; B.slab(f, rect(l, 4.4, 0, z), -.6, 0, 'brick', BRICK, holes); [B.face(f, h, (), -.6, 'glass', DARK) for h in holes]
+        for q in (-l / 2 + .35, -1.3, 1.3, l / 2 - .35):
+            B.box(f, q - .22, q + .22, z, z + 4.1, 0, .22, 'plaster', WHITE) if B.fine(.3) else None
+        B.box(f, -l / 2 - .3, l / 2 + .3, z + 4.1, z + 4.7, 0, .45, 'plaster', WHITE)
+    B.face(Frame((0, 0, z), (1, 0, 0), (0, 1, 0)), p, (), 0, 'rubble', srgb('#9a9184')); B.face(Frame((0, 0, z + 4.7), (1, 0, 0), (0, 1, 0)), square(at, w - .4), (), 0, 'seam', ROOF)
+    for x, y in square(at, w - 1.):
+        pinnacle(B, (x, y), z + 4.6, .8, 1.0, 2., WHITE)
+    a = z + 4.7; b = a + 8.4; tent(B, 4, math.pi / 4, at, 8.4 * .7071, 4.6 * .7071, a, b, 'scales', ROOF, (GOLD,), rib=.07)
+    for f, l in sides(square(at, 8.4)):      # dormers at the foot of the tent
+        if B.fine(.4):
+            for q in (-1.9, 1.9):
+                g = Frame(f(q, a + .1, -.15), f.x, f.y); B.slab(g, keel(1.7, 2.7, 10), -1., .1, 'brick', BRICK); B.face(g, keel(.9, 1.7, 8, 0, .3), (), .12, 'glass', DARK); B.hood(g, keel(1.9, 2.95, 10)[1:-1], keel(1.6, 2.6, 10)[1:-1], .02, .2, 'plaster', WHITE)
+    for f, l in sides(square(at, 4.6)):
+        holes = [arch(1.05, 1.7, q, b + .7, B.round(10, 4)) for q in (-1., 1.)]; B.slab(f, rect(l, 3.5, 0, b), -.45, 0, 'brick', BRICK, holes); B.box(f, -l / 2 - .2, l / 2 + .2, b, b + .35, 0, .3, 'plaster', WHITE); B.box(f, -l / 2 - .25, l / 2 + .25, b + 3.3, b + 3.8, 0, .4, 'plaster', WHITE)
+    B.prism(square(at, 3.6), b, b + 3.3, 'wood', DARK, False); tent(B, 4, math.pi / 4, at, 5.4 * .7071, .3 * .7071, b + 3.8, b + 9.6, 'scales', ROOF, (GOLD,), rib=.05)
+    t = b + 9.6; B.lathe(at, [(.2, t - .1), (.3, t + .2), (.08, t + .5), (.05, t + 1.9)], B.round(8, 4), 'gold', GOLD); B.slab(Frame((*at, t + 1.1), (0, 1, 0), (0, 0, 1)), [(0, 0), (1., .12), (.8, .35), (1., .6), (0, .7)], -.02, .02, 'gold', GOLD) if B.fine(.3) else None
+
+
 def tsar(B, at):
     """The little chamber on the wall, a tent on four fat columns."""
     p = square(at, 5.2); B.prism(p, 9.0, 10.6, 'brick', BRICK)
@@ -218,35 +242,10 @@ def tsar(B, at):
         pinnacle(B, (x, y), 13.9, .5, .7, 1.4, WHITE)
 
 
-def mausoleum(B):
-    at = (41.5, 161.6); red, black = srgb('#442b29'), srgb('#242427'); s = 'concrete'; g = 1.
-    z = 0.
-    for w, h, color in ((25.0, 1.4, black), (24.0, 3.6, red), (21.0, .9, black), (20.0, 1.7, red), (16.8, 1.5, red), (13.6, 1.4, red), (10.6, 1.2, red)):
-        B.prism(square(at, w), z, z + h, s, color); z += h
-        if B.fine(.2):
-            B.moulding(square(at, w), [(0, z - .3), (.12, z - .28), (.12, z), (0, z)], s, color)
-    for x in np.linspace(-3.6, 3.6, 5):      # the porch on the top
-        for y in np.linspace(-3.6, 3.6, 5):
-            if max(abs(x), abs(y)) > 3.5:
-                B.prism(square((at[0] + x, at[1] + y), .55), z, z + 1.9, s, black)
-    B.prism(square(at, 6.), z, z + 1.9, s, black); B.prism(square(at, 8.4), z + 1.9, z + 2.4, s, black); B.prism(square(at, 7.), z + 2.4, z + 2.9, s, red)
-    f = Frame((at[0] + 12.02, at[1], 0), (0, 1, 0), (0, 0, 1)); B.box(f, -2.2, 2.2, 0, 4.4, 0, .5, s, black); B.box(f, -1.1, 1.1, 0, 3.2, .5, .52, s, srgb('#0b0c0d')); f = f.move(0, 5.15, -1.45)
-    if B.fine(.3):      # the name over the door, letters 60 cm high
-        B.box(f, -3.6, 3.6, -.55, .55, 0, .03, s, black); x = -1.95
-        for k in ('Л', 'Е', 'Н', 'И', 'Н'):
-            for a, b in {'Л': ((0, 0, .18, .6), (.18, .6, .5, .6), (.5, .6, .5, 0)), 'Е': ((0, 0, 0, .6), (0, 0, .42, 0), (0, .3, .36, .3), (0, .6, .42, .6)), 'Н': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .3, .48, .3)), 'И': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .02, .48, .58))}[k] and [((q[0], q[1]), (q[2], q[3])) for q in {'Л': ((0, 0, .18, .6), (.18, .6, .5, .6), (.5, .6, .5, 0)), 'Е': ((0, 0, 0, .6), (0, 0, .42, 0), (0, .3, .36, .3), (0, .6, .42, .6)), 'Н': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .3, .48, .3)), 'И': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .02, .48, .58))}[k]]:
-                B.beam(f(x + a[0], a[1] - .3, .05), f(x + b[0], b[1] - .3, .05), .1, .05, s, srgb('#8f2c28'), up=f.z)
-            x += .84
-    for sgn in (-1, 1):      # stands for guests
-        B.prism([(at[0] - 9, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 4, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 4, at[1] + sgn * (60 if sgn > 0 else 13.5)), (at[0] - 9, at[1] + sgn * (60 if sgn > 0 else 13.5))], 0, 2.6, 'ashlar', srgb('#b4aca1'))
-        B.prism([(at[0] - 13, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 9, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 9, at[1] + sgn * (60 if sgn > 0 else 13.5)), (at[0] - 13, at[1] + sgn * (60 if sgn > 0 else 13.5))], 0, 4.0, 'ashlar', srgb('#b4aca1'))
-
-
 def build(B):
     B.foot = 6.      # the wall is long, the square is not level
-    saviour(B); barbican(B); nicholas(B); mausoleum(B); tsar(B, ENDS[1])
+    saviour(B); barbican(B); nicholas(B); senate(B, ENDS[3]); tsar(B, ENDS[1])
     gap = {0: 6.0, 1: 0., 2: 8.8, 3: 4.7, 4: 7.4}
     for i, (a, b) in enumerate(zip(ENDS, ENDS[1:])):
         a, b = np.array(a), np.array(b); d = (b - a) / np.linalg.norm(b - a); wing(B, a + d * gap[i] + (1.6, 0), b - d * gap[i + 1] + (1.6, 0))
     turret(B, ENDS[0], ((12.3, 0, 12.5), (8.7, 12.5, 17.), (4.2, 20.5, 26.5)), ((10.2, 4.2, 17., 23.), (4.8, .3, 26.5, 34.5)))
-    turret(B, ENDS[3], ((9.4, 0, 16.), (6.4, 16., 20.), (5.0, 20., 23.)), ((5.8, .3, 23., 33.),))

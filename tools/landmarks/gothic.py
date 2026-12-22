@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+from figures import kept
 from kit import Frame, arc, arch, rect, srgb
 
 STONE, OLD, LEAD, PANE = srgb('#c2b69b'), srgb('#a99d84'), srgb('#878d91'), srgb('#39444c')
@@ -136,17 +137,20 @@ def rose(B, f, r, y, rings, deep=.6, x=0., color=STONE, glass=PANE):
                 t = 2 * math.pi / n * (k + .5 + .5 * (n > 12)); B.tube([g(q * math.cos(t), q * math.sin(t), -deep * .5 + .03) for q in (a * r + .1, b * r - .35)], .055, 6, 'plaster', color)
 
 
+def figure(B, name, at, h, face, color=STONE, stuff='plaster', up=None, uv=None):
+    """A figure of figures.py: h its height (or its scale), `face` where it looks, radians; up, out: standing along another line, as in an arch."""
+    k = 0 if B.fine(h * .03) and h > 1.4 else 1 if B.fine(h * .07) and h > .8 else 2; q = kept(); p, n, f = (q[f'{name}{"abc"[k]}{c}'].astype(float if c != 'f' else int) for c in 'pnf')
+    if up is None:
+        x, z = np.array((math.cos(face), math.sin(face), 0)), np.array((0, 0, 1.))
+    else:
+        z = np.asarray(up, float); z = z / np.linalg.norm(z); x = np.asarray(face, float); x = x - z * (x @ z); x /= np.linalg.norm(x)
+    M = np.stack([x, np.cross(z, x), z]); a = np.arctan2(p[:, 1], p[:, 0]); B.add(np.asarray(at, float) + p @ M * h, n @ M, np.stack([p[:, 1] * h + .5 * a * 0, p[:, 2] * h], 1), f, stuff, color)
+
+
 def statue(B, at, h, face, color=STONE, stuff='plaster', crown=False, seed=0):
     """A robed figure, `face` the direction it looks in, radians."""
-    if not B.fine(h * .22):
-        return
-    n = B.round(28, 6); m = [(0, .165), (.03, .16), (.25, .138), (.5, .125), (.62, .135), (.74, .15), (.80, .125), (.835, .055), (.86, .05)] if B.fine(.1) else [(0, .16), (.5, .125), (.76, .145), (.85, .05)]; a = np.linspace(0, 2 * math.pi, n + 1); c, s = math.cos(face), math.sin(face); P = np.empty((len(m), n + 1, 3))
-    for i, (z, r) in enumerate(m):
-        q = r * (1 + (.09 * np.cos(9 * a + seed + z * 3) + .05 * np.cos(4 * a + 2 * seed)) * max(0, 1 - z / .7)); u, v = q * np.cos(a) * .72, q * np.sin(a); P[i] = np.stack([at[0] + h * (u * c - v * s), at[1] + h * (u * s + v * c), np.full(n + 1, at[2] + h * z)], -1)
-    B.grid(P, np.stack(np.broadcast_arrays(a[None] * .14 * h, np.array([z for z, _ in m])[:, None] * h), -1), stuff, color); B.globe((at[0] + .01 * h * c, at[1] + .01 * h * s, at[2] + h * .915), h * .062, B.round(12, 5), stuff, color)
-    if B.fine(.12):
-        w = lambda u, v, z: (at[0] + h * (u * c - v * s), at[1] + h * (u * s + v * c), at[2] + h * z); k = .02 * ((seed * 7) % 5 - 2)
-        B.tube([w(0, .14, .74), w(.07, .15, .56 + k), w(.13, .05, .55 + k)], [.04 * h, .035 * h, .025 * h], 6, stuff, color); B.tube([w(0, -.14, .74), w(.08, -.15, .58 - k), w(.14, -.04, .62 - k)], [.04 * h, .035 * h, .025 * h], 6, stuff, color); B.lathe((at[0], at[1]), [(.07 * h, .86 * h), (.078 * h, .93 * h), (.05 * h, .985 * h), (.0, .99 * h)] if not crown else [(.06 * h, .955 * h), (.08 * h, 1.03 * h)], 10, stuff, color, z=at[2])
+    if B.fine(h * .22):
+        figure(B, f'king{seed % 3}' if crown else ('saint0', 'saint1', 'saint2', 'angel')[seed % 4], at, h, face, color, stuff)
 
 
 def gargoyle(B, a, way, l, r=.16, color=OLD):
@@ -159,21 +163,26 @@ def gargoyle(B, a, way, l, r=.16, color=OLD):
             e = a + d * l + np.array([-math.sin(way), math.cos(way), 0]) * s * r * .7; B.beam(e, e + np.array([-d[0] * .25, -d[1] * .25, .3]) * r * 3, r * .4, r * .4, 'plaster', color)
 
 
+def saint(B, at, up, out, h, color=STONE, stuff='plaster', seed=0):
+    """A small carved figure of an arch: `up` along the arch, `out` away from the wall."""
+    figure(B, ('angel', 'saint1', 'saint2')[seed % 3], at, h, out, color, stuff, up=up)
+
+
 def flyer(B, inner, outer, zi, zo, t, color=STONE, rise=.45):
     """A flying buttress from the wall (inner, its top at zi) to the pier (outer, zo): a straight chute over half an arch."""
     a, b = np.asarray(inner, float), np.asarray(outer, float); l = np.linalg.norm(b - a); f = Frame((*a, 0), (*((b - a) / l), 0), (0, 0, 1)); n = B.round(14, 4); deep = 1.0; foot = zo - l * rise
-    under = [(l - l * math.cos(q) if False else l * math.sin(q), foot + (zi - deep - foot) * math.cos(q)) for q in np.linspace(0, math.pi / 2, n + 1)]; plate(B, f, under[::-1] and [(l, zo)] + [(0, zi)] + under, t, color)
+    under = [(l * math.sin(q), min(foot + (zi - deep - foot) * math.cos(q), zi - (zi - zo) * math.sin(q) - deep)) for q in np.linspace(0, math.pi / 2, n + 1)]; plate(B, f, [(l, zo), (0, zi)] + under[:-1] + [(l, foot)], t, color)
     if B.fine(.3):
         u = np.array([l, 0]); g = [f(0, zi, 0), f(l, zo, 0)]; B.beam(g[0], g[1], t + .3, .28, S, color)
 
 
-def gable(B, f, w, h, y, t=.6, color=STONE, eye=0.):
+def gable(B, f, w, h, y, t=.6, color=STONE, eye=0., top=1.):
     """A steep gable with leaves on its edges and a flower on its tip."""
     o = [(-w / 2, y), (w / 2, y), (0, y + h)]; holes = [foil(eye, 3 if B.fine(.12) else 0, 0, y + h * .33, 12)] if eye and B.fine(eye) else []; plate(B, f, o, t, color, holes)
     for s in (-1, 1):
-        B.beam(f(s * w / 2, y, 0), f(0, y + h, 0), t + .16, .2, S, color) if B.fine(.2) else None; crockets(B, [f(s * w / 2, y + .1, 0), f(0, y + h + .1, 0)], .34, .8, color)
+        B.beam(f(s * w / 2, y, 0), f(0, y + h, 0), t + .16 * top, .2 * top, S, color) if B.fine(.2) else None; crockets(B, [f(s * w / 2, y + .1, 0), f(0, y + h + .1, 0)], .34 * top, .8 * top, color)
     if B.fine(.2):
-        e = f(0, y + h, 0); B.lathe(e[:2], [(.1, 0), (.1, .5), (.3, .75), (.12, .95), (.2, 1.15), (.0, 1.4)], 8, 'plaster', color, z=e[2])
+        e = f(0, y + h, 0); B.lathe(e[:2], [(r * top, u * top) for r, u in ((.1, 0), (.1, .5), (.3, .75), (.12, .95), (.2, 1.15), (.0, 1.4))], 8, 'plaster', color, z=e[2])
 
 
 def pitched(B, a, b, half, z0, z1, color=LEAD, stuff='lead', crest=True):
@@ -181,6 +190,10 @@ def pitched(B, a, b, half, z0, z1, color=LEAD, stuff='lead', crest=True):
     a, b = np.asarray(a, float), np.asarray(b, float); d = (b - a) / np.linalg.norm(b - a); n = np.array([-d[1], d[0]]); l = np.linalg.norm(b - a); s = math.hypot(half, z1 - z0)
     for k in (1, -1):
         p, q = (b, a) if k > 0 else (a, b); B.quad((*(p + n * k * half), z0), (*(q + n * k * half), z0), (*q, z1), (*p, z1), stuff, color, [(0, 0), (l, 0), (l, s), (0, s)])
+        if B.fine(.12):      # the seams of the sheets
+            u = np.array((*(-n * k * half), z1 - z0)) / s; o = np.cross((*(d * -k), 0.), u)
+            for t in np.arange(.45, l, .9):
+                e = np.array((*(a + d * t + n * k * half), z0)) + o * .03 * (1 if o[2] > 0 else -1); B.beam(e, e + u * s, .06, .08, stuff, color)
     if crest and B.fine(.4):
         B.beam((*a, z1), (*b, z1), .3, .3, stuff, color)
         for t in np.arange(.5, l, 1.):
