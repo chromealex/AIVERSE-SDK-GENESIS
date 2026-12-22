@@ -8,6 +8,7 @@
 #include "Space.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Shaders.h"
+#include <array>
 #include <cstring>
 #include <memory>
 #include <unordered_map>
@@ -170,6 +171,7 @@ void main() {
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
+        std::array<std::uint8_t,81> ice{};       // share of ice, 9 x 9 places of the tile
         bool ready=false;
     };
 public:
@@ -289,6 +291,7 @@ void main() {
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
+        for (int j=0;j<9;++j) for (int i=0;i<9;++i) n.ice[std::size_t(j*9+i)]=s.kind[(j*(kGrid/8)*kTexels+i*(kGrid/8))*4+1];
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); n.born=now; n.seen=now;
     }
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
@@ -310,6 +313,16 @@ void main() {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
         for (int l=0;l<26;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
         return best;
+    }
+    /// Share of the sea under ice, from tiles so coarse that floes are a share and not a shape; 0 where nothing is loaded.
+    double ice(int body, Vec dir) const {
+        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; double out=0;
+        for (int l=0;l<6;++l) {
+            const double k=std::ldexp(1.0,l); const int x=int(std::clamp(std::floor(a*k),0.0,k-1)), y=int(std::clamp(std::floor(b*k),0.0,k-1)); const auto i=nodes.find({body,face,l,x,y});
+            if (i==nodes.end()) break;
+            if (i->second.ready) out=i->second.ice[std::size_t(std::lround(std::clamp(b*k-y,0.0,1.0)*8)*9+std::lround(std::clamp(a*k-x,0.0,1.0)*8))]/255.0;
+        }
+        return out;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     bool height(int body, Vec dir, double radius, double& out) const {

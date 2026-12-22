@@ -15,6 +15,7 @@
 #include "Sea.h"
 #include "Sky.h"
 #include "Star.h"
+#include "Bergs.h"
 #include "Stones.h"
 #include "Vents.h"
 #include "Undersea.h"
@@ -133,7 +134,7 @@ class World {
     const Visit* craftAt(int i) const { const auto k=std::size_t(i)-space.bodies.size(); return i>=int(space.bodies.size()) && k<visits.size() ? &visits[k] : nullptr; }
 public:
     Space space;
-    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr;
+    Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Bergs* bergs=nullptr;
     Eyes worlds{*this};
     Course course;
     Dive dive;
@@ -233,7 +234,7 @@ public:
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
         dirty=true;
     }
-    void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); }
+    void instant(bool on) { if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (bergs) bergs->instant(on); }
     void load(const std::string& text) {
         const Json j=Json::parse(text);
         space.epoch=j["epoch"].toDouble(2451545);
@@ -300,6 +301,10 @@ smooth(.9f);
         // The lower sides of the floes, for the sea to lie over them.
         auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
+        // Icebergs; the sea refracts what of them is under it.
+        auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
+            [this](Vec dir) { double h=0; if (!ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
+        if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
@@ -613,7 +618,7 @@ smooth(.9f);
             }
             if (!in || px<.02) continue;
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf);
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 

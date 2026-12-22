@@ -307,6 +307,7 @@ def build(a):
     shutil.copy(a.atlas / "planets.js", atlas)
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
+    shutil.copy(HERE / "atlas" / "milkyway.jpg", atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
     for kit in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
         if (HERE / "atlas" / kit).is_dir():
