@@ -169,6 +169,7 @@ void seasons() {
         const auto w=pl::phase(pine,c,winter), s=pl::phase(pine,c,summer);
         CHECK(w.leafPermille==1000 && w.snowPermille>=800 && w.crownSnowPermille>=500);
         CHECK(s.snowPermille==0 && s.crownSnowPermille==0);
+        CHECK(w.iceMm>=100 && w.iceMm<=1500 && s.iceMm==0);   // lakes freeze over, and open again
         CHECK(w.color[1]<s.color[1]);   // darker in winter
         ++conifers;
         std::cout<<"needleleaf forest "<<b.id<<": winter snow "<<w.snowPermille<<", on crowns "<<w.crownSnowPermille<<"\n";
@@ -181,7 +182,7 @@ void seasons() {
     CHECK(cr.aseasonal);
     for (const auto& p:rain->plants) {
         CHECK(!pl::deciduous(p,cr) && !pl::dies_back(p,cr));
-        for (I t=0;t<1000;t+=50) CHECK(pl::phase(p,cr,t).snowPermille==0);
+        for (I t=0;t<1000;t+=50) CHECK(pl::phase(p,cr,t).snowPermille==0 && pl::phase(p,cr,t).iceMm==0);
     }
     // Grass browns where a dry or cold season stops it.
     for (const auto& b:atlas.biomes) {
