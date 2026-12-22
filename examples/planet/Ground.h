@@ -66,6 +66,8 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
+        double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
     };
     virtual ~Survey()=default;
     /// The finest spacing a mesh of `step` metres is given; 0 where the map is good enough.
@@ -392,8 +394,9 @@ private:
     // A place of the survey and its slope, in units of the map's pixels as start() has it.
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
         if (!survey->at(n,step,q)) return false;
+        if (std::isfinite(q.east) && std::isfinite(q.north)) { x=q.east*px*std::max(c,.05); y=-q.north*px; return true; }
         Survey::Place a, b;
-        const double wide=std::max(q.spacing,1.);
+        const double wide=std::max(survey->spacing(step),1.);      // the mesh, not the measurements: two kilometres aside nothing may be at hand
         const Vec e=normalize({n.z+1e-9,0,-n.x})*(wide/R), o=cross(n,e);
         if (survey->at(normalize(n+e),step,a) && survey->at(normalize(n-e),step,b)) x=(a.height-b.height)/(2*wide)*px*std::max(c,.05);
         if (survey->at(normalize(n+o),step,a) && survey->at(normalize(n-o),step,b)) y=-(a.height-b.height)/(2*wide)*px;
@@ -508,8 +511,9 @@ private:
             // Gullies: water, or falling rock, carves stripes down the slope of two sizes back.
             if (running && l<24000 && l>24) {
                 const F turn=root(dot(s.earlier,s.earlier));
-                const F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
+                F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03,turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
+                if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
                 if (any(cut>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
@@ -597,6 +601,12 @@ private:
             const double e=.16+lost;
             s.keep=(smooth(-e,e,grove+(s.trees-F(.42))*F(1.25)+moist)*mix(F(.5),unit,s.trees)*(unit-smooth(.55,1.0,s.steep))+F(.03)*s.trees)*smooth(.0,.02,s.trees);
             if (look.sea) s.keep*=smooth(3,8,s.coarse+s.fine+level);
+        }
+        // A measured shore stays where it is: what is drawn neither lifts islands out of the water nor floods the land. Lakes keep their floor.
+        if (survey && look.sea && any(s.finer>zero)) {
+            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),F(.25));
+            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-unit,u)))-q;
+            s.coarse+=pick(s.finer>zero,pick(h<zero,under,most(u-q,zero)),zero);
         }
     }
 
@@ -796,7 +806,10 @@ private:
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
         const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
         const double bare=look.herbs ? 0 : 1;
-        const Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
+        Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
+        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
+        // of summer above it, warmer over high plateaus.
+        if (look.earth) temp=least(temp,Real(38.2)-p.n.y*p.n.y*Real(42.9)+most(s.map,zero)*Real(.0016)-most(h,zero)*Real(.0065));
         const Real above=h-s.water;                   // the water
         const Real hollow=clamp01(s.hollow*Real(.5)+Real(.5));
         const Three<Real> uSoil=color(look.soil), uSand=color(look.sand);
