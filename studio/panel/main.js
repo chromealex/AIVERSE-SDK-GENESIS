@@ -85,7 +85,7 @@ const TEXT = {
     cached: 'из кэша', ms: 'мс', notViable: 'здесь не живёт', mesh: '3D-черновик', meshPending: 'Строю меш…',
     meshQueued: 'в очереди', meshFailed: 'Меш не построился', pickAnimal: 'Выбери животное, чтобы увидеть 3D-черновик.',
     populate: 'Заселить карту', area: 'Сторона карты', agents: 'животных', plants: 'растений', saved: 'Сохранено',
-    populating: 'Заселяю…', extinct: 'Животные вымерли в симуляции; показаны планы, которые выбрала бы эта планета.', warnings: 'Предупреждения', legs: 'ног', wings: 'крыльев', fins: 'плавников', length: 'длина',
+    populating: 'Заселяю…', extinct: 'Животные вымерли в симуляции; показаны планы, которые выбрала бы эта планета.', warnings: 'Предупреждения', legs: 'ног', legForms: ['нога', 'ноги', 'ног'], wings: 'крыльев', wingForms: ['крыло', 'крыла', 'крыльев'], fins: 'плавников', finForms: ['плавник', 'плавника', 'плавников'], length: 'длина',
     mass: 'масса', height: 'высота', crown: 'крона', cover: 'покрытие', error: 'Ошибка',
     niche: { grazer: 'Травоядное', predator: 'Хищник', flyer: 'Летун', crawler: 'Ползун', swimmer: 'Пловец' },
     layer: { canopy: 'Деревья', shrub: 'Кустарник', ground: 'Почвенный ярус', aquatic: 'Водоросли' },
@@ -107,12 +107,21 @@ const TEXT = {
 };
 
 // Plan colours are linear RGB (src/PlantPlan.h, Pigment.h): encode to sRGB for the screen.
+// Russian plural (1 нога, 2 ноги, 5 ног); other languages keep the word as given.
+const count = (n, word, forms) => {
+  if (!forms) return n + ' ' + word;
+  const m = n % 10, c = n % 100;
+  return n + ' ' + (m === 1 && c !== 11 ? forms[0] : m >= 2 && m <= 4 && (c < 12 || c > 14) ? forms[1] : forms[2]);
+};
 const rgb = c => 'rgb(' + c.map(x => Math.round(Math.pow(Math.max(0, Math.min(1, x)), 1 / 2.2) * 255)).join(',') + ')';
 const metres = mm => (mm >= 1000 ? (mm / 1000).toFixed(mm >= 10000 ? 0 : 1) + ' m' : mm >= 10 ? Math.round(mm / 10) + ' cm' : mm + ' mm');
 const mass = mg => (mg >= 1e6 ? (mg / 1e6).toFixed(mg >= 1e7 ? 0 : 1) + ' kg' : mg >= 1000 ? Math.round(mg / 1000) + ' g' : mg + ' mg');
 
+// Studio checks every plugin operation against the open project (expectedProject); the window
+// gets the project's path in its render props.
+let projectPath = '';
 async function op(studio, name, params) {
-  const reply = await studio.invoke('studio.op', { op: name, params });
+  const reply = await studio.invoke('studio.op', projectPath ? { op: name, params, expectedProject: projectPath } : { op: name, params });
   const result = reply && typeof reply === 'object' && 'result' in reply ? reply.result : reply;
   return typeof result === 'string' ? JSON.parse(result) : result;
 }
@@ -687,9 +696,9 @@ function PlanetWindow({ studio }) {
         h(AnimalSketch, { h, plan: p }),
         h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? p.description : t.notViable),
         h('div', { className: 'genesis-card-facts' },
-          fact(h, changed.has('legPairs'), 2 * p.legPairs + ' ' + t.legs),
-          p.wingPairs ? fact(h, changed.has('wingPairs'), 2 * p.wingPairs + ' ' + t.wings) : null,
-          p.finPairs ? fact(h, changed.has('finPairs'), 2 * p.finPairs + ' ' + t.fins) : null,
+          fact(h, changed.has('legPairs'), count(2 * p.legPairs, t.legs, t.legForms)),
+          p.wingPairs ? fact(h, changed.has('wingPairs'), count(2 * p.wingPairs, t.wings, t.wingForms)) : null,
+          p.finPairs ? fact(h, changed.has('finPairs'), count(2 * p.finPairs, t.fins, t.finForms)) : null,
           fact(h, changed.has('lengthMm'), metres(p.lengthMm)),
           fact(h, changed.has('massMg'), mass(p.massMg))));
     }))) : null;
@@ -753,9 +762,9 @@ function describeChange(h, t, c) {
   const fmt = v => {
     if (typeof v === 'boolean') return v ? '✓' : t.notViable;
     if (Array.isArray(v)) return h('span', { className: 'genesis-swatch', style: { background: rgb(v) } });
-    if (c.field === 'legPairs') return (2 * v) + ' ' + t.legs;
-    if (c.field === 'wingPairs') return (2 * v) + ' ' + t.wings;
-    if (c.field === 'finPairs') return (2 * v) + ' ' + t.fins;
+    if (c.field === 'legPairs') return count(2 * v, t.legs, t.legForms);
+    if (c.field === 'wingPairs') return count(2 * v, t.wings, t.wingForms);
+    if (c.field === 'finPairs') return count(2 * v, t.fins, t.finForms);
     if (c.field === 'massMg') return mass(v);
     if (/Mm$/.test(c.field)) return metres(v);
     if (c.field === 'status') return t[v] || v;
@@ -776,7 +785,7 @@ function describeChange(h, t, c) {
 
 // key, min, max, step, scale, group, format. Log sliders run 0..1000 over log10(min..max).
 const EXO_KEYS = [
-  ['starTemperatureK', 2300, 7500, 10, 'lin', 'star', v => Math.round(v) + ' K'],
+  ['starTemperatureK', 2300, 7500, 10, 'lin', 'star', v => Number.isFinite(v) ? Math.round(v) + ' K' : '—'],
   ['starLuminositySun', 1e-4, 10, 0, 'log', 'star', v => sig(v) + ' L☉'],
   ['starMassSun', 0.08, 1.5, 0.01, 'lin', 'star', v => sig(v) + ' M☉'],
   ['semiMajorAU', 0.01, 5, 0, 'log', 'orbit', v => sig(v) + ' AU'],
@@ -852,7 +861,7 @@ const EXO_TEXT = {
     oddsChip: 'if the conditions hold: the chance this stage ever happens, range over both readings (hard steps … gated)',
     steps: { life: 'life', oxygenic: 'oxygenic photosynthesis', oxygen: 'oxygen in the air', complexCells: 'complex cells', animalAir: 'air for animals', animals: 'animals', intelligence: 'intelligence' },
     minds: 'Minds', vsEarth: 'vs Earth', habitat: 'Where', ceiling: 'Technology ceiling', bodyLine: 'Body', size: 'Earth mind size', supportLegs: 'support legs',
-    habitats: { land: 'land', sea: 'sea', 'under-ice': 'under ice', none: 'none' },
+    habitatKind: { land: 'land', sea: 'sea', 'under-ice': 'under ice', none: 'none' },
     rungs: { none: 'none', tools: 'tools', fire: 'fire', metal: 'metal', industry: 'industry', astronomy: 'astronomy', spaceflight: 'spaceflight' },
     basis: { physics: 'physics', evidence: 'evidence', hypothesis: 'hypothesis', game: 'game' },
     atlas: 'Atlas of life', atlasNone: 'The atlas is not in this GENESIS build yet.', tree: 'Tree of species', reasons: 'Why it looks so',
@@ -860,7 +869,7 @@ const EXO_TEXT = {
     evRuns: 'of runs', evChance: 'random model', evElsewhere: 'other planets', evWithin: 'within ×', evPlace: 'niche filled in',
     evVerdict: { planet: 'Says something about this planet.', general: 'Not random, but most planets would give it too.', chance: 'No different from chance: not a sign of this planet.', chanceNum: 'No different from a random planet.', rule: 'The niche rules leave almost no other choice.' },
     evMiss: 'Check against Earth: {n} of {m} rows disagree.', evRepaired: 'Agrees with Earth data only after the model was corrected, so it is no evidence.',
-    evOutside: 'The planet is outside the range of Earth data: an extrapolation.', evDrawn: 'Drawn, decided by neither the planet nor the model',
+    evOutside: 'The planet is outside the range of Earth data: an extrapolation.', evDrawnRest: 'decided by neither the planet nor the model',
     evVariants: 'Who else could live here', evVariantsNote: 'How often each body wins this niche if the model prices are off by up to ×{x}. Shares measure how robust the choice is inside the model, not the odds of meeting such a creature.',
     evShown: 'shown', evLegend: 'Labels', evNoEnsemble: 'Shares of runs come with the ensemble.',
     pending: 'Computing in the background…', failed: 'Failed', scene: 'Scene', saveFor: 'Save for the live scene', sceneCmd: 'Run the live scene',
@@ -900,8 +909,8 @@ const EXO_TEXT = {
     curves: 'Кривые', oddsNote: 'Вероятности из статьи B: каждая стадия ждёт по собственным часам планеты (вода, свет, кислород); два прочтения земной летописи дают вилку ответа.',
     oddsChip: 'при подходящих условиях: шанс, что стадия когда-нибудь наступит, вилка двух прочтений (трудные шаги … ворота)',
     steps: { life: 'жизнь', oxygenic: 'кислородный фотосинтез', oxygen: 'кислород в воздухе', complexCells: 'сложные клетки', animalAir: 'воздух для животных', animals: 'животные', intelligence: 'разум' },
-    minds: 'Разум', vsEarth: 'к Земле', habitat: 'Где', ceiling: 'Потолок техники', bodyLine: 'Тело', size: 'размера земного', supportLegs: 'опорных ног',
-    habitats: { land: 'суша', sea: 'море', 'under-ice': 'подо льдом', none: 'нигде' },
+    minds: 'Разум', vsEarth: 'к Земле', habitat: 'Где', ceiling: 'Потолок техники', bodyLine: 'Тело', size: 'размера земного', supportLegs: 'опорных ног', supportForms: ['опорная нога', 'опорные ноги', 'опорных ног'],
+    habitatKind: { land: 'суша', sea: 'море', 'under-ice': 'подо льдом', none: 'нигде' },
     rungs: { none: 'нет', tools: 'орудия', fire: 'огонь', metal: 'металл', industry: 'промышленность', astronomy: 'астрономия', spaceflight: 'космос' },
     basis: { physics: 'физика', evidence: 'данные', hypothesis: 'гипотеза', game: 'игровое' },
     atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
@@ -909,9 +918,11 @@ const EXO_TEXT = {
     evRuns: 'прогонов', evChance: 'случайная модель', evElsewhere: 'другие планеты', evWithin: 'в пределах ×', evPlace: 'ниша занята в',
     evVerdict: { planet: 'Признак говорит об этой планете.', general: 'Признак не случаен, но так было бы и на большинстве планет.', chance: 'Не отличается от случайности: признаком планеты его считать нельзя.', chanceNum: 'Не отличается от случайной планеты.', rule: 'Правила ниши почти не оставляют другого выбора.' },
     evMiss: 'Сверка с Землёй: {n} из {m} не сходится.', evRepaired: 'С земными данными сходится, но только после правки модели, поэтому доказательством не считается.',
-    evOutside: 'Планета вне диапазона земных данных: это экстраполяция.', evDrawn: 'Дорисовано, ни планета, ни модель этого не решают',
+    evOutside: 'Планета вне диапазона земных данных: это экстраполяция.', evDrawnRest: 'ни планета, ни модель этого не решают',
     evVariants: 'Кто ещё мог бы здесь жить', evVariantsNote: 'Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×{x}. Доли говорят об устойчивости выбора внутри модели, а не о вероятности встретить такое существо.',
     evDrawnWords: { 'coat pattern': 'узор покрова', 'exact shade': 'точный оттенок', face: 'морда', 'head, neck and tail': 'доли головы, шеи и хвоста', antlers: 'рога', beak: 'клюв', ears: 'уши', antennae: 'усики', 'toes and claws': 'пальцы и когти', bark: 'кора', 'flower colour': 'цвет цветков', 'branch layout': 'расположение ветвей' },
+    levelNeeds: { life: 'жидкая вода на поверхности, не горячее 122 °C', photosynthesis: 'жидкая вода и достаточно света', animals: 'не меньше 2,1 кПа кислорода, если фотосинтез начался так же рано, как на Земле; не больше 5 кПа CO₂ и не горячее 50 °C' },
+    surfaceKind: { rocky: 'каменная', 'water-world': 'мир-океан', hycean: 'океан под водородом', envelope: 'газовая оболочка' },
     evShown: 'показан', evLegend: 'Метки', evNoEnsemble: 'Доли прогонов приходят с ансамблем.',
     pending: 'Считаю в фоне…', failed: 'Не вышло', scene: 'Сцена', saveFor: 'Сохранить для живой сцены', sceneCmd: 'Запуск живой сцены',
     open: 'Открыть в окне «Планета»', fauna: 'Животные', flora: 'Растения', noAnimals: 'На этой стадии животных нет.', future: 'Животные с',
@@ -1090,7 +1101,7 @@ function ChanceView({ h, t, job }) {
   const o = job.status === 'ready' ? job.reply.odds : null;
   if (!o) return h(JobNote, { h, t, job, none: job.status === 'failed' ? t.chanceNone : null });
   const row = l => h('div', { key: l.level, className: 'genesis-chance-row', 'data-level': l.level, title: l.text || '' },
-    h('div', null, h('b', null, t.level[l.level] || l.level), h('span', { className: 'genesis-muted' }, ' · ' + l.needs)),
+    h('div', null, h('b', null, t.level[l.level] || l.level), h('span', { className: 'genesis-muted', title: l.needs }, ' · ' + ((t.levelNeeds && t.levelNeeds[l.level]) || l.needs))),
     l.observed ? h('div', null, h('span', { className: 'genesis-chip', 'data-observed': 'true' }, t.observedNow)) : null,
     h('div', { 'data-conditions': l.conditionsLow + '-' + l.conditions },
       t.conditionsHold + ': ' + share(l.conditionsLow, l.conditions, o.samples, t) +
@@ -1139,14 +1150,14 @@ function MindsView({ h, t, job }) {
     h('table', { className: 'genesis-odds' },
       h('thead', null, h('tr', null, h('th', null, ''), [t.byAge, t.ever, t.vsEarth, t.when].map((c, i) => h('th', { key: i }, c)))),
       h('tbody', null, row('hard'), row('gated'))),
-    h('p', null, h('b', null, t.habitat + ': '), (t.habitats[m.habitat] || m.habitat || '—'), m.habitatWhy ? h('span', { className: 'genesis-muted' }, ' — ' + m.habitatWhy) : null),
+    h('p', null, h('b', null, t.habitat + ': '), (t.habitatKind[m.habitat] || m.habitat || '—'), m.habitatWhy ? h('span', { className: 'genesis-muted' }, ' — ' + m.habitatWhy) : null),
     h('p', null, h('b', null, t.ceiling + ': '), t.rungs[m.ceiling] || m.ceiling || '—',
       m.stoppedBy ? h('span', { className: 'genesis-muted' }, ' — ' + m.stoppedBy) : null,
       m.atGyr ? h('span', { className: 'genesis-muted' }, ' · ' + t.minds + ' ~' + sig(m.atGyr, 2) + ' ' + t.gyr) : null),
     (m.ladder || []).length ? h('ol', { className: 'genesis-ladder' }, m.ladder.map(r => h('li', { key: r.rung, 'data-passed': r.passed ? '1' : '0' },
       h('b', null, (r.passed ? '✓ ' : '✗ ') + (t.rungs[r.rung] || r.rung)), ' ', h('span', { className: 'genesis-muted' }, r.because + (r.basis ? ' [' + (t.basis[r.basis] || r.basis) + ']' : ''))))) : null,
     body.sense ? h('p', { className: 'genesis-muted' }, t.bodyLine + ': ' + [body.sizeVsEarth !== undefined ? sig(body.sizeVsEarth, 2) + '× ' + t.size : null,
-      body.supportLegs !== undefined ? body.supportLegs + ' ' + t.supportLegs : null, body.sense, body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, body.days].filter(Boolean).join(' · ')) : null);
+      body.supportLegs !== undefined ? count(body.supportLegs, t.supportLegs, t.supportForms) : null, body.sense, body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, body.days].filter(Boolean).join(' · ')) : null);
 }
 
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
@@ -1223,7 +1234,7 @@ function AtlasView({ h, React, studio, t, job }) {
           r.evidence ? h(EvLabel, { h, t, level: r.evidence.level }) : null, ' ',
           h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because,
           h(EvidenceLine, { h, t, r })))),
-        sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawn + ': ' + sp.drawn.map(x => (t.evDrawnWords && t.evDrawnWords[x]) || x).join(', ') + '.') : null,
+        sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawnRest + ': ' + sp.drawn.map(x => (t.evDrawnWords && t.evDrawnWords[x]) || x).join(', ') + '.') : null,
         h(VariantsView, { h, t, sp, spread: (a.evidence && a.evidence.ensemble && a.evidence.ensemble.spreadPercent) || 200 })) : null));
 }
 
@@ -1361,7 +1372,7 @@ function ExoplanetWindow({ studio }) {
     h('b', { className: 'genesis-exo-name' }, reply.name),
     h(Badge, { h, kind: 'stage', value: v.stage, text: (v.claim === 'observed' && t.stageObserved[v.stage]) || t.stage[v.stage] || v.stage }),
     h(Badge, { h, kind: 'climate', value: v.climate, text: t.climates[v.climate] || v.climate }),
-    h('span', { className: 'genesis-chip' }, v.surface),
+    h('span', { className: 'genesis-chip' }, (t.surfaceKind && t.surfaceKind[v.surface]) || v.surface),
     h('span', { className: 'genesis-chip' }, v.liquidWater ? t.liquid : t.noLiquid),
     h('span', { className: 'genesis-chip' }, t.habitable + ' ' + Math.round(v.habitablePermille / 10) + ' %'),
     timing ? h('span', { className: 'genesis-timing' }, timing.ms + ' ' + t.ms + (timing.cached ? ' · ' + t.cached : '')) : null) : null;
@@ -1396,7 +1407,7 @@ function ExoplanetWindow({ studio }) {
     'data-niche': p.niche, onClick: () => setSelected(p.niche) },
     h('div', { className: 'genesis-card-title' }, tw.niche[p.niche] || p.niche), h(AnimalSketch, { h, plan: p }),
     h('div', { className: 'genesis-card-text' }, p.viable ? p.description : tw.notViable),
-    h('div', { className: 'genesis-card-facts' }, fact(h, false, 2 * p.legPairs + ' ' + tw.legs), fact(h, false, metres(p.lengthMm)), fact(h, false, mass(p.massMg))))) : [];
+    h('div', { className: 'genesis-card-facts' }, fact(h, false, count(2 * p.legPairs, tw.legs, tw.legForms)), fact(h, false, metres(p.lengthMm)), fact(h, false, mass(p.massMg))))) : [];
   const meshPlan = world && (world.bodyPlans || []).find(p => p.niche === selected && p.viable);
   const futureAge = derived.animalsFromAgeGyr && derived.animalsFromAgeGyr.value <= 20 ? derived.animalsFromAgeGyr.value : null;
   const lifeView = life ? h('section', { className: 'genesis-cards' }, h('h3', null, t.life),
@@ -1459,8 +1470,12 @@ export function customFrom(reply) {
 }
 
 export function activate(studio) {
-  studio.windows.register('planet', () => studio.React.createElement(PlanetWindow, { studio }));
-  studio.windows.register('exoplanet', () => studio.React.createElement(ExoplanetWindow, { studio }));
+  const render = Window => props => {
+    if (props && props.projectPath) projectPath = props.projectPath;
+    return studio.React.createElement(Window, { studio, key: (props && props.projectPath) || '' });
+  };
+  studio.windows.register('planet', render(PlanetWindow));
+  studio.windows.register('exoplanet', render(ExoplanetWindow));
   studio.log.info('planet and exoplanet panels ready');
 }
 
