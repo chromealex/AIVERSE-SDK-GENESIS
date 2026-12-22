@@ -5,6 +5,7 @@
 #include "Ice.h"
 #include "Layer.h"
 #include "Macro.h"
+#include "Shade.h"
 #include "Sheet.h"
 #include "Space.h"
 #include "engine/render/Renderer3D.h"
@@ -17,32 +18,6 @@
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
 using aiverse::render::float3; using aiverse::render::mat4;
-
-/// Sun's shadow of the engine for whoever calls bindCustomSunFrame(): needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0.
-/// sunShade(place in the scene, normal): 1 in the sun.
-inline constexpr const char* kShadowGlsl=R"(
-uniform highp sampler2D tex0;
-float sunCompare(vec2 uv,float d) {
-    vec2 size=vec2(textureSize(tex0,0)),p=uv*size-0.5,f=fract(p);
-    ivec2 a=ivec2(floor(p)),top=ivec2(size)-1;
-    vec4 s;
-    for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),ivec2(0),top),0).r);
-    return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
-}
-float sunShade(vec3 p,vec3 n) {
-    if(u_quality.y<0.5)return 1.0;
-    float k=1.0-clamp(dot(n,aTo.xyz),0.0,1.0);
-    vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*(0.5+k*2.0),1.0);
-    vec3 s=vec3(q.xy*0.5+0.5,q.z*u_shadow.y+u_shadow.z);
-    if(u_shadow.x>0.5)s.y=1.0-s.y;
-    vec2 e=abs(s.xy-0.5);
-    float edge=max(e.x,e.y),fade=smoothstep(0.42,0.5,edge);
-    if(edge>=0.5 || s.z>=1.0)return 1.0;
-    float l=0.0,t=u_shadow.w*0.75;
-    for(int i=0;i<4;++i)l+=sunCompare(s.xy+vec2(float(i&1)-0.5,float(i>>1)-0.5)*2.0*t,s.z);
-    return mix(l*0.25,1.0,fade);
-}
-)";
 
 class Ground {
     struct Uniforms {
@@ -528,7 +503,7 @@ void main() {
         const auto part=[&](gfx::PipelineHandle pipe, double to) {
             const auto close=[&] { return k<v.tiles.size() && planet::length(v.tiles[k].node->centre-at)-v.tiles[k].node->reach<to; };
             if (!close()) return;
-            dev.setPipeline(pipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
+            dev.setPipeline(pipe); bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
             if (pipe.id==nearPipe.id) macro.bind(dev,v.frame,9,3);
             for (;close();++k) {
                 const auto& t=v.tiles[k];
@@ -541,7 +516,7 @@ void main() {
     }
     void drawSea(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (!v.sea) return;
-        dev.setPipeline(waterPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setIndexBuffer(ib);
+        dev.setPipeline(waterPipe); bindSun(r); v.air.bind(dev,4); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (t.u.misc[1]>0 || t.node->low>=0) continue;
             auto u=t.u; u.misc[1]=2;
@@ -552,7 +527,7 @@ void main() {
     void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
-            if (planet::length(t.node->centre-v.frame.eye)-t.node->reach>within) continue;
+            if (const Vec c=t.node->centre-v.frame.eye; planet::length(c)-t.node->reach>within || !v.frame.column.meets(c,t.node->reach)) continue;
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(indices);
         }

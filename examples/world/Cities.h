@@ -262,7 +262,7 @@ public:
         lay(dev,f);
         if (!draw_.empty()) {
             dev.setPipeline(housePipe_);
-            renderer_.bindCustomSunFrame(); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); dev.setUniforms(3,&shared_,sizeof shared_);
+            bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); dev.setUniforms(3,&shared_,sizeof shared_);
             for (const auto& d:draw_) if (inView(f,*d.part)) put(dev,d,block(f,*d.part));
             if (carPoints_.valid()) { dev.setPipeline(carPipe_); drive(dev,f,false); }
         }
@@ -271,7 +271,7 @@ public:
     void lay(gfx::Device& dev, const Frame& f) {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        lay_.use(dev); renderer_.bindCustomSunFrame(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air->bind(dev,3);
+        lay_.use(dev); bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air->bind(dev,3);
         dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(11+i,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_);
         dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }

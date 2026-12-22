@@ -68,6 +68,7 @@ double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); 
 class World {
     gfx::Device* dev=nullptr;
     render::Renderer3D renderer;
+    SunShade shade{renderer};
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
@@ -104,7 +105,9 @@ class World {
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=groundSheet; p.colors[0].clearColor[3]=60000; p.colors[1].texture=groundMarks; p.depth.texture=groundDepth;
         if (!dev->beginRenderTargets(p)) return;
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body());
+        // Only water, clouds and what grows out of them read it: where there are none in the picture it stays clear.
+        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy) && extra[k].seen && views[k].frame.pixels>6; });
+        if (read) for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body());
         for (const auto& l:layers) for (int i:bodies) l->sheet(*dev,views[std::size_t(i)].frame,clip);
         dev->endPass();
         for (auto& v:views) { v.frame.groundDepth=groundDepth; v.frame.groundSheet=groundSheet; v.frame.groundMarks=groundMarks; v.frame.groundWidth=hw; v.frame.groundHeight=hh; }
@@ -356,7 +359,7 @@ public:
 
     bool init(gfx::Device& d) {
         dev=&d; lean=pageLean();
-        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d)) return false;
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
         finish.set(prisma,{.lean=lean});
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(lean ? 1024 : 2048)) return false;
@@ -369,7 +372,7 @@ public:
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { town->side=256; town->most=200u<<20; }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
-        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
+        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
@@ -402,16 +405,16 @@ public:
         auto o=std::make_unique<Swarm>([this](int b, double day, Vec v) { const auto& q=space.bodies[std::size_t(b)]; const Vec h=space.still(q).in(space.axes(b,day).out(v)); return Vec{h.z,h.x,h.y}; });
         if (swarm=o.get(); !add(std::move(o))) swarm=nullptr;
         if (swarm && lean) swarm->every=3;
-        auto y=std::make_unique<Epoch>([this](gfx::Device& g, int n) { views[std::size_t(aged)].air.bind(g,n); },[this] { renderer.bindCustomSunFrame(); });
+        auto y=std::make_unique<Epoch>([this](gfx::Device& g, int n) { views[std::size_t(aged)].air.bind(g,n); },[this] { bindSun(renderer); });
         if (epoch=y.get(); !add(std::move(y))) epoch=nullptr;
         auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
         if (giant=j.get(); !add(std::move(j))) giant=nullptr;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
-            [this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
+            [this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
-        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
+        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4);
         return true;
@@ -902,6 +905,9 @@ public:
             const float s=float(reach/unit);
             renderer.setShadowBounds(mid-float3{s,s*.35f,s},mid+float3{s,s*.35f,s});
         }
+        shade.look(front.frame,cz*-1.f,shadows);
+        // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
+        if (forest) forest->shadowReach(shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
@@ -930,14 +936,17 @@ public:
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
-        if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) { auto& v=views[std::size_t(near)]; ground.cast(d,v,renderer.lightViewProj(),reach*3); v.frame.sunClip=renderer.lightViewProj(); for (const auto& l:layers) l->shadow(d,v.frame); });
+        if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
+            auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
+            shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) l->shadow(d,f); });
+        });
         const bool zero=dev->info().clipDepthZeroToOne;
         renderer.drawCustomOpaque([&](gfx::Device& d) {
-            renderer.bindCustomSunFrame();              // slot 1 as everybody expects it, also when no ball is drawn after the marches
+            bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (i->body==aged && epoch->stands()) continue;
-                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,.6/pixel,forest);
+                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,(lean ? .06 : .6)/pixel,forest);
                 else if (star && space.bodies[k].look==Body::Star) continue;
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
@@ -965,7 +974,7 @@ public:
             if (ours>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
-            renderer.bindCustomSunFrame();
+            bindSun(renderer);
             for (const auto& i:items) {
                 const auto k=std::size_t(i.body); const auto& v=views[k];
                 if (!rings || !rings->has(i.body)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);

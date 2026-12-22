@@ -80,7 +80,7 @@ public:
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); const int lines=int((at/4+kRow-1)/kRow); dev.updateTexture(list_,0,0,kRow,std::max(1,lines),rows_.data(),kRow*16);
     }
     /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,true); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.03) draw(dev,f,true); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
 private:
     void draw(gfx::Device& dev, const Frame& f, bool cast) {

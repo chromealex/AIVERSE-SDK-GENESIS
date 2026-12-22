@@ -127,7 +127,7 @@ public:
 
     void shadow(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
-        if (i==views_.end() || !i->second.drawn) return;
+        if (i==views_.end() || !i->second.drawn || f.column.texel>.3) return;
         Block u=i->second.block;
         std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
         dev.setPipeline(cast_);
@@ -136,7 +136,7 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
         if (i==views_.end() || !i->second.drawn || !renderer_ || !i->second.air.sheets) return;
-        dev.setPipeline(pipe_); renderer_->bindCustomSunFrame(); i->second.air.bind(dev,4);
+        dev.setPipeline(pipe_); bindSun(*renderer_); i->second.air.bind(dev,4);
         draw(dev,i->second,i->second.block,false);
     }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
