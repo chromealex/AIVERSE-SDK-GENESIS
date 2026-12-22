@@ -186,6 +186,8 @@ public:
     float4 lampAt() const { return u_.lamp; }
     float4 lampAim() const { return u_.aim; }
     double sight() const { return sight_; }
+    /// How far the lamp's shadows still show, m: some lengths of the way to what the camera is set for.
+    double shade() const { return std::clamp(ahead_*6,20.,60.); }
     bool normals() const { return normals_; }
 
     /// For the page.
