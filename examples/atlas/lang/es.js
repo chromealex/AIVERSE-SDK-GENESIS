@@ -1697,7 +1697,9 @@ GENESIS_LANG({
 "Звери":"Animales",
 "Жизнь по расчёту модели":"La vida según el modelo",
 "Содержание статьи":"Contenido del artículo",
-"Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Solo cambia la gravedad, lo demás es como en la Tierra. El modelo calcula la masa y la constitución del cuerpo."
+"Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны моделью.":"Solo cambia la gravedad, lo demás es como en la Tierra. El modelo calcula la masa y la constitución del cuerpo.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea.",
+"Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён. Мелкая фактура обшивки дорисована, тень подсвечена, чтобы её было видно. Солнечные батареи и нутро трубы построены по размерам.":"Modelo: NASA, preparado en Blender. La posición y la luz del Sol son reales, la orientación está simplificada. La textura fina del revestimiento está dibujada y la sombra aclarada para que se vea. Los paneles solares y el interior del tubo se construyeron según sus medidas."
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
