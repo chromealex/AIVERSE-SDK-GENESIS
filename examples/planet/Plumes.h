@@ -166,7 +166,7 @@ public:
         if (ice_ ? mid.y>-.9+half/R_ || (std::fabs(Stripes::get().nearest(mid,half+kReach).away)>half+kReach && !anyMouth(mid,half+400))
                  : std::none_of(spots_.begin(),spots_.end(),[&](const Spot& s) { return length(s.axes.up-mid)*R_<half+s.reach; })) return;
         std::vector<int> near; for (std::size_t i=0;i<mouths_.size();++i) if (length(mouths_[i]-mid)*R_<half+410) near.push_back(int(i));
-        for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { const std::size_t k=std::size_t(j*(n+3)+i); height[k]+=shape(normalize(tile.at(double(i-1)/n,double(j-1)/n)),step,height[k],&cover[k],&near); }
+        for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { const std::size_t k=std::size_t(j*(n+3)+i); height[k]+=shape(normalize(tile.at(double(i-1)/n,double(j-1)/n)),step,height[k],&cover[k],&near); if (ice_) cover[k].snow=std::min<int>(cover[k].snow,255-cover[k].ice); }      // frost, clear ice and dust are shares of one ground
     }
 
 private:

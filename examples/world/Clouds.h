@@ -6,6 +6,7 @@
 // The weather (amount, height of the tops) is drawn beforehand into sheets: the whole planet and two squares around the
 // eye. The march (Volume.h) reads them and cuts the shapes out with noise. Finer noise only adds to coarser.
 #include "CloudAir.h"
+#include <functional>
 #include <map>
 #include <memory>
 #include <numbers>
@@ -90,7 +91,15 @@ public:
             s.move={}; s.reset=false;
         }
         p->eye=f.eye; p->seen=true; p->lens=lens;
+        if (veil && p->drawn && ++wait_>=12) {
+            if (!thin_.valid()) { thin_=target(dev,kVeilWide,kVeilHigh,gfx::PixelFormat::RGBA8,false,"clouds over the marks"); veil_.init(dev,"clouds over the marks",{kVeil,1,0,{gfx::PixelFormat::RGBA8}}); }
+            if (veil_.valid() && openTargets(dev,{thin_},true,true)) { wait_=0; veil_.use(dev); dev.setTexture(0,p->pass.color()); dev.draw(3); veil(); dev.endPass(); }
+        }
     }
+    /// How much of the light passes the clouds, coarsely over the picture: called now and then with it bound for reading, R 0..255,
+    /// rows from below. For marks that a thick cloud should hide.
+    static constexpr int kVeilWide=96, kVeilHigh=54;
+    std::function<void()> veil;
 
     void blend(gfx::Device& dev, const Frame& f) override {
         Planet* p=find(f);
@@ -125,10 +134,15 @@ public:
     const std::string& error() const { return error_; }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) p->shutdown(dev);
-        planets_.clear(); noise_.shutdown(dev); weather_.shutdown(dev); place_.shutdown(dev); ok_=false;
+        planets_.clear(); noise_.shutdown(dev); veil_.shutdown(dev); drop(dev,thin_); weather_.shutdown(dev); place_.shutdown(dev); ok_=false;
     }
 
 private:
+    static constexpr const char* kVeil=R"(
+uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
+)";
+    Program veil_; gfx::TextureHandle thin_; int wait_=0;
     // As kBlock.
     struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more; };
     struct Planet {
