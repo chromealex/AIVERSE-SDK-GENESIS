@@ -62,12 +62,12 @@ uint self=0u;                                             // a body does not sha
 bool strike(int k,vec3 o,vec3 d,float t0,float t1,float p,float pix,int steps,bool rough,out float tHit,out vec3 N,out uint id,out float gone){   // walks the cells of one class of bodies
   float c=KIND[k].x,a=KIND[k].y,H=KIND[k].z;vec3 e=uCellF[k]*c+d*t0+o;vec3 s=sign(d+1e-20),di=c/max(abs(d),1e-6);vec3 f=e/c;ivec3 i=ivec3(floor(f));f-=vec3(i);vec3 tn=mix(f,1.-f,step(0.,d))*di;float t=0.,L=t1-t0;gone=0.;                                             // gone: metres of the way whose bodies were left out
   for(int j=0;j<steps;j++){
-    vec3 ce=(vec3(i)+.5)*c;uint h=hash(i+uCellB[k],uint(200+k));vec3 to=ce-uCellF[k]*c;float D=length(to),in_=D*(1.-min(max(abs(uSlab.x)-H,0.)/max(abs(to.y),1e-3),1.)),w=rough?1.:1.-smoothstep(.2,1.,in_/(c*.66*float(steps)));w*=w*smoothstep(.6,1.8,a/(uPix*D));
-    if(r01(h)<p*w){uint h2=h*0x9E3779B1u;h2^=h2>>15;float A=a*mix(.45,1.,r01(h2));vec3 j3=vec3(float(h2&255u),float(h2>>8&255u),float(h2>>16&255u))/127.5-1.;vec3 q=e-ce-j3*max(c*.5-A*1.24,0.);
-      float b=dot(q,d),g=b*b-dot(q,q)+A*A*1.5;if(g>0.&&!(rough&&h2==self)&&r01(h)<w*share(k,wake(vec2(dot(to.xz,uRadial),dot(to.xz,vec2(-uRadial.y,uRadial.x))),uSlab.y,.1)*uWakes)){float s0=max(-b-sqrt(g),0.),s1=-b+sqrt(g);if(s1>0.){float px=pix*(t0+s0);bool on=false;
+    vec3 ce=(vec3(i)+.5)*c;uint h=hash(i+uCellB[k],uint(200+k));if(r01(h)<p){uint h2=h*0x9E3779B1u;h2^=h2>>15;float A=a*mix(.45,1.,r01(h2));vec3 j3=vec3(float(h2&255u),float(h2>>8&255u),float(h2>>16&255u))/127.5-1.;vec3 q=e-ce-j3*max(c*.5-A*1.24,0.);
+      float b=dot(q,d),g=b*b-dot(q,q)+A*A*1.5;vec3 to=ce-uCellF[k]*c;float w=1.;if(g>0.&&!rough){float D=length(to);w=1.-smoothstep(.2,1.,D*(1.-min(max(abs(uSlab.x)-H,0.)/max(abs(to.y),1e-3),1.))/(c*.66*float(steps)));w*=w*smoothstep(.6,1.8,a/(uPix*D));}
+      if(g>0.&&!(rough&&h2==self)&&r01(h)<w*p&&r01(h)<w*share(k,wake(vec2(dot(to.xz,uRadial),dot(to.xz,vec2(-uRadial.y,uRadial.x))),uSlab.y,.1)*uWakes)){float s0=max(-b-sqrt(g),0.),s1=-b+sqrt(g);if(s1>0.){float px=pix*(t0+s0);bool on=false;
         if(rough||px>.22*A){on=g>A*A*.62;s0=max(-b-sqrt(max(b*b-dot(q,q)+A*A*.8,0.)),0.);}else for(int m=0;m<18;m++){float v=lump(q+d*s0,A,h2,max(px,.12*A));if(v<max(px*.4,A*.004)){on=true;break;}s0+=v*.62;if(s0>s1)break;}
         if(on&&s0<L){if(rough){tHit=t0+s0;id=h2;return true;}vec3 x=q+d*s0;float z=max(px,A*.012);vec2 y=vec2(z,0);float v=lump(x,A,h2,px);N=normalize(vec3(lump(x+y.xyy,A,h2,px),lump(x+y.yxy,A,h2,px),lump(x+y.yyx,A,h2,px))-v);tHit=t0+s0;id=h2;return true;}}}}
-    float m=min(tn.x,min(tn.y,tn.z)),was=t;t=m;gone+=(min(t,L)-was)*(1.-w);if(t>L)return false;if(m==tn.x){tn.x+=di.x;i.x+=int(s.x);}else if(m==tn.y){tn.y+=di.y;i.y+=int(s.y);}else{tn.z+=di.z;i.z+=int(s.z);}
+    float m=min(tn.x,min(tn.y,tn.z)),was=t;t=m;gone+=(min(t,L)-was)*smoothstep(0.,.9,was/(c*.6*float(steps)));if(t>L)return false;if(m==tn.x){tn.x+=di.x;i.x+=int(s.x);}else if(m==tn.y){tn.y+=di.y;i.y+=int(s.y);}else{tn.z+=di.z;i.z+=int(s.z);}
   }gone+=max(L-t,0.);return false;}
 // The ring where the ray crosses it, at true thickness: bodies as far as they can be told apart, their average beyond.
 vec4 slab(vec3 d,float tr,float dark,float same,float ph,vec4 g,vec4 tone){
