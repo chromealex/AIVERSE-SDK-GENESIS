@@ -125,7 +125,7 @@ public:
         const F steep=root(dot(uphill,uphill)), run=F(kind_.flow)*smooth(.003,.05,steep); const V flow=uphill*(unit/(steep+F(1e-6))), q=P+bend(P); const bool runs=any(run>none);
         F blue=smooth(.12,.5,value(3,P,861)+F(.8)*value(5,P,862)+F(.55)*value(7,P,863)+F(.4)*value(9,P,864)-F(.06)+run*F(.12));
         if (runs) for (int k=5;k<8;k+=2) { const double w=drawn(k,3,7); if (w<=0) break; const F v=stripe(k,q,flow,1.3,865u+unsigned(k)).c*run*F(w); o.up+=v*F(wave(k)*.006); o.light+=v*F(.10); blue+=v*F(.18); }
-        o.bare=clamp01(blue)*F(.8);
+        const F rim=most(smooth(.006,.025,steep),unit-smooth(.72,.92,share)); o.bare=clamp01(blue)*F(.8)*rim;     // the calm middle of an ice sheet lies under snow, clear ice is for its slopes and rims
         if (runs) for (int k=8;k<12;k+=k==8 ? 1 : 2) {      // crevasses
             const double wide=wave(k)*.030, shown=ramp(.35,1.6,wide*1.6/step_); if (shown<=0) break;
             const F m=smooth(.02,.40,value(k-3,P,871)+F(.6)*value(k-1,P,872)+run*F(.55)-F(.22))*run; if (!any(m>none)) continue;
@@ -138,7 +138,7 @@ public:
             o.up+=(lean*F(.22)-gap*F(.20))*F(lam)*on; o.light+=((v.id-F(.5))*F(.5)-gap*F(1.1))*on; o.bare=most(o.bare,gap*on);
         }
         if (kind_.frost>0) for (int k=11;k<14;k+=2) { const double w=drawn(k,4,9)*kind_.frost; if (w<=0) break; const Piece v=piece(k,q,n,879u+unsigned(k),unit,.05); const F t=bell(v.edge*v.edge*F(260)); o.up+=(F(.35)-t)*F(wave(k)*.022*w); o.light-=t*F(.45*w); }
-        skin(P,n,F(.10)-F(.10)*run,o); o.up*=o.share; o.bare*=o.share; o.light*=o.share; return o;
+        skin(P,n,F(.10)-F(.10)*run+F(.9)*(unit-rim),o); o.up*=o.share; o.bare*=o.share; o.light*=o.share; return o;
     }
 
     /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, a rough skin of frost.
