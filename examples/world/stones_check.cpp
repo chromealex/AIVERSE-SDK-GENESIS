@@ -2,6 +2,7 @@
 //   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
+#include "Macro.h"
 #include "engine/data/Json.h"
 #include "engine/render/Prisma.h"
 #include "Worker.cpp"
@@ -12,6 +13,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <webp/decode.h>
 #include <zlib.h>
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
@@ -74,7 +76,7 @@ int aiverseMain(int argc, char** argv) {
 
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
-    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Stones stones; gw::CloudAir sheets;
+    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Macro macro; gw::Stones stones; gw::CloudAir sheets;
     gw::Ground::View v; auto& f=v.frame;
     f.width=argc>10 ? std::atoi(argv[9]) : 960; f.height=argc>10 ? std::atoi(argv[10]) : 540;
     dev->beginFrame(f.width,f.height);
@@ -87,8 +89,19 @@ int aiverseMain(int argc, char** argv) {
     f.eye=up*(R+floor+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
     f.camera.setPose({0,0,0},turn); f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
-    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); f.sunColor={.85f,.84f,.82f};
+    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float g=std::getenv("GAIN") ? float(std::atof(std::getenv("GAIN"))) : 1.f; f.sunColor={.85f*g,.84f*g,.82f*g}; }
     const auto json=aiverse::Json::parse(std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"));
+    // What lies on it, as the page fetches it, and the shader of single grains.
+    if (json["ground"].isObject()) {
+        const std::string dir="examples/world/materials/";
+        for (const auto& n:macro.add(f.body,json.dump(),file(dir+"layers.json"))) {
+            std::uint8_t* sheet[2]; int w=0, h=0; for (int k=0;k<2;++k) { const auto s=file(dir+n+(k ? "_look.webp" : "_form.webp")); sheet[k]=WebPDecodeRGBA(bytes(s),s.size(),&w,&h); }
+            if (sheet[0] && sheet[1]) macro.give(*dev,f.body,n,sheet[0],sheet[1]);
+            WebPFree(sheet[0]); WebPFree(sheet[1]);
+        }
+    }
+    for (int i=0;i<5000 && !ground.warm(*dev,std::getenv("LEAN")!=nullptr) && !ground.failed();++i) dev->endFrame(), dev->beginFrame(f.width,f.height);
+    if (ground.failed()) { std::fprintf(stderr,"close: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     const auto lens=gw::Lens::of(f);
     gw::AirModel air; air.rayleighPermille=air.miePermille=0;
     v.air.airy=std::getenv("AIR")!=nullptr; if (v.air.airy) air=gw::AirModel{};
@@ -127,7 +140,7 @@ int aiverseMain(int argc, char** argv) {
     renderer.beginScene(f.camera,f.width,f.height);
     renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v); if (!std::getenv("BARE")) stones.opaque(d,f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); });
     gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
     bool saved=false;
