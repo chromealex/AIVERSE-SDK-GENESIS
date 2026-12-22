@@ -669,6 +669,29 @@ inline Plan design(Niche n,const Environment& e) {
     return p;
 }
 
+// Share of the priced length and girth that the trunk of a body keeps so that the finished
+// mesh weighs what the plan says (docs/mechanics.md, `mass`): measured on the meshes of all
+// forms, flesh at the density of water and a feathered outline at 0.7 of it.
+struct Trunk { I length=1000, girth=1000; };
+inline Trunk trunkOf(Niche n,const Option& o) {
+    const bool exo=o.skeleton==Skeleton::exo;
+    const bool walker=n==Niche::grazer || n==Niche::predator, winged=o.wingPairs>0;
+    switch (o.form) {
+        case Form::tentacled: return {425,1000};
+        case Form::radial: return {455,1000};
+        case Form::flippered: return {o.cover==Cover::feathers ? 860 : 780,1000};
+        case Form::gliding: return {590,1000};
+        case Form::limbless: return {1000,!walker ? 2300 : o.cover==Cover::plates ? 690 : 1000};   // bands stand proud of the skin
+        case Form::burrowing:
+            return {!walker || winged ? 1000 : exo ? 1190 : 1040,1000};
+        case Form::legged: break;
+    }
+    if (walker) return {exo ? 1200 : 1000,1000};
+    if (n==Niche::flyer) return {exo ? 580 : o.cover==Cover::feathers ? 690 : 630,1000};
+    if (n==Niche::crawler) return {1000,!exo ? 810 : winged ? 870 : 950};
+    return {1000,820};
+}
+
 inline Plan develop(Niche n,const Environment& e,const Option& best) {
     const auto c=setting(n,e);
     const auto& f=c.f;
@@ -686,6 +709,13 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
         if (best.skeleton==Skeleton::endo && best.thermo==Thermo::ectotherm) p.massMg=coldBloodedMass(c.massMg);
         L=trunkLength(p.massMg,stocky);
     }
+    // Wings, legs and tails keep the reach the niche is priced at; the trunk is cut to
+    // the length and the girth that hold the mass.
+    const I reach=L;
+    const Trunk trunk=trunkOf(n,best);
+    L=std::max<I>(mul(L,trunk.length),1);
+    // Stocky bodies are wider both ways; bells, mantles and paddlers take their girth from the length.
+    if (!walker && best.form!=Form::tentacled && best.form!=Form::radial && best.form!=Form::flippered) L=std::max<I>((L*1000+500)/cbrtP(stocky*stocky/1000),1);
     p.lengthMm=L;
     p.flightPermille=c.flightPermille;
     p.viable=c.viable;
@@ -713,29 +743,29 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     }
     if (n!=Niche::crawler && n!=Niche::swimmer) legRatio=mul(legRatio,lowG);
     if (p.sprawl && p.skeleton==Skeleton::endo) legRatio=legRatio*75/100;
-    p.legMm=mul(L,legRatio);
+    p.legMm=mul(reach,legRatio);
     // Bones carry mass*g over the legs in stance without buckling: elastic
     // similarity, diameter as mass^3/8, so length^9/8 (McMahon 1973), from the
     // leg of the niche's Earth body (a bird's is slender, a fin carries nothing).
     const I slender=n==Niche::flyer ? 26 : n==Niche::swimmer ? 41 : 70;
     const I own=n==Niche::flyer ? 211 : n==Niche::swimmer ? 412 : 927;
-    p.legWidthMm=std::max<I>(mul(mul(mul(L,slender),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(sqrtP(sqrtP(L*1000/own)))),L*20/1000);
-    if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(L*30/1000,1);
+    p.legWidthMm=std::max<I>(mul(mul(mul(reach,slender),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(sqrtP(sqrtP(reach*1000/own)))),reach*20/1000);
+    if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(reach*30/1000,1);
     // Heavier worlds make bodies lower and wider.
-    p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : walker ? 300 : 380),stocky),divp(1000,cbrtP(G)));
-    p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : walker ? 260 : 320),stocky),cbrtP(G));
+    p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : walker ? 300 : 380),mul(stocky,trunk.girth)),divp(1000,cbrtP(G)));
+    p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : walker ? 260 : 320),mul(stocky,trunk.girth)),cbrtP(G));
     p.headMm=mul(L,n==Niche::predator ? 270 : n==Niche::flyer ? 280 : 235);
     switch (n) {
         case Niche::grazer: p.neckMm=mul(p.legMm,700); p.tailMm=mul(L,180); break;
         case Niche::predator: p.neckMm=mul(p.legMm,400); p.tailMm=mul(L,500); break;
-        case Niche::flyer: p.neckMm=mul(L,170); p.tailMm=mul(L,500); break;
+        case Niche::flyer: p.neckMm=mul(L,170); p.tailMm=mul(reach,500); break;
         case Niche::crawler: p.neckMm=0; p.tailMm=0; break;
         case Niche::swimmer: p.neckMm=0; p.tailMm=0; break;
     }
     if (p.skeleton==Skeleton::exo) { p.neckMm=0; p.tailMm=0; }
     if (p.wingPairs) {
         // Longer wings when flight is harder.
-        p.wingMm=mul(mul(L,p.skeleton==Skeleton::endo ? 1200 : 1100),
+        p.wingMm=mul(mul(reach,p.skeleton==Skeleton::endo ? 1200 : 1100),
                      std::clamp<I>(sqrtP(p.flightPermille),600,2200));
     }
     // Antlers for grazers: fed by productivity, a burden on heavy worlds.
@@ -760,15 +790,15 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
             p.lengthMm=L*19/10; p.widthMm=std::max<I>(p.widthMm*35/100,1); p.depthMm=std::max<I>(p.depthMm*40/100,1);
             if (walker) {
                 // No legs, head or neck to share the mass with: 11 kg makes a snake of 2 m.
-                p.lengthMm=L*4; p.widthMm=std::max<I>(mul(L,260*6/10),1); p.depthMm=std::max<I>(mul(L,300*6/10),1);
+                p.lengthMm=L*4; p.widthMm=std::max<I>(mul(mul(L,260*72/100),trunk.girth),1); p.depthMm=std::max<I>(mul(mul(L,300*72/100),trunk.girth),1);
             }
             p.legMm=0; p.neckMm=mul(L,90); p.headMm=mul(L,130); p.tailMm=mul(L,500);
             break;
         case Form::gliding:
             // Climbing legs; the membrane spans more where gliding is harder.
-            p.legMm=mul(L,500);
-            p.wingMm=mul(mul(L,900),std::clamp<I>(sqrtP(p.flightPermille),700,2000));
-            p.tailMm=mul(L,900);
+            p.legMm=mul(reach,500);
+            p.wingMm=mul(mul(reach,900),std::clamp<I>(sqrtP(p.flightPermille),700,2000));
+            p.tailMm=mul(reach,900);
             break;
         case Form::tentacled:
             p.legMm=0; p.neckMm=mul(L,60); p.headMm=mul(L,420); p.tailMm=0;
