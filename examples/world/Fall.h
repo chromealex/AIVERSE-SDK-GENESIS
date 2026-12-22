@@ -12,6 +12,7 @@
 // The far clock is the one seen through a telescope: light that comes straight down brings its hands, rate e^n/(1+b).
 // It is 1/sqrt(1-2/r) for one who hangs still and has no break at the horizon for one who falls.
 #include "Course.h"
+#include "Hole.h"
 
 namespace genesis::world {
 
@@ -144,16 +145,21 @@ private:
             r_=std::max(r_+f*std::sinh(m)*h,kClosest); n_=fall::still(r_)+m; far_+=rate()*h; own_+=h; t-=h;
         }
     }
+    /// Square again every time: rounding would grow frame by frame.
+    void pose(const Axes& x) { const Vec z=course::unit(x.z), r=course::unit(cross(x.y,z)); q_=course::quat({r,cross(z,r),z}); }
     void turn(Vec axis, double a) {
-        const Axes x=course::axes(q_); const Vec k=x.out(axis); q_=course::quat({course::rotate(x.x,k,a),course::rotate(x.y,k,a),course::rotate(x.z,k,a)});
+        const Axes x=course::axes(q_); const Vec k=x.out(axis); pose({course::rotate(x.x,k,a),course::rotate(x.y,k,a),course::rotate(x.z,k,a)});
     }
     void steer(double dt) {
         if(hand_) { spin_=0; return; }
-        const Axes x=course::axes(q_); const Vec ahead=x.z*-1;
-        const double aim=hang_ ? -1+1.95*course::smooth(3,2.1,r_) : -1+.95*course::smooth(1.9,.7,r_), s=dot(ahead,up_), a=std::acos(course::clamp(s,-1,1)), to=std::acos(course::clamp(aim,-1,1));
-        Vec axis=cross(ahead,up_); axis=length(axis)>1e-3 ? course::unit(axis) : x.x;
-        const double go=course::clamp((a-to)*1.5,-.6,.6); spin_+=(go-spin_)*(1-std::exp(-3*dt));
-        const double k=spin_*dt; q_=course::quat({course::rotate(x.x,axis,k),course::rotate(x.y,axis,k),course::rotate(x.z,axis,k)});
+        // Degrees from the hole up: its middle while it is small, then its rim low in the picture, the sky's own light last.
+        const double edge=hole::Eye(r_,v()).edge(), to=std::min(edge+.14,3.07)*course::smooth(.4,.9,edge);
+        Axes x=course::axes(q_); const Vec ahead=x.z*-1; const double a=std::acos(course::clamp(-dot(ahead,up_),-1,1));
+        Vec axis=cross(ahead,up_); axis=std::sin(a)>.05 ? course::unit(axis) : x.x;
+        const double go=course::clamp((to-a)*1.5,-.6,.6); spin_+=(go-spin_)*(1-std::exp(-3*dt));
+        const double lean=std::sin(a)>.3 ? std::atan2(-dot(up_,x.x),dot(up_,x.y)) : 0, roll=course::clamp(lean,-.5,.5)*dt;       // the hole is below, not aside
+        for(Vec* k:{&x.x,&x.y,&x.z}) *k=course::rotate(course::rotate(*k,axis,spin_*dt),ahead,-roll);
+        pose(x);
     }
 };
 
