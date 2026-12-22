@@ -212,11 +212,18 @@ public:
     /// The head turns, to the right and up; near the ground the eye stays where it is and the point it looks at moves.
     void gaze(double x, double y, double dt) {
         if(busy()) return;
-        if(overview_ || spot_.distance>radius_*.1) { turn(x*260*dt,-y*180*dt); return; }
+        if(overview_) { turn(x*260*dt,-y*180*dt); return; }
         climb_={}; turning_=toDay_=false;
-        const Vec was=forward(); const double a=spot_.distance*std::sin(spot_.tilt)/radius_, h=spot_.distance*std::cos(spot_.tilt), top=std::max(spot_.tilt,1.45);
-        spot_.heading+=x*1.3*dt; spot_.tilt=course::clamp(spot_.tilt+y*.9*dt,0,top); spot_.distance=h/std::cos(spot_.tilt);
-        spot_.direction=course::unit(spot_.direction-was*a+forward()*(spot_.distance*std::sin(spot_.tilt)/radius_));
+        // The body is round: from a height the point looked at runs away to the horizon much faster than over a plain.
+        const double R=radius_+ground_, d=spot_.distance, t=spot_.tilt, high=d*(d+2*R*std::cos(t))/(std::sqrt(R*R+d*d+2*R*d*std::cos(t))+R), r=R+high;
+        const double behind=std::atan2(d*std::sin(t),R+d*std::cos(t)), far=std::asin(std::min(1.,std::sin(std::max(t,1.45))*R/r));
+        const double down=course::clamp(t-behind+y*.9*dt,0,std::max(far,t-behind)), c=std::cos(down), s=std::sin(down);
+        spot_.distance=high*(r+R)/(r*c+std::sqrt(std::max(0.,R*R*c*c-high*(R+r)*s*s)));
+        const double ahead=std::atan2(spot_.distance*s,r-spot_.distance*c); spot_.tilt=down+ahead;
+        // Back to the place under the eye, a turn there, and ahead to the new point.
+        const Vec f=forward(), up=course::unit(spot_.direction*std::cos(behind)-f*std::sin(behind)), on=course::unit(f*std::cos(behind)+spot_.direction*std::sin(behind));
+        const Vec to=course::rotate(on,up,-x*1.3*dt), n=course::unit(up*std::cos(ahead)+to*std::sin(ahead)), g=to*std::cos(ahead)-up*std::sin(ahead), e=east(n);
+        spot_.direction=n; spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
     }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
