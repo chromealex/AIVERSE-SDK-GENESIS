@@ -43,8 +43,9 @@ Magellan altimeter are filled from their surroundings.
 
 examples/world/data/stars.bin is derived from the HYG Database 4.1 by David Nash
 (github.com/astronexus/HYG-Database) and is distributed under CC BY-SA 4.0.
-examples/world/data/milkyway.jpg is drawn from the outlines of d3-celestial by
-Olaf Frohn (github.com/ofrohn/d3-celestial), BSD 3-Clause.
+examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular rendering
+with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
+ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
 
 examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular rendering with
 foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,

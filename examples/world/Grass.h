@@ -30,7 +30,7 @@ public:
     bool init(gfx::Device& dev) override {
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest;
         t.width=Meadow::kTufts*2; t.height=kPatches; t.label="grass tufts"; tufts_=dev.createTexture(t); t.width=kPatches; t.height=1; t.label="grass patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="grass list"; list_=dev.createTexture(t);
-        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+"layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo; };\n"+shade_+kFragment;
+        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kFragment;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
@@ -109,7 +109,7 @@ private:
 layout(std140) uniform U0 { vec4 t_turn[3]; vec4 t_misc; vec4 t_up; vec4 t_wind; mat4 t_clip; };
 layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_look;
 uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2D tex3;
-out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; flat out vec3 v_sun; flat out vec3 v_sky;
+out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; flat out vec3 v_sun; flat out vec3 v_sky; flat out float v_metre;
 void main(){
   int i=int(t_misc.x+0.5)+gl_InstanceID, id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0.5), row=id/576, k=(id%576)*2;
   vec4 at=texelFetch(tex1,ivec2(k,row),0), more=texelFetch(tex1,ivec2(k+1,row),0); vec3 o=texelFetch(tex2,ivec2(row,0),0).xyz;
@@ -127,13 +127,13 @@ void main(){
   vec3 g=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; g*=g;
   float dry=clamp(more.z+(a_look.y-0.5)*0.7,0.0,1.0); vec3 own=mix(vec3(0.10,0.155,0.040),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(more.x*7.0));
   float lum=dot(g,vec3(0.3,0.6,0.1)); v_col=mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45);
-  vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(up,aTo.xyz); vec3 left; airThrough(normalize(root),d,v_haze,left); v_col*=left; v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
+  v_metre=1.0/t_misc.y; vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(up,aTo.xyz); vec3 left; airThrough(normalize(root),d,v_haze,left); v_col*=left; v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
   gl_Position=u_viewProj*vec4(place(v_pos),1.0);
 #endif
 }
 )";
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec4 v_look; in vec3 v_haze; flat in vec3 v_sun; flat in vec3 v_sky;
+in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec4 v_look; in vec3 v_haze; flat in vec3 v_sun; flat in vec3 v_sky; flat in float v_metre;
 layout(location=0) out vec4 o_color;
 void main(){
   vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), N=normalize(v_nrm); if(dot(N,V)<0.0) N=-N; N=normalize(mix(N,up,0.35+0.35*v_look.w));
@@ -141,6 +141,7 @@ void main(){
   vec3 H=normalize(V+L); float shine=0.05*pow(max(dot(N,H),0.0),18.0)*tall;
   vec3 base=v_col*(0.55+0.6*v_look.y);
   vec3 c=base*(v_sun*shade*(max(nl,0.0)*0.85+through)*deep+v_sky*(0.35+0.65*tall)*(0.6+0.4*N.y))+v_sun*shade*shine;
+  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.25)*deep;
   o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
 )";
     std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85;

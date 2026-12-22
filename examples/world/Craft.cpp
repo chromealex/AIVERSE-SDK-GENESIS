@@ -393,6 +393,12 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
 }
 
 // The craft at hand decides about the light of the models and, off the ground, about the sun's map: it is alone there.
+/// How deep a place is in the shadow of its body, 0..1.
+static float behind(Vec at, Vec sun, double radius) {
+    const double along=dot(at,sun);
+    return along<0 ? float(1-std::clamp((length(at-sun*along)/radius-.995)/.01,0.,1.)) : 0.f;
+}
+
 void Craft::light(render::Renderer3D& renderer, const Frame& f) {
     const auto b=bodies_.find(f.body);
     if (b==bodies_.end()) return;
@@ -408,7 +414,17 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         if (d>s.size*60) continue;
         auto& light=renderer.lighting;
         const Vec sun=body.star ? normalize(p.at)*-1 : f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+        // The engine has one lamp for its models: in the dark the searchlight takes the place of the star, shadows and all.
+        const auto lamp=[&] {
+            if (!f.torch.on() || body.star) return false;
+            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=render::dot(render::normalize(c),f.torch.to);
+            const float edge=std::clamp((way-f.torch.rim)/std::max(f.torch.full-f.torch.rim,1e-4f),0.f,1.f);
+            light.sunDir=render::normalize(v); light.sunIntensity=1.9f*f.torch.colour.x*edge*edge*(3-2*edge)*std::min(f.torch.reach*f.torch.reach/std::max(d*d,1e-6f),2.2f);
+            light.skyColor={.05f,.055f,.065f}; light.groundColor={.04f,.04f,.04f};
+            return true;
+        };
         if (it.onGround) {
+            if (dot(it.direction,sun)<-.02 && lamp()) return;
             const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=body.airless ? .05f : .04f+.4f*day, low=.03f+.2f*day;
             light.sunIntensity*=float(std::clamp(dot(it.direction,sun)*12+.1,0.,1.));      // the ground hides it
             light.skyColor={sky,sky,sky};
@@ -420,6 +436,7 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         const float lit=body.star ? 0.f : float(std::pow(body.radius/length(p.at),2));
         light.skyColor={.05f,.055f,.065f};
         light.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
+        if (behind(p.at,sun,body.radius)>.5f) lamp();
         if (f.altitude>s.size*8) {
             const float r=float(s.size*.62/f.unit);
             const auto c=f.toScene(p.at+p.y*s.middle);
@@ -470,8 +487,7 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         // The body stands between the craft and the Sun: what is left is the light of its edge.
         if (!b->second.star && !it.onGround) {
             const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
-            const double along=dot(p.at,sun), aside=length(p.at-sun*along)/b->second.radius;
-            const float dark=along<0 ? float(1-std::clamp((aside-.995)/.01,0.,1.))*.85f : 0.f;
+            const float hid=behind(p.at,sun,b->second.radius), dark=f.torch.on() && hid>.5f ? 0.f : hid*.85f;
             draw.tint={1-dark,1-dark,1-dark,1};
         }
         renderer.drawModel(draw);

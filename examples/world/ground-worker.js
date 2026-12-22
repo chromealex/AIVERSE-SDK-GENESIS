@@ -67,6 +67,7 @@ onmessage = async e => {
         const [j, d, geo] = await Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))), n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) measured[m.open] = m.heights;
       } catch (x) { console.warn('heights: ' + x.message); }
+      if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
     return;

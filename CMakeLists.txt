@@ -336,10 +336,20 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
+    add_executable(planet_wood tests/Wood.cpp)
+    add_test(NAME planet_wood COMMAND planet_wood)
+    # Volcanoes of the sea floor and what stands on them (docs/volcanoes.md).
+    add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
+    add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
+    set_tests_properties(sea_volcanoes PROPERTIES TIMEOUT 300)
     # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)
     set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # Ruts and footprints pressed into any ground, and the routes on the Moon.
+    add_executable(planet_tracks tests/PlanetTracks.cpp)
+    add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
@@ -548,6 +558,9 @@ add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# Boiling granules of the Sun (docs/world-viewer.md).
+add_executable(world_granules examples/world/granules_check.cpp)
+add_test(NAME world_granules COMMAND world_granules)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
