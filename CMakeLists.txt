@@ -336,6 +336,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
+    add_executable(planet_ice tests/PlanetIce.cpp)
+    add_test(NAME planet_ice COMMAND planet_ice)
+    set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
