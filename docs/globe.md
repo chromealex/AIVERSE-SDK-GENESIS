@@ -112,3 +112,13 @@ view option `layers`), registers itself in `window.GenesisLayers` and brings pie
 height, colour and screen shaders, functions that set its uniforms, and its own models for the shadows and the picture.
 The contract stands at `LAYERS` in `orbit.js`. After a change to heights run
 `node tools/bench/orbit_ground.mjs --maps <planet>/globe`: it finds steps in the ground.
+
+### Ice: `examples/atlas/ice.js`
+
+The map says where ice lies and how closely it is packed; the layer draws the rest, by seed: floes from 10 km to a metre
+with cliffs of 0.1-0.6 m, leads and young grey ice, pressure ridges of slabs, thermal cracks, sastrugi, ponds of meltwater,
+icebergs over water deeper than 60 m; on land crevasses across the slope, icefalls and swept blue ice; below 2 kPa of air
+polygons of frozen ground; on moons of ice (`ground.kind` is `ice`) double ridges, rafts and blocks. Grains of a
+millimetre are drawn per pixel of the screen below about a metre.
+
+What differs from cell to cell or from border to border has to fade out where cells meet (`iceFork`): otherwise it is a wall.

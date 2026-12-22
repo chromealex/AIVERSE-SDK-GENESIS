@@ -151,8 +151,10 @@ const COLOR_END = `
     float cover=clamp(B.x*2.-1.,0.,1.), dep=max(-h,-C.w), on=smoothstep(.2,.8,cover), pond=A.r*on, bare=A.a*(1.-pond); vec3 sea=uSea+(mix(uSand,uSoil,.35)*.8-uSea)*exp(-vec3(.68,.11,.044)*dep)*exp(-dep*.03);
     float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+.7*smoothstep(.02,.3,uTexel); ivec2 X=ivec2(1,0), Y=ivec2(0,1);   // the sea around counts as flat, however deep it is
     vec2 xb=hAt(p+X), xa=hAt(p-X), yb=hAt(p+Y), ya=hAt(p-Y); N=n; if(cover>=.5){ vec3 q=cross((ou-o)*uR+n*ex*.5*(max(xb.x+xb.y,0.)-max(xa.x+xa.y,0.)),(ov-o)*uR+n*ex*.5*(max(yb.x+yb.y,0.)-max(ya.x+ya.y,0.))); N=normalize(q); if(dot(N,n)<0.) N=-N; }
-    vec3 top=iceColor(bare,1.-dot(N,n),(B.z-.5)*2.,B.w,bare>.1?iceInside(P,n):0.,n2,n4); top=mix(top,vec3(.12,.42,.50)*(1.+.2*n2),pond*.75); top*=mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.01,.16,c.y));   // wet at the water line
-    col=mix(iceWater(sea,A.r,A.g,n2,n4),top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=mix(.68*smoothstep(.45,.6,A.g),mix(1.,.70,max(smoothstep(.2,.8,bare),pond)),on); grown=0.;
+    vec3 top=iceColor(bare,1.-dot(N,n),(B.z-.5)*2.,B.w,bare>.1?iceInside(P,n):0.,n2,n4); top=mix(top,vec3(.12,.42,.50)*(1.+.2*n2),pond*.75); top*=mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.01,.16,c.y+smoothstep(.02,.08,uTexel)*.2));   // wet at the water line
+    float wall=smoothstep(.12,.4,1.-dot(N,n))*smoothstep(1.,4.,c.y); top*=1.+wall*(.10*sin(c.y*1.7+n1*3.)+.07*sin(c.y*4.9+n2*4.)-.05);   // layers of old snow in the cliff of a berg
+    vec3 wet=iceWater(sea,A.r,A.g,n2,n4); top=mix(mix(wet,vec3(.05,.30,.34),.8),top,smoothstep(0.,.05,c.y+smoothstep(.02,.08,uTexel)*.05));
+    col=mix(wet,top*mix(vec3(1),mix(vec3(.74,.83,.89),vec3(1.04),B.w),on*.9),cover); mat=mix(.68*smoothstep(.45,.6,A.g),mix(1.,.70,max(smoothstep(.2,.8,bare),pond)),on); grown=0.;
   } else if(!water){
     float up_=dot(N,n); if(uIce.z>0.){ float bare=B.w; col*=mix(vec3(1),iceColor(bare,0.,(B.z-.5)*2.,.5,bare>.1?iceInside(P,n):0.,n2,n4)/vec3(.69,.74,.79),.72); mat=mix(1.,.72,smoothstep(.2,.8,bare)); }
     else if(A.b>.4){ float on=smoothstep(.40,.62,A.b+n1*.10)*(1.-smoothstep(.38,.50,hill+n3*.03)); if(on>0.){ float bare=B.w*on; col=mix(col,iceColor(bare,max(1.-up_-hill,0.),(B.z-.5)*2.,.5+n1,bare>.1?iceInside(P,n):0.,n2,n4),on); mat=mix(mat,mix(1.,.70,smoothstep(.2,.8,bare)),step(.5,on)); if(on>.4) grown=0.; } } }   // a crevasse is steep, but no rock shows in it`;
@@ -168,7 +170,8 @@ const layer = {
   order: 10, of,
   glsl: { "height.head": HEIGHT + "vec3 iceSlope=vec3(0);   // of the land without its small waves", "height.octave": "      if(k<6) iceSlope=g;", "height.land": LAND, "height.end": END, "color.head": COLOR, "color.end": COLOR_END, "mesh.head": SHADE, "mesh.surface": SURFACE, "mesh.light": LIT },
   show(view, g) { view.iceKind = of(g); },
-  bind(view, stage) { if (stage !== "mesh") return view.f("uIce", ...view.iceKind); view.v3("uIceAt", view.eye.map(v => v - Math.floor(v / 4) * 4)); },
+  bind(view, stage) { if (stage !== "mesh") { view.f("uIce", ...view.iceKind); view.f("uSeaIce", 0); return; }   // no plain sheet under the floes
+    view.v3("uIceAt", view.eye.map(v => v - Math.floor(v / 4) * 4)); },
 };
 if (typeof window !== "undefined") (window.GenesisLayers = window.GenesisLayers || {}).ice = layer; if (typeof module !== "undefined") module.exports = layer;
 })();
