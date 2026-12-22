@@ -3,6 +3,7 @@
 
     pip install numpy scipy numba scikit-image fast-simplification
     python3 tools/places/lost_city.py [poseidon summit wall imax nature marker7 terrace]          # examples/places/models/lost-city-*.glb
+    pip install bpy pillow; python3 tools/places/lost_city.py --pictures [names]                  # and their pictures for the cards
 
 Measured (docs/places.md has the links): Poseidon is 60 m tall, about 100 m long and 50 m wide with four pinnacles at the summit, pinnacles on
 its walls reach 12 m; the flange of IMAX stands on its north side with a chimney of 8 m, flanges reach out 1 to 1.5 m; the Beehive is a little
@@ -454,7 +455,7 @@ def poseidon():
 def summit():
     """The four pinnacles, finer than the rest: this is where one swims up to."""
     m = Model(73)
-    m.tower(massif(), (-19, 35.6, -10), (18, 62, 10), .105, 1.7, 230000, 700, growth=1.6, tidy=3000)
+    m.tower(massif(), (-27, 35.6, -14), (23, 62, 14), .105, 1.7, 240000, 700, growth=1.6, tidy=3000)
     m.write("summit")
 
 
@@ -571,8 +572,8 @@ def terrace():
         x, z = cx + np.cos(a) * rx * d, cz + np.sin(a) * rz * d
         P = np.stack([x, z], 1)
         m.rubble(np.stack([x, ground(P) + .02 + .10 * r.random(count), z], 1), size, old)
-    lay(5200, (.15, 1.6), 0, 0, 43, 13, .75)
-    lay(260, (1.5, 3.6), 0, 0, 44, 15, .8)
+    lay(8200, (.15, 1.8), 0, 0, 45, 15.2, .75)
+    lay(330, (1.5, 3.6), 0, 0, 45, 16, .8)
     lay(1500, (.12, 1.4), -52, 16, 4.0, 4.0, .55)
     lay(1500, (.12, 1.3), -54, -14, 5.5, 3., .55)
     # Blocks of the cliff at its foot, and small sea fans on bare rock away from the warm water.
@@ -586,8 +587,100 @@ def terrace():
     m.write("terrace")
 
 
+# ------------------------------------------------------------ the pictures ---
+VIEWS = dict(poseidon=((30, 40, 108), (0, 31, 0)), summit=((9, 55, 34), (0, 49, 0)), wall=((-12, 27, 27), (-18, 25, 5)), imax=((6.5, 21.5, 34), (3.4, 18, 13.5)),
+             nature=((-24, 24, 44), (-51, 16, 16)), marker7=((-28, 18, -40), (-54.5, 12, -14)), terrace=((-20, 30, 70), (-66, 9, 0)))
+
+
+def picture(name, side=640):
+    """The card's picture: the model on a clear ground in Cycles, coloured by the age of its lime."""
+    import tempfile
+    import bpy
+    from mathutils import Vector
+    from PIL import Image
+    points, ages, faces, count = [], [], [], 0
+    for piece in ("poseidon", "summit", "wall") if name == "poseidon" else (name,):
+        data = (OUT / f"lost-city-{piece}.glb").read_bytes()
+        size = struct.unpack_from("<I", data, 12)[0]
+        doc, start = json.loads(data[20:20 + size]), 28 + size
+
+        def read(k, wide):
+            a = doc["accessors"][k]
+            kind = np.dtype({5122: "<i2", 5120: "i1", 5123: "<u2"}[a["componentType"]])
+            return np.frombuffer(data, kind, a["count"] * wide, start + doc["bufferViews"][a["bufferView"]]["byteOffset"]).reshape(-1, wide)
+        for node in doc["nodes"]:
+            for p in doc["meshes"][node["mesh"]]["primitives"]:
+                v = read(p["attributes"]["POSITION"], 4)[:, :3] * node["scale"][0] + node["translation"]
+                rock = doc["materials"][p["material"]]["extras"]["finish"] == ROCK
+                points.append(v), ages.append(np.full(len(v), 1.3) if rock else read(p["attributes"]["NORMAL"], 4)[:, 3] / 127)
+                faces.append(read(p["indices"], 1).reshape(-1, 3).astype(np.int64) + count)
+                count += len(v)
+        more = start + struct.unpack_from("<I", data, 12 + 8 + size)[0]
+        if more + 8 < len(data):
+            g = np.frombuffer(data, np.dtype([("at", "<f4", 3), ("axes", "<i2", (3, 3)), ("shape", "u1"), ("finish", "u1"), ("tint", "u1", 3), ("none", "u1")]), struct.unpack_from("<I", data, more)[0] // 36, more + 8)
+            kit = (OUT.parents[1] / "world/wreck/rusticles.bin").read_bytes()
+            _, kinds, nv, ni = struct.unpack_from("<4I", kit)
+            table = np.frombuffer(kit, "<u4", kinds * 6, 16).reshape(-1, 3, 2)
+            shape = np.frombuffer(kit, np.dtype([("at", "<f4", 3), ("n", "u1", 4)]), nv, 16 + 24 * kinds)
+            index = np.frombuffer(kit, "<u4", ni, 16 + 24 * kinds + 16 * nv)
+            for k in np.unique(g["shape"]):
+                q, (first, many) = g[g["shape"] == k], table[k, 1]
+                used, ix = np.unique(index[first:first + many], return_inverse=True)
+                v = q["at"][:, None] + np.einsum("vk,nkj->nvj", shape["at"][used], q["axes"] / 8192)
+                points.append(v.reshape(-1, 3)), ages.append(np.repeat(np.where(q["finish"] == ROCK, 1.3, q["tint"][:, 0] / 255), len(used)))
+                faces.append((ix.reshape(1, -1, 3) + (np.arange(len(q)) * len(used))[:, None, None]).reshape(-1, 3) + count)
+                count += len(q) * len(used)
+    v, old, t = np.concatenate(points), np.concatenate(ages), np.concatenate(faces)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene, mesh = bpy.context.scene, bpy.data.meshes.new(name)
+    mesh.vertices.add(len(v))
+    mesh.vertices.foreach_set("co", (v[:, [0, 2, 1]] * [1, -1, 1]).astype("f").ravel())
+    mesh.loops.add(t.size)
+    mesh.loops.foreach_set("vertex_index", t.ravel().astype("i"))
+    mesh.polygons.add(len(t))
+    mesh.polygons.foreach_set("loop_start", np.arange(0, t.size, 3, dtype="i"))
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(t), bool))
+    mesh.attributes.new("old", "FLOAT", "POINT").data.foreach_set("value", (old / 1.3).astype("f"))
+    mesh.update()
+    scene.collection.objects.link(bpy.data.objects.new(name, mesh))
+    mat = bpy.data.materials.new("lime")
+    mat.use_nodes = True
+    tree = mat.node_tree
+    age, ramp = tree.nodes.new("ShaderNodeAttribute"), tree.nodes.new("ShaderNodeValToRGB")
+    age.attribute_name = "old"
+    ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (.80, .79, .74, 1), (.05, .05, .045, 1)
+    for at, colour in ((.40, (.50, .47, .40, 1)), (.76, (.22, .17, .10, 1))):
+        ramp.color_ramp.elements.new(at).color = colour
+    tree.links.new(age.outputs["Fac"], ramp.inputs[0])
+    tree.links.new(ramp.outputs[0], tree.nodes["Principled BSDF"].inputs["Base Color"])
+    tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .9
+    mesh.materials.append(mat)
+    eye, look = (Vector((p[0], -p[2], p[1])) for p in VIEWS[name])
+    camera = bpy.data.objects.new("eye", bpy.data.cameras.new("eye"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    camera.location, camera.rotation_euler = eye, (look - eye).to_track_quat("-Z", "Y").to_euler()
+    camera.data.angle, camera.data.clip_end = .9, 900
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy, sun.data.angle = 4, .05
+    sun.rotation_euler = (look - eye + Vector((0, 0, -.6 * (look - eye).length))).to_track_quat("-Z", "Y").to_euler()
+    sun.rotation_euler.z += .6
+    scene.collection.objects.link(sun)
+    scene.world = bpy.data.worlds.new("world")
+    scene.world.use_nodes = True
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.16, .22, .28, 1)
+    scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising = "CYCLES", 32, False
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.film_transparent = side, side * 3 // 4, True
+    scene.view_settings.view_transform = "AgX"
+    with tempfile.TemporaryDirectory() as folder:
+        scene.render.filepath = folder + "/p.png"
+        bpy.ops.render.render(write_still=True)
+        Image.open(scene.render.filepath).save(OUT / f"lost-city-{name}.webp", quality=82)
+
+
 ALL = dict(poseidon=poseidon, summit=summit, wall=wall, imax=imax, nature=nature, marker7=marker7, terrace=terrace)
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ALL:
-        ALL[name]()
+    names = [a for a in sys.argv[1:] if a != "--pictures"] or ALL
+    for name in names:
+        picture(name) if "--pictures" in sys.argv else ALL[name]()

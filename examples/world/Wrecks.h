@@ -250,6 +250,11 @@ private:
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
     struct Grown { float at[3]; std::int16_t axes[9]; std::uint8_t shape, finish, tint[3], none; };        // one that hangs or lies: place, its axes with their lengths in 1/8192 m
     static_assert(sizeof(Grown)==36);
+    /// Metres it is seen by.
+    static double extent(const Grown& g) {
+        double size=0; for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
+        return g.shape>=30 && g.shape<37 ? size*.45 : size;                     // a stream is long but thin
+    }
     struct Level { std::uint32_t first, count; };
     struct Heap { std::size_t hull; std::uint32_t level, first, count; };                       // so many of one shape in the texture of places
     static constexpr int kRow=256, kRows=192;
@@ -319,15 +324,22 @@ private:
         if (all==sortedAll_ && planet::length(f.eye-sortedEye_)<.05 && planet::dot(look,sortedLook_)>.9998) return;
         sortedAll_=all; sortedEye_=f.eye; sortedLook_=look; heaps_.clear(); rows_.clear();
         std::vector<std::vector<const Grown*>> bins(levels_.size());
+        // How many of its own sizes away a thing is still drawn: less where so many stand about that the sheet of places cannot hold them.
+        double reach=320*fine_;
+        for (int k=0;k<12;++k) {
+            std::size_t near=0;
+            for (const auto& s:shown_) { const Vec r=f.eye-s.at; const double e[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)};
+                for (const auto& g:s.hull->grown) { const double d=std::hypot(g.at[0]-e[0],g.at[1]-e[1],g.at[2]-e[2]); near+=d<=extent(g)*reach; } }
+            if (near<=std::size_t(kRow*kRows)) break;
+            reach*=.75;
+        }
         for (std::size_t h=0;h<shown_.size();++h) {
             const auto& s=shown_[h]; const Vec r=f.eye-s.at; const auto own=[&](Vec v) { return std::array<double,3>{planet::dot(v,s.part->side),planet::dot(v,s.part->up),planet::dot(v,s.part->bow)}; };
             const auto e=own(r), l=own(look); for (auto& b:bins) b.clear();
             for (const auto& g:s.hull->grown) {
                 if (g.finish!=20 && s.part->rust<1 && ((&g-s.hull->grown.data())*2654435761u&0xffffffu)/16777216.>s.part->rust) continue;
-                const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z); double size=0;
-                for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
-                if (g.shape>=30 && g.shape<37) size*=.45;                       // a stream is long but thin
-                if (d>size*320*fine_ || x*l[0]+y*l[1]+z*l[2]<-size) continue;
+                const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z), size=extent(g);
+                if (d>size*reach || x*l[0]+y*l[1]+z*l[2]<-size) continue;
                 bins[std::size_t(g.shape)*3+(d<size*9*fine_ ? 0 : d<size*45*fine_ ? 1 : 2)].push_back(&g);
             }
             for (std::size_t b=0;b<bins.size();++b) {
