@@ -841,7 +841,7 @@ private:
         const Three<Real> rock=color(look.rock)*((unit+tone*Real(.45)+mott*Real(.34)+finest*Real(.20))*(unit+layer*Real(.2)*smooth(.16,.42,steep)*Real(.6)));
         Three<Real> col=mix(mix(soil,rock,rocky),sand,sandy);
         if (look.sea) {
-            const Real beach=smooth(4.5,1.2,above+mid*Real(2))*smooth(.22,.05,steep)*(unit-Real(.55)*most(trees,herbMap));
+            const Real beach=smooth(4.5,1.2,above+mid*Real(2))*smooth(.22,.05,steep)*(unit-Real(.55)*most(trees,herbMap))*Real(std::min(1.,150/step));      // a beach is a hundred metres wide, not a point of a coarse tile
             const Three<Real> strand=mix(uSand,Three<Real>{Real(.36),Real(.32),Real(.25)},Real(.4));
             col=mix(col,strand*mix(Real(.62),Real(1.05),smooth(.2,2,above)),beach*Real(.85));
             sandy=most(sandy,beach); trees*=unit-beach; herbMap*=unit-beach;
