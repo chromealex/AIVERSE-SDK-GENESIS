@@ -136,7 +136,7 @@ The web scene reads the same [route catalogue](../lunar-sites.md) as the native 
 
 Every track runs without a gap from the lander to the vehicle. [WebTracks.h](../../tools/reproduce/lunar/WebTracks.h) presses it into the ground within 60 m of the view centre. [WebRoutes.h](../../tools/reproduce/lunar/WebRoutes.h) drapes it over the remaining terrain to its end and filters each rut to the pixel. From about 100 m upwards the ruts merge into a line that stays at least two pixels wide until the view spans some 100 km, so a drive can be followed from orbit down to a single cleat. Both layers read the height from the uploaded triangles.
 
-The walls of a rut crumble. Six bands of noise between 17 cm and 1.4 mm are fixed to the ground. They bend the wall, break the berm, wear the cleats and drop clods on the floor. The mesh gathers under the camera: at a height of 2 cm its pitch is about 0.3 mm at the focus (0.5 mm on phones) and grows with the distance. Bands finer than the mesh fade out.
+The walls of a rut crumble. Six bands of noise between 17 cm and 1.4 mm are fixed to the ground. They bend the wall, break the berm, wear the cleats and drop clods on the floor. The mesh gathers under the camera: at a height of 2 cm its pitch is about 0.3 mm at the focus (1.8 mm on phones) and grows with the distance. Bands finer than the mesh fade out.
 
 Append `&distance=0.25` to an inspection URL to set the starting radius in metres. The normal entry remains the full disk. Track bookmarks initialise their own tangent frame. Hardware loads on approach to its site.
 
@@ -178,17 +178,23 @@ Below 650 m of camera range the player blends in a single horizon estimate using
 
 The flight check also samples a 20 × 20 pixel patch at (660, 860) through 14 wheel steps in each direction from 19.4 km to about 90 m and back. Previously the patch brightened from 1 to 53 on the second step. In Chrome both backends kept it at 1 on all 29 captures. A separate WebGPU check of a lit patch at (520, 510) gave 61–76 throughout descent. Safari WebGL 2 at 800 × 628 recorded a 17 ms median submission interval on both legs of the keyboard flight.
 
-## Virtual sun shadows
+## Surface shading
 
 [Open the Moon](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/) without graphics parameters. The player ships both backends. PlatformWeb chooses the adapter using AIVERSE's default policy. WebGL 2 runs streaming STRATA with PRISMA temporal resolve if WebGPU is unavailable, the adapter is declined or the shader pack cannot load. A missing program or lost device causes the engine to reload once with `gfx=webgl2`. For troubleshooting, [request WebGL 2](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?gfx=webgl2) and inspect `canvas.dataset.backend` in the unified build.
 
-The pinned engine allows SunVSM on desktop WebGPU, Metal and Vulkan. It rejects WebGPU for portable STRATA. On the WebGPU path the HUD reports STRATA OFF and the renderer uses the original indexed surface. FXAA supplies spatial antialiasing because temporal colour resolve prevents admission of SunVSM in this renderer.
+[WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the terrain, stones and fragments for every profile. The desktop keeps the HDR frame, temporal resolve and depth of field of PRISMA. WebGL 2 also keeps the STRATA index streaming. The HUD reports STRATA OFF on WebGPU, where the engine pin does not admit it. The virtual sun map is requested only when the surface shader cannot be created. The standard shadow path applies otherwise.
 
-The WebGPU build requests virtual pages within 24 m. The caster set covers the complete local ground rings to approximately 3 km, the landing vehicle where present, stones and active grains. The camera far plane is at most 1,920 m in that range. The current finite region fits the SunVSM bounds contract. The HUD shows SUN VSM with the count of actual receiver draws. WAIT means the renderer has not yet used the requested pages. Inspect `canvas.dataset.sunVsm` for the binding, admission, page jobs and pipeline fallbacks. At other distances the standard shadow path applies.
+[WebCraters.h](../../tools/reproduce/lunar/WebCraters.h) defines one crater field for the whole Moon. Fourteen octaves of cells, 0.75 m to 6 km wide, are cut by the sphere out of a fixed 3D lattice. The cell alone sets the place, diameter, age and tone of a crater. The terrain mesh carries the octaves that its vertices resolve and the fragment shader adds the narrower ones, with weights that sum to one. A crater therefore stays in place during an approach and only narrower ones appear. Phones read the narrow octaves from a tile repeated at widths of 24 m, 192 m and so on in steps of eight, because their GPUs cannot evaluate the cells per pixel, so their narrow craters differ from the desktop. These craters are procedural. They do not reproduce catalogued ones, and the Apollo 11 raster replaces them within 60 to 320 m of the landing point.
+
+The stones and the pebbles wider than 3 mm are eight models built in Blender by [rocks.py](../../tools/reproduce/lunar/rocks.py), with five levels of detail each. The script writes [LunarRocks.h](../../tools/reproduce/lunar/LunarRocks.h). They are broken, worn blocks and do not reproduce catalogued samples.
+
+[WebRegolith.h](../../tools/reproduce/lunar/WebRegolith.h) adds soil relief from one tile at widths fixed in metres, from 200 m to fractions of a millimetre. The phase of each width, the stones of [LunarGravel.h](../../tools/reproduce/lunar/LunarGravel.h) and the fragments of [WebGrains.h](../../tools/reproduce/lunar/WebGrains.h) use a chart that follows the camera across landing frames, so a nearby change of frame does not move them. A jump of more than 200 km starts a new chart.
+
+At 2 cm the near plane pushes ground beyond about a kilometre into the last hundred-thousandth of the depth range, which PRISMA takes for sky. The surface shader moves it out of that band, otherwise the skyline breaks into blocks.
 
 Build the unified player with [web_gpu_build.sh](../../tools/reproduce/lunar/web_gpu_build.sh). Serve the generated site including shaders.wgslpack as binary. CMake receives AIVERSE_WEBGPU_PACK so the runtime enables automatic selection. This engine pin reads its texture slot layout from the URL. During startup the host temporarily supplies 32 logical slots for the recorded shaders and restores the original address when the device is ready. Explicit slot and tier overrides take precedence. No browser detection is needed.
 
-[web_backend_check.cjs](../../tools/reproduce/lunar/web_backend_check.cjs) tests Chrome on the first and repeat visit, with WebGPU hidden, with the pack unavailable, and with an explicit WebGL 2 override. It checks Surveyor 5 at 11 m for active SunVSM draws or STRATA. On Chrome Metal the night descent reached 2 cm with 26 receiver draws and zero missing programs. Safari 18.6 completed the orbit, 2 cm, horizon and return sequence on WebGL 2 without fetching WGSL locally. Safari WebGPU remains unverified.
+[web_backend_check.cjs](../../tools/reproduce/lunar/web_backend_check.cjs) tests Chrome on the first and repeat visit, with WebGPU hidden, with the pack unavailable, and with an explicit WebGL 2 override. It checks that the surface shader draws Surveyor 5 at 11 m. Hosts without Tint can add recorded programs to an existing pack with [wgsl_naga.py](../../tools/reproduce/lunar/wgsl_naga.py). On Chrome Metal the night descent reached 2 cm with zero missing programs. Safari 18.6 completed the orbit, 2 cm, horizon and return sequence on WebGL 2 without fetching WGSL locally. Safari WebGPU remains unverified.
 
 For a native Metal check run `genesis_lunar_flight . --still 0.02 frame.png --single-sample --size 480 270` in the build directory with `GENESIS_LUNAR_MEMORY=1`. The finite Copernicus still used 16 page jobs and 36 caster draws before three receiver draws. The native streamed flight and temporal views retain conventional shadows.
 
@@ -200,7 +206,7 @@ The WebGL 2 path keeps source vertices and a full fallback mesh. The 48 MiB limi
 
 The globe and the connected terrain overlap from 625 to 270 km. From 250 km down the visible surface uses only the connected mesh. The two representations can still differ in contrast between 500 and 350 km. The projected globe fades over the same line of sight. Cluster selection can still change individual silhouettes.
 
-At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use world cells, a location seed, fractured faces and vertex pigment. The two finest populations share a single connected powder bed. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. Selecting the same coordinate repeats its local fragment seed. Surface grains are local to the selected landing frame. The appearance of unresolved features can change between independent landings. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously. A pause and a change to loose fragments can occur on crossing. The landing vehicle belongs only to its original Apollo frame.
+At the surface, MACRO reports actual mesh layers. At 65 cm the first layer shows chips, at 8.5 cm the second adds smaller fragments and at 2 cm the third includes dynamically generated sand. Four overlapping populations of fragments use chart cells, fractured faces and vertex pigment. The two finest populations share a single connected powder bed. There is no baked grain atlas. The terrain beneath the geometry still has a base colour and normal map. At Apollo 11 the close camera shifts toward the Sun to avoid the vehicle. Elsewhere the landing grids sample the same spherical elevation and procedural detail fields. When the local offset exceeds five camera distances (clamped to 48 m through 180 km), the camera moves to a new tangent frame on the sphere. The patch is rebuilt synchronously, which can cause a pause on crossing. Small stones reach 21 m from the origin of the frame, so some appear there after a long pan. The landing vehicle belongs only to its original Apollo frame.
 
 The fine bed and fragments are generated during the flight. Loose fragments use separate 512² mineral pigment and slope fields. Visual references include the [Apollo close-up camera catalog](https://www.lpi.usra.edu/resources/apollo/catalog/alscc/) and [lunar soil grain size distributions](https://ntrs.nasa.gov/citations/19740027286). The generated size distribution is illustrative.
 
@@ -277,27 +283,33 @@ The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 
 
 Touch devices use the phone profile. `?profile=phone` and `?profile=full` override the choice. The target is 30 frames per second on a 4 GB phone with an Adreno 610 in Chrome with WebGL 2.
 
-- [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the ground, stones, grains and equipment with four small shaders. Shadow map, camera and passes stay with Renderer3D. There is no HDR target. The canvas resolves four samples in tile memory.
+- [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the ground, stones, grains and equipment with four small shaders. Shadow map, camera and passes stay with Renderer3D. Shadows use one hardware compare, which saves about 5 ms a frame there. There is no HDR target. The canvas resolves four samples in tile memory.
 - [WebRegolith.h](../../tools/reproduce/lunar/WebRegolith.h) supplies the soil. One generated 1024² tile holds slope, reflectance and height of clods, chips and worn pits. The shader adds it at widths fixed in metres, each 6.4 times narrower than the last, and reads up to three neighbours per pixel. Zooming in fades narrower widths in. The wider ones stay in place. The height channel casts grain shadows. The reflectance follows Lommel-Seeliger in part. The relief is statistical and shows no surveyed stones.
 - [WebBlocks.h](../../tools/reproduce/lunar/WebBlocks.h) keeps every level of detail in one static index buffer. Tiles leave out boot treads narrower than a pixel. The mesh coarsens when frames take longer than 29 ms.
 - The orbital atlases have half the side length. The page may queue two frames.
 
-Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 440,000 pixels. Each view settles for six seconds before a three second sample. The memory column sums the PSS of the Chrome browser, renderer and GPU processes.
+Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 285,000 pixels. Each view settles for seven seconds before a three second sample while the sun moves. The first group is Apollo 11.
 
-| Distance | Frames per second | 95th percentile frame | Memory |
-|---|---:|---:|---:|
-| Orbit | 59.0 | 22 ms | 646 MB |
-| 50 km | 38.6 | 32 ms | 673 MB |
-| 5 km | 39.9 | 31 ms | 675 MB |
-| 200 m | 37.0 | 35 ms | 697 MB |
-| 40 m | 31.6 | 44 ms | 706 MB |
-| 16 m | 40.5 | 36 ms | 646 MB |
-| 4 m | 31.9 | 49 ms | 662 MB |
-| 65 cm | 33.6 | 36 ms | 697 MB |
-| 8.5 cm | 33.9 | 36 ms | 715 MB |
-| 2 cm | 38.0 | 35 ms | 716 MB |
+| View | Frames per second | 95th percentile frame |
+|---|---:|---:|
+| 50 km | 50.3 | 32 ms |
+| 200 m | 39.0 | 34 ms |
+| 40 m | 42.0 | 35 ms |
+| 4 m | 29.8 | 58 ms |
+| 65 cm | 33.7 | 41 ms |
+| 8.5 cm | 34.2 | 38 ms |
+| 2 cm | 37.8 | 36 ms |
+| Apollo 11 bootprint, 79 cm | 29.1 | 52 ms |
+| Apollo 17 rover track, 3.8 m | 27.2 | 60 ms |
+| Apollo 17 rover track, 65 cm | 29.0 | 56 ms |
+| Apollo 17 rover track, 2 cm | 37.2 | 36 ms |
+| Lunokhod 1 track, 3.5 m | 39.8 | 36 ms |
+| Lunokhod 2, 8 m | 34.9 | 39 ms |
+| Surveyor 5, 9 m | 43.8 | 32 ms |
 
-The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. A warm phone gave 27 to 32 frames per second at 4 m and 65 cm with 480,000 pixels, before the limit was lowered. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
+At the rover track the browser, renderer and GPU processes of Chrome held 742 to 801 MB (PSS).
+
+The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. With 440,000 pixels the views from 4 m down gave 25 to 28 frames per second. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
 
 ### Safari graphics memory at the horizon
 

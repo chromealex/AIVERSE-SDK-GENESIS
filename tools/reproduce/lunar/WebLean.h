@@ -1,6 +1,7 @@
-// GPU-TWIN: exempt — presentation-only regolith shading for tiled phone GPUs.
+// GPU-TWIN: exempt — presentation-only regolith shading of the web player.
 #pragma once
 #include "WebBudget.h"
+#include "WebCraters.h"
 #include "WebRegolith.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Shaders.h"
@@ -11,10 +12,11 @@
 #include <vector>
 
 namespace lunar::flight {
-// Dust is a rough, grey, dielectric surface lit by one sun. The general model
-// shader spends most of a phone frame on terms that are zero here. This path
-// draws the ground once from a 28 byte vertex with the scales of WebRegolith. Shadow map, frame uniforms,
-// camera and pass structure stay with Renderer3D.
+// Dust is a rough, grey, dielectric surface lit by one sun. This path draws the
+// ground once: craters per pixel from WebCraters, then the scales of WebRegolith.
+// Both are fixed in metres on the Moon, so an approach only adds narrower ones.
+// Phones also draw equipment here and pack the ground into 28 byte vertices.
+// Shadow map, frame uniforms, camera and pass structure stay with Renderer3D.
 class WebLean {
 public:
     struct Mesh { aiverse::gfx::BufferHandle vb,ib; bool compact=false; };
@@ -31,7 +33,10 @@ private:
     static_assert(sizeof(Dust)==28);
     struct Uniforms {
         float world[16],a[4],b[4],gainA[4],gainB[4],misc[4],lampPos[4],lampDir[4],lampColor[4];
+        struct Place { int32_t cell[4]; float frac[4],east[4],up[4],south[4],site[4],phase[16][4]; } place;
     };
+    Uniforms::Place place{};
+    float tiles[WebCraters::layers][4]{};
     // Pipelines: grains and globe, compact dust, equipment, two-sided equipment.
     enum Kind { Full,Compact,Metal,Sheet,Globe,kinds };
     struct Item { Mesh mesh; Uniforms u; Skin a,b; Kind kind; bool blend; uint32_t firstView,views,firstCast,casts; };
@@ -39,18 +44,20 @@ private:
     std::vector<Range> ranges;
     aiverse::gfx::ShaderHandle shaders[4],depth;
     aiverse::gfx::PipelineHandle pipes[kinds][2],caster[kinds];
-    aiverse::gfx::TextureHandle white,flat;
+    aiverse::gfx::TextureHandle white,flat,bowls;
     aiverse::render::Renderer3D* renderer=nullptr;
     float lampPos[4]{},lampDir[4]{},lampColor[4]{};
     bool lamp=false,open=false;
 
     static constexpr const char* block=
         "layout(std140) uniform U0 { mat4 u_world; vec4 u_a; vec4 u_b; vec4 u_gainA; vec4 u_gainB; vec4 u_misc;\n"
-        "  vec4 u_lampPos; vec4 u_lampDir; vec4 u_lampColor; };\n";
-    static std::string vertex(bool compact) {
+        "  vec4 u_lampPos; vec4 u_lampDir; vec4 u_lampColor;\n"
+        "  ivec4 u_cell; vec4 u_frac; vec4 u_east; vec4 u_up; vec4 u_south; vec4 u_site; vec4 u_phase[16]; };\n";
+    static std::string vertex(bool compact,bool tiled=false) {
         std::string s=compact?"#define COMPACT\n":"";
         s+=AIVERSE_GLSL_FRAME;
         s+=block;
+        if(tiled)s+=std::string("#define TILED\n")+WebCraters::tiledVertex;
         return s+R"(
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec2 a_uv;
@@ -68,6 +75,7 @@ out mediump vec3 v_bit;
 out mediump vec3 v_col;
 out vec3 v_sun;
 out vec3 v_wpos;
+out vec3 v_loc;
 void main() {
 #ifdef COMPACT
     vec2 q=(a_slope.xz*65280.0+a_slope.yw*255.0)*(2.0/65535.0)-1.0;
@@ -82,12 +90,18 @@ void main() {
 #endif
     vec4 w=u_world*vec4(a_pos,1.0);
     gl_Position=u_viewProj*w;
+    // The post chain takes the last 1e-5 of the depth range for sky.
+    gl_Position.z-=u_site.w*gl_Position.w;
+    v_loc=a_pos;
     v_uv=vec4(a_uv*u_a.xy+u_a.zw,a_uv*u_b.xy+u_b.zw);
     v_nrm=n; v_tan=t; v_bit=b; v_col=a_col.rgb; v_wpos=w.xyz;
     float k=1.0-clamp(dot(n,u_sunDir.xyz),0.0,1.0);
     vec4 lp=u_lightViewProj*vec4(w.xyz+n*u_quality.w*(0.35+k),1.0);
     v_sun=vec3(lp.xy*0.5+0.5,lp.z*u_shadow.y+u_shadow.z);
     if(u_shadow.x>0.5)v_sun.y=1.0-v_sun.y;
+#ifdef TILED
+    craters(a_pos.xz);
+#endif
 })";
     }
     // Foil, paint and bare metal. One sun lobe, and the dim sky and ground
@@ -178,39 +192,73 @@ in mediump vec3 v_bit;
 in mediump vec3 v_col;
 in vec3 v_sun;
 in vec3 v_wpos;
+in vec3 v_loc;
 layout(location=0) out mediump vec4 o_color;
 )";
     static constexpr const char* ground=R"(
 void main() {
-    vec3 t=normalize(v_tan),b=normalize(v_bit),up=normalize(v_nrm);
+    mediump vec3 t=normalize(v_tan),b=normalize(v_bit),up=normalize(v_nrm);
     float unit=1.0/length(u_world[0].xyz);
     vec3 dx=dFdx(v_wpos)*unit,dy=dFdy(v_wpos)*unit;
     vec2 p=v_uv.xy;
-    // The chart looks down. Project the walls of a print from the side.
-    if(up.y<0.62) {
-        bool across=abs(up.x)>abs(up.z);
-        p=vec2(across?v_wpos.z:v_wpos.x,v_wpos.y)*unit;
+    bool land=u_misc.x>0.5;
+    if(land) {
+        p=v_loc.xz;
+        t=normalize(vec3(1,0,0)-up*up.x);
+        b=normalize(vec3(0,0,1)-up*up.z);
+    }
+)";
+    static constexpr const char* walls=R"(    // The chart looks down. Project the walls of prints and chips from the
+    // side. Shared normals can hide a wall, so loose meshes ask the facet.
+    vec3 facet=abs(cross(dx,dy));
+    if(up.y<0.62 || (!land && facet.y<0.55*length(facet))) {
+        mediump vec3 side=land?abs(up):facet;
+)";
+    // One millisecond cheaper on a phone. Stones there have few hidden walls.
+    static constexpr const char* lowWalls=R"(    if(up.y<0.62) {
+        mediump vec3 side=abs(up);
+)";
+    static constexpr const char* shade=R"(        bool across=side.x>side.z;
+        p=vec2(across?v_loc.z:v_loc.x,v_loc.y);
         t=normalize((across?vec3(0,0,1):vec3(1,0,0))-up*(across?up.z:up.x));
         b=normalize(vec3(0,1,0)-up*up.y);
     }
-    vec4 s=regolith(p,0.25*log2(dot(dx,dx)*dot(dy,dy)+1e-34),vec3(dot(u_sunDir.xyz,t),dot(u_sunDir.xyz,b),dot(u_sunDir.xyz,up)));
-    vec3 n=normalize(up-t*s.x-b*s.y),v=normalize(u_camPos.xyz-v_wpos);
-    vec3 base=u_gainA.rgb*v_col*s.z;
-    float ndl=max(dot(n,u_sunDir.xyz),0.0),ndv=max(dot(n,v),0.0),lit=s.w;
+    float foot=0.25*log2(dot(dx,dx)*dot(dy,dy)+1e-34);
+    mediump vec3 bowl=vec3(0,0,1);
+)";
+    static constexpr const char* tilted=R"(    if(land && up.y>=0.62) {
+        bowl=craters(p,exp2(foot));
+        mediump vec3 T=t,B=b;
+        up=normalize(up-T*bowl.x-B*bowl.y);
+        t=normalize(T-up*dot(T,up));
+        b=normalize(B-up*dot(B,up));
+    }
+    mediump vec4 s=regolith(p,foot,vec3(dot(u_sunDir.xyz,t),dot(u_sunDir.xyz,b),dot(u_sunDir.xyz,up)));
+)";
+    // A phone adds the slopes instead of turning the frame of the soil.
+    static constexpr const char* lowTilted=R"(    mediump vec3 dent=craters(foot);
+    mediump vec4 s=regolith(p,foot,vec3(dot(u_sunDir.xyz,t),dot(u_sunDir.xyz,b),dot(u_sunDir.xyz,up)));
+    if(up.y>=0.62)s.xy+=dent.xy;
+    bowl.z+=dent.z;
+)";
+    static constexpr const char* lit=R"(    mediump vec3 n=normalize(up-t*s.x-b*s.y),v=normalize(u_camPos.xyz-v_wpos);
+    mediump vec3 base=u_gainA.rgb*v_col*s.z*bowl.z;
+    mediump float ndl=max(dot(n,u_sunDir.xyz),0.0),ndv=max(dot(n,v),0.0),lit=s.w;
     vec2 edge=abs(v_sun.xy-0.5);
     if(u_quality.y>0.5 && max(edge.x,edge.y)<0.5 && v_sun.z<1.0)lit*=sunCompare(v_sun.xy,v_sun.z);
     // Lunar soil: mostly Lommel-Seeliger, which keeps slopes facing away
     // from the eye as bright as the rest, plus a backscatter peak.
-    float g=max(dot(v,u_sunDir.xyz),0.0);
-    float disk=mix(ndl,2.0*ndl/(ndl+ndv+0.05),0.4)*(0.86+0.34*g*g*g*g);
-    vec3 fill=mix(u_groundColor.rgb,u_skyColor.rgb,n.y*0.5+0.5);
-    vec3 color=base*(u_sunColor.rgb*(u_sunDir.w*disk*lit)+fill*1.1);
+    mediump float g=max(dot(v,u_sunDir.xyz),0.0);
+    mediump float disk=mix(ndl,2.0*ndl/(ndl+ndv+0.05),0.4)*(0.86+0.34*g*g*g*g);
+    mediump vec3 fill=mix(u_groundColor.rgb,u_skyColor.rgb,n.y*0.5+0.5);
+    mediump vec3 color=base*(u_sunColor.rgb*(u_sunDir.w*disk*lit)+fill*1.1);
     if(u_misc.y>0.0) {
         vec3 d=u_lampPos.xyz-v_wpos;
         float d2=dot(d,d),fade=clamp(1.0-d2/(u_lampPos.w*u_lampPos.w),0.0,1.0);
-        vec3 l=d*inversesqrt(max(d2,1e-6));
-        float cone=smoothstep(u_lampDir.w,u_lampColor.w,-dot(l,u_lampDir.xyz));
-        color+=base*u_lampColor.rgb*(fade*fade*cone*cone*max(dot(n,l),0.0));
+        mediump vec3 l=d*inversesqrt(max(d2,1e-6));
+        mediump float cone=smoothstep(u_lampDir.w,u_lampColor.w,-dot(l,u_lampDir.xyz));
+        mediump float inc=max(dot(n,l),0.0);
+        color+=base*u_lampColor.rgb*(1.25*fade*cone*mix(inc,2.0*inc/(inc+ndv+0.05),0.6));
     }
     o_color=vec4(rtsEncodeScene(film(color)),u_misc.z);
 })";
@@ -256,7 +304,7 @@ void main() {
             if(first)renderer->bindCustomSunFrame();
             first=false;
             bind(dev,item);
-            dev.setTexture(1,item.a.base);
+            dev.setTexture(1,bowls.valid() && (item.kind==Full || item.kind==Compact) ? bowls : item.a.base);
             dev.setTexture(2,item.a.normal);
             dev.setTexture(3,item.b.base);
             dev.setTexture(4,item.b.normal);
@@ -300,6 +348,7 @@ public:
         };
         white=texel(0xffffffffu);
         flat=texel(0xffff8080u);
+        if(WebBudget::phone())bowls=WebCraters::create(dev);
         namespace gfx=aiverse::gfx;
         const std::string shared=std::string(AIVERSE_GLSL_FRAME)+block+R"(
 #ifdef AIVERSE_HW_SHADOW
@@ -316,7 +365,11 @@ float sunCompare(vec2 uv,float d) {
 }
 #endif
 // Exposure and shoulder that the desktop view gets from its HDR pass.
+#if AIVERSE_HDR
+vec3 film(vec3 c) { return c; }
+#else
 vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),0.0,1.0); }
+#endif
 )";
         gfx::ShaderDesc d;
         const std::string cast=std::string(block)+
@@ -327,10 +380,11 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         d.label="Lunar lean caster";
         depth=dev.createShader(d);
         if(!depth.valid())return false;
-        const auto full=vertex(false),dust=vertex(true);
-        const std::string dirt=shared+soil+WebRegolith::glsl+ground,metal=shared+equipment,disk=shared+tone;
+        const bool low=bowls.valid();
+        const auto plain=vertex(false),full=vertex(false,low),dust=vertex(true,low);
+        const std::string dirt=shared+soil+WebRegolith::glsl+(low?WebCraters::tiled:WebCraters::glsl)+ground+(low?lowWalls:walls)+shade+(low?lowTilted:tilted)+lit,metal=shared+equipment,disk=shared+tone;
         for(int i=0;i<4;++i) {
-            d.glslVertex=i==Compact?dust.c_str():full.c_str();
+            d.glslVertex=i==Compact?dust.c_str():i==Full?full.c_str():plain.c_str();
             d.glslFragment=i==Metal?metal.c_str():i==3?disk.c_str():dirt.c_str();
             d.textureSlots=i==Metal?4:i==3?5:3;
             d.uniformSlots=2;
@@ -417,6 +471,44 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         put(s.gain,mat.baseColor.x,mat.baseColor.y,mat.baseColor.z,mat.normalScale);
         return s.base.valid() && s.normal.valid();
     }
+    // Fix both textures of the ground to the Moon. `x,z` anchors the landing
+    // frame in metres, `apollo` is the raster that replaces the craters.
+    void settle(double lat,double lon,double x,double z,const double* apollo) {
+        const double sl=std::sin(lon),cl=std::cos(lon),sp=std::sin(lat),cp=std::cos(lat);
+        const double up[3]{cl*cp,sp,sl*cp};
+        for(int i=0;i<3;++i) {
+            const double v=up[i]*(WebCraters::moon/WebCraters::finest),low=std::floor(v);
+            place.cell[i]=int32_t(low);
+            place.frac[i]=float(v-low);
+            place.up[i]=float(up[i]);
+        }
+        put(place.east,float(-sl),0,float(cl),float(WebCraters::pitch));
+        put(place.south,float(cl*sp),float(-cp),float(sl*sp),0);
+        put(place.site,apollo?float(apollo[0]):0,apollo?float(apollo[1]):0,apollo?1:0,place.site[3]);
+        for(int i=0;i<16;++i) {
+            const double n=i-11,angle=n*2.3999632,k=std::pow(6.4,-n)/204.8,c=std::cos(angle),s=std::sin(angle);
+            const double u=(c*x-s*z)*k+n*.381966,v=(s*x+c*z)*k+n*.754878;
+            put(place.phase[i],float(u-std::floor(u)),float(v-std::floor(v)),0,0);
+        }
+        for(int i=0;i<WebCraters::layers;++i) {
+            const double angle=WebCraters::turn(i),k=1/WebCraters::reach(i),c=std::cos(angle),s=std::sin(angle);
+            const double u=(c*x-s*z)*k+i*.381966,v=(s*x+c*z)*k+i*.754878;
+            put(tiles[i],float(u-std::floor(u)),float(v-std::floor(v)),float(c),float(s));
+        }
+    }
+    // Widths of the crater tile for this eye. `pixel` is the footprint in
+    // metres right below it. Narrower widths would average out there.
+    void resolve(double pixel) {
+        constexpr int shown=4;
+        const int first=std::clamp(int(std::ceil((std::log2(std::max(pixel,1e-9))+.915)/3)),0,WebCraters::layers-shown);
+        for(int i=0;i<shown;++i)for(int k=0;k<2;++k) {
+            place.phase[i][2+k]=tiles[first+i][k];
+            place.phase[shown+i][2+k]=tiles[first+i][2+k];
+        }
+        place.up[3]=float(1/WebCraters::reach(first));
+    }
+    void clearSky(float bias) { place.site[3]=bias; }
+    float skyBias() const { return place.site[3]; }
     // After beginScene and the lamp submission of the same frame.
     void begin(aiverse::render::Renderer3D& r,const aiverse::render::PointLight* beam) {
         renderer=&r;
@@ -431,7 +523,7 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         }
     }
     void draw(const aiverse::render::Model& m,Mesh mesh,const aiverse::render::mat4& world,
-              const Skin& a,float alpha,bool casts,bool moon=false,
+              const Skin& a,float alpha,bool casts,bool land,bool moon=false,
               const std::vector<uint32_t>* counts=nullptr) {
         if(!mesh.vb.valid())mesh={m.vb,m.ib,false};
         Item item{};
@@ -441,7 +533,7 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         item.b=a;
         item.blend=alpha<1;
         fill(item,world);
-        put(item.u.misc,0,lamp?1:0,alpha,0);
+        put(item.u.misc,land?1:0,lamp?1:0,alpha,0);
         item.firstView=uint32_t(ranges.size());
         item.views=collect(m,renderer->viewProj()*world);
         for(size_t i=item.firstView;i<ranges.size();++i)triangles+=ranges[i].count/3;
@@ -515,6 +607,7 @@ private:
         std::memcpy(item.u.lampPos,lampPos,16);
         std::memcpy(item.u.lampDir,lampDir,16);
         std::memcpy(item.u.lampColor,lampColor,16);
+        item.u.place=place;
     }
     void submit() {
         if(open || items.empty())return;
@@ -525,7 +618,7 @@ private:
     }
 public:
     void shutdown(Device& dev) {
-        for(auto t:{white,flat})if(t.valid())dev.destroyTexture(t);
+        for(auto t:{white,flat,bowls})if(t.valid())dev.destroyTexture(t);
         for(auto& row:pipes)for(auto p:row)if(p.valid())dev.destroyPipeline(p);
         for(auto p:caster)if(p.valid())dev.destroyPipeline(p);
         for(auto s:shaders)if(s.valid())dev.destroyShader(s);

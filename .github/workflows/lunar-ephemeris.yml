@@ -19,17 +19,17 @@ jobs:
           ref: gh-pages
           path: published
           sparse-checkout: |
-            lro.json
-            vsm/lro.json
+            moon/lro.json
+            moon/vsm/lro.json
           sparse-checkout-cone-mode: false
       - working-directory: published
         run: |
-          mkdir -p vsm
-          cp "$RUNNER_TEMP/lro.json" lro.json
-          cp lro.json vsm/
+          mkdir -p moon/vsm
+          cp "$RUNNER_TEMP/lro.json" moon/lro.json
+          cp moon/lro.json moon/vsm/
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add lro.json vsm/lro.json
+          git add moon/lro.json moon/vsm/lro.json
           git diff --cached --quiet && exit 0
           git commit -m "Refresh lunar orbiter ephemeris"
           git push origin HEAD:gh-pages
