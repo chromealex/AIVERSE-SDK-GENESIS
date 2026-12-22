@@ -434,6 +434,8 @@ GENESIS_LANG({
 "есть":"erfüllt",
 "нет":"keine",
 "Размер":"Größe",
+"Показан однотипный аппарат «Венера-2».":"Gezeigt wird die baugleiche Sonde Venera 2.",
+"Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.":"In offenen Quellen fanden wir keine Zeichnungen, daher ist die Form nur ungefähr.",
 "Форма тела":"Körperform",
 "Скелет":"Skelett",
 "Кровь":"Blut",

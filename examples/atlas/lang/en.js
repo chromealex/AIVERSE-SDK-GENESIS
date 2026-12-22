@@ -434,6 +434,8 @@ GENESIS_LANG({
 "есть":"met",
 "нет":"none",
 "Размер":"Size",
+"Показан однотипный аппарат «Венера-2».":"The sister craft Venera 2 is shown.",
+"Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.":"We found no drawings in open sources, so the shape is approximate.",
 "Форма тела":"Body form",
 "Скелет":"Skeleton",
 "Кровь":"Blood",

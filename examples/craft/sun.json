@@ -822,7 +822,7 @@
    "fate": "Работает с июня 2026 года в 1,5 миллиона километров от Земли.",
    "found": "Первым предупреждает о выбросах Солнца, которые летят к Земле.",
    "at": null,
-   "model": null,
+   "model": "solar_1", "modelNote": "Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.", "sizeM": 6,
    "sources": [
     "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"
    ]
@@ -843,7 +843,7 @@
    "fate": "Стоит в 1,5 миллиона километров от Земли в сторону Солнца.",
    "found": "Составляет карту границы, где солнечный ветер встречает межзвёздный газ.",
    "at": null,
-   "model": null,
+   "model": "imap",
    "sizeM": 2.4,
    "sources": [
     "https://science.nasa.gov/blogs/imap/2026/01/12/nasas-imap-mission-reaches-its-destination"
@@ -865,7 +865,7 @@
    "fate": "Стоит между Землёй и Солнцем и обходит эту точку за 178 дней.",
    "found": "Первая солнечная обсерватория Индии. Смотрит на корону без перерывов.",
    "at": null,
-   "model": null,
+   "model": "aditya_l1", "sizeM": 6.4,
    "sources": [
     "https://www.isro.gov.in/ISRO_EN/Aditya_L1_Mission_Completion_of_First_Halo_Orbit.html"
    ]
@@ -930,7 +930,7 @@
    "fate": "Газ кончился, и его увели от Земли на свою орбиту вокруг Солнца. Точное место неизвестно.",
    "found": "Измерил места и движение почти двух миллиардов звёзд.",
    "at": null,
-   "model": null,
+   "model": "gaia",
    "sizeM": 10,
    "sources": [
     "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"

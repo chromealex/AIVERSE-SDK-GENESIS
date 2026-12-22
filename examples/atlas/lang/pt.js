@@ -434,6 +434,8 @@ GENESIS_LANG({
 "есть":"presentes",
 "нет":"nenhuma",
 "Размер":"Tamanho",
+"Показан однотипный аппарат «Венера-2».":"É mostrada a nave irmã Venera 2.",
+"Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.":"Não encontrámos desenhos em fontes abertas, por isso a forma é aproximada.",
 "Форма тела":"Forma do corpo",
 "Скелет":"Esqueleto",
 "Кровь":"Sangue",
