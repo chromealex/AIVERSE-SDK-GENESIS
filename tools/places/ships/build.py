@@ -15,7 +15,7 @@ MODELS = sorted(p.stem for p in HERE.glob("*.py") if p.stem not in ("yard", "boa
 
 if __name__ == "__main__":
     pictures = sys.argv[1:2] == ["--pictures"]
-    names = sys.argv[1 + pictures:] or [n.replace("_", "-") for n in MODELS]
+    names = [n.replace("_", "-") for n in sys.argv[1 + pictures:] or MODELS]
     if pictures:
         wrecks.pictures(names)
     else:
