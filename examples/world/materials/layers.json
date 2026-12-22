@@ -1,0 +1,3495 @@
+{
+ "version": 1,
+ "size": 512,
+ "format": "tools/macro/pack.py",
+ "layers": {
+  "sand": {
+   "title": {
+    "ru": "Кварцевый песок",
+    "en": "Quartz sand"
+   },
+   "group": "loose",
+   "metres": 1.6,
+   "deep": 0.013723,
+   "middle": 0.4438,
+   "steep": 0.5926,
+   "light": 0.32227,
+   "palette": [
+    [
+     0.42,
+     0.3,
+     0.17
+    ],
+    [
+     0.56,
+     0.42,
+     0.26
+    ],
+    [
+     0.7,
+     0.57,
+     0.4
+    ]
+   ],
+   "tied": "sand",
+   "roughness": 0.92,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "air": 1,
+    "dark": [
+     0,
+     0.65
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 6968129,
+     "cellMetres": 0.00045,
+     "minDiameter": 0.00036,
+     "maxDiameter": 0.00074,
+     "maxHeight": 0.00042,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.48,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 0
+  },
+  "sand_red": {
+   "title": {
+    "ru": "Красный песок",
+    "en": "Red sand"
+   },
+   "group": "loose",
+   "metres": 1.6,
+   "deep": 0.013723,
+   "middle": 0.4438,
+   "steep": 0.5926,
+   "light": 0.14235,
+   "palette": [
+    [
+     0.26,
+     0.1,
+     0.045
+    ],
+    [
+     0.38,
+     0.16,
+     0.07
+    ],
+    [
+     0.52,
+     0.26,
+     0.13
+    ]
+   ],
+   "tied": "sand",
+   "roughness": 0.94,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "rust": [
+     0.45,
+     1
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 71,
+     "cellMetres": 0.0003,
+     "minDiameter": 0.00024,
+     "maxDiameter": 0.0005,
+     "maxHeight": 0.00028,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.42,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 1
+  },
+  "sand_black": {
+   "title": {
+    "ru": "Чёрный песок вулканов",
+    "en": "Black volcanic sand"
+   },
+   "group": "loose",
+   "metres": 1.6,
+   "deep": 0.013723,
+   "middle": 0.4438,
+   "steep": 0.5926,
+   "light": 0.01634,
+   "palette": [
+    [
+     0.016,
+     0.016,
+     0.018
+    ],
+    [
+     0.034,
+     0.033,
+     0.034
+    ],
+    [
+     0.085,
+     0.08,
+     0.07
+    ]
+   ],
+   "tied": "sand",
+   "roughness": 0.8,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "dark": [
+     0.6,
+     1
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 72,
+     "cellMetres": 0.0005,
+     "minDiameter": 0.0004,
+     "maxDiameter": 0.00082,
+     "maxHeight": 0.00046,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentDark",
+     "strength": 0.72,
+     "chroma": 0.14,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 2
+  },
+  "shells": {
+   "title": {
+    "ru": "Ракушечный пляж",
+    "en": "Shell beach"
+   },
+   "group": "loose",
+   "metres": 0.7,
+   "deep": 0.022303,
+   "middle": 0.1624,
+   "steep": 1.4328,
+   "light": 0.40971,
+   "palette": [
+    [
+     0.42,
+     0.33,
+     0.22
+    ],
+    [
+     0.55,
+     0.43,
+     0.33
+    ],
+    [
+     0.8,
+     0.74,
+     0.66
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.78,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "life": 1,
+    "shore": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 73,
+     "cellMetres": 0.00055,
+     "minDiameter": 0.00044,
+     "maxDiameter": 0.0009,
+     "maxHeight": 0.0005,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.52,
+     "chroma": 0.16,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 3
+  },
+  "ash": {
+   "title": {
+    "ru": "Вулканический пепел",
+    "en": "Volcanic ash"
+   },
+   "group": "loose",
+   "metres": 0.5,
+   "deep": 0.015686,
+   "middle": 0.2023,
+   "steep": 2.3925,
+   "light": 0.03359,
+   "palette": [
+    [
+     0.028,
+     0.027,
+     0.028
+    ],
+    [
+     0.055,
+     0.045,
+     0.042
+    ],
+    [
+     0.11,
+     0.06,
+     0.045
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.97,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "volcanic": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 418,
+     "cellMetres": 0.0007,
+     "minDiameter": 0.0005,
+     "maxDiameter": 0.0012,
+     "maxHeight": 0.0007,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.8
+    },
+    "appearance": {
+     "pattern": "sedimentDark",
+     "strength": 0.55,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 4
+  },
+  "regolith": {
+   "title": {
+    "ru": "Лунный реголит",
+    "en": "Lunar regolith"
+   },
+   "group": "loose",
+   "metres": 1.6,
+   "deep": 0.025604,
+   "middle": 0.4677,
+   "steep": 0.9188,
+   "light": 0.05936,
+   "palette": [
+    [
+     0.06,
+     0.058,
+     0.055
+    ],
+    [
+     0.1,
+     0.097,
+     0.092
+    ],
+    [
+     0.15,
+     0.147,
+     0.14
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.98,
+   "through": 0,
+   "where": {
+    "slot": "loose",
+    "air": 0
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 75,
+     "cellMetres": 0.00016,
+     "minDiameter": 0.00012,
+     "maxDiameter": 0.00027,
+     "maxHeight": 0.00016,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentDark",
+     "strength": 0.4,
+     "chroma": 0.03,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 5
+  },
+  "dust": {
+   "title": {
+    "ru": "Пыль",
+    "en": "Dust"
+   },
+   "group": "loose",
+   "metres": 0.04,
+   "deep": 0.001718,
+   "middle": 0.4488,
+   "steep": 2.0285,
+   "light": 0.1959,
+   "palette": [
+    [
+     0.3,
+     0.15,
+     0.075
+    ],
+    [
+     0.42,
+     0.23,
+     0.12
+    ],
+    [
+     0.55,
+     0.34,
+     0.2
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.98,
+   "through": 0,
+   "where": {
+    "slot": "fine",
+    "dry": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 76,
+     "cellMetres": 0.0001,
+     "minDiameter": 8e-05,
+     "maxDiameter": 0.00017,
+     "maxHeight": 8e-05,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.6
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.3,
+     "chroma": 0.04,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 6
+  },
+  "soil": {
+   "title": {
+    "ru": "Чернозём",
+    "en": "Dark soil"
+   },
+   "group": "soil",
+   "metres": 1.4,
+   "deep": 0.032263,
+   "middle": 0.4079,
+   "steep": 1.503,
+   "light": 0.02674,
+   "palette": [
+    [
+     0.035,
+     0.024,
+     0.015
+    ],
+    [
+     0.07,
+     0.048,
+     0.03
+    ],
+    [
+     0.13,
+     0.095,
+     0.062
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.96,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "life": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 77,
+     "cellMetres": 0.0004,
+     "minDiameter": 0.00026,
+     "maxDiameter": 0.00066,
+     "maxHeight": 0.00036,
+     "minAspect": 0.55,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentDark",
+     "strength": 0.62,
+     "chroma": 0.16,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 7
+  },
+  "soil_red": {
+   "title": {
+    "ru": "Краснозём",
+    "en": "Red soil"
+   },
+   "group": "soil",
+   "metres": 1.4,
+   "deep": 0.032263,
+   "middle": 0.4079,
+   "steep": 1.503,
+   "light": 0.05554,
+   "palette": [
+    [
+     0.11,
+     0.034,
+     0.015
+    ],
+    [
+     0.21,
+     0.075,
+     0.032
+    ],
+    [
+     0.33,
+     0.14,
+     0.065
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.96,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "life": 1,
+    "rust": [
+     0.4,
+     1
+    ],
+    "warm": [
+     20,
+     60
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 78,
+     "cellMetres": 0.00022,
+     "minDiameter": 0.00015,
+     "maxDiameter": 0.00036,
+     "maxHeight": 0.0002,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.45,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 8
+  },
+  "clay": {
+   "title": {
+    "ru": "Потрескавшаяся глина",
+    "en": "Cracked clay"
+   },
+   "group": "soil",
+   "metres": 1.5,
+   "deep": 0.030976,
+   "middle": 0.5998,
+   "steep": 3.7633,
+   "light": 0.27086,
+   "palette": [
+    [
+     0.16,
+     0.115,
+     0.075
+    ],
+    [
+     0.3,
+     0.23,
+     0.16
+    ],
+    [
+     0.4,
+     0.32,
+     0.23
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.95,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "dry": 1,
+    "rain": [
+     80,
+     500
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 79,
+     "cellMetres": 9e-05,
+     "minDiameter": 7e-05,
+     "maxDiameter": 0.00015,
+     "maxHeight": 6e-05,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.24,
+     "chroma": 0.05,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 9
+  },
+  "mud": {
+   "title": {
+    "ru": "Мокрая грязь с лужами",
+    "en": "Wet mud with puddles"
+   },
+   "group": "soil",
+   "metres": 1.5,
+   "deep": 0.028196,
+   "middle": 0.3578,
+   "steep": 0.3749,
+   "light": 0.09798,
+   "palette": [
+    [
+     0.055,
+     0.038,
+     0.024
+    ],
+    [
+     0.09,
+     0.064,
+     0.042
+    ],
+    [
+     0.15,
+     0.11,
+     0.075
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.45,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "rain": [
+     2500,
+     99999
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 80,
+     "cellMetres": 0.00018,
+     "minDiameter": 0.00012,
+     "maxDiameter": 0.0003,
+     "maxHeight": 0.00012,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.35,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "coating": {
+     "kind": "wet",
+     "coverage": 0.85,
+     "thicknessMetres": 0.0004,
+     "scaleMetres": 0.06
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 10
+  },
+  "pebbles": {
+   "title": {
+    "ru": "Галька в пыли",
+    "en": "Pebbles in dust"
+   },
+   "group": "soil",
+   "metres": 1.6,
+   "deep": 0.026592,
+   "middle": 0.2154,
+   "steep": 1.2688,
+   "light": 0.14409,
+   "palette": [
+    [
+     0.15,
+     0.12,
+     0.09
+    ],
+    [
+     0.26,
+     0.21,
+     0.16
+    ],
+    [
+     0.4,
+     0.34,
+     0.27
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.9,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "dry": 1,
+    "air": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 81,
+     "cellMetres": 0.0003,
+     "minDiameter": 0.0002,
+     "maxDiameter": 0.0005,
+     "maxHeight": 0.00026,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.5,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 11
+  },
+  "gravel": {
+   "title": {
+    "ru": "Гравий",
+    "en": "Gravel"
+   },
+   "group": "soil",
+   "metres": 0.9,
+   "deep": 0.040355,
+   "middle": 0.1752,
+   "steep": 2.8848,
+   "light": 0.18165,
+   "palette": [
+    [
+     0.12,
+     0.11,
+     0.1
+    ],
+    [
+     0.22,
+     0.2,
+     0.18
+    ],
+    [
+     0.36,
+     0.34,
+     0.31
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.82,
+   "through": 0,
+   "where": {
+    "slot": "hand",
+    "rain": [
+     250,
+     99999
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 445,
+     "cellMetres": 0.0006,
+     "minDiameter": 0.0004,
+     "maxDiameter": 0.0011,
+     "maxHeight": 0.00014,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.4,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 12
+  },
+  "cobbles": {
+   "title": {
+    "ru": "Окатанные камни",
+    "en": "Rounded cobbles"
+   },
+   "group": "soil",
+   "metres": 1.5,
+   "deep": 0.116129,
+   "middle": 0.204,
+   "steep": 3.412,
+   "light": 0.19948,
+   "palette": [
+    [
+     0.1,
+     0.1,
+     0.105
+    ],
+    [
+     0.24,
+     0.21,
+     0.18
+    ],
+    [
+     0.42,
+     0.39,
+     0.35
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.62,
+   "through": 0,
+   "where": {
+    "slot": "hand",
+    "shore": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 448,
+     "cellMetres": 0.0005,
+     "minDiameter": 0.0003,
+     "maxDiameter": 0.0009,
+     "maxHeight": 6e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.4
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.36,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 13
+  },
+  "salt": {
+   "title": {
+    "ru": "Соляная корка",
+    "en": "Salt crust"
+   },
+   "group": "soil",
+   "metres": 2.4,
+   "deep": 0.067323,
+   "middle": 0.1408,
+   "steep": 3.801,
+   "light": 0.62018,
+   "palette": [
+    [
+     0.6,
+     0.55,
+     0.48
+    ],
+    [
+     0.8,
+     0.78,
+     0.74
+    ],
+    [
+     0.92,
+     0.91,
+     0.89
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.55,
+   "through": [
+    0.9,
+    0.85,
+    0.78,
+    0.004
+   ],
+   "where": {
+    "slot": "plain",
+    "dry": 1,
+    "rain": [
+     0,
+     40
+    ],
+    "drysea": 1,
+    "warm": [
+     -20,
+     120
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 443,
+     "cellMetres": 0.0007,
+     "minDiameter": 0.0005,
+     "maxDiameter": 0.0012,
+     "maxHeight": 0.0006,
+     "minAspect": 0.85,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.1,
+     "chroma": 0.02,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18,
+     "dielectricIor": 1.54
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 14
+  },
+  "duricrust": {
+   "title": {
+    "ru": "Марсианская корка",
+    "en": "Martian duricrust"
+   },
+   "group": "soil",
+   "metres": 1.5,
+   "deep": 0.031292,
+   "middle": 0.5719,
+   "steep": 2.63,
+   "light": 0.31713,
+   "palette": [
+    [
+     0.22,
+     0.11,
+     0.055
+    ],
+    [
+     0.42,
+     0.22,
+     0.11
+    ],
+    [
+     0.58,
+     0.36,
+     0.21
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.96,
+   "through": 0,
+   "where": {
+    "slot": "plain",
+    "dry": 1,
+    "cold": 1,
+    "rust": [
+     0.3,
+     1
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 85,
+     "cellMetres": 0.00014,
+     "minDiameter": 0.0001,
+     "maxDiameter": 0.00024,
+     "maxHeight": 0.00013,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.86
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.42,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 15
+  },
+  "rock": {
+   "title": {
+    "ru": "Скала",
+    "en": "Bedrock"
+   },
+   "group": "rock",
+   "metres": 2.0,
+   "deep": 0.088443,
+   "middle": 0.5591,
+   "steep": 1.7606,
+   "light": 0.3126,
+   "palette": [
+    [
+     0.12,
+     0.11,
+     0.1
+    ],
+    [
+     0.21,
+     0.2,
+     0.18
+    ],
+    [
+     0.33,
+     0.31,
+     0.28
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.86,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "air": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 442,
+     "cellMetres": 0.0007,
+     "minDiameter": 0.0005,
+     "maxDiameter": 0.0013,
+     "maxHeight": 0.00016,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.42,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 16
+  },
+  "slabs": {
+   "title": {
+    "ru": "Плиты Венеры",
+    "en": "Slabs of Venus"
+   },
+   "group": "rock",
+   "metres": 2.6,
+   "deep": 0.082477,
+   "middle": 0.3119,
+   "steep": 1.9973,
+   "light": 0.09775,
+   "palette": [
+    [
+     0.055,
+     0.045,
+     0.036
+    ],
+    [
+     0.095,
+     0.078,
+     0.06
+    ],
+    [
+     0.15,
+     0.125,
+     0.095
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.84,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "hot": 1,
+    "air": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 450,
+     "cellMetres": 0.0003,
+     "minDiameter": 0.0002,
+     "maxDiameter": 0.00055,
+     "maxHeight": 8e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.38,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.36,
+     "jitter": 0.95,
+     "density": 0.25,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0003,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 17
+  },
+  "basalt": {
+   "title": {
+    "ru": "Пузырчатый базальт",
+    "en": "Vesicular basalt"
+   },
+   "group": "rock",
+   "metres": 0.5,
+   "deep": 0.022063,
+   "middle": 0.7413,
+   "steep": 3.6451,
+   "light": 0.05275,
+   "palette": [
+    [
+     0.035,
+     0.035,
+     0.037
+    ],
+    [
+     0.055,
+     0.052,
+     0.05
+    ],
+    [
+     0.085,
+     0.065,
+     0.052
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.88,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "air": 1,
+    "dark": [
+     0.5,
+     1
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 440,
+     "cellMetres": 0.00026,
+     "minDiameter": 0.00018,
+     "maxDiameter": 0.00048,
+     "maxHeight": 8e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.45,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.004,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.45,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0009,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.0016,
+     "featureMetresV": 0.0016,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.5,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0004,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.5,
+     "seed": 7,
+     "axis": "u",
+     "amplitudeMetres": -0.00012,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 18
+  },
+  "lava": {
+   "title": {
+    "ru": "Канатная лава",
+    "en": "Ropy lava"
+   },
+   "group": "rock",
+   "metres": 2.4,
+   "deep": 0.08209,
+   "middle": 0.4199,
+   "steep": 1.1818,
+   "light": 0.04008,
+   "palette": [
+    [
+     0.022,
+     0.022,
+     0.024
+    ],
+    [
+     0.036,
+     0.035,
+     0.037
+    ],
+    [
+     0.065,
+     0.06,
+     0.058
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.48,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "volcanic": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 93
+    },
+    "appearance": {
+     "strength": 0.4,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.003,
+     "roughnessVariation": 0.5
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.38,
+     "jitter": 0.95,
+     "density": 0.35,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0004,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.45,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0001,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 19
+  },
+  "granite": {
+   "title": {
+    "ru": "Гранит",
+    "en": "Granite"
+   },
+   "group": "rock",
+   "metres": 0.45,
+   "deep": 0.005045,
+   "middle": 0.4848,
+   "steep": 0.7106,
+   "light": 0.23559,
+   "palette": [
+    [
+     0.022,
+     0.021,
+     0.022
+    ],
+    [
+     0.24,
+     0.235,
+     0.23
+    ],
+    [
+     0.36,
+     0.27,
+     0.225
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.58,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "dark": [
+     0,
+     0.5
+    ],
+    "rain": [
+     200,
+     99999
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 452,
+     "cellMetres": 0.0018,
+     "minDiameter": 0.0012,
+     "maxDiameter": 0.0034,
+     "maxHeight": 0.00022,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.4
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.3,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.5,
+     "dielectricIor": 1.55
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 20
+  },
+  "sandstone": {
+   "title": {
+    "ru": "Песчаник",
+    "en": "Sandstone"
+   },
+   "group": "rock",
+   "metres": 1.6,
+   "deep": 0.045081,
+   "middle": 0.4863,
+   "steep": 3.7141,
+   "light": 0.36016,
+   "palette": [
+    [
+     0.4,
+     0.2,
+     0.095
+    ],
+    [
+     0.52,
+     0.31,
+     0.16
+    ],
+    [
+     0.62,
+     0.44,
+     0.27
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.93,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "rust": [
+     0.35,
+     1
+    ],
+    "dark": [
+     0,
+     0.6
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 95,
+     "cellMetres": 0.00035,
+     "minDiameter": 0.00028,
+     "maxDiameter": 0.00056,
+     "maxHeight": 0.0002,
+     "minAspect": 0.78,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.6
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.4,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 21
+  },
+  "limestone": {
+   "title": {
+    "ru": "Известняк",
+    "en": "Limestone"
+   },
+   "group": "rock",
+   "metres": 1.2,
+   "deep": 0.038825,
+   "middle": 0.8021,
+   "steep": 2.1051,
+   "light": 0.55162,
+   "palette": [
+    [
+     0.26,
+     0.25,
+     0.22
+    ],
+    [
+     0.45,
+     0.43,
+     0.38
+    ],
+    [
+     0.58,
+     0.56,
+     0.51
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.88,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "life": 1,
+    "wet": 1,
+    "dark": [
+     0,
+     0.45
+    ],
+    "rain": [
+     300,
+     99999
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 471,
+     "cellMetres": 0.00022,
+     "minDiameter": 0.00015,
+     "maxDiameter": 0.0004,
+     "maxHeight": 7e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.22,
+     "chroma": 0.05,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.4,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0005,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.45,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0001,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 22
+  },
+  "slate": {
+   "title": {
+    "ru": "Сланец",
+    "en": "Slate"
+   },
+   "group": "rock",
+   "metres": 1.4,
+   "deep": 0.045475,
+   "middle": 0.5175,
+   "steep": 1.6005,
+   "light": 0.09221,
+   "palette": [
+    [
+     0.055,
+     0.062,
+     0.072
+    ],
+    [
+     0.085,
+     0.092,
+     0.1
+    ],
+    [
+     0.13,
+     0.12,
+     0.11
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.55,
+   "through": 0,
+   "where": {
+    "slot": "bare",
+    "wet": 1,
+    "dark": [
+     0.3,
+     0.8
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 450,
+     "cellMetres": 0.00026,
+     "minDiameter": 0.00018,
+     "maxDiameter": 0.00048,
+     "maxHeight": 5e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.3
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.4,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.5,
+     "grainMix": 0.6,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFlakes",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.002,
+     "width": 0.46,
+     "jitter": 1,
+     "density": 0.7,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 0.00026,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroFlakes",
+     "tileMetresU": 0.012,
+     "tileMetresV": 0.012,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.00075,
+     "width": 0.46,
+     "jitter": 1,
+     "density": 0.6,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": 7e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    }
+   ],
+   "layer": 23
+  },
+  "lichen": {
+   "title": {
+    "ru": "Камень с лишайником",
+    "en": "Rock with lichen"
+   },
+   "group": "rock",
+   "metres": 0.35,
+   "deep": 0.007164,
+   "middle": 0.376,
+   "steep": 1.864,
+   "light": 0.20751,
+   "palette": [
+    [
+     0.17,
+     0.165,
+     0.155
+    ],
+    [
+     0.3,
+     0.33,
+     0.26
+    ],
+    [
+     0.4,
+     0.22,
+     0.045
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.93,
+   "through": 0,
+   "where": {
+    "slot": "hand",
+    "life": 1,
+    "warm": [
+     -25,
+     18
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 98
+    },
+    "appearance": {
+     "strength": 0.35,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.0015
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.001,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.55,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0002,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 24
+  },
+  "snow": {
+   "title": {
+    "ru": "Свежий снег",
+    "en": "Fresh snow"
+   },
+   "group": "snow",
+   "metres": 1.6,
+   "deep": 0.037054,
+   "middle": 0.4598,
+   "steep": 0.3509,
+   "light": 0.92874,
+   "palette": [
+    [
+     0.8,
+     0.86,
+     0.95
+    ],
+    [
+     0.9,
+     0.93,
+     0.97
+    ],
+    [
+     0.97,
+     0.97,
+     0.97
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.8,
+   "through": [
+    0.62,
+    0.8,
+    0.98,
+    0.03
+   ],
+   "where": {
+    "slot": "snow",
+    "warm": [
+     -60,
+     -4
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 443,
+     "cellMetres": 0.0007,
+     "minDiameter": 0.0005,
+     "maxDiameter": 0.0012,
+     "maxHeight": 0.00075,
+     "minAspect": 0.45,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.32
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.1,
+     "chroma": 0.0,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18,
+     "dielectricIor": 1.31,
+     "diffuseCoupling": 0.35
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 25
+  },
+  "snow_crust": {
+   "title": {
+    "ru": "Плотный снег с настом",
+    "en": "Wind-packed snow"
+   },
+   "group": "snow",
+   "metres": 2.4,
+   "deep": 0.053461,
+   "middle": 0.3003,
+   "steep": 0.6449,
+   "light": 0.87357,
+   "palette": [
+    [
+     0.74,
+     0.82,
+     0.93
+    ],
+    [
+     0.88,
+     0.92,
+     0.97
+    ],
+    [
+     0.97,
+     0.97,
+     0.98
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.62,
+   "through": [
+    0.55,
+    0.76,
+    0.98,
+    0.05
+   ],
+   "where": {
+    "slot": "snow",
+    "warm": [
+     -120,
+     -20
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 485,
+     "cellMetres": 0.00042,
+     "minDiameter": 0.0003,
+     "maxDiameter": 0.0007,
+     "maxHeight": 0.00022,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.3
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.07,
+     "chroma": 0.0,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18,
+     "dielectricIor": 1.31,
+     "diffuseCoupling": 0.35
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 26
+  },
+  "frost": {
+   "title": {
+    "ru": "Иней на грунте",
+    "en": "Frost on the ground"
+   },
+   "group": "snow",
+   "metres": 1.4,
+   "deep": 0.032263,
+   "middle": 0.4079,
+   "steep": 1.503,
+   "light": 0.51225,
+   "palette": [
+    [
+     0.46,
+     0.52,
+     0.6
+    ],
+    [
+     0.62,
+     0.68,
+     0.75
+    ],
+    [
+     0.86,
+     0.89,
+     0.93
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.5,
+   "through": [
+    0.6,
+    0.8,
+    0.98,
+    0.004
+   ],
+   "where": {
+    "slot": "snow",
+    "dry": 1,
+    "warm": [
+     -200,
+     -30
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "snowflakes",
+    "density": 1,
+    "maxDisplacementMetres": 0.001,
+    "grain": {
+     "seed": 102,
+     "cellMetres": 0.0024,
+     "minDiameter": 0.0019,
+     "maxDiameter": 0.00238,
+     "maxHeight": 0.00045,
+     "microShadowStrength": 0.4
+    },
+    "appearance": {
+     "strength": 0.35,
+     "grainTint": 1,
+     "grainMix": 1
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [],
+   "layer": 27
+  },
+  "litter": {
+   "title": {
+    "ru": "Опавшая листва",
+    "en": "Leaf litter"
+   },
+   "group": "plants",
+   "metres": 0.9,
+   "deep": 0.06317,
+   "middle": 0.332,
+   "steep": 2.6593,
+   "light": 0.12326,
+   "palette": [
+    [
+     0.045,
+     0.03,
+     0.018
+    ],
+    [
+     0.13,
+     0.062,
+     0.025
+    ],
+    [
+     0.36,
+     0.19,
+     0.07
+    ]
+   ],
+   "tied": "fallen",
+   "roughness": 0.78,
+   "through": [
+    0.75,
+    0.42,
+    0.14,
+    0.0004
+   ],
+   "where": {
+    "slot": "forest",
+    "life": 1,
+    "leaf": "broad"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 110
+    },
+    "appearance": {
+     "strength": 0.3,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.0016
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.00025,
+     "featureMetresV": 0.00025,
+     "width": 0.22,
+     "jitter": 0.85,
+     "density": 1,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 3e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.4,
+     "jitter": 0.9,
+     "density": 0.5,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": -3e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.3
+    }
+   ],
+   "layer": 28
+  },
+  "needles": {
+   "title": {
+    "ru": "Опавшая хвоя",
+    "en": "Needle litter"
+   },
+   "group": "plants",
+   "metres": 0.55,
+   "deep": 0.025184,
+   "middle": 0.3163,
+   "steep": 3.0294,
+   "light": 0.08538,
+   "palette": [
+    [
+     0.045,
+     0.03,
+     0.018
+    ],
+    [
+     0.14,
+     0.065,
+     0.028
+    ],
+    [
+     0.33,
+     0.17,
+     0.07
+    ]
+   ],
+   "tied": "fallen",
+   "roughness": 0.72,
+   "through": 0,
+   "where": {
+    "slot": "forest",
+    "life": 1,
+    "leaf": "needle"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 111
+    },
+    "appearance": {
+     "strength": 0.3,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.0012
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.00025,
+     "featureMetresV": 0.002,
+     "width": 0.4,
+     "jitter": 0.45,
+     "density": 1,
+     "seed": 1,
+     "axis": "v",
+     "amplitudeMetres": 1.2e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.096
+    }
+   ],
+   "layer": 29
+  },
+  "twigs": {
+   "title": {
+    "ru": "Сухие ветки",
+    "en": "Dry twigs"
+   },
+   "group": "plants",
+   "metres": 1.1,
+   "deep": 0.077405,
+   "middle": 0.1608,
+   "steep": 3.4216,
+   "light": 0.0794,
+   "palette": [
+    [
+     0.055,
+     0.038,
+     0.024
+    ],
+    [
+     0.2,
+     0.145,
+     0.1
+    ],
+    [
+     0.36,
+     0.29,
+     0.22
+    ]
+   ],
+   "tied": "soil",
+   "roughness": 0.9,
+   "through": 0,
+   "where": {
+    "slot": "forest",
+    "life": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 112
+    },
+    "appearance": {
+     "strength": 0.42,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.002
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.016,
+     "width": 0.42,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 1,
+     "axis": "v",
+     "amplitudeMetres": 4e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.016,
+     "width": 0.35,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 2,
+     "axis": "v",
+     "amplitudeMetres": 0.00012,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.08
+    }
+   ],
+   "layer": 30
+  },
+  "moss": {
+   "title": {
+    "ru": "Мох",
+    "en": "Moss"
+   },
+   "group": "plants",
+   "metres": 0.32,
+   "deep": 0.018809,
+   "middle": 0.4578,
+   "steep": 2.9555,
+   "light": 0.12766,
+   "palette": [
+    [
+     0.02,
+     0.025,
+     0.008
+    ],
+    [
+     0.045,
+     0.085,
+     0.012
+    ],
+    [
+     0.16,
+     0.23,
+     0.03
+    ]
+   ],
+   "tied": "plant",
+   "roughness": 0.7,
+   "through": [
+    0.55,
+    0.85,
+    0.12,
+    0.0003
+   ],
+   "where": {
+    "slot": "forest",
+    "life": 1,
+    "rain": [
+     900,
+     99999
+    ],
+    "warm": [
+     -5,
+     20
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 113
+    },
+    "appearance": {
+     "strength": 0.22,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.0008
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.00025,
+     "featureMetresV": 0.00025,
+     "width": 0.22,
+     "jitter": 0.85,
+     "density": 1,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 2.5e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.12
+    },
+    {
+     "op": "macroVeins",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.002,
+     "width": 0.22,
+     "jitter": 0.4,
+     "density": 1,
+     "seed": 2,
+     "axis": "v",
+     "amplitudeMetres": 4e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.000125,
+     "featureMetresV": 0.000125,
+     "width": 0.4,
+     "jitter": 0.7,
+     "density": 0.6,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": -1e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.25
+    }
+   ],
+   "layer": 31
+  },
+  "straw": {
+   "title": {
+    "ru": "Сухая трава",
+    "en": "Dry grass"
+   },
+   "group": "plants",
+   "metres": 0.32,
+   "deep": 0.055531,
+   "middle": 0.2855,
+   "steep": 3.2255,
+   "light": 0.30987,
+   "palette": [
+    [
+     0.06,
+     0.042,
+     0.026
+    ],
+    [
+     0.26,
+     0.19,
+     0.09
+    ],
+    [
+     0.56,
+     0.45,
+     0.23
+    ]
+   ],
+   "tied": "fallen",
+   "roughness": 0.68,
+   "through": [
+    0.85,
+    0.68,
+    0.3,
+    0.0003
+   ],
+   "where": {
+    "slot": "meadow",
+    "life": 1,
+    "rain": [
+     150,
+     700
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 114
+    },
+    "appearance": {
+     "strength": 0.26,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.0012
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.000125,
+     "featureMetresV": 0.0001,
+     "width": 0.14,
+     "jitter": 1,
+     "density": 1,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 1.1e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.3,
+     "jitter": 0.9,
+     "density": 0.4,
+     "seed": 2,
+     "axis": "u",
+     "amplitudeMetres": -1.6e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.25
+    }
+   ],
+   "layer": 32
+  },
+  "turf": {
+   "title": {
+    "ru": "Живая трава",
+    "en": "Living grass"
+   },
+   "group": "plants",
+   "metres": 0.32,
+   "deep": 0.055531,
+   "middle": 0.2855,
+   "steep": 3.2255,
+   "light": 0.15549,
+   "palette": [
+    [
+     0.03,
+     0.028,
+     0.014
+    ],
+    [
+     0.075,
+     0.13,
+     0.022
+    ],
+    [
+     0.19,
+     0.28,
+     0.055
+    ]
+   ],
+   "tied": "plant",
+   "roughness": 0.5,
+   "through": [
+    0.45,
+    0.8,
+    0.1,
+    0.0003
+   ],
+   "where": {
+    "slot": "meadow",
+    "life": 1,
+    "rain": [
+     500,
+     99999
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 115
+    },
+    "appearance": {
+     "strength": 0.2,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.0012
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.000125,
+     "featureMetresV": 0.0001,
+     "width": 0.14,
+     "jitter": 1,
+     "density": 1,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 1.1e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.3,
+     "jitter": 0.9,
+     "density": 0.4,
+     "seed": 2,
+     "axis": "u",
+     "amplitudeMetres": -1.6e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.25
+    }
+   ],
+   "layer": 33
+  },
+  "leaf": {
+   "title": {
+    "ru": "Живой лист",
+    "en": "Living leaf"
+   },
+   "group": "plants",
+   "metres": 0.055,
+   "deep": 0.00099,
+   "middle": 0.409,
+   "steep": 1.3119,
+   "light": 0.11218,
+   "palette": [
+    [
+     0.026,
+     0.06,
+     0.012
+    ],
+    [
+     0.055,
+     0.12,
+     0.02
+    ],
+    [
+     0.17,
+     0.24,
+     0.06
+    ]
+   ],
+   "tied": "plant",
+   "roughness": 0.42,
+   "through": [
+    0.42,
+    0.8,
+    0.08,
+    0.0002
+   ],
+   "where": {
+    "slot": "plant",
+    "life": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 116
+    },
+    "appearance": {
+     "strength": 0.16,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.0008,
+     "dielectricIor": 1.45
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.00025,
+     "featureMetresV": 0.00025,
+     "width": 0.22,
+     "jitter": 0.85,
+     "density": 1,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 2.5e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.12
+    },
+    {
+     "op": "macroVeins",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.002,
+     "width": 0.22,
+     "jitter": 0.4,
+     "density": 1,
+     "seed": 2,
+     "axis": "v",
+     "amplitudeMetres": 4e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
+     "featureMetresU": 0.000125,
+     "featureMetresV": 0.000125,
+     "width": 0.4,
+     "jitter": 0.7,
+     "density": 0.6,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": -1e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.25
+    }
+   ],
+   "layer": 34
+  },
+  "blade": {
+   "title": {
+    "ru": "Лист травы",
+    "en": "Blade of grass"
+   },
+   "group": "plants",
+   "metres": 0.012,
+   "deep": 0.000231,
+   "middle": 0.336,
+   "steep": 1.7373,
+   "light": 0.1164,
+   "palette": [
+    [
+     0.035,
+     0.075,
+     0.014
+    ],
+    [
+     0.075,
+     0.14,
+     0.024
+    ],
+    [
+     0.2,
+     0.28,
+     0.075
+    ]
+   ],
+   "tied": "plant",
+   "roughness": 0.45,
+   "through": [
+    0.45,
+    0.8,
+    0.1,
+    0.0002
+   ],
+   "where": {
+    "slot": "plant",
+    "life": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 117
+    },
+    "appearance": {
+     "strength": 0.16,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.0008,
+     "dielectricIor": 1.45
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.000125,
+     "featureMetresV": 0.002,
+     "width": 0.4,
+     "jitter": 0.45,
+     "density": 1,
+     "seed": 1,
+     "axis": "v",
+     "amplitudeMetres": 1.4e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.11200000000000002
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.00025,
+     "featureMetresV": 0.0005,
+     "width": 0.35,
+     "jitter": 0.75,
+     "density": 0.7,
+     "seed": 2,
+     "axis": "v",
+     "amplitudeMetres": -4.8e-06,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.16000000000000003
+    }
+   ],
+   "layer": 35
+  },
+  "bark_pine": {
+   "title": {
+    "ru": "Кора сосны",
+    "en": "Pine bark"
+   },
+   "group": "bark",
+   "metres": 0.55,
+   "deep": 0.039911,
+   "middle": 0.6166,
+   "steep": 4.9314,
+   "light": 0.12413,
+   "palette": [
+    [
+     0.035,
+     0.025,
+     0.02
+    ],
+    [
+     0.125,
+     0.066,
+     0.04
+    ],
+    [
+     0.27,
+     0.14,
+     0.078
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.92,
+   "through": 0,
+   "where": {
+    "slot": "bark",
+    "life": 1,
+    "leaf": "needle"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 120
+    },
+    "appearance": {
+     "pattern": "fibresV",
+     "strength": 0.4,
+     "chroma": 0.12,
+     "firstScaleMetres": 0.003
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFlakes",
+     "tileMetresU": 0.04,
+     "tileMetresV": 0.04,
+     "featureMetresU": 0.005,
+     "featureMetresV": 0.01,
+     "width": 0.46,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 1,
+     "axis": "v",
+     "amplitudeMetres": 0.0004,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.06
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.04,
+     "tileMetresV": 0.04,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.01,
+     "width": 0.4,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 3,
+     "axis": "v",
+     "amplitudeMetres": 0.0001,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.08
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.04,
+     "tileMetresV": 0.04,
+     "featureMetresU": 0.0025,
+     "featureMetresV": 0.004,
+     "width": 0.4,
+     "jitter": 0.8,
+     "density": 0.35,
+     "seed": 2,
+     "axis": "v",
+     "amplitudeMetres": -0.0003,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.2
+    }
+   ],
+   "layer": 36
+  },
+  "bark_birch": {
+   "title": {
+    "ru": "Кора берёзы",
+    "en": "Birch bark"
+   },
+   "group": "bark",
+   "metres": 0.36,
+   "deep": 0.009188,
+   "middle": 0.1609,
+   "steep": 1.0528,
+   "light": 0.58008,
+   "palette": [
+    [
+     0.03,
+     0.027,
+     0.025
+    ],
+    [
+     0.42,
+     0.33,
+     0.26
+    ],
+    [
+     0.72,
+     0.68,
+     0.62
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.7,
+   "through": [
+    0.9,
+    0.6,
+    0.4,
+    0.0003
+   ],
+   "where": {
+    "slot": "bark",
+    "life": 1,
+    "warm": [
+     -10,
+     10
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 121
+    },
+    "appearance": {
+     "pattern": "fibresU",
+     "strength": 0.16,
+     "chroma": 0.05,
+     "firstScaleMetres": 0.002
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.024,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.001,
+     "width": 0.4,
+     "jitter": 1,
+     "density": 0.7,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 6e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.06
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.012,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.00025,
+     "width": 0.4,
+     "jitter": 1,
+     "density": 0.6,
+     "seed": 2,
+     "axis": "u",
+     "amplitudeMetres": 1.6e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.06
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.0016,
+     "featureMetresV": 0.0008,
+     "width": 0.4,
+     "jitter": 0.9,
+     "density": 0.4,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": -0.00012,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.3
+    }
+   ],
+   "layer": 37
+  },
+  "bark_beech": {
+   "title": {
+    "ru": "Гладкая кора бука",
+    "en": "Smooth beech bark"
+   },
+   "group": "bark",
+   "metres": 0.45,
+   "deep": 0.005273,
+   "middle": 0.4763,
+   "steep": 0.9453,
+   "light": 0.18826,
+   "palette": [
+    [
+     0.13,
+     0.13,
+     0.115
+    ],
+    [
+     0.2,
+     0.195,
+     0.175
+    ],
+    [
+     0.3,
+     0.3,
+     0.27
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.82,
+   "through": 0,
+   "where": {
+    "slot": "bark",
+    "life": 1,
+    "leaf": "broad"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 122
+    },
+    "appearance": {
+     "strength": 0.3,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.003
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroCells",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.0008,
+     "featureMetresV": 0.0008,
+     "width": 0.2,
+     "jitter": 0.8,
+     "density": 1.0,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 1.4e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.05
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.35,
+     "jitter": 0.8,
+     "density": 0.35,
+     "seed": 2,
+     "axis": "u",
+     "amplitudeMetres": -0.0001,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.25
+    }
+   ],
+   "layer": 38
+  },
+  "bark_palm": {
+   "title": {
+    "ru": "Ствол пальмы",
+    "en": "Palm trunk"
+   },
+   "group": "bark",
+   "metres": 0.5,
+   "deep": 0.012862,
+   "middle": 0.571,
+   "steep": 3.0608,
+   "light": 0.19773,
+   "palette": [
+    [
+     0.07,
+     0.052,
+     0.038
+    ],
+    [
+     0.2,
+     0.16,
+     0.12
+    ],
+    [
+     0.34,
+     0.29,
+     0.22
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.93,
+   "through": 0,
+   "where": {
+    "slot": "bark",
+    "life": 1,
+    "warm": [
+     20,
+     60
+    ]
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 123
+    },
+    "appearance": {
+     "pattern": "fibresV",
+     "strength": 0.4,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.002
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.016,
+     "width": 0.42,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 123,
+     "axis": "v",
+     "amplitudeMetres": 7e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.14
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.032,
+     "width": 0.36,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 124,
+     "axis": "v",
+     "amplitudeMetres": 0.00022,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.004,
+     "width": 0.36,
+     "jitter": 0.8,
+     "density": 0.3,
+     "seed": 125,
+     "axis": "v",
+     "amplitudeMetres": -0.0002,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.4
+    }
+   ],
+   "layer": 39
+  },
+  "driftwood": {
+   "title": {
+    "ru": "Выветренная древесина",
+    "en": "Weathered wood"
+   },
+   "group": "bark",
+   "metres": 0.45,
+   "deep": 0.018409,
+   "middle": 0.6813,
+   "steep": 2.5372,
+   "light": 0.30045,
+   "palette": [
+    [
+     0.1,
+     0.085,
+     0.07
+    ],
+    [
+     0.25,
+     0.225,
+     0.19
+    ],
+    [
+     0.42,
+     0.39,
+     0.34
+    ]
+   ],
+   "tied": null,
+   "roughness": 0.9,
+   "through": 0,
+   "where": {
+    "slot": "bark",
+    "life": 1,
+    "shore": 1
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 124
+    },
+    "appearance": {
+     "pattern": "fibresV",
+     "strength": 0.4,
+     "chroma": 0.1,
+     "firstScaleMetres": 0.002
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.016,
+     "width": 0.42,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 124,
+     "axis": "v",
+     "amplitudeMetres": 7e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.14
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.032,
+     "width": 0.36,
+     "jitter": 0.8,
+     "density": 0.85,
+     "seed": 125,
+     "axis": "v",
+     "amplitudeMetres": 0.00022,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.004,
+     "width": 0.36,
+     "jitter": 0.8,
+     "density": 0.3,
+     "seed": 126,
+     "axis": "v",
+     "amplitudeMetres": -0.0002,
+     "reliefBoundMetres": 0.001,
+     "tone": -0.4
+    }
+   ],
+   "layer": 40
+  }
+ }
+}

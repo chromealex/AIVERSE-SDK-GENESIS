@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Solar System's data (examples/solar, docs/solar.md): every body has what the page needs, and orbits stand where the sky has them."""
-import datetime, importlib.util, json, math, pathlib, struct, sys
+import datetime, gzip, importlib.util, itertools, json, math, pathlib, struct, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "examples/solar"
 bad = []
@@ -25,8 +25,12 @@ for k, b in bodies.items():
         open_ = sum((c, a) not in edges for a, c in edges); check(open_ < t * .001, f"{k}: {open_} open edges"); check(.03 < volume < 4.19, f"{k}: volume {volume:.2f}"); check(max(sum(x * x for x in p[i:i + 3]) for i in range(0, n * 3, 3)) > .9, f"{k}: not scaled to its largest radius")
         check((ROOT / k / "color.jpg").exists() == (v.get("map", True) is not False) and ("color" in v or v.get("map", True)), f"{k}: picture and view disagree"); check((ROOT / k / "normal.webp").exists() == bool(v.get("normal")), f"{k}: map of normals")
     elif v["type"] == "craft":                           # a spacecraft of its true size, flying round a body that exists
-        raw = (ROOT / k / "model.bin").read_bytes(); n, t, scale = struct.unpack_from("<2If", raw); check(len(raw) == 12 + n * 16 + t * 12, f"{k}: broken model"); check(max(struct.unpack_from(f"<{t * 3}I", raw, 12 + n * 16)) < n, f"{k}: a triangle outside the model")
-        p = list(struct.iter_unpack("<3h10x", raw[12:12 + n * 16])); size = max(max(q[i] for q in p) - min(q[i] for q in p) for i in range(3)) / 32767 * scale; check(abs(size / b["facts"]["sizeM"] - 1) < .03, f"{k}: {size:.1f} m long, {b['facts']['sizeM']} in the facts"); check((ROOT / k / "color.webp").exists() and v["over"] in bodies, f"{k}: no picture or no host")
+        raw = gzip.decompress((ROOT / k / "model.bin").read_bytes()); n, two, one, half = struct.unpack_from("<3If", raw); t = (two + one) * 3; check(len(raw) == 16 + n * 32 + t * 4, f"{k}: broken model"); check(v["over"] in bodies, f"{k}: no host")
+        plane = lambda at, m, w, i: bytes(x & 255 for x in itertools.accumulate(raw[at + m * i:at + m * (i + 1)])) if w else raw[at + m * i:at + m * (i + 1)]; part = lambda f: struct.unpack(f"<{n}f", bytes(itertools.chain.from_iterable(zip(*(plane(16, n, True, f + i) for i in range(4))))))
+        z = [a | b << 8 | c << 16 | d << 24 for a, b, c, d in zip(*(plane(16 + n * 32, t, False, i) for i in range(4)))]; ix = list(itertools.accumulate((x >> 1) ^ -(x & 1) for x in z)); check(min(ix) >= 0 and max(ix) < n, f"{k}: a triangle outside the model")
+        size = max(max(q) - min(q) for q in map(part, (0, 4, 8))); check(abs(size / b["facts"]["sizeM"] - 1) < .03, f"{k}: {size:.1f} m long, {b['facts']['sizeM']} in the facts"); look = json.loads((ROOT / k / "look.json").read_text()); check(max(plane(16, n, True, 12)) < look["wide"] + look["small"], f"{k}: a picture that is not there")
+        sheets = -(-look["wide"] // 16) - (-look["small"] // 64); check(all((ROOT / k / f).exists() for f in ["shade.webp"] + [f"{w}-{i}.webp" for w in ("color", "normal") for i in range(sheets)]), f"{k}: a sheet is missing")
+        for h in b["highlights"]: g = h.get("go"); check(g and max(map(abs, g["at"])) <= half and math.dist(g["at"], g["eye"]) > 1.5, f"{k}: no way to «{h['title']}»")
     elif "as" not in v: check((ROOT / k / "color.jpg").exists(), f"{k}: no map"); check("rings" not in v or (ROOT / k / "rings.png").exists(), f"{k}: no rings")
     f = b["facts"]
     if all(x in f for x in ("massKg", "radiusKm", "gravityMs2")) and k not in ("jupiter", "saturn", "uranus", "neptune"): check(abs(6.6743e-11 * f["massKg"] / (f["radiusKm"] * 1e3) ** 2 / f["gravityMs2"] - 1) < .03, f"{k}: gravity does not follow from mass and radius")
