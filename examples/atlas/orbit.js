@@ -37,6 +37,11 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *     tile(view, tile) {},                                  // the same for every tile the mesh stage draws
  *     shadow(view, m, i) {}, draw(view) {},                 // own models: into cascade i of the shadows, into the picture
  *     moving(view) { return false; },                       // true while the picture has to go on by itself
+ *     begin(view) {}, over(view, tiles) {},                 // before a frame; over the finished ground, under the air
+ *     baked(view, tile) {}, forget(view, tile) {},          // a tile got its heights (view.scratch), a tile goes away
+ *     lend(view, tile) { return null; },                    // shared pictures instead of baking the tile (t.lent)
+ *     hidden(view, tile) { return false; },                 // the ground of this tile can not be seen
+ *     height(view) { return 0; },                           // metres the camera rides over the still ground or sea
  *   };
  *
  * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
