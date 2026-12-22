@@ -39,7 +39,7 @@ Baked bake(const Ground& g,Tile t) { Baked b{std::vector<double>(row*row),std::v
 double at(const Baked& b,int i,int j) { return b.h[std::size_t((j+1)*row+i+1)]; }
 
 void tiles(const Ground& g,const std::string& name) {
-    for (const auto& p : {direction(12,-50),direction(-33,140),direction(24.6,15.2)}) for (int level : {1,8,11,13,17,22}) {
+    for (const auto& p : {direction(12,-50),direction(-33,140),direction(24.6,15.2),direction(86,40),direction(80,-100)}) for (int level : {1,8,11,13,17,22}) {
         double a=0, b=0;
         const int face=faceOf(p,a,b);
         const double q=std::ldexp(1.,level-1);
@@ -66,7 +66,7 @@ void tiles(const Ground& g,const std::string& name) {
             check(more<step*2.2,(name+" closer only adds detail, in steps").c_str(),more/step);
         }
         for (const Cover& c : one.c) {
-            const int sum=c.sand+c.soil+c.rock+c.snow;
+            const int sum=c.sand+c.soil+c.rock+c.snow+(c.wet<250 ? c.ice : 0);        // floating ice stands over the bed
             if (sum>258 || (g.planet().herbs && sum<252)) { check(false,(name+" shares make a whole").c_str(),sum); break; }
         }
     }
