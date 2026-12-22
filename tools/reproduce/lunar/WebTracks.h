@@ -492,10 +492,10 @@ public:
                 // Follow the size of a pixel: the pitch grows with the range
                 // to the camera and stops at five samples per cleat.
                 const float cleat=(kind==2?.098f:kind==3?.070f:kind==4?.047f:.032f)/5;
-                const float pitch=std::min(cleat,std::max(.0009f,.009f*std::max(.7f*float(range),std::sqrt(r))));
+                const float pitch=std::min(cleat,std::max(WebBudget::phone()?.0018f:.0009f,(WebBudget::phone()?.016f:.009f)*std::max(.7f*float(range),std::sqrt(r))));
                 const float target=size/pitch/1.3f;
                 div=target<=12?12:target<=24?24:target<=48?48:target<=96?96:192;
-                if(WebBudget::phone())div=std::min(div,96);
+                if(WebBudget::phone())div=std::min(div,48);
             } else if(kind!=1) {
                 const float pitch=kind==5?.032f:kind==4?.047f:kind==3?.070f:.098f;
                 const float target=size/pitch*(kind>=4?(r<400?3.5f:1.75f):

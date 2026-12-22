@@ -41,8 +41,10 @@ public:
     using float4=render::float4;
     using mat4=render::mat4;
 
-    void build(gfx::Device& dev,const sapience::Mind& mind) {
+    // craft: the models of what they build, owned by the scene and shared with the stones of the land.
+    void build(gfx::Device& dev,const sapience::Mind& mind,craft::Workshop& craft) {
         release(dev);
+        craft_=&craft;
         // Rain: 900 streaks in a 40 x 24 x 40 m box; snow: 700 flakes.
         auto sheet=[&](int n,float3 size,bool snow) {
             render::MeshBuilder b;
@@ -81,7 +83,6 @@ public:
         bolt_=bolt.upload(dev);
         render::MeshBuilder cap; cap.color(render::rgba(255,255,255)).cylinder({0,0,0},.22f,1.25f,10,true,.2f).sphere({0,1.5f,0},.16f,6,8);
         folkMesh_=cap.upload(dev);
-        craft_.build(dev);
         // The people's look.
         const auto& c=mind.body.color;
         skin_={float(c[0])/1000.f,float(c[1])/1000.f,float(c[2])/1000.f,1};
@@ -98,7 +99,6 @@ public:
         }
         for (auto& [key,g]:ground_) for (auto& c:g) if (c.model) render::releaseModel(dev,*c.model);
         ground_.clear();
-        craft_.release(dev);
         built_=false;
     }
 
@@ -308,13 +308,13 @@ public:
             else r.drawMesh(folkMesh_,at,body);
             switch (tr.kind) {
                 case culture::TripKind::trader:
-                    if (tr.loaded) craft_.draw(r,Thing::bundle,at*mat4::translate({0,.9f,-.3f})*mat4::scale({.45f,.5f,.3f}),0,{1,1,1},goodsColour(tr.goods));
+                    if (tr.loaded) craft_->draw(r,Thing::bundle,at*mat4::translate({0,.9f,-.3f})*mat4::scale({.45f,.5f,.3f}),{.tint=goodsColour(tr.goods)});
                     r.drawMesh(cylinder_,at*mat4::translate({.3f,0,.15f})*mat4::scale({.04f,1.6f,.04f}),{.4f,.3f,.2f,1});   // a staff
                     break;
                 case culture::TripKind::cart:
                     // A two-wheeled cart behind the walker, loaded on the way out.
-                    craft_.draw(r,Thing::cart,at*mat4::translate({0,0,-2.1f}));
-                    if (tr.loaded) craft_.draw(r,Thing::bundle,at*mat4::translate({0,.65f,-2.1f})*mat4::scale({.9f,.6f,1.3f}),0,{1,1,1},goodsColour(tr.goods));
+                    craft_->draw(r,Thing::cart,at*mat4::translate({0,0,-2.1f}));
+                    if (tr.loaded) craft_->draw(r,Thing::bundle,at*mat4::translate({0,.65f,-2.1f})*mat4::scale({.9f,.6f,1.3f}),{.tint=goodsColour(tr.goods)});
                     break;
                 case culture::TripKind::warband:
                     r.drawMesh(cylinder_,at*mat4::translate({.28f,.2f,.1f})*mat4::rotateX(.25f)*mat4::scale({.035f,2.2f,.035f}),{.35f,.27f,.18f,1});   // spear
@@ -379,18 +379,18 @@ private:
         const auto point=[&](const mat4& m,float3 p) { return float3{m.at(0,0)*p.x+m.at(0,1)*p.y+m.at(0,2)*p.z+m.at(0,3),m.at(1,0)*p.x+m.at(1,1)*p.y+m.at(1,2)*p.z+m.at(1,3),m.at(2,0)*p.x+m.at(2,1)*p.y+m.at(2,2)*p.z+m.at(2,3)}; };
         switch (s.kind) {
             case culture::Work::workshop:     // an open shed: posts, a straw roof, a bench with pots, a work stone
-                craft_.draw(r,Thing::workshop,facing(6.2f,2.3f));
+                craft_->draw(r,Thing::workshop,facing(6.2f,2.3f));
                 break;
             case culture::Work::kiln: {       // a clay dome with a smoke hole
                 const auto m=facing(2.4f,2.f);
-                craft_.draw(r,Thing::kiln,m);
+                craft_->draw(r,Thing::kiln,m);
                 glow(point(m,{0,.1f,.95f}),.3f);
                 smoke(point(m,{0,2.05f,0}),.4f);
                 break;
             }
             case culture::Work::forge: {      // a stone smithy open to the front, a chimney and a fire
                 const auto m=facing(4.6f,2.9f);
-                craft_.draw(r,Thing::forge,m);
+                craft_->draw(r,Thing::forge,m);
                 glow(point(m,{-.3f,.6f,.2f}),.35f);
                 smoke(point(m,{1.2f,3.7f,-1.1f}),.55f);
                 break;
@@ -400,13 +400,12 @@ private:
                 for (int k=0;k<4;++k) {
                     const float a=float(k)*1.5708f+yaw;
                     const float sx=x+std::cos(a)*wd*.35f, sz=z+std::sin(a)*wd*.35f;
-                    craft_.draw(r,Thing::stall,mat4::translate({sx,w.height(sx,sz),sz})*mat4::rotateY(1.5708f-a)*mat4::scale({1,ht/2.3f,1}),k%2 ? clanIndex(v.id) : 6,
-                                k%2 ? linear(c) : float3{.42f,.33f,.2f});
+                    craft_->draw(r,Thing::stall,mat4::translate({sx,w.height(sx,sz),sz})*mat4::rotateY(1.5708f-a)*mat4::scale({1,ht/2.3f,1}),{.paintId=k%2 ? clanIndex(v.id) : 6,.paint=k%2 ? linear(c) : float3{.42f,.33f,.2f}});
                 }
                 break;
             }
             case culture::Work::watchtower:   // braced posts, a platform with rails, a ladder, a straw roof, a banner
-                craft_.draw(r,Thing::watchtower,facing(3.2f,7.2f));
+                craft_->draw(r,Thing::watchtower,facing(3.2f,7.2f));
                 r.drawMesh(cylinder_,at*mat4::translate({0,ht*1.2f,0})*mat4::scale({.05f,1.6f,.05f}),{.35f,.28f,.2f,1});
                 r.drawMesh(box_,at*mat4::translate({.38f,ht*1.2f+1.05f,.05f*std::sin(float(t)*3.f)})*mat4::rotateY(.12f*std::sin(float(t)*4.f))*mat4::scale({.75f,.45f,.015f}),shade(clan(v.id),.8f));
                 break;
@@ -417,7 +416,7 @@ private:
                     const float a=float(k)*6.2832f/float(blocks);
                     const float px=x+std::cos(a)*R, pz=z+std::sin(a)*R;
                     if ((px-eye.x)*(px-eye.x)+(pz-eye.z)*(pz-eye.z)>350.f*350.f) continue;
-                    craft_.draw(r,Thing::wall,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,k%2 ? 1.f : -1.f}));
+                    craft_->draw(r,Thing::wall,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,k%2 ? 1.f : -1.f}),{.variant=k/2});
                 }
                 break;
             }
@@ -425,13 +424,13 @@ private:
                 for (int k=0;k<10;++k) {
                     const float a=float(k)*.6283f+yaw;
                     const float px=x+std::cos(a)*wd*.5f, pz=z+std::sin(a)*wd*.5f;
-                    craft_.draw(r,Thing::menhir,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,1}),k%5);
+                    craft_->draw(r,Thing::menhir,mat4::translate({px,w.height(px,pz),pz})*mat4::rotateY(-a)*mat4::scale({1,ht,1}),{.variant=k});
                     if (k%2==0) {
                         const float b=a+.3141f;
-                        craft_.draw(r,Thing::lintel,mat4::translate({x+std::cos(b)*wd*.48f,w.height(px,pz)+ht,z+std::sin(b)*wd*.48f})*mat4::rotateY(-b+1.5708f)*mat4::scale({wd*.38f,1,1}));
+                        craft_->draw(r,Thing::lintel,mat4::translate({x+std::cos(b)*wd*.48f,w.height(px,pz)+ht,z+std::sin(b)*wd*.48f})*mat4::rotateY(-b+1.5708f)*mat4::scale({wd*.38f,1,1}));
                     }
                 }
-                craft_.draw(r,Thing::lintel,at*mat4::scale({1.7f,1.3f,1.5f}));
+                craft_->draw(r,Thing::lintel,at*mat4::scale({1.7f,1.3f,1.5f}));
                 break;
             case culture::Work::road:         // packed earth (stone with masonry) along the land route
                 road(r,w,s,eye,masonry);
@@ -447,7 +446,7 @@ private:
         const float dx=float(v.xMm)*.001f-x, dz=float(v.zMm)*.001f-z;
         // Doors look to the hearth; each building has its own shade of the common material.
         const std::uint64_t h=settlement::detail::mix(std::uint64_t(s.xMm)*31+std::uint64_t(s.zMm));
-        const float own=.97f+.13f*float(h&255)/255.f, soot=s.burnt ? .35f : 1.f;
+        const float own=.97f+.13f*float(h&255)/255.f, soot=s.burnt ? .5f : 1.f;
         const float4 tint{own*soot,own*soot*(.97f+.05f*float((h>>8)&255)/255.f),own*soot*(.95f+.08f*float((h>>16)&255)/255.f),1};
         const auto facing=[&](float w0,float h0) {
             return mat4::translate({x,y,z})*mat4::rotateY(std::atan2(dx,dz)+(float((h>>24)&255)/255.f-.5f)*.5f)*mat4::scale({wd/w0,ht/h0,wd/w0});
@@ -455,18 +454,18 @@ private:
         switch (s.kind) {
             case settlement::Build::hut: {
                 using S=sapience::Shelter; using M=sapience::Material;
-                if (hutMaterial!=material_) craft_.draw(r,Thing::stoneHut,facing(5.f,3.5f),0,{1,1,1},tint);   // masonry
-                else if (shelter_==S::snowDome) craft_.draw(r,Thing::snowDome,facing(5.f,2.6f),0,{1,1,1},tint);
+                if (hutMaterial!=material_) craft_->draw(r,Thing::stoneHut,facing(5.f,3.5f),{.variant=int((h>>40)&15),.tint=tint});   // masonry
+                else if (shelter_==S::snowDome) craft_->draw(r,Thing::snowDome,facing(5.f,2.6f),{.variant=int((h>>40)&15),.tint=tint});
                 else if (shelter_==S::mudHouse || shelter_==S::pitHouse || shelter_==S::burrow || shelter_==S::rockDen)
-                    craft_.draw(r,material_==M::ice ? Thing::snowDome : material_==M::stone ? Thing::stoneHut : shelter_==S::mudHouse ? Thing::daubHut : Thing::clayDome,facing(5.f,3.f),0,{1,1,1},tint);
-                else if (shelter_==S::windbreak) craft_.draw(r,Thing::windbreak,facing(4.2f,1.8f),0,{1,1,1},tint);
-                else craft_.draw(r,Thing::branchHut,facing(4.8f,3.3f),0,{1,1,1},tint);
+                    craft_->draw(r,material_==M::ice ? Thing::snowDome : material_==M::stone ? Thing::stoneHut : shelter_==S::mudHouse ? Thing::daubHut : Thing::clayDome,facing(5.f,3.f),{.variant=int((h>>40)&15),.tint=tint});
+                else if (shelter_==S::windbreak) craft_->draw(r,Thing::windbreak,facing(4.2f,1.8f),{.variant=int((h>>40)&15),.tint=tint});
+                else craft_->draw(r,Thing::branchHut,facing(4.8f,3.3f),{.variant=int((h>>40)&15),.tint=tint});
                 ++st.huts;
                 break;
             }
             case settlement::Build::hearth: {
                 const bool lit=v.era>=settlement::Era::fireKeeper;
-                craft_.draw(r,lit ? Thing::hearth : Thing::coldHearth,mat4::translate({x,y,z})*mat4::scale({wd/1.6f,ht/.4f,wd/1.6f}));
+                craft_->draw(r,lit ? Thing::hearth : Thing::coldHearth,mat4::translate({x,y,z})*mat4::scale({wd/1.6f,ht/.4f,wd/1.6f}));
                 if (!lit) break;
                 for (int k=0;k<3;++k) {
                     const float ph=float(k)*2.1f, flick=.8f+.2f*std::sin(float(t)*11.f+ph)+.08f*std::sin(float(t)*27.f+ph*3);
@@ -480,7 +479,7 @@ private:
                 auto& chunks=ground_[key(1,s.xMm,s.zMm,0)];
                 if (chunks.empty()) {
                     craft::Shape soil;
-                    craft::groundPart(soil,craft::Surface::earth,{.30f,.22f,.15f});
+                    craft::groundPart(soil,craft::Surface::earth,craft::Workshop::ground(craft::Surface::earth)*.66f);
                     const float c=std::cos(yaw), sn=std::sin(yaw);
                     const auto height=[&](float a,float b) { return w.height(a,b); };
                     const int nu=int(w0/.9f), nv=int(d0/.1375f);
@@ -496,13 +495,13 @@ private:
                     });
                     craft::Shape grain;
                     craft::crop(grain,height,x,z,yaw,w0,d0,int(h&1023));
-                    chunks.push_back({craft_.model("field",soil),{x,y,z}});
-                    chunks.push_back({craft_.model("crop",grain),{x,y,z}});
+                    chunks.push_back({craft_->model("field",soil),{x,y,z}});
+                    chunks.push_back({craft_->model("crop",grain),{x,y,z}});
                 }
                 lay(r,chunks,eye,400.f,s.burnt ? .22f : 1.f);
                 break;
             }
-            case settlement::Build::granary: craft_.draw(r,Thing::granary,facing(2.6f,3.1f),0,{1,1,1},tint); break;
+            case settlement::Build::granary: craft_->draw(r,Thing::granary,facing(2.6f,3.1f),{.variant=int((h>>40)&15),.tint=tint}); break;
             case settlement::Build::pen:
             case settlement::Build::palisade: {
                 // Panels of two metres on the ring, a gate every quarter of a palisade and one in a pen.
@@ -519,12 +518,12 @@ private:
                     const float y0=w.height(px+sa*along,pz-ca*along), y1=w.height(px-sa*along,pz+ca*along);
                     mat4 lean=mat4::translate({0,0,0});
                     lean.at(1,0)=(y0-y1)*.5f/along;
-                    craft_.draw(r,pen ? Thing::fence : Thing::palisade,mat4::translate({px,(y0+y1)*.5f,pz})*mat4::rotateY(1.5708f-a)*lean*mat4::scale({along,ht,1}));
+                    craft_->draw(r,pen ? Thing::fence : Thing::palisade,mat4::translate({px,(y0+y1)*.5f,pz})*mat4::rotateY(1.5708f-a)*lean*mat4::scale({along,ht,1}),{.variant=k});
                 }
                 break;
             }
             case settlement::Build::totem:
-                craft_.draw(r,Thing::totem,facing(.5f,4.f),clanIndex(v.id),linear(clan(v.id)));
+                craft_->draw(r,Thing::totem,facing(.5f,4.f),{.paintId=clanIndex(v.id),.paint=linear(clan(v.id))});
                 break;
         }
     }
@@ -578,7 +577,7 @@ private:
             for (int from=0;from+1<n;from+=kChunk) {
                 const int rows=std::min(kChunk,n-1-from);
                 craft::Shape strip;
-                craft::groundPart(strip,masonry ? craft::Surface::masonry : craft::Surface::earth,masonry ? float3{.62f,.58f,.5f} : float3{.46f,.36f,.25f});
+                craft::groundPart(strip,masonry ? craft::Surface::cobble : craft::Surface::earth,craft::Workshop::ground(masonry ? craft::Surface::cobble : craft::Surface::earth));
                 craft::groundGrid(strip.parts[0],kAcross,rows,[&](float a,float b) { return w.height(a,b); },[&](int i,int j) {
                     const auto& p=line[std::size_t(from+j)];
                     const float across=float(i)/kAcross*2-1, sway=(craft::noise(p.m*.07f,3,9)-.5f)*1.2f;
@@ -593,7 +592,7 @@ private:
                     return g;
                 });
                 const auto& c=line[std::size_t(from+rows/2)];
-                chunks.push_back({craft_.model("road",strip),{c.x,w.height(c.x,c.z),c.z}});
+                chunks.push_back({craft_->model("road",strip),{c.x,w.height(c.x,c.z),c.z}});
             }
             if (chunks.empty()) chunks.push_back({});
         }
@@ -613,7 +612,7 @@ private:
             reach=std::min(reach,70.f);
             const int n=std::clamp(int(reach*2/.9f),8,140);
             craft::Shape soil;
-            craft::groundPart(soil,craft::Surface::earth,{.44f,.35f,.25f});
+            craft::groundPart(soil,craft::Surface::earth,craft::Workshop::ground(craft::Surface::earth));
             craft::groundGrid(soil.parts[0],n,n,[&](float a,float b) { return w.height(a,b); },[&](int i,int j) {
                 craft::GroundPoint g;
                 g.x=cx+(float(i)/float(n)*2-1)*reach; g.z=cz+(float(j)/float(n)*2-1)*reach;
@@ -630,12 +629,12 @@ private:
                 g.uv={g.x/2.6f,g.z/2.6f};
                 return g;
             });
-            chunks.push_back({craft_.model("yard",soil),{cx,w.height(cx,cz),cz}});
+            chunks.push_back({craft_->model("yard",soil),{cx,w.height(cx,cz),cz}});
         }
         lay(r,chunks,eye,420.f);
     }
 
-    craft::Workshop craft_;
+    craft::Workshop* craft_=nullptr;
     std::map<std::uint64_t,std::vector<Laid>> ground_;
     render::Mesh rain_, snow_, flame_, puff_, disc_, box_, cylinder_, bolt_, folkMesh_;
     float4 skin_{.55f,.42f,.32f,1};

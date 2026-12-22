@@ -50,6 +50,8 @@
 //      GENESIS_WILD_ASYNC_LOAD=0 reads real bodies in the frame instead of on the loading thread (A/B),
 //      GENESIS_WILD_COMPUTE=auto|cpu|gpu where the crowd step runs (CrowdGpu.h; default auto, GPU on a
 //      headless Vulkan or Metal device next to the window's, CPU on GL backends),
+//      GENESIS_KIT_DIR          the Blender models and maps of buildings, stones and corals (examples/scene/kit)
+//      GENESIS_WILD_STONES=0    no stones on the land
 //      GENESIS_VEGETATION_DIR / GENESIS_TERRAIN_DIR textures of the engine's vegetation-pbr / terrain-pbr
 //      packages (Terra.h; without them bark, leaves and ground keep flat colours),
 //      GENESIS_WILD_GROUND_BLEND=0 one surface per ground triangle instead of the blended ground (GroundBlend.h),
@@ -169,6 +171,8 @@ struct App {
     // The world as a game (src/Realm.h): weather, fire, floods, the planet's people, consequences.
     std::unique_ptr<realm::Realm> realm;
     std::unique_ptr<quest::Quests> quests;   // field journal, village tasks, goals (src/Quest.h)
+    craft::Workshop craftModels;             // buildings and stones made in Blender (Craft.h)
+    craft::Stones stones;
     RealmView realmView;
     render::Lighting baseLight;
     static constexpr float kEarthMeadow=.152f;   // land's brightness that takes .9 EV (Earth's meadow in summer)
@@ -416,6 +420,7 @@ struct App {
             painter.setBreeds(std::move(all),spec,evolved ? &evolved->atlas : visualAtlas.get(),drop.valid() ? &drop : nullptr,seas);
         } else painter.setBreeds(std::move(all),spec,nullptr);
         land.release(*dev);
+        craftModels.build(*dev);
         land.setup(spec,ground);
         if (drop.valid() && envInt("GENESIS_WILD_SMALL",1)) small.setup(*dev,drop,[this](float x,float z) { return wild->height(x,z); });
         land.water=small.ready() && !seas.empty() ? std::function<float3(float,float,float)>([this](float x,float z,float y) { return small.bed(x,z,y); })
@@ -539,7 +544,7 @@ struct App {
         // GENESIS_WILD_WEATHER=global-dust: the peak of the next planet-encircling dust storm; =frost: a frosty spell.
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && std::string(wx)=="global-dust") realm->forecastGlobalDust();
         if (const char* wx=std::getenv("GENESIS_WILD_WEATHER"); wx && std::string(wx)=="frost") realm->forecastFrost(600);
-        realmView.build(*dev,r.mind);
+        realmView.build(*dev,r.mind,craftModels);
         {
             const auto& sl=spec.look.soil;   // the planet's airborne dust is its fine soil (Mineral.h)
             realmView.setDust({float(sl[0])*1e-3f,float(sl[1])*1e-3f,float(sl[2])*1e-3f});
@@ -585,7 +590,7 @@ struct App {
         const auto& l=baseLight;
         const float light=l.sunIntensity*lum(l.sunColor)*.8f+lum(l.skyColor);
         const float seen=albedo*light;
-        return std::clamp(.9f-.6f*std::log2(std::max(seen,1e-3f)/kEarthMeadow),-.5f,1.1f);
+        return std::clamp(.9f-.85f*std::log2(std::max(seen,1e-3f)/kEarthMeadow),-1.1f,1.1f);
     }
     // PRISMA's effects with the exposure of the place; again when it has moved.
     void grade() {
@@ -1215,6 +1220,23 @@ struct App {
         const I trees=land.draw(renderer,focusX,focusZ,look.treeM,eye,vp.m);
         SmallLife::Stats ss;
         if (backdropOn) ss=small.draw(renderer,d,eye,focal,smallBudget,landscape::month(I(wild->yearPhase()*1000)),noon,wild->time());
+        craftModels.eye=eye;
+        if (envInt("GENESIS_WILD_STONES",1)) {
+            const bool bare=!spec.plant("ground");
+            const auto& sl=spec.look.soil;
+            float4 tint{.62f,.60f,.56f,1};
+            if (bare) {   // the stones of a bare planet wear its dust
+                const float3 c{std::pow(float(sl[0])*1e-3f,2.2f),std::pow(float(sl[1])*1e-3f,2.2f),std::pow(float(sl[2])*1e-3f,2.2f)};
+                const float k=1.5f/std::max({c.x,c.y,c.z,.01f});
+                tint={c.x*k,c.y*k,c.z*k,1};
+            }
+            stones.draw(renderer,craftModels,[this](float x,float z) { return wild->height(x,z); },[this](float x,float z) {
+                if (wild->height(x,z)<wild->water()+.1f) return true;
+                if (realm) for (const auto& v:realm->people().villages())
+                    for (const auto& b:v.built) if (std::hypot(float(b.xMm)*.001f-x,float(b.zMm)*.001f-z)<float(b.widthMm)*.0005f+2.5f && b.kind!=settlement::Build::palisade) return true;
+                return false;
+            },eye,bare ? 1.f : 0.f,tint);
+        }
         RealmView::Stats rs;
         if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
@@ -1595,7 +1617,7 @@ struct App {
         crowdCompute.shutdown();
         computeDevice.reset();
         bakery.reset();
-        if (dev) { small.release(*dev); realmView.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
+        if (dev) { small.release(*dev); realmView.release(*dev); craftModels.release(*dev); figure.release(*dev); for (auto& o:others) o.release(*dev); painter.release(*dev); land.release(*dev); releaseMesh(*dev,sea); releaseMesh(*dev,avatar); releaseMesh(*dev,helmet); }
         if (prismaOk) prisma.shutdown();
         renderer.shutdown();
     }
