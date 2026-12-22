@@ -8,7 +8,7 @@
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180;
 const said = n => typeof n === 'string' ? T(n) : n[T.code] || n.en || n.ru;
-const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 
 window.GenesisScene = async (canvas, o) => {
@@ -51,6 +51,7 @@ window.GenesisScene = async (canvas, o) => {
     async show(w, fly = true) {
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
+      else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
