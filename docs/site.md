@@ -181,6 +181,10 @@ to African Mammals* (2015).
 Страницу TOI-715 b `site.py` берёт готовой и меняет ей стиль, шрифт и анимацию на нынешние из `examples/showcase/index.html`; числа
 остаются из её сборки.
 
+## Звук
+
+Кнопка звука в верхней полосе — `examples/site/sound.js`, подробности в [sound.md](sound.md).
+
 ## Каталог планет
 
 `catalog/` — страница всех известных планет ([catalog.md](catalog.md)). `site.py` копирует папку `examples/catalog` как есть.

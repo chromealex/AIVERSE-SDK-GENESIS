@@ -15,6 +15,7 @@ CRAFT = ROOT / "examples/craft"
 TDB = 69.184 / 86400
 # Horizons centre, GM km3/s2
 BODIES = {
+    "sun": ("500@10", 1.32712440042e11),
     "mercury": ("500@199", 22031.87), "jupiter": ("500@599", 126686534.), "saturn": ("500@699", 37931208.), "uranus": ("500@799", 5793951.),
     "neptune": ("500@899", 6835100.), "pluto": ("500@999", 869.6), "titan": ("500@606", 8978.14), "io": ("500@501", 5959.92), "europa": ("500@502", 3202.74),
     "ganymede": ("500@503", 9887.83), "callisto": ("500@504", 7179.29), "enceladus": ("500@602", 7.211), "triton": ("500@801", 1428.5),
@@ -24,7 +25,7 @@ BODIES = {
     "didymos": ("500@2065803", 3.5e-8), "churyumov-gerasimenko": ("500@1000012", 6.662e-7),
 }
 # North poles of these bodies on the ICRF, degrees (IAU report of 2015, pck00011; Triton with its precession in 1989; Arrokoth from the New Horizons team)
-POLE = dict(mercury=(281.01, 61.414), jupiter=(268.057, 64.495), io=(268.05, 64.5), europa=(268.08, 64.51), ganymede=(268.2, 64.57), callisto=(268.72, 64.83), saturn=(40.589, 83.537), titan=(39.483, 83.428),
+POLE = dict(sun=(286.13, 63.87), mercury=(281.01, 61.414), jupiter=(268.057, 64.495), io=(268.05, 64.5), europa=(268.08, 64.51), ganymede=(268.2, 64.57), callisto=(268.72, 64.83), saturn=(40.589, 83.537), titan=(39.483, 83.428),
             enceladus=(40.66, 83.52), iapetus=(318.16, 75.03), uranus=(257.311, -15.175), miranda=(257.43, -15.08), neptune=(299.36, 43.46), triton=(296.9, 20.3), pluto=(132.993, -6.163), charon=(132.993, -6.163), arrokoth=(317.5, -24.9),
             ceres=(291.418, 66.764), vesta=(309.031, 42.235), eros=(11.35, 17.22), bennu=(85.65, -60.17), **{"churyumov-gerasimenko": (69.54, 64.11)})
 # Not in Horizons as vectors past the body: Mariner 10, Galileo at Ida, Rosetta at Lutetia. The spin axis of Mathilde is not known, so its flyby has no place among its rocks.
@@ -44,6 +45,9 @@ WANT = [
     ("galileo-ganymede", "ganymede", -77, "2000-05-20 10:10", 5), ("galileo-callisto", "callisto", -77, "2001-05-25 11:24", 5),
     ("juno-ganymede", "ganymede", -61, "2021-06-07 16:56", 5), ("juno-europa", "europa", -61, "2022-09-29 09:36", 5), ("juno-io", "io", -61, "2023-12-30 08:36", 5),
     ("cassini-enceladus", "enceladus", -82, "2015-10-28 15:23", 4), ("cassini-titan", "titan", -82, "2010-06-21 01:27", 5), ("cassini-iapetus", "iapetus", -82, "2007-09-10 14:16", 6),
+    # Round the Sun, silent: the orbit goes on by itself. Where Horizons stops earlier, the last date it has is written here.
+    *((i, "sun", number, "2026-12-22 00:00", 0) for i, number in (("ulysses", -55), ("genesis-probe", -47), ("pioneer-10", -23), ("pioneer-11", -24), ("ice", -111), ("deep-space-1", -30), ("stardust", -29),
+                                                                  ("deep-impact", -140), ("kepler", -227), ("spitzer", -79), ("gaia", -139479))),
 ]
 
 
