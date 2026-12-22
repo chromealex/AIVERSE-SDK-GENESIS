@@ -1,0 +1,25 @@
+name: Sounds once
+# One download of two public recordings (Perseus, NASA; GW150914, LIGO), approved by the owner on Dec 23 2026 MSK.
+# The file stays in the branch and never goes to main.
+on:
+  push:
+    branches: [claude/project-thread-iv8ebe]
+    paths: [.github/workflows/sounds-once.yml]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/site
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+      - run: python3 tools/site/sounds.py sound-raw --fetch --only perseus gw150914
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --sparse sound-raw
+          git commit -m "Originals of the recordings"
+          git push origin "HEAD:$GITHUB_REF_NAME"

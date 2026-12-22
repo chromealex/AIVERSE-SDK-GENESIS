@@ -25,6 +25,8 @@ SOUNDS = {
     "earth": ("https://space-audio.org/sounds/EarthChorus/earchor.mp3", 2.75, 13.6, 80, 0),
     "jupiter": ("https://space.physics.uiowa.edu/plasma-wave/juno/audio/201608/jno-bkom-16-240.mp3", 0, None, 80, 0),
     "saturn": ("https://space.physics.uiowa.edu/space-audio/cassini/SKR1/SKR-03-324.wav", 0, None, 64, 0),
+    "perseus": ("https://chandra.si.edu/sound/sounds/perseus_sonification.mp4", 0, None, 80, 0),
+    "gw150914": ("https://gwosc.org/GW150914data/GW150914_H1_shifted.wav", 0, None, 80, 0),
 }
 
 
@@ -36,14 +38,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("raw", type=Path)
     ap.add_argument("--fetch", action="store_true")
+    ap.add_argument("--only", nargs="+", choices=SOUNDS, default=list(SOUNDS))
     a = ap.parse_args()
     a.raw.mkdir(parents=True, exist_ok=True)
     for name, (url, start, length, rate, low) in SOUNDS.items():
+        if name not in a.only:
+            continue
         raw = a.raw / (name + Path(url).suffix)
         if a.fetch:
             ask = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(ask, timeout=120) as r:
                 raw.write_bytes(r.read())
+            if raw.suffix == ".mp4":                                  # a film: only its sound is kept
+                ffmpeg("-i", raw, "-vn", "-c", "copy", raw.with_name("sound-" + raw.name))
+                raw.with_name("sound-" + raw.name).replace(raw)
             print(f"{raw}: {raw.stat().st_size} bytes")
             continue
         cut = ["-ss", start, *(["-t", length] if length else []), "-i", raw]
