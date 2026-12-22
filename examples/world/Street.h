@@ -5,6 +5,7 @@
 //   models(dev, bytes, size)            town/street/things.bin: 'GST2', tools/street/pack.py
 //   picture(dev, i, side, rgba)         town/street/<i>.webp: look and form, one over the other
 //   begin(); add(stand, centre) ...; draw(dev, f, Pass)     the same list three times: shadow, opaque, glass
+#include "TownLight.h"
 #include "../planet/Town.h"
 #include "Ground.h"
 #include "Volume.h"
@@ -27,9 +28,9 @@ public:
 
     bool init(gfx::Device& dev, const std::string& shared) {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+shared+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+shared+kBlock+kFragment, c=std::string(kBlock)+kCast,
+        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+TownLight::glsl(6,7)+shared+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+shared+kBlock+kFragment, c=std::string(kBlock)+kCast,
             g=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock+kUnderVertex, h=std::string(AIVERSE_GLSL_FRAME)+kUnder;
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=6; d.label="Street"; shader_=dev.createShader(d); if (!shader_.valid()) return fail("street");
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=8; d.label="Street"; shader_=dev.createShader(d); if (!shader_.valid()) return fail("street");
         d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Street, shadow"; castShader_=dev.createShader(d); if (!castShader_.valid()) return fail("street: shadow");
         d.glslVertex=g.c_str(); d.glslFragment=h.c_str(); d.uniformSlots=2; d.label="Street, under things"; underShader_=dev.createShader(d); if (!underShader_.valid()) return fail("street: under things");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=5; p.label="Street";
@@ -201,15 +202,16 @@ void main(){ vec2 q=abs(v_at)-v_size.xy*.92; float d=length(max(q,0.))+min(max(q
 )";
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_made; layout(location=2) in vec4 a_n; layout(location=3) in vec4 a_color; layout(location=4) in vec4 a_uv;
-out vec3 v_pos; out vec3 v_n; out vec3 v_at; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_color; out vec2 v_uv; flat out vec4 v_paint; flat out vec4 v_more; flat out vec4 v_what; flat out vec3 v_x; flat out vec3 v_y;
+out vec3 v_pos; out vec3 v_n; out vec3 v_at; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_color; out vec2 v_uv; flat out vec4 v_paint; flat out vec4 v_more; flat out vec4 v_what; flat out vec3 v_x; flat out vec3 v_y; out vec2 v_town; out vec4 v_back;
 void main(){ One c=cOne[gl_InstanceID]; vec3 m=metres(c,a_at,a_made,a_uv); vec2 e=vec2(two(a_n.x,a_n.y),two(a_n.z,a_n.w))/32767.; vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(0.,n.xy));
   v_at=m; v_n=set(c,normalize(n)); v_uv=vec2(a_uv.x+a_uv.y*256.,a_uv.z+a_uv.w*256.)/65535.; v_color=a_color; v_what=vec4(a_made.z,a_made.w,c.up.w,c.ahead.w); v_more=c.more; v_x=c.ahead.xyz; v_y=cross(c.up.xyz,c.ahead.xyz);
   float k=c.at.w; v_paint=vec4(mod(k,256.),mod(floor(k/256.),256.),floor(k/65536.),0.)/255.; v_pos=c.at.xyz+set(c,m*c.ahead.w)/cMore.x; float dist=length(v_pos)*cMore.x, mu=dot(sUp.xyz,aTo.xyz);
-  v_sun=airSunAt(max(length(v_pos*cMore.x+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(v_pos),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(v_pos),1.); }
+  v_sun=airSunAt(max(length(v_pos*cMore.x+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(v_pos),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(v_pos),1.);
+  { vec3 q=townAt(v_pos*cMore.x), w=townWay(v_n); v_town=vec2(1.); v_back=vec4(0.); float k=townKnown(q); if(k>0.){ v_town=mix(vec2(1.),vec2(townFree(q+vec3(0.,.3,0.),townWay(aTo.xyz),.5,200.),townSky(q,vec3(0.,1.,0.),.5)),k); v_back=townBounce(q,w); v_back.rgb+=townLamps(q,w)*v_back.a; } } }
 )";
     static constexpr const char* kFragment=R"(
 uniform highp sampler2DArray tex4; uniform highp sampler2DArray tex5;
-in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_color; in vec2 v_uv; flat in vec4 v_paint; flat in vec4 v_more; flat in vec4 v_what; flat in vec3 v_x; flat in vec3 v_y;
+in vec3 v_pos; in vec3 v_n; in vec3 v_at; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_color; in vec2 v_uv; flat in vec4 v_paint; flat in vec4 v_more; flat in vec4 v_what; flat in vec3 v_x; flat in vec3 v_y; in vec2 v_town; in vec4 v_back;
 layout(location=0) out vec4 o_color;
 // What stands around a street, as polished things show it: houses with rows of windows up to a broken skyline, the sky over them, the road below.
 vec3 around(vec3 re,vec3 up,vec3 sky,vec3 low,float sunUp,float blur){
@@ -243,9 +245,9 @@ void main(){
     if(made>10.5&&made<11.5&&dot(n,v)<0.){ color=vec3(.30); glow=vec3(0.); }
     if(dot(n,v)<0.) n=-n;
   }
-  float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n), high=clamp(v_at.z,0.,3.), nu=dot(n,up);
-  float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30;
-  vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10, day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*(1.-nu)*.6*open; day+=vec3(1.,.66,.36)*night*.10*open;
+  float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n)*v_town.x, high=clamp(v_at.z,0.,3.), nu=dot(n,up);
+  float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30; open*=v_town.y;
+  vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10; low=mix(low,v_back.rgb,v_back.a); vec3 day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);
   float nv=max(dot(n,v),0.02); vec3 re=reflect(-v,n), h2=normalize(v+aTo.xyz); float nh=max(dot(n,h2),0.), fd=pow(1.-max(dot(h2,v),0.),5.), fe=pow(1.-nv,5.);
   float r=clamp(rough,.03,1.), a2=pow(max(r,.045),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.1))*nl*shade*step(0.,mu);
   vec3 f0=mix(vec3(.04),color,metal), env=around(re,up,v_sky,low,mu,r*.6)*mix(1.,.35,r)*open;
