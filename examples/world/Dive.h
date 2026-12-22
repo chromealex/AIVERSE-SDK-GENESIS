@@ -26,7 +26,7 @@ public:
     /// Height over the still sea, below zero; heading from north eastwards, look up from the level, radians.
     void start(int body, Vec direction, double height, double heading, double look, bool splash) {
         on_=true; body_=body; to_=planet::normalize(direction); height_=height; heading_=heading; look_=look;
-        level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; landing_=false; way_={}; ahead_=aside_=0;
+        level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; known_=false; landing_=false; way_={}; ahead_=aside_=0;
     }
     bool air() const { return height_>=0; }
     void leave() { on_=false; }
@@ -41,7 +41,11 @@ public:
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
     template<class Ground> bool step(double dt, double radius, const Ground& ground) {
-        bed_=ground(to_); wide_+=((air() ? 0 : 1)-wide_)*(1-std::exp(-dt*3));
+        // Finer ground has come and the bed here lies elsewhere now, in the ocean by hundreds of metres: who swam over it goes with it
+        // and is not left in open water with nothing in sight.
+        const double was=bed_, room0=height_-was; bed_=ground(to_);
+        if (known_ && !air() && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-room0)/45,0.,1.),-.15);
+        known_=true; wide_+=((air() ? 0 : 1)-wide_)*(1-std::exp(-dt*3));
         if (landing_) { level_=true; goal_=std::min(look_,-.2); }
         if (level_) { look_+=(goal_-look_)*(1-std::exp(-dt*(landing_ ? 5 : 1.6))); if (std::fabs(look_-goal_)<.01) level_=false; }
         if (landing_ && !level_) return on_=false;
@@ -88,7 +92,7 @@ public:
     }
 
 private:
-    bool on_=false, level_=false, landing_=false, fast_=false;
+    bool on_=false, level_=false, landing_=false, fast_=false, known_=false;
     int body_=-1;
     Vec to_{0,0,1};
     double height_=0, heading_=0, look_=0, goal_=0, rise_=0, bed_=0, wide_=1, ahead_=0, aside_=0;
