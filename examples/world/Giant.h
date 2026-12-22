@@ -15,6 +15,15 @@
 
 namespace genesis::world {
 
+/// A hurricane that is really there: its place, planetographic, its size and its eye.
+struct Hurricane {
+    double lat=0, lon=0, wide=0, high=0;    // degrees; whole storm from west to east and from south to north, m
+    double eye=0;                           // the eye across, m; 0: none
+    double wall=0, depth=0;                 // how far the clouds round the eye stand over the others, how far those in it lie below, m
+    double spin=0;                          // radians the clouds are wound up by, seen from above anticlockwise
+    double tint[4]{0,0,0,0};                // its colour and how much of it there is
+};
+
 /// What the scene knows of a giant besides its air.
 struct GiantLook {
     double radius=1, flat=0;                // equatorial, m; flattening
@@ -24,6 +33,24 @@ struct GiantLook {
     double air=.001;                        // its height, radii
     double inner=0, outer=0, ringGain=1;    // rings, radii
     double diveLat=18;
+    double storm[2]{0,0};                   // 0..1: how much the clouds are wound up in ovals and curls, how strong their colours are drawn
+    double tones[4][3]{{.28,.085,.02},{.030,.055,.13},{.86,.74,.55},{.76,.82,.90}};      // holes and tops of the clouds: in the belts, at the poles; then the same for the tops
+    double hexagon=0;                       // sine of the latitude of a jet with six corners; 0: none
+    std::vector<Hurricane> hurricanes;
+    static constexpr std::size_t kHurricanes=16;
+
+    /// From the "view" of a body in the scene: detail, haze, storm, tones, hexagon and hurricanes.
+    void read(const aiverse::Json& v) {
+        for (std::size_t i=0;i<3;++i) { if (v.has("detail")) detail[i]=v["detail"][i].toDouble(); if (v.has("haze")) haze[i]=v["haze"][i].toDouble(); }
+        if (v.has("storm")) for (std::size_t i=0;i<2;++i) storm[i]=v["storm"][i].toDouble();
+        if (v.has("tones")) for (std::size_t i=0;i<4;++i) for (std::size_t j=0;j<3;++j) tones[i][j]=v["tones"][i][j].toDouble();
+        if (v.has("hexagon")) hexagon=std::sin(std::atan(std::tan(v["hexagon"].toDouble()*planet::kPi/180)*(1-flat)*(1-flat)));
+        if (!v.has("hurricanes")) return;
+        for (std::size_t i=0;i<v["hurricanes"].size() && i<kHurricanes;++i) {
+            const auto& q=v["hurricanes"][i]; Hurricane h; h.lat=q["lat"].toDouble(); h.lon=q["lon"].toDouble(); h.wide=q["km"][0].toDouble()*1e3; h.high=q["km"][1].toDouble()*1e3; h.eye=q["eyeKm"].toDouble()*1e3; h.wall=q["wallKm"].toDouble()*1e3;
+            h.depth=q["depthKm"].toDouble()*1e3; h.spin=q["spin"].toDouble(); if (q.has("tint")) for (std::size_t j=0;j<4;++j) h.tint[j]=q["tint"][j].toDouble(); hurricanes.push_back(h);
+        }
+    }
 };
 
 struct GiantQuality {
@@ -44,9 +71,9 @@ public:
         const auto b=dev.info().backend;
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="giants: this backend cannot draw them yet"; return false; }
         const std::string head=std::string(Rings::kNoise);
-        ok_=ball_.init(dev,"giant",{head+kPlaceGlsl+kBody+kLensGlsl+"uniform sampler2D tex0,tex1;\n#define uMap tex0\n#define uRing tex1\n"+kEddies+kBall,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true,true}) &&
-            sheet_.init(dev,"giant sheet",{head+kSheetBlock+"uniform sampler2D tex0;\n#define uMap tex0\n"+kEddies+kSheet,1,1,{gfx::PixelFormat::RGBA16F}}) &&
-            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+kBody+kLensGlsl+VolumePass::kAtGlsl+kPut,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied});
+        ok_=ball_.init(dev,"giant",{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0,tex1;\n#define uMap tex0\n#define uRing tex1\n"+kEddies+kBall,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true,true}) &&
+            sheet_.init(dev,"giant sheet",{head+weathered(kSheetBlock)+"uniform sampler2D tex0;\n#define uMap tex0\n"+kEddies+kSheet,1,1,{gfx::PixelFormat::RGBA16F}}) &&
+            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+weathered(kBody)+kLensGlsl+VolumePass::kAtGlsl+kPut,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied});
         const std::uint32_t none=0; gfx::TextureDesc d; d.width=d.height=1; d.data=&none; d.label="no rings"; none_=dev.createTexture(d);
         if (!ok_) error_=ball_.error()+sheet_.error()+place_.error();
         return ok_ && none_.valid();
@@ -57,7 +84,7 @@ public:
         return book_.has("saturn");
     }
     /// The body takes this name of the book; sunlight there, the Earth's is 1.
-    void add(int body, const std::string& id, const GiantLook& look, double sunlight) { auto p=std::make_unique<Planet>(); p->id=id; p->look=look; p->sunlight=sunlight; planets_[body]=std::move(p); }
+    void add(int body, const std::string& id, const GiantLook& look, double sunlight) { auto p=std::make_unique<Planet>(); p->id=id; p->look=look; p->sunlight=sunlight; p->weather=weather(look); planets_[body]=std::move(p); }
     /// Pictures of the body, owned by the caller.
     void skin(int body, gfx::TextureHandle map, gfx::TextureHandle rings) { if (auto* p=find(body)) { p->map=map; p->rings=rings; p->fresh=true; } }
 
@@ -124,16 +151,17 @@ public:
     }
 
 private:
-    static constexpr int kSheets=5, kSide=512; static constexpr double kTop=1.45e6;
+    static constexpr int kSheets=5, kSide=1024; static constexpr double kTop=1.45e6;
     static constexpr double kHalf[kSheets]={16384e3,4096e3,1024e3,256e3,64e3};                  // half sides of the sheets, m
     static constexpr double kPeriod[6]={260e3,74e3,21e3,6100,1750,500};                          // of the noise, m
-    struct Body { float4 eye, sun, light, rings, detail, haze, more, tone, white; };             // as kBody
+    struct Weather { float4 storm, tones[4], at[GiantLook::kHurricanes], shape[GiantLook::kHurricanes], tint[GiantLook::kHurricanes]; };      // as kWeather
+    struct Body { float4 eye, sun, light, rings, detail, haze, more, tone, white; Weather weather; };      // as kBody
     struct Block {                                                                                // as kAir
-        float4 up, east, north, star, hub, lid, band, share, well, bolt, po[kSheets], pe[kSheets], pn[kSheets], no[6], deck[5], tint[5];
+        float4 up, east, north, star, hub, lid, band, share, well, bolt, eye, wall, po[kSheets], pe[kSheets], pn[kSheets], no[6], deck[5], tint[5];
     };
     struct Frame3 { Vec at, up, east, north; };
     struct Planet {
-        std::string id; GiantLook look; double sunlight=1; GiantAir air; bool open=false, made=false, failed=false, seen=false, fresh=true;
+        std::string id; GiantLook look; Weather weather{}; double sunlight=1; GiantAir air; bool open=false, made=false, failed=false, seen=false, fresh=true;
         gfx::TextureHandle map, rings, table, sheets[kSheets]; Frame3 anchors[kSheets]; bool laid[kSheets]{};
         VolumePass pass; Block block{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0;
         double from=0, until=0; Vec bolt;                                                        // the present flash
@@ -147,6 +175,15 @@ private:
     double roll() { dice_=dice_*1664525u+1013904223u; return (dice_>>8)/16777216.; }
     static double shade(const std::array<double,4>& c) { return .2126*c[0]+.7152*c[1]+.0722*c[2]; }
 
+    static Vec place(const GiantLook& l, double lat, double lon) { const double k=1-l.flat, c=std::atan(std::tan(lat*planet::kPi/180)*k*k), a=lon*planet::kPi/180; return {std::cos(c)*std::cos(a),std::sin(c),-std::cos(c)*std::sin(a)}; }
+    static Weather weather(const GiantLook& l) {
+        Weather w{}; w.storm={float(l.storm[0]),float(l.storm[1]),float(l.hexagon),float(l.hurricanes.size())}; for (int i=0;i<4;++i) w.tones[i]={float(l.tones[i][0]),float(l.tones[i][1]),float(l.tones[i][2]),0};
+        for (std::size_t i=0;i<l.hurricanes.size();++i) {
+            const auto& h=l.hurricanes[i]; w.at[i]=pack(place(l,h.lat,h.lon),h.high/2/l.radius); w.shape[i]={float(h.wide/h.high),float(h.spin),float(h.eye/h.high),float(h.wall+h.depth)};
+            w.tint[i]={float(h.tint[0]),float(h.tint[1]),float(h.tint[2]),float(h.tint[3])};
+        }
+        return w;
+    }
     /// Up is square to the level, not away from the centre.
     static Frame3 stand(const Planet& p, Vec d) {
         const double k=1-p.look.flat; Frame3 f; const double y=d.y/k; f.at=d*(1/std::sqrt(d.x*d.x+y*y+d.z*d.z)); f.up=planet::normalize({d.x,d.y/k/k,d.z});
@@ -170,7 +207,7 @@ private:
         const Vec s=planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
         p.z=(planet::length(e)-planet::length(stand(p,d).at))*l.radius;
         b.eye=pack(e,k); b.sun=pack(s,e.x*e.x+e.y*e.y/k/k+e.z*e.z-1); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,float(l.radius)};
-        b.rings={float(l.inner),float(l.outer),float(l.ringGain),0}; b.detail={float(l.detail[0]),float(l.detail[1]),float(l.detail[2]),float(l.gain)}; b.haze={float(l.haze[0]),float(l.haze[1]),float(l.haze[2]),float(l.air)};
+        b.rings={float(l.inner),float(l.outer),float(l.ringGain),0}; b.detail={float(l.detail[0]),float(l.detail[1]),float(l.detail[2]),float(l.gain)}; b.haze={float(l.haze[0]),float(l.haze[1]),float(l.haze[2]),float(l.air)}; b.weather=p.weather;
     }
     /// All sheets are there and the eye is over them.
     static bool lies(const Planet& p) {
@@ -184,7 +221,7 @@ private:
         for (int i=0;i<kSheets && left;++i) {
             const double l=kHalf[i]/p.look.radius; if (!all && p.laid[i] && planet::length(p.anchors[i].at-g.at)<l*.16) continue;
             --left; p.anchors[i]=g; p.laid[i]=true; if (!openTargets(dev,{p.sheets[i]},true,true)) { p.laid[i]=false; continue; }
-            const auto& k=p.look; struct { float4 at, up, east, north, detail; } u{pack(g.at,1-k.flat),pack(g.up,l),pack(g.east),pack(g.north),{float(k.detail[0]),float(k.detail[1]),float(k.detail[2]),float(k.gain)}};
+            const auto& k=p.look; struct { float4 at, up, east, north, detail; Weather weather; } u{pack(g.at,1-k.flat),pack(g.up,l),pack(g.east),pack(g.north),{float(k.detail[0]),float(k.detail[1]),float(k.detail[2]),float(k.gain)},p.weather};
             sheet_.use(dev); dev.setTexture(0,p.map); dev.setUniforms(0,&u,sizeof u); dev.draw(3); dev.endPass();
         }
     }
@@ -199,7 +236,7 @@ private:
         b.up=pack(g.up,z); b.east=pack(g.east,n/R); b.north=pack(g.north,n*n*n/flat/flat/R); b.star=pack({p.body.sun.x,p.body.sun.y,p.body.sun.z},smooth(decks[1].low,decks[last].high,z));
         b.hub=pack(e,1-smooth(decks[0].high-1e4,decks[0].high+9e4,z)); b.lid={float(air.top()),float(air.end()),float(std::lerp(9e6,3e8,1-smooth(-5,-3,std::log10(lit[1]+1e-12)))),float(decks.size())};
         b.band={float(p.look.inner),float(p.look.outer),float(1/R),float(p.look.ringGain)}; b.share={.62f,.62f,.24f,0};
-        const Vec w=(stand(p,p.well).at-e)*R; b.well={float(planet::dot(w,g.east)),float(planet::dot(w,g.north)),1,0}; b.bolt=flash(p,g,f,z,lit[1],expose);
+        const Vec w=(stand(p,p.well).at-e)*R; b.well={float(planet::dot(w,g.east)),float(planet::dot(w,g.north)),1,0}; eye(p,g,e); b.bolt=flash(p,g,f,z,lit[1],expose);
         for (int i=0;i<kSheets;++i) { const auto& a=p.anchors[i]; const Vec v=e-a.at; b.po[i]={float(planet::dot(v,a.east)*R/kHalf[i]),float(planet::dot(v,a.north)*R/kHalf[i]),0,0}; b.pe[i]=pack(a.east); b.pn[i]=pack(a.north); }
         static constexpr double turn[3][3][3]={{{.8,.6,0},{-.6,.8,0},{0,0,1}},{{1,0,0},{0,.8,.6},{0,-.6,.8}},{{.6,0,.8},{0,1,0},{-.8,0,.6}}};      // columns, as TA, TB, TC
         for (int i=0;i<6;++i) {
@@ -207,6 +244,14 @@ private:
             for (int j=0;j<3;++j) { const double s=(m[0][j]*t[0]+m[1][j]*t[1]+m[2][j]*t[2])/kPeriod[i]; r[j]=s-std::floor(s); } b.no[i]={float(r[0]),float(r[1]),float(r[2]),0};
         }
         for (std::size_t i=0;i<decks.size();++i) { const auto& l=decks[i]; b.deck[i]={float(l.low),float(l.high),float(l.tau/(l.high-l.low)/.55),float(l.cover)}; b.tint[i]={float(l.tint[0]),float(l.tint[1]),float(l.tint[2]),float(l.kind)}; }
+    }
+    // The nearest eye of a hurricane, for the clouds to stand round and to sink in.
+    static void eye(Planet& p, const Frame3& g, const Vec& e) {
+        Block& b=p.block; b.eye={0,0,0,1}; b.wall={}; const auto& l=p.look; double best=1e30;
+        for (const auto& h:l.hurricanes) {
+            if (h.wall<=0 && h.depth<=0) continue; const Vec w=(stand(p,place(l,h.lat,h.lon)).at-e)*l.radius; const double r=(h.eye>0 ? h.eye : h.high)/2, a=planet::length(w)/r; if (a>best || a>60 || planet::dot(g.up,place(l,h.lat,h.lon))<.5) continue;
+            best=a; b.eye={float(planet::dot(w,g.east)),float(planet::dot(w,g.north)),float(1/r),h.eye>0 ? 1.f : float(h.wide/h.high)}; b.wall={float(h.wall),float(h.depth),float(h.spin),h.eye>0 ? 1.f : 0.f};
+        }
     }
     // The water clouds flash every few seconds; where the Sun does not reach only this shows them. Never more than three times a second.
     float4 flash(Planet& p, const Frame3& g, const Frame& f, double z, double light, double expose) {
@@ -225,9 +270,10 @@ private:
         v.body=p.body; v.body.more={float(p.share),float(p.z/p.look.radius),0,0}; dev.setUniforms(0,&v,sizeof v);
     }
 
+    static std::string weathered(std::string s) { const auto i=s.find("WEATHER"); return s.replace(i,7,"vec4 uStorm,uTones[4],uStormAt[16],uStormShape[16],uStormTint[16];"); }      // as Weather
     // One block: slot 1 of the main pass belongs to the frame of the engine.
     static constexpr const char* kBody=R"(
-layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,bEye,bSun,bLight,bRings,bDetail,bHaze,bMore,bTone,bWhite; };   // bEye: radii, polar radius; bSun.w: over the ellipsoid; bMore.x: share of the volume
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,bEye,bSun,bLight,bRings,bDetail,bHaze,bMore,bTone,bWhite; WEATHER };   // bEye: radii, polar radius; bSun.w: over the ellipsoid; bMore.x: share of the volume
 #define uPix uMore.x
 #define uFlat bEye.w
 #define uDetail bDetail
@@ -236,12 +282,39 @@ in vec2 vUv;
     // The map, folded by ever finer eddies. p in radii, w: how wide a pixel is there. Colour, and the height of the eddies.
     static constexpr const char* kEddies=R"(
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
+// Ovals and curls of one size, wound up: where the gas now at q came from. dye: what they bring along; its share.
+vec3 wind(vec3 q,vec3 n,float L,uint s,inout vec4 dye,inout float h){
+  vec3 E=vec3(n.z,0.,-n.x); E/=max(length(E),1e-4); vec3 N=cross(n,E),x=q/L,b=floor(x-.5),go=vec3(0.); float al=abs(n.y),chance=mix(.10,.60,smoothstep(.30,.62,al))+.25*smoothstep(.85,.95,al);
+  for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint k0=hash(ivec3(c),s); if(r01(k0)>chance) continue; uint g=k0*0x9E3779B1u; g^=g>>15; vec3 v=x-(c+.5+(vec3(g&255u,g>>8&255u,g>>16&255u)/255.-.5)*.5);
+    float off=dot(v,n),u=r01(g*7919u),R=mix(.26,.60,u*u),flatten_=mix(1.7,1.12,smoothstep(.3,.9,al)); vec2 a=vec2(dot(v,E)/flatten_,dot(v,N)); float k=1.-dot(a,a)/(R*R); if(k<=0.||abs(off)>.42) continue; k*=1.-smoothstep(.2,.42,abs(off));
+    float t=(c.y>=0.?-1.:1.)*((k0&1024u)!=0u?1.:-1.)*k*k*mix(2.,6.,r01(g*31u)),C=cos(t),S=sin(t); vec2 m=vec2(a.x*C-a.y*S,a.x*S+a.y*C)-a; go+=(E*m.x*flatten_+N*m.y)*L;
+    float kind=r01(g*131u),core=smoothstep(.10,.55,k),moat=smoothstep(0.,.12,k)*(1.-smoothstep(.12,.40,k)); if(kind<.55){ float hi=kind<.36?1.:-1.; h+=hi*(core*.55-moat*.5); dye=mix(dye,vec4(kind<.36?uTones[al>.55?3:2].rgb:uTones[al>.55?1:0].rgb,1.),core*.55); } }
+  return q+go; }
+// The hurricanes with a name, at their own places. calm: how little else may stir there.
+vec3 hurricanes(vec3 u,vec3 q,inout vec4 dye,inout float h,out float calm){
+  calm=0.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i]; vec3 v=u-A.xyz; if(dot(v,v)>A.w*A.w*9.*B.x*B.x) continue; vec3 E=abs(A.y)>.9999?vec3(0.,0.,1.):normalize(cross(vec3(0.,1.,0.),A.xyz)),N=cross(A.xyz,E);
+    vec2 a=vec2(dot(v,E)/B.x,dot(v,N))/A.w; float r=length(a); if(r>1.5) continue; float in_=1.-smoothstep(.85,1.5,r),t=-B.y*pow(max(1.-r/1.5,0.),1.6)*smoothstep(0.,.05,r),C=cos(t),S=sin(t); vec2 m=(vec2(a.x*C-a.y*S,a.x*S+a.y*C)-a)*A.w; q+=E*m.x*B.x+N*m.y; calm=max(calm,in_);
+    float hole=B.z>0.?1.-smoothstep(B.z*.92,B.z*1.04,r):0.,ring=B.z>0.?smoothstep(B.z*.98,B.z*1.05,r)*(1.-smoothstep(B.z*1.05,B.z*1.7,r)):0.; float arm=sin(atan(a.y,a.x)*2.+(B.y<0.?-1.:1.)*7.*log(max(r,.02)))*in_*smoothstep(B.z*1.1,B.z*1.6+.1,r)*step(.01,B.z);
+    h+=ring*.75-hole*.9+arm*.35; dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*max(hole,(B.z>0.?.35:1.)*(1.-smoothstep(.55,1.05,r)))); }
+  return q; }
 vec4 eddies(vec3 p,vec3 n,float w,out vec3 slope){
-  vec3 q=p; float l=uDetail.x,h=0.,a=1.; slope=vec3(0.); vec3 st=vec3(1.,uDetail.z,1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x);
-  for(int k=0;k<13;k++){ float f=smoothstep(1.4*w,3.5*w,l)*busy; if(f<=0.) break; vec4 e=noised(q*st/l,uint(k+11)); vec3 g=e.yzw*st; q+=cross(n,g)*l*.17*f; h+=e.x*a*f; slope+=(g-n*dot(g,n))*a*f; l*=.53; a*=.74; }
+  vec3 q=p,u=normalize(p); float h=0.,a=1.,al=abs(n.y),storm=uStorm.x,calm=0.,curl=0.,w0=w,rough=mix(.12,1.,smoothstep(.34,.66,al)); slope=vec3(0.); vec4 dye=vec4(0.);
+  if(uStorm.z>0.&&u.y>.8){ float ro=length(u.xz),f=atan(u.z,u.x),k=abs(fract(f*.9549297)-.5)*1.0471976,jet=sqrt(1.-uStorm.z*uStorm.z),g=cos(k)/.955,on=smoothstep(.45,.85,ro/jet)*(1.-smoothstep(1.2,1.7,ro/jet)); g=mix(1.,g,on);      // six corners
+    float to=ro*g; q.xz*=g; float lane=(to/jet-1.)/.075; curl-=exp(-lane*lane)*.55; curl-=.22*(1.-smoothstep(.93,.97,to/jet)); }
+  if(uStorm.w>0.) q=hurricanes(u,q,dye,curl,calm);
+  // The largest first: what is small is drawn out along the curls of what is large. The map knows what is large, but not at the poles.
+  if(storm>0.){ float L=.24; for(int k=0;k<7;k++){ float f=smoothstep(3.*w,9.*w,L); if(f<=0.) break; f*=storm*(1.-calm*(k<3?1.:.55))*(k<3?smoothstep(.55,.85,al):mix(.45,1.,rough)); vec4 y=dye; float up=0.; vec3 to=wind(q,n,L,uint(301+k),y,up); q=mix(q,to,f); dye=mix(dye,y,f); curl+=up*f;
+      vec4 e=noised(q/(L*.55)*vec3(1.,mix(2.2,1.,rough),1.),uint(330+k)); q+=cross(n,e.yzw)*L*.55*mix(.16,.30,smoothstep(.3,.02,L))*mix(.4,1.,rough)*f; curl+=e.x*f*mix(.35,1.,rough)*(k<1?.5:1.)*pow(.8,float(k)); L*=.44; }
+    w=clamp(max(length(dFdx(q)),length(dFdy(q)))*.8,w,w*6.); }
+  float l=uDetail.x; vec3 st=vec3(1.,mix(uDetail.z,1.,rough*storm),1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x), push=mix(.17,.17+.20*rough,storm); if(storm>0.) l*=mix(1.,3.4,storm);
+  for(int k=0;k<15;k++){ float f=smoothstep(1.4*w,3.5*w,l)*busy; if(f<=0.) break; vec4 e=noised(q*st/l,uint(k+11)); vec3 g=e.yzw*st; q+=cross(n,g)*l*push*f; float ridge=(.32-abs(e.x))*1.6; h+=mix(e.x,ridge,storm*.55)*a*f; slope+=(g-n*dot(g,n))*a*f*(1.-storm*.55*(e.x>0.?1.:0.)*2.); l*=.53; a*=.74; }
   q=normalize(q); float lat=asin(clamp(q.y,-1.,1.)); lat=atan(tan(lat)/(uFlat*uFlat)); vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,.5-lat/3.14159265);
-  vec3 q2=normalize(p); float u0=atan(-q2.z,q2.x)/6.2831853+.5; vec2 dx=vec2(dFdx(u0),dFdx(uv.y)), dy=vec2(dFdy(u0),dFdy(uv.y)); dx.x-=floor(dx.x+.5); dy.x-=floor(dy.x+.5); float cap=max(w*.3,.0002); dx=clamp(dx,-vec2(cap*4.),vec2(cap*4.)); dy=clamp(dy,-vec2(cap*4.),vec2(cap*4.));
-  return vec4(lin(textureGrad(uMap,uv,dx,dy).rgb),h); }
+  vec3 c=lin(textureLod(uMap,uv,max(log2(max(w,w0)*.16*float(textureSize(uMap,0).x)),0.)).rgb);
+  float s=uStorm.y; if(s>0.){ float y=dot(c,vec3(.3,.55,.15)),cold=smoothstep(.50,.80,al); c=max(vec3(y)+(c-y)*(1.+.7*s),0.);      // stronger colours than the eye would see
+    float d=h*1.3+curl*1.35; vec3 deep=mix(uTones[0].rgb,uTones[1].rgb,cold),top=mix(uTones[2].rgb,uTones[3].rgb,cold); float bold=mix(.45,1.,rough);
+    c=mix(c,deep,s*bold*smoothstep(.12,-.95,d)); c=mix(c,top,s*bold*smoothstep(.30,1.25,d)*.9); }
+  c=mix(c,dye.rgb*(.85+.45*h),dye.a*max(s,calm)*.85); h=clamp(h+curl*.5*max(storm,calm),-1.6,1.6);
+  return vec4(c,h); }
 )";
     static constexpr const char* kBall=R"(
 layout(location=0) out vec4 o;
@@ -253,11 +326,11 @@ void main(){
   vec3 col=c*day*uDetail.w; float fog=1.-exp(-.10*(1./max(mu,.03)-1.)); col=mix(col,bHaze.rgb*max(m0,0.)*.8,fog*.55); if(bRings.y>0.) col+=c*.012*smoothstep(-.6,0.,m0+.4);
   gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(col*bLight.rgb),1.); }
 )";
-    static constexpr const char* kSheetBlock="layout(std140) uniform U0 { vec4 sAt,sUp,sEast,sNorth,uDetail; };\n#define uFlat sAt.w\nin vec2 vUv;\n";
+    static constexpr const char* kSheetBlock="layout(std140) uniform U0 { vec4 sAt,sUp,sEast,sNorth,uDetail; WEATHER };\n#define uFlat sAt.w\nin vec2 vUv;\n";
     static constexpr const char* kSheet=R"(
 layout(location=0) out vec4 o;
 void main(){ vec2 v=vUv*2.-1.; vec3 s=sAt.xyz+(sEast.xyz*v.x+sNorth.xyz*v.y)*sUp.w, e=vec3(s.x,s.y/uFlat,s.z), g=vec3(sUp.x,sUp.y/uFlat,sUp.z); float a=dot(g,g), b=dot(e,g), c=dot(e,e)-1., q=max(b*b-a*c,0.); vec3 p=s+sUp.xyz*((-b+sqrt(q))/a), n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl;
-  vec4 k=eddies(p,n,sUp.w/256.,sl); o=vec4(k.rgb*(1.+uDetail.y*k.w)*uDetail.w,k.w); }
+  vec4 k=eddies(p,n,sUp.w/512.,sl); o=vec4(k.rgb*(1.+uDetail.y*k.w)*uDetail.w,k.w); }
 )";
     // Into the picture: the volume, as the eye sees it that has got used to the dark, and from afar the air over the rim.
     static constexpr const char* kPut=R"(
@@ -272,7 +345,7 @@ void main(){
   if(A<=0.) discard; o=vec4(rtsEncodeScene(L*bLight.rgb),A); }
 )";
     static constexpr const char* kAir=R"(
-layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aPo[5],aPe[5],aPn[5],aNo[6],aDeck[5],aTint[5]; };
+layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aEye,aWall,aPo[5],aPe[5],aPn[5],aNo[6],aDeck[5],aTint[5]; };
 #define uUp aUp.xyz
 #define uAlt aUp.w
 #define uEast aEast.xyz
@@ -288,6 +361,9 @@ layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,a
     static constexpr const char* kMatter=R"(
 const mat3 TA=mat3(.8,.6,0.,-.6,.8,0.,0.,0.,1.), TB=mat3(1.,0.,0.,0.,.8,.6,0.,-.6,.8), TC=mat3(.6,0.,.8,0.,1.,0.,-.8,0.,.6);
 float high(vec3 p){ float x=dot(p,uEast),y=dot(p,uNorth); return uAlt+dot(p,uUp)+.5*(uBow.x*x*x+uBow.y*y*y); }
+// The hurricane near by: its wall lifts the clouds, in its eye they lie deep and the air is clear. x: height to add, y: how much inside.
+vec2 stormAt(vec3 p,float n){ if(aEye.z<=0.) return vec2(0.); vec2 v=vec2((dot(p,uEast)-aEye.x)/aEye.w,dot(p,uNorth)-aEye.y)*aEye.z; float r=length(v); if(r>2.4) return vec2(0.); float a=atan(v.y,v.x),turn=a*2.+(aWall.z<0.?-1.:1.)*9.*log(max(r,.05)); r+=(n-.5)*.07+.012*sin(turn);
+  if(aWall.w<.5) return vec2(aWall.x*(1.-smoothstep(.7,1.15,r)),0.); float in_=1.-smoothstep(.93,1.03,r),step_=in_-.045*sin(in_*18.85); return vec2(aWall.x*smoothstep(.93,1.05,r)*exp(-max(r-1.05,0.)*3.2)*(.8+.2*sin(turn))-aWall.y*step_,in_); }
 vec4 airAt(float h,float row){ return textureLod(tex1,vec2(clamp((uLid.x-h)/(uLid.x-uLid.y),0.,1.)*(1023./1024.)+.5/1024.,(row+.5)/3.),0.); }
 bool onto(int i,float s,vec3 p,inout float w,out float k,out vec2 at){ vec2 u=aPo[i].xy+vec2(dot(p,aPe[i].xyz),dot(p,aPn[i].xyz))/s; float m=max(abs(u.x),abs(u.y)); k=w*(i==0?1.:1.-smoothstep(.72,.95,m)); w-=k; at=clamp(u,-.995,.995)*.5+.5; return k>0.; }
 vec4 patchAt(vec3 p){ vec4 c=vec4(0.); float w=1.,k; vec2 u; if(onto(4,64e3,p,w,k,u)) c+=k*textureLod(tex7,u,0.); if(w<.01) return c; if(onto(3,256e3,p,w,k,u)) c+=k*textureLod(tex6,u,0.); if(w<.01) return c; if(onto(2,1024e3,p,w,k,u)) c+=k*textureLod(tex5,u,0.); if(w<.01) return c; if(onto(1,4096e3,p,w,k,u)) c+=k*textureLod(tex4,u,0.); if(w<.01) return c; if(onto(0,16384e3,p,w,k,u)) c+=k*textureLod(tex3,u,0.); return c; }
@@ -304,19 +380,19 @@ float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      /
   float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof; if(kind>2.5){ float v=(u-.28-.44*big-(mid-.5)*.25)/.30; d=smoothstep(.12,1.15,P.a*1.1+(mid-.5)*1.1+(L.w-.34)-v*v*.55-fine*.9)*smoothstep(0.,.1,u)*smoothstep(1.,.9,u)*1.3; }   // ice: lenses with thin edges, no walls
   return clamp(d-fine*(1.-.55*d),0.,1.)*1.7; }
 vec4 volumeMatter(vec3 p,float foot){
-  float h=high(p); if(h>uLid.x) return vec4(0.); vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r;
-  float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h,1.).a), wet=rain(p,h);
+  float h0=high(p); if(h0>uLid.x+aWall.x) return vec4(0.); vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; vec2 S=stormAt(p,big); float h=h0-S.x;
+  float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h0,1.).a), wet=rain(p,h);
   bool any=false; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y) any=true;
   float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,0.).g; fine=(1.-a)*.34; if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); }
-  haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); float s=haze+gas; vec3 c=P.rgb*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
+  haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); haze*=1.-.8*S.y; float s=haze+gas; vec3 c=P.rgb*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
   if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,h,P,big,mid,fine,well(p,i,mix(mid,big,.4)))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,i<=1?.75:.25); c+=own*d; s+=d; } }
   if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
   return vec4(c/max(s,1e-12),s); }
-float coarse(vec3 p){ float h=high(p); if(h>uLid.x) return 0.; float s=airAt(h,2.).a; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y){ vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; s+=aDeck[i].z*lay(i,h,P,big,mid,.17,well(p,i,mix(mid,big,.4))); } return s; }
+float coarse(vec3 p){ float h=high(p); if(h>uLid.x+aWall.x) return 0.; vec2 S=vec2(0.); if(aEye.z>0.){ S=stormAt(p,textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r); h-=S.x; } float s=airAt(h,2.).a*(1.-.8*S.y); for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y){ vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; s+=aDeck[i].z*lay(i,h,P,big,mid,.17,well(p,i,mix(mid,big,.4))); } return s; }
 float volumeEnd(vec2 uv,vec3 d){ return 1e30; }
 vec2 meet(vec3 d,float z){ float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); float m=-.5*(b+(b<0.?-q:q)),r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m); return vec2(min(r0,r1),max(r0,r1)); }
-bool volumeSpan(vec3 d,float end,out vec2 span){ float lid=aDeck[0].y+2.6e4; vec2 a=meet(d,lid); if(a.y<=0.||a.x>1e29) return false; span=vec2(max(a.x,0.),min(a.y,end)); float under=uAlt>aDeck[1].x?aDeck[uNL-1].x-5e4:min(uAlt,aDeck[uNL-1].x)-9e5; vec2 b=meet(d,max(under,uLid.y-2e5)); if(b.x>0.&&b.x<1e29) span.y=min(span.y,b.x); span.y=min(span.y,span.x+(uAlt<lid?1.5e6:5e6)); return span.y>span.x; }
-float volumeStep(vec3 p,float t,float foot,float last){ float h=high(p),v=1e30,g=1e30; bool in_=false,plain=true; for(int i=0;i<uNL;i++){ vec4 L=aDeck[i]; if(h<=L.y+1.5e4*step(float(i),.5)&&h>=L.x){ in_=true; if(aTint[i].w>.5) plain=false; v=min(v,(L.y-L.x)*(i==0?.10:.075)); } else g=min(g,h>L.y?h-L.y:L.x-h); } if(!in_&&h<aDeck[uNL-1].x&&h>aDeck[uNL-1].x-6.5e4) g=min(g,2500.);
+bool volumeSpan(vec3 d,float end,out vec2 span){ float lid=aDeck[0].y+2.6e4+aWall.x; vec2 a=meet(d,lid); if(a.y<=0.||a.x>1e29) return false; span=vec2(max(a.x,0.),min(a.y,end)); float under=uAlt>aDeck[1].x?aDeck[uNL-1].x-5e4:min(uAlt,aDeck[uNL-1].x)-9e5; vec2 b=meet(d,max(under,uLid.y-2e5)); if(b.x>0.&&b.x<1e29) span.y=min(span.y,b.x); span.y=min(span.y,span.x+(uAlt<lid?1.5e6:5e6)); return span.y>span.x; }
+float volumeStep(vec3 p,float t,float foot,float last){ float h=high(p)-stormAt(p,.5).x,v=1e30,g=1e30; bool in_=false,plain=true; for(int i=0;i<uNL;i++){ vec4 L=aDeck[i]; if(h<=L.y+1.5e4*step(float(i),.5)&&h>=L.x){ in_=true; if(aTint[i].w>.5) plain=false; v=min(v,(L.y-L.x)*(i==0?.10:.075)); } else g=min(g,h>L.y?h-L.y:L.x-h); } if(!in_&&h<aDeck[uNL-1].x&&h>aDeck[uNL-1].x-6.5e4) g=min(g,2500.);
   float slope=max(length(p)>1.?abs(dot(normalize(p),uUp)):1.,.07),far=t*.022+220.,r=fract(52.9829189*fract(dot(gl_FragCoord.xy+vec2(t*.013,t*.0071),vec2(.06711056,.00583715)))+uJit);   // uneven steps: even ones draw contour lines on the clouds
   if(in_) return max(min(v/slope,far*(plain?mix(1.,2.6,smoothstep(aDeck[0].y,aDeck[0].y-3e4,h)):last>0.?1.:1.7))*(.65+.7*r),foot*2.); float s=clamp(g/slope+300.+far*r,600.,max(far*2.,1.2e4)*(.7+.6*r)); return last>1e-7?min(s,max(.7/last*(.65+.7*r),foot)):s; }
 float ringShade(vec3 p){ if(aBand.y<=0.||abs(uStar.y)<.002) return 1.; vec3 w=aHub.xyz+p*aBand.z; float s=-w.y/uStar.y; if(s<=0.) return 1.; float r=length(w.xz+uStar.xz*s),u=(r-aBand.x)/(aBand.y-aBand.x); if(u<0.||u>1.) return 1.; float a=1.-(1.-textureLod(tex2,vec2(u,.5),5.).a)*aBand.w; return mix(1.,pow(max(a,1e-4),1./max(abs(uStar.y),.08)),.96); }

@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
     const auto list=aiverse::Json::parse(text(solar+"bodies.json")); gw::GiantLook look; double au=1;
     for (const auto& b:list["bodies"].items()) if (b["id"].str()==id) {
         const auto& v=b["view"]; look.radius=v["radiusKm"].toDouble()*1000; look.flat=v["flattening"].toDouble(); look.gain=v["gain"].toDouble(1); look.air=v["air"].toDouble(.001); au=b["facts"]["distanceKm"].toDouble()/1.496e8;
-        for (std::size_t i=0;i<3;++i) { look.detail[i]=v["detail"][i].toDouble(); look.haze[i]=v["haze"][i].toDouble(); } if (v.has("rings")) { look.inner=v["rings"][std::size_t(0)].toDouble(); look.outer=v["rings"][1].toDouble(); look.ringGain=v["ringGain"].toDouble(1); }
+        look.read(v); if (v.has("rings")) { look.inner=v["rings"][std::size_t(0)].toDouble(); look.outer=v["rings"][1].toDouble(); look.ringGain=v["ringGain"].toDouble(1); }
     }
     gw::Giant giant; giant.instant(true); dev->beginFrame(960,540); const std::string book=text(solar+"dive.json");
     if (!giant.init(*dev) || !giant.file(*dev,reinterpret_cast<const std::uint8_t*>(book.data()),book.size())) { std::fprintf(stderr,"%s\n",giant.error().c_str()); return 1; }

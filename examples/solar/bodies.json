@@ -1810,7 +1810,333 @@
      -6,
      -60
     ],
-    "radiusKm": 71492
+    "radiusKm": 71492,
+    "storm": [
+     1,
+     0.7
+    ],
+    "hurricanes": [
+     {
+      "id": "great-red-spot",
+      "lat": -21.4,
+      "lon": -53.6,
+      "km": [
+       21000,
+       12500
+      ],
+      "eyeKm": 0,
+      "wallKm": 8,
+      "depthKm": 0,
+      "spin": 1.5,
+      "tint": [
+       0.55,
+       0.16,
+       0.06,
+       0.3
+      ],
+      "basis": "place and size as on the map, December 2000 (Cassini); it is about 16000 km wide now; 500 km deep (Juno); height over its surroundings computed"
+     },
+     {
+      "id": "north-polar-cyclone",
+      "lat": 89.5,
+      "lon": 0,
+      "km": [
+       4000,
+       4000
+      ],
+      "eyeKm": 900,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": 7,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-1",
+      "lat": 83.3,
+      "lon": 0,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-2",
+      "lat": 82.5,
+      "lon": 45,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-3",
+      "lat": 83.3,
+      "lon": 90,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-4",
+      "lat": 82.5,
+      "lon": 135,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-5",
+      "lat": 83.3,
+      "lon": 180,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-6",
+      "lat": 82.5,
+      "lon": 225,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-7",
+      "lat": 83.3,
+      "lon": 270,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "north-cyclone-8",
+      "lat": 82.5,
+      "lon": 315,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "place and size measured by Juno; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-polar-cyclone",
+      "lat": -88.5,
+      "lon": 20,
+      "km": [
+       5800,
+       5800
+      ],
+      "eyeKm": 1100,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": -7,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-cyclone-1",
+      "lat": -83.3,
+      "lon": 150,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-cyclone-2",
+      "lat": -83.3,
+      "lon": -142,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-cyclone-3",
+      "lat": -83.3,
+      "lon": -74,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-cyclone-4",
+      "lat": -83.3,
+      "lon": -4,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     },
+     {
+      "id": "south-cyclone-5",
+      "lat": -83.3,
+      "lon": 66,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "basis": "size and spacing measured by Juno, latitude about 83 degrees; Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; height of the walls assumed"
+     }
+    ]
    },
    "ready": true
   },
@@ -2411,7 +2737,76 @@
      16,
      0
     ],
-    "radiusKm": 60268
+    "radiusKm": 60268,
+    "storm": [
+     0.45,
+     0.35
+    ],
+    "tones": [
+     [
+      0.34,
+      0.17,
+      0.06
+     ],
+     [
+      0.24,
+      0.17,
+      0.1
+     ],
+     [
+      0.92,
+      0.78,
+      0.5
+     ],
+     [
+      0.8,
+      0.72,
+      0.56
+     ]
+    ],
+    "hexagon": 78.1,
+    "hurricanes": [
+     {
+      "id": "north-polar-hurricane",
+      "lat": 89.9,
+      "lon": 0,
+      "km": [
+       7000,
+       7000
+      ],
+      "eyeKm": 2900,
+      "wallKm": 35,
+      "depthKm": 25,
+      "spin": 8,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.85
+      ],
+      "basis": "rim of the eye at 88.5 N measured by Cassini, Antunano et al. 2015, 2018; review arXiv:1609.09626; heights as in the south"
+     },
+     {
+      "id": "south-polar-hurricane",
+      "lat": -89.9,
+      "lon": 0,
+      "km": [
+       8000,
+       8000
+      ],
+      "eyeKm": 3000,
+      "wallKm": 40,
+      "depthKm": 25,
+      "spin": -8,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.85
+      ],
+      "basis": "whole storm 8000 km; NASA/JPL PIA08332 and news of 9 Nov 2006: clouds round the southern eye stand 30-75 km over those in it; Antunano et al. 2015, 2018; review arXiv:1609.09626"
+     }
+    ]
    },
    "ready": true
   },
@@ -3649,7 +4044,33 @@
      30,
      0
     ],
-    "radiusKm": 25559
+    "radiusKm": 25559,
+    "storm": [
+     0.08,
+     0.06
+    ],
+    "tones": [
+     [
+      0.2,
+      0.42,
+      0.5
+     ],
+     [
+      0.36,
+      0.5,
+      0.54
+     ],
+     [
+      0.62,
+      0.76,
+      0.78
+     ],
+     [
+      0.72,
+      0.8,
+      0.8
+     ]
+    ]
    },
    "ready": true
   },
@@ -4076,7 +4497,55 @@
      -20,
      0
     ],
-    "radiusKm": 24764
+    "radiusKm": 24764,
+    "storm": [
+     0.25,
+     0.2
+    ],
+    "tones": [
+     [
+      0.03,
+      0.09,
+      0.22
+     ],
+     [
+      0.03,
+      0.09,
+      0.22
+     ],
+     [
+      0.62,
+      0.76,
+      0.86
+     ],
+     [
+      0.62,
+      0.76,
+      0.86
+     ]
+    ],
+    "hurricanes": [
+     {
+      "id": "great-dark-spot",
+      "lat": -22,
+      "lon": -60,
+      "km": [
+       13000,
+       6600
+      ],
+      "eyeKm": 0,
+      "wallKm": 0,
+      "depthKm": 20,
+      "spin": 2.5,
+      "tint": [
+       0.03,
+       0.1,
+       0.26,
+       0.75
+      ],
+      "basis": "as Voyager 2 saw it in 1989; it was gone by 1994; depth assumed"
+     }
+    ]
    },
    "ready": true
   },
