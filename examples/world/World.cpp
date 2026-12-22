@@ -586,6 +586,7 @@ public:
         for (const auto& l:layers) if (std::string_view(l->name())==layer) l->give(*dev,body,t,bytes,size);
         dirty=true;
     }
+    void fine(double k) { ground.fine=std::clamp(k,.2,2.0); dirty=true; }
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
@@ -610,6 +611,8 @@ std::unique_ptr<World> app;
 extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
 EMSCRIPTEN_KEEPALIVE void world_layer(const char* name, int on) { app->layer(name,on); }
+/// Points of the ground a pixel gets, 0.7 by itself; for measurements.
+EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// distance 0: the overview; degrees and metres

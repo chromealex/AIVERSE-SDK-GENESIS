@@ -184,10 +184,13 @@ private:
     gfx::PipelineHandle nearPipe, landPipe, waterPipe, castPipe, sheetPipe;
     gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
     double now=0;
-    static double split(int level, double radius, double pixel) { return radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*1.25; }
+    double split(int level, double radius, double pixel) const { return radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine; }
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
     std::vector<Wish> wishes;
+    /// How many points of the ground a pixel gets, at least, before a tile is split. At 1.25 the mean was over three a pixel:
+    /// a thousand tiles on the screen, most of a minute for the workers, and no difference to the eye.
+    double fine=.7;
     int wanted=0, have=0;
     struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; };   // layered: the sea layer draws its water
 
