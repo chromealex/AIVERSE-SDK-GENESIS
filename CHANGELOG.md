@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: a lander that has fallen lies on its side or leans as it does on the Moon: `at.tilt` in [the craft format](docs/craft.md), for SLIM, IM-1, IM-2 and Luna 23.
 - Rover ruts and footprints for the viewer on AIVERSE ([docs/craft.md](docs/craft.md#колеи-и-следы)): `examples/planet/Tracks.h` presses routes into the ground of any body, with the 2132 sections of the Moon in `examples/craft/moon.tracks.bin`. 19 models of lunar craft joined the common set with pictures for the cards. A walker for the same viewer (`examples/world/Foot.h`): pace and jump by the body's gravity, fresh prints behind.
 - Under water on the site: the bed no longer drops out of the picture when measured heights come late, the lamp of the diver reaches twice as far and keeps the colour of rust and mud, no half-black picture below 300 m, no cartoon bubbles; fish of a school turn one by one; WASD flies through the surface both ways and never into the bed ([docs/sea.md](docs/sea.md)).
 - Sea animals and plants of the site have [real skins](docs/sea.md#жизнь-земли): all 52 models remade in Blender with scales, folds, scars and fin rays, a relief picture and light that comes through thin parts (`NAME.r.webp`); the sea pig, isopod, octopuses, anglerfish, turtle and whales are sculpted anew as one skin (`tools/blender/sea_form.py`). The folder grew from 6 to 24 MB, a dive loads only the kinds that live there.
