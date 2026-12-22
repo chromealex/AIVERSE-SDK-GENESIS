@@ -18,8 +18,8 @@ check(len(rows) == len(re.findall(r'^\s*Landmark\{"', table, re.M)) >= 12, 'a ro
 check(len({r[0] for r in rows}) == len(rows), 'a name comes twice')
 
 for name, lat, lon, turn, clear, flood in rows:
-    check(abs(float(lat)) < 85 and abs(float(lon)) <= 180 and 0 <= float(flood) <= 2, f'{name}: place')
-    before = None; ruin = float(flood) == 0      # its heights are counted from the middle of the square
+    check(abs(float(lat)) < 85 and abs(float(lon)) <= 180 and -1 <= float(flood) <= 2, f'{name}: place')
+    before = None; ruin = float(flood) < 0      # its heights are counted from the middle of the square
     for detail in range(5):
         path = MODELS / f'{name}-{detail}.bin'
         if not path.exists():
@@ -30,7 +30,7 @@ for name, lat, lon, turn, clear, flood in rows:
         index = memoryview(raw)[40 + points * 20:].cast('I') if sys.byteorder == 'little' else struct.unpack_from(f'<{corners}I', raw, 40 + points * 20)
         check(max(index) < points, f'{path.name}: a corner points outside')
         check(max(raw[46 + 8 * i] for i in range(points)) < len(STUFFS), f'{path.name}: an unknown stuff')
-        check((-40 < box[6] < 60 if ruin else 5 < box[6] < 900) and all(0 < h < 400 for h in box[3:6]), f'{path.name}: its box {box}')
+        check((-40 < box[6] < 60 if ruin else 1 < box[6] < 900) and all(0 < h < 400 for h in box[3:6]), f'{path.name}: its box {box}')
         check(before is None or corners <= before[0], f'{path.name}: more triangles than the closer one')
         check(before is None or abs(box[6] - before[1]) < (4. if ruin else (.16 if detail == 4 else .06) * box[6]), f'{path.name}: another height than the closer one')
         before = corners, box[6]

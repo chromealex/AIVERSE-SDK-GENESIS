@@ -4,7 +4,7 @@
 #include <array>
 #include <span>
 namespace genesis::town {
-struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night
+struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night, below zero a square of ruins (Patches.h)
 inline constexpr std::array kLandmarks{
     Landmark{"basil",55.75252,37.62309,0,36,1.f},
     Landmark{"notredame",48.8530165,2.3499099,24.57,26,1.f},
@@ -24,6 +24,19 @@ inline constexpr std::array kLandmarks{
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
 #include "PompeiiSquares.inc"
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
+    // What earthquakes and their waves left (docs/places.md).
+    Landmark{"carmo",38.7121331,-9.1402697,64.2,14,0.6f},
+    Landmark{"portauprince",18.5490590,-72.3386602,101,15,0.f},
+    Landmark{"catalani",38.1912463,15.5562487,129.5,10,0.7f},
+    Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
+    Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
+    Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
+    Landmark{"yaodong",34.4390400,109.7006100,60,25,0.f},
+    Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
+    Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
+    Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
+    Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
+    Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -35,6 +48,11 @@ inline constexpr std::array kCleared{
     Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
     Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
+    Cleared{38.712031,-9.140539,14}, Cleared{38.712082,-9.140404,14}, Cleared{38.712184,-9.140135,14}, Cleared{38.712235,-9.140000,14},      // the Carmo
+    Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
+    Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
+    Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
+    Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
 };
 /// Ruins that have models of their own: within the outline neither houses nor streets nor gardens of the map are drawn. Metres east and north of the place.
 struct Ruin { double lat, lon; std::span<const planet::Corner> around; };

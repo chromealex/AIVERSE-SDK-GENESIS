@@ -3,6 +3,7 @@
 #include "Ground.h"
 #include "Json.h"
 #include "Rock.h"
+#include "Scars.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
 #include <algorithm>
@@ -55,7 +56,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
     std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
-    if (l.earth) ground=std::make_unique<Patches>(std::move(ground),earthPatches());
+    if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Scars>(std::move(ground)),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));

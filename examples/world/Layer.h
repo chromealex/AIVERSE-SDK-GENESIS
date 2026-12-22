@@ -46,6 +46,11 @@ struct Frame {
     aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, b snow
     int groundWidth=1, groundHeight=1;
     aiverse::render::mat4 sunClip{};            // scene to the clip of the sun's shadow map, for shadow()
+    /// Which of the nested maps shadow() draws into (Shade.h): a square column along the sun's rays, metres from the eye. By default it holds everything.
+    struct Column {
+        int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
+        bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
+    } column;
 
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
@@ -97,7 +102,7 @@ public:
     /// Inside the pass of groundSheet, groundMarks and groundDepth, after the ground: what the water has to refract, such as the lower part
     /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
     virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
-    virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
+    virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.

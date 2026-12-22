@@ -36,5 +36,5 @@ if __name__ == '__main__':
                 os.remove(f'{folder}/{p}')
         rows = []
         for i, k in enumerate(keys):
-            x, y = (k[0] + .5) * side, (k[1] + .5) * side; la = M.PLACE[0] + y / M.KY; rows.append(f'    Landmark{{"{name}{i}",{la:.7f},{M.PLACE[1] + x / M.KX:.7f},0,0,0.f}},')
+            x, y = (k[0] + .5) * side, (k[1] + .5) * side; la = M.PLACE[0] + y / M.KY; rows.append(f'    Landmark{{"{name}{i}",{la:.7f},{M.PLACE[1] + x / M.KX:.7f},0,0,-1.f}},')
         (HERE / f'../../../examples/planet/{name.capitalize()}Squares.inc').write_text(f'    // tools/places/land/pack.py {name}\n' + '\n'.join(rows) + '\n'); print(len(keys), 'squares')

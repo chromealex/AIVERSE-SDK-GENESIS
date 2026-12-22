@@ -360,6 +360,10 @@ foreach(mode IN ITEMS 0 1)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # Measured heights of the Moon: known places, no steps at borders, slopes that agree.
+    add_executable(planet_moon_heights tests/PlanetMoonHeights.cpp)
+    add_test(NAME planet_moon_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
+             $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/moon/heights")
     # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
     add_executable(world_foot examples/world/foot_check.cpp)
     target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -372,6 +376,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_town tests/PlanetTown.cpp)
     add_test(NAME planet_town COMMAND planet_town)
     set_tests_properties(planet_town PROPERTIES TIMEOUT 120)
+    # What earthquakes left: steps, gashes, ground from satellite pictures.
+    add_executable(planet_scars tests/PlanetScars.cpp)
+    add_test(NAME planet_scars COMMAND planet_scars)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
@@ -573,16 +580,31 @@ set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
+# The camera's way between worlds (needs node).
+add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
+set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 # The camera of the common scene (docs/world-viewer.md).
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
 add_executable(world_traffic tests/traffic.cpp)
 add_test(NAME world_traffic COMMAND world_traffic)
+add_executable(world_fall examples/world/fall_check.cpp)
+target_include_directories(world_fall PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_fall COMMAND world_fall)
+add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
 add_test(NAME world_granules COMMAND world_granules)
+# The hurricanes of the giant planets: sources, places, walls, the way they turn (docs/hurricanes.md).
+add_executable(world_storms examples/world/storms_check.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_storms PRIVATE "${CMAKE_SOURCE_DIR}" ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/solar/bodies.json")
+
+# Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
+add_executable(world_hole examples/world/hole_check.cpp)
+add_test(NAME world_hole COMMAND world_hole)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
@@ -594,6 +616,10 @@ add_test(NAME world_sea COMMAND world_sea)
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+# Searched areas, strips and finds of the places on land and at sea (docs/places.md).
+add_executable(world_traces tests/WorldTraces.cpp)
+target_include_directories(world_traces PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/world/traces.txt")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
 endif()

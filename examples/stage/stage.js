@@ -78,7 +78,7 @@ const body=(box,{url,clips='Walk|Swim|Flap|Slither|Glide'})=>boxed(box,{},async(
 });
 const microbes=(box,{look='',close=false})=>boxed(box,{shadows:phone()?0:2},async(S,canvas)=>{
   const kind=S.call('microbes',['string','number'],look,+close),error=S.M.UTF8ToString(S.call('error',[]));if(error)throw new Error(error);
-  const v={16:{eye:[12.4,8.7,15.6],target:[0,-2,0],near:.5,far:120},1:{eye:[20,25,46],target:[0,-1,1],near:1,far:400},2:{eye:[13,15,25],target:[1,3,3],near:1,far:400}}[kind];
+  const v={16:{eye:[13.6,9.1,17.1],target:[0,-2.7,0],near:.5,far:120},1:{eye:[20,25,46],target:[0,-1,1],near:1,far:400},2:{eye:[13,15,25],target:[1,3,3],near:1,far:400}}[kind];
   const hand=orbit(canvas,v.eye,v.target,{near:.35,far:1.4,spin:still()?0:-.052}),view={canvas,mat:kind===16,bar:0,onbar:null,paint(){},dispose(){tick.stop();S.close();canvas.remove();}};
   const tick=clock(canvas,dt=>{draw(S,fit(canvas,S.lite?1.5:2),hand.step(dt),32,v.near,v.far,0,0,0,0);const px=canvas.clientHeight/(2*Math.tan(16*Math.PI/180)*hand.distance);if(px!==view.bar){view.bar=px;view.onbar?.(px);}});
   return view;
