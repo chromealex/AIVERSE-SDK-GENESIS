@@ -262,15 +262,15 @@ void main(){ vAt=bMiddle.xyz+aPlace; vNormal=aNormal.xyz*255./127.; vNormal-=ste
   float mu=dot(bY.xyz,aTo.xyz); airThrough(normalize(vPos),length(vPos)*B_UNIT,vHaze,vLeft); vSun=airSunAt(aSize.x+max(vAt.y,1.),mu); vSky=airSky(mu)*.31830989; }
 )";
     static constexpr const char* kFragment=R"(
-// Hollows that the sea melts into a wall: bowls side by side with sharp rims between them. Gives the way from the middle of the nearest one, in its sizes.
-vec3 meltHollow(vec3 p){ vec3 i=floor(p-.5), to=vec3(9.); float least=9.;
-  for(int k=0;k<8;k++){ vec3 g=i+vec3(float(k&1),float(k>>1&1),float(k>>2)), h=fract(sin(vec3(dot(g,vec3(12.9,78.2,37.7)),dot(g,vec3(26.9,18.3,24.6)),dot(g,vec3(11.3,83.1,54.5))))*4375.85), d=p-g-.2-.6*h; float f=dot(d,d); if(f<least){ least=f; to=d; } }
-  return to; }
+// Hollows that the sea melts into a wall: bowls side by side with rims between them. Gives the way from the middle of the nearest one, in its sizes.
+vec3 meltHollow(vec3 p){ vec3 i=floor(p-.5), to=vec3(0.); float all=1e-5;
+  for(int k=0;k<8;k++){ vec3 g=i+vec3(float(k&1),float(k>>1&1),float(k>>2)), h=fract(sin(vec3(dot(g,vec3(12.9,78.2,37.7)),dot(g,vec3(26.9,18.3,24.6)),dot(g,vec3(11.3,83.1,54.5))))*4375.85), d=p-g-.2-.6*h; float w=exp(-dot(d,d)*13.)*(.5+h.x); to+=d*w*(.35+.9*h.y); all+=w; }
+  return to/all; }
 in vec3 vAt,vNormal,vLook,vPos,vHaze,vLeft,vSun,vSky; layout(location=0) out vec4 o;
 void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(vPos)*m, up=vec3(0.,1.,0.), G=normalize(vNormal), N=G, c; float dist=length(vPos)*B_UNIT, ice, rough;
   bergSurface(vAt,up,B_STEP,dist*B_PIXEL/max(dot(G,V),.25),vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough);
   float wet=smoothstep(.3,-.7,vAt.y);
-  if(wet>0.) for(int k=0;k<2;k++){ float size=k==0?1.1:.21, clear=smoothstep(.35,.12,dist*B_PIXEL/size); if(clear<=0.) continue; vec3 h=meltHollow((vAt+.12*sin(vAt.zxy*(k==0?1.7:7.)))*vec3(1.,.72,1.)/size); N=normalize(N-(h-G*dot(h,G))*(k==0?.55:.75)*wet*clear); }
+  if(wet>0.) for(int k=0;k<2;k++){ float size=k==0?1.1:.21, clear=smoothstep(.35,.12,dist*B_PIXEL/size); if(clear<=0.) continue; vec3 h=meltHollow((vAt+.12*sin(vAt.zxy*(k==0?1.7:7.)))*vec3(1.,.72,1.)*mat3(.48,.60,.64,-.80,.60,.0,-.36,-.52,.768)/size); N=normalize(N-(h-G*dot(h,G))*(k==0?.55:.75)*wet*clear); }
   float mu=dot(N,S), shade=dot(G,S)>-.1?bergShade(vPos+bY.xyz*0.,m*G):0.; vec3 E=vSun*shade;
   // What reaches a wall that looks away from the sun has come through the ice, or from the sea and the snow around.
   vec3 L=c*(E*max(mu,0.)*.31830989+vSky*(.62+.38*N.y)+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.012,.045,.065)*max(.35-mu,0.)*ice;

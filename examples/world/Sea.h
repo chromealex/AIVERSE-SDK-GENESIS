@@ -30,6 +30,14 @@ struct SeaAir {
     std::function<void(gfx::Device&, int first)> bind;
 };
 
+/// Ice on the water. share: 0..1 of the sea under ice at a direction, water among ice is clear. near: something hangs in the water within so
+/// many metres of the eye; cast: draws it with Frame::sunClip into a map of depths, so it shades the water below it.
+struct SeaIce {
+    std::function<double(Vec direction)> share;
+    std::function<bool(const Frame&, double reach)> near;
+    std::function<void(gfx::Device&, const Frame&)> cast;
+};
+
 class Sea final : public Layer {
 public:
     /// Height of the ground over the radius at a unit direction, seen in steps of so many metres. May change while tiles arrive.
@@ -37,9 +45,10 @@ public:
 
     Sea(SeaAir air, Heights heights, bool phone=false) : air_(std::move(air)), heights_(std::move(heights)), phone_(phone) {}
     const char* name() const override { return "sea"; }
-    void instant(bool on) { sea_.instant(on); }         // everything at once, for stills
+    void ice(SeaIce i) { ice_=std::move(i); }
+    void instant(bool on) { instant_=on; sea_.instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
-    void set(int body, const SeaModel& m) { body_=body; model_=m; sea_.set(m.engine()); }
+    void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_.set(m.engine()); }
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
         h.place=kPlaceGlsl; h.lamp=true; h.airTextures=air_.textures; h.bindAir=air_.bind;
@@ -50,16 +59,24 @@ public:
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (phone_) sea_.setWaveInterval(2);             // a phone moves the water in every second frame
-        return sea_.init(dev,std::move(h),phone_);
+        if (!sea_.init(dev,std::move(h),phone_)) return false;
+        gfx::TextureDesc d; d.width=d.height=kShade; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=false; d.filter=gfx::Filter::Nearest; d.label="shade of ice in the sea"; shade_=dev.createTexture(d);
+        const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
+        return shaded_.init(dev,"sea under ice",{optics()+map+kShaded,textures()+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Multiply});
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=f.body==body_ && f.pixels>=1.5;
-        if (shown_) sea_.prepare(dev,look(f));
+        if (!shown_) return;
+        clear(f); sea_.prepare(dev,look(f)); shade(dev,f);
     }
-    void blend(gfx::Device& dev, const Frame& f) override { if (shown_ && f.body==body_) sea_.draw(dev,look(f)); }
+    void blend(gfx::Device& dev, const Frame& f) override {
+        if (!shown_ || f.body!=body_) return;
+        sea_.draw(dev,look(f));
+        if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
+    }
     double ready() const override { return shown_ && !sea_.ready() ? .5 : 1; }
-    void shutdown(gfx::Device& dev) override { sea_.shutdown(dev); }
-    const std::string& error() const { return sea_.error(); }
+    void shutdown(gfx::Device& dev) override { sea_.shutdown(dev); shaded_.shutdown(dev); drop(dev,shade_); }
+    const std::string& error() const { return sea_.error().empty() ? shaded_.error() : sea_.error(); }
 
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return sea_.heightAt({place.x,place.y,place.z}); }
@@ -73,7 +90,7 @@ public:
     bool shown() const { return shown_ && sea_.shown(); }
     void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,look(f)); }
     double depth() const { return sea_.depth(); }
-    void thin(double k) { sea_.thin(k); }              // a drawing, to see a whole wreck: say so beside the picture
+    void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
     double litDepth() const { return sea_.litDepth(); }
     Vec lossDown() const { const auto v=sea_.lossDown(); return {v.x,v.y,v.z}; }
     Vec lossAlong() const { const auto v=sea_.lossAlong(); return {v.x,v.y,v.z}; }
@@ -81,6 +98,44 @@ public:
     int body() const { return body_; }
 
 private:
+    static constexpr int kShade=1024;                                         // points of the map of the ice, a side
+    static constexpr double kShadeHalf=170, kShadeDeep=700;                   // metres it reaches to the sides, along the light
+    // Among polar ice the water is as clear as in the tropics or clearer, there is little light and food for plankton: a white disc was
+    // seen down to 80 m in the Weddell Sea in October 1986. A few percent of ice are enough: bergs drift there. The engine's clearest
+    // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light.
+    void clear(const Frame& f) {
+        const double t=ice_.share ? std::clamp(ice_.share(planet::normalize(f.eye))/.05,0.0,1.0) : 0, now=t*t*(3-2*t);
+        if (frozen_<0 || instant_) frozen_=now; else frozen_+=(now-frozen_)*std::min(1.0,f.dt*.7);
+        if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) m.clarity=1; sea_.set(m); }
+        sea_.thin(std::max(thin_,.35*frozen_));
+    }
+    // What hangs in the water, seen from where the light comes: a map of depths across the bent rays.
+    void shade(gfx::Device& dev, const Frame& f) {
+        u_={}; const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double high=planet::dot(up,sun);
+        if (!sea_.under() || high<.03 || !ice_.cast || !ice_.near || !ice_.near(f,kShadeHalf*1.5)) return;
+        const Vec flat=(sun-up*high)*.75, s=planet::normalize(flat+up*std::sqrt(std::max(1-planet::dot(flat,flat),.05)));
+        const Vec x=planet::normalize(planet::cross(std::fabs(s.z)>.99 ? Vec{1,0,0} : Vec{0,0,1},s)), y=planet::cross(s,x); const double texel=2*kShadeHalf/kShade;
+        const auto step=[&](Vec a) { const double e=planet::dot(a,f.eye); return std::round(e/texel)*texel-e; }; const double cx=step(x), cy=step(y); const bool zero=dev.info().clipDepthZeroToOne;
+        Frame g=f; auto& m=g.sunClip; m=aiverse::render::mat4{}; const auto row=[&](int r, Vec a, double k, double w) { const auto v=f.toSceneAxis(a); m.at(r,0)=float(v.x*k); m.at(r,1)=float(v.y*k); m.at(r,2)=float(v.z*k); m.at(r,3)=float(w); };
+        row(0,x,f.unit/kShadeHalf,-cx/kShadeHalf); row(1,y,f.unit/kShadeHalf,-cy/kShadeHalf); row(2,s*-1.0,f.unit/kShadeDeep*(zero ? .5 : 1),zero ? .5 : 0); row(3,{0,0,0},0,1);
+        gfx::PassDesc p; p.depthTarget=shade_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev.beginPass(p); ice_.cast(dev,g); dev.endPass();
+        u_.x=pack(x*(.5/kShadeHalf),.5-.5*cx/kShadeHalf); u_.y=pack(y*(.5/kShadeHalf),.5-.5*cy/kShadeHalf); u_.z=pack(s*(-.5/kShadeDeep),.5); u_.on={1,dev.info().renderTargetFlipY ? 1.f : 0.f,float(1.5/kShadeDeep),0};
+    }
+    // The light that ice keeps from the water, taken off the finished picture: from the glow along the ray, which leaves shafts between the floes,
+    // and from what the ray ends at. The parts of both are those the engine's water has for a surface of middle brightness.
+    static constexpr const char* kShaded=R"(
+layout(std140) uniform U3 { vec4 iX,iY,iZ,iOn; };
+in vec2 vUv;
+float iceShade(vec3 p){ vec3 q=vec3(dot(p,iX.xyz)+iX.w,dot(p,iY.xyz)+iY.w,dot(p,iZ.xyz)+iZ.w); float e=max(abs(q.x-.5),abs(q.y-.5))*2.; if(e>=1.) return 1.; if(iOn.y>.5) q.y=1.-q.y;
+  return mix(step(q.z-iOn.z,textureLod(ICE_MAP,q.xy,0.).r),1.,smoothstep(.8,1.,e)); }
+void main(){ vec3 d=lensRay(vUv), up=uUp.xyz, E=daylight(uA.w,uSun.w); float t=min(groundFar(seaRows(vUv),d),1e4), rise=dot(d,up), top=rise>1e-4?uKd.w/rise:1e30, noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); bool open=top<t; t=min(t,top);
+  float k=uLost.y*.75, far=min(t,220.), all=1.-exp(-k*far), s=0., soft=1.;
+  for(int i=0;i<16;i++) s+=iceShade(d*(-log(1.-all*(float(i)+noise)/16.)/k));
+  s=mix(1.,.42+.58*s/16.,smoothstep(0.,2.,t));                                 // light of the whole sea fills the rest
+  if(!open&&t<400.){ vec3 p=d*t, x=normalize(iX.xyz), y=normalize(iY.xyz); soft=0.; for(int i=0;i<8;i++){ float r=2.2*sqrt((float(i)+.5)/8.), a=6.2831853*noise+float(i)*2.39996; soft+=iceShade(p+(x*cos(a)+y*sin(a))*r); } soft=mix(.34,1.,soft/8.); }
+  vec3 glow=waterGlow(d,t,uKd.w,up,E), end=E*(open?.35:.2)*exp(-uLost.rgb*t-uKd.rgb*max(uKd.w-rise*t,0.));
+  o=vec4((glow*s+end*soft)/max(glow+end,vec3(1e-12)),1.); }
+)";
     static nereid::SeaFrame look(const Frame& f) {
         const auto of=[](Vec v) { return nereid::Vec{v.x,v.y,v.z}; };
         const Lens lens=Lens::of(f); nereid::SeaFrame s; s.eye=of(f.eye); s.x=of(lens.x); s.y=of(lens.y); s.z=of(lens.z); std::copy(lens.wide,lens.wide+4,s.wide);
@@ -92,7 +147,8 @@ private:
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; Heights heights_; bool phone_=false, shown_=false; int body_=-1; SeaModel model_; nereid::NereidSea sea_;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, shown_=false, instant_=false, polar_=false; int body_=-1; double frozen_=-1, thin_=0;
+    struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_; SeaModel model_; nereid::NereidSea sea_;
 };
 
 } // namespace genesis::world
