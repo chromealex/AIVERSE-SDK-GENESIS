@@ -25,9 +25,9 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
     const top=document.createElement('div');top.className='opening';top.innerHTML=`${w.sub?`<p class="kind">${esc(w.sub)}</p>`:''}<h2></h2><p class="lead"></p><nav class="contents" aria-label="${esc(T('Содержание статьи'))}" hidden></nav>`;
     top.querySelector('h2').textContent=w.title;top.querySelector('.lead').textContent=w.line;el.append(top);
     const numbers=part('numbers','');numbers.dataset.name=T('В числах');numbers.append(gauges);dispatchEvent(new Event('genesis:panel'));
-    const [told,all,craft]=await Promise.all([json(`stories/${T.code}.json`),family(w),S.craft&&w.solar?json(`craft/${w.id}.json`):w.maps&&S.craft&&w.set==='solar'?json(`craft/${w.id}.json`):null]);if(me!==turn)return;
+    const [told,all,craft]=await Promise.all([json(`stories/${T.code}.json`),family(w),S.craft&&(w.solar||w.set==='solar')?json('craft/index.json').then(i=>i&&i[w.id]?json(`craft/${w.id}.json`):null):null]);if(me!==turn)return;
     const text=told&&(told[w.id]||told[w.like]);
-    if(text)text.forEach(([h,...p],i)=>{const s=part('story',h,p.map(t=>`<p>${esc(t)}</p>`).join(''));s.id='a-story'+i;if(!i)s.dataset.name=T('О планете');if(!i&&w.kind!=='planet')s.dataset.name=T('Описание');});
+    if(text)text.forEach(([h,...p],i)=>{const s=part('story',h,p.map(t=>`<p>${esc(t)}</p>`).join(''));s.id='a-story'+i;if(!i)s.dataset.name=T('О планете');if(!i&&w.kind!=='planet')s.dataset.name=T('Описание');if(!i)numbers.before(s);});
     if(w.highlights&&w.highlights.some(h=>h.text)&&!w.swarm){const s=part('places',T('Места'),`<ul>${w.highlights.map((h,i)=>`<li><b>${esc(T(h.title))}</b><p>${esc(T(h.text))}</p><button type="button" data-place="${i}">${esc(T('Показать'))}</button></li>`).join('')}</ul>`);s.dataset.name=T('Места');}
     if(craft&&craft.craft&&craft.craft.length){
       const row=c=>{const k='name:'+c.id,t=T(k),n=T.code==='ru'?c.name.ru:t===k?c.name.en:t,a=year(c.arrival||c.launch),b=year(c.end);
@@ -44,7 +44,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,open,onpick}){
   // What the model says about life here. Everything heavy waits until the reader comes near it.
   function living(w,me,species){
     const p=w.atlas,base=`atlas/${p.slug}/`;
-    if(p.evolution){const s=part('ages','');s.dataset.name=T('Эволюция');const box=document.createElement('section');s.append(box);
+    if(p.ages){const s=part('ages','');s.dataset.name=T('Эволюция');const box=document.createElement('section');s.append(box);
       near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(box);time.show({base});}catch(e){console.warn(e);s.hidden=true;contents();}});}
     if(S.walks&&S.walks.includes(p.slug)){const s=part('walk','');s.dataset.name=T('Звери');
       near(s,async()=>{try{const {walk}=await import('./walk.js'+V);if(me!==turn)return;const q=await walk(s,p.slug);if(!q){s.hidden=true;contents();}else if(me!==turn)q.close();else watch.push(()=>q.close());}catch(e){console.warn(e);s.hidden=true;contents();}});}

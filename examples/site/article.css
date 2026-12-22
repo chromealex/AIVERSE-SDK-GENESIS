@@ -7,7 +7,7 @@
 .reading .article{display:block;position:absolute;z-index:2;left:clamp(330px,35vw,790px);right:max(calc(42svh - 12px),20vw);top:76px;bottom:0;max-width:800px;overflow:hidden auto;overscroll-behavior:contain;padding:22px 26px 18vh 8px;
   user-select:text;-webkit-user-select:text;scrollbar-width:thin;scrollbar-color:#ffffff59 transparent;-webkit-mask:linear-gradient(transparent,#000 26px);mask:linear-gradient(transparent,#000 26px);outline:none}
 .reading .article.in{animation:article .8s .15s cubic-bezier(.2,.8,.2,1) backwards}@keyframes article{from{opacity:0;transform:translateY(46px)}}
-.reading::before{background:linear-gradient(90deg,#000b 16vw,transparent 30vw,#000d 37vw,#000c 60vw,transparent 82vw)}
+.reading::before{background:linear-gradient(90deg,#000b 16vw,transparent 29vw,#000 37vw,#000e 58vw,transparent 80vw)}
 .reading :is(.lift,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel),.reading .name p{display:none!important}
 .reading .sky{pointer-events:none}
 .article .opening h2{font-size:clamp(40px,4.6vw,84px);line-height:1;overflow-wrap:break-word}
@@ -34,9 +34,10 @@
 .walk .tags a{background:#fffffff0;color:#111a30}.walk .veil{position:absolute;inset:0;pointer-events:none}.walk .view+p,.weight .view+p{margin-top:16px}
 .weight .weight-now{position:absolute;right:22px;top:16px;text-align:right;text-shadow:0 2px 18px #0008}.weight .weight-now b{display:block;font-size:clamp(34px,4vw,64px);line-height:1;font-variant-numeric:tabular-nums}
 .weight label{display:block;font-size:19px;font-weight:500;margin-top:16px}.weight .ticks{margin:0 20px;height:56px}
-@media(max-width:1100px) and (min-width:821px){.reading .article{right:max(34svh,16vw)}.tabs{margin-left:12px}.explore .tabs a{padding:0 14px}}
+@media(max-width:1100px) and (min-width:821px){.reading .article{left:384px;right:max(34svh,16vw)}.tabs{margin-left:12px}.explore .tabs a{padding:0 14px}}
 @media(max-width:820px){
-  .tabs{margin:0 0 0 auto;order:1}.explore .bar .logo{order:0;margin-right:0!important}.explore .bar>a:not(.logo),.explore .bar>div:not(.tabs){order:2}.explore .tabs a{font-size:15px;min-height:40px;padding:0 14px}
+  .tabs{margin:0 0 0 auto;order:1}.explore .bar .logo{order:0;margin-right:0!important}.explore .bar::before{content:'';order:2;flex-basis:100%}.explore .bar>:not(.logo,.tabs){order:3}.explore .tabs a{font-size:15px;min-height:40px;padding:0 14px}
+  .article .gauges{margin:0}.reading~.build,body:has(.reading) .build{display:none}
   .reading .article{position:relative;inset:auto;max-width:none;overflow:visible;padding:0 20px 60px;-webkit-mask:none;mask:none}
   .reading::before{display:none}.reading .name{display:none}.reading .sky,.reading .bar{height:46svh}
   .article .part{padding-top:44px}.craft li{grid-template-columns:78px 1fr;gap:12px}.places li{grid-template-columns:1fr}.places button{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}
