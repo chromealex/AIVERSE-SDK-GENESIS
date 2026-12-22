@@ -171,3 +171,5 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The second arc of a star is wider than that of a moon: the word about it stands clear of the names. */
 @media(min-width:821px) and (max-width:1100px){.stars.explore:not(.near) .spots{left:43vw}.stars .spots p{font-size:14px;padding:8px 12px}}
 @media(min-width:821px){.stars.reading .far-paper{padding-left:26px}}
+/* The scene has stopped (explore.js, halt). */
+.halt{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.halt small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.halt button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}

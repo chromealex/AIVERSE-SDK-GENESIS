@@ -64,8 +64,9 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="satellites.js"></script>
 <script src="arc.js"></script>
 <script src="holes.js"></script>
-<script>/* The scene on AIVERSE is on trial: ?scene=new opens it, everybody else keeps the old viewer until the new one has passed its checks. */
-window.GENESIS_SCENE=(q=>q==='new'?'new':'old')(new URLSearchParams(location.search).get('scene'));
+<script>/* The scene on AIVERSE is on trial: ?scene=new opens it and the browser remembers that; a copy on the own computer opens it at once. Everybody else keeps the old viewer until the new one has passed its checks. ?scene=old forgets. */
+window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
+return q==='new'||q!=='old'&&(kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
 document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>');</script>
 <script src="sound.js"></script>
 <script src="wildlife.js"></script>

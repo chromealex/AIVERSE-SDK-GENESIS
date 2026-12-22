@@ -1765,6 +1765,8 @@ GENESIS_LANG({
 "#планета":{"one":"planeta","other":"planetas"},
 "море, глубина {h}":"mar, {h} de profundidade",
 "высота места {h}":"altitude do local: {h}",
+"Живой вид остановился":"A vista ao vivo parou",
+"Попробовать ещё раз":"Tentar de novo",
 "Солнечная зона":"Zona fótica",
 "Сумеречная зона":"Zona crepuscular",
 "Полуночная зона":"Zona da meia-noite",
