@@ -28,7 +28,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"apung",5.5464170,95.3067910,-4.9,14,0.3f},
     Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
     Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
-    Landmark{"yaodong",34.4390400,109.7006100,60,25,0.f},
+    Landmark{"yaodong",34.4390400,109.7006100,60,34,0.f},
     Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
     Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
     Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
