@@ -45,8 +45,8 @@ public:
         for (int r=0;r<kRings;++r) for (int s=0;s<kBlock;++s) { const int a=r*(kBlock+1)+s, b=a+kBlock+1; for (int i:{a,a+1,b+1,a,b+1,b}) k.push_back(std::uint16_t(i)); }
         gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); b.label="sea grid"; grid_=dev.createBuffer(b);
 
-        const int own=8, all=own+air_.textures;
-        const std::string head=std::string(kPlaceGlsl)+kLook+kLensGlsl, air=air_.glsl(own), pixel="#define SEA_FRAGMENT\n"+head+Waves::glsl(0)+kBed+kSheets+air+kLight;
+        const int all=textures();
+        const std::string head=std::string(kPlaceGlsl)+kLook+kLensGlsl, pixel=optics();
         vertex_=head+Waves::glsl(0)+kBed+kVertex; surface_=pixel+kSurface;
         gfx::ShaderDesc s; s.glslVertex=vertex_.c_str(); s.glslFragment=surface_.c_str(); s.textureSlots=all; s.uniformSlots=3; s.label="sea"; shader_=dev.createShader(s);
         if (!shader_.valid()) { error_="sea: "+dev.lastError(); return false; }
@@ -61,6 +61,27 @@ public:
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return waves_.height(place,-bedAt(place)); }
     bool under() const { return under_; }
+
+    // For whoever is drawn in the water of this sea after it (Undersea.h): the same light, the same loss of it.
+    /// Head of a fragment shader: seaCaustic, sunUnder, daylight, waterGlow, lensRay, groundFar, sheetAt, the block U0 of kLook; output `o`.
+    /// It takes the blocks U0, U1, U2 and the texture slots before textures().
+    std::string optics() const { return "#define SEA_FRAGMENT\n"+std::string(kPlaceGlsl)+kLook+kLensGlsl+Waves::glsl(0)+kBed+kSheets+air_.glsl(8)+kLight; }
+    int textures() const { return 8+air_.textures; }
+    /// Between prepare() and the end of the frame, while shown().
+    bool shown() const { return shown_ && foamy_; }
+    void bind(gfx::Device& dev, const Frame& f) const {
+        waves_.bind(dev,0); dev.setTexture(2,bed_); dev.setTexture(3,sky_); dev.setTexture(4,foam_);
+        dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet.valid() ? f.groundSheet : none_); dev.setTexture(7,f.groundMarks.valid() ? f.groundMarks : none_);
+        air_.bind(dev,8); dev.setUniforms(0,&u_,sizeof(u_));
+    }
+    /// Water over the eye, m; daylight lost per metre of depth and light lost per metre of a ray, at 620, 545 and 465 nm.
+    double depth() const { return u_.kd.w; }
+    Vec lossDown() const { return {u_.kd.x,u_.kd.y,u_.kd.z}; }
+    Vec lossAlong() const { return {u_.lost.x,u_.lost.y,u_.lost.z}; }
+    const SeaModel& model() const { return model_; }
+    int body() const { return body_; }
+    /// Height of the bed over the still sea at a place, as far as the shoal knows it.
+    double bed(Vec place) const { return bedAt(place); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=false;
@@ -78,12 +99,8 @@ public:
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || !foamy_) return;
-        const auto bind=[&] {
-            waves_.bind(dev,0); dev.setTexture(2,bed_); dev.setTexture(3,sky_); dev.setTexture(4,foam_);
-            dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet.valid() ? f.groundSheet : none_); dev.setTexture(7,f.groundMarks.valid() ? f.groundMarks : none_);
-            air_.bind(dev,8); dev.setUniforms(0,&u_,sizeof(u_)); };
-        if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(); dev.draw(3); }
-        dev.setPipeline(pipeline_); bind(); dev.setIndexBuffer(grid_);
+        if (under_) for (const Program* p:{&dim_,&haze_}) { p->use(dev); bind(dev,f); dev.draw(3); }
+        dev.setPipeline(pipeline_); bind(dev,f); dev.setIndexBuffer(grid_);
         dev.drawIndexed(std::uint32_t(rings_*kBlock*6),0,0,std::uint32_t(drawn_));
     }
     double ready() const override { return shown_ && !foamy_ ? .5 : 1; }
@@ -171,10 +188,14 @@ private:
         const double e=planet::dot(f.eye,waves_.east()), n=planet::dot(f.eye,waves_.north());
         for (int k=0;k<kLevels;++k) { const double c=cell(k), x=std::floor(e/c), y=std::floor(n/c); u_.bed[k]={float(e/c-x),float(n/c-y),float(wrap(std::int64_t(x))),float(wrap(std::int64_t(y)))}; }
         // Clear ocean and rich coastal water at 620, 545 and 465 nm (Jerlov 1976, Morel 1988, rounded): loss of daylight per metre of depth, loss along a ray.
-        const double deep=-bedAt(f.eye), rich=.35*(1-std::clamp((deep-20)/180,0.0,1.0));
+        // Rich in cold seas and near their shores, clear in the tropics, clear again far below where nothing grows.
+        const auto rise=[](double from, double to, double x) { const double t=std::clamp((x-from)/(to-from),0.0,1.0); return t*t*(3-2*t); };
+        const double deep=-bedAt(f.eye), lat=std::fabs(planet::latitude(up)), rich=std::min(1.0,.70*rise(28,58,lat)+.30*rise(120,15,deep)*rise(20,40,lat)+.04)*(1-.88*rise(40,220,-high));
         constexpr double clear[2][3]={{.30,.050,.0215},{.36,.082,.043}}, green[2][3]={{.42,.105,.140},{.66,.27,.33}};
         const auto mix=[&](int w, int i) { return float(clear[w][i]+(green[w][i]-clear[w][i])*rich); };
-        u_.kd={mix(0,0),mix(0,1),mix(0,2),float(std::max(wave-high,0.0))}; u_.lost={mix(1,0),mix(1,1),mix(1,2),under_ ? 1.f : 0.f};
+        // Deep down only light of 475 nm is left. An eye sees azure there and not the blue lamp of a screen, so some of the green stays.
+        const double over=std::max(wave-high,0.0); const float blue=mix(0,2), way=float(std::max(over,1.0));
+        u_.kd={std::min(mix(0,0),blue+3.f/way),std::min(mix(0,1),blue+.55f/way),blue,float(over)}; u_.lost={mix(1,0),mix(1,1),mix(1,2),under_ ? 1.f : 0.f};
         u_.more={f.groundSheet.valid() ? 1.f : 0.f,f.groundMarks.valid() ? 1.f : 0.f,float(high<2e5 ? 1 : 0),waves_.windy() ? 1.f : 0.f};
         sunHigh_=planet::dot(up,sun);
     }

@@ -177,6 +177,10 @@ EGL_PLATFORM=surfaceless ./star_check examples/world/sun/spots.bin sun.jpg -17 1
 
 Шейдеры собираются в WebGL 2 (Chromium). Скорость на настоящей видеокарте и на телефоне не измерена.
 
+## Вулканы на дне
+
+Форма, лава, дым и курильщики: [volcanoes.md](volcanoes.md), слой `examples/world/Vents.h`.
+
 ## Животные
 
 Живут по таблице `examples/world/fauna.json`: у тела список видов, их земли (широты и долготы), местность (доли леса, травы, льда,
