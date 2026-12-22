@@ -44,3 +44,7 @@
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
 | `names.json` | переводы имён из Stellarium; недостающие русские имена добавлены | имена |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
+
+## Ночное небо
+
+- Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.

@@ -55,7 +55,11 @@ const server=http.createServer((req,res)=>{
                 // Wheel vertices at the rut shoulders include the stamped trough
                 // and 7.5 mm cleats. Keep the original 8 mm allowance beyond it.
                 const tread=parked?({yutu:.009,pragyan:.006}[kind]||.018)+.0075:0;
-                if(!(count>=3 && gap<=.0011 && depth<=.008+tread)){
+                // A rover rests on its highest cleat, so one wheel may hang by a
+                // cleat, or sink by one more where the rut has crumbled. The
+                // Luna landers press their feet 2 cm into the soil.
+                const cleat=parked?.0075:0,sunk=/^Luna(16|20|24)$/.test(id)?.0125:kind==="impact"?.001:0;
+                if(!(count>=3 && gap<=.0011+cleat && depth<=.008+tread+cleat+sunk)){
                     console.error("Invalid ground contact",id,count,gap,depth);
                     process.exitCode=1;
                 }

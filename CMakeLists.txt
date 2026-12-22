@@ -560,6 +560,7 @@ endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
 # All known asteroids and comets: the files, the search and the orbits (docs/solar.md; the last two need node).
 add_test(NAME small_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/small_bodies.py")
+add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
 # Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
 add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
 # Animals of the living planets: packed bodies, lands and names (docs/globe.md).
