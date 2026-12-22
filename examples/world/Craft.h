@@ -61,6 +61,8 @@ public:
     void light(aiverse::render::Renderer3D&, const Frame&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
+    /// Where a look meets the model of a craft: metres from `eye` along `dir`, axes of the model. Below zero: past it, NaN: no model yet.
+    double touch(int body, const std::string& id, Vec eye, Vec dir);
     bool roams(int body) const override { return bodies_.contains(body); }
     double ready() const override;
     void shutdown(aiverse::gfx::Device&) override;

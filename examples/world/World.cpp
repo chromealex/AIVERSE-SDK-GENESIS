@@ -121,6 +121,16 @@ class World {
         const World& of;
         explicit Eyes(const World& w) : SpaceWorlds(w.space), of(w) {}
         double ground(int i, Vec d, double) const override { return of.craftAt(i) ? 0 : of.floorAt(i,d); }
+        double skin(int i, Vec d, double k) const override {
+            if (of.craftAt(i)) return 0;
+            const auto& b=of.space.bodies[std::size_t(i)]; if (b.look!=world::Body::Giant && b.look!=world::Body::Star) return of.floorAt(i,d);
+            const double y=d.y/(1-b.flat); (void)k; return b.radius*(1/std::sqrt(d.x*d.x+y*y+d.z*d.z)-1);
+        }
+        double touch(int i, Vec eye, Vec look) const override {
+            const auto* c=of.craftAt(i); Craft::Place p; if (!c || !of.placed(*c,date,p)) return NAN;
+            const Axes own=space.axes(c->body,date), a=anchor(i).axes; const Vec at=own.in(a.out(eye))+(p.stands ? p.y*p.middle : Vec{}), to=own.in(a.out(look));
+            return of.craft->touch(c->body,c->id,{dot(p.x,at),dot(p.y,at),dot(p.z,at)},{dot(p.x,to),dot(p.y,to),dot(p.z,to)});
+        }
         double height(int i, double distance, double tilt) const override { return distance*std::cos(tilt)-(of.giant ? of.giant->sunk(i,distance) : 0); }
         double reach(int i, double h, double tilt) const override { return of.giant ? of.giant->reach(i,h,tilt) : 0; }
         // Numbers from kCrafts on are craft the camera has been to: small bodies of their own. Systems of other stars come later than they.
@@ -689,6 +699,11 @@ public:
         hold();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
     }
+    /// The look through the pointer in the axes of the camera: right, up, ahead. Without a pointer straight ahead.
+    Vec aim(double x, double y) const {
+        if (!std::isfinite(x+y) || !dev->framebufferHeight()) return {0,0,1};
+        const double t=std::tan(camera.fovY*.5), a=double(dev->framebufferWidth())/dev->framebufferHeight(); return normalize({(x*2-1-camera.lensShift.x)*t*a,(1-y*2-camera.lensShift.y)*t,1});
+    }
     /// x, y: shares of the page under the pointer; NaN: no pointer.
     void wheel(double f, bool fingers, double x=NAN, double y=NAN) {
         dirty=true;
@@ -703,11 +718,14 @@ public:
         // that circles, but not low over deep water: there the wheel goes on through the surface.
         if (dive.on()) {
             const bool deep=undersea && extra[std::size_t(dive.body())].sea && dive.bed()<Dive::kShallow;
-            if (!dive.air() || (f<0 && (dive.pitch()>-.15 || (deep && dive.height()<Dive::kTouch+1)))) { if (!dive.air() || !dive.pushed()) { after_={}; dive.wheel(f); } return; }
+            // Along the look through the pointer, so what is under it stays there.
+            const Vec by=aim(x,y), over=dive.axes().up*by.y+dive.axes().right*by.x-dive.axes().back*by.z; const double pitch=std::asin(clampd(dot(over,dive.direction()),-1,1));
+            if (!dive.air() || (f<0 && (pitch>-.15 || (deep && dive.height()<Dive::kTouch+1)))) { if (!dive.air() || !dive.pushed()) { after_={}; dive.wheel(f,by); } return; }
             hold();
-        } else if (f<0 && undersea && pose_.body>=0 && extra[std::size_t(pose_.body)].sea && altitude<Dive::kTouch && bedAt(pose_.body,normalize(pose_.eye))<Dive::kShallow && loose()) { dive.wheel(f); return; }
-        if (fingers) course.zoom(worlds,std::exp(f));
-        else if (std::isfinite(x+y) && dev->framebufferHeight()) { const double t=std::tan(camera.fovY*.5), a=double(dev->framebufferWidth())/dev->framebufferHeight(); course.wheel(f,(x*2-1-camera.lensShift.x)*t*a,(1-y*2-camera.lensShift.y)*t); }
+        } else if (f<0 && undersea && pose_.body>=0 && extra[std::size_t(pose_.body)].sea && altitude<Dive::kTouch && bedAt(pose_.body,normalize(pose_.eye))<Dive::kShallow && loose()) { dive.wheel(f,aim(x,y)); return; }
+        const bool at=std::isfinite(x+y) && dev->framebufferHeight(); Course::Aim to; if (at) { to.tall=std::tan(camera.fovY*.5); to.wide=to.tall*dev->framebufferWidth()/dev->framebufferHeight(); to.x=x*2-1; to.y=1-y*2; }
+        if (fingers) { if (at) course.zoom(worlds,std::exp(f),to); else course.zoom(worlds,std::exp(f)); }
+        else if (at) course.wheel(f,to);
         else course.wheel(f);
     }
     /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
@@ -746,7 +764,7 @@ public:
         double h=0; const auto& x=extra[std::size_t(body)]; if (body==aged) return space.bodies[std::size_t(body)].radius*Epoch::kLow;
         if (star && space.bodies[std::size_t(body)].look==Body::Star) return 2e4;      // a clear gas: nothing to stand on
         // A giant has no ground: the closer the camera wants to be, the deeper its foot goes.
-        if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() ? giant->sunk(body,course.spot().distance) : 0);
+        if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
         // Over the waves, not in them.
@@ -936,7 +954,11 @@ public:
         if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
-        finish.set(prisma,{.history=among || alive ? .6f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
+        // anything moving they weigh too little, and the whole planet trembled.
+        const bool calm=still>.05 && !waves;
+        setenv("AIVERSE_PRISMA_JITTER",calm ? "1" : "0",1);
+        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing

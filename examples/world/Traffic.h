@@ -3,7 +3,8 @@
 // the course), the rails are measured too, the trains on them are worked out (Trains.h): the page has to say so. Models: tools/traffic/models.py.
 // docs/world-viewer.md, "Поезда и самолёты".
 //
-// Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course.
+// Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course;
+// from 160 to 490 km up the signs fade away.
 #include "Air.h"
 #include "Flights.h"
 #include "Ground.h"
@@ -119,7 +120,7 @@ public:
         if (!load(dev)) return;
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
-        if (planes) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
+        if (planes && f.altitude<5e5) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
         if (railways && f.altitude<kTrainTop) run(dt,pause); else ran_=false; lastEye_=f.eye;
         // Largest first: their own pictures are worth most.
         dress(dev);
@@ -283,7 +284,7 @@ private:
         if (o.ground) { at=o.up*(radius_+low+m.mid); from=at-f.eye; d=planet::length(from); }
         else if (o.altitude<low+150) return;       // it is about to land and nobody has told where
         // True size near the ground, a sign from high above.
-        const double true_=m.length/(pixel_*d), high=std::log10(std::max(f.altitude,1.)), sign=smooth(3.5,4.5,high)*std::lerp(8.5,2.8,smooth(6,7.2,high))*std::min(1.,f.height/700.+.35), px=std::max(true_,sign), night=dark(o.up);
+        const double true_=m.length/(pixel_*d), high=std::log10(std::max(f.altitude,1.)), sign=smooth(3.5,4.5,high)*std::lerp(8.5,2.8,smooth(6,7.2,high))*std::min(1.,f.height/700.+.35), px=std::max(true_,sign), risen=1-smooth(5.2,5.69,high), night=dark(o.up);      // from orbit thousands of signs are white grit and say nothing
         moves(o.speed,d);
         const Vec z=planet::normalize(o.ahead*std::max(o.speed,1.)+o.up*o.climb), side=planet::cross(o.up,z), left=planet::normalize(side), up0=planet::cross(z,left), y=up0*std::cos(o.bank)-left*std::sin(o.bank), x=planet::cross(y,z);     // bank > 0 to the right
         const float white[3]{.8f,.81f,.82f}, warm[3]{1.f,.74f,.42f}; const auto paint=operatorColor(w);
@@ -294,7 +295,7 @@ private:
                 if (d<f.altitude+3000) nearest_=std::min(nearest_,std::max(d-m.length*.6,1.));
             }
         } else if (inside(from,m.length)) {
-            const double k=std::max(px,1.6)/std::max(true_,1e-6), shown=std::max(std::min(1.,px/1.6),.0), alpha=o.sure*shown*(true_<sign ? 1 : smooth(.25,1.6,true_));
+            const double k=std::max(px,1.6)/std::max(true_,1e-6), shown=std::max(std::min(1.,px/1.6),.0), alpha=o.sure*shown*risen*(true_<sign ? 1 : smooth(.25,1.6,true_));
             if (alpha>.02) marks_.push_back(quad(at,left*(m.width*.5*k),z*(m.length*.5*k),0,alpha,night>.5 ? warm : white,night));
         }
         if (o.ground && d>4000) return;
@@ -311,7 +312,7 @@ private:
             const double fade=o.sure*smooth(8500,9300,o.altitude)*(1-smooth(160000,260000,d)); const float pale[3]{.92f,.94f,.97f};
             Instance i=quad(at-z*(m.length*.5),z*(6000+double(mix(w.icao)%9000)),y,0,fade,pale,m.hub[0]>0 ? m.hub[0] : m.width*.17); i.look[3]=float(mix(w.icao)%1000); tails_.push_back(i);
         }
-        if (px>2) {
+        if (px>2 && risen>.3) {
             const double c=-planet::dot(from,lens_.z); if (c>0) { const double sx=planet::dot(from,lens_.x)/(c*lens_.wide[0])+lens_.wide[2], sy=planet::dot(from,lens_.y)/(c*lens_.wide[1])+lens_.wide[3]; if (std::fabs(sx)<1 && std::fabs(sy)<1) picks_.push_back({int(n),sx*.5+.5,.5-sy*.5,px}); }
         }
     }

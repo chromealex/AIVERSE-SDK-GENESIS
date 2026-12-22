@@ -32,9 +32,10 @@ public:
     bool air() const { return !sea_ || height_>=0; }
     void leave() { on_=false; }
     /// Logarithm of a distance as the wheel over the ground gives it, positive outwards.
-    void wheel(double f) {
-        lifting_=false; const double room=std::max(.5,this->room());
-        reach_-=f*(air() ? std::max(5.,3*std::min(room/std::max(std::sin(-look_),.1),room*4)) : 5+.6*room);
+    /// `by`: along which look, right, up and ahead of the eyes; what is under the pointer stays there.
+    void wheel(double f, Vec by={0,0,1}) {
+        lifting_=false; by_=by; const double room=std::max(.5,this->room());
+        reach_-=f*(air() ? std::max(5.,3*std::min(room/std::max(-(std::sin(look_)*by.z+std::cos(look_)*by.y),.1),room*4)) : 5+.6*room);
     }
     void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-kUp,kUp); level_=false; }
     void stroke(double ahead, double aside, double up, bool fast) {
@@ -54,21 +55,25 @@ public:
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
     template<class Ground> void step(double dt, double radius, const Ground& ground) {
-        bed_=ground(to_); const bool wet=!air();
+        // Finer ground has come and the bed here lies elsewhere now, in the ocean by hundreds of metres: who swam over it goes with it
+        // and is not left in open water with nothing in sight.
+        const double was=bed_, above=height_-was; bed_=ground(to_);
+        if (known_ && !air() && !lifting_ && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-above)/45,0.,1.),std::max(kLid,height_));
+        known_=true; const bool wet=!air();
         // The keys. Near the ground, the bed and the surface it is a walker's speed, far from them it grows with the room there is.
         const double room=std::max(.5,this->room()), full=wet ? fast_ ? std::clamp(room*1.2,8.,120.) : std::clamp(room*.35,2.4,40.) : std::clamp(room*(fast_ ? 2.4 : .8),fast_ ? 9. : 3.,2e4);
         const double k=1-std::exp(-dt*5);
         way_=way_+(Vec{ahead_*full,aside_*full,up_*full}-way_)*k; if (!pushed() && planet::length(way_)<1e-3) way_={};
         // The wheel: what is left of its step.
         const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const double ahead=way_.x*dt+part, aside=way_.y*dt, up=way_.z*dt, metres=std::sqrt(ahead*ahead+aside*aside+up*up);
+        const double ahead=way_.x*dt+part*by_.z, aside=way_.y*dt+part*by_.x, up=way_.z*dt+part*by_.y*std::cos(look_), level=part*-by_.y*std::sin(look_), metres=std::sqrt(ahead*ahead+aside*aside+up*up);
         if (metres>1e-6) {
             const int n=std::clamp(int(std::ceil(metres/.5)),1,48); const double lid=std::max(kLid,height_);
             for (int i=0;i<n;++i) {
                 height_+=(ahead*std::sin(look_)+up)/n;
                 if (wet && part!=0 && !pushed()) height_=std::min(height_,lid);
                 const auto [east,north]=axesAt(); const Vec a=north*std::cos(heading_)+east*std::sin(heading_), b=planet::cross(a,to_);
-                const Vec next=planet::normalize(to_+a*(ahead/n*std::cos(look_)/(radius+height_))+b*(aside/n/(radius+height_)));
+                const Vec next=planet::normalize(to_+a*((ahead*std::cos(look_)+level)/n/(radius+height_))+b*(aside/n/(radius+height_)));
                 keep(next); height_=std::max(height_,ground(to_)+kClear);
             }
             bed_=ground(to_);
@@ -98,9 +103,9 @@ public:
 
 private:
     static constexpr double kUp=1.5707;
-    bool on_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false;
+    bool on_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1}, way_{0,0,0};            // way_: ahead, aside, up, metres a second
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0};            // way_: ahead, aside, up, metres a second
     double height_=0, heading_=0, look_=0, goal_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     double room() const { const double over=height_-bed_; return !sea_ ? over : height_>=0 ? std::min(height_,over) : std::min(-height_,over); }
     struct Flat { Vec east, north; };
