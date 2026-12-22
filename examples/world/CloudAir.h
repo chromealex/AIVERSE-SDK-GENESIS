@@ -12,7 +12,6 @@ namespace genesis::world {
 struct AirModel {
     double rayleighPermille=1000, rayleighHeightM=8000, miePermille=1000, mieHeightM=1200, mieTint[3]={1000,1000,1000};
     bool ozone=false;
-    double glow[3]={};      // under a sky that is closed for good (Venus, Titan): light on level ground at noon, as eyes used to it see it
     double groundPermille[3]={0,0,0};       // of the star's light on level ground, `air.ground` of globe.json; needed where the air is so thick that light scatters hundreds of times
 };
 
@@ -33,16 +32,18 @@ public:
     void set(const AirModel& a, double radius) {
         const double k=a.rayleighPermille/1000, mie=a.miePermille/1000*4.4e-6;
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};
-        at_.ray={float(5.75e-6*k),float(13.5e-6*k),float(33.1e-6*k),float(a.glow[0])};
-        at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),float(a.glow[1])};
-        at_.lost={float(mie),float(mie),float(mie),float(a.glow[2])};
+        at_.ray={float(5.75e-6*k),float(13.5e-6*k),float(33.1e-6*k),0};
+        at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),0};
+        at_.lost={float(mie),float(mie),float(mie),0};
         at_.ozone=a.ozone ? float4{.65e-6f,1.88e-6f,.085e-6f,1} : float4{0,0,0,1};
         // Under an air as thick as that of Venus all the light has been scattered many times: the sheets, which follow it a few times, leave the
         // ground black. There the colour is the calculated one, and it is as bright as a dull day: an eye opens up for it.
-        if (a.glow[0]+a.glow[1]+a.glow[2]<=0) { const double deep=std::clamp((double(at_.ray.x)*a.rayleighHeightM+double(at_.lost.x)*a.mieHeightM-1.5)/3.5,0.0,1.0), most=std::max({a.groundPermille[0],a.groundPermille[1],a.groundPermille[2],1e-6})/(.6*deep*.31830989);
-        at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most); }
+        const double deep=std::clamp((double(at_.ray.x)*a.rayleighHeightM+double(at_.lost.x)*a.mieHeightM-1.5)/3.5,0.0,1.0), most=std::max({a.groundPermille[0],a.groundPermille[1],a.groundPermille[2],1e-6})/(.6*deep*.31830989);
+        at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         fresh_=false;
     }
+    /// Under so thick an air that its light on the ground is the calculated one.
+    bool closed() const { return at_.ray.w>0; }
     /// Once a frame, outside any pass.
     void prepare(gfx::Device& dev, const Frame& f, const Lens& lens) {
         constexpr float pi=3.14159265f;
@@ -87,16 +88,12 @@ vec3 airMulti(float r,float mu){ return textureLod(AIR_MULTI,vec2(mu*.5+.5,clamp
 float airPhR(float c){ return .0596831*(1.+c*c); }
 float airPhM(float c){ const float g=.78; float k=1.+g*g-2.*g*c; return .0795775*((1.-g*g)/(k*sqrt(k))*.9+.1); }
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
-// No table holds what comes through the clouds of Venus: a few hundredths of the light, from everywhere alike.
-vec3 airGlow(float mu){ return vec3(aRay.w,aHaze.w,aLost.w)*max(smoothstep(-.25,.5,mu),.03); }
-vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb+airGlow(mu); }
+vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb; }
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
   for(int i=0;i<n;i++){ float u0=float(i)/float(n), u1=float(i+1)/float(n); u0*=u0; u1*=u1; vec3 x=p+d*(a+e*(u0+u1)*.5); float dt=e*(u1-u0), r=length(x), mu=dot(x,s)/r; vec3 q=airDens(r-aSize.x), ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*dt);
     vec3 S=(aRay.rgb*q.x*airPhR(c)+aHaze.rgb*q.y*airPhM(c))*airTrans(r,mu)+(aRay.rgb*q.x+aHaze.rgb*q.y)*airMulti(r,mu); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   L*=aSun.rgb; }
-// The same light in what the air hides, for an eye that is down in it.
-vec3 airFog(vec3 T){ if(aRay.w<=0.) return vec3(0.); float r=length(aEye.xyz); return (1.-T)*airGlow(dot(aEye.xyz,aTo.xyz)/r)*.31830989*exp(-max(r-aSize.x,0.)/(aSize.z*1.5)); }
-void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } airWalk(aEye.xyz,d,aTo.xyz,max(h.x,0.),min(h.y,t),14,L,T); L*=aOzone.w; L+=airFog(T); }
+void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } airWalk(aEye.xyz,d,aTo.xyz,max(h.x,0.),min(h.y,t),14,L,T); L*=aOzone.w; }
 )";
     static constexpr const char* kTrans=R"(
 void main(){ float r=aSize.x+vUv.y*vUv.y*(aSize.y-aSize.x), q=vUv.x*2.-1., mu=sign(q)*q*q; vec3 p=vec3(0.,r,0.), d=vec3(sqrt(1.-mu*mu),mu,0.); vec2 g=hit(p,d,aSize.x);
