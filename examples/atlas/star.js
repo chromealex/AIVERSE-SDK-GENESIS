@@ -6,7 +6,7 @@
 //   GenesisStar.size(L, K, au) its radius in the sky in radians, from luminosity and temperature
 //   GenesisStar.face(K)        its disc as a canvas: limb darkening and granules; orbit.js takes it as a texture
 //   GenesisStar.halo(x)        glow at x radii from the centre, 0..1; HALO is the same line for a shader
-//   GenesisStar.paint(ctx, x, y, r, K, glow)
+//   GenesisStar.paint(ctx, x, y, r, K, glow, far)   far: the glow is gone at this distance, before the edge of a small canvas
 //
 // ADAPT is how far the camera gives in to the colour of the light (0: a camera set for the Sun, 1: every star looks
 // white). The planet under the star goes through the same number, so the disc and the light on the ground agree.
@@ -36,9 +36,9 @@ function face(k){
   g.putImageData(im,0,0);if(faces.size>80)faces.clear();faces.set(k,c);return c;}
 // The same pixels without transparency, for a texture.
 function pixels(k){const c=face(k),d=c.getContext('2d').getImageData(0,0,c.width,c.height);const p=new Uint8Array(d.data.buffer.slice(0));for(let i=3;i<p.length;i+=4)p[i]=255;return {size:c.width,data:p};}
-function paint(g,x,y,r,k,glow=1){
-  const rgb=colour(k).map(v=>Math.round(255*v)),R=r*9,q=g.createRadialGradient(x,y,r*.96,x,y,R);
-  if(glow>0){for(let i=0;i<=24;i++){const t=Math.pow(i/24,2),d=.96+t*8.04;q.addColorStop(t,`rgba(${rgb},${(i?halo(d)*glow:.62*glow).toFixed(4)})`);}g.fillStyle=q;g.beginPath();g.arc(x,y,R,0,7);g.fill();}
+function paint(g,x,y,r,k,glow=1,far=0){
+  const rgb=colour(k).map(v=>Math.round(255*v)),R=far?Math.min(r*9,Math.max(far,r*1.1)):r*9,q=g.createRadialGradient(x,y,r*.96,x,y,R);
+  if(glow>0){for(let i=0;i<=24;i++){const t=Math.pow(i/24,2),d=.96+t*(R/r-.96),fade=far?1-t*t*(3-2*t):1;q.addColorStop(t,`rgba(${rgb},${(i?halo(d)*glow*fade:.62*glow).toFixed(4)})`);}g.fillStyle=q;g.beginPath();g.arc(x,y,R,0,7);g.fill();}
   g.drawImage(face(k),x-r,y-r,2*r,2*r);}
 window.GenesisStar={ADAPT,linear,balance,shade,colour,size,halo,HALO,face,pixels,paint};
 })();
