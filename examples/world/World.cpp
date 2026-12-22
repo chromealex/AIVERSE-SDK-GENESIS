@@ -362,6 +362,7 @@ smooth(.9f);
                 undersea->stage.cast=[this](gfx::Device& g, const Frame& f) {
                     ground.cast(g,views[std::size_t(f.body)],f.sunClip,60,true);
                     for (Layer* l:{static_cast<Layer*>(vents),static_cast<Layer*>(stones),static_cast<Layer*>(bergs),static_cast<Layer*>(wrecks)}) if (l) l->shadow(g,f); };
+                undersea->stage.bed=[this](Vec d) { return bedAt(seaOf,d); };
                 if (wrecks) {
                     undersea->stage.solids=[this](Vec p, double reach, Solids& s) { wrecks->solids(p,reach,s); };
                     undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }

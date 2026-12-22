@@ -35,6 +35,8 @@ struct Stage {
     std::function<void(Vec place, double reach, Solids&)> solids;
     /// Metres to what the eye looks at; the camera is set for it as a diver sets his own.
     std::function<double(const Frame&)> ahead;
+    /// Height of the ground in a direction over the radius of the body, in full detail; without it the sea's own coarse sheet of the bed.
+    std::function<double(Vec)> bed;
 };
 
 /// The light of the lamp from surface to surface. One lattice of probes near what is looked at; it moves by whole cells and a probe keeps
