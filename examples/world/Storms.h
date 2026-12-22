@@ -146,11 +146,11 @@ layout(std140) uniform U2 { vec4 wAt,wEast,wNorth,wWall,wMore,wTint,wSun; };   /
 vec2 stormXY(vec3 p){ vec3 v=p-wAt.xyz; return vec2(dot(v,wEast.xyz)/wEast.w,dot(v,wNorth.xyz))*wAt.w; }
 // Clouds drawn out along a wall in leaning sheets, with billows on them; what is finer than a pixel (foot, metres) is left out. x: 0..1, how far they stand out; y: the sheets alone.
 vec2 stormStreak(vec2 x,float r,float h,float foot){ float fine=max(log2(foot/180.),0.),wide=max(log2(foot/480.),0.); float a=atan(x.y,x.x)*.15915494,R=1./wAt.w,lean=wWall.z*(r*1.3+h/7e5); float long_=textureLod(tex0,vec3(a*11.+lean,r*R/2.4e5,h/6.2e4),wide).a,fold=textureLod(tex0,vec3(a*47.+lean*3.,r*R/8.5e4,h/2.3e4+.37),fine).a,puff=textureLod(tex0,vec3(a*floor(2.*3.14159*R/7e4+.5),r*R/7e4,h/6e4),wide).r; return vec2(long_*.42+fold*.23+puff*.35,long_*.55+fold*.45); }
-// What storm() found out besides, for the calls after it: how much the clouds are drawn out along the wind, the lane they lie in (turns, m, m), how dry it is, high clouds over the middle.
-float stormBand=0.,stormDry=0.,stormCore=0.; vec3 stormLane=vec3(0.);
+// What storm() found out besides, for the calls after it: how much the clouds are drawn out along the wind, the lane they lie in (turns, m, m), how dry it is, high clouds over the middle, how little the clouds heave by themselves.
+float stormBand=0.,stormDry=0.,stormCore=0.,stormCalm=0.; vec3 stormLane=vec3(0.);
 // p goes in as a place and comes out as where its gas is looked up. x: how much higher the clouds stand there, y: how much of the
 // eye's clear air there is, z: how much of a wall, w: the sheets in it.
-vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=0.; if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w,soft=wMore.z; vec4 o=vec4(0.,0.,0.,.5); bool jet=kind>4.5&&kind<5.5,dry=kind>5.5;
+vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=stormCalm=0.; if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w,soft=wMore.z; vec4 o=vec4(0.,0.,0.,.5); bool jet=kind>4.5&&kind<5.5,dry=kind>5.5;
   if(jet){ float f=atan(x.y,x.x),k=abs(fract(f*.9549297)-.5)*1.0471976; r*=mix(cos(k)/.9549,1.,.12); }      // as stormHex
   if(dry) soft=.22;
   if((kind<2.5||kind>3.5)&&wWall.x+wWall.y>0.){
@@ -160,10 +160,11 @@ vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=0.; if(wAt.w<=0.)
     else o=vec4(stormTop(rr,soft,wMore.x,wWall.xy),floor_,cliff,n.y);
     if(kind<.5) o.x+=sin(atan(x.y,x.x)*2.-wNorth.w*2.+wWall.z*7.*log(max(r,.05)))*.16*wWall.x*in_*smoothstep(1.05,1.5,r);
     else if(kind>1.5&&kind<2.5) o.yz=vec2(o.y*.72,0.);
-    else if(jet){ o*=vec4(smoothstep(.70,.95,r),.45*smoothstep(.70,.95,r),.85,1.); }
+    else if(jet){ o*=vec4(smoothstep(.70,.95,r),.45*smoothstep(.70,.95,r),0.,1.); }
     else if(dry){ stormDry=floor_; o.y*=.8; }
     else if(kind>3.5) o*=1.-smoothstep(aDeck[2].x,aDeck[2].y+3e4,h); }
   if(kind<3.5||jet){ stormBand=jet?exp(-pow((r-1.)/.09,2.)):kind<.5?smoothstep(1.02,1.3,r)*(1.-smoothstep(.8,1.4,big)):smoothstep(.05,.30,r)*(1.-smoothstep(1.05,1.5,big));
+    if(jet){ stormCalm=.85*stormBand; stormDry=max(stormDry,.42*exp(-pow((r-1.)/.022,2.))); }      // the jet keeps its lane clear
     stormLane=vec3((atan(x.y,x.x)-wNorth.w*in_)*.15915494+(jet?0.:wWall.z*.05*log(max(r,.02))),r/wAt.w,h); }
   if(kind>1.5&&kind<3.5) stormCore=kind<2.5?wMore.w*(1.-smoothstep(.12,.50,r)):.9*(1.-smoothstep(.15,1.,r));
   if(in_>0.){ float t=wNorth.w*in_,C=cos(t)-1.,S=sin(t); vec2 a=x/wAt.w; p+=wEast.xyz*(a.x*C+a.y*S)*wEast.w+wNorth.xyz*(a.y*C-a.x*S); }
@@ -181,8 +182,8 @@ float stormWall(vec4 S,float h,float fine){ if(S.z<=0.) return 0.; float u=(h-aD
 vec3 stormTone(vec4 S,float h0){ vec3 t=aTint[1].rgb; float low=.5*(aDeck[2].x+aDeck[2].y)-wWall.y, up=smoothstep(0.,1.,(h0-low)/(aDeck[0].x+wWall.x-low)+(S.w-.5)*.9); return mix(aTint[2].rgb*aTint[2].rgb*.8,t*t*t*1.25,up)*(.45+.85*smoothstep(.36,.60,S.w)); }
 // Sunlight in the eye: the wall's shadow falls far across its floor.
 float stormShade(vec3 p,float h){ if(wAt.w<=0.||(wWall.w>.5&&(wWall.w<1.5||wWall.w>2.5))) return 1.; vec2 x=stormXY(p); if(dot(x,x)>1.1) return 1.; return stormSun(x,h-(aDeck[1].x+.6*(aDeck[1].y-aDeck[1].x)),wSun.xy,wSun.z,1./wAt.w,wSun.w,wMore.x,wWall.xy,9e3); }
-// Dark spots: no hole, the particles of the deeper layers are darker.
-vec3 stormDark(vec3 own,vec3 p,int deck){ if(wAt.w<=0.||wWall.w<1.5||wWall.w>2.5||deck<1) return own; float r=length(stormXY(p)); return own*mix(vec3(1.),wTint.rgb*1.5,(1.-smoothstep(.62,1.08,r))*min(wTint.a*1.25,1.)); }
+// Dark spots: the particles of the deeper layers are darker. In a dry clearing one looks through a deep column of clear gas, and it is blue.
+vec3 stormDark(vec3 own,vec3 p,int deck){ if(stormDry>0.) return own*mix(vec3(1.),vec3(.86,1.12,1.55),stormDry); if(wAt.w<=0.||wWall.w<1.5||wWall.w>2.5||deck<1) return own; float r=length(stormXY(p)); return own*mix(vec3(1.),wTint.rgb*1.5,(1.-smoothstep(.62,1.08,r))*min(wTint.a*1.25,1.)); }
 )";
 };
 
