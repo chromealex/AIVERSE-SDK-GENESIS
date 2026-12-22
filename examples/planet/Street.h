@@ -98,7 +98,7 @@ public:
 private:
     Cell& c_; double unit_; Floor floor_; Joints joints_; Kit kit_; bool left_;
     struct Side { Point a, b; const Road* road; };
-    std::unordered_map<std::uint32_t,std::vector<Side>> sides_; std::unordered_map<std::uint32_t,std::vector<Point>> taken_;
+    std::unordered_map<std::uint32_t,std::vector<Side>> sides_; std::unordered_map<std::uint32_t,std::vector<Point>> taken_; struct Parked { Point at; double dx, dy; }; std::unordered_map<std::uint32_t,std::vector<Parked>> parked_;
     static std::uint32_t box(int i, int j) { return std::uint32_t(j)<<16|std::uint32_t(i&0xffff); }
     static bool inside(double x, double y) { return x>=0 && y>=0 && x<kUnit && y<kUnit; }
     static std::uint32_t hash(double x, double y, std::uint32_t s=0) { return mix(std::uint32_t(std::int32_t(x))*31u+std::uint32_t(std::int32_t(y))*7919u+s*104729u); }
@@ -122,7 +122,7 @@ private:
 
     // ---- cars that stand
     Color coat(std::uint32_t s, bool van) const {
-        static constexpr std::uint32_t kPaint[24]={0xe4e5e2,0xdcddda,0xd4d5d3,0xeceae4,0x101113,0x17181a,0x1c1d20,0x232529,0x3a3d40,0x5c6066,0x74787c,0x8c9094,0xa4a8ac,0xb4b7ba,0x1c2c4a,0x22375e,0x3f6a94,0x7c1714,0x941c18,0x2c4034,0x5a4a38,0x9a7c50,0xb8561c,0x6c8c9a};
+        static constexpr std::uint32_t kPaint[24]={0xe4e5e2,0xdcddda,0xd4d5d3,0xeceae4,0x101113,0x17181a,0x1c1d20,0x232529,0x3a3d40,0x5c6066,0x74787c,0x8c9094,0xa4a8ac,0xb4b7ba,0x1c2c4a,0x22375e,0x3f6a94,0x47101a,0x5e1622,0x2c4034,0x5a4a38,0x82745e,0x33383a,0x6c8c9a};
         const int k=int(chance(s)*24); return detail::paint(hex(van && chance(s^3)<.72f ? 0xe0e1e0 : kPaint[kit_==Japan && chance(s^7)<.3f ? k&3 : k]),.80f); }
     Thing body(std::uint32_t s, bool moving) const {
         static constexpr float kShare[kKits][5]{{.40f,.57f,.72f,.75f,.92f},{.42f,.64f,.72f,.75f,.90f},{.22f,.27f,.61f,.75f,.95f},{.10f,.13f,.51f,.55f,.95f},{.22f,.64f,.80f,.82f,.90f},{.44f,.64f,.76f,.79f,.94f},{.18f,.26f,.68f,.80f,.90f},{.26f,.42f,.72f,.78f,.94f}};
@@ -130,7 +130,10 @@ private:
         const float k=chance(s); int i=0; while (i<5 && k>kShare[kit_][i]) ++i; return Thing(i); }
     void stand(double x, double y, double dx, double dy, std::uint32_t s) {
         if (!inside(x,y)) return; for (const double e:{-2.2,0.,2.2}) if (floor_.at(x+dx*e/unit_,y+dy*e/unit_)&(Floor::House|Floor::Square)) return;
-        const Thing k=body(s,false); const double turn=(chance(s^5)-.5)*.05; double ax=dx-dy*turn, ay=dy+dx*turn; if (chance(s^9)<(kit_==America || kit_==Japan ? .03f : .2f)) ax=-ax, ay=-ay;
+        // Never one car in another where two streets meet.
+        const int gx=int(std::floor(x))>>9, gy=int(std::floor(y))>>9; for (int b=gy-1;b<=gy+1;++b) for (int a=gx-1;a<=gx+1;++a) if (const auto at=parked_.find(box(a,b)); at!=parked_.end()) for (const auto& [p,ox,oy]:at->second) { const double ex=(x-p.x)*unit_, ey=(y-p.y)*unit_, d=std::hypot(ex,ey), same=std::fabs(dx*ox+dy*oy); if (d<(same>.95 ? 2.3 : 5.8) || (same>.95 && d<5.6 && std::fabs(ex*dy-ey*dx)<1.7)) return; }
+        parked_[box(gx,gy)].push_back({{std::int32_t(x),std::int32_t(y)},dx,dy});
+        const Thing k=body(s,false); const double turn=(chance(s^5)-.5)*.05; double ax=dx-dy*turn, ay=dy+dx*turn; if (chance(s^9)<(kit_==America || kit_==Japan ? .03f : kit_==Europe ? .07f : kit_==Britain ? .35f : .2f)) ax=-ax, ay=-ay;
         put(x,y,ax,ay,k,s>>8,coat(s^17,k==Van)); }
     void kerbs(const Road& r) {
         if (r.bridge || r.crossing || r.link || !(r.way==Secondary || r.way==Tertiary || r.way==Residential || r.way==Unclassified || r.way==Living || r.way==Service)) return;
@@ -247,10 +250,10 @@ private:
     // ---- who moves
     static constexpr float kCycle=64;           // seconds of the signals
     /// Along a line of points: a piece for every one of its parts, no longer than 9 m.
-    struct Knot { double x, y; std::int32_t road; float along; };
+    struct Knot { double x, y; std::int32_t road; float along, wide=0, off=0; };      // off: metres to the right of the line, besides the shift of all
     template <class F> void pieces(const std::vector<Knot>& l, double shift, F&& lane) {
         double s=0; const auto dir=[&](std::size_t i) { const double dx=l[i].x-l[i-1].x, dy=l[i].y-l[i-1].y, n=std::max(std::hypot(dx,dy),1e-9); return std::pair{dx/n,dy/n}; };
-        std::vector<std::pair<double,double>> p(l.size()); for (std::size_t i=0;i<l.size();++i) { const auto a=dir(std::max<std::size_t>(i,1)), b=dir(std::min(i+1,l.size()-1)); double nx=-(a.second+b.second), ny=a.first+b.first; const double n=std::hypot(nx,ny); if (n<.3) nx=-a.second, ny=a.first; else { const double g=std::min(2/n,1.6)/n; nx*=g; ny*=g; } p[i]={l[i].x+nx*shift/unit_,l[i].y+ny*shift/unit_}; }
+        std::vector<std::pair<double,double>> p(l.size()); for (std::size_t i=0;i<l.size();++i) { const auto a=dir(std::max<std::size_t>(i,1)), b=dir(std::min(i+1,l.size()-1)); double nx=-(a.second+b.second), ny=a.first+b.first; const double n=std::hypot(nx,ny); if (n<.3) nx=-a.second, ny=a.first; else { const double g=std::min(2/n,1.6)/n; nx*=g; ny*=g; } const double o=(shift+l[i].off)/unit_; p[i]={l[i].x+nx*o,l[i].y+ny*o}; }
         for (std::size_t i=1;i<l.size();++i) { const double dx=p[i].first-p[i-1].first, dy=p[i].second-p[i-1].second, n=std::hypot(dx,dy)*unit_; if (n<.05) continue; const int m=std::max(1,int(std::ceil(n/9))); double turn=0; if (i+1<l.size()) { const double ex=p[i+1].first-p[i].first, ey=p[i+1].second-p[i].second; turn=std::atan2(dx*ey-dy*ex,dx*ex+dy*ey); }
             for (int k=0;k<m;++k) { const double t=double(k)/m, x=p[i-1].first+dx*t, y=p[i-1].second+dy*t; if (inside(x,y)) { Course q; q.at={std::int32_t(x),std::int32_t(y)}; q.dx=float(dx*unit_/n); q.dy=float(dy*unit_/n); q.road=l[i].road==l[i-1].road || l[i-1].road<0 ? l[i].road : l[i-1].road; q.along=float(l[i-1].along+(l[i].along-l[i-1].along)*t); q.lane.s=float(s+n*t); q.lane.run=float(n/m); q.lane.turn=k+1==m ? float(turn) : 0; q.lane.kit=kit_; lane(q); } }
             s+=n; }
@@ -258,17 +261,22 @@ private:
     void drives() {
         // One street after another, straight on over the crossings.
         std::unordered_map<std::uint64_t,std::vector<int>> ends; const auto& roads=c_.roads; const int n=int(roads.size()); std::vector<std::uint8_t> used(std::size_t(n),0), one(std::size_t(n),0);
-        for (int i=0;i<n;++i) if (traffic(roads[std::size_t(i)])) { ends[Joints::id(roads[std::size_t(i)].line.front())].push_back(i); ends[Joints::id(roads[std::size_t(i)].line.back())].push_back(i); one[std::size_t(i)]=single(roads[std::size_t(i)]); }
+        for (int i=0;i<n;++i) if (traffic(roads[std::size_t(i)])) { ends[Joints::id(roads[std::size_t(i)].line.front())].push_back(i); ends[Joints::id(roads[std::size_t(i)].line.back())].push_back(i); one[std::size_t(i)]=c_.roads[std::size_t(i)].single=single(roads[std::size_t(i)]); }
         const auto way=[](const Ring& l, bool back, bool end) { const std::size_t m=l.size(); const bool last=back!=end; const Point a=last ? l[m-2] : l[1], b=last ? l[m-1] : l[0]; const double x=b.x-a.x, y=b.y-a.y, q=std::max(std::hypot(x,y),1e-9); return std::pair{x/q,y/q}; };      // out of the line at its end
         std::vector<int> order; for (int i=0;i<n;++i) if (traffic(roads[std::size_t(i)])) order.push_back(i); std::stable_sort(order.begin(),order.end(),[&](int a, int b) { return roads[std::size_t(a)].way<roads[std::size_t(b)].way; });
         for (const int first:order) { if (used[std::size_t(first)]) continue; used[std::size_t(first)]=1; std::deque<std::pair<int,bool>> chain{{first,false}};
             for (const bool end:{true,false}) for (int guard=0;guard<200;++guard) { const auto [r,back]=end ? chain.back() : chain.front(); const auto& l=roads[std::size_t(r)].line; const Point p=back!=end ? l.back() : l.front(); const auto [dx,dy]=way(l,back,end); int best=-1; bool turned=false; double most=.6;
                 for (const int k:ends[Joints::id(p)]) if (!used[std::size_t(k)] && one[std::size_t(k)]==one[std::size_t(first)] && std::abs(int(roads[std::size_t(k)].way)-int(roads[std::size_t(first)].way))<3) { const auto& m=roads[std::size_t(k)].line; const bool atFront=Joints::id(m.front())==Joints::id(p), back2=end ? !atFront : atFront; if (one[std::size_t(k)] && back2) continue; const auto [ex,ey]=way(m,false,!atFront); const double c=-(dx*ex+dy*ey); if (c>most) most=c, best=k, turned=back2; }
                 if (best<0) break; used[std::size_t(best)]=1; if (end) chain.push_back({best,turned}); else chain.push_front({best,turned}); }
-            std::vector<Knot> line; float wide=99; Way kind=Living; for (const auto& [r,back]:chain) { const auto& road=roads[std::size_t(r)]; wide=std::min(wide,road.wide); kind=std::min(kind,road.way); double at=0; std::vector<Knot> part; for (std::size_t i=0;i<road.line.size();++i) { if (i) at+=std::hypot(road.line[i].x-road.line[i-1].x,road.line[i].y-road.line[i-1].y)*unit_; part.push_back({double(road.line[i].x),double(road.line[i].y),road.bridge ? r : -1,float(at)}); } if (back) std::reverse(part.begin(),part.end()); if (!line.empty()) part.erase(part.begin()); line.insert(line.end(),part.begin(),part.end()); }
+            std::vector<Knot> line; float wide=99; Way kind=Living; for (const auto& [r,back]:chain) { const auto& road=roads[std::size_t(r)]; wide=std::min(wide,road.wide); kind=std::min(kind,road.way); double at=0; std::vector<Knot> part; for (std::size_t i=0;i<road.line.size();++i) { if (i) at+=std::hypot(road.line[i].x-road.line[i-1].x,road.line[i].y-road.line[i-1].y)*unit_; part.push_back({double(road.line[i].x),double(road.line[i].y),road.bridge ? r : -1,float(at),road.wide}); } if (back) std::reverse(part.begin(),part.end()); if (!line.empty()) part.erase(part.begin()); line.insert(line.end(),part.begin(),part.end()); }
             double length=0; for (std::size_t i=1;i<line.size();++i) length+=std::hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y)*unit_; if (length<(kind<=Secondary ? 60 : 130) || line.size()<2) continue;
-            const bool alone=one[std::size_t(first)]; const int across=alone ? std::max(1,int(wide/3.4)) : std::max(1,int((wide-(kind>=Tertiary ? 1.5 : .6))/6.4)); const double lane=alone ? wide/across : std::min(wide*.5/across,3.6);
-            for (int way2=0;way2<(alone ? 1 : 2);++way2) { if (way2) std::reverse(line.begin(),line.end()); for (int k=0;k<across;++k) course(line,alone ? (k+.5)*lane-wide*.5 : (k+.5)*lane*(left_ ? -1 : 1),kind,length,std::uint32_t(k*2+way2)); } }
+            const bool alone=one[std::size_t(first)]; const auto lanes=[&](double w) { Road as; as.wide=float(w); as.single=alone; return lanesOf(as); };
+            // The middle of lane k as it is drawn on a street so wide; cars stand along the kerbs of the small ones.
+            const auto middle=[&](int k, double w) { const int all=lanes(w); const double lane=(w-.8)/all; k=std::min(k,(alone ? all : std::max(all/2,1))-1); return alone ? (k+.5)*lane-(w-.8)*.5 : (k+.5)*std::min(lane,3.6)*(left_ ? -1 : 1); };
+            const int across=alone ? lanes(wide) : std::max(lanes(wide)/2,1); const double edge=wide*.5-(kind>=Secondary && kind<=Living ? 1.95 : 0)-.9; const auto open=[&](int k) { return std::fabs(middle(k,wide))<=edge; };
+            bool narrow=alone; for (int k=0;k<across;++k) narrow=narrow && !open(k);
+            for (int way2=0;way2<(alone ? 1 : 2);++way2) { if (way2) std::reverse(line.begin(),line.end());
+                for (int k=0;k<(narrow ? 1 : across);++k) if (narrow || (!alone && !k) || open(k)) { for (auto& q:line) q.off=narrow ? 0 : float(middle(k,q.wide)); course(line,0,kind,length,std::uint32_t(k*2+way2)); } } }
     }
     /// One of two carriageways, or too narrow for two: the map draws it the way it is driven.
     bool single(const Road& r) const {
@@ -297,7 +305,7 @@ private:
     void walkers() {
         const auto way=[&](const Road& r, double off, float many, std::uint32_t which) {
             std::vector<Knot> l; double length=0; const auto send=[&] { if (l.size()>1 && length>24) { const std::uint32_t id=hash(l[0].x,l[0].y,which+101); const float n=float(length)*many*(.4f+1.2f*chance(id^0x3c)); if (const int most=int(std::lround(std::min(n*8,255.f))); most>0) pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float(length); q.lane.after=0; q.lane.id=id; q.lane.phase=128; q.lane.way=r.way; q.lane.most=std::uint8_t(most); q.lane.count[0]=q.lane.count[1]=0; c_.lanes.push_back(q); }); } l.clear(); length=0; };
-            along(r,1,4,[&](double x, double y, double ux, double uy, double) { const double px=x-uy*off/unit_, py=y+ux*off/unit_; if (!floor_.free(px,py,.5,Floor::House|Floor::Wet) || (off!=0 && floor_.at(px,py)&Floor::Drive)) return send(); if (!l.empty()) { const double d=std::hypot(px-l.back().x,py-l.back().y)*unit_; if (d>9) send(); else length+=d; } l.push_back({px,py,-1,0}); }); send(); };
+            along(r,1,4,[&](double x, double y, double ux, double uy, double) { const double px=x-uy*off/unit_, py=y+ux*off/unit_; if (!floor_.free(px,py,.5,Floor::House|Floor::Wet) || ((off!=0 || r.way==Footway) && floor_.at(px,py)&Floor::Drive)) return send(); if (!l.empty()) { const double d=std::hypot(px-l.back().x,py-l.back().y)*unit_; if (d>9) send(); else length+=d; } l.push_back({px,py,-1,0}); }); send(); };
         for (const auto& r:c_.roads) { if (r.bridge || r.tunnel) continue; const float busy=r.way<=Secondary ? .055f : r.way==Tertiary ? .040f : .012f;
             if (walks(r)) { for (const double side:{-1.,1.}) way(r,side*(r.wide*.5+1.55),busy,side>0); }
             else if (r.way==Pedestrian) way(r,0,.13f,2); else if (r.way==Footway && !r.crossing && !r.earth) way(r,0,.016f,3); }
@@ -309,6 +317,9 @@ private:
                 pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float((to-from)*4); q.lane.after=0; q.lane.id=k; q.lane.phase=128; q.lane.way=0; q.lane.most=std::uint8_t(8+int(chance(k^0x9)*10)); c_.lanes.push_back(q); }); } }
     }
 };
-inline void furnish(Cell& c) { Streets(c).grow(); }
+inline void furnish(Cell& c) {
+    Streets(c).grow();
+    for (const auto& p:c.kept.places) if (p.gone&GonePeople) std::erase_if(c.lanes,[&](const Course& w) { return w.lane.phase==128 && within(p.outline,w.at.x,w.at.y); });
+}
 } // namespace detail
 } // namespace genesis::town

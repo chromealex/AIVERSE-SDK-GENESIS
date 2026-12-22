@@ -10,6 +10,8 @@
 namespace genesis::world {
 
 /// sunShade(place in the scene, normal): 1 in the sun. Needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0; bindSun() sets both.
+/// sunShadeOff: with a share of the usual step off the surface. The ground takes almost none: a step of centimetres is inside a wheel that
+/// stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
 /// Without the nested maps it reads the engine's one.
 inline constexpr const char* kShadowGlsl=R"(
 uniform highp sampler2D tex0;
@@ -19,13 +21,13 @@ float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),lo,hi),0).r);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
-float sunShade(vec3 p,vec3 n) {
+float sunShadeOff(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5)return 1.0;
     float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)),sum=0.0,left=1.0;
     int c=int(u_sunFar.x+0.5); ivec2 side=textureSize(tex0,0); if(c>0)side/=2;
     for(int i=0;i<max(c,1);++i) {
         vec4 l=c>0?u_sunFarViewProj[i]:vec4(0.0,0.0,1.0,0.0);
-        vec4 q=u_lightViewProj*vec4(p+n*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
+        vec4 q=u_lightViewProj*vec4(p+n*off*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
         vec2 at=(q.xy-l.xy)*l.z; float e=max(abs(at.x),abs(at.y)),d=q.z*u_shadow.y+u_shadow.z;
         if(e>=0.97)continue;
         float w=left*(1.0-smoothstep(0.84,0.96,e)),lit=1.0;
@@ -38,6 +40,7 @@ float sunShade(vec3 p,vec3 n) {
     }
     return sum+left;
 }
+float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
 
 class SunShade {

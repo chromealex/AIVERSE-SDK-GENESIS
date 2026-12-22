@@ -12,8 +12,9 @@ em++ -std=c++20 -O3 -msimd128 -fno-exceptions "$src/Worker.cpp" "$src/../planet/
 wait %1
 cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/fall.js" "$src/gas.js" "$src/holes.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
-cp -r "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$src/wreck" "$out/"
+cp -r "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/wreck" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$out/"
+rm -rf "$out/animals"; cp -r "$src/animals" "$out/animals"; cp "$src/fauna.json" "$out/animals/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
 rm -rf "$out/traffic"; cp -r "$src/traffic" "$out/traffic"
-cp "$src/../solar/dive.json" "$out/giants.json"
+cp "$src/../solar/dive.json" "$out/giants.json"; cp "$src/traces.txt" "$out/"

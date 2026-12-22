@@ -29,6 +29,11 @@ inline constexpr std::array kLandmarks{
     Landmark{"rikuzentakata",39.0034667,141.6251194,0,14,0.f},
     Landmark{"olema",38.0408000,-122.7987000,325,18,0.f},
     Landmark{"yaodong",34.4390400,109.7006100,60,25,0.f},
+    Landmark{"lakehurst",40.0288528,-74.3160398,-63.0,60,.25f},      // Hangar No. 1
+    Landmark{"hindenburg",40.0303,-74.3258,210,5,.1f},      // as it hung on May 6, 1937, over the place of its memorial; the heading is of the report on the accident: the mast lay 30 degrees the other way
+    Landmark{"hindenburgsite",40.0303,-74.3258,210,8,.1f},
+    Landmark{"mesamota",28.50681,-16.31834,35,7,.3f},      // above La Laguna: the memorial of the collision on Tenerife
+    Landmark{"osutaka",36.00139,138.69389,244,13,.05f},       // the ridge of flight 123
 };
 /// More circles without houses of the map, for what is longer than it is wide.
 struct Cleared { double lat, lon, metres; };
@@ -44,5 +49,6 @@ inline constexpr std::array kCleared{
     Cleared{18.549107,-72.338921,15}, Cleared{18.549083,-72.338790,15}, Cleared{18.549035,-72.338530,18}, Cleared{18.549168,-72.338455,9}, Cleared{18.548885,-72.338512,9}, Cleared{18.549011,-72.338400,15},      // the cathedral of Port-au-Prince
     Cleared{5.546219,95.306808,13}, Cleared{5.546615,95.306774,13},      // the ship in Banda Aceh
     Cleared{39.003079,141.625327,18}, Cleared{39.002998,141.625177,8}, Cleared{39.003142,141.625501,12},      // the hostel of Rikuzentakata
+    Cleared{40.0292,-74.3168,80}, Cleared{40.0285,-74.3153,80},      // the hangar at Lakehurst
 };
 }

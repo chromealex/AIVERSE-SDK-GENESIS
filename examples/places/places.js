@@ -61,8 +61,8 @@ class Atlas {
 
   /* ----- the panel: all places, then one card ----- */
   show(html, keep) { const f = this.fleet, top = keep ? this.panel.scrollTop : 0; if (f && !f.panel.hidden) f.close(); this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = top; this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
-  close() { if (this.panel.hidden) return; this.shown = null; this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); }
-  browse() { this.shown = null; this.catalog(); }
+  close() { if (this.panel.hidden) return; this.shown = null; this.view.trace?.(""); this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); }
+  browse() { this.shown = null; this.view.trace?.(""); this.catalog(); }
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {
     this.tab = this.tab || KINDS[0][0]; const rows = this.rows(this.tab), icon = p => p.parts && p.parts[0].model ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i></i>";
@@ -70,7 +70,7 @@ class Atlas {
   }
   open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; this.sight = -1; if (go && this.near !== p) p.parts ? this.dive(id) : this.fly(p); this.card(p); return true; }      // what lies under water is looked at under water
   card(p, keep) {
-    this.shown = p; const here = this.near === p, row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude;
+    this.shown = p; this.view.trace?.(p.id); const here = this.near === p, row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude;
     if (at.errorKm) notes.unshift(T(p.parts && p.parts[0].model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (p.parts && p.parts[0].model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные.")); if (here && this.lit) notes.push(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров.")); else if (!p.parts) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const rows = this.rows(p.kind), i = rows.indexOf(p), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return `<button type="button" data-id="${n.id}"><small>${esc(T(t))}</small>${esc(T(n.name))}</button>`; }, tool = (k, t, on) => `<button type="button" data-do="${k}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${esc(T(t))}</button>`;
     const acts = here ? `<div class="place-acts">${p.parts.length > 1 ? p.parts.map((q, i) => `<button type="button" data-part="${i}" aria-pressed="${i === this.part}">${esc(T(q.name))}</button>`).join("") : ""}</div><div class="place-acts">${tool("light", "Показать целиком", this.lit)}${tool("up", "Всплыть")}</div>` : p.parts ? `<button type="button" class="craft-go" data-do="dive">${esc(T("Погрузиться на {x}", { x: T("{x} м", { x: T.num(p.depthM) }) }))}</button>` : p.sights ? "" : `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>`;
