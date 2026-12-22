@@ -144,6 +144,8 @@ private:
     std::vector<Grid> grids_; Shader leaf_, stem_, rind_; std::vector<float4> texels_; std::vector<Run> runs_; std::vector<Face> faces_[2]; int faceAt_[2]{}; gfx::TextureHandle sheet_; int room_=0;
 
     // ---- shaders ---------------------------------------------------------------------------------------------------------
+public:
+    /// Noise that does not depend on the machine: dice, fuzz.
     static constexpr const char* kNoise=R"(
 uint mixed(uint h){ h^=h>>15u; h*=0x2c1b3c6du; h^=h>>12u; h*=0x297a2d39u; h^=h>>15u; return h; }
 float dice(ivec2 p,int s){ return float(mixed(uint(p.x)*0x9E3779B1u^uint(p.y)*0x85EBCA77u^uint(s)*0xC2B2AE3Du)>>8u)/16777216.; }
@@ -152,6 +154,7 @@ float fuzz(vec2 p,int s){ vec2 f=floor(p), u=p-f; ivec2 i=ivec2(f); u*=u*(3.-2.*
 float fuzz(vec3 p,int s){ vec3 f=floor(p), u=p-f; ivec3 i=ivec3(f); u*=u*(3.-2.*u); ivec2 e=ivec2(0,1);
   return mix(mix(mix(dice(i,s),dice(i+e.yxx,s),u.x),mix(dice(i+e.xyx,s),dice(i+e.yyx,s),u.x),u.y),mix(mix(dice(i+e.xxy,s),dice(i+e.yxy,s),u.x),mix(dice(i+e.xyy,s),dice(i+e.yyy,s),u.x),u.y),u.z); }
 )";
+private:
     // The common part of the vertex shaders: the sheet of this frame, the wind of kModelVs in Forest.h.
     static inline const std::string kData=std::string(R"(
 layout(location=0) in vec2 a_at; uniform highp sampler2D tex1,tex4;

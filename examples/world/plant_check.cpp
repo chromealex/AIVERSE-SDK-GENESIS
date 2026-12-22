@@ -2,7 +2,9 @@
 //   genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]
 // PLANTS: as for forest_check.cpp, with twigs/. X Y Z: the eye from the foot of the trunk, metres, Y up; heading 0 looks along -Z.
 // HUE=.15: the hue of the leaf (planet::Kind); a birch is white with it. FAR=1: only cards and pictures, to compare.
+// MODEL grass, straw, lawn or sedge: a meadow of them in place of the tree; HEIGHT is the share of dry ones 0..1, CROWN how thick it stands 0..1.
 #include "Forest.h"
+#include "Grass.h"
 #include <EGL/egl.h>
 #include <chrono>
 #include <cstdio>
@@ -52,6 +54,12 @@ uniform highp sampler2DShadow tex0; layout(std140) uniform U1 { mat4 uSun; };
 float sunShade(vec3 p,vec3 n){ vec3 q=(uSun*vec4(p+n*uSun[3][3]*0.,1.)).xyz*.5+.5; vec2 e=abs(q.xy-.5); float edge=max(e.x,e.y); if(edge>=.5||q.z>=1.) return 1.; float s=0.; vec2 t=1.2/vec2(textureSize(tex0,0));
   for(int i=0;i<4;i++) s+=texture(tex0,vec3(q.xy+(vec2(i&1,i>>1)*2.-1.)*t*.5,q.z-.0004)); return mix(s*.25,1.,smoothstep(.42,.5,edge)); }
 )";
+// The same for the shaders that take the frame of the engine.
+static const char* kFrameShade=R"(
+uniform highp sampler2DShadow tex0;
+float sunShade(vec3 p,vec3 n){ vec3 q=(u_lightViewProj*vec4(p,1.)).xyz*.5+.5; vec2 e=abs(q.xy-.5); if(max(e.x,e.y)>=.5||q.z>=1.) return 1.; float s=0.; vec2 t=1.2/vec2(textureSize(tex0,0));
+  for(int i=0;i<4;i++) s+=texture(tex0,vec3(q.xy+(vec2(i&1,i>>1)*2.-1.)*t*.5,q.z-.0004)); return s*.25; }
+)";
 
 int main(int argc, char** argv) {
     if (argc<13) { std::fprintf(stderr,"genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]\n"); return 2; }
@@ -68,13 +76,13 @@ int main(int argc, char** argv) {
         f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading*rad))*aiverse::render::quat::axisAngle({1,0,0},float(pitch*rad))); };
     look(foot+east*num(6,1)+up*num(7,1.7)+north*-num(8,0),num(9,0),num(10,0));
 
-    const double half=8; const int side=4096; gw::mat4 sunView;
+    const bool meadow=name=="grass" || name=="straw" || name=="lawn" || name=="sedge"; const double half=meadow ? 3 : 8; const int side=4096; gw::mat4 sunView;
     { const float s=float(half), far=60; sunView=gw::mat4::ortho(-s,s,-s,s,1.f,far*2,false)*gw::mat4::lookAt(f.sun*far,{0,0,0},{0,0,1}); f.sunClip=sunView; }
     gfx::TextureDesc sd; sd.width=sd.height=side; sd.format=gfx::PixelFormat::Depth; sd.renderTarget=true; sd.compare=true; const auto shadowMap=dev->createTexture(sd);
     gw::ForestLight light; light.shade=kShade; light.bind=[&](gfx::Device& d, int) { d.setTexture(0,shadowMap); d.setUniforms(1,sunView.m,sizeof sunView.m); };
     dev->beginFrame(f.width,f.height); gw::ForestQuality quality; if (std::getenv("FAR")) quality.leaves=0; gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(half);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
-    {
+    if (!meadow) {
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
         const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
         const std::string p[3]={part("leaves"),part("relief"),part("bark")};
@@ -82,6 +90,7 @@ int main(int argc, char** argv) {
         if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2]})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
         std::free(bin);
     }
+    if (meadow) plan.wood.kinds={};
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     // The one tree has the size asked for, as a tree of a town has: metres in `keep` and `age`.
     const auto plant=[&] { std::vector<gw::Want> wants; bool stands=false;
@@ -89,23 +98,38 @@ int main(int argc, char** argv) {
             for (const auto& q:wants) { double a, b; const int face=gp::faceOf(up,a,b); const double k=std::ldexp(1.0,q.tile.level); const bool here=!stands && q.tile.face==face && q.tile.level>=gp::woodLevel(R,plan.wood) && q.tile.x==int((a+1)/2*k) && q.tile.y==int((b+1)/2*k);
                 std::vector<std::uint8_t> bytes; if (here) { stands=true; const double m[3]={foot.x,foot.y,foot.z}; const gp::Tree t{0,0,0,.37f,float(W/10),0,float(10+H),0}; bytes.resize(sizeof m+sizeof t); std::memcpy(bytes.data(),m,sizeof m); std::memcpy(bytes.data()+sizeof m,&t,sizeof t); }
                 forest.give(*dev,0,q.tile,bytes.data(),bytes.size()); } } };
-    plant();
+    if (meadow) forest.prepare(*dev,f); else plant();
     const float s=40; const float corners[6][3]={{-s,0,-s},{s,0,-s},{s,0,s},{-s,0,-s},{s,0,s},{-s,0,s}}; std::vector<float> floor; for (const auto& c:corners) { const Vec q=east*double(c[0])+north*double(c[2]); floor.insert(floor.end(),{float(q.x),float(q.y),float(q.z)}); }
     gfx::BufferDesc fb; fb.size=floor.size()*4; fb.data=floor.data(); const auto plane=dev->createBuffer(fb);
     const std::string vs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+kFloorVs, fs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+gw::CloudAir::glsl(5)+kShade+kFloorFs;
     gfx::ShaderDesc gd; gd.glslVertex=vs.c_str(); gd.glslFragment=fs.c_str(); gd.textureSlots=8; gd.uniformSlots=5; gd.label="floor"; const auto shader=dev->createShader(gd);
     gfx::PipelineDesc pd; pd.shader=shader; pd.stride=12; pd.attrCount=1; pd.attrs[0]={0,gfx::VertexFormat::Float3,0}; pd.cull=gfx::CullMode::None; pd.indexType=gfx::IndexType::None; const auto pipe=dev->createPipeline(pd);
     gw::Program sky, film; if (!pipe.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
-    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; forest.light(0,lit);
-    { gfx::PassDesc p; p.depthTarget=shadowMap; dev->beginPass(p); forest.shadow(*dev,f); dev->endPass(); }
+    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; { const auto way=gp::normalize(f.eye); const float r=float(gp::length(f.eye)); lit.block.eye={float(gp::dot(way,f.turn[0]))*r,float(gp::dot(way,f.turn[1]))*r,float(gp::dot(way,f.turn[2]))*r,float(f.altitude)}; lit.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f}; } forest.light(0,lit);
+    gw::Grass grass({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { lit.bind(d,n); }},
+        [&] { gw::mat4 frame[16]{}; frame[0]=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(); frame[1]=sunView; dev->setUniforms(1,frame,832); dev->setTexture(0,shadowMap); },kFrameShade,[](int,Vec) { return 99; });
+    if (meadow) {
+        const std::string raw=file(plants+"grass.bin"); if (!grass.init(*dev) || !grass.file(*dev,reinterpret_cast<const std::uint8_t*>(raw.data()),raw.size())) { std::fprintf(stderr,"grass: %s\n",dev->lastError().c_str()); return 1; }
+        grass.quality(1,12,1,1e9,std::getenv("FAR") ? 0.f : 1.4f); f.column.texel=.001;
+        const auto tint=[](double r, double g, double b) { const auto c=[](double v) { return std::uint32_t(std::sqrt(v)*255+.5); }; return float(c(r)*65536+c(g)*256+c(b)); };
+        std::vector<gw::Want> wants; for (int pass=0;pass<4;++pass) { grass.prepare(*dev,f); wants.clear(); grass.wants(wants);
+            for (const auto& q:wants) { std::vector<gw::Tuft> tufts; const Vec there=q.tile.at(.5,.5), middle=there*(R/gp::dot(there,up)); int low=0;
+                for (int i=0;i<gw::Meadow::kTufts;++i) { const std::uint32_t h=gw::Meadow::mix(std::uint32_t(q.tile.x*24+i%24),std::uint32_t(q.tile.y*24+i/24),7), g=gw::Meadow::mix(h,3,5); if (gw::Meadow::part(h,2)>W) continue;
+                    const Vec d=q.tile.at((i%24+gw::Meadow::part(h,0))/24,(i/24+gw::Meadow::part(h,1))/24), at=d*(R/gp::dot(d,up))-middle; gw::Tuft t{{float(at.x),float(at.y),float(at.z)},float(.8+.5*gw::Meadow::part(g,0)),float(gw::Meadow::part(g,1)*6.28),float(gw::Meadow::part(g,2)*.9),0,0};
+                    const bool dry=gw::Meadow::part(h,3)<H; t.dry=dry ? .95f : .12f; t.color=dry ? tint(.32,.21,.11) : tint(.10,.12,.045); if (name=="sedge") t.dry-=2; tufts.push_back(t); }
+                if (name=="lawn") low=int(tufts.size());
+                const double head[4]={middle.x,middle.y,middle.z,double(low)}; std::vector<std::uint8_t> bytes(32+tufts.size()*sizeof(gw::Tuft)); std::memcpy(bytes.data(),head,32); if (!tufts.empty()) std::memcpy(bytes.data()+32,tufts.data(),tufts.size()*sizeof(gw::Tuft)); grass.give(*dev,0,q.tile,bytes.data(),bytes.size()); } }
+        grass.prepare(*dev,f);
+    }
+    { gfx::PassDesc p; p.depthTarget=shadowMap; dev->beginPass(p); if (meadow) grass.shadow(*dev,f); else forest.shadow(*dev,f); dev->endPass(); }
     const auto big=gw::target(*dev,f.width*2,f.height*2,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
     gfx::TextureDesc z; z.width=f.width*2; z.height=f.height*2; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; const auto depth=dev->createTexture(z);
     gfx::PassDesc p; p.colorTarget=big; p.depthTarget=depth; dev->beginPass(p);
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
     dev->setPipeline(pipe); light.bind(*dev,0); air.bind(*dev,5); forest.bindShared(*dev,f,0,false); { const aiverse::render::float4 u[2]={gw::pack(foot-f.eye),{}}; dev->setUniforms(0,u,sizeof u); } dev->setVertexBuffer(plane); dev->draw(6);
-    forest.opaque(*dev,f); dev->endPass();
+    if (meadow) grass.opaque(*dev,f); else forest.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,big); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();
-    std::printf("%d models%s%s\n",forest.trees(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    std::printf("%d models, %d tufts%s%s\n",forest.trees(),int(grass.tufts()),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     return saved ? 0 : 1;
 }
