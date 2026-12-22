@@ -545,6 +545,7 @@ add_test(NAME world_course COMMAND world_course)
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
 # Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
 add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
 # Animals of the living planets: packed bodies, lands and names (docs/globe.md).
