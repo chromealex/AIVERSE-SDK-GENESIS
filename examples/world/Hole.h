@@ -65,7 +65,11 @@ public:
         s.shift=1/e; s.b=side/e;
         if (side<1e-9*r_ || (!s.sky && r_<3 && s.b>=kCritical)) return s;       // the second: light that never gets out past 3
         // Beyond the rim or a hair inside of it the same ray: its ways out of the picture differ.
-        s.turn=out(1/r_,(s.sky ? p : -std::fabs(p))/side);
+        if (r_>=1.5) { s.turn=out(1/r_,(s.sky ? p : -std::fabs(p))/side); return s; }
+        // Deep inside everything goes one way, and b would drown in u3: there the angle is a plain integral, over the root of the radius.
+        const double q=1/(s.b*s.b), w0=std::sqrt(r_), w1=std::sqrt(1.5), h=(w1-w0)/32; double sum=0;
+        for (int i=0;i<=32;++i) { const double w=w0+h*i, w2=w*w; sum+=(i%32 ? i%2 ? 4 : 2 : 1)*2/std::sqrt(2-w2+w2*w2*w2*q); }
+        s.turn=sum*h/3+out(1/1.5,-std::sqrt(q-1/2.25+2/3.375));
         return s;
     }
 private:
