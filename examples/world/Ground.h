@@ -412,17 +412,20 @@ void main() {
         };
         double floor=0;
         for (int k=0;k<6;++k) { const auto i=nodes.find({f.body,k,0,0,0}); if (i!=nodes.end() && i->second.ready) floor=std::min(floor,i->second.low); }
+        const double under=eye-R-std::max(f.altitude,0.0); floor=std::min(floor,under-1);
         // Near the ground its own country hides what is farther, not the lowest place of the whole body: the lowest of the tiles
         // around, at a level whose tiles are wider than the way to that horizon.
         if (floor<0 && f.altitude<R*.02) {
             const Vec up=f.eye*(1/eye), a=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), b=planet::cross(up,a); const double lowest=floor;
             for (int l=3;l<11;++l) {
-                const double turn=planet::Tile{0,l,0,0}.side(R)*.7/R; double low=1e30; bool all=true;
+                const double turn=planet::Tile{0,l,0,0}.side(R)*.7/R; double low=1e30, high=-1e30; bool all=true;
                 for (int j=-1;j<=1 && all;++j) for (int i=-1;i<=1 && all;++i) {
                     double u, v; const int face=planet::faceOf(planet::normalize(up+a*(i*turn)+b*(j*turn)),u,v); const double q=std::ldexp(1.0,l-1), last=2*q-1;
-                    const auto t=nodes.find({f.body,face,l,int(std::clamp(std::floor((u+1)*q),0.0,last)),int(std::clamp(std::floor((v+1)*q),0.0,last))}); all=t!=nodes.end() && t->second.ready; if (all) low=std::min(low,t->second.low);
+                    const auto t=nodes.find({f.body,face,l,int(std::clamp(std::floor((u+1)*q),0.0,last)),int(std::clamp(std::floor((v+1)*q),0.0,last))}); all=t!=nodes.end() && t->second.ready; if (all) { low=std::min(low,t->second.low); high=std::max(high,t->second.high); }
                 }
                 if (!all) break;
+                // The points of a coarse mesh step over the bottoms of valleys: a man in one stood below this floor and saw no ground at all.
+                low=std::min(low,under)-(high-low)*.1;
                 low=std::clamp(low,lowest,0.0); if (std::sqrt(std::max(eye*eye-(R+low)*(R+low),0.0))<turn*R*.7) floor=std::max(floor,low);
             }
         }

@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
@@ -28,6 +29,7 @@ using planet::Vec;
 namespace {
 std::vector<std::unique_ptr<planet::Surface>> bodies;
 std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
+std::vector<std::unique_ptr<planet::MoonHeights>> lolaOf;         // the same for the Moon
 std::string words;
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
@@ -94,7 +96,15 @@ EMSCRIPTEN_KEEPALIVE void world_deeps(int body, const double* q, int n) {
     auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get()); if (!bed) return;
     std::vector<planet::Seabed::Deep> d; for (int i=0;i<n;++i,q+=4) d.push_back({{q[0],q[1],q[2]},q[3]}); bed->deeps(std::move(d));
 }
-/// Names of files a tile still waits for, one a line; empty: it may be filled.
+/// Measured heights of the Moon, planet/MoonHeights.h. 0: the list does not open.
+EMSCRIPTEN_KEEPALIVE int world_moon(int body, const char* json, int length) {
+    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto h=std::make_unique<planet::MoonHeights>(); if (!h->open({json,std::size_t(length)})) return 0;
+    if (lolaOf.size()<=std::size_t(body)) lolaOf.resize(std::size_t(body)+1);
+    ground->measure(h.get()); lolaOf[std::size_t(body)]=std::move(h); return 1;
+}
+EMSCRIPTEN_KEEPALIVE int world_moon_piece(int body, int piece, const std::uint8_t* raw, int size) { return lolaOf[std::size_t(body)]->piece(piece,{raw,std::size_t(size)}); }
+/// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
@@ -102,6 +112,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
     }
+    if (std::size_t(body)<lolaOf.size() && lolaOf[std::size_t(body)]) for (const int k:lolaOf[std::size_t(body)]->wants({face,level,x,y},N)) { const auto [from,size]=lolaOf[std::size_t(body)]->range(k); words+="lola/"+std::to_string(k)+"/"+std::to_string(from)+"/"+std::to_string(size)+"\n"; }
     return words.c_str();
 }
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
