@@ -230,6 +230,7 @@ public:
             },
             [this](int body, Vec dir, double) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) || !extra[std::size_t(body)].globe ? h : NAN; },
             [this](int body, double day, Vec v) { return space.axes(body,day).in(v); });
+        c->level=[this](int body, Vec dir) { return giant && space.bodies[std::size_t(body)].look==Body::Giant ? giant->level(body,dir) : 0; };
         craft=c.get(); add(std::move(c));
         if (layers.empty() || layers.back().get()!=craft) craft=nullptr;
     }

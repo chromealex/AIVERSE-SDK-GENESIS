@@ -1956,7 +1956,7 @@ GENESIS_LANG({
 "58 минут под парашютом":"58 minutos de paraquedas",
 "Замолчал на глубине около 150 километров, при давлении в 23 земных, а потом расплавился и испарился.":"Calou-se a uns 150 quilômetros de profundidade, com 23 vezes a pressão terrestre; depois derreteu e evaporou.",
 "Первым измерил воздух Юпитера изнутри: воды мало, ветер 700 километров в час даже в глубине.":"A primeira a medir o ar de Júpiter por dentro: pouca água e ventos de 700 quilômetros por hora mesmo no fundo.",
-"Показан в сборе с тепловым щитом, как при входе.":"Mostrada completa, com o escudo térmico, como na entrada.",
+"Две минуты после входа: парашют раскрыт, тепловой щит только что отделился. Это было при давлении 0,35 бар, глубже, чем задумано. По плану щит падал бы при 0,1 бар.":"Dois minutos após a entrada: o paraquedas está aberto e o escudo térmico acabou de se soltar. Foi a uma pressão de 0,35 bar, mais fundo do que o previsto. O plano era 0,1 bar.",
 "Работает дольше плана. Когда топливо кончится, орбита сама опустится, и «Юнона» сгорит в Юпитере.":"Já passou do prazo previsto. Quando o combustível acabar, a órbita descerá sozinha e a Juno queimará em Júpiter.",
 "Заглянула под облака: полосы Юпитера уходят на 3000 километров вглубь, а ядро размыто.":"Olhou sob as nuvens: as faixas de Júpiter vão a 3000 quilômetros de profundidade, e seu núcleo é difuso.",
 "Ушёл к границе Солнечной системы. Связи нет с 2003 года.":"Partiu para a borda do Sistema Solar. Sem contato desde 2003.",
