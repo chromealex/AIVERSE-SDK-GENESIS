@@ -14,6 +14,7 @@ struct WebSteps {
     double lat=10,lon=10,travel=0;
     int side=1;
     bool dirty=false,resident=false;
+    bool carved=false;   // the mesh is ready and goes to the GPU in the next frame
     aiverse::render::Model mesh;
     void stamp(const WebLocation& patch,Navigation nav,int foot) {
         const double yaw=nav.yaw();
@@ -31,6 +32,15 @@ struct WebSteps {
     int held=0;
     bool update(aiverse::gfx::Device& dev,const WebLocation& patch,WebGround& bed,const aiverse::render::Model& ground,
                 double x,double z,bool close,double range=.02) {
+        if(carved) {
+            carved=false;
+            if(patch.lat==lat && patch.lon==lon) {
+                resident=aiverse::render::uploadModel(dev,mesh);
+                if(resident)bed.pressed=&sculpt;
+                return true;
+            }
+            dirty=!trail.empty();
+        }
         // Reuse the contact mesh while the aim point stays inside its fine band.
         const bool same=patch.lat==lat && patch.lon==lon && (!resident || bed.pressed);
         // A rebuild takes several phone frames. Wait until the camera settles.
@@ -52,6 +62,7 @@ struct WebSteps {
         using namespace aiverse::render;
         lat=patch.lat;lon=patch.lon;dirty=false;
         bed.pressed=nullptr;
+        const bool first=!resident;
         if(resident)releaseModel(dev,mesh);
         resident=false;
         mesh.vertices.clear();mesh.indices.clear();
@@ -73,6 +84,12 @@ struct WebSteps {
         mesh.nodes.resize(1);mesh.nodes[0].mesh=0;
         sculpt.carve(mesh,bed,boots,onTrack?x:boots.back().x,onTrack?z:boots.back().z,std::exp2(level));
         if(WebBudget::phone())WebBlocks::split(mesh);
+        // There is nothing to replace on arrival, so the upload may wait a frame.
+        if(first) {
+            carved=true;
+            EM_ASM({Module['craftWake']=true;});
+            return false;
+        }
         resident=uploadModel(dev,mesh);
         if(resident)bed.pressed=&sculpt;
         return true;

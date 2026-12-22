@@ -74,5 +74,11 @@ inline void verifyFlightTouch() {
     frame();
     require(!phone.wheel && nav.goal==held);
     phone.cancel();
+    // Half resolution: a click lands on the same pixel as a tap there.
+    phone.scaleX=phone.scaleY=.5f;
+    sample(E::MouseMove,0,90,120);
+    require(phone.lastX==45 && phone.lastY==60);
+    phone.scaleX=phone.scaleY=1;
+    phone.cancel();
 }
 }
