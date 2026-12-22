@@ -129,7 +129,12 @@ inline aiverse::render::PhysicalSkySettings settings(const gs::Air& a,const aive
     s.latitude=latitude;
 #if defined(GENESIS_SKY_PLANET)
     const Model m=model(a);
-    s.rayleigh=std::min(m.rayleigh,8.f);
+    // The pass scatters light once; the real sky sends most of what the long horizontal path takes out
+    // back in by further scattering. Its horizon would be yellow by day under Earth's column and red under
+    // four of them, so the column is drawn thinner, the more so the deeper, and the sun over it brighter.
+    const float column=std::min(m.rayleigh,8.f), drawn=.45f*std::min(column,1.5f)+.1f*std::max(column-1.5f,0.f);
+    s.rayleigh=drawn;
+    s.sunRadiance*=1+.9f*(1-drawn/std::max(column,.01f));
     s.mie=std::min(m.mie,8.f);
     s.planetRadius=m.r0; s.atmosphereHeight=m.r1-m.r0;
     s.rayleighHeight=m.hr; s.mieHeight=m.hm;
@@ -142,10 +147,10 @@ inline aiverse::render::PhysicalSkySettings settings(const gs::Air& a,const aive
     s.rayleigh=std::min(float(a.columnPermille)*1e-3f,8.f);
     s.mie=std::min(float(a.miePermille)*1e-3f*float(a.mieHeightM)/1200.f,8.f);
 #endif
-    // The pass hazes geometry too (extinction + sunlit in-scatter): with three times the ground
-    // haze it does the aerial perspective, so far hills fade into the same colour as the horizon.
-    s.haze=std::clamp(3.f*float(a.hazeMicroPerM)*1e-6f,0.f,.002f);
-    s.rayDistance=2500;
+    // The pass hazes geometry too (extinction + sunlit in-scatter): the ground haze does the aerial
+    // perspective, so hills kilometres away fade into the horizon and the next grove stays green.
+    s.haze=std::clamp(1.1f*float(a.hazeMicroPerM)*1e-6f,0.f,.002f);
+    s.rayDistance=7000;
     const float water=std::clamp(float(std::min<long long>(a.vapourPermille,2500))/1000.f,0.f,2.5f);
     const float rain=std::clamp(float(e.rain_mm)/1500.f,0.f,1.2f);
     s.coverage=water<.05f ? 0.f : std::clamp(.12f+.28f*rain+.08f*water,0.f,.75f);
@@ -196,8 +201,8 @@ inline void light(aiverse::render::Lighting& l,const gs::Air& a,float3 sunDir,bo
     const float lum=(.2126f*sunCol.x+.7152f*sunCol.y+.0722f*sunCol.z)/(.2126f*def.sunColor.x+.7152f*def.sunColor.y+.0722f*def.sunColor.z);
     l.groundColor=clampc(cmul(def.groundColor,star)*std::clamp(.35f+.65f*lum,.2f,1.3f),1.f);
     // Fog thickens with the haze (Earth 120 per Mm -> the scene's 0.0018 per metre).
-    // With PRISMA's sky on, that pass does most of the haze and the forward fog only a third.
-    l.fogDensity=(skyPass ? .0006f : .0018f)*std::clamp(float(a.hazeMicroPerM)/120.f,.35f,5.f);
+    // With PRISMA's sky on, that pass does most of the haze and the forward fog only a ninth.
+    l.fogDensity=(skyPass ? .0002f : .0018f)*std::clamp(float(a.hazeMicroPerM)/120.f,.35f,5.f);
     if (thick(a)) {
         // Under a cloud deck or a column tens of times Earth's (Venus) the star's disk is gone and
         // single scattering goes black: the light is the multiply scattered glow that reaches the

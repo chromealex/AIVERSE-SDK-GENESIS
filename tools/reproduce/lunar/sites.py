@@ -7,16 +7,10 @@ Sources (all public, downloaded by URL and pinned by SHA-256):
   latitude, longitude and radius.
 * LROC Apollo 11, 12 and 14 spatio-temporal shapefiles (Gonzales et al.,
   LPSC 2019, #3089): the mapped walking paths of both astronauts on every EVA.
-* Haase et al. (2019), Earth and Space Science 6, doi:10.1029/2018EA000408,
-  tables 5-13: the measured LRV parking position at each Apollo 17 station.
+* routes.py: every other route, from published stops, navigation readings and
+  route maps. Run it alone to rebuild those sections without the downloads.
 
-Tracks carry a "source" field:
-
-* "mapped": astronaut paths traced by LROC on the NAC orthophotos.
-* "stations": measured stops joined in visiting order by straight segments.
-  The drive between two stops is not mapped.
-* "schematic": only the start (the lander) and the end (the rover's final
-  position) are measured; the route between them is an illustration.
+Mapped walks carry the source "mapped". See routes.py for the other labels.
 
 Output: docs/lunar/sites.json.
 """
@@ -31,6 +25,8 @@ import zipfile
 from pathlib import Path
 
 import shapefile  # pyshp
+
+import routes
 
 PDS = "https://pds.lroc.im-ldi.com/data/LRO-L-LROC-5-RDR-V1.0/LROLRC_2001/EXTRAS/SHAPEFILE/"
 SOURCES = {
@@ -65,14 +61,6 @@ TILT = {"IM1": 30.0, "IM2": 90.0, "SLIM": 90.0, "Luna23": 90.0}
 # Rovers that ended kilometres from their lander get a site of their own;
 # both sites draw every object and track of the mission.
 SITE = {"Yutu1": "ChangE3", "Surveyor3": "A12_LM", "Lunokhod1": "Lunokhod1", "Lunokhod2": "Lunokhod2"}
-
-# Haase et al. (2019), tables 5-13: LRV at each Apollo 17 station (lon, lat).
-A17_STATIONS = {
-    1: (30.78653, 20.15690), 2: (30.53033, 20.09916), 3: (30.56556, 20.17402),
-    4: (30.62427, 20.21532), 5: (30.72611, 20.18572), 6: (30.79997, 20.28993),
-    7: (30.81714, 20.29104), 8: (30.87753, 20.27663), 9: (30.83264, 20.23141),
-}
-A17_EVAS = [["LM", "ALSEP", 1, "SEP", "LM"], ["LM", 2, 3, 4, 5, "LM"], ["LM", 6, 7, 8, 9, "LM"]]
 
 
 def fetch(name, cache):
@@ -118,21 +106,6 @@ def mapped(archive, mission):
     return tracks
 
 
-def schematic(a, b, seed, wiggle=.18):
-    # Gentle meander between two measured points; a route illustration only.
-    (la, oa), (lb, ob) = a, b
-    n = 48
-    out = []
-    for i in range(n + 1):
-        t = i / n
-        s = math.sin(math.pi * t)
-        side = wiggle * s * (math.sin(2.3 * math.pi * t + seed) + .45 * math.sin(5.1 * math.pi * t + 2 * seed))
-        lat = la + (lb - la) * t - (ob - oa) * side * math.cos(math.radians(la))
-        lon = oa + (ob - oa) * t + (lb - la) * side / math.cos(math.radians(la))
-        out.append([round(lat, 7), round(lon, 7)])
-    return out
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, help="Folder for the downloaded ZIP files")
@@ -161,22 +134,7 @@ def main():
     tracks = []
     for n in (11, 12, 14):
         tracks += mapped(fetch(f"apollo{n}", args.cache), f"Apollo {n}")
-    for eva, stops in enumerate(A17_EVAS, 1):
-        points = []
-        for s in stops:
-            if isinstance(s, int):
-                lon, lat = A17_STATIONS[s]
-            else:
-                o = by_id["A17_" + s]
-                lat, lon = o["lat"], o["lon"]
-            points.append([lat, lon])
-        tracks.append({"mission": "Apollo 17", "kind": "lrv", "source": "stations", "eva": eva,
-                       "stations": [str(s) for s in stops], "points": points})
-    for lander, rover, seed in (("Luna17", "Lunokhod1", 1.0), ("Luna21", "Lunokhod2", 2.0),
-                                ("ChangE3", "Yutu1", 3.0)):
-        a, b = by_id[lander], by_id[rover]
-        tracks.append({"mission": a["mission"], "kind": "yutu" if rover == "Yutu1" else "lunokhod",
-                       "source": "schematic", "points": schematic((a["lat"], a["lon"]), (b["lat"], b["lon"]), seed)})
+    tracks += routes.build(objects)
 
     # One navigation site per landing: every modelled object joins the lander
     # (or LM) of its mission, or an explicit neighbour.
@@ -203,8 +161,7 @@ def main():
 
     doc = {
         "frame": "Mean Earth/Polar Axis; latitude and longitude in degrees, east positive; radius in metres.",
-        "sources": {k: v[0] for k, v in SOURCES.items()} | {
-            "apollo17Stations": "Haase et al. 2019, Earth and Space Science, doi:10.1029/2018EA000408, tables 5-13"},
+        "sources": {k: v[0] for k, v in SOURCES.items()} | routes.SOURCES,
         "sites": sorted(sites.values(), key=lambda s: s["lon"]),
         "objects": objects,
         "tracks": tracks,

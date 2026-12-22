@@ -2,117 +2,93 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GENESIS: какая жизнь возможна на других планетах</title>
 <meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её воздух, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
 <meta property="og:description" content="Климат и возможные существа настоящих экзопланет: дерево жизни, 3D-модели и причины каждого признака.">
+<meta name="theme-color" content="#070b1d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--bg:#070a0e;--line:#1f2830;--ink:#eef2f1;--mute:#9fb0b4;--acc:#e8692c;--leaf:#6cc493}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Unbounded,"Golos Text",sans-serif;font-weight:500;line-height:1.12;margin:0;text-wrap:balance}
-a{color:inherit}a:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-.space{position:absolute;inset:0;z-index:-1;overflow:hidden}.space canvas{position:absolute;inset:0;width:100%;height:100%}.space img{position:absolute;max-width:none;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}.space [hidden]{display:none}
-.hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(88vh,820px);display:flex;flex-direction:column}
-.hero .wrap{width:100%;pointer-events:none}.hero .wrap>*{pointer-events:auto}
-nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 26px;padding:16px 0}
-nav a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}nav a:hover{text-decoration:underline}
-nav img{height:46px;margin-left:-10px;display:block}nav .sp{flex:1}
-.say{margin:auto 0;padding:30px 0 56px;max-width:min(50%,640px)}
-.say h1{font-size:clamp(32px,4vw,54px)}
-.say p{color:#cfdadb;margin:20px 0 0;max-width:54ch}
-.go{display:inline-flex;align-items:center;min-height:52px;margin-top:28px;padding:0 24px;border-radius:12px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}
-.go:hover{background:#f07a40}
-.cap{font-size:14px;color:var(--mute);margin:0;padding-bottom:18px}.cap a{color:var(--ink)}
-.gap{display:none}
-section{padding:56px 0 8px}
-section>h2{font-size:clamp(24px,2.6vw,34px)}
-section>p{color:var(--mute);max-width:66ch;margin:12px 0 0}
-.group{margin-top:34px}.group h3{font:600 18px "Golos Text";margin-bottom:12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:22px 20px}
-.card{text-decoration:none;display:block}
-.pic{position:relative;isolation:isolate;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#04060a;border:1px solid var(--line)}
-.card:hover .pic{border-color:var(--acc)}
-.pic>img.orbit{width:100%;height:100%;object-fit:cover;display:block}
-.crew{position:absolute;inset:auto 0 0;display:flex;justify-content:center;align-items:flex-end;height:74%;padding:0 4px 4px}
-.pic:not(.globe) .crew:not(:empty){background:radial-gradient(ellipse 62% 70% at 50% 100%,#a9bcc070,transparent)}
-.crew img{flex:0 1 33%;height:100%;object-fit:contain;object-position:50% 100%;filter:brightness(1.35);transform:scale(1.18);transform-origin:50% 100%}
-.globe .crew{height:34%;justify-content:flex-end}.globe .crew img{flex-basis:20%;filter:drop-shadow(0 1px 6px #000)}
-.card b{display:block;font-weight:600;font-size:19px;margin-top:10px}
-.card span{display:block;color:var(--mute);font-size:15px}
-.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 22px;margin-top:24px}
-.more .pic{aspect-ratio:16/9}.more .pic img{width:100%;height:100%;object-fit:cover;display:block}
-.more .card span{font-size:16px;margin-top:2px}
-footer{margin-top:64px;border-top:1px solid var(--line);padding:26px 0 44px;color:var(--mute);font-size:15px}
-footer p{max-width:76ch;margin:0 0 10px}footer a{color:var(--ink)}
-@media(max-width:760px){.hero{min-height:0}.say{max-width:none;padding-top:0;padding-bottom:26px}.gap{display:block;height:min(84vw,420px);pointer-events:none!important}nav{gap:0 18px}nav .sp{flex-basis:100%;height:0}section{padding-top:40px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
+<a class="skip" href="#gravity">К содержанию</a>
 <header class="hero" id="top">
-  <div class="wrap">
-    <nav aria-label="Разделы">
-      <a href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS"></a><span class="sp"></span>
-      <a href="atlas/">Атлас</a><a href="#planets">Планеты</a><a href="../">Луна</a><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
-    </nav>
-    <div class="gap" id="gap"></div>
+  <nav class="bar" aria-label="Разделы">
+    <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
+    <a href="atlas/">Атлас</a><a href="#planets">Планеты</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="../">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+  </nav>
+  <div class="gap" id="gap"></div>
+  <div class="say">
+    <h1 class="weigh" id="h1">Какая жизнь возможна на других планетах</h1>
+    <p>GENESIS берёт измеренные числа планеты и считает её воздух, климат и тела, которые могли бы там жить. Жизнь вне Земли пока не найдена: все существа здесь — гипотезы модели.</p>
+    <div class="acts" id="acts"><a class="go" id="go" href="atlas/">Открыть атлас</a></div>
   </div>
-  <div class="wrap say-wrap" style="flex:1;display:flex;flex-direction:column">
-    <div class="say">
-      <h1>Какая жизнь возможна на других планетах</h1>
-      <p>GENESIS берёт измеренные числа планеты и считает её воздух, климат и тела, которые могли бы там жить. Жизнь вне Земли пока не найдена, поэтому все существа здесь — гипотезы модели, и у каждой показано, на чём она держится.</p>
-      <a class="go" href="atlas/">Открыть атлас</a>
-    </div>
-    <p class="cap" id="cap"></p>
+  <div class="dock">
+    <dl class="now" id="now" aria-live="polite"></dl>
+    <div class="rail" id="rail" role="group" aria-label="Планета на экране"></div>
   </div>
 </header>
-<main class="wrap">
-  <section id="planets">
-    <h2>Планеты атласа</h2>
-    <p>Разложены по тому, до чего жизнь допускают условия. Откройте планету, чтобы увидеть дерево жизни, 3D-модели и причины каждого признака.</p>
-    <div id="groups"></div>
-  </section>
-  <section>
-    <h2>Ещё в GENESIS</h2>
-    <div class="more">
-      <a class="card" href="../"><div class="pic"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy"></div><b>Полёт над Луной</b><span>С орбиты до двух сантиметров от грунта, в браузере и на телефоне.</span></a>
-      <!--showcase--><a class="card" href="toi-715b/"><div class="pic"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy"></div><b>TOI-715 b от данных до живого мира</b><span>Одна планета целиком: климат, вода, шанс жизни, спектр для JWST и сцена с существами.</span></a><!--/showcase-->
+<main>
+<section class="gravity" id="gravity">
+  <div class="wrap">
+    <h2 class="weigh" id="gh">Тяжесть лепит тело</h2>
+    <p class="lead">Одно и то же травоядное, рассчитанное для разной тяжести. Подвиньте ползунок: меняются масса, рост и число ног.</p>
+  </div>
+  <div class="field wrap" id="field">
+    <img class="man" src="human.png" alt="Человек ростом 1,78 м для сравнения"><div class="beast" id="beast"></div>
+    <div class="weight"><b id="kg"></b><span id="body"></span></div>
+  </div>
+  <div class="wrap slider">
+    <label for="g">Тяжесть: <output id="gout" for="g"></output></label>
+    <input type="range" id="g" min="0" max="1000" value="500">
+    <div class="ticks" id="ticks"></div>
+    <p class="fine">Меняется только тяжесть, остальное как на Земле. Масса и строение тела посчитаны для семи значений от 0,25 до 4 g, между ними — плавный переход.</p>
+  </div>
+</section>
+<section class="world" id="world" aria-labelledby="wh">
+  <div class="stage" id="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="veil" id="veil"></div>
+    <div class="tags" id="tags"></div>
+    <div class="told">
+      <h2 id="wh">Кто гулял бы рядом с вами</h2>
+      <div id="told"></div>
     </div>
-  </section>
+    <div class="steps" id="steps" role="group" aria-label="Планета в сцене"></div>
+    <p class="fine">Тела, походка и размеры — из атласа, человек для масштаба. Небо, почва и расстановка условные.</p>
+  </div>
+</section>
+<section class="leaves" id="leaves">
+  <div class="wrap"><h2>Свет звезды красит листья</h2>
+  <p class="lead">Растению выгодно ловить те фотоны, которых больше всего. Поэтому у каждой звезды свой цвет листвы: вверху свет звезды, внизу лист.</p></div>
+  <div class="panels" id="panels"></div>
+</section>
+<section class="map" id="map">
+  <div class="wrap"><h2>Где не слишком жарко и не слишком холодно</h2>
+  <p class="lead">Светлая полоса — зона обитаемости: там вода на поверхности может быть жидкой. Но попасть в неё мало, нужен ещё и воздух. Нажмите на планету, чтобы открыть её атлас.</p>
+  <div class="chart" id="chart"></div></div>
+</section>
+<section class="list" id="planets">
+  <div class="wrap"><h2>Все планеты атласа</h2><div class="rows" id="rows"></div></div>
+  <div class="peek" id="peek" aria-hidden="true"></div>
+</section>
+<section class="more">
+  <a class="tall" href="../"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
+  <!--showcase--><a class="tall" href="toi-715b/"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy" width="1280" height="720"><div><h2>TOI-715 b целиком</h2><p>Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.</p></div></a><!--/showcase-->
+</section>
 </main>
 <footer><div class="wrap">
-  <p>Числа звёзд и планет взяты из каталогов и статей, остальное считает GENESIS SDK. Какие числа измерены, а какие вычислены, видно на странице каждой планеты. Планеты с пометкой «гипотетическая» придуманы для сравнения.</p>
-  <p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">Код</a> · <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/exoplanet.md">Модель планет</a> · <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/paper/A">Черновик статьи о модели</a> · обновлено <span id="date"></span></p>
+  <p>Числа звёзд и планет взяты из каталогов и статей, остальное считает GENESIS SDK. Что измерено, а что вычислено, видно на странице каждой планеты. Планеты с пометкой «гипотетическая» придуманы для сравнения.</p>
+  <p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">Код</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/exoplanet.md">Модель планет</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/paper/A">Черновик статьи о модели</a> <span>Обновлено <span id="date"></span></span></p>
 </div></footer>
 <script src="site.js"></script>
 <script src="atlas/space.js"></script>
-<script>
-{
-const $=s=>document.querySelector(s),S=window.SITE;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(x,d=0)=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:d}).replace('-','\u2212');
-const GROUPS=[['animals','Условия допускают животных и растения'],['plants','Условия допускают растения'],['microbial','Условия допускают микробов'],['subsurface','Микробы возможны только под поверхностью'],['none','Условий для жизни нет']];
-const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return n+' '+(m==1&&h!=11?a:m>=2&&m<=4&&(h<12||h>14)?b:c);};
-const atm=pa=>pa<100?'почти без воздуха':fmt(pa/101325,pa<5000?2:pa<1e6?1:0)+' атм';
-const facts=p=>`${fmt(p.surfaceC)} °C, ${atm(p.environment.pressurePa)}, тяжесть ${fmt(p.environment.gravityMilliG/1000,1)} g`;
-const kinds=p=>[p.animals?pl(p.animals,'вид','вида','видов')+' животных':'',p.plants?pl(p.plants,'форма','формы','форм')+' растений':''].filter(Boolean).join(', ');
-$('#date').textContent=S.date;
-$('#groups').innerHTML=GROUPS.map(([k,t])=>{const own=S.planets.filter(p=>p.stage===k);return own.length?`<div class="group"><h3>${t}</h3><div class="cards">${own.map(p=>`<a class="card" href="atlas/#${esc(p.slug)}"><div class="pic${p.globe?' globe':''}" data-slug="${esc(p.slug)}">${p.globe?`<img class="orbit" loading="lazy" alt="" src="atlas/${esc(p.slug)}/globe/orbit.jpg">`:''}<div class="crew">${p.crew.map(c=>`<img loading="lazy" alt="" src="atlas/${esc(p.slug)}/${esc(c)}">`).join('')}</div></div><b>${esc(p.title)}</b><span>${facts(p)}</span><span>${kinds(p)}</span></a>`).join('')}</div></div>`:'';}).join('');
-const sky=p=>({base:'atlas/'+p.slug+'/',globe:!!p.globe,disc:p.disc,environment:p.environment,starK:p.starK});
-// Cards without a picture from orbit get the rim of their air.
-for(const pic of document.querySelectorAll('.pic[data-slug]:not(.globe)')){const p=S.planets.find(x=>x.slug===pic.dataset.slug);
-  GenesisSpace.mount(pic,{anchor:p.crew.length?{x:.5,y:1.02,radius:.86}:{x:.5,y:.54,radius:.36},live:false}).show(sky(p));}
-const lead=S.planets.find(p=>p.slug===S.lead)||S.planets[0];
-GenesisSpace.mount($('#top'),{gap:$('#gap')}).show(sky(lead));
-$('#cap').innerHTML=`На орбите: <a href="atlas/#${esc(lead.slug)}">${esc(lead.title)}</a>, ${facts(lead)}`+(lead.globe?'':'. Пока виден только край планеты: кайма посчитана из модели воздуха');
-}
-</script>
+<script src="lib/gsap.min.js"></script>
+<script src="lib/ScrollTrigger.min.js"></script>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script src="home.js"></script>
 </body>
 </html>

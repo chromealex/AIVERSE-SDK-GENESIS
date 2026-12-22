@@ -823,8 +823,8 @@ loop), Talk (1.6 s loop), Smile, Frown, Surprise. `scene::PlayerFigure` blinks a
 Plumage: `paintCoat` (MorphCoat.h) colours feathers along their own length: one shade per feather
 (seeded; stronger with the mottle pattern), flight feathers on wings and tails darken toward the tip,
 stripes and bands become bars across the vane, spots a pale tip spot, display colour on display parts.
-The scenes bake feathered flyers with a coat (`scene::plumage`, Lineage.h): `coat::derive` of the
-planet's flyer plan against a backdrop made from the world reply (soil from rain, plants as foliage,
+The scenes bake every breed with a coat (`scene::dress`, Lineage.h): `coat::derive` of the
+breed's plan against a backdrop made from the world reply (soil from rain, plants as foliage,
 snow below freezing), so an Earth forest gives green camouflaged birds and another planet its own.
 
 ![bird before and after plumage](images/loft-bird-plumage.jpg)
@@ -875,7 +875,7 @@ with the body's joints, weights and blendshape offsets, so they walk and make fa
   90 px (Renderer3D reads it; other viewers draw the full mesh).
 - Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
   `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
-  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/6); fur in
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/7); fur in
   `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
   their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
 - Test: CTest `morph_face`. glTF Validator: no errors or warnings.

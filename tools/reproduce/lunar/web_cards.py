@@ -39,7 +39,8 @@ def note(ids, text):
         NOTES[key] = text
 
 note('Luna17 Luna21','Landing platform with folding ramps for the Lunokhod rover.')
-note('Lunokhod1 Lunokhod2','Final parking site of an eight-wheeled rover carrying a laser reflector.')
+note('Lunokhod1','Final parking site of an eight-wheeled rover carrying a laser reflector. Its track is reconstructed past the craters named along the way.')
+note('Lunokhod2','Final parking site of an eight-wheeled rover carrying a laser reflector. The track joins 23 measured positions of its 39 km drive.')
 note('Luna2','First spacecraft to reach the surface of the Moon.')
 note('Luna5 Luna7 Luna8 Luna25','The spacecraft struck the Moon during its landing attempt.')
 note('Luna9','First successful soft landing on the Moon. The probe sent back panoramic images.')
@@ -48,14 +49,15 @@ note('Luna15 Luna18','Sample return mission lost during descent.')
 note('Luna16 Luna20 Luna24 ChangE5 ChangE6','The descent stage stayed behind when lunar samples left for Earth.')
 note('Luna23','The spacecraft landed on its side and could not return a soil sample.')
 note('ChangE3 ChangE4','Robotic station that deployed a Yutu rover to study the lunar surface.')
-note('Yutu1 Yutu2','Six-wheeled rover equipped with ground-penetrating radar.')
+note('Yutu1','Six-wheeled rover equipped with ground-penetrating radar. The track follows its published 114 m route map.')
+note('Yutu2','Six-wheeled rover equipped with ground-penetrating radar. The track follows the route map to March 2019. The rest to its place in October 2020, 385 m from the lander, is reconstructed.')
 note('ChangE6_Rover','Small rover carried to the far side by the sample return lander.')
 note('ChangE5_Ascent','The ascent stage returned to the Moon after transferring its samples.')
 note('ChangE5T1_Booster','Upper stage attributed to the lunar return test mission.')
 note('Longjiang2','Small satellite that photographed the Moon and Earth from lunar orbit.')
 note('Vikram1 Beresheet HakutoR1 HakutoR2','The lander was lost during its final descent.')
 note('Vikram2','Chandrayaan-3 lander that delivered the Pragyan rover.')
-note('Pragyan','Rover that measured the chemical composition of lunar soil.')
+note('Pragyan','Rover that measured the chemical composition of lunar soil. Track and parking place are reconstructed from the published order of its drives.')
 note('SLIM','Precision landing demonstrator that delivered two small robots.')
 note('LEV1','Small hopping robot that relayed data from the surface.')
 note('LEV2 SoraQ_M1','A compact camera robot designed to unfold and roll across the surface.')
@@ -81,7 +83,7 @@ APOLLO = {
     'PSE':'Seismometer designed to detect moonquakes and impacts.',
     'ALSEP':'Central station that powered and relayed data from surface experiments.',
     'SEP':'Radio experiment that probed the electrical properties of the ground.',
-    'LRV':'Electric rover used by the crew to travel between sampling sites.',
+    'LRV':'Electric rover used by the crew to travel between sampling sites. The tracks follow its navigation readings, good to about 100 m.',
     'SIVB':'Saturn V upper stage directed into the Moon for seismic measurements.',
     'LMAS':'Ascent stage sent back to the surface after the crew returned to orbit.',
 }
