@@ -52,7 +52,7 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
@@ -309,7 +309,7 @@ def build(a):
                 code = (atlas / reader).read_text(encoding="utf-8")
                 (atlas / reader).write_text(replaced(code, f'HERE + "{kit}/', f'HERE + "../world/{kit}/'), encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
+    nav = NAV
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
@@ -356,7 +356,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "places": (places / "places.js").exists(),
+            "cities": a.cities, "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
