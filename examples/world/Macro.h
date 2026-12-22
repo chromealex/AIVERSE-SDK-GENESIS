@@ -199,28 +199,35 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 for
 }
 bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
-  rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>.6) return;
+  rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>(MC_LEAN==1?.06:.6)) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
   // On a steep side the sheet stands upright.
   vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n; float steep=1.-smoothstep(.62,.74,dot(n,up)),e=smoothstep(.42,.58,abs(dot(n,T1))/(abs(dot(n,T1))+abs(dot(n,T2))+1e-4)); vec3 planes=vec3(1.-steep,steep*(1.-e),steep*e);
   float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=mat2(1./a0,-b0/(a0*c0),0.,1./c0);
   // What lies here.
-  ivec2 bb=b.xy; vec2 q=at.xy; float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,free=1.-lie.z-lie.w,wood=smoothstep(.12,.45,grow.y)*(1.-.8*lie.y)*max(free,0.),green=grow.x*(1.-wood)*max(free,0.),left=max(1.-wood-green*.9,0.);
+  ivec2 bb=b.xy; vec2 q=at.xy;
+#if MC_LEAN
+  planes=planes.x>=planes.y&&planes.x>=planes.z?vec3(1,0,0):planes.y>=planes.z?vec3(0,1,0):vec3(0,0,1);
+  float n1=mcNoise(bb,q,2.,11u)*.55+.2,n2=mcNoise(bb,q,.8,14u)*.55+.2,
+#else
+  float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,
+#endif
+  free=1.-lie.z-lie.w,wood=smoothstep(.08,.72,grow.y+(n1-.5)*.3*step(.02,grow.y))*(1.-.8*lie.y)*max(free,0.),green=grow.x*(1.-wood)*max(free,0.),left=max(1.-wood-green*.9,0.);
   float w[8]; w[0]=lie.x*left; w[1]=max(1.-lie.x-lie.y-lie.z-lie.w,0.)*left; w[2]=lie.y*left; w[3]=lie.z; w[4]=green; float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; w[5]=wood*(1.-moss)*(1.-twig); w[6]=wood*moss; w[7]=wood*twig;
   int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<8;k++) if(mcHas(k)&&w[k]>0.){ float v=w[k]*(.75+.5*(k%2==0?n1:n2)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
-  if(i<0||wi<.04) return; float cover=1.-lie.w;
-  vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=j>=0&&wj>wi*.35;
+  if(i<0||wi<.04) return; float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.);
+  vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&j>=0&&wj>wi*.35;
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
   for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
-  float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf
-  vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:1.))*rel;
-  if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:1.))*clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
+  float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
+  vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:i==5?.4:1.))*rel;
+  if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:j==5?.4:1.))*clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
   if(i>3) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
-  if(px<.005){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
-    vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
+  if(px<(MC_LEAN==1?.0015:.005)){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
+    vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0008,.0015,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
     macroSkin(i,c,g,hx,hy,1.,normalize(-d*R),normalize(S*R),a,h,r,l); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much); }

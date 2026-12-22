@@ -165,14 +165,14 @@ void main() {
     }
     void ball(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
         auto u=uniforms(f,b); u.map[0]=s.map.valid(); u.map[1]=s.gain; u.map[2]=a.airy || b.look==Body::Giant ? .1f : .6f;
-        dev.setPipeline(ballPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
+        dev.setPipeline(ballPipe); bindSun(r); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.map.valid() ? s.map : white); dev.setTexture(1,s.rings.valid() ? s.rings : white);
         dev.setVertexBuffer(ballVb); dev.setIndexBuffer(ballIb); dev.drawIndexed(ballCount);
     }
     void rings(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
         if (!s.rings.valid() || b.rings[1]<=0) return;
         auto u=uniforms(f,b);
-        dev.setPipeline(ringPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
+        dev.setPipeline(ringPipe); bindSun(r); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.rings); dev.setVertexBuffer(ringVb); dev.setIndexBuffer(ringIb); dev.drawIndexed(ringCount);
     }
 };
