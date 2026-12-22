@@ -50,7 +50,7 @@ line-by-line radiative transfer (outgoing longwave within 4~W\,m$^{-2}$ rms over
 Earth from astronomy alone (292~K, Bond albedo 0.289), Mars (214~K), Venus (746~K), Titan (94.9~K),
 the THAI TRAPPIST-1e intercomparison, published habitable-zone edges, cloud-permitting
 simulations of tidally locked planets and JWST thermal-emission constraints on 15 rocky planets
-(19 of 20 bodies recovered in leave-one-out, the lava worlds included). Its own column puts the outer
+(18 of 20 bodies recovered in leave-one-out, the lava worlds included). Its own column puts the outer
 habitable-zone edge within 5\,\% of \citet{kopparapu14} around a Sun-like star and the runaway edge of a locked
 planet at 1.59~$\Searth$ (1.63 in CAM3). We list where it fails: a dry thick CO$_2$ atmosphere of a locked
 planet (THAI Ben2), the cloud deck of a locked ocean planet under N$_2$ (THAI Hab1, 6~K warm), by 13\,\%
@@ -98,7 +98,7 @@ catalogue's published errors (\S\ref{sec:catalogue}); and (v) an explicit list o
 \section{Software context}\label{sec:software}
 
 \genesis\ is a C++ plugin of the \aiverse\ engine \citep{aiverse}; it has no stand-alone build.
-It is compiled against a pinned engine commit (\texttt{9cca2a4}) and reached through the engine's
+It is compiled against a pinned engine commit (\texttt{339f4f4}) and reached through the engine's
 JSON plugin interface: a request such as \texttt{\{"planet":"trappist-1e"\}} or a set of catalogue
 values returns a reply with every derived quantity. The same method feeds the SDK's other models
 (plants, animals, biomes, history), which are not the subject of this paper.
@@ -160,7 +160,7 @@ the EUV is scaled from the X-ray surface flux, $F_\mathrm{EUV}/F_\mathrm{X}=460\
 \citep{king18}, relative to the Sun treated the same way ($L_\mathrm{X}=10^{27.35}$~erg\,s$^{-1}$,
 \citealt{judge03}); this gives TRAPPIST-1 $7.4\times10^{-4}L_\mathrm{bol}$ (\citealt{wheatley17}:
 6--9$\times10^{-4}$). The lifetime dose stays on the mass scaling: anchoring it on today's activity
-recovers fewer bodies in leave-one-out (16 instead of 19 of 20), as fully convective M dwarfs stay
+recovered fewer bodies in leave-one-out when the constants were fitted (16 instead of 19 of 20), as fully convective M dwarfs stay
 active for Gyr and then spin down fast \citep{pass22}, so a quiet star today does not date its youth.
 A planet whose ground, black and with the heat spread round it, is above the dry peridotite solidus
 (1393~K, \citealt{hirschmann00}) has a global magma ocean. The melt holds most of the volatiles and
@@ -447,15 +447,19 @@ atmospheres, 55~Cnc~e and TOI-561~b \citep{hu24,teske25}, they bound the shoreli
 of surface pressure is what is known of it ($<0.1$~bar for the bare JWST planets, $>0.1$~bar for the
 lava worlds). The fit searches $s$, $n$ and $q$ to minimise the bodies outside their band, then the
 decades outside, then to maximise the smallest margin; since $q$ also sets the water lost to escape,
-the climate is solved at each $q$. $s=2.82$, $n=3.25$, $q=2.5$ places all 20 bodies inside, with
-0.47~dex of room at the tightest; the plateau spans $s=1.78$--5.62, $n=2.5$--4.5, $q=2$--5
-(Figure~\ref{fig:shoreline}). Refitting without each body predicts it correctly for 19 of 20;
-the miss is LTT~1445~A~b (0.95~bar when held out). It has the highest escape velocity of the bare rocks
+the climate is solved at each $q$. The model's constants, $s=2.82$, $n=3.25$, $q=2.5$, place all 20
+bodies inside their bands (Figure~\ref{fig:shoreline}). They were fitted before the latest changes to
+the climate; refitting on the present model gives $s=2.82$, $n=3$, $q=2.75$, with 0.33~dex of room at the
+tightest and a plateau over $s=1.78$--3.16, $n=2.5$--3.75, $q=2$--4.25, which contains the model's
+constants. Refitting without each body predicts it correctly for 18 of 20. One miss is LTT~1445~A~b
+(0.95~bar when held out). It has the highest escape velocity of the bare rocks
 (16.6~km\,s$^{-1}$) at the lowest dose among them, so nothing else holds the line there; its 15~$\mu$m
 eclipse (528~K, at most $\sim$0.1~bar; \citealt{ih26}) confirms the band, and LTT~1445~A~c and
-GJ~3473~b are too loosely bounded to hold it. Without the magma-ocean shelter no escape law
-that strips the bare rocks leaves the lava worlds air (15 of 20); with the lava worlds left out the
-sample has no upper bound but Venus, and Mars and Venus fail when held out (15 of 18). 55~Cnc~e keeps
+GJ~3473~b are too loosely bounded to hold it. The other is Mars: without it the refit moves to
+$s=3.55$, $n=2$, which leaves Mars 0.25~bar against its 0.001--0.1~bar band, so Mars is what fixes the
+velocity exponent at the thin end. When the constants were fitted, before the latest climate changes,
+it was held out correctly (19 of 20). Without the magma-ocean shelter no escape law that strips the bare
+rocks leaves the lava worlds air; with the lava worlds left out the sample has no upper bound but Venus. 55~Cnc~e keeps
 14~bar; TOI-561~b, whose star has no X-ray measurement, keeps
 0.34~bar and needs a shelter of $\gtrsim300$. The hottest bare rock, GJ~367~b, sits 2\,\% below the
 solidus. With the climate on top, the catalogue samples give TRAPPIST-1~e a median of 0.018~bar, f 1.2~bar and
@@ -476,7 +480,7 @@ temperate to runaway (or a giant star) because orbit, radius and star are known 
 airless to runaway. Proxima~b, LHS~1140~b and K2-18~b keep their verdict in every sample. The water a
 young red dwarf drives off (\S\ref{sec:reported}), which the verdict reports but does not apply, matters
 more than the errors for several of them: taken out, it leaves surface water in none of Proxima~b's samples,
-in 66\,\% of LHS~1140~b's, 2\,\% of TOI-700~d's and 3 and 6\,\% of TRAPPIST-1~f's and g's. The stage
+in 72\,\% of LHS~1140~b's, 7\,\% of TOI-700~d's and 2 and 7\,\% of TRAPPIST-1~f's and g's. The stage
 in Table~\ref{tab:catalogue} is how far the conditions would let life go, not a chance of life.
 Figure~\ref{fig:verdicts} shows the shares; Figure~\ref{fig:timelines} follows each planet through
 its star's life.
@@ -492,12 +496,12 @@ TRAPPIST-1 e & 0.64 (0.61--0.66) & $-29$ ($-31$--$-24$) & 1810 (760--7510) & fro
 TRAPPIST-1 f & 0.37 (0.35--0.38) & $-16$ ($-36$--$-12$) & $1.2\times10^{5}$ & temperate 100 & microbial 95, plants 5 \\
 TRAPPIST-1 g & 0.25 (0.24--0.26) & $-12$ ($-69$--$-12$) & $3.9\times10^{5}$ & temperate 100 & microbial 99, plants 1 \\
 Proxima Cen b & 0.64 (0.62--0.68) & $-6$ ($-6$--$-3$) & $4.3\times10^{4}$ & temperate 100 & plants 100 \\
-Kepler-442 b & 0.67 (0.31--1.02) & 5 ($-5$--16) & $3.2\times10^{5}$ & temperate 84, frozen 13, runaway 2 & plants 59, animals 24, subsurf.\ 14 \\
-Kepler-186 f & 0.29 (0.16--0.40) & $-6$ ($-233$--$-3$) & $5.3\times10^{5}$ & temperate 59, frozen 41 & plants 59, subsurf.\ 41 \\
-Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--402) & $1.0\times10^{6}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 33, plants 23 \\
-TOI-700 d & 0.86 (0.77--0.96) & 5 (0--12) & $4.3\times10^{4}$ & temperate 88, runaway 11, dry 2 & plants 88, none 11, subsurf.\ 2 \\
+Kepler-442 b & 0.67 (0.31--1.02) & 5 ($-5$--16) & $3.1\times10^{5}$ & temperate 85, frozen 13, runaway 2 & plants 69, animals 16, subsurf.\ 13 \\
+Kepler-186 f & 0.29 (0.16--0.40) & $-6$ ($-105$--$-3$) & $3.1\times10^{5}$ & temperate 59, frozen 41 & plants 59, subsurf.\ 41 \\
+Kepler-452 b & 1.10 (0.92--1.41) & 43 (26--402) & $1.0\times10^{6}$ & temperate 56, runaway 36, giant-star 8 & none 44, animals 29, plants 27 \\
+TOI-700 d & 0.86 (0.77--0.96) & 3 ($-2$--8) & $3.5\times10^{4}$ & temperate 97, runaway 3 & plants 97, none 3 \\
 LHS 1140 b & 0.44 (0.41--0.48) & 14 (6--16) & $4.7\times10^{5}$ & temperate 100 & plants 100 \\
-Teegarden b & 1.09 (0.84--1.35) & 9 ($-3$--31) & 611 (611--$5.7\times10^{4}$) & airless 43, temp.\ 30, runaway 20, dry 7 & none 69, plants 27 \\
+Teegarden b & 1.09 (0.84--1.35) & 9 ($-4$--30) & 611 (611--$5.2\times10^{4}$) & airless 44, temp.\ 31, runaway 17, dry 7 & none 67, plants 29 \\
 K2-18 b & 1.02 (0.94--1.09) & 128 (120--136) & $9.6\times10^{5}$ & envelope 100 & none 100 \\
 \enddata
 \tablecomments{Shares in percent of samples; the stage is how far the conditions would let life go, not a chance of
@@ -540,8 +544,8 @@ flares are reported but not applied (\S\ref{sec:reported}); today's XUV is measu
 only, from one or two X-ray epochs, and M-dwarf EUV reconstructions disagree by up to ten times
 (\citealt{diamondlowe24} give $3.5\times10^{-4}$ for LTT~1445~A where the X-ray scaling gives
 $2.2\times10^{-5}$).
-\item \textbf{Escape.} The shoreline is an empirical boundary with three constants; the misses at
-LTT~1445~A~b and the shelter TOI-561~b needs show its range. Correlations between stellar and
+\item \textbf{Escape.} The shoreline is an empirical boundary with three constants; the leave-one-out misses at
+LTT~1445~A~b and Mars and the shelter TOI-561~b needs show its range. Correlations between stellar and
 orbital errors are not sampled (archives publish none), which over-states the flux error where $a$
 was derived from $M_\star$.
 \item \textbf{Biosphere timings} are Earth's (life at 0.7~Gyr, oxygenic photosynthesis at 1.5~Gyr) and
