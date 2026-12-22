@@ -43,6 +43,7 @@ public:
 
     const char* name() const override { return "craft"; }
     bool init(aiverse::gfx::Device&) override;
+    void light(aiverse::render::Renderer3D&, const Frame&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
     bool roams(int body) const override { return bodies_.contains(body); }
@@ -54,6 +55,7 @@ private:
     struct Shape {
         std::unique_ptr<aiverse::render::Model> model;
         double size=1, middle=0;
+        int face=2;     // the side for the Sun: axis*2, plus one for the negative way
         bool broad=false, failed=false;     // broad: the panels look forward, not up
         double seen=-1e9;
     };

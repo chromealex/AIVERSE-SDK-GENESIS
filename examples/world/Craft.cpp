@@ -181,11 +181,18 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     if (it.hasWay) {
         const Way& w=it.way;
         p.at=onWay(w,w.anomaly);
-        const Vec r=normalize(p.at)*(body.star ? -1. : 1.);
+        const Vec r=normalize(p.at);
         const Vec t=w.e<0 ? w.along : normalize(w.low*-std::sin(w.anomaly)+w.along*(std::cos(w.anomaly)+w.e));
-        const Vec y=normalize(r-t*dot(r,t));
-        if (body.star && shape && shape->broad) { p.x=cross(t,y); p.y=t; p.z=y; }   // panels to the Sun
-        else { p.x=cross(y,t); p.y=y; p.z=t; }
+        if (body.star) {        // panels and dishes to the Sun, whatever the way
+            const Vec sun=r*-1, side=t-sun*dot(t,sun);
+            const Vec s=length(side)>1e-6 ? normalize(side) : normalize(cross(sun,{0,1,.1}));
+            const int face=shape ? shape->face : 2, k=face/2;
+            Vec axes[3];
+            axes[k]=face%2 ? sun*-1 : sun; axes[(k+1)%3]=s; axes[(k+2)%3]=cross(axes[k],s);
+            p.x=axes[0]; p.y=axes[1]; p.z=axes[2];
+            return true;
+        }
+        p.y=normalize(r-t*dot(r,t)); p.z=t; p.x=cross(p.y,t);
         return true;
     }
     if (!it.onGround && !(it.altitude>0)) return false;     // a working craft whose orbit has not come yet
@@ -255,7 +262,7 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         const Json& tint=x["tint"];
         mat.baseColor={float(tint[std::size_t(0)].toDouble(1)),float(tint[1].toDouble(1)),float(tint[2].toDouble(1)),1};
         mat.metallic=mat.roughness=1; mat.doubleSided=true;
-        if (finish[i]==kCells) { mat.baseColor={4.5f,6.f,10.f,1}; mat.metallic=.5f; }     // the glass has no blue sky to mirror here
+        if (finish[i]==kCells) mat.metallic=.35f;       // the glass has no sky to mirror here
         const int first=int(m.images.size());
         for (int k=0;k<kFinishMaps;++k) {
             render::Image image=finish_[finish[i]*kFinishMaps+k];
@@ -276,7 +283,9 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         if (!plain) scale[node.mesh]=0;     // has charts of its own
         else node.s={1,1,1};
     }
-    double up=0, on=0;
+    double up=0, on=0, cells[6]={};
+    struct Box { render::float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f}; };
+    std::vector<Box> boxes(m.materials.size());
     for (std::size_t mesh=0;mesh<m.meshes.size();++mesh) for (auto& p:m.meshes[mesh].primitives) {
         const std::uint32_t first=std::uint32_t(vertices.size()), firstIndex=std::uint32_t(indices.size());
         const float k=scale[mesh]>0 ? scale[mesh] : 1;
@@ -288,6 +297,15 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
             const auto n=render::cross(b-a,c-a);
             const float x=std::fabs(n.x), y=std::fabs(n.y), z=std::fabs(n.z);
             up+=y; on+=z;
+            if (p.material>=0) for (const auto& v:{a,b,c}) {
+                Box& box=boxes[p.material];
+                box.lo={std::min(box.lo.x,v.x),std::min(box.lo.y,v.y),std::min(box.lo.z,v.z)};
+                box.hi={std::max(box.hi.x,v.x),std::max(box.hi.y,v.y),std::max(box.hi.z,v.z)};
+            }
+            if (p.material>=0 && finish[p.material]==kCells) {
+                const float side[3]={n.x,n.y,n.z};
+                for (int k=0;k<3;++k) cells[k*2+(side[k]<0)]+=std::fabs(side[k]);
+            }
             const int axis=y>=x && y>=z ? 1 : x>=z ? 0 : 2;     // the side it faces
             for (int j=0;j<3;++j) {
                 const std::uint64_t key=std::uint64_t(corner[j])<<2|(chart ? axis : 3);
@@ -318,6 +336,24 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
     m.finalize();
     m.batching.autoLod=false;       // drawn only when close; the far one is a point
     shape.broad=on>2*up;
+    // The side with the solar cells: it looks at the Sun on a craft that goes round the Sun.
+    int best=int(std::max_element(cells,cells+6)-cells);
+    if (cells[best]<=1.2*cells[best^1]) {       // closed plates: the side on which they stand out of the frame below
+        const int k=best/2;
+        const auto at=[](const render::float3& v,int i) { return i==0 ? v.x : i==1 ? v.y : v.z; };
+        best=shape.broad ? 4 : 2;
+        for (std::size_t c=0;c<boxes.size();++c) if (finish[c]==kCells) for (std::size_t o=0;o<boxes.size();++o) {
+            const Box &p=boxes[c], &q=boxes[o];
+            if (finish[o]==kCells || q.hi.x<q.lo.x || p.hi.x<p.lo.x) continue;
+            bool same=true;
+            for (int i=0;i<3;++i) if (i!=k) {
+                const float slack=.03f*(at(p.hi,i)-at(p.lo,i));
+                same&=std::fabs(at(p.lo,i)-at(q.lo,i))<slack && std::fabs(at(p.hi,i)-at(q.hi,i))<slack;
+            }
+            if (same) best=k*2+(at(p.lo,k)+at(p.hi,k)<at(q.lo,k)+at(q.hi,k));
+        }
+    }
+    shape.face=best;
     const auto size=m.boundsMax-m.boundsMin;
     shape.size=std::max({size.x,size.y,size.z}); shape.middle=(m.boundsMin.y+m.boundsMax.y)/2;
     return true;
@@ -339,6 +375,43 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     if (!m || !dress(*m,bytes,s) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
     s.model=std::move(m); --waiting_;
     return &s;
+}
+
+// The craft at hand decides about the light of the models and, off the ground, about the sun's map: it is alone there.
+void Craft::light(render::Renderer3D& renderer, const Frame& f) {
+    const auto b=bodies_.find(f.body);
+    if (b==bodies_.end()) return;
+    const Body& body=b->second;
+    for (Item& it:b->second.items) {
+        const auto known=shapes_.find(it.model);
+        if (known==shapes_.end() || !known->second.model) continue;
+        const Shape& s=known->second;
+        Place p;
+        fly(f.body,body,it,f.julianDay);
+        if (!pose(f.body,body,it,&s,p)) continue;
+        const double d=length(p.at-f.eye);
+        if (d>s.size*60) continue;
+        auto& light=renderer.lighting;
+        const Vec sun=body.star ? normalize(p.at)*-1 : f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+        if (it.onGround) {
+            const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=body.airless ? .05f : .04f+.4f*day, low=.03f+.2f*day;
+            light.skyColor={sky,sky,sky};
+            light.groundColor={low,low*.95f,low*.88f};
+            return;
+        }
+        light.sunDir=f.toSceneAxis(sun);
+        light.sunIntensity=1.9f*(body.star ? 1 : f.sunColor.x);     // exposed for the craft, not for the bright ground below
+        const float lit=body.star ? 0.f : float(std::pow(body.radius/length(p.at),2));
+        light.skyColor={.05f,.055f,.065f};
+        light.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
+        if (f.altitude>s.size*8) {
+            const float r=float(s.size*.62/f.unit);
+            const auto c=f.toScene(p.at+p.y*s.middle);
+            renderer.setShadowQuality(render::ShadowQuality::Medium);
+            renderer.setShadowBounds(c-render::float3{r,r,r},c+render::float3{r,r,r});
+        }
+        return;
+    }
 }
 
 void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
@@ -384,27 +457,6 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
             const double along=dot(p.at,sun), aside=length(p.at-sun*along)/b->second.radius;
             const float dark=along<0 ? float(1-std::clamp((aside-.995)/.01,0.,1.))*.85f : 0.f;
             draw.tint={1-dark,1-dark,1-dark,1};
-        }
-        // Off the ground nothing else needs the sun's map: it goes round the craft at hand.
-        if (d<s->size*60 && !it.onGround && f.altitude>s->size*8) {
-            const float r=float(s->size*.62/f.unit);
-            const auto c=f.toScene(p.at+p.y*s->middle)*float(grow);
-            renderer.setShadowQuality(render::ShadowQuality::Medium);
-            renderer.setShadowBounds(c-render::float3{r,r,r},c+render::float3{r,r,r});
-            if (b->second.star) {           // the Sun's own frame has no direction to the Sun, and its light is not that of 1 au
-                renderer.lighting.sunDir=f.toSceneAxis(normalize(p.at)*-1);
-                renderer.lighting.sunIntensity=1;
-            }
-            renderer.lighting.sunIntensity*=1.9f;       // exposed for the craft, not for the bright ground below
-            const float lit=b->second.star ? 0.f : float(std::pow(b->second.radius/length(p.at),2));
-            renderer.lighting.skyColor={.05f,.055f,.065f};
-            renderer.lighting.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
-        } else if (d<s->size*60 && it.onGround) {
-            const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
-            const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=b->second.airless ? .05f : .04f+.4f*day;
-            renderer.lighting.skyColor={sky,sky,sky};
-            const float low=.03f+.2f*day;
-            renderer.lighting.groundColor={low,low*.95f,low*.88f};
         }
         renderer.drawModel(draw);
     }

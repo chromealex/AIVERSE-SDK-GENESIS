@@ -76,7 +76,13 @@ class World {
             if (!c) return SpaceWorlds::anchor(i);
             Craft::Place p; of.craft->place(c->body,c->id,date,p);
             const Axes own=space.axes(c->body,date); const bool star=space.bodies[std::size_t(c->body)].look==world::Body::Star;
-            Anchor a; a.axes={own.out(p.x),own.out(p.y),own.out(p.z)}; a.radius=p.size*.5; a.closest=p.size*.04; a.craft=true; a.host=star ? -1 : c->body;
+            Anchor a;
+            a.axes={own.out(p.x),own.out(p.y),own.out(p.z)};
+            if (star) {     // round the Sun: axes of the place, for those of the craft are known only with its model
+                const Vec sun=normalize(p.at)*-1, side=normalize(cross(sun,std::fabs(sun.y)<.9 ? Vec{0,1,0} : Vec{0,0,1}));
+                a.axes={own.out(side),own.out(cross(sun,side)*-1),own.out(sun*-1)};
+            }
+            a.radius=p.size*.5; a.closest=p.size*.04; a.craft=true; a.host=star ? -1 : c->body;
             a.star=(star ? Vec{} : SpaceWorlds::anchor(c->body).star)-own.out(p.at);
             return a;
         }
@@ -329,6 +335,7 @@ public:
             groundPass(w,h,order);
             for (const auto& l:layers) for (const auto& i:items) l->prepare(*dev,views[std::size_t(i.body)].frame);
         }
+        for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (extra[i].seen || l->roams(int(i))) l->light(renderer,views[i].frame);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);

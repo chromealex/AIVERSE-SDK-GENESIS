@@ -54,6 +54,8 @@ public:
     virtual const char* name() const=0;
     virtual bool init(aiverse::gfx::Device&) { return true; }
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
+    /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
+    virtual void light(aiverse::render::Renderer3D&, const Frame&) {}
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
     virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
