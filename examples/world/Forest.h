@@ -148,7 +148,7 @@ public:
         }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        Land* l=find(f); if (!l || !l->drawn) return;
+        Land* l=find(f); if (!l || !l->drawn || (f.column.half<1e299 && f.column.half>shadowReach_*1.3)) return;     // the widest map: the ground has its own shade there
         Block b=l->block; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.face=b.sun; b.face.w=1;
         draw(dev,f,*l,b,l->castRuns,modelCast_,cardCast_,true);
     }
@@ -475,7 +475,8 @@ private:
         dev.setPipeline(cards.pipe); light(); dev.setTexture(1,l.skin); dev.setTexture(2,l.shape); if (!cast) drawnCards_=0;
         for (const auto& s:l.shown) {
             if (s.patch->grove.trees.empty() || (cast ? s.d>shadowReach_ : !s.seen)) continue;
-            const Vec o=s.patch->grove.middle-f.eye; const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
+            const Vec o=s.patch->grove.middle-f.eye; if (cast && !f.column.meets(o,s.patch->reach+60)) continue;
+            const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
             const float4 u[3]={{0,0,0,0},{0,0,0,0},pack(o,grown)};
             dev.setTexture(4,s.patch->sheet); dev.setUniforms(0,u,sizeof u); dev.draw(std::uint32_t(s.patch->grove.trees.size()*6)); if (!cast) drawnCards_+=int(s.patch->grove.trees.size());
         }

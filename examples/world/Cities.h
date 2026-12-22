@@ -12,6 +12,7 @@
 #include "../planet/Town.h"
 #include "Ground.h"
 #include "Volume.h"
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -198,7 +199,8 @@ public:
         open_.clear();
         if (worldHas_!=0x3ff) {
             for (int i=0;i<10;++i) if (!(worldHas_>>i&1) && now_>=worldAsked_[i]) { const Wish w=i<8 ? Wish{Wish::World,i%4,i/4,0} : Wish{Wish::Built,i-8,0,0}; if (ask) { worldAsked_[i]=now_+30; ask(w); } else open_.push_back({1e3,w}); }
-            missing_=1; share_=.5; return;
+            const double clock=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); if (began_<0) began_=clock;
+            missing_=1; share_=clock-began_<12 ? .5 : 1; return;      // files that never come do not hold the picture for ever
         }
         const double R=f.radius; const Vec up=planet::normalize(f.eye);
         // The place looked at, not farther than a few heights: detail gathers there.
@@ -270,7 +272,7 @@ public:
         lay(dev,f);
         if (!draw_.empty()) {
             dev.setPipeline(housePipe_);
-            renderer_.bindCustomSunFrame(); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); dev.setUniforms(3,&shared_,sizeof shared_);
+            bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); dev.setUniforms(3,&shared_,sizeof shared_);
             for (const auto& d:draw_) if (inView(f,*d.part)) put(dev,d,block(f,*d.part));
             if (carPoints_.valid()) { dev.setPipeline(carPipe_); drive(dev,f,false); }
         }
@@ -279,14 +281,14 @@ public:
     void lay(gfx::Device& dev, const Frame& f) {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        lay_.use(dev); renderer_.bindCustomSunFrame(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air->bind(dev,3);
+        lay_.use(dev); bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air->bind(dev,3);
         dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(11+i,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_);
         dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff || f.altitude>25000 || f.sun.y>.08) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        dev.setPipeline(skyPipe_); renderer_.bindCustomSunFrame(); air->bind(dev,3); dev.setTexture(9,world_); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
+        dev.setPipeline(skyPipe_); bindSun(renderer_); air->bind(dev,3); dev.setTexture(9,world_); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     double ready() const override { return shown_ ? share_ : 1; }
     std::size_t bytes() const { return held_; }
@@ -330,7 +332,7 @@ private:
     gfx::BufferHandle carPoints_, carIndex_; gfx::ShaderHandle carShader_, carCastShader_; gfx::PipelineHandle carPipe_, carCastPipe_;
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
-    std::string error_; double now_=0, share_=1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
+    std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
     gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint32_t frontHas_=0; double frontAsked_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;

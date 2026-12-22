@@ -582,10 +582,22 @@ target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
 add_executable(world_traffic tests/traffic.cpp)
 add_test(NAME world_traffic COMMAND world_traffic)
+add_executable(world_fall examples/world/fall_check.cpp)
+target_include_directories(world_fall PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_fall COMMAND world_fall)
+add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
 add_test(NAME world_granules COMMAND world_granules)
+# The hurricanes of the giant planets: sources, places, walls, the way they turn (docs/hurricanes.md).
+add_executable(world_storms examples/world/storms_check.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_storms PRIVATE "${CMAKE_SOURCE_DIR}" ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/solar/bodies.json")
+
+# Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
+add_executable(world_hole examples/world/hole_check.cpp)
+add_test(NAME world_hole COMMAND world_hole)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
