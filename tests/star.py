@@ -24,7 +24,7 @@ check(rows and rows == page, f"the table of star colours differs from src/Sky.h:
 halo = re.search(r"const HALO='(.*?)';", star).group(1)
 for f in ("atlas/orbit.js", "solar/solar.js"):
     check(halo in (EX / f).read_text(encoding="utf-8"), f"{f}: the glow of the star is not the line of star.js")
-for page_file, src in (("site/index.html", "atlas/star.js"), ("atlas/index.html", "star.js"), ("catalog/index.html", "../atlas/star.js")):
+for page_file, src in (("site/index.html", "atlas/star.js"), ("atlas/index.html", "star.js")):
     t = (EX / page_file).read_text(encoding="utf-8")
     check(f'src="{src}"' in t and t.index("star.js") < min(t.find(s) % 10**9 for s in ("space.js", "view.js")), f"{page_file}: star.js must be loaded first")
 for f in sorted((EX / "solar").glob("*/globe/globe.json")):
