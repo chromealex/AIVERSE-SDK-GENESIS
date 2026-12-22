@@ -1841,7 +1841,8 @@
       ],
       "year": 2025,
       "seen": "eye",
-      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts"
+      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts",
+      "depthKm": 3
      },
      {
       "id": "north-polar-cyclone",
@@ -2277,6 +2278,31 @@
       "year": 2017,
       "seen": "infrared",
       "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "galileo-hot-spot",
+      "name": {
+       "ru": "Сухое пятно зонда «Галилео»",
+       "en": "Dry spot of the Galileo probe"
+      },
+      "kind": "dry",
+      "lat": 7.5,
+      "lon": -4.5,
+      "km": [
+       7000,
+       4000
+      ],
+      "depthKm": 20,
+      "spin": 0,
+      "tint": [
+       0.16,
+       0.19,
+       0.25,
+       0.55
+      ],
+      "year": 1995,
+      "seen": "infrared",
+      "basis": "the probe fell at 6.5 N (planetocentric), 4.5 W on 7 Dec 1995 at the edge of a clearing where dry gas comes down; size that of another one, 7000 x 4000 km (Galileo NIMS, PIA00848); such spots drift and change, depth and outline assumed"
      }
     ],
     "tones": [
@@ -4274,6 +4300,8 @@
        3000,
        1700
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": -2,
       "windMs": 20,
       "tint": [
@@ -4285,7 +4313,7 @@
       "year": 2006,
       "gone": true,
       "seen": "eye",
-      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate"
+      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate; depth of the clearing and its rim assumed"
      },
      {
       "id": "storm-2014",
@@ -4758,6 +4786,8 @@
        13000,
        6600
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": 2.5,
       "windMs": 100,
       "tint": [
@@ -4769,7 +4799,7 @@
       "year": 1989,
       "gone": true,
       "seen": "eye",
-      "basis": "Voyager 2, 1989; gone by 1994; no hole: particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); longitude approximate"
+      "basis": "Voyager 2, 1989; gone by 1994; particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); drier and clearer air over it in the model of Hadland et al. 2020, doi:10.1093/mnras/staa1799; longitude approximate; depth of the clearing and its rim assumed"
      },
      {
       "id": "small-dark-spot",
@@ -4784,6 +4814,8 @@
        5000,
        3200
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": -2.5,
       "windMs": 60,
       "core": 0.7,
@@ -4796,7 +4828,7 @@
       "year": 1989,
       "gone": true,
       "seen": "eye",
-      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate"
+      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate; depth of the clearing and its rim assumed"
      }
     ],
     "ice": {
