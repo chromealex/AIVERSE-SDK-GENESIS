@@ -55,11 +55,8 @@ public:
     /// A body has a ground to lie on, or no longer has.
     void stand(int body, bool on) { if (on) grounds_.insert(body); else grounds_.erase(body); }
 
-    /// Tiles the last frame missed. Each is named once in twelve seconds.
-    void wants(std::vector<Want>& out) override {
-        for (const auto& w : wants_) { beds_[key(w.body,w.tile)].asked=now_; out.push_back(w); }
-        wants_.clear();
-    }
+    /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
+    void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)];
         b.middle=middle; b.stones.assign(s,s+n); b.ready=true; b.born=b.seen=now_;
@@ -166,7 +163,7 @@ private:
     struct Part { std::uint32_t index=0, count=0, point=0; };
     struct Instance { float at[4], turn[4], look[4], up[4]; };         // scene units; look: colour, plants and chance; up: of the ground, sand
     struct Block { float sun[4], view[4], clip[16]; };
-    struct Bed { Vec middle; std::vector<planet::Stone> stones; double asked=-1e9, born=0, seen=0; bool ready=false; };
+    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false; };
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -207,7 +204,7 @@ private:
             if (f.altitude<reach) ++wanted_;
             const bool here=b && b->ready;
             if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; place(v,f,lens,pixel,reach,*b,t); } }
-            else { if (!b || now_-b->asked>12) wants_.push_back({f.body,t,cell/std::max(d-half,cell)}); return; }
+            else { wants_.push_back({f.body,t,cell/std::max(d-half,cell)}); return; }
         }
         if (t.level<last) for (int k=0;k<4;++k) walk(v,f,lens,pixel,foot,first,last,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
     }
@@ -255,7 +252,7 @@ private:
     }
     void trim() {
         if (beds_.size()<900) return;
-        for (auto i=beds_.begin();i!=beds_.end();) i=i->second.seen<now_-3 && i->second.asked<now_-12 ? beds_.erase(i) : std::next(i);
+        for (auto i=beds_.begin();i!=beds_.end();) i=i->second.seen<now_-12 ? beds_.erase(i) : std::next(i);
     }
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 s_sun; vec4 s_view; mat4 s_clip; };\n";   // sun, unit; pixel, radius, first stone
@@ -325,7 +322,7 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),airy()?0.12:0.55)*smoothstep(-0.02,0.05,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun));
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
-    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*(0.55+0.45*dot(N,up))+back)*open);
+    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*(0.55+0.45*dot(N,up))+back+torchLight(v_pos*s_sun.w,N))*open);
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
 )";

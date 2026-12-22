@@ -4,6 +4,7 @@
 //   time.show({base: 'earth/', name});     // reads base + 'evolution/' (examples/evolution.py) and base + 'globe/'
 //   time.go(4.2);                          // Gyr after birth
 //   GenesisTime.mount(section, {onChange: facts => ...});          // the numbers of the moment on every move
+//   GenesisTime.mount(section, {age: t => ...});                  // no picture here: the scene of the page shows the age t, null is today
 //   (await GenesisTime.story('earth/')).facts(2.5)                 // the same numbers without the picture
 //
 // The numbers, maps and dates come from evolution.json; every one of them says where it is from
@@ -273,7 +274,7 @@ const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg
 @container gt (min-width:1001px){.gt-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04060ae8,#04060ac0 22%,#04060a00 35%,#04060a00 68%,#04060ac0 80%,#04060ae8),linear-gradient(0deg,#04060af0 24%,#04060a00 38%)}}
 .gt-in{box-sizing:border-box;max-width:calc(1480px + 7.2cqi);margin:0 auto;padding:34px var(--gt-pad,max(20px,3.6cqi));display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,5fr) minmax(0,2.7fr);grid-template-areas:"head globe life" "say globe life" "bar bar bar" "foot foot foot";gap:0 26px}
 .gt h2{grid-area:head;font-size:clamp(26px,2.5cqi,40px);margin:0;color:#fff}
-.gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
+.gt-aside{background:none!important}.gt-aside :is(.gt-sky,.gt-shade,.gt-globe){display:none!important}.gt-globe{grid-area:globe;min-height:min(66vh,640px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.gt-globe:active{cursor:grabbing}
 .gt-say{grid-area:say;padding-top:30px}
 .gt-when{font:500 clamp(28px,2.55cqi,40px)/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff;min-height:2.16em;display:flex;align-items:end}
 .gt-age{font-size:15px;color:#a9b4cf;margin:8px 0 22px;font-variant-numeric:tabular-nums}
@@ -304,10 +305,10 @@ const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM
 function mount(box,opt){
   opt=opt||{};
   if(!document.getElementById('gt-css')){const s=document.createElement('style');s.id='gt-css';s.textContent=CSS;document.head.append(s);}
-  let d=null,x=0,want=null,shown=null,view=null,failed=false,turnNo=0,playing=false,seen=false,raf=0,then=0,clock=0,spin=0,yaw=0,pitch=.16,settle=0,scale=1,slow=0,part=null,said='';
+  let d=null,x=0,want=null,shown=null,view=null,failed=false,turnNo=0,playing=false,seen=false,raf=0,then=0,clock=0,spin=0,yaw=0,pitch=.16,settle=0,scale=1,slow=0,part=null,said='',aged=null;
   const $=s=>box.querySelector(s);
   function frame(){
-    box.className='gt';box.innerHTML=`<canvas class="gt-sky" aria-hidden="true"></canvas><div class="gt-shade"></div><div class="gt-in"><h2>${T('От рождения до далёкого будущего')}</h2><div class="gt-globe"></div>
+    box.className=opt.age?'gt gt-aside':'gt';box.innerHTML=`<canvas class="gt-sky" aria-hidden="true"></canvas><div class="gt-shade"></div><div class="gt-in"><h2>${T('От рождения до далёкого будущего')}</h2><div class="gt-globe"></div>
 <div class="gt-say"><div class="gt-when"><span></span></div><p class="gt-age"></p><h3></h3><p class="gt-text"></p><p class="gt-src"></p></div>
 <div class="gt-life"><div class="gt-figs"></div><div class="gt-rows"></div></div>
 <div class="gt-bar"><button type="button" class="gt-b gt-play" aria-label="${T('Показать всю историю')}">${PLAY}</button><div class="gt-line"><div class="gt-track"><canvas height="1"></canvas><input type="range" min="0" max="4000" step="1" aria-label="${T('Возраст планеты')}"><div class="gt-knob"></div></div><div class="gt-marks"></div></div>
@@ -408,6 +409,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     raf=0;const dt=Math.min(.1,(now-then)/1000||.016);then=now;if(!seen||document.hidden||!d)return;
     if(!opt.still){if(!calm.matches){clock+=dt;spin-=dt*.05;}
       if(playing){let v=1/46;const near=Math.min(...d.events.map(e=>Math.abs(toX(d,e.t)-x)));v*=lerp(.16,1,smooth(.003,.013,near));x=Math.min(1,x+v*dt);words();if(x>=1)play(false);}}
+    if(opt.age){const t=Math.abs(x-toX(d,d.nowGyr))<1e-9?null:toT(d,x);if(t!==aged){aged=t;opt.age(t);}if(playing)wake();return;}
     render(dt);settle+=dt;
     // Too slow for this machine: fewer pixels, never fewer than half.
     if(dt>.045&&view){if(++slow>12&&scale>.5){scale=Math.max(.5,scale*.8);slow=0;}}else slow=Math.max(0,slow-1);
@@ -419,7 +421,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
   // ---- loading: the words at once, the planet when it comes near the screen ----
   let base='',begun=false;
   async function start(){
-    if(begun||!d)return;begun=true;const mine=turnNo,me=d;
+    if(begun||!d)return;begun=true;if(opt.age)return;const mine=turnNo,me=d;
     try{
       const get=async(u,k)=>{const r=await fetch(base+u);if(!r.ok)throw new Error(u+': '+r.status);return r[k]();},image=async u=>createImageBitmap(await get(u,'blob'),{colorSpaceConversion:'none'});
       const [sheet,bin,ground,globe]=await Promise.all([image('evolution/maps.jpg'),get('globe/height.bin','blob'),image('globe/ground.jpg'),get('globe/globe.json','json')]);
@@ -451,6 +453,6 @@ function ready(d){
 }
 const read=async base=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();return d.schema===1?ready(d):null;};
 // The story without the picture: numbers of any moment for other instruments.
-const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
-window.GenesisTime={mount,story,facts,at,toX,toT,EVENTS};
+const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
+window.GenesisTime={mount,story,facts,at,toX,toT,heights,EVENTS};
 })();

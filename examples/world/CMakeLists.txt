@@ -28,3 +28,11 @@ get_directory_property(AIVERSE_NOTICE_OUTPUT DIRECTORY "${AIVERSE_ROOT}" DEFINIT
 aiverse_package_notices(genesis_world)
 target_link_options(genesis_world PRIVATE -g0 -sSTACK_SIZE=4MB -sINITIAL_MEMORY=96MB
   -sMEMORY_GROWTH_LINEAR_STEP=8MB "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAP32,HEAPF32,HEAPF64,UTF8ToString" "-sEXPORTED_FUNCTIONS=_main,_malloc,_free")
+
+# Pictures of planets for the catalogue: the engine's RHI alone, so it links the archive and takes only what it needs.
+add_executable(genesis_pictures Pictures.cpp)
+set_target_properties(genesis_pictures PROPERTIES OUTPUT_NAME pictures SUFFIX ".js")
+target_link_libraries(genesis_pictures PRIVATE aiverse_client_runtime)
+aiverse_package_notices(genesis_pictures)
+target_link_options(genesis_pictures PRIVATE -g0 -sMODULARIZE -sEXPORT_NAME=GenesisPictures
+  "-sEXPORTED_RUNTIME_METHODS=HEAPF32,stringToNewUTF8" "-sEXPORTED_FUNCTIONS=_main,_malloc,_free")

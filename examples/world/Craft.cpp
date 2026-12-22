@@ -116,8 +116,9 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
     Body body; body.radius=radius; body.star=star; body.airless=airless;
     const Json all=Json::parse(cards);
     const Turn own(all["pole"]);
+    int card=-1;
     for (const Json& c:all["craft"].items()) {
-        Item it;
+        Item it; it.card=++card;
         it.id=c.getStr("id"); it.live=c.getStr("live"); it.model=c.getStr("model"); it.size=number(c,"viewM",number(c,"sizeM",3));
         const std::string kind=c.getStr("kind");
         const Json& at=c["at"];
@@ -126,7 +127,10 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
         else if (at.isObject()) {
             it.lat=number(at,"lat"); it.lon=number(at,"lon"); it.heading=number(at,"heading"); it.altitude=number(at,"altitudeKm")*1000;
             it.onGround=!(it.altitude>0);
+            if (const double tilt=number(at,"tilt"); tilt!=0 && !it.model.empty()) it.model+="@"+std::to_string(int(std::lround(tilt)));    // a shape of its own
         } else continue;
+        const Json& path=c["path"];     // a silent craft of the Sun goes on along its last orbit; past a planet the moment of the card stays
+        if (star && it.live.empty() && path["els"].size()==6) it.track={number(path,"jd"),1,gm,false,{six(path["els"])}};
         it.direction=planet::direction(it.lat,it.lon);
         it.up=it.direction;
         if (it.hasWay || it.onGround || it.altitude>0 || !it.live.empty()) body.items.push_back(std::move(it));
@@ -204,6 +208,18 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     return true;
 }
 
+void Craft::marks(int index, double jd, std::vector<Mark>& out) {
+    const auto b=bodies_.find(index);
+    if (b==bodies_.end()) return;
+    for (auto& it:b->second.items) {
+        if (it.passes && !b->second.star) continue;
+        fly(index,b->second,it,jd);
+        if (!it.hasWay && !it.onGround && !(it.altitude>0)) continue;
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        out.push_back({it.card,at,it.hasWay ? &it.way : nullptr,it.size,!it.live.empty(),&it.id,&it.live});
+    }
+}
+
 bool Craft::place(int body, const std::string& id, double jd, Place& p) {
     Item* it=find(body,id);
     if (!it) return false;
@@ -247,7 +263,7 @@ bool Craft::finishes(gfx::Device& device) {
 }
 
 // kit.py leaves out what can be derived: the chart of a finish is the plane its triangle faces, one repeat in 1.44 m.
-bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
+bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double tilt) {
     std::uint32_t words=0;
     if (glb.size()<20) return false;
     std::memcpy(&words,glb.data()+12,4);
@@ -331,6 +347,19 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         p.firstVertex=first; p.vertexCount=std::uint32_t(vertices.size())-first;
         p.firstIndex=firstIndex; p.indexCount=std::uint32_t(indices.size())-firstIndex;
     }
+    // One that has fallen lies over towards its heading: its lowest point on the ground, its middle over the spot.
+    if (tilt!=0) {
+        const float cs=float(std::cos(tilt*kRad)), sn=float(std::sin(tilt*kRad));
+        render::float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f};
+        const auto turn=[&](float& y, float& z) { const float was=y; y=was*cs-z*sn; z=was*sn+z*cs; };
+        for (auto& v:vertices) {
+            turn(v.pos.y,v.pos.z); turn(v.nrm.y,v.nrm.z); turn(v.tangent.y,v.tangent.z);
+            lo={std::min(lo.x,v.pos.x),std::min(lo.y,v.pos.y),std::min(lo.z,v.pos.z)};
+            hi={std::max(hi.x,v.pos.x),std::max(hi.y,v.pos.y),std::max(hi.z,v.pos.z)};
+        }
+        const render::float3 off{(lo.x+hi.x)/2,lo.y,(lo.z+hi.z)/2};
+        for (auto& v:vertices) v.pos=v.pos-off;
+    }
     m.vertices=std::move(vertices); m.indices=std::move(indices);
     m.markGeometryChanged(); m.markMaterialChanged();
     m.finalize();
@@ -364,7 +393,8 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     s.seen=now_;
     if (s.model || s.failed) return s.model ? &s : nullptr;
     ++waiting_;
-    const std::string file="models/"+model+".glb";
+    const auto mark=model.find('@');
+    const std::string file="models/"+model.substr(0,mark)+".glb";
     const int here=want_(file);
     if (here<0) { s.failed=true; --waiting_; return nullptr; }
     if (!here || !finishes(device) || loaded_) return nullptr;
@@ -372,12 +402,18 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     std::string bytes;
     std::unique_ptr<render::Model> m;
     if (read_(file,bytes)) m=render::loadModel(file,read_);
-    if (!m || !dress(*m,bytes,s) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
+    if (!m || !dress(*m,bytes,s,mark==std::string::npos ? 0 : std::atof(model.c_str()+mark+1)) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
     s.model=std::move(m); --waiting_;
     return &s;
 }
 
 // The craft at hand decides about the light of the models and, off the ground, about the sun's map: it is alone there.
+/// How deep a place is in the shadow of its body, 0..1.
+static float behind(Vec at, Vec sun, double radius) {
+    const double along=dot(at,sun);
+    return along<0 ? float(1-std::clamp((length(at-sun*along)/radius-.995)/.01,0.,1.)) : 0.f;
+}
+
 void Craft::light(render::Renderer3D& renderer, const Frame& f) {
     const auto b=bodies_.find(f.body);
     if (b==bodies_.end()) return;
@@ -393,7 +429,17 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         if (d>s.size*60) continue;
         auto& light=renderer.lighting;
         const Vec sun=body.star ? normalize(p.at)*-1 : f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+        // The engine has one lamp for its models: in the dark the searchlight takes the place of the star, shadows and all.
+        const auto lamp=[&] {
+            if (!f.torch.on() || body.star) return false;
+            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=render::dot(render::normalize(c),f.torch.to);
+            const float edge=std::clamp((way-f.torch.rim)/std::max(f.torch.full-f.torch.rim,1e-4f),0.f,1.f);
+            light.sunDir=render::normalize(v); light.sunIntensity=1.9f*f.torch.colour.x*edge*edge*(3-2*edge)*std::min(f.torch.reach*f.torch.reach/std::max(d*d,1e-6f),2.2f);
+            light.skyColor={.05f,.055f,.065f}; light.groundColor={.04f,.04f,.04f};
+            return true;
+        };
         if (it.onGround) {
+            if (dot(it.direction,sun)<-.02 && lamp()) return;
             const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=body.airless ? .05f : .04f+.4f*day, low=.03f+.2f*day;
             light.sunIntensity*=float(std::clamp(dot(it.direction,sun)*12+.1,0.,1.));      // the ground hides it
             light.skyColor={sky,sky,sky};
@@ -405,6 +451,7 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         const float lit=body.star ? 0.f : float(std::pow(body.radius/length(p.at),2));
         light.skyColor={.05f,.055f,.065f};
         light.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
+        if (behind(p.at,sun,body.radius)>.5f) lamp();
         if (f.altitude>s.size*8) {
             const float r=float(s.size*.62/f.unit);
             const auto c=f.toScene(p.at+p.y*s.middle);
@@ -455,8 +502,7 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         // The body stands between the craft and the Sun: what is left is the light of its edge.
         if (!b->second.star && !it.onGround) {
             const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
-            const double along=dot(p.at,sun), aside=length(p.at-sun*along)/b->second.radius;
-            const float dark=along<0 ? float(1-std::clamp((aside-.995)/.01,0.,1.))*.85f : 0.f;
+            const float hid=behind(p.at,sun,b->second.radius), dark=f.torch.on() && hid>.5f ? 0.f : hid*.85f;
             draw.tint={1-dark,1-dark,1-dark,1};
         }
         renderer.drawModel(draw);

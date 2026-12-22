@@ -38,10 +38,12 @@ function lit(s,S){
   const spin=v=>add(add(mul(v,Math.cos(f)),cross(b,v),Math.sin(f)),b,dot(b,v)*(1-Math.cos(f)));return quat(spin(turn([1,0,0])),spin(Y),spin(turn([0,0,1])));
 }
 // Smooth and efficient zooming and panning (van Wijk, Nuij 2003): how far along and from what distance at each step.
+// `at` gives [done, distance, rest]; each half is counted from its own end, or a planet reached from above the Galaxy would shake.
 function path(w0,w1,u){
-  if(u<1e-6*Math.max(w0,w1)){const k=Math.sign(w1-w0)||1;return {S:Math.abs(Math.log(w1/w0))/RHO,at:s=>[0,w0*Math.exp(k*RHO*s)]};}
-  const r2=RHO*RHO,r=(w,sign)=>Math.asinh(-(w1*w1-w0*w0+sign*r2*r2*u*u)/(2*w*r2*u)),r0=r(w0,1),r1=r(w1,-1),c=Math.cosh(r0);
-  return {S:(r1-r0)/RHO,at:s=>[w0/r2*(c*Math.tanh(RHO*s+r0)-Math.sinh(r0)),w0*c/Math.cosh(RHO*s+r0)]};
+  if(u<1e-6*Math.max(w0,w1)){const k=Math.sign(w1-w0)||1;return {S:Math.abs(Math.log(w1/w0))/RHO,at:s=>[0,w0*Math.exp(k*RHO*s),u]};}
+  const r2=RHO*RHO,lean=(w,o)=>Math.asinh(-(o*o-w*w+r2*r2*u*u)/(2*w*r2*u)),r0=lean(w0,w1),r1=lean(w1,w0),S=-(r0+r1)/RHO;
+  const way=(w,r,s)=>w/r2*Math.sinh(RHO*s)/Math.cosh(RHO*s+r),far=(w,r,s)=>w*Math.cosh(r)/Math.cosh(RHO*s+r);      // the way as one fraction: no difference of two large numbers
+  return {S,at:s=>{if(s<S/2){const d=way(w0,r0,s);return [d,far(w0,r0,s),u-d];}const e=way(w1,r1,S-s);return [u-e,far(w1,r1,S-s),e];}};
 }
 
 // By way of the whole Galaxy: straight away from one star, a slow turn at the top, straight down to the other.
@@ -59,7 +61,7 @@ function sunward(ra,dec){const a=286.13*RAD,d=63.87*RAD,N=[-Math.sin(a),Math.cos
 const POLE=unit(sunward(192.8595,27.1284)),CENTRE=sunward(266.405,-28.9362);
 function places({data,worlds,where,sky}){
   const world=id=>worlds().find(w=>w.id===id);
-  const days=()=>Date.now()/864e5+2440587.5-data.jd;
+  const days=()=>place.now===null?Date.now()/864e5+2440587.5-data.jd:place.now;      // `now`: the day of a live view whose time runs faster
   const round=w=>w.id==='webb'?'earth':w.parent;
   // {key, p, R, star, light, body}: the point, the radius as drawn, the star that lights it, the world whose face it shows
   function place(w){
@@ -74,7 +76,7 @@ function places({data,worlds,where,sky}){
       const jd=data.jd+days(),v=m.inBody(m.pole('sun',jd),m.fromBody(m.pole(w.parent,jd),orbit(r,days())[1])),host=world(w.parent);return {key:w.id,p:add(h.p,v,h.R),R:h.R*Math.max(w.radiusKm/host.radiusKm,.03),star,light,body:w,host:w.parent};}
     const r=data.hosts.sun.find(q=>q[0]===w.id);return r?{key:w.id,p:mul(orbit(r,days())[1],SUN),R:GROW*Math.max(w.radiusKm||0,1200),star,light,body:w}:null;
   }
-  return Object.assign(place,{days,of:id=>place(world(id))});
+  return Object.assign(place,{now:null,days,of:id=>place(world(id))});
 }
 
 // ---- the way --------------------------------------------------------------------------
@@ -82,13 +84,13 @@ function places({data,worlds,where,sky}){
 const guess=(at,radius)=>({q:at.belt||!at.star?looking([.5,.5,.8]):lit(unit([-.62,.2,.75]),add(at.star,at.p,-1)),D:at.belt||at.R/Math.sin(Math.atan(2*radius*TH*(at.key==='saturn'?.5:1)))});
 const slerpZ=(a,b)=>axes(slerp(a,b,.5))[2];
 function begin(to,now,{radius=.4,peek=false,place=null}={}){                      // from where the camera is to the next world; `radius`: its disc on arrival, a share of the picture's height
-  const e=guess(to,radius),line=add(to.p,now.F,-1),u=len(line),tall=peek||[to,now.from].some(a=>a.body.set==='far'),way=tall?abroad(now.D,e.D,u):path(now.D,e.D,u),dir=u?mul(line,1/u):[0,0,1],flat=unit([dir[0],0,dir[2]]),half=add(mul(now.F,.5),to.p,.5),out=len(half)<6e10?unit([half[0],0,half[2]]):cross(NORTH,flat),back=add(mul(flat,-.35),out);   // behind the flight and outside of it: the Sun stays in sight
+  const e=guess(to,radius),line=add(to.p,now.F,-1),u=len(line),high=now.D>.01*TOP,tall=!high&&(peek||[to,now.from].some(a=>a.body.set==='far')),way=tall?abroad(now.D,e.D,u):path(now.D,e.D,u),dir=u?mul(line,1/u):[0,0,1],flat=unit([dir[0],0,dir[2]]),half=add(mul(now.F,.5),to.p,.5),out=len(half)<6e10?unit([half[0],0,half[2]]):cross(NORTH,flat),back=add(mul(flat,-.35),out);   // behind the flight and outside of it: the Sun stays in sight
   const host=(to.host||to.key)===(now.from.host||now.from.key)&&!tall&&place&&place.of(to.host||to.key),off=host&&unit(add(half,host.p,-1));   // among the moons the planet stays behind them, in sight
-  return {to,F:now.F,q:now.q,D0:now.D,tall,peek,mid:tall?looking(add(POLE,CENTRE,-.62),CENTRE):looking(off&&u?add(off,NORTH,.3):u?add(unit(back),NORTH,.36):slerpZ(now.q,e.q)),e,real:null,blend:0,dir,u,way,s:0,v:now.v||0,time:tall?6.6:clamp(2+way.S*RHO*.13,2.2,5.2),from:now.from};
+  return {to,F:now.F,q:now.q,D0:now.D,tall,high,peek,mid:high?now.q:tall?looking(add(POLE,CENTRE,-.62),CENTRE):looking(off&&u?add(off,NORTH,.3):u?add(unit(back),NORTH,.36):slerpZ(now.q,e.q)),e,real:null,blend:0,dir,u,way,s:0,v:now.v||0,time:tall?6.6:clamp(2+way.S*RHO*.13,2.2,5.2),from:now.from};
 }
 function camera(t){
   const k=t.way.S?clamp(t.s/t.way.S,0,1):1,e=t.real?{q:slerp(t.e.q,t.real.q,smooth(0,1,t.blend)),D:t.e.D*Math.pow(t.real.D/t.e.D,smooth(0,1,t.blend))}:t.e;
-  const [u,w]=t.way.at(t.s),g=smooth(.06,.94,k),m=t.mid,a=slerp(t.q,m,g),b=slerp(m,e.q,g),q=t.tall?slerp(slerp(t.q,m,smooth(0,.4,k)),e.q,smooth(.6,1,k)):slerp(slerp(a,m,g),slerp(m,b,g),g),D=w*Math.pow(e.D/t.e.D,smooth(.3,1,k)),own=k>=1||u===t.u?t.to.p:u?add(t.to.p,t.dir,u-t.u):t.F,out=t.tall?smooth(-4.5,-.7,Math.log(D/TOP)):0,F=out?add(mul(own,1-out),CENTRE,out*HUB*KM*.92):own,[X,Y,Z]=axes(q);
+  const [u,w,rest]=t.way.at(t.s),g=smooth(.06,.94,k),m=t.mid,a=slerp(t.q,m,g),b=slerp(m,e.q,g),q=t.tall?slerp(slerp(t.q,m,smooth(0,.4,k)),e.q,smooth(.6,1,k)):slerp(slerp(a,m,g),slerp(m,b,g),g),D=w*Math.pow(e.D/t.e.D,smooth(.3,1,k)),own=k>=1||u===t.u?t.to.p:u?add(t.to.p,t.dir,rest===undefined?u-t.u:-rest):t.F,out=t.tall?smooth(-4.5,-.7,Math.log(D/TOP)):0,F=out?add(mul(own,1-out),CENTRE,out*HUB*KM*.92):own,[X,Y,Z]=axes(q);
   return {F,D,q,X,Y,Z,C:add(F,Z,D),k,own,over:t.u?u/t.u:0};
 }
 function step(t,dt){
