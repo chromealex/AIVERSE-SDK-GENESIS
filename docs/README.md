@@ -34,6 +34,7 @@ Labels:
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
 | One planet on one page, from measured data to the living scene | `examples/showcase.py` | experimental | [showcase.md](showcase.md) |
+| Every known planet: the archive's table, the model run on it, the page | `examples/catalog.py`, `examples/catalog/` | experimental | [catalog.md](catalog.md) *RU* |
 | The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |

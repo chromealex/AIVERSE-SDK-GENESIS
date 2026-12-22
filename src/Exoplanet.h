@@ -985,8 +985,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         }
         return cooling ? lo : hi;
     };
+    constexpr double coldest=40, thermostatTop=420;    // K, the ends of the searches
     auto surfaceT=[&](double c,double w,double bg) {
-        return warmRoot([&](double t) { return net(t,c,w,bg); },40.0,w>0 ? 400.0 : 2500.0);
+        return warmRoot([&](double t) { return net(t,c,w,bg); },coldest,w>0 ? 400.0 : 2500.0);
     };
     // The warmest belt above the global mean: the tropics (~15 K) of a spinning
     // planet; on a locked one the day side, from the heat-redistribution scaling
@@ -1081,7 +1082,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         } else {
             // 1. Thermostat: the temperature where weathering at that temperature
             //    leaves just the CO2 that keeps it there (bisection; unique root).
-            T=warmRoot([&](double t) { const double c=weathered(t); return net(t,c,wetAt(c),background); },150.0,420.0);
+            T=warmRoot([&](double t) { const double c=weathered(t); return net(t,c,wetAt(c),background); },150.0,thermostatTop);
             co2=weathered(T);
             double tau=0;
             net(T,co2,wetAt(co2),background,&tau);
@@ -1111,10 +1112,31 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                     co2=clampd(frozen,1e-3,cap);
                     regime="frozen";
                     T=surfaceT(co2,wetAt(co2),background);
+                    if (T<=coldest*1.001) {
+                        // No balance down to the floor of the search: the CO2 would be
+                        // colder than its own frost point. It snows out until what is
+                        // left in the air is in balance with the ice on the ground.
+                        double lo=log(1e-3), hi=log(co2);
+                        for (int i=0;i<40;++i) {
+                            const double mid=(lo+hi)/2, c=exp(mid);
+                            (surfaceT(c,wetAt(c),background)<column::detail::frostCo2(c) ? hi : lo)=mid;
+                        }
+                        co2=exp(lo);
+                        T=surfaceT(co2,wetAt(co2),background);
+                        notes.push_back("So cold that the CO2 itself freezes: "+fmt("%.2g",co2)+" Pa of it stays in the air above the ice.");
+                    }
                 }
+            } else if (!wetPlanet && T>=thermostatTop*0.999) {
+                // The search ended at its top: hotter than any weathering with next to
+                // no water left. Nothing takes the CO2 out of the air, and the balance
+                // is that of a dry planet.
+                co2=frozen;
+                regime="dry";
+                bg=background;
+                T=surfaceT(co2,0,background);
             }
             pressure=background+co2;
-            wet=wetAt(co2);
+            wet=std::string(regime)=="dry" ? 0 : wetAt(co2);
             if (std::string(regime)=="thermostat" && wetMax>0 && pressure<=waterTriplePa*(1+1e-9)) regime="triple-point";
         }
         pressure=background+co2;
@@ -1473,7 +1495,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         else if (hycean && std::string(regime)=="measured") { t+=" The hydrogen layer over the ocean is posed (hycean hypothesis); its temperature is solved, with H2 pairs absorbing the far infrared."; s.push_back(solvent::ref::madhusudhan21); s.push_back(solvent::ref::leconte24); }
         else if (std::string(regime)=="measured") t+=" The air's pressure or CO2 is measured; only the temperature is solved.";
         else if (triple) { t+=" Weathering took CO2 out until the air reached water's triple point, where liquid water and weathering end."; s.push_back(ref::walker81); s.push_back(ref::kahn85); }
-        else if (std::string(regime)=="thermostat" && !liquid) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
+        else if (std::string(regime)=="dry" || (std::string(regime)=="thermostat" && !liquid)) t+=" Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry.";
         else if (std::string(regime)=="thermostat") { t+=" Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance."; s.push_back(ref::walker81); s.push_back(ref::abbot12); }
         else if (std::string(regime)=="snowball-edge") { t+=" Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge."; s.push_back(ref::menou15); s.push_back(ref::shields13); }
         else { t+=" Without liquid water nothing weathers the CO2: volcanoes fill the air with it, yet even so the surface stays frozen."; s.push_back(ref::walker81); s.push_back(ref::hoffman98); s.push_back(ref::shields13); }

@@ -288,6 +288,7 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
+    shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
