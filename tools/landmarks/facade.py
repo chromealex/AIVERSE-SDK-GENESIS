@@ -23,12 +23,32 @@ def across(B, f, x, y, w, z0, z1, stuff, color, up=True):
     B.add(P, f.y if up else -f.y, np.stack([X, np.broadcast_to(Z, X.shape)], -1), np.concatenate([t + (0, 1, 2), t + (0, 2, 3)], 1), stuff, color)
 
 
+def pane(B, f, x, y, w, h, z, color=PANE):
+    """One sheet of clear glass, w wide round x, h high from y: the picture of the stuff has small panes, so it is held still."""
+    many(B, f, [x - w / 2], [y], [w], [h], z, 'glass', color)
+
+
+def letters(B, f, text, x, y, high, z0, z1, stuff, color, space=1.):
+    """Raised letters on a wall round x, their feet on y; from the font that comes with Blender."""
+    import bpy
+    c = bpy.data.curves.new('t', 'FONT'); c.body = text; c.align_x = 'CENTER'; c.space_character = space; c.resolution_u = 3 if B.detail else 6; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); m.calc_loop_triangles()
+    v = np.array([q.co[:2] for q in m.vertices]); t = np.array([q.vertices[:] for q in m.loop_triangles]); k = high / .7; P = v * k + (x, y); a, b, d = (P[t[:, i]] for i in range(3)); s = (b - a)[:, 0] * (d - a)[:, 1] - (b - a)[:, 1] * (d - a)[:, 0]; t[s < 0] = t[s < 0][:, ::-1]
+    B.add(f.at + P[:, :1] * f.x + P[:, 1:] * f.y + z1 * f.z, f.z, P, t, stuff, color); edge = {}
+    for i in t:
+        for a, b in ((i[0], i[1]), (i[1], i[2]), (i[2], i[0])):
+            edge[(a, b)] = edge.get((a, b), 0) + 1
+    for a, b in edge:
+        if (b, a) not in edge:
+            B.quad(f(*P[a], z0), f(*P[b], z0), f(*P[b], z1), f(*P[a], z1), stuff, color)
+    e.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.curves.remove(c)
+
+
 def glow(n, seed, base=PANE, spread=.35):
     """Panes are never quite alike: blinds, reflections."""
     r = np.random.default_rng(seed); k = np.exp(r.normal(0, spread, n))[:, None] * np.asarray(base); blind = r.random(n) < .16; k[blind] = np.array(srgb('#a9a596')) * r.uniform(.5, .9, (int(blind.sum()), 1)); return np.clip(k, 0, 1)
 
 
-def strips(B, f, l, z0, z1, floor, bay, share, stone, spandrel, deep=.28, sill=.36, stuff='ashlar', span='paint', edge=1.6, pair=0., mullion=None, seed=0):
+def strips(B, f, l, z0, z1, floor, bay, share, stone, spandrel, deep=.28, sill=.36, stuff='ashlar', span='paint', edge=1.6, pair=0., mullion=None, seed=0, trim=0.):
     """A tower's wall: piers of stone, between them strips of windows and spandrels sunk by `deep`. share: of a bay that is strip."""
     dark = np.asarray(PANE) * (1 - sill) + np.asarray(spandrel) * sill
     if B.detail == 4:      # from kilometres away a wall is one tone
@@ -50,14 +70,17 @@ def strips(B, f, l, z0, z1, floor, bay, share, stone, spandrel, deep=.28, sill=.
     if pair and B.fine(.2):
         for x in c:
             B.box(f, x - pair / 2, x + pair / 2, z0, z1, -deep, -deep + .16, 'gold', srgb('#aab0b4'))
+            if trim and B.fine(.1):      # strips of steel along the stone
+                for d in (-1, 1):
+                    B.box(f, x + d * (w / 2 - trim / 2) - trim / 2, x + d * (w / 2 - trim / 2) + trim / 2, z0, z1, -deep, -deep + .2, 'gold', srgb('#aab0b4'))
 
 
 def floors(B, outline, z0, z1, roof='concrete', color=srgb('#8b8880'), parapet=0., stone=None, **how):
     p = [tuple(q) for q in outline]
     for i, (a, b) in enumerate(zip(p, p[1:] + p[:1])):
-        f, l = wall(a, b); strips(B, f, l, z0, z1, seed=i, stone=stone, **{**how, 'edge': min(how.get('edge', 1.6), l * .2)}) if l > 2.6 else many(B, f, [-l / 2], [z0], [l], [z1 - z0], 0, 'ashlar', stone, False)
+        f, l = wall(a, b); strips(B, f, l, z0, z1, seed=i, stone=stone, **{**how, 'edge': min(how.get('edge', 1.6), l * .2)}) if l > 2.6 else many(B, f, [-l / 2], [z0], [l], [z1 - z0], 0, how.get('stuff', 'ashlar'), stone, False)
     if parapet:
-        B.moulding(p, [(0, z1), (.06, z1 + .01), (.06, z1 + parapet), (-.45, z1 + parapet), (-.45, z1)], 'ashlar', stone)
+        B.moulding(p, [(0, z1), (.06, z1 + .01), (.06, z1 + parapet), (-.45, z1 + parapet), (-.45, z1)], how.get('stuff', 'ashlar'), stone)
     B.face(Frame((0, 0, z1), (1, 0, 0), (0, 1, 0)), p, (), 0, roof, color)
 
 
@@ -108,3 +131,33 @@ def posts(B, line, step, body, cap, iron=srgb('#1f2224'), high=1.9, foot=.55, w=
                 x0, x1 = -l / 2 + k * s + w / 2, -l / 2 + (k + 1) * s - w / 2; [B.beam(f(x0, y, 0), f(x1, y, 0), .04, .04, 'iron', iron) for y in (foot + .2, high - .2)]
                 if B.fine(.09):
                     m = max(1, int((x1 - x0) / .14)); [B.beam(f(x0 + (x1 - x0) * i / m, foot + .08, 0), f(x0 + (x1 - x0) * i / m, high - .06, 0), .02, .02, 'iron', iron) for i in range(1, m)]
+
+
+def rows(B, f, x0, x1, y, h, xs, w, stuff, color, z=0., deep=.22, glass=PANE, frame=srgb('#8d9195'), seed=0, still=False):
+    """Level bands of wall from x0 to x1 with upright windows cut through: y feet of the bands, h their height, xs middles of the windows."""
+    y = np.asarray(y, float); xs = np.asarray(xs, float); a = np.concatenate([[x0], xs + w / 2]); b = np.concatenate([xs - w / 2, [x1]]); X, Y = np.meshgrid(a, y); L = np.meshgrid(b - a, y)[0]; many(B, f, X, Y, L, h, z, stuff, color, still)
+    X, Y = np.meshgrid(xs - w / 2, y); X, Y = X.ravel(), Y.ravel(); deep = deep if B.fine(.3) else 0.; many(B, f, X, Y, w, h, z - deep, 'glass', glow(len(X), seed, glass))
+    if not deep:
+        return
+    across(B, f, X, Y, w, z - deep, z, stuff, color); across(B, f, X, Y + h, w, z - deep, z, stuff, color, False)
+    for s in (0, 1):      # the reveals
+        x = X + s * w; k = len(x); P = np.stack([f.at + x[:, None] * f.x + u[:, None] * f.y + v * f.z for u, v in ((Y, z - deep if s else z), (Y, z if s else z - deep), (Y + h, z if s else z - deep), (Y + h, z - deep if s else z))], 1); t = np.arange(k)[:, None] * 4; P = P if not s else P[:, [1, 0, 3, 2]]
+        B.add(P if s == 0 else P, f.x * (1 if s == 0 else -1), np.tile([(0, 0), (deep, 0), (deep, h), (0, h)], (k, 1)), np.concatenate([t + ((0, 1, 2) if s == 0 else (0, 1, 2)), t + (0, 2, 3)], 1), stuff, color)
+    if B.fine(.1):      # sashes: an upper and a lower one
+        many(B, f, X, Y + h * .5 - .035, w, .07, z - deep + .05, 'paint', frame); many(B, f, X, Y, w, .06, z - deep + .05, 'paint', frame); many(B, f, X, Y + h - .06, w, .06, z - deep + .05, 'paint', frame); many(B, f, X, Y, .06, h, z - deep + .05, 'paint', frame); many(B, f, X + w - .06, Y, .06, h, z - deep + .05, 'paint', frame)
+
+
+def shops(B, f, l, high, stone, stuff='panel', bay=7.2, pier=1.5, deep=.6, steel=srgb('#b4b8ba'), foot=srgb('#1f1e1f'), rail=3.6):
+    """The foot of a tower: broad sheets of glass between piers, a rail over the shops."""
+    n = max(1, round(l / bay)); s = l / n
+    for k in range(n):
+        x = -l / 2 + (k + .5) * s; o = rect(s - pier, high - 1.6, x, 0); B.face(f, rect(s, high, x), [o], 0, stuff, stone); B.sides(f, o, -deep, 0, stuff, stone, True); w = s - pier
+        pane(B, f, x, 0, w, rail, -deep, srgb('#6c675c') if k % 3 else srgb('#4a5258')); pane(B, f, x, rail, w, high - 1.6 - rail, -deep, srgb('#4c5c66'))
+        if B.fine(.2):
+            for y, h in ((rail, .6), ((rail + high - 1.) / 2, .1)):
+                B.box(f, x - w / 2, x + w / 2, y, y + h, -deep, -deep + .18, 'gold', steel)
+            for q in np.linspace(-w / 2, w / 2, 5):
+                B.box(f, x + q - .05, x + q + .05, 0, high - 1.6, -deep, -deep + .14, 'gold', steel)
+            B.box(f, x - s / 2, x + s / 2, high - .6, high, 0, .2, stuff, stone)
+            for q in (-1, 1):
+                B.box(f, x + q * (s / 2 - pier / 4) - pier / 4, x + q * (s / 2 - pier / 4) + pier / 4, 0, .9, 0, .07, 'panel', foot)
