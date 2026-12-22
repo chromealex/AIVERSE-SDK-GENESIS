@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — static mesh decoding for presentation. Renderer3D
 // owns filtered material sampling and all dynamic surface shading.
 #pragma once
+#include "WebBudget.h"
 #include "WebRegion.h"
 #include "WebTracks.h"
 #include "engine/render/Model.h"
@@ -15,7 +16,8 @@ namespace lunar::flight {
 class WebGround {
 public:
     static constexpr double apolloApproachX=-6.;
-    static constexpr int n=321,rings=896,spokes=640;
+    // Set once from the device budget before the first build.
+    inline static int n=321,rings=896,spokes=640;
 private:
     static constexpr double tau=2*std::numbers::pi;
     using Point=aiverse::render::float3;
@@ -86,6 +88,7 @@ public:
     size_t coreSize=n*n;
     float wheelYaw(double x,double z,bool landing) const {return tracks.wheelYaw(x,z,landing);}
     double datum() const { return reference; }
+    const std::vector<uint32_t>& joint() const { return seam; }
     uint32_t coreIndices=0;
     const WebGround* pressed=nullptr;
     std::vector<std::pair<float,uint8_t>> uncut;
@@ -123,7 +126,9 @@ public:
         coreSize=m.vertices.size();
         coreIndices=uint32_t(m.indices.size());
     }
-    void cacheVertices(aiverse::render::Model& m,size_t start,size_t end) {
+    // `chart` holds the coordinates of the leading vertices, if known.
+    void cacheVertices(aiverse::render::Model& m,size_t start,size_t end,
+                       const std::vector<aiverse::render::float2>* chart=nullptr) {
         const auto count=m.vertices.size();
         if(!start) {
             positions.resize(count);
@@ -135,13 +140,17 @@ public:
             auto& v=m.vertices[i];
             positions[i]=v.pos;
             meshNormals[i]=v.nrm=aiverse::render::normalize(v.nrm);
-            terrainUV(v);
+            if(chart && i<chart->size()) {
+                v.uv=(*chart)[i];
+                const auto t=aiverse::render::normalize(aiverse::render::cross(v.nrm,{-.362f,0,.932f}));
+                v.tangent={t.x,t.y,t.z,-1};
+            } else terrainUV(v);
             meshUV[i]=v.uv;
             pigments[i]=uint8_t(v.color&255);
         }
     }
-    void cacheMesh(aiverse::render::Model& m,bool prepared=false) {
-        if(!prepared)cacheVertices(m,0,m.vertices.size());
+    void cacheMesh(aiverse::render::Model& m,bool prepared=false,const std::vector<aiverse::render::float2>* chart=nullptr) {
+        if(!prepared)cacheVertices(m,0,m.vertices.size(),chart);
         m.meshes[0]={};
         auto& p=m.meshes[0].primitives.emplace_back();
         p.material=0;
@@ -159,6 +168,7 @@ public:
         tracks.press(bed.tracks,axis,trail,x,z);
         m.vertices.clear();m.indices.clear();
         m.vertices.reserve(n*n+tracks.additional());
+        m.indices.reserve(6*m.vertices.capacity());
         for(int i=0;i<n*n;++i) {
             auto& v=m.vertices.emplace_back();
             v.pos=bed.positions[i];v.pos.y=bed.uncut[i].first;
@@ -167,7 +177,11 @@ public:
         }
         triangulate(m,emit(m));
         m.markGeometryChanged();
-        cacheMesh(m);
+        // The grid keeps its positions on the ground plane. Phones reuse its
+        // chart and evaluate only the vertices added for the tread.
+        std::vector<aiverse::render::float2> chart;
+        if(WebBudget::phone())chart.assign(bed.meshUV.begin(),bed.meshUV.begin()+n*n);
+        cacheMesh(m,false,chart.empty()?nullptr:&chart);
     }
     struct Edge { uint32_t index; double turn; };
     std::vector<Edge> inner;
@@ -188,8 +202,9 @@ public:
             // Retain the same vertex budget and square perimeter. Redistribute
             // samples continuously from 14 cm at the centre to 61 cm near
             // the first 74 cm radial ring. No per-view retessellation.
-            constexpr int first=(ApolloGrid::n-n)/2;
-            axis.assign(original.begin()+first,original.begin()+first+n);
+            const int step=320/(n-1),first=(ApolloGrid::n-321)/2;
+            axis.resize(n);
+            for(int i=0;i<n;++i)axis[i]=original[first+i*step];
             for (auto& x:axis) x-=float(60*.62/std::numbers::pi*std::sin(std::numbers::pi*x/60));
             // Concentrate the existing samples near the inspection point.
             // The profile is monotone and leaves both the perimeter and
@@ -315,7 +330,12 @@ public:
     // Tiny real height differences belong in the grain derivative, but
     // differentiating the large triangles again would expose every edge.
     Point smoothNormal(double x,double z,float* pigment=nullptr,UV* uv=nullptr) const {
-        if(pressed && std::max(std::abs(x),std::abs(z))<axis.back())return pressed->smoothNormal(x,z,pigment,uv);
+        if(pressed && std::max(std::abs(x),std::abs(z))<axis.back()) {
+            const auto normal=pressed->smoothNormal(x,z,pigment,uv);
+            // The carved copy keeps raw pigments. Relate them to this soil.
+            if(pigment)*pigment*=pressed->groundTint/groundTint;
+            return normal;
+        }
         using aiverse::render::normalize;
         if (meshNormals.empty()) return {0,1,0};
         if (std::max(std::abs(x),std::abs(z))>axis.back()) {

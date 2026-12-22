@@ -266,6 +266,32 @@ To repeat in Chrome, open the WebGPU link at 1280 × 720, wait for the landing d
 
 The final WebGPU build also passed the 16 m → 2 cm → 16 m return with 6 → 21 → 6 receiver draws at Apollo 11. One earlier prototype lost the WebGPU device during descent. The final two routes completed without device loss. The first frame after a jump may report WAIT. The 32 page updates at grazing incidence remain expensive.
 
+### Android phones
+
+Touch devices use the phone profile. `?profile=phone` and `?profile=full` override the choice. The target is 30 frames per second on a 4 GB phone with an Adreno 610 in Chrome with WebGL 2.
+
+- [WebLean.h](../../tools/reproduce/lunar/WebLean.h) draws the ground, stones, grains and equipment with four small shaders. Shadow map, camera and passes stay with Renderer3D. There is no HDR target. The canvas resolves four samples in tile memory.
+- [WebRegolith.h](../../tools/reproduce/lunar/WebRegolith.h) supplies the soil. One generated 1024² tile holds slope, reflectance and height of clods, chips and worn pits. The shader adds it at widths fixed in metres, each 6.4 times narrower than the last, and reads up to three neighbours per pixel. Zooming in fades narrower widths in. The wider ones stay in place. The height channel casts grain shadows. The reflectance follows Lommel-Seeliger in part. The relief is statistical and shows no surveyed stones.
+- [WebBlocks.h](../../tools/reproduce/lunar/WebBlocks.h) keeps every level of detail in one static index buffer. Tiles leave out boot treads narrower than a pixel. The mesh coarsens when frames take longer than 29 ms.
+- The orbital atlases have half the side length. The page may queue two frames.
+
+Measured on 22 December 2026 on a Galaxy A05s with Android 15 and a visible tab. The canvas has at most 440,000 pixels. Each view settles for six seconds before a three second sample. The memory column sums the PSS of the Chrome browser, renderer and GPU processes.
+
+| Distance | Frames per second | 95th percentile frame | Memory |
+|---|---:|---:|---:|
+| Orbit | 59.0 | 22 ms | 646 MB |
+| 50 km | 38.6 | 32 ms | 673 MB |
+| 5 km | 39.9 | 31 ms | 675 MB |
+| 200 m | 37.0 | 35 ms | 697 MB |
+| 40 m | 31.6 | 44 ms | 706 MB |
+| 16 m | 40.5 | 36 ms | 646 MB |
+| 4 m | 31.9 | 49 ms | 662 MB |
+| 65 cm | 33.6 | 36 ms | 697 MB |
+| 8.5 cm | 33.9 | 36 ms | 715 MB |
+| 2 cm | 38.0 | 35 ms | 716 MB |
+
+The build published on 21 December ran at 0.6 to 7.8 frames per second with 1.1 to 1.2 GB. Results vary between runs. A warm phone gave 27 to 32 frames per second at 4 m and 65 cm with 480,000 pixels, before the limit was lowered. A direct jump from kilometres to a macro view still drops frames while the prints are carved.
+
 ### Safari graphics memory at the horizon
 
 On Safari 18.6 WebGL 2 the operating system attributed up to 29 GB of unmapped graphics memory to WebContent. RSS missed this charge. In an isolated reproduction the footprint jumped from 1.7 to 15 GiB during descent while the instrumented upload total increased by only 22 MiB. Synchronizing readback alone still reached 10 GiB. Omitting nonzero-offset indexed draws in a diagnostic run stopped the spike but removed geometry.

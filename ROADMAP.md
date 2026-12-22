@@ -297,6 +297,8 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [~] Check the Unreal import workflow for a generated species (Stage 2). Compare Walk rotation axes and angles at six poses using bone offsets. Live UE import remains open.
 
 - [x] Generate [three grain sizes and crater rims](docs/lunar-web/README.md#fine-regolith-in-macro-3) at MACRO 3.
+- [x] Hold 30 fps on a 4 GB Android phone and [keep the soil pattern fixed in metres while zooming](docs/lunar-web/README.md#android-phones).
+- [ ] Bring the phone soil to the desktop renderer.
 - [~] [Bound Safari graphics memory](docs/lunar-web/README.md#safari-graphics-memory-at-the-horizon). The runaway peak was removed in the tested routes. The 1 GiB target remains open.
 
 - [~] Retain regolith detail on distant slopes within the MACRO 3 view and check grazing shadows.

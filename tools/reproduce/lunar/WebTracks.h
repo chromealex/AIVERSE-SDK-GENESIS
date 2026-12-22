@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — static presentation geometry for the terrain asset.
 // Routes describe traverses. Individual footprints and tread are illustrative.
 #pragma once
+#include "WebBudget.h"
 #include "engine/render/Model.h"
 #include "engine/game/gen/GenNoise.h"
 #include <algorithm>
@@ -266,6 +267,9 @@ public:
         std::sort(order.begin(),order.end());
         const bool wheels=std::any_of(marks.begin(),marks.end(),[](auto& m){return m.kind!=1;});
         int budget=walking?130000:wheels?115000:110000;
+        // Phones shade triangles near the pixel size slowly. This still
+        // resolves the ribs of the print under the camera.
+        if(inspection && !wheels && WebBudget::phone())budget=60000;
         // Reserve a continuous bed on both wheel paths before spending
         // remaining vertices on close-up tread. Prefer a uniform pitch
         // for the short Yutu traverse, including its wider outer bends.

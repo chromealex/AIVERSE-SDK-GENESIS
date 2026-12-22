@@ -326,7 +326,7 @@ class WebGrains {
         // fixed support instead. Band 3 only adds loose grains.
         // 209² samples per tile instead of 121² + 211².
         tile.bed=band==2;
-        const int cells=tile.bed ? 208 : 0;
+        const int cells=tile.bed ? WebBudget::phone() ? 144 : 208 : 0;
         // Jitter ownership across the nominal tile edge. Overlapping
         // populations leave no aligned square when an outer tile recedes.
         auto jitter=[](uint32_t key) {
@@ -340,7 +340,7 @@ class WebGrains {
         if (cells) {
             // Reserve part of the existing grid for a buried overlap.
             // Matching world indices keep neighbouring tessellation identical.
-            constexpr int border=35;
+            const int border=cells/6+(cells==208);
             const int stride=cells-2*border;
             const double step=double(width)/stride;
             constexpr float relief=.0000195f;
@@ -672,6 +672,10 @@ public:
         for (const auto& t:tiles) if (&t.mesh==model) return true;
         return false;
     }
+    bool powder(const Model* model) const {
+        for (const auto& t:tiles) if (&t.mesh==model) return t.bed;
+        return false;
+    }
     bool pending() const { return catchUp; }
     bool active() const { return visibleLevel>0; }
     bool closeRock=false;
@@ -683,9 +687,11 @@ public:
         visibleLevel=0;
         // A fixed modulo cache bounds the number of GPU resources. Keep
         // it across nearby zoom reversals, retire it on a wider departure.
-        if (!enabled || distance>=4.) {
+        // Half the pixels resolve the same fragment at half the distance.
+        const double lens=WebBudget::phone() ? .55 : 1.;
+        if (!enabled || distance>=4.*lens) {
             tracking=catchUp=false;
-            if ((!enabled || distance>=6.) && facets.tex.valid()) release(dev);
+            if ((!enabled || distance>=6.*lens) && facets.tex.valid()) release(dev);
             return true;
         }
         // Resolve the high-frequency slope response on the existing
@@ -710,7 +716,7 @@ public:
             const int cx=int(std::floor(x/width)),cz=int(std::floor(z/width));
             // Fine layers start earlier than the resolvable range, keeping
             // the 85 mm and 20 mm inspection stops fully populated.
-            const double far=k==3 ? fineStart : k==2 ? .145 : k==1 ? .455 : 4.;
+            const double far=k==3 ? fineStart : k==2 ? .145 : k==1 ? .455 : 4.*lens;
             const double near=k==3 ? fineFull : k==2 ? .086 : k==1 ? .245 : 1.4;
             if (distance>=far*(k ? 1.12 : 1.)) break;
             const double margin=focusRadius+.6*width/count+.18*width;
@@ -729,8 +735,8 @@ public:
                     if (!k) {
                         const auto bits=mix(seed^uint32_t(i)*0xd192ed03u^uint32_t(j)*0x94d049bbu);
                         const double phase=(group+double(bits&65535)/65536)/groups;
-                        const double start=2.65+1.35*phase;
-                        const double full=near+.35*phase;
+                        const double start=(2.65+1.35*phase)*lens;
+                        const double full=(near+.35*phase)*lens;
                         // Zero before the cache slot wraps, independent of
                         // the view distance. No geometry changes under 1.4 m.
                         const double reach=2.47-.15*phase;
@@ -792,6 +798,14 @@ public:
             if (tile.bed) draw.materials=&powderMaterial;
             draw.world=aiverse::render::mat4::translate({0,tile.offset,0});
             return true;
+        }
+        return false;
+    }
+    // Fragments narrower than a shadow texel only cost depth samples.
+    bool casts(const Model* model,float texel) const {
+        for (size_t i=0;i<tiles.size();++i) if (&tiles[i].mesh==model) {
+            const auto& band=bands[int(i)<coarseSlots ? 0 : 1+(i-coarseSlots)/9];
+            return !tiles[i].bed && texel<.13f*band.width/band.count;
         }
         return false;
     }
