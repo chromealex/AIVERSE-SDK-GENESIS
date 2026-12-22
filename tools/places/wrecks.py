@@ -10,6 +10,7 @@ rust and the place of every fitting are drawn: nobody has published a survey one
 """
 # GPU-TWIN: exempt — offline asset authoring only.
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ sys.path[:0] = [str(ROOT / "tools/reproduce/lunar/hardware")]
 import kit  # noqa: E402
 
 OUT = ROOT / "examples/places/models"
+GROWN = ["clump"] * 8 + ["apron"] * 8 + ["cord"] * 5 + ["crust"] * 5 + ["lump"] * 4      # the order of the shapes in rusticles.bin of tools/places/rusticles.py
 # name: (finish in examples/places/places.js, linear tint)
 RUST, PAINT, PLANKS, TIMBER, METAL, BRONZE, HOLE, IRON, ROPE, DRIP, MUD, FRESH = range(10, 22)
 kit.MATERIALS.update({
@@ -43,6 +45,7 @@ class Wreck(kit.Craft):
     def __init__(self, name):
         super().__init__(name)
         self.rng = np.random.default_rng(sum(map(ord, name)))
+        self.grown = []     # [material, number of the shape, place, axes with their lengths]: drawn by the viewer from one set of shapes
         self.worn = {}      # material: 0 sound, 1 eaten away; the shader cuts ragged holes by it
         self.extra = {}     # material: metres above the keel along the side of a hull, 0 where there are no plates; the shader lays strakes and rivets by it
 
@@ -59,7 +62,7 @@ class Wreck(kit.Craft):
         p.append(pos @ m[:3, :3].T + m[:3, 3])
         n.append(q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9))
 
-    def sheet_(self, material, g, both=False, keep=None, plated=False, worn=None):
+    def sheet_(self, material, g, both=False, keep=None, plated=False, worn=None, clean=0.):
         """A grid of points (a, b, 3) as a smooth surface; `both` gives it a back, `keep` (a-1, b-1) leaves cells out;
         `plated` remembers the height of every point above the keel."""
         du, dv = np.gradient(g, axis=0), np.gradient(g, axis=1)
@@ -79,10 +82,11 @@ class Wreck(kit.Craft):
             P, N = P[keep], N[keep]
         P, N = P.reshape(-1, 3), N.reshape(-1, 3)
         W = W if worn is None else worn(P)
-        self.tris(material, P, N, P[:, 1] if plated else None, W)
+        rise = P[:, 1] if plated else np.full(len(P), -clean * 1.) if clean else None      # below zero: so much less mud settles here
+        self.tris(material, P, N, rise, W)
         if both:
             i = np.arange(len(P)).reshape(-1, 3)[:, ::-1].reshape(-1)
-            self.tris(material, P[i] - N[i] * .03, -N[i], P[i][:, 1] if plated else None, None if W is None else W[i])
+            self.tris(material, P[i] - N[i] * .03, -N[i], None if rise is None else rise[i], None if W is None else W[i])
 
     def box_(self, material, c, h, rot=None):
         c, h = np.array(c, float), np.array(h, float)
@@ -164,13 +168,18 @@ class Wreck(kit.Craft):
                 if m:
                     x = np.clip(np.repeat(r.uniform(0, 1, max(1, m // 3)), 3) + r.normal(0, .035, max(1, m // 3) * 3), 0, 1)
                     p = np.stack([np.interp(x, np.linspace(0, 1, 9), c[:, j]) for j in range(3)], 1)
-                    self.drips(p, .34, .034, 5, 5, "fresh" if r.random() < .6 else "drip", True)
+                    L = r.uniform(.08, .42, len(p)) ** 1.15
+                    self.grow("clump", p, np.stack([L * r.uniform(.45, .9, len(p)), L, L * r.uniform(.4, .7, len(p))], 1), None, "fresh" if r.random() < .6 else "drip")
             p = at(np.repeat(u[:1], 7)) + r.uniform(0, 1, (7, 1)) * [0, h, 0] + r.normal(0, .03, (7, 3))
-            self.drips(p, .36, .038, 5, 5, "fresh" if r.random() < .5 else "drip", True)
+            L = r.uniform(.07, .24, 7)
+            self.grow("crust", p[:4], np.stack([L, L * 1.3, L], 1)[:4] * .55, None, "drip")
+            self.grow("clump", p[4:], np.stack([L * .8, L * 1.9, L * .7], 1)[4:], None, "fresh" if r.random() < .5 else "drip")
 
     # --- the whole model is bent, laid on its side and sunk at the end -----------
     def bend(self, f):
         e = .02
+        for g in self.grown:
+            g[2], g[3] = f(g[2]), np.stack([(f(g[2] + g[3][:, k] * .25) - f(g[2])) * 4 for k in range(3)], 1)
         for m, (p, n) in list(self.parts.items()):
             P, N = self.flat(p), self.flat(n)
             Q = f(P)
@@ -189,6 +198,9 @@ class Wreck(kit.Craft):
 
     def done(self, low=-1.5):
         """Drops what lies deep in the mud."""
+        for g in self.grown:
+            k = g[2][:, 1] > low
+            g[1], g[2], g[3] = g[1][k], g[2][k], g[3][k]
         for m, (p, n) in list(self.parts.items()):
             P, N = self.flat(p).reshape(-1, 3, 3), self.flat(n).reshape(-1, 3, 3)
             k = P[:, :, 1].max(1) > low
@@ -326,22 +338,52 @@ class Ship(Wreck):
         q = lambda a: np.stack([a[:, :-1, :-1], a[:, 1:, 1:], a[:, 1:, :-1], a[:, :-1, :-1], a[:, :-1, 1:], a[:, 1:, 1:]], 3).reshape(-1, 3)
         self.tris(m, q(g), q(N))
 
-    def tufts(self, line, count, long, thick=.04, ropes=(4, 11), wide=.35, holes=None):
-        """Bunches: many ropes grown together at the top, the middle ones longest."""
+    def grow(self, kind, at, size, out=None, m="drip"):
+        """Shapes of tools/places/rusticles.py at the points `at` (n, 3). `size` (n, 3): width, length, depth in metres; `out` (n, 3): away from the plate."""
+        at, r = np.asarray(at, float).reshape(-1, 3), self.rng
+        n = len(at)
+        if not n:
+            return
+        size = np.broadcast_to(np.asarray(size, float), (n, 3))
+        if out is None:
+            a = r.uniform(0, math.tau, n)
+            out = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
+        z = np.broadcast_to(np.asarray(out, float), (n, 3)) * [1, 0, 1]
+        z = z / np.maximum(np.linalg.norm(z, axis=1, keepdims=True), 1e-9)
+        x = np.stack([z[:, 2], 0 * z[:, 0], -z[:, 0]], 1) * r.choice([-1., 1.], n)[:, None]
+        kinds = [i for i, k in enumerate(GROWN) if k == kind]
+        axes = np.stack([x, np.tile([0., 1, 0], (n, 1)), z], 1) * size[:, :, None]
+        m4 = np.array(self.frame)
+        self.grown.append([m, r.choice(kinds, n), at @ m4[:3, :3].T + m4[:3, 3], axes @ m4[:3, :3].T])
+
+    def tufts(self, line, count, long, thick=.04, ropes=(5, 16), wide=.35, holes=None):
+        """Bunches of rusticles hanging from a line of points."""
         line, r = np.asarray(line, float), self.rng
         d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-        for x in r.uniform(0, d[-1], count):
-            n = r.integers(*ropes)
-            u = r.normal(0, .5, n)
-            y = np.clip(x + u * wide * (n / 10), 0, d[-1])
-            p = np.stack([np.interp(y, d, line[:, i]) for i in range(3)], 1) + r.normal(0, .3, (n, 3)) * thick * [1, .6, 1]
-            if holes is not None:
-                p, u = p[~holes(p)], u[~holes(p)]
-            size = long * r.uniform(.3, 1)
-            for lo, hi, f in ((0, .3, 1.), (.3, .8, .7), (.8, 9, .4)):
-                k = (np.abs(u) >= lo) & (np.abs(u) < hi)
-                if k.any():
-                    self.drips(p[k], size * f * 1.3, thick * (.75 + .4 * f))
+        y = r.uniform(0, d[-1], count)
+        y = np.concatenate([y, np.clip(y + r.normal(0, .2, count), 0, d[-1])])      # they come in company
+        p = np.stack([np.interp(y, d, line[:, i]) for i in range(3)], 1)
+        if holes is not None:
+            keep = ~np.asarray(holes(p), bool)
+            p = p[keep]
+        L = np.maximum(long * r.uniform(.12, 1, len(p)) ** 1.6, .12)
+        w = np.clip(L * r.uniform(.5, .9, len(L)), .10, thick * 16)
+        k = r.random(len(p)) < .6
+        self.grow("clump", p[k], np.stack([w, L, w], 1)[k])
+        self.grow("cord", p[~k], np.stack([w * .8, L, w * .8], 1)[~k])
+
+    def aprons(self, line, side, count, size=(.5, 1.4), holes=None):
+        """Curtains that have run down the plates below a line of points on a side of the hull."""
+        line, r = np.asarray(line, float), self.rng
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+        y = r.uniform(0, d[-1], count)
+        p = np.stack([np.interp(y, d, line[:, i]) for i in range(3)], 1)
+        if holes is not None:
+            keep = ~(np.asarray(holes(p), bool) | np.asarray(holes(p - [0, size[0], 0]), bool))
+            p = p[keep]
+        n = len(p)
+        L = r.uniform(*size, n)
+        self.grow("apron", p, np.stack([L * r.uniform(.7, 1.6, n), L, r.uniform(.8, 1.7, n)], 1), [side, 0, 0])
 
     def drip_edge(self, line, long, every=.3, thick=.07, gone=.25, holes=None):
         """Rusticles in tufts along a line of points."""
@@ -396,20 +438,18 @@ class Ship(Wreck):
 
     def lumps(self, c, a, m, flat=.6):
         """Rounded lumps of size `a` at the points `c`."""
-        r, n, q = self.rng, len(c), 6
-        ring = np.arange(q) / q * math.tau
-        turn = r.uniform(0, 6, n)[:, None]
-        e = np.stack([np.cos(ring), np.sin(ring)], 1)[None] * r.uniform(.65, 1.2, (n, q, 1)) * a[:, None, None] * np.stack([r.uniform(.8, 2.4, n), r.uniform(.5, 1, n)], 1)[:, None]
-        rim = np.stack([e[..., 0] * np.cos(turn) - e[..., 1] * np.sin(turn), a[:, None] * r.uniform(-.35, 0, (n, q)), e[..., 0] * np.sin(turn) + e[..., 1] * np.cos(turn)], -1)
-        high = a * r.uniform(.37, 1, n) * flat
-        mid = rim * [.62, 0, .62] + high[:, None, None] * r.uniform(.6, 1.05, (n, q, 1)) * [0, 1, 0]
-        top = np.repeat((high[:, None] * [0, .95, 0])[:, None], q, 1)
-        nr, nm, nt = rim / a[:, None, None] + [0, .25, 0], rim / a[:, None, None] * .45 + [0, .8, 0], 0 * rim + [0, 1., 0]
-        roll = lambda x: np.roll(x, 1, 1)
-        P = np.concatenate([np.stack(x, 2) for x in ((top, mid, roll(mid)), (mid, rim, roll(rim)), (mid, roll(rim), roll(mid)))], 1)
-        N = np.concatenate([np.stack(x, 2) for x in ((nt, nm, roll(nm)), (nm, nr, roll(nr)), (nm, roll(nr), roll(nm)))], 1)
-        N /= np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-9)
-        self.tris(m, (P + c[:, None, None]).reshape(-1, 3), N.reshape(-1, 3))
+        r, n = self.rng, len(c)
+        a = np.broadcast_to(a, (n,))
+        self.grow("lump", c, np.stack([a * r.uniform(.8, 2.2, n), a * r.uniform(.5, 1.3, n) * flat, a * r.uniform(.6, 1.1, n)], 1), None, m)
+
+    def drift(self, line, count, wide=(.25, .9), high=(.04, .16), off=.1):
+        """Silt heaped along whatever stands in its way: low swells that melt into one another along a line of points."""
+        line, r = np.asarray(line, float), self.rng
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+        y = r.uniform(0, d[-1], count)
+        p = np.stack([np.interp(y, d, line[:, i]) for i in range(3)], 1) + r.normal(0, off, (count, 3)) * [1, 0, 1]
+        w = r.uniform(*wide, count)
+        self.grow("lump", p, np.stack([w * r.uniform(.8, 1.6, count), r.uniform(*high, count), w * r.uniform(.6, 1., count)], 1), None, "mud")
 
     def bed(self, c):
         """How high the thrown up mud stands at the points `c`."""
@@ -665,22 +705,44 @@ def titanic_bow():
         rail = m.at_(np.linspace(f0, .978, 30), 1., side) + [0, 2.55, 0]
         m.old_rail(rail)
         fore = np.linspace(.985, .60, 60)
-        m.tufts(rail + [side * .10, .02, 0], 190, 1.5, .034)                               # rusticles on the edge of the forecastle, on its rail, under the deck
-        m.tufts(m.at_(fore, .998, side) + [side * .07, 0, 0], 210, 1.9, .036, holes=lost)
-        m.tufts(m.at_(np.linspace(s0 + .10, f0, 60), 1., side) + [side * .08, .03, 0], 240, 1.7, .036, holes=lost)
+        m.aprons(rail + [side * .05, -.04, 0], side, 90, (.7, 2.0))
+        m.aprons(m.at_(fore, .998, side) + [side * .04, 0, 0], side, 70, (.6, 1.8), lost)
+        m.tufts(rail + [side * .10, .02, 0], 110, 1.3, .034)                               # rusticles on the edge of the forecastle, on its rail, under the deck
+        m.tufts(m.at_(fore, .998, side) + [side * .07, 0, 0], 100, 1.5, .036, holes=lost)
+        m.tufts(m.at_(np.linspace(s0 + .10, f0, 60), 1., side) + [side * .08, .03, 0], 130, 1.5, .036, holes=lost)
     a, b = m.at_(.978, 1., -1) + [0, 2.55, 0], m.at_(.978, 1., 1) + [0, 2.55, 0]             # the very prow: the rail goes round it, the plates end in a blunt casting
     q = np.linspace(0, math.pi, 15)
     nose = np.stack([a[0] * np.cos(q), np.full(15, a[1] + .02), a[2] + (H + .25 - a[2]) * np.sin(q) ** .8], 1)
     m.old_rail(nose, rows=3, step=1.1, gone=0, lumps=9)
     lid = np.stack([np.stack([nose[:, 0] * k_, nose[:, 1] - .02 - .05 * (1 - k_) * 0, a[2] + (nose[:, 2] - a[2]) * k_], 1) for k_ in np.linspace(0, 1.04, 5)] + [nose * [1.04, 1, 1] - [0, .22, 0], nose * [.96, 1, 1] - [0, .55, .1], nose * [.75, 1, 1] - [0, 1.5, .35]], 1)
-    m.sheet_("rust", lid, True)
-    m.tufts(nose * [1.03, 1, 1] - [0, .2, 0], 34, 1.9, .05)
+    lid[:, :5, 1] += .045 * wob(lid[:, :5], .8, 3) + .03 * wob(lid[:, :5], .31, 5)
+    fine_ = lambda g, n: np.stack([np.stack([np.interp(np.linspace(0, g.shape[0] - 1, n), np.arange(g.shape[0]), g[:, j, c]) for c in range(3)], -1) for j in range(g.shape[1])], 1)
+    lid = fine_(lid, 60)
+    lid[:, :7] += (.03 * wob(lid[:, :7], .37, 9))[..., None] * [1, 1, 1]
+    m.sheet_("rust", lid, True, clean=.8)
+    m.grow("crust", lid[m.rng.integers(0, 60, 90), m.rng.integers(3, 6, 90)], m.rng.uniform(.05, .16, (90, 1)) * [1.3, .6, 1.3])
+    m.grow("lump", lid[m.rng.integers(0, 60, 60), m.rng.integers(0, 5, 60)], m.rng.uniform(.04, .15, (60, 1)) * [1.5, .5, 1.2], None, "drip")
+    m.tufts(nose * [1.03, 1, 1] - [0, .2, 0], 16, 1.5, .05)
+    k_ = m.rng.integers(1, 14, 30)
+    m.grow("apron", nose[k_] * [1.02, 1, 1] - [0, .15, 0], m.rng.uniform(.5, 1.2, (30, 1)) * [.9, 1.2, .8], np.stack([np.cos(q[k_]) * -np.sign(nose[0, 0]) * -1, 0 * q[k_], np.sin(q[k_])], 1))
     tip = np.array([0, a[1], H + .1])
     m.lathe("rust", [(.30, -.7), (.36, -.2), (.33, .2), (.27, .48), (.17, .66), (0, .72)], 14, tip)
     m.lathe("rust", [(.55, -.5), (.50, .10), (.42, .22), (0, .27)], 14, tip - [.45, 0, .55])
-    for _ in range(3):
-        w_ = m.rng.uniform(0, math.tau, 60)
-        m.drips(tip + np.stack([.34 * np.cos(w_), m.rng.uniform(-.5, .6, 60), .34 * np.sin(w_)], 1), .8, .045, 5, 5, ("fresh", "drip", "fresh")[_], True)
+    w_ = m.rng.uniform(0, math.tau, 46)
+    m.grow("crust", tip + np.stack([.30 * np.cos(w_), m.rng.uniform(-.5, .70, 46), .30 * np.sin(w_)], 1), m.rng.uniform(.07, .20, (46, 1)) * [1, 1.3, .8])
+    w_ = m.rng.uniform(0, math.tau, 40)
+    L = m.rng.uniform(.25, .9, 40)
+    m.grow("clump", tip + np.stack([.33 * np.cos(w_), m.rng.uniform(-.3, .5, 40), .33 * np.sin(w_)], 1), np.stack([L * .5, L, L * .4], 1), None, "fresh")
+    for side in (-1, 1):                                                                   # silt along the edges of the decks, round the gear and the coamings
+        m.drift(m.at_(np.linspace(f0, .96, 60), 1., side) - [side * .85, -2.60, 0], 210, off=.12)
+        m.drift(m.at_(np.linspace(s0 + .1, f0, 60), 1., side) - [side * .9, -.08, 0], 150, off=.14)
+        for z, r in ((H - 15, .6), (H - 20, .7)):
+            a_ = np.linspace(0, math.tau, 20)
+            m.drift(np.stack([side * 2.2 + r * np.cos(a_), np.full(20, float(m.top(m.s_of(z))) + 2.62), z + r * np.sin(a_)], 1), 14, (.15, .45), (.05, .14), .05)
+    m.drift([(-7, float(m.top(m.s_of(H - 23))) + 2.62, H - 24.0), (0, float(m.top(m.s_of(H - 23))) + 2.62, H - 21.2), (7, float(m.top(m.s_of(H - 23))) + 2.62, H - 24.0)], 60)
+    for q_ in (-2.2, 2.2):
+        m.drift([(q_, float(m.top(m.s_of(H - 27))) + 2.62, H - 30), (q_, float(m.top(m.s_of(H - 27))) + 2.62, H - 24)], 24)
+        m.drift([(0, float(m.top(m.s_of(H - 5))) + 2.62, H - 3), (q_ * .2, float(m.top(m.s_of(H - 5))) + 2.62, H - 9)], 26)
     eat = m.eaten(77, .34, 5)
     m.deck("planks", f0, .998, 1., 2.55, step=1.2, worn=eat)
     m.deck("hole", f0, .97, 1., 1.75, width=.93)
@@ -801,7 +863,8 @@ def titanic_bow():
         for side in (-1, 1):
             z_ = np.linspace(brk + 6, H - 1.5, 80)
             line = m.at_(m.s_of(z_), np.clip(y_ / m.top(m.s_of(z_)), 0, .99), side) + [side * .035, 0, 0]
-            m.tufts(line, 12 + 4 * k, 1.5, .034, holes=lost)
+            m.tufts(line, 8 + 2 * k, 1.1, .034, holes=lost)
+            m.aprons(line, side, 16 + 5 * k, (.45, 1.5), lost)
     for s_ in (-1, 1):                                                                    # eaves of the decks above
         for x_, y_ in ((14.05, 22.3), (13.85, 25.0), (9.65, 27.6)):
             z_ = np.linspace(brk + 12, front - (7.5 if y_ > 27 else 3), 30)
@@ -1710,12 +1773,33 @@ def pictures(names, folder=OUT, side=640, wide=False):
         print("picture:", name)
 
 
+def append_grown(model, path):
+    """What grows on a hull goes into the same file as one more chunk, GROW: 36 bytes each. A reader of plain glTF passes it by."""
+    n = sum(len(g[1]) for g in model.grown)
+    if not n:
+        return
+    t = np.zeros(n, np.dtype([("at", "<f4", 3), ("axes", "<i2", (3, 3)), ("shape", "u1"), ("finish", "u1"), ("tint", "u1", 3), ("none", "u1")]))
+    t["at"] = np.concatenate([g[2] for g in model.grown])
+    t["axes"] = np.clip(np.round(np.concatenate([g[3] for g in model.grown]) * 8192), -32767, 32767)      # up to four metres
+    t["shape"] = np.concatenate([g[1] for g in model.grown])
+    t["finish"] = np.concatenate([np.full(len(g[1]), kit.MATERIALS[g[0]][0]) for g in model.grown])
+    t["tint"] = np.concatenate([np.tile(np.round(np.sqrt(kit.MATERIALS[g[0]][1]) * 255), (len(g[1]), 1)) for g in model.grown])
+    blob, more = bytearray(path.read_bytes()), t.tobytes()
+    blob += struct.pack("<I4s", len(more), b"GROW") + more
+    blob[8:12] = struct.pack("<I", len(blob))
+    path.write_bytes(blob)
+    print(f"{'':20s}{n:8d} rusticles and lumps")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     if sys.argv[1:2] == ["--pictures"]:
         pictures(sys.argv[2:] or MODELS)
     else:
-        for name in sys.argv[1:] or MODELS:
+        for name in [a for a in sys.argv[1:] if a != "-v"] or MODELS:
             model = MODELS[name]()
             triangles = kit.write_glb(model, OUT / (name + ".glb"))
+            append_grown(model, OUT / (name + ".glb"))
+            if "-v" in sys.argv:
+                print({k: np.size(v[0]) // 9 // 1000 for k, v in model.parts.items()})
             print(f"{name:20s}{triangles:8d} triangles{(OUT / (name + '.glb')).stat().st_size // 1000:7d} KB", flush=True)

@@ -131,7 +131,7 @@ int main(int argc, char** argv) {
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec d, double step) { return surface.height(d,std::max(step,.5)); },phone);
     if (!wreck.empty()) {
         const auto t=read("examples/world/wreck/skin.json"); const auto names=wrecks.skins({reinterpret_cast<const char*>(t.data()),t.size()});
-        skins=[&,names] { for (std::size_t i=0;i<names.size();++i) { std::uint8_t* s[2]; int w=0,h=0; for (int k=0;k<2;++k) { const auto b=read("examples/world/wreck/"+names[i]+(k ? "_look.webp" : "_form.webp")); s[k]=WebPDecodeRGBA(b.data(),b.size(),&w,&h); }
+        skins=[&,names] { { const auto b=read("examples/world/wreck/rusticles.bin"); if (!wrecks.shapes(*dev,b.data(),b.size())) std::fprintf(stderr,"no rusticles\n"); } for (std::size_t i=0;i<names.size();++i) { std::uint8_t* s[2]; int w=0,h=0; for (int k=0;k<2;++k) { const auto b=read("examples/world/wreck/"+names[i]+(k ? "_look.webp" : "_form.webp")); s[k]=WebPDecodeRGBA(b.data(),b.size(),&w,&h); }
             if (!s[0] || !s[1] || !wrecks.skin(*dev,int(i),s[0],s[1])) std::fprintf(stderr,"no surface %s: %s\n",names[i].c_str(),std::string(dev->lastError()).c_str()); for (auto* p:s) WebPFree(p); } };
     }
     gw::Undersea under(sea,phone);
