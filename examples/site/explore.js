@@ -249,7 +249,13 @@ async function dock(me){                   // the Moon goes on into the lunar de
     moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;}});}catch(e){console.warn(e);}
 }
 const active=()=>{const w=ground(now);if(moon&&moon.on)return moon;return w&&!w.solar?view:solar;};
-$('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
+// + and −: a press is a step, a held button goes on until it is let go, down through the surface of a sea and up again.
+let going=0,longer=false;
+$('#lift').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-zoom]');longer=false;if(!b||e.button)return;try{b.setPointerCapture(e.pointerId);}catch(_){}const way=+b.dataset.zoom<1?-1:1,t0=performance.now();let last=t0,pace=0;cancelAnimationFrame(going);
+  going=requestAnimationFrame(function go(t){const v=active(),dt=clamp((t-last)/1000,0,.3);last=t;if(t-t0>280&&v){longer=true;pace+=(1.5-pace)*Math.min(1,dt*5);v.zoom(Math.exp(way*pace*dt));}going=requestAnimationFrame(go);});});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])$('#lift').addEventListener(n,()=>{cancelAnimationFrame(going);going=0;});
+$('#lift').addEventListener('contextmenu',e=>e.preventDefault());
+$('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v||longer){longer=false;return;}let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
   const rod=$('#rod');let held=false,want=0,run=0;
   const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.14)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};

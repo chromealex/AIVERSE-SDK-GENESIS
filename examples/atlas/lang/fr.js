@@ -1550,6 +1550,8 @@ GENESIS_LANG({
 "Включить прожектор":"Allumer le projecteur",
 "Выключить прожектор":"Éteindre le projecteur",
 "Прожектор":"Projecteur",
+"Лететь и плыть":"Voler et nager",
+"Повернуть взгляд":"Regarder autour",
 "Показать звезду: время пойдёт к свету":"Montrer l’étoile : le temps ira vers le jour",
 "Сегодня звезда здесь не восходит":"L’étoile ne se lève pas ici aujourd’hui",
 "Вернуть настоящее время":"Revenir au temps réel",

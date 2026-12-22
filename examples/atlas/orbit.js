@@ -593,6 +593,8 @@ const sea3d = () => seaAsked = seaAsked || (window.GenesisSea ? Promise.resolve(
 /* ---------- the view -------------------------------------------------------------------------------- */
 // The water level of a patch of heights: that of its lake, if it has no piece of the ocean.
 const levelOf = a => { let lake = 0; for (let i = 0; i < a.length; i += 2) if (a[i] < a[i + 1]) { if (a[i + 1] === 0) return 0; lake = a[i + 1]; } return lake; };
+// Turns the head of a camera that circles a point of the ground, and puts the point where the eye now looks: the new point and the way to it.
+function lookAround(c, was, turn, up, R, forward) { const a = c.dist * Math.sin(c.tilt) / R, h = c.dist * Math.cos(c.tilt), top = Math.max(c.tilt, 1.45); c.head += turn; c.tilt = clamp(c.tilt + up, 0, top); const d = h / Math.cos(c.tilt); return [unit(add(add(c.dir, was, -a), forward(), d * Math.sin(c.tilt) / R)), d]; }
 class View {
   constructor(canvas, o) {
     this.canvas = canvas; this.o = Object.assign({ interactive: true, spin: true, quality: 1 }, o);
@@ -1068,6 +1070,17 @@ class View {
   keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; if (this.sea && this.sea.on) return this.sea.swim(k, dt); const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
     for (const [q, a] of [["KeyJ", 1], ["KeyL", -1]]) if (k.has(q) && !this.g.locked) { this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], a * dt * .5)); on = true; } return on; }
+  // The two sticks of touch.js, -1..1: the left one is W A S D by degrees, the right one turns the head and leaves the eye where it is.
+  drive(x, y, dt) {
+    const keys = this.keys; if (!keys || !this.g) return; const c = this.cam, h = Math.max(this.altitude, .5), a = this.axes, usual = a ? 520 * c.dist * a.th / (this.canvas.clientHeight / 2) / Math.max(Math.cos(c.tilt), .35) : 1;
+    const k = this.sea && this.sea.on ? 2.2 : Math.min(2.2, (h * 2 + 1.5) / usual);      // a low look at the horizon would else fly far too fast
+    for (const [v, more, less] of [[y, "KeyW", "KeyS"], [x, "KeyD", "KeyA"]]) if (v) { this.keys = new Set([v > 0 ? more : less]); this.keysMove(dt * k * Math.abs(v)); } this.keys = keys;
+    const s = this.sea; if (s && s.on && y > 0 && s.y > -.25 && s.el > .12) this.zoom(Math.exp(1.4 * dt)); this.still = false; this.wake();      // swimming up through the surface
+  }
+  gaze(x, y, dt) {
+    if (!this.g) return; if (this.sea && this.sea.on) { this.sea.look(-x * 420 * dt, y * 330 * dt); return; } const c = this.cam; if (this.orbit || c.dist > this.R * .1) return this.turn(x * 260 * dt, -y * 180 * dt);
+    this.leave(); this.turnTo = null; [c.dir, c.dist] = lookAround(c, this.forward(), x * 1.3 * dt, y * .9 * dt, this.R, () => this.forward()); this.still = false; this.wake();
+  }
   // Hands on or off. Off, the planet only turns: wheel, swipes and clicks belong to the page.
   interact(on = true) {
     const had = !!this.off, c = this.canvas; if (this.off) { this.off.forEach(f => f()); this.off = null; this.keys = null; c.style.touchAction = ""; c.style.cursor = ""; if (document.activeElement === c) c.blur(); c.removeAttribute("tabindex"); }
