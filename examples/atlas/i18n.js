@@ -10,9 +10,11 @@ const known=c=>{c=String(c||'').slice(0,2).toLowerCase();return NAMES[c]?c:/^(be
 const asked=known(new URLSearchParams(location.search).get('lang'));if(asked)store.set(asked);
 const code=asked||known(store.get())||(navigator.languages||[navigator.language]).map(known).find(Boolean)||'en';
 const LOCALE={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'}[code],words={},plural=new Intl.PluralRules(LOCALE);
-const RU={'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных']};
+const RU={'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
+  'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],
+  'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец']};
 window.GENESIS_LANG=o=>Object.assign(words,o);
-const T=(text,v)=>{let s=words[text]??text;if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
+const T=(text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:text;}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
 T.code=code;T.locale=LOCALE;T.names=NAMES;
 T.num=(x,d=0)=>Number(x).toLocaleString(LOCALE,{maximumFractionDigits:d}).replace('-','\u2212');
 T.n=(n,word,d=1)=>{const f=words['#'+word],ru=RU[word]||[word,word,word],c=plural.select(n);
@@ -32,6 +34,6 @@ window.T=T;
 const here=document.currentScript.src.replace(/[^/]*$/,'');
 if(code!=='ru')document.write(`<script src="${here}lang/${code}.js"><\/script>`);
 const cjk={zh:'Noto Sans SC',ja:'Noto Sans JP'}[code];
-document.write(`<style>.langs{font:inherit;font-size:16px;color:inherit;background:#0000;border:0;min-height:44px;padding:0 2px;cursor:pointer;pointer-events:auto}.langs option{color:#111;background:#fff}${cjk?`:root{--cjk:"${cjk}"}html body,html button,html input{font-family:Geologica,"${cjk}",sans-serif}html h1,html h2,html h3{letter-spacing:0;line-height:1.15}`:''}</style>`);
+document.write(`<style>.langs{font:inherit;font-size:16px;color:inherit;background:#0000;border:0;min-height:44px;padding:0 2px;cursor:pointer;pointer-events:auto}.langs option{color:#111;background:#fff}${cjk?`:root{--cjk:"${cjk}"}html body,html button,html input{font-family:Geologica,"${cjk}",sans-serif}html h1,html h2,html h3{letter-spacing:0;line-height:1.15;word-break:auto-phrase}`:''}</style>`);
 if(cjk)document.write(`<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${cjk.replace(/ /g,'+')}:wght@300..800&display=swap">`);
 })();
