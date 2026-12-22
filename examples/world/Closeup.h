@@ -204,7 +204,7 @@ void main(){
 in vec3 vP; in vec3 vN; in vec3 vUp; in vec3 vTint; in vec2 vAo;
 // The normal of a surface raised by h metres.
 vec3 raised(vec3 N,float h){ vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1), hx=dFdx(h), hy=dFdy(h); vec3 g=sign(det)*(hx*r1+hy*r2); float lim=2.2*abs(det)/max(length(g),1e-20); return normalize(abs(det)*N-g*min(lim,1.)); }
-float seen(float size,float px){ return 1.-smoothstep(.22,.6,px/size); }      // details smaller than two pixels go
+float seen(float size,float px){ return 1.-smoothstep(.14,.42,px/size); }      // details smaller than two pixels go
 float shine(vec3 N,vec3 V,float rough){ vec3 h=normalize(V+w_sun.xyz); float a=rough*rough, nh=max(dot(N,h),0.), nl=max(dot(N,w_sun.xyz),0.), nv=max(dot(N,V),.05), d=nh*nh*(a*a-1.)+1., k=(rough+1.)*(rough+1.)*.125; return a*a/(d*d)*(.04+.96*pow(1.-max(dot(V,h),0.),5.))*nl/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)); }
 vec3 mirrored(vec3 N,vec3 V,vec3 up,float rough){ vec3 R=reflect(-V,N); float f=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.); return vSky*mix(.18,1.,smoothstep(-.25,.35,dot(R,up)))*f; }
 float cell(vec2 p,int s,out float id){ ivec2 c=ivec2(floor(p)); float a=9., b=9.; ivec2 w=c; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=c+ivec2(i,j); vec2 d=vec2(q)+.15+.7*vec2(dice(q,s),dice(q,s+7))-p; float l=dot(d,d); if(l<a){ b=a; a=l; w=q; } else b=min(b,l); } id=dice(w,s+13); return sqrt(b)-sqrt(a); }
@@ -254,7 +254,7 @@ void main(){
     if(margin>.97&&fuzz(vec2(xm,ym)*.4,s+12)>.66) discard;       // eaten and broken edges
   }
   vec3 N=raised(N0,high*.001); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
-  float dust=(under?0.:1.)*smoothstep(.42,.80,fuzz(vec2(xm,ym)*.09,s+13)*.6+.4*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.15)*.30*(.4+.6*max(dot(N0,up),0.)), here=smoothstep(.95,.35,d/d_form.w); dust*=here; dry*=.35+.65*here;
+  float dust=(under?0.:1.)*smoothstep(.15,1.05,fuzz(vec2(xm*.09,ym*.022),s+13)*.45+.35*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.25*exp(-side*.35))*.30*(.4+.6*max(dot(N0,up),0.)), here=smoothstep(.95,.35,d/d_form.w); dust*=here; dry*=.35+.65*here;
   float q=shade/.62; q=mix(q,q*q,.6); vec3 green=greens()*vTint*(.18+.80*q)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(own*57.)*.35)+.0015; if(under) green=mix(green,vec3(dot(green,vec3(.3,.6,.1)))*vec3(1.02,1.12,.80),.25)*1.18;
   float bright=dot(greens(),vec3(.3,.6,.1)); vec3 straw=mix(vec3(.40,.27,.12),vec3(.20,.115,.05),smoothstep(.35,.75,fuzz(vec2(xm*.6,ym*.06),s+15)))*(.55+.65*shade); vec3 yellow=green*vec3(2.3,1.55,.75);
   vec3 alb=mix(green,yellow,smoothstep(.02,.35,dry)); alb=mix(alb,straw,smoothstep(.3,.75,dry)); alb=mix(alb,vec3(.30,.215,.14),dust); pass*=1.-.45*dry; pass*=1.-.6*dust; rough=clamp(rough+.22*dry+.35*dust+.10*(fuzz(vec2(xm,ym)*2.2,s+16)-.5)+(under?.16:0.),.2,.98);
