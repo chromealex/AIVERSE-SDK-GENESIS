@@ -14,7 +14,7 @@ const site = path.resolve(arg("site", ".")), over = has("over"), [W, H] = arg("s
 const chrome = arg("chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find(f => fs.existsSync(f)));
 const TYPES = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", wasm: "application/wasm" };
 const file = u => { if (u.endsWith("/")) u += "index.html"; const f = path.normalize(u).replace(/^\/+/, "");
-  if (over) { const o = /^(solar|craft)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
+  if (over) { const o = /^(solar|craft)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|ground\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
   return path.join(site, f); };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]), f = file(u); fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", TYPES[f.split(".").pop()] || "application/octet-stream"); if (over && u === "/site.js") d = d.toString().replace(/"solar": ?false/, '"solar": true').replace(/^window\.SITE=\{/, m => m + (fs.existsSync(path.join(ex, "craft/craft.js")) ? '"craft":true,' : "")); r.end(d); }); });
 await new Promise(ok => server.listen(0, "127.0.0.1", ok));

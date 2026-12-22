@@ -62,10 +62,10 @@ const WHO = {
 const VS = P && P.HEAD + P.PLACE + `
 layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aT; layout(location=3) in vec4 aC; layout(location=4) in vec4 aJ; layout(location=5) in float aM; layout(location=6) in vec4 aW;
 layout(location=7) in vec4 aAt; layout(location=8) in vec4 aStep; layout(location=9) in vec4 aRow; layout(location=10) in vec4 aMix;   // place in the tile, heading, size; a metre east and north in the tile; rows of the pose now and before; how far between them, lift
-uniform sampler2D uTH,uPH,uBones; uniform mat4 uVP; uniform vec3 uRel,uPar,uMiddle; uniform float uK,uFade,uHalf,uLong,uFine;
+uniform sampler2D uTH,uPH,uBones; uniform mat4 uVP; uniform vec3 uRel,uPar,uMiddle; uniform float uK,uFade,uHalf,uLong,uFine,uBase,uBaseP;
 out vec3 vP; out vec3 vN; out vec3 vUp; out vec2 vT; out vec4 vC; out float vPart; out float vLow;
 float bil(sampler2D m,vec2 q){ q=clamp(q,vec2(-${"" + 1}.),vec2(${P.INNER + 1}.))+${P.EDGE}.; vec2 f=floor(q); ivec2 i=ivec2(f); q-=f; return mix(mix(texelFetch(m,i,0).r,texelFetch(m,i+ivec2(1,0),0).r,q.x),mix(texelFetch(m,i+ivec2(0,1),0).r,texelFetch(m,i+ivec2(1,1),0).r,q.x),q.y); }
-float ground(vec2 t){ float h=bil(uTH,t*${P.INNER}.); return uFade<1.?mix(bil(uPH,(uPar.xy+t*uPar.z)*${P.INNER}.),h,uFade):h; }
+float ground(vec2 t){ float h=bil(uTH,t*${P.INNER}.); return uFade<1.?mix(bil(uPH,(uPar.xy+t*uPar.z)*${P.INNER}.)+uBaseP,h,uFade):h; }
 mat4x3 bone(int j,float row){ int y=int(row+.5); vec4 a=texelFetch(uBones,ivec2(j*3,y),0),b=texelFetch(uBones,ivec2(j*3+1,y),0),c=texelFetch(uBones,ivec2(j*3+2,y),0); return mat4x3(a.x,b.x,c.x,a.y,b.y,c.y,a.z,b.z,c.z,a.w,b.w,c.w); }
 mat4x3 pose(float row){ mat4x3 m=mat4x3(0.); for(int k=0;k<4;k++) if(aW[k]>0.) m+=bone(int(aJ[k]+.5),row)*aW[k]; return m; }
 void main(){
@@ -75,8 +75,10 @@ void main(){
   float h=ground(aAt.xy); if(aMix.z<=0.){ // the legs stay upright, the body follows the slope
     float l=uLong*.35*aAt.w; vec2 dw=(aStep.xy*sin(aAt.z)+aStep.zw*cos(aAt.z))*l, ds=(aStep.xy*cos(aAt.z)-aStep.zw*sin(aAt.z))*l*.5;
     float gz=clamp((ground(aAt.xy+dw)-ground(aAt.xy-dw))/(2.*l),-.7,.7), gx=clamp((ground(aAt.xy+ds)-ground(aAt.xy-ds))/l,-.7,.7); q.y+=gz*q.z+gx*q.x; g=vec3(g.x-gx*g.y,g.y,g.z-gz*g.y); }
-  vP=uRel+d*uR+up*(h+q.y+aMix.z)+s*q.x+w*q.z; vN=s*g.x+up*g.y+w*g.z; vUp=up; vT=aT; vC=vec4(aC.rgb*aC.rgb,aMix.w); vPart=aM; vLow=clamp(q.y/(uHalf*aAt.w),0.,1.);
-  gl_Position=uVP*vec4(vP*uK,1.); }`;
+  vP=uRel+d*(uR+uBase)+up*(h+q.y+aMix.z)+s*q.x+w*q.z; vN=s*g.x+up*g.y+w*g.z; vUp=up; vT=aT; vC=vec4(aC.rgb*aC.rgb,aMix.w); vPart=aM; vLow=clamp(q.y/(uHalf*aAt.w),0.,1.);
+  gl_Position=uVP*vec4(vP*uK,1.);
+  /*depth*/
+}`;
 const FS = P && P.HEAD + P.NOISE + P.LIGHT + P.CLOUD + `
 in vec3 vP; in vec3 vN; in vec3 vUp; in vec2 vT; in vec4 vC; in float vPart; in float vLow; layout(location=0) out vec4 o;
 uniform vec3 uSun,uCam; uniform sampler2D uSkin,uSkyE; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
@@ -105,7 +107,7 @@ const { dot, add, cross, len, unit, mulS, clamp, smooth, latOf, lonOf } = P || {
 class Fauna {
   constructor(view) {
     this.v = view; this.bodies = new Map(); this.cells = new Map(); this.kinds = []; this.asks = []; this.shown = []; this.at = -1;
-    view.program("fauna", VS, FS); view.program("faunaDepth", VS, DEPTH);
+    view.program("fauna", VS, FS); view.program("faunaDepth", VS.replace("/*depth*/", "gl_Position.z=max(gl_Position.z,-gl_Position.w);"), DEPTH);   // what stands nearer to the sun than the box is pressed onto its lid
   }
   show(g) {
     this.cells.clear(); this.shown = []; this.asks = []; this.life = null; this.reading = null; this.index = null; this.at = -1; this.level = Math.max(6, Math.round(Math.log2(2 * this.v.R / CELL)));
@@ -242,7 +244,7 @@ class Fauna {
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); const texel = main ? 0 : 2 * v.SR[cascade] / v.shadowSize;
     for (const r of this.runs) {
       const n = main ? r.n : r.whole, t = r.t; if (!n || !main && (texel > r.f.top * .7 || r.d > v.SR[cascade] * 2.5 + 300)) continue; const m = r.b.levels[main ? r.l : Math.max(r.l, 1)], p = t.parent && t.parent.tex ? t.parent : null, fade = p && t.last >= v.frames - 1 && t.from >= 0 && !v.instant ? clamp((v.time - t.from) / .35, 0, 1) : 1;
-      v.where(t); v.v3("uRel", add(mulS(t.n0, v.R), v.eye, -1)); v.tex("uTH", t.tex[0]); v.tex("uPH", (p || t).tex[0]); v.f("uFade", fade); v.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1);
+      v.where(t); v.v3("uRel", add(mulS(t.n0, v.R + t.base), v.eye, -1)); v.f("uBaseP", (p || t).base - t.base); v.tex("uTH", t.tex[0]); v.tex("uPH", (p || t).tex[0]); v.f("uFade", fade); v.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1);
       v.tex("uBones", r.b.bones); if (main) v.tex("uSkin", r.b.skin); v.v3("uMiddle", r.f.middle); v.f("uHalf", r.f.half); v.f("uLong", r.f.long); v.f("uFine", r.l < 2 ? 1 : 0);
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); for (let k = 0; k < 4; k++) gl.vertexAttribPointer(7 + k, 4, gl.FLOAT, false, 64, r.first * 64 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n);
     }
