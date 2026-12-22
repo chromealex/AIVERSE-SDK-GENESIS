@@ -1,0 +1,68 @@
+#pragma once
+// What the world viewer gives to everything that is drawn beside the bare ground: air, clouds, sea, forest, craft, stones.
+// A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
+#include "../planet/Tile.h"
+#include "engine/gfx/Gfx.h"
+#include "engine/render/Renderer3D.h"
+
+namespace genesis::world {
+using planet::Vec;
+
+/// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
+/// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
+/// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.
+struct Frame {
+    int body=0;                 // index in the scene; layers are asked once for every body large enough to matter
+    Vec eye;                    // metres from the body's centre, its own turning axes
+    Vec turn[3];                // rows: the scene's x, y, z in the body's axes
+    double unit=1;              // metres in one scene unit, small near things
+    double radius=1;            // of the body, m
+    double altitude=0;          // of the eye above the ground, m; below zero under water and inside a giant
+    double pixels=0;            // radius of the body on the screen
+    aiverse::render::Camera camera;     // stands at the scene's zero
+    aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    double seconds=0, julianDay=0;
+    float dt=0;
+    int width=1, height=1;      // pixels of the scene
+    /// Depth of the ground, half the size, drawn before prepare(); same projection as the camera (no jitter), warped by place().
+    aiverse::gfx::TextureHandle groundDepth{};
+    /// Drawn with it: rgb the ground's own linear reflectance without light, a its height over the sea in metres, the sea bed
+    /// negative and dry, 60000 where there is no ground. RGBA16F, so far below a metre only near the shore.
+    aiverse::gfx::TextureHandle groundSheet{};
+    aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, b snow
+    int groundWidth=1, groundHeight=1;
+    aiverse::render::mat4 sunClip{};            // scene to the clip of the sun's shadow map, for shadow()
+
+    aiverse::render::float3 toScene(Vec body) const {
+        const Vec d=body-eye;
+        return {float(planet::dot(turn[0],d)/unit),float(planet::dot(turn[1],d)/unit),float(planet::dot(turn[2],d)/unit)};
+    }
+    aiverse::render::float3 toSceneAxis(Vec v) const { return {float(planet::dot(turn[0],v)),float(planet::dot(turn[1],v)),float(planet::dot(turn[2],v))}; }
+};
+
+/// Up to kPlain scene units a point keeps its place. Farther it slides along its own ray, so the picture is the same and only
+/// the depth is squeezed: a logarithm of the distance. unplace() turns a distance read from the depth back into the true one.
+inline constexpr float kNear=.2f, kPlain=50.f, kFar=2200.f;
+inline constexpr const char* kPlaceGlsl=
+    "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
+    "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
+
+/// Called in this order; each may do nothing. Colours are linear HDR through rtsEncodeScene().
+class Layer {
+public:
+    virtual ~Layer()=default;
+    virtual const char* name() const=0;
+    virtual bool init(aiverse::gfx::Device&) { return true; }
+    virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
+    /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
+    /// in squeezed towards the eye as a whole.
+    virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
+    virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
+    virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
+    virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
+    virtual double ready() const { return 1; }
+    virtual void shutdown(aiverse::gfx::Device&) {}
+};
+
+} // namespace genesis::world
