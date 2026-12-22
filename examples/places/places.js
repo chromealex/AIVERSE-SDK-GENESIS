@@ -21,7 +21,7 @@ const HERE = (document.currentScript && document.currentScript.src || "").replac
 const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : t, { num: (x, d = 0) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: d }), locale: "ru-RU", onchange() {} });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const KINDS = [["ship", "Корабли"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"]];
+const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"]];
 
 /* ---------- words ---------------------------------------------------------------------------------------- */
 function when(p) { if (p.when) return T(p.when); const [y, m, d] = p.date.split("-").map(Number); return new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d || 1))); }
