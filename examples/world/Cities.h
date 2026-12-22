@@ -737,7 +737,8 @@ vec3 shelf(vec2 p, float own, float foot){ float r=floor(p.y/.42), y=p.y-r*.42, 
   float high=.14+.20*hash(vec2(bay,r+own*13.))+.05*a, in1=step(y,high)*step(.05,x)*step(.10,a); vec3 k=mix(vec3(.085,.075,.062),hue*(.62+.38*sin(3.14*x))*mix(1.,1.5,step(abs(y-high*.45),high*.16)),in1); k=mix(k,vec3(.42,.36,.28),max(step(y,.03),step(fract(p.x/1.2),.03))); k=p.y>2.3?vec3(.46,.44,.40):k; return mix(k,vec3(.20,.18,.155),smoothstep(.03,.12,foot)); }
 // The window itself: a low stage and what is shown on it, clothes on figures or goods in piles and vases. a: how much of it hides the shop.
 vec4 display(vec2 p, float own, float foot){ if(p.y<.42) return vec4(own>.5?vec3(.55,.53,.49):vec3(.24,.15,.09),1.); float w=own<.45?.85:.42, c=floor(p.x/w), a=hash(vec2(c,own*71.)), b=hash(vec2(own*29.,c)), x=(fract(p.x/w)-.5)*w, y=p.y-.42, half2=0.; vec3 hue=.5+.5*cos(6.28*(b+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.32)*vec3(1.05,1.,.90)*mix(.05,.75,a*a);
-  if(own<.45){ if(a>.62) return vec4(0.); float t=y/1.68; half2=t<.05?.13:t<.50?mix(.10+.13*b,.13,t*2.):t<.62?mix(.125,.155,(t-.5)/.12):t<.80?mix(.155,.21,(t-.62)/.18):t<.845?mix(.18,.05,(t-.80)/.045):t<1.?.085*sqrt(max(1.-pow((t-.922)/.078,2.),0.)):0.; hue=t<.06||t>.82?vec3(.60,.52,.45):t<.5&&b>.45?hue.brg*.6:hue; hue*=.8+.2*sin(x*70.+y*9.); }
+  if(own<.45){ if(a>.62) return vec4(0.); float t=y/1.68; half2=t<.04?.14:t<.50?(b>.45?mix(.13,.165,t*2.):mix(.15+.16*b,.14,t*2.)):t<.60?mix(.135,.15,(t-.5)/.1):t<.78?mix(.15,.225,(t-.60)/.18):t<.835?mix(.21,.05,(t-.78)/.055):t<.86?.045:t<1.?.075*sqrt(max(1.-pow((t-.93)/.07,2.),0.)):0.; hue=t<.04||t>.815?vec3(.52,.47,.42):t<.5&&b>.45?vec3(.05,.055,.07)+hue.brg*.35:hue;
+    if(t<.47&&b>.45&&abs(x)<.018) half2=0.; hue*=1.-.55*step(t,.77)*step(.46,t)*smoothstep(.018,.0,abs(abs(x)-.135)); hue*=.86+.14*grain(vec2(x*26.+a*9.,y*3.),4096.); }
   else { if(a>.80) return vec4(0.); float high=.12+.50*b; half2=y>high?0.:a<.3?.17:(.07+.05*sin(y/high*5.+a*9.)); hue=mix(hue,vec3(.62,.56,.46),step(abs(y-high*.5),high*.12)*step(a,.3)); }
   float edge=max(foot,.004), in1=clamp((half2-abs(x))/edge+.5,0.,1.)*step(.001,half2); float round2=sqrt(max(1.-pow(x/max(half2,.01),2.),0.)); return vec4(hue*(.40+.60*round2),in1*(1.-.5*smoothstep(.05,.2,foot))); }
 vec3 joinery(float a){ return a<.20?vec3(.018,.050,.032):a<.38?vec3(.014,.014,.016):a<.54?vec3(.016,.028,.070):a<.68?vec3(.110,.018,.018):a<.78?vec3(.44,.40,.31):a<.89?vec3(.13,.065,.030):vec3(.10,.15,.18); }
@@ -806,7 +807,7 @@ void main(){
         // Shops burn their lamps by day too: rows of them on the ceiling, light on the goods in the window.
         float inside=shop?.16*dot(v_sky,vec3(.33)):0.; float bulb=shop&&s==far.y&&inward.y>0.?step(length((fract(hit.xz/vec2(1.3,1.5))-.5)*vec2(1.3,1.5)),.11)*(1.-smoothstep(.03,.15,foot)):0.;
         vec3 room=paint*(day+inside*lamp*(1.1-.4*deep))+bulb*lamp*inside*14., warm=paint*lamp*lit*night*(shop?1.15:.10+.75*h2*h2)*(1.1-.5*deep)+bulb*lamp*lit*night*5.;
-        room=mix(room,shown.rgb*(v_sky*.62*sees+v_sun*max(sz,0.)*.30*sunShade(v_pos,wall)+inside*lamp*1.7),shown.a); warm=mix(warm,shown.rgb*lamp*lit*night*1.5,shown.a);
+        room=mix(room,shown.rgb*(v_sky*.62*sees+v_sun*max(sz,0.)*.30*sunShade(v_pos,wall)+inside*lamp*1.7),shown.a); warm=mix(warm,shown.rgb*lamp*lit*night*.85,shown.a);
         if(!tower&&!shop&&use!=5){ float w=fract(uv.x)-.5, open2=mix(.05,.5,h2*h2), fold=.82+.18*sin(uv.x*140.+h*9.); float veil=smoothstep(open2,open2+.02,abs(w))*step(.25,h); vec3 cloth=mix(vec3(.60,.57,.50),h>.8?vec3(.38,.16,.13):vec3(.62,.58,.48),step(.6,h))*fold; room=mix(room,cloth*(v_sky*.8*sees+v_sun*max(sz,0.)*.16),veil*.92); warm=mix(warm,cloth*lamp*lit*night*.16*(.3+h2),veil*.92); }
         vec3 low=v_sky*.30+v_sun*max(mu,0.)*.07, seen=mix(low,mix(v_sky,vec3(dot(v_sky,vec3(.3,.5,.2))),.45)*1.15,smoothstep(-.02,.46,dot(re,up)+(grain(vec2(dot(re,side)*6.+seed*9.,seed*50.),4096.)-.5)*.35));
         if(!tower) seen=across(stead,wall0,re,seen,known,jit);
@@ -864,6 +865,11 @@ void main(){
     else n=normalize(n+side*cos(fract(x)*6.283)*.5);
     base*=.86+.28*grain(vec2(a*60.,t*9.)+seed*20.,4096.); float gold=step(.2,base.r-base.b)*step(base.r*.45,base.g); vec3 re=reflect(-v,n); float fr=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.); vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up))); float hot=pow(max(dot(re,aTo.xyz),0.),60.);
     mirror=(seen+v_sun*hot*3.*sunShade(v_pos,n))*mix(vec3(fr*.6),vec3(1.,.74,.32)*.75,gold); base*=1.-.7*gold; }
+  else if(kind==9){      // signs one above another, each lit from within
+    float cellAt=floor(v_way.y), fy=fract(v_way.y), frame=max(step(.94,fy),step(fy,.06)); base=vec3(.30);
+    if(v_form.w>.5){ float gap=step(.12,hash(vec2(cellAt,seed*37.))); vec3 board=.5+.5*cos(6.28*(hash(vec2(cellAt,seed*91.))+vec3(0.,.33,.67))); board=mix(vec3(dot(board,vec3(.33))),board,.75)*.6; vec3 name=board;
+      if(sLook.w>.5){ vec2 cell=vec2(mod(floor(seed*63.)+cellAt*3.,8.),sLook.w-1.), at=vec2((v_way.x-.5)*.9+.5,.70-.40*fy); name=textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*150.,1.))).rgb; name*=name; }
+      name=mix(vec3(.62,.62,.58),name,gap); base=mix(name*.9,vec3(.22),frame); glow=name*night*.85*(1.-frame)*step(.15,hash(vec2(cellAt,seed*13.))); } }
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 wn=townWay(n), wall=townWay(normalize(v_n)); float sunny=dot(normalize(v_n),aTo.xyz)>0.&&mu>0.?(known>0.?mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known):1.):0.; if(known>0.) shade*=sunny;

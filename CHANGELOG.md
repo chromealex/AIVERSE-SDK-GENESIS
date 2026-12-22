@@ -6,7 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-- Cities: goods, figures and lamps behind the panes of shops (drawn, not of the map), lamps along both sides of boulevards, no shimmer on walls that share one plane, brick houses of Britain and plastered ones of old Russian centres.
+- Cities: goods, figures and lamps behind the panes of shops (drawn, not of the map), lamps along both sides of boulevards, no shimmer on walls that share one plane, brick houses of Britain and plastered ones of old Russian centres, columns of signs in the shopping streets of Japan, Korea and China.
 - Licence: the SDK stays under Apache-2.0. The site, the common scene, the demos (PolyForm Noncommercial 1.0.0) and their models, textures and pictures (CC BY-NC 4.0) may no longer be sold; versions published earlier stay under Apache-2.0. The border is in [LICENSE](LICENSE) and `LICENSE.map`, `tests/licences.py` keeps it.
 - Solar System: Saturn's rings from Cassini's stellar occultation, names of bodies from Wikidata.
 - Every craft on the ground of the Moon can be looked at ([docs/craft.md](docs/craft.md#следы-падений)): new models of Luna 9, Luna 13, LEV-1, LEV-2, the Chang'e 6 rover, MAPP, YAOKI and Grace, painted surfaces on the older lunar models, and a crater with wreckage at 51 places of falls (`tools/craft/moon.py`, `tools/craft/moon_craters.py`, `planet::Tracks`). Craters measured by LRO have their true size; the cards say what is a guess.

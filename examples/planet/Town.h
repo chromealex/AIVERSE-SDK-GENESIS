@@ -409,7 +409,7 @@ inline void finish(Cell& c) {
             else if (russia) h.front=h.height>19 ? (t<.75f ? Panels : BrickBlock) : h.height>13 ? (t<.12f ? BrickBlock : Classical) : t<.04f ? BrickBlock : Classical;
             else if (way.palette==2) h.front=h.height>28 && !america && t<.6f ? Panels : t<.12f ? Classical : Terrace;
             else if (way.palette==3) h.front=h.height>16 && t<.5f ? East : t<.8f ? South : East;
-            else if (way.palette==5) h.front=t<.16f ? Bureau : East;
+            else if (way.palette==5) { const float core=dense(h.middle); h.front=t<(core>.42f && h.height>14 ? .42f : .16f) ? Bureau : East; if (h.front==East && core>.42f && h.height>17 && t>.80f && !h.hasWall) h.stuff=Glass, h.front=Tower; }
             else h.front=h.height>24 ? Panels : std::fabs(c.lat)<46 ? South : t<.12f ? BrickBlock : Classical;
             if (h.front==BrickBlock || (h.front==Terrace && t>.12f && h.stuff!=Stone)) h.stuff=Brick;
             else if (core && h.front==Classical && (!h.hasWall || h.stuff==Brick)) h.stuff=Plaster;
@@ -762,6 +762,14 @@ inline std::vector<RailLine> tracks(const Cell& c, double radius, const std::fun
     return o;
 }
 
+/// Is there a street with shops at this point, in units of the cell?
+inline bool shopping(const Cell& c, double x, double y) {
+    const double unit=c.metres/kUnit;
+    for (const auto& r:c.roads) { if (r.way<Primary || r.way>Pedestrian || r.way==Service || r.bridge || r.tunnel) continue; const double reach=(r.wide*.5+7)/unit;
+        for (std::size_t i=1;i<r.line.size();++i) { const auto a=r.line[i-1], b=r.line[i]; if (std::min(a.x,b.x)-reach>x || std::max(a.x,b.x)+reach<x || std::min(a.y,b.y)-reach>y || std::max(a.y,b.y)+reach<y) continue; const double dx=b.x-a.x, dy=b.y-a.y, t=std::clamp(((x-a.x)*dx+(y-a.y)*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); if (std::hypot(a.x+dx*t-x,a.y+dy*t-y)<reach) return true; } }
+    return false;
+}
+
 /// Detail 0: roofs of their true shape, cornices, dormers, chimneys, lamps, cars, a sixteenth of the cell at a time (`sub`). 1: walls and plain roofs,
 /// sixteenth after sixteenth, then bridges and railways (`part`). 2: only what is tall or wide.
 /// A wall that a neighbour as high or higher stands against is left out.
@@ -893,6 +901,17 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 tri(A,C,B); tri(A,D,C); s+=d;
             }
         }
+        // Streets of Japan, Korea and China wear their signs one above another at the edge of a house, a line for everyone who rents a floor.
+        if (!detail && lands.palette==5 && h.low<.5 && eaves>11 && !h.bare && h.use!=Temple && h.use!=Works && h.use!=House && chance(mix(h.seed*31u+std::uint32_t(h.middle.x)))<.55f)
+            for (const auto& r:rings) for (std::size_t i=0;i<r.size();++i) {
+                const P2 a=r[i], b=r[(i+1)%r.size()]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<5) continue; const double ux=(b.x-a.x)/l, uy=(b.y-a.y)/l, nx=uy, ny=-ux;        // metres into units
+                const std::uint32_t k=mix(std::uint32_t(a.x)*73856093u^std::uint32_t(a.y)*19349663u); if (chance(k)>.7f || !shopping(c,a.x+ux*l*.5+nx*4,a.y+uy*l*.5+ny*4)) continue;
+                const double from=3.7+chance(k^3)*.8, rows=std::clamp(std::floor((eaves-from-1)/.62),4.,4.+std::floor(chance(k^5)*14)), wide=.75+chance(k^7)*.45, off=chance(k^9)<.5f ? .5 : l-.5, thick=.13; paintWith({150,150,146},std::uint8_t(k>>9));
+                const auto at=[&](double u, double v) { return corner(a.x+ux*(off+u)+nx*v,a.y+uy*(off+u)+ny*v); };
+                const auto face=[&](const Corner& p, const Corner& q, double broad) { const double dx=q.x-p.x, dy=q.y-p.y, w=std::max(std::hypot(dx,dy),1e-9); const Vec n=axis(dy/w,-dx/w); const double up=from+rows*.62; const auto A=put(p,floor+from,from,n,9,1,0,broad), B=put(q,floor+from,from,n,9,0,0,broad), C=put(q,floor+up,up,n,9,0,rows,broad), D=put(p,floor+up,up,n,9,1,rows,broad); tri(A,C,B); tri(A,D,C); };
+                const auto p0=at(-thick,.12), p1=at(thick,.12), p2=at(thick,.12+wide), p3=at(-thick,.12+wide); const auto turn=(p1.x-p0.x)*(p2.y-p1.y)-(p1.y-p0.y)*(p2.x-p1.x)>0; 
+                if (turn) { face(p1,p2,1); face(p3,p0,1); face(p2,p3,0); } else { face(p2,p1,1); face(p0,p3,1); face(p3,p2,0); }
+            }
         paintWith(h.top,h.seed);
         const auto cap=[&](const std::vector<std::vector<P2>>& area, double over, int kind, bool down=false) {
             const auto base=std::uint32_t(m.points.size());
