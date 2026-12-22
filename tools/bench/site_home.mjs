@@ -17,7 +17,7 @@ const site = path.resolve(arg("site", ".")), over = has("over"), [W, H] = arg("s
 const chrome = arg("chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find(f => fs.existsSync(f)));
 const TYPES = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", webp: "image/webp", wasm: "application/wasm" };
 const file = u => { if (u.endsWith("/")) u += "index.html"; const f = path.normalize(u).replace(/^\/+/, "");
-  if (over) { const o = /^(solar|craft)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|ground\/|macro\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
+  if (over) { const o = /^(solar|craft|places)\//.test(f) ? path.join(ex, f) : /^atlas\/(\w+\.js|lang\/|plants\/|sea\/|ground\/|macro\/|fauna\/)/.test(f) && f !== "atlas/planets.js" ? path.join(ex, f) : !f.includes("/") ? path.join(ex, "site", f) : ""; if (o && fs.existsSync(o)) return o; }
   return path.join(site, f); };
 const ARTICLE = `<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="atlas/i18n.js"></script><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <body style="margin:0"><div style="height:60vh"></div><div id="walkhere"></div><div style="height:100vh"></div><script type="module">window.WALK=await import("./walk.js")</script>`;

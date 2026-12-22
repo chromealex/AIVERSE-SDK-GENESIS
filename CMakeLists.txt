@@ -534,6 +534,8 @@ add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_S
 add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 # Spacecraft on the bodies: data, models, words (docs/craft.md).
 add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")
+# Known disasters on the Earth and the wrecks on its sea floor (docs/places.md).
+add_test(NAME places_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/places_data.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")

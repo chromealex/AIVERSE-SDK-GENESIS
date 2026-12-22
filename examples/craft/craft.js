@@ -365,5 +365,5 @@ async function card(id) {
   const f = fleet, home = homeOf(id); if (f && f.open(id, true)) return; if (f && home && f.row({ live: id })) { const d = await get(home + ".json").catch(() => null), c = d && d.craft.find(x => x.id === id); if (f !== fleet) return; if (c && !f.find(id)) f.extra.push(f.ready({ ...c, live: id }, f.v.R)); if (f.open(id, true)) return; }
   waiting = id; if (home && window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at !== home) window.GENESIS_EXPLORE.go(home);
 }
-window.GenesisCraft = { modules, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
+window.GenesisCraft = { modules, parse, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
 })();
