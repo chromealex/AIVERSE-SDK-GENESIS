@@ -1,0 +1,117 @@
+{
+ "body": "saturn",
+ "module": null,
+ "craft": [
+  {
+   "id": "cassini",
+   "name": {
+    "ru": "«Кассини»",
+    "en": "Cassini"
+   },
+   "country": "США и Европа",
+   "kind": "orbiter",
+   "launch": "1997-10-15",
+   "arrival": "2004-07-01",
+   "end": "2017-09-15",
+   "worked": "13 лет на орбите",
+   "state": "gone",
+   "fate": "Топливо кончалось, и его направили в Сатурн, чтобы не заразить луны. Сгорел за минуту, передавая данные до конца.",
+   "found": "Нашёл океан и гейзеры на Энцеладе, моря метана на Титане. Прошёл между планетой и кольцами 22 раза.",
+   "at": {
+    "lat": 9.4,
+    "lon": 307,
+    "errorKm": 1000,
+    "altitudeKm": 0
+   },
+   "orbit": {
+    "periKm": 1700,
+    "apoKm": 1200000.0,
+    "inc": 62
+   },
+   "model": "cassini",
+   "sizeM": 11.7,
+   "sources": [
+    "https://science.nasa.gov/photojournal/impact-site-infrared-image/",
+    "https://science.nasa.gov/mission/cassini/"
+   ]
+  },
+  {
+   "id": "pioneer-11-saturn",
+   "name": {
+    "ru": "«Пионер-11» у Сатурна",
+    "en": "Pioneer 11 at Saturn"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1973-04-06",
+   "arrival": "1979-09-01",
+   "end": "1979-09-01",
+   "worked": null,
+   "state": "left",
+   "fate": "Ушёл из Солнечной системы. Связи нет с 1995 года.",
+   "found": "Первый аппарат у Сатурна. Открыл тонкое кольцо F и проверил дорогу «Вояджерам».",
+   "at": null,
+   "pass": {
+    "km": 20900,
+    "kmS": 32
+   },
+   "model": "pioneer",
+   "sizeM": 8.3,
+   "sources": [
+    "https://science.nasa.gov/mission/pioneer-11/"
+   ]
+  },
+  {
+   "id": "voyager-1-saturn",
+   "name": {
+    "ru": "«Вояджер-1» у Сатурна",
+    "en": "Voyager 1 at Saturn"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1977-09-05",
+   "arrival": "1980-11-12",
+   "end": "1980-11-12",
+   "worked": null,
+   "state": "left",
+   "fate": "Ушёл дальше. Он и сейчас на связи, за границей солнечного ветра.",
+   "found": "Показал, что кольца состоят из сотен узких колечек, и увидел тёмные спицы на них.",
+   "at": null,
+   "pass": {
+    "km": 124000,
+    "kmS": 25
+   },
+   "model": "voyager",
+   "sizeM": 17,
+   "sources": [
+    "https://science.nasa.gov/mission/voyager/"
+   ]
+  },
+  {
+   "id": "voyager-2-saturn",
+   "name": {
+    "ru": "«Вояджер-2» у Сатурна",
+    "en": "Voyager 2 at Saturn"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1977-08-20",
+   "arrival": "1981-08-26",
+   "end": "1981-08-26",
+   "worked": null,
+   "state": "left",
+   "fate": "Ушёл дальше. Он и сейчас на связи, за границей солнечного ветра.",
+   "found": "Измерил толщину колец: местами всего десятки метров.",
+   "at": null,
+   "pass": {
+    "km": 101000,
+    "kmS": 24
+   },
+   "model": "voyager",
+   "sizeM": 17,
+   "sources": [
+    "https://science.nasa.gov/mission/voyager/"
+   ]
+  }
+ ]
+}

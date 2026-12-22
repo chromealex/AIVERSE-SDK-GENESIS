@@ -1,0 +1,33 @@
+{
+ "body": "callisto",
+ "module": null,
+ "craft": [
+  {
+   "id": "galileo-callisto",
+   "name": {
+    "ru": "«Галилео» у Каллисто",
+    "en": "Galileo at Callisto"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1989-10-18",
+   "arrival": "2001-05-25",
+   "end": "2001-05-25",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжил полёт вокруг Юпитера и сгорел в нём в 2003 году.",
+   "found": "Нашёл признаки океана глубоко под древней корой, усыпанной кратерами.",
+   "at": null,
+   "pass": {
+    "km": 138,
+    "kmS": 10
+   },
+   "model": "galileo",
+   "sizeM": 13.6,
+   "modelNote": "Главная антенна показана раскрытой. В полёте её заело, и она не раскрылась.",
+   "sources": [
+    "https://science.nasa.gov/mission/galileo/"
+   ]
+  }
+ ]
+}

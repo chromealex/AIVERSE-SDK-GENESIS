@@ -1,0 +1,59 @@
+{
+ "body": "europa",
+ "module": null,
+ "craft": [
+  {
+   "id": "galileo-europa",
+   "name": {
+    "ru": "«Галилео» у Европы",
+    "en": "Galileo at Europa"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1989-10-18",
+   "arrival": "1997-12-16",
+   "end": "1997-12-16",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжил полёт вокруг Юпитера и сгорел в нём в 2003 году.",
+   "found": "Лучшие снимки Европы: льдины плавали и поворачивались. Компас аппарата указал на солёный океан.",
+   "at": null,
+   "pass": {
+    "km": 201,
+    "kmS": 6
+   },
+   "model": "galileo",
+   "sizeM": 13.6,
+   "modelNote": "Главная антенна показана раскрытой. В полёте её заело, и она не раскрылась.",
+   "sources": [
+    "https://science.nasa.gov/mission/galileo/"
+   ]
+  },
+  {
+   "id": "juno-europa",
+   "name": {
+    "ru": "«Юнона» у Европы",
+    "en": "Juno at Europa"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "2011-08-05",
+   "arrival": "2022-09-29",
+   "end": "2022-09-29",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжает летать вокруг Юпитера.",
+   "found": "Измерила толщину льда Европы и сняла её с самого близкого расстояния за двадцать лет.",
+   "at": null,
+   "pass": {
+    "km": 352,
+    "kmS": 24
+   },
+   "model": null,
+   "sizeM": 20,
+   "sources": [
+    "https://science.nasa.gov/mission/juno/"
+   ]
+  }
+ ]
+}

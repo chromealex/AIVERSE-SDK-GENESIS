@@ -1,0 +1,32 @@
+{
+ "body": "pluto",
+ "module": null,
+ "craft": [
+  {
+   "id": "new-horizons-pluto",
+   "name": {
+    "ru": "«Новые горизонты» у Плутона",
+    "en": "New Horizons at Pluto"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "2006-01-19",
+   "arrival": "2015-07-14",
+   "end": "2015-07-14",
+   "worked": null,
+   "state": "left",
+   "fate": "Летит дальше по поясу Койпера и работает.",
+   "found": "Показал горы из водяного льда и ледник из азота в форме сердца.",
+   "at": null,
+   "pass": {
+    "km": 12500,
+    "kmS": 13.8
+   },
+   "model": "new_horizons",
+   "sizeM": 2.7,
+   "sources": [
+    "https://science.nasa.gov/mission/new-horizons/"
+   ]
+  }
+ ]
+}

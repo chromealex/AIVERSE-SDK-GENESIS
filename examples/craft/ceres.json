@@ -1,0 +1,33 @@
+{
+ "body": "ceres",
+ "module": null,
+ "craft": [
+  {
+   "id": "dawn",
+   "name": {
+    "ru": "«Доун»",
+    "en": "Dawn"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2007-09-27",
+   "arrival": "2015-03-06",
+   "end": "2018-11-01",
+   "worked": "3,5 года на орбите",
+   "state": "left",
+   "fate": "Кончилось топливо, и он замолчал. Останется на орбите Цереры по крайней мере до 2038 года.",
+   "found": "Яркие пятна Цереры оказались солью: рассол поднимался из глубины.",
+   "at": null,
+   "orbit": {
+    "periKm": 35,
+    "apoKm": 4000,
+    "inc": 84
+   },
+   "model": "dawn",
+   "sizeM": 19.7,
+   "sources": [
+    "https://science.nasa.gov/mission/dawn/"
+   ]
+  }
+ ]
+}

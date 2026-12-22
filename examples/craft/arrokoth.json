@@ -1,0 +1,32 @@
+{
+ "body": "arrokoth",
+ "module": null,
+ "craft": [
+  {
+   "id": "new-horizons-arrokoth",
+   "name": {
+    "ru": "«Новые горизонты» у Аррокота",
+    "en": "New Horizons at Arrokoth"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "2006-01-19",
+   "arrival": "2019-01-01",
+   "end": "2019-01-01",
+   "worked": null,
+   "state": "left",
+   "fate": "Летит дальше по поясу Койпера и работает.",
+   "found": "Самое далёкое тело, снятое вблизи: два ледяных блина мягко слиплись 4 миллиарда лет назад.",
+   "at": null,
+   "pass": {
+    "km": 3500,
+    "kmS": 14.4
+   },
+   "model": "new_horizons",
+   "sizeM": 2.7,
+   "sources": [
+    "https://science.nasa.gov/mission/new-horizons/"
+   ]
+  }
+ ]
+}

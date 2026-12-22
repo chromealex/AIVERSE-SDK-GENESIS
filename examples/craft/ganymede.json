@@ -1,0 +1,59 @@
+{
+ "body": "ganymede",
+ "module": null,
+ "craft": [
+  {
+   "id": "galileo-ganymede",
+   "name": {
+    "ru": "«Галилео» у Ганимеда",
+    "en": "Galileo at Ganymede"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1989-10-18",
+   "arrival": "1996-09-06",
+   "end": "1996-09-06",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжил полёт вокруг Юпитера и сгорел в нём в 2003 году.",
+   "found": "Ганимед оказался единственной луной со своим магнитным полем.",
+   "at": null,
+   "pass": {
+    "km": 261,
+    "kmS": 8
+   },
+   "model": "galileo",
+   "sizeM": 13.6,
+   "modelNote": "Главная антенна показана раскрытой. В полёте её заело, и она не раскрылась.",
+   "sources": [
+    "https://science.nasa.gov/mission/galileo/"
+   ]
+  },
+  {
+   "id": "juno-ganymede",
+   "name": {
+    "ru": "«Юнона» у Ганимеда",
+    "en": "Juno at Ganymede"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "2011-08-05",
+   "arrival": "2021-06-07",
+   "end": "2021-06-07",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжает летать вокруг Юпитера.",
+   "found": "Первые за двадцать лет снимки Ганимеда вблизи, соли на его поверхности.",
+   "at": null,
+   "pass": {
+    "km": 1038,
+    "kmS": 19
+   },
+   "model": null,
+   "sizeM": 20,
+   "sources": [
+    "https://science.nasa.gov/mission/juno/"
+   ]
+  }
+ ]
+}
