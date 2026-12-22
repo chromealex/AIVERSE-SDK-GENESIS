@@ -10,7 +10,7 @@
 (()=>{
 'use strict';
 const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
-const DISC=Math.tan(Math.asin(R/(R+ORBIT)))/Math.tan(.36)/2;                 // its disc at ORBIT: radius over the shorter side of the frame
+const disc=d=>Math.tan(Math.asin(R/(R+d)))/Math.tan(.36)/2,DISC=disc(ORBIT);     // its disc from a distance: radius over the shorter side of the frame
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180;
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
@@ -111,13 +111,15 @@ class Moon{
     this.on=true;this.sky.classList.add('moon');this.place();this.frame.style.opacity=1;this.frame.style.pointerEvents='';if(this.o.onReady)this.o.onReady(this);this.tell();
     setTimeout(()=>{if(!this.dead&&this.on&&this.under)this.under.el.hidden=true;},calm()?0:800);    // out of sight it draws nothing
   }
-  // In the overview the disc stands where the other worlds stand; on the way down the frame grows to the whole screen.
+  // In the overview the disc stands where the other worlds stand. The frame fills the screen by the time the disc reaches
+  // its edge, or the Moon would be cut there.
   place(){
-    const w=this.sky.clientWidth,h=this.sky.clientHeight,a=this.anchor,p=this.pose;if(!w||!h)return;const far=this.tracking?0:clamp(Math.log(p.distance/LOW)/Math.log(ORBIT/LOW),0,1),t=far*far*(3-2*far);
+    const w=this.sky.clientWidth,h=this.sky.clientHeight,a=this.anchor,p=this.pose;if(!w||!h)return;const ease=x=>x*x*(3-2*x),far=this.tracking?0:1;
+    const t=far*ease(clamp((.49-disc(p.distance))/(.49-DISC),0,1)),pale=far*ease(clamp(Math.log(p.distance/LOW)/Math.log(ORBIT/LOW),0,1));
     const k=1+(a.radius*h/(DISC*Math.min(w,h))-1)*t,css=t?`translate(${((a.x-.5)*w*t).toFixed(2)}px,${((a.y-.5)*h*t).toFixed(2)}px) scale(${k.toFixed(5)})`:'';
     if(css!==this.css){this.css=css;this.frame.style.transform=css;}
     // From afar the demo is paler than the other worlds of the screen; the difference fades out before the ground is near.
-    if(this.canvas){const l=t?`brightness(${(1-.15*t).toFixed(3)}) contrast(${(1+.35*t).toFixed(3)}) sepia(${(.12*t).toFixed(3)})`:'';if(l!==this.look){this.look=l;this.canvas.style.filter=l;}}
+    if(this.canvas){const l=pale?`brightness(${(1-.15*pale).toFixed(3)}) contrast(${(1+.35*pale).toFixed(3)}) sepia(${(.12*pale).toFixed(3)})`:'';if(l!==this.look){this.look=l;this.canvas.style.filter=l;}}
     if(this.doc){const e=this.doc.documentElement;e.classList.toggle('near',!this.state().orbit&&(p.distance<LOW||this.tracking));const b=(1/k).toFixed(3);if(b!==this.back){this.back=b;e.style.setProperty('--back',b);}}
   }
   // ---- the visitor's own mouse and keys
