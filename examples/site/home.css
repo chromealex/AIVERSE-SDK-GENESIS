@@ -26,7 +26,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .say{margin:auto 0;padding:24px 0;max-width:min(54%,820px)}
 .hero h1{font-size:clamp(40px,5.9vw,100px)}
 .say p{margin-top:26px;max-width:44ch;color:#d5ddf0}
-.go{display:inline-flex;align-items:center;min-height:56px;margin-top:30px;padding:0 30px;border-radius:99px;background:var(--star);color:#0b1024;font-weight:600;text-decoration:none;transition:background-color .7s,transform .2s}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.go{display:inline-flex;align-items:center;min-height:56px;padding:0 30px;border-radius:99px;background:var(--star);color:#0b1024;font-weight:600;text-decoration:none;transition:background-color .7s,transform .2s}
 .go:hover{transform:scale(1.04)}.go:active{transform:scale(.98)}
 .dock{padding-bottom:max(18px,env(safe-area-inset-bottom))}
 .now{display:flex;flex-wrap:wrap;gap:4px 34px;margin:0 0 14px}

@@ -54,5 +54,10 @@ const view = await GenesisOrbit.mount(canvas, {maps: "mars/globe/", anchor: {x, 
 await view.show("earth/globe/"); view.layout(anchor); view.caption; view.dispose();
 ```
 
+На странице планета только медленно вращается, прокрутка остаётся странице (`interactive: false`). Кнопка «Спуститься к планете»
+(`dive` в `GenesisSpace.mount`) открывает планету на всё окно и отдаёт управление через `view.interact(true)`; Escape или
+«Вернуться» закрывает. Карты для готового атласа: `python3 examples/atlas.py --bin ... --out atlas --globe-only`
+([globe.md](globe.md)).
+
 Пока этих файлов нет, видна только кайма атмосферы. Её толщина и цвет — упрощённая схема по давлению, тяжести,
 сухости и температуре звезды из модели, не расчёт рассеяния; поверхность не показана.

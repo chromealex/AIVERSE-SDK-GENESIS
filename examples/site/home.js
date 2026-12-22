@@ -20,7 +20,7 @@ const STAGE={animals:'Условия допускают животных',plants
 if(G)G.registerPlugin(ScrollTrigger);
 
 // ---- hero ----------------------------------------------------------------
-const sky=GenesisSpace.mount($('#top'),{gap:$('#gap'),cut:.62});
+const sky=GenesisSpace.mount($('#top'),{gap:$('#gap'),cut:.62,dive:$('#acts')});
 const old={};
 function count(el,to,d,unit){                     // numbers roll from the last planet's to this one's
   const key=el.dataset.k,from=old[key]??to;old[key]=to;const put=v=>{el.textContent=fmt(v,d)+unit;};
@@ -45,7 +45,7 @@ if(G&&!calm){                                      // one opening move: the ligh
   const words=$('#h1');words.innerHTML=words.textContent.split(' ').map(w=>`<span style="display:inline-block">${w}</span>`).join(' ');
   G.timeline().from('.space',{opacity:0,scale:1.12,duration:2,ease:'power2.out'})
     .from('#h1 span',{opacity:0,yPercent:55,duration:.9,stagger:.05,ease:'power3.out'},.35)
-    .from('.say p,.go,.dock',{opacity:0,y:18,duration:.7,stagger:.1,ease:'power2.out',clearProps:'all'},'-=.45');
+    .from('.say p,.acts,.dock',{opacity:0,y:18,duration:.7,stagger:.1,ease:'power2.out',clearProps:'all'},'-=.45');
   G.to('.space',{yPercent:16,ease:'none',scrollTrigger:{trigger:'#top',start:'top top',end:'bottom top',scrub:true}});
 }
 
