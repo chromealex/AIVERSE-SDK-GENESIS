@@ -36,6 +36,7 @@ public:
     Seabed(std::unique_ptr<Surface> land, Model model) : land_(std::move(land)), m_(std::move(model)), R_(land_->radius()), sea_(land_->sea()), fire_(dynamic_cast<const Volcanoes*>(land_.get())) {}
 
     const Surface& land() const { return *land_; }
+    const Surface* under() const override { return land_.get(); }
     /// The volcanoes under this bed; null when it was laid over bare ground.
     const Volcanoes* volcanoes() const { return fire_; }
     double radius() const override { return R_; }

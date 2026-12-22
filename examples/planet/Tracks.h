@@ -38,6 +38,7 @@ public:
         return t;
     }
     const Surface& ground() const { return *ground_; }
+    const Surface* under() const override { return ground_.get(); }
 
     double radius() const override { return ground_->radius(); }
     double warmth(Vec d) const override { return ground_->warmth(d); }
