@@ -169,6 +169,15 @@ struct Profile {
     std::array<Layer,detail::layers> layer{};
     double md=28.96;
 };
+// Relative humidity at the surface under a sea (Manabe & Wetherald 1967).
+inline constexpr double seaHumidity=0.77;
+// The vapour is half the air or more from the ground up: profile() then follows
+// the saturation curve all the way, and the OLR falls to the steam limit.
+inline bool steam(const Air& a) {
+    if (a.wet<=0) return false;
+    const double e=detail::es(a.surfaceK), dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa+a.h2Pa,1e-3);
+    return e>=0.5*(dry+std::min(seaHumidity*a.wet*e,2.2e7));
+}
 inline Profile profile(const Air& a,double skinK) {
     using namespace detail;
     Profile out;
@@ -183,7 +192,7 @@ inline Profile profile(const Air& a,double skinK) {
     // a hot, deep CO2 adiabat is not too steep.
     auto cpAt=[&](double t) { return 1000*(29.1*(1-xc)+44.01*dmath::pow(std::max(t,100.0)/460,0.35)*xc)/md; };
     const double rd=rgas*1000/md;
-    const double rh0=0.77*a.wet;
+    const double rh0=seaHumidity*a.wet;
     const double ps=dry+(a.wet>0 ? std::min(rh0*es(ts),2.2e7) : 0);
     const double top=std::min(ps*1e-4,10.0);
     const double step=dmath::log(top/ps)/layers;

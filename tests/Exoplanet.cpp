@@ -561,6 +561,18 @@ void flares() {
     CHECK(!planet(R"({"planet":"earth","biomes":false,"evolve":false})")["derived"].find("flareDoseProxima"));
 }
 
+// The ends of the temperature searches are not climates: a dry hot planet and one cold enough to freeze its CO2.
+void searchEnds() {
+    for (const char* q : {R"({"starTemperatureK":6200,"starRadiusSun":1.26,"starMassSun":1.2,"periodDays":5.5,"minimumMassEarth":4.13,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":3518,"starRadiusSun":0.87,"starMassSun":0.6,"periodDays":12.7,"radiusEarth":1.014,"massEarth":1.05,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":3159,"starRadiusSun":0.12,"starMassSun":0.164,"semiMajorAU":0.1264,"minimumMassEarth":2.31,"biomes":false,"evolve":false,"future":false})",
+                          R"({"starTemperatureK":4340,"starRadiusSun":0.55,"starMassSun":0.57,"semiMajorAU":0.64,"radiusEarth":1.64,"massEarth":3.33,"biomes":false,"evolve":false,"future":false})"}) {
+        const auto r=planet(q);
+        const double t=value(r,"surfaceK"), teq=value(r,"equilibriumK");
+        CHECK(t>teq-3 && t<teq+900);
+    }
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -590,6 +602,7 @@ int main(int argc,char** argv) try {
     flares();
     young();
     spread();
+    searchEnds();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";

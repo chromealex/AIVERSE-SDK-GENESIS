@@ -90,7 +90,7 @@ const WHY=[
 [/Assumed to have kept an Earth-like inventory of air \(what-if\): (\d+) Pa\./,(m,p)=>T('Допущение «что если»: планета сохранила запас воздуха, как у Земли, давление {p} кПа.',{p:fmt(p/1000,0)})],
 [/Today's output is measured: X-ray plus the EUV it implies is (\S+) of the starlight \((\S+) times the Sun's share\)\./,'Сегодняшнее излучение измерено: рентген и связанный с ним крайний ультрафиолет дают $1 света звезды ($2 доли Солнца).'],
 [/Water left: (\S+) Earth oceans \(escape index (\S+), Earth 1\); (\d+) % of the surface is open water\./,'Осталось воды: $1 земного океана (индекс убегания $2, у Земли 1). Открытая вода занимает $3 % поверхности.'],
-[/Mean surface (\S+) C: absorbed sunlight gives (\d+) K, the greenhouse adds (\d+) K \(CO2 (\d+) ppm(, water vapour)?, longwave optical depth (\S+)\)\./,(m,t,a,g,c,v,d)=>T('Средняя температура поверхности {t} C: поглощённый свет даёт {a} K, парник добавляет {g} K ({c}, оптическая толщина в тепловых лучах {d}).',{t,a,g,d,c:'CO₂ '+(c>=10000?fmt(c/10000,1)+' %':c+' ppm')+(v?', '+T('водяной пар'):'')})],
+[/Mean surface (\S+) C: absorbed sunlight gives (\d+) K, the greenhouse adds (-?\d+) K \((?:at a notional surface; )?CO2 ([\d.e+-]+) ppm(, water vapour)?, longwave optical depth (\S+)\)\./,(m,t,a,g,c,v,d)=>T('Средняя температура поверхности {t} C: поглощённый свет даёт {a} K, парник добавляет {g} K ({c}, оптическая толщина в тепловых лучах {d}).',{t,a,g,d,c:'CO₂ '+(c>=10000?fmt(c/10000,1)+' %':c+' ppm')+(v?', '+T('водяной пар'):'')})],
 [/The air's pressure or CO2 is measured; only the temperature is solved\./,'Давление воздуха или CO₂ измерены, расчёт находит только температуру.'],
 [/Rock weathering in rain removes CO2 faster when warm, so CO2 settles where outgassing and weathering balance\./,'В тепле дожди быстрее связывают CO₂ в породах, поэтому его ровно столько, при котором вулканы и выветривание уравновешены.'],
 [/Too little water is left to make seas: what remains is frozen or trapped, so the surface stays dry\./,'Для морей воды слишком мало: остаток замёрз или связан, поверхность сухая.'],
@@ -175,6 +175,8 @@ function describe(s){
 
 // A node of the atlas tree in Russian; s is its species, obs whether life is observed there.
 const treeLabel=(n,s,obs)=>{
+  if(n.kind==='minds'){const m=n.minds||{};if(m.ceiling==='none')return T('Разумных нет');
+    return T('Разумные: ')+({land:T('суша'),sea:T('море'),'under-ice':T('подо льдом')}[m.habitat]||m.habitat||'')+', '+T('потолок:')+' '+({tools:T('орудия'),fire:T('огонь'),metal:T('металл'),industry:T('промышленность'),astronomy:T('астрономия'),spaceflight:T('космос')}[m.ceiling]||m.ceiling||'');}
   if(n.kind==='root')return n.id==='planet'?T('Условий для жизни нет'):obs?T('Первая жизнь'):T('Первая жизнь, если зародилась');
   if(n.id==='microbes')return T('Микробы');if(n.id==='plants')return T('Фотосинтез: растения')+(obs?'':T(' (если жизнь зародилась)'));if(n.id==='animals')return T('Животные');
   if(n.id.startsWith('layer-'))return LAYER[n.id.slice(6)]||n.id;
@@ -250,5 +252,39 @@ const plan=s=>{let t=String(s||'');for(const [a,b] of PLAN)t=t.replace(a,b);retu
 const traitValue=r=>r.trait==='place'?PLACE(r.value):r.trait==='size'||r.trait==='height'?unitsRu(r.value):r.trait==='eyes'?unitsRu(r.value).replace(" x Earth's eye of the niche",T(' × земного глаза этой ниши')):r.trait==='habitat'?(r.value=='subsurface'?T('под поверхностью'):r.value=='surface'?T('поверхность'):r.value):r.trait==='proportions'?unitsRu(r.value.replace(/^legs/,T('ноги')).replace(/^wings/,T('крылья'))):tv(r.value);
 // Topics of the planet's `why`.
 const TOPIC={star:T('Звезда'),zone:T('Зона обитаемости'),body:T('Тело планеты'),air:T('Атмосфера'),water:T('Вода'),climate:T('Климат'),spin:T('Вращение'),methane:T('Метан'),oxygen:T('Кислород'),life:T('Жизнь'),biochemistry:T('Биохимия'),habitats:T('Где могла бы жить жизнь')};
+
+// Notes and the rest of `why` (src/Exoplanet.h).
+// A pattern of this block leaves the English as it is in a language without its translation.
+const own=(re,lead,key,vars)=>[re,(m,...g)=>T.code!=='ru'&&T(key)===key?m:(lead?' ':'')+T(key,vars&&Object.fromEntries(Object.entries(vars).map(([k,n])=>[k,g[n-1]])))];
+WHY.push(
+own(/ Producers would stay in the water: the star's UV-B is (\S+) of Earth's and there is no ozone yet\./,true,'Продуценты остались бы в воде: UV-B звезды — {x} земного, а озона ещё нет.',{x:1}),
+own(/ There is no surface: the real ground, if any, lies under a deep hydrogen envelope\./,true,'Поверхности нет: настоящий грунт, если он есть, лежит под глубокой водородной оболочкой.'),
+own(/ The hydrogen layer over the ocean is posed \(hycean hypothesis\); its temperature is solved, with H2 pairs absorbing the far infrared\./,true,'Водородный слой над океаном задан (гипотеза «гицеан»); его температура рассчитана, пары H₂ поглощают дальний инфракрасный свет.'),
+own(/ Too little light for weathering to stop: CO2 builds up under ice until the warmest belt thaws, so the planet hovers at the snowball edge\./,true,'Света слишком мало, чтобы выветривание остановилось: CO₂ копится подо льдом, пока не оттает самый тёплый пояс, и планета держится на грани «снежка».'),
+own(/ Without liquid water nothing weathers the CO2: volcanoes fill the air with it, yet even so the surface stays frozen\./,true,'Без жидкой воды CO₂ ничто не связывает: вулканы наполняют им воздух, и всё же поверхность остаётся замёрзшей.'),
+own(/^Star age unknown: assumed 4\.57 Gyr, the Sun's\.$/,false,'Возраст звезды неизвестен: принят солнечный, 4,57 млрд лет.'),
+own(/^Surface measurements are of today: at (\S+) Gyr the air, sea and temperature are derived\.$/,false,'Измерения поверхности относятся к сегодняшнему дню: на {x} млрд лет воздух, море и температура выведены моделью.',{x:1}),
+own(/^At (\S+) Gyr the star has used up the hydrogen in its core \(main sequence (\S+) Gyr\): it swells into a red giant and scorches or swallows its inner planets\.$/,false,'К {a} млрд лет звезда выжгла водород в ядре (главная последовательность {b} млрд лет): она раздувается в красный гигант и опаляет или поглощает внутренние планеты.',{a:1,b:2}),
+own(/^Only the minimum mass is measured: the median orientation \(sin i = 0\.866\) is assumed\.$/,false,'Измерена только минимальная масса: принят средний наклон орбиты (sin i = 0,866).'),
+own(/^Mass not measured: an Earth-like rock of this radius is assumed \(Zeng et al\. 2016\)\.$/,false,'Масса не измерена: принят каменный шар земного состава этого радиуса (Zeng et al. 2016).'),
+own(/^Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end\.$/,false,'Звезда вне 2600–7200 K: края зоны обитаемости продолжены от ближайшего конца.'),
+own(/^The star's X-ray luminosity is only an upper limit: today's XUV is the lower of the mass scaling and the limit\.$/,false,'Рентгеновская светимость звезды известна только как верхний предел: сегодняшний XUV — меньшее из оценки по массе и этого предела.'),
+own(/^Tidally locked: one side always faces the star, any life at the surface would sit in the day-side ring\.$/,false,'Приливный захват: звезда всегда над одной стороной, жизнь на поверхности держалась бы кольца на дневной стороне.'),
+own(/^Tidally locked: one side always faces the star\.$/,false,'Приливный захват: звезда всегда над одной стороной.'),
+own(/^Axial tilt unknown: assumed Earth's 23\.4 degrees\.$/,false,'Наклон оси неизвестен: принят земной, 23,4°.'),
+own(/^Flux (\S+) S_earth is above the runaway-greenhouse edge (\S+): the oceans boil away and the carbon stays in the air, as on Venus\.$/,false,'Поток {a} земного выше порога неудержимого парника {b}: океаны выкипают, углерод остаётся в воздухе, как на Венере.',{a:1,b:2}),
+own(/^Weathering is too weak for this light: the planet hovers at the edge of a snowball, thawing only in its warmest belt\.$/,false,'Для такого света выветривание слишком слабо: планета держится на грани «снежка» и оттаивает только в самом тёплом поясе.'),
+own(/^Flux (\S+) S_earth is beyond the maximum-greenhouse edge (\S+): even a thick CO2 air cannot keep water liquid\.$/,false,'Поток {a} земного за краем максимального парника {b}: даже плотный CO₂ не удержит воду жидкой.',{a:1,b:2}),
+own(/^The day side's air holds no stable wet balance this close to the runaway edge: the oceans boil away\.$/,false,'Так близко к порогу неудержимого парника воздух дневной стороны не находит влажного равновесия: океаны выкипают.'),
+own(/^Surface pressure (\S+) Pa is below water's triple point \(611 Pa\): ice sublimates, no liquid water on the surface\./,false,'Давление у поверхности {p} Па ниже тройной точки воды (611 Па): лёд испаряется, жидкой воды на поверхности нет.',{p:1}),
+own(/^Frozen over: liquid water only under the ice, where life could live on chemical energy\.$/,false,'Всё замёрзло: жидкая вода только подо льдом, где жизнь могла бы питаться химической энергией.'),
+own(/^Frozen and nearly dry: what little water is left is ice, with no ocean under it\.$/,false,'Замёрзшая и почти сухая: остаток воды — лёд, океана под ним нет.'),
+own(/^Almost no water left: too little for life even underground\.$/,false,'Воды почти не осталось: слишком мало для жизни даже под землёй.'),
+own(/^No surface water left: life could survive only underground\.$/,false,'Воды на поверхности не осталось: жизнь могла бы уцелеть только под землёй.'),
+own(/^Light enough for oxygenic photosynthesis, but at (\S+) Gyr too early for it on Earth's clock \(~1\.5 Gyr\): conditions allow microbial mats only\.$/,false,'Света хватает для кислородного фотосинтеза, но в {a} млрд лет по земным часам (~1,5 млрд лет) для него рано: условия допускают только микробные маты.',{a:1}),
+own(/^Liquid water but too little usable light for oxygenic photosynthesis: conditions allow microbial mats only\.$/,false,'Жидкая вода есть, но полезного света мало для кислородного фотосинтеза: условия допускают только микробные маты.'),
+own(/^Conditions allow plants \(oxygenic photosynthesis\), but by now their air would not hold enough oxygen \((\S+) Pa O2\) for large animals\.$/,false,'Условия допускают растения (кислородный фотосинтез), но к этому возрасту кислорода в воздухе ({p} Па O₂) крупным животным не хватило бы.',{p:1}),
+own(/^No ozone layer yet against the star's ultraviolet: producers could live in water only, the land would stay bare or crusted with microbes\.$/,false,'Озонового слоя от ультрафиолета звезды ещё нет: продуценты могли бы жить только в воде, суша осталась бы голой или в корке микробов.'),
+own(/^At (\S+) Gyr the planet is too young: life appeared on Earth ~0\.7 Gyr after it formed\.$/,false,'В {a} млрд лет планета слишком молода: на Земле жизнь появилась примерно через 0,7 млрд лет после её рождения.',{a:1}));
 g.GENESIS_WORDS={fmt,mass,len,NICHE,NICHES,BIOME,ZONE,COVER,SKEL,FORM,ONE,NAME,RUNAME,LAYER,HABIT,STEM,LEAF,TRAIT,DRV,COLW,colw,VAL,tv,words,unitsRu,name,local,RU,WHERE,LIQ,WHY,why,ru,PLACE,DRAWN,bodyWords,title,cap,describe,treeLabel,plan,traitValue,TOPIC};
 })(typeof window!=='undefined'?window:globalThis);
