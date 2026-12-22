@@ -26,8 +26,8 @@ public:
     struct Skin { gfx::TextureHandle map, rings; float gain=1; };
 
     bool init(gfx::Device& dev) {
-        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+kAirBlock;
-        const std::string ballV=shared+ballBlock+kPlaceGlsl+kAirGlsl+R"(
+        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+airGlsl(2);
+        const std::string ballV=shared+ballBlock+kPlaceGlsl+R"(
 layout(location=0) in vec3 a_pos;
 out vec3 v_dir; out vec3 v_pos; out vec3 v_n; out vec3 v_haze; out vec3 v_left;
 void main() {
@@ -39,7 +39,7 @@ void main() {
     p*=mix(b_rings.x,b_rings.y,a_pos.y);p.y=0.0;v_n=b_axis.xyz;
 #endif
     v_dir=a_pos;v_pos=b_centre.xyz+m*p;
-    airHaze(normalize(v_pos),length(v_pos)*b_centre.w,v_haze,v_left);
+    airThrough(normalize(v_pos),length(v_pos)*b_centre.w,v_haze,v_left);
     gl_Position=u_viewProj*vec4(place(v_pos),1.0);
 })";
         const std::string ballF=shared+ballBlock+R"(
@@ -56,7 +56,7 @@ void main() {
         if(abs(x1.x)+abs(y1.x)<abs(x.x)+abs(y.x)) { x=x1;y=y1; }
         c=textureGrad(tex0,uv,x,y).rgb;c=pow(c,vec3(2.2))*b_map.y;
     }
-    vec3 n=normalize(v_n),v=-normalize(v_pos),s=a_sun.xyz;
+    vec3 n=normalize(v_n),v=-normalize(v_pos),s=aTo.xyz;
     float nl=max(dot(n,s),0.0),nv=max(dot(n,v),0.0),lit=1.0;
     if(b_rings.y>0.0) {                                    // the shadow of the rings
         vec3 p=(v_pos-b_centre.xyz)/length(b_turn[0].xyz);
@@ -64,7 +64,7 @@ void main() {
         if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a*0.92;
     }
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
-    o_color=vec4(rtsEncodeScene(c*a_light.rgb*a_light.w*disk*lit*v_left+v_haze),1.0);
+    o_color=vec4(rtsEncodeScene(c*AIR_WHITE*disk*lit*v_left+v_haze),1.0);
 })";
         const std::string ringF=shared+ballBlock+R"(
 uniform mediump sampler2D tex0;
@@ -72,7 +72,7 @@ in vec3 v_dir; in vec3 v_pos; in vec3 v_n; in vec3 v_haze; in vec3 v_left;
 layout(location=0) out vec4 o_color;
 void main() {
     float R=length(b_turn[0].xyz);
-    vec3 p=(v_pos-b_centre.xyz)/R,s=a_sun.xyz,v=-normalize(v_pos);
+    vec3 p=(v_pos-b_centre.xyz)/R,s=aTo.xyz,v=-normalize(v_pos);
     float r=length(p),x=(r-b_rings.x)/(b_rings.y-b_rings.x);
     if(x<0.0||x>1.0)discard;
     vec4 c=texture(tex0,vec2(x,0.5));
@@ -85,7 +85,7 @@ void main() {
     float b=dot(p,s);vec3 q=p-s*b;                          // the shadow of the planet
     q+=b_axis.xyz*dot(q,b_axis.xyz)*(1.0/max(1.0-b_colour.w,0.5)-1.0);
     if(b<0.0)lit*=smoothstep(0.995,1.005,length(q));
-    o_color=vec4(rtsEncodeScene(base*a_light.rgb*a_light.w*lit*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
+    o_color=vec4(rtsEncodeScene(base*AIR_WHITE*lit*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
 })";
         const std::string spaceV=std::string(domeBlock)+R"(
 layout(location=0) in vec3 a_pos;
@@ -108,26 +108,26 @@ void main() {
         float r=length(normalize(p)-d)/max(px*0.9,0.0002),m=pow(float(h*7919u>>16)/65535.0,7.0)*(k==0?1.6:0.6)+0.03;
         c+=m*exp(-r*r)*mix(vec3(1.0,0.78,0.6),vec3(0.72,0.84,1.0),float(h*31u>>16)/65535.0);
     }
-    float a=2.0*asin(min(length(d-a_sun.xyz)*0.5,1.0)),R=max(a_sun.w,px*0.8);
+    float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8);
     float x=a/R;
     // Its true size; the glow is what a lens adds.
-    if(d_sun.x>0.0)c+=a_light.rgb*(60.0*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*(0.9*exp(-max(x-1.0,0.0)*0.9)+0.02*exp(-max(a,0.0)*9.0)));
+    if(d_sun.x>0.0)c+=AIR_WHITE*(60.0*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*(0.9*exp(-max(x-1.0,0.0)*0.9)+0.02*exp(-max(a,0.0)*9.0)));
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
-        const std::string airF=shared+domeBlock+kAirGlsl+R"(
+        const std::string airF=shared+domeBlock+R"(
 in vec3 v_dir;
 layout(location=0) out vec4 o_color;
 void main() {
-    vec3 d=normalize(v_dir),L,T;vec2 s=airSpan(d);
-    if(s.y<=s.x)discard;
+    vec3 d=normalize(v_dir),L,T;vec2 s=hit(aEye.xyz,d,aSize.y);
+    if(s.y<=max(s.x,0.0))discard;
     // A ray that ends on the ground is the ground's own business.
-    float R=a_centre.w-20000.0,r0=a_centre.w+a_eye.w,b=dot(a_centre.xyz,d),q=b*b-(r0-R)*(r0+R);
-    if(q>0.0 && b>0.0)s.y=min(s.y,b-sqrt(q));
-    airPath(d,s.x,s.y,18,L,T);
+    vec2 g=hit(aEye.xyz,d,aSize.x-20000.0);
+    if(g.x>0.0 && g.x<1e29)s.y=min(s.y,g.x);
+    airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,20,L,T);
     o_color=vec4(rtsEncodeScene(L),1.0-dot(T,vec3(0.3,0.4,0.3)));
 })";
         gfx::ShaderDesc d; d.uniformSlots=3;
-        const auto make=[&](const std::string& v, const std::string& f, int textures, const char* name) { d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures; d.label=name; return dev.createShader(d); };
+        const auto make=[&](const std::string& v, const std::string& f, int textures, const char* name) { d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures+(textures<2 ? 5-textures : 3); d.label=name; return dev.createShader(d); };
         ballShader=make(ballV,ballF,2,"World body");
         ringShader=make("#define RING\n"+ballV,ringF,1,"World rings");
         spaceShader=make("#define DEPTH 0.99999\n"+spaceV,spaceF,0,"World space");
@@ -160,29 +160,29 @@ void main() {
     }
     void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow) const {
         auto d=dome(f,right,up,back); d.sun[0]=glow;
-        dev.setPipeline(spacePipe); dev.setUniforms(0,&d,sizeof d); dev.setUniforms(2,&air,sizeof air); dev.setVertexBuffer(screen); dev.draw(3);
+        dev.setPipeline(spacePipe); dev.setUniforms(0,&d,sizeof d); air.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void air(gfx::Device& dev, const Frame& f, const Air& a, float3 right, float3 up, float3 back, bool zeroToOne) const {
-        if (a.more[2]<=0) return;
+        if (!a.airy) return;
         auto d=dome(f,right,up,back);
         // Behind the farthest ground of this planet and before everything that lies beyond its air.
-        const double R=f.radius, r=std::max(R+a.eye[3],R), t=R+a.more[2];
+        const double R=f.radius, r=std::max(R+a.block.eye.w,R), t=R+a.top();
         double far=(std::sqrt(std::max(r*r-R*R,0.0))+std::sqrt(t*t-R*R))/f.unit;
         if (far>kPlain) far=kPlain*(1+std::log(far/kPlain));
         const double n=f.camera.zNear, z=f.camera.zFar, ndc=zeroToOne ? z/(z-n)-z*n/((z-n)*far) : (z+n)/(z-n)-2*z*n/((z-n)*far);
         d.sun[3]=float(std::min(ndc,.99998));
-        dev.setPipeline(airPipe); dev.setUniforms(0,&d,sizeof d); dev.setUniforms(2,&a,sizeof a); dev.setVertexBuffer(screen); dev.draw(3);
+        dev.setPipeline(airPipe); dev.setUniforms(0,&d,sizeof d); a.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void ball(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
-        auto u=uniforms(f,b); u.map[0]=s.map.valid(); u.map[1]=s.gain; u.map[2]=a.more[2]>0 || b.look==Body::Giant ? .1f : .6f;
-        dev.setPipeline(ballPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); dev.setUniforms(2,&a,sizeof a);
+        auto u=uniforms(f,b); u.map[0]=s.map.valid(); u.map[1]=s.gain; u.map[2]=a.airy || b.look==Body::Giant ? .1f : .6f;
+        dev.setPipeline(ballPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.map.valid() ? s.map : white); dev.setTexture(1,s.rings.valid() ? s.rings : white);
         dev.setVertexBuffer(ballVb); dev.setIndexBuffer(ballIb); dev.drawIndexed(ballCount);
     }
     void rings(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
         if (!s.rings.valid() || b.rings[1]<=0) return;
         auto u=uniforms(f,b);
-        dev.setPipeline(ringPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); dev.setUniforms(2,&a,sizeof a);
+        dev.setPipeline(ringPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.rings); dev.setVertexBuffer(ringVb); dev.setIndexBuffer(ringIb); dev.drawIndexed(ringCount);
     }
 };

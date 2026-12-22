@@ -1,4 +1,5 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
+#include "Clouds.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "engine/data/Json.h"
@@ -49,7 +50,9 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { Air air; bool airy=false, globe=false, sea=false, dusty=true, seen=false; int asked=0; Heaven::Skin skin; double solid=0; };
+    struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; };
+    CloudAir vacuum;                            // the same sheets for all bodies without air
+    Clouds* clouds=nullptr;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
     std::uint64_t submitted=0, prior=0;
@@ -104,17 +107,17 @@ public:
             space.bodies.push_back(b);
             Extra e; e.globe=b.look==Body::Globe; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
-            extra.push_back(e);
+            if (q.has("clouds")) { const auto& c=q["clouds"]; e.clouds.radius=b.radius; e.clouds.baseM=c["baseM"].toDouble(1000); e.clouds.topM=c["topM"].toDouble(11000); e.clouds.windMS=c["windMS"].toDouble(10); e.clouds.cells=int(c["cells"].toDouble(3)); e.clouds.air=e.model; e.cloudy=true; }
+            extra.push_back(std::move(e));
         }
     }
     static void air(Extra& e, const Json& a) {
-        const double ray=a["rayleighPermille"].toDouble()/1000, mie=a["miePermille"].toDouble()/1000, hr=a["rayleighHeightM"].toDouble(8000), hm=a["mieHeightM"].toDouble(1200);
-        if (ray<=1e-5 && mie<=1e-5) return;
-        const double beta[3]{5.802e-6,13.558e-6,33.1e-6};
-        for (int i=0;i<3;++i) { e.air.ray[i]=float(beta[i]*ray); e.air.mie[i]=float(3.996e-6*mie*a["mieTint"][std::size_t(i)].toDouble(1000)/1000); }
-        e.air.ray[3]=float(hr); e.air.mie[3]=float(hm);
-        e.air.more[0]=float(3.996e-6*1.1*mie); e.air.more[2]=float(std::max(hr*11,hm*9));
-        e.airy=true; e.dusty=false;
+        auto& m=e.model;
+        m.rayleighPermille=a["rayleighPermille"].toDouble(); m.miePermille=a["miePermille"].toDouble(); m.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); m.mieHeightM=a["mieHeightM"].toDouble(1200);
+        if (m.rayleighPermille<=.01 && m.miePermille<=.01) return;
+        for (int i=0;i<3;++i) m.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000);
+        m.ozone=a["ozone"].boolean();
+        e.airy=true;
     }
 
     bool init(gfx::Device& d) {
@@ -126,7 +129,12 @@ public:
             {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})"),Json());
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
-        return ground.init(d) && heaven.init(d);
+        if (!vacuum.init(d)) return false;
+        AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
+        if (!ground.init(d) || !heaven.init(d)) return false;
+        auto c=std::make_unique<Clouds>(); clouds=c.get(); add(std::move(c));
+        if (layers.empty()) clouds=nullptr;
+        return true;
     }
 
     // ---- the camera
@@ -190,8 +198,10 @@ public:
 
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
+        auto& x=extra[std::size_t(i)];
+        if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
-        (what==1 ? extra[std::size_t(i)].skin.map : extra[std::size_t(i)].skin.rings)=dev->createTexture(t); dirty=true;
+        (what==1 ? x.skin.map : x.skin.rings)=dev->createTexture(t); dirty=true;
     }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s); dirty=true; }
 
@@ -258,22 +268,27 @@ public:
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*1.03-x.air.more[2];
+            for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*1.03-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
             f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? altitude : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
             const Vec light=space.from(int(i),sun,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==sun ? float3{0,1,0} : toScene(normalize(light));
-            Air& a=x.air; const float power=float(clampd(reference*reference/(far*far),.02,30));
-            const float3 centre=toScene(c); a.centre[0]=centre.x; a.centre[1]=centre.y; a.centre[2]=centre.z; a.centre[3]=float(b.radius);
-            const float3 high=toScene(normalize(to[i])); a.eye[0]=high.x; a.eye[1]=high.y; a.eye[2]=high.z; a.eye[3]=float(d-b.radius);
-            a.sun[0]=f.sun.x; a.sun[1]=f.sun.y; a.sun[2]=f.sun.z; a.sun[3]=float(std::asin(clampd(space.bodies[std::size_t(sun)].radius/far,0,1)));
-            a.light[0]=1; a.light[1]=.985f; a.light[2]=.96f; a.light[3]=power*1.25f; a.more[1]=float(unit); a.more[3]=float(std::fmod(seconds,3600.0));
-            f.sunColor={power,power,power}; v.air=a; v.dusty=x.dusty;
+            const float power=float(clampd(reference*reference/(far*far),.02,30))*1.25f;
+            f.sunColor={power,power*.985f,power*.96f};
             if (int(i)==sun && b.look==Body::Star && px<4000) continue;     // the sky draws it
             if (!in || px<.02) continue;
             x.seen=true;
+            Air& a=v.air; a.airy=x.airy; a.sheets=&vacuum;
+            if (x.airy) { if (!x.sheets) { x.sheets=std::make_unique<CloudAir>(); x.sheets->init(*dev); x.sheets->set(x.model,b.radius); } a.sheets=x.sheets.get(); }
+            CloudAir& sheets=x.airy ? *x.sheets : vacuum;
+            if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
+            a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),0};
+            if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
+            const float3 high=toScene(to[i]);
+            a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
+            a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(sun)].radius/far,0,1)))};
             if (px>14 && b.look==Body::Giant) need(int(i),1);
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
@@ -286,7 +301,7 @@ public:
 
         // ---- light and the shadow map: a square of ground around the place looked at
         const auto& front=views[std::size_t(near)];
-        renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=front.air.light[3];
+        renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=front.frame.sunColor.x;
         const double reach=clampd(altitude*2.6,1.5,60000);
         const bool shadows=!front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f;
         renderer.setShadowQuality(shadows ? render::ShadowQuality::Medium : render::ShadowQuality::Off);

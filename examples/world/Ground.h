@@ -14,7 +14,7 @@ namespace genesis::world {
 namespace gfx=aiverse::gfx;
 using aiverse::render::float3; using aiverse::render::mat4;
 
-/// Sun's shadow of the engine for whoever calls bindCustomSunFrame(): needs AIVERSE_GLSL_FRAME and kAirBlock before it, takes tex0.
+/// Sun's shadow of the engine for whoever calls bindCustomSunFrame(): needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0.
 /// sunShade(place in the scene, normal): 1 in the sun.
 inline constexpr const char* kShadowGlsl=R"(
 uniform highp sampler2D tex0;
@@ -27,7 +27,7 @@ float sunCompare(vec2 uv,float d) {
 }
 float sunShade(vec3 p,vec3 n) {
     if(u_quality.y<0.5)return 1.0;
-    float k=1.0-clamp(dot(n,a_sun.xyz),0.0,1.0);
+    float k=1.0-clamp(dot(n,aTo.xyz),0.0,1.0);
     vec4 q=u_lightViewProj*vec4(p+n*u_quality.w*(0.5+k*2.0),1.0);
     vec3 s=vec3(q.xy*0.5+0.5,q.z*u_shadow.y+u_shadow.z);
     if(u_shadow.x>0.5)s.y=1.0-s.y;
@@ -58,7 +58,7 @@ class Ground {
         "    up=normalize(m*up);\n"
         "    return s;\n}\n";
     static std::string vertex() {
-        return std::string(AIVERSE_GLSL_FRAME)+kAirBlock+block+kPlaceGlsl+kAirGlsl+R"(
+        return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+airGlsl(4)+R"(
 out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea;
 void main() {
     vec3 up,s=knot(up);
@@ -67,23 +67,23 @@ void main() {
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
     v_uv=(vec2(g)*4.0+0.5)/129.0;
-    float d=length(s)*g_offset.w,r=length(s*g_offset.w-a_centre.xyz),mu=dot(up,a_sun.xyz);
-    airHaze(normalize(s),d,v_haze,v_left);
-    v_sun=airSun(r,mu)*a_light.rgb*a_light.w;
-    v_sky=airSky(mu);
+    float d=length(s)*g_offset.w,r=length(s*g_offset.w+aEye.xyz),mu=dot(up,aTo.xyz);
+    airThrough(normalize(s),d,v_haze,v_left);
+    v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
+    v_sky=airSky(mu)*0.31830989;
     gl_Position=u_viewProj*vec4(place(s),1.0);
 })";
     }
     static std::string head() {
-        return std::string(AIVERSE_GLSL_FRAME)+kAirBlock+
+        return std::string(AIVERSE_GLSL_FRAME)+airGlsl(4)+
             "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; };\n"+
             kShadowGlsl+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea;
 layout(location=0) out vec4 o_color;
 // Sun on water: the slopes of the waves blur its image, more of them the wider the pixel.
 vec3 glint(vec3 n,vec3 v,float rough) {
-    vec3 h=normalize(v+a_sun.xyz);
-    float nh=max(dot(n,h),0.0),a2=rough*rough*rough*rough,d=nh*nh*(a2-1.0)+1.0,nl=max(dot(n,a_sun.xyz),0.0),nv=max(dot(n,v),0.03);
+    vec3 h=normalize(v+aTo.xyz);
+    float nh=max(dot(n,h),0.0),a2=rough*rough*rough*rough,d=nh*nh*(a2-1.0)+1.0,nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.03);
     float f=0.02+0.98*pow(1.0-max(dot(h,v),0.0),5.0);
     return v_sun*(f*a2/(d*d*4.0*max(nv,nl)+1e-5)*nl);
 }
@@ -98,15 +98,15 @@ void main() {
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
     vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
     vec3 v=-normalize(v_pos),base=look.rgb*look.rgb;
-    float nl=max(dot(n,a_sun.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
+    float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0),shade=sunShade(v_pos,up);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
-    float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,a_sun.xyz));
+    float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     vec3 c=base*(v_sun*disk*shade+v_sky*(0.55+0.45*dot(n,up)));
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012);
         float nv0=max(dot(up,v),0.02),f=0.02+0.6*pow(1.0-nv0,5.0);
         vec3 deep=mix(vec3(0.02,0.075,0.085),vec3(0.004,0.017,0.036),smoothstep(0.5,0.9,form.w));
-        vec3 w=deep*(v_sun*max(dot(up,a_sun.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.42)*shade;
+        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.42)*shade;
         c=mix(c,w,sea);
     }
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
@@ -118,7 +118,7 @@ void main() {
     float nv=max(dot(up,v),0.02),way=max(v_sea,0.0)/max(nv,0.25);
     vec3 left=exp(-way*vec3(0.35,0.075,0.045));
     float f=0.02+0.98*pow(1.0-nv,5.0),keep=dot(left,vec3(0.3,0.4,0.3))*(1.0-f);
-    vec3 deep=vec3(0.010,0.038,0.052)*(v_sun*max(dot(up,a_sun.xyz),0.0)+v_sky)*(1.0-left);
+    vec3 deep=vec3(0.010,0.038,0.052)*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)*(1.0-left);
     vec3 c=deep+v_sky*f+glint(up,v,0.3)*sunShade(v_pos,up);
     float a=1.0-keep;
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze*a),a);
@@ -148,14 +148,14 @@ private:
 public:
     std::vector<Wish> wishes;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, dusty=false; };
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false; };
 
     bool init(gfx::Device& dev) {
         const auto v=vertex(), l=head()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=3; d.textureSlots=3;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=3; d.textureSlots=7;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
-        d.glslFragment=w.c_str(); d.textureSlots=1; d.label="World water"; waterShader=dev.createShader(d);
+        d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
@@ -288,7 +288,7 @@ void main() {
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
             const bool open=sea && step<30 && n.low<0;
-            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : 0.f,out.dusty ? .55f : .12f},0);
+            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : 0.f,!out.air.airy ? .55f : .12f},0);
             if (open) out.sea=true;
             out.tiles.push_back(s);
         };
@@ -301,7 +301,7 @@ void main() {
 
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (v.tiles.empty()) return;
-        dev.setPipeline(landPipe); r.bindCustomSunFrame(); dev.setUniforms(2,&v.air,sizeof v.air); dev.setIndexBuffer(ib);
+        dev.setPipeline(landPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look);
             dev.drawIndexed(indices);
@@ -309,7 +309,7 @@ void main() {
     }
     void drawSea(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (!v.sea) return;
-        dev.setPipeline(waterPipe); r.bindCustomSunFrame(); dev.setUniforms(2,&v.air,sizeof v.air); dev.setIndexBuffer(ib);
+        dev.setPipeline(waterPipe); r.bindCustomSunFrame(); v.air.bind(dev,4); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (t.u.misc[1]>0 || t.node->low>=0) continue;
             auto u=t.u; u.misc[1]=2;
