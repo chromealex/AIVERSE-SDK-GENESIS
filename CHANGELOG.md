@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Spacecraft of the Earth and the Moon](docs/craft.md): models and cards of Chandra, XMM-Newton, Tiangong, Vanguard 1, Danuri, Chandrayaan-2 and ARTEMIS P1/P2; the lunar demo of the main screen steps aside while one is looked at.
+- [Animals on the living planets](docs/globe.md#animals-examplesatlasfaunajs): herds and flyers on the ground of `orbit.js`. The Earth has eleven real species in the lands where they live, other planets with animals show the bodies the model computed for them, labelled so. Main screen: button «К животным».
+- Time slider: the layout follows the width of its section (container queries), so it fits a column of an article ([docs/planet-time.md](docs/planet-time.md)).
+- Time slider: the planet was a black disc on Apple GPUs (a rounding error made the air NaN); checked on an M3 Ultra for all 11 planets and 11 ages each.
 - Planet viewer: [ice up close](docs/globe.md) (`examples/atlas/ice.js`, a layer beside `orbit.js`). Sea ice is separate floes from kilometres to metres with edge and thickness, cracks, leads, pressure ridges, drifts, melt ponds and icebergs; glaciers have crevasses and swept blue ice; Europa and Enceladus have ridges and cracks; snow has grains at 2 cm. What is seen stays in place on approach, only detail is added.
 - The [time slider](docs/planet-time.md) shows today's Earth with its real cover: forests, grass and ice come from the satellite maps of the globe, and the maps of other ages are shifted by what the model misses today.
 - Planet viewer: [seas with real waves](docs/globe.md#вода) (`examples/atlas/water.js`): a wind-wave spectrum from 2.3 km to 1 cm by FFT, a mirror of the planet's sky, foam, clear shallows with light on the bed, surf and wet sand; the camera rides on the waves. The way under water shows the same surface from below.
