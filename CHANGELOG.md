@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: twelve known gas planets of other stars, from cold eps Eridani b to KELT-9 b, with the numbers their clouds are computed from ([docs/world-viewer.md](docs/world-viewer.md)).
 - Planet catalogue: the pictures of its planets are drawn by AIVERSE ([docs/catalog.md](docs/catalog.md#вид)): `examples/world/Pictures.cpp`, a small module beside the world viewer; the page has no WebGL of its own any more.
 - World viewer on AIVERSE: planets of other stars join the common scene at their true distances, each lit by its own star ([docs/world-viewer.md](docs/world-viewer.md)).
 - Wrecks look like footage of the real ones: rusticles under every edge, portholes with rims, frames and pipes on the mud; the Titanic's bow ploughed into a wall of mud with its chains and anchors, her stern with crushed decks and the engines standing in the break ([docs/places.md](docs/places.md)). All models of `tools/places/wrecks.py` are built anew; a position's spare fourth number holds the height above the keel, for riveted plates.
