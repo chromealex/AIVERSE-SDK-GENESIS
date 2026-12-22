@@ -7,7 +7,7 @@ import numpy as np
 from facade import PANE
 from kit import srgb
 
-WHITE, GLASS = srgb('#e2e3e0'), srgb('#8fa0aa'); A, W = 53.5, 17.6
+WHITE, GLASS = srgb('#b9bbb8'), srgb('#8fa0aa'); A, W = 53.5, 17.6
 FAR = True
 oval = lambda u: W * math.sqrt(max(1 - (u / A) ** 2, 0))
 ridge = lambda u: 29.5 - 15.5 * (u / A) ** 2 - 3 * abs(u / A) ** 6

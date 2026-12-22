@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Cities: the World Trade Center in New York as a whole place: the memorial with water falling into its two pools, the museum, the Oculus, the site of the last tower; shop fronts, entrances and letters on the Empire State and the Chrysler ([docs/landmarks.md](docs/landmarks.md#место-целиком)); an eighteenth stuff, plates of smooth limestone.
 - Engine pin raised to AIVERSE `9c56b836` (5.1.0 with PRs 663 and 664). The sea of the world viewer is now the engine's own: its waves, surf, bed and view from under water live in NEREID (`engine/render/NereidSea.h`), so games and the site draw the same water. `examples/world/Sea.h` only tells it the air, the heights and the searchlight, `Waves.h` is gone ([docs/sea.md](docs/sea.md#море-на-движке-aiverse)). Far from any shore no waves are counted.
 - Cities: goods, figures and lamps behind the panes of shops (drawn, not of the map), lamps along both sides of boulevards, no shimmer on walls that share one plane, brick houses of Britain and plastered ones of old Russian centres, columns of signs in the shopping streets of Japan, Korea and China.
 - [Sound on the site](docs/sound.md) is quieter: planets and stars play as a faint background from orbit, the Earth's radio waves are heard only beside a satellite and fade with distance; `GenesisSound.place(view)` reads both viewers.

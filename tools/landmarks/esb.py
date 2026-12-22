@@ -45,7 +45,7 @@ def build(B):
                     for d in (-1, 1):
                         B.beam(f(x + d * .5, 25.6, .4), f(x + d * 1.1, 24.2, .3), .3, .8, 'panel', STONE)
             if B.fine(.1):
-                letters(B, f, 'EMPIRE STATE', 0, 11.55, .95, .2, .3, 'gold', srgb('#b99a56'), 1.25)
+                letters(B, f, 'EMPIRE STATE', 0, 11.6, .74, .2, .3, 'gold', srgb('#b99a56'), 1.25)
     # Fins with round heads over the piers of the last floors, and corners that step back.
     for z0, z1, o in SETS[-3:-1]:
         q = pairs(o)

@@ -4,7 +4,7 @@ import numpy as np
 from facade import PANE, many
 from kit import Frame, grow, rect, srgb, wall
 
-STEEL, MATTE, GLASS = srgb('#b9bdc0'), srgb('#8f9497'), srgb('#7f95a3')
+STEEL, MATTE, GLASS = srgb('#a3a8ab'), srgb('#6f7579'), srgb('#7f95a3')
 BASE = np.array([(15.2, -11.7), (26.9, -19.), (60.9, -35.7), (70.8, -.4), (35.1, 1.), (13.4, 6.), (4.8, -4.9)]); PEAK = 5
 VENTS = ([(-53.6, 38.1), (-64, 44.9), (-71.3, 11.8), (-60.9, 6)], [(-64, -7.2), (-70.8, -3.1), (-75.8, -27.1), (-69, -30.7)])
 FAR = True
