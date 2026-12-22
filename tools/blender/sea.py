@@ -17,6 +17,9 @@ import bpy
 from PIL import Image
 
 W, H, BODY = 512, 384, 256
+FINE = 1.0  # share of the rows and columns of every grid: the levels of detail are the same drawing with fewer lines
+some = lambda n: range(max(3, int(round(n * min(1, FINE * 1.3)))))  # fewer of the many threads
+thick = lambda: min(1, FINE * 1.3)**-.7
 rng = np.random.default_rng(7)
 
 
@@ -31,6 +34,11 @@ class Mesh:
         self.flex.append(np.broadcast_to(np.asarray(flex, float), (k,)).copy()); self.kind.append(np.full(k, kind)); return self
 
     def grid(self, p, uv, flex=0.0, kind=0, close=False):  # p: a x b x 3
+        uv = np.broadcast_to(uv, p.shape[:2] + (2,)); flex = np.broadcast_to(flex, p.shape[:2]) if np.ndim(flex) else flex
+        if FINE < 1:  # a simpler model for afar: fewer rows and columns, the ends stay
+            i, j = (np.unique(np.round(np.linspace(0, n - 1, min(n, max(3, int(round((n - 1) * FINE)) + 1)))).astype(int)) for n in p.shape[:2])
+            if close: j = np.unique(np.linspace(0, p.shape[1], min(p.shape[1], max(3, int(round(p.shape[1] * FINE)))), endpoint=False).astype(int))
+            p, uv = p[i][:, j], uv[i][:, j]; flex = flex[i][:, j] if np.ndim(flex) else flex
         a, b = p.shape[:2]; f = []
         for i in range(a - 1):
             for j in range(b if close else b - 1):
@@ -55,7 +63,7 @@ def glow_uv(a, b): return np.stack([.76 + .22 * a, (BODY + 70 + 50 * b) / H], -1
 def body(m, L, top, bot, wid, square=1.0, ns=64, na=28, y0=None, flex=0.0):
     """A body between a back line and a belly line (shares of the length against s, nose 0, tail root 1)."""
     s = (1 - np.cos(np.linspace(0, 1, ns) * math.pi)) / 2 * .35 + np.linspace(0, 1, ns) * .65; a = np.linspace(0, 2 * math.pi, na, endpoint=False)
-    soft = lambda c: sum(curve(c, np.clip(s + d * np.minimum(1, s * 12), 0, 1)) for d in (-.045, -.03, -.015, 0, .015, .03, .045)) / 7; t, b, w = soft(top), soft(bot), soft(wid); mid = (t + b) / 2; c, z = np.cos(a), np.sin(a)
+    soft = lambda c: sum(curve(c, np.clip(s + d * np.minimum(1, s * 12), 0, 1)) for d in (-.045, -.03, -.015, 0, .015, .03, .045)) / 7; t, b, w = soft(top), soft(bot), soft(wid); q = np.clip(s / .028, 0, 1); q = np.maximum(np.sqrt(1 - (1 - q)**2), .12); m0 = (t + b) / 2; t, b, w = m0 + (t - m0) * q, m0 + (b - m0) * q, w * q; mid = (t + b) / 2; c, z = np.cos(a), np.sin(a)
     ce = np.sign(c) * np.abs(c)**square; ze = np.sign(z) * np.abs(z)**square
     p = np.zeros((ns, na, 3)); p[..., 0] = (.5 - s)[:, None] * L; p[..., 1] = (mid[:, None] + (t - b)[:, None] / 2 * ce) * L; p[..., 2] = w[:, None] * ze * L
     v = np.where(a <= math.pi, a / math.pi, 2 - a / math.pi); uv = np.stack(np.broadcast_arrays((.004 + .992 * s)[:, None], (2 + (BODY - 5) * v)[None] / H), -1)
@@ -96,7 +104,7 @@ def tube(m, path, rad, na=8, uvf=None, kind=2, flex=None, cap=True):
         x = x - t[i] * np.dot(x, t[i]); x /= np.linalg.norm(x) + 1e-12; y = np.cross(t[i], x); p[i] = path[i] + rad[i] * (np.cos(a)[:, None] * x + np.sin(a)[:, None] * y)
     u = np.linspace(0, 1, n); v = np.abs(np.linspace(-1, 1, na, endpoint=False)); uv = (uvf or fin_uv)(*np.broadcast_arrays(v[None], u[:, None])); fl = u if flex is None else np.interp(u, np.linspace(0, 1, len(flex)), flex)
     m.grid(p, uv, np.broadcast_to(fl[:, None], (n, na)), kind, True)
-    if cap: m.add(np.vstack([p[-1], path[-1][None]]), [(j, (j + 1) % na, na) for j in range(na)], np.vstack([uv[-1], uv[-1][:1]]), fl[-1], kind)
+    if cap and FINE == 1: m.add(np.vstack([p[-1], path[-1][None]]), [(j, (j + 1) % na, na) for j in range(na)], np.vstack([uv[-1], uv[-1][:1]]), fl[-1], kind)
 
 
 def revolve(m, prof, na=40, uvf=None, kind=5, flex=0.0, wave=None):  # prof: r, y
@@ -165,14 +173,17 @@ class Skin:
 
 
 # ---------- out ----------
-def save(out, name, m, skin, levels=(1, .22, .05), merge=1e-5):
-    bpy.ops.wm.read_factory_settings(use_empty=True); me = bpy.data.meshes.new(name); v = np.vstack(m.v); me.from_pydata(v.tolist(), [], m.f); uv = np.vstack(m.uv); layer = me.uv_layers.new(name="UV"); idx = np.array([l.vertex_index for l in me.loops]); layer.data.foreach_set("uv", uv[idx].astype(np.float32).ravel())
+def thing(name, m):
+    me = bpy.data.meshes.new(name); me.from_pydata(np.vstack(m.v).tolist(), [], m.f); uv = np.vstack(m.uv); layer = me.uv_layers.new(name="UV"); idx = np.zeros(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", idx); layer.data.foreach_set("uv", uv[idx].astype(np.float32).ravel())
     for key, val in (("flex", np.concatenate(m.flex)), ("kind", np.concatenate(m.kind).astype(float))): me.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", val.astype(np.float32))
-    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; me.shade_smooth(); half = float(np.abs(v).max()) * 1.0001; blob = [struct.pack("<I", len(levels))]; data = []; report = []
-    faces = len(me.polygons)
+    ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; me.shade_smooth(); return ob
+
+
+def save(out, name, m, skin, levels):  # levels: other meshes of the same kind, or shares of the triangles of m to keep
+    bpy.ops.wm.read_factory_settings(use_empty=True); half = max(float(np.abs(np.vstack(q.v)).max()) for q in [m] + [x for x in levels if isinstance(x, Mesh)]) * 1.0001; blob = [struct.pack("<I", len(levels))]; data = []; report = []
     for lv in levels:
-        for q in list(ob.modifiers): ob.modifiers.remove(q)
-        if lv < 1: d = ob.modifiers.new("less", "DECIMATE"); d.ratio = max(lv, 60 / max(faces, 1)); d.use_symmetry = False
+        ob = thing(name, lv if isinstance(lv, Mesh) else m)
+        if not isinstance(lv, Mesh) and lv < 1: ob.modifiers.new("less", "DECIMATE").ratio = lv
         ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = ev.to_mesh(); q.calc_loop_triangles(); n = len(q.vertices); co = np.zeros(n * 3, np.float32); q.vertices.foreach_get("co", co); no = np.zeros(n * 3, np.float32); q.vertices.foreach_get("normal", no); fl = np.zeros(n, np.float32); q.attributes["flex"].data.foreach_get("value", fl); kd = np.zeros(n, np.float32); q.attributes["kind"].data.foreach_get("value", kd)
         nl = len(q.loops); luv = np.zeros(nl * 2, np.float32); q.uv_layers[0].data.foreach_get("uv", luv); lv_ = np.zeros(nl, np.int32); q.loops.foreach_get("vertex_index", lv_); tri = np.zeros(len(q.loop_triangles) * 3, np.int32); q.loop_triangles.foreach_get("loops", tri); luv = luv.reshape(-1, 2)
         key = np.stack([lv_, np.round(luv[:, 0] * 4096), np.round(luv[:, 1] * 4096)], 1).astype(np.int64); uq, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); vi = lv_[first]; ix = inv[tri]; co, no = co.reshape(-1, 3)[vi], no.reshape(-1, 3)[vi]
@@ -200,9 +211,9 @@ def fish(L, top, bot, wid, skin, eye=(.11, .36, .022), dorsal=(), anal=(), tail=
         l, sp, fork, stalk = tail; e = at(1, 0); f = at(1, math.pi); hh = (e[1] - f[1]) / 2 or .01; mid = (e + f) / 2; n = 27; q = np.linspace(-1, 1, n); b = np.stack([np.full(n, mid[0] + .02 * L), mid[1] + q * hh * stalk, 0 * q], -1); reach = l * (1 - fork + fork * np.abs(q)**1.25); t = np.stack([mid[0] - reach * L, mid[1] + q * sp * L * (.35 + .65 * np.abs(q)**.8), 0 * q], -1); sheet(m, b, t, n, 8, flex=(.3, 1))
     for z in (1, -1):
         if pec:
-            s, v, l, w = pec[:4]; dn = pec[4] if len(pec) > 4 else .35; c = at(s, v * math.pi); c[2] = abs(c[2]) * z * .97; b = [c + [0, w * L * .35, 0], c - [0, w * L * .35, 0]]; t = [c + [-l * L * .93, w * L * .7 - l * L * dn * .3, z * l * L * .42], c + [-l * L, -l * L * dn * .6, z * l * L * .46], c + [-l * L * .55, -l * L * dn - w * L * .5, z * l * L * .32]]; sheet(m, b, t, 14, 6, .008 * L, 1)
+            s, v, l, w = pec[:4]; dn = pec[4] if len(pec) > 4 else .35; c = at(s, v * math.pi); c[2] = abs(c[2]) * z * .97; b = [c + [0, w * L * .35, 0], c - [0, w * L * .35, 0]]; t = [c + [-l * L * .93, w * L * .7 - l * L * dn * .3, z * l * L * .42], c + [-l * L, -l * L * dn * .6, z * l * L * .46], c + [-l * L * .55, -l * L * dn - w * L * .5, z * l * L * .32]]; sheet(m, b, t, 14, 6, .008 * L, 1, edge=lambda x: .62 + .38 * math.sin(math.pi * x)**.7)
         if pelvic:
-            s, l, w = pelvic; c = low(s); c = c + [0, .01 * L, z * .02 * L]; sheet(m, [c + [w * L / 2, 0, 0], c - [w * L / 2, 0, 0]], [c + [-l * L * .5, -l * L * .8, z * l * L * .35], c + [-l * L, -l * L * .45, z * l * L * .3]], 10, 5, 0, 1)
+            s, l, w = pelvic; c = low(s); c = c + [0, .01 * L, z * .02 * L]; sheet(m, [c + [w * L / 2, 0, 0], c - [w * L / 2, 0, 0]], [c + [-l * L * .5, -l * L * .8, z * l * L * .35], c + [-l * L, -l * L * .45, z * l * L * .3]], 10, 5, 0, 1, edge=lambda x: .60 + .40 * math.sin(math.pi * x)**.7)
     return m, skin, levels
 
 
@@ -415,8 +426,8 @@ def turtle():  # Chelonia mydas
 # ----- jellies and cephalopods: they stand upright, y up -----
 def jelly(R, prof, k, na=48, rim=16, arms=(), tent=None, lobes=0, folds=.0):
     m = Mesh(); revolve(m, np.array(prof) * R, na, None, 5, (0, .1, .35, .7, 1, .6, .2), lambda t, a: 1 + (lobes and .05 * ease(.35, .6, t) * ease(.95, .7, t) * np.cos(a * lobes)) + folds * np.cos(a * rim) * ease(.4, .65, t)); r = np.random.default_rng(2)
-    for i in range(tent[0] if tent else 0):
-        a = 2 * math.pi * (i + .3 * r.random()) / tent[0]; l = tent[1] * R * (.7 + .6 * r.random()); s = np.linspace(0, 1, 9); y0 = tent[3] * R; q = np.stack([math.cos(a) * R * (tent[4] + .06 * s), y0 - l * s, math.sin(a) * R * (tent[4] + .06 * s)], -1) + np.stack([np.sin(s * 5 + a * 7), 0 * s, np.cos(s * 4 + a * 5)], -1) * .05 * R * s[:, None]; tube(m, q, np.linspace(tent[2], tent[2] * .3, 9) * R, 4, kind=2, cap=False)
+    for i in some(tent[0]) if tent else ():
+        a = 2 * math.pi * (i + .3 * r.random()) / len(some(tent[0])); l = tent[1] * R * (.7 + .6 * r.random()); s = np.linspace(0, 1, 9); y0 = tent[3] * R; q = np.stack([math.cos(a) * R * (tent[4] + .06 * s), y0 - l * s, math.sin(a) * R * (tent[4] + .06 * s)], -1) + np.stack([np.sin(s * 5 + a * 7), 0 * s, np.cos(s * 4 + a * 5)], -1) * .05 * R * s[:, None]; tube(m, q, np.linspace(tent[2], tent[2] * .3, 9) * R * thick(), 4, kind=2, cap=False)
     for i in range(arms[0] if arms else 0):
         a = 2 * math.pi * (i + .5) / arms[0]; s = np.linspace(0, 1, 18); w = arms[2] * R * np.sin(np.clip(s * .92 + .08, 0, 1) * math.pi)**.5; c = np.stack([math.cos(a) * R * (.10 + .20 * s), -arms[3] * R - arms[1] * R * s, math.sin(a) * R * (.10 + .20 * s)], -1); e = np.linspace(-1, 1, 7); side = np.array([-math.sin(a), 0, math.cos(a)]); out = np.array([math.cos(a), 0, math.sin(a)]); p = c[:, None] + side * (w[:, None] * e[None])[..., None] + out * (.35 * w[:, None] * np.sin(s * 34)[:, None] * np.abs(e)[None] + .5 * w[:, None] * np.abs(e)[None])[..., None]; m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(e)[None], s[:, None])), np.broadcast_to(s[:, None], (18, 7)), 2)
     return m, k, (1, .3, .08)
@@ -543,7 +554,7 @@ def staghorn():  # Acropora
         if deep: 
             for _ in range(2 + (r.random() < .55)): n = dd + r.normal(0, .55, 3) + [0, .25, 0]; grow(e - dd * rad * .3, n / np.linalg.norm(n), l * (.72 + .2 * r.random()), rad * .80, deep - 1)
     for i in range(9): a = 2 * math.pi * i / 9 + r.random() * .4; d = np.array([math.cos(a) * .8, .55 + .5 * r.random(), math.sin(a) * .8]); grow(np.array([math.cos(a) * .03, -.03, math.sin(a) * .03]), d / np.linalg.norm(d), .13, .021, 4)
-    v, f = rough(m, (.003,), (.012,), .0058, .28); k = Skin((.30, .20, .09), (.34, .23, .10), (.30, .20, .09), gloss=.12, rough=.2); d, _ = cells(W, BODY, 90, 50, 3); k.put(ease(.30, .16, d), (.52, .42, .26), .7); return stony(v, f, k, (6, 5)), k, (1, .25, .07)
+    v, f = rough(m, (.003,), (.012,), .0058, .28); k = Skin((.30, .20, .09), (.34, .23, .10), (.30, .20, .09), gloss=.12, rough=.2); d, _ = cells(W, BODY, 90, 50, 3); k.put(ease(.30, .16, d), (.52, .42, .26), .7); return stony(v, f, k, (6, 5)), k, (1, .25, .08)
 
 
 @kind
@@ -552,7 +563,7 @@ def tablecoral():
     n = 260
     for i in range(n):
         a = 2.39996 * i; q = math.sqrt((i + .5) / n); R = .62 * q * (1 + .10 * math.sin(a * 3)); c = np.array([R * math.cos(a), .26 + .07 * q * q, R * math.sin(a)]); tube(m, [c * [.80, 1, .80] + [0, -.045, 0], c, c + [.012 * math.cos(a), .045 + .025 * r.random(), .012 * math.sin(a)]], [.050, .040, .014], 6)
-    v, f = rough(m, (.010,), (.02,), .011, .34); k = Skin((.26, .19, .11), (.30, .22, .13), (.24, .17, .10), gloss=.12, rough=.2); d, _ = cells(W, BODY, 110, 60, 5); k.put(ease(.30, .16, d), (.46, .39, .27), .6); return stony(v, f, k, (8, 4)), k, (1, .25, .07)
+    v, f = rough(m, (.010,), (.02,), .011, .34); k = Skin((.26, .19, .11), (.30, .22, .13), (.24, .17, .10), gloss=.12, rough=.2); d, _ = cells(W, BODY, 110, 60, 5); k.put(ease(.30, .16, d), (.46, .39, .27), .6); return stony(v, f, k, (8, 4)), k, (1, .25, .08)
 
 
 @kind
@@ -582,7 +593,7 @@ def seafan():  # Gorgonia ventalina
 @kind
 def anemone():  # Heteractis magnifica
     m = Mesh(); R = .22; revolve(m, np.array([(.55, -.35), (.60, .10), (.85, .42), (.98, .50), (.80, .52), (.40, .46), (.05, .44)]) * R, 36, None, 0, 0.0); r = np.random.default_rng(1); t = np.linspace(0, 1, 8)
-    for i in range(300): q = math.sqrt((i + 1) / 300); a = 2.39996 * i; b = np.array([q * .95 * math.cos(a), .47 + .05 * (1 - q), q * .95 * math.sin(a)]) * R; o = np.array([math.cos(a), 0, math.sin(a)]) * (.15 + .55 * q * q); l = R * (.42 + .16 * r.random()); w = r.normal(0, .12, 3); tube(m, b + (o + w)[None] * (l * t**1.3)[:, None] + np.stack([0 * t, l * t * (1.05 - .35 * q), 0 * t], -1), np.interp(t, [0, .8, .95, 1], [.032, .026, .030, .010]) * R, 5, cap=False)
+    for i in some(300): q = math.sqrt((i + 1) / len(some(300))); a = 2.39996 * i; b = np.array([q * .95 * math.cos(a), .47 + .05 * (1 - q), q * .95 * math.sin(a)]) * R; o = np.array([math.cos(a), 0, math.sin(a)]) * (.15 + .55 * q * q); l = R * (.42 + .16 * r.random()); w = r.normal(0, .12, 3); tube(m, b + (o + w)[None] * (l * t**1.3)[:, None] + np.stack([0 * t, l * t * (1.05 - .35 * q), 0 * t], -1), np.interp(t, [0, .8, .95, 1], [.032, .026, .030, .010]) * R * thick(), 5, cap=False)
     k = Skin((.42, .10, .34), (.46, .12, .36), (.40, .10, .30), gloss=.3); k.fins((.34, .27, .14), (.62, .56, .36), rays=2, k=.05, gloss=.3); return m, k, (1, .3, .08)
 
 
@@ -603,7 +614,7 @@ def seastar():  # Linckia laevigata
 @kind
 def urchin():  # Diadema setosum
     m = Mesh(); revolve(m, np.array([(.001, .055), (.03, .05), (.045, .025), (.03, 0), (.001, -.004)]), 20, None, 0, 0.0); r = np.random.default_rng(1)
-    for i in range(150): z = 1 - 1.55 * (i + .5) / 150; a = 2.39996 * i; d = np.array([math.sqrt(1 - z * z) * math.cos(a), z, math.sqrt(1 - z * z) * math.sin(a)]); l = .09 + .11 * r.random(); tube(m, [d * .04 + [0, .025, 0], d * (.04 + l) + [0, .025, 0]], [.0016, .0003], 4, flex=[0, .4], cap=False)
+    for i in some(150): z = 1 - 1.55 * (i + .5) / len(some(150)); a = 2.39996 * i; d = np.array([math.sqrt(1 - z * z) * math.cos(a), z, math.sqrt(1 - z * z) * math.sin(a)]); l = .09 + .11 * r.random(); tube(m, [d * .04 + [0, .025, 0], d * (.04 + l) + [0, .025, 0]], np.array([.0016, .0003]) * thick(), 4, flex=[0, .4], cap=False)
     k = Skin((.012, .010, .014), (.014, .012, .018), (.012, .010, .014), gloss=.6); k.fins((.014, .012, .018), rays=1, k=0, gloss=.6); return m, k, (1, .5, .25)
 
 
@@ -646,6 +657,13 @@ def seagrass():  # stands in until Terra grows it: Posidonia oceanica
     return m, k, (1, .4, .12)
 
 
+REMESHED = ("staghorn", "tablecoral", "smoker")  # one skin without rows: Blender thins it out
 if __name__ == "__main__":
     out = Path(sys.argv[1]).resolve(); out.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[2:] or KINDS: save(out, name, *KINDS[name]())
+    for name in sys.argv[2:] or KINDS:
+        FINE = 1.0; m, skin, levels = KINDS[name]()
+        if name not in REMESHED:
+            levels = [m]
+            for FINE in (.5, .25): levels.append(KINDS[name]()[0])
+            FINE = 1.0
+        save(out, name, m, skin, levels)

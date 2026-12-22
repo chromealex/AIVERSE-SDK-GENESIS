@@ -178,16 +178,17 @@ void main(){
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
       if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
         float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
-        if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
+        if(o.x>0.){ add+=o.x*lam*w*.9*(uSeaOn>0.&&k<15?smoothstep(-1.,4.,h):1.); rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       /*@height.octave*/
       gb=ga; ga=g;
       if(lam>100.) coarse+=add; else fine+=add;
     }
     // Forest: crowns as domes, close enough to see them; far away only their colour is left.
-    if(uPlants>0.&&life.r>.05){ int k=int(clamp(floor(log2(L0/(uTreeM*1.7))+.5),0.,24.)); float lam=L0/exp2(float(k)), w=smoothstep(1.2,3.,lam/uTexel)*smoothstep(.0,.02,uTexel);
+    float dry=uSeaOn>0.?smoothstep(.1,1.6,coarse+fine):1.;   // no trees in the sea
+    if(uPlants>0.&&life.r>.05&&dry>0.){ int k=int(clamp(floor(log2(L0/(uTreeM*1.7))+.5),0.,24.)); float lam=L0/exp2(float(k)), w=smoothstep(1.2,3.,lam/uTexel)*smoothstep(.0,.02,uTexel);
       if(k<uOct&&w>0.){ mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; float gap=noised(uCell[max(k-3,0)],uFrac[max(k-3,0)]+rot(max(k-3,0))*(P+warp)/(lam*8.),77u).x;
         vec3 o=domes(uCell[k],x,normalize(r*n),211u,clamp(life.r*1.25+gap*.55,0.,1.)*(1.-smoothstep(.55,.9,length(g))),.26,.48,0.);
-        if(o.x>0.){ tree=w; dome=o.z; tint=o.y; float am=uTreeH*smoothstep(0.,.10,o.x)*(.55+.9*o.x);
+        if(o.x>0.){ tree=w; dome=o.z; tint=o.y; float am=dry*uTreeH*smoothstep(0.,.10,o.x)*(.55+.9*o.x);
           for(int j=2;j<6&&k+j<uOct;j+=2){ float l2=lam/exp2(float(j)), w2=smoothstep(1.5,3.5,l2/uTexel); if(w2<=0.) break; mat3 r2=rot(k+j); vec3 q=domes(uCell[k+j],uFrac[k+j]+r2*P/l2,normalize(r2*n),221u+uint(j),.95,.36,.62,0.); am+=(q.x-.3)*l2*w2*1.1; dome+=(q.x-.3)*w2*.35*(1.-uFlat); }
           fine+=am*w*(1.-uFlat); }  } }
   }
