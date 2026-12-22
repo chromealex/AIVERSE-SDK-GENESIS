@@ -65,29 +65,10 @@ public:
 
     /// False when it is over and dark: back to the overview.
     bool step(double dt) {
-        using namespace fall;
-        dt=course::clamp(dt,0,.05);
-        for(double& l:lens_) l*=std::exp(-2*dt);
-        if(dark_>=1) { rest_+=dt; push_=0; return rest_<2 || (on_=false); }
-        if(brake_ && r_<=kClosest) brake_=false;
-        const double hand=std::exchange(push_,0); stroke_+=(hand-stroke_)*(1-std::exp(-5*dt)); if(std::fabs(stroke_)<1e-3) stroke_=0;
-        tempo_*=std::exp(course::clamp(std::log(want()/tempo_),-3*dt,3*dt));
-        double rest=dt*tempo_/unit_; felt_=0;
-        if(hang_) hover(rest);
-        else {
-            if(join_) {        // by the watch of the page: the river is slow there
-                const double was=n_; n_*=std::exp(-1.5*dt); if(n_<1e-4 || r_<4) join_=false;
-                if(rest>0) felt_=(n_-was)/rest;
-            }
-            const double a=join_ ? 0 : r_>2 ? (brake_ || stroke_<0 ? kPower*(brake_ ? 1 : -stroke_) : 0) : std::fabs(n_)<3 || n_*stroke_>0 ? -kInside*stroke_ : 0;
-            if(!join_) felt_=a;
-            while(rest>0 && r_>end()) {
-                const double h=std::min({rest,.02*r_*std::sqrt(r_),a!=0 ? .02/std::fabs(a) : 1e9}); roll(h,a); rest-=h;
-                if(a>0 && r_>kClosest && n_>=still(r_)) { hang_=true; brake_=false; n_=still(r_); hover(rest); break; }
-            }
-        }
-        if(r_<end()*5) dark_=r_<=end()*1.0001 ? 1 : std::max(dark_,1-(r_/end()-1)/4);
-        steer(dt); return true;
+        // A phone may draw two frames a second: the clock on the panel says true time, so nothing of it is dropped but a pause.
+        const double all=course::clamp(dt,0,1), hand=std::exchange(push_,0); const int n=std::max(1,int(std::ceil(all/.05-1e-9)));
+        for(int i=0;i<n;++i) if(!part(all/n,hand)) return false;
+        return true;
     }
 
     // ---- where and how fast: what the sky is drawn from
@@ -130,6 +111,30 @@ private:
     double want() const {
         const double out=std::max(r_/3,1.);
         return base()*(hang_ ? out*(1+12*std::fabs(stroke_)) : out*std::sqrt(out)*(1+9*course::smooth(3,8,r_)));
+    }
+    bool part(double dt, double hand) {
+        using namespace fall;
+        for(double& l:lens_) l*=std::exp(-2*dt);
+        if(dark_>=1) { rest_+=dt; return rest_<2 || (on_=false); }
+        if(brake_ && r_<=kClosest) brake_=false;
+        stroke_+=(hand-stroke_)*(1-std::exp(-5*dt)); if(std::fabs(stroke_)<1e-3) stroke_=0;
+        tempo_*=std::exp(course::clamp(std::log(want()/tempo_),-3*dt,3*dt));
+        double rest=dt*tempo_/unit_; felt_=0;
+        if(hang_) hover(rest);
+        else {
+            if(join_) {        // by the watch of the page: the river is slow there
+                const double was=n_; n_*=std::exp(-1.5*dt); if(n_<1e-4 || r_<4) join_=false;
+                if(rest>0) felt_=(n_-was)/rest;
+            }
+            const double a=join_ ? 0 : r_>2 ? (brake_ || stroke_<0 ? kPower*(brake_ ? 1 : -stroke_) : 0) : std::fabs(n_)<3 || n_*stroke_>0 ? -kInside*stroke_ : 0;
+            if(!join_) felt_=a;
+            while(rest>0 && r_>end()) {
+                const double h=std::min({rest,.02*r_*std::sqrt(r_),a!=0 ? .02/std::fabs(a) : 1e9}); roll(h,a); rest-=h;
+                if(a>0 && r_>kClosest && n_>=still(r_)) { hang_=true; brake_=false; n_=still(r_); hover(rest); break; }
+            }
+        }
+        if(r_<end()*5) dark_=r_<=end()*1.0001 ? 1 : std::max(dark_,1-(r_/end()-1)/4);
+        steer(dt); return true;
     }
     void roll(double h, double a) {
         struct S { double r, n, w; }; const auto f=[a](S s) { const double b=fall::river(s.r); return S{std::sinh(s.n)-b*std::cosh(s.n),a-std::sinh(s.n)*b/(2*s.r),std::exp(s.n)/(1+b)}; };

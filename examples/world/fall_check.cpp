@@ -48,6 +48,9 @@ int main() {
       while(f.r()>.5) f.step(dt);
       const View v=f.view(); must(std::fabs(length(v.axes.x)-1)+std::fabs(dot(v.axes.x,v.axes.z))+std::fabs(dot(v.axes.y,v.axes.z))<1e-9,"square axes"); must(std::fabs(v.axes.x.z)<.02 && v.axes.y.z>.5,"the head is level: "+std::to_string(v.axes.x.z)); }
 
+    // Two frames a second show the same fall in the same time.
+    { double page[2]{}; for(int k=0;k<2;++k) { Fall f=over(kSgrA,30,false); const double d=k ? .5 : dt; while(f.dark()<1) { f.step(d); page[k]+=d; } } near("a slow page",page[1],page[0],.02); }
+
     // Hanging: the rate, the weight, down to the closest place and up again, and let go from rest: a cycloid.
     { Fall f=over(kSgrA,6,true); for(int i=0;i<60;++i) f.step(dt); near("stands",f.r(),6,1e-9); near("rate",f.rate(),1/std::sqrt(1-2/6.),1e-9); near("clocks",f.far()/f.own(),1/std::sqrt(1-2/6.),1e-9);
       near("v",f.v(),std::sqrt(2/6.),1e-9); near("weight",f.felt(),fall::kLight/fall::seconds(kSgrA)/(36*std::sqrt(1-2/6.)),1e-9); must(f.left()<0,"does not fall");

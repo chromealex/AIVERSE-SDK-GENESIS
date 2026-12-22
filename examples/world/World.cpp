@@ -87,7 +87,7 @@ class World {
     double expected=0; int goal=-1;             // how long a flight has waited for its destination
     static constexpr double kStarFrom=40;       // pixels of the radius from which the star layer draws the disc instead of the sky
     bool atOnce=false;          // for stills: no eye that slowly gets used to the light
-    double exposure=1, elapsed=0, still=0, lastFloor=0;
+    double exposure=1, elapsed=0, wall_=0, still=0, lastFloor=0;
     Axes lastAxes; int lastBody=-1; double lastUnit=0, lastLens[2]{}; Vec lastEye;
 
     std::vector<std::unique_ptr<Layer>> layers, asleep;
@@ -703,7 +703,9 @@ public:
             course.ready(has || expected>15);
         }
         course.step(worlds,dt); waitForBed(dt);
-        if (fall.on() && (fall.body()!=course.body() || !fall.step(dt))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
+        // The panel of the fall promises true time, also where a frame takes longer than the scene lets it count.
+        const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
+        if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
         if (dive.on() && !dive.step(dt,space.bodies[std::size_t(dive.body())].radius,[&](Vec d) { return bedAt(dive.body(),d); })) { surfaced(); course.step(worlds,0); }
         if (foot.on()) stride(dt);
         View look=course.view();
@@ -929,7 +931,7 @@ public:
             if (fall.on()) holes.watch(fall.r(),fall.v()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
-            swirl+=dt*(fall.on() ? fall.tempo()*fall.rate() : holes.pace(pit));
+            swirl+=fall.on() ? fell*fall.tempo()*fall.rate() : dt*holes.pace(pit);
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
         }
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
