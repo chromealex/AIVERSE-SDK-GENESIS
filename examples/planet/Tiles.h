@@ -166,6 +166,8 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
             parts.push_back(q); cuts.push_back(std::clamp(q.a,0.,1.)); cuts.push_back(std::clamp(q.b,0.,1.));
         }
         // A line that the tile has cut no longer knows its own fractions: then only what holds for the whole of it counts.
+        // A line mostly below the ground stays below: a railway of the underground must not come up in the middle of a street.
+        double below=0; for (const auto& p:parts) if (p.below) below+=p.b-p.a;
         bool torn=s.lines.size()>1; for (const auto& l:s.lines) for (const auto& p:{l.front(),l.back()}) torn|=p.x<=-504 || p.y<=-504 || p.x>=kUnit+504 || p.y>=kUnit+504;
         std::sort(cuts.begin(),cuts.end());
         for (const auto& l:s.lines) {
@@ -174,6 +176,7 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
             for (std::size_t k=1;k<cuts.size();++k) {
                 double from=cuts[k-1], to=cuts[k]; if (to-from<1e-6) continue; if (torn) { if (k>1) break; from=0; to=1; }
                 Road q=r; bool gone=false; for (const auto& p:parts) if (torn ? p.a<=0 && p.b>=1 : p.a<=from+1e-9 && p.b>=to-1e-9) { q.bridge|=p.bridge; q.tunnel|=p.below; gone|=p.gone; }
+                if (torn && q.way>=Rail && below>.5) q.tunnel=true;
                 if (gone || (q.tunnel && q.way<Rail)) continue;
                 const double A=from*way.back(), B=to*way.back(); Ring o; const auto at=[&](double d) { std::size_t i=1; while (i+1<way.size() && way[i]<d) ++i; const double u=way[i]>way[i-1] ? (d-way[i-1])/(way[i]-way[i-1]) : 0; return Point{std::int32_t(std::lround(l[i-1].x+(l[i].x-l[i-1].x)*u)),std::int32_t(std::lround(l[i-1].y+(l[i].y-l[i-1].y)*u))}; };
                 o.push_back(at(A)); for (std::size_t i=0;i<l.size();++i) if (way[i]>A+.5 && way[i]<B-.5) o.push_back(l[i]); o.push_back(at(B));
