@@ -2945,7 +2945,7 @@ GENESIS_LANG({
 "Кольцо сенотов":"Anillo de cenotes",
 "Голубые точки это водоёмы с открытой карты, почти восемьсот. Они тянутся дугой над краем погребённого кратера, где в известняке идут трещины.":"Los puntos azules son pozas del mapa abierto, casi ochocientas. Siguen en arco el borde del cráter enterrado, donde la caliza está agrietada.",
 "Сенот вблизи":"Un cenote de cerca",
-"Сенот это провал в известняке, залитый грунтовой водой. Самого кратера сверху не видно, он лежит глубоко под этой равниной.":"Un cenote es un hundimiento en la caliza lleno de agua subterránea. El cráter no se ve desde arriba, yace muy por debajo de esta llanura.",
+"Сенот это провал в известняке, залитый грунтовой водой. Берег взят с карты, высота стен условная. Кратер лежит глубоко под этой равниной.":"Un cenote es un hundimiento en la caliza lleno de agua subterránea. La orilla es del mapa, la altura de las paredes es a ojo. El cráter yace muy por debajo.",
 "Границы вывала":"Límites del bosque caído",
 "Деревья упали вершинами прочь от места взрыва, и пятно вышло похожим на бабочку. Контур нарисован по описаниям, его площадь близка к измеренной.":"Los árboles cayeron con las copas hacia fuera, y la mancha parece una mariposa. El contorno está dibujado según descripciones, su área es cercana a la medida.",
 "Тайга на месте взрыва":"La taiga bajo la explosión",

@@ -6,7 +6,7 @@ import numpy as np
 
 from kit import srgb
 
-ICE, WHITE, WATER = srgb('#a9c0c4'), srgb('#dfe5e8'), srgb('#0b1a20')
+ICE, WHITE, WATER = srgb('#a9c0c4'), srgb('#dfe5e8'), srgb('#0a2430')
 
 
 def build(B):

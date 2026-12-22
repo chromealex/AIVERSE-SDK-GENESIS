@@ -20,6 +20,15 @@ struct Plain final : Surface {
     }
 };
 Vec from(double lat, double lon, double east, double north) { const double k=6371000*kPi/180; return direction(lat+north/k,lon+east/(k*std::cos(lat*kPi/180))); }
+/// The tile of a level whose middle is nearest to a direction.
+Tile above(Vec d, int level) {
+    Tile best{}; double most=-2;
+    for (int f=0;f<6;++f) {
+        Tile w{f,0,0,0}; while (w.level<level) { Tile next=w; double b=-2; for (int e=0;e<4;++e) { const Tile v{f,w.level+1,w.x*2+(e&1),w.y*2+(e>>1)}; if (const double g=dot(normalize(v.at(.5,.5)),d); g>b) { b=g; next=v; } } w=next; }
+        if (const double g=dot(normalize(w.at(.5,.5)),d); g>most) { most=g; best=w; }
+    }
+    return best;
+}
 
 } // namespace
 
@@ -40,6 +49,15 @@ int main() {
     const double k=16384; town::Cell cell; cell.z=14; cell.x=std::uint32_t((r.lon+180)/360*k); cell.y=std::uint32_t((.5-std::log(std::tan(kPi/4+r.lat*kPi/360))/(2*kPi))*k); cell.lat=r.lat; cell.lon=r.lon; cell.metres=6371000*2*kPi/k*std::cos(r.lat*kPi/180);
     const auto at=[&](double east2, double north) { const double w=6371000*kPi/180, la=r.lat+north/w, lo=r.lon+east2/(w*std::cos(r.lat*kPi/180)); return town::Point{std::int32_t(((lo+180)/360*k-cell.x)*town::kUnit),std::int32_t(((.5-std::log(std::tan(kPi/4+la*kPi/360))/(2*kPi))*k-cell.y)*town::kUnit)}; };
     const auto house=[&](double x, double y) { town::House_ q; q.rings={{at(x,y),at(x+9,y),at(x+9,y+9),at(x,y+9)}}; cell.houses.push_back(q); }; house(20,20); house(-60,40); const auto before=cell.houses.size(); town::finish(cell); check(before==2 && cell.houses.empty(),"houses of the map in the ruins",double(cell.houses.size()));
+    // Felled forests: the measured areas, tops away from the blast, the thickest first, and nothing at other places.
+    double area=0; for (int i=0;i<720;++i) { const double q=felled::tunguska(i*.5); area+=q*q/2*(kPi/360)/1e6; } check(std::fabs(area-2150)<110,"square kilometres felled at the Tunguska",area);
+    const auto logs=[&](Vec d) {
+        std::vector<std::uint8_t> out; felled::grow(plain,above(d,felled::level(6371000)),out); double head[4]; std::memcpy(head,out.data(),sizeof head);
+        std::vector<Log> list(static_cast<std::size_t>(head[3])); if (!list.empty()) std::memcpy(list.data(),out.data()+sizeof head,list.size()*sizeof(Log)); return list;
+    };
+    const Vec slope=from(felled::kHelens.lat,felled::kHelens.lon,1500,11000), away=normalize(slope-direction(felled::kHelens.lat,felled::kHelens.lon)); const auto down=logs(slope); check(down.size()>40 && down.size()<=std::size_t(felled::kLogs),"trunks on a tile",double(down.size()));
+    double along=0; float thick=9; for (const auto& l:down) { const Vec v=normalize({double(l.top[0]-l.foot[0]),double(l.top[1]-l.foot[1]),double(l.top[2]-l.foot[2])}); along+=dot(v,away)/double(down.size()); check(l.radius<=thick,"the thickest first",l.radius); thick=l.radius; } check(along>.8,"tops away from the mountain",along);
+    check(logs(from(48.85,2.35,0,0)).empty() && logs(from(felled::kHelens.lat,felled::kHelens.lon,0,-12000)).empty(),"no trunks in Paris nor behind the mountain",0);
     if (!failures) std::puts("patches of the ground: ok");
     return failures!=0;
 }

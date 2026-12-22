@@ -89,5 +89,20 @@ public:
     }
 };
 
-inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); return all; }
+/// Cenote Chen-Ha of the ring round Chicxulub: the shore is of the open map, the wall of limestone round the water and its height are by eye.
+inline constexpr Corner kCenote[]{{39,-22},{28,-35},{14,-44},{-2,-49},{-19,-47},{-35,-40},{-47,-28},{-54,-12},{-56,5},{-51,22},{-43,35},{-30,45},{-15,51},{1,52},{17,46},{30,37},{39,25},{45,9},{43,-8}};
+class CenotePatch final : public Patch {
+public:
+    CenotePatch() : Patch(20.68929,-89.87651,120) {}
+    double lay(double x, double y, double step, double h, Cover* c) const override {
+        const double rough=1.6*clouds(x,y,14,step,51)+.5*clouds(x,y,3,step,52), out=beyond(kCenote,x,y)-1.2-rough, in=ramp(2.6,0,out);
+        if (c && out<9) {
+            const double k=.30+.07*clouds(x,y,6,step,53)-.10*clouds(x*.4,y*.4,2,step,54), wall=ramp(4.5,2.2,out); tint(*c,{k*1.04,k*.97,k*.84},wall*.85); lie(*c,{.rock=1},wall);
+            const std::uint8_t trees=c->trees; c->trees=std::uint8_t(trees*ramp(3,9,out));
+        }
+        return h-8.5*in;
+    }
+};
+
+inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); return all; }
 } // namespace genesis::planet
