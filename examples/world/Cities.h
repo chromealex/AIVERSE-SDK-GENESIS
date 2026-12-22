@@ -51,8 +51,13 @@ public:
     /// For the forest and the stones: a house, a road or water of the map stands at this direction. False where no cell is loaded; `changes` grows when one comes or goes.
     bool taken(Vec direction) const { const auto [x,y]=mercator(direction); const auto i=cells_.find(key(int(std::floor(x)),int(std::floor(y)))); return i!=cells_.end() && i->second.mask.taken(direction); }
     unsigned changes=0;
-    /// Single trees of the map near a direction, body axes, metres from the centre, on the ground.
-    template <class F> void trees(Vec direction, double metres, F&& each) const { const Vec p=planet::normalize(direction); for (const auto& [k,c]:cells_) for (const auto& t:c.trees) { const Vec d=t.at-p*planet::length(t.at); if (planet::dot(d,d)<metres*metres) each(t.at); } }
+    /// How much of the ground under the eye is street and house, 0..1: a camera is set for that, not for a lawn.
+    double paved(Vec eye, double altitude, double radius) const {
+        const Vec up=planet::normalize(eye), east=planet::normalize(planet::cross({0,1,0},up)), north=planet::cross(up,east); const double step=std::clamp(altitude*.3,25.,600.)/radius; int n=0;
+        for (int j=-3;j<=3;++j) for (int i=-3;i<=3;++i) n+=taken(planet::normalize(up+east*(i*step)+north*(j*step))); return n/49.;
+    }
+    /// Single trees (town::Tree) near a direction, body axes, metres from the centre, on the ground.
+    template <class F> void trees(Vec direction, double metres, F&& each) const { const Vec p=planet::normalize(direction); for (const auto& [k,c]:cells_) for (const auto& t:c.trees) { const Vec d=t.at-p*planet::length(t.at); if (planet::dot(d,d)<metres*metres) each(t); } }
     /// Rows and columns of the window that hold anything.
     void rasters(const std::vector<std::array<int,2>>& list) { for (const auto& c:list) sheets_[c[0]*60+c[1]]; }
     /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).
@@ -157,8 +162,11 @@ public:
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,13,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
+        const std::string sky=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kGlow;
+        d.glslVertex=kGlowVertex; d.glslFragment=sky.c_str(); d.uniformSlots=4; d.textureSlots=10; d.label="Cities glow"; skyShader_=dev.createShader(d); if (!skyShader_.valid()) return fail("cities: glow of the sky");
+        { gfx::PipelineDesc q; q.shader=skyShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities glow"; skyPipe_=dev.createPipeline(q); if (!skyPipe_.valid()) return fail("cities: glow of the sky"); }
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+kHouseBlock+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kShared+kHouseBlock+kHouse, cast=std::string(kHouseBlock)+kCast;
-        d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=kFrontSlot+2; d.label="Cities houses"; houseShader_=dev.createShader(d);
+        d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=4; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities shadow"; castShader_=dev.createShader(d);
         if (!castShader_.valid()) return fail("cities: shadow");
@@ -257,15 +265,17 @@ public:
         lay(dev,f);
         if (!draw_.empty()) {
             dev.setPipeline(housePipe_);
-            renderer_.bindCustomSunFrame(); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); dev.setUniforms(3,&shared_,sizeof shared_);
+            renderer_.bindCustomSunFrame(); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_);
             for (const auto& d:draw_) if (inView(f,*d.part)) put(dev,d,block(f,*d.part));
             const auto bind=[&] { renderer_.bindCustomSunFrame(); air->bind(dev,1); }; street_.draw(dev,f,Street::Under,&shared_,sizeof shared_,bind); street_.draw(dev,f,Street::Solid,&shared_,sizeof shared_,bind); people_.draw(dev,f,false,&shared_,sizeof shared_,bind);
         }
     }
     /// The glass of cars and stops, after all that is behind it.
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff || draw_.empty()) return;
+        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
+        if (f.altitude<25000 && f.sun.y<.08) { dev.setPipeline(skyPipe_); renderer_.bindCustomSunFrame(); air->bind(dev,3); dev.setTexture(9,world_); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3); }
+        if (draw_.empty()) return;
         street_.draw(dev,f,Street::Clear,&shared_,sizeof shared_,[&] { renderer_.bindCustomSunFrame(); air->bind(dev,1); });
     }
     /// The streets: after the bare ground, before anything stands on it.
@@ -285,8 +295,8 @@ public:
         for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0;
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&frontLook_,&frontForm_,&window_,&empty_}) drop(dev,*t);
         street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev);
-        for (auto* p:{&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* p:{&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* s:{&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* b:{&quads_,&square_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
     }
 
@@ -320,7 +330,7 @@ private:
     std::string error_; double now_=0, share_=1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint32_t frontHas_=0; double frontAsked_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::PipelineHandle flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint32_t frontHas_=0; double frontAsked_=0; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
     Program resolve_, over_, lay_; Shared shared_{}; Laid laid_{};
     double anchorX_=0, anchorY_=0;
 
@@ -422,7 +432,7 @@ private:
         const auto up=f.toSceneAxis(planet::normalize(f.eye));
         // A camera in orbit is set for the lights, one in a street for the street.
         const double open=std::clamp((std::log(std::max(f.altitude,1.))-std::log(2e3))/std::log(2e5/2e3),0.,1.);
-        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1u<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))),0};
+        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1u<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))),street_.named() ? float(town::kit(planet::latitude(Vec{up.x,up.y,up.z}),planet::longitude(Vec{up.x,up.y,up.z}))+1) : 0.f};
     }
     HouseBlock block(const Frame& f, const Part& p) const {
         HouseBlock h{}; const auto col=[&](Vec v, float* o) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -494,6 +504,16 @@ float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); retu
 float grain(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,wrap),b=mod(i+1.,wrap); return mix(mix(hash(a),hash(vec2(b.x,a.y)),f.x),mix(hash(vec2(a.x,b.y)),hash(b),f.x),f.y); }
 )";
     // Streets, water, parks and the far city laid over the ground.
+    // The sky over a town at night: its own light come back from the air. After everything else, where nothing stands.
+    static constexpr const char* kGlowVertex="out vec2 vUv; void main(){ vUv=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(vUv*2.-1.,.99998,1.); }\n";
+    static constexpr const char* kGlow=R"(
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uUp,uEast,uNorth,uAt,uGeo,uWindow,uGrain,uLevel[13]; };
+uniform highp sampler2D tex9; in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ vec2 s=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz), over=normalize(aEye.xyz);
+  float rise=max(dot(d,over),0.), dark=nightAt(dot(over,aTo.xyz))*smoothstep(25000.,2000.,sMore.z); if(dark<=0.) discard;
+  vec2 to=vec2(dot(d,uEast.xyz),-dot(d,uNorth.xyz))*.0006*(1.-rise); float lit=textureLod(tex9,uGeo.xy+to,2.).r;
+  o=vec4(rtsEncodeScene(vec3(1.,.66,.42)*lit*lit*dark*sMore.x*(.008+.034*exp(-rise*4.5))),0.); }
+)";
     static constexpr const char* kLay=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uUp,uEast,uNorth,uAt,uGeo,uWindow,uGrain,uLevel[13]; };
 uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2D tex8; uniform highp sampler2D tex9; uniform highp sampler2D tex10; uniform highp sampler2DArray tex11; uniform highp sampler2DArray tex12;
@@ -509,7 +529,8 @@ vec3 net(vec2 p,float foot){ vec2 q=p+(vec2(grain(p/512.,16.),grain(p/512.+7.5,1
   return vec3(.70+.30*small/max(ms,.05),small*.6,grain(q/11.,8192./11.)*.5+grain(q/29.,8192./29.)*.5); }
 void main(){
   vec2 s=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz); float along=max(-dot(d,uZ.xyz),1e-4);
-  float back=1.-textureLod(tex1,vUv,0.).r, t; if(back<=0.) discard;
+  float back=1.-textureLod(tex1,vUv,0.).r, t;
+  if(back<=0.) discard;
   { float z=uClip.x/(back+uClip.y)/along; t=(z>50.?50.*exp(z/50.-1.):z)*uClip.w; }
   if(sMore.z>40000.){ vec2 h=hit(aEye.xyz,d,sMore.w); if(h.x>0.&&h.x<1e29) t=mix(t,h.x,smoothstep(40000.,90000.,sMore.z)); }
   vec3 P=d*t, q=vec3(dot(P,uEast.xyz),dot(P,uNorth.xyz),dot(P,uUp.xyz))+uAt.xyz;
@@ -556,7 +577,7 @@ void main(){
     else if(kind>30.&&kind<60.){ float spot=smoothstep(.80,.84,grain(pm*5.+3.,2048.)); base*=1.-.18*spot*near; base*=.90+.2*grain(pm*.4+11.,256.); }
     rub=mix(1.,smoothstep(.0,.55,look.a)*.35+.65,near*(kind>60.&&kind<110.?1.:.4)); }
   float shade=sunShade(P/uClip.w,up); vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
-  float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*2.2;                   // light of the lamps on the ground
+  float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*4.2;                   // light of the lamps on the ground
   vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*mix(1.,.72,smoothstep(3.,.2,foot)*cover)+sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade)+e);
   if(wet){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d); float nh=max(dot(up,h),0.); r=vec3(.010,.022,.022)*(sun*max(mu,0.)*shade+sky+e*.5)+sky*f*1.1+sun*shade*f*pow(nh,900.)*60.+e*f*.6; }
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
@@ -583,10 +604,10 @@ layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_normal; layout(lo
 out vec3 v_pos; out vec3 v_n; out vec2 v_way; out vec3 v_haze; out vec3 v_left; out float v_tall; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_tint; flat out vec4 v_form; flat out float v_kind;
 void main(){ mat3 m=mat3(hTurn[0].xyz,hTurn[1].xyz,hTurn[2].xyz); float tall; vec3 s=risen(a_pos,a_normal,a_form,a_deep.y,tall); float dist=length(s)*hOffset.w, stuff=mod(a_form.w,8.);
   v_pos=s; v_n=normalize(m*(a_normal.xyz/127.-1.)); v_way=a_way; v_tall=tall; v_tint=a_tint/255.; v_form=vec4(a_form.z/40.,floor(a_form.w/16.),stuff,a_normal.w<2.5?floor(a_deep.y):a_deep.y); v_kind=mod(a_normal.w,16.);
-  float mu=dot(sUp.xyz,aTo.xyz); v_sun=airSunAt(max(length(s*hOffset.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+  float mu=dot(sUp.xyz,aTo.xyz); v_sun=airSunAt(max(length(s*hOffset.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); if(v_kind>4.5&&v_kind<6.5) s*=.988; gl_Position=u_viewProj*vec4(place(s),1.); }       // rails and their bed: nearer than the coarse ground under them
 )";
     static constexpr const char* kHouse=R"(
-uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7;
+uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2DArray tex8;
 in vec3 v_pos; in vec3 v_n; in vec2 v_way; in vec3 v_haze; in vec3 v_left; in float v_tall; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_tint; flat in vec4 v_form; flat in float v_kind;
 layout(location=0) out vec4 o_color;
 // Share of a pixel that a row of openings covers, one in every unit from a to b.
@@ -646,7 +667,10 @@ void main(){
         // A tower mirrors the houses across the street: blocks of unlike height with rows of windows.
         if(tower){ vec3 re=reflect(-v,normalize(wall+side*bend.x*.005+up*bend.y*.005)); seen=mix(low,v_sky*1.15,smoothstep(-.05,.15,dot(re,up))); vec2 to=vec2(atan(dot(re,side),max(dot(re,wall),.02)),dot(re,up)/max(length(vec2(dot(re,side),dot(re,wall))),.05)); to.x+=m.x*.012; to.y+=(floors*H*.35-m.y)*.012; float b2=floor(to.x*3.2+seed*7.), rise2=.10+.75*hash(vec2(b2,seed*31.)); vec2 w2=fract(vec2(to.x*3.2*7.,to.y*26.)); float hole=step(.28,w2.x)*step(.30,w2.y)*(1.-smoothstep(.15,.6,foot)), in2=smoothstep(rise2+.012,rise2-.012,to.y); vec3 k2=1.7*mix(vec3(.30,.27,.23),vec3(.42,.40,.36),hash(vec2(b2,3.)))*(v_sky*.55+v_sun*(.10+.22*hash(vec2(b2,7.)))*max(mu,0.)); seen=mix(seen,k2*(1.-.55*hole)+vec3(1.,.74,.45)*night*.25*hole*step(.7,hash(floor(vec2(to.x*22.4,to.y*26.)))),in2*step(.0,dot(re,wall))); } float hot=pow(max(dot(re,aTo.xyz),0.),1800.);
         mirror=glass*(seen*f*(tower?mix(vec3(1.),v_tint.rgb*v_tint.rgb*3.5,.5):vec3(1.))+v_sun*hot*f*24.*sunShade(v_pos,wall)+room*(1.-f)*(tower?.35:.9)); glow=glass*warm*(tower?.55:1.); }
-      if(shop){ float sign=smoothstep(.75,.77,fract(uv.y))*smoothstep(.93,.91,fract(uv.y)); float white=step(.5,look.g); float own=fract(seed*23.+hash(vec2(floor(uv.x/6.),seed))); vec3 hue=.5+.5*cos(6.28*(own+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.55)*(own>.6?.35:.8); base=mix(base,mix(hue*.34,vec3(.75),white),sign*(1.-look.a)*.85); glow+=mix(hue,vec3(1.),white)*sign*(1.-look.a)*night*(white>.5?1.1:.10)*step(.3,fract(seed*41.)); }
+      if(shop){ float sign=smoothstep(.75,.77,fract(uv.y))*smoothstep(.93,.91,fract(uv.y)); float white=step(.5,look.g); float own=fract(seed*23.+hash(vec2(floor(uv.x/6.),seed))); vec3 hue=.5+.5*cos(6.28*(own+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.55)*(own>.6?.35:.8); base=mix(base,mix(hue*.34,vec3(.75),white),sign*(1.-look.a)*.85); float named=sLook.w>.5?sign*(1.-look.a)*(1.-smoothstep(.10,.25,foot)):0.; sign*=1.-named; glow+=mix(hue,vec3(1.),white)*sign*(1.-look.a)*night*(white>.5?1.1:.10)*step(.3,fract(seed*41.));
+        // Close by the name of the shop in the language of the place: one of the eight of its country, half as high as the board.
+        if(named>0.){ float n=floor(uv.x/3.), pick=floor(hash(vec2(n,seed*77.))*7.99), lod=log2(max(foot*110.,1.)); vec2 cell=vec2(pick,sLook.w-1.), at=vec2((uv.x/3.-n-.5)*3.*W/1.15+.5,.70-.40*clamp((fract(uv.y)-.765)/.145,0.,1.));
+          vec3 board=textureLod(tex8,vec3((cell+vec2(.5,.13))*.125,10.),2.).rgb, name=abs(at.x-.5)<.44?textureLod(tex8,vec3((cell+at)*.125,10.),lod).rgb:board; name*=name; base=mix(base,name*.9,named); glow+=name*named*night*.9*step(.3,fract(seed*41.)); } }
       relief=true; open*=mix(.90,1.,fract(uv.y)); } else {
     // Rows of courses, panels, plaster: gone before they could shimmer.
     float close=1.-smoothstep(.01,.05,foot);
@@ -691,8 +715,8 @@ void main(){
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*(.56+.44*dot(n,up))+(v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*open;
-  light+=vec3(1.,.62,.32)*night*.16*exp(-v_tall/7.)*(kind==0||kind==5?1.:.2);
-  light+=vec3(1.,.74,.5)*night*.012;
+  light+=vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2);
+  light+=vec3(1.,.74,.5)*night*.03;
   vec3 c=base*light+mirror+glow; o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
 };

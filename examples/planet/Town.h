@@ -60,7 +60,7 @@ struct Patch { Area kind=NoArea; std::vector<Ring> rings; };
 struct Cell {
     int z=14; std::uint32_t x=0, y=0;
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches;
-    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes;       // of Street.h
+    std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes; std::vector<std::vector<Ring>> models;       // lanes: of Street.h; models: outlines of houses a famous building stands for (Landmarks.h)
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
     bool finished=false, live=false;
     void place() {
@@ -139,7 +139,7 @@ inline bool read(const std::uint8_t* data, std::size_t size, Cell& c) {
 struct Habit { float pitched=.7f, mansard=0; int palette=0; float storey=3.1f; };     // palettes: 0 plaster, 1 Paris stone, 2 brick, 3 sand, 4 panels and plaster, 5 pale concrete
 inline Habit habit(double lat, double lon) {
     const auto in=[&](double a, double b, double c, double d) { return lat>a && lat<b && lon>c && lon<d; };
-    if (in(48.5,49.2,1.8,2.9)) return {.35f,.75f,1,3.2f};
+    if (in(48.5,49.2,1.8,2.9)) return {.35f,.86f,1,3.2f};
     if (in(40.3,41.2,-74.6,-73.4)) return {.05f,0,2,3.2f};
     if (in(37.2,38.1,-122.7,-121.7)) return {.15f,0,0,3.1f};
     if (in(49.8,59,-8,1.8)) return {.8f,0,2,3};
@@ -158,7 +158,7 @@ inline float storey(Use u) { return u==Office || u==Hall ? 3.7f : u==Works ? 5.f
 namespace detail {
 /// sRGB to the square root of the linear reflectance, kept to what paint and stone give in the open.
 inline Color paint(Color c, float most=.72f) {
-    const auto one=[&](std::uint8_t v) { const float x=v/255.f, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); return std::uint8_t(std::lround(std::sqrt(std::clamp(l*1.08f,.02f,most))*255)); };
+    const auto one=[&](std::uint8_t v) { const float x=v/255.f, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); return std::uint8_t(std::lround(std::sqrt(std::clamp(l*.84f,.02f,most))*255)); };
     return {one(c[0]),one(c[1]),one(c[2])};
 }
 inline Color hex(std::uint32_t v) { return {std::uint8_t(v>>16),std::uint8_t(v>>8),std::uint8_t(v)}; }
@@ -174,17 +174,23 @@ namespace detail {
 #include "Street.h"
 namespace genesis::town {
 namespace detail {
+/// Where a level line enters and leaves the rings, from the left.
+inline void across(const std::vector<Ring>& rings, double y, std::vector<double>& x) {
+    x.clear(); for (const auto& r:rings) for (std::size_t i=0,k=r.size()-1;i<r.size();k=i++) if ((r[i].y>y)!=(r[k].y>y)) x.push_back(double(r[k].x-r[i].x)*(y-r[i].y)/(r[k].y-r[i].y)+r[i].x);
+    std::sort(x.begin(),x.end());
+}
 /// The trees of the map, and where it has none a likely number of them: along streets, in yards, on lawns, in woods.
 inline void plant(Cell& c) {
     const Habit way=habit(c.lat,c.lon); const double unit=c.metres/kUnit; constexpr int N=1024; const double q=double(N)/kUnit; std::vector<std::uint8_t> what(std::size_t(N)*N,0);
     const auto fill=[&](const std::vector<Ring>& rings, std::uint8_t v) {
         int y0=N, y1=-1; for (const auto& r:rings) for (const auto& p:r) y0=std::min(y0,int(p.y*q)), y1=std::max(y1,int(p.y*q)); std::vector<double> x;
-        for (int j=std::max(y0,0);j<=std::min(y1,N-1);++j) { const double y=(j+.5)/q; x.clear(); for (const auto& r:rings) for (std::size_t i=0,k=r.size()-1;i<r.size();k=i++) if ((r[i].y>y)!=(r[k].y>y)) x.push_back(double(r[k].x-r[i].x)*(y-r[i].y)/(r[k].y-r[i].y)+r[i].x); std::sort(x.begin(),x.end());
+        for (int j=std::max(y0,0);j<=std::min(y1,N-1);++j) { const double y=(j+.5)/q; across(rings,y,x);
             for (std::size_t i=0;i+1<x.size();i+=2) for (int k=std::max(int(x[i]*q),0);k<=std::min(int(x[i+1]*q),N-1);++k) what[std::size_t(j)*N+std::size_t(k)]=v; } };
     enum : std::uint8_t { Open, Grass, Grove, Hard, Street, Built };
     for (const auto& a:c.patches) fill(a.rings,a.kind==Lawn ? Grass : a.kind==Wood_ ? Grove : Hard);
     for (const auto& r:c.roads) if (!r.tunnel && !r.strip) { const double w=(r.wide*.5+(r.way>=Rail ? 2 : .5))*q/unit; for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const int n=1+int(std::hypot(b.x-a.x,b.y-a.y)*q); for (int k=0;k<=n;++k) { const double x=(a.x+double(b.x-a.x)*k/n)*q, y=(a.y+double(b.y-a.y)*k/n)*q; for (int j=std::max(int(y-w),0);j<=std::min(int(y+w),N-1);++j) for (int g=std::max(int(x-w),0);g<=std::min(int(x+w),N-1);++g) if (std::hypot(g+.5-x,j+.5-y)<=w+.5) what[std::size_t(j)*N+std::size_t(g)]=Street; } } }
     for (const auto& h:c.houses) if (h.low<3) fill(h.rings,Built);
+    for (const auto& r:c.models) fill(r,Built);
     const auto at=[&](double x, double y) { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i<0 || j<0 || i>=N || j>=N ? std::uint8_t(Built) : what[std::size_t(j)*N+std::size_t(i)]; };
     const auto wallNear=[&](double x, double y, double metres) { const double e=metres/unit; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)==Built) return true; return false; };
     const bool north=std::fabs(c.lat)>50, hot=std::fabs(c.lat)<26;
@@ -277,8 +283,9 @@ inline void finish(Cell& c) {
     const Habit way=habit(c.lat,c.lon); const double unit=c.metres/kUnit;
     double covered=0;
     for (auto& h:c.houses) measure(h,unit);
-    for (const auto& w:kLandmarks) if (c.z==14) {      // a model stands there instead
-        const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](const House_& h) { return std::hypot(h.middle.x-x,h.middle.y-y)*unit<w.clear; }); }
+    const auto clear=[&](const auto& w, double metres) {      // a model stands there instead
+        const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](House_& h) { if (std::hypot(h.middle.x-x,h.middle.y-y)*unit>=metres) return false; if (h.low<3) c.models.push_back(std::move(h.rings)); return true; }); };
+    if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
     domes(c); const auto of=kin(c);
     for (auto& h:c.houses) { measure(h,unit); if (!h.part) covered+=h.area; }
     // How closely the houses stand where there are houses at all.
@@ -322,7 +329,7 @@ inline void finish(Cell& c) {
         const bool small=h.area<420 && h.height<13 && !h.part;
         if (h.roof==AnyRoof) {
             h.roof=FlatRoof;
-            if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<2500 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
+            if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<7000 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
             else if (small && h.area>28 && h.use!=Shop && h.use!=Works && h.use!=Canopy && r<way.pitched) h.roof=h.use==Shed ? (q<.5f ? Lean : Gabled) : q<.55f ? Gabled : Hipped;
             else if (way.palette==0 && way.pitched>.4f && h.height<26 && h.area<1500 && h.use!=Works && h.use!=Shop && h.use!=Canopy && !h.part && r<way.pitched*.9f) h.roof=Hipped;
             else if (h.use==Temple && h.area<1800 && way.palette!=3 && !h.part) h.roof=Gabled;
@@ -366,10 +373,10 @@ inline void finish(Cell& c) {
         else if (h.use==Works) h.wall=paint(jitter(hex(q<.5f ? 0xb9bcbc : 0xa8a096),s));
         else h.wall=paint(jitter(hex(walls[way.palette][h.seed&7]),s));
         static constexpr std::uint32_t clay[4]={0xa3603f,0x96553a,0xb0714c,0x8a4d38}, slate[4]={0x5a5f66,0x4c5056,0x6b6a68,0x575049}, zinc[4]={0x8d959c,0x9aa1a6,0x7f878e,0x888d90}, felt[8]={0x8c8a84,0x9b988f,0x77756f,0xa9a69d,0x6a6964,0xb8b5ac,0x878a8a,0x9e958a}, dust[4]={0xb7a585,0xc4b292,0xa79373,0xbbaf99};
-        if (h.hasRoof) h.top=paint(calm(h.top));
+        if (h.hasRoof) h.top=paint(calm(h.top),.42f);
         else {
             const int k=(h.seed>>3)&3;
-            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : felt[h.seed>>5]) : h.roof==Mansard ? zinc[k] : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
+            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : way.palette==1 && q<.7f ? zinc[k] : felt[h.seed>>5]) : h.roof==Mansard ? zinc[k] : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
                 way.palette==1 ? (q<.6f ? zinc[k] : slate[k]) : way.palette==2 ? (q<.6f ? slate[k] : clay[k]) : way.palette==4 || c.lat>54 ? (q<.55f ? zinc[k] : q<.8f ? 0x7a4a3a : 0x58705c) : way.palette==5 ? (q<.6f ? slate[k] : 0x6d7f94) : clay[k];
             h.top=paint(jitter(hex(v),s^3));
         }
@@ -401,7 +408,7 @@ inline void finish(Cell& c) {
             left=t-l;
         }
     }
-    land(c); furnish(c); plant(c);
+    land(c); if (c.z>=14) { furnish(c); plant(c); }       // not for the roads of a whole region
 }
 
 // ---- triangles
@@ -518,7 +525,7 @@ inline Flat flat(const Cell& c) {
     for (const auto& r:c.roads) if (walks(r) && !r.bridge && !r.earth) ribbon(r.line,r.wide+.36,gray(150,3),30);        // the kerb stone
     close(Flat::Kerbs);
     for (const auto& r:c.roads) if (r.way>=Rail && !r.bridge && !r.tunnel) {
-        if (r.way==Rail) ribbon(r.line,3.4,gray(90,8),120);
+        if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
     for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(82,1) : road,r.earth ? 120 : r.paved ? 40 : 0);
@@ -884,7 +891,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             for (int k=first ? 0 : 1;k<=cuts;++k) {
                 const double t=double(k)/cuts, x=l[i-1].x+dx*t, y=l[i-1].y+dy*t, h=ground(x,y), along=s+n*t*unit; const Vec side=axis(-dy/n,dx/n); std::uint32_t o[12];
                 const auto at=[&](double a, double z, Vec nn, int kind) { return put(corner(x-dy/n*a/unit,y+dx/n*a/unit),h+z,std::max(z,0.),nn,kind,a,along); }; const Vec up=c.direction(x,y);
-                paintWith({140,134,126},r.metro ? 40 : 90); o[0]=at(-2.3,-.25,planet::normalize(up-side*.7),6); o[1]=at(-1.6,.36,planet::normalize(up-side*.3),6); o[2]=at(1.6,.36,planet::normalize(up+side*.3),6); o[3]=at(2.3,-.25,planet::normalize(up+side*.7),6);
+                paintWith({106,98,89},r.metro ? 40 : 90); o[0]=at(-2.3,-.25,planet::normalize(up-side*.7),6); o[1]=at(-1.6,.36,planet::normalize(up-side*.3),6); o[2]=at(1.6,.36,planet::normalize(up+side*.3),6); o[3]=at(2.3,-.25,planet::normalize(up+side*.7),6);
                 paintWith({120,104,92},20); for (int q=0;q<2;++q) { const double a=q ? .7175+.035 : -.7175-.035; o[4+4*q]=at(a-.035,.34,side*-1.,5); o[5+4*q]=at(a-.035,.55,planet::normalize(up*2.-side),5); o[6+4*q]=at(a+.035,.55,planet::normalize(up*2.+side),5); o[7+4*q]=at(a+.035,.34,side,5); }
                 if (!first) for (const int q:{0,1,2,4,5,6,8,9,10}) { tri(v[q],o[q],o[q+1]); tri(v[q],o[q+1],v[q+1]); }
                 std::copy(o,o+12,v); first=false;
@@ -963,6 +970,17 @@ public:
     Mask(const Cell& c, const Flat& f) : x_(c.x), y_(c.y), n_(std::ldexp(1.0,c.z)), side_(std::clamp(int(c.metres/16)*8,64,2048)), bits_(std::size_t(side_)*std::size_t(side_)/8,0) {
         const auto fill=[&](int from, int to, bool wet) { for (auto i=f.first[from];i+2<f.first[to];i+=3) { const auto &a=f.points[f.index[i]], &b=f.points[f.index[i+1]], &d=f.points[f.index[i+2]]; if (!wet || a.kind==255) paint(a.x*side_,a.y*side_,b.x*side_,b.y*side_,d.x*side_,d.y*side_); } };
         fill(Flat::Areas,Flat::Paths,true); fill(Flat::Kerbs,Flat::Marks,false); fill(Flat::Roofs,Flat::Crowns,false);
+        const auto shape=[&](const auto& rings) { const double k=double(side_)/kUnit; std::vector<double> x; double low=1e18, high=-1e18; for (const auto& r:rings) for (const auto& p:r) { low=std::min(low,double(p.y)); high=std::max(high,double(p.y)); }
+            for (int j=std::max(int(std::max(low,0.)*k),0);j<=std::min(int(std::min(high,double(kUnit))*k),side_-1);++j) { x.clear(); detail::across(rings,(j+.5)/k,x); for (std::size_t q=0;q+1<x.size();q+=2) for (int i=std::max(int(x[q]*k),0);i<=std::min(int(x[q+1]*k),side_-1);++i) bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]|=std::uint8_t(1<<(i&7)); } };
+        for (const auto& r:c.models) shape(r);
+        for (const auto& a:c.patches) if (a.kind==Plaza || a.kind==Parking) shape(a.rings);     // nothing grows out of a paved square but what the map plants there
+        // Among houses nothing grows by itself: the trees there are the map's and the gardener's (plant()), not those of the climate.
+        { constexpr int B=64; std::vector<std::uint8_t> town(B*B,0); for (const auto& h:c.houses) { const int i=std::clamp(h.middle.x*B/kUnit,0,B-1), j=std::clamp(h.middle.y*B/kUnit,0,B-1), r=h.area>400 ? 3 : 2; for (int y=std::max(j-r,0);y<=std::min(j+r,B-1);++y) for (int x=std::max(i-r,0);x<=std::min(i+r,B-1);++x) town[std::size_t(y*B+x)]=1; }
+          for (int j=0;j<side_;++j) for (int i=0;i<side_;++i) if (town[std::size_t(j*B/side_*B+i*B/side_)]) bits_[(std::size_t(j)*std::size_t(side_)+std::size_t(i))>>3]|=std::uint8_t(1<<(i&7)); }
+        for (const auto& r:c.roads) if (r.way==Rail && !r.bridge && !r.tunnel) for (std::size_t i=1;i<r.line.size();++i) {     // nothing leans over the rails
+            const double k=double(side_)/kUnit, ax=r.line[i-1].x*k, ay=r.line[i-1].y*k, bx=r.line[i].x*k, by=r.line[i].y*k, l=std::hypot(bx-ax,by-ay); if (l<1e-6) continue; const double w=5/c.metres*side_/l, x=(by-ay)*w, y=(ax-bx)*w;
+            paint(ax-x,ay-y,bx-x,by-y,bx+x,by+y); paint(ax-x,ay-y,bx+x,by+y,ax+x,ay+y);
+        }
     }
     /// From the end of a parcel: side*side/8 bytes.
     Mask(std::uint32_t x, std::uint32_t y, int z, int side, const std::uint8_t* bits) : x_(x), y_(y), n_(std::ldexp(1.0,z)), side_(side), bits_(bits,bits+std::size_t(side)*std::size_t(side)/8) {}

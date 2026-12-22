@@ -119,7 +119,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     // Places fill their cells evenly, edge to edge: the lattice leaves no rows and no beat behind it.
     struct Place { double u, v; float a; std::uint32_t h; };
     for (int round=0;round<(close ? 2 : 1);++round) {                      // the second: what grows between the grown trees
-        const double gap=w.crownM*(round ? .55 : .98);
+        const double gap=w.crownM*(round ? .40 : .98);
         const std::int64_t cells=std::max<std::int64_t>(1,std::llround(R*kPi/2/gap));
         const double lo=std::ldexp(double(cells),-tile.level);
         const auto place=[&](std::int64_t i, std::int64_t j) {
@@ -131,6 +131,10 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
             const double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
             if (double(p.a)>=keep) continue;
+            if (round) {                                                    // thickets with ways between them, not a sowing
+                const double thick=smooth(.36,.62,soft(tile.at(p.u,p.v)*(R/(w.crownM*2.3)),w.seed+5200));
+                if (p.a>=keep*(.12+.88*thick)) continue;
+            }
             bool room=true;                                                 // two trunks never share a root; the older number stands
             const double least=.22/lo;
             for (int k=0;k<9 && room;++k) if (k!=4) {
@@ -153,7 +157,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             if (sum<=0) continue;
             for (double left=own*sum;kind+1<int(shares.size()) && left>=shares[std::size_t(kind)];++kind) left-=shares[std::size_t(kind)];
             const bool bush=w.kinds[std::size_t(kind)].bush;
-            const double age=round ? (bush ? -.32 : -.42)+.3*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9,0.0,1.0);
+            const double age=round ? (bush ? -.24 : -.42)+(bush ? .23 : .3)*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9+.35*smooth(.45,.1,keep),0.0,1.0);      // a tree alone has had time and light
             out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),p.a,float(age),float(kind),float(keep),0});
         }
     }

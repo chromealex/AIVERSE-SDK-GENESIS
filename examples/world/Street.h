@@ -69,6 +69,10 @@ public:
         has_|=1u<<layer; return true;
     }
 
+    /// The pictures of names for the boards of the shops (layer 10), for the shader of the houses.
+    bool named() const { return has_>>10&1; }
+    void names(gfx::Device& dev, int slot, gfx::TextureHandle other) const { if (view_[0].valid()) dev.bindTextureView(slot,view_[0],sampler_); else dev.setTexture(slot,other); }
+
     struct Eye {
         const Frame& f; aiverse::render::mat4 v; float th, as, k; double zoom;
         explicit Eye(const Frame& frame) : f(frame), v(frame.camera.view()), th(std::tan(frame.camera.fovY*.5f)*1.15f), as(float(frame.width)/float(frame.height)), k(float(1/frame.unit)), zoom(.45/std::tan(frame.camera.fovY*.5)) {}
