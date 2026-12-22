@@ -2702,5 +2702,16 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"A profundidade, o lugar e o tamanho da montanha são medidos; as rochas, chaminés e correntes são desenhadas.",
 "Подводные вулканы":"Vulcões submarinos",
 "Все места":"Todos os lugares",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado."
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado.",
+"Размер кратера измерен по снимкам LRO. Обломков вблизи никто не видел, они условные.":"A cratera foi medida em imagens da LRO. Ninguém viu os destroços de perto: a aparência é suposta.",
+"След падения есть на снимках LRO, но размер кратера с них не прочесть. Кратер и обломки условные.":"As imagens da LRO mostram a marca da queda, mas não o tamanho da cratera. A cratera e os destroços são supostos.",
+"Место падения на снимках не найдено. Кратер нарисован таким, какие оставили похожие аппараты, обломки условные.":"O local da queda não foi encontrado nas imagens. A cratera é desenhada como as deixadas por naves semelhantes; os destroços são supostos.",
+"Упал сравнительно медленно, поэтому обломки показаны крупными. Их вид условный.":"Caiu relativamente devagar, por isso os destroços aparecem em pedaços grandes. A aparência deles é suposta.",
+"Место вероятное: станцию нашли на снимках в 2026 году, это ещё не подтверждено. Мелкие детали модели условные.":"O local é provável: a estação foi achada em imagens em 2026, o que ainda não foi confirmado. Os pequenos detalhes do modelo são supostos.",
+"Станцию на снимках не нашли, место известно по её радиосигналу. Мелкие детали модели условные.":"A estação não foi encontrada nas imagens; o local é conhecido pelo sinal de rádio. Os pequenos detalhes do modelo são supostos.",
+"Погиб вместе с посадочным аппаратом. Вид обломков и место среди них условные.":"Perdeu-se junto com o módulo de pouso. A aparência dos destroços e o lugar entre eles são supostos.",
+"Опустился рядом со SLIM. Точное место и поворот условные.":"Desceu ao lado do SLIM. O local exato e a orientação são supostos.",
+"Размеры ровера не публиковали, они взяты с фотографий. Место рядом с посадочным аппаратом условное.":"O tamanho do rover não foi publicado e foi tirado de fotografias. O lugar ao lado do módulo de pouso é suposto.",
+"Остался на борту «Афины». Здесь он показан рядом с ней, чтобы его было видно. Мелкие детали модели условные.":"Ficou a bordo da Athena. Aqui aparece ao lado dela para que se possa vê-lo. Os pequenos detalhes do modelo são supostos.",
+"Неизвестно, взорвался он при спуске или упал целым. Обломки условные.":"Não se sabe se explodiu durante a descida ou caiu inteiro. Os destroços são supostos."
 });
