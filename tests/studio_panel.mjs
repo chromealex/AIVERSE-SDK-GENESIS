@@ -62,6 +62,8 @@ try {
     }
     if (method === 'studio.agentInfo') return { running: true, lines: [], total: 0 };
     if (method !== 'studio.op') throw new Error('panel used ' + method);
+    // Live Studio refuses a plugin operation without the open project's path.
+    if (params.expectedProject !== '/project') throw new Error('Extension project changed');
     const r = await callHost(params.op, params.params);
     if (!r.ok) throw new Error(r.error);
     return { op: params.op, result: r.result, changed: false };
@@ -95,7 +97,7 @@ try {
   if (await count('.genesis-card[data-niche]') !== 5) fail('expected 5 animal cards');
   if (await count('.genesis-card[data-layer]') !== 4) fail('expected 4 plant cards');
   const grazerText = () => page.locator('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText();
-  if (!/^4 ног/.test(await grazerText())) fail('Earth grazer should have 4 legs: ' + await grazerText());
+  if (!/^4 ноги/.test(await grazerText())) fail('Earth grazer should have 4 legs: ' + await grazerText());
   await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 120000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, 'panel-earth.png') });
@@ -104,7 +106,7 @@ try {
   await page.locator('input[data-key="gravityMilliG"]').fill('2500');
   await page.waitForFunction(() => /^6 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
   const changes = await page.locator('.genesis-changes').innerText();
-  if (!/Травоядное: 4 ног → 6 ног/.test(changes)) fail('change list should name the grazer legs: ' + changes);
+  if (!/Травоядное: 4 ноги → 6 ног/.test(changes)) fail('change list should name the grazer legs: ' + changes);
   if (await count('.genesis-card.is-changed') < 1) fail('changed cards should be highlighted');
   await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 120000 });
   await page.waitForTimeout(300);
@@ -121,7 +123,7 @@ try {
   // Back to 1 g: same plans as Earth, so the grazer mesh comes from the cache; then 2.5 g
   // again, a request the module has seen, answered from the world cache.
   await page.locator('input[data-key="gravityMilliG"]').fill('1000');
-  await page.waitForFunction(() => /^4 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  await page.waitForFunction(() => /^4 ноги/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
   await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 5000 });
   const cachedMesh = await page.locator('.genesis-mesh-label').innerText();
   if (!/из кэша/.test(cachedMesh)) fail('returning to Earth should reuse the cached mesh: ' + cachedMesh);
@@ -168,7 +170,7 @@ try {
   await page.waitForSelector('.genesis-saved li[data-world="heavy-test"]', { timeout: 15000 });
   if (!fs.existsSync(path.join(project, 'genesis', 'worlds', 'heavy-test.world.json'))) fail('saved world file missing');
   await page.locator('.genesis-planet-chip[data-planet="earth"]').click();
-  await page.waitForFunction(() => /^4 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
+  await page.waitForFunction(() => /^4 ноги/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
   await page.locator('input[data-key="paste"]').fill(heavyCode.toLowerCase());
   await page.locator('[data-action="open-code"]').click();
   await page.waitForFunction(() => /^6 ног/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });

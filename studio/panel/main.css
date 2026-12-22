@@ -8,7 +8,7 @@
 .genesis-number { width: 84px; }
 .genesis-planet button { background: var(--aiverse-surface, #2a2a2a); color: inherit; border: 1px solid var(--aiverse-border, #444); border-radius: 4px; padding: 3px 9px; cursor: pointer; font: inherit; }
 .genesis-planet button[disabled] { opacity: .45; cursor: default; }
-.genesis-columns { display: grid; grid-template-columns: minmax(230px, 280px) 1fr; gap: 14px; }
+.genesis-columns { display: grid; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); gap: 14px; }
 .genesis-group { border-top: 1px solid var(--aiverse-border, #333); }
 .genesis-slider { display: grid; grid-template-columns: 92px 1fr 62px 20px; gap: 6px; align-items: center; margin: 3px 0; }
 .genesis-slider input { width: 100%; accent-color: var(--aiverse-accent, #6aa7ff); }
@@ -24,7 +24,7 @@
 .genesis-bar { position: relative; display: inline-block; width: 92px; padding: 0 4px; border: 1px solid var(--aiverse-border, #444); border-radius: 3px; overflow: hidden; font-size: 11px; }
 .genesis-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--aiverse-accent, #6aa7ff); opacity: .3; }
 .genesis-timing { color: var(--aiverse-muted, #999); font-variant-numeric: tabular-nums; }
-.genesis-top { display: grid; grid-template-columns: 362px 1fr; gap: 12px; margin-top: 8px; }
+.genesis-top { display: grid; grid-template-columns: 362px minmax(0, 1fr); gap: 12px; margin-top: 8px; }
 .genesis-mesh { border: 1px solid var(--aiverse-border, #444); border-radius: 6px; min-height: 120px; padding: 0; position: relative; }
 .genesis-mesh canvas { display: block; cursor: grab; touch-action: none; }
 .genesis-mesh-label { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--aiverse-muted, #999); }
@@ -104,7 +104,7 @@
 .genesis-levers li div { font-size: 11px; }
 .genesis-why { margin: 0; padding-left: 16px; }
 .genesis-why li { margin: 3px 0; }
-.genesis-atlas-cols { display: grid; grid-template-columns: minmax(200px, 1fr) 1.4fr; gap: 12px; }
+.genesis-atlas-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .genesis-tree { margin: 0; padding-left: 14px; font-size: 11px; max-height: 320px; overflow: auto; }
 .genesis-tree ul { padding-left: 14px; }
 .genesis-tree-node { cursor: pointer; }
@@ -112,8 +112,16 @@
 .genesis-tree li[data-kind=extinct] > .genesis-tree-node { opacity: .6; }
 .genesis-reasons { margin: 0; padding-left: 16px; font-size: 11px; }
 .genesis-command { width: 100%; min-width: 24em; flex: 1; }
-.genesis-exoplanet .genesis-columns { grid-template-columns: minmax(290px, 320px) 1fr; }
-.genesis-exoplanet .genesis-slider { grid-template-columns: 96px 1fr 80px 20px; }
+.genesis-exoplanet .genesis-columns { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); }
+.genesis-results { min-width: 0; overflow-wrap: break-word; }
+.genesis-results table { display: block; max-width: 100%; overflow-x: auto; }
+/* In the exoplanet results column the 3D draft sits above the cards and cards shrink to fit. */
+.genesis-exoplanet .genesis-top { grid-template-columns: minmax(0, 1fr); }
+.genesis-exoplanet canvas { max-width: 100%; height: auto; }
+.genesis-exoplanet .genesis-card { width: auto; flex: 1 1 160px; max-width: 220px; min-width: 0; }
+@media (max-width: 760px) { .genesis-exoplanet .genesis-columns, .genesis-atlas-cols { grid-template-columns: minmax(0, 1fr); } }
+.genesis-exoplanet .genesis-slider { grid-template-columns: 108px minmax(0, 1fr) 80px 20px; }
+.genesis-exoplanet .genesis-slider > :first-child { overflow-wrap: normal; hyphens: manual; }
 .genesis-odds { font-size: 11px; border-collapse: collapse; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .genesis-odds th { font-weight: 600; text-align: left; padding: 2px 10px 2px 0; color: var(--aiverse-muted, #999); }
 .genesis-odds td { padding: 2px 10px 2px 0; }
@@ -139,4 +147,5 @@
 .genesis-ev-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--aiverse-text, #ddd); text-decoration: none; }
 .genesis-variants ul { margin: 0; padding-left: 16px; font-size: 11px; }
 .genesis-variants li.is-shown { font-weight: 600; }
+.genesis-legend { flex-wrap: wrap; }
 .genesis-legend .genesis-ev-label { margin-left: 4px; }

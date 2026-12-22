@@ -193,29 +193,29 @@ Next verify the complete build on iOS Safari and profile long runs with the trai
 
 ## Луна · дальняя тень под курсором
 
-Код `64d5fbbadfc6b36eeb614f77fb2ab5b2ece36d1f`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=030426b) `030426bdd4f4e19110838322c9429dff78ca5219`. Обе страницы и пакеты сверены.
+Код `64d5fbbadfc6b36eeb614f77fb2ab5b2ece36d1f`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?v=030426b) `030426bdd4f4e19110838322c9429dff78ca5219`. Обе страницы и пакеты сверены.
 В `tools/reproduce/lunar/Web.cpp` и `WebShadows.h` расширена глубина в сторону Солнца. В первой попытке тень терялась на высоте 126 м. Добавлена оценка дальнего горизонта по рельефу. [Замеры](lunar-web/README.md#distant-crater-shadows) в `tools/reproduce/lunar/web_shadow_flight.cjs`. 29 замеров под курсором на каждом бэкенде прошли. Проверены 16 м, 2 см, flight, в Safari измерены интервалы подачи кадров. Далее проверить частичное перекрытие диска Солнца на других склонах.
 
 ## Луна · тени на рассвете
 
-Код `1ecf125591c239f7f7940198afb6e0c2545845a8`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=9363585) `936358562c04ecd21c07df2a52f470a5d4ce9cec`. Обе страницы и пакеты сверены.
+Код `1ecf125591c239f7f7940198afb6e0c2545845a8`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?v=9363585) `936358562c04ecd21c07df2a52f470a5d4ce9cec`. Обе страницы и пакеты сверены.
 В `tools/reproduce/lunar/WebShadows.h` ограничена фильтрация, расширен охват склонов. [Проверка](lunar-web/README.md#aerial-shadows) в `tools/reproduce/lunar/web_shadow_flight.cjs`. Предыдущая сборка провалила проверку задержки. В первой попытке наклон не успел примениться полностью, поэтому тест теперь ждёт поворота и проверяет высоту. На высоте 10,825 км p95 при зуме в обе стороны 51 мс WebGPU и 17 мс WebGL 2. Пройдены запуск и резервные режимы, сенсорная эмуляция обоих режимов, 16 м, 2 см и flight. Safari прошёл один цикл до горизонта и обратно. Пиковый прирост 1880 МиБ, на возврате 1549 МиБ. Далее проверить повторные циклы памяти и обзор с другим азимутом в Safari.
 
 ## Луна · сенсорный ввод
 
-Код `17d5d6beb8a92ebe9a056910b51630ed5d23ccce`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) `ad5e4432d05852fe58dee342e0ac43fb31def3bb`. Обе страницы и пакеты сверены. [Кадры и жесты](lunar-web/README.md#touch-controls).
+Код `17d5d6beb8a92ebe9a056910b51630ed5d23ccce`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/) `ad5e4432d05852fe58dee342e0ac43fb31def3bb`. Обе страницы и пакеты сверены. [Кадры и жесты](lunar-web/README.md#touch-controls).
 
 В tools/reproduce/lunar файлы FlightTouch.h, FlightCamera.h и Web.cpp используют контекст LunarFlight.Touch, слоты касаний и оси InputFlow. web/index.html и web/markers.js дают геометрию кнопок и выбор строки. В Flight.cpp подключён CheckFlightTouch.h. В отдельном нативном запуске verifyCamera, verifyWebLocation и verifyFlightTouch прошли, включая смену привязки и сброс фокуса. web_backend_check.cjs прошёл локально. web_touch_check.cjs прошёл в Chrome с эмуляцией сенсорного ввода, 390×844 и 844×390, на WebGPU и WebGL 2 локально и на сайте. Два запуска Chrome остановлены на browser.newPage до навигации, успешный повтор WebGL 2 на сайте использовал v=ad5e443. Далее проверить реальные iOS и Android, одновременное изменение ориентации и касание.
 
 ## Луна · единый веб-плеер
 
-Код `f653c536b34c87380bf0fca1c4d0517302dd2a7b`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/) `ffa94d88dbd24cd9332f5749c67983e192ff9da0`. Корень и прежний адрес vsm обслуживают идентичный плеер. HTML, JS, WASM и WGSL сверены.
+Код `f653c536b34c87380bf0fca1c4d0517302dd2a7b`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/) `ffa94d88dbd24cd9332f5749c67983e192ff9da0`. Корень и прежний адрес vsm обслуживают идентичный плеер. HTML, JS, WASM и WGSL сверены.
 
 В tools/reproduce/lunar скрипт web_gpu_build.sh указывает AIVERSE_WEBGPU_PACK, Web.cpp передаёт 32 логических слота на время инициализации и восстанавливает адрес. Выбор адаптера и откат принадлежат PlatformWeb. web_backend_check.cjs прошёл локально и на сайте. Chrome выбрал WebGPU (первый и повторный lunar-ready на сайте 2189 и 191 мс), Surveyor 5 на 11 м получил SunVSM. Отключение API, отказ загрузки WGSL и gfx=webgl2 дали STRATA на WebGL 2. В Safari 18.6 спуск до 2 см, наклон и возврат на сайте прошли, пик прироста 1882 МиБ. Далее проверить настоящий Safari с WebGPU и поддержку STRATA в следующем движке. [Сборка](lunar-web/README.md#virtual-sun-shadows).
 
 ## Луна · контакт опор и рассвет
 
-Код `481cc361042bc2d0e0e63eeea51849ef5e17e0a2`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?site=Surveyor5&distance=11&time=13&v=ec16af1dd35fbec7fa0858829e73ce2f1c2d3294). Обе страницы, скрипты и новые пакеты сверены. [Кадры](lunar-web/README.md#orbital-markers).
+Код `481cc361042bc2d0e0e63eeea51849ef5e17e0a2`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?site=Surveyor5&distance=11&time=13&v=ec16af1dd35fbec7fa0858829e73ce2f1c2d3294). Обе страницы, скрипты и новые пакеты сверены. [Кадры](lunar-web/README.md#orbital-markers).
 
 В tools/reproduce/lunar файлы WebHardware.h, Web.cpp, WebGround.h и WebTracks.h ставят модель по уклону и сохраняют грунт под опорами. Craft.h исправляет ALSEP и SLIM. web_craft.py, WebCraftExport.cpp, web_stage.py и web/markers.js обслуживают 17 семейств. Первый замер после upload читал пустую сетку. Замер до upload показал 15 случаев пересечения со следами или уклоном соседнего прибора. После исправления web_hardware_check.cjs прошёл 46 моделей и одну точку падения, 8967 образцов, зазор до 0,593 мм, погружение до 6,933 мм. Surveyor 5 проверен в пяти парах ракурсов GL и VSM, web_check.js прошёл 18 кадров.
 
@@ -223,7 +223,7 @@ WebShadows.h сохраняет тени при пересечении 450 м, �
 
 ## Луна · солнечное время и перекрестие
 
-Код `357d2824960880655543b664e8a8ca17c33bbd0c`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=cab2158fdff1bf93ff059f82ef949121106fd2c7). Обе выдачи HTML, JS и WASM сверены. [Кадры](lunar-web/README.md#local-solar-time).
+Код `357d2824960880655543b664e8a8ca17c33bbd0c`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?v=cab2158fdff1bf93ff059f82ef949121106fd2c7). Обе выдачи HTML, JS и WASM сверены. [Кадры](lunar-web/README.md#local-solar-time).
 
 В tools/reproduce/lunar файлы FlightCamera.h и WebLocation.h задают InputFlow SolarTime, SolarReset и поворот вокруг лунной оси. Web.cpp передаёт направление диску, рельефу и освещению. В web/index.html добавлены часы и курсор 25×25 с центром 12,12. Время условное, без календарной привязки и сезонного склонения. Далее проверить свет на крутых полярных склонах.
 
@@ -231,7 +231,7 @@ WebShadows.h сохраняет тени при пересечении 450 м, �
 
 ## Луна · наведение фонаря и наклон у поверхности
 
-Код `5a8f1c8d1767093597847ac1cb982224291be5bf`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=a593a0b9ed7e17bed76caf28a83209f8a458af4f). Сверены публичные HTML, JS и WASM обеих сборок. [Кадры](lunar-web/README.md#rendering).
+Код `5a8f1c8d1767093597847ac1cb982224291be5bf`. [Pages](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?v=a593a0b9ed7e17bed76caf28a83209f8a458af4f). Сверены публичные HTML, JS и WASM обеих сборок. [Кадры](lunar-web/README.md#rendering).
 
 В tools/reproduce/lunar файлы FlightCamera.h, WebLamps.h и Web.cpp отвечают за AimBeam, масштаб и экспозицию. WebLocation.h, WebAtlas.h, WebGround.h и WebGrains.h задают дальность, интерполяцию DEM, атрибуты грунта и порционное обновление. web/index.html и web/markers.js учитывают диапазон 625–270 км.
 
@@ -317,13 +317,13 @@ Native flight --test и четыре теста lunar/dione прошли. В Chr
 
 ## Apollo 11 · Материалы и масштаб зерна
 
-Этап ed1d4a4766ccc971bb5d3c6773c751f8e921dfd7. [Кадры и таблицы](lunar-budget/README.md), [публичная версия](https://chromealex.github.io/AIVERSE-SDK-GENESIS/?v=cbbd6c9). В tools/reproduce/lunar проверены Craft.h, CraftTextures.h, LanderFoil.h, FoilLoad.h, web_assets.py. Полные PBR-карты у 10 материалов, тест CheckHardware.cpp проверил 16 примитивов и 8 панелей. Первая сборка не скомпилировалась из-за пространства имён regolith в проверке камеры. После исправления прошли --test, hardware, materials, charts и CTest 4/4. На Metal маска таблички вызывала повторную сборку шейдера TAA. Обрезка по печати подняла скорость 12,2 → 181,2 кадра/с при 960×540 за 120 кадров без чтения изображения. В Chrome проверена публикация cbbd6c9, запуск 3,34/0,96 с.
+Этап ed1d4a4766ccc971bb5d3c6773c751f8e921dfd7. [Кадры и таблицы](lunar-budget/README.md), [публичная версия](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/?v=cbbd6c9). В tools/reproduce/lunar проверены Craft.h, CraftTextures.h, LanderFoil.h, FoilLoad.h, web_assets.py. Полные PBR-карты у 10 материалов, тест CheckHardware.cpp проверил 16 примитивов и 8 панелей. Первая сборка не скомпилировалась из-за пространства имён regolith в проверке камеры. После исправления прошли --test, hardware, materials, charts и CTest 4/4. На Metal маска таблички вызывала повторную сборку шейдера TAA. Обрезка по печати подняла скорость 12,2 → 181,2 кадра/с при 960×540 за 120 кадров без чтения изображения. В Chrome проверена публикация cbbd6c9, запуск 3,34/0,96 с.
 
 Flight.cpp, SitePatch.h и Regolith.h ограничивают реальные материалы. Две серии по 11 кадров прошли check_flight.py с 14 и 17 отрицательными контролями. На площадке 16 м шесть вызовов MACRO 1, у Коперника на 8,5 и 2 см MACRO 3. Оба замера памяти завершились с кодом 1. В горизонте 966–967 МБ, спуск Apollo до 1140 МБ, Коперник до 1514 МБ. Далее проверить GPU-резиденцию при смене карт и рельефа на обоих маршрутах. Ранние кадры и замеры предыдущего этапа доступны в истории Git.
 
 ## Демонстрация Apollo 11 · Грунт, освещение и веб
 
-Этап 96401e2564f80ad7f4199d3fba4dfdadd80ed0e5. [Демо](https://chromealex.github.io/AIVERSE-SDK-GENESIS/), [профиль и кадры](lunar-budget/README.md), [запуск](lunar-flight.md). Исходники в tools/reproduce/lunar. За движение отвечают FlightCamera.h и InputFlow, за рельеф SitePatch.h, LunarGravel.h, Terrain.h и Regolith.h, за фольгу LanderFoil.h. Сборка web_build.sh, упаковка web_stage.py, ветка gh-pages содержит только сайт. После изменений обновить её отдельным обычным коммитом. В Chrome с публичного URL 3,18 и 0,84 с, проверены WASD, колесо, TAA и небо.
+Этап 96401e2564f80ad7f4199d3fba4dfdadd80ed0e5. [Демо](https://chromealex.github.io/AIVERSE-SDK-GENESIS/moon/), [профиль и кадры](lunar-budget/README.md), [запуск](lunar-flight.md). Исходники в tools/reproduce/lunar. За движение отвечают FlightCamera.h и InputFlow, за рельеф SitePatch.h, LunarGravel.h, Terrain.h и Regolith.h, за фольгу LanderFoil.h. Сборка web_build.sh, упаковка web_stage.py, ветка gh-pages содержит только сайт. После изменений обновить её отдельным обычным коммитом. В Chrome с публичного URL 3,18 и 0,84 с, проверены WASD, колесо, TAA и небо.
 
 На Mac прошли genesis_lunar_flight --test, hardware, materials, charts, CTest lunar и dione 4/4, check_flight.py --adaptive --allow-native для Коперника и Apollo 11 (--east -5), по 11 кадров с 14 и 17 отрицательными контролями. --check-ground сохранил 389 камней и 3894 размеченных ячейки. Сняты горизонт Коперника с 2 м и повторный Apollo с 16 м. Последний отличается от контрольного кадра максимум на один код канала.
 
