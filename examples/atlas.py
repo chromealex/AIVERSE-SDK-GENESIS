@@ -315,7 +315,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/")) else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/", "/ground/")) else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -395,7 +395,7 @@ def main():
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
         for script in (HERE / "atlas").glob("*.js"):
             shutil.copy(script, a.out / script.name)
-        for models in ("plants", "sea"):
+        for models in ("plants", "sea", "ground"):
             shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
         return
     if not a.planets:
@@ -462,7 +462,7 @@ def main():
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     for page in [HERE / "atlas" / "index.html", *sorted((HERE / "atlas").glob("*.js"))]:
         shutil.copy(page, a.out / page.name)
-    for models in ("plants", "sea"):      # what orbit.js loads near the ground and under water
+    for models in ("plants", "sea", "ground"):      # what orbit.js loads near the ground and under water
         shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
     log(f"wrote {a.out / 'index.html'}")
 
