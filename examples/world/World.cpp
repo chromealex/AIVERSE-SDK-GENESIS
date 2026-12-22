@@ -252,8 +252,8 @@ public:
         if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
         const bool small=EM_ASM_INT({ return matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) < 4; });
-        auto t=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
-        if (forest=t.get(); !add(std::move(t))) forest=nullptr;
+        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
+        if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
