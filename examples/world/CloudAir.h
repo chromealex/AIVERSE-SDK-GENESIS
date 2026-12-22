@@ -46,7 +46,7 @@ public:
         if (fresh_) return;
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
-            if (!openTargets(dev,{to},false,true)) return;
+            if (!openTargets(dev,{to},false,true)) { fresh_=false; return; }
             p.use(dev); dev.setTexture(0,to==trans_ ? gfx::TextureHandle{} : trans_); dev.setTexture(1,to==sky_ ? multi_ : gfx::TextureHandle{}); dev.setTexture(2,{});
             dev.setUniforms(2,&at_,sizeof(at_)); dev.draw(3); dev.endPass(); };
         run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_);

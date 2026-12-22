@@ -124,7 +124,7 @@ void main() {
     vec2 g=hit(aEye.xyz,d,aSize.x-20000.0);
     if(g.x>0.0 && g.x<1e29)s.y=min(s.y,g.x);
     airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,20,L,T);
-    o_color=vec4(rtsEncodeScene(L),1.0-dot(T,vec3(0.3,0.4,0.3)));
+    o_color=vec4(rtsEncodeScene(L*aOzone.w),1.0-dot(T,vec3(0.3,0.4,0.3)));
 })";
         gfx::ShaderDesc d; d.uniformSlots=3;
         const auto make=[&](const std::string& v, const std::string& f, int textures, const char* name) { d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures+(textures<2 ? 5-textures : 3); d.label=name; return dev.createShader(d); };
