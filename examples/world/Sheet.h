@@ -1,0 +1,20 @@
+#pragma once
+// A tile of ground as it travels from a worker of the page to the viewer.
+#include "../planet/Tile.h"
+
+namespace genesis::world {
+inline constexpr int kGrid=128;                 // steps of the ground across a tile, one texel each
+inline constexpr int kMesh=32;                  // quads of the mesh across a tile
+inline constexpr int kTexels=kGrid+1;
+struct Knot { float at[3], morph, sea; };       // from the tile's centre, body axes, m; way to the parent's mesh; sea level over the ground
+inline constexpr int kKnots=(kMesh+1)*(kMesh+1)+4*(kMesh+1);        // the skirt after the grid
+struct Sheet {
+    double centre[3];                           // body axes, m
+    double across[3], along[3];                 // unit axes of the tile at its centre
+    float reach, low, high, slope;              // of the mesh from the centre; heights; the scale of the normals
+    Knot knots[kKnots];
+    std::uint8_t form[kTexels*kTexels*4];       // normal across and along, trees, depth of the sea: 128 at the shore, 2 steps of the ground is 127 away
+    std::uint8_t look[kTexels*kTexels*4];       // colour, snow
+    std::uint8_t kind[kTexels*kTexels*4];       // sand, ice, rock, grass; the rest is soil or regolith
+};
+} // namespace genesis::world

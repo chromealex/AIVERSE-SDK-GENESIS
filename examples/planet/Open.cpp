@@ -1,6 +1,7 @@
-// The ground of a planet from the files genesis_globe wrote, unpacked by the page.
+// The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Ground.h"
 #include "Json.h"
+#include "Rock.h"
 #include <charconv>
 #include <string>
 
@@ -39,5 +40,23 @@ std::unique_ptr<Surface> open(const Maps& m) {
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
     return std::make_unique<Ground>(l,std::move(f));
+}
+
+std::unique_ptr<Surface> openRock(const Shape& m) {
+    const Paths g(m.body);
+    const double km=g.number("facts.radiusKm");
+    if (!m.mesh || !(km>0)) return nullptr;
+    RockLook l;
+    l.radiusM=km*1000;
+    l.craters=g.number("view.craters",.8); l.grit=g.number("view.grit",.5); l.start=g.number("view.start",.06); l.spots=g.number("view.spots",.10);
+    const auto id=g.word("id");
+    l.seed=std::uint32_t(id.size()*131+(id.empty() ? 0u : unsigned(static_cast<unsigned char>(id[0]))));
+    const Color c=g.color("view.color",{l.color[0],l.color[1],l.color[2]});
+    l.color[0]=c.r; l.color[1]=c.g; l.color[2]=c.b;
+    RockSkin skin;
+    if (m.color.rgba && m.color.width>1 && m.color.height>1) skin={m.color.width,m.color.height,three(m.color)};
+    auto rock=std::make_unique<Rock>(l,std::span(m.mesh,m.size),std::move(skin));
+    if (!rock->whole()) return nullptr;
+    return rock;
 }
 } // namespace genesis::planet
