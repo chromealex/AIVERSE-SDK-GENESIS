@@ -717,7 +717,8 @@ class View {
   /* ----- a planet ----- */
   async show(maps) {
     const token = this.token = {}; maps = this.from = maps.replace(/\/?$/, "/");
-    const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
+    const get = async (n, how) => { let r = await fetch(maps + n).catch(() => null); if (!r || r.status > 499) { await new Promise(ok => setTimeout(ok, 1200)); r = await fetch(maps + n); }      // the host sometimes answers 503: one more try
+      if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life0, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const life = await thaw(life0, ground, g.warmC); const seen = g.color === "measured" ? await image("color.jpg") : null;
     await this.begun; await this.built();
