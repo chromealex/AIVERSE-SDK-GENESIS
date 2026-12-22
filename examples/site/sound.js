@@ -154,7 +154,10 @@ const CSS=`.sound{position:relative;z-index:31;display:flex;align-items:center;g
 .sound-card .kind{margin:0;color:var(--star,#ffd98a);font-size:14px}.sound-card h2{margin:4px 0 8px;font-size:21px;font-weight:500;line-height:1.15;letter-spacing:-.01em;color:#fff}.sound-card p{margin:0;line-height:1.42;text-wrap:pretty}
 .sound-card .which{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}.sound-card .which:empty{display:none}.sound-card .which button{border-bottom:1.5px solid #ffffff45;min-height:40px}.sound-card .which button[aria-pressed=true]{color:#fff;border-color:var(--star,#ffd98a)}
 .sound-card label{display:flex;align-items:center;gap:14px;margin-top:10px;min-height:44px}.sound-card input{flex:1;min-width:0;accent-color:var(--star,#ffd98a);height:44px;margin:0}.sound-card .credit{font-size:13px;color:#a9b4cf}.sound-card .credit:empty{display:none}.explore .bar .sound-card a{display:inline;min-height:0;color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;font-size:13px}
-@media(max-width:1240px){.sound .tell span{display:none}}
+@media(max-width:1699px){.sound .tell span{display:none}}
+@media(max-width:1359px){.sound .tell b{display:none}.sound .tell{min-width:32px;justify-content:center}}
+@media(max-width:1000px){.sound .tell{display:none}}
+@media(max-width:900px){.explore .bar .code{display:none}}
 @media(max-width:820px){.sound{position:static}.sound .tell{display:none}.sound-card{left:16px;right:16px;width:auto;top:auto;margin-top:6px}.sound-card{top:96px}}`;
 const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
 const box=document.createElement('div');box.className='sound';
@@ -186,12 +189,12 @@ function look(){
   api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
-  const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;
+  const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;tell.setAttribute('aria-label',tell.title=T(KINDS[p.kind])+': '+p.title);
   q('.kind').textContent=T(KINDS[p.kind]);q('h2').textContent=p.title;q('.text').textContent=bad?T('Запись не загрузилась, пробуем ещё раз.'):p.text;
   which.replaceChildren(...(p.choices||[]).map(([id,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',id===p.key);b.onclick=()=>{choice=id;look();[...which.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus();};return b;}));
   const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T(FILES[p.key].cut?'Мы выровняли громкость и срезали самый низкий гул.':'Мы выровняли громкость.'));}
 }
-const slim=matchMedia('(max-width:820px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
+const slim=matchMedia('(max-width:1000px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
 let rest=0;
 function set(x){
   on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);

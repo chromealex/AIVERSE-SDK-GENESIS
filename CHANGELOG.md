@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Places of known disasters](docs/places.md) on the site's Earth: 54 marks with cards and a flight, and 13 wrecks to dive to at their true place and depth (the Titanic in four parts, Britannic, Lusitania, Estonia, Endurance and others). `sea.js` takes measured depths (`view.places.deeps`) and can show the water thin and lit (`sea.veil`).
 - [Sound on the site](docs/sound.md) (`examples/site/sound.js`): a button, off by default, plays what the chosen world sounds like and says what it is: a recording (Mars), data turned into sound (the radio of the Earth, Jupiter and Saturn, the tones of the Sun) or a calculation (wind, sea, falling through a giant, the star of an exoplanet). Where there is no air it stays silent. CTest `site_sound`.
 - The arc beside a world holds all that has a name in its scene ([docs/solar.md](docs/solar.md)): moons, craft that fly there now, the rest in a group that unfolds; near the ground and under water satellites no longer answer the pointer.
 - Site: below a kilometre the height scale speaks metres and centimetres; a tile with the distance from the Earth now, nearest and farthest, and the time of light.
