@@ -151,7 +151,7 @@ public:
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define MC_FORM "+t(0)+"\n#define MC_LOOK "+t(1)+"\n#define MC_LEAN "+(lean ? "1" : "0")+
             "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[3]; vec4 mcForm[12]; vec4 mcMean[12]; vec4 mcOwn[12];"
-            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; ivec4 mcThrift; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
+            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; ivec4 mcThrift; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+skin()+kGround;
     }
 
 private:
@@ -180,6 +180,10 @@ private:
         gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=std::max(layers,2); d.mipLevels=kMips; d.mipmaps=true; d.label=label;
         return dev.createTexture(d);
     }
+    /// The populations of grains are asked one after another: what lies behind the one in sight is left out.
+    static std::string skin() { std::string s=kSkin; macro::swap(s,"MacroRayHit one=macroTraceGrains(","macroTop=top; MacroRayHit one=macroTraceGrains("); 
+        // Where grains fade into the picture of them they cast no shadow that is seen, and the last of the fading is none at all.
+        macro::swap(s,"T.x*macroShade)","uMcG[i].x*big>px*2.?T.x*macroShade:0.)"); macro::swap(s,"px<uMcG[i].x*1.5","px<uMcG[i].x*1.25"); macro::swap(s,"px>uMcG[i].x*big*1.5","px>uMcG[i].x*big*1.25"); return s; }
     inline static const std::string kSkin=
 #include "MacroSkin.inc"
     ;
