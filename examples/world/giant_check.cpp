@@ -75,6 +75,6 @@ int main(int argc, char** argv) {
     bool saved=false; double mean=0;
     dev->captureTexture(shot,[&](int w,int hh,std::vector<std::uint8_t> px) { for (std::size_t i=0;i<px.size();i+=4) mean+=px[i+1]; mean/=std::max<std::size_t>(px.size()/4,1); saved=w>0 && stbi_write_jpg(argv[3],w,hh,4,px.data(),93); }); dev->endFrame();
     std::printf("%s mean %.1f, %.1f s",argv[3],mean,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
-    if (const auto* a=giant.air(0)) { const auto r=a->reading(arg(6)); std::printf(", %.3g bar, %.0f K, %.0f m/s, light %.2g, end %.0f km",r.bar,r.kelvin,r.wind,r.light,a->end()/1000); for (const auto& q:a->decks()) std::printf(" | %.0f..%.0f",q.low/1000,q.high/1000); }
+    if (const auto* a=giant.air(0)) { const auto r=a->reading(arg(6)/giant.unit(0),look.radius/giant.unit(0)); std::printf(", %.3g bar, %.0f K, %.0f m/s, light %.2g, end %.0f km",r.bar,r.kelvin,r.wind,r.light,a->end()/1000); for (const auto& q:a->decks()) std::printf(" | %.0f..%.0f",q.low/1000,q.high/1000); }
     std::printf(" %s %s\n",giant.error().c_str(),dev->lastError().c_str()); giant.shutdown(*dev); return saved ? 0 : 1;
 }

@@ -47,6 +47,7 @@ public:
             k.drawn=q["drawn"].toDouble(1); k.lightning=q["lightning"].boolean(); k.measured=q["basis"].str()=="measured"; decks_.push_back(k);
         }
         if (decks_.size()<2 || decks_.size()>5) return false;
+        in_={}; if (d.has("inside")) { const auto& q=d["inside"]; for (const auto& r:q["rows"].items()) in_.rows.push_back({r[std::size_t(0)].toDouble(),r[std::size_t(1)].toDouble(),r[std::size_t(2)].toDouble()}); for (const auto& l:q["layers"].items()) in_.to.push_back(l["to"].toDouble()); in_.metal=q["metal"].toDouble(); in_.core=q["core"].toDouble(); in_.windEnds=q["windEndsKm"].toDouble(3000)*1000; }
         light(d.has("methane") ? d["methane"].toDouble() : .003,sunlight); return true;
     }
 
@@ -73,6 +74,17 @@ public:
         for (std::size_t i=0;i<decks_.size();++i) if (z<=decks_[i].high && z>=decks_[i].low) { r.deck=int(i); break; }
         return r;
     }
+    /// From where the profile ends down to the middle: published models of the structure, no spacecraft has been there. R: metres (in lengths of unit) from the centre to 1 bar.
+    struct Inside { std::vector<std::array<double,3>> rows; std::vector<double> to; double metal=0, core=0, windEnds=3e6; };
+    const Inside& inside() const { return in_; }
+    double floor(double R) const { return in_.rows.empty() ? end() : -R*.96; }
+    Reading reading(double z, double R) const {
+        if (z>=end() || in_.rows.empty()) return reading(z);
+        const double r=std::max(1+z/R,0.); std::array<double,3> a{1+end()/R,std::exp(rows_.back().l),rows_.back().K}, b=a; for (const auto& q:in_.rows) if (q[0]<a[0]) { b=q; if (b[0]<=r) break; a=q; }
+        const double t=a[0]>b[0] ? std::clamp((a[0]-r)/(a[0]-b[0]),0.,1.) : 1.; Reading o{std::exp(std::lerp(std::log(a[1]),std::log(b[1]),t)),std::exp(std::lerp(std::log(a[2]),std::log(b[2]),t)),0,0,-1,false};
+        o.wind=wind(o.bar)*(1-smooth(.5,1,-z*unit_/in_.windEnds)); for (std::size_t i=0;i<in_.to.size() && o.deck<0;++i) if (r>=in_.to[i]) o.deck=int(decks_.size()+i);
+        return o;
+    }
     /// Three rows of kRows points from the top down, RGBA. 0: light that comes down and optical depth above; 1: light that comes up and
     /// what clear gas scatters a metre; 2: the glow of hot gas and what haze scatters a metre. Unit: a white cloud in full sun here.
     const std::vector<float>& table() const { return table_; }
@@ -84,7 +96,7 @@ public:
 
 private:
     struct Row { double z, l, K; };                         // height, logarithm of the pressure in bars, temperature
-    std::vector<Row> rows_; std::vector<Deck> decks_; std::vector<std::pair<double,double>> wind_; std::vector<float> table_;
+    Inside in_; std::vector<Row> rows_; std::vector<Deck> decks_; std::vector<std::pair<double,double>> wind_; std::vector<float> table_;
     double mu_=2.2, g_=10, measured_=1, unit_=1;
 
     static double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }

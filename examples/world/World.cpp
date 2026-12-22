@@ -1087,7 +1087,7 @@ EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
 /// clouds (-1: none), 1 where a spacecraft measured it, height over 1 bar and the lowest height, m. Null: not there.
 EMSCRIPTEN_KEEPALIVE const double* world_depth() {
     static double s[8]; const int i=app->hostOf(app->course.body()); const auto* a=app->giant ? app->giant->air(i) : nullptr; const double k=a ? app->giant->unit(i) : 1; if (!a || app->over>(a->top()+1e5)*k) return nullptr;
-    const auto r=a->reading(app->over/k); s[0]=r.bar; s[1]=r.kelvin; s[2]=r.wind; s[3]=r.light; s[4]=r.deck; s[5]=r.measured; s[6]=app->over; s[7]=a->end()*k; return s;
+    const double R=app->space.bodies[std::size_t(i)].radius/k; const auto r=a->reading(app->over/k,R); s[0]=r.bar; s[1]=r.kelvin; s[2]=r.wind; s[3]=r.light; s[4]=r.deck; s[5]=r.measured; s[6]=app->over; s[7]=a->floor(R)*k; return s;
 }
 /// The distance for world_go() that puts the eye at a height over 1 bar of a giant, tilt in degrees.
 EMSCRIPTEN_KEEPALIVE double world_reach(int body, double height, double tilt) { return app->giant ? app->giant->reach(body,height,tilt*kPi/180) : 0; }
