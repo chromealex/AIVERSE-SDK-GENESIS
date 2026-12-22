@@ -50,7 +50,8 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 | `height.bin` | высоты 2048 × 1024, `int16`: метры / 2 над морем, метры / 8 под ним; разности по строке, zlib |
 | `life.jpg` | деревья, травы, лёд; с `--cover` измеренные |
 | `ground.jpg` | рыхлый песок, тёплый месяц, тон грунта |
-| `clouds.jpg` | плотные облака, перистые |
+| `clouds.jpg` | плотные облака, перистые: плоская картина неба |
+| `cloud-layer.jpg` | то же небо для объёмных облаков, только на планетах с отдельными облаками: количество (край облака на 0,2), перистые, высота верха в слое. Сам слой в `globe.json`, ключ `clouds`: `baseM`, `topM` (метры над морем), `windMS`, `cells` |
 | `color.jpg` | измеренный цвет поверхности, корень из отражения; только с `--color` |
 
 Проекция равнопромежуточная: первая строка у северного полюса, слева 180° з. д. У приливно захваченной
@@ -58,7 +59,15 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 
 `src/Globe.h`: плиты и пояса гор на столкновениях, реки размывают рельеф (stream power, Braun & Willett 2013);
 у малых сухих миров вместо плит щиты, рифт и кратеры. Дождь приходит от моря, облака вытянуты ветром ячеек и
-циклонов. Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
+циклонов.
+
+Слой облаков считается из климата планеты: основание там, где поднятый воздух доходит до точки росы, верх у
+тропопаузы (0,745 температуры грунта). Доля неба под облаками та же, с которой посчитан климат в `src/Exoplanet.h`. Башни стоят
+там, где поднимается тёплый влажный воздух, толстые слои вдоль фронтов, низкие пелены над холодной водой; у
+приливно захваченной планеты облака собраны под звездой. Ветер меняет направление в каждой ячейке циркуляции (`cells`
+на полушарие, 0 у захваченных: одна струя вдоль экватора). Рисунок облаков внутри этих правил условный.
+
+Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
 
 ## Высоты Земли
 
@@ -298,8 +307,18 @@ library: only the standard library, so it builds for wasm as it is.
 - The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
   Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Beds of rock with their cliffs lie only where there is air (over 100 Pa), in both viewers: without water, wind and air craters
+  grind everything to rubble. On the Moon, Ceres and Mercury they looked like contour lines on a map.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
+- For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
+  polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
+  names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
+  may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
+  takes 30-45 ms of one core, for it gives the slope together with the height (`Place::east`, `north`); a survey that leaves
+  them out is asked for four places more at every point.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's

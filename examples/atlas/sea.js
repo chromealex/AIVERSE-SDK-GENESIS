@@ -167,7 +167,9 @@ class Sea {
   /* ----- hands ----- */
   zoom(f) {
     const v = this.v, c = v.cam; if (!this.on) { // over the water, close to it: the next step goes through
-      if (f >= 1 || v.orbit || v.altitude > 1.6 || c.dist * f > 1.6 || v.g.sea !== "water" || !this.ready) return false; const bed = this.bedAt(c.dir); if (bed > -1.2) return false; this.start(c.dir, -.35, c.head, clamp(c.tilt - Math.PI / 2, -1.5, .2), true); return true; }
+      if (f >= 1 || v.orbit || v.altitude > 1.6 || c.dist * f > 1.6 || v.g.sea !== "water" || !this.ready) return false;
+      const base = v.slots.base; if (base && base.raw > .5) return false;   // dry land: the first question to the shader of the bed waits for its build, up to seconds
+      const bed = this.bedAt(c.dir); if (bed > -1.2) return false; this.start(c.dir, -.35, c.head, clamp(c.tilt - Math.PI / 2, -1.5, .2), true); return true; }
     this.vy += Math.log(f) * (1.1 + .85 * Math.abs(this.y)); v.still = false; v.wake(); return true;
   }
   sink(to) { const deep = Math.asinh(-(this.bed || -100) / 5), d = to * deep - Math.asinh(-this.y / 5); this.vy = 0; const y = -Math.sinh(Math.asinh(-this.y / 5) + clamp(d, -.25, .25) * .5) * 5; this.y = y; this.v.still = false; this.v.wake(); }
