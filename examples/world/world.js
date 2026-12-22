@@ -115,6 +115,8 @@ async function mount(canvas, o) {
         const p = await pixels(o.solar + names[body] + (what === 1 ? '/color.jpg' : '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
       } catch (e) { console.warn('world: ' + e.message); view.lost = e.message; }
     },
+    /// The engine sees a kind for the first time: its model is fetched.
+    async animal(body, kind) { const w = view.wild, k = w.table.planets[names[body]].kinds[kind]; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
     frame(drawn) { view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
     file,
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
@@ -137,6 +139,32 @@ async function mount(canvas, o) {
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
+    /// Animals that live on the planets by fauna.json; models from base. Below three kilometres they appear by themselves.
+    async animals(table, base = '') {
+      const t = typeof table === 'string' ? await json(table) : table, enc = new TextEncoder(), text = enc.encode(JSON.stringify(t) + '\0'); this.wild = { table: t, base };
+      heap(text, p => { for (const id in t.planets) { const i = names.indexOf(id); if (i >= 0) heap(enc.encode(id + '\0'), k => M._world_animals(i, p, k)); } }); return this;
+    },
+    /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
+    async find(file) {
+      const s = this.state(), w = this.wild, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
+      for (let i = 0; i < (file ? 1 : n); i++) {
+        const k = file ? p.kinds.findIndex(q => q.file === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
+        M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) await new Promise(r => setTimeout(r, 30));
+        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; return { body: s.body, lat, lon, distance, tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real }; }
+      }
+      return null;
+    },
+    /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
+    herds() {
+      const p = this.wild && this.wild.table.planets[this.state().body]; if (!p) return [];
+      const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
+      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
+    },
+    /// The engine's number of an animal, its file fetched once.
+    beast(file, base, speed) {
+      const all = this.models = this.models || {};
+      return all[file] = all[file] || fetch(base + file + '.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(a => { const b = new Uint8Array(a); return heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed))); });
+    },
     /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
     async walk(w, base = HERE + 'walk/') {
       if (!w) { M._world_walk(-1, 0, 0); return this; }
