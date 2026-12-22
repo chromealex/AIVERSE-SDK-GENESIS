@@ -208,9 +208,10 @@ async function mount(canvas, o) {
       const all = this.models = this.models || {};
       return all[file] = all[file] || fetch(base + file + '.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(a => { const b = new Uint8Array(a); return heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed))); });
     },
-    /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
+    /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), without: [layers], herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
     async walk(w, base = HERE + 'walk/') {
-      if (!w) { M._world_walk(-1, 0, 0); return this; }
+      for (const l of this.hidden || []) this.layer(l, true); this.hidden = w && w.without || [];      // layers that have no place there
+      if (!w) { M._world_walk(-1, 0, 0); return this; } for (const l of this.hidden) this.layer(l, false);
       const kinds = this.beasts = this.beasts || {}, files = [...new Set(w.herds.map(h => h.file))];
       await Promise.all(files.filter(f => kinds[f] === undefined).map(async f => { const [glb, about] = await Promise.all([fetch(base + f + '.glb').then(r => r.arrayBuffer()), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; }));
       if (w.hour != null) this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);     // by the sun of the place
@@ -218,6 +219,13 @@ async function mount(canvas, o) {
       for (const h of w.herds) if (kinds[h.file] >= 0) M._world_walkers(kinds[h.file], h.count || 1, h.east || 0, h.north || 0, h.heading || 0, h.spread || 6, h.pace || kinds[h.file + '.speed'], h.young || 0, h.grazes === false ? 0 : 1);
       M._world_go(body, w.lat, w.lon, w.distance || 30, w.tilt || 86, w.heading || 0, w.fly ? 1 : 0); return this;
     },
+    /// Animals of the walk in the picture: {file, id, distance, x, y in shares of the page, above the head}.
+    walkers() {
+      const kinds = this.beasts || {}, n = M._malloc(4), a = M._world_walkers_seen(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
+      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5); out.push({ file: Object.keys(kinds).find(k => !k.endsWith('.speed') && kinds[k] === r[0]), id: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
+    },
+    /// Out of the window: no frames, the last picture stays.
+    sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
     dispose() { removeEventListener('genesis:satellites', box); for (const w of pool) w.terminate(); }
@@ -245,7 +253,7 @@ async function mount(canvas, o) {
     if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
   json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
-  gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return view;
+  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return view;
 }
 
 function gestures(c, view) {

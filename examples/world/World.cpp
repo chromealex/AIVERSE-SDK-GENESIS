@@ -154,6 +154,7 @@ public:
     int sunIndex() const { for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Star) return int(i); return 0; }
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
+    bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     /// The body a craft belongs to; a body is its own.
     int hostOf(int i) const { const auto* c=craftAt(i); return c ? c->body : i; }
@@ -224,6 +225,8 @@ public:
     }
 
     /// For checks: a layer by its name, off or on again (then the last one).
+    /// For phones: half of the grass, half as far.
+    void thin() { lean=true; if (grass) grass->quality(.5f,45); }
     void layer(std::string_view name, bool on) {
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
@@ -270,13 +273,21 @@ public:
         e.airy=true;
     }
 
+    /// Weight of the frames before. An own shader has no motion vectors, so whatever walks leaves a trail unless this is low.
+    void smooth(float history) {
+        if (history==history_) return; history_=history; char text[512];
+        std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[
+            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"bloom","intensity":0.12,"threshold":1.6},
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",history);
+        prisma.configure(Json::parse(text),Json());
+    }
+    float history_=-1;
+
     bool init(gfx::Device& d) {
         dev=&d;
         if (!renderer.init(d) || !prisma.init(d)) return false;
-        prisma.configure(Json::parse(R"({"hdr":"on","effects":[
-            {"type":"temporalResolve","historyWeight":0.9,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
-            {"type":"bloom","intensity":0.12,"threshold":1.6},
-            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})"),Json());
+smooth(.9f);
         prisma.setQuality(render::PrismaQuality::High);
         if (!renderer.setShadowMapSize(2048)) return false;
         if (!vacuum.init(d)) return false;
@@ -362,6 +373,14 @@ public:
 
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
     double altitudeOver(int body, Vec dir, double r) const { return giant && space.bodies[std::size_t(body)].look==Body::Giant ? r-space.bodies[std::size_t(body)].radius-giant->level(body,dir) : 0; }
+    /// Animals of the walk in sight: kind, number, metres to it, x and y in shares of the page above its head.
+    std::vector<float> walkersSeen() const {
+        std::vector<float> o; if (!herd || !stroll.on() || views.empty()) return o;
+        const auto& f=views[std::size_t(stroll.body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0) continue;
+            o.insert(o.end(),{float(b.kind),float(b.id),float(length(top-f.eye)),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
+        return o;
+    }
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
         double h=0; const auto& x=extra[std::size_t(body)];
@@ -492,7 +511,8 @@ public:
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=wild(near,dir,dt);
         const bool waves=among || alive || (giant && giant->within()) || wet || (extra[std::size_t(near)].sea && altitude<3000) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
-        if (still>1.2 && !waves) { pageFrame(0); return; }
+        if (away || (still>1.2 && !waves)) { pageFrame(0); return; }
+        smooth(among || alive ? .6f : .9f);
         if (moved) prisma.resetMotionHistory();
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -729,7 +749,7 @@ std::unique_ptr<World> app;
 extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
 EMSCRIPTEN_KEEPALIVE void world_layer(const char* name, int on) { app->layer(name,on); }
-/// Points of the ground a pixel gets, 0.7 by itself; for measurements.
+/// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
@@ -758,6 +778,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_found() {
     static double o[5]; Fauna::Found f; if (!app->found(f)) return nullptr;
     const Vec d=f.kind<0 ? Vec{0,1,0} : f.dir; o[0]=f.kind; o[1]=planet::latitude(d); o[2]=planet::longitude(d); o[3]=f.distance; o[4]=f.tilt; return o;
 }
+EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::vector<float> o; o=app->walkersSeen(); *count=int(o.size()/5); return o.data(); }
+EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }
@@ -813,7 +835,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_lean() { app->lean=true; }
+EMSCRIPTEN_KEEPALIVE void world_lean() { app->thin(); }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// orbits-N.bin of examples/solar/small, unpacked.
