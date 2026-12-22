@@ -483,6 +483,10 @@ void agreement() {
     std::printf("  Kepler-442 b at twice its distance: %.0f K, %.3g Pa of CO2 left in the air\n",cold,left);
     CHECK(far["verdict"]["climate"].str()=="frozen" && cold>150 && cold<250 && left<=ex::column::detail::frostCo2Pa(cold)*1.01 && note(far,"freezes onto the ground"));
     CHECK(std::fabs(ex::column::detail::frostCo2(ex::column::detail::frostCo2Pa(180))-180)<1e-6);
+    // A thin wet planet a little brighter than TRAPPIST-1 e: the edge of the steam
+    // (273 K at 611 Pa) is not its balance; weathering leaves some kPa of CO2.
+    const auto e=lean(R"("planet":"trappist-1e","starTemperatureK":2599.4928,"starLuminositySun":0.00057,"starRadiusSun":0.11907,"starMassSun":0.08847,"ageGyr":5.19722,"semiMajorAU":0.02901,"massEarth":0.66951,"radiusEarth":0.90276,"eccentricity":0)");
+    CHECK(e["verdict"]["climate"].str()=="temperate" && value(e,"pressurePa")>3000 && value(e,"surfaceK")<260);
     // Thin air keeps its clouds, so an Earth with less air is cooler, not hotter (Paradise et al. 2021).
     double before2=1e9;
     for (int share : {1000,300,100,50,20}) {
