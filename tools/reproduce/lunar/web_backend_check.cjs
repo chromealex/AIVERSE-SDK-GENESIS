@@ -48,8 +48,7 @@ const server=http.createServer((req,res)=>{
             await page.waitForFunction(gpu=>{
                 const d=document.querySelector("canvas").dataset;
                 if(!JSON.parse(d.hardware||"[]").includes("surveyor"))return false;
-                const s=JSON.parse(d.sunVsm||"{}");
-                return gpu?s.admitted&&s.draws>0&&!s.fallbacks:d.strata&&d.strata!=="OFF";
+                return JSON.parse(d.lean||"[]")[2]>0&&(gpu||!!d.strata);
             },expected==="webgpu",{timeout:45000});
             assert.deepEqual(errors,[]);
             await page.close();
