@@ -2,6 +2,15 @@
 # game; it finds GENESIS in plugins/genesis (your copy) or, inside the SDK checkout, two levels up.
 #   cmake -S . -B build -DAIVERSE_ROOT=<engine checkout> -DCMAKE_BUILD_TYPE=Release && cmake --build build --target planet_game
 cmake_minimum_required(VERSION 3.22)
+# An Intel CMake on Apple silicon (/usr/local Homebrew) targets x86_64 by default, and the game then runs
+# under Rosetta: build for the machine's own CPU unless the caller chose architectures.
+if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+  execute_process(COMMAND sysctl -n hw.optional.arm64 OUTPUT_VARIABLE arm64_cpu
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(arm64_cpu STREQUAL "1")
+    set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "Target architecture (Apple silicon)" FORCE)
+  endif()
+endif()
 project(PlanetGame LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

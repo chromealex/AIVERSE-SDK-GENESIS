@@ -1,4 +1,6 @@
 // The planting rules of examples/planet/Wood.h: no rows, the same trees from every tile.
+#include "../examples/planet/Seabed.h"
+#include "../examples/planet/Volcanoes.h"
 #include "../examples/planet/Wood.h"
 #include <cstdio>
 #include <limits>
@@ -8,7 +10,9 @@ static int bad=0;
 static void check(bool ok, const char* what, double value=0) { if (!ok) { std::printf("FAIL %s (%g)\n",what,value); ++bad; } }
 
 struct Ball : Surface {
-    std::uint8_t trees=255;
+    std::uint8_t trees=255; Wood own;
+    const Wood* wood() const override { return &own; }
+    Climate climate(Vec) const override { return {7,.5}; }
     double radius() const override { return 6.371e6; }
     double height(Vec d, double) const override { return 40*std::sin(d.x*9000)*std::cos(d.z*7000); }
     double sea() const override { return -std::numeric_limits<double>::infinity(); }
@@ -57,6 +61,11 @@ int main() {
     const Wood earth=Wood::of(24,15,"branched","broad",true);
     const auto most=[&](Climate c) { const WoodKind* o=nullptr; double top=0; for (const auto& k:earth.kinds) if (const double s=earth.share(k,c);s>top) { top=s; o=&k; } return o ? o->model : std::string_view("none"); };
     check(most({3,.8})=="spruce" && most({15,.8})=="oak" && most({-5,.1})=="shrub","the Earth's trees follow the climate");
+    {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them
+        auto land=std::make_unique<Ball>(); land->own=wood; const Seabed bed(std::make_unique<Volcanoes>(std::move(land),std::span<const Volcano>{}),Seabed::Model{});
+        std::vector<std::uint8_t> out; growWood(bed,middle,out);
+        check(out.size()>sizeof(double)*3+sizeof(Tree)*50 && bed.climate({0,1,0}).warmC==7,"trees grow on a ground that lies over another",double(out.size()));
+    }
     ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
 
     std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);

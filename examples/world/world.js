@@ -10,6 +10,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 // Poles and turns of the IAU: right ascension, declination, turn at J2000, degrees a day.
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
+const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
 const UNIT = { sun: 695700, earth: 6378.137, mars: 3396.19, jupiter: 71492, saturn: 60268, uranus: 25559, neptune: 24764, pluto: 1188.3 };
 const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .22, .32], moon: [.12, .115, .105], mars: [.28, .15, .08], jupiter: [.50, .44, .36], saturn: [.52, .46, .33], uranus: [.38, .52, .56], neptune: [.22, .34, .55], titan: [.24, .16, .06], io: [.5, .46, .25], europa: [.55, .52, .46], enceladus: [.8, .8, .8] };
@@ -92,11 +93,35 @@ async function mount(canvas, o) {
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
+  /// What goes round the planets as points (Swarm.h): satellites of today's feed or of the snapshot in solar/, and moons without a body of their own.
+  const swarms = {};
+  async function circle() {
+    const put = (body, rows, epoch, j2, names, old) => { if (!rows.length) return; const n = heap(new Uint8Array(new Float32Array(rows).buffer), p => M._world_swarm(names_(body), p, rows.length / 8, epoch, j2)); if (n >= 0) swarms[n] = { names, old }; }, names_ = id => names.indexOf(id);
+    const orbits = await json(o.solar + 'orbits.json'), J2 = 1.08262668e-3, TAU = 2 * Math.PI, R = Math.PI / 180;
+    for (const [host, rows] of Object.entries(orbits.hosts)) if (host !== 'sun' && names_(host) >= 0) {
+      const out = [], called = [];
+      for (const [id, name, a, e, M0, n, px, py, pz, qx, qy, qz, km, kind] of rows) {
+        if (kind === 'craft' || names_(id) >= 0) continue;
+        const P = [pz, px, py], Q = [qz, qx, qy], W = [P[1] * Q[2] - P[2] * Q[1], P[2] * Q[0] - P[0] * Q[2], P[0] * Q[1] - P[1] * Q[0]], flat = Math.hypot(W[0], W[1]) < 1e-6;
+        out.push(a, e, Math.acos(Math.max(-1, Math.min(1, W[2]))), flat ? 0 : Math.atan2(W[0], -W[1]), flat ? Math.atan2(P[1], P[0]) : Math.atan2(P[2], Q[2]), M0 * R, n * R, (kind === 'inner' || kind === 'regular' ? 7 : W[2] >= 0 ? 8 : 9) + .99 * Math.min(1, (km || 1) / 60)); called.push(name);
+      }
+      put(host, out, orbits.jd, 0, called, false);
+    }
+    if (names_('earth') < 0) return;
+    const live = o.live ? await json(o.live).catch(() => null) : null, now = live && live.satellites && Math.abs(Date.now() / 864e5 + 2440587.5 - live.satellites.jd) < 6 ? live.satellites : null;
+    const list = async (url, epoch, old, from) => {
+      const [bin, text] = await Promise.all([fetch(url + 'satellites.bin'), fetch(url + 'satellites.txt')]); if (!bin.ok || !text.ok) throw new Error('satellites'); const d = new DataView(await bin.arrayBuffer()), all = (await text.text()).split('\n'), rows = [], called = [], u = (i, k) => d.getUint16(i * 16 + 4 + k * 2, true) / 65535;
+      for (let i = 0; i < d.byteLength / 16; i++) { const kind = d.getUint8(i * 16 + 14), a = d.getFloat32(i * 16, true); if (kind < from || kind > 6) continue; rows.push(a, u(i, 0), u(i, 1) * Math.PI, u(i, 2) * TAU, u(i, 3) * TAU, u(i, 4) * TAU, 86400 * Math.sqrt(398600.4418 / 6378.137 ** 3) * a ** -1.5, kind + .99 * d.getUint8(i * 16 + 15) / 255); called.push(all[i]); }
+      put('earth', rows, epoch, J2, called, old);
+    };
+    // Today's list holds what works; the dead and the debris come from the snapshot.
+    if (now) await list(o.live.replace(/[^/]*$/, ''), now.jd, false, 0).then(() => list(o.solar, orbits.satellitesJd, true, 4), () => list(o.solar, orbits.satellitesJd, true, 0)); else await list(o.solar, orbits.satellitesJd, true, 0);
+  }
   async function fleet() {
     const [index, live] = await Promise.all([json(o.craft + 'index.json'), o.live ? json(o.live).catch(() => null) : null]);
     await Promise.all(Object.keys(index).map(async id => {
       const body = names.indexOf(id); if (body < 0) return; const cards = await json(o.craft + id + '.json'), f = scene.files[id].facts; for (const c of cards.craft) if (!c.model && PROBES.includes(c.live)) c.model = c.live;
-      heapText(JSON.stringify(cards), p => M._world_cards(body, (f.massKg || 0) * GM, id === 'sun' ? 1 : 0, f.pressurePa > 100 ? 0 : 1, p)); for (const c of cards.craft) crafts.push({ ...c, body: id }); decks[body] = crafts.filter(c => c.body === id);
+      if (f.gravityMs2) M._world_gravity(body, f.gravityMs2); heapText(JSON.stringify(cards), p => M._world_cards(body, (f.massKg || 0) * GM, id === 'sun' ? 1 : 0, f.pressurePa > 100 ? 0 : 1, p)); for (const c of cards.craft) crafts.push({ ...c, body: id }); decks[body] = crafts.filter(c => c.body === id);
       for (const t of live && live.craft[id] || []) if (t.els.length) { const rows = new Float64Array(t.els.flat()), g = (f.massKg || 0) * GM; heapText(t.id, n => heap(new Uint8Array(rows.buffer), p => M._world_track(body, n, g, t.from, t.step, id === 'earth' ? 1 : 0, t.els.length, p))); }
     }));
   }
@@ -135,6 +160,8 @@ async function mount(canvas, o) {
     room: () => pool.length * (net() ? 8 : 3) - pool.reduce((n, w) => n + w.jobs, 0),
     wish(body, face, level, x, y) { if ((open[body] || 0) < pool.length) return waiting.push([body, face, level, x, y]); const w = hand(face, level, x, y); w.jobs++; w.postMessage({ body, face, level, x, y }); },
     grow(layer, body, face, level, x, y) { if ((open[body] || 0) < pool.length) return false; const w = pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
+    /// Soles in the dust: every worker presses the same walk.
+    tread(body, lat, lon, begins) { for (const w of pool) w.postMessage({ tread: body, lat, lon, begins }); },
     /// Models of the sea come one by one, long before the water is reached.
     async model(file) {
       const name = new TextEncoder().encode(file + '\0');
@@ -240,6 +267,8 @@ async function mount(canvas, o) {
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
       return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
+    step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
     dive(q = {}) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this; },
     /// Under water: metres ahead and aside. The depth goes by sink(), above.
@@ -322,6 +351,13 @@ async function mount(canvas, o) {
       for (const n of this.names()) { const d = Math.hypot((n.x - x) * w, (n.y - y) * h), r = n.radius * w / canvas.width; if (n.strength <= .05 || d > Math.max(px, r)) continue; const q = d <= px ? d : px + r; if (q < least) { least = q; best = n; } }
       return best;
     },
+    /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
+    kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
+    /// ... and the one within `px` pixels of a place: {name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
+    circling(x, y, px = 9) {
+      const p = M._world_swarm_pick(x, y, px / canvas.clientHeight) >> 3, s = M.HEAPF64.subarray(p, p + 8), l = swarms[s[0]]; if (!l) return null;
+      return { name: l.names[s[1]] || '', kind: SWARM[s[7]], altitudeKm: s[2], periodMin: s[3], inclinationDeg: s[4], x: s[5], y: s[6], old: l.old };
+    },
     /// The whole of a belt around the Sun: 'asteroids' or 'kuiper'.
     belt(which, fly = true) { return this.go({ body: 'sun', lat: 28, lon: 0, distance: which === 'kuiper' ? 1.1e13 : 1.5e12, tilt: 0, heading: 0, fly }); },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
@@ -342,6 +378,7 @@ async function mount(canvas, o) {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
       for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
     } catch (e) { console.warn('world: sky ' + e.message); }
+    try { await circle(); } catch (e) { console.warn('world: satellites ' + e.message); }
     // The belts: every known asteroid, the brightest first; a phone takes three pieces. o.small: false leaves them out.
     if (o.small !== false) try {
       const u = o.small || o.solar + 'small/', m = await json(u + 'small.json'), phone = matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 4;
@@ -371,10 +408,10 @@ function gestures(c, view) {
   });
   c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
-  // Under water the keys swim: W A S D or the arrows, faster with Shift. Over a giant W A S D fly into its clouds and out of them.
+  // On the ground W A S D walk, Space jumps, Esc or the wheel ends it. Under water the keys swim: W A S D or the arrows, faster with Shift. Over a giant W A S D fly into its clouds and out of them.
   const keys = new Set(), way = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], ArrowRight: [0, 1], KeyA: [0, -1], ArrowLeft: [0, -1] }; let last = 0;
-  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.under) view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } requestAnimationFrame(swim); };
-  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.under || (view.airy && /^Key/.test(e.code)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
+  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.under) view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } else view.step(a, b, swim.fast); requestAnimationFrame(swim); };
+  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (view.afoot && (e.code === 'Space' || e.code === 'Escape')) { e.preventDefault(); e.stopPropagation(); e.code === 'Space' ? view.jump() : view.stand(); return; } if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.under || (view.airy && /^Key/.test(e.code)) || view.afoot || (/^Key/.test(e.code) && view.step(...way[e.code], e.shiftKey)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
   addEventListener('keyup', e => { swim.fast = e.shiftKey; keys.delete(e.code); }); addEventListener('blur', () => keys.clear());
 }
 window.GenesisWorld = { mount };

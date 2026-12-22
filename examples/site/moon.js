@@ -8,7 +8,7 @@
 //   view.state(); view.go({lat,lon,distance}); view.zoom(.8); view.home(); view.layout(anchor); view.speak(); view.dispose();
 //
 // The demo's files are not touched: its page has the same origin, so this file reads its telemetry and sends it the
-// same mouse and key events a visitor would. moon/ keeps working on its own.
+// same mouse and key events a visitor would. Opened by itself, moon/ leads to the main screen (?alone keeps it).
 (()=>{
 'use strict';
 const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
@@ -78,7 +78,7 @@ class Moon{
     this.sky=sky;this.o=o;this.under=o.under;this.anchor={x:.5,y:.5,radius:.4,...o.anchor};this.on=false;this.pose={lat:.67416,lon:START,distance:ORBIT,altitude:ORBIT,heading:0,tilt:0};
     const f=this.frame=document.createElement('iframe');f.title=T('Луна');f.allow='autoplay';
     f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;transform-origin:50% 50%;background:#000;transition:opacity '+(calm()?0:.7)+'s';
-    const q=new URLSearchParams(),mine=new URLSearchParams(location.search);for(const k of ['gfx','profile'])if(mine.get('moon-'+k))q.set(k,mine.get('moon-'+k));   // the root sends ?gfx= itself to moon/
+    const q=new URLSearchParams(),mine=new URLSearchParams(location.search);for(const k of ['gfx','profile'])if(mine.get('moon-'+k))q.set(k,mine.get('moon-'+k));   // ?gfx= of an old link becomes ?moon-gfx= at the root
     if(this.under&&this.under.live)this.under.live.spinning=false;try{const s=this.under.eye().sun,hour=12+turn(START-Math.atan2(-s[2],s[0])/RAD)/15;q.set('time',(((hour%24)+24)%24).toFixed(3));}catch(e){}
     f.src='moon/?'+q;sky.append(f);this.watch=setInterval(()=>this.enter(),40);this.place();
   }
