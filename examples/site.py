@@ -55,7 +55,7 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
