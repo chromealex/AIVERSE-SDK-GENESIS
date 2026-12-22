@@ -573,7 +573,7 @@ inline Flat flat(const Cell& c) {
         if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
-    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1),r.earth ? 120 : r.paved ? 40 : 0);
+    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1),r.earth ? 120 : r.paved ? 50 : 0);
     // Where the road was opened and closed again: trenches along and across, mended holes, with the tar of the seam round them.
     for (const auto& r:c.roads) if (r.way>=Primary && r.way<=Service && !r.earth && !r.paved && !r.bridge && !same(r) && r.wide>=2.8) for (std::size_t i=1;i<r.line.size();++i) {
         const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, n=std::hypot(dx,dy)*unit; if (n<6) continue; const double ux=dx/n, uy=dy/n;       // of a metre

@@ -46,7 +46,7 @@ public:
         for (const auto& l:lanes) {
             if (!(l.phase&128)) continue; const Vec a=c+Vec{l.at[0],l.at[1],l.at[2]}; if (planet::dot(a,a)>kFar*kFar) continue;
             if (!have || l.id!=id) {
-                have=true; id=l.id; all.clear(); const float L=l.next, most=l.most/8.f; const int n=int(most)+(town::chance(id^0x2f)<most-std::floor(most)); const float spread=l.way==town::Pedestrian || l.way==0 ? 1.7f : .55f;
+                have=true; id=l.id; all.clear(); const float L=l.next, most=l.most/8.f; const int n=int(most)+(town::chance(id^0x2f)<most-std::floor(most)); const float spread=l.count[0] ? l.count[0]*.1f : l.way==0 ? 1.7f : .55f;
                 for (int i=0;i<n;++i) {
                     const auto name=town::mix(id+std::uint32_t(i)*7919u); if (town::chance(name^0x99)>share_) continue; const bool two=town::chance(name^0x1d)<.34f; const float pace=.92f+.16f*town::chance(name^0x71), side=(town::chance(name^0x13)*2-1)*spread;
                     for (int k=0;k<(two ? 2 : 1);++k) { const auto who=k ? town::mix(name^0xabcdu) : name; const auto& m=kinds_[std::size_t(person(who,l.kit))]; const double speed=m.stride/(two ? 1.10 : 1.06/pace), way=two ? kinds_[std::size_t(person(name,l.kit))].stride/1.10 : speed;

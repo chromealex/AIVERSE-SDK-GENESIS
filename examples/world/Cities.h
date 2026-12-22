@@ -163,12 +163,12 @@ public:
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,13,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
-        // The kerb is ground too: a low step under the same streets, painted by the same shader.
-        const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
+        // The kerb is ground too: a low step under the same streets, painted by the same shader. A phone goes without: one more long shader to build.
+        if (!lean) { const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+kShared+kLay;
         d.glslVertex=low.c_str(); d.glslFragment=stone.c_str(); d.uniformSlots=4; d.textureSlots=13; d.label="Cities kerbs"; kerbShader_=dev.createShader(d); if (!kerbShader_.valid()) return fail("cities: kerbs");
         { gfx::PipelineDesc q; q.shader=kerbShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::UInt16; q.stride=4; q.attrs[0]={0,gfx::VertexFormat::UByte4,0}; q.attrCount=1; q.label="Cities kerbs"; kerbPipe_=dev.createPipeline(q); if (!kerbPipe_.valid()) return fail("cities: kerbs");
           std::uint8_t at[20][4]{}; std::uint16_t order[30]; for (int i=0;i<5;++i) for (int k=0;k<4;++k) at[i*4+k][0]=std::uint8_t(k&1), at[i*4+k][1]=std::uint8_t(i), at[i*4+k][2]=std::uint8_t(k>>1); for (int i=0;i<5;++i) for (int k=0;k<6;++k) order[i*6+k]=std::uint16_t(i*4+std::array<int,6>{0,1,2,2,1,3}[std::size_t(k)]);
-          gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=sizeof at; b.data=at; kerbPoints_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=sizeof order; b.data=order; kerbIndex_=dev.createBuffer(b); }
+          gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=sizeof at; b.data=at; kerbPoints_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=sizeof order; b.data=order; kerbIndex_=dev.createBuffer(b); } }
         const std::string sky=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kGlow;
         d.glslVertex=kGlowVertex; d.glslFragment=sky.c_str(); d.uniformSlots=4; d.textureSlots=10; d.label="Cities glow"; skyShader_=dev.createShader(d); if (!skyShader_.valid()) return fail("cities: glow of the sky");
         { gfx::PipelineDesc q; q.shader=skyShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities glow"; skyPipe_=dev.createPipeline(q); if (!skyPipe_.valid()) return fail("cities: glow of the sky"); }
@@ -299,7 +299,7 @@ public:
     }
     /// The step between road and pavement, for the eye of a walker.
     void kerbs(gfx::Device& dev, const Frame& f) {
-        if (f.altitude>60 || draw_.empty() || !sLookReady()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
+        if (!kerbPipe_.valid() || f.altitude>60 || draw_.empty() || !sLookReady()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
         const auto v=f.camera.view(); const double k=1/f.unit, side=std::tan(f.camera.fovY*.5)*1.1*std::max(1.,double(f.width)/f.height); struct { Laid laid; float4 at[kKerbs*3]; } b; int n=0;
         const auto send=[&] { if (!n) return; dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(30,0,0,std::uint32_t(n)); n=0; }; bool bound=false;
         for (const auto& d:draw_) for (const auto& s:d.part->stands) { if (s.kind!=town::Kerb) continue; const Vec p=d.part->centre-f.eye+Vec{s.at[0],s.at[1],s.at[2]}; const double far=std::sqrt(planet::dot(p,p)); if (far>kKerbFar) continue;
