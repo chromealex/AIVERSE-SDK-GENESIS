@@ -24,15 +24,16 @@ namespace genesis::planet {
 
 /// The picture is <id>.webp, four squares one under another: colour (square root of linear); trees, grass, rock; sand, snow, the sea; broad leaves, the depth near a shore in 60 m, the most the ground may rise there in 60 m, 1: no such limit.
 /// Its rows go from the north to the south, its middle is the place, `half` metres to each side.
-struct Plot { const char* id; double lat, lon, half; };
+/// coast: it has water, and its shore is taken from the picture; low: so is the limit of the heights. Elsewhere these squares hold only the noise of WebP.
+struct Plot { const char* id; double lat, lon, half; bool coast=false, low=false; };
 
 inline constexpr Plot kPlots[]={
-    {"lituya",58.655,-137.545,8200},
-    {"pointreyes",38.0408,-122.7987,3000},
+    {"lituya",58.655,-137.545,8200,true,true},
+    {"pointreyes",38.0408,-122.7987,3000,true},
     {"gekhasar",40.85,44.18,5000},
     {"tepehan",36.161,36.221,1500},
-    {"rikuzentakata",39.0035,141.6251,3000},
-    {"cruces",-39.72,-73.25,8000},
+    {"rikuzentakata",39.0035,141.6251,3000,true},
+    {"cruces",-39.72,-73.25,8000,true},
     {"huashan",34.45,109.70,5000},
 };
 
@@ -174,14 +175,16 @@ private:
     double level(const Levelled& y, Vec d, double floor, double h) const { return h+(floor-h)*(1-ramp(y.of.metres,y.of.metres+y.of.fade,length(d-y.middle)*R_)); }
     static Axes frame(double lat, double lon) { Axes a; a.up=direction(lat,lon); a.east=normalize(cross({0,1,0},a.up)); a.north=cross(a.up,a.east); return a; }
 
-    struct Look { double w=0, s[kNumbers]{}; };      // how much of the picture counts there, and its numbers
+    struct Look { double w=0, s[kNumbers]{}; bool coast=false; };      // how much of the picture counts there, and its numbers
     Look look(const Square& p, Vec d, double step) const {
         const Vec q=d-p.axes.up; const double x=dot(q,p.axes.east)*R_/p.of.half, y=dot(q,p.axes.north)*R_/p.of.half, out=std::max(std::fabs(x),std::fabs(y)); Look o;
         if (out>=1 || dot(d,p.axes.up)<.9) return o;
         std::size_t k=0; while (k+1<p.levels.size() && 2*p.of.half/p.levels[k+1].n<step*1.01) ++k;
         const Level& l=p.levels[k]; const double u=std::clamp((x+1)*.5*l.n-.5,0.,l.n-1.001), v=std::clamp((1-y)*.5*l.n-.5,0.,l.n-1.001); const int i=int(u), j=int(v); const double fu=u-i, fv=v-j;
         for (std::size_t m=0;m<kNumbers;++m) { const auto g=[&](int a, int b) { return double(l.dots[std::size_t((j+b)*l.n+i+a)][m]); }; o.s[m]=(g(0,0)*(1-fu)+g(1,0)*fu)*(1-fv)+(g(0,1)*(1-fu)+g(1,1)*fu)*fv; }
-        o.w=ramp(1,.86,out); return o;
+        if (!p.of.coast) o.s[8]=o.s[10]=0;
+        if (!p.of.low) o.s[11]=255;
+        o.coast=p.of.coast; o.w=ramp(1,.86,out); return o;
     }
     static void paint(const Look& q, Cover& c) {
         const double w=q.w*ramp(.7,.3,q.s[8]/255); if (w<=0) return;
@@ -192,7 +195,7 @@ private:
     }
     /// The open heights know a coast to thirty metres and leave steps and islets in narrow bays; the picture knows it to ten.
     double shore(double h, const Look& q) const {
-        if (q.w<=0) return h;
+        if (q.w<=0 || !q.coast) return h;
         const double sea=land_->sea(), t=q.s[8]/255; double a=h-sea;
         const double low=q.s[11]/255; if (low<.95) a=std::min(a,low*60);
         const double to=t>=.5 ? std::min(a,(.5-t)*8-q.s[10]/255*60) : t>.2 ? std::min(std::max(a,(.5-t)*5),(.5-t)/(t-.2)*12) : std::max(a,2.);

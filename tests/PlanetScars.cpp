@@ -94,6 +94,9 @@ int main() {
     check(seen.plot(p.id,64,256,good.data()) && seen.wants(t,N).empty(),"a picture that opens",0);
     { const auto a=bake(seen,t); const Cover& c=a.c[std::size_t(64*W+64)]; check(c.color[0]>c.color[1]+60 && c.trees>60 && c.trees<120,"the picture on the ground",c.trees); }
     { const auto a=bake(seen,t), b=bake(seen,{t.face,t.level,t.x,t.y+1}); int most=0; for (int i=0;i<W;++i) most=std::max(most,std::abs(int(a.c[std::size_t((N+1)*W+i)].color[0])-int(b.c[std::size_t(W+i)].color[0]))); check(most<=1,"a seam in the picture",most); }
+    // The noise that WebP leaves in the squares of the sea digs no pits inland.
+    { auto noisy=good; const std::size_t square=noisy.size()/4; for (std::size_t i=0;i<square;i+=4) { noisy[2*square+i+2]=70; noisy[3*square+i+2]=150; }
+      Scars dry(std::make_unique<Ball>()); const auto& q=kPlots[2]; check(!q.coast && dry.plot(q.id,64,256,noisy.data()),"a picture inland",0); const double h=dry.height(direction(q.lat-.01,q.lon-.01),10); check(std::fabs(h-100)<1e-6,"a pit inland",h); }
     check(!seen.plot("nowhere",64,256,good.data()),"a picture of no place",0);
     for (int i=2;i<5;++i) check(seen.plot(kPlots[i].id,64,256,good.data()),"more pictures",i);
     check(seen.wants(t,N).size()==1,"the oldest picture stays for ever",0);

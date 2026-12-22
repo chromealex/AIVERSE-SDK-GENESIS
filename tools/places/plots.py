@@ -46,8 +46,8 @@ FLAT = {"lituya": [(.58, .43), (.62, .40), (.69, .38), (.74, .42), (.79, .47), (
 
 def table():
     """Middle and half a side of every plot, from Scars.h."""
-    text = (ROOT / "examples/planet/Scars.h").read_text("utf-8")
-    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)\}', text)}
+    text = (ROOT / "examples/planet/Scars.h").read_text("utf-8").split("kPlots[]")[1].split("};")[0]
+    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)[,}]', text)}
 
 
 def get(url):
