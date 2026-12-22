@@ -39,3 +39,6 @@ EMSCRIPTEN_KEEPALIVE void pictures_draw(const Look* looks, int count, int cell, 
 }
 }
 int main() { return 0; }
+
+/// The library looks for a program; this module only answers calls.
+int aiverseMain(int, char**) { return 0; }
