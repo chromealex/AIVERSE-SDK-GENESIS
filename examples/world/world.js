@@ -97,7 +97,7 @@ async function mount(canvas, o) {
   const page = {
     room: () => pool.length * 3 - pool.reduce((n, w) => n + w.jobs, 0),
     wish(body, face, level, x, y) { if ((open[body] || 0) < pool.length) return waiting.push([body, face, level, x, y]); const w = pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ body, face, level, x, y }); },
-    grow(layer, body, face, level, x, y) { if ((open[body] || 0) < pool.length) return false; const w = layer === 'cities' && face > 3 && face < 6 ? pool[(x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
+    grow(layer, body, face, level, x, y) { if ((open[body] || 0) < pool.length) return false; const w = layer === 'cities' && face > 3 && face < 6 ? pool[face === 5 && !level ? ((x >> 2) * 31 + (y >> 2)) % pool.length : (x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
     async need(body, what) {
       const flush = () => { const again = setInterval(() => { if ((open[body] || 0) < pool.length) return; clearInterval(again); for (const q of waiting.splice(0)) if (q[0] === body) page.wish(...q); else waiting.push(q); }, 30); };
       try {

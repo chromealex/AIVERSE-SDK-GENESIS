@@ -110,7 +110,7 @@ def lamps(front, rear, width, zf, zr, tall=.10, wide=.34, plate=True, grille=(.2
     o = []
     for s in (-1, 1):
         y = s * (width / 2 - .10 - wide / 2)
-        o += [block(front - .16, front + .012, y - wide / 2, y + wide / 2, zf - tall / 2, zf + tall / 2, 'white', .03), block(rear - .012, rear + .16, y - wide / 2, y + wide / 2, zr - tall * .7, zr + tall * .7, 'red', .03)]
+        o += [block(front - .30, front - .035, y - wide / 2, y + wide / 2, zf - tall / 2, zf + tall / 2, 'white', .03), block(rear + .02, rear + .24, y - wide / 2, y + wide / 2, zr - tall * .7, zr + tall * .7, 'red', .03)]
     o += [block(front - .10, front + .016, -width * .30, width * .30, grille[0], grille[0] + grille[1], 'trim', .02), block(rear - .014, rear + .1, -width * .36, width * .36, .26, .38, 'trim', .02)]
     if plate:
         o += [block(front, front + .03, -.26, .26, grille[0] + .02, grille[0] + .13, 'plate', 0), block(rear - .03, rear, -.26, .26, zr - .20, zr - .09, 'plate', 0)]

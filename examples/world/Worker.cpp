@@ -160,8 +160,9 @@ EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int
 EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, int y, const std::uint8_t* net, int size) {
     grown.clear(); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius();
     if (kind==3) { town::Cell c; if (!town::read(net,std::size_t(size),c)) return 0; town::finish(c); grown=town::parcel(c,town::net(c),town::tracks(c,R,{})); return int(grown.size()); }
+    const int sub=kind==5 && detail==0 ? (y&3)*4+(x&3) : 0; if (kind==5 && detail==0) x>>=2, y>>=2;       // the nearest houses go by sixteenths
     if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&](Vec v) { return s.height(v,30); };
-    grown=kind==4 ? town::streets(c,R,high) : town::parcel(c,town::mesh(c,detail,R,high),detail); return int(grown.size());
+    grown=kind==4 ? town::streets(c,R,high) : town::parcel(c,town::mesh(c,detail,R,high,sub),detail,sub); return int(grown.size());
 }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }
