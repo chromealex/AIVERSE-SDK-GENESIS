@@ -57,6 +57,7 @@ find_package(Python3 COMPONENTS Interpreter)
 add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
+add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -86,6 +87,12 @@ endif()
 add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
 target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
+
+# Models of the site's cards as the engine's stage opens them (docs/stage.md).
+add_executable(stage_unpack tests/Stage.cpp examples/stage/meshopt/vertexcodec.cpp examples/stage/meshopt/indexcodec.cpp
+  examples/stage/meshopt/vertexfilter.cpp ${AIVERSE_ROOT}/third_party/meshoptimizer/src/allocator.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(stage_unpack PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include ${AIVERSE_ROOT}/third_party/meshoptimizer/src)
+add_test(NAME stage_unpack COMMAND stage_unpack)
 
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
@@ -358,6 +365,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
     set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
+    # Houses, streets and rails of the Earth out of the public map tiles.
+    add_executable(planet_town tests/PlanetTown.cpp)
+    add_test(NAME planet_town COMMAND planet_town)
+    set_tests_properties(planet_town PROPERTIES TIMEOUT 120)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
@@ -563,6 +574,8 @@ add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+add_executable(world_traffic tests/traffic.cpp)
+add_test(NAME world_traffic COMMAND world_traffic)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
@@ -578,9 +591,6 @@ add_test(NAME world_sea COMMAND world_sea)
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
-# The camera's way between worlds (needs node).
-add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
-set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
 endif()

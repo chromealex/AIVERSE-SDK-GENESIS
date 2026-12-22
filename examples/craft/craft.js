@@ -17,11 +17,14 @@ const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.c
 const HERE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, ""), V = window.GENESIS_V || "";
 const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : t, { num: (x, d = 0) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: d }), locale: "ru-RU", code: "ru", onchange() {} });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The site keeps the models packed under their own names (examples/site.py); some servers unpack them themselves.
+const inflate = async b => { const h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b; };
 const fetched = {}, get = (u, how = "json") => fetched[u] = fetched[u] || fetch(HERE + u + V).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r[how](); });
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(pointer: coarse)").matches;
 
 /* ---------- models ------------------------------------------------------------------------------------ */
-// A GLB as triangles by material. Quantised or plain numbers, node matrices, one colour map: what kit.py and NASA's models need.
+// A GLB as triangles by material. Quantised or plain numbers, node matrices, and the maps of a skin (tools/craft/skin.py):
+// colour, relief, and occlusion, roughness and metal in one picture.
 async function parse(buffer) {
   const d = new DataView(buffer), n = d.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, n))), bin = 28 + n;
   const read = i => {
@@ -41,12 +44,14 @@ async function parse(buffer) {
       for (let k = 0; k < P.length; k += 3) { const [x, y, z] = [P[k], P[k + 1], P[k + 2]], nx = N[k], ny = N[k + 1], nz = N[k + 2], e = unit([0, 1, 2].map(c => (r[0][c] * nx + r[1][c] * ny + r[2][c] * nz) * flip)); for (let c = 0; c < 3; c++) { const v = P[k + c] = m[c] * x + m[4 + c] * y + m[8 + c] * z + m[12 + c]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; N[k + c] = e[c]; } }
       const M = (j.materials || [])[p.material] || {}, b = M.pbrMetallicRoughness || {}, x = M.extras || {}, map = b.baseColorTexture, col = p.attributes.COLOR_0 === undefined ? null : read(p.attributes.COLOR_0), wide = col ? col.length / count : 0, C = new Uint8Array(count * 4).fill(255);
       if (col) for (let k = 0; k < count; k++) for (let c = 0; c < 3; c++) C[k * 4 + c] = clamp(col[k * wide + c], 0, 1) * 255;
-      parts.push({ P, N, C, UV: map && p.attributes["TEXCOORD_" + (map.texCoord || 0)] !== undefined ? read(p.attributes["TEXCOORD_" + (map.texCoord || 0)]) : null, ix, finish: x.finish ?? -1, tint: (x.tint || b.baseColorFactor || [.8, .8, .8]).slice(0, 3), metal: b.metallicFactor ?? 1, rough: b.roughnessFactor ?? 1, map: map ? j.textures[map.index] : null, both: !!M.doubleSided, glow: M.emissiveFactor || [0, 0, 0] });
+      parts.push({ P, N, C, UV: map && p.attributes["TEXCOORD_" + (map.texCoord || 0)] !== undefined ? read(p.attributes["TEXCOORD_" + (map.texCoord || 0)]) : null, ix, finish: x.finish ?? -1, tint: (x.tint || b.baseColorFactor || [.8, .8, .8]).slice(0, 3), metal: b.metallicFactor ?? 1, rough: b.roughnessFactor ?? 1, map: map ? j.textures[map.index] : null, relief: M.normalTexture ? j.textures[M.normalTexture.index] : null, orm: b.metallicRoughnessTexture ? j.textures[b.metallicRoughnessTexture.index] : null, both: !!M.doubleSided, glow: M.emissiveFactor || [0, 0, 0] });
     }
     for (const k of q.children || []) walk(k, m);
   };
   for (const i of j.scenes[j.scene || 0].nodes) walk(i, I);
-  const images = {}; for (const p of parts) if (p.map) { const i = p.map.extensions && p.map.extensions.EXT_texture_webp ? p.map.extensions.EXT_texture_webp.source : p.map.source, im = j.images[i], v = j.bufferViews[im.bufferView]; p.image = await (images[i] = images[i] || createImageBitmap(new Blob([new Uint8Array(buffer, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })); }
+  const images = {}, open = async t => { const x = t.extensions && t.extensions.EXT_texture_webp, i = x ? x.source : t.source, im = j.images[i], v = j.bufferViews[im.bufferView], how = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
+    return images[i] = images[i] || createImageBitmap(new Blob([new Uint8Array(buffer, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType }), how).then(b => phone && b.width > 2048 ? createImageBitmap(b, { ...how, resizeWidth: 2048, resizeHeight: 2048, resizeQuality: "high" }) : b); };
+  for (const p of parts) { if (p.map) p.image = await open(p.map); if (p.UV && p.relief && p.orm) { p.bumps = await open(p.relief); p.stuff = await open(p.orm); } }
   return { parts, lo, hi };
 }
 // How much of the sky the model takes from the ground under it: a small map seen from above.
@@ -76,7 +81,7 @@ const VS = head => head + `layout(location=0) in vec3 aP; layout(location=1) in 
 uniform mat4 uVP; uniform mat3 uM; uniform vec3 uRel; uniform float uK; out vec3 vP,vN,vO,vNo; out vec2 vU; out vec4 vC;
 void main(){ vO=aP; vNo=aN; vN=uM*aN; vP=uM*aP+uRel; vU=aU; vC=aC; gl_Position=uVP*vec4(vP*uK,1); }`;
 const BODY = `in vec3 vN,vO,vNo; in vec2 vU; in vec4 vC; layout(location=0) out vec4 o;
-uniform mat3 uM; uniform int uFin; uniform vec3 uTint,uLight; uniform float uMetal,uRough,uDust,uHas; uniform sampler2D uMap;
+uniform mat3 uM; uniform int uFin; uniform vec3 uTint,uLight; uniform float uMetal,uRough,uDust,uHas; uniform sampler2D uMap,uBumps,uStuff;
 float D(float nh,float a){ float a2=a*a, k=nh*nh*(a2-1.)+1.; return a2/(3.14159*k*k); }
 vec3 bump(vec3 n,vec3 p,float f,float amount,float foot,uint s){ float w=amount*smoothstep(.45,.12,f*foot); if(w<=0.) return n; vec3 g=noised(ivec3(0),p*f+17.,s).yzw; return normalize(n-(g-n*dot(g,n))*w); }
 // What a mirror sees: the ground or the body below, the sky above it.
@@ -84,7 +89,10 @@ vec3 around(vec3 d,vec3 up,vec3 low,vec3 high,float hor,float rough){ float h=do
 void main(){
   vec3 V=normalize(-vP), n=normalize(vNo); if(!gl_FrontFacing) n=-n; float dist=length(vP), foot=dist*uPixel;
   vec3 alb=uTint; float metal=uMetal, rough=uRough; if(uHas>.5){ vec4 t=texture(uMap,vU); alb*=pow(t.rgb,vec3(2.2)); if(t.a<.35) discard; }
-  float ao=vC.r; vec4 cl=noised(ivec3(0),vO*3.1+5.,71u);
+  float ao=vC.r; if(uHas>1.5){ // a painted skin: its own relief, shade, gloss and dust
+    vec3 q0=dFdx(vO),q1=dFdy(vO),m=texture(uBumps,vU).xyz*2.-1.,k=texture(uStuff,vU).rgb; vec2 s0=dFdx(vU),s1=dFdy(vU); ao*=k.r; rough=clamp(k.g,.05,1.); metal=k.b;
+    vec3 a=cross(q1,n),b=cross(n,q0),T=a*s0.x+b*s1.x,B=-a*s0.y-b*s1.y; float d=max(dot(T,T),dot(B,B)),f=dot(cross(q0,q1),n)<0.?-1.:1.; if(!gl_FrontFacing) f=-f; if(d>0.) n=normalize((T*m.x+B*m.y)*f*inversesqrt(d)+n*max(m.z,.05)); }
+  vec4 cl=noised(ivec3(0),vO*3.1+5.,71u);
   if(uFin==0||uFin==7){ metal=.8; rough=.30; alb=uTint*.92; n=bump(n,vO,7.,.13,foot,3u); n=bump(n,vO*vec3(1.,1.6,.8),21.,.12,foot,4u); n=bump(n,vO,63.,.06,foot,5u); rough+=.10*smoothstep(0.,.3,21.*foot); }
   else if(uFin==1){ metal=.82; rough=.36+.08*cl.x; alb=uTint*vec3(.86,.87,.88); n=bump(n,vO,150.,.015,foot,6u); }
   else if(uFin==2){ metal=0.; rough=.52; alb=uTint*(.74+.05*cl.x); }
@@ -133,13 +141,13 @@ class Painter {
       q.u = {}; q.unit = {}; let unit_ = 0; gl.useProgram(q.p); for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(q.p, i), k = a.name.replace(/\[0\]$/, ""), l = gl.getUniformLocation(q.p, a.name); q.u[k] = l; if ([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_SHADOW].includes(a.type)) { q.unit[k] = unit_; gl.uniform1i(l, unit_++); } } }
     gl.useProgram(q.p); return this.v.cur = q; }
   m3(k, m) { const l = this.v.cur.u[k]; if (l) this.gl.uniformMatrix3fv(l, false, m); }
-  texture(w, h, data, one) { const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (one) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data); else if (data instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.generateMipmap(gl.TEXTURE_2D); }
+  texture(w, h, data, one) { const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); if (one) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data); else if (data instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.generateMipmap(gl.TEXTURE_2D); const x = gl.getExtension("EXT_texture_filter_anisotropic"); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, one || data instanceof Uint8Array ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const e = one ? gl.CLAMP_TO_EDGE : gl.REPEAT; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, e); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, e); return t; }
   model(name) { // null until it has come; the frame is asked for again then
     if (this.models.has(name)) return this.models.get(name); this.models.set(name, null);
-    const [file, tilt] = name.split("@"); get("models/" + file + ".glb", "arrayBuffer").then(parse).then(m => { if (tilt) lean(m, +tilt); if (this.dead) return; const gl = this.gl, pics = new Map(), buf = (d, at, n, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, !!norm, 0, 0); };
+    const [file, tilt] = name.split("@"); get("models/" + file + ".glb", "arrayBuffer").then(inflate).then(parse).then(m => { if (tilt) lean(m, +tilt); if (this.dead) return; const gl = this.gl, pics = new Map(), buf = (d, at, n, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, !!norm, 0, 0); };
       const parts = m.parts.map(p => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(p.P, 0, 3, gl.FLOAT); buf(p.N, 1, 3, gl.FLOAT); if (p.UV) buf(p.UV, 2, 2, gl.FLOAT); buf(p.C, 3, 4, gl.UNSIGNED_BYTE, true); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.ix, gl.STATIC_DRAW); gl.bindVertexArray(null);
-        if (p.image && !pics.has(p.image)) pics.set(p.image, this.texture(0, 0, p.image)); return { vao, n: p.ix.length, finish: p.finish, tint: p.tint, metal: p.metal, rough: p.rough, both: p.both, glow: p.glow, map: p.image ? pics.get(p.image) : null }; });
+        const put = i => { if (i && !pics.has(i)) { pics.set(i, this.texture(0, 0, i)); i.close(); } return i ? pics.get(i) : null; }; return { vao, n: p.ix.length, finish: p.finish, tint: p.tint, metal: p.metal, rough: p.rough, both: p.both, glow: p.glow, map: put(p.image), bumps: put(p.bumps), stuff: put(p.stuff) }; });
       const f = footing(m); this.models.set(name, { parts, lo: m.lo, hi: m.hi, size: Math.max(...m.hi.map((h, i) => h - m.lo[i])), radius: Math.max(...m.hi, ...m.lo.map(l => -l)), broad: broadside(m), foot: this.texture(f.n, f.n, f.out, true), footS: f.S }); if (this.onload) this.onload(name);
     }).catch(e => console.warn("craft.js:", name, e.message)); return null;
   }
@@ -152,7 +160,7 @@ class Painter {
     const up = unit(v.eye), mu = dot(up, v.sunDir), w = g.overcast ? Math.max(.03, smooth(-.25, .5, mu)) * 14 : 0, c = g.air.ground; v.f("uGlow", ...(v.glow || [c[0] / 1000 * 3.2, c[1] / 1000 * 3.2, c[2] / 1000 * 3.2, w])); v.f("uOver", g.overcast ? 1 : 0); v.v3("uDeckCol", g.deckColor || [.86, .76, .55]); v.v3("uGround", g.ground && g.ground.soil || [.2, .18, .15]);
     this.solid(list);
   }
-  solid(list) { const v = this.v, gl = this.gl; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); for (const q of list) { v.v3("uRel", q.rel); this.m3("uM", q.M); v.f("uDust", q.dust || 0); for (const p of q.model.parts) { gl.uniform1i(v.cur.u.uFin, p.finish); v.v3("uTint", p.tint); v.v3("uLight", p.glow); v.f("uMetal", p.metal); v.f("uRough", p.rough); v.f("uHas", p.map ? 1 : 0); v.tex("uMap", p.map || this.white); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null); }
+  solid(list) { const v = this.v, gl = this.gl; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); for (const q of list) { v.v3("uRel", q.rel); this.m3("uM", q.M); for (const p of q.model.parts) { gl.uniform1i(v.cur.u.uFin, p.finish); v.v3("uTint", p.tint); v.v3("uLight", p.glow); v.f("uMetal", p.metal); v.f("uRough", p.rough); v.f("uHas", p.stuff ? 2 : p.map ? 1 : 0); v.f("uDust", p.stuff ? 0 : q.dust || 0); v.tex("uMap", p.map || this.white); v.tex("uBumps", p.bumps || this.white); v.tex("uStuff", p.stuff || this.white); gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null); }
   quad(q) { // one screen's worth of the box around the feet: a scissor round it, then a triangle over everything
     const gl = this.gl, v = this.v, S = q.model.footS; let x0 = 1, x1 = -1, y0 = 1, y1 = -1, cut = false; for (let i = 0; i < 8; i++) { const p = [i & 1 ? S : -S, i & 2 ? .6 * S : -.6 * S, i & 4 ? S : -S], a = add(add(add(q.rel, q.M.slice(0, 3), p[0]), q.M.slice(3, 6), p[1]), q.M.slice(6, 9), p[2]), m = v.VP, k = v.K, w = (m[3] * a[0] + m[7] * a[1] + m[11] * a[2]) * k + m[15]; if (w <= 1e-6) { cut = true; break; } const X = ((m[0] * a[0] + m[4] * a[1] + m[8] * a[2]) * k + m[12]) / w, Y = ((m[1] * a[0] + m[5] * a[1] + m[9] * a[2]) * k + m[13]) / w; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
     if (cut) [x0, x1, y0, y1] = [-1, 1, -1, 1]; const X0 = Math.floor((clamp(x0, -1, 1) * .5 + .5) * v.w), Y0 = Math.floor((clamp(y0, -1, 1) * .5 + .5) * v.h), W = Math.ceil((clamp(x1, -1, 1) * .5 + .5) * v.w) - X0, H = Math.ceil((clamp(y1, -1, 1) * .5 + .5) * v.h) - Y0; if (W <= 0 || H <= 0) return; gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);

@@ -111,7 +111,7 @@ public:
         return wet;
     }
     /// Mean temperature of the air at a place, C.
-    double airC(Vec d) const { return lerp(m_.coldC,m_.hotC,warmth(d)); }
+    double airC(Vec d) const { return lerp(m_.coldC,m_.hotC,mild(d)); }
 
 private:
     std::unique_ptr<Surface> land_;
@@ -146,7 +146,8 @@ private:
         const auto at=[&](int i, int j) { const int o=((int(x)+i)%w+w)%w; return double(map[std::size_t(int(y)+j)*std::size_t(w)+std::size_t(o)]); };
         return lerp(lerp(at(0,0),at(1,0),p),lerp(at(0,1),at(1,1),p),q)/255;
     }
-    double warmth(Vec d) const override { return look(m_.warmth,d); }
+    double mild(Vec d) const { return look(m_.warmth,d); }         // 0..1 between coldC and hotC
+    double warmth(Vec d) const override { return airC(d); }
     // Where reefs can grow, as far as warmth goes.
     /// How broken the land is, 0 for a plain covered with mud: hills within kilometres and the slope right here leave the rock bare.
     /// Worked out at the corners of cubes in space, so tiles that meet agree, and coarser for large tiles.
@@ -175,7 +176,7 @@ private:
     mutable std::map<std::array<std::int64_t,4>,double> broken_;
     double warm(Vec d) const {
         const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
-        return ramp(t-.03,t+.03,warmth(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
+        return ramp(t-.03,t+.03,mild(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
     }
     Frame<Real> frame(const Tile& tile) const {
         Frame<Real> f;
@@ -355,7 +356,7 @@ private:
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
-                cold[l]=float(1-ramp(t-.18,t,warmth(d)));
+                cold[l]=float(1-ramp(t-.18,t,mild(d)));
                 if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; crust[l]=k.crust; pale[l]=k.pale; }
             }
             if (!under) continue;
