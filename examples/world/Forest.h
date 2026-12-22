@@ -161,7 +161,7 @@ public:
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn || (f.column.half<1e299 && f.column.half>shadowReach_*1.3)) return;     // the widest map: the ground has its own shade there
-        Block b=l->block; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.face=b.sun; b.face.w=1;
+        Block b=l->block; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.face=f.column.lamp ? pack(f.column.to*-1) : b.sun; b.face.w=1;
         draw(dev,f,*l,b,l->castRuns,modelCast_,cardCast_,true);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
@@ -431,7 +431,7 @@ private:
                 const Vec at=t.foot;
                 const std::uint32_t h=planet::wood::hash(41,int(std::floor(at.x)),int(std::floor(at.y)),int(std::floor(at.z))); const Vec d=at-q.grove.middle; const float a=float(h>>8)/16777216.f;
                 const Vec block=at*(1/140.0); const std::uint32_t c=planet::wood::hash(43,int(std::floor(block.x)),int(std::floor(block.y)),int(std::floor(block.z)))%100;
-                int k=t.kind>0 && t.kind<6 ? own[t.kind] : hot && c>=65 ? fever : oak, p=t.kind==1 && !hot ? Birch : t.kind==2 ? BlueSpruce : -1;
+                int k=t.kind>0 && t.kind<6 ? own[t.kind] : hot && c>=65 ? fever : oak, p=t.kind==1 && !hot ? Birch : t.kind==2 ? BlueSpruce : t.kind==6 ? Plane : t.kind==7 ? Chestnut : -1;
                 if (t.kind<1 || t.kind>5) for (int i=0, sum=0;i<kPlanted && p<0;++i) if (int(c)<(sum+=shares[std::size_t(i)])) p=i;
                 const float grow=std::clamp(t.age,0.f,1.f);
                 if (p>=0) {
@@ -617,7 +617,15 @@ vec3 skyOn(vec3 N,vec3 up,float ao){ return mix(vSky,vec3(dot(vSky,vec3(.3333)))
 vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(vec3(.05,.055,.03)*mix(1.,.4,ao)+vec3(.13,.155,.07)*(.45+.55*ao)); }   // from the ground and from the leaves around
 void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
 )";
-    static inline const std::string kModelFs=std::string(kLeafLight)+R"(
+    // The searchlight: g: where its shadow is read, back: share of its light that comes through a leaf.
+    static constexpr const char* kTorch=R"(
+vec3 torched(vec3 g,vec3 N,vec3 G,vec3 alb,float ao,float back){
+#ifdef TORCH_SHADE
+  if(aTorch.x>0.){ float k=w_turn[0].w; vec3 p=toScene(vP)/k, n=toScene(N)/k; return alb*(torchLight(p,n)+torchLight(p,-n)*back)*(3.14159*mix(.55,1.,ao)*torchShade(toScene(g),toScene(G)/k)); }
+#endif
+  return vec3(0.); }
+)";
+    static inline const std::string kModelFs=std::string(kLeafLight)+kTorch+R"(
 void main(){ fade(vFade); float leafy=step(.5,vQ.z); vec4 c=spray(); if(leafy>.5&&(c.a<.5||abs(dot(normalize(cross(dFdx(vP),dFdy(vP))),normalize(vP)))<.06+.22*grain())) discard;   // a spray seen from its edge is a streak, not leaves
   vec3 bk=texture(tex3,vQ.xy).rgb, m;
   vec3 up=normalize(vUp), G=normalize(vN), V=normalize(-vP), Y=normalize(vD-G*dot(vD,G)+1e-5), X=cross(Y,G);
@@ -631,7 +639,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z); vec4 c=spray(); if(leafy>.5
   float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);   // yellower, strongest against the sun
   vec3 L=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vLamp*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao);
   vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*1.7+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
-  put(L); }
+  put(L+torched(vP,N,G,alb,ao,.35*leafy)); }
 )";
     // A tree's picture is chosen between the two nearest by the dither: no card turns at a stroke.
     static constexpr const char* kCardVs=R"(
@@ -664,12 +672,12 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=fr
   vec4 c=textureGrad(tex1,u,dx,dy); if(c.a<.45) discard; c.rgb/=max(c.a,.05); shape=textureGrad(tex2,u,dx,dy); return c; }
 )";
     static constexpr const char* kCardCastFs="void main(){ vec4 s; card(s); }\n";
-    static inline const std::string kCardFs=std::string(kLeafLight)+R"(
+    static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+R"(
 void main(){ fade(vFade); vec4 m, c=card(m); vec3 alb=c.rgb*c.rgb*vTint, up=normalize(vUp), N=normalize(vM*(m.xyz*2.-1.)+up*.02), V=normalize(-vP); float ao=.2+.8*m.a, mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), d=length(vP);
   float sh=sunShade(toScene(vP+w_sun.xyz*w_up.w*.5),toScene(up)/w_turn[0].w), k=max(nl*.72+.18,0.)*mix(.72,1.1,smoothstep(-.4,.4,nl));
   float back=max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85; vec3 through=alb*vec3(1.25,1.2,.45);
   sh*=smoothstep(0.,.3,m.a)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*smoothstep(w_sun.w*.55,w_sun.w,d));   // beyond the shadow map the lower half stands in the shade of the neighbours
-  put(alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vLamp*3.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)); }
+  put(alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vLamp*3.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+torched(vP,N,N,alb,ao,.35)*smoothstep(0.,.3,m.a)); }
 )";
     static constexpr const char* kSnapVs=R"(
 out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo; out float vLamp; flat out float vFade;

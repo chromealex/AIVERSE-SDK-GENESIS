@@ -24,20 +24,22 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string head=std::string(kPlaceGlsl)+kBlock, f=std::string(kBlock)+h_.glsl+kIceGlsl+kLit;
-        const auto make=[&](const std::string& v, const std::string& p, int textures, int blocks, const char* label, bool sheet) {
+        const auto make=[&](const std::string& v, const std::string& p, int textures, int blocks, const char* label, bool sheet, bool depth=false) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=p.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
             gfx::PipelineDesc d; d.shader=dev.createShader(s); if (!d.shader.valid()) { error_=std::string(label)+": "+dev.lastError(); return gfx::PipelineHandle{}; } shaders_.push_back(d.shader);
             d.stride=sizeof(Keel); d.indexType=gfx::IndexType::UInt16; d.cull=gfx::CullMode::None; d.label=label; d.attrCount=2;
             d.attrs[0]={0,gfx::VertexFormat::Float4,0}; d.attrs[1]={1,gfx::VertexFormat::UByte4N,16};
             if (sheet) { d.colorFormat=gfx::PixelFormat::RGBA16F; d.colorAttachmentCount=2; d.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
+            if (depth) { d.depthOnly=true; d.depthBiasConstant=2; d.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(d); if (!h.valid()) error_=std::string(label)+": "+dev.lastError(); return h; };
         lit_=make(head+h_.glsl+kVertex,f,h_.textures,3,"floes from below",false); bare_=make(head+kVertexBare,std::string(kBlock)+kSheet,0,1,"floes from below, sheet",true);
+        cast_=make(std::string(kBlock)+kCast,"in float vThere; void main(){ if(vThere<.5) discard; }\n",0,1,"floes, shade",false,true);
         std::vector<std::uint16_t> k; constexpr int N=Keels::kSide, S=N+1;
         const auto quad=[&](int a, int b, int c, int d) { for (int i:{a,b,d,a,d,c}) k.push_back(std::uint16_t(i)); };
         for (int j=0;j<N;++j) for (int i=0;i<N;++i) quad(j*S+i,j*S+i+1,(j+1)*S+i,(j+1)*S+i+1);
         for (int e=0;e<4;++e) for (int i=0;i<N;++i) { const auto rim=[&](int n) { return e==0 ? n : e==1 ? n*S+N : e==2 ? N*S+N-n : (N-n)*S; }; const int f0=S*S+e*S; quad(f0+i,f0+i+1,rim(i),rim(i+1)); }
         gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); b.label="floes"; index_=dev.createBuffer(b); count_=std::uint32_t(k.size());
-        return lit_.valid() && bare_.valid() && index_.valid();
+        return lit_.valid() && bare_.valid() && cast_.valid() && index_.valid();
     }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
@@ -62,7 +64,19 @@ public:
         if (body!=body_) return;
         Bed& b=beds_[key(t)]; if (b.ready) return;
         b.ready=true; b.seen=now_; if (size!=24+sizeof(Keel)*Keels::kCount) return;
-        std::memcpy(&b.middle,bytes,24); gfx::BufferDesc d; d.size=size-24; d.data=bytes+24; d.label="floes"; b.points=dev.createBuffer(d);
+        std::memcpy(&b.middle,bytes,24); b.low.resize(std::size_t((Keels::kSide+1)*(Keels::kSide+1)));
+        for (std::size_t i=0;i<b.low.size();++i) { Keel k; std::memcpy(&k,bytes+24+i*sizeof k,sizeof k); b.low[i]=k.normal[3]>127 ? std::int16_t(std::clamp(k.low*-100.f,1.f,32000.f)) : std::int16_t(0); }
+        gfx::BufferDesc d; d.size=size-24; d.data=bytes+24; d.label="floes"; b.points=dev.createBuffer(d);
+    }
+
+    void cast(gfx::Device& dev, const Frame& f) const { if (f.body==body_) all(dev,f,cast_,f.sunClip,false); }
+    /// How deep the floe over a place hangs, metres over the still sea, below zero. False: open water, or not known yet.
+    bool low(Vec direction, double radius, double& out) const {
+        double a, b; const int face=planet::faceOf(direction,a,b); a=(a+1)/2; b=(b+1)/2; const Bed* best=nullptr; int level_=0;
+        for (int l=level(radius,kWidest);l<26;++l) { const double k=std::ldexp(1.0,l); const auto i=beds_.find(key({face,l,int(a*k),int(b*k)})); if (i==beds_.end() || !i->second.ready) break; best=&i->second; level_=l; }
+        if (!best || best->low.empty()) return false;
+        const double k=std::ldexp(1.0,level_)*Keels::kSide; const int i=int(std::lround(a*k-std::floor(a*k/Keels::kSide)*Keels::kSide)), j=int(std::lround(b*k-std::floor(b*k/Keels::kSide)*Keels::kSide)); const auto v=best->low[std::size_t(j*(Keels::kSide+1)+i)];
+        out=v*-.01; return v>0;
     }
 
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_) all(dev,f,bare_,clip,false); }
@@ -71,7 +85,7 @@ public:
     }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
-        set(dev,-1); for (auto* p:{&lit_,&bare_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        set(dev,-1); for (auto* p:{&lit_,&bare_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
         shaders_.clear(); if (index_.valid()) dev.destroyBuffer(index_); index_={};
     }
@@ -79,7 +93,7 @@ public:
 private:
     // Metres: how far they are drawn, for the water hides the rest; under what height of the eye they are asked for and drawn; steps of the coarsest and the finest mesh. Pixels of a step.
     static constexpr double kReach=220, kAsk=25, kShow=2, kWidest=2, kFinest=.07, kPixels=8;
-    struct Bed { Vec middle; gfx::BufferHandle points; bool ready=false; double seen=0; };
+    struct Bed { std::vector<std::int16_t> low; Vec middle; gfx::BufferHandle points; bool ready=false; double seen=0; };
     struct Uniforms { float clip[16]; float4 x, y, z, at, near_; };     // columns: the body's axes in the scene; w: step, a pixel at one metre, metres in a scene unit. near_: the middle, from from_
     static int level(double radius, double step) { return std::max(0,int(std::ceil(std::log2(Keels::step(0,radius)/step)))); }
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<59|std::uint64_t(t.level)<<54|std::uint64_t(t.x)<<27|std::uint64_t(t.y); }
@@ -119,12 +133,16 @@ private:
     struct Shown { const Bed* bed; double step; };
     Hooks h_; int body_=-1; bool under_=false; double now_=0; Vec from_; int wanted_=0, have_=0;
     std::unordered_map<std::uint64_t,Bed> beds_; std::vector<Shown> draw_; std::vector<Want> wish_;
-    gfx::PipelineHandle lit_, bare_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    gfx::PipelineHandle lit_, bare_, cast_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 fClip; vec4 fX,fY,fZ,fAt,fNear; };\n#define F_STEP fX.w\n#define F_PIXEL fY.w\n#define F_UNIT fZ.w\n";
     static constexpr const char* kVertexBare=R"(
 layout(location=0) in vec4 aKeel; layout(location=1) in vec4 aNormal; out float vLow, vThere;
 void main(){ vLow=aKeel.w; vThere=aNormal.w; gl_Position=fClip*vec4(place(fAt.xyz+(fX.xyz*aKeel.x+fY.xyz*aKeel.y+fZ.xyz*aKeel.z)/F_UNIT),1.); }
+)";
+    static constexpr const char* kCast=R"(
+layout(location=0) in vec4 aKeel; layout(location=1) in vec4 aNormal; out float vThere;
+void main(){ vThere=aNormal.w; gl_Position=fClip*vec4(fAt.xyz+(fX.xyz*aKeel.x+fY.xyz*aKeel.y+fZ.xyz*aKeel.z)/F_UNIT,1.); }
 )";
     static constexpr const char* kSheet=R"(
 in float vLow, vThere; layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;

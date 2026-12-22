@@ -216,12 +216,14 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     }
     if (!it.onGround && !(it.altitude>0)) return false;     // a working craft whose orbit has not come yet
     if (it.onGround) settle(index,body,it,p.size);     // until it answers, the mean height will do for a camera on its way
-    p.at=it.direction*(body.radius+(it.onGround ? it.ground : it.altitude));
+    p.at=it.direction*(body.radius+(it.onGround ? it.ground : rise(index,it)));
     const Vec n=north(it.direction), e=cross(n,it.direction), y=it.up;
     const Vec f=n*std::cos(it.heading*kRad)+e*std::sin(it.heading*kRad);
     p.y=y; p.z=normalize(f-y*dot(f,y)); p.x=cross(y,p.z);
     return true;
 }
+
+double Craft::rise(int body, const Item& it) const { return it.altitude+(level ? level(body,it.direction) : 0); }
 
 void Craft::marks(int index, double jd, std::vector<Mark>& out) {
     const auto b=bodies_.find(index);
@@ -230,7 +232,7 @@ void Craft::marks(int index, double jd, std::vector<Mark>& out) {
         if (it.passes && !b->second.star) continue;
         fly(index,b->second,it,jd);
         if (!it.hasWay && !it.onGround && !(it.altitude>0)) continue;
-        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : rise(index,it)));
         out.push_back({it.card,at,it.hasWay ? &it.way : nullptr,it.size,!it.live.empty(),&it.id,&it.live});
     }
 }
@@ -255,8 +257,22 @@ double Craft::nearest(int index, Vec eye, double jd) {
         const auto s=shapes_.find(it.model);
         if (s==shapes_.end() || !s->second.model || (it.passes && !(index==aimBody_ && it.id==aim_))) continue;
         fly(index,b->second,it,jd);
-        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : rise(index,it)));
         best=std::min(best,std::max(length(at-eye)-s->second.size*.55,.02));
+    }
+    return best;
+}
+
+double Craft::touch(int body, const std::string& id, Vec eye, Vec dir) {
+    const Item* it=find(body,id); if (!it) return NAN;
+    const auto s=shapes_.find(it->model); if (s==shapes_.end() || !s->second.model || s->second.skin.empty()) return NAN;
+    double best=-1;
+    const auto wide=[](float3 v) { return Vec{v.x,v.y,v.z}; };
+    for (const auto& t:s->second.skin) {
+        const Vec a=wide(t.a), u=wide(t.b)-a, v=wide(t.c)-a, p=cross(dir,v); const double det=dot(u,p); if (std::fabs(det)<1e-12) continue;
+        const Vec o=eye-a; const double x=dot(o,p)/det; if (x<0 || x>1) continue;
+        const Vec q=cross(o,u); const double y=dot(dir,q)/det; if (y<0 || x+y>1) continue;
+        const double z=dot(v,q)/det; if (z>1e-3 && (best<0 || z<best)) best=z;
     }
     return best;
 }
@@ -523,8 +539,8 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         // The engine has one lamp for its models: in the dark the searchlight takes the place of the star, shadows and all.
         const auto lamp=[&] {
             if (!f.torch.on() || body.star) return false;
-            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=render::dot(render::normalize(c),f.torch.to);
-            const float edge=std::clamp((way-f.torch.rim)/std::max(f.torch.full-f.torch.rim,1e-4f),0.f,1.f);
+            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=-render::dot(render::normalize(v),f.torch.to);
+            const float edge=std::clamp((way-f.torch.rim)/std::max((1-f.torch.rim)*.3f,1e-4f),0.f,1.f);       // the model is lit as a whole
             light.sunDir=render::normalize(v); light.sunIntensity=1.9f*f.torch.colour.x*edge*edge*(3-2*edge)*std::min(f.torch.reach*f.torch.reach/std::max(d*d,1e-6f),2.2f);
             light.skyColor={.05f,.055f,.065f}; light.groundColor={.04f,.04f,.04f};
             return true;
@@ -577,7 +593,7 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         const Shape* have=known!=shapes_.end() && known->second.model ? &known->second : nullptr;
         fly(f.body,b->second,it,f.julianDay);
         // Before the ground has answered the distance comes from the radius alone.
-        const Vec rough=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+it.altitude);
+        const Vec rough=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+rise(f.body,it));
         const double size=have ? have->size : it.size;
         it.fine=it.onGround && length(rough-f.eye)<2e4;
         const double about=std::max(length(rough-f.eye)-(it.onGround ? 9e3 : 0),size);
