@@ -269,7 +269,8 @@ private:
         const Vec look=lens.z*-1; const double to=stage.ahead ? stage.ahead(f) : 1e9;
         // Halfway between the middle of the picture and the nearest thing in it; a slope of the bed may stand right before the eye.
         const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<sea_.bed(q)) return t; } return 60.; };
-        const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), want2=std::clamp(std::min(to,bed),.8,40.); ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
+        const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
+        ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
         const double set=std::min(ahead_,10.), red=std::min(ahead_,kRedReach), way=2*set;
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+set*set/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
          u_.tint={float(std::exp(lost.x*1.75*red)),float(std::exp(lost.y*.8*way)),float(std::exp(lost.z*way)),float(1/(kHalfLight*kHalfLight))};
@@ -324,7 +325,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz)))
+#define GLOWING (vec3(.00022,.00070,.00235)*min(1.,.62*length(lLamp.xyz))*min(1.,18./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
