@@ -281,7 +281,7 @@ def sunlit(kelvin, height, column):
 WORLDS = {
     # The sun of late June, half past four in the afternoon, over the visitor's right shoulder; dry season.
     "earth": {"star": (1, 1, 1), "warm": (1., .80, .58), "sun": 5.2, "sky": .11, "azimuth": 122, "height": 24, "air": 1., "dust": 1.6, "ozone": 1., "altitude": 1130, "exposure": 1.0,
-              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .12, "wade": .24, "root": .16, "cloud": -.10, "seed": 3,
+              "hazeKm": (78, 60, 42), "hazeColour": (.42, .47, .55), "roll": .10, "pitch": .12, "wade": .24, "root": .42, "cloud": -.10, "seed": 3,
               "soil": ((.30, .225, .145), (.215, .155, .095)), "far": (.20, .155, .085)},
 }
 
