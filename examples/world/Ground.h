@@ -79,7 +79,7 @@ uniform mediump sampler2D tex11;
 vec3 seen(vec3 base,vec3 up) {
     vec3 d=normalize(up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)),dx=dFdx(v_pos),dy=dFdy(v_pos);
     float x=length(dx),y=length(dy),pixel=max(x,y)*g_offset.w;
-    if(g_misc.w<0.5||pixel<20.0)return base;
+    if(g_misc.w<0.5||g_misc.w>1.5||pixel<20.0)return base;
     vec2 size=vec2(textureSize(tex11,0));
     float c=length(d.xz),lod=log2(max(sqrt(x*y)*g_offset.w/(g_centre.w*6.2831853)*size.x,1e-3));
     vec3 p=textureLod(tex11,vec2(c<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,0.5-atan(d.y,c)*0.31830989),lod).rgb;
@@ -105,6 +105,7 @@ void main() {
     // The wood from afar: crowns too small to be drawn one by one.
     mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
     vec3 crowns=normalize(n*turn);
+    if(g_misc.w>1.5)woodTone=clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5);      // kCrown of Sheet.h
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
     vec3 base=seen(raw,up);
@@ -149,7 +150,7 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, low=0, high=0, slope=.02, asked=-1, born=0, seen=0;
+        Vec centre; double reach=0, low=0, high=0, slope=.02, own=0, asked=-1, born=0, seen=0;
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
@@ -304,7 +305,7 @@ void main() {
         n.tile={key.face,key.level,key.x,key.y};
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         const float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
-        n.reach=s.reach; n.low=s.low+shift; n.high=s.high+shift; n.slope=s.slope;
+        n.reach=s.reach; n.low=s.low+shift; n.high=s.high+shift; n.slope=s.slope; n.own=s.seen;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
@@ -484,7 +485,7 @@ void main() {
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
             const bool open=sea && step<30 && n.low<0;
-            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},out.photo.valid() ? 1.f : 0.f);
+            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
             out.tiles.push_back(s);
         };
@@ -525,12 +526,12 @@ void main() {
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(kMesh*kMesh*6);
         }
     }
-    /// Depth alone, for the engine's sun shadow.
-    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const {
+    /// Depth alone, for the engine's sun shadow; bed: of the land under the sea, for a lamp under water.
+    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (const Vec c=t.node->centre-v.frame.eye; planet::length(c)-t.node->reach>within || !v.frame.column.meets(c,t.node->reach)) continue;
-            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0;
+            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(indices);
         }
     }

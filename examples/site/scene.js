@@ -9,6 +9,7 @@
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180;
 const said = n => typeof n === 'string' ? T(n) : n[T.code] || n.en || n.ru;
 const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const way = m => m < 1000 ? T('{x} м', { x: T.num(Math.round(m)) }) : T('{x} км', { x: T.num(m / 1000, m < 1e4 ? 1 : 0) });
 const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 
 window.GenesisScene = async (canvas, o) => {
@@ -26,10 +27,10 @@ window.GenesisScene = async (canvas, o) => {
     const W = canvas.clientWidth, H = canvas.clientHeight, busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
     if (!names.count || !(++names.count & 15)) { names.count = names.count || 1; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,.here,.name,.lift,.daytime,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
-      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
+      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
       const b = tag(k++), wide = text.length * 7.6 + 22, left = x + wide > W, at = [left ? x - wide : x + 6, y - 11, left ? x - 6 : x + wide, y + 11];
       const word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (word) { busy.push(at); words++; }
-      b.row = n; b.hidden = false; b.className = (n.craft ? 'craft' : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
+      b.row = n; b.hidden = false; b.className = (n.craft ? 'craft' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
       b.style.opacity = n.id === hot ? 1 : clamp(n.strength, .25, .95); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     }
     for (; k < tags.length; k++) tags[k].hidden = true;
@@ -44,7 +45,7 @@ window.GenesisScene = async (canvas, o) => {
   canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
+  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
 
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },

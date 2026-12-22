@@ -373,6 +373,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_town tests/PlanetTown.cpp)
     add_test(NAME planet_town COMMAND planet_town)
     set_tests_properties(planet_town PROPERTIES TIMEOUT 120)
+    # What earthquakes left: steps, gashes, ground from satellite pictures.
+    add_executable(planet_scars tests/PlanetScars.cpp)
+    add_test(NAME planet_scars COMMAND planet_scars)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
@@ -612,6 +615,10 @@ add_test(NAME world_sea COMMAND world_sea)
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+# Searched areas, strips and finds of the places on land and at sea (docs/places.md).
+add_executable(world_traces tests/WorldTraces.cpp)
+target_include_directories(world_traces PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/world/traces.txt")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
 endif()

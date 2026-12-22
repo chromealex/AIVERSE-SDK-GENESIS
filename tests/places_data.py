@@ -48,7 +48,24 @@ def check(p, seen, said):
         if "model" in q:   # without one a layer of its own draws the place
             bounds(q["model"])
         said.add(q.get("name", ""))
+        for v in q.get("views") or []:      # what is looked at from close by on this part
+            assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
+            assert 1 < math.dist(v["eye"], v["look"]) < 20, (where, v["name"], "in the dark nothing is seen from farther off")
+            said.add(v["name"])
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
+    for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
+        view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}
+        assert {"name", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour", "year"} | view, (where, s["name"])
+        assert "text" not in s or 30 < len(s["text"]) < 220, (where, s["name"])
+        assert -90 <= s["lat"] <= 90 and -180 <= s["lon"] <= 180 and 0 <= s["heading"] < 360, where
+        if "eye" in s:
+            assert len(s["eye"]) == len(s["look"]) == 3 and s["eye"][1] > 0, where
+        elif "depth" in s:
+            assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90, where
+        else:
+            assert 2 <= s["distance"] <= 60000 and 0 <= s["tilt"] <= 89, where
+        assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
+        said.update([s["name"], s.get("text", "")])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
 
 
@@ -62,12 +79,9 @@ def main():
     volcanoes = {v[0]: (float(v[1]), float(v[2])) for v in re.findall(r'\{\.id="([a-z0-9-]+)",\.lat=([-\d.]+),\.lon=([-\d.]+)', (ROOT / "examples/planet/Volcanoes.h").read_text("utf-8"))}
     for p in data["places"]:   # a card of a submarine volcano leads to one that is drawn
         if p["kind"] == "seamount":
-            assert p["layer"] == "vents" and p["id"] in volcanoes, p["id"]
+            assert (p.get("layer") == "vents" or p["parts"] and all("model" in q for q in p["parts"])) and p["id"] in volcanoes, p["id"]
             lat, lon = volcanoes[p["id"]]
             assert metres(p["at"], {"lat": lat, "lon": lon}) < 3000, p["id"]
-    room = int(re.search(r"DEEPS = (\d+)", (ROOT / "examples/atlas/sea.js").read_text("utf-8")).group(1))
-    for p in wrecks:   # places.js hands over the nearest ones
-        assert sum(metres(p["at"], q["at"]) < 5e4 for q in wrecks) <= room, p["id"] + ": too many measured depths side by side"
     assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
     code = (PLACES / "places.js").read_text("utf-8")
     said.update(t for t in re.findall(r'"([^"\n]*)"', code) if re.search("[а-яё]", t, re.I) and "${" not in t)

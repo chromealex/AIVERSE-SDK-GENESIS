@@ -9,7 +9,7 @@
 #include <span>
 namespace genesis::town {
 /// What of the map is taken away inside an outline.
-enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63 };
+enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63, GonePeople=64 };
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
 /// Stuff of the ground; colours are given apart. Cobbles lie in fans, Setts in straight rows.
@@ -62,14 +62,24 @@ private:
 // One include and one line for each place made by hand. Without corners a place is not there yet.
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
+#include "places/LosRodeos.h"
+#include "places/Osutaka.h"
+namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
 #include "places/NotreDame.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
     {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
+    {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
 };
 namespace detail {
+/// Nobody strolls where a place keeps its ground to itself.
+inline void hush(Cell& c) {
+    for (const auto& p:c.kept.places) if (p.gone&GonePeople) std::erase_if(c.lanes,[&](const auto& w) { return w.lane.phase==128 && within(p.outline,w.at.x,w.at.y); });
+}
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).
 inline void clearPlaces(Cell& c, std::span<const Place> all=kPlaces) {
     if (c.z!=14) return;
