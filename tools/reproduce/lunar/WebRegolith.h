@@ -74,14 +74,16 @@ struct WebRegolith {
         // Clods and grains, largest first. Each rests on the soil below it
         // and keeps one reflectance over its whole outline.
         const auto ground=blur(h,3);
-        constexpr int clods=30000;
+        constexpr int clods=120000;
         for(int k=0;k<clods;++k) {
-            const float r=std::min(19.f,1.5f*std::pow((k+.6f)/clods,-.40f));
+            const float r=std::min(9.f,1.25f*std::pow((k+.6f)/clods,-.31f));
             const float cx=side*random(),cy=side*random(),angle=6.2831853f*random();
             const float cs=std::cos(angle),sn=std::sin(angle),aspect=1.f+.7f*random();
-            const float phase=6.2831853f*random(),lobe=.04f+.09f*random(),sharp=1.f+2.6f*random();
-            const float tiltX=.5f*(random()-.5f),tiltY=.5f*(random()-.5f),height=r*(.30f+.42f*random());
-            const float shade=random(),light=shade>.965f ? 1.55f : shade<.07f ? .62f : .84f+.34f*shade;
+            const float phase=6.2831853f*random(),lobe=.04f+.09f*random(),sharp=.3f+1.5f*random()*random();
+            const float tiltX=.5f*(random()-.5f),tiltY=.5f*(random()-.5f),height=r*(.42f+.5f*random());
+            // Bare grains differ in colour. Dust coats everything larger alike.
+            const float shade=random(),bare=std::clamp((4.5f-r)/2.5f,0.f,1.f);
+            const float light=1+(shade>.95f ? .55f : shade<.06f ? -.36f : .34f*shade-.17f)*(.22f+.78f*bare);
             const float base=ground[(int(cx)&mask)+side*(int(cy)&mask)];
             const int reach=int(1.35f*r+2);
             for(int y=int(cy)-reach;y<=int(cy)+reach;++y)for(int x=int(cx)-reach;x<=int(cx)+reach;++x) {
@@ -162,16 +164,22 @@ struct WebRegolith {
 // neighbouring widths share no axis. SPIN is one step of both.
 const float RATIO=6.4;
 const mat2 SPIN=mat2(-0.7373688,0.6754904,-0.6754904,-0.7373688);
+// The phases keep every tile fixed to the ground when the landing frame moves.
+vec2 phase(float n) { return u_phase[int(clamp(n,-11.0,4.0))+11].xy; }
+// Clods and chips stay below a few metres. Craters carry the wider relief.
+mediump float strength(float n) { return clamp(0.18-0.37*n,0.0,1.0); }
+// Separate minerals show in sand. Coarser soil keeps one coat of dust.
+mediump float mineral(float n) { return 1.0+clamp(-0.6*n-1.8,0.0,1.1); }
 void layer(mat2 turn,vec2 p,float scale,float lod,float n,float w,inout mediump vec3 sum) {
-    mediump vec4 t=textureLod(tex2,turn*p*scale+n*vec2(.381966,.754878),lod);
+    mediump float gain=w*strength(n);
+    if(gain<=0.0)return;
+    mediump vec4 t=textureLod(tex2,turn*p*scale+phase(n),lod);
     mediump vec2 g=t.xy*4.0-2.0;
-    // Kilometre relief already comes from the mesh.
-    mediump float gain=w*clamp(0.3-0.33*n,0.1,1.0);
     sum.xy+=(g*turn)*gain;
-    sum.z*=1.0+gain*(2.0*t.z-1.0);
+    sum.z*=max(0.15,1.0+gain*mineral(n)*(2.0*t.z-1.0));
 }
 // `foot` is the binary logarithm of the pixel footprint in metres.
-vec4 regolith(vec2 p,float foot,vec3 sun) {
+mediump vec4 regolith(vec2 p,float foot,mediump vec3 sun) {
     // The narrowest tile in use spans 80 to 512 pixels.
     float x=(foot-1.3561438)*0.3734093,n=floor(x)+1.0,w=n-x;
     w=smoothstep(0.12,0.88,w);   // one octave step in four reads two tiles
@@ -182,17 +190,18 @@ vec4 regolith(vec2 p,float foot,vec3 sun) {
     if(w>0.0)layer(a,p,scale,lod,n,w,sum);
     if(w<1.0)layer(SPIN*b,p,scale*0.0244140625,lod-5.3561438,n+2.0,1.0-w,sum);
     // The middle tile also casts: compare its height with the ray to the sun.
-    vec2 uv=b*p*(scale*0.15625)+(n+1.0)*vec2(.381966,.754878);
+    mediump float gain=strength(n+1.0);
+    if(gain<=0.0)return vec4(sum,1.0);
+    vec2 uv=b*p*(scale*0.15625)+phase(n+1.0);
     float level=lod-2.6780719;
     mediump vec4 t=textureLod(tex2,uv,level);
     vec2 run=b*sun.xy;
     float l=max(length(run),1e-4);
     mediump float far=textureLod(tex2,uv+run*(0.009/l),level).a;
-    mediump float gain=clamp(-0.03-0.33*n,0.1,1.0);
     mediump vec2 g=t.xy*4.0-2.0;
     sum.xy+=(g*b)*gain;
-    sum.z*=1.0+gain*(2.0*t.z-1.0);
-    return vec4(sum,1.0-gain*smoothstep(0.0,0.0025,(far-t.a)*0.0625-0.009*sun.z/l));
+    sum.z*=max(0.15,1.0+gain*mineral(n+1.0)*(2.0*t.z-1.0));
+    return vec4(sum,1.0-0.8*gain*smoothstep(0.0,0.0025,(far-t.a)*0.0625-0.009*sun.z/l));
 }
 )";
 };

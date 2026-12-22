@@ -16,6 +16,7 @@
 // Faces are labelled with the part nearest to them, so skinning, UVs and materials work as for the
 // other meshers. Not a Q1 surface (no remesher, no detail cuts): a game body.
 #include "MorphLoft.h"
+#include "MorphSculpt.h"
 #include "MorphSdf.h"
 #include <algorithm>
 #include <atomic>
@@ -32,6 +33,8 @@ struct BlendOptions {
     int project = 3;           // Newton steps pulling each vertex onto the surface
     int relax = 4;             // rounds of smoothing toward the neighbours' mean, each pulled back onto the surface
     LoftOptions loft{};        // for the thin parts
+    bool sheets = false;       // fins as thin lofted sheets, not swollen to the grid
+    std::vector<Flesh> flesh;  // muscle fused with the body (MorphSculpt.h)
 };
 
 struct BlendMesh : TubeMesh {
@@ -53,7 +56,10 @@ inline std::vector<char> thinParts(const Plan& plan, double cell, const BlendOpt
         bool vane = false;
         if (p.parent >= 0 && (p.role == "feather" || p.role == "ray"))
             vane = loft::flat(plan.parts[size_t(p.parent)], o.loft.flatRatio);
-        thin[i] = vane || big < o.thin*cell || p.points.size() < 2;
+        // An ear is a leaf of skin: the grid would swell it into a finger.
+        const bool ear = p.role == "flap" && p.parent >= 0 && plan.parts[size_t(p.parent)].role == "head" && loft::flat(p, 2);
+        const bool fin = o.sheets && p.role == "fin" && loft::flat(p, 2);
+        thin[i] = vane || ear || fin || big < o.thin*cell || p.points.size() < 2;
         // A part whose parent went to the loft follows it: a digit on a lofted finger would float.
         if (!thin[i] && p.parent >= 0 && thin[size_t(p.parent)]) thin[i] = 1;
     }
@@ -72,6 +78,12 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
             const double r = std::max(part.radii[i][0], part.radii[i][1]);
             for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], part.points[i][k] - r), hi[k] = std::max(hi[k], part.points[i][k] + r);
         }
+    for (const auto& f : o.flesh)
+        if (!f.sole)
+            for (int k = 0; k < 3; ++k) {
+                lo[k] = std::min({lo[k], f.a[k] - f.ra, f.b[k] - f.rb});
+                hi[k] = std::max({hi[k], f.a[k] + f.ra, f.b[k] + f.rb});
+            }
     double extent = 0;
     for (int k = 0; k < 3; ++k) extent = std::max(extent, hi[k] - lo[k]);
     require(extent > 0, "empty plan");
@@ -102,11 +114,12 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
 
     if (!solid.parts.empty()) {
         const Body body(solid);
+        auto distance = [&](const Vec3& p) { return o.flesh.empty() ? body.distance(p) : fuse(o.flesh, p, body.distance(p)); };
         // Gradient from four queries on a tetrahedron (Body::gradient takes six).
         auto gradient = [&](const Vec3& p, double k) {
             static const Vec3 e[4] = {{1, -1, -1}, {-1, -1, 1}, {-1, 1, -1}, {1, 1, 1}};
             Vec3 g{0, 0, 0};
-            for (const auto& d : e) g = add(g, d, body.distance(add(p, d, k)));
+            for (const auto& d : e) g = add(g, d, distance(add(p, d, k)));
             return scale(g, 1/(4*k));
         };
         // Grid with two cells of padding; nodes indexed (x, y, z).
@@ -131,7 +144,7 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
         parallelFor(size_t(bx*by*bz), [&](size_t b) {
             const long X = long(b)%bx, Y = (long(b)/bx)%by, Z = long(b)/(bx*by);
             const Vec3 c = at(X*B, Y*B, Z*B);
-            const double d = body.distance(add(c, Vec3{.5*B*h, .5*B*h, .5*B*h}));
+            const double d = distance(add(c, Vec3{.5*B*h, .5*B*h, .5*B*h}));
             evaluations.fetch_add(1, std::memory_order_relaxed);
             if (std::fabs(d) < reach) { active[b] = 1; return; }
             if (d < 0)   // deep inside: every node of the block is inside
@@ -147,7 +160,7 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
             for (long z = Z*B; z <= std::min<long>((Z + 1)*B, dim[2]); ++z)
                 for (long y = Y*B; y <= std::min<long>((Y + 1)*B, dim[1]); ++y)
                     for (long x = X*B; x <= std::min<long>((X + 1)*B, dim[0]); ++x) {
-                        value[size_t(node(x, y, z))] = float(body.distance(at(x, y, z))/h);
+                        value[size_t(node(x, y, z))] = float(distance(at(x, y, z))/h);
                         ++count;
                     }
             evaluations.fetch_add(count, std::memory_order_relaxed);
@@ -226,7 +239,7 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
         // Onto the zero set: Newton steps along the gradient, at most half a cell each.
         auto pull = [&](Vec3& p, int steps) {
             for (int s = 0; s < steps; ++s) {
-                const double d = body.distance(p);
+                const double d = distance(p);
                 const Vec3 g = gradient(p, .25*h);
                 const double gg = dot(g, g);
                 if (!(gg > 1e-12)) break;
@@ -299,7 +312,7 @@ inline BlendMesh meshBlend(const Plan& plan, const BlendOptions& o = {}) {
                     step = add(step, g, -dot(step, g)/gg);
                     Vec3 p = add(m.positions[i], step, .5);
                     // Back onto the surface along the same gradient (one query).
-                    double back = body.distance(p)/gg;
+                    double back = distance(p)/gg;
                     const double len = std::fabs(back)*std::sqrt(gg);
                     if (len > .5*h) back *= .5*h/len;
                     next[i] = add(p, g, -back);

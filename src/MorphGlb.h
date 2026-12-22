@@ -308,6 +308,7 @@ inline std::string writeGlb(const Surface& surface, const Skin& skin, const Mate
         p["metallicRoughnessTexture"] = texture("mr", m.maps.metallicRoughness);
         J mat;
         if (named) mat["name"] = asset_.name + "_" + m.token;
+        else if (!m.name.empty()) mat["name"] = m.name;
         mat["pbrMetallicRoughness"] = p;
         mat["alphaMode"] = m.alphaMode;
         if (m.alphaMode == "MASK") mat["alphaCutoff"] = m.alphaCutoff;

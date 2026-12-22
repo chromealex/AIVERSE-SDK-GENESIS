@@ -436,7 +436,7 @@ def main():
         p.pop("evolution", None)
         if build(a.bin, a.out / p["slug"], p["request"], lambda s: print(s, flush=True)):
             p["evolution"] = True
-    for name in ("index.html", "i18n.js", "time.js"):          # a page made before the slider learns it
+    for name in ("index.html", "i18n.js", "words.js", "space.js", "time.js"):          # a page made before the slider learns it
         shutil.copy(HERE / "atlas" / name, a.out / name)
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")

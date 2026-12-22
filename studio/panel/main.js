@@ -15,6 +15,15 @@ const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'gene
 
 // Planet sliders: key, min, max, step, unit, group. Values not in the world reply
 // (CO2, day, tilt) are sent only once the designer moves them.
+// Units in the window's language (numbers keep their dot); set with the language of the window.
+let LANG = 'en';
+const UNITS_RU = [[/ Gyr$/, ' млрд лет'], [/ AU$/, ' а. е.'], [/ bar$/, ' бар'], [/ kPa$/, ' кПа'], [/ mm$/, ' мм'], [/ cm$/, ' см'], [/ m$/, ' м'],
+  [/ h$/, ' ч'], [/ kg$/, ' кг'], [/ mg$/, ' мг'], [/ gram$/, ' г'], [/ nm$/, ' нм']];
+function unit(text) {
+  let s = String(text);
+  if (LANG === 'ru') for (const [a, b] of UNITS_RU) s = s.replace(a, b);
+  return s.replace(/ gram$/, ' g');
+}
 const KEYS = [
   ['gravityMilliG', 250, 3000, 10, 'g', 'planet', v => (v / 1000).toFixed(2) + ' g'],
   ['temperatureC', -10, 40, 1, '°C', 'planet', v => v + ' °C'],
@@ -30,6 +39,7 @@ const KEYS = [
   ['oceanPermille', 0, 1000, 10, '%', 'water', v => (v / 10).toFixed(0) + ' %'],
   ['rainMm', 0, 6000, 25, 'mm', 'water', v => v + ' mm'],
 ];
+for (const k of KEYS) { const f = k[6]; k[6] = v => unit(f(v)); }
 const NICHES = ['grazer', 'predator', 'flyer', 'crawler', 'swimmer'];
 const CHANGES = ['legs+', 'legs-', 'wings', 'thermo', 'skeleton', 'cover'];
 const COVERS = ['fur', 'feathers', 'scales', 'skin', 'chitin', 'shell', 'plates'];
@@ -73,7 +83,9 @@ const TEXT = {
   },
   ru: {
     title: 'Планета', subtitle: 'GENESIS: меняй планету и смотри, как меняется жизнь',
-    preset: 'Пресет', seed: 'Сид', style: 'Стиль', generations: 'Поколений', newWorld: 'Новый мир', reset: 'Сброс',
+    preset: 'Пресет', seed: 'Сид', style: 'Стиль',
+    presetNames: { earth: 'Земля', superEarth: 'Суперземля', ocean: 'Мир-океан', redStar: 'У красного карлика', locked: 'Приливный захват', alteredAir: 'Другой воздух' },
+    styleNames: { natural: 'природный', cute: 'милый', majestic: 'величественный', alien: 'чужой' }, generations: 'Поколений', newWorld: 'Новый мир', reset: 'Сброс',
     planet: 'Планета', star: 'Звезда и орбита', water: 'Вода', locked: 'Приливный захват',
     gravityMilliG: 'Тяжесть', temperatureC: 'Температура', pressurePa: 'Давление', oxygenPermille: 'Кислород',
     carbonDioxidePpm: 'CO₂', lightPermille: 'Свет звезды', redPermille: 'Доля красного', radiationPermille: 'Радиация',
@@ -113,9 +125,28 @@ const count = (n, word, forms) => {
   const m = n % 10, c = n % 100;
   return n + ' ' + (m === 1 && c !== 11 ? forms[0] : m >= 2 && m <= 4 && (c < 12 || c > 14) ? forms[1] : forms[2]);
 };
+// The model answers in English; in Russian its sentences, plans and names go through the same
+// patterns as the atlas page (examples/atlas/words.js, packaged in front of this file as GENESIS_WORDS).
+const SAME = x => (x === undefined || x === null ? '' : String(x));
+const WORDS_EN = { why: SAME, ru: SAME, plan: SAME, planet: SAME, biome: SAME, liquid: SAME, where: SAME, topic: SAME, trait: SAME,
+  value: r => SAME(r.value), drawn: SAME, title: sp => (sp.group || '') + ' · ' + (sp.description || sp.id),
+  node: n => n.label || n.id, variant: (sp, v) => v.description || v.topology };
+function words(lang) {
+  const R = lang === 'ru' && typeof globalThis !== 'undefined' ? globalThis.GENESIS_WORDS : null;
+  if (!R) return WORDS_EN;
+  const low = x => SAME(x).toLowerCase();
+  return {
+    why: R.why, ru: R.ru, plan: R.plan, planet: x => R.NAME(SAME(x)), biome: x => R.BIOME[x] || SAME(x), liquid: x => R.LIQ[x] || SAME(x),
+    where: x => low(R.WHERE[x] || x), topic: x => R.TOPIC[x] || SAME(x), trait: x => R.TRAIT[x] || SAME(x), value: r => R.traitValue(r),
+    drawn: x => R.DRAWN[x] || SAME(x), title: sp => R.title(sp) + ' · ' + R.describe(sp),
+    node: (n, sp, observed) => R.treeLabel(n, sp, observed), variant: (sp, v) => R.bodyWords(sp, v.topology),
+  };
+}
+let W = WORDS_EN;
 const rgb = c => 'rgb(' + c.map(x => Math.round(Math.pow(Math.max(0, Math.min(1, x)), 1 / 2.2) * 255)).join(',') + ')';
-const metres = mm => (mm >= 1000 ? (mm / 1000).toFixed(mm >= 10000 ? 0 : 1) + ' m' : mm >= 10 ? Math.round(mm / 10) + ' cm' : mm + ' mm');
-const mass = mg => (mg >= 1e6 ? (mg / 1e6).toFixed(mg >= 1e7 ? 0 : 1) + ' kg' : mg >= 1000 ? Math.round(mg / 1000) + ' g' : mg + ' mg');
+const metresEn = mm => (mm >= 1000 ? (mm / 1000).toFixed(mm >= 10000 ? 0 : 1) + ' m' : mm >= 10 ? Math.round(mm / 10) + ' cm' : mm + ' mm');
+const metres = mm => unit(metresEn(mm));
+const mass = mg => unit(mg >= 1e6 ? (mg / 1e6).toFixed(mg >= 1e7 ? 0 : 1) + ' kg' : mg >= 1000 ? Math.round(mg / 1000) + ' gram' : mg + ' mg');
 
 // Studio checks every plugin operation against the open project (expectedProject); the window
 // gets the project's path in its render props.
@@ -382,7 +413,7 @@ function Timeline({ h, t, timeline, lines, atEpoch, events, onSeek }) {
   const cursor = atEpoch ?? EPOCHS;
   parts.push(h('line', { key: 'c', x1: x(cursor), x2: x(cursor), y1: 2, y2: H - 14, stroke: 'var(--aiverse-accent, #6aa7ff)', strokeWidth: 2 }));
   for (const e of [0, 256, 512, 768, 1024])
-    parts.push(h('text', { key: 'a' + e, x: x(e) - 8, y: H - 2, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, String(e)));
+    parts.push(h('text', { key: 'a' + e, x: x(e), y: H - 2, fontSize: 9, textAnchor: e === EPOCHS ? 'end' : e === 0 ? 'start' : 'middle', fill: 'var(--aiverse-muted, #888)' }, String(e)));
   const click = ev => {
     const r = ev.currentTarget.getBoundingClientRect();
     const e = Math.round(((ev.clientX - r.left) * W / r.width - 70) / (W - 80) * EPOCHS);
@@ -451,7 +482,7 @@ function HistoryView({ h, React, t, world, request, setRequest, selected, ui }) 
       const ev = events[i];
       return h('li', { key: i, 'data-result': ev ? ev.result : '' },
         `${t.epoch} ${a.epoch} · ${t.niche[a.niche]}: ${describe(a)}`,
-        ev ? h('span', { className: 'genesis-muted' }, ' — ' + (t.result[ev.result] || ev.result) + (ev.topology ? ' · ' + ev.topology : '') + fateText(t, ev.outcome)) : null,
+        ev ? h('span', { className: 'genesis-muted' }, ' — ' + (t.result[ev.result] || ev.result) + (ev.topology ? ' · ' + W.variant({ kingdom: 'animal' }, { topology: ev.topology }) : '') + fateText(t, ev.outcome)) : null,
         h('button', { className: 'genesis-reset', title: t.remove, onClick: () => drop(i) }, '×'));
     })) : h('p', { className: 'genesis-muted' }, t.noInterventions));
 }
@@ -584,6 +615,8 @@ function CatalogView({ h, React, studio, t, request, setRequest, ui, setError })
 
 // ---- the window ----------------------------------------------------------------------------------
 function PlanetWindow({ studio }) {
+  W = words(studio.locale() === 'ru' ? 'ru' : 'en');
+  LANG = studio.locale() === 'ru' ? 'ru' : 'en';
   const React = studio.React, h = React.createElement, ui = studio.ui || {};
   const t = TEXT[studio.locale() === 'ru' ? 'ru' : 'en'];
   const saved = (() => { try { return JSON.parse(studio.storage.get('request') || 'null'); } catch { return null; } })();
@@ -663,9 +696,9 @@ function PlanetWindow({ studio }) {
   const header = h('div', { className: 'genesis-toolbar' },
     h('label', null, t.preset, ' ', h(Select, { value: request.preset || 'earth', 'data-key': 'preset',
       onChange: e => setRequest(r => ({ preset: e.target.value, generations: r.generations, style: r.style, seed: r.seed })) },
-      PRESETS.map(p => h('option', { key: p, value: p }, p)))),
+      PRESETS.map(p => h('option', { key: p, value: p }, (t.presetNames && t.presetNames[p]) || p)))),
     h('label', null, t.style, ' ', h(Select, { value: request.style || 'natural', onChange: e => set('style', e.target.value) },
-      STYLES.map(p => h('option', { key: p, value: p }, p)))),
+      STYLES.map(p => h('option', { key: p, value: p }, (t.styleNames && t.styleNames[p]) || p)))),
     h('label', null, t.generations, ' ', h('input', { type: 'number', min: 0, max: 512, step: 16, value: request.generations ?? 192,
       className: 'genesis-number', onChange: e => set('generations', Math.max(0, Math.min(512, Math.round(Number(e.target.value) || 0)))) })),
     h('label', null, t.seed, ' ', h('input', { type: 'number', min: 0, value: request.seed ?? '', className: 'genesis-number', 'data-key': 'seed',
@@ -694,7 +727,7 @@ function PlanetWindow({ studio }) {
         h('div', { className: 'genesis-card-title' }, t.niche[p.niche],
           world.evolution && (world.evolution.pinned || []).includes(p.line) ? h('span', { className: 'genesis-pin', title: t.pinned }, ' 📌') : null),
         h(AnimalSketch, { h, plan: p }),
-        h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? p.description : t.notViable),
+        h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? W.plan(p.description) : t.notViable),
         h('div', { className: 'genesis-card-facts' },
           fact(h, changed.has('legPairs'), count(2 * p.legPairs, t.legs, t.legForms)),
           p.wingPairs ? fact(h, changed.has('wingPairs'), count(2 * p.wingPairs, t.wings, t.wingForms)) : null,
@@ -710,7 +743,7 @@ function PlanetWindow({ studio }) {
       return h('div', { key: p.layer, className: 'genesis-card' + (p.viable ? '' : ' is-off') + (changed.size ? ' is-changed' : ''), 'data-layer': p.layer },
         h('div', { className: 'genesis-card-title' }, t.layer[p.layer]),
         h(PlantSketch, { h, plan: p }),
-        h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? p.description : t.notViable),
+        h('div', { className: 'genesis-card-text' + (changed.has('description') ? ' is-changed' : '') }, p.viable ? W.plan(p.description) : t.notViable),
         h('div', { className: 'genesis-card-facts' },
           fact(h, changed.has('heightMm'), t.height + ' ' + metres(p.heightMm)),
           fact(h, changed.has('crownMm'), t.crown + ' ' + metres(p.crownMm)),
@@ -768,7 +801,7 @@ function describeChange(h, t, c) {
     if (c.field === 'massMg') return mass(v);
     if (/Mm$/.test(c.field)) return metres(v);
     if (c.field === 'status') return t[v] || v;
-    return String(v);
+    return c.field === 'description' ? W.plan(v) : String(v);
   };
   return h('span', null, fmt(c.from), ' → ', fmt(c.to));
 }
@@ -797,6 +830,7 @@ const EXO_KEYS = [
   ['volatilesPermille', 10, 100000, 0, 'log', 'volatiles', v => sig(v / 1000) + '×'],
   ['photosynthesisEdgeNm', 600, 1100, 10, 'lin', 'volatiles', v => Math.round(v) + ' nm'],
 ];
+for (const k of EXO_KEYS) { const f = k[6]; k[6] = v => unit(f(v)); }
 // Defaults when the reply has no value for a slider (starting inventories are inputs only).
 const EXO_DEFAULTS = { waterOceans: 1, volatilesPermille: 1000, photosynthesisEdgeNm: 750, eccentricity: 0 };
 // Moving one of these makes another catalogue value stale: forget that one.
@@ -825,6 +859,7 @@ const CLIMATE = [
   ['magneticPermille', v => sig(v / 1000) + '×'],
   ['waterOceans', v => sig(v) + '×'],
 ];
+for (const k of CLIMATE) { const f = k[1]; k[1] = v => unit(f(v)); }
 
 const EXO_TEXT = {
   en: {
@@ -913,14 +948,13 @@ const EXO_TEXT = {
     habitatKind: { land: 'суша', sea: 'море', 'under-ice': 'подо льдом', none: 'нигде' },
     rungs: { none: 'нет', tools: 'орудия', fire: 'огонь', metal: 'металл', industry: 'промышленность', astronomy: 'астрономия', spaceflight: 'космос' },
     basis: { physics: 'физика', evidence: 'данные', hypothesis: 'гипотеза', game: 'игровое' },
-    atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой',
+    atlas: 'Атлас жизни', atlasNone: 'Атласа в этой сборке GENESIS пока нет.', tree: 'Дерево видов', reasons: 'Почему такой', causes: { catastrophe: 'катастрофа', 'habitat lost': 'потеря среды', outcompeted: 'вытеснена' },
     evLevel: { physics: ['Физика', 'следует из измеренных или выведенных условий планеты'], pattern: ['Закономерность', 'сошлось с земными данными, под которые модель не настраивали'], hypothesis: ['Гипотеза', 'вывод нашей модели, проверить его пока нечем'], drawn: ['Дорисовано', 'нужно для картинки, планета этого не задаёт'] },
     evRuns: 'прогонов', evChance: 'случайная модель', evElsewhere: 'другие планеты', evWithin: 'в пределах ×', evPlace: 'ниша занята в',
     evVerdict: { planet: 'Признак говорит об этой планете.', general: 'Признак не случаен, но так было бы и на большинстве планет.', chance: 'Не отличается от случайности: признаком планеты его считать нельзя.', chanceNum: 'Не отличается от случайной планеты.', rule: 'Правила ниши почти не оставляют другого выбора.' },
     evMiss: 'Сверка с Землёй: {n} из {m} не сходится.', evRepaired: 'С земными данными сходится, но только после правки модели, поэтому доказательством не считается.',
     evOutside: 'Планета вне диапазона земных данных: это экстраполяция.', evDrawnRest: 'ни планета, ни модель этого не решают',
     evVariants: 'Кто ещё мог бы здесь жить', evVariantsNote: 'Как часто каждое тело выигрывает эту нишу, если цены модели неточны до ×{x}. Доли говорят об устойчивости выбора внутри модели, а не о вероятности встретить такое существо.',
-    evDrawnWords: { 'coat pattern': 'узор покрова', 'exact shade': 'точный оттенок', face: 'морда', 'head, neck and tail': 'доли головы, шеи и хвоста', antlers: 'рога', beak: 'клюв', ears: 'уши', antennae: 'усики', 'toes and claws': 'пальцы и когти', bark: 'кора', 'flower colour': 'цвет цветков', 'branch layout': 'расположение ветвей' },
     levelNeeds: { life: 'жидкая вода на поверхности, не горячее 122 °C', photosynthesis: 'жидкая вода и достаточно света', animals: 'не меньше 2,1 кПа кислорода, если фотосинтез начался так же рано, как на Земле; не больше 5 кПа CO₂ и не горячее 50 °C' },
     surfaceKind: { rocky: 'каменная', 'water-world': 'мир-океан', hycean: 'океан под водородом', envelope: 'газовая оболочка' },
     evShown: 'показан', evLegend: 'Метки', evNoEnsemble: 'Доли прогонов приходят с ансамблем.',
@@ -1004,13 +1038,13 @@ function LeversView({ h, t, job, apply, ui }) {
   const levers = job.status === 'ready' ? job.reply.levers : null;
   if (!levers) return h(JobNote, { h, t, job });
   return h('div', null,
-    levers.baseline ? h('p', { className: 'genesis-muted' }, levers.baseline) : null,
+    levers.baseline ? h('p', { className: 'genesis-muted' }, W.why(levers.baseline)) : null,
     h('ul', { className: 'genesis-levers' }, (levers.changes || []).map((c, i) => h('li', { key: i, 'data-lever': c.key },
       h('b', null, c.key === 'atmosphere' ? t.retained : (t[c.key] || c.key) + ' ' + sig(c.from) + ' → ' + sig(c.to)), ' ',
       h(Badge, { h, kind: 'stage', value: c.stage, text: (t.climates[c.climate] || c.climate) + ' · ' + (t.stage[c.stage] || c.stage) }), ' ',
       EXO_KEYS.some(k => k[0] === c.key) || c.key === 'atmosphere'
         ? h(Button, { onClick: () => apply(c.key, c.key === 'atmosphere' ? 'retained' : c.to) }, t.apply) : null,
-      h('div', { className: 'genesis-muted' }, c.because)))));
+      h('div', { className: 'genesis-muted' }, W.why(c.because))))));
 }
 
 function SpreadView({ h, t, job }) {
@@ -1133,7 +1167,7 @@ function ZoneView({ h, t, zone }) {
       h('text', { x: 8, y: 31, fontSize: 9, fill: 'var(--aiverse-muted, #888)' }, '← ' + t.zoneSide.hot),
       h('text', { x: W - 8, y: 31, fontSize: 9, textAnchor: 'end', fill: 'var(--aiverse-muted, #888)' }, t.zoneSide.cold + ' →')),
     h('p', { className: 'genesis-muted' }, (t.zoneIn[zone.in] || zone.in) + (zone.side ? ' (' + (t.zoneSide[zone.side] || zone.side) + ')' : '') +
-      ' · ' + sig(zone.semiMajorAU, 3) + ' AU · S = ' + sig(zone.fluxEarth, 3) + ' S⊕ · ' + t.zoneCons + ' ' + sig(c.innerAU, 3) + '–' + sig(c.outerAU, 3) + ' AU'));
+      ' · ' + unit(sig(zone.semiMajorAU, 3) + ' AU') + ' · S = ' + sig(zone.fluxEarth, 3) + ' S⊕ · ' + t.zoneCons + ' ' + unit(sig(c.innerAU, 3) + '–' + sig(c.outerAU, 3) + ' AU')));
 }
 
 function MindsView({ h, t, job }) {
@@ -1150,14 +1184,14 @@ function MindsView({ h, t, job }) {
     h('table', { className: 'genesis-odds' },
       h('thead', null, h('tr', null, h('th', null, ''), [t.byAge, t.ever, t.vsEarth, t.when].map((c, i) => h('th', { key: i }, c)))),
       h('tbody', null, row('hard'), row('gated'))),
-    h('p', null, h('b', null, t.habitat + ': '), (t.habitatKind[m.habitat] || m.habitat || '—'), m.habitatWhy ? h('span', { className: 'genesis-muted' }, ' — ' + m.habitatWhy) : null),
+    h('p', null, h('b', null, t.habitat + ': '), (t.habitatKind[m.habitat] || m.habitat || '—'), m.habitatWhy ? h('span', { className: 'genesis-muted' }, ' — ' + W.why(m.habitatWhy)) : null),
     h('p', null, h('b', null, t.ceiling + ': '), t.rungs[m.ceiling] || m.ceiling || '—',
-      m.stoppedBy ? h('span', { className: 'genesis-muted' }, ' — ' + m.stoppedBy) : null,
+      m.stoppedBy ? h('span', { className: 'genesis-muted' }, ' — ' + W.why(m.stoppedBy)) : null,
       m.atGyr ? h('span', { className: 'genesis-muted' }, ' · ' + t.minds + ' ~' + sig(m.atGyr, 2) + ' ' + t.gyr) : null),
     (m.ladder || []).length ? h('ol', { className: 'genesis-ladder' }, m.ladder.map(r => h('li', { key: r.rung, 'data-passed': r.passed ? '1' : '0' },
-      h('b', null, (r.passed ? '✓ ' : '✗ ') + (t.rungs[r.rung] || r.rung)), ' ', h('span', { className: 'genesis-muted' }, r.because + (r.basis ? ' [' + (t.basis[r.basis] || r.basis) + ']' : ''))))) : null,
+      h('b', null, (r.passed ? '✓ ' : '✗ ') + (t.rungs[r.rung] || r.rung)), ' ', h('span', { className: 'genesis-muted' }, W.why(r.because) + (r.basis ? ' [' + (t.basis[r.basis] || r.basis) + ']' : ''))))) : null,
     body.sense ? h('p', { className: 'genesis-muted' }, t.bodyLine + ': ' + [body.sizeVsEarth !== undefined ? sig(body.sizeVsEarth, 2) + '× ' + t.size : null,
-      body.supportLegs !== undefined ? count(body.supportLegs, t.supportLegs, t.supportForms) : null, body.sense, body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, body.days].filter(Boolean).join(' · ')) : null);
+      body.supportLegs !== undefined ? count(body.supportLegs, t.supportLegs, t.supportForms) : null, W.why(body.sense), body.visionNm ? Math.round(body.visionNm[0]) + '–' + Math.round(body.visionNm[1]) + ' nm' : null, W.why(body.days)].filter(Boolean).join(' · ')) : null);
 }
 
 // The atlas (method `atlas`, another GENESIS thread): tree of species and the reasons for each trait.
@@ -1202,7 +1236,7 @@ function VariantsView({ h, t, sp, spread }) {
     h('h4', null, t.evVariants),
     h('p', { className: 'genesis-muted' }, t.evVariantsNote.replace('{x}', sig(spread / 100, 2))),
     h('ul', null, vs.map(v => h('li', { key: v.topology, className: v.shown ? 'is-shown' : '', 'data-share': v.share },
-      h('b', null, permille(v.share)), ' ', v.description || v.topology,
+      h('b', null, permille(v.share)), ' ', W.variant(sp, v),
       v.shown ? h('span', { className: 'genesis-chip' }, t.evShown) : null))));
 }
 
@@ -1215,7 +1249,8 @@ function AtlasView({ h, React, studio, t, job }) {
   for (const n of tree) { const p = n.parent ?? null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(n); }
   const node = n => h('li', { key: n.id, 'data-kind': n.kind },
     h('span', { className: 'genesis-tree-node' + (n.species && pick === n.species ? ' is-selected' : ''), onClick: () => n.species && setPick(n.species) },
-      n.label || n.id, n.kind === 'extinct' ? ' †' : '', n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + n.cause) : null,
+      W.node(n, n.species ? species.find(s => s.id === n.species) : null, a.claim === 'observed'), n.kind === 'extinct' ? ' †' : '',
+      n.cause ? h('i', { className: 'genesis-muted' }, ' · ' + ((t.causes && t.causes[n.cause]) || n.cause)) : null,
       n.odds ? h('span', { className: 'genesis-chip genesis-odds-chip', 'data-odds': n.odds.step, title: t.oddsChip },
         oddsRange(n.odds)) : null),
     kids.has(n.id) ? h('ul', null, kids.get(n.id).map(node)) : null);
@@ -1226,15 +1261,15 @@ function AtlasView({ h, React, studio, t, job }) {
     h('div', { className: 'genesis-atlas-cols' },
       h('div', null, h('h4', null, t.tree), h('ul', { className: 'genesis-tree' }, roots.map(node))),
       sp ? h('div', null,
-        h('h4', null, (sp.group || '') + ' · ' + (sp.description || sp.id)),
+        h('h4', null, W.title(sp)),
         sp.kingdom === 'animal' && form && form.vector ? h(MeshView, { h, React, studio, t: meshText(studio, sp.group), plan: { niche: sp.group, vector: form.vector } }) : null,
         h('h4', null, t.reasons),
         h('div', { className: 'genesis-legend genesis-muted' }, t.evLegend + ':', Object.keys(t.evLevel).map(k => h(EvLabel, { key: k, h, t, level: k }))),
         h('ul', { className: 'genesis-reasons' }, (sp.reasons || []).map((r, i) => h('li', { key: i, 'data-trait': r.trait },
           r.evidence ? h(EvLabel, { h, t, level: r.evidence.level }) : null, ' ',
-          h('b', null, r.trait + (r.value !== undefined ? ': ' + r.value : '')), ' — ', r.because,
+          h('b', null, W.trait(r.trait) + (r.value !== undefined ? ': ' + W.value(r) : '')), ' — ', W.ru(r.because),
           h(EvidenceLine, { h, t, r })))),
-        sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawnRest + ': ' + sp.drawn.map(x => (t.evDrawnWords && t.evDrawnWords[x]) || x).join(', ') + '.') : null,
+        sp.drawn && sp.drawn.length ? h('p', { className: 'genesis-muted', 'data-drawn': 'true' }, h(EvLabel, { h, t, level: 'drawn' }), ' ', t.evDrawnRest + ': ' + sp.drawn.map(W.drawn).join(', ') + '.') : null,
         h(VariantsView, { h, t, sp, spread: (a.evidence && a.evidence.ensemble && a.evidence.ensemble.spreadPercent) || 200 })) : null));
 }
 
@@ -1266,6 +1301,8 @@ function ExoplanetWindow({ studio }) {
   const React = studio.React, h = React.createElement, ui = studio.ui || {};
   const lang = studio.locale() === 'ru' ? 'ru' : 'en';
   const t = EXO_TEXT[lang], tw = TEXT[lang];
+  W = words(lang);
+  LANG = lang;
   const Button = ui.StudioButton || 'button', Select = ui.StudioSelect || 'select';
   const saved = (() => { try { return JSON.parse(studio.storage.get('exoplanet') || 'null'); } catch { return null; } })();
   const [request, setRequest] = React.useState(saved || { planet: 'trappist-1e' });
@@ -1359,7 +1396,7 @@ function ExoplanetWindow({ studio }) {
   const header = h('div', { className: 'genesis-toolbar' },
     h('label', null, t.planet, ' ', h(Select, { value: request.planet || '', 'data-key': 'planet',
       onChange: e => setRequest(e.target.value ? { planet: e.target.value } : customFrom(reply)) },
-      h('option', { value: '' }, t.custom), catalogue.map(c => h('option', { key: c.id, value: c.id }, c.name)))),
+      h('option', { value: '' }, t.custom), catalogue.map(c => h('option', { key: c.id, value: c.id }, W.planet(c.name))))),
     entry ? h('span', { className: 'genesis-muted' }, entry.reference) : null,
     h('label', { className: 'genesis-check' }, h('input', { type: 'checkbox', checked: request.atmosphere === 'retained', 'data-key': 'atmosphere',
       onChange: e => e.target.checked ? set('atmosphere', 'retained') : unset('atmosphere') }), t.retained),
@@ -1369,7 +1406,7 @@ function ExoplanetWindow({ studio }) {
 
   const v = reply && reply.verdict;
   const verdict = v ? h('div', { className: 'genesis-status' },
-    h('b', { className: 'genesis-exo-name' }, reply.name),
+    h('b', { className: 'genesis-exo-name' }, W.planet(reply.name)),
     h(Badge, { h, kind: 'stage', value: v.stage, text: (v.claim === 'observed' && t.stageObserved[v.stage]) || t.stage[v.stage] || v.stage }),
     h(Badge, { h, kind: 'climate', value: v.climate, text: t.climates[v.climate] || v.climate }),
     h('span', { className: 'genesis-chip' }, (t.surfaceKind && t.surfaceKind[v.surface]) || v.surface),
@@ -1387,33 +1424,33 @@ function ExoplanetWindow({ studio }) {
 
   const why = reply ? h('section', null, h('h3', null, t.why),
     h('ul', { className: 'genesis-why' }, (reply.why || []).map((w, i) => h('li', { key: i, 'data-topic': w.topic },
-      h('b', null, w.topic), ' ', w.because,
+      h('b', null, W.topic(w.topic)), ' ', W.why(w.because),
       (w.links || []).length ? h('span', { className: 'genesis-muted' }, ' [' + (w.sources || []).length + ']') : null))),
-    (reply.notes || []).length ? h('ul', { className: 'genesis-muted' }, reply.notes.map((n, i) => h('li', { key: i }, n))) : null) : null;
+    (reply.notes || []).length ? h('ul', { className: 'genesis-muted' }, reply.notes.map((n, i) => h('li', { key: i }, W.why(n)))) : null) : null;
 
   const bio = reply && reply.biochemistry;
   const biochemistry = bio ? h('section', null, h('h3', null, t.biochemistry),
-    h('p', null, h('b', null, bio.solvent), bio.speculative ? ' ?' : '', ' · ', bio.chemistry || ''),
-    h('div', { className: 'genesis-understood' }, t.habitats + ': ', (bio.habitats || []).map((x, i) => h('span', { key: i, className: 'genesis-chip', title: x.because },
-      x.where + ' · ' + x.solvent + (x.speculative ? ' ?' : '') + (x.temperatureC !== undefined ? ' · ' + sig(x.temperatureC, 2) + ' °C' : '')))),
+    h('p', null, h('b', null, W.liquid(bio.solvent)), bio.speculative ? ' ?' : '', ' · ', W.why(bio.chemistry || '')),
+    h('div', { className: 'genesis-understood' }, t.habitats + ': ', (bio.habitats || []).map((x, i) => h('span', { key: i, className: 'genesis-chip', title: W.why(x.because) },
+      W.where(x.where) + ' · ' + W.liquid(x.solvent) + (x.speculative ? ' ?' : '') + (x.temperatureC !== undefined ? ' · ' + sig(x.temperatureC, 2) + ' °C' : '')))),
     bio.leaf ? h(LeafPigments, { h, t, leaf: bio.leaf }) : null) : null;
 
   const life = reply && reply.life;
   const plantCards = life && life.plants ? life.plants.map(p => h('div', { key: p.layer, className: 'genesis-card' + (p.viable ? '' : ' is-off'), 'data-layer': p.layer },
     h('div', { className: 'genesis-card-title' }, tw.layer[p.layer] || p.layer), h(PlantSketch, { h, plan: p }),
-    h('div', { className: 'genesis-card-text' }, p.viable ? p.description : tw.notViable),
+    h('div', { className: 'genesis-card-text' }, p.viable ? W.plan(p.description) : tw.notViable),
     h('div', { className: 'genesis-card-facts' }, fact(h, false, tw.height + ' ' + metres(p.heightMm)), h('span', { className: 'genesis-swatch', style: { background: rgb(p.leafColor) } })))) : [];
   const animalCards = life && life.animals ? life.animals.map(p => h('button', { key: p.niche, className: 'genesis-card' + (p.viable ? '' : ' is-off') + (selected === p.niche ? ' is-selected' : ''),
     'data-niche': p.niche, onClick: () => setSelected(p.niche) },
     h('div', { className: 'genesis-card-title' }, tw.niche[p.niche] || p.niche), h(AnimalSketch, { h, plan: p }),
-    h('div', { className: 'genesis-card-text' }, p.viable ? p.description : tw.notViable),
+    h('div', { className: 'genesis-card-text' }, p.viable ? W.plan(p.description) : tw.notViable),
     h('div', { className: 'genesis-card-facts' }, fact(h, false, count(2 * p.legPairs, tw.legs, tw.legForms)), fact(h, false, metres(p.lengthMm)), fact(h, false, mass(p.massMg))))) : [];
   const meshPlan = world && (world.bodyPlans || []).find(p => p.niche === selected && p.viable);
   const futureAge = derived.animalsFromAgeGyr && derived.animalsFromAgeGyr.value <= 20 ? derived.animalsFromAgeGyr.value : null;
   const lifeView = life ? h('section', { className: 'genesis-cards' }, h('h3', null, t.life),
-    life.microbes ? h('p', null, h('b', null, t.microbes + ': '), [life.microbes.where, life.microbes.energy, life.microbes.look].filter(Boolean).join(' · ')) : null,
+    life.microbes ? h('p', null, h('b', null, t.microbes + ': '), [life.microbes.where, life.microbes.energy, life.microbes.look].filter(Boolean).map(W.why).join(' · ')) : null,
     (life.biomes || []).length ? h('div', { className: 'genesis-share' }, life.biomes.map(b => h('span', { key: b.kind, style: { flexGrow: b.areaPpm, background: `hsl(${(b.kind.length * 47) % 360},35%,38%)` },
-      title: `${b.kind}: ${sig(b.areaPpm / 1e4, 2)} %` }, b.areaPpm > 120000 ? b.kind : ''))) : null,
+      title: `${W.biome(b.kind)}: ${sig(b.areaPpm / 1e4, 2)} %` }, b.areaPpm > 120000 ? W.biome(b.kind) : ''))) : null,
     plantCards.length ? h('div', null, h('h4', null, t.flora), h('div', { className: 'genesis-grid' }, plantCards)) : null,
     h('h4', null, t.fauna),
     animalCards.length ? h('div', { className: 'genesis-top' }, h(MeshView, { h, React, studio, t: tw, plan: meshPlan }), h('div', { className: 'genesis-grid' }, animalCards))

@@ -203,6 +203,36 @@ On the pin `9cca2a4c` the same phone gives:
 - a medium relaunch: 57 programs loaded from the cache in 0.8 s;
 - mobile, 900 frames: 34 ms per frame (29.1 fps).
 
+### The very first launch: programs built in the background
+
+`genesis_wild` now asks the engine for deferred shader builds and async model pipelines on GLES
+(`GENESIS_WILD_ASYNC_SHADERS=0` turns it off). With engine PR chromealex/AIVERSE#660 the engine
+links programs on a background thread with its own EGL context, while frames keep coming; the
+Adreno 610 has no `KHR_parallel_shader_compile`. Without that PR the change only moves the same
+compiles to the first draw of each program.
+
+Empty program cache (`AIVERSE_GL_PROGRAM_CACHE` pointed at a new folder, as after an install),
+seconds from the app's first log line, 300 frames:
+
+| run | world ready | frame 20 | all programs | longest frame |
+|---|---|---|---|---|
+| medium, before | 11.7 | 69.9 | 107.7 | 41.1 s |
+| medium, 3 build threads¹ | 12.2 | 44.9 | 99.9 | 10.5 s |
+| medium, 2 build threads | 11.7 | 39.1 | 95.2 | 7.1 s |
+| medium, 1 build thread (default) | 12.0 | 20.9 | 76.5 | 2.7 s |
+| medium, relaunch | 11.7 | 22.6 | 58.6 | 2.2 s |
+| mobile, before | 12.8 | 37.7 | 37.3 | < 2 s |
+| mobile, 1 build thread | 11.4 | 12.5 | 35.1 | < 2 s |
+| mobile, relaunch | 11.4 | 14.8 | 26.7 | < 2 s |
+
+"Before" is the same APK with `GENESIS_WILD_ASYNC_SHADERS=0 AIVERSE_GL_BUILD_THREADS=0`. More
+threads were slower: a program took 3.2 s on three threads and 1.3-1.5 s on one, and the game thread
+stalled for seconds, so the driver serialises them. Programs of animals that come close later are
+built when they first appear. The world build (~12 s) still runs before the first frame. Logs and a
+summary: [first-launch/](first-launch/).
+
+¹ An earlier build of the same branch with three threads by default; its log was replaced by the one-thread run.
+
 ## Other notes
 
 - Body loading: reading a creature GLB from the phone's storage takes about 300 ms on the background

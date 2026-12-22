@@ -736,22 +736,37 @@ this is the SDK's own mesh for games that draw the GLB.
 
 ### Game anatomy (`MorphAnatomy.h`)
 
-![Earth grazer and Kepler-452b grazer: blended body from the plan (top), with game anatomy (bottom)](images/game-anatomy.jpg)
+![Earth grazer and predator: the plan as it is (top), with game anatomy (bottom)](images/game-anatomy.jpg)
 
-Plans keep a creature's measured proportions, so a blended body still showed matchstick legs hanging
-under a barrel and a neck of one thickness from chest to head. `fleshOut(plan)` works on a copy for
-game bakes only (the plan, its JSON and the Python builder are unchanged): every station stays where
-it is and radii only grow.
+A plan says how many legs, how long, how thick and under what cover. It does not say how the animal
+stands or where its flesh sits, and drawn literally it is a sausage on bent tubes with a ball for a
+head. `fleshOut(plan)` works on a copy for game bakes only (the plan, its JSON, the Python builder and
+Q1 are unchanged). Part order, station counts of legs and the lengths of legs, neck, head and tail stay.
 
-- **Thighs**: a leg rooted on the body swells near its root to about 0.42 of the body's radius there
-  (at most 3x), fading out by 45 % of the leg's length (`(1-t/0.45)^1.5`), so the leg grows out of a
-  haunch or shoulder instead of a pin joint.
-- **Neck**: from 0.6 of the body's girth at its root to the head's girth at the top (`s^0.8`), and the
-  body stations in front of the forelegs rise toward the neck's root, so there is a chest.
-- Exoskeletons, shells, smooth soft bodies and plants keep their plan (thin jointed legs are what they
-  look like), and so do the legs of winged bodies (a bird's thigh sits inside the body).
+`pose()` (`src/MorphSculpt.h`) settles what the plan leaves open:
 
-`Options::anatomy`; `kit::bakeAnimal` and `genesis_bake --blend` turn it on with the blend.
+- **Furred or skinned bodies with a level trunk and four legs or more** stand with the legs under the
+  trunk, all soles on one level: hind legs fold knee forward and hock back, fore legs stand straight.
+  The back line is level, the chest deep, the loin tucked. The neck rises (more when it is long) and
+  the head hangs from it. A long neck or horns mean hooves, otherwise paws. The head gets two ears
+  (role `flap`, appended after the plan's parts).
+- **Skull**: brain case, eye line, muzzle and nose instead of a ball; flatter and wider for scaled ones.
+- **Eyes** sit level on both sides of the skull, further forward in hunters; horns stand behind them.
+- **Swimmers and flyers** are one spindle from snout to tail root; median fins stand on the midline;
+  flight feathers are as wide as their spacing asks.
+
+`muscles(plan)` returns the flesh, round cones the mesher fuses with the body (`BlendOptions::flesh`):
+shoulder blade, triceps, forearm, croup, thigh, hamstrings, calf, heel bone, wrist, fetlock, hooves or
+toes over a flat sole, breast, jaw, cheeks, brows and nose. A sculpted body is meshed on 120 cells
+instead of 84 (20-45k faces, about 1 s). This posture is a reading of the plan for the eye, not a
+prediction of the planet model.
+
+Scaled bodies keep their sprawled legs with the older swelling (a thigh of about 0.42 of the body's
+radius, fading out by 45 % of the leg). Exoskeletons, shells, smooth soft bodies and plants keep their
+plan, and so do the legs of winged bodies.
+
+`Options::anatomy`; `kit::bakeAnimal`, `genesis_bake --blend` and `genesis_export --blend` turn it on
+with the blend.
 
 ### Levels of detail (`MorphLod.h`)
 
@@ -875,7 +890,7 @@ with the body's joints, weights and blendshape offsets, so they walk and make fa
   90 px (Renderer3D reads it; other viewers draw the full mesh).
 - Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
   `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
-  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/7); fur in
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/9); fur in
   `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
   their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
 - Test: CTest `morph_face`. glTF Validator: no errors or warnings.

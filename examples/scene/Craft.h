@@ -1,8 +1,10 @@
 // What a people of genesis_wild builds, as shapes and surfaces: stone, thatch, timber, planks, daub,
 // cloth and trodden earth instead of flat-coloured boxes and cones.
 //
-// Every surface is made here (a height field turned into colour and a tangent normal map), so a village
-// needs no texture package. A shape is made of patches: a patch is a function from the unit square to
+// The models and the maps of their surfaces are made in Blender (tools/blender: surfaces.py, kit.py) and
+// lie in examples/scene/kit; GENESIS_KIT_DIR names another place. Without those files everything here is
+// drawn from the simpler shapes below: every surface is a height field turned into colour and a tangent
+// normal map, so a village never needs a package. A shape is made of patches: a patch is a function from the unit square to
 // space, with the normals taken from its own differences, so a rough stone, a sagging awning and a
 // thatched roof are one line each. Shapes have the size a village uses (Settlement.h, Culture.h) and are
 // scaled a little per building; equal ones share a model and are drawn instanced.
@@ -15,8 +17,12 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -51,8 +57,9 @@ inline float noise(float x,float y,int salt=0,int wrapX=0,int wrapY=0) {
 inline float smooth(float a,float b,float v) { const float t=std::clamp((v-a)/(b-a),0.f,1.f); return t*t*(3-2*t); }
 
 // ---- surfaces
-enum class Surface : std::uint8_t { masonry, rock, thatch, timber, planks, daub, cloth, earth, coral };
-inline constexpr int surfaces=9;
+enum class Surface : std::uint8_t { masonry, rock, thatch, timber, planks, daub, cloth, earth, coral, cobble };
+inline constexpr int surfaces=10;
+inline constexpr const char* surfaceName[surfaces]={"masonry","rock","thatch","timber","planks","daub","cloth","earth","coral","cobble"};
 
 // One texel: height 0..1 and colour (display values).
 struct Texel { float height=.5f; float3 colour{1,1,1}; };
@@ -64,6 +71,7 @@ inline Texel texel(Surface s,float u,float v) {
     };
     Texel t;
     switch (s) {
+        case Surface::cobble:
         case Surface::masonry: {   // rubble courses of uneven stones in earth mortar
             constexpr int rows=7;
             const float wu=u+(fbm(6,6,3)-.5f)*.05f, wv=v+(fbm(6,6,9)-.5f)*.045f;
@@ -187,7 +195,7 @@ inline Texel texel(Surface s,float u,float v) {
 // The height map's range over its width: how deep the surface looks.
 inline float depth(Surface s) {
     switch (s) {
-        case Surface::masonry: return .045f;
+        case Surface::cobble: case Surface::masonry: return .045f;
         case Surface::rock: return .06f;
         case Surface::thatch: return .05f;
         case Surface::timber: return .03f;
@@ -676,102 +684,220 @@ inline Shape massiveCoral() {
     return s;
 }
 
-// A shape as a model that owns its maps (shapes of one village share theirs: Workshop).
-inline std::unique_ptr<render::Model> standalone(gfx::Device& dev,const std::string& name,const Shape& s) {
-    std::vector<render::ModelPart> parts;
-    std::vector<render::Image> images;
-    for (const auto& p:s.parts) {
-        render::Material m;
-        m.baseColor={p.tint.x,p.tint.y,p.tint.z,1};
-        m.roughness=roughness(p.surface);
-        m.doubleSided=p.twoSided;
-        m.baseTex=int(images.size()); m.normalTex=m.baseTex+1;
-        for (auto& i:maps(p.surface,256)) images.push_back(std::move(i));
-        parts.push_back({"p"+std::to_string(parts.size()),&p.mesh,m,{}});
+// ---- what Blender made: kit.glb (mesh "<thing>.<variant>.<level>") and <surface>_colour/_normal/_orm.jpg
+class Library {
+public:
+    static const Library& get() { static const Library one; return one; }
+    static constexpr int levels=3;
+    bool ready() const { return glb_!=nullptr; }
+
+    // Colour, normal, occlusion + roughness of a surface ("rock") or an animal's cover ("cover-fur"), read anew.
+    std::array<render::Image,3> maps(const std::string& name) const {
+        std::array<render::Image,3> out;
+        static constexpr const char* kind[3]={"_colour.jpg","_normal.jpg","_orm.jpg"};
+        for (std::size_t k=0;k<3;++k) {
+            std::string bytes;
+            if (!read(name+kind[k],bytes) || !render::decodeImage(bytes,out[k])) {
+                std::fprintf(stderr,"craft: no %s%s in %s\n",name.c_str(),kind[k],dir_.string().c_str());
+                out[k].width=out[k].height=1; out[k].rgba=k==1 ? std::vector<std::uint8_t>{128,128,255,255} : std::vector<std::uint8_t>{200,200,0,255};
+            }
+            out[k].name="craft/"+name+kind[k]; out[k].repeat=true;
+        }
+        return out;
     }
+    std::array<render::Image,3> maps(Surface s) const { return maps(std::string(surfaceName[int(s)])); }
+    int variants(const std::string& thing) const {
+        int n=0;
+        while (meshes_.count(name(thing,n,0))) ++n;
+        return n;
+    }
+    // paint: colour of the painted or dyed parts. Empty when there is no such thing.
+    Shape shape(const std::string& thing,int variant,int level,float3 paint) const {
+        Shape out;
+        const auto it=meshes_.find(name(thing,variant,level));
+        if (it==meshes_.end()) return out;
+        for (const auto& p:glb_->meshes[std::size_t(it->second)].primitives) {
+            const auto& m=glb_->materials[std::size_t(p.material)];
+            out.parts.push_back({});
+            auto& part=out.parts.back();
+            const auto star=m.name.find('*');
+            for (int s=0;s<surfaces;++s) if (m.name.compare(0,star,surfaceName[s])==0) part.surface=Surface(s);
+            const float gain=star==std::string::npos ? 1.f : std::strtof(m.name.c_str()+star+1,nullptr);
+            part.tint=float3{m.baseColor.x,m.baseColor.y,m.baseColor.z}*gain;
+            if (m.name.find("+paint")!=std::string::npos) part.tint={part.tint.x*paint.x,part.tint.y*paint.y,part.tint.z*paint.z};
+            part.twoSided=m.doubleSided;
+            for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) {
+                const auto& q=glb_->vertices[v];
+                const int k=int(std::lround(std::pow(float(q.color&255)/255.f,1/2.2f)*255.f));   // builders take display colours
+                part.mesh.addVertex(q.pos,q.nrm,render::rgba(k,k,k));
+                part.uv.push_back(q.uv);
+            }
+            for (std::uint32_t i=p.firstIndex;i+2<p.firstIndex+p.indexCount;i+=3)
+                part.mesh.addTriangle(glb_->indices[i]-p.firstVertex,glb_->indices[i+1]-p.firstVertex,glb_->indices[i+2]-p.firstVertex);
+        }
+        return out;
+    }
+
+private:
+    static std::string name(const std::string& thing,int variant,int level) { return thing+"."+std::to_string(variant)+"."+std::to_string(level); }
+    bool read(const std::string& file,std::string& bytes) const {
+        std::ifstream f(dir_/file,std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(f),{});
+        return !bytes.empty();
+    }
+    Library() {
+#ifdef GENESIS_KIT_PATH
+        dir_=GENESIS_KIT_PATH;
+#endif
+        if (const char* e=std::getenv("GENESIS_KIT_DIR")) dir_=e;
+        std::string glb;
+        if (dir_.empty() || !read("kit.glb",glb)) { std::fprintf(stderr,"craft: no kit.glb, drawing the simple shapes\n"); return; }
+        try { glb_=render::loadModel("kit.glb",[this](const std::string& file,std::string& bytes) { return read(file,bytes); }); }
+        catch (const std::exception& e) { std::fprintf(stderr,"craft: kit.glb: %s\n",e.what()); return; }
+        for (std::size_t i=0;i<glb_->meshes.size();++i) meshes_[glb_->meshes[i].name]=int(i);
+    }
+    std::filesystem::path dir_;
+    std::unique_ptr<render::Model> glb_;
+    std::map<std::string,int> meshes_;
+};
+
+// The material of a part whose maps begin at image `at` (two of them, or three with occlusion).
+inline render::Material material(const Part& p,int at,bool occlusion) {
+    render::Material m;
+    m.baseColor={p.tint.x,p.tint.y,p.tint.z,1};
+    m.roughness=roughness(p.surface);
+    m.doubleSided=p.twoSided;
+    if (p.blend) { m.alpha=render::AlphaMode::Blend; m.castShadow=false; }
+    m.baseTex=at; m.normalTex=at+1;
+    if (occlusion) { m.occlusionTex=m.mrTex=at+2; m.roughness=1; m.metallic=1; }   // the map's blue is 0: no metal
+    return m;
+}
+
+// A shape as a model that owns its maps (shapes of one village share theirs: Workshop).
+inline std::unique_ptr<render::Model> finish(const std::string& name,const Shape& s,const std::vector<render::ModelPart>& parts,std::vector<render::Image> images) {
     auto out=render::modelFromParts("craft-"+name,parts);
     if (!out) return out;
     out->images=std::move(images);
     std::size_t at=0;
     for (const auto& p:s.parts) for (const auto& t:p.uv) out->vertices[at++].uv=t;
     for (const auto& mesh:out->meshes) for (const auto& p:mesh.primitives) render::generateTangents(out->vertices,out->indices,p.firstIndex,p.indexCount);
-    render::uploadModel(dev,*out);
+    return out;
+}
+inline std::unique_ptr<render::Model> standalone(gfx::Device& dev,const std::string& name,const Shape& s) {
+    const auto& lib=Library::get();
+    std::vector<render::ModelPart> parts;
+    std::vector<render::Image> images;
+    for (const auto& p:s.parts) {
+        parts.push_back({"p"+std::to_string(parts.size()),&p.mesh,material(p,int(images.size()),lib.ready()),{}});
+        if (lib.ready()) for (auto& i:lib.maps(p.surface)) images.push_back(std::move(i));
+        else for (auto& i:maps(p.surface,256)) images.push_back(std::move(i));
+    }
+    auto out=finish(name,s,parts,std::move(images));
+    if (out) render::uploadModel(dev,*out);
     return out;
 }
 
 // ---- the models: each surface's maps are uploaded once and borrowed by every shape
+struct Look { int variant=0, paintId=0; float3 paint{1,1,1}; float4 tint{1,1,1,1}; };
+
 class Workshop {
 public:
     enum class Thing : std::uint8_t { stoneHut, daubHut, clayDome, snowDome, branchHut, windbreak, workshop, kiln, forge, stall, watchtower,
-                                      granary, hearth, coldHearth, totem, palisade, fence, wall, menhir, lintel, cart, bundle, count };
+                                      granary, hearth, coldHearth, totem, palisade, fence, wall, menhir, lintel, cart, bundle, boulder, cobbles, count };
 
-    void build(gfx::Device& dev) {
-        release(dev);
-        dev_=&dev;
-        render::MeshBuilder dot;
-        dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
-        palette_=render::modelFromParts("genesis-craft",{{"dot",&dot,render::Material{},{}}});
-        for (int s=0;s<surfaces;++s) {
-            auto m=maps(Surface(s));
-            render::Material use;       // named by a material so that the upload keeps them
-            use.baseTex=int(palette_->images.size()); use.normalTex=use.baseTex+1;
-            palette_->materials.push_back(use);
-            for (auto& i:m) palette_->images.push_back(std::move(i));
-        }
-        render::uploadModel(dev,*palette_);
-    }
+    void build(gfx::Device& dev) { release(dev); dev_=&dev; }
     void release(gfx::Device& dev) {
         for (auto& [key,m]:models_) if (m) render::releaseModel(dev,*m);
         models_.clear();
-        if (palette_) render::releaseModel(dev,*palette_);
-        palette_.reset();
+        for (auto& p:palette_) if (p) { render::releaseModel(dev,*p); p.reset(); }
         dev_=nullptr;
     }
     bool ready() const { return dev_!=nullptr; }
 
-    std::unique_ptr<render::Model> model(const std::string& name,const Shape& s) const {
+    std::unique_ptr<render::Model> model(const std::string& name,const Shape& s) {
         std::vector<render::ModelPart> parts;
         std::vector<render::Image> images;
         for (const auto& p:s.parts) {
-            render::Material m;
-            m.baseColor={p.tint.x,p.tint.y,p.tint.z,1};
-            m.roughness=roughness(p.surface);
-            m.doubleSided=p.twoSided;
-            if (p.blend) { m.alpha=render::AlphaMode::Blend; m.castShadow=false; }
-            for (int k=0;k<2;++k) {
+            parts.push_back({"p"+std::to_string(parts.size()),&p.mesh,material(p,int(images.size()),each()==3),{}});
+            for (int k=0;k<each();++k) {
                 render::Image i;
-                const auto& from=palette_->images[std::size_t(int(p.surface)*2+k)];
+                const auto& from=palette(p.surface).images[std::size_t(k)];
                 i.name=from.name; i.width=from.width; i.height=from.height; i.repeat=true;
                 i.tex=from.tex; i.borrowedTexture=true;
-                (k ? m.normalTex : m.baseTex)=int(images.size());
                 images.push_back(std::move(i));
             }
-            parts.push_back({"p"+std::to_string(parts.size()),&p.mesh,m,{}});
         }
-        auto out=render::modelFromParts("craft-"+name,parts);
-        if (!out) return out;
-        out->images=std::move(images);
-        std::size_t at=0;
-        for (const auto& p:s.parts) for (const auto& t:p.uv) out->vertices[at++].uv=t;
-        for (const auto& mesh:out->meshes) for (const auto& p:mesh.primitives) render::generateTangents(out->vertices,out->indices,p.firstIndex,p.indexCount);
-        render::uploadModel(*dev_,*out);
+        auto out=finish(name,s,parts,std::move(images));
+        if (out) render::uploadModel(*dev_,*out);
         return out;
     }
 
-    // paint: the colour of the painted or dyed parts, for things that have them; variant 0..5 names it.
-    const render::Model* get(Thing t,int variant=0,float3 paint={1,1,1}) {
-        auto& m=models_[int(t)*16+variant];
-        if (!m) m=model(std::to_string(int(t))+"-"+std::to_string(variant),shape(t,variant,paint));
-        return m.get();
-    }
-    void draw(render::Renderer3D& r,Thing t,const mat4& at,int variant=0,float3 paint={1,1,1},float4 tint={1,1,1,1}) {
-        if (!ready()) return;
-        render::ModelDraw d;
-        d.model=get(t,variant,paint); d.world=at; d.tint=tint;
-        if (d.model) r.drawModel(d);
+    // Ground works: the colour over a surface's maps, which are paler when made here than in Blender.
+    static float3 ground(Surface s) {
+        const bool kit=Library::get().ready();
+        switch (s) {
+            case Surface::earth: return kit ? float3{.56f,.54f,.52f} : float3{.44f,.35f,.25f};
+            case Surface::cobble: return kit ? float3{.50f,.47f,.42f} : float3{.62f,.58f,.5f};
+            default: return {1,1,1};
+        }
     }
 
+    // How many shapes a thing comes in.
+    static int variants(Thing t) { return std::max(Library::get().variants(thingName(t)),1); }
+    // Level of detail by the size on a 1080-line screen, for things `size` metres large.
+    static int level(float size,float away) { const float px=size/std::max(away,.1f)*1100.f; return px>230 ? 0 : px>70 ? 1 : 2; }
+
+    // paint: the colour of the painted or dyed parts, for things that have them; paintId 0..7 names it.
+    const render::Model* get(Thing t,int variant=0,int paintId=0,float3 paint={1,1,1},int lod=0) {
+        const auto& lib=Library::get();
+        variant%=variants(t);
+        if (!lib.ready()) lod=0;
+        auto& m=models_[((int(t)*16+variant)*8+paintId)*Library::levels+lod];
+        if (!m) {
+            Shape s=lib.shape(thingName(t),variant,lod,paint);
+            m=model(std::string(thingName(t))+"-"+std::to_string(variant)+"-"+std::to_string(paintId)+"-"+std::to_string(lod),s.parts.empty() ? shape(t,variant,paint) : s);
+        }
+        return m.get();
+    }
+    void draw(render::Renderer3D& r,Thing t,const mat4& at,const Look& look=Look()) {
+        if (!ready()) return;
+        const float away=render::length(float3{at.at(0,3),at.at(1,3),at.at(2,3)}-eye);
+        const float grown=std::max({std::hypot(at.at(0,0),at.at(1,0),at.at(2,0)),std::hypot(at.at(0,1),at.at(1,1),at.at(2,1)),std::hypot(at.at(0,2),at.at(1,2),at.at(2,2))});
+        render::ModelDraw d;
+        d.model=get(t,look.variant,look.paintId,look.paint,level(extent(t)*grown,away)); d.world=at; d.tint=look.tint;
+        if (d.model) r.drawModel(d);
+    }
+    float3 eye{};      // set once a frame: details fade with distance from here
+
 private:
+    // A surface's maps, uploaded when the first shape needs them.
+    const render::Model& palette(Surface s) {
+        auto& out=palette_[std::size_t(s)];
+        if (out) return *out;
+        render::MeshBuilder dot;
+        dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
+        Part p; p.surface=s;      // the maps are named by a material so that the upload keeps them
+        out=render::modelFromParts(std::string("craft-surface-")+surfaceName[int(s)],{{"dot",&dot,material(p,0,each()==3),{}}});
+        if (each()==3) for (auto& i:Library::get().maps(s)) out->images.push_back(std::move(i));
+        else for (auto& i:maps(s)) out->images.push_back(std::move(i));
+        render::uploadModel(*dev_,*out);
+        return *out;
+    }
+    static int each() { return Library::get().ready() ? 3 : 2; }
+    static const char* thingName(Thing t) {
+        static constexpr const char* n[int(Thing::count)]={"stoneHut","daubHut","clayDome","snowDome","branchHut","windbreak","workshop","kiln","forge","stall","watchtower",
+            "granary","hearth","coldHearth","totem","palisade","fence","wall","menhir","lintel","cart","bundle","boulder","cobbles"};
+        return n[int(t)];
+    }
+    static float extent(Thing t) {   // metres across
+        switch (t) {
+            case Thing::watchtower: return 7;
+            case Thing::stoneHut: case Thing::daubHut: case Thing::clayDome: case Thing::snowDome: case Thing::branchHut: case Thing::workshop: case Thing::forge: return 6;
+            case Thing::windbreak: case Thing::totem: case Thing::granary: case Thing::stall: case Thing::kiln: case Thing::cart: return 3.5f;
+            case Thing::palisade: case Thing::fence: case Thing::wall: case Thing::cobbles: case Thing::hearth: case Thing::coldHearth: return 2;
+            default: return 1.2f;
+        }
+    }
     static Shape shape(Thing t,int variant,float3 paint) {
         switch (t) {
             case Thing::stoneHut: return stoneHut();
@@ -795,13 +921,117 @@ private:
             case Thing::menhir: return menhir(300+variant*7);
             case Thing::lintel: return lintel();
             case Thing::cart: return cart();
-            case Thing::bundle: case Thing::count: break;
+            case Thing::boulder: return menhir(400+variant*7);
+            case Thing::cobbles: case Thing::bundle: case Thing::count: break;
         }
         return bundle();
     }
     gfx::Device* dev_=nullptr;
-    std::unique_ptr<render::Model> palette_;
+    std::array<std::unique_ptr<render::Model>,surfaces> palette_;
     std::map<int,std::unique_ptr<render::Model>> models_;
+};
+
+// ---- the covers of animals: hair, feathers, scales, skin photographed in Blender in place of the small
+// tiles of a baked body (MorphCoat.h). The maps are grey: the plan's colours and pattern multiply them.
+class Covers {
+public:
+    // On any thread, before upload: the coat materials of a body take the Blender maps by name.
+    static void dress(render::Model& m) {
+        if (!Library::get().ready()) return;
+        for (auto& mat:m.materials) {
+            const auto star=mat.name.find('*');
+            if (mat.name.compare(0,5,"coat-")!=0 || star==std::string::npos || mat.baseTex<0 || mat.normalTex<0 || mat.mrTex<0) continue;
+            const std::string cover="cover-"+mat.name.substr(5,star-5);
+            const auto* known=find(cover);
+            if (!known) continue;
+            int k=0;
+            for (int image:{mat.baseTex,mat.normalTex,mat.mrTex}) {
+                render::Image i;
+                i.name="craft/"+cover+"/"+std::to_string(k++); i.width=i.height=768; i.repeat=true; i.borrowedTexture=true;
+                m.images[std::size_t(image)]=std::move(i);
+            }
+            const float across=std::strtof(mat.name.c_str()+star+1,nullptr);     // hairs or scales in one UV unit
+            const float turns=std::clamp(std::round(across/known->features),1.f,8.f);
+            mat.uvScale={turns,turns};
+            mat.roughness=std::clamp(mat.roughness/known->rough,.05f,1.f); mat.metallic=1;      // the map's blue is 0
+            mat.occlusionTex=mat.mrTex;
+        }
+    }
+    // On the render thread, just before upload: the shared textures behind those names.
+    void lend(gfx::Device& dev,render::Model& m) {
+        for (auto& i:m.images) {
+            if (i.name.compare(0,12,"craft/cover-")!=0) continue;
+            const auto slash=i.name.rfind('/');
+            const std::string cover=i.name.substr(6,slash-6);
+            auto& from=maps_[cover];
+            if (!from) {
+                render::MeshBuilder dot;
+                dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
+                from=render::modelFromParts("craft-"+cover,{{"dot",&dot,material(Part{},0,true),{}}});
+                for (auto& map:Library::get().maps(cover)) from->images.push_back(std::move(map));
+                render::uploadModel(dev,*from);
+            }
+            i.tex=from->images[std::size_t(i.name[slash+1]-'0')].tex;
+        }
+    }
+    void release(gfx::Device& dev) {
+        for (auto& [name,m]:maps_) if (m) render::releaseModel(dev,*m);
+        maps_.clear();
+    }
+private:
+    struct Known { const char* name; float features, rough; };   // hairs (of a lock), vanes, scales across the map; its mean roughness
+    static const Known* find(const std::string& cover) {
+        static constexpr Known k[]={{"cover-fur",60,.8f},{"cover-down",50,.95f},{"cover-feathers",7,.7f},{"cover-scales",10,.55f},{"cover-skin",9,.75f},
+                                    {"cover-chitin",9,.35f},{"cover-plates",7,.8f},{"cover-shell",9,.4f}};
+        for (const auto& one:k) if (cover==one.name) return &one;
+        return nullptr;
+    }
+    std::map<std::string,std::unique_ptr<render::Model>> maps_;
+};
+
+// ---- the stones of the land: boulders and scatters of cobbles round the eye, more of them on steep,
+// high and bare ground. A stone's place, size and turn come from its cell alone, so it never moves.
+class Stones {
+public:
+    using Height=std::function<float(float,float)>;
+    // clear: true where nothing may lie (water, a village). bare: 0 meadow .. 1 rock and sand.
+    int draw(render::Renderer3D& r,Workshop& w,const Height& height,const std::function<bool(float,float)>& clear,float3 eye,float bare,float4 tint) {
+        constexpr float cell=9, reach=170;
+        const int cx=int(std::floor(eye.x/cell)), cz=int(std::floor(eye.z/cell)), n=int(reach/cell);
+        if (cx!=cx_ || cz!=cz_ || bare!=bare_) {      // the list changes only when the eye enters another cell
+            cx_=cx; cz_=cz; bare_=bare; list_.clear();
+            for (int j=cz-n;j<=cz+n;++j) for (int i=cx-n;i<=cx+n;++i) {
+                if ((i-cx)*(i-cx)+(j-cz)*(j-cz)>n*n) continue;
+                const float x=(float(i)+hash(i,j,401))*cell, z=(float(j)+hash(i,j,402))*cell, e=1.2f;
+                const float gx=(height(x+e,z)-height(x-e,z))/(2*e), gz=(height(x,z+e)-height(x,z-e))/(2*e), slope=std::hypot(gx,gz);
+                // Stones lie in families: a slow noise decides where the rock is near the surface.
+                const float family=smooth(.52f,.78f,noise(x*.021f,z*.021f,403)*.65f+noise(x*.07f,z*.07f,404)*.35f);
+                const float chance=std::min(.03f+.55f*family+.45f*smooth(.25f,.8f,slope)+.45f*bare,.9f);
+                if (hash(i,j,405)>chance || clear(x,z)) continue;
+                const float big=hash(i,j,406), size=.22f+.5f*hash(i,j,407)+(big>.86f ? 1.5f*hash(i,j,408)*(.35f+family) : 0);
+                const bool scatter=hash(i,j,409)<.3f;
+                const float3 up=render::normalize(float3{-gx*(scatter ? 1.f : .6f),1,-gz*(scatter ? 1.f : .6f)});
+                const float3 side=render::normalize(render::cross(up,float3{0,0,1})), fore=render::cross(side,up);
+                mat4 lie=mat4::translate({x,height(x,z)-(scatter ? .02f : size*.08f),z});
+                for (const auto& [col,v]:{std::pair<int,float3>{0,side},{1,up},{2,fore}}) { lie.at(0,col)=v.x; lie.at(1,col)=v.y; lie.at(2,col)=v.z; }
+                const float k=scatter ? 1.1f+.8f*hash(i,j,410) : size;
+                list_.push_back({lie*mat4::rotateY(hash(i,j,411)*2*kPi)*mat4::scale({k*(.85f+.3f*hash(i,j,412)),k*(.8f+.4f*hash(i,j,413)),k}),scatter,int(hash(i,j,414)*12.f),.86f+.22f*hash(i,j,415),k*(scatter ? 1.f : 1.2f)});
+            }
+        }
+        int shown=0;
+        for (const auto& s:list_) {
+            const float away=render::length(float3{s.at.at(0,3),s.at.at(1,3),s.at.at(2,3)}-eye);
+            if (s.size*900<away*(s.scatter ? 14.f : 5.f)) continue;      // a few pixels: gone in the grass
+            w.draw(r,s.scatter ? Workshop::Thing::cobbles : Workshop::Thing::boulder,s.at,{.variant=s.variant,.tint={tint.x*s.shade,tint.y*s.shade,tint.z*s.shade,1}});
+            ++shown;
+        }
+        return shown;
+    }
+private:
+    struct Stone { mat4 at; bool scatter; int variant; float shade, size; };
+    std::vector<Stone> list_;
+    int cx_=1<<30, cz_=0;
+    float bare_=-1;
 };
 
 // ---- ground works: a road, a tilled field, a trodden yard. They lie on the drawn ground, fade out at

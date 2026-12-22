@@ -18,6 +18,7 @@ docs/site.md has the details. The pages are in Russian.
 import argparse
 import concurrent.futures as cf
 import datetime
+import hashlib
 import json
 import math
 import os
@@ -290,6 +291,9 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System with their own viewer
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar")
+    craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
+    if (craft / "craft.js").exists():
+        shutil.copytree(craft, a.out / "craft")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -298,7 +302,7 @@ def build(a):
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
     (a.out / "index.html").write_text(home, encoding="utf-8")
     for f in (HERE / "site").iterdir():
-        if f.name != "index.html":
+        if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
     (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
     for kind in ("earth", "rock"):
@@ -313,10 +317,23 @@ def build(a):
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
+            "craft": (craft / "craft.js").exists(),
             "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
+    stamp(a.out)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
+
+
+def stamp(out):
+    """Every page asks for its scripts and styles by the version of this build: a browser that keeps old files
+    for ten minutes (GitHub Pages allows that) must not mix them with the new page."""
+    pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
+    files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html") and "three" not in f.parts)
+    v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    for p in pages:
+        text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
+        p.write_text(text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1), encoding="utf-8")
 
 
 def publish(a):

@@ -19,6 +19,7 @@
 // Limitations: plant shapes are limited to the engine's Arbor presets; skinned LODs simplify positions and
 // normals only, so a far LOD can pull a few vertices across a joint.
 #pragma once
+#include "Craft.h"
 #include "Creatures.h"
 #include "Footing.h"
 #include "Terra.h"
@@ -375,6 +376,7 @@ public:
         d.id=j.id;
         int levels=0;
         d.body=readBody(j.glb,[&](render::Model& m) {
+            craft::Covers::dress(m);
             levels=addSkinnedLods(m);
             render::prepareAnimationBake(m,30.f);
             for (int l=1;l<=levels;++l) {
@@ -544,6 +546,7 @@ public:
     // then the LOD copies, which borrow both. Returns the measured GPU bytes, or -1 when it failed.
     std::int64_t uploadBreed(gfx::Device& dev,BodyLoader::Done& d) {
         const std::size_t i=d.id;
+        if (d.body && d.body->model) covers_.lend(dev,*d.body->model);
         if (!d.body || !uploadBody(dev,*d.body)) {
             if (d.body && d.body->model) render::releaseModel(dev,*d.body->model);
             return -1;
@@ -606,6 +609,7 @@ public:
             releaseCopies(dev,s);
             scene::releaseBody(dev,s.body);
         }
+        covers_.release(dev);
         skinned_.clear(); breeds_.clear(); strides_.clear(); tilts_.clear(); anim_.clearTracks();
     }
 
@@ -866,6 +870,7 @@ private:
     std::vector<Breed> breeds_;
     std::vector<Skinned> skinned_;
     residency::Residency residency_;
+    craft::Covers covers_;   // hair, feathers, scales made in Blender, shared by every breed
     BodyLoader loader_;
     LoadStats load_;
 };
@@ -948,12 +953,13 @@ public:
     // The ground's colour now: the ground plants' month, and white over it: frost (Weather.h
     // `frostPermille`, water or CO2 ice) or the season's snow. Needs the terrain textures; the
     // vertex-colour fallback follows the plants' month only.
-    I snowPermille() const { return plants_.groundPhase.snowPermille; }
+    I snowPermille() const { return std::max(plants_.groundPhase.snowPermille,I(std::lround(std::max(white_,0.f)*1000.f))); }
     void frost(I permille,bool carbonDioxide) {
         // A thin frost on grain tops brightens the ground far more than its share of the area
         // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
+        // Even an all-day frost is microns thin and lies in patches, so the soil shows between them.
         // Under a sward it stays between the blades. Snow lies thicker and covers in proportion.
-        const float rime=std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*(.85f-.6f*green_), snow=float(plants_.groundPhase.snowPermille)*.00092f;
+        const float rime=std::sqrt(std::clamp(float(permille)*.001f,0.f,1.f))*(.48f-.23f*green_), snow=float(plants_.groundPhase.snowPermille)*.00092f;
         const float f=std::round(std::max(rime,snow)*20.f)/20.f;
         const bool month=plants_.hasGround && plants_.meadowStep!=groundStep_;
         if (!month && std::fabs(f-white_)<.01f && carbonDioxide==frostCo2_) return;
