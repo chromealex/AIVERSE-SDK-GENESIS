@@ -240,13 +240,14 @@ async function bring(w){
     if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
   }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
-// A craft looked at close by belongs to the view under the demo (craft.js): the demo leaves for that time.
+// A craft in orbit looked at close by belongs to the view under the demo (craft.js): the demo leaves for that time.
+// A landing place (`at`) is the demo's own ground: it flies there itself, or takes over on the way down.
 let apart=false;
-addEventListener('genesis:craft',e=>{const {open,world}=e.detail;if(!world||world.id!=='moon'){apart=false;return;}apart=open;if(open){if(moon){moon.dispose();moon=null;clock();}}else if(now&&now.id==='moon'&&landed===world&&!moon){solar.home();dock(mine);}});
+addEventListener('genesis:craft',e=>{const {open,world,at}=e.detail;if(!world||world.id!=='moon'){apart=false;return;}if(at){if(moon)moon.land(at);return;}apart=open;if(open){if(moon){moon.dispose();moon=null;clock();}}else if(now&&now.id==='moon'&&landed===world&&!moon){solar.home();dock(mine);}});
 addEventListener('genesis:leave',()=>{apart=false;});
 async function dock(me){                   // the Moon goes on into the lunar demo: craters, landing sites, tracks, LRO (moon.js)
   try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine||apart||moon)return;   // not for a Moon that only passes by on the arc
-    moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;}});}catch(e){console.warn(e);}
+    moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;},onYield:()=>{clock();$('#cap').textContent=solar.caption||'';height(solar);}});}catch(e){console.warn(e);}
 }
 const active=()=>{const w=ground(now);if(moon&&moon.on)return moon;return w&&!w.solar?view:solar;};
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v)return;let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
@@ -465,6 +466,13 @@ async function route(hash){
 }
 sets();wheel.fill(sorted(set),'earth');await route(location.hash);
 if(document.fonts)document.fonts.ready.then(()=>{fits.clear();wheel.refit();moons.refit();place();paint();});
+// A shared link to the lunar demo names a landing place (?site=) or a track that starts at one (?track=).
+if(window.GENESIS_LUNAR)(async()=>{
+  const q=window.GENESIS_LUNAR,place=q.get('site')||{boots:'A11_LM',lrv:'A17_LM',lunokhod:'Luna17',yutu:'ChangE3'}[q.get('track')];if(!place)return;
+  const c=(await(await fetch('craft/moon.json')).json()).craft.find(x=>x.site===place);if(!c)return;
+  for(let i=0;i<150&&!(window.GenesisCraft&&window.GenesisCraft.has(c.id));i++)await new Promise(ok=>setTimeout(ok,100));
+  if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
+})().catch(e=>console.warn(e));
 addEventListener('popstate',()=>route(location.hash));
 window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return flight;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
