@@ -204,6 +204,20 @@ public:
         climb_={}; turning_=toDay_=false; overview_=false;
         spot_.heading+=dx*.005; spot_.tilt=course::clamp(spot_.tilt-dy*.005,0,limit(spot_.distance));
     }
+    /// The two sticks of atlas/touch.js, shares of a full stroke -1..1. drive: to the right and ahead, by the height above the ground, not by the way to the point looked at.
+    void drive(double x, double y, double dt) {
+        const double usual=520*spot_.distance*kLens*2/900/std::max(std::cos(spot_.tilt),.35), k=520*std::min(2.2,(std::max(view_.altitude,.5)*2+1.5)/std::max(usual,1e-9))*dt;
+        pan(-x*k,y*k,900);
+    }
+    /// The head turns, to the right and up; near the ground the eye stays where it is and the point it looks at moves.
+    void gaze(double x, double y, double dt) {
+        if(busy()) return;
+        if(overview_ || spot_.distance>radius_*.1) { turn(x*260*dt,-y*180*dt); return; }
+        climb_={}; turning_=toDay_=false;
+        const Vec was=forward(); const double a=spot_.distance*std::sin(spot_.tilt)/radius_, h=spot_.distance*std::cos(spot_.tilt), top=std::max(spot_.tilt,1.45);
+        spot_.heading+=x*1.3*dt; spot_.tilt=course::clamp(spot_.tilt+y*.9*dt,0,top); spot_.distance=h/std::cos(spot_.tilt);
+        spot_.direction=course::unit(spot_.direction-was*a+forward()*(spot_.distance*std::sin(spot_.tilt)/radius_));
+    }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
     /// The destination may be shown: until then the flight waits far from it. The scene clears it while the body loads.

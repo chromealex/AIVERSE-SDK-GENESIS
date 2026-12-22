@@ -207,6 +207,10 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance}.
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
     home() { M._world_rise(); return this; },
+    /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
+    get steers() { const s = this.state(); return !s.craft && !s.flying; },
+    drive(x, y, dt) { M._world_drive(x, y, dt); const u = y > 0 && this.under; if (u && u.depthM < .25 && u.look > 7) M._world_zoom(Math.exp(1.4 * dt)); return this; },
+    gaze(x, y, dt) { M._world_gaze(x, y, dt); return this; },
     wheel(f) { M._world_wheel(f); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
@@ -290,13 +294,13 @@ function seaLines(s) {
 }
 
 function gestures(c, view) {
-  const held = new Map(); let gap = 0, angle = 0; c.style.touchAction = 'none';
+  const held = new Map(); let gap = 0, angle = 0, mid = 0; c.style.touchAction = 'none';
   c.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; });
   const up = e => { held.delete(e.pointerId); gap = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); view.turn((angle - t) * 200, 0); } gap = d; angle = t;
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); const w = angle - t; view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
   });
   c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
