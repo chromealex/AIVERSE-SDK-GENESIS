@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: the time of day is a picture on glass (`examples/atlas/daytime.js`): the sky of every hour, the star on its true way over the horizon, signs for the time to sunset and the length of the day; the words open on hover. [One glass for all panels](docs/site.md#стекло-панелей) (`examples/atlas/glass.js`); the coordinates moved to the lower left corner.
+- Site: two tabs beside the logo ([docs/site.md](docs/site.md#вкладки-планеты-и-атлас)). «Planets» is the 3D alone, without scrolling; in
+  «Atlas» the planet moves aside and an article about it scrolls next to it: story, numbers, places, spacecraft, evolution, animals, tree of
+  life. Stories about 33 worlds in eight languages; old links open the right article. The atlas is a module now (`examples/atlas/life.js`).
 - [Mars: spacecraft and rover tracks](docs/craft-mars.md): 54 craft with cards; the paths of Sojourner, Spirit, Opportunity, Curiosity, Perseverance, Zhurong and Ingenuity's 72 flights lie on the ground unbroken from the lander to the parked machine, as ruts close by and a line from a height, reconstructed stretches dashed and labelled. Layer `examples/atlas/sites.js` keeps the grown ground passable where a craft stands.
 - Snow and sand up close ([docs/macro-materials.md](docs/macro-materials.md)): snow is fine grains frozen together with light passing through and rare sparkles instead of white facets, sand is a mixture of three sizes of grains instead of an even tiling; one snow on ground and ice. The grain shader is shared with C++ (`tools/macro/skin.py`).
 - Planet viewer: land higher than the clouds no longer cuts ragged holes in them (Proxima Centauri b, TOI-700 d), they thin out up its slopes. Volcano chains of computed planets are uneven in distance, size and outline instead of a row of equal dots; maps drawn before keep the old ones until `genesis_globe` runs again.
