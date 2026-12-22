@@ -203,7 +203,7 @@ void main(){
     if(what>0.5&&what<1.5){ float w=x*3.14159265, z=t*l*1000.0, gap=78.0+34.0*own, ring=exp(-pow((fract(z/gap+own)-0.5)*gap/1.3,2.0)); h=(h*1.0+0.00016)*(1.0+0.42*ring); N=W*cos(w)+up*sin(w); p=P.xyz+N*h; v_skin=vec4(x*h*3141.6,z,t,h*1000.0); }
     else { // a groove along the middle, edges that roll in as it dries, a little life in the margin
       float roll=(0.42+0.75*dry)*(0.6+0.8*own), e=x*roll*1.5; vec3 o=W*(sin(e)/max(roll*1.5,1e-3))+up*((1.0-cos(e))/max(roll*1.5,1e-3)); float wave=sin(t*l*1000.0*0.16+own*50.0)*0.10*x*x*step(0.5,abs(x)); p=P.xyz+(o+up*wave)*h; N=normalize(up*cos(e)-W*sin(e)); v_skin=vec4(x*h*1000.0,t*l*1000.0,t,h*1000.0); }
-    v_own=vec4(own,what,x,l*1000.0); sway=clamp(p.y/t_misc.w*1.4,0.0,1.0); }
+    v_own=vec4(own,what,node(b+4).w*1000.0,l*1000.0); sway=clamp(p.y/t_misc.w*1.4,0.0,1.0); }
   v_pos=place(s,p,sway); vec3 w=N; v_nrm=s.X*w.x+s.Z*w.z+s.up*w.y; v_look=vec4(clamp(p.y/t_misc.w,0.0,1.0),dry,s.dry,s.turn); v_col=tinted(s,dry); lit(s);
   gl_Position=s.near<=0.0?vec4(2.0,2.0,2.0,1.0):u_viewProj*vec4(place(v_pos),1.0);
 }
@@ -213,12 +213,12 @@ in vec4 v_skin; flat in vec4 v_own;
 float seen(float size,float px){ return 1.0-smoothstep(0.14,0.42,px/size); }
 void main(){ if(grain()>=v_metre.y) discard;
   vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), G=normalize(v_nrm); bool under=dot(G,V)<0.0; if(under) G=-G; int s=int(v_own.x*255.0)*37+int(v_look.w*100.0);
-  float xm=v_skin.x, ym=v_skin.y, h=v_skin.w, t=v_skin.z, px=max(length(fwidth(v_skin.xy)),1e-4), what=v_own.y, own=v_own.x, dry=v_look.y, side=abs(v_own.z), high=0.0, shade=0.6, pass=0.5, rough=0.5; vec3 tone=vec3(1.0);      // millimetres
+  float xm=v_skin.x, ym=v_skin.y, h=v_skin.w, t=v_skin.z, px=max(length(fwidth(v_skin.xy)),1e-4), what=v_own.y, own=v_own.x, dry=v_look.y, place_=clamp(v_skin.x/max(v_skin.w,1e-5),-1.0,1.0), side=abs(place_), high=0.0, shade=0.6, pass=0.5, rough=0.5; vec3 tone=vec3(1.0);      // millimetres
   float dust=fuzz(vec2(xm*1.1,ym*0.09),s+30);
   if(what<0.5||(what>1.5&&what<2.5)){
     // Ribs with grooves between, the keel below, rows of long cells, hairs, teeth of silica along the edge.
-    float count=clamp(floor(h*2.0/0.42),5.0,15.0), u=(v_own.z*0.5+0.5)*count, rib=pow(0.5-0.5*cos(6.2831853*u),0.7)*seen(0.4,px), mid=exp(-pow(xm/max(h*0.10,0.09),2.0)), row=floor(u*5.0), fibre=(fuzz(vec2(xm*26.0,ym*0.8),s)-0.5)*seen(0.04,px), streak=fuzz(vec2(xm*2.2,ym*0.03),s+1)-0.5;
-    float cells=(fuzz(vec2(u*15.0,ym*5.0+dice(ivec2(int(row),1),s)*7.0),s+2)-0.5)*seen(0.05,px), hair=smoothstep(0.74,0.92,fuzz(vec2(xm*16.0+ym*2.0,ym*4.2),s+3))*seen(0.07,px), tooth=abs(fract(ym/0.55+own)-0.5)*2.0; if(side>1.0-0.10*tooth*seen(0.3,px)) discard;
+    float count=clamp(floor(v_own.z*2.0/0.42),5.0,15.0), u=(place_*0.5+0.5)*count, rib=pow(0.5-0.5*cos(6.2831853*u),0.7)*seen(0.4,px), mid=exp(-pow(xm/max(h*0.10,0.09),2.0)), row=floor(u*5.0), fibre=(fuzz(vec2(xm*26.0,ym*0.8),s)-0.5)*seen(0.04,px), streak=fuzz(vec2(xm*2.2,ym*0.03),s+1)-0.5;
+    float cells=(fuzz(vec2(u*15.0,ym*5.0+dice(ivec2(int(row),1),s)*7.0),s+2)-0.5)*seen(0.05,px), hair=smoothstep(0.74,0.92,fuzz(vec2(xm*16.0+ym*2.0,ym*4.2),s+3))*seen(0.07,px), tooth=abs(fract(ym/0.38+own)-0.5)*2.0; if(side>1.0-0.035*tooth*seen(0.3,px)) discard;
     high=0.075*rib+0.018*fibre+0.010*cells+0.05*hair+(under?0.22:-0.16)*mid*min(h/2.5,1.0); shade=0.50+0.15*rib+0.10*mid+0.20*streak+0.13*fibre+0.10*cells+0.14*hair; pass=0.72-0.26*rib-0.34*mid+0.18*streak;
     float brown=smoothstep(0.62,0.9,fuzz(vec2(xm*1.4,ym*0.05),s+4)*0.7+0.3*fuzz(vec2(xm*4.0,ym*0.6),s+5)); tone=mix(vec3(1.0),vec3(0.62,0.50,0.38),brown*(0.25+0.75*dry)); tone=mix(tone,vec3(1.35,1.0,0.55),smoothstep(0.86,1.0,t)*(1.0-dry)*0.8); tone*=mix(vec3(1.0),vec3(1.20,1.03,0.74),smoothstep(0.10,0.0,t)); rough=0.44+0.24*dry;
     if(what>1.5){ tone*=mix(vec3(0.62,0.58,0.54),vec3(0.95,0.93,0.88),own); pass*=0.4; rough=0.85; }
