@@ -24,6 +24,7 @@ from PIL import Image
 from scipy import ndimage
 
 import kit
+from pack import pack
 
 GRIME = [1.]                                        # how dirty paint is; a craft that never landed is nearly clean
 DUST = np.array((.40, .205, .105), "f4")            # settled dust of Mars, linear; Pancam and Mastcam-Z give .3-.45 in red
@@ -643,4 +644,5 @@ def write(obj, path, pictures):
     head = json.dumps(doc, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     Path(path).write_bytes(b"glTF" + struct.pack("<III", 2, 28 + len(head) + len(blob), len(head)) + b"JSON" + head + struct.pack("<I", len(blob)) + b"BIN\0" + blob)
+    pack(path)
     return len(index) // 3
