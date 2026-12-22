@@ -261,7 +261,7 @@ public:
             if (giant && b.look==Body::Giant && q.has("detail")) {
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1);
                 for (std::size_t i=0;i<3;++i) { l.detail[i]=q["detail"][i].toDouble(); l.haze[i]=q["haze"][i].toDouble(); }
-                const double au=b.a/149597870700.; giant->add(int(space.bodies.size()),b.id,l,1/(au*au));
+                const double au=b.a/149597870700.; giant->add(int(space.bodies.size()),b.id,l,q["sunlight"].toDouble(1/(au*au)));       // against the Earth's; another star gives its own
             }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
