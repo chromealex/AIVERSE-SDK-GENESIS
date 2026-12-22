@@ -189,6 +189,7 @@ async function mount(canvas, o) {
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
     started() { page.ok(); }
   };
+  let storm = null;
   const ages = { turn: 0, now: null, raf: 0, last: 0 }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, ...b }) => b) })), coming = {}; let far = null, asked = 0;
@@ -223,7 +224,8 @@ async function mount(canvas, o) {
     /// To one of them: into its eye, before the wall the Sun shines on, or over it when there is no eye. Where it is dark (Saturn's north pole until 2039)
     /// the Sun is moved, state().sun.real tells; daylight: false leaves it. False when there is none of this name.
     hurricane(id, body = this.state().body, { fly = true, daylight = true } = {}) {
-      const i = names.indexOf(body), h = this.hurricanes(body).find(h => h.id === id); if (!h) return false;
+      const i = names.indexOf(body), h = this.hurricanes(body).find(h => h.id === id); storm = null; if (!h) return false;
+      if (!this.giants) { storm = () => this.hurricane(id, body, { fly, daylight }); return true; }      // the way down opens with giants.json
       const b = scene.bodies[i], k = 1 - b.flat, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sum = (a, x, c, y) => a.map((v, i) => v * x + c[i] * y), unit = a => sum(a, 1 / Math.hypot(...a), a, 0);
       const at = (lat, lon) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)], place = v => ({ lat: Math.asin(Math.max(-1, Math.min(1, v[1]))) / RAD, lon: Math.atan2(-v[2], v[0]) / RAD });
       const c = at(Math.atan(Math.tan(h.lat * RAD) * k * k), h.lon * RAD), stand = h.standKm !== undefined, flight = q => !!this.go({ body, fly, ...q });
@@ -359,8 +361,8 @@ async function mount(canvas, o) {
   })();
   for (const [layer, f] of Object.entries(LAYER_FILES)) fetch(HERE + f).then(async r => {
     if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
+    if (layer === 'giants') { view.giants = JSON.parse(new TextDecoder().decode(b)); if (storm) storm(); }
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
-  json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
   if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return window.GenesisWorld.view = view;
 }
 
