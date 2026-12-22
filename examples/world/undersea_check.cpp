@@ -113,11 +113,14 @@ int main(int argc, char** argv) {
         if (m.size()<12+std::size_t(head[0])+std::size_t(head[1])*head[2]*4 || !under.model(*dev,file,m.data()+12,head[0],int(head[1]),int(head[2]),m.data()+12+head[0])) std::fprintf(stderr,"no model %s\n",file.c_str()); };
     if (const auto t=read(life+"/surface.raw");t.size()>8) { std::uint32_t w[2]; std::memcpy(w,t.data(),8); if (earth && t.size()==8+std::size_t(w[0])*w[1]) under.temperatures(int(w[0]),int(w[1]),t.data()+8,.13,-2); }
     double beds=0; int bedCount=0;
-    const auto bed=[&](const gp::Tile& t) {
-        static std::vector<gw::Bed> places((gp::Seabed::kPatch+1)*(gp::Seabed::kPatch+1)); const auto t0=std::chrono::steady_clock::now();
-        const bool wet=seabed->patch(t,places.data()); beds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); ++bedCount; under.bed(t,wet ? places.data() : nullptr,seabed->airC(t.at(.5,.5))); };
+    // What the workers of the page do: tiles of the bed. In a flight they and the files come between the frames, for a still at once.
+    const auto grow=[&](bool all) {
+        std::vector<gw::Want> some; under.wants(some); static std::vector<std::uint8_t> bytes;
+        for (const auto& w:some) {
+            const auto t0=std::chrono::steady_clock::now(); bytes.clear(); gw::growBed(*seabed,w.tile,bytes);
+            beds+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); ++bedCount; under.give(*dev,w.body,w.tile,bytes.data(),bytes.size()); if (!all) return true; }
+        return !some.empty(); };
     under.askModel=[&](const std::string& n) { if (fly) later.push_back([&,n] { model3d(n); }); else model3d(n); };
-    under.askBed=[&](const gp::Tile& t) { if (fly) later.push_back([&,t] { bed(t); }); else bed(t); };
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
@@ -158,10 +161,10 @@ int main(int argc, char** argv) {
     const auto frame=[&](const gw::Frame& now) {
         air.prepare(*dev,now,gw::Lens::of(now));
         gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); ground(drawSheet); dev->endPass();
-        sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
+        sea.prepare(*dev,now); { const auto t=std::chrono::steady_clock::now(); under.prepare(*dev,now); if (!fly) while (grow(true)) under.prepare(*dev,now); const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(); own+=ms; ownMost=std::max(ownMost,ms); }
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ground(drawLit); sea.blend(*dev,now); under.blend(*dev,now); dev->endPass(); };
     const auto t0=std::chrono::steady_clock::now(); double worst=0;
-    for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
+    for (int i=fly;i>0;--i) { gw::Frame now=f; now.seconds=f.seconds-i/60.; const auto t1=std::chrono::steady_clock::now(); frame(now); dev->endFrame(); for (int q=0;q<2 && !later.empty();++q) { later.front()(); later.erase(later.begin()); } grow(false); worst=std::max(worst,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count()); dev->beginFrame(f.width,f.height); }
     frame(f);
     const float gain[4]={2.35f,0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();

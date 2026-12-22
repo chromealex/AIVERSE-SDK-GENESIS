@@ -18,6 +18,15 @@
 namespace genesis::world {
 using planet::Vec;
 using Bed=planet::Seabed::Kind;
+/// What the workers send for a tile of the bed: its places and the mean temperature of the air over it; nothing for land.
+inline void growBed(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
+    constexpr std::size_t n=std::size_t(planet::Seabed::kPatch+1)*std::size_t(planet::Seabed::kPatch+1)*sizeof(Bed);
+    static std::vector<Bed> places(n/sizeof(Bed));
+    const auto* sea=dynamic_cast<const planet::Seabed*>(&s);
+    if (!sea || !sea->patch(t,places.data())) return;
+    const double air=sea->airC(t.at(.5,.5));
+    out.resize(n+sizeof air); std::memcpy(out.data(),places.data(),n); std::memcpy(out.data()+n,&air,sizeof air);
+}
 
 /// What a kind asks about a place.
 struct Haunt {

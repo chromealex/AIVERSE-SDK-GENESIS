@@ -10,7 +10,7 @@
 // The host brings files and tiles of the bed when asked, in any order and at any time, so the way under water never waits:
 //
 //   undersea.askModel=[](const std::string& file) {...};      later  undersea.model(dev, file, bytes, size, w, h, rgba);
-//   undersea.askBed=[](const planet::Tile& t) {...};          later  undersea.bed(t, places, airC);       Seabed::patch()
+//   wants() names tiles of the bed, give() takes what growBed() of SeaKinds.h made of them
 //
 // Add it after the sea. Air must not be drawn under water. To light the bed by the lamp in full detail, the host draws groundSheet at the
 // full size while under(), and the normal of the ground (body axes, n*.5+.5) in groundMarks; normals(true) says that it does.
@@ -24,7 +24,6 @@ namespace genesis::world {
 class Undersea final : public Layer {
 public:
     std::function<void(const std::string&)> askModel;
-    std::function<void(const planet::Tile&)> askBed;
 
     explicit Undersea(Sea& sea, bool phone=false) : sea_(sea), phone_(phone), life_([this](const std::string& f) { return shape(f); }) {}
     const char* name() const override { return "undersea"; }
@@ -61,8 +60,14 @@ public:
         return m.state==Model::Ready;
     }
     void lost(const std::string& file) { models_[file].state=Model::Lost; }
-    /// (Seabed::kPatch+1)^2 places, null for land; airC: mean temperature of the air there.
-    void bed(const planet::Tile& t, const Bed* places, double airC) { life_.take(t,places); airC_=airC; }
+    void wants(std::vector<Want>& out) override { if (!close_) return; double w=1e3; for (const auto& t:life_.missing()) out.push_back({body_,t,w--}); }
+    void give(gfx::Device&, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
+        constexpr std::size_t n=std::size_t(planet::Seabed::kPatch+1)*std::size_t(planet::Seabed::kPatch+1);
+        if (body!=body_) return;
+        if (size!=n*sizeof(Bed)+sizeof airC_) { life_.take(t,nullptr); return; }
+        std::vector<Bed> places(n); std::memcpy(places.data(),bytes,n*sizeof(Bed)); std::memcpy(&airC_,bytes+n*sizeof(Bed),sizeof airC_);
+        life_.take(t,places.data());
+    }
 
     bool init(gfx::Device& dev) override {
         gfx::TextureDesc d; d.width=kRow*3; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="sea life places"; places_=dev.createTexture(d);
@@ -94,7 +99,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) { if (f.body==sea_.body()) shown_=false; return; }
-        const bool was=shown_; shown_=false;
+        const bool was=shown_; shown_=close_=false;
         const double level=f.radius+sea_.model().level, high=planet::length(f.eye)-level;
         if (body_!=sea_.body() || high>kNearSea) { if (was) lots_=nullptr; return; }
         const Lens lens=Lens::of(f);
@@ -161,7 +166,7 @@ private:
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
     struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin; };
     struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc; };
-    Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false;
+    Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false, close_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
     double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, plunge_=0, sight_=60, dark_=0, lamp_=0, rayShare_=0;
@@ -191,10 +196,7 @@ private:
             int busy=0; for (const auto& [f,m]:models_) busy+=m.state==Model::Asked;
             if (busy<2 || instant_) for (const auto& f:life_.wanted(v)) if (!models_.contains(f)) { shape(f); if (++busy>=2 && !instant_) break; }
         }
-        if (!close || !askBed) return;
-        life_.approach(v);
-        planet::Tile t;
-        for (int k=instant_ ? 64 : 2;k>0 && life_.ask(t);--k) askBed(t);
+        if ((close_=close)) life_.approach(v);
     }
     double surfaceC(Vec d) {
         if (sst_.empty()) return surface_=std::max(airC_-3,-1.8);
