@@ -40,7 +40,6 @@ function make({worlds,T,main,orbits,names={},icons}){
     const m=q.focus;if(m&&m.id!==h.id){const i=out.findIndex(x=>x.id===m.id);if(i>=0)out.splice(i+1,0,...crew(m,{...q,rows:q.at===m.id?q.rows:null}));}
     const near={...q,rows:!q.at||q.at===h.id?q.rows:null};
     for(const x of crew(h,near))add(out,x);
-    if(h.id==='earth')out.push(once('satellites',()=>({...base,tiny:false,id:'satellites',title:T('Искусственные спутники'),kind:'craft',parent:'earth',thumb:icons.craft,swarm:true,line:T('Каждая точка — настоящий спутник, ступень ракеты или обломок на своей орбите. Наведите на точку, чтобы узнать имя.')})));
     return out;
   }
   return {list,find:(l,id)=>l.find(x=>x.id===id)||l.find(x=>x.live===id)};
