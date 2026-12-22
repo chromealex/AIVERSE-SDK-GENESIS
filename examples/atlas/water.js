@@ -39,7 +39,7 @@ vec4 seaSurf(vec2 q,float dc,float d){
 // The way a point of the still sea goes: east, north and up, metres. spacing: of the vertices.
 vec3 seaMove(vec2 q,float d,float dc,float spacing){ vec3 m=vec3(0); float g=seaGust(q,spacing);
   for(int i=0;i<${BANDS};i++){ float lod=log2(max(spacing*uWR[i].z,1e-3))+1.; if(lod>8.) continue; m+=textureLod(uWD,vec3(seaUv(q,i),float(i)),max(lod,0.)).xyz*seaShoal(i,d)*(i>1?g:1.); }
-  m*=uWOn; m.z+=seaSurf(q,dc,d).x; return m; }
+  m*=uWOn; if(spacing<8.) m.z+=seaSurf(q,dc,d).x*smoothstep(8.,2.5,spacing); return m; }
 // Slopes that can be seen (xy) and the variance of those that can not (zw); foam.
 vec4 seaSlope(vec2 q,float d,float pix,out float foam){ vec2 s=vec2(0), v=vec2(uWRest); foam=0.; float g=seaGust(q,pix);
   for(int i=0;i<${BANDS};i++){ float a=seaShoal(i,d)*(i>1?g:1.); vec2 u=seaUv(q,i); vec4 t=texture(uWS,vec3(u,float(i))); s+=t.xy*a; v+=max(t.zw-t.xy*t.xy,0.)*a*a; if(i<3) foam+=texture(uWD,vec3(u,float(i))).w*a*a*g; }
@@ -87,7 +87,7 @@ const HERE_FS = `out vec4 o; uniform float uDepth; void main(){ vec2 q=vec2(0); 
 const surfaceVS = P => P.HEAD + P.NOISE + P.PLACE + WAVES + `
 layout(location=0) in vec3 aT; uniform sampler2D uTB,uPB,uTC; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade,uK,uPixel; uniform vec3 uPar; out vec2 vT; out vec3 vP; out vec3 vN; out vec3 vW;
 void main(){ vec3 n; vec3 d=offs(aT.xy,n), p=uRel+d*uR; vec2 e=vec2(${P.EDGE}.5), b=textureLod(uTB,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).rg; if(uFade<1.) b=mix(textureLod(uPB,((uPar.xy+aT.xy*uPar.z)*${P.INNER}.+e)/${P.TEX}.,0.).rg,b,uFade);
-  float l=length(p), free=1.-smoothstep(.1,.5,textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a)*step(b.x,0.); vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,l*uPixel*5.)*free*smoothstep(2e4,8e3,l):vec3(0);
+  float l=length(p), free=1.-smoothstep(.1,.5,textureLod(uTC,(aT.xy*${P.INNER}.+e)/${P.TEX}.,0.).a)*step(b.x,0.); vec2 q=seaQ(p); vec3 m=l<2e4?seaMove(q,-b.x,-b.y,max(l*uPixel*5.,uSpan*uR/90.))*free*smoothstep(2e4,8e3,l):vec3(0);
   vW=p; vP=p+uWE*m.x+uWN*m.y+n*m.z; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); gl_Position.z-=gl_Position.w*2e-5*smoothstep(400.,3000.,l); }`;
 const SURFACE_HEAD = `
 in vec3 vW; uniform sampler2D uTB,uPB,uScene,uSceneD,uSkyV,uFoamT; uniform mat4 uVPw,uInv; uniform float uK,uNearBed; uniform vec2 uRes; uniform vec3 uClearK;
