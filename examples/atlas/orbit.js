@@ -60,13 +60,14 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *   color.head, color.water (col, mat, N of a sea pixel), color.land (col, mat, before the snow), color.end
  *   mesh.vertex    a corner of the ground: h metres over the sea at d (from the corner of the tile), n up; its uniforms stand in
  *                  mesh.head too, which goes into the fragment shader, so declare them in mesh.vertex.head
- *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
+ *   mesh.head, mesh.surface (NEAR_GRAINS: defined below 12 m, for shaders that take long to build; per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
  *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
  *   mesh.light (add to L: E light of the star, sh its shadow, V to the eye, skyL() the sky a mirror shows)
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["landforms.js", "forest.js", "macro/engine.js", "macro.js", "ground.js", "water.js", "ice.js", "fauna.js", "sites.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js", "forest.js", "ground.js", "water.js", "ice.js", "fauna.js", "sites.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+// Not yet here: macro/engine.js and macro.js. With them the first build of `mesh` holds the page for minutes on Metal.
 
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
@@ -582,7 +583,7 @@ class View {
     gl.getExtension("OES_texture_float_linear"); this.parallel = gl.getExtension("KHR_parallel_shader_compile");
     this.mobile = o.mobile !== undefined ? o.mobile : /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
-    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.warmed = 0; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
+    this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
     this.layers = []; const files = this.o.layers || LAYERS;
     this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
@@ -603,6 +604,14 @@ class View {
     gl.linkProgram(p); this.programs[name] = { p, s, u: null };
   }
   linked(name) { const k = this.parallel; return !k || this.gl.getProgramParameter(this.programs[name].p, k.COMPLETION_STATUS_KHR); }
+  // The grains of the ground make a long shader. The planet must not wait for it: it is built aside on the way down, and until it is ready
+  // the ground stands without grains. A browser that cannot build aside goes without them.
+  meshNear() {
+    const gl = this.gl, k = this.parallel, h = this.altitude; if (!this.near || !this.near.macros || h > 3e4 || !k && !this.instant) return false; let q = this.programs.meshNear;
+    if (!q) { const own = src => weave(src, this.layers); this.program("meshNear", own(MESH_VS), own(MESH_FS).replace("\n", "\n#define NEAR_GRAINS 1\n")); q = this.programs.meshNear; }
+    if (!q.warm) { if (!this.instant && !gl.getProgramParameter(q.p, k.COMPLETION_STATUS_KHR)) return false; q.warm = true; return true; }   // one frame with it at once: some drivers finish the work at the first draw
+    return h < 12;
+  }
   use(name) {
     const gl = this.gl, q = this.programs[name];
     if (!q.u) {
@@ -968,7 +977,7 @@ class View {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); this.each("begin"); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.each("aim"); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
-    if (list.length) { this.use("mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
+    if (list.length) { this.use(this.meshNear() ? "meshNear" : "mesh"); this.light(); this.each("bind", "mesh"); const dry = this.layers.some(([, l]) => l.hidden) ? list.filter(t => !this.each("hidden", t)) : list; this.drawTiles(dry, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); this.each("over", list); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", mix(1, .75, this.shift)); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
@@ -981,9 +990,10 @@ class View {
   capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
-  warm() { // the programs the ground needs are built while the planet still turns far away, one per frame
-    const n = [["depth", this.shadowF], ["plantDepth", this.shadowF], ["plant", this.sceneF], ["farDepth", this.shadowF], ["far", this.sceneF]][this.warmed]; if (this.frames < 4 || !this.g.rocky) return; if (!n) { this.layers.some(([, l]) => l.warm && l.warm(this)); return; } const gl = this.gl; if (!this.linked(n[0])) return; this.warmed++;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, n[1]); gl.enable(gl.DEPTH_TEST); this.use(n[0]); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (n[0] === "plant" || n[0] === "far") this.tex("uShadow", this.shadowT); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.DEPTH_TEST);
+  warm() { // the programs the ground needs are built while the planet still turns far away, one per frame; one that is not linked yet is waited for
+    const wood = this.warmWood ? ["plantDepth", "plant", "farDepth", "far", "snap", "hollow"] : [], q = this.cold = this.cold || ["depth", ...wood], n = q[0]; if (!this.g.rocky || this.frames < 4) return; if (!n) { this.layers.some(([, l]) => l.warm && l.warm(this)); return; } const gl = this.gl; if (!this.linked(n)) return;
+    q.shift(); gl.bindFramebuffer(gl.FRAMEBUFFER, n === "plant" || n === "far" ? this.sceneF : this.shadowF); gl.enable(gl.DEPTH_TEST); this.use(n); for (let i = 0; i < 15; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } if (n === "plant" || n === "far") this.tex("uShadow", this.shadowT);
+    if (n === "depth") { gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); } else this.warmWood(n); gl.disable(gl.DEPTH_TEST);
   }
   pace(dt) {
     if (dt > 1 || dt < .002 || this.frames < 90) return; const late = dt > this.beat * 1.7; this.lates = late ? (this.lates || 0) + 1 : 0; if (late && this.lates < 4) return;   // one slow frame is a hitch, four in a row are a load
