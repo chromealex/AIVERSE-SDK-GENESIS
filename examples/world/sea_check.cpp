@@ -1,7 +1,7 @@
 // The diver and the schools without a renderer: the camera goes through the surface both ways and never through the bed, whatever the
-// length of a frame; the fish of a school turn one after another, keep apart and flee.
+// length of a frame; the fish of a school turn one after another, keep apart and flee; nobody comes into being in front of the eye.
 #include "Dive.h"
-#include "Shoal.h"
+#include "SeaLife.h"
 #include <cstdio>
 #include <random>
 
@@ -64,4 +64,39 @@ void school() {
 }
 }
 
-int main() { flight(); school(); return failed ? 1 : 0; }
+
+// Ten minutes of swimming with turns of the head: whoever is in the picture was at its edge or in the haze a moment ago.
+void arrivals(double depth, double sst, bool dark, std::uint32_t luck=7) {
+    constexpr double R=6371000; std::map<std::string,LifeShape> sizes; std::map<std::string,double> comes; double clock=0;      // half sizes of the models, metres
+    SeaLife life([&](const std::string& f) { static const std::map<std::string,double> half{{"amphipod",.03},{"anglerfish",.12},{"atolla",.42},{"blueshark",1.8},{"bluetang",.17},{"clownfish",.07},{"cod",.5},{"crownjelly",.34},{"dolphin",1.5},
+        {"dumbo",.21},{"hatchetfish",.05},{"humpback",7.7},{"idol",.15},{"isopod",.17},{"lanternfish",.06},{"manta",3},{"moonjelly",.17},{"oarfish",2.5},{"rattail",.35},{"reefshark",1.1},{"sardine",.13},{"seapig",.09},{"sergeant",.12},
+        {"snailfish",.11},{"spermwhale",8.5},{"squid",4.3},{"tripodfish",.33},{"tuna",.83},{"turtle",.85},{"vampire",.14},{"ventshrimp",.03}};
+        const auto i=half.find(f); const double h=i==half.end() ? .5 : i->second; auto& q=sizes[f]; q={h,h*2,-h*.4,h*.4,3};
+        const double due=comes.try_emplace(f,2+3*double(comes.size())).first->second; return clock<due ? nullptr : &q; });      // the files come one by one, as on the page
+    life.earth(); life.seed(luck);
+    SeaLife::View v; v.radius=R; v.sst=sst; v.sight=dark ? 45 : 70; v.dark=dark; v.bed=-depth-6; v.dt=1/20.;
+    Vec eye=genesis::planet::direction(-16.6,145.9)*(R-depth); double heading=0; std::map<std::string,std::vector<Vec>> before; int late=0, seen=0, frames=0; double nearest=1e9; std::string who; double jump=0;
+    for (double t=0;t<600;t+=v.dt,++frames) {
+        const Vec up=genesis::planet::normalize(eye), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
+        heading+=(std::fmod(t,40)<3 ? .5 : 0)*v.dt; const Vec look=north*std::cos(heading)+east*std::sin(heading), right=genesis::planet::cross(look,up);
+        eye=genesis::planet::normalize(eye+look*(std::fmod(t,60)<30 ? 1.2*v.dt : 0))*(R-depth); v.eye=eye; v.look=look; v.seconds=clock=t;
+        const auto side=[&](Vec a, double k) { return genesis::planet::normalize(a+look*k); }; v.sides={side(right,.95),side(right*-1,.95),side(up,.53),side(up*-1,.53)};
+        std::map<std::string,std::vector<Vec>> now; std::map<std::string,double> grains;
+        for (const auto& lot:life.draw(v)) for (const auto& r:lot.rows) {
+            const Vec at{r.at[0],r.at[1],r.at[2]}; now[lot.kind->file].push_back(at+eye); ++seen; if (t<1.2) continue;
+            const double d=genesis::planet::length(at), body=std::max(lot.half*r.size,.02); bool inside=true; for (const Vec& p:v.sides) inside&=genesis::planet::dot(p,at)>body*1.2+d*.06;      // well inside the picture
+            if (!inside || d>v.sight*(dark ? .35 : .9)) continue;
+            double least=1e9; for (const Vec& q:before[lot.kind->file]) least=std::min(least,genesis::planet::length(q-(at+eye))); if (least>.6+body) { ++late; if (d<nearest) { nearest=d; who=lot.kind->file; jump=least; } }
+        }
+        before.swap(now);
+    }
+    std::printf("%.0f m down: %d bodies in %d frames, %d out of nothing",depth,seen,frames,late); if (late) std::printf(", the nearest %s at %.1f m",who.c_str(),nearest); std::printf("\n"); (void)jump;
+    check(seen>frames/5,"there is life around"); check(!late,"none appears before the eye");
+}
+
+void levels() {
+    for (const double s:{1.,.3,-.3,.02,-.98}) { const float w=LifeRow::packed(1.27,s); const double back=(w-std::floor(w))/.49-1; if (std::fabs(back-s)>.01 || std::floor(w)!=127) { check(false,"the share of a level survives"); return; } }
+    check(true,"the share of a level survives");
+}
+
+int main() { flight(); school(); levels(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }

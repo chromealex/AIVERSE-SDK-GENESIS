@@ -545,12 +545,12 @@ void main() {
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(kMesh*kMesh*6);
         }
     }
-    /// Depth alone, for the engine's sun shadow.
-    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within) const {
+    /// Depth alone, for the engine's sun shadow; bed: of the land under the sea, for a lamp under water.
+    void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (planet::length(t.node->centre-v.frame.eye)-t.node->reach>within) continue;
-            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0;
+            auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); dev.drawIndexed(indices);
         }
     }
