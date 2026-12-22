@@ -111,9 +111,10 @@ float stormSun(vec2 x,float h,vec2 s,float t,float R,float bend,float inner,vec2
     // For the ball and its sheets. Wants noised(), uStorm (w: how many) and WEATHER. u: unit, from the middle of the planet; q: where the gas is looked up.
     static constexpr const char* kPaint=R"(
 void stormAxes(int i,out vec3 E,out vec3 N){ vec3 A=uStormAt[i].xyz; E=abs(A.y)>.99999?vec3(0.,0.,1.):normalize(cross(vec3(0.,1.,0.),A)); N=cross(A,E); }
+float stormOwn=0.;      // 1 where a spot draws its white clouds itself and the map's must stay away
 // calm: 1 where nothing else may stir. dye: what the storm brings along and its share; curl: how high its clouds stand, about -1..1.
 vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
-  calm=0.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i],M=uStormMore[i]; vec3 v=u-A.xyz; if(dot(v,v)>A.w*A.w*6.*max(B.x*B.x,1.)) continue; vec3 E,N; stormAxes(i,E,N);
+  calm=stormOwn=0.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i],M=uStormMore[i]; vec3 v=u-A.xyz; if(dot(v,v)>A.w*A.w*6.*max(B.x*B.x,1.)) continue; vec3 E,N; stormAxes(i,E,N);
     vec2 a=vec2(dot(v,E)/B.x,dot(v,N))/A.w; float r=length(a); if(r>2.2) continue; float in_=1.-smoothstep(.85,1.5,r),kind=B.w,side=B.y<0.?-1.:1.; if(kind>3.5&&kind<5.5) continue;
     float spin=M.x*in_,C=cos(spin),S=sin(spin); vec2 s=vec2(a.x*C+a.y*S,-a.x*S+a.y*C);                                   // turned with the wind, rigidly: s belongs to the clouds
     float t=-B.y*pow(max(1.-r/1.5,0.),1.6)*smoothstep(0.,.05,r); C=cos(t); S=sin(t); vec2 m=vec2(s.x*C-s.y*S,s.x*S+s.y*C)*mix(M.z,1.,smoothstep(.9,2.2,r))-a; q+=(E*m.x*B.x+N*m.y)*A.w; calm=max(calm,in_);
@@ -124,7 +125,7 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
       curl+=ring*(.55+.5*streak)+arm*.40+streak*.5*in_*smoothstep(1.,1.3,x)-hole*(.75-.9*puffs-.25*streak);
       dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.5*streak+1.6*puffs),1.),uStormTint[i].a*hole*(1.-.35*puffs)); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*.22*(1.-smoothstep(1.,1.6,r))*step(1.,x)); }
     else if(kind<1.5){ curl+=streak*.35*in_; dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.35*streak),1.),uStormTint[i].a*(1.-smoothstep(.55,1.05,r+rag*.1))); }
-    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.025),lump=noised(vec3(s*vec2(17.,23.),3.),906u).x*.6+noised(vec3(s*vec2(47.,61.),5.),907u).x*.4,c=M.w*(1.-smoothstep(.14,.46,r+rag*.12+streak*.08)); c*=smoothstep(-.10,.30,c-.35+lump); dye=mix(dye,vec4(mix(uStormTint[i].rgb*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.62,.74,.80),c),1.),max(uStormTint[i].a*o,c)); curl+=c*(.5+lump*1.6); }
+    else if(kind<2.5){ float o=1.-smoothstep(.62,1.08,r+rag*.025),lump=0.; vec2 w=s*vec2(B.x,1.)+vec2(rag,n1.y*.1)*.02; for(int k=0;k<4;k++){ float f=11.*pow(2.3,float(k)); lump+=(.42-abs(noised(vec3(w*f,3.+float(k)*2.),906u+uint(k)).x)*1.5)*pow(.62,float(k)); } lump*=.55; float c=M.w*(1.-smoothstep(.14,.46,r+rag*.12)),own=min(M.w*4.,1.)*(1.-smoothstep(.55,.85,r)); stormOwn=max(stormOwn,own); c*=smoothstep(.02,.40,c-.80+lump*1.7); dye=mix(dye,vec4(mix(mix(uStormTint[i].rgb,vec3(.17,.40,.56),own*.45)*(1.+.16*streak*smoothstep(1.,.6,r)),vec3(.70,.92,.99),c),1.),max(uStormTint[i].a*o,max(c,own*1.17))); curl+=c*(.5+lump*1.6); }
     else if(kind>5.5){ float o=1.-smoothstep(.45,1.1,r+rag*.35+streak*.2); dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.45*streak),1.),uStormTint[i].a*o); curl-=o*(.6+.4*streak); }
     else { float o=smoothstep(.10,.95,1.-r+n1.x*.35+noised(vec3(s*vec2(3.,5.),4.),904u).x*.6+noised(vec3(s*vec2(9.,19.),6.),905u).x*.35); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*o); curl+=o*.8; } }
   return q; }
