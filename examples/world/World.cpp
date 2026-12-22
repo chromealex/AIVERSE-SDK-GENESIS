@@ -1,6 +1,7 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Clouds.h"
 #include "Course.h"
+#include "Grass.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
 #include "Ground.h"
@@ -46,7 +47,7 @@ class World {
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Clouds* clouds=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr;
+    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -216,8 +217,11 @@ public:
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
+        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
+        if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         return true;
     }
+    bool file(const std::string& layer, const std::uint8_t* p, std::size_t size) { for (const auto& l:layers) if (layer==l->name()) { dirty=true; return l->file(*dev,p,size); } return false; }
     /// The walk: animals of the page around the place the camera is at.
     int beast(const std::string& name, const std::string& glb, double speed) { if (!herd) return -1; const int k=herd->kind(*dev,name,glb,speed); if (k<0) pageFail(herd->error().c_str()); return k; }
     void walk(int body, Vec place) { if (herd) stroll.open(body,place,space.bodies[std::size_t(body)].radius); dirty=true; }
@@ -349,7 +353,8 @@ public:
         if (moved || dirty || course.moving() || ground.fading()) still=0; else still+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
-        if (among) stroll.step(*herd,dt);
+        // Animals come when the ground under the place is there in full.
+        if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=wild(near,dir,dt);
         const bool waves=among || alive || (extra[std::size_t(near)].sea && altitude<3000);
         if (still>1.2 && !waves) { pageFrame(0); return; }
@@ -490,12 +495,13 @@ public:
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
     struct Asked { std::string layer; Want want; double at; };
     std::vector<Asked> growing;
+    bool hungry=false;
     void grow() {
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         std::vector<std::pair<const Layer*,Want>> all; std::vector<Want> some;
         for (const auto& l:layers) { some.clear(); l->wants(some); for (const auto& w:some) all.push_back({l.get(),w}); }
         std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.second.weight>b.second.weight; });
-        int room=pageRoom();
+        hungry=!all.empty(); int room=pageRoom();
         for (const auto& [l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
@@ -512,7 +518,7 @@ public:
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
-        int room=pageRoom();
+        int room=pageRoom()-(hungry ? 2 : 0);          // the layers wait for the same workers
         for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
@@ -539,6 +545,8 @@ EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
 }
+/// The file of a layer; 0: broken or no such layer.
+EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
 /// An animal of the walk; speed: metres a second of its clip. Returns its number, -1 when the file is broken.
 EMSCRIPTEN_KEEPALIVE int world_beast(const char* name, const char* glb, int size, double speed) { return app->beast(name,std::string(glb,std::size_t(size)),speed); }
 /// Opens the walk at a place; body -1 closes it.

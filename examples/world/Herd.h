@@ -7,11 +7,13 @@
 #include "Volume.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
+#include "engine/render/Shaders.h"
 #include <algorithm>
 #include <functional>
 #include <unordered_map>
 
 namespace genesis::world {
+using aiverse::render::mat4;
 
 class Herd final : public Layer {
 public:
