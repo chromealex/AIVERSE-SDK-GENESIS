@@ -195,12 +195,44 @@ private:
     gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
     double now=0;
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
-    /// height in the picture shrinks with eye / distance. The root of that is shared between its height and its width; mountains stand
+    /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
     double split(int level, double radius, double pixel) const {
         const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine;
-        return full*std::clamp(std::cbrt(over/full),.28+.27*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
+        return full*std::clamp(std::sqrt(over/full),.14+.41*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
+    /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
+    /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
+    /// Tiles must come from near to far; what is said to be hidden is hidden for certain.
+    struct Skyline {
+        static constexpr int kWays=512;
+        std::array<float,kWays> line{}; Vec up, x, y; double eye=0, radius=1, from=1e30; bool on=false;
+        void open(Vec at, double r, double nearest) {
+            on=true; line.fill(-1e9f); eye=planet::length(at); radius=r; from=nearest; up=at*(1/eye);
+            x=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)); y=planet::cross(up,x);
+        }
+        /// Slope from the eye to a point `high` over the radius, `far` metres away along the ground.
+        double slope(double high, double far) const { const double t=std::min(far/radius,1.5), r=radius+high; return (r*std::cos(t)-eye)/std::max(r*std::sin(t),1e-3); }
+        static std::size_t way(int i) { return std::size_t(((i%kWays)+kWays)%kWays); }
+        static constexpr double kTurn=kWays/(2*planet::kPi);
+        bool hides(Vec to, double reach, double high) const {
+            const double d=planet::length(to), nearest=d-reach; if (!on || nearest<from) return false;
+            double top=std::max(slope(high,nearest),slope(high,d+reach));
+            if (radius+high<eye) { const double edge=std::acos((radius+high)/eye)*radius; if (edge>nearest && edge<d+reach) top=std::max(top,slope(high,edge)); }
+            const double at=std::atan2(planet::dot(to,y),planet::dot(to,x)), half=std::asin(std::min(reach/d,1.0));
+            for (int i=int(std::floor((at-half)*kTurn)), last=int(std::floor((at+half)*kTurn));i<=last;++i) if (line[way(i)]<top) return false;
+            return true;
+        }
+        /// A tile that is drawn: its corners as seen from the eye and its lowest place.
+        void add(Vec to, double reach, double low, const std::array<Vec,4>& corners) {
+            const double d=planet::length(to), nearest=d-reach; if (!on || nearest<=0) return;
+            const double at=std::atan2(planet::dot(to,y),planet::dot(to,x)); double a=0, b=0;
+            for (const Vec& c:corners) { double w=std::atan2(planet::dot(c,y),planet::dot(c,x))-at; w-=2*planet::kPi*std::round(w/(2*planet::kPi)); a=std::min(a,w); b=std::max(b,w); }
+            if (b-a>3) return;
+            const float v=float(std::min(slope(low,nearest),slope(low,d+reach)));
+            for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) { auto& z=line[way(i)]; z=std::max(z,v); }
+        }
+    } skyline;
     static constexpr int kBlind=2;      // levels guessed ahead
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
@@ -382,10 +414,19 @@ void main() {
                 low=std::clamp(low,lowest,0.0); if (std::sqrt(std::max(eye*eye-(R+low)*(R+low),0.0))<turn*R*.7) floor=std::max(floor,low);
             }
         }
+        // Hidden ground still throws shadows, so what is near stays. Meshes turn into their parents', hence the margin of a tenth.
+        skyline.on=false; if (f.altitude>0 && f.altitude<R*.002 && within>=1e30) skyline.open(f.eye,R,std::max(150.0,f.altitude*8));
+        const auto behind=[&](const Node& n) { return skyline.hides(n.centre-f.eye,n.reach,n.high+(n.high-n.low)*.1+1); };
+        // Children from near to far.
+        const auto order=[&](const Key& k) {
+            std::array<std::pair<double,int>,4> o;
+            for (int c=0;c<4;++c) o[std::size_t(c)]={planet::length(planet::Tile{k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}.at(.5,.5)*eye-f.eye),c};
+            std::sort(o.begin(),o.end()); return o;
+        };
         // A tile that is not there yet, by the heights of the one it lies in: surely out of sight?
         const auto outside=[&](const Key& k, const Node& in) {
             const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75+(in.high-in.low)*.5, low=R+floor, top=R+in.high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
-            return !side(at,half*1.05) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
+            return !side(at,half*1.05) || skyline.hides(at-f.eye,half,in.high+(in.high-in.low)*.1+1) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const auto want=[&](const Key& k, double weight) {
             auto& n=nodes[k]; n.seen=now;
@@ -400,7 +441,7 @@ void main() {
         const auto seek=[&](auto&& self, const Key& k, double weight, double high, int blind) -> void {
             auto& n=nodes[k]; n.seen=now; double d;
             if (n.ready) {
-                if (hidden(n,floor) || !side(n.centre,n.reach*1.05)) return;
+                if (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n)) return;
                 d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0); high=n.high;
             } else {
                 want(k,weight); if (--blind<0) return;
@@ -415,7 +456,7 @@ void main() {
         const auto walk=[&](auto&& self, const Key& k) -> void {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready) return;
-            if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05))) return;
+            if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n))) return;
             const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
@@ -435,7 +476,11 @@ void main() {
                 }
                 ++wanted; have+=all;
             }
-            if (all) { for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); return; }
+            if (all) { for (const auto& [_,c]:order(k)) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); return; }
+            if (skyline.on) {
+                std::array<Vec,4> rim; for (int c=0;c<4;++c) rim[std::size_t(c)]=n.tile.at(c&1,c>>1)*R-f.eye;
+                skyline.add(n.centre-f.eye,n.reach,n.low-(n.high-n.low)*.1-1,rim);
+            }
             Shown s{&n,{}};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
@@ -451,7 +496,10 @@ void main() {
             out.tiles.push_back(s);
         };
         out.sea=false;
-        for (int k=0;k<6;++k) { want({f.body,k,0,0,0},1e9); walk(walk,{f.body,k,0,0,0}); }
+        std::array<std::pair<double,int>,6> faces;
+        for (int k=0;k<6;++k) { want({f.body,k,0,0,0},1e9); faces[std::size_t(k)]={planet::length(planet::Tile{k,0,0,0}.at(.5,.5)*eye-f.eye),k}; }
+        std::sort(faces.begin(),faces.end());
+        for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.node->centre-f.eye)-a.node->reach<planet::length(b.node->centre-f.eye)-b.node->reach; });
     }
     void asked(const Key& k) { nodes[k].asked=now; }
