@@ -293,8 +293,9 @@ struct Apollo {
                 rocks.clear();
                 pieces.clear();
             }
+            gravelBatch.step=staged ? 1800 : 1<<24;
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true,
-                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles,&rocks,staged ? &gravelBatch : nullptr,
+                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles,&rocks,&gravelBatch,
                 WebBudget::phone() ? &pieces : nullptr);
             if(gravelBatch.mesh)return true;
 #ifdef AIVERSE_WITH_WEBGPU
@@ -372,14 +373,22 @@ struct Apollo {
     // Metres of the landing frame on one continuous chart. A nearby pick
     // carries the chart over, so soil and stones keep their places.
     double anchorX=0,anchorZ=0;
+    uint32_t frameId=0;
+    // Large phases of a chart do not fit the cell numbers.
+    void anchor(const WebLocation& at) {
+        anchorX=std::fmod(at.lon*WebLocation::moon*std::cos(at.lat),4096.);
+        anchorZ=std::fmod(-at.lat*WebLocation::moon,4096.);
+    }
     void carry(const WebLocation& from,const WebLocation& to) {
         const double dl=to.lon-from.lon,radial=WebLocation::moon*std::cos(to.lat);
         const double x=radial*std::sin(dl),y=radial*std::cos(dl)*std::cos(from.lat)+WebLocation::moon*std::sin(to.lat)*std::sin(from.lat);
         const double z=radial*std::cos(dl)*std::sin(from.lat)-WebLocation::moon*std::sin(to.lat)*std::cos(from.lat);
         if(y>0 && std::hypot(x,z)<200000.) { anchorX+=x;anchorZ+=z; }
-        else { anchorX=to.lon*radial;anchorZ=-to.lat*WebLocation::moon; }
+        else anchor(to);
     }
     void settle() {
+        if(!frameId++)anchor(patch);
+        gravelBatch.fixed=true;gravelBatch.x=anchorX;gravelBatch.z=anchorZ;
         const double dl=WebLocation::b-patch.lon,radial=WebLocation::moon*std::cos(WebLocation::a);
         const double at[2]{radial*std::sin(dl),radial*std::cos(dl)*std::sin(patch.lat)-WebLocation::moon*std::sin(WebLocation::a)*std::cos(patch.lat)};
         const bool near=std::cos(dl)>0 && std::hypot(at[0],at[1])<400000.;
@@ -1087,7 +1096,7 @@ struct Apollo {
         }
         field.closeRock=eyeHeight<.48 && nav.showDetail && surfaceReady &&
             facingRock(camera.eye()*(1.f/units),render::normalize(camera.target-camera.eye()));
-        if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,seed,nav.showDetail&&surfaceReady)) {
+        if (!field.update(dev,groundGrid,charts,detailX,detailZ,detailDistance,frameId,anchorX,anchorZ,nav.showDetail&&surfaceReady)) {
             started=fail("regolith upload"); return;
         }
         if (field.pending()) remaining=settle;

@@ -74,12 +74,12 @@ struct WebRegolith {
         // Clods and grains, largest first. Each rests on the soil below it
         // and keeps one reflectance over its whole outline.
         const auto ground=blur(h,3);
-        constexpr int clods=60000;
+        constexpr int clods=120000;
         for(int k=0;k<clods;++k) {
-            const float r=std::min(9.f,1.25f*std::pow((k+.6f)/clods,-.36f));
+            const float r=std::min(9.f,1.25f*std::pow((k+.6f)/clods,-.31f));
             const float cx=side*random(),cy=side*random(),angle=6.2831853f*random();
             const float cs=std::cos(angle),sn=std::sin(angle),aspect=1.f+.7f*random();
-            const float phase=6.2831853f*random(),lobe=.04f+.09f*random(),sharp=1.f+2.6f*random();
+            const float phase=6.2831853f*random(),lobe=.04f+.09f*random(),sharp=.3f+1.5f*random()*random();
             const float tiltX=.5f*(random()-.5f),tiltY=.5f*(random()-.5f),height=r*(.42f+.5f*random());
             // Bare grains differ in colour. Dust coats everything larger alike.
             const float shade=random(),bare=std::clamp((4.5f-r)/2.5f,0.f,1.f);
@@ -168,13 +168,15 @@ const mat2 SPIN=mat2(-0.7373688,0.6754904,-0.6754904,-0.7373688);
 vec2 phase(float n) { return u_phase[int(clamp(n,-11.0,4.0))+11].xy; }
 // Clods and chips stay below a few metres. Craters carry the wider relief.
 mediump float strength(float n) { return clamp(0.18-0.37*n,0.0,1.0); }
+// Separate minerals show in sand. Coarser soil keeps one coat of dust.
+mediump float mineral(float n) { return 1.0+clamp(-0.6*n-1.8,0.0,1.1); }
 void layer(mat2 turn,vec2 p,float scale,float lod,float n,float w,inout mediump vec3 sum) {
     mediump float gain=w*strength(n);
     if(gain<=0.0)return;
     mediump vec4 t=textureLod(tex2,turn*p*scale+phase(n),lod);
     mediump vec2 g=t.xy*4.0-2.0;
     sum.xy+=(g*turn)*gain;
-    sum.z*=1.0+gain*(2.0*t.z-1.0);
+    sum.z*=max(0.15,1.0+gain*mineral(n)*(2.0*t.z-1.0));
 }
 // `foot` is the binary logarithm of the pixel footprint in metres.
 vec4 regolith(vec2 p,float foot,vec3 sun) {
@@ -198,8 +200,8 @@ vec4 regolith(vec2 p,float foot,vec3 sun) {
     mediump float far=textureLod(tex2,uv+run*(0.009/l),level).a;
     mediump vec2 g=t.xy*4.0-2.0;
     sum.xy+=(g*b)*gain;
-    sum.z*=1.0+gain*(2.0*t.z-1.0);
-    return vec4(sum,1.0-gain*smoothstep(0.0,0.0025,(far-t.a)*0.0625-0.009*sun.z/l));
+    sum.z*=max(0.15,1.0+gain*mineral(n+1.0)*(2.0*t.z-1.0));
+    return vec4(sum,1.0-0.8*gain*smoothstep(0.0,0.0025,(far-t.a)*0.0625-0.009*sun.z/l));
 }
 )";
 };

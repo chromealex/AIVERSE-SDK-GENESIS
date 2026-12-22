@@ -235,7 +235,8 @@ void main() {
         float d2=dot(d,d),fade=clamp(1.0-d2/(u_lampPos.w*u_lampPos.w),0.0,1.0);
         vec3 l=d*inversesqrt(max(d2,1e-6));
         float cone=smoothstep(u_lampDir.w,u_lampColor.w,-dot(l,u_lampDir.xyz));
-        color+=base*u_lampColor.rgb*(fade*fade*cone*cone*max(dot(n,l),0.0));
+        float inc=max(dot(n,l),0.0);
+        color+=base*u_lampColor.rgb*(1.25*fade*cone*mix(inc,2.0*inc/(inc+ndv+0.05),0.6));
     }
     o_color=vec4(rtsEncodeScene(film(color)),u_misc.z);
 })";
