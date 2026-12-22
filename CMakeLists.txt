@@ -321,6 +321,10 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The ground of planets for the viewer on AIVERSE: tiles meet, no steps, closer only adds detail (examples/planet).
+    add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
+    add_test(NAME planet_ground COMMAND planet_ground)
+    set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")

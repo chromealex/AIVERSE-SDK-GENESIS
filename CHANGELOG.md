@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [The ground of planets in C++](docs/globe.md#the-ground-in-c-examplesplanet) for the viewer on AIVERSE (`examples/planet`): heights, colour and shares of sand, soil, rock, snow and grass from orbit down to a centimetre, the same planets as in the first viewer, with uneven craters and the measured shores and plains of the Earth and Mars left as measured.
 - [Spacecraft of the Earth and the Moon](docs/craft.md): models and cards of Chandra, XMM-Newton, Tiangong, Vanguard 1, Danuri, Chandrayaan-2 and ARTEMIS P1/P2; the lunar demo of the main screen steps aside while one is looked at.
 - [Animals on the living planets](docs/globe.md#animals-examplesatlasfaunajs): herds and flyers on the ground of `orbit.js`. The Earth has eleven real species in the lands where they live, other planets with animals show the bodies the model computed for them, labelled so. Main screen: button «К животным».
 - Time slider: the layout follows the width of its section (container queries), so it fits a column of an article ([docs/planet-time.md](docs/planet-time.md)).

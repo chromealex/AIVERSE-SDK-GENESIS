@@ -241,3 +241,21 @@ A cascade of the shadows is a box 16 times as deep as it is wide. What stands ne
 Ground beside the picture casts too (`this.casters`). The light of the sky (`uSkyE`) carries the colour of the star.
 
 `tools/bench/orbit_webkit.swift` walks down to 2 cm in Safari's engine and fails on a black picture.
+
+## The ground in C++ (examples/planet)
+
+The viewer on AIVERSE draws the same planets with a ground worked out on the processor, in worker threads of the page.
+`examples/planet/Tile.h` is the contract: a tile of a cube face, what lies at a point, the class `Surface`.
+`examples/planet/Ground.h` is the ground itself, `Open.cpp` makes it from the files above. No renderer, no disk, no JSON
+library: only the standard library, so it builds for wasm as it is.
+
+- The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
+  Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
+  plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
+- Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
+  for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's
+  middle.
+- Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
+- `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
+  that the ground has no steps.
