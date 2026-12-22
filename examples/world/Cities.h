@@ -32,7 +32,9 @@ public:
     void body(int b) { body_=b; }
     const std::string& error() const { return error_; }
 
-    void known(const std::vector<std::array<int,2>>& cells) { for (const auto& c:cells) known_.insert({key(c[0],c[1]),true}), blocks_[key(c[0]>>2,c[1]>>2)]; }
+    void known(const std::vector<std::array<int,2>>& cells) { for (const auto& c:cells) known_.insert({key(c[0],c[1]),1}), blocks_[key(c[0]>>2,c[1]>>2)];
+        // How many cells a known one lies from the edge: seen from above the ready pictures melt over that width.
+        for (auto& [k,deep]:known_) { const int x=int(k&0xfffff), y=int(k>>20); deep=kMelt; for (int j=-kMelt;j<=kMelt;++j) for (int i=-kMelt;i<=kMelt;++i) if (!known_.count(key(x+i,y+j))) deep=std::min(deep,std::max(std::abs(i),std::abs(j))); } }
     /// Cells of zoom 8 with main roads and railways, town::Net.
     void nets(const std::vector<std::array<int,2>>& cells) { for (const auto& c:cells) nets_[key(c[0],c[1])]; }
     /// Railways for whoever drives on them: zoom 14 around the eye with true heights, zoom 8 of the whole Earth on the sphere; none: the cell is gone.
@@ -207,7 +209,7 @@ public:
     }
 
 private:
-    static constexpr int kLevels=11, kFar=6,     // from kFar on the sheets are filled with ready pictures where there are any
+    static constexpr int kMelt=3; static constexpr int kLevels=11, kFar=6,     // from kFar on the sheets are filled with ready pictures where there are any
         kSide=1024, kSheet=1440, kWindow=2048;
     static constexpr std::uint32_t kLights=60000;
     static constexpr double kCells=16384;
@@ -229,7 +231,7 @@ private:
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
     std::string error_; double now_=0, share_=1; bool shown_=false, worldAsked_=false; std::size_t held_=0, missing_=0;
-    std::map<std::int64_t,bool> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
+    std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
     gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, window_, empty_; gfx::ShaderHandle flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::PipelineHandle flatPipe_, lightPipe_, linePipe_, housePipe_, castPipe_; gfx::BufferHandle quads_, square_;
     Program resolve_, over_, lay_; Shared shared_{}; Laid laid_{};
@@ -282,7 +284,7 @@ private:
         // Which cells are known, four corners a cell: the edge of the known city melts into the window.
         struct { float at[4], block[4], known[64][4]; } k{}; const double step=std::max(1.0,std::ceil(s.half*2/14)); const auto known=[&](auto&& there) {
             const int bx=int(std::floor(s.x/step))-7, by=int(std::floor(s.y/step))-7; k.at[0]=float(s.x/step-bx); k.at[1]=float(s.y/step-by); k.at[2]=float(s.half/step);
-            for (int j=0;j<16;++j) for (int i=0;i<16;++i) { const int x=int((bx+i)*step), y=int((by+j)*step); k.known[(j*16+i)/4][(j*16+i)%4]=there(x-1,y-1) && there(x,y-1) && there(x-1,y) && there(x,y) ? 1.f : 0.f; } };
+            for (int j=0;j<16;++j) for (int i=0;i<16;++i) { const int x=int((bx+i)*step), y=int((by+j)*step); k.known[(j*16+i)/4][(j*16+i)%4]=std::min({float(there(x-1,y-1)),float(there(x,y-1)),float(there(x-1,y)),float(there(x,y))}); } };
         bool above=false; if (l>=kFar) for (const auto& [q,b]:blocks_) if (b.color.valid() && b.light.valid()) { const double x=double(q&0xfffff)*4, y=double(q>>20)*4; above|=x<s.x+s.half && x+4>s.x-s.half && y<s.y+s.half && y+4>s.y-s.half; }
         if (!openTargets(dev,{big_,bigKind_},true,true)) return false;
         // Main roads first: thinner than a pixel they keep their width in how much of it they cover. A cell with its own streets wipes them.
@@ -312,7 +314,7 @@ private:
         resolve_.use(dev); dev.setTexture(0,big_); dev.setTexture(1,bigKind_); dev.setTexture(2,glow_); dev.setUniforms(0,&k,sizeof k); dev.draw(3); dev.endPass();
         if (above) {
             if (!openTargets(dev,{color_,mark_},false,true,0,l)) return false;
-            known([&](int x, int y) { const auto i=blocks_.find(key(x>>2,y>>2)); return known_.count(key(x,y))>0 && i!=blocks_.end() && i->second.color.valid(); });
+            known([&](int x, int y) { const auto i=blocks_.find(key(x>>2,y>>2)); const auto at=known_.find(key(x,y)); return at!=known_.end() && i!=blocks_.end() && i->second.color.valid() ? float(at->second)/float(kMelt) : 0.f; });
             over_.use(dev);
             for (const auto& [q,b]:blocks_) if (b.color.valid() && b.light.valid()) {
                 const double x=double(q&0xfffff)*4, y=double(q>>20)*4; if (x>=s.x+s.half || x+4<=s.x-s.half || y>=s.y+s.half || y+4<=s.y-s.half) continue;
@@ -415,9 +417,8 @@ void sheet(int l,vec2 c,vec2 along,out vec4 a,out vec4 m){ a=vec4(0.); m=vec4(0.
   a.rgb/=big; a.a*=.25; m.xyz*=.25; }
 // Streets nobody has mapped for us yet: a bent net with a mean of one, for the light (x) and as a line (y), and roofs (z).
 vec3 net(vec2 p,float foot){ vec2 q=p+(vec2(grain(p/512.,16.),grain(p/512.+7.5,16.))-.5)*190.+(vec2(grain(p/2048.,4.),grain(p/2048.+2.5,4.))-.5)*900.;
-  vec2 a=abs(fract(q/512.)-.5)*512., b=abs(fract(q/vec2(128.,81.92))-.5)*vec2(128.,81.92); float f=max(foot,3.);
-  vec2 A=1.-smoothstep(vec2(9.),vec2(9.+f*1.5),256.-a), B=1.-smoothstep(vec2(4.),vec2(4.+f*1.5),vec2(64.,40.96)-b); float big=max(A.x,A.y), small=max(B.x,B.y), mb=(18.+f*1.5)/256., ms=(8.+f*1.5)*(1./128.+1./81.92);
-  return vec3(.45+.25*big/max(mb,.05)+.30*small/max(ms,.05),max(big,small),grain(q/11.,8192./11.)*.5+grain(q/29.,8192./29.)*.5); }
+  vec2 b=abs(fract(q/vec2(128.,81.92))-.5)*vec2(128.,81.92); float f=max(foot,3.); vec2 B=1.-smoothstep(vec2(4.),vec2(4.+f*1.5),vec2(64.,40.96)-b); float small=max(B.x,B.y), ms=(8.+f*1.5)*(1./128.+1./81.92);
+  return vec3(.70+.30*small/max(ms,.05),small*.6,grain(q/11.,8192./11.)*.5+grain(q/29.,8192./29.)*.5); }
 void main(){
   vec2 s=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz); float along=max(-dot(d,uZ.xyz),1e-4);
   float back=1.-textureLod(tex1,vUv,0.).r, t; if(back<=0.) discard;
@@ -434,7 +435,7 @@ void main(){
   vec2 g=vec2(uGeo.x+dl/6.2831853,uGeo.y-df/3.14159265); float wide=foot/sqrt(nv);
   vec3 w=textureLod(tex9,vec2(fract(g.x),g.y),max(0.,log2(wide/4887.))).rgb; w*=w; float built=w.g, shine=w.r;
   if(uWindow.z>0.){ vec2 e=vec2(fract(g.x-uWindow.x+.25)-.25,g.y-uWindow.y)*uWindow.zw; vec2 m=abs(e-.5); float in1=smoothstep(.5,.44,max(m.x,m.y));
-    if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built)+0.*f,1.)*(.25+.75*smoothstep(0.,.25,f)),in1); built=mix(built,f,in1); } }
+    if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
   float sea=textureLod(tex2,vUv,0.).a; float dry=smoothstep(-6.,-.5,sea);
   vec4 a=vec4(0.),m=vec4(0.); float cover=0., known=0.; float fs=max(foot,foot/nv*.25); bool got=false; vec2 uv;
   if(sMore.z<130000.){
