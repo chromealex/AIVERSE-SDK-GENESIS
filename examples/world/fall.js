@@ -58,7 +58,7 @@ function mount(parent, o) {
     if (broken && f.mode !== 'hang') return [T('Аппарат уже разорван притяжением'), T('дальше летит только взгляд')];
     if (f.mode === 'hang') return [T('Двигатель держит'), T('перегрузка') + ' ' + large(g) + ' g' + (g > 100 ? ', ' + T('живой не выдержит') : '')];
     if (f.mode === 'brake') return [T('Торможение'), T('перегрузка') + ' ' + large(g) + ' g'];
-    return [T('Падение, вы невесомы'), hour];
+    return [f.felt > 1 ? T('Разгон до свободного падения') : T('Падение, вы невесомы'), hour];
   }
   function draw(now) {
     if (!live) return; requestAnimationFrame(draw); const v = o.view(); if (!v || !v.state) return;

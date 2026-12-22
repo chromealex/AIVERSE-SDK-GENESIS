@@ -1,7 +1,6 @@
 // The fall into a black hole against what is known in closed form, and the camera as a hand would drive it.
 //   c++ -std=c++20 -O2 -I. examples/world/fall_check.cpp -o fall_check && ./fall_check
 #include "Fall.h"
-#include "Hole.h"
 #include <cstdio>
 #include <string>
 
@@ -43,6 +42,11 @@ int main() {
               near("the far clock",f.far()-far0,f.own()-own0+(sent(f.r())-sent(r0))*fall::seconds(kSgrA),2e-3); std::printf("from 30 M: %.0f s to the horizon, %.1f s inside\n",wall,page-wall); }
       }
       must(in && !f.on(),"comes to the end"); must(page<200,"comes in time: "+std::to_string(page)); must(most<2.5,"the head turns by "+std::to_string(most)); }
+
+    // The head levels itself: the hole ends up straight below, also when the fall begins with a turned and tilted view.
+    for(double roll:{0.,1.,-2.4,3.1}) { Fall f; const double m=fall::seconds(kSgrA)*fall::kLight; const Vec z=course::unit({.2,.1,1}); f.start(3,2*m,Vec{0,0,1}*(20*m),course::axes(course::looking(z,{std::sin(roll),std::cos(roll),0})),none,false);
+      while(f.r()>.5) f.step(dt);
+      const View v=f.view(); must(std::fabs(length(v.axes.x)-1)+std::fabs(dot(v.axes.x,v.axes.z))+std::fabs(dot(v.axes.y,v.axes.z))<1e-9,"square axes"); must(std::fabs(v.axes.x.z)<.02 && v.axes.y.z>.5,"the head is level: "+std::to_string(v.axes.x.z)); }
 
     // Hanging: the rate, the weight, down to the closest place and up again, and let go from rest: a cycloid.
     { Fall f=over(kSgrA,6,true); for(int i=0;i<60;++i) f.step(dt); near("stands",f.r(),6,1e-9); near("rate",f.rate(),1/std::sqrt(1-2/6.),1e-9); near("clocks",f.far()/f.own(),1/std::sqrt(1-2/6.),1e-9);
