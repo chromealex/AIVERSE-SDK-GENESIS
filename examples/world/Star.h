@@ -166,7 +166,7 @@ private:
         dev.setUniforms(0,&v,sizeof v); dev.setUniforms(1,&s.block,sizeof s.block);
     }
     static float turnOf(std::uint32_t n) { return float(std::fmod(double(n)*.61803399,1.0)); }
-    static constexpr float kWhite=.55f;      // light of the middle of the disc before the engine's tone curve, so that granules keep their shades
+    static constexpr float kWhite=.47f;      // light of the middle of the disc before the engine's tone curve, so that granules keep their shades
     static constexpr double kLeast=3;       // pixels of radius from which the layer draws the star instead of the sky
 
     StarQuality quality_;
@@ -255,7 +255,7 @@ void main(){
   float fine=1.-smoothstep(.02,.16,foot/sLow.w); vec4 w0=vec4(0.); if(fine>0.){ w0=living(0,q,n,vec3(0.),sTime.x,.5); }
   vec3 bent=q+(east*w0.a+north*(w0.g*.8))*150e3*big*fine;
   g=cells(bent,n,lod,fine>0.);
-  float heat=g.y; heat=min(heat,mix(1.,smoothstep(-.03,.24,g.z)*1.1,1.-smoothstep(.08,.35,foot/sLow.w)));
+  float heat=g.y; heat=min(heat,mix(1.,.25+smoothstep(-.03,.24,g.z)*.9,1.-smoothstep(.08,.35,foot/sLow.w)));
   vec3 slope=vec3(0.);
   if(fine>0.){ float e=90e3*big, a=cells(bent+east*e,n,lod,false).x-g.x, b=cells(bent+north*e,n,lod,false).x-g.x; slope=clamp((east*a+north*b)*520e3*big/e,-.6,.6)*fine; }
   // Gas spreads from the middle of a granule to its edges and takes the fine pattern along.
@@ -267,7 +267,7 @@ void main(){
     f0=1.-smoothstep(.3e3,1.8e3,foot/big); if(f0>0.){ vec4 x=living(2,q,n,flow*.05,fract(sTime.y*7.),.3); grain+=f0*(x.a*.22+x.g*.13); }
 #endif
   }
-  float cool=1.-heat, s=mix(.862,1.05,smoothstep(.0,.8,heat)*.8+heat*.2)+grain*mix(.10,.075,heat)+w0.a*fine*.03*heat;
+  float cool=1.-heat, s=mix(.862,1.05,smoothstep(.0,.85,heat)*.72+heat*.28)+(g.x-.62)*.07*see+grain*mix(.10,.075,heat)+w0.a*fine*.05*heat;
   // Magnetic fields gather in the lanes, along the borders of supergranules and around spots: chains of small bright points.
   float net=textureLod(uWide,sAt[3].xyz+q*sAt[3].w,0.).r, act=clamp(smoothstep(.36,.12,net)*.55+spot.z*1.15,0.,1.);
   { float bead=fine>0.?smoothstep(-.06,.32,w0.a*.9+w0.b*.25+act*.12-.04):.18; float lane=smoothstep(.62,.12,heat);
@@ -320,7 +320,7 @@ void main(){
     vec3 ro=-vec3(dot(base,X),dot(base,up),dot(base,Z)), rd=vec3(dot(d,X),dot(d,up),dot(d,Z)), box=vec3(A.x*1.1,A.y*1.1,A.z*3.);
     vec3 inv=1./(rd+vec3(1e-7)), lo=(vec3(-box.x,0.,-box.z)-ro)*inv, hi=(box-ro)*inv, mn=min(lo,hi), mx=max(lo,hi); float t0=max(max(max(mn.x,mn.y),mn.z),0.), t1=min(min(mx.x,mx.y),mx.z); if(t1<=t0) continue;
     float dt=(t1-t0)/float(MARCH), sum=0., seed=float(i)*.173, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y);
-    for(int k=0;k<MARCH;k++){ vec3 p=ro+rd*(t0+dt*(float(k)+jit)); vec2 u=p.xy/A.xy; float drift=sTime.w*(A.w>.5?1.3e-5:2.6e-5); vec3 nz=p/(A.y*2.2)+seed; float wob=textureLod(uGas,nz*vec3(1.,1.,1.5)+vec3(0.,drift*.4,seed),0.).a-.5, zz=(p.z/A.z)+wob*2.6+sin(u.x*5.+seed*40.)*.8, den;
+    for(int k=0;k<MARCH;k++){ vec3 p=ro+rd*(t0+dt*(float(k)+jit)); vec2 u=p.xy/A.xy; float drift=sTime.w*(A.w>.5?5e-5:1.1e-4); vec3 nz=p/(A.y*2.2)+seed; float wob=textureLod(uGas,nz*vec3(1.,1.,1.5)+vec3(0.,drift*.4,seed),0.).a-.5, zz=(p.z/A.z)+wob*2.6+sin(u.x*5.+seed*40.)*.8, den;
       if(A.w>.5){ float hill=(.45+.55*textureLod(uWide,vec3(u.x*.33+seed,seed,drift*.15),0.).g*1.5)*(1.-u.x*u.x), y=u.y/max(hill,.05); vec3 v=vec3(p.x/A.y*.95+wob*.16,p.y/A.y*.16+drift,p.z/A.y*.9)+seed; float th=textureLod(uGas,v,0.).a, tf=textureLod(uGas,v*vec3(2.7,2.2,2.7)+.4,0.).a; den=smoothstep(.40,.72,th*.62+tf*.38+.10*(1.-y))*smoothstep(1.05,.55,y+wob*.7); float foot=.5+.5*cos(u.x*11.+seed*50.+wob*3.); den*=mix(foot*foot,1.,smoothstep(.12,.5,y)); }
       else { vec2 w=vec2(p.x/A.x,p.y/A.y+.02)+wob*.10; float rho=length(w), th=atan(w.y,w.x)/3.14159265; vec3 v=vec3(rho*2.6,th*.42*(1.+.0*rho)+drift*(p.x>0.?1.:1.),p.z/A.y*1.3)+seed; float a=textureLod(uGas,v,0.).a, f=textureLod(uGas,v*vec3(2.6,1.7,2.6)+.3,0.).a; den=smoothstep(.42,.66,a*.42+f*.58)*smoothstep(1.02,.86,rho)*smoothstep(.42,.66,rho); }
       sum+=den*exp(-zz*zz*1.4); }
