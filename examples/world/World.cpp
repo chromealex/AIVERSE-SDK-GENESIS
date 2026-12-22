@@ -361,7 +361,7 @@ public:
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
             items.push_back({int(i),d});
-            v.photo=x.photo;
+            v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v);
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
