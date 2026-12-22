@@ -154,26 +154,30 @@ void main(){
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
   /*@height.start*/
   if(deep<1.){
-    vec3 ga=g, gb=g;                                             // slopes one and two octaves back: they turn more slowly
+    float high=1.; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
       mat3 r=rot(k); vec3 x=uFrac[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
       vec4 nz=noised(uCell[k],x,s); vec3 dn=transpose(r)*nz.yzw;
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
       float small=smoothstep(400.,20.,lam);
-      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),mix(.115,.15,small),mt)*mix(1.,.45,ice)*(uAirless>0.?1.25:1.);
+      // Ranges: the big folds carry the height, their flanks get finer and calmer; crests are broken rock, valleys are filled.
+      float range=(k<4?.215:k==4?.18:k==5?.145:k==6?.12:k<9?.10:.09+.05*small)*mix(1.,.30+.80*high,smoothstep(1.,5.,float(k)));
+      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),range,mt)*mix(1.,.45,ice*(1.-.8*mt))*(uAirless>0.?1.25:1.);
       if(lam<1.) slope=mix(.030,.055,mt)*(1.-.75*ice);
-      float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
+      float light=pow(relief,mix(.12,.65,smoothstep(800.,20000.,lam)));      // weak gravity holds higher mountains, but rubble rests at the same angle
+      float amp=lam*slope*light*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
-      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
+      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.004), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.8); v=mix(v,q*.8-.35,mt*.8);   // a crest a little worn: the gullies need a slope without jumps
+        high=mix(high,clamp(q*1.35,0.,1.)*(.35+.65*high),smoothstep(24000.,9000.,lam)*w);
       }
       float add=amp*v; g+=(dv-n*dot(dv,n))*amp/lam;
       if(k<2) warp+=dn*lam*.05;
       // Gullies: water (or falling rock) carves stripes down the slope; the next octave follows the new slope.
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
-        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice*(1.-.7*mt))*(1.-.8*sand)*mix(1.,.25+1.1*smoothstep(-.30,.35,nz.x),mt)*mix(1.,.45,smoothstep(1500.,150.,lam)*mt);   // some flanks are cut to ribs, some are one wall
+        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*light*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
       if(sand>.25&&(k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
@@ -268,7 +272,8 @@ void main(){
     col=mix(col,leaf*(1.+mott*.30+tone*.30),min(1.,wood*1.15)*uFar*.94);
     /*@color.land*/
     // Snow and glaciers.
-    float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
+    float ice=A.b; ice=clamp(ice+4.*ice*(1.-ice)*clamp((h-max(hbase,0.))/900.,-.5,.6),0.,1.);   // where the map says partly, the heights have it
+    float cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
     col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(.5,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;

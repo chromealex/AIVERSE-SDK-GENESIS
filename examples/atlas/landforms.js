@@ -48,7 +48,7 @@ const OCTAVE = `
 
 const LAND = `
   // Beds of rock lie flat; the land between them is their tops, the way down a wall and the rubble under it.
-  { float beds=uFormBeds*(1.-formSand)*arid*(1.-ice)*smoothstep(-.12,.22,noised(uCell[0],uFrac[0]+rot(0)*P/L0,911u).x+.35*mt)*(uSeaOn>0.?smoothstep(20.,90.,h):1.);
+  { float beds=uFormBeds*(1.-formSand)*arid*(1.-ice)*(1.-mt)*smoothstep(-.12,.22,noised(uCell[0],uFrac[0]+rot(0)*P/L0,911u).x+.15*mt)*(uSeaOn>0.?smoothstep(20.,90.,h):1.);
     if(beds>0.&&deep<1.){ float T=mix(38.,95.,smoothstep(-.3,.3,noised(uCell[1],uFrac[1]+rot(1)*P/(L0/2.),912u).x))/max(uG,.4);
       float y=(coarse-dug+18.*noised(uCell[7],uFrac[7]+rot(7)*P/(L0/128.),913u).x)/T, f=fract(y), wide=max(steep,.004)*max(22.,uTexel*2.5)/T, e=clamp(wide,.012,.34), t0=clamp(1.-e*3.6,.0,1.);
       float low=.10*min(t0*5.,1.), up=f<t0?low*f/max(t0,1e-3):f<1.-e?mix(low,.46,(f-t0)/max(1.-e-t0,1e-3)):mix(.46,1.,(f-1.+e)/e);
