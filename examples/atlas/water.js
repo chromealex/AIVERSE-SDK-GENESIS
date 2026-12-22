@@ -27,14 +27,15 @@ vec2 seaUv(vec2 q,int i){ vec4 r=uWR[i]; return uWO[i]+vec2(r.x*q.x+r.y*q.y,r.x*
 vec4 seaNoise(vec2 q,int i,float wx,float wy,float t,uint s){ return noised(ivec3(uWCell[i],0),vec3(uWAt[i]+q/vec2(wx,wy),t),s); }
 float seaShoal(int i,float d){ return 1.-exp(-max(d,0.)/uWR[i].w); }
 float seaGust(vec2 q,float pix){ float a=smoothstep(400.,130.,pix), b=smoothstep(90.,30.,pix); float g=0.; if(a>0.) g+=.30*a*seaNoise(q,0,1900.,900.,uWT*.004,401u).x; if(b>0.) g+=.35*b*seaNoise(q,1,430.,270.,uWT*.012,402u).x; return clamp(1.+g,.5,1.5); }   // a wind is never even
-// The surf. x: height, y: foam, z: how much of it there is. dc: depth without the small forms of the bed, d: the depth.
-vec3 seaSurf(vec2 q,float dc,float d){
-  float in1=smoothstep(8.,3.,d)*smoothstep(-2.5,-.4,d)*uWOn; if(in1<=0.||dc>14.) return vec3(0);
+// The surf. x: height, y: foam, z: how much of it there is, w: how the height grows towards deeper water. dc: depth without the small forms of the bed, d: the depth.
+vec4 seaSurf(vec2 q,float dc,float d){
+  float in1=smoothstep(8.,3.,d)*smoothstep(-2.5,-.4,d)*uWOn; if(in1<=0.||dc>14.) return vec4(0);
   float n=seaNoise(q,2,137.,137.,.5,411u).x+.4*seaNoise(q,3,41.,41.,.5,413u).x;
   float ph=(uWT+2.*sqrt(max(dc,0.)/uWG)/uWBeach)/${(LOOP / 114).toFixed(5)}+n*.55, u=fract(ph), low=max(d,0.);
   float set=clamp(.80+1.15*seaNoise(q,4,71.,71.,ph*.61,412u).x+.6*seaNoise(q,5,19.,19.,ph*.83,414u).x,.06,1.4);   // no two waves alike, none the same along the beach
   float H=min(.62*low+.13,1.15)*set*in1, face=smoothstep(.88,1.,u), back=exp(-u*4.6), br=smoothstep(2.3,1.,low)*smoothstep(.2,.6,set);
-  return vec3(H*(face+back-.22),br*in1*min(set*1.5,1.5)*(max(face*face,exp(-u*3.6))+.06),br*in1); }
+  float e=clamp((u-.88)/.12,0.,1.), grow=dc>.02?H*(6.*e*(1.-e)/.12-4.6*back)/(sqrt(uWG*dc)*uWBeach*${(LOOP / 114).toFixed(5)}):0.;
+  return vec4(H*(face+back-.22),br*in1*min(set*1.5,1.5)*(max(face*face,exp(-u*3.6))+.06),br*in1,grow); }
 // The way a point of the still sea goes: east, north and up, metres. spacing: of the vertices.
 vec3 seaMove(vec2 q,float d,float dc,float spacing){ vec3 m=vec3(0); float g=seaGust(q,spacing);
   for(int i=0;i<${BANDS};i++){ float lod=log2(max(spacing*uWR[i].z,1e-3))+1.; if(lod>8.) continue; m+=textureLod(uWD,vec3(seaUv(q,i),float(i)),max(lod,0.)).xyz*seaShoal(i,d)*(i>1?g:1.); }
@@ -90,12 +91,13 @@ void main(){ vec3 n; vec3 d=offs(aT.xy,n), p=uRel+d*uR; vec2 e=vec2(${P.EDGE}.5)
   vW=p; vP=p+uWE*m.x+uWN*m.y+n*m.z; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); gl_Position.z-=gl_Position.w*2e-5*smoothstep(400.,3000.,l); }`;
 const SURFACE_HEAD = `
 in vec3 vW; uniform sampler2D uTB,uPB,uScene,uSceneD,uSkyV,uFoamT; uniform mat4 uVPw,uInv; uniform float uK,uNearBed; uniform vec2 uRes; uniform vec3 uClearK;
+vec2 bedAt(sampler2D m,vec2 t){ vec2 q=t*INNER_+EDGE_, f=floor(q); ivec2 i=ivec2(f); q-=f; return mix(mix(texelFetch(m,i,0).rg,texelFetch(m,i+ivec2(1,0),0).rg,q.x),mix(texelFetch(m,i+ivec2(0,1),0).rg,texelFetch(m,i+ivec2(1,1),0).rg,q.x),q.y); }   // the card blends in steps of 1/256, too coarse for a slope
 vec3 skyAt(vec3 R,vec3 up,float lod){ float z=dot(R,up); vec3 h=R-up*z, s=uSun-up*dot(uSun,up); float a=acos(clamp(dot(h,s)/max(length(h)*length(s),1e-6),-1.,1.))/3.14159265; return textureLod(uSkyV,vec2(a,sqrt(asin(clamp(z,.0004,1.))/1.5707963)),lod).rgb; }
 vec3 seen(vec2 uv,out vec3 at){ float z=textureLod(uSceneD,uv,0.).r; vec4 p=uInv*vec4(uv*2.-1.,z*2.-1.,1.); at=z<1.?p.xyz/p.w/uK:vec3(0); return textureLod(uScene,uv,0.).rgb; }`;
 const SURFACE = `
-    float dist=length(vW), pix=dist*uPixel; vec2 bu=(vT*INNER_+EDGE_+.5)/TEX_, bed=texture(uTB,bu).rg; if(uFade<1.) bed=mix(texture(uPB,((uPar.xy+vT*uPar.z)*INNER_+EDGE_+.5)/TEX_).rg,bed,uFade);
-    float dep=-bed.x, foam; vec2 q=seaQ(vW); vec4 sl=seaSlope(q,max(dep,.02),pix,foam); vec3 sf=vec3(0);
-    { sf=seaSurf(q,-bed.y,dep); vec2 qx=dFdx(q), qy=dFdy(q); float D=qx.x*qy.y-qx.y*qy.x, hx=dFdx(sf.x), hy=dFdy(sf.x), near=smoothstep(3.,.6,pix); if(abs(D)>1e-12&&near>0.) sl.xy+=clamp(vec2(hx*qy.y-hy*qx.y,hy*qx.x-hx*qy.x)/D,-.7,.7)*near; foam=foam+sf.y; }
+    float dist=length(vW), pix=dist*uPixel; vec2 bed=bedAt(uTB,vT); if(uFade<1.) bed=mix(bedAt(uPB,uPar.xy+vT*uPar.z),bed,uFade);
+    float dep=-bed.x, foam; vec2 q=seaQ(vW); vec4 sl=seaSlope(q,max(dep,.02),pix,foam); vec4 sf=seaSurf(q,-bed.y,dep);
+    { vec2 qx=dFdx(q), qy=dFdy(q); float D=qx.x*qy.y-qx.y*qy.x, hx=-dFdx(bed.y), hy=-dFdy(bed.y), near=smoothstep(3.,.6,pix); if(abs(D)>1e-12&&near>0.) sl.xy+=clamp(vec2(hx*qy.y-hy*qx.y,hy*qx.x-hx*qy.x)/D*sf.w,-.7,.7)*near; foam+=sf.y; }
     vec3 M=normalize(up-uWE*sl.x-uWN*sl.y); float var=sl.z+sl.w, sg=sqrt(var*.5), nv=dot(M,V), nu=max(dot(up,V),.002);
     // Seen edge-on, the slopes that lean to the eye fill the view: the mirror looks higher into the sky than flat water would.
     vec3 Vh=V-up*dot(V,up); Vh/=max(length(Vh),1e-4); float lean=var*.5/(max(nv,0.)+sg*.8+1e-4); vec3 W=normalize(M+Vh*(lean+max(.01-nv,0.)*1.1)); nv=clamp(dot(W,V),.004,1.);
@@ -111,7 +113,7 @@ const SURFACE = `
       if(uNearBed>0.){ float nearB=smoothstep(2600.,1200.,dist); if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+dot(vP-vW,up),0.)/ct,60.), at; vec4 c=uVPw*vec4(B*uK,1.); vec2 u0=gl_FragCoord.xy/uRes, u1=clamp(c.xy/c.w*.5+.5,.002,.998); u1=mix(u0,u1,smoothstep(0.,.03,min(min(u0.x,1.-u0.x),min(u0.y,1.-u0.y))));
         vec3 s=seen(u1,at); if(dot(at,at)<dot(vP,vP)*.9999||dot(at,at)==0.) s=seen(u0,at); float dv=max(dot(vP-at,up),0.), way=dv/ct; film=smoothstep(0.,.03,dv); foam+=smoothstep(.10,.015,dv)*sf.z*.55; Lw=mix(Lw,s*exp(-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } } }
     vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+glit)*mix(.35,1.,film);
-    float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.8,.42+.45*w+.30*t2,smoothstep(.12,.02,pix)); L=mix(L,vec3(.70,.72,.73)*thick*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
+    float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(1.,.45+.75*w+.25*t2,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
     seaA=mix(1.,cov,smoothstep(500.,2600.,dist));`;
 
 // The ground under the sea and along it, in the tile's own programs.
@@ -230,7 +232,7 @@ const layer = {
   },
 };
 const CLEAR = [.34, .055, .022];                      // clear water absorbs red first, 1/m
-layer.surface = P => { const c = s => s.replace(/INNER_/g, P.INNER + ".").replace(/EDGE_/g, P.EDGE + ".").replace(/TEX_/g, P.TEX + "."); return { head: WAVES + SURFACE_HEAD, sea: c(SURFACE) }; };
+layer.surface = P => { const c = s => s.replace(/INNER_/g, P.INNER + ".").replace(/EDGE_/g, P.EDGE + ".").replace(/TEX_/g, P.TEX + "."); return { head: WAVES + c(SURFACE_HEAD), sea: c(SURFACE) }; };
 layer.glsl["mesh.head"] = WAVES + GROUND_HEAD + `\nconst float LONG_[${BANDS}]=float[${BANDS}](${LONG.map(v => v.toFixed(3)).join()});`;
 layer.glsl["mesh.surface"] = GROUND;
 (window.GenesisLayers = window.GenesisLayers || {}).water = layer;
