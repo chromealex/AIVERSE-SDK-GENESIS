@@ -1,0 +1,44 @@
+#pragma once
+// What the camera of the viewer does with the light: PRISMA's settings in one place.
+#include "engine/render/Prisma.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace genesis::world {
+
+class Finish {
+public:
+    struct Now {
+        float history=.9f;          // weight of the frames before
+        double unit=1;              // metres in a unit of the scene
+        double reach=1;             // metres to what the camera looks at
+        bool corners=false;         // shade where the sky does not get to: near things only
+        bool lean=false;            // a phone: no passes over the whole picture, no memory for the frame before
+        double street=0;            // TownLight::metered(): among houses, how much light there is, -1 at night; 0 elsewhere
+    };
+    void set(aiverse::render::Prisma& prisma, const Now& n) {
+        if (n.lean) {
+            if (!lean_) prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12,"threshold":1.6},{"type":"fxaa"}]})"),aiverse::Json());
+            lean_=true; return;
+        }
+        // The radius follows the view in steps, so a slow approach does not set everything anew each frame.
+        const double wide=n.corners ? std::exp2(std::round(std::log2(std::max(n.reach*.12,1e-4))*2)/2)/n.unit : 0;
+        // Film and eye are set for the light of the street: in the shade of houses the sky is what is white. Greens of a town are dusty.
+        const int shade=n.street>0 ? 1+int(std::lround(8*std::clamp((.62-n.street)/.55,0.,1.))) : n.street<0 ? -1 : 0;
+        if (n.history==history_ && shade==shade_ && std::fabs(wide-wide_)<=.02*wide_) return;
+        history_=n.history; shade_=shade; char grade[128]=""; if (shade) std::snprintf(grade,sizeof grade,R"({"type":"colorGrade","saturation":0.88,"temperature":%.3f},)",shade<0 ? -.16 : .03+.022*(shade-1));
+        wide_=wide;
+        char corners[256]="", text[1024];
+        if (wide>0) std::snprintf(corners,sizeof corners,R"({"type":"ambientOcclusion","intensity":0.9,"radius":%.4f,"power":1.2,"bias":0.05,"maxDistance":%.2f,"maxPixels":96},)",std::clamp(wide,.05,20.),50.);
+        std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[%s
+            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"bloom","intensity":0.12,"threshold":1.6},%s
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}]})",corners,n.history,grade);
+        prisma.configure(aiverse::Json::parse(text),aiverse::Json());
+    }
+private:
+    bool lean_=false; float history_=-1; double wide_=-1; int shade_=-1;
+};
+
+} // namespace genesis::world
