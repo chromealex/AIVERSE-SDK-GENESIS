@@ -12,6 +12,7 @@ namespace genesis::world {
 struct AirModel {
     double rayleighPermille=1000, rayleighHeightM=8000, miePermille=1000, mieHeightM=1200, mieTint[3]={1000,1000,1000};
     bool ozone=false;
+    double groundPermille[3]={0,0,0};       // of the star's light on level ground, `air.ground` of globe.json; needed where the air is so thick that light scatters hundreds of times
 };
 
 class CloudAir {
@@ -35,6 +36,10 @@ public:
         at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),0};
         at_.lost={float(mie),float(mie),float(mie),0};
         at_.ozone=a.ozone ? float4{.65e-6f,1.88e-6f,.085e-6f,1} : float4{0,0,0,1};
+        // Under an air as thick as that of Venus all the light has been scattered many times: the sheets, which follow it a few times, leave the
+        // ground black. There the colour is the calculated one, and it is as bright as a dull day: an eye opens up for it.
+        const double deep=std::clamp((double(at_.ray.x)*a.rayleighHeightM+double(at_.lost.x)*a.mieHeightM-1.5)/3.5,0.0,1.0), most=std::max({a.groundPermille[0],a.groundPermille[1],a.groundPermille[2],1e-6})/(.6*deep*.31830989);
+        at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         fresh_=false;
     }
     /// Once a frame, outside any pass.
@@ -98,12 +103,13 @@ void main(){ float mu=vUv.x*2.-1., r=aSize.x+max(vUv.y,.002)*(aSize.y-aSize.x); 
   for(int i=0;i<48;i++){ float z=1.-(2.*float(i)+1.)/48., a=float(i)*2.39996; vec3 d=vec3(sqrt(1.-z*z)*cos(a),z,sqrt(1.-z*z)*sin(a)), p=vec3(0.,r,0.); float g=hit(p,d,aSize.x).x; bool gr=g>0.&&g<1e29; float e=gr?g:hit(p,d,aSize.y).y; vec3 T=vec3(1.);
     for(int k=0;k<16;k++){ vec3 x=p+d*e*(float(k)+.5)/16.; float rr=length(x); vec3 q=airDens(rr-aSize.x), sc=aRay.rgb*q.x+aHaze.rgb*q.y, ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*e/16.), in1=(1.-st)/max(ex,vec3(1e-12)); L+=T*sc*in1*airTrans(rr,dot(x,s)/rr)*.0795775; F+=T*sc*in1; T*=st; }
     if(gr){ float c=max(dot(normalize(p+d*e),s),0.); L+=T*airTrans(aSize.x,c)*c*.0795775; } }
-  L/=48.; F/=48.; o=vec4(L/(1.-min(F,vec3(.97))),1.); }
+  L/=48.; F/=48.; float over=aRay.x*aSize.z*exp(-(r-aSize.x)/aSize.z)+aLost.x*aSize.w*exp(-(r-aSize.x)/aSize.w);
+  o=vec4(L/(1.-min(F,vec3(.97)))+vec3(aRay.w,aHaze.w,aLost.w)*smoothstep(-.12,.35,mu)*(1.-exp(-over)),1.); }
 )";
     static constexpr const char* kSky=R"(
 void main(){ float mu=vUv.x*2.-1.; vec3 s=vec3(sqrt(max(0.,1.-mu*mu)),mu,0.), p=vec3(0.,aSize.x+2.,0.), E=vec3(0.);
   for(int i=0;i<64;i++){ float z=sqrt((float(i)+.5)/64.), a=float(i)*2.39996; vec3 d=vec3(sqrt(1.-z*z)*cos(a),z,sqrt(1.-z*z)*sin(a)), L, T; airWalk(p,d,s,0.,hit(p,d,aSize.y).y,20,L,T); E+=L; }
-  o=vec4(E/64.*3.14159265+vec3(.0022,.0028,.004)*smoothstep(.02,-.14,mu),1.); }   // starlight, brighter than it is: an eye used to the dark
+  o=vec4(E/64.*3.14159265*(aRay.w>0.?4.6:1.)+vec3(.0022,.0028,.004)*smoothstep(.02,-.14,mu),1.); }   // starlight, brighter than it is: an eye used to the dark; under the air of Venus the eye is set for the ground, not for the glow at the horizon
 )";
 };
 

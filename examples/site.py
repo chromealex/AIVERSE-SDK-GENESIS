@@ -366,6 +366,8 @@ def build(a):
             shutil.copy(a.gsap / "dist" / name, a.out / "lib")
         else:
             (a.out / "lib" / name).write_text("", encoding="utf-8")
+    for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
+        shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),

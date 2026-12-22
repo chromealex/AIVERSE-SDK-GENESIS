@@ -58,11 +58,13 @@ async function open(story, base, send, map, sheets, turns) {
     const o = new Float32Array(40), over = s.over, air = s.air, dead = s.climate === 'giant-star', thick = air[0] / 1000, big = smooth(0, Math.log(8), Math.log(s.starRad / d.radNow));
     const kr = lerp(dead ? 0 : Math.min(thick, 60), .55 / d.gravityG, over), on = ((s.pressurePa ?? 1e5) < 60 ? 0 : 1) * smooth(.97, 1, s.grow) * (1 - s.disc) * (1 - .9 * s.melt) * (1 - smooth(.05, .3, s.starRad));
     const l = s.light, y = l[0] * .25 + l[1] * .65 + l[2] * .1;
-    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, drift && s.t <= d.nowGyr ? 0 : s.level, over, measured ? (1 - s.melt) * (drift ? drift.photo(s.t) : 1) : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
+    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, drift && s.t <= d.nowGyr ? 0 : s.level, over, measured ? (1 - s.melt) * (drift ? drift.photo(s.t) : photo(s)) : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
       s.disc, s.swallow, s.starRad / d.radNow, s.starK, ...l.map(v => Math.pow(v / y, lerp(.55, 1, big))), s.t >= (d.events.find(e => e.id === 'moon') || { t: d.bornGyr }).t ? 1 : 0,
       1000 * kr * on, lerp(air[1], Math.min(air[1], 6500), over), 1000 * lerp(dead ? 0 : Math.min(air[2] / 1000, 5), 1e-5 / 4.4e-6, over) * on, lerp(air[3], 4200, over), ...[4, 5, 6].map((i, q) => 1000 * lerp(air[i] / 1000, [1, .93, .76][q], over)), s.stage === 'animals' ? 1 : 0]);
     return o;
   };
+  // A photograph of today tells nothing of a surface with seas, and the plains of Venus are younger than a billion years.
+  const dry = !story.at(d.nowGyr).wet, photo = s => (dry ? 1 - s.wet : 1) * (d.id === 'venus' ? 1 - smooth(.3, 1, d.nowGyr - s.t) : 1);
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
     base,

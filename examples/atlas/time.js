@@ -76,7 +76,7 @@ function state(f,d){
   return [a,b+(f.locked&&f.ocean<.9?' '+T('Одна сторона всегда смотрит на звезду, на другой вечная ночь.'):'')];
 }
 // Continents move only in the scene of the page (examples/world/age.js); what is known of them at this age.
-const land=(d,t)=>!d.moves||t<d.bornGyr||t>d.mainSequenceGyr||Math.abs(t-d.nowGyr)<.004?'':t>d.nowGyr||t<d.drift.known?T('Положение материков предположительное: надёжных данных о нём нет.'):t<d.drift.dated?T('Положение материков восстановлено по горным породам, рельеф нарисован.'):T('Положение и рельеф материков восстановлены по горным породам.');
+const land=(d,t)=>!d.moves?(d.measured&&t>=d.bornGyr&&Math.abs(t-d.nowGyr)>=.004?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):''):t<d.bornGyr||t>d.mainSequenceGyr||Math.abs(t-d.nowGyr)<.004?'':t>d.nowGyr||t<d.drift.known?T('Положение материков предположительное: надёжных данных о нём нет.'):t<d.drift.dated?T('Положение материков восстановлено по горным породам, рельеф нарисован.'):T('Положение и рельеф материков восстановлены по горным породам.');
 const FROM={model:()=>T('расчёт модели'),rocks:()=>T('следы в породах и на поверхности'),papers:()=>T('научные работы, модель это время не считает')};
 
 // ---- the frame at an age ------------------------------------------------------------------------------
@@ -354,7 +354,7 @@ function mount(box,opt){
     let e=null;for(const v of d.events){const q=Math.abs(toX(d,v.t)-x);if(q<.011&&(!e||q<e.q))e={...v,q};}
     if(Math.abs(t-d.nowGyr)<1e-6)e=null;
     const [title,text]=e&&EVENTS[e.id]?EVENTS[e.id](e,d):state(s,d),from=e?e.from:s.from;
-    $('.gt-say h3').textContent=title;$('.gt-text').textContent=text;const ground=land(d,t);
+    $('.gt-say h3').textContent=title;$('.gt-text').textContent=text;const ground=d.moves?land(d,t):'';
     const cite=e&&e.cite?e:s.from==='papers'?d.events.find(v=>v.id===(s.climate==='giant-star'?'giant':'magma')&&v.cite):null;
     $('.gt-src').innerHTML=`<b>${T('Откуда это:')}</b> ${esc((FROM[from]||FROM.model)())}${cite?'. '+(cite.url?`<a href="${esc(cite.url)}" target="_blank" rel="noopener">${esc(cite.cite)}</a>`:esc(cite.cite)):''}${ground?'. '+esc(ground):''}`;
     const no=T('нет расчёта'),f=[[T('Поверхность'),s.surfaceC==null?null:num(s.surfaceC,0)+' °C'],[T('Давление'),s.pressurePa==null?null:pressure(s.pressurePa)],[T('Кислород'),share(s.o2)],[T('Углекислый газ'),share(s.co2)],[T('Море и лёд на нём'),s.from==='papers'&&s.climate!=='giant-star'?null:num(100*s.ocean*s.wet,0)+' %'],[T('Звезда, сегодня = 1'),num(s.lum/d.lumNow,s.lum/d.lumNow<10?2:0)]];
