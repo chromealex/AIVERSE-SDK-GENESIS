@@ -8,7 +8,7 @@ from facade import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 from russian import kokoshnik
 
-BRICK, TRIM, SILVER, GOLD = srgb('#8e4333'), srgb('#9b4f3f'), srgb('#c2c6c6'), srgb('#d9a942')
+BRICK, TRIM, SILVER, GOLD = srgb('#93403a'), srgb('#a04a43'), srgb('#c2c6c6'), srgb('#d9a942')
 pairs = lambda s: [tuple(map(float, q.split(','))) for q in s.split()]
 PARTS = (
     (0, 11, 0, '-21.2,-55.6 -21.2,-60.1 -16.8,-60.1 -16.7,-55.6'),
@@ -120,13 +120,69 @@ def side(B, f, l, z0, z1, rich):
                 B.box(f, x - .32, x + .32, z0 + (t + .45) * h, z0 + (t + .55) * h, 0, .36, 'brick', TRIM)
 
 
+def snow(B, p, z, out=.5):
+    """A cornice with its white tin on top."""
+    B.moulding(p, [(0, z - 1.1), (.18, z - 1.), (.2, z - .7), (out * .7, z - .5), (out, z - .25), (out, z - .1)], 'brick', TRIM); B.moulding(p, [(out + .05, z - .1), (out + .05, z), (-.1, z + .3)], 'seam', SILVER)
+
+
+def spike(B, c, r, z0, z1, n=8, bird=0.):
+    """A white tent, bent outwards at its foot."""
+    p = ring(n, r, math.pi / n, c); B.moulding(p, [(.5, z0), (0, z0 + (z1 - z0) * .16), (-r * .5, z0 + (z1 - z0) * .55), (-r + .1, z1)], 'scales', SILVER); B.moulding(p, [(-.4, z0 - .02), (.5, z0)], 'brick', TRIM)
+    if B.fine(.2):
+        for q in p:
+            v = np.subtract(q, c) / r; B.tube([(*(np.array(c) + v * (r + d)), z0 + (z1 - z0) * k) for d, k in ((.5, .01), (.02, .16), (-r * .5 + .02, .55), (-r + .12, 1))], .07, 5, 'seam', SILVER)
+    if bird:
+        finial(B, c, z1, bird)
+
+
+def tier(B, c, r, z0, z1, n=8, crown=True):
+    p = ring(n, r, math.pi / n, c)
+    for i in range(n):
+        f, l = wall(p[i], p[(i + 1) % n]); w = l * .4; o = [opening(B, f, 0, z0 + (z1 - z0) * .22, w, (z1 - z0) * .55, TRIM, True, .3, .1, (2, 3), stuff='brick', bars=srgb('#c9b28f'))]; B.face(f, rect(l, z1 - z0, 0, z0), o, 0, 'brick', BRICK); B.box(f, -l / 2 - .05, -l / 2 + .16, z0, z1, 0, .14, 'brick', TRIM); B.box(f, l / 2 - .16, l / 2 + .05, z0, z1, 0, .14, 'brick', TRIM)
+        if crown:
+            kokoshnik(B, f.move(0, z1 + .1, .15), l * .96, l * .62, .8, 'brick', SILVER, .15)
+    snow(B, p, z1 + .1, .35)
+
+
+def front(B):
+    """Red Square's side, y below -44: the map has its parts too rough. Heights are read off a photograph from the square."""
+    low = [(-26.6, -44.), (-26.6, -57.5), (-21.2, -57.5), (-21.2, -59.6), (-8.5, -59.6), (-8.5, -60.6), (8.5, -60.6), (8.5, -59.6), (21.2, -59.6), (21.2, -57.5), (26.6, -57.5), (26.6, -44.)]; high = [(-17.4, -44.), (-17.4, -55.), (17.4, -55.), (17.4, -44.)]
+    for p, z0, z1 in ((low, 0, 15.6), (high, 15.6, 29.)):
+        for a, b in zip(p, p[1:]):
+            f, l = wall(a, b); side(B, f, l, z0, z1, True)
+        B.face(Frame((0, 0, z1), (1, 0, 0), (0, 1, 0)), p, (), 0, 'seam', SILVER); snow(B, p, z1 + .1)
+    snow(B, low, 8.4, .4); snow(B, high, 22.6, .35)
+    for s in (-1, 1):
+        c = (s * 12.3, -51.4); q = [(c[0] - 4.4, c[1] - 4.4), (c[0] + 4.4, c[1] - 4.4), (c[0] + 4.4, c[1] + 4.4), (c[0] - 4.4, c[1] + 4.4)]      # the two great towers
+        for i in range(4):
+            f, l = wall(q[i], q[(i + 1) % 4]); side(B, f, l, 15.6, 34.6, True); [kokoshnik(B, f.move(x, 34.7, .3), 2.8, 1.9, 1.2, 'brick', SILVER, .15) for x in (-2.9, 0, 2.9)]
+        snow(B, q, 29.1); snow(B, q, 34.8, .7); B.face(Frame((0, 0, 34.9), (1, 0, 0), (0, 1, 0)), q, (), 0, 'seam', SILVER); [spike(B, (c[0] + a * 3.7, c[1] + b * 3.7), .55, 35.6, 38.4, 6) for a in (-1, 1) for b in (-1, 1)]
+        tier(B, c, 3.35, 34.8, 40.8); tier(B, c, 2.5, 40.8, 45.8); spike(B, c, 2.05, 46.4, 55.2, 8, 3.6)
+        c = (s * 21.6, -51.6); tier(B, c, 4.3, 15.6, 24.4, 8); spike(B, c, 3.7, 25., 31.4, 8, 2.8)      # the corners
+        c = (s * 6.7, -56.6); B.lathe(c, [(1.5, 13.), (1.5, 17.4), (1.8, 17.7), (1.8, 18.2)], B.round(20, 8), 'brick', BRICK); spike(B, c, 1.5, 18.2, 23.6)      # little turrets on the wall
+        c = (s * 17.4, -59.); q = [(c[0] - 2.5, c[1] - 2.2), (c[0] + 2.5, c[1] - 2.2), (c[0] + 2.5, c[1] + 2.2), (c[0] - 2.5, c[1] + 2.2)]
+        for i in (0, 1, 3):
+            f, l = wall(q[i], q[(i + 1) % 4]); side(B, f, l, 0, 9.4, True)
+        snow(B, q, 9.6); B.moulding(q, [(.4, 9.6), (-.6, 10.8), (-2.1, 13.8)], 'scales', SILVER); B.globe((*c, 13.9), .22, 8, 'gold', GOLD)
+    p = [(-8.4, -54.), (8.4, -54.), (8.4, -40.), (-8.4, -40.)]; B.moulding(p, [(.4, 29.), (0, 29.4), (-3.6, 38.2), (-3.5, 38.5)], 'seam', SILVER); t = grow(p, -3.55); B.face(Frame((0, 0, 38.45), (1, 0, 0), (0, 1, 0)), t, (), 0, 'seam', SILVER)
+    if B.fine(.3):
+        for i in range(4):
+            f, l = wall(t[i], t[(i + 1) % 4], 38.5); B.box(f, -l / 2, l / 2, .75, .82, -.04, 0, 'iron', srgb('#6a6d70'), True); [B.beam(f(x, 0), f(x, 1.1), .05, .05, 'iron', srgb('#6a6d70')) for x in np.arange(-l / 2, l / 2, .5)]
+    f = Frame((0, -55.2, 29.), (1, 0, 0), (0, 0, 1)); g = [(-4.9, 0), (4.9, 0), (4.9, 1.8), (3.9, 1.8), (3.6, 3.6), (2.5, 3.8), (2.1, 5.2), (1., 5.6), (0, 7.), (-1., 5.6), (-2.1, 5.2), (-2.5, 3.8), (-3.6, 3.6), (-3.9, 1.8), (-4.9, 1.8)]; B.slab(f, g, -1.2, .25, 'brick', BRICK); B.face(Frame(f(0, 0, -1.2), (-1, 0, 0), (0, 0, 1)), [(-x, y) for x, y in g][::-1], (), 0, 'brick', BRICK)      # the stepped gable
+    for x in (-2.4, 0, 2.4):
+        o = arch(1.2, 1.7 if x else 2.6, x, .9, B.round(12, 4)); B.face(f, o, (), .28, 'glass', srgb('#2a3138')); B.hood(f, arch(1.9, 1.7 if x else 2.6, x, .9, B.round(12, 4))[2:], o[2:], .2, .45, 'brick', TRIM)
+    for x in (-3.4, 3.4):      # shells over the middle
+        kokoshnik(B, Frame((x, -60.7, 15.7), (1, 0, 0), (0, 0, 1)), 5.2, 3., 1.4, 'brick', SILVER, .1)
+
+
 def build(B):
-    parts = [(a, b, r, pairs(o)) for a, b, r, o in PARTS] + [(0, 16.6, 0, [tuple(q) for q in grow(pairs(BASE), -.2)])]
+    p = pairs(BASE); area = sum(p[k - 1][0] * p[k][1] - p[k - 1][1] * p[k][0] for k in range(len(p))); p = p if area > 0 else p[::-1]; k = [i for i in range(len(p)) if p[i][1] > -44.2 and p[i - 1][1] <= -44.2][0]; around = [q for q in p[k:] + p[:k] if q[1] > -44.2]
+    parts = [(a, b, r, pairs(o)) for a, b, r, o in PARTS]; parts = [q for q in parts if np.mean(q[3], 0)[1] > -44.5] + [(0, 16.6, 0, [tuple(q) for q in grow([(-25.7, -44.2), (25.8, -44.2)] + around, -.2)])]; front(B)
     for i, (z0, h, r, p) in enumerate(parts):      # a part that hangs in the map goes down to what stands under it
         c = np.mean(p, 0); under = [b2 - r2 for j, (a2, b2, r2, p2) in enumerate(parts) if j != i and a2 < z0 - .1 and within(c, p2)]; parts[i] = (min(z0, max(under)) if under else z0, h, r, p)
     for i, (z0, h, r, p) in enumerate(parts):
         z1 = max(h - r, z0 + .3)
-        B.prism([tuple(q) for q in grow(p, -.6)], z0, z1, 'brick', BRICK)      # behind the windows, so that no gap between parts shows the inside
+        B.prism([tuple(q) for q in grow(p, -.6)], z0, z1 - .06, 'brick', BRICK)      # behind the windows, so that no gap between parts shows the inside
         for a, b in zip(p, p[1:] + p[:1]):
             f, l = wall(a, b)
             if l < .3:
@@ -145,6 +201,3 @@ def build(B):
                     at = [c[0], c[1]]; at[k] = t; B.beam((*at, h), (*at, h + .9), .07, .07, 'iron', srgb('#4a4b4d'))
         else:
             B.face(Frame((0, 0, h), (1, 0, 0), (0, 1, 0)), p, (), 0, 'seam', SILVER); B.moulding(p, [(0, z1 - .3), (.25, z1 - .2), (.3, h + .1), (0, h + .12)], 'brick', TRIM) if len(p) < 9 else None
-    f, l = wall((-17.7, -55.7), (17., -55.6))      # gables shaped like kokoshniks over the front
-    for x, w in ((-6.5, 5.6), (0, 7.4), (6.5, 5.6)):
-        kokoshnik(B, f.move(x, 17.2 if x else 17.4, .1), w, w * .62, 1.2, 'brick', SILVER)

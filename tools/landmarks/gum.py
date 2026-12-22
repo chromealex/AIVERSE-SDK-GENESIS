@@ -7,39 +7,60 @@ import numpy as np
 from facade import *
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 
-STONE, PALE, ROOF, IRON, GLASS, GOLD = srgb('#b3a48b'), srgb('#c2b59f'), srgb('#7b827f'), srgb('#8d959a'), srgb('#9fb2ba'), srgb('#d9a942')
+STONE, PALE, ROOF, IRON, GLASS, GOLD = srgb('#b09b76'), srgb('#bfad8b'), srgb('#454c4b'), srgb('#8d959a'), srgb('#9fb2ba'), srgb('#d9a942')
 OUT = [(-49.3, -116.6), (42.6, -133.1), (48.5, -133.2), (49.2, -125.7), (49.2, 127.9), (-36.2, 133.6), (-42.1, 129.2), (-41.6, 123.1), (-48.4, 123.1), (-48.4, 105.5), (-47., 105.5), (-47., 78.4), (-48.6, 78.4), (-48.6, 60.6),
        (-42.6, 60.6), (-42.6, 21.4), (-44.6, 21.4), (-44.6, -15.8), (-42.6, -15.8), (-42.6, -54.2), (-49.3, -54.2), (-49.3, -72.6), (-47.7, -72.6), (-47.7, -99.4), (-49.3, -99.4)]
-H = 19.
+H = 16.6      # to the top of the cornice
 
 
 def front(B, f, l, high=H):
-    n = max(1, int(round(l / 5.3))); s = l / n; holes = []
+    n = max(1, int(round(l / 5.3))); s = l / n; holes = []; bars = srgb('#6a5a48')
     for k in range(n):
         x = -l / 2 + (k + .5) * s
         if s < 2.4:
             continue
-        w = min(3.3, s * .64); holes.append(opening(B, f, x, .7, w, 4.9, PALE, True, .6, .24, (3, 2), 'ashlar', bars=srgb('#5b4a38'))); holes.append(opening(B, f, x, 7.6, w * .92, 4.3, PALE, True, .5, .2, (3, 3), 'ashlar', bars=srgb('#6a5a48')))
-        for d in (-1, 0, 1):      # three small arches on the upper floor
-            holes.append(opening(B, f, x + d * s * .24, 13.6, s * .17, 2.7, PALE, True, .4, .1, (1, 3), 'ashlar', bars=srgb('#6a5a48')))
-            if B.fine(.25) and d < 1:
-                g = f(x + (d + .5) * s * .24, 0, .16); B.lathe(g[:2], [(.16, 13.5), (.1, 13.8), (.1, 15.7), (.2, 16.2)], 8, 'plaster', PALE)
+        w = min(3.3, s * .64); holes.append(opening(B, f, x, .6, w, 4.6, PALE, True, .7, .26, (3, 2), 'ashlar', bars=srgb('#5b4a38')))
+        if B.fine(.3) and abs(f.z[0]) > .9 and f.z[0] < 0:      # awnings of the shops
+            q = [(x - w * .52, 3.5), (x + w * .52, 3.5)]; B.quad(f(q[0][0], 2.75, 1.15), f(q[1][0], 2.75, 1.15), f(q[1][0], 3.6, .05), f(q[0][0], 3.6, .05), 'paint', srgb('#6f2f2c'), gloss=.3); B.quad(f(q[1][0], 2.74, 1.14), f(q[0][0], 2.74, 1.14), f(q[0][0], 3.59, .04), f(q[1][0], 3.59, .04), 'paint', srgb('#5a2624'), gloss=.3); B.quad(f(q[0][0], 2.45, 1.15), f(q[1][0], 2.45, 1.15), f(q[1][0], 2.75, 1.15), f(q[0][0], 2.75, 1.15), 'paint', srgb('#6f2f2c'), gloss=.3)
+        for d in (-1, 1):      # a pair of windows under one arch
+            holes.append(opening(B, f, x + d * w * .27, 6.6, w * .4, 2.7, PALE, False, .5, .14, (2, 3), 'ashlar', bars=bars))
+        o = arc(w * .47, 0, math.pi, B.round(14, 5), x, 9.6); holes.append(o); B.sides(f, o, -.5, 0, 'ashlar', PALE, True); B.face(f, o, (), -.5, 'glass', PANE)
+        if B.fine(.2):
+            B.hood(f, arc(w * .64, 0, math.pi, B.round(14, 5), x, 9.6), arc(w * .5, 0, math.pi, B.round(14, 5), x, 9.6), 0, .28, 'plaster', PALE); B.hood(f, arc(w * .66, 0, math.pi, B.round(14, 5), x, 3.6), arc(w * .54, 0, math.pi, B.round(14, 5), x, 3.6), 0, .22, 'ashlar', PALE)
+        for d in (-1, 1):
+            holes.append(opening(B, f, x + d * s * .17, 12.5, s * .2, 2.3, PALE, False, .4, .16, (2, 3), 'ashlar', .3, bars=bars))
     B.face(f, rect(l, high), holes, 0, 'ashlar', STONE)
-    for y, h, d in ((0, .6, .3), (6.4, .5, .4), (12.3, .45, .36), (17.7, .4, .4), (high - .5, .5, .8)):
+    for y, h, d in ((0, .55, .3), (5.7, .5, .45), (11.6, .45, .4), (15.2, .35, .4), (high - .5, .5, .85)):
         B.box(f, -l / 2 - .1, l / 2 + .1, y, y + h, 0, d, 'plaster', PALE)
-    for k in range(n + 1):      # pilasters, faceted stones on them
+    for k in range(n + 1):      # half columns, faceted stones between them
         x = min(max(-l / 2 + k * s, -l / 2 + .4), l / 2 - .4)
         if B.fine(.45):
-            B.box(f, x - .38, x + .38, .6, 17.7, 0, .24, 'ashlar', PALE)
-        if B.fine(.2):
-            for y in (2., 4.4, 8.6, 10.8, 14.2, 16.2):
-                q = [f(x - .3, y - .4, .24), f(x + .3, y - .4, .24), f(x + .3, y + .4, .24), f(x - .3, y + .4, .24)]; t = f(x, y, .42); [B.quad(q[i], q[(i + 1) % 4], t, t, 'ashlar', PALE) for i in range(4)]
-        if B.fine(.35):      # vases on the parapet
-            g = f(x, 0, -.2); B.lathe(g[:2], [(.3, high), (.3, high + 1.2), (.14, high + 1.4), (.32, high + 1.9), (.1, high + 2.4), (0, high + 2.8)], B.round(10, 5), 'plaster', PALE)
+            B.box(f, x - .42, x + .42, .5, 15.2, 0, .2, 'ashlar', PALE)
+        if B.fine(.3):
+            for y0, y1 in ((.6, 5.6), (6.3, 11.5), (12.1, 15.1)):
+                g = f(x, 0, .22); B.lathe(g[:2], [(.36, y0), (.36, y0 + .4), (.27, y0 + .55), (.25, y1 - .5), (.38, y1 - .15), (.4, y1)], B.round(12, 5), 'plaster', PALE)
+        if B.fine(.2) and s > 3:
+            for y in (7.2, 8.6, 13., 14.2):
+                for d in (-.75, .75):
+                    if abs(x + d) < l / 2 - .3:
+                        q = [f(x + d - .24, y - .3, .02), f(x + d + .24, y - .3, .02), f(x + d + .24, y + .3, .02), f(x + d - .24, y + .3, .02)]; t = f(x + d, y, .16); [B.quad(q[i], q[(i + 1) % 4], t, t, 'ashlar', PALE) for i in range(4)]
+        if B.fine(.35):
+            g = f(x, 0, -.2); B.lathe(g[:2], [(.3, high), (.3, high + 1.), (.14, high + 1.2), (.3, high + 1.6), (.1, high + 2.), (0, high + 2.3)], B.round(10, 5), 'plaster', PALE)
     if B.fine(.3):      # brackets
-        for x in np.arange(-l / 2 + .4, l / 2, .75):
+        for x in np.arange(-l / 2 + .4, l / 2, .7):
             B.box(f, x - .13, x + .13, high - 1., high - .5, 0, .6, 'plaster', PALE)
-    B.box(f, -l / 2, l / 2, 17.2, high + .9, -.5, -.01, 'plaster', PALE, True)
+    B.box(f, -l / 2, l / 2, high - 1.8, high + .8, -.5, -.01, 'plaster', PALE, True)
+
+
+def loft(B, p, z0, z1):
+    """The storey more of a block: a row of small arches between two belts."""
+    for a, b in zip(p, p[1:] + p[:1]):
+        f, l = wall(a, b); n = max(2, int(l / 1.7)); s = l / n; h = z1 - z0; holes = [opening(B, f, -l / 2 + (k + .5) * s, z0 + h * .26, s * .56, h * .46, PALE, True, .4, .1, (1, 2), 'ashlar', bars=srgb('#6a5a48')) for k in range(n)]; B.face(f, rect(l, h, 0, z0), holes, 0, 'ashlar', STONE)
+        B.box(f, -l / 2 - .1, l / 2 + .1, z0, z0 + .4, 0, .35, 'plaster', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, z1 - .5, z1, 0, .8, 'plaster', PALE); B.box(f, -l / 2 - .1, l / 2 + .1, z1 - .95, z1 - .75, 0, .3, 'plaster', PALE)
+        if B.fine(.25):
+            for x in np.arange(-l / 2 + .3, l / 2, .6):
+                B.box(f, x - .12, x + .12, z1 - .75, z1 - .5, 0, .5, 'plaster', PALE)
+    B.face(Frame((0, 0, z1), (1, 0, 0), (0, 1, 0)), p, (), 0, 'seam', ROOF)
 
 
 def steep(B, a, b, z0, z1, inset, crest=True):
@@ -52,7 +73,7 @@ def steep(B, a, b, z0, z1, inset, crest=True):
                 B.beam(f(x, 0), f(x, 1.15), .05, .05, 'iron', srgb('#2f3233'))
 
 
-def vault(B, x, w, y0, y1, spring=17.2, rise=5.2, across=False):
+def vault(B, x, w, y0, y1, spring=15.6, rise=5.6, across=False):
     """Shukhov's roof: a barrel of small panes on arches of iron."""
     n = B.round(16, 5); m = max(1, int((y1 - y0) / (1.5 if B.fine(.2) else 8))); t = np.linspace(0, math.pi, n + 1); u, v = x + w / 2 * np.cos(t), spring + rise * np.sin(t); y = np.linspace(y0, y1, m + 1); P = np.empty((n + 1, m + 1, 3)); P[..., 0], P[..., 1], P[..., 2] = u[:, None], y[None], v[:, None]
     if across:
@@ -70,44 +91,54 @@ def vault(B, x, w, y0, y1, spring=17.2, rise=5.2, across=False):
             a, b = (q[i], q[i + 1]); B.quad(c, a, b, b, 'glass', GLASS) if np.dot(np.cross(a - c, b - c), N) > 0 else B.quad(c, b, a, a, 'glass', GLASS)
 
 
-def gable(B, f, w, h, deep):
-    """A round gable of stone, a fan of leaves in it."""
-    n = B.round(18, 6); a, b = arc(w / 2, 0, math.pi, n, 0, 0, h), arc(w * .39, 0, math.pi, n, 0, 0, h * .8); B.sides(f, a, -deep, .1, 'seam', ROOF, closed=False); B.hood(f, a, b, -.2, .1, 'plaster', PALE); B.face(f, b, (), -.2, 'ashlar', STONE)
-    if B.fine(.2):
-        for t in np.linspace(.25, math.pi - .25, 9):
-            B.beam(f(0, .1, -.14), f(w * .35 * math.cos(t), h * .7 * math.sin(t), -.14), .12, .12, 'plaster', PALE)
-
-
 def tower(B, x, y):
-    p = [(x - 2.9, y - 2.9), (x + 2.9, y - 2.9), (x + 2.9, y + 2.9), (x - 2.9, y + 2.9)]; B.prism(p, 18, 24, 'ashlar', STONE)
+    """A dark tent that starts on the cornice: broad foot, lantern, spire."""
+    r = 3.5; p = [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]; B.moulding(p, [(.5, 24.), (.1, 24.6), (-.5, 26.6), (-1.15, 29.4), (-1.55, 32.6)], 'scales', ROOF)
     for i in range(4):
-        f, l = wall(p[i], p[(i + 1) % 4]); o = arch(1.6, 2.3, 0, 19.8, B.round(12, 4)); B.face(f, o, (), .04, 'glass', PANE); B.hood(f, arc(1.15, 0, math.pi, B.round(12, 4), 0, 22.1), arc(.8, 0, math.pi, B.round(12, 4), 0, 22.1), 0, .2, 'plaster', PALE); [B.box(f, s * 2.4 - .35, s * 2.4 + .35, 18, 23.4, 0, .25, 'plaster', PALE) for s in (-1, 1)]; gable(B, f.move(0, 24.1, .2), 4.6, 2.5, 1.4)
-    B.moulding(p, [(0, 23.3), (.5, 23.7), (.5, 24.1), (0, 24.2)], 'plaster', PALE); B.moulding(grow(p, .2), [(0, 24.2), (-1., 26.5), (-1.9, 31.4)], 'scales', ROOF)
-    q = [(x - 1.1, y - 1.1), (x + 1.1, y - 1.1), (x + 1.1, y + 1.1), (x - 1.1, y + 1.1)]; B.prism(q, 31, 33.4, 'plaster', PALE); [B.face(wall(q[i], q[(i + 1) % 4])[0], arch(.9, 1., 0, 31.6, 6), (), .03, 'glass', PANE) for i in range(4)]; B.moulding(q, [(0, 33.2), (.3, 33.4), (.3, 33.6), (-.6, 35.6), (-1., 37.4)], 'scales', ROOF)
-    B.lathe((x, y), [(.12, 37.2), (.08, 38.3)], 6, 'gold', GOLD); B.globe((x, y, 38.5), .25, B.round(10, 5), 'gold', GOLD); B.beam((x, y, 38.6), (x, y, 41.2), .06, .06, 'gold', GOLD)
+        f, l = wall(p[i], p[(i + 1) % 4]); g = f.move(0, 24.6, .1); B.slab(g, arch(1.5, 1.2, 0, 0, B.round(12, 4)), -1.6, 0, 'seam', ROOF); B.face(g, arch(.95, 1., 0, .15, B.round(12, 4)), (), .03, 'glass', PANE)
+        if B.fine(.2):
+            a, b = np.array([*p[i], 24.6]), np.array(((x, y, 0),))[0]; d = (np.array(p[i]) - (x, y)) / r; B.tube([(*(np.array((x, y)) + d * k), z) for k, z in ((r + .1, 24.6), (r - .5, 26.6), (r - 1.15, 29.4), (r - 1.55, 32.6))], .1, 5, 'seam', ROOF); B.beam((*p[i], 24.4), (*p[i], 27.6), .16, .16, 'iron', srgb('#2f3233')); B.globe((*p[i], 27.7), .2, 8, 'iron', srgb('#2f3233'))
+    q = grow(p, -1.5); B.moulding(q, [(0, 32.4), (.4, 32.7), (.4, 33.), (-.1, 33.1), (-.1, 34.7), (.4, 34.9), (.4, 35.2), (-.5, 36.), (-1.25, 38.6), (-1.85, 43.)], 'seam', ROOF)
+    for i in range(4):
+        f, l = wall(q[i], q[(i + 1) % 4]); [B.face(f, arch(.75, .75, d, 33.3, B.round(10, 4)), (), .0, 'glass', PANE) for d in (-.8, .8)]
+    B.beam((x, y, 42.8), (x, y, 46.6), .09, .09, 'iron', srgb('#2f3233')); B.globe((x, y, 43.3), .24, B.round(10, 5), 'gold', GOLD); B.beam((x, y - .6, 45.2), (x, y + .6, 45.2), .06, .06, 'gold', GOLD)
 
 
 def build(B):
     B.foot = 5.
     for a, b in zip(OUT, OUT[1:] + OUT[:1]):
         f, l = wall(a, b); front(B, f, l)
-    B.face(Frame((0, 0, 17.3), (1, 0, 0), (0, 1, 0)), OUT, (), 0, 'seam', ROOF)
+    B.face(Frame((0, 0, 15.6), (1, 0, 0), (0, 1, 0)), OUT, (), 0, 'seam', ROOF)
     for x, w, spans in ((-19.8, 14.5, ((-110.5, -4.5), (10.5, 122.))), (3.4, 13.4, ((-115.5, -5.5), (11.5, 122.))), (28., 14.5, ((-122., -4.5), (10.5, 122.)))):      # the three lines
         for y0, y1 in spans:
             vault(B, x, w, y0, y1)
     for x0, x1 in ((-33., -5.), (12., 40.)):
-        vault(B, 3., 11., x0, x1, 17.6, 5., True)
+        vault(B, 3., 11., x0, x1, 16., 5.4, True)
     n = B.round(32, 16); at = (3.4, 3.); B.lathe(at, [(8.4, 17.3), (8.4, 20.6), (8.7, 20.8), (8.3, 21.)], n, 'plaster', PALE); t = np.linspace(0, math.pi / 2, B.round(10, 4)); B.lathe(at, [(8.3 * math.cos(a) + .02, 21 + 5.6 * math.sin(a)) for a in t], n, 'glass', GLASS)      # the dome over the fountain
     if B.fine(.2):
         for k in range(32):
             a = 2 * math.pi * k / 32; B.tube([(at[0] + 8.33 * math.cos(b) * math.cos(a), at[1] + 8.33 * math.cos(b) * math.sin(a), 21 + 5.65 * math.sin(b)) for b in np.linspace(0, 1.5, 9)], .06, 4, 'paint', IRON)
-    # The middle: an attic between two towers; steep roofs over the side blocks.
-    a, b = (-44.6, -5.2), (-33.2, 10.3); p = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1])]; B.prism(p, 18, 22, 'ashlar', STONE); steep(B, a, b, 22, 27, 2.6); f, l = wall((a[0], b[1]), (a[0], a[1]))
-    B.box(f, -l / 2, l / 2, 21.5, 22.1, 0, .5, 'plaster', PALE); [B.face(f, arch(1.5, 1.2, x, 19.3, B.round(10, 4)), (), .04, 'glass', PANE) for x in (-4.8, -1.6, 1.6, 4.8)]; gable(B, f.move(0, 22.1, .1), 6., 3.6, 1.6)
-    if B.fine(.3):      # the door in the middle, with an icon over it
-        B.hood(f, arc(2.7, 0, math.pi, 16, 0, 5.), arc(2.1, 0, math.pi, 16, 0, 5.), 0, .5, 'plaster', PALE); B.box(f, -.9, .9, 14.2, 16.8, .02, .1, 'gold', GOLD)
-    tower(B, -41.4, 13.5); tower(B, -41.4, -8.1)
-    for y0, y1 in ((-72.6, -54.2), (60.6, 78.4)):
-        steep(B, (-49., y0), (-35.1, y1), H + .2, 28., 4.4)
-    for y0, y1 in ((-116., -99.4), (105.5, 123.1)):
-        steep(B, (-48.6, y0), (-36.5, y1), H + .2, 25., 3.6)
+    # The middle: a high front with the door, between two towers.
+    a, b = (-45.4, -11.8), (-33., 17.4); p = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1])]; loft(B, p, 19.6, 24.); loft(B, p, 16.4, 19.6); steep(B, (a[0] + .6, a[1] + 1.5), (b[0], b[1] - 1.5), 24., 31.5, 4.2)
+    f, l = wall((a[0], b[1]), (a[0], a[1])); g = arch(6.4, 5.4, 0, 0, B.round(24, 8)); holes = [g]
+    B.sides(f, g, -.7, 0, 'ashlar', PALE, True); B.face(f, g, (), -.7, 'glass', PANE)
+    for x in (-11.6, -6.9, 6.9, 11.6):
+        holes.append(opening(B, f, x, .6, 2.9, 4.8, PALE, True, .7, .26, (3, 2), 'ashlar', bars=srgb('#5b4a38')))
+    for x in (-11.6, -6.9, -2.3, 2.3, 6.9, 11.6):
+        holes.append(opening(B, f, x, 9.6, 2.7, 4.9, PALE, True, .6, .24, (3, 4), 'ashlar', bars=srgb('#6a5a48')))
+        if B.fine(.2):
+            B.hood(f, arc(1.95, 0, math.pi, 14, x, 13.15), arc(1.55, 0, math.pi, 14, x, 13.15), 0, .3, 'plaster', PALE)
+    B.face(f, rect(l, 16.4), holes, 0, 'ashlar', STONE); B.quad(*[(x, y, z) for x, y, z in ((a[0], a[1], 0), (a[0] + .9, a[1], 0), (a[0] + .9, a[1], 16.4), (a[0], a[1], 16.4))], 'ashlar', STONE); B.quad(*[(x, y, z) for x, y, z in ((a[0] + .9, b[1], 0), (a[0], b[1], 0), (a[0], b[1], 16.4), (a[0] + .9, b[1], 16.4))], 'ashlar', STONE)
+    B.hood(f, arc(4.1, 0, math.pi, B.round(24, 8), 0, 5.4), arc(3.3, 0, math.pi, B.round(24, 8), 0, 5.4), 0, .55, 'ashlar', PALE); [B.box(f, u - .4, u + .4, 0, 5.4, 0, .5, 'ashlar', PALE) for u in (-3.7, 3.7)]
+    for y, h, d in ((8.9, .5, .5), (15.6, .5, .6)):
+        [B.box(f, u, v, y, y + h, 0, d, 'plaster', PALE) for u, v in (((-l / 2 - .1, l / 2 + .1),) if y > 9.6 else ((-l / 2 - .1, -4.2), (4.2, l / 2 + .1)))]
+    if B.fine(.45):
+        for x in (-14.1, -9.25, 9.25, 14.1, -4.6, 4.6, 0):
+            for y0, y1 in ((.5, 8.9), (9.4, 15.6)):
+                if y0 > 1 or abs(x) > 5:
+                    v = f(x, 0, .3); B.lathe(v[:2], [(.5, y0), (.5, y0 + .5), (.36, y0 + .7), (.34, y1 - .6), (.52, y1 - .1), (.52, y1)], B.round(14, 6), 'plaster', PALE)
+    if B.fine(.3):
+        B.box(f, -.9, .9, 16.8, 19.2, .02, .12, 'gold', GOLD)
+    tower(B, -41.8, 14.4); tower(B, -41.8, -8.8)
+    for y0, y1, x0, top in ((-72.6, -54.2, -49.3, 30.4), (60.6, 78.4, -48.6, 30.4), (-116., -99.4, -49.3, 28.8), (105.5, 123.1, -48.4, 28.8)):
+        p = [(x0, y0), (-35.1, y0), (-35.1, y1), (x0, y1)]; loft(B, p, H, 20.8); steep(B, (x0 + .5, y0 + .5), (-35.6, y1 - .5), 20.8, top, 4.6)

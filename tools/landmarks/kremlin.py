@@ -8,7 +8,7 @@ from gothic import pinnacle, tip, foil
 from kit import Frame, arc, arch, grow, keel, rect, ring, srgb, wall
 from russian import BRICK, DARK, GOLD, GREEN, WHITE, slit, tent
 
-ROOF, RUBY = srgb('#35604f'), srgb('#97101c')
+ROOF, RUBY = srgb('#4c8a78'), srgb('#97101c')
 ENDS = [(-35.6, -75.2), (-13.7, -29.2), (0., 0.), (4.5, 157.4), (9.2, 314.8)]
 
 
@@ -219,23 +219,35 @@ def tsar(B, at):
 
 
 def mausoleum(B):
-    at = (41.5, 161.6); red, black = srgb('#442b29'), srgb('#242427'); s = 'concrete'; g = 1.
+    """Red quartzite and granite in great blocks with a black belt, the front of labradorite; tones after photographs."""
+    at = (41.5, 161.6); red, black = srgb('#7a453e'), srgb('#33332f'); s = 'concrete'; g = 1.6; r = np.random.default_rng(24)
     z = 0.
-    for w, h, color in ((25.0, 1.4, black), (24.0, 3.6, red), (21.0, .9, black), (20.0, 1.7, red), (16.8, 1.5, red), (13.6, 1.4, red), (10.6, 1.2, red)):
-        B.prism(square(at, w), z, z + h, s, color); z += h
+
+    def course(p, z0, z1, color):      # blocks, each of its own tone, thin joints between them
+        B.prism(p, z0, z1, s, tuple(np.multiply(color, .6)), gloss=g)
+        if not B.fine(.9):
+            return B.prism(grow(p, .02), z0, z1, s, color, False, g)
+        for a, b in zip(p, list(p[1:]) + [p[0]]):
+            f, l = wall(a, b); rows = max(1, int(round((z1 - z0) / 1.3))); h = (z1 - z0) / rows
+            for i in range(rows):
+                n = max(1, int(round(l / 2.7))); w = l / n; e = [-l / 2] + [-l / 2 + w * (k + (.5 if i & 1 else 0)) for k in range(0 if i & 1 else 1, n)] + [l / 2]
+                for u, v in zip(e, e[1:]):
+                    c = tuple(np.multiply(color, np.exp(r.normal(0, .13)) * np.exp(r.normal(0, .03, 3)))); B.box(f, u + .008, v - .008, z0 + i * h + .008, z0 + (i + 1) * h - .008, 0, .02, s, c, gloss=g)
+    for w, h, color in ((25.0, .9, black), (24.0, 3.4, red), (23.4, 1.7, black), (19.6, 2.1, red), (16.2, 1.7, red), (13.0, 1.5, red), (10.0, 1.1, red)):
+        course(square(at, w), z, z + h, color); z += h
         if B.fine(.2):
-            B.moulding(square(at, w), [(0, z - .3), (.12, z - .28), (.12, z), (0, z)], s, color)
+            B.moulding(square(at, w), [(.02, z - .28), (.12, z - .26), (.12, z), (0, z)], s, color, g)
     for x in np.linspace(-3.6, 3.6, 5):      # the porch on the top
         for y in np.linspace(-3.6, 3.6, 5):
             if max(abs(x), abs(y)) > 3.5:
-                B.prism(square((at[0] + x, at[1] + y), .55), z, z + 1.9, s, black)
-    B.prism(square(at, 6.), z, z + 1.9, s, black); B.prism(square(at, 8.4), z + 1.9, z + 2.4, s, black); B.prism(square(at, 7.), z + 2.4, z + 2.9, s, red)
-    f = Frame((at[0] + 12.02, at[1], 0), (0, 1, 0), (0, 0, 1)); B.box(f, -2.2, 2.2, 0, 4.4, 0, .5, s, black); B.box(f, -1.1, 1.1, 0, 3.2, .5, .52, s, srgb('#0b0c0d')); f = f.move(0, 5.15, -1.45)
+                B.prism(square((at[0] + x, at[1] + y), .55), z, z + 1.9, s, red, gloss=g)
+    B.prism(square(at, 6.), z, z + 1.9, s, black); B.prism(square(at, 8.2), z + 1.9, z + 2.6, s, red, gloss=g); B.face(Frame((at[0], at[1], z + 1.9), (-1, 0, 0), (0, 1, 0)), rect(8.2, 8.2, 0, -4.1), (), 0, s, red); B.prism(square(at, 7.), z + 2.6, z + 3., s, red, gloss=g)
+    f = Frame((at[0] + 12.02, at[1], 0), (0, 1, 0), (0, 0, 1)); B.box(f, -5.2, 5.2, 0, 6., -.6, .56, s, black, gloss=1.8); B.box(f, -1.5, 1.5, 0, 3.5, .5, .6, s, srgb('#1a1a1a'), gloss=1.8); B.box(f, -1.1, 1.1, 0, 3.2, .5, .64, s, srgb('#0b0c0d')); f = f.move(0, 5.05, .56)
     if B.fine(.3):      # the name over the door, letters 60 cm high
         B.box(f, -3.6, 3.6, -.55, .55, 0, .03, s, black); x = -1.95
         for k in ('Л', 'Е', 'Н', 'И', 'Н'):
             for a, b in {'Л': ((0, 0, .18, .6), (.18, .6, .5, .6), (.5, .6, .5, 0)), 'Е': ((0, 0, 0, .6), (0, 0, .42, 0), (0, .3, .36, .3), (0, .6, .42, .6)), 'Н': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .3, .48, .3)), 'И': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .02, .48, .58))}[k] and [((q[0], q[1]), (q[2], q[3])) for q in {'Л': ((0, 0, .18, .6), (.18, .6, .5, .6), (.5, .6, .5, 0)), 'Е': ((0, 0, 0, .6), (0, 0, .42, 0), (0, .3, .36, .3), (0, .6, .42, .6)), 'Н': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .3, .48, .3)), 'И': ((0, 0, 0, .6), (.48, 0, .48, .6), (0, .02, .48, .58))}[k]]:
-                B.beam(f(x + a[0], a[1] - .3, .05), f(x + b[0], b[1] - .3, .05), .1, .05, s, srgb('#8f2c28'), up=f.z)
+                B.beam(f(x + a[0], a[1] - .3, .05), f(x + b[0], b[1] - .3, .05), .1, .05, s, srgb('#8a3f36'), up=f.z)
             x += .84
     for sgn in (-1, 1):      # stands for guests
         B.prism([(at[0] - 9, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 4, at[1] + sgn * (13.5 if sgn > 0 else 60)), (at[0] - 4, at[1] + sgn * (60 if sgn > 0 else 13.5)), (at[0] - 9, at[1] + sgn * (60 if sgn > 0 else 13.5))], 0, 2.6, 'ashlar', srgb('#b4aca1'))
