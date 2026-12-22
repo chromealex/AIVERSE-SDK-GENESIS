@@ -15,6 +15,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="explore.css">
+<script src="atlas/i18n.js"></script>
 </head>
 <body>
 <a class="skip" href="#planets">К содержанию</a>
@@ -80,6 +81,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <p>Числа звёзд и планет взяты из каталогов и статей, остальное считает GENESIS SDK. Что измерено, а что вычислено, видно на странице каждой планеты. Планеты с пометкой «гипотетическая» придуманы для сравнения.</p>
   <p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">Код</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/exoplanet.md">Модель планет</a> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/paper/A">Черновик статьи о модели</a> <span>Обновлено <span id="date"></span></span></p>
 </div></footer>
+<script>T.page();document.querySelector('nav.bar').append(T.menu())</script>
 <script src="site.js"></script>
 <script src="atlas/space.js"></script>
 <script src="lib/gsap.min.js"></script>
