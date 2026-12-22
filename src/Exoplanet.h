@@ -139,7 +139,7 @@ struct Input {
     // (Earth's r = scale). Not request keys: fitted by
     // tools/validation/Shoreline.cpp on 13 JWST/Spitzer bare rocks, Mercury,
     // the Moon, Mars, Earth, Venus and the lava worlds 55 Cnc e and TOI-561 b:
-    // 19 of 20 right held out (docs/validation.md); was 4.2 and 4, then 2.0,
+    // 18 of 20 right held out (docs/validation.md); was 4.2 and 4, then 2.0,
     // 2.5 and 2 before magma oceans.
     double shorelineScale=2.82, shorelineExponent=3.25;
     double saturationExponent=2.5;      // XUV saturation lasts 0.1 Gyr M^-exponent
