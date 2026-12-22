@@ -1,7 +1,7 @@
 """Stones and ground seen from a step away, for examples/atlas/ground.js.
 
     pip install bpy numpy pillow
-    python3 tools/blender/ground.py OUT_DIR [--only NAME,NAME] [--size 1024] [--preview DIR]
+    python3 tools/blender/ground.py OUT_DIR [--only NAME,NAME] [--size 1024]
 
 Everything is modelled: a stone is a hull of random corners broken by planes, worn, chipped and pitted; a
 patch of ground is a bed with hundreds or thousands of these stones lying on it, photographed from straight

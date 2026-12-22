@@ -40,7 +40,7 @@ function bodyOf(g) {
 // g: 0 loose sand, .47 plain ground, 1 bare rock.
 const KINDS = `vec3 kinds(float g){ vec3 w; w.x=1.-smoothstep(.16,.32,g); w.z=smoothstep(.64,.80,g); w.y=1.-w.x-w.z; w=max(w-.02,0.); return w/(w.x+w.y+w.z); }`;
 const GLSL = KINDS + `
-uniform vec3 uGndQ,uGndU,uGndV,uGndFoot; uniform float uGndSpan,uGndR; uniform highp sampler2DArray uPatch; uniform vec4 uLayer[9]; uniform ivec3 uCoat[3]; uniform float uStone[9],uSkyM[9],uMacro;
+uniform vec3 uGndQ,uGndU,uGndV,uGndFoot; uniform float uGndSpan,uGndR,uGndBare; uniform highp sampler2DArray uPatch; uniform vec4 uLayer[9]; uniform ivec3 uCoat[3]; uniform float uStone[9],uSkyM[9],uMacro;
 uniform vec3 uT1,uT2,uT3,uHue; uniform mat2 uJ,uJi; uniform ivec3 uLb[5]; uniform vec3 uLf[5];
 const vec3 LS=vec3(${STEPS.map(v => v.toFixed(4)).join()});
 // One patch laid over the plane in cells of s metres: three copies meet, each with its own turn and shift.
@@ -73,6 +73,7 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
   float d=length(vP), px=d*uPixel, land=smoothstep(.36,.42,mat)*(1.-smoothstep(.86,.93,mat)); if(uMacro<=0.||land<=0.||px>.22) return;
   vec3 k=1.-smoothstep(vec3(.05,.005,.00035),vec3(.22,.018,.0013),vec3(px)); k.z*=uMacro; k*=vec3(uMacro,uMacro,1.);
   vec3 vS=footing(vT); vec2 m=vec2(dot(vS,uT1),dot(vS,uT2)), dx=dFdx(m), dy=dFdy(m); float z=dot(vP,uT3); vec2 dz=vec2(dFdx(z),dFdy(z));
+  k*=smoothstep(.02,.08,abs(dx.x*dy.y-dx.y*dy.x)/(px*px));   // the skirt under the edge of a tile has no width on the ground: drawn as sharp as it asks for, it was a row of dark dots
   float g=(mat-.44)/.34;
   vec3 w=kinds(g);
   // A steep slope takes everything from the side; the sides of stones and plates on level ground only the grains.
@@ -83,7 +84,7 @@ void ground(vec3 up,inout vec3 N,inout vec3 alb,float mat,inout float ao,inout f
     if(e<1.){ coat(1,vec2(m.x,z),vec2(dx.x,dz.x),vec2(dy.x,dz.y),w,ks*(1.-e),true,look,s); tilt+=uT1*s.x+uT3*s.y; }
     if(e>0.){ coat(2,vec2(m.y,z),vec2(dx.y,dz.x),vec2(dy.y,dz.y),w,ks*e,true,look,s); tilt+=uT2*s.x+uT3*s.y; } }
   tilt-=N*dot(tilt,N); N=normalize(N-tilt*land);
-  vec3 hue=mix(vec3(1),uHue,clamp(look.y,0.,1.))/mix(vec3(1),uHue,mean.y);
+  vec3 hue=mix(vec3(1),uHue,clamp(look.y,0.,1.)*uGndBare)/mix(vec3(1),uHue,mean.y*uGndBare);
   alb*=mix(vec3(1),clamp(look.x*2.,.25,2.4)*hue,land); ao*=mix(1.,clamp(look.z/max(mean.z,.3),.12,1.25),land);
 }`;
 
@@ -147,7 +148,7 @@ void main(){ gP=vP+uSun*vQ.w*(1.-smoothstep(20.,90.,vQ.w/(length(vP)*uPixel))); 
   float lie=smoothstep(.45,.95,dot(N,up))*uDust*(.4+.9*fract(a*11.3)), foot=1.-smoothstep(.0,.13,vQ.y); alb=mix(alb,fines,clamp(max(lie,foot*(.35+uDust*.5)),0.,.92));
   float ao=vQ.x*mix(.7,1.,look.z), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.), nl=dot(N,uSun), k=max(nl,0.)*smoothstep(-.12,.10,dot(G,uSun)), nv=max(dot(N,V),.02), hemi=.5+.5*dot(N,up), sh=k>0.&&day>0.?shade(G):0.; vec3 E=uSunE*T*day*cs;
   if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
-  vec3 L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,d))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+(E*max(mu,0.)*.5+skyE*.4)*fines*(1.-hemi)*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
+  vec3 L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,d))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+(E*max(mu,0.)*.5+skyE*.4)*fines*(1.-hemi)*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao+E*max(mu,0.)*fines*.10*(1.-uAirless)*(1.-sh)*hemi*ao);
   vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao;
   o=vec4(L,smoothstep(-.02,.035,vQ.y+(look.x-.5)*.05)); }`;
 
@@ -174,7 +175,7 @@ class Ground {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, v.mobile ? 4 : 8);
       if (this.deep) gl.deleteTexture(this.deep); { const w = Math.sqrt(deeps[0].length); this.deep = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.deep); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 8, gl.R16F, w, w, deeps.length); deeps.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, w, 1, gl.RED, gl.FLOAT, d)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       const id = n => n ? need.indexOf(n) : -1, G = g.ground; this.high = new Float32Array([b.loose, b.plain, b.bare, ...b.hand].flatMap(n => n ? [table[n].side, table[n].deep, table[n].middle, id(n) | high.indexOf(n) << 4] : [1, 0, 0, -1])); this.layers = new Float32Array(36); this.stone = new Float32Array(9); this.sky = new Float32Array(9); need.forEach((n, i) => { const t = table[n]; this.layers.set([t.side, t.deep, t.middle, i], i * 4); this.stone[i] = t.stone; this.sky[i] = t.sky; });
-      this.coat = new Int32Array([[b.loose, b.plain, b.bare], b.hand, b.fine].flat().map(id)); this.skin = [id("rock"), id("crystal")]; const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11, r = lum(G.rock) / Math.max(lum(G.soil), .01), keep = Math.min(1.25, Math.max(.62, r)) / Math.max(r, .01); this.colour = G.rock.map((c, i) => c * .5 + .5 * G.soil[i] * r); this.hue = this.colour.map((c, i) => c / Math.max(G.soil[i], .01) * keep);
+      this.coat = new Int32Array([[b.loose, b.plain, b.bare], b.hand, b.fine].flat().map(id)); this.skin = [id("rock"), id("crystal")]; const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11, r = lum(G.rock) / Math.max(lum(G.soil), .01), keep = Math.min(1.25, Math.max(.8, r)) / Math.max(r, .01); this.colour = G.rock.map((c, i) => c * .5 + .5 * G.soil[i] * r); this.hue = this.colour.map((c, i) => c / Math.max(G.soil[i], .01) * keep);
       const w = b.stones, sum = w.reduce((a, c) => a + c, 0); this.mix = []; w.forEach((n, k) => { for (let i = 0; i < Math.round(n / sum * 16); i++) this.mix.push(k * 4 + i % 4); }); this.drop(); this.since = v.time; this.ready = true; v.forget(.5); v.still = false; v.wake();
     } catch (e) { console.warn("ground.js: no details of the ground:", e.message); }
   }
@@ -204,7 +205,7 @@ class Ground {
   tile(t) { const v = this.v; if (!this.on) return; v.v3("uGndQ", t.q0); v.v3("uGndU", t.U); v.v3("uGndV", t.V); v.f("uGndSpan", t.span); v.f("uGndR", v.R); v.v3("uGndFoot", this.foothold([0, 1, 2].map(i => t.n0[i] * v.R - v.eye[i]))); }
   uniforms() { // for the shader that holds GLSL
     const v = this.v, gl = v.gl, u = v.cur.u; v.f("uMacro", this.on ? this.macro : 0); v.tex("uPatch", this.on ? this.patch : null, gl.TEXTURE_2D_ARRAY); if (!this.on || !u.uLayer) return;
-    gl.uniform4fv(u.uLayer, this.layers); gl.uniform3iv(u.uCoat, this.coat); gl.uniform1fv(u.uStone, this.stone); gl.uniform1fv(u.uSkyM, this.sky); v.v3("uT1", this.t1); v.v3("uT2", this.t2); v.v3("uT3", this.up); v.v3("uHue", this.hue); gl.uniformMatrix2fv(u.uJ, false, this.J); gl.uniformMatrix2fv(u.uJi, false, this.Ji); gl.uniform3iv(u.uLb, this.lb); gl.uniform3fv(u.uLf, this.lf);
+    gl.uniform4fv(u.uLayer, this.layers); gl.uniform3iv(u.uCoat, this.coat); gl.uniform1fv(u.uStone, this.stone); gl.uniform1fv(u.uSkyM, this.sky); v.v3("uT1", this.t1); v.v3("uT2", this.t2); v.v3("uT3", this.up); v.v3("uHue", this.hue); v.f("uGndBare", 1 - .75 * this.body.dust); gl.uniformMatrix2fv(u.uJ, false, this.J); gl.uniformMatrix2fv(u.uJi, false, this.Ji); gl.uniform3iv(u.uLb, this.lb); gl.uniform3fv(u.uLf, this.lf);
   }
   /* ----- which stones stand around the eye ----- */
   scatter() {
