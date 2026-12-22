@@ -209,11 +209,12 @@
   },
   {
     "id": "Yutu2",
-    "name": "Yutu-2 (Chang'e 4 landing site)",
-    "lat": -45.4562,
-    "lon": 177.5886,
+    "name": "Yutu-2 Rover (estimated place, October 2020)",
+    "lat": -45.4518568,
+    "lon": 177.5715905,
     "approx": true,
-    "source": "https://lroc.im-ldi.com/images/1109"
+    "source": "https://lroc.im-ldi.com/images/1109",
+    "kind": "yutu"
   },
   {
     "id": "Rashid",
@@ -233,11 +234,12 @@
   },
   {
     "id": "Pragyan",
-    "name": "Pragyan (Vikram landing site)",
-    "lat": -69.374,
-    "lon": 32.3187,
+    "name": "Pragyan Rover (estimated parking place)",
+    "lat": -69.3736504,
+    "lon": 32.3152924,
     "approx": true,
-    "source": "https://www.isro.gov.in/ISRO_EN/ch3_Discovery_of_a_buried_crater_on_the_moon.html"
+    "source": "https://www.isro.gov.in/ISRO_EN/ch3_Discovery_of_a_buried_crater_on_the_moon.html",
+    "kind": "pragyan"
   },
   {
     "id": "LEV1",

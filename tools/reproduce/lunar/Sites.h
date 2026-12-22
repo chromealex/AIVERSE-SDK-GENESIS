@@ -325,6 +325,7 @@ public:
             if (kind=="lrv") { trail.width=.23f; trail.gauge=1.83f; }
             else if (kind=="lunokhod") { trail.width=.30f; trail.gauge=1.60f; }
             else if (kind=="yutu") { trail.width=.15f; trail.gauge=1.16f; }
+            else if (kind=="pragyan") { trail.width=.08f; trail.gauge=.58f; }
             else if (kind=="boots") trail.boots=true;
             for (const auto& p:t["points"].items())
                 trail.points.push_back({p[size_t(0)].toDouble()*degree,p[size_t(1)].toDouble()*degree});

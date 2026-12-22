@@ -7,6 +7,8 @@
 * --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept)
   and its page gets three.js from the site itself instead of a CDN;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
+* --gsap is an unpacked `gsap` 3 package (npm pack gsap): the animation library, copied beside the pages. Without it
+  the site works and stands still;
 * --three is an unpacked `three` 0.160 package, --gltfpack the npm package `gltfpack` (its cli.js) or the native program.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
@@ -17,9 +19,11 @@ import argparse
 import concurrent.futures as cf
 import datetime
 import json
+import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
@@ -33,7 +37,14 @@ NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Pl
          "Super-Earth of a K star": "Суперземля звезды класса K",
          "Proxima Centauri b, near-infrared photosynthesis": "Proxima Centauri b, фотосинтез в инфракрасном свете"}
 CREW = ["grazer", "canopy", "predator", "flyer", "swimmer", "crawler", "shrub", "ground", "aquatic"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS"></a><a href="../#planets">Все планеты</a></nav>"""
+WALK = {"grazer": "Травоядное", "predator": "Хищник", "flyer": "Летун"}
+# The home page's slider shows how the body of this animal follows the gravity.
+SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
+BROAD = ("broad", "frond")        # leaves large enough to see their colour
+TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
+# The GENESIS player figure and its size in metres (the accessors of the packed human.glb are not in metres).
+HUMAN, HUMAN_BOX = {"glb": "human.glb"}, ([-.248, 0, -.12], [.248, 1.781, .163])
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../atlas/">Атлас</a><a href="../#planets">Планеты</a><a href="../toi-715b/">TOI-715 b</a><a href="../../">Луна</a></nav>"""
 
 
 def title(entry):
@@ -46,7 +57,88 @@ def title(entry):
     return out
 
 
-def card(entry, data):
+def box(path):
+    """The corners of a GLB's mesh in metres, from the accessors: no need to unpack anything."""
+    raw = Path(path).read_bytes()
+    doc = json.loads(raw[20:20 + struct.unpack("<I", raw[12:16])[0]])
+    at = [doc["accessors"][p["attributes"]["POSITION"]] for m in doc["meshes"] for p in m["primitives"]]
+    return [min(a["min"][i] for a in at) for i in range(3)], [max(a["max"][i] for a in at) for i in range(3)]
+
+
+def framing(low, high):
+    """How examples/atlas.py frames a body: `r` is its longest side (the picture is 1.25 r high) and `feet` is
+    where the middle of the ground under it falls in the picture, from the top."""
+    r, up = max(h - l for l, h in zip(low, high)), (high[1] - low[1]) / 2
+    x, y, z = 1, .55, 1.25
+    n = math.sqrt(x * x + y * y + z * z)
+    depth = r * 1.25 / (2 * math.tan(math.radians(15))) + up * y / n
+    return {"r": round(r, 3), "feet": round(.5 + .5 * up * math.hypot(x, z) / n / (depth * math.tan(math.radians(15))), 3)}
+
+
+def leaf(data):
+    """The leaf of the planet's most widespread woody or tall plant, and the light it is built for."""
+    plants = [s for s in data["species"] if s.get("leafColor") and s.get("pigments") and s["group"] != "aquatic"]
+    if not plants:
+        return None
+    s = max(plants, key=lambda s: (s["group"] in ("canopy", "shrub"), s["leaf"] in BROAD, s["coverPermille"]))
+    return {"id": s["id"], "rgb": s["leafColor"], "peakNm": s["pigments"]["peakNm"]}
+
+
+def cast(src, slug, data):
+    """The walk of the home page: the largest animal of each niche and the plants around it."""
+    forms, animals, out = {f["id"]: f for f in data["forms"]}, [], {}
+    for group, label in WALK.items():
+        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
+        if not kind:
+            continue
+        s = max(kind, key=lambda s: s["massMg"])
+        form = forms[s["mesh"]]
+        low, high = box(src / form["glb"])
+        animals.append({"id": s["id"], "label": label, "kg": s["massMg"] / 1e6, "glb": f"atlas/{slug}/{form['glb']}",
+                        "png": f"atlas/{slug}/{form['png']}", "top": round(high[1], 3), "flies": group == "flyer",
+                        "speed": round((form["export"].get("gait") or {}).get("speed", .8), 3)})
+    for group, key in (("ground", "ground"), ("shrub", "shrub"), ("canopy", "tree")):
+        kind = [s for s in data["species"] if s["group"] == group and forms.get(s.get("mesh"), {}).get("glb")]
+        if kind:
+            s = max(kind, key=lambda s: (s["habit"] == "tuft", s["leaf"] in BROAD, s["coverPermille"]))
+            out[key] = f"atlas/{slug}/{forms[s['mesh']]['glb']}"
+    return {"animals": animals, **out} if len(animals) > 1 else None
+
+
+def slider(atlas):
+    """One animal under gravity from 0.25 to 4 g: mass and body plan of each step, a picture of each body."""
+    slug, name = SLIDER
+    data = json.loads((atlas / slug / "atlas.json").read_text(encoding="utf-8"))
+    species = next((s for s in data["species"] if s["id"] == name), None)
+    if not species:
+        raise SystemExit(f"{slug} no longer has {name}: pick another animal for SLIDER in examples/site.py")
+    steps, bodies = species["sliders"]["gravityMilliG"], {}
+    forms = {f["id"]: f for f in data["forms"] + data.get("variantForms", [])}
+    for body in dict.fromkeys(steps["body"]):
+        form = forms.get(species["mesh"]) if body == species["topology"] else None
+        form = form or forms.get(f"v.{species['group']}.{body.replace('/', '-')}")
+        if not form or not form.get("png"):
+            raise SystemExit(f"no picture of the body {body}: pick another animal for SLIDER in examples/site.py")
+        bodies[body] = {"png": f"atlas/{slug}/{form['png']}", "kg": form["export"]["mechanics"]["plannedMassKg"],
+                        **framing(*box(atlas / slug / form["glb"]))}
+    kg = [m / 1e6 for m in steps["massMg"]]
+    reach = max(bodies[b]["r"] * (m / bodies[b]["kg"]) ** (1 / 3) for b, m in zip(steps["body"], kg))
+    return {"values": [g / 1000 for g in steps["values"]], "body": steps["body"], "kg": kg, "bodies": bodies,
+            "reach": round(reach, 3)}
+
+
+def ticks(cards):
+    """Which planets are marked on the gravity slider: the first of TICKS that do not crowd each other."""
+    marked = []
+    for card_ in sorted((c for c in cards if c["slug"] in TICKS), key=lambda c: TICKS.index(c["slug"])):
+        at = math.log2(card_["environment"]["gravityMilliG"] / 1000)
+        near = min((abs(at - m) for m in marked), default=9)
+        if near > .3:
+            card_["tick"] = 1 if near > .7 else 2
+            marked.append(at)
+
+
+def card(entry, data, src):
     """What the home page shows about a planet: its conditions, how much lives there and up to three pictures."""
     derived = data.get("exoplanet", {}).get("derived", {})
     pictures = {}
@@ -55,7 +147,11 @@ def card(entry, data):
         if form and form.get("png"):
             pictures.setdefault(species["group"], form["png"])
     kelvin = derived.get("surfaceK", {}).get("value")
-    return {**{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
+    shown = {"leaf": leaf(data), "cast": cast(src, entry["slug"], data),
+             "flux": derived.get("fluxEarth", {}).get("value"), "radius": derived.get("radiusEarth", {}).get("value"),
+             # A second version of the same planet would sit on top of the first one on the map.
+             "main": not re.search("retained|infrared", entry["slug"])}
+    return {**{k: v for k, v in shown.items() if v}, **{k: entry[k] for k in ("slug", "stage", "globe", "disc") if k in entry}, "title": title(entry),
             "environment": data["environment"], "starK": derived.get("starTemperatureK", {}).get("value"),
             "surfaceC": round(kelvin - 273.15) if kelvin else data["environment"]["temperatureC"],
             "animals": sum(s["kingdom"] == "animal" for s in data["species"]),
@@ -83,6 +179,19 @@ def replaced(text, old, new):
     return text.replace(old, new)
 
 
+def dressed(page, nav):
+    """The built page of TOI-715 b in the present look: its numbers stay, style and motion come from the template."""
+    look = (HERE / "showcase" / "index.html").read_text(encoding="utf-8")
+    font = re.search(r'<link rel="stylesheet" href="https://fonts[^>]*>', look).group(0)
+    page = re.sub(r'<link rel="stylesheet" href="https://fonts[^>]*>', lambda _: font, page, count=1)
+    page = re.sub(r"<style>.*?</style>", lambda _: re.search(r"<style>.*?</style>", look, re.S).group(0), page, count=1, flags=re.S)
+    motion = re.search(r'<script id="motion">.*?</script>', look, re.S).group(0)
+    page = re.sub(r'<script id="motion">.*?</script>', "", page, flags=re.S)
+    page = replaced(page, "</body>", motion + "\n</body>")
+    page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
+    return replaced(page, "<header>", "<header>" + nav)
+
+
 def build(a):
     if a.out.exists():
         if any(a.out.iterdir()) and not (a.out / "site.js").exists():
@@ -104,7 +213,8 @@ def build(a):
                 models.append((src / form["glb"], dst / form["glb"]))
         if (src / "globe").is_dir():
             shutil.copytree(src / "globe", dst / "globe")
-        cards.append(card(entry, data))
+        cards.append(card(entry, data, src))
+    ticks(cards)
 
     def pack(job):
         run = ["node", a.gltfpack] if a.gltfpack.endswith(".js") else [a.gltfpack]
@@ -122,12 +232,13 @@ def build(a):
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
-    page = replaced(page, "<!--site-nav-->", NAV)
+    nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
+    page = replaced(page, "<!--site-nav-->", nav)
     page = replaced(page, '<script src="glbs.js" onerror="window.GLBURL={}"></script>\n', "")
     page = replaced(page, "https://unpkg.com/three@0.160.0/", "../three/")
     page = replaced(page, "<title>", '<link rel="icon" href="../icon.svg" type="image/svg+xml">\n<title>')
     (atlas / "index.html").write_text(page, encoding="utf-8")
-    pages = [f.read_text(encoding="utf-8") for f in atlas.glob("*.js")] + [page]
+    pages = [f.read_text(encoding="utf-8") for f in [*atlas.glob("*.js"), HERE / "site" / "diorama.js"]] + [page]
     for f in three_files(a.three, pages):
         (a.out / "three" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(Path(a.three) / f, a.out / "three" / f)
@@ -136,13 +247,24 @@ def build(a):
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
+        built = a.out / "toi-715b" / "index.html"
+        built.write_text(dressed(built.read_text(encoding="utf-8"), nav), encoding="utf-8")
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
     (a.out / "index.html").write_text(home, encoding="utf-8")
-    shutil.copy(HERE / "site" / "moon.jpg", a.out)
+    for f in (HERE / "site").iterdir():
+        if f.name != "index.html":
+            shutil.copy(f, a.out)
+    (a.out / "lib").mkdir()
+    for name in ("gsap.min.js", "ScrollTrigger.min.js"):
+        if a.gsap:
+            shutil.copy(a.gsap / "dist" / name, a.out / "lib")
+        else:
+            (a.out / "lib" / name).write_text("", encoding="utf-8")
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
-    site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards}
+    site = {"date": datetime.date.today().strftime("%d.%m.%Y"), "lead": LEAD, "planets": cards,
+            "gravity": slider(a.atlas), "human": {**HUMAN, **framing(*HUMAN_BOX)}}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
@@ -183,6 +305,7 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("site"))
     ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
+    ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")

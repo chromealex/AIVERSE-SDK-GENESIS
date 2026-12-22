@@ -91,7 +91,7 @@ function mount(header,opt){
     try{
       await script();if(mine!==turn)return;
       if(view)await view.show(maps);
-      else view=await window.GenesisOrbit.mount(live,{maps,anchor:anchor()});
+      else view=await window.GenesisOrbit.mount(live,{maps,anchor:anchor(),interactive:false});
       if(mine!==turn)return;
       live.hidden=false;photo.hidden=true;draw();say(view.caption||'');
     }catch(e){if(mine===turn&&view){view.dispose();view=null;}}   // no WebGL 2: the picture stays
