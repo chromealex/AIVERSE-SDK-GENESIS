@@ -20,7 +20,7 @@
 
 ```sh
 python3 examples/catalog.py --fetch               # прямо из архива
-python3 examples/catalog.py --bin "$BUILD_ROOT"   # модель, около 3 минут на 4 ядрах; нужна цель genesis_exoplanet
+python3 examples/catalog.py --bin "$BUILD_ROOT"   # модель, около 8 минут на 4 ядрах; нужна цель genesis_exoplanet
 ```
 
 Из облака архив закрыт, поэтому выгрузка от 18 декабря 2026 собрана из трёх открытых копий той же таблицы (`--planets … --flags … --refs … --date …`):
