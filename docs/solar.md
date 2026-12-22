@@ -23,6 +23,7 @@ const view = await GenesisSolar.mount(div, {body: "saturn", anchor: {x: .5, y: .
 - `<id>/globe/` — карты твёрдых шаров для `atlas/orbit.js`, `<id>/color.jpg` и `rings.png` — планет-гигантов и Солнца, `<id>/thumb.webp` — картинка колеса.
 - `<id>/shape.bin` — форма неправильного тела (`view.type: "rock"`, рисует `rock.js`, `solar.js` подгружает его сам), `<id>/color.jpg` — его карта, `normal.webp` — наклоны Весты.
   `rocks.bin` — шесть валунов. Формат описан в `tools/solar/rocks.py`.
+- `iss`, `hubble`, `lro`, `juno-probe`, `webb`: `model.bin`, `color.webp` — аппараты NASA вблизи (формат описан в `tools/solar/craft.py`), рисует их `probe.js`.
 - `orbits.json`, `names.json`, `main.bin`, `kuiper.bin`, `satellites.bin`, `satellites.txt` — орбиты и имена (формат описан в `tools/solar/orbits.py`).
 - `CREDITS.md` — авторы и лицензии. Он едет на сайт вместе с данными, ссылка на него должна быть на странице.
 
@@ -52,4 +53,19 @@ python3 tools/solar/giants.py CELESTIA COSMOS STELLATA STELLARIUM
 python3 -I tools/solar/orbits.py --moons … --belts … --outer … --satellites … --names …
 node tools/solar/thumbs.js                                 # нужен Playwright
 python3 tests/solar_bodies.py                              # проверка данных
+```
+
+## Аппараты в реальном времени
+
+У Земли, Луны, Марса и Меркурия время на экране настоящее (×1), Солнце стоит там, где оно сейчас, и карта поворачивается под орбитами как на самом деле. Раз в сутки `.github/workflows/sky.yml` запускает `tools/solar/live.py`: он берёт у CelesTrak все действующие спутники Земли, у JPL Horizons элементы орбит аппаратов на три дня вперёд и кладёт их в папку `live/` ветки `gh-pages`. Больше он там ничего не меняет. Страница читает эту папку прямо из ветки.
+
+- Между двумя наборами элементов аппарат идёт по орбите Кеплера; у Земли добавлен увод орбиты сжатием планеты. Для действующих спутников Земли ошибка обычно километры, за сутки может вырасти до десятков километров.
+- Отработавшие спутники, ступени и обломки в открытом списке действующих не значатся. Они нарисованы по снимку от 17.10.2026, их места приблизительные, и в подписи стоит «≈».
+- Если свежие данные не загрузились, страница рисует весь снимок и говорит об этом.
+- `view.timing` отдаёт `{rate, usual, real, date, data, exact, text}`, `onLive(timing)` сообщает о переменах, `view.rate(3600)` ускоряет время, `view.rate(1)` возвращает к настоящему.
+- `view.show("iss")` ставит камеру рядом с аппаратом, планета под ним живая. Место и свет настоящие, разворот корпуса упрощён: МКС и LRO смотрят вниз, остальные на Солнце.
+
+```bash
+python3 tools/solar/live.py OUT --old OUT
+python3 tools/solar/craft.py МОДЕЛЬ.glb iss examples/solar --triangles 120000 --drop .013
 ```
