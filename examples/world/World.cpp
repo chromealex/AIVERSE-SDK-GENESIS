@@ -48,6 +48,7 @@ class World {
     Heaven heaven;
     struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
+    Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr;
     Rings* rings=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
@@ -145,6 +146,38 @@ public:
             [this](int body, double day, Vec v) { return space.axes(body,day).in(v); });
         craft=c.get(); add(std::move(c));
         if (layers.empty() || layers.back().get()!=craft) craft=nullptr;
+    }
+    /// Craft to mark over the picture: number of the card at its body, shares of the page.
+    struct Sign { int body, card; float x, y, strength; int rank; };
+    const std::vector<Sign>& marked() const { return signs_; }
+    std::vector<Sign> signs_; std::vector<Craft::Mark> marks_;
+    bool satellites=true;                       // the page's box: off, only what stands on the ground is marked
+    /// Marks and orbits of the craft of the body at hand. Behind it, under the horizon or filling the picture: no mark.
+    void signs(const View& look, int body, Vec eye, double unit, int w, int h) {
+        using course::smooth;
+        signs_.clear(); marks_.clear();
+        const double there=(1-look.between)*(1-smooth(.02,.3,look.galaxy));
+        if (!craft || there<=.01) return;
+        craft->marks(body,jd,marks_);
+        const auto& b=space.bodies[std::size_t(body)]; const Axes own=space.axes(body,jd); const bool star=b.look==world::Body::Star;
+        const double far=length(eye), focal=h/(2*Course::kLens), aspect=double(w)/h, disc=b.radius/far*focal;
+        const double near=there*(star ? 1 : 1-smooth(60,120,far/b.radius)), lines=near*smooth(.02,.2,far/b.radius-1);
+        const auto* aimed=craftAt(course.body());
+        const double hz=dot(eye,look.axes.z), hx=look.lens[0]-dot(eye,look.axes.x)/(hz*Course::kLens*aspect), hy=look.lens[1]-dot(eye,look.axes.y)/(hz*Course::kLens);
+        for (const auto& m:marks_) {
+            if (m.way && !satellites) continue;
+            const Vec at=own.out(m.at), v=at-eye; const double d=length(v), z=-dot(v,look.axes.z);
+            const bool mine=aimed && (aimed->id==*m.id || aimed->id==*m.live);
+            if (m.way) stars.way(look,eye,m.way->lowest,m.way->e,own.out(m.way->low),own.out(m.way->along),m.way->anomaly,unit,lines*(m.works ? .34 : .14)*(mine ? smooth(2e3,2e5,d) : 1));
+            if (z<=0) continue;
+            const double x=dot(v,look.axes.x)/(z*Course::kLens*aspect)+look.lens[0], y=dot(v,look.axes.y)/(z*Course::kLens)+look.lens[1];
+            if (std::fabs(x)>1 || std::fabs(y)>1) continue;
+            double k=near*(1-smooth(4,12,m.size*.5/d*focal));
+            if (m.way) { const double t=-dot(eye,v)/(d*d); if (t>0 && t<1) k*=smooth(b.radius*.99,b.radius*1.01,length(eye+v*t)); }
+            else k*=smooth(.0,.12,dot(v*-1,at)/(d*length(at))+(far<b.radius*1.02 ? .12 : 0));
+            if (disc<8 && hz>0) k*=smooth(8,20,std::hypot((x-hx)*w/2,(y-hy)*h/2));
+            if (k>.01) signs_.push_back({body,m.card,float(x*.5+.5),float(.5-y*.5),float(k),m.works ? 4 : 5});
+        }
     }
     void addCards(int body, double gm, bool star, bool airless, const char* cards) { if (craft) craft->add(body,space.bodies[std::size_t(body)].radius,gm,cards,star,airless); }
     void track(int body, const std::string& id, Craft::Track t) { if (craft) craft->track(body,id,std::move(t)); }
@@ -477,6 +510,7 @@ public:
         home=-1; for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun") home=int(i);
         if (home>=0) belt.look(*dev,to[std::size_t(home)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
+        signs(look,e.body,e.at,unit,w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
@@ -491,8 +525,14 @@ public:
             }
             for (const auto& i:items) for (const auto& l:layers) l->opaque(d,views[std::size_t(i.body)].frame);
             if (home>=0) { const double far=std::max(length(to[std::size_t(home)]),1.); const float3 star=toScene(normalize(to[std::size_t(home)]*-1)); const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f; belt.stones(d,jittered.camera,w,h,star,{power,power*.985f,power*.96f}); }
-            const float glow=near==sun ? 0.f : 1.f;
-            heaven.space(d,jittered,views[std::size_t(near==sun ? hostOf(course.body()) : near)].air,cx,cy,cz,glow);
+            // At the star itself nothing else has an air to look through: its place and size come from here.
+            if (near==sun) {
+                const double far=std::max(length(to[std::size_t(sun)]),1.0), R=space.bodies[std::size_t(sun)].radius; const float3 way=toScene(to[std::size_t(sun)]*(-1/far));
+                if (!frames) vacuum.prepare(*dev,front.frame,Lens{});
+                bare.sheets=&vacuum; bare.block=vacuum.block(); bare.block.size={float(R),float(R)+1,1,1}; bare.block.eye={way.x*-float(far),way.y*-float(far),way.z*-float(far),float(far-R)};
+                bare.block.sun={float(kPi),float(kPi)*.96f,float(kPi)*.9f,0}; bare.block.to={way.x,way.y,way.z,float(std::asin(std::min(R/far,1.)))};
+            }
+            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near==sun ? .35f : 1.f);
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
@@ -656,6 +696,13 @@ EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
     for (const auto& n:app->names()) o.insert(o.end(),{float(n.body),n.x,n.y,n.pixels,n.strength,float(n.rank)});
     *count=int(app->names().size()); return o.data();
 }
+/// Rows of six floats: body, number of the card in its file, x and y in shares of the page, strength, rank.
+EMSCRIPTEN_KEEPALIVE const float* world_marks(int* count) {
+    static std::vector<float> o; o.clear();
+    for (const auto& s:app->marked()) o.insert(o.end(),{float(s.body),float(s.card),s.x,s.y,s.strength,float(s.rank)});
+    *count=int(app->marked().size()); return o.data();
+}
+EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->dirty=true; }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
     static double s[13]; const auto& p=app->course.spot(); const Vec d=normalize(p.direction);

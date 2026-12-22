@@ -78,13 +78,14 @@ public:
         const double kx=std::sqrt(1+side*side), ky=std::sqrt(1+tall*tall);
         for (int k=0;k<kKinds;++k) {
             const double A=kLargest*std::pow(.5,k), cell=A*kApart, end=cell*kCells;
-            const Vec q=own*(1/cell); const std::int64_t n=std::int64_t(std::ceil(end/cell)), cx=std::int64_t(std::floor(q.x)), cy=std::int64_t(std::floor(q.y)), cz=std::int64_t(std::floor(q.z));
+            // Each size has a lattice of its own place, or all their walls meet and a seam runs through the field.
+            const Vec shift{cell*(.13+.37*k),cell*(.29+.23*k),cell*(.41+.31*k)}, q=(own+shift)*(1/cell); const std::int64_t n=std::int64_t(std::ceil(end/cell)), cx=std::int64_t(std::floor(q.x)), cy=std::int64_t(std::floor(q.y)), cz=std::int64_t(std::floor(q.z));
             for (std::int64_t z=-n;z<=n;++z) for (std::int64_t y=-n;y<=n;++y) for (std::int64_t x=-n;x<=n;++x) {
                 if (double(x*x+y*y+z*z)>(double(n)+1)*(double(n)+1)) continue;
                 const std::uint32_t h=blocks::hash(std::uint32_t(cx+x),std::uint32_t(cy+y),std::uint32_t(cz+z),std::uint32_t(500+k+body*32));
                 if ((h&0xffffu)>=most*.4*65536) continue;
                 std::uint32_t s=h*0x9E3779B1u; s^=s>>15; const auto r=[&] { s=s*0x85EBCA77u+0x2F6E2B1u; return double((s^(s>>16))&0xffffu)/65536; };
-                const Vec at=(Vec{double(cx+x)+r(),double(cy+y)+r(),double(cz+z)+r()})*cell; const double u=r(), a=A*(.5+.5*u);
+                const Vec at=(Vec{double(cx+x)+r(),double(cy+y)+r(),double(cz+z)+r()})*cell-shift; const double u=r(), a=A*(.5+.5*u);
                 // Room for the body the eye came to, and nothing larger than it close by.
                 const double from=planet::length(at); if (from<radius*3+a*4 || (a>radius*.6 && from<a*40)) continue;
                 const Vec p=at-own; const double d=planet::length(p), gap=d-a*1.25;
