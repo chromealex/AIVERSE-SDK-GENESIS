@@ -64,7 +64,7 @@ void main() {
         if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-(1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a)*0.92;   // alpha: the light let through
     }
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
-    o_color=vec4(rtsEncodeScene(c*AIR_WHITE*disk*lit*v_left+v_haze),1.0);
+    o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
 })";
         const std::string ringF=shared+ballBlock+R"(
 uniform mediump sampler2D tex0;
@@ -85,7 +85,7 @@ void main() {
     float b=dot(p,s);vec3 q=p-s*b;                          // the shadow of the planet
     q+=b_axis.xyz*dot(q,b_axis.xyz)*(1.0/max(1.0-b_colour.w,0.5)-1.0);
     if(b<0.0)lit*=smoothstep(0.995,1.005,length(q));
-    o_color=vec4(rtsEncodeScene(base*AIR_WHITE*lit*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
+    o_color=vec4(rtsEncodeScene(base*(AIR_WHITE*lit+0.4*torchLight(v_pos*b_centre.w,nv<0.0?-b_axis.xyz:b_axis.xyz))*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
 })";
         const std::string spaceV=std::string(domeBlock)+R"(
 layout(location=0) in vec3 a_pos;

@@ -27,6 +27,7 @@ struct Anchor {
     Vec star;                   // from the body to the star that lights it; zero for a star
     int host=-1;                // planet of a moon or a craft, not the star
     bool craft=false;
+    double level=0;             // m: from six times this distance to it the wheel lifts the eyes to the horizon; a giant has nothing to look at below
 };
 
 /// The scene answers for the date it shows.
@@ -182,7 +183,7 @@ public:
         if(busy() && !climb_.on) return;
         const Anchor b=w.anchor(on_); const double was=spot_.distance;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,b.closest,std::max(far_*1.8,kReach));
-        if(f<1) { turning_=false; return; }
+        if(f<1) { turning_=false; if(b.level>0) spot_.tilt=std::max(spot_.tilt,1.42*(1-course::smooth(std::log(b.level),std::log(b.level*6),std::log(spot_.distance)))); return; }
         outward(was);
         if(spot_.distance>far_*.68 && was<far_) { overview_=true; slack_=std::log(spot_.distance/far_); }
     }
@@ -241,6 +242,7 @@ private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
     struct Glide { bool on=false; Spot from, to; course::Path path; double arc=0, s=0, v=0, seconds=1; Vec axis; };
     struct Trip {
+        Vec lean;                    // the turn towards the destination, in the camera's axes
         bool on=false, abroad=false;
         int from=0, to=0;
         course::Quat q, mid;            // at the start and on the top
@@ -367,6 +369,18 @@ private:
         line_=w.apart(trip_.from,trip_.to)-trip_.off; const Anchor b=w.anchor(trip_.to);
         const double k=trip_.path.length>0 ? trip_.s/trip_.path.length : 0; trip_.path=course::Path(trip_.distance,overview(b)+b.radius,length(line_),trip_.abroad); trip_.s=k*trip_.path.length;
     }
+    /// A flat picture draws a ball at its edge out into an egg: the larger the disc, the closer to the axis the camera keeps it.
+    void upright(const Worlds& w, View& v, double k, double dt) {
+        using namespace course;
+        const Vec d=v.from(w,trip_.to)*-1; const double l=length(d); Vec aim; if(l<=0) return;
+        const Vec to{dot(d,v.axes.x)/l,dot(d,v.axes.y)/l,dot(d,v.axes.z)/l}, side=cross({0,0,-1},to); const double s=length(side), a=std::atan2(s,-to.z);
+        const double large=smooth(std::log(.001),std::log(.008),std::log(w.anchor(trip_.to).radius/l));
+        if(s>1e-9) aim=side*(std::max(0.,a-.28)*(1-smooth(1.1,2.,a))*large/s);      // one that is passed by is left alone
+        Vec go=(aim-trip_.lean)*std::min(1.,dt*9); const double fast=length(go); if(fast>1.3*dt) go=go*(1.3*dt/fast);
+        trip_.lean=trip_.lean+go; const Vec by=trip_.lean*(1-smooth(.93,1,k)); const double turn=length(by); if(turn<1e-9) return;
+        const Vec axis=(v.axes.x*by.x+v.axes.y*by.y+v.axes.z*by.z)*(1/turn);
+        for(Vec* x:{&v.axes.x,&v.axes.y,&v.axes.z}) *x=*x*std::cos(turn)+cross(axis,*x)*std::sin(turn)+axis*(dot(axis,*x)*(1-std::cos(turn)));
+    }
     void travel(const Worlds& w, double dt) {
         using namespace course;
         route(w); Trip& t=trip_; const double S=t.path.length;
@@ -388,7 +402,7 @@ private:
             if(l<min && !(i==t.to && k>=1)) v.eye=c+(l>0 ? r*(min/l) : Vec{0,min,0});
         }
         v.altitude=length(v.eye)-w.anchor(base).radius; v.galaxy=smooth(-4.6,-1.4,std::log(p.distance/kTop));
-        v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; lens(v); view_=v;
+        v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; upright(w,v,k,dt); lens(v); view_=v;
         if(t.s>=S) {
             on_=t.to; trip_={}; radius_=b.radius; far_=overview(b); ground_=0; overview_=true; spot_.distance=far_;
             if(then_) { const Spot at=*then_; then_.reset(); glide(w,at); }

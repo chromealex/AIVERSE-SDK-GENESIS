@@ -316,7 +316,7 @@ private:
             Mesh m; gfx::BufferDesc b; b.size=r.points.size()*sizeof(Point); b.data=r.points.data(); b.label="vents"; m.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=r.order.size()*2; b.data=r.order.data(); m.order=dev.createBuffer(b); m.count=std::uint32_t(r.order.size()); meshes_.push_back(m); };
         for (int style:{0,1,2}) for (std::uint32_t k:{3u,8u}) for (bool fine:{true,false}) keep(chimney(style,k+std::uint32_t(style)*17,fine));
-        for (int n:{26,14}) { Raw r; wrap(r,n*2/3,n,[](double u, double a, double& ao, double& tip) { const double t=u*planet::kPi; ao=1; tip=0; return Vec{std::sin(t)*std::cos(a),-std::cos(t),std::sin(t)*std::sin(a)}; }); keep(r); }
+        for (int n:{42,20}) { Raw r; wrap(r,n*2/3,n,[](double u, double a, double& ao, double& tip) { const double t=u*planet::kPi; ao=1; tip=0; return Vec{std::sin(t)*std::cos(a),-std::cos(t),std::sin(t)*std::sin(a)}; }); keep(r); }
     }
 
     // ----- shaders: places are metres from the eye in the body's axes, as in Undersea.h ------------------------------------------
@@ -353,8 +353,8 @@ void main(){ int id=int(vEast.w+.5)+gl_InstanceID; vec4 A=texelFetch(ROWS,ivec2(
   if(melt){ age=0.; grown=1.; heat=.80+.20*sin(time*.7+B.y*40.)*sin(time*.23+B.y*17.); b=vec3(1.25,.34,.95); }
   else { float P=mix(70.,190.,B.y); age=fract(time/P+B.y*7.31)*P; grown=1.-exp(-age*.22); heat=exp(-age*.032); grown*=smoothstep(P,P-9.,age); b=vec3(1.25,.72,1.)*mix(vec3(1.),vec3(1.5,1.,.8),fract(B.y*13.7)); }
   float c=cos(B.x), s=sin(B.x); vec3 X=vEast.xyz*c+vNorth.xyz*s, Z=vNorth.xyz*c-vEast.xyz*s; if(melt){ X=vAxis.xyz; Z=cross(X,vUp.xyz); }
-  vec3 q=aP; vec3 w=q*1.7+vec3(B.y*50.), wb=floor(w); float lump=noisy(ivec3(wb),w-wb,9u); vec3 v=q*4.3+vec3(B.y*31.), vb=floor(v); lump+=.35*noisy(ivec3(vb),v-vb,10u); if(!melt) q*=1.+.30*lump; else q.y*=1.+.5*lump;
-  vec3 k=b*A.w*max(grown,.02), l=q*k; l.y+=k.y*(melt?-.2:.32)-(1.-grown)*A.w*.3; vP=vAt.xyz+A.xyz+X*l.x+vUp.xyz*l.y+Z*l.z; vec3 n=normalize(aN/k); vN=X*n.x+vUp.xyz*n.y+Z*n.z; vM=vec4(heat,melt?1.:0.,A.w,B.y); vQ=q*b*A.w+vec3(B.y*37.,0.,0.); gl_Position=vClip*vec4(place(vP/vAt.w),1.); }
+  vec3 q=aP; vec3 w=q*1.7+vec3(B.y*50.), wb=floor(w); float lump=noisy(ivec3(wb),w-wb,9u); vec3 v=q*4.3+vec3(B.y*31.), vb=floor(v); lump+=.16*noisy(ivec3(vb),v-vb,10u); if(!melt) q*=1.+.34*lump; else q.y*=1.+.5*lump;
+  vec3 k=b*A.w*max(grown,.02), l=q*k; l.y+=k.y*(melt?-.2:.10)-(1.-grown)*A.w*.3; vP=vAt.xyz+A.xyz+X*l.x+vUp.xyz*l.y+Z*l.z; vec3 n=normalize(aN/k); vN=X*n.x+vUp.xyz*n.y+Z*n.z; vM=vec4(heat,melt?1.:0.,A.w,B.y); vQ=q*b*A.w+vec3(B.y*37.,0.,0.); gl_Position=vClip*vec4(place(vP/vAt.w),1.); }
 )";
     static constexpr const char* kLobe=R"(
 in vec3 vP; in vec3 vN; in vec4 vM; in vec3 vQ;
@@ -363,9 +363,9 @@ void look(out vec3 a,out vec3 N,out float h){ float time=vUp.w, foot=length(vP)*
   float c0=n3(q*3.1,5u), c1=n3(q*8.7+c0,6u), c2=n3(q*31.,7u)*k, e=max(.004,foot), rope=sin((q.x+q.z*.4+c0*.16)*46.); vec3 g=vec3(0.);
   for(int i=0;i<3;i++){ vec3 d=vec3(0.); d[i]=e; vec3 f=vec3(0.); float E=max(.02,foot*2.); f[i]=E; g[i]=(n3((q+d)*31.,7u)-n3(q*31.,7u))/e*.0035*k+((n3((q+f)*vec3(2.2,6.,2.2),11u)-n3(q*vec3(2.2,6.,2.2),11u))*.05+(sin((q.x+f.x+(q.z+f.z)*.4+c0*.16)*46.)-rope)*.0022)/E; }
   N=normalize(vN); if(dot(N,vP)>0.) N=-N; N=normalize(N-(g-N*dot(g,N))*1.2);
-  float line=min(abs(c0+c1*.35),abs(c1*.8-c0*.3+.12)), open=smoothstep(.05,.75,n3(q*1.3+7.,8u)+.55*vM.x), wide=mix(.006,.07,vM.x)+.30*open*open*vM.x, crack=1.-smoothstep(wide*.3,wide+.012+foot*.4,line);
+  float line=min(abs(c0+c1*.35),abs(c1*.8-c0*.3+.12)), open=smoothstep(.05,.75,n3(q*1.3+7.,8u)+.55*vM.x), wide=mix(.012,.075,vM.x)+.30*open*open*vM.x, crack=1.-smoothstep(wide*.3,wide+.012+foot*.4,line);
   if(vM.y>.5){ float skin=smoothstep(-.12,.28,c0+c1*.5+.12*sin(time*.4+vM.w*30.)); h=vM.x*mix(1.,.40,skin)*mix(1.,.55,smoothstep(.0,.3,c2+.2)*skin); h=max(h,crack*.95*vM.x); }
-  else { float whole=smoothstep(.55,.95,vM.x); h=max(crack*smoothstep(.01,.25,vM.x)*(.45+.55*vM.x),whole*(.80+.2*c1)); h*=(.45+.55*open)*(.8+.2*smoothstep(.5,-.6,dot(N,vUp.xyz)))*(.88+.3*c2); }
+  else { float whole=smoothstep(.55,.95,vM.x); h=max(crack*smoothstep(.01,.30,vM.x)*(.35+.65*vM.x)*(.35+.65*smoothstep(-.35,.25,n3(q*2.1+3.,9u))),whole*(.80+.2*c1)); h*=(.45+.55*open)*(.8+.2*smoothstep(.5,-.6,dot(N,vUp.xyz)))*(.88+.3*c2); }
   float c3=n3(q*vec3(97.,41.,97.),8u)*k; a=vec3(.017,.016,.018)*(1.+.5*c1+.28*c2+.3*c3+.22*rope*k); a=mix(a,vec3(.045,.041,.040),smoothstep(.1,.6,c0+c1*.5)*.6); }
 )";
     // The light of the fires on everything around and their glow in the water.
@@ -374,7 +374,7 @@ in vec2 vUv;
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.); float t=min(groundFar(vUv,d),1e4); vec3 p=d*t, C=vec3(1.,.26,.035);
   if(t<90.){ vec4 s=sheetAt(vUv); vec3 N; if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
     if(s.a<5e4) for(int i=0;i<6;i++){ vec3 l=vFire[i].xyz-p; float r2=dot(l,l), r=sqrt(r2); L+=C*vFire[i].w*s.rgb*(max(dot(N,l)/max(r,.05),0.)*.8+.2)*exp(-uLost.rgb*RED*r*.7)/(r2+.35)*.3183; } L*=exp(-uLost.rgb*RED*t*.8); }
-  for(int i=0;i<6;i++){ if(vFire[i].w<=0.) continue; float b=max(dot(vFire[i].xyz,d),0.), c=min(b,t); vec3 q=d*c-vFire[i].xyz; float m=dot(q,q); L+=C*vFire[i].w*.012*exp(-uLost.rgb*RED*(c+sqrt(m))*.8)/(sqrt(m)+.25)*(b>t?exp(-(b-t)*2.):1.); }
+  for(int i=0;i<6;i++){ if(vFire[i].w<=0.) continue; float b=max(dot(vFire[i].xyz,d),0.), c=min(b,t); vec3 q=d*c-vFire[i].xyz; float m=dot(q,q); L+=C*vFire[i].w*.008*exp(-uLost.rgb*RED*(c+sqrt(m))*.8)/(sqrt(m)+.25)*(b>t?exp(-(b-t)*2.):1.); }
   o=vec4(rtsEncodeScene(L),1.); }
 )";
     static constexpr const char* kSmoke=R"(

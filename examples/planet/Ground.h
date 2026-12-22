@@ -10,11 +10,10 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
-#include "Ice.h"
-#include "Noise.h"
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
+#include "Wood.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -31,6 +30,7 @@ struct Look {
     std::uint64_t seed=0;
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
+    Wood wood;                                       // where canopy
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
@@ -128,6 +128,14 @@ public:
         direct(s,d,step);
         return s.coarse[0]+s.fine[0];
     }
+    const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
+    Climate climate(Vec direction) const override {
+        std::array<Vec,kLanes> d;
+        d.fill(normalize(direction));
+        State<Exact> s;
+        direct(s,d,500);
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
+    }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         if (n<kLanes || n>largest || n%kLanes) return;
         const double step=tile.side(R)/n;
@@ -166,6 +174,48 @@ public:
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) height[(j+1)*row+i+1]=base+double(high(i,j));
         edges(tile,n,step,height);
         if (cover) paint(n,step,height,cover);
+    }
+    /// The lower side of the floating ice, (n+3)^2 points as in fill(). low: metres from the sea level down to it, minus; there: it ends
+    /// where this falls under a half (IceField::Under). False: no floe over this tile.
+    bool underside(const Tile& tile,int n,float* low,float* there) const {
+        if (!look.sea || n<kLanes || n>largest || n%kLanes) return false;
+        const double step=tile.side(R)/n;
+        const int row=n+3;
+        const Frame<Real> frame=blend(tile,n,step);
+        const IceField<Real> ice(iceKind(),frame,step);
+        std::array<Vec,kLanes> d;
+        bool any_=false;
+        for (int j=0;j<row;++j) {
+            if (frame.nodes) rowOfNodes(n,j-1);
+            for (int g=0;g<row;g+=kLanes) {
+                std::array<int,kLanes> at;                       // groups as in fill(), i=-1 stands in the last
+                for (int l=0;l<kLanes;++l) at[std::size_t(l)]=g+l<=n+1 ? g+l : -1;
+                Three<Real> P, up;
+                for (int l=0;l<kLanes;++l) {
+                    const Vec q=d[std::size_t(l)]=tile.at(double(at[std::size_t(l)])/n,double(j-1)/n);
+                    up.x[l]=float(q.x); up.y[l]=float(q.y); up.z[l]=float(q.z);
+                    P.x[l]=float((q.x-frame.middle.x)*R); P.y[l]=float((q.y-frame.middle.y)*R); P.z[l]=float((q.z-frame.middle.z)*R);
+                }
+                State<Real> s;
+                if (frame.nodes) fromNodes(s,n,at);
+                else start(s,d,step,frame.base);
+                Real depth(0.f), sheet(-1.f);
+                if (any(s.ice>Real(.004))) {
+                    climb(s,frame,P,up,step,frame.first,sizes);
+                    land(s,frame,P,step);
+                    const Real h=s.coarse+s.fine+Real(frame.base)-s.water, share=pick(h<=Real(0),s.ice,Real(0));
+                    if (any(share>Real(.004))) {
+                        const auto u=ice.under(ice.sea(P,up,share));
+                        depth=u.low; sheet=pick(h<u.low,u.there,Real(0));
+                    }
+                }
+                for (int l=0;l<kLanes;++l) {
+                    const std::size_t k=std::size_t(j*row+at[std::size_t(l)]+1);
+                    low[k]=depth[l]; there[k]=sheet[l]; any_|=sheet[l]>=.5f;
+                }
+            }
+        }
+        return any_;
     }
 
 private:
@@ -723,15 +773,18 @@ private:
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<=n+1 || g*kLanes+l==n+2) cover[(j+1)*row+at[std::size_t(l)]+1]=out[l];
         }
     }
+    template<class F> F warm(const State<F>& s,const F& pole,const F& h) const {
+        const F t=mix(F(look.coldC),F(look.hotC),s.warmth)-F(lapse/1000)*most(h-most(s.map,F(0)),F(-3000));
+        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
+        // of summer above it, warmer over high plateaus.
+        return look.earth ? least(t,F(38.2)-pole*pole*F(42.9)+most(s.map,F(0))*F(.0016)-most(h,F(0))*F(.0065)) : t;
+    }
     void shade(Cover (&out)[kLanes],const Point& p,const Real& h,const Real& steep,const Real& bend,double step) const {
         const State<Real>& s=p.s;
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
         const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
         const double bare=look.herbs ? 0 : 1;
-        Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
-        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
-        // of summer above it, warmer over high plateaus.
-        if (look.earth) temp=least(temp,Real(38.2)-p.n.y*p.n.y*Real(42.9)+most(s.map,zero)*Real(.0016)-most(h,zero)*Real(.0065));
+        const Real temp=warm(s,p.n.y,h);
         const Real above=h-s.water;                   // the water
         const Real hollow=clamp01(s.hollow*Real(.5)+Real(.5));
         const Three<Real> uSoil=color(look.soil), uSand=color(look.sand);
@@ -752,8 +805,8 @@ private:
             col=mix(col,strand*mix(Real(.62),Real(1.05),smooth(.2,2,above)),beach*Real(.85));
             sandy=most(sandy,beach); trees*=unit-beach; herbMap*=unit-beach;
         }
+        Three<Real> seen{zero,zero,zero};
         if (!maps.seen.empty()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
-            Three<Real> seen;
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
@@ -771,7 +824,8 @@ private:
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
-            const Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            if (!maps.seen.empty()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
             col=mix(col,blade,grass*Real(.93));
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);

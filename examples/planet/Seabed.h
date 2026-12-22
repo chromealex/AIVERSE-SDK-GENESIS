@@ -117,7 +117,7 @@ private:
         const auto at=[&](int i, int j) { const int o=((int(x)+i)%w+w)%w; return double(map[std::size_t(int(y)+j)*std::size_t(w)+std::size_t(o)]); };
         return lerp(lerp(at(0,0),at(1,0),p),lerp(at(0,1),at(1,1),p),q)/255;
     }
-    double warmth(Vec d) const { return look(m_.warmth,d); }
+    double warmth(Vec d) const override { return look(m_.warmth,d); }
     // Where reefs can grow, as far as warmth goes.
     double warm(Vec d) const {
         const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
