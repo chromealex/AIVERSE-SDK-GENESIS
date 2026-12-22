@@ -81,15 +81,14 @@ public:
         for (int m=0;m<2;++m) if (fresh_[m]) {
             gfx::PassDesc p; p.depthTarget=map_[m]; p.clearColorEnabled=false; dev.beginPass(p);
             dev.setPipeline(cast_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,casters_.now());
-            Block b=r->block; b.more.y=float(m); dev.setUniforms(0,&b,sizeof(b));
-            draw(dev,cast2_,m*kLods,(m+1)*kLods);
+            Block b=r->block; b.more.y=float(m); draw(dev,b,cast2_,m*kLods,(m+1)*kLods);
             dev.endPass();
         }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         Ring* r=find(f); if (!r || !r->near) return;
         look(r->block,f); dev.setPipeline(body_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,bodies_.now()); dev.setTexture(1,r->map); dev.setTexture(2,map_[0]); dev.setTexture(3,map_[1]);
-        dev.setUniforms(0,&r->block,sizeof(Block)); draw(dev,drawn_,0,kLods);
+        draw(dev,r->block,drawn_,0,kLods);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         Ring* r=find(f); if (!r) return;
@@ -335,7 +334,8 @@ private:
         return dirs_.valid() && index_.valid();
     }
     bool pipeline(gfx::Device& dev, gfx::PipelineHandle& p, gfx::ShaderHandle& s, const char* label, const std::string& vertex, const std::string& fragment, bool depth) {
-        gfx::ShaderDesc d; d.glslVertex=vertex.c_str(); d.glslFragment=fragment.c_str(); d.textureSlots=depth ? 1 : 4; d.uniformSlots=2; d.label=label; s=dev.createShader(d);
+        gfx::ShaderDesc d; d.glslVertex=vertex.c_str(); d.glslFragment=fragment.c_str(); d.textureSlots=depth ? 1 : 4; d.uniformSlots=1;     // slot 1 belongs to the engine's frame and has to stay as it is
+        d.label=label; s=dev.createShader(d);
         if (!s.valid()) { error_=std::string(label)+": "+dev.lastError(); return false; }
         gfx::PipelineDesc q; q.shader=s; q.attrs[0]={0,gfx::VertexFormat::Float3,0}; q.attrCount=1; q.stride=12;
         q.indexType=gfx::IndexType::UInt32; q.cull=gfx::CullMode::None; q.depthOnly=depth; q.label=label; if (depth) { q.depthBiasConstant=1; q.depthBiasSlope=1.5f; }
@@ -355,8 +355,8 @@ private:
         if (!t.valid()) { ranges={}; return false; }
         dev.updateTexture(t,0,0,kWide*2,rows,table_.data(),kWide*2*16); return true;
     }
-    template<std::size_t N> void draw(gfx::Device& dev, const std::array<Range,N>& ranges, int a, int b) {
-        for (int i=a;i<b;++i) if (const auto& r=ranges[std::size_t(i)];r.count) { const std::int32_t first[4]={std::int32_t(r.first),0,0,0}; dev.setUniforms(1,first,sizeof(first)); const auto& m=ranges_[std::size_t(i%kLods)]; dev.drawIndexed(m.count,m.first,0,r.count); }
+    template<std::size_t N> void draw(gfx::Device& dev, Block block, const std::array<Range,N>& ranges, int a, int b) {
+        for (int i=a;i<b;++i) if (const auto& r=ranges[std::size_t(i)];r.count) { block.light.w=float(r.first); dev.setUniforms(0,&block,sizeof(block)); const auto& m=ranges_[std::size_t(i%kLods)]; dev.drawIndexed(m.count,m.first,0,r.count); }
     }
 
     static constexpr int kWide=256;             // blocks in a row of a table
@@ -383,7 +383,7 @@ private:
 layout(std140) uniform U0 {
   mat4 uProj; vec4 uLens,uX,uY,uZ,uClip;
   vec4 uSun;       // towards the star; one minus the flattening of the planet
-  vec4 uLight;
+  vec4 uLight;     // and the first block of the table to draw
   vec4 uEye;       // in radii of the planet; the radius
   vec4 uSlab;      // eye over the plane, metres; its distance from the axis, radii; may there be blocks; strength of the clumps
   vec4 uRadial;    // outwards at the eye (x, z); cosine and sine of the clumps' slant
@@ -444,15 +444,15 @@ vec4 relief(vec3 d,uint id,float a,float finest,out vec3 slope){ // displacement
   return vec4(h,low,mid,0.); }
 )";
     static constexpr const char* kVertex=R"(
-layout(location=0) in vec3 aDir; uniform highp sampler2D tex0; layout(std140) uniform U1 { ivec4 uFirst; };
+layout(location=0) in vec3 aDir; uniform highp sampler2D tex0;
 out vec3 vDir,vAt; flat out uint vId; flat out float vA;
-void main(){ int n=uFirst.x+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); vec4 aAt=texelFetch(tex0,i,0), k=texelFetch(tex0,i+ivec2(1,0),0); uint id=uint(k.x)|uint(k.y)<<16; vec3 d=aDir, s;
+void main(){ int n=int(uLight.w)+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); vec4 aAt=texelFetch(tex0,i,0), k=texelFetch(tex0,i+ivec2(1,0),0); uint id=uint(k.x)|uint(k.y)<<16; vec3 d=aDir, s;
   float A=aAt.w, foot=max(length(aAt.xyz)-A,.02)*uGiant.w; float r=hull(d,id).w*(1.+relief(d,id,A,max(foot*1.5,A*.03),s).x);
   vec3 p=aAt.xyz+d*r*A; vDir=d; vAt=p; vId=id; vA=A; vec3 v=vec3(dot(p,uX.xyz),dot(p,uY.xyz),dot(p,uZ.xyz))/uClip.w; gl_Position=uProj*vec4(place(v),1.); }
 )";
     static constexpr const char* kCast=R"(
-layout(location=0) in vec3 aDir; uniform highp sampler2D tex0; layout(std140) uniform U1 { ivec4 uFirst; };
-void main(){ int n=uFirst.x+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); vec4 aAt=texelFetch(tex0,i,0), k=texelFetch(tex0,i+ivec2(1,0),0); uint id=uint(k.x)|uint(k.y)<<16; vec3 d=aDir, s;
+layout(location=0) in vec3 aDir; uniform highp sampler2D tex0;
+void main(){ int n=int(uLight.w)+gl_InstanceID; ivec2 i=ivec2(n%256*2,n/256); vec4 aAt=texelFetch(tex0,i,0), k=texelFetch(tex0,i+ivec2(1,0),0); uint id=uint(k.x)|uint(k.y)<<16; vec3 d=aDir, s;
   vec3 p=aAt.xyz+d*(hull(d,id).w*(1.+relief(d,id,aAt.w,max(aAt.w*.02,.01),s).x)*aAt.w); float w=uMore.y>.5?uMore.w:uMore.z;
   gl_Position=vec4(dot(p,uShadeX.xyz)/w,dot(p,uShadeY.xyz)/w,clamp(-dot(p,uShadeZ.xyz)/220.,-1.,1.),1.); }
 )";
