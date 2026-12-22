@@ -773,6 +773,7 @@ public:
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
+        if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
         const auto greyOf=[&](int body) {
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);

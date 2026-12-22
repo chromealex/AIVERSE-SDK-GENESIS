@@ -13,7 +13,8 @@ namespace genesis::world {
 class TownLight {
 public:
     static constexpr int kHeights=4, kProbes=5, kLamps=16;      // texture slots of the houses; the ground sheet has its own
-    bool on=true;                       // off: a phone, the shaders fall back to what a mean street gets
+    bool on=true;                       // before init(). Off: a phone, the shaders fall back to what a mean street gets
+    bool shown=true;                    // the same at any time, to see and to measure what it does
 
     bool init(gfx::Device& dev) {
         gfx::TextureDesc d; d.width=d.height=on ? kSide : 4; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
@@ -52,7 +53,7 @@ public:
 
     /// Every frame, before anything is drawn. night: 0 by day. lit: brightness of the lamps for the camera of the moment.
     void follow(gfx::Device& dev, const Frame& f, const CloudAir::Block& air, double night, double lit, bool instant) {
-        near_=on && f.altitude<900 && !squares_.empty(); u_.map.w=0; u_.grid.w=0; u_.size.w=0; if (!near_) { mapped_=false; return; }
+        near_=on && shown && f.altitude<900 && !squares_.empty(); u_.map.w=0; u_.grid.w=0; u_.size.w=0; if (!near_) { mapped_=false; return; }
         const Vec eye=f.eye;
         if (!home_ || planet::length(eye-origin_)>3000) {
             origin_=eye; y_=planet::normalize(eye); x_=planet::normalize(std::fabs(y_.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},y_)); z_=planet::cross(x_,y_);

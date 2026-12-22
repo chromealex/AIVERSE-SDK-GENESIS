@@ -297,6 +297,7 @@ public:
     }
     /// For the page: milliseconds of the light in the last frame, probes that wait, faces known to the rays.
     const TownLight& light() const { return light_; }
+    TownLight& light() { return light_; }
     double ready() const override { return shown_ ? share_ : 1; }
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }
