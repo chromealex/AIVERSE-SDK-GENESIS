@@ -750,6 +750,14 @@ Q1 are unchanged). Part order, station counts of legs and the lengths of legs, n
   The back line is level, the chest deep, the loin tucked. The neck rises (more when it is long) and
   the head hangs from it. A long neck or horns mean hooves, otherwise paws. The head gets two ears
   (role `flap`, appended after the plan's parts).
+- **Sprawled bodies** (the plan's legs reach out to the side about as far as down: lizards, newts) hold
+  thigh and upper arm out, shank and forearm down, and set a flat foot with splayed toes (three or five, by size).
+  The thigh drops as far as the belly needs to clear the ground.
+- **Two-legged bodies** balance a level trunk over their one pair of folded legs, heaviest at the hips
+  and running out into the tail.
+- **Scaled bodies on straight legs** (heavy or warm-blooded) stand like the furred ones, with a
+  reptile's skull, a tail as thick as the rump and no ears.
+- Claws the plan hangs on a leg follow its new foot.
 - **Skull**: brain case, eye line, muzzle and nose instead of a ball; flatter and wider for scaled ones.
 - **Eyes** sit level on both sides of the skull, further forward in hunters; horns stand behind them.
 - **Swimmers and flyers** are one spindle from snout to tail root; median fins stand on the midline;
@@ -761,8 +769,10 @@ toes over a flat sole, breast, jaw, cheeks, brows and nose. A sculpted body is m
 instead of 84 (20-45k faces, about 1 s). This posture is a reading of the plan for the eye, not a
 prediction of the planet model.
 
-Scaled bodies keep their sprawled legs with the older swelling (a thigh of about 0.42 of the body's
-radius, fading out by 45 % of the leg). Exoskeletons, shells, smooth soft bodies and plants keep their
+When the relaxed mesh still has folded faces, the bake tries three coarser grids (`bake::ladder`).
+
+Gliders keep their plain legs with the older swelling (a thigh of about 0.42 of the body's radius,
+fading out by 45 % of the leg). Exoskeletons, shells, smooth soft bodies and plants keep their
 plan, and so do the legs of winged bodies.
 
 `Options::anatomy`; `kit::bakeAnimal`, `genesis_bake --blend` and `genesis_export --blend` turn it on
@@ -890,7 +900,7 @@ with the body's joints, weights and blendshape offsets, so they walk and make fa
   90 px (Renderer3D reads it; other viewers draw the full mesh).
 - Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
   `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
-  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/9); fur in
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/10); fur in
   `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
   their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
 - Test: CTest `morph_face`. glTF Validator: no errors or warnings.
