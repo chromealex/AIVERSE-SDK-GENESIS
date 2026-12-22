@@ -1,4 +1,7 @@
 GENESIS_LANG({
+"Догружаются детали":"Chargement des détails",
+"Детали загружены":"Détails chargés",
+"Не загрузилось, пробуем ещё раз":"Échec du chargement, nouvel essai",
 "Погружение":"Plongée",
 "Мимо глыб льда в кольцах, потом сквозь дымку и облака туда, где газ раскалён докрасна.":"Entre les blocs de glace des anneaux, puis à travers brume et nuages jusqu'au gaz chauffé au rouge.",
 "Сквозь аммиачные и водяные облака с молниями туда, где газ раскалён докрасна.":"À travers les nuages d'ammoniac et d'eau, parmi les éclairs, jusqu'au gaz chauffé au rouge.",
@@ -162,6 +165,7 @@ GENESIS_LANG({
 "сегодня":"aujourd’hui",
 "гибель звезды":"mort de l’étoile",
 "Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.":"Le relief est mesuré et reste celui d’aujourd’hui sur toute la frise : personne ne sait exactement où étaient et où seront les continents.",
+"Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.":"Les forêts, les herbes et les glaces d’aujourd’hui viennent d’images satellites (ESA WorldCover 2021) ; pour les autres époques, le modèle modifie cette carte.",
 "Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.":"Les continents et les montagnes sont supposés et ne bougent pas sur toute la frise : les télescopes ne les voient pas.",
 "Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.":"La température, l’air, l’eau, la couleur des plantes et la part de mer viennent du calcul du modèle pour chaque âge. Il ne couvre ni la naissance ni la géante rouge : elles sont montrées d’après des travaux scientifiques.",
 "Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.":"La lave, la poussière, les impacts, la vapeur et le dessin des nuages sont peints pour montrer ce qui se passe.",
@@ -1648,7 +1652,14 @@ GENESIS_LANG({
 "С ночной стороны на дневную":"Du côté nuit au côté jour",
 "Местное время в середине вида":"Heure locale au centre de la vue",
 "Каталог":"Catalogue",
-"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues"
+"Каталог всех известных экзопланет":"Catalogue de toutes les exoplanètes connues",
+"до поверхности":"jusqu’à la surface",
+"до облаков":"jusqu’aux nuages",
+"глубина под облаками":"profondeur sous les nuages",
+"глубина под водой":"profondeur sous l’eau",
+"до аппарата":"jusqu’à l’engin",
+"до колец":"jusqu’aux anneaux",
+"до середины пояса":"jusqu’au milieu de la ceinture"
 });
 /* spacecraft of the far bodies: examples/craft/<body>.json */
 GENESIS_LANG({
