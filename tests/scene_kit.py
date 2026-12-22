@@ -31,4 +31,19 @@ for name in surfaces+covers:
     for kind in ("colour", "normal", "orm"):
         head = (kit/f"{name}_{kind}.jpg").read_bytes()[:3]
         assert head == b"\xff\xd8\xff", (name, kind)
-print(f"{len(names)} meshes, {len(things)} things, {len(surfaces)} surfaces, {len(covers)} covers")
+# Trees (Trees.h): the kinds Terra.h asks for, bark and leaves, three levels; leaves in cards of four corners.
+data = (kit/"trees.glb").read_bytes()
+trees = json.loads(data[20:20+struct.unpack("<I", data[12:16])[0]])
+grown = {m["name"]: m for m in trees["meshes"]}
+kinds = set(re.findall(r'"(\w+)"', re.search(r"const std::string kind=(.*?);", (root/"examples/scene/Terra.h").read_text(encoding="utf-8")).group(1)))
+assert kinds == {name.split(".")[0] for name in grown}, kinds
+for name in {n.rsplit(".", 1)[0] for n in grown}:
+    counts = []
+    for level in range(3):
+        parts = {trees["materials"][p["material"]]["name"].split("*")[0]: p for p in grown[f"{name}.{level}"]["primitives"]}
+        assert {"leaves"} <= set(parts) <= {"bark", "leaves"}, (name, level)
+        assert trees["accessors"][parts["leaves"]["attributes"]["POSITION"]]["count"] % 4 == 0
+        counts.append(sum(trees["accessors"][p["indices"]]["count"]//3 for p in parts.values()))
+    assert 9000 > counts[0] > 1.5*counts[1] > 3*counts[2] > 0, (name, counts)
+assert (kit/"trees_leaves.png").read_bytes()[:4] == b"\x89PNG" and (kit/"trees_relief.jpg").read_bytes()[:3] == b"\xff\xd8\xff"
+print(f"{len(grown)//3} trees, {len(names)} meshes, {len(things)} things, {len(surfaces)} surfaces, {len(covers)} covers")
