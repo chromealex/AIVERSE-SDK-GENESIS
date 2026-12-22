@@ -50,6 +50,7 @@ window.GenesisScene = async (canvas, o) => {
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps Foundation (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
 
+  view.wreck ||= async () => false; view.thin ||= () => view;      // a viewer built before the wrecks: their places open, the hulls are not there yet
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings', altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
@@ -67,7 +68,7 @@ window.GenesisScene = async (canvas, o) => {
       if (hour != null && s && s.real !== undefined && at.lat != null) { const c = Math.sin(at.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(at.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((at.lon - s.lon) * RAD); if (c < .2) view.sunOver(s.lat, at.lon + (12 - hour) * 15); }
       return this;
     },
-    craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
+    craft(id) { return view.craft(id); }, home() { const s = view.state(); if (s.craft) view.show(s.body, !still); else view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); credit.remove(); view.dispose(); }
