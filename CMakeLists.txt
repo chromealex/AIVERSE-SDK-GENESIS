@@ -598,12 +598,17 @@ add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/worl
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_sea COMMAND world_sea)
+# Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
+add_executable(world_smokes tests/Smokes.cpp)
+target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/places/earth.json")
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
 # All known asteroids and comets: the files, the search and the orbits (docs/solar.md; the last two need node).

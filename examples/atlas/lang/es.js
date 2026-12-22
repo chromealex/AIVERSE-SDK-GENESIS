@@ -2742,5 +2742,7 @@ GENESIS_LANG({
 "{n} больше, чем на Земле у моря":"{n} la de la Tierra al nivel del mar",
 "{n} меньше, чем на Земле у моря":"{n} menor que en la Tierra al nivel del mar",
 "в {n} раза":"{n} veces",
-"в {n} раз":"{n} veces"
+"в {n} раз":"{n} veces",
+"Подробнее":"Más",
+"Эверест":"Everest"
 });
