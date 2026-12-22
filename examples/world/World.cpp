@@ -783,6 +783,7 @@ public:
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
+        if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
         const auto greyOf=[&](int body) {
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
@@ -796,11 +797,11 @@ public:
         {
             const double high=near==sun ? 1 : dot(starward(near,sun),up), k=clampd(altitude/(R*.3),0,1), sunlit=std::lerp(std::max(high,.07),.7,k);
             // Between houses the camera measures the light there is: a street in the shade is not a black one.
-            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.75,.03,1.),clampd(2-altitude/300,0,1)) : sunlit;
+            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.66,.02,1.),clampd(2-altitude/300,0,1)) : sunlit;
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
-            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),.75),1,5)*(1-.78*facing);
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),1,street>0 ? 9 : 5)*(1-.78*facing);
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
