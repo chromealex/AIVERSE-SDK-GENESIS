@@ -148,9 +148,9 @@ vec3 iceLight(vec3 q,vec3 N,vec3 V,vec3 S,vec3 E,vec3 sky,float bare,float dist)
   return L; }
 `;
 const LAND = `
-  if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=0.)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
+  if((life.b>.4||uIce.z>0.)&&!(uSeaOn>0.&&coarse+fine<=level)){ vec3 wind=normalize(cross(n,vec3(.31,.2,.93))); Ice i; if(uIce.z>0.) i=crustIce(P,n,wind); else i=landIce(P,n,iceSlope,life.b,wind); fine+=i.up; cav+=i.cav; tint=i.bare; }`;
 const END = `
-  if(uIce.x>0.&&uSeaOn>0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin+iceCalm>0.){ bool floe=i.cover>=.5, young=!floe&&i.thin>.4; float top=floe?max(i.up*smoothstep(0.,-1.5,coarse+fine),.005):young?.012:max(coarse+fine,-mix(.12+1.2*min(iceFoot,2.),2.5,smoothstep(.4,2.,iceFoot))/max(iceCalm,1e-4));   // a floe has a foot under water, and the dark below it is a floor: a wall down to the true bed would show
+  if(uIce.x>0.&&uSeaOn>0.&&level==0.&&coarse+fine<=0.&&life.b>.004){ Ice i=seaIce(P,n,life.b,h,normalize(cross(n,vec3(.31,.2,.93)))); if(i.cover+i.glow+i.thin+iceCalm>0.){ bool floe=i.cover>=.5, young=!floe&&i.thin>.4; float top=floe?max(i.up*smoothstep(0.,-1.5,coarse+fine),.005):young?.012:max(coarse+fine,-mix(.12+1.2*min(iceFoot,2.),2.5,smoothstep(.4,2.,iceFoot))/max(iceCalm,1e-4));   // a floe has a foot under water, and the dark below it is a floor: a wall down to the true bed would show
       if(coarse>-30.) fine=top-coarse; else { coarse=0.; fine=top; } if(floe||young) wall=1.;   // near a shore the long waves stay whole for the land beside; no stones on a floe
       life=vec4(floe?i.glow:exp(-iceFoot*iceFoot*12.),i.thin,life.b,0.); sand=i.bare; keep=i.cover; rockM=iceCalm; cav=i.cav; tint=i.tint; mt=-1.; } }   // mt below 0 says: ice at sea`;
 const COLOR_END = `
