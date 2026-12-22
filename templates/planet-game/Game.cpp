@@ -184,6 +184,8 @@ struct App {
     std::vector<std::unique_ptr<Body>> animals, plants;   // animals[i] draws planet.animals[i]
     std::unique_ptr<Body> figure;                         // the player
     std::optional<Baking> baking;
+    int covered=0, settled=0;     // frames behind the loading screen while a new planet's shaders compile; settled ones in a row
+    std::chrono::steady_clock::time_point coverStart{};
     genesis::sky::Air air;
     float facing=0;
     std::map<std::pair<int,int>,render::Mesh> grass;      // blade patches near the camera
@@ -245,11 +247,7 @@ struct App {
         for (std::size_t i=0;i<planet.animals.size();++i) animals.push_back(take(baking->animals[i],planet.animals[i].niche()));
         for (std::size_t i=0;i<planet.plants.size();++i) plants.push_back(take(baking->plants[i],planet.plants[i].layer));
         figure=take(baking->player,"player");
-        // Start their shaders now rather than when each first comes into view.
-        render::Renderer3D::PipelineWarmForms forms;
-        forms.outline=forms.receiverPasses=false;
-        for (const auto* list:{&animals,&plants}) for (const auto& b:*list) if (b) renderer.warmModelPipelinesChecked(*b->model,nullptr,forms);
-        if (figure) renderer.warmModelPipelinesChecked(*figure->model,nullptr,forms);
+        if (guiOk && renderer.asyncPipelineCompiles()) { covered=1; settled=0; coverStart=std::chrono::steady_clock::now(); }
         baking.reset();
         waiting=false;
         framed=false;
@@ -395,7 +393,7 @@ struct App {
         if (acc>living::World::kDt) acc=0;
     }
 
-    void drawBody(const Body& b,const mat4& root,const animate::Sample* s,render::float4 tint={1,1,1,1}) {
+    void drawBody(const Body& b,const mat4& root,const animate::Sample* s,render::float4 tint={1,1,1,1},bool grimace=false) {
         const auto& m=*b.model;
         render::Pose pose;
         render::bindPose(m,pose);
@@ -403,6 +401,7 @@ struct App {
             if (s->clipB>=0 && s->mix<1) render::sampleClip(m.clips[std::size_t(s->clipB)],s->timeB,pose);
             if (s->clipA>=0) render::sampleClip(m.clips[std::size_t(s->clipA)],s->timeA,pose,s->clipB>=0 ? std::max(s->mix,0.f) : 1.f);
         }
+        if (grimace) for (auto& n:pose) n.w[0]=1;
         render::worldMatrices(m,pose,nodes);
         render::ModelDraw d;
         d.model=&m;
@@ -544,6 +543,49 @@ struct App {
         ImGui::TextUnformatted("WASD walk  1-5 planet  N seed\nC camera  H hide");
         ImGui::End();
     }
+    // Shaders of a new planet compile in the background, and what waits for one is not drawn: on the very first
+    // launch that is seconds of shadows without animals. So the world stays behind a loading screen until all are in.
+    void warm() {
+        render::Renderer3D::PipelineWarmForms forms;
+        forms.outline=forms.receiverPasses=false;
+        bool busy=renderer.pollPendingModelPipelineJobs();
+        const auto start=[&](const std::unique_ptr<Body>& b) {
+            if (b) busy|=renderer.warmModelPipelinesChecked(*b->model,nullptr,forms)==render::Renderer3D::PipelineWarmStatus::Pending;
+        };
+        for (const auto& b:animals) start(b);
+        for (const auto& b:plants) start(b);
+        start(figure);
+        settled=busy ? 0 : settled+1;
+        // The last frame behind the screen compiles in place what is not a model: ground, water, grass.
+        dev->setAsyncPipelineVariants(settled<3);
+    }
+    // Every animal before the camera, with a still and a moving face: blendshapes are a shader of their own,
+    // and it compiles only when such a body is drawn.
+    void parade() {
+        for (const auto& b:animals) if (b) for (const bool grimace:{false,true})
+            drawBody(*b,mat4::translate(cam.target),nullptr,{1,1,1,1},grimace);
+    }
+    // After the frame: is the world complete?
+    void uncover() {
+        const bool late=std::chrono::steady_clock::now()-coverStart>std::chrono::seconds(30);   // never lock the player out
+        if (settled>=3 || late) {
+            std::printf("planet_game: shaders ready in %.1f s%s\n",std::chrono::duration<double>(std::chrono::steady_clock::now()-coverStart).count(),
+                        late ? " (some still compile)" : "");
+            std::fflush(stdout);
+            covered=0;
+            dev->setAsyncPipelineVariants(true);
+        }
+        else ++covered;
+    }
+    void cover() {
+        const auto size=ImGui::GetIO().DisplaySize;
+        auto* list=ImGui::GetForegroundDrawList();
+        list->AddRectFilled({0,0},size,IM_COL32(18,24,28,255));
+        const std::string text="preparing "+planet.name+std::string(std::size_t(covered/20%4),'.');
+        const auto half=ImGui::CalcTextSize(text.c_str());
+        list->AddText({(size.x-half.x)*.5f,(size.y-half.y)*.5f},IM_COL32(230,235,230,255),text.c_str());
+    }
+
     // One line per species; its description on hover.
     static void row(const char* name,float metres,const std::string& about) {
         ImGui::Text("%-8s %6.2f m",name,metres);
@@ -555,6 +597,7 @@ struct App {
         plugins::pump();
         if (!pending.empty()) { bake(pending); pending.clear(); }
         if (baking && (autopilot || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
+        if (covered) { warm(); if (covered>1) dt=0; }   // the world waits behind the loading screen
         clock+=dt;
         update(float(dt));
         animator.tick(float(dt));
@@ -573,20 +616,22 @@ struct App {
         genesis::scene::atmosphere::light(renderer.lighting,air,renderer.lighting.sunDir,prismaOk);   // this star through this air
         renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
         if (world) draw();
+        if (covered) parade();
         gfx::PassDesc pass;
         const auto& fog=renderer.lighting.fogColor;   // behind the far land where the sky pass is off
         pass.clearColor[0]=fog.x; pass.clearColor[1]=fog.y; pass.clearColor[2]=fog.z;
         if (prismaOk) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
-        if (guiOk && window) { gui.newFrame(dt); hud(); gui.render(); }
-        if (bench.seconds>0 && world && bench.frame(begin,d,renderer)) { bench.print(planet.name,d,renderer); bench.seconds=0; platform::requestQuit(); }
+        if (guiOk && (window || covered)) { gui.newFrame(dt); if (window) hud(); if (covered) cover(); gui.render(); }
+        if (covered) uncover();
+        else if (bench.seconds>0 && world && bench.frame(begin,d,renderer)) { bench.print(planet.name,d,renderer); bench.seconds=0; platform::requestQuit(); }
     }
 
     void init(gfx::Device& d) {
         dev=&d;
         renderer.init(d);
         renderer.setShadowQuality(render::ShadowQuality::Medium);
-        // A shader first needed in play compiles in the background and its body appears when it is ready,
-        // instead of stopping the game for seconds. A captured frame waits for everything.
+        // Shaders compile in the background instead of stopping the game for seconds (warm() waits for a new
+        // planet's behind a loading screen). A captured frame waits for everything.
         const bool background=std::getenv("AIVERSE_SCREENSHOT")==nullptr;
         renderer.setAsyncPipelineCompiles(background);
         d.setAsyncPipelineVariants(background); // the HDR twin of every shader, a separate switch on Metal
