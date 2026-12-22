@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
             check(!q["basis"].str().empty() && !q["name"]["ru"].str().empty() && !q["name"]["en"].str().empty() && q["year"].toDouble()>1900,id+": no source, name or year");
             const auto seen=q["seen"].str(); check(seen=="eye" || seen=="infrared" || seen=="radio",id+": seen how"); check(h.kind!=Hurricane::Hidden || seen=="radio",id+": hidden means radio only");
             check(h.kind!=Hurricane::Eye || (h.eye>0 && h.eye<h.high && h.inner<h.eye && h.drop()>0),id+": an eye in the storm, with walls");
-            check(h.drop()<1.5e5,id+": walls higher than anybody measured"); check(h.kind!=Hurricane::Dark || h.drop()==0,id+": a dark spot is no hole");
+            check(h.drop()<1.5e5,id+": walls higher than anybody measured"); check(h.kind!=Hurricane::Dark || h.drop()<3e4,id+": a dark spot is a clearing in the haze, not a hole");
             check(q.has("standKm")==(h.eye>0),id+": a place to stand");
             // The cyclones by the poles turn with the planet: anticlockwise in the north, clockwise in the south.
             if (h.eye>0) check(h.spin*h.lat>0,id+": turns the wrong way");
@@ -31,10 +31,15 @@ int main(int argc, char** argv) {
         check(storms.size()<=Storms::kMost,body+": more hurricanes than there is room for");
         for (const auto& h:storms) {
             const Vec a=Storms::place(flat,h.lat,h.lon), g=ground(a), up=planet::normalize({g.x,g.y/k/k,g.z}); const auto n=Storms::near(storms,g+up*(1e4/R),up,R,flat,0,ground);
-            check(std::fabs(1/n.at.w/h.rim()-1)<1e-3,body+h.id+": another one is nearer to its middle"); if (h.kind!=Hurricane::Eye) { check(Storms::lift(n)==0,body+h.id+": no eye, no clear air"); continue; }
+            check(std::fabs(1/n.at.w/h.rim()-1)<1e-3,body+h.id+": another one is nearer to its middle"); if (h.kind!=Hurricane::Eye) { check(n.wall.w==float(h.kind) && std::fabs(Storms::lift(n)+(h.kind==Hurricane::Dark ? h.depth : 0))<=h.depth*.01,body+h.id+": the clouds stand elsewhere"); continue; }
             check(std::fabs(Storms::lift(n)+h.depth)<h.depth*.01,body+h.id+": the floor lies elsewhere");
             const Vec east=std::fabs(up.y)>.99999 ? Vec{0,0,1} : planet::normalize(planet::cross({0,1,0},up)), rim=ground(planet::normalize(g+east*(h.rim()*1.12/R))); const auto w=Storms::near(storms,rim,up,R,flat,0,ground);
             check(Storms::lift(w)>h.wall*.6 && Storms::lift(w)<=h.wall,body+h.id+": no wall round it");
+        }
+        // The hexagon: near its edge that edge, over the pole the hurricane inside it.
+        if (v.has("hexagon")) {
+            const double jet=std::sin(std::atan(std::tan(v["hexagon"].toDouble()*planet::kPi/180)*k*k)); const auto kind=[&](double lat) { const Vec a=Storms::place(flat,lat,10); return Storms::near(storms,ground(a)*(1+3e4/R),a,R,flat,0,ground,jet).wall.w; };
+            check(kind(v["hexagon"].toDouble())==float(Hurricane::Jet) && kind(90)==float(Hurricane::Eye) && kind(20)==0,body+": the hexagon lies elsewhere");
         }
         const auto sky=Storms::sky(storms,R,flat);
         for (std::size_t i=0;i<storms.size();++i) check(sky.shape[i].x>0 && sky.more[i].z>0 && sky.wall[i].z>0 && sky.at[i].w>0,body+storms[i].id+": does not reach the ball");
