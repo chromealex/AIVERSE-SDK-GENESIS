@@ -505,7 +505,8 @@ void main(){
           light*=.85+.55*smoothstep(0.,.5,ds); light+=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*(.35+.45*hf);
           float a=1.-exp(-ext*dt); Sc+=Tc*a*light; tc+=Tc*a*t; wsum+=Tc*a; Tc*=1.-a; if(Tc<.01) break; }
         if(wsum>0.) tc/=wsum; }
-      if(wide>0.){ float t=hit(cam,d,uRg+mix(uDeck.x,uDeck.y,.6)).x; if(t>0.&&t<min(tEnd,1e29)){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover;
+      if(wide>0.){ float lie=uRg+mix(uDeck.x,uDeck.y,.6), t=hit(cam,d,lie).x, over=0.; if(tEnd<1e29&&t>tEnd){ t=tEnd; over=length(cam+d*t)-lie; }   // land above the clouds is not cut out of them: they thin out up its slopes
+        if(t>0.&&t<1e29&&t<=tEnd){ vec3 x=cam+d*t, n=normalize(x); float mu=dot(n,uSun), nv=max(-dot(n,d),.03), foot=t*uPix/sqrt(nv), cv=smoothCover(n); if(uClear.w>0.) cv*=smoothstep(uClear.w*.6,uClear.w*2.4,length(x-uClear.xyz)); cv*=uCover*smoothstep(9000.,300.,over);
           float od=sheet(x,cv,foot,8); vec3 side=uSun-n*mu; float rise=od-sheet(x+side*9000.,cv,max(foot,3000.),6);   // what stands between this place and the star
           float R=od*.32/(1.+od*.32), l=max(mu+.03,0.)/1.03; vec3 light=uSunE*transAt(length(x),mu)*smoothstep(-.1,.02,mu)*(l*(1.+.42*rise/(abs(rise)+6.)*(1.-.5*l))+.03)/3.14159+texture(uSkyE,vec2(mu*.5+.5,.5)).rgb/3.14159*.5;
           float a=R*mix(1.,1.25,1.-nv); a=min(a,.985); float t2=1.-a; vec3 S2=light*a*(.55+.75*od/(od+9.)); Sc=mix(Sc,S2,wide); Tc=mix(Tc,t2,wide); tc=mix(tc>0.?tc:t,t,wide); } else if(wide>=1.) { Sc=vec3(0); Tc=1.; } }
