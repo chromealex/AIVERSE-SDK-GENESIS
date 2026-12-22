@@ -737,7 +737,7 @@
    ]
   },
   {
-   "id": "ace",
+   "id": "ace", "live": "ace",
    "name": {
     "ru": "ACE",
     "en": "ACE"
@@ -761,7 +761,7 @@
    ]
   },
   {
-   "id": "wind",
+   "id": "wind", "live": "wind",
    "name": {
     "ru": "Wind",
     "en": "Wind"
@@ -784,7 +784,7 @@
    ]
   },
   {
-   "id": "dscovr",
+   "id": "dscovr", "live": "dscovr",
    "name": {
     "ru": "DSCOVR",
     "en": "DSCOVR"
@@ -807,7 +807,7 @@
    ]
   },
   {
-   "id": "solar-1",
+   "id": "solar-1", "live": "solar-1",
    "name": {
     "ru": "SOLAR-1",
     "en": "SOLAR-1"
@@ -828,7 +828,7 @@
    ]
   },
   {
-   "id": "imap",
+   "id": "imap", "live": "imap",
    "name": {
     "ru": "IMAP",
     "en": "IMAP"
@@ -850,7 +850,7 @@
    ]
   },
   {
-   "id": "aditya-l1",
+   "id": "aditya-l1", "live": "aditya-l1",
    "name": {
     "ru": "«Адитья-L1»",
     "en": "Aditya-L1"

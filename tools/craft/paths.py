@@ -45,9 +45,9 @@ WANT = [
     ("galileo-ganymede", "ganymede", -77, "2000-05-20 10:10", 5), ("galileo-callisto", "callisto", -77, "2001-05-25 11:24", 5),
     ("juno-ganymede", "ganymede", -61, "2021-06-07 16:56", 5), ("juno-europa", "europa", -61, "2022-09-29 09:36", 5), ("juno-io", "io", -61, "2023-12-30 08:36", 5),
     ("cassini-enceladus", "enceladus", -82, "2015-10-28 15:23", 4), ("cassini-titan", "titan", -82, "2010-06-21 01:27", 5), ("cassini-iapetus", "iapetus", -82, "2007-09-10 14:16", 6),
-    # Round the Sun, silent: the orbit goes on by itself. Where Horizons stops earlier, the last date it has is written here.
-    *((i, "sun", number, "2026-12-22 00:00", 0) for i, number in (("ulysses", -55), ("genesis-probe", -47), ("pioneer-10", -23), ("pioneer-11", -24), ("ice", -111), ("deep-space-1", -30), ("stardust", -29),
-                                                                  ("deep-impact", -140), ("kepler", -227), ("spitzer", -79), ("gaia", -139479))),
+    # Round the Sun, silent: the orbit goes on by itself from the last day Horizons has. Tianwen-2 keeps to its asteroid.
+    *((i, "sun", number, "2026-12-22 00:00", 0) for i, number in (("ulysses", -55), ("pioneer-10", -23), ("pioneer-11", -24), ("kepler", -227), ("spitzer", -79), ("gaia", -139479), ("tianwen-2", "469219;"))),
+    ("genesis-probe", "sun", -47, "2020-01-01 00:00", 0), ("ice", "sun", -111, "2015-12-30 00:00", 0), ("deep-space-1", "sun", -30, "2003-12-30 00:00", 0), ("stardust", "sun", -29, "2011-03-12 00:00", 0), ("deep-impact", "sun", -140, "2020-01-09 00:00", 0),
 ]
 
 

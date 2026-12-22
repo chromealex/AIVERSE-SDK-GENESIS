@@ -127,6 +127,8 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
             it.lat=number(at,"lat"); it.lon=number(at,"lon"); it.heading=number(at,"heading"); it.altitude=number(at,"altitudeKm")*1000;
             it.onGround=!(it.altitude>0);
         } else continue;
+        const Json& path=c["path"];     // a silent craft of the Sun goes on along its last orbit; past a planet the moment of the card stays
+        if (star && it.live.empty() && path["els"].size()==6) it.track={number(path,"jd"),1,gm,false,{six(path["els"])}};
         it.direction=planet::direction(it.lat,it.lon);
         it.up=it.direction;
         if (it.hasWay || it.onGround || it.altitude>0 || !it.live.empty()) body.items.push_back(std::move(it));
