@@ -8,7 +8,7 @@ from facade import *
 from gothic import pitched, shaft
 from kit import Frame, arc, arch, grow, rect, ring, srgb, wall
 
-STONE, PALE, LEAD, GOLD, SLATE = srgb('#c8b995'), srgb('#d5c9aa'), srgb('#6f777c'), srgb('#e2b049'), srgb('#59616a')
+STONE, PALE, LEAD, GOLD, SLATE = srgb('#b9a582'), srgb('#c6b596'), srgb('#7b7f7d'), srgb('#d9ab4e'), srgb('#59616a')
 
 
 def order(B, f, l, y0, y1, n, r=.62, columns=False, edge=0.):
@@ -21,30 +21,62 @@ def order(B, f, l, y0, y1, n, r=.62, columns=False, edge=0.):
 
 
 def body(B):
+    """Two orders, a middle that stands forward and a storey higher, a portico of four columns with its gable; windows and doors square, as in photographs."""
     a = 25.3; q = [(-a, -a), (a, -a), (a, a), (-a, a)]
     for i in range(4):
-        f, l = wall(q[i], q[(i + 1) % 4]); holes = []
-        for x in (-20.6, -13.6, 13.6, 20.6) if i != 1 else (-20.6, 20.6):
-            holes.append(opening(B, f, x, 4., 2.4, 5.4, PALE, True, .7, .4, (3, 5), 'ashlar')); holes.append(opening(B, f, x, 17.6, 2.3, 4.6, PALE, True, .6, .35, (3, 5), 'ashlar', head=.8))
-        B.face(f, rect(l, 26.6), holes, 0, 'ashlar', STONE); B.box(f, -l / 2 - .2, l / 2 + .2, 0, 1.6, 0, .4, 'ashlar', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, 12.6, 13.4, 0, .6, 'plaster', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, 13.4, 14.4, 0, .9, 'plaster', PALE)
-        for y0, y1 in ((1.6, 12.6), (14.4, 24.6)):
-            order(B, f, l, y0, y1, 8)
-        B.box(f, -l / 2 - .3, l / 2 + .3, 24.6, 25.6, 0, .6, 'plaster', PALE); B.box(f, -l / 2 - .3, l / 2 + .3, 25.6, 26.6, 0, 1.1, 'plaster', PALE)
+        f, l = wall(q[i], q[(i + 1) % 4]); holes = []; south = i == 3
+        for x in (-20., 20.):
+            for y, h in ((3.6, 6.2), (16.8, 5.2)):
+                holes.append(opening(B, f, x, y, 3., h, PALE, False, .7, .45, (5, 9), 'ashlar', bars=srgb('#3c4044')))
+                if B.fine(.4):
+                    B.box(f, x - 2.3, x + 2.3, y + h + .5, y + h + .85, 0, .5, 'plaster', PALE)
+        B.face(f, rect(l, 26.6), holes, 0, 'ashlar', STONE); B.box(f, -l / 2 - .2, l / 2 + .2, 0, 1.4, 0, .4, 'ashlar', PALE)
+        for y, h, d in ((12.6, .8, .6), (13.4, .9, 1.1), (24.4, 1., .5), (25.4, 1.2, .9)):
+            B.box(f, -l / 2 - .3, l / 2 + .3, y, y + h, 0, d, 'plaster', PALE)
+        for x in (-24.2, -17.2, 17.2, 24.2) if B.fine(.4) else ():
+            B.box(f, x - .6, x + .6, 14.3, 24.4, 0, .22, 'ashlar', PALE)
+        for x in (-24., -16.8, 16.8, 24.):
+            shaft(B, f.move(0, 0, .9), x, 1.4, 12.6, .6, .97, PALE, 'ashlar')
+            B.box(f, x - .95, x + .95, 12.6, 14.3, 0, 1.9, 'plaster', PALE)
         if B.fine(.3):      # balustrade
             for x in np.arange(-l / 2 + .5, l / 2, .55):
                 g = f(x, 0, -.2); B.lathe(g[:2], [(.12, 26.6), (.2, 27.), (.08, 27.6), (.14, 27.9)], 6, 'plaster', PALE)
         B.box(f, -l / 2, l / 2, 27.9, 28.25, -.5, .1, 'plaster', PALE, True)
-        # A part that comes forward with its gable; on the south side the great front of two orders.
-        w, deep = (13.4, 6.4) if i == 3 else (16.4, 3.4); g = f.move(0, 0, deep); o = [opening(B, g, 0, 1.6 if i == 3 else 3., 3.4, 7., PALE, True, .9, .5, (3, 5), 'ashlar'), opening(B, g, 0, 16.4, 3., 5.6, PALE, True, .8, .4, (3, 5), 'ashlar')]; B.face(g, rect(w, 26.6), o, 0, 'ashlar', STONE)
+        w, deep, top = 28.6, 2.6, 30.2; g = f.move(0, 0, deep); o = []      # the middle
+        for x in (-9.4, 9.4):      # niches with a saint, reliefs over them
+            for y, h in ((3.4, 3.9), (16.9, 4.4)):
+                n = arch(2.2, h, x, y, B.round(14, 5)); o.append(n); B.sides(g, n, -.8, 0, 'ashlar', PALE, True); B.face(g, n, (), -.8, 'ashlar', STONE); B.slab(g, arch(2.9, h, x, y - .25, B.round(14, 5)), 0, .16, 'plaster', PALE, [n])
+                if B.fine(.3):
+                    v = g(x, 0, -.35); B.lathe(v[:2], [(.55, y), (.55, y + .5), (.42, y + .6), (.5, y + 1.6), (.36, y + 2.4), (.48, y + 3.), (.16, y + 3.4)], B.round(12, 5), 'plaster', PALE); B.globe((v[0], v[1], y + 3.65), .26, B.round(12, 5), 'plaster', PALE)
+        o.append(opening(B, g, 0, 1.4, 3.8, 7.4, PALE, False, .9, .5, (3, 4), 'ashlar')); n = arch(4.2, 5.6, 0, 15.6, B.round(20, 6)); o.append(n); B.sides(g, n, -1., 0, 'ashlar', PALE, True); B.face(g, n, (), -1., 'glass', PANE); B.hood(g, arch(5.4, 5.6, 0, 15.6, B.round(20, 6))[2:], n[2:], 0, .3, 'plaster', PALE)
+        if south:      # the gilded door
+            B.box(g, -1.75, 1.75, 1.4, 8.6, -.88, -.7, 'wood', srgb('#5b4a2a'))
+            for x in (-.88, .88):
+                for y in (2., 4.3, 6.6):
+                    B.slab(g, rect(1.3, 1.7, x, y), -.7, -.62, 'gold', GOLD); B.globe(g(x, y + .85, -.6), .3, 8, 'gold', GOLD)
+        B.face(g, rect(w, top), o, 0, 'ashlar', STONE)
         for s in (-1, 1):
-            B.quad(*((g(w / 2, 0), f(w / 2, 0), f(w / 2, 26.6), g(w / 2, 26.6)) if s > 0 else (f(-w / 2, 0), g(-w / 2, 0), g(-w / 2, 26.6), f(-w / 2, 26.6))), 'ashlar', STONE)
-        for y0, y1 in ((1.6, 12.6), (14.4, 24.6)):
-            order(B, g, w, y0, y1, 6 if i == 3 else 4, .55, True)
-            B.box(g, -w / 2 - .3, w / 2 + .3, y1, y1 + 1.8, -deep, 1.9, 'plaster', PALE)
-        B.slab(g, [(-w / 2 - .6, 26.4), (w / 2 + .6, 26.4), (0, 31.6)], -deep - 3., 2.1, 'plaster', PALE); B.slab(g, [(-w / 2 + 1., 26.9), (w / 2 - 1., 26.9), (0, 30.7)], 2., 2.14, 'ashlar', STONE)
-        if i == 3 and B.fine(.4):
-            [B.box(g, -w / 2 - 2 - k * .4, w / 2 + 2 + k * .4, 0, 1.6 - k * .26, 0, 3. + k * .5, 'ashlar', PALE) for k in range(6)]
-    B.face(Frame((0, 0, 26.7), (1, 0, 0), (0, 1, 0)), q, (), 0, 'seam', LEAD); B.lathe((0, 0), [(18.6, 26.6), (18.6, 28.2), (17.2, 31.2)], B.round(48, 16), 'seam', LEAD)
+            B.quad(*((g(w / 2, 0), f(w / 2, 0), f(w / 2, top), g(w / 2, top)) if s > 0 else (f(-w / 2, 0), g(-w / 2, 0), g(-w / 2, top), f(-w / 2, top))), 'ashlar', STONE)
+        for x in (-13.2, -11.8, -6.9, 6.9, 11.8, 13.2):
+            for y0, y1 in ((1.4, 12.6), (14.3, 27.4)):
+                shaft(B, g.move(0, 0, .75), x, y0, y1, .58, .95, PALE, 'ashlar')
+        for y0, y1, d in ((12.6, 13.4, 1.5), (13.4, 14.3, 2.), (27.4, 28.6, 1.5), (28.6, 29.5, 2.1), (29.5, top, 1.)):
+            B.box(g, -w / 2 - .3, w / 2 + .3, y0, y1, -deep, d, 'plaster', PALE)
+        h = g.move(0, 0, 2.2)      # the portico
+        for x in (-5.3, -3.3, 3.3, 5.3):
+            for y0, y1 in ((1.4, 12.6), (14.3, 27.4)):
+                shaft(B, h, x, y0, y1, .6, .95, PALE, 'ashlar')
+        for y0, y1, d in ((12.6, 13.4, .9), (13.4, 14.3, 1.4), (27.4, 28.6, .9), (28.6, 29.5, 1.5)):
+            B.box(h, -7.2, 7.2, y0, y1, -2.4, d, 'plaster', PALE)
+        B.slab(h, [(-7.8, 29.5), (7.8, 29.5), (0, 33.5)], -7., 1.6, 'plaster', PALE); B.slab(h, [(-5.9, 29.9), (5.9, 29.9), (0, 32.8)], 1.55, 1.64, 'ashlar', STONE)
+        if B.fine(.3):      # arms in the gable
+            B.globe(h(0, 31., 1.6), .7, 12, 'plaster', PALE); [B.globe(h(x, 30.5, 1.6), .45, 10, 'plaster', PALE) for x in (-1.6, 1.6, -3., 3.)]
+        if south and B.fine(.4):
+            [B.box(g, -14.6 - k * .4, 14.6 + k * .4, 0, 1.4 - k * .23, 0, 4.6 + k * .5, 'ashlar', PALE) for k in range(6)]
+        else:
+            B.box(g, -14.6, 14.6, 0, 1.4, 0, 4., 'ashlar', PALE)
+        r = [g(w / 2, 0, 0)[:2], g(w / 2, 0, -13.)[:2], g(-w / 2, 0, -13.)[:2], g(-w / 2, 0, 0)[:2]]; B.prism(r, 26.6, top, 'ashlar', STONE)
+    B.face(Frame((0, 0, 26.7), (1, 0, 0), (0, 1, 0)), q, (), 0, 'seam', LEAD); B.lathe((0, 0), [(18.6, 26.6), (18.6, 30.8), (17.2, 32.)], B.round(48, 16), 'seam', LEAD)
 
 
 def drum(B):
@@ -70,13 +102,13 @@ def dome(B):
         for i in range(m - 1):      # gilded ribs, narrower towards the top
             q = []
             for t, d in ((T[i], -1), (T[i], 1), (T[i + 1], 1), (T[i + 1], -1)):
-                q.append(e * (r(t) + .32) + s * d * (.95 * math.cos(t) + .22) + (0, 0, h(t) + .12))
+                q.append(e * (r(t) + .32) + s * d * (.62 * math.cos(t) + .2) + (0, 0, h(t) + .12))
             B.quad(*q, 'gold', GOLD); down = e * .45
             B.quad(q[1] - down, q[2] - down, q[2], q[1], 'gold', GOLD) if False else B.quad(q[1], q[1] - down, q[2] - down, q[2], 'gold', GOLD); B.quad(q[0] - down, q[0], q[3], q[3] - down, 'gold', GOLD)
         a += math.pi / 12; e = np.array((math.cos(a), math.sin(a), 0)); s = np.array((-e[1], e[0], 0))
         def leaf(t, d, out=.22):
             v = e * r(t) + s * d; l = np.hypot(v[0], v[1]); v = v * (r(t) + out) / l; v[2] = h(t) + out * .4; return v
-        for t0, t1, w0, w1 in ((.1, .16, 2.1, 2.1), (.18, .5, 1.5, 1.9), (.5, .62, 1.9, .5), (.66, .74, .9, .7), (.76, 1.1, .5, .3)):      # trophies of arms: their gilded mass
+        for t0, t1, w0, w1 in ((.1, .13, 1.9, 1.9), (.2, .3, .5, 1.3), (.3, .46, 1.3, .9), (.46, .58, .9, .15), (.66, .74, .15, .55), (.74, .82, .55, .1), (.9, 1.1, .3, .15)):      # trophies of arms: their gilded mass
             B.quad(leaf(t0, -w0), leaf(t0, w0), leaf(t1, w1), leaf(t1, -w1), 'gold', GOLD)
         if B.fine(.3):
             for t, d, u in ((.26, 0, .75), (.36, -.8, .5), (.36, .8, .5), (.45, 0, .6), (.56, 0, .4), (.9, 0, .25)):

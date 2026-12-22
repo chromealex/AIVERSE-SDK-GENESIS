@@ -7,10 +7,11 @@ import numpy as np
 from kit import Frame, arc, arch, srgb, wall
 from ruin import heap, stand, torn
 
-CREAM, ROSE, BARE, OLD = srgb('#8d8170'), srgb('#86665b'), srgb('#8a857c'), srgb('#7c766b')
+CREAM, ROSE, BARE, OLD = srgb('#857d72'), srgb('#86665b'), srgb('#8a857c'), srgb('#7c766b')
 
 
 def build(B):
+    B.shift = (0., 0., 3.); B.foot = 10.      # the ground falls eight metres from the apse to the front
     n = B.round(18, 6); step = .7 if B.fine(.3) else 2.4; Y = -38.5
     # The front between the stumps of the towers.
     f, w = wall((-7.15, Y), (7.15, Y)); rose = arc(2.6, 0, 2 * math.pi, B.round(28, 8), 0, 12.4)[:-1]; stand(B, f.move(z=-.5), torn(w, [(-w / 2, 13.6), (-4, 16.8), (-1, 18.4), (1.6, 17.6), (4.2, 14.6), (w / 2, 11.8)], 1, step, .3), 1., CREAM, [arch(3.4, 5.2, 0, .05, n), rose], 'plaster')
