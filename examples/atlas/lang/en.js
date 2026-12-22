@@ -206,9 +206,6 @@ GENESIS_LANG({
 "Масайский жираф":"Masai giraffe",
 "Планета в сцене":"Planet in the scene",
 "Все планеты":"All planets",
-"Лунный диск с высоты 4200 км":"The lunar disk from 4,200 km",
-"Полёт над Луной":"Fly over the Moon",
-"С орбиты до двух сантиметров от грунта, прямо в браузере.":"From orbit to two centimetres above the soil, right in the browser.",
 "Кадр живого мира TOI-715 b":"A frame of the living world of TOI-715 b",
 "TOI-715 b целиком":"TOI-715 b, end to end",
 "Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.":"One planet from measurements to a living world: climate, water, the chance of life, a spectrum for JWST.",
@@ -1461,5 +1458,7 @@ GENESIS_LANG({
 "Зелёное кольцо: вода может быть жидкой":"Green ring: water can stay liquid",
 "Ширина диска на вид":"How wide it looks",
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Where the craft is now is unknown: fresh orbits did not load",
-"не работает":"no longer working"
+"не работает":"no longer working",
+"Каталог":"Catalogue",
+"Каталог всех известных экзопланет":"Catalogue of all known exoplanets"
 });
