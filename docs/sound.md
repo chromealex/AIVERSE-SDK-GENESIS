@@ -2,8 +2,8 @@
 
 Кнопка в верхней полосе главной. По умолчанию звук выключен, до нажатия ничего не качается. Файл один: `examples/site/sound.js`
 (стили внутри), записи и словари в `examples/site/sound/`. От просмотрщика он не зависит: слушает `genesis:land` и `genesis:leave`
-и четыре раза в секунду читает `GENESIS_EXPLORE.view.state()` (`orbit`, `altitude`, `ground`, `dive`). Просмотрщик на AIVERSE должен
-отдавать те же поля.
+и четыре раза в секунду читает `GENESIS_EXPLORE.view.state()` (`orbit`, `altitude`, `dive`) и `view.bedAt` (ниже нуля над морем). Просмотрщик на AIVERSE должен
+отдавать те же поля; вместо `bedAt` годится `sea: true` в `state()`.
 
 У каждого звука подпись, что это такое:
 

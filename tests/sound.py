@@ -23,12 +23,12 @@ about(same.tones.filter(t => t[1] === 0).sort((a, b) => Math.abs(a[0] - 3090) - 
 // What sounds where, and under which label.
 const is = (w, s, kind, key) => { const p = S.pick(w, s); ok(p.kind === kind && (!key || p.key === key), `${w.id} ${JSON.stringify(s)}: ${p.kind} ${p.key}, not ${kind} ${key || ""}`); ok(p.title && p.text && S.KINDS[p.kind], w.id + " has no words"); ok(!/[{}]|NaN|undefined|Infinity/.test(p.text), p.text);
   ok((kind === "none") === !p.layers.length, w.id + ": silence plays nothing"); for (const l of p.layers) { ok(l.gain > 0 && l.gain < 1.7, w.id + " gain " + l.gain); if (l.file) ok(p.credit && p.link, w.id + " without a source"); } return p; };
-const up = { orbit: true, altitude: 1e8 }, low = { altitude: 2, ground: 5 };
+const up = { orbit: true, altitude: 1e8 }, low = { altitude: 2, sea: false };
 is(world("sun"), up, "data", "star"); is(world("earth"), up, "data", "earth"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
 is(world("mars"), up, "none"); is(world("mars"), low, "record", "mars-wind"); ok(S.pick(world("mars"), low, "mars-rover").key === "mars-rover", "the choice on Mars");
-is(world("venus"), low, "model", "wind"); is(world("titan"), low, "model", "wind"); is(world("earth"), low, "model", "wind"); is(world("earth"), { altitude: 2, ground: -9 }, "model", "sea"); is(world("earth"), { altitude: -40, dive: { depthM: 40, pressurePa: 5e5 } }, "model", "deep");
+is(world("venus"), low, "model", "wind"); is(world("titan"), low, "model", "wind"); is(world("earth"), low, "model", "wind"); is(world("earth"), { altitude: 2, sea: true }, "model", "sea"); is(world("earth"), { altitude: -40, dive: { depthM: 40, pressurePa: 5e5 } }, "model", "deep");
 is(world("moon"), up, "none"); is(world("moon"), low, "none"); is(world("io"), low, "none"); is(world("triton"), low, "none"); is(world("jupiter"), { altitude: -5e4, dive: { pressurePa: 3e5, temperatureC: -40, windMs: 100 } }, "model", "dive");
-is(far, up, "model"); is(far, { altitude: 2, ground: -3 }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
+is(far, up, "model"); is(far, { altitude: 2, sea: true }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
 // The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.
 for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)]]) {
   const x = S.make[n](w); let sum = 0, top = 0, jump = 0; for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; top = Math.max(top, Math.abs(x[i])); if (i) jump = Math.max(jump, Math.abs(x[i] - x[i - 1])); }

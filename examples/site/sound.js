@@ -122,11 +122,11 @@ function pick(w,s,choice){
   if(body&&!giant&&a.P>THIN&&h<5*a.scale){
     const fall=20*Math.log10(Math.exp(-Math.max(0,h)/a.scale))*.5;
     if(w.id==='mars'){const m=MARS.find(x=>x[0]===choice)||MARS[0];return {...file(m[0],{kind:'record',title:T(m[2]),text:T(m[3])}),layers:[{file:m[0],gain:dB(fall)}],choices:MARS.map(x=>[x[0],T(x[1])])};}
-    const u=WIND[w.id]||USUAL,v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&s.ground<0&&h<3000,q=v.db;
+    const u=WIND[w.id]||USUAL,v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&!!s.sea&&h<3000,q=v.db;
     const loud=w.id==='earth'?'':Math.abs(q)<3?T('Громкость такая же, как у ветра на Земле.'):T(q>0?'На самом деле он громче земного ветра на {x} дБ, мы его приглушили.':'На самом деле он тише земного ветра на {x} дБ, мы его усилили.',{x:T.num(Math.abs(q))});
     const known=WIND[w.id]?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
     return {key:sea?'sea':'wind',kind:'model',title:T(sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу воздуха, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud),
-      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-14,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
   if(w.kind==='star')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:1}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
@@ -182,7 +182,7 @@ function play(layers){                       // the wanted layers rise, the othe
 }
 let retry=0;
 function look(){
-  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{p=pick(world,v.state(),choice);}catch(x){console.warn(x);}
+  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{const g=[v,v.live,v.stage].find(x=>x&&x.bedAt!=null);p=pick(world,{sea:!!g&&g.bedAt<0,...v.state()},choice);}catch(x){console.warn(x);}
   api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
