@@ -10,8 +10,6 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
-#include "Ice.h"
-#include "Noise.h"
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
@@ -176,6 +174,48 @@ public:
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) height[(j+1)*row+i+1]=base+double(high(i,j));
         edges(tile,n,step,height);
         if (cover) paint(n,step,height,cover);
+    }
+    /// The lower side of the floating ice, (n+3)^2 points as in fill(). low: metres from the sea level down to it, minus; there: it ends
+    /// where this falls under a half (IceField::Under). False: no floe over this tile.
+    bool underside(const Tile& tile,int n,float* low,float* there) const {
+        if (!look.sea || n<kLanes || n>largest || n%kLanes) return false;
+        const double step=tile.side(R)/n;
+        const int row=n+3;
+        const Frame<Real> frame=blend(tile,n,step);
+        const IceField<Real> ice(iceKind(),frame,step);
+        std::array<Vec,kLanes> d;
+        bool any_=false;
+        for (int j=0;j<row;++j) {
+            if (frame.nodes) rowOfNodes(n,j-1);
+            for (int g=0;g<row;g+=kLanes) {
+                std::array<int,kLanes> at;                       // groups as in fill(), i=-1 stands in the last
+                for (int l=0;l<kLanes;++l) at[std::size_t(l)]=g+l<=n+1 ? g+l : -1;
+                Three<Real> P, up;
+                for (int l=0;l<kLanes;++l) {
+                    const Vec q=d[std::size_t(l)]=tile.at(double(at[std::size_t(l)])/n,double(j-1)/n);
+                    up.x[l]=float(q.x); up.y[l]=float(q.y); up.z[l]=float(q.z);
+                    P.x[l]=float((q.x-frame.middle.x)*R); P.y[l]=float((q.y-frame.middle.y)*R); P.z[l]=float((q.z-frame.middle.z)*R);
+                }
+                State<Real> s;
+                if (frame.nodes) fromNodes(s,n,at);
+                else start(s,d,step,frame.base);
+                Real depth(0.f), sheet(-1.f);
+                if (any(s.ice>Real(.004))) {
+                    climb(s,frame,P,up,step,frame.first,sizes);
+                    land(s,frame,P,step);
+                    const Real h=s.coarse+s.fine+Real(frame.base)-s.water, share=pick(h<=Real(0),s.ice,Real(0));
+                    if (any(share>Real(.004))) {
+                        const auto u=ice.under(ice.sea(P,up,share));
+                        depth=u.low; sheet=pick(h<u.low,u.there,Real(0));
+                    }
+                }
+                for (int l=0;l<kLanes;++l) {
+                    const std::size_t k=std::size_t(j*row+at[std::size_t(l)]+1);
+                    low[k]=depth[l]; there[k]=sheet[l]; any_|=sheet[l]>=.5f;
+                }
+            }
+        }
+        return any_;
     }
 
 private:
@@ -765,8 +805,8 @@ private:
             col=mix(col,strand*mix(Real(.62),Real(1.05),smooth(.2,2,above)),beach*Real(.85));
             sandy=most(sandy,beach); trees*=unit-beach; herbMap*=unit-beach;
         }
+        Three<Real> seen{zero,zero,zero};
         if (!maps.seen.empty()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
-            Three<Real> seen;
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
@@ -784,7 +824,8 @@ private:
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
-            const Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            if (!maps.seen.empty()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
             col=mix(col,blade,grass*Real(.93));
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);

@@ -37,7 +37,7 @@ struct Meadow {
             const auto at=[&](int n, int m) { return high[(b+m+1)*W+a+n+1]; }; const auto& c=cover[(b+(q>.5)+1)*W+a+(p>.5)+1];
             const double ground=(at(0,0)*(1-p)+at(1,0)*p)*(1-q)+(at(0,1)*(1-p)+at(1,1)*p)*q; if (ground<sea+.05 || c.snow>60) continue;
             // Bare places between: animals walk there and the rain does not reach.
-            const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=c.grass/255.0, share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.30)*2.4,.12,1.);
+            const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=c.grass/255.0, share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.18)*2.4,.42,1.);
             if (part(h,2)>share) continue;
             const double r=c.color[0]*c.color[0], gr=std::max(1.0,double(c.color[1])*c.color[1]); Tuft o; const planet::Vec d=t.at(u,v)*(R+ground)-middle;
             o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.0); o.dry=float(std::clamp((r/gr-.5)*2.1+(part(g,3)-.5)*.35,0.,1.));

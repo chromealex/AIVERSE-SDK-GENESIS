@@ -12,6 +12,7 @@ em++ -std=c++20 -O3 -msimd128 -fno-exceptions "$src/Worker.cpp" "$src/../planet/
 wait %1
 cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$src/world.js" "$src/ground-worker.js" "$src/index.html" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
-cp -r "$src/plants" "$src/walk" "$src/../atlas/heights" "$out/"
+cp -r "$src/plants" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
+cp "$src/../solar/dive.json" "$out/giants.json"

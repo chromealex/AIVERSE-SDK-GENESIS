@@ -1,12 +1,16 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "../planet/Tracks.h"
+#include "../planet/VentPlaces.h"
+#include "Keel.h"
 #include "Meadow.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
 #include "../planet/Wood.h"
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -26,13 +30,24 @@ Vec points[W*W];
 planet::Cover cover[W*W];
 world::Sheet sheet;
 
+/// The bed of the sea for what lives on it (Undersea.h): warmth of the air, then the places; the warmth alone on land.
+void growBed(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
+    const auto* bed=dynamic_cast<const planet::Seabed*>(&s); if (!bed) return;
+    using Kind=planet::Seabed::Kind; static_assert(std::is_trivially_copyable_v<Kind>);
+    static std::vector<Kind> places((planet::Seabed::kPatch+1)*(planet::Seabed::kPatch+1));
+    const double air=bed->airC(t.at(.5,.5)); const bool wet=bed->patch(t,places.data()); const std::size_t n=wet ? places.size()*sizeof(Kind) : 0;
+    out.resize(sizeof air+n); std::memcpy(out.data(),&air,sizeof air); if (n) std::memcpy(out.data()+sizeof air,places.data(),n);
+}
 /// What the layers grow on a tile: the name of the layer and its rule. Bytes as Layer::give() takes them.
 struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
 constexpr Grow kGrow[]{
     {"forest",planet::growWood},
-    {"stones",planet::Scree::grow},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
+    {"vents",planet::growVents},
+    {"bed",growBed},
+    {"floes",world::Keels::grow},
+    {"stones",planet::Scree::grow},
 };
 std::vector<std::uint8_t> grown;
 }
@@ -51,12 +66,14 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, const std
 }
 /// Measured heights of a body that world_open() made, files as planet/Heights.h takes them. 0: they do not open.
 EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m, const std::uint8_t* geoid, int g) {
-    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto* ground=planet::groundOf(bodies[std::size_t(body)].get()); if (!ground) return 0;
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
     ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
+/// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
+EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
 /// Names of files a tile still waits for, one a line; empty: it may be filled.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
