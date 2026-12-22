@@ -266,16 +266,17 @@ private:
             const auto& s=spots[std::size_t(i)]; const double size=s.t->size; double r0=0, thick=0, kind=0, speed=.6; Vec p=s.p;
             if (s.t->kind==VentThing::Chimney) {
                 p=p+up*(size*.96);
-                if (shown_->v.smoke==planet::Volcano::Black) { r0=.045+.011*std::min(size,12.); thick=34; kind=1; speed=1.2; }
-                else if (shown_->v.smoke==planet::Volcano::White) { r0=.05+.012*size; thick=9; kind=2; speed=.5; }
+                if (shown_->v.smoke==planet::Volcano::Black) { r0=.075+.013*std::min(size,12.); thick=34; kind=1; speed=1.2; }
+                else if (shown_->v.smoke==planet::Volcano::White) { r0=.05+.012*size; thick=5; kind=2; speed=.5; }
                 else if (shown_->v.smoke==planet::Volcano::Gas) { r0=.03; thick=shown_->v.bed==planet::Volcano::Iron ? .9 : 3.2; kind=2; speed=.35; }
                 else { r0=.10; thick=.55; kind=2; speed=.16; }                          // the springs of the lime towers are clear and warm: a faint shimmer
             } else if (s.t->kind==VentThing::Mouth) { r0=2.0; thick=2.4; kind=3; speed=2.6; p=p-up*1.2; }
             else if (s.t->kind==VentThing::Melt) { r0=.7; thick=.30; kind=4; speed=.7; }
+            else if (shown_->v.smoke==planet::Volcano::Carbonate) { r0=std::max(.05,size); thick=.45; kind=2; speed=.22; }        // from the tip of a tower of lime: warm, clear, a breath of white
             const double hot=s.t->kind==VentThing::Mouth || s.t->kind==VentThing::Melt ? 1.6 : s.t->kind==VentThing::Seep ? .30+.35*size : shown_->v.smoke==planet::Volcano::Gas ? .5 : 1.;
             if (s.d<14+size) { u_.hot[i]=pack(p,hot); hot_=true; }
             fumes_.base[i]=pack(p,r0); fumes_.how[i]={float(thick),float(speed),float(s.t->seed),float(kind)};
-            u_.plume[i]=pack(s.p,float(s.t->kind==VentThing::Seep || s.t->kind==VentThing::Melt ? 1+size : s.t->kind==VentThing::Mouth ? 5 : 0));
+            u_.plume[i]=pack(s.p,float((s.t->kind==VentThing::Seep && shown_->v.smoke!=planet::Volcano::Carbonate) || s.t->kind==VentThing::Melt ? 1+size : s.t->kind==VentThing::Mouth ? 5 : 0));
             if (s.t->kind==VentThing::Mouth && fires_<kFires) fumes_.fire[fires_++]=pack(s.p+up*.8,30*burst(t,s.t->seed));
         }
         // The light of open lava, gathered into a few lamps along it.
@@ -409,8 +410,12 @@ void look(out vec3 a,out vec3 N,out float h){ float foot=length(vP)*.0012, e=max
   float pit=smoothstep(-.1,-.55,c1+c2*.5);
   if(vMisc.x>2.5&&vMisc.x<3.5){ a=mix(vec3(.62,.59,.52),vec3(.27,.24,.19),smoothstep(-.35,.6,n3(vQ*.7,6u)+c0*.5+c2*.3-vM.y)); a=mix(a,vec3(.80,.79,.74),smoothstep(.2,.9,vM.y+c1*.3)); a*=1.-.45*pit; }
   else if(vMisc.x>1.5){ a=mix(vec3(.46,.43,.35),vec3(.24,.21,.17),smoothstep(-.3,.6,t)); a=mix(a,vec3(.58,.47,.16),smoothstep(.15,.6,c0-c1*.5+up*.3)*.7); a*=1.-.5*pit; }
-  else { a=mix(vec3(.020,.019,.021),vec3(.056,.050,.047),smoothstep(-.5,.7,t)); a=mix(a,mix(vec3(.105,.040,.013),vec3(.16,.085,.028),smoothstep(-.2,.6,c1)),smoothstep(.22,.70,c0+c2*.30+up*.20)*(1.-vM.y)*.75); a=mix(a,vec3(.125,.12,.112),smoothstep(.34,.85,n3(vQ*vec3(5.3,1.7,5.3)+c1*.5,5u)-c0*.5+up*.25)*(.25+.75*smoothstep(-.1,.4,c2+c1*.4))*.6);
-    a+=vec3(.10,.085,.035)*smoothstep(.45,.75,n3(vQ*47.,7u))*k*smoothstep(-.1,.4,c1); a=mix(a,vec3(.012),vM.y*.85); a*=1.-.6*pit; }      // sulphide, rust, mats of bacteria
+  else { a=mix(vec3(.026,.025,.028),vec3(.082,.078,.076),smoothstep(-.5,.7,t));                                                                      // sulphides, grey
+    float skin=c0+c2*.30+up*.20, lime=n3(vQ*vec3(1.9,1.1,1.9)+c1*.35,5u)+c1*.35-c0*.45;
+    a=mix(a,mix(vec3(.066,.046,.014),vec3(.165,.112,.034),smoothstep(-.3,.6,c1+c2*.4)),smoothstep(.02,.42,skin)*(1.-vM.y)*.85);                      // ochre and olive: iron and those who live on it
+    a=mix(a,mix(vec3(.115,.040,.013),vec3(.17,.085,.028),smoothstep(-.2,.6,c1)),smoothstep(.45,.85,skin)*(1.-vM.y)*.7);
+    a=mix(a,mix(vec3(.24,.235,.225),vec3(.50,.50,.48),smoothstep(-.3,.6,c2+c1*.4)),smoothstep(.12,.42,lime+c2*.12)*(1.-vM.y*.8)*.9);                 // anhydrite and mats of bacteria: white, in lumps
+    a=mix(a,vec3(.014),vM.y*.75); a*=1.-.6*pit; }      // sulphide, rust, mats of bacteria
   int bed=int(fract(vMisc.x)*10.+.5);
   if(bed==1){ vec3 r=mix(vec3(.040,.015,.006),vec3(.135,.058,.015),smoothstep(-.4,.5,c1+c2*.5)); a=mix(a*vec3(.20,.20,.22),r*(1.-.5*pit),(1.-vM.y*.6)*smoothstep(-.45,.25,c0+c1*.6+up*.35+.15)*.95); }       // the skin of iron over a grey core
   if(bed==4&&vMisc.x<1.5) a=mix(a,vec3(.50,.49,.45)*(1.-.4*pit),smoothstep(.12,.5,c0+c1*.7-vQ.y*.05)*(1.-vM.y)*.8);                        // white threads low on the walls
@@ -468,7 +473,7 @@ float fume(int i,vec3 p,out float z){ vec3 q=p-sBase[i].xyz; z=dot(q,sUp.xyz); i
   float l=log2(r), f=floor(l), w=l-f, low=0., high=0.;
   for(int k=0;k<2;k++){ float size=exp2(f+float(k)), v=sHow[i].y*pow(r0/max(size,r0),.5)*.7, m=k==0?1.-w:w; vec3 a=(q-sUp.xyz*mod(time*v,size/.30))/size*.30+vec3(luck*3.7,float(int(f)+k)*.31,luck*1.9); low+=m*textureLod(tex0,a,0.).r; vec4 b=textureLod(tex0,a*2.9+.37,0.); high+=m*(b.r*.6+b.b*.4); }
   crease_=clamp((low-.5)*1.5+(high-.5)*2.2+.5,0.,1.); float thin=pow(r0/r,1.2), body=g/max(thin,1e-3)*max(.025,1.+(low-.5)*4.4+(high-.5)*2.6), D=sHow[i].x*g*smoothstep(.22,.60,body)*smoothstep(-.12,.02,z); if(sHow[i].w>2.5&&sHow[i].w<3.5) D*=puff(time-zz/1.7,luck)*1.25; return D; }
-vec3 tint(float k){ return k<1.5?vec3(.034,.033,.034):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.50,.465,.36):vec3(.62,.62,.60); }
+vec3 tint(float k){ return k<1.5?vec3(.036,.040,.046):k<2.5?vec3(.86,.88,.86):k<3.5?vec3(.22,.205,.165):vec3(.62,.62,.60); }
 float near_=.2, dent_=1.;
 vec4 volumeMatter(vec3 p,float foot){ vec3 a=vec3(0.); float s=0., z, dent=0.; near_=0.; for(int i=0;i<int(sDrift.w);i++){ if(sHow[i].x<=0.) continue; float e=fume(i,p,z); s+=e; near_+=e*wide(i,z); dent+=e*crease_; a+=tint(sHow[i].w)*e; } near_/=max(s,1e-6); dent_=dent/max(s,1e-6); return s>0.?vec4(a/s,s):vec4(0.); }
 // What the smoke between a place and the lamp leaves of its light: looks nearer than an eddy, then farther.
