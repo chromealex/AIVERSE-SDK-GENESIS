@@ -36,7 +36,7 @@ public:
     int parts() const { return int(draw_.size()); }
     /// The nearest berg at least so long: where it floats, from the planet's centre, and its length. length 0: none around.
     struct Found { Vec at; double length=0; };
-    Found nearest(double least) const { for (const Body* b:near_) if (b->place.seed.length>=least) return {b->at,b->place.seed.length}; return {}; }
+    Found closest(double least) const { for (const Body* b:near_) if (b->place.seed.length>=least) return {b->at,b->place.seed.length}; return {}; }
     const std::string& error() const { return error_; }
 
     bool init(gfx::Device& dev) override {
@@ -217,7 +217,7 @@ void main(){ vAt=bMiddle.xyz+aPlace; vNormal=aNormal.xyz*255./127.; vNormal-=ste
 )";
     static constexpr const char* kSheet=R"(
 in vec3 vAt,vNormal,vLook,vPos; layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;
-void main(){ vec3 c, N=normalize(vNormal); float ice, rough; bergSurface(vAt,vec3(0.,1.,0.),B_STEP,length(vPos)*B_UNIT*B_PIXEL*2.,vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough); o=vec4(c,vAt.y); oMarks=vec4(0.,0.,vLook.x*step(0.,vAt.y),0.); }
+void main(){ vec3 c, N=normalize(vNormal); float ice, rough; bergSurface(vAt,vec3(0.,1.,0.),B_STEP,length(vPos)*B_UNIT*B_PIXEL*2.,vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough); o=vec4(c,vAt.y); oMarks=vec4(0.,smoothstep(-.1,.4,normalize(vNormal).y),vLook.x*step(0.,vAt.y),0.); }
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 aPlace; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aLook;
@@ -236,6 +236,7 @@ void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(v
   // What reaches a wall that looks away from the sun has come through the ice, or from the sea and the snow around.
   vec3 L=c*(E*max(mu,0.)*.31830989+vSky*(.62+.38*N.y)+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.012,.045,.065)*max(.35-mu,0.)*ice;
   if(vAt.y>-.3) L+=iceLight(vAt,N,V,S,E*step(0.,mu),vSky*mix(vec3(.55,.8,1.1),vec3(1.3,1.2,1.1),smoothstep(.6,0.,reflect(-V,N).y)),ice,dist);
+  if(aTorch.x>0.) L+=c*torchLight(vPos*B_UNIT,m*N)+torchShine(vPos*B_UNIT,m*N,40.)*.5;
   o=vec4(rtsEncodeScene(L*vLeft+vHaze),1.); }
 )";
 };

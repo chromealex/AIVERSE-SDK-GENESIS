@@ -30,6 +30,14 @@ for(const A of some)for(const B of some){
 }
 // Another choice on the way goes on from the same camera.
 {const [a,b,d]=['earth','saturn','venus'].map(place.of),g=C.guess(a,radius),t=C.begin(b,{from:a,F:a.p,D:g.D,q:g.q},{radius,place});for(let i=0;i<70;i++)C.step(t,1/60);const p=C.camera(t),n=C.camera(C.begin(d,C.now(t),{radius,place}));if(C.len(C.add(p.C,n.C,-1))/p.D>1e-6)bad.push('a new course jumps');}
+// Seen from afar (the whole Solar System around the Sun) or on the way above the Galaxy, a new choice starts right there: straight on, never back by the Sun.
+for(const B of some){const b=place(B);if(!b||b.key==='sun')continue;
+  for(const [name,F,D] of [['from outside the system',[0,0,0],3e4*C.SUN],['from above the Galaxy',C.mul(C.CENTRE,C.HUB*C.KM*.92),C.TOP]]){
+    const s=place.of('sun'),q=C.looking([.3,.4,.8]),t=C.begin(b,{from:s,F,D,q},{radius,place}),end={q:C.guess(b,radius).q,D:t.e.D*1.1};let c=C.camera(t),was=c,time=0,off=0;
+    if(C.len(C.add(c.C,C.add(F,C.axes(q)[2],D),-1))/D>1e-6)bad.push(B.id+' '+name+': starts elsewhere');
+    while(!C.ended(t)&&time<30){C.step(t,1/60);time+=1/60;if(time>1)C.land(t,end);c=C.camera(t);turn=Math.max(turn,2*Math.acos(Math.min(1,Math.abs(c.q.reduce((s,v,i)=>s+v*was.q[i],0))))/C.RAD);
+      if(!t.tall&&c.D>was.D*1.5)bad.push(B.id+' '+name+': jumps away');const at=x=>{const v=C.add(b.p,x.C,-1),z=-C.dot(v,x.Z);return [C.dot(v,x.X)/z,C.dot(v,x.Y)/z];},[x,y]=at(c),[X,Y]=at(was);if(c.k>.5&&c.k<1)off=Math.max(off,Math.hypot(x-X,y-Y));was=c;}
+    if(!C.ended(t))bad.push(B.id+' '+name+': never comes');if(off>.2)bad.push(B.id+' '+name+': shakes by '+off.toFixed(2));if(C.len(C.add(c.F,b.p,-1))/end.D>1e-6)bad.push(B.id+' '+name+': comes elsewhere');}}
 if(flights<2000)bad.push('only '+flights+' flights');if(turn>5)bad.push('turns by '+turn.toFixed(1)+' degrees in a frame');if(zoom>.35)bad.push('zooms by '+zoom.toFixed(2)+' in a frame');
 console.log(bad.length?bad.slice(0,20).join('\n'):`course.js: ${flights} flights, at most ${turn.toFixed(1)} degrees a frame, ${long.toFixed(1)} s`);process.exit(bad.length?1:0);
 """

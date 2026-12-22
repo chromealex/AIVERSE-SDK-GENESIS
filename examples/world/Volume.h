@@ -45,7 +45,7 @@ public:
         int textures=0, uniforms=1;
         std::vector<gfx::PixelFormat> colors{gfx::PixelFormat::RGBA16F};
         gfx::BlendMode blend=gfx::BlendMode::Opaque;
-        bool depthTest=false;
+        bool depthTest=false, depthWrite=false;
     };
     bool init(gfx::Device& dev, const char* label, Desc d) {
         text_=std::move(d.fragment);
@@ -55,7 +55,7 @@ public:
         if (!shader_.valid()) { error_=std::string(label)+": "+dev.lastError(); return false; }
         gfx::PipelineDesc p;
         p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=d.blend;
-        p.depthTest=d.depthTest; p.depthWrite=false; p.label=label;
+        p.depthTest=d.depthTest; p.depthWrite=d.depthWrite; p.label=label;
         p.colorFormat=d.colors[0]; p.colorAttachmentCount=int(d.colors.size());
         for (std::size_t i=1;i<d.colors.size();++i) p.additionalColorFormats[i-1]=d.colors[i];
         pipeline_=dev.createPipeline(p);
