@@ -507,6 +507,8 @@ add_test(NAME scene_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
 set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 # The Solar System of the site: bodies, orbits, satellites (docs/solar.md).
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+# Animals of the living planets: packed bodies, lands and names (docs/globe.md).
+add_test(NAME planet_fauna COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_fauna.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")

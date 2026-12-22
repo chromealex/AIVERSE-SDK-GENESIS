@@ -294,10 +294,13 @@ def pack(src, name, out, tool):
         keep = [hairs(p, share) for p in parts if p[0] == "hair"]
         if total > want:
             with tempfile.TemporaryDirectory() as t:
-                r = subprocess.run([*tool, "-i", str(src / f"{name}.glb"), "-o", t + "/x.glb", "-noq", "-kn", "-km", "-si", f"{want / total:.4f}", *(["-sa"] if want > 1000 and want < 5000 else [])], capture_output=True, text=True)
-                if r.returncode:
-                    raise SystemExit(f"gltfpack {name}: {r.stderr or r.stdout}")
-                q = Glb(t + "/x.glb")
+                for rough in ([True] if 1000 < want < 5000 else [False, True] if want <= 1000 else [False]):   # -sa reaches the number, but may eat thin legs
+                    r = subprocess.run([*tool, "-i", str(src / f"{name}.glb"), "-o", t + "/x.glb", "-noq", "-kn", "-km", "-si", f"{want / total:.4f}", *["-sa"] * rough], capture_output=True, text=True)
+                    if r.returncode:
+                        raise SystemExit(f"gltfpack {name}: {r.stderr or r.stdout}")
+                    q = Glb(t + "/x.glb")
+                    if sum(len(p[7]) for p in q.parts() if p[0] != "hair") < 2.5 * want:
+                        break
                 order = np.array([g.names.index(n) for n in q.names])
                 small = [p for p in q.parts() if p[0] != "hair"]
                 for p in small:

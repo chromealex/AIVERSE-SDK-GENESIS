@@ -13,7 +13,7 @@
  */
 (function () {
 "use strict";
-const P = window.GenesisOrbit ? window.GenesisOrbit.parts : null, FILES = document.currentScript.src.replace(/[^/]*$/, "") + "fauna/";
+const P = window.GenesisOrbit ? window.GenesisOrbit.parts : null, FILES = document.currentScript.src.replace(/[^/]*$/, "") + "fauna/", V = window.GENESIS_V || "";
 const CELL = 1300, RANGE = 3200, TOP = 9000;          // metres: a cell of the planet, how far herds are kept, the height they appear below
 
 /* Lands: [south, north, west, east] in degrees, or a list of them. Ground: what the maps must say about a place:
@@ -115,7 +115,7 @@ class Fauna {
   read() {
     if (this.reading || !this.kinds.length) return this.reading || Promise.resolve(); const v = this.v, g = v.g, kinds = this.kinds;
     const pixels = async n => { const r = await fetch(v.path + n); if (!r.ok) throw new Error(n + ": " + r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); return { w: b.width, h: b.height, at: x.getImageData(0, 0, b.width, b.height).data }; };
-    return this.reading = Promise.all([pixels("life.jpg"), pixels("ground.jpg"), fetch(FILES + "fauna.json").then(r => r.json())]).then(([life, ground, index]) => { if (v.g !== g || v.dead) return; this.index = index; this.life = life; this.sand = ground; this.kinds = kinds.filter(k => index[k.body]); v.still = false; v.wake(); })
+    return this.reading = Promise.all([pixels("life.jpg"), pixels("ground.jpg"), fetch(FILES + "fauna.json" + V).then(r => r.json())]).then(([life, ground, index]) => { if (v.g !== g || v.dead) return; this.index = index; this.life = life; this.sand = ground; this.kinds = kinds.filter(k => index[k.body]); v.still = false; v.wake(); })
       .catch(e => console.warn("fauna.js: no animals:", e.message));
   }
   place(dir) { // what the maps say about a place
@@ -152,7 +152,7 @@ class Fauna {
 
   /* ----- models ----- */
   body(name) {
-    let b = this.bodies.get(name); if (b) return b.levels ? b : null; b = {}; this.bodies.set(name, b); const v = this.v, gl = v.gl, i = this.index[name], get = async n => { const r = await fetch(FILES + n); if (!r.ok) throw new Error(n + ": " + r.status); return r.blob(); };
+    let b = this.bodies.get(name); if (b) return b.levels ? b : null; b = {}; this.bodies.set(name, b); const v = this.v, gl = v.gl, i = this.index[name], get = async n => { const r = await fetch(FILES + n + V); if (!r.ok) throw new Error(n + ": " + r.status); return r.blob(); };
     Promise.all([get(name + ".bin").then(q => new Response(q.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), get(name + ".webp").then(q => createImageBitmap(q, { colorSpaceConversion: "none", premultiplyAlpha: "none" }))]).then(([bin, pic]) => {
       if (v.dead) return; const d = new DataView(bin), n = d.getUint32(0, true), rows = d.getUint32(4, true), bones = d.getUint32(8, true), levels = []; let at = 16 + n * 8;
       for (let l = 0; l < n; l++) { const nv = d.getUint32(16 + l * 8, true), ni = d.getUint32(20 + l * 8, true), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, at, nv * 28), gl.STATIC_DRAW); at += nv * 28;
@@ -246,15 +246,18 @@ class Fauna {
   /* ----- for the page ----- */
   near() {
     const v = this.v, M = v.VP, K = v.K; if (!this.shown || v.orbit || this.at < v.frames - 2) return [];
-    return this.shown.filter(h => h.dry && h.seen).map(h => { const f = this.index[h.kind.body], top = h.all.reduce((a, m) => m.out ? a : [a[0] + m.x, a[1] + m.y, a[2] + 1], [0, 0, 0]), p = add(mulS(this.spot(h, top[0] / top[2], top[1] / top[2]), v.R + h.base + f.top * 1.25 + h.all[0].lift), v.eye, -1).map(q => q * K), w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
-      return { name: h.kind.name, latin: f.latin || null, id: h.kind.id || null, real: v.g.name === "Earth", count: h.all.length, distance: h.d, x: (M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w * .5 + .5, y: .5 - (M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w * .5, front: w > 0 }; }).filter(h => h.front);
+    return this.shown.filter(h => h.dry && h.seen).map(h => { const f = this.index[h.kind.body], screen = m => { const p = add(mulS(this.spot(h, m.x, m.y), v.R + h.base + f.top * 1.15 + m.lift), v.eye, -1).map(q => q * K), w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; return [(M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w * .5 + .5, .5 - (M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w * .5, w]; };
+      const at = h.all.filter(m => !m.out).map(screen).filter(q => q[2] > 0), x = at.reduce((a, q) => a + q[0], 0) / at.length, y = Math.min(...at.map(q => q[1]));   // over the middle of the herd, above the highest head
+      return { name: h.kind.name, latin: f.latin || null, id: h.kind.id || null, real: v.g.name === "Earth", count: h.all.length, distance: h.d, x, y, front: at.length > 0 }; }).filter(h => h.front);
   }
   async find(body) { // the nearest herd on dry ground, looked for in widening rings
-    const v = this.v, R = v.R; await this.read(); if (!this.life || !this.kinds.length) return null; const c = v.cam.dir, e = Math.abs(c[1]) > .99 ? [1, 0, 0] : unit(cross([0, 1, 0], c)), n = cross(c, e); let tries = 60; const flies = this.kinds.some(k => k.body === body && k.fly);
+    const v = this.v, R = v.R; await this.read(); if (!this.life || !this.kinds.length) return null; const kind = this.kinds.find(k => k.body === body), L = kind && kind.lands, land = L && (Array.isArray(L[0]) ? L : [L]); let c = v.cam.dir;
+    if (land && !within(land, latOf(c), lonOf(c))) c = land.map(([s, n, w, e]) => P.dirOf((s + n) / 2, (w + e) / 2)).sort((a, b) => dot(b, v.cam.dir) - dot(a, v.cam.dir))[0];   // a far land: from its middle
+    const e = Math.abs(c[1]) > .99 ? [1, 0, 0] : unit(cross([0, 1, 0], c)), n = cross(c, e); let tries = 60; const flies = this.kinds.some(k => k.body === body && k.fly);
       for (let r = 0; r < Math.PI * R; r += r < 6000 ? 900 : r * .06) { const k = r ? Math.min(90, Math.max(8, Math.round(6.28 * r / 1100))) : 1;
         for (let i = 0; i < k; i++) { const a = i / k * P.TAU + r, s = Math.sin(r / R), dir = unit(add(add(mulS(c, Math.cos(r / R)), e, Math.cos(a) * s), n, Math.sin(a) * s)), q = this.cell(dir); let h = this.herd(q, flies); if (!h || h.dry === false || body && h.kind.body !== body) continue;
           if (h.dry === null) { if (!tries--) return null; const z = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].map(([x, y]) => v.height(this.spot(h, x, y), 2)); if (v.wet && Math.min(...z) < 1.5 || Math.max(...z.map(q => Math.abs(q - z[0]))) > 28) { h.dry = false; this.cells.set(q.key, h); continue; } }
-          const f = this.index[h.kind.body], far = h.room * 1.5 + f.top * 5 + (h.kind.fly ? h.kind.fly[0] * 2 : 0); return { lat: latOf(h.dir), lon: lonOf(h.dir), distance: far, tilt: 80, heading: 0, name: h.kind.name }; } }
+          const f = this.index[h.kind.body], far = h.room * 1.5 + f.top * 5 + (h.kind.fly ? h.kind.fly[0] * 2 : 0); return { lat: latOf(h.dir), lon: lonOf(h.dir), distance: far, tilt: 80, heading: 0, name: h.kind.name, latin: f.latin || null }; } }
       return null;
   }
   has() { return this.kinds.length > 0; }
