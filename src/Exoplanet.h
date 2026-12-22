@@ -994,18 +994,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // possible (open sea or snowball) it keeps the warm one when it exists.
     // From `hi` the planet must first be cooling (net < 0): a wet column's
     // emission falls again on the steam branch, which is not a state the
-    // planet reaches from below the runaway edge. Then bisection.
+    // planet reaches from below the runaway edge. Then bisection. Where f is not a
+    // number there is no state to pass through: the search starts anew below it.
     auto warmRoot=[](auto&& f,double lo,double hi) {
         double a=hi;
         bool cooling=f(a)<=0;
         while (a>lo) {
             double b=std::max(a/1.04,lo);
-            const bool c=f(b)<=0;
-            if (cooling && !c) {
+            const double g=f(b);
+            if (cooling && g>0) {
                 for (int i=0;i<24;++i) { const double m=(a+b)/2; if (f(m)>0) b=m; else a=m; }
                 return (a+b)/2;
             }
-            cooling=cooling || c;
+            cooling=!std::isnan(g) && (cooling || g<=0);
             a=b;
         }
         return cooling ? lo : hi;
@@ -1019,7 +1020,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         auto f=[&](double t) { const double c=co2At(t); return net(t,c,wetOf(c),bg); };
         const double sea=warmRoot([&](double t) {
             const double c=co2At(t);
-            return column::steam(airAt(t,c,wetOf(c),bg)) ? 1.0 : net(t,c,wetOf(c),bg);
+            return column::steam(airAt(t,c,wetOf(c),bg)) ? std::nan("") : net(t,c,wetOf(c),bg);
         },lo,hi);
         return sea<hi*0.999 ? sea : warmRoot(f,lo,hi);
     };
