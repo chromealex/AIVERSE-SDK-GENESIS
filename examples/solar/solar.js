@@ -145,7 +145,7 @@ class Far {
   get min() { return this.v.near || .004; }
   get max() { return this.v.far || 40; }
   setup() {
-    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.mobile ? 1.1e6 : 4.2e6) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
+    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.cap || (this.mobile ? 1.1e6 : 4.2e6)) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
     [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
     const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = cam.dist = 1 / Math.sin(Math.atan(rad)) - 1; }
     const k = this.orbit ? 1 : this.shift = this.shift < .002 ? 0 : this.shift * .88, ox = (a.x - .5) * 2 * k, oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));

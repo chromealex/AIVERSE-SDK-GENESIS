@@ -55,14 +55,15 @@ const vec4 KIND[5]=vec4[5](vec4(16.,3.3,8.,.05),vec4(6.4,1.5,6.4,.14),vec4(2.4,.
 float wake(vec2 q,float r,float foot){                    // clumps 60 m apart that the ring's own gravity pulls together, trailing
   float a=0.;for(int k=0;k<2;k++){vec2 l=k==0?vec2(60.,340.):vec2(23.,95.);float f=smoothstep(.75*l.x,.2*l.x,foot);if(f<=0.)break;vec2 s=vec2(q.x*uPitch.x+q.y*uPitch.y,-q.x*uPitch.y+q.y*uPitch.x)/l;a+=f*noisedAt(uWakeB[k],uWakeF[k]+vec3(s,0.),uint(90+k)).x*(k==0?1.5:.8);}return a;}
 float lump(vec3 q,float a,uint id,float px){float n=noised(q/a*.9+float(id&63u),3u).x*.40;if(px<.35*a)n+=noised(q/a*2.6+float(id&31u),4u).x*.13;if(px<.1*a)n+=noised(q/a*8.,5u).x*.035;if(px<.03*a)n+=noised(q/a*27.,6u).x*.009;return length(q)-a*(.76+n);}
-bool strike(int k,vec3 o,vec3 d,float t0,float t1,float p,float pix,int steps,out float tHit,out vec3 N,out uint id,out float gone){   // walks the cells of one class of bodies
+uint self=0u;                                             // a body does not shade itself as a ball
+bool strike(int k,vec3 o,vec3 d,float t0,float t1,float p,float pix,int steps,bool rough,out float tHit,out vec3 N,out uint id,out float gone){   // walks the cells of one class of bodies
   float c=KIND[k].x,a=KIND[k].y,H=KIND[k].z;vec3 e=uCellF[k]*c+d*t0+o;vec3 s=sign(d+1e-20),di=c/max(abs(d),1e-6);vec3 f=e/c;ivec3 i=ivec3(floor(f));f-=vec3(i);vec3 tn=mix(f,1.-f,step(0.,d))*di;float t=0.,L=t1-t0;gone=1e30;
   for(int j=0;j<steps;j++){
     vec3 ce=(vec3(i)+.5)*c;uint h=hash(i+uCellB[k],uint(200+k));float w=1.-smoothstep(.55,1.,float(j)/float(steps));
     if(r01(h)<p*w){uint h2=h*0x9E3779B1u;h2^=h2>>15;float A=a*mix(.45,1.,r01(h2));vec3 j3=vec3(float(h2&255u),float(h2>>8&255u),float(h2>>16&255u))/127.5-1.;vec3 q=e-ce-j3*max(c*.5-A*1.12,0.);
-      float b=dot(q,d),g=b*b-dot(q,q)+A*A*1.3;if(g>0.){float s0=max(-b-sqrt(g),0.),s1=-b+sqrt(g);if(s1>0.){float px=pix*(t0+s0);bool on=false;
-        for(int m=0;m<24;m++){float v=lump(q+d*s0,A,h2,px);if(v<max(px*.4,A*.004)){on=true;break;}s0+=v*.5;if(s0>s1)break;}
-        if(on&&s0<L){vec3 x=q+d*s0;float z=max(px,A*.012);vec2 y=vec2(z,0);float v=lump(x,A,h2,px);N=normalize(vec3(lump(x+y.xyy,A,h2,px),lump(x+y.yxy,A,h2,px),lump(x+y.yyx,A,h2,px))-v);tHit=t0+s0;id=h2;return true;}}}}
+      float b=dot(q,d),g=b*b-dot(q,q)+A*A*1.3;if(g>0.&&!(rough&&h2==self)){float s0=max(-b-sqrt(g),0.),s1=-b+sqrt(g);if(s1>0.){float px=pix*(t0+s0);bool on=false;
+        if(rough||px>.22*A){on=g>A*A*.62;s0=max(-b-sqrt(max(b*b-dot(q,q)+A*A*.8,0.)),0.);}else for(int m=0;m<18;m++){float v=lump(q+d*s0,A,h2,max(px,.12*A));if(v<max(px*.4,A*.004)){on=true;break;}s0+=v*.62;if(s0>s1)break;}
+        if(on&&s0<L){if(rough){tHit=t0+s0;id=h2;return true;}vec3 x=q+d*s0;float z=max(px,A*.012);vec2 y=vec2(z,0);float v=lump(x,A,h2,px);N=normalize(vec3(lump(x+y.xyy,A,h2,px),lump(x+y.yxy,A,h2,px),lump(x+y.yyx,A,h2,px))-v);tHit=t0+s0;id=h2;return true;}}}}
     float m=min(tn.x,min(tn.y,tn.z));t=m;if(t>L)return false;if(m==tn.x){tn.x+=di.x;i.x+=int(s.x);}else if(m==tn.y){tn.y+=di.y;i.y+=int(s.y);}else{tn.z+=di.z;i.z+=int(s.z);}
   }gone=t0+t;return false;}
 // The ring where the ray crosses it, at true thickness: bodies as far as they can be told apart, their average beyond.
@@ -73,11 +74,11 @@ vec4 slab(vec3 d,float tr,float dark,float same,float ph,vec4 g,vec4 tone){
   float best=t1;bool hit=false;vec3 N=vec3(0);uint id=0u;float size=1.;
   for(int k=0;k<5;k++){vec4 K=KIND[k];float part=min(rest/float(5-k),K.w);rest-=part;float f=smoothstep(.6,1.8,K.y/(uPix*max(t0,1e-3)));if(f<=0.||part<1e-4){fog+=part;continue;}
     float p=part*K.x*K.x*K.x/(1.62*K.y*K.y*2.*K.z),th,gone;vec3 n;uint i2;vec2 z=vec2(-K.z-y,K.z-y)*inv;float a0=max(min(z.x,z.y),0.),a1=min(max(z.x,z.y),best);
-    if(a1>a0&&strike(k,vec3(0),d,a0,a1,min(p,.75)*f,uPix,k<2?34:44,th,n,i2,gone)){if(th<best){best=th;hit=true;N=n;id=i2;size=K.y;}}fog+=part*(1.-f);if(gone<best)late+=part*max(best-gone,0.)/(2.*K.z);}
+    if(a1>a0&&strike(k,vec3(0),d,a0,a1,min(p,.75)*f,uPix,k<2?26:32,false,th,n,i2,gone)){if(th<best){best=th;hit=true;N=n;id=i2;size=K.y;}}fog+=part*(1.-f);if(gone<best)late+=part*max(best-gone,0.)/(2.*K.z);}
   fog+=rest;float through=exp(-fog*max(best-t0,0.)/(2.*H)-late);
   float av=mix(.42*pow(T,.6),.72+.2*ph*ph,same);vec3 light=g.rgb*av*(dark*.985+.015),c=light*(1.-through)*mix(.62,1.,smoothstep(2.,11.,abs(y)));
   if(hit){vec3 p=d*best;float yy=y+p.y,up=uSun.y>0.?1.:-1.,deep=clamp((6.-yy*up)/12.,0.,1.),cover=exp(-tau*deep/max(abs(uSun.y),.12)*.55);float nl=max(dot(N,uSun),0.);
-    if(nl>0.&&cover>.03&&size>.3&&uPix*best<size*.4){for(int k=0;k<3;k++){vec4 K=KIND[k];float part=min(tau*.2,K.w),pr=min(part*K.x*K.x*K.x/(1.62*K.y*K.y*2.*K.z),.75),th,go;vec3 n;uint i2;if(strike(k,p+N*size*.05,uSun,size*.02,min(30.,(K.z-yy*up)/max(abs(uSun.y),.1)),pr,.05,7,th,n,i2,go)){cover*=.12;break;}}}
+    if(nl>0.&&cover>.03&&size>.3&&uPix*best<size*.4){self=id;for(int k=0;k<3;k++){vec4 K=KIND[k];float part=min(tau*.2,K.w),pr=min(part*K.x*K.x*K.x/(1.62*K.y*K.y*2.*K.z),.75),th,go;vec3 n;uint i2;if(strike(k,p+N*size*.05,uSun,size*.02,min(30.,(K.z-yy*up)/max(abs(uSun.y),.1)),pr,.05,6,true,th,n,i2,go)){cover*=.12;break;}}}
     float grain=.72+.42*r01(id*7919u);vec3 ice=mix(g.rgb*.92,vec3(dot(g.rgb,vec3(.33)))*1.05,r01(id*31u)*.45)*grain;float back=max(dot(-d,uSun),0.);
     vec3 s=ice*(nl*cover*1.25*(1.+.35*pow(back,8.))+.13+.18*(.5+.5*N.y*up)*exp(-tau*deep*.35));                                     // light passed on by the neighbours fills the shadows
     vec3 toBody=normalize(-(uEye+p/uM));s+=ice*tone.rgb*tone.a*max(dot(N,toBody)*.6+.4,0.);c+=through*s*(dark*.985+.015);return vec4(c,0.);}
@@ -176,7 +177,12 @@ class Dive extends Far {
   }
   // A pose is an eye in radii from the centre and three axes; every mode makes its own, and a change of mode glides from one to the other.
   frameAt(dir) { const q = 1 / this.flat / this.flat, n = unit([dir[0], dir[1] * q, dir[2]]), e = Math.abs(n[1]) > .99999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)); return { up: n, east: e, north: cross(n, e) }; }
+  loop(now) { // two frames may wait for the GPU, not more: a longer queue answers the hand late and looks like a hang
+    const gl = this.gl, run = this.running = this.running || []; while (run.length && gl.getSyncParameter(run[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(run.shift());
+    if (run.length > 1 && this.visible && !this.dead && !document.hidden && !gl.isContextLost()) { gl.flush(); this.raf = requestAnimationFrame(t => this.loop(t)); return; } super.loop(now); run.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+  }
   setup() {
+    this.cap = (this.mode === "rings" && this.ringCam.dist < 4e3 ? 1.2e6 : this.mode === "dive" ? 3e6 : 4.2e6) * (this.mobile ? .3 : 1);   // pixels: single bodies cost the most
     super.setup(); if (!this.air) return; const keep = this.axes; let eye = this.eye, x, y, z;
     if (this.mode === "rings") {
       const c = this.ringCam, f = this.ringPoint(c.r, c.lon), out = unit([f[0], 0, f[2]]), up = [0, c.side, 0], side = cross(up, out), fwd = add(mul(out, -Math.cos(c.head)), side, Math.sin(c.head)), back = unit(add(mul(up, Math.cos(c.tilt)), fwd, -Math.sin(c.tilt))); eye = add(f, back, c.dist / this.R);
@@ -292,7 +298,7 @@ class Dive extends Far {
       const an = this.anchors; V("uPo", 2, an.flatMap((q, i) => { const o = add(e, q.at, -1); return [dot(o, q.east) * R / HALF[i], dot(o, q.north) * R / HALF[i]]; })); V("uPe", 3, an.flatMap(q => q.east)); V("uPn", 3, an.flatMap(q => q.north));
       V("uNo", 3, PERIOD.flatMap((l, k) => { const m = TILT[k % 3], w = add(mul(e, R), g.up, -slow * (k > 1 ? 1 : 0)); return [0, 1, 2].map(i => mod((m[0][i] * w[0] + m[1][i] * w[1] + m[2][i] * w[2]) / l, 1)); }));
       V("uL", 4, layers.flatMap(l => [l.z0, l.z1, l.tau / (l.z1 - l.z0) / .55, l.cover || 1])); V("uLt", 4, layers.flatMap(l => [...l.tint, { haze: 0, cumulus: 1, tower: 2, cirrus: 3 }[l.kind]])); if (un("uNL")) gl.uniform1i(un("uNL"), layers.length); F("uBolt", ...bolt); };
-    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || (this.mobile ? .4 : .5), reset: !!this.reset || !this.eyeWas, instant: this.o.manual }, set)) { this.eyeWas = null; return 0; }
+    if (!this.pass.draw({ x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.cloudScale || Math.min(.5, Math.sqrt((this.mobile ? .16e6 : .5e6) / (this.w * this.h)) * this.scale), reset: !!this.reset || !this.eyeWas, instant: this.o.manual }, set)) { this.eyeWas = null; return 0; }
     this.eyeWas = e; this.reset = false; return 1 - smooth(7e5, 1.45e6, z);
   }
   lightning(z, g) { // the water clouds flash: every few seconds, somewhere in sight
