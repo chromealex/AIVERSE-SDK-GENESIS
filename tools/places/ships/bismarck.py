@@ -13,6 +13,7 @@ import math
 
 import numpy as np
 
+from fleet import pit, tangle
 from yard import TAU, Yard, kit, sm, steps, wob, wrecks
 
 WATER = 9.33
@@ -199,36 +200,6 @@ def decks(m):
         m.line("iron", np.stack([c, c + d * .5 + R.normal(0, .15, 3), c + d]), R.uniform(.03, .1), 6)
 
 
-def pit(m, z, rise, shots=(), wreck=True):
-    """A barbette without its turret: the armoured ring, the roller path inside it, the well going down into the ship."""
-    R, y, r = m.rng, m.y_deck(z), 5.0
-    ring = lambda q: lambda u, h: np.stack(np.broadcast_arrays(q * np.sin(u / q), h, z + q * np.cos(u / q)), -1)
-    m.skin("hullgrey", ring(r), steps(0, TAU * r, .8), steps(y - .3, y + rise, .55), False, shots)
-    t = np.linspace(0, TAU, 65)
-    o = np.stack([np.sin(t), 0 * t, np.cos(t)], 1)
-    c = np.array([0, y + rise, z])
-    prof = [(r, 0), (r - .02, .03), (r - .34, .03), (r - .37, -.02), (r - .37, -.75), (r - .95, -.78), (r - .95, -.62), (r - 1.25, -.62), (r - 1.27, -1.0), (r - 1.3, -3.2 - rise)]
-    g = np.stack([c + o * q + [0, h, 0] for q, h in prof], 1)
-    m.sheet_("hullgrey", g[:, :6][::-1], True)
-    m.sheet_("iron", g[:, 5:][::-1], True)
-    m.sheet_("hole", np.stack([c + o * q - [0, 2.6 + rise, 0] for q in (3.8, 0)], 1), True)
-    for a in np.arange(0, TAU, TAU / 24):                                                               # stiffeners of the well
-        d = np.array([math.sin(a), 0, math.cos(a)])
-        m.bar("rust", c + d * 3.7 - [0, 1.0, 0], c + d * 3.7 - [0, 2.6 + rise, 0], .07, 4)
-        m.bar("iron", c + d * 4.2 - [0, .63, 0], c + d * 4.2 - [0, .55, 0], .10, 8)                       # rollers
-    m.tufts((c + o * 5.02 - [0, .02, 0]), 60, 1.0, .034)
-    m.tufts((c + o * 4.6 - [0, .1, 0]), 30, .7, .03)
-    for a in np.arange(0, TAU, TAU / 8):                                                                # butts of the armour
-        d = np.array([math.sin(a + .2), 0, math.cos(a + .2)])
-        m.seam("iron", [c + d * 5.0 - [0, h, 0] for h in (0, rise)], .02)
-    if wreck:
-        for _ in range(16):
-            a, q = R.uniform(0, TAU), R.uniform(0, 3.4)
-            p = np.array([q * math.sin(a), y - 1.4 + R.uniform(0, .8), z + q * math.cos(a)])
-            d = R.normal(size=3) * [1, .4, 1]
-            m.line("iron", np.stack([p - d, p + R.normal(0, .15, 3), p + d * .9]), R.uniform(.04, .14), 6)
-
-
 def gun15(m, x, z, yaw, up=.05, roofless=False, shots=()):
     """A twin turret of 150 mm on its low ring; yaw from ahead to port."""
     y = m.y_deck(z)
@@ -283,29 +254,6 @@ def flak37(m, x, y, z, yaw, up=.7):
         for s in (-1, 1):
             m.barrel((s * .15, .2, .1), (0, math.sin(up), math.cos(up)), 2.9, .055, .026, .4)
         m.line("iron", [(.5, -.2, -.6), (.55, .5, -.7), (.2, .8, -.5)], .025, 5)
-
-
-def tangle(m, box, y, count, long=(.6, 3.2), seed=0):
-    """Collapsed steelwork on a deck: bent plates, frames, pipes, cables."""
-    R = m.rng
-    for _ in range(count):
-        c = np.array([R.uniform(box[0], box[1]), y + R.uniform(0, .5), R.uniform(box[2], box[3])])
-        a, L, kind = R.uniform(0, TAU), R.uniform(*long), R.random()
-        d = np.array([math.cos(a), R.normal(.12, .22), math.sin(a)]) * L
-        if kind < .38:
-            u, v = np.meshgrid(np.linspace(-.5, .5, 8), np.linspace(-.5, .5, 6), indexing="ij")
-            e = np.cross(d, [0, 1, 0]) / L
-            g = c + u[..., None] * d + v[..., None] * e * L * R.uniform(.35, .8)
-            g[..., 1] += .25 * L * (wob(g, 1.8 * L, a) * .5 + (u * R.uniform(-1.6, 1.6)) ** 2) + .1
-            m.sheet_(("hullgrey", "rust")[R.random() < .45], g, True, worn=lambda P, c=c, L=L: np.clip(.18 + .75 * np.linalg.norm(P - c, axis=1) / L + .25 * wob(P, 1.1, a), 0, .95))
-        elif kind < .7:
-            s = np.linspace(-.5, .5, 6)[:, None]
-            m.line("iron", c + s * d + np.cumsum(R.normal(0, .07 * L, (6, 3)) * [1, .5, 1], 0), R.uniform(.03, .11), 4)
-        else:                                                                                           # a frame with its flange
-            s = np.linspace(-.5, .5, 7)[:, None]
-            p = c + s * d + np.cumsum(R.normal(0, .04 * L, (7, 3)), 0) * [1, .5, 1]
-            m.sheet_("rust", np.stack([p, p + [0, .26, 0]], 1), True)
-            m.sheet_("rust", np.stack([p + [-.07, .26, 0], p + [.07, .26, .03]], 1), True)
 
 
 def tops(m):

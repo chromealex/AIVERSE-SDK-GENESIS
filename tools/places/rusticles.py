@@ -10,6 +10,8 @@ the viewer draws every rusticle of every wreck. The order of the shapes is that 
   cord     one thick rope
   crust    a knob that grows on a bar or a casting
   lump     what has fallen: flakes and clods, half in the mud
+  stream   a ragged ridge of crust that has run two metres down a plate, flat at the back
+  lily     a feather star with its ten arms spread; fan: a small gorgonian, a bush of polyps
 """
 import sys
 from pathlib import Path
@@ -70,6 +72,34 @@ def beads(r, kind):
     elif kind == "cord":
         rope((0, 0, 0), 1., .085, .16)
         rope((.05, 0, .03), r.uniform(.3, .7), .06, .16)
+    elif kind == "stream":                                            # a wandering ridge that breaks off, melts together again and sends branches out
+        way, y = 0., 0.
+        wide = r.uniform(.055, .10)
+        while y > -2. * r.uniform(.8, 1.):
+            way = .93 * way + r.normal(0, .022)
+            w = wide * (1 + .5 * np.sin(y * r.uniform(5, 6) + 2)) * (1 if y > -1.4 else 1.6 + y / 2.4)
+            for _ in range(5):
+                s = r.uniform(.012, .042)
+                C.append(np.array([[way + r.normal(0, max(w, .02)) * .75, y + r.normal(0, .02), r.uniform(-.01, .028)]])), R.append(np.array([s]))
+            y -= .024
+        for _ in range(7):
+            a = r.uniform(-1.3, 0)
+            rope((r.uniform(-.17, .17), a, .012), r.uniform(.3, 1.) * (2 + a) * .6, r.uniform(.013, .030), .14, 1)
+    elif kind == "lily":
+        for i in range(10):
+            a, k = (i + r.uniform(-.3, .3)) / 10 * 6.283, np.linspace(0, 1, 34)
+            turn = k * r.uniform(1.4, 2.4)
+            out = np.cumsum(np.cos(turn)) / 34 * .62
+            fore = np.cumsum(np.sin(turn)) / 34 * .62
+            C.append(np.stack([np.cos(a) * out, np.sin(a) * out, fore], 1)), R.append(.024 * (1 - .65 * k))
+        C.append(np.zeros((1, 3))), R.append(np.array([.05]))
+    elif kind == "fan":
+        C.append(np.stack([0 * np.linspace(0, .5, 20), np.linspace(0, .5, 20), 0 * np.linspace(0, .5, 20)], 1)), R.append(np.full(20, .02))
+        for _ in range(46):
+            y, a, long = r.uniform(.12, 1.), r.uniform(0, 6.283), r.uniform(.12, .30)
+            k = np.linspace(0, 1, 9)
+            long *= np.sin(min(1, y + .1) * 3.) * .8 + .35
+            C.append(np.stack([np.cos(a) * long * k, y * .75 + .18 * k ** 1.5, np.sin(a) * long * k * .6], 1)), R.append(np.where(np.arange(9) % 2, .021, .012))
     elif kind == "lump":
         for _ in range(7):
             C.append(r.normal(0, .42, (1, 3)) * [1, .25, 1]), R.append(np.array([r.uniform(.3, .55)]))
@@ -88,15 +118,15 @@ def shape(kind, seed, cells=84, fine=1.):
     n = np.ceil((high - low) / step).astype(int) + 1
     g = low + np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1) * step
     f = np.zeros(g.shape[:3])
-    melt = {"clump": .016, "apron": .011, "cord": .016, "crust": .05, "lump": .06}[kind]
+    melt = {"clump": .016, "apron": .011, "cord": .016, "crust": .05, "lump": .06, "stream": .009, "lily": .006, "fan": .005}[kind]
     for i in range(0, len(c), 8):                                     # smooth union by a sum of exponents
         d = np.linalg.norm(g[..., None, :] - c[i:i + 8], axis=-1) - s[i:i + 8]
         f += np.exp(-np.clip(d / melt, -60, 60)).sum(-1)
     d = -melt * np.log(np.maximum(f, 1e-30))
-    size = {"clump": 1., "apron": .7, "cord": 1., "crust": 2.2, "lump": 2.2}[kind]
+    size = {"clump": 1., "apron": .7, "cord": 1., "crust": 2.2, "lump": 2.2, "stream": .62, "lily": .12, "fan": .12}[kind]
     d += fine * size * (.016 * noise(g, .085 * size, seed) + .010 * noise(g, .036 * size, seed + 1))
     d += fine * size * .020 * np.clip(noise(g, .06 * size, seed + 2) - .45, 0, 1) * 2                         # pores
-    if kind == "apron":                                               # it lies on a plate
+    if kind in FLAT:                                               # it lies on a plate
         d = np.maximum(d, -(g[..., 2] + .012))
     v, t, _, _ = marching_cubes(d, 0.)
     return low + v * step, t[:, ::-1]
@@ -117,25 +147,27 @@ def normals(v, t):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
-KINDS = (("clump", 8, 1100, 130, 26), ("apron", 8, 1700, 240, 44), ("cord", 5, 380, 52, 14), ("crust", 5, 420, 60, 16), ("lump", 4, 220, 40, 10))
+FLAT = ("apron", "stream")
+KINDS = (("clump", 8, 1100, 130, 26), ("apron", 8, 1700, 240, 44), ("cord", 5, 380, 52, 14), ("crust", 5, 420, 60, 16), ("lump", 4, 220, 40, 10), ("stream", 7, 2600, 420, 70), ("lily", 2, 1500, 300, 60), ("fan", 2, 1700, 300, 50))
+CELLS = {"apron": 110, "stream": 230, "lily": 110, "fan": 110}
 
 
 def main():
     vertices, indices, table, first = [], [], [], 0
     for kind, count, *levels in KINDS:
         for i in range(count):
-            v, t = shape(kind, i + 11 * len(kind), 110 if kind == "apron" else 72)
+            v, t = shape(kind, i + 11 * len(kind), CELLS.get(kind, 72))
             if ((v[t[:, 0]] * np.cross(v[t[:, 1]], v[t[:, 2]])).sum()) < 0:
                 t = t[:, ::-1]
-            if kind == "apron":                                       # the back is never seen
+            if kind in FLAT:                                          # the back is never seen
                 t = t[~(v[t][:, :, 2] < -.008).all(1)]
             for want, cells in zip(levels, (0, 40, 20)):
                 a, b = thin(v, t, want)
                 if cells:                                             # farther off: a smoother shape of the same beads
-                    c, e = shape(kind, i + 11 * len(kind), cells * (3 if kind == "apron" else 2) // 2, .25)
+                    c, e = shape(kind, i + 11 * len(kind), cells * (6 if kind == "stream" else 4 if kind in ("lily", "fan") else 3 if kind == "apron" else 2) // 2, .25)
                     if ((c[e[:, 0]] * np.cross(c[e[:, 1]], c[e[:, 2]])).sum()) < 0:
                         e = e[:, ::-1]
-                    if kind == "apron":
+                    if kind in FLAT:
                         e = e[~(c[e][:, :, 2] < -.008).all(1)]
                     a, b = thin(c, e, want)
                 a = np.float64(a)

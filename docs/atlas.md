@@ -141,7 +141,7 @@ C++: `atlasid::resolve(id, ids, legacyIds)` в `src/AtlasId.h`; в игре — 
 ## Инструмент `examples/atlas.py`
 
 ```sh
-python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --three DIR earth kepler-452b mars
+python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE earth kepler-452b mars
 python3 examples/atlas.py --bin ... --out atlas '{"exoplanet":{"planet":"trappist-1e","atmosphere":"retained"}}'
 python3 examples/atlas.py --bin ... --out atlas my-planet.json   # значения каталога; без "exoplanet" обернёт сам
 ```
@@ -152,9 +152,9 @@ python3 examples/atlas.py --bin ... --out atlas my-planet.json   # значен�
 
 Для каждой планеты: ответ `atlas` (через `genesis_exoplanet --method atlas`), GLB каждой формы
 (`genesis_export asset`: животные — гладкая кожа `--blend` с походкой, при сбое SDF с клипами, без клипов, затем трубки, каждая
-попытка не дольше `--budget` секунд; растения — трубки), PNG каждой модели (three.js в
-headless Chromium через Node Playwright, как `gait_preview.py`; `--three` — распакованный
-пакет `three`, иначе страница рендера берёт three с CDN) и `index.html` в `--out`: выбор
+попытка не дольше `--budget` секунд; растения — трубки), PNG каждой модели (движок AIVERSE в
+headless Chromium через Node Playwright; `--stage` — сборка [сцены одной модели](stage.md),
+она же показывает тело в 3D на странице) и `index.html` в `--out`: выбор
 планеты, дерево, карточка вида (картинка, 3D-просмотр с анимацией, описание, «почему он
 такой» с числами планеты и ссылками), галерея моделей, `why` планеты и источники. 3D-просмотр
 требует веб-сервера (`python3 -m http.server`); дерево, картинки и обоснования открываются и с

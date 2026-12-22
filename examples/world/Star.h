@@ -22,6 +22,7 @@ struct StarSpec {
     double gravity=274;                     // m/s2; granules grow with the scale height of the gas, T/g
     double pace=60;                         // how many times faster than in nature the gas moves
     bool spots=true;                        // the measured map of spots; it belongs to the Sun
+    bool gilded=true;                       // golden as pictures of the Sun are; false: the star's own colour, for stars are told apart by it
     std::uint32_t seed=1;                   // of the prominences
     float tint[3]{1,1,1};                   // light beside the Sun's, linear: GenesisStar.linear() of star.js, luminance 1
     /// Distance between granules, m: 1300 km on the Sun.
@@ -163,7 +164,7 @@ private:
     }
     void bind(gfx::Device& dev, const Sun& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{};
-        std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),turnOf(++tick_),0,0};
+        std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),turnOf(++tick_),s.spec.gilded ? 0.f : 1.f,0};
         dev.setTexture(0,noise_.body()); dev.setTexture(1,noise_.soft()); dev.setTexture(2,map_); dev.setTexture(3,spots_.valid() ? spots_ : none_);
         dev.setUniforms(0,&v,sizeof v); dev.setUniforms(3,&s.block,sizeof s.block);
     }
@@ -288,7 +289,7 @@ void main(){
   // A wall of hot gas that faces the eye is seen deeper into, so it is brighter.
   float m=clamp(mu+dot(slope,d)*.55*(1.-mu*.5),.0,1.);
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mix(mu,m,.8));
-  I=pow(I,vec3(1.+.12*sTint.w,1.+.75*sTint.w,1.+1.7*sTint.w))*sTint.rgb*mix(vec3(1.),vec3(1.45,.80,.24),sTint.w);
+  I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.6*uMore.z))*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.6),uMore.z);     // uMore.z: its own colour, not gold
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
 }
 )";
