@@ -39,7 +39,7 @@ Baked bake(const Ground& g,Tile t) { Baked b{std::vector<double>(row*row),std::v
 double at(const Baked& b,int i,int j) { return b.h[std::size_t((j+1)*row+i+1)]; }
 
 void tiles(const Ground& g,const std::string& name) {
-    for (const auto& p : {direction(12,-50),direction(-33,140),direction(24.6,15.2)}) for (int level : {1,8,11,13,17,22}) {
+    for (const auto& p : {direction(12,-50),direction(-33,140),direction(24.6,15.2),direction(86,40),direction(80,-100)}) for (int level : {1,8,11,13,17,22}) {
         double a=0, b=0;
         const int face=faceOf(p,a,b);
         const double q=std::ldexp(1.,level-1);
@@ -66,7 +66,7 @@ void tiles(const Ground& g,const std::string& name) {
             check(more<step*2.2,(name+" closer only adds detail, in steps").c_str(),more/step);
         }
         for (const Cover& c : one.c) {
-            const int sum=c.sand+c.soil+c.rock+c.snow;
+            const int sum=c.sand+c.soil+c.rock+c.snow+(c.wet<250 ? c.ice : 0);        // floating ice stands over the bed
             if (sum>258 || (g.planet().herbs && sum<252)) { check(false,(name+" shares make a whole").c_str(),sum); break; }
         }
     }
@@ -188,6 +188,15 @@ void heights(Ground& g) {
     check(p.water==200,"the level of the lake",p.water);
     p=place(12.5,25.5,16);
     check(std::fabs(p.height-Earth::land(12.5,25.5)-80)<.1,"the top of a summit",p.height);
+    // The slope told with a height is that of the heights beside it, on a summit's side too.
+    for (const auto& [lat,lon] : {std::pair{12.5,25.5005},std::pair{12.5004,25.4996}}) {
+        const Vec d=direction(lat,lon), e=normalize({d.z,0,-d.x}), o=cross(d,e);
+        constexpr double aside=.5, step=2.4;
+        const auto up=[&](Vec v) { Survey::Place q; check(h.at(normalize(d+v*(aside/6371000)),step,q),"an answer beside",lat); return q.height; };
+        check(h.at(d,step,p),"an answer",lat);
+        const double off=std::hypot((up(e)-up(e*-1.))/(2*aside)-p.east,(up(o)-up(o*-1.))/(2*aside)-p.north);
+        check(std::hypot(p.east,p.north)>.05 && off<.02,"the slope of the measured ground",off);
+    }
     // One zoom fades into the next, with the latitude and with the mesh.
     double last=0, jump=0;
     for (int i=0;i<=4000;++i) {

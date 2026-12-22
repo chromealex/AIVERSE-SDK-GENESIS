@@ -1,0 +1,121 @@
+// The ice of planets for the viewer on AIVERSE (examples/planet): icebergs are closed bodies that float upright, their parts
+// fit together, the same place always holds the same ice, and floats inside a tile agree with doubles at its edge.
+#include "../examples/planet/Ice.h"
+#include "../examples/planet/Iceberg.h"
+#include <cstdio>
+#include <map>
+#include <set>
+
+using namespace genesis::planet;
+namespace {
+int failures=0;
+void check(bool ok,const char* what,double value) {
+    if (ok) return;
+    ++failures;
+    std::fprintf(stderr,"FAILED %s: %g\n",what,value);
+}
+void bergs() {
+    for (int kind=0;kind<kBergs;++kind) for (const std::uint32_t seed : {3u,77u,901u}) {
+        const double length=Berg(kind)==Berg::Bit ? 8 : 120;
+        const IcebergShape berg(Berg(kind),seed,length);
+        check(berg.steady()>0,"it stands upright",berg.steady());
+        check(berg.bottom()<0 && berg.top()>0,"it reaches over and under the water",berg.top());
+        const double step=length/60;
+        const auto m=meshIceberg(berg,step);
+        check(m.points.size()>500,"it has a surface",double(m.points.size()));
+        // Closed: every edge is walked once each way. Volume from the faces, all of it and the part under water.
+        std::map<std::pair<std::uint32_t,std::uint32_t>,int> edges;
+        double volume=0;
+        for (std::size_t i=0;i<m.index.size();i+=3) {
+            const std::uint32_t t[3]={m.index[i],m.index[i+1],m.index[i+2]};
+            Vec p[3];
+            for (int k=0;k<3;++k) { ++edges[{t[k],t[(k+1)%3]}]; const auto& q=m.points[t[k]].place; p[k]={q[0],q[1],q[2]}; }
+            volume+=dot(p[0],cross(p[1],p[2]))/6;
+        }
+        int open=0;
+        for (const auto& [e,n] : edges) { const auto back=edges.find({e.second,e.first}); open+=back==edges.end() || back->second!=n; }
+        check(open==0,"the mesh is closed",open);
+        check(std::fabs(volume/berg.volume()-1)<.05,"the mesh holds the volume the berg floats by",volume/berg.volume());
+        const auto again=meshIceberg(IcebergShape(Berg(kind),seed,length),step);
+        bool same=again.points.size()==m.points.size() && again.index==m.index;
+        for (std::size_t i=0;same && i<m.points.size();++i) for (int a=0;a<3;++a) same&=again.points[i].place[a]==m.points[i].place[a];
+        check(same,"the same number gives the same berg",kind);
+    }
+}
+void parts() {
+    // Every point of the whole mesh is found in some part of the same step.
+    const BergSeed seed{Berg::Pinnacle,5,90};
+    const IcebergShape berg(seed.kind,seed.seed,seed.length);
+    const int level=2;
+    const double step=bergStep(seed.length,level);
+    std::set<std::array<long,3>> have;
+    const auto key=[&](double x,double y,double z) { return std::array<long,3>{std::lround(x/step*50),std::lround(y/step*50),std::lround(z/step*50)}; };
+    for (int z=0;z<4;++z) for (int y=0;y<4;++y) for (int x=0;x<4;++x) {
+        const auto m=meshPart(berg,{seed,level,x,y,z});
+        const auto mid=[&](int i) { return -bergHalf(seed.length)+(i+.5)*kBergPart*step; };
+        for (const auto& p : m.points) have.insert(key(mid(x)+double(p.place[0]),mid(y)+double(p.place[1]),mid(z)+double(p.place[2])));
+    }
+    int lost=0;
+    const auto whole=meshIceberg(berg,step);
+    for (const auto& p : whole.points) {
+        const auto k=key(double(p.place[0]),double(p.place[1]),double(p.place[2]));
+        bool found=false;
+        for (long a=-1;a<2 && !found;++a) for (long b=-1;b<2 && !found;++b) for (long c=-1;c<2 && !found;++c) found=have.count({k[0]+a,k[1]+b,k[2]+c})>0;
+        lost+=!found;
+    }
+    check(lost==0,"parts together are the whole berg",lost);
+}
+void places() {
+    int many=0, all=0;
+    for (int size=0;size<3;++size) for (int x=0;x<40;++x) for (int y=0;y<40;++y) {
+        const Tile cell{3,bergLevel(kBergCells[size],6371000),x+500,y+300};
+        const auto a=bergAt(size,cell,7,true), b=bergAt(size,cell,7,true);
+        check(a.seed.seed==b.seed.seed && a.chance==b.chance && a.up.x==b.up.x,"a cell always holds the same berg",x);
+        check(a.seed.length>=kBergCells[size].least && a.seed.length<=kBergCells[size].most,"lengths keep to their cells",a.seed.length);
+        many+=a.chance<kBergCells[size].share; ++all;
+    }
+    check(many>all/20 && many<all/2,"neither an empty sea nor a full one",double(many)/all);
+}
+// A tile near 70 N in floats against the same places in doubles.
+void fields() {
+    const double R=6371000;
+    for (const int level : {10,15,19}) {
+        double a=0, b=0;
+        const int face=faceOf(direction(78,30),a,b);
+        const double q=std::ldexp(1.,level-1);
+        const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)};
+        const double step=t.side(R)/128;
+        Lattice::Frame<Real> near;
+        near.middle=t.at(.5,.5);
+        for (int k=0;k<Lattice::sizes+2;++k) {
+            const Vec p=Lattice::turned(k,near.middle*R)*(1/Lattice::wave(k));
+            const double v[3]={p.x,p.y,p.z};
+            for (std::size_t i=0;i<3;++i) { const double w=std::floor(v[i]); near.plain[std::size_t(k)].c[i]=std::uint32_t(std::int64_t(w)); near.plain[std::size_t(k)].f[i]=v[i]-w; }
+        }
+        near.pushed=near.plain;
+        const Lattice::Frame<Exact> whole{};
+        const IceKind kind{R,11,1,0};
+        const IceField<Real> in(kind,near,step);
+        const IceField<Exact> edge(kind,whole,step);
+        int off=0, n=0;
+        for (int j=0;j<=128;j+=3) for (int i=0;i<128;i+=8) {
+            Vec3<Real> P, u;
+            Vec3<Exact> Q, v;
+            for (int l=0;l<kLanes;++l) {
+                const Vec d=t.at((i+l)/128.,j/128.), p=(d-near.middle)*R;
+                P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); u.x[l]=float(d.x); u.y[l]=float(d.y); u.z[l]=float(d.z);
+                Q.x[l]=d.x*R; Q.y[l]=d.y*R; Q.z[l]=d.z*R; v.x[l]=d.x; v.y[l]=d.y; v.z[l]=d.z;
+            }
+            const auto one=in.sea(P,u,Real(.8));
+            const auto two=edge.sea(Q,v,Exact(.8));
+            for (int l=0;l<kLanes;++l) { ++n; off+=std::fabs(double(one.up[l])-two.up[l])>.03; check(one.up[l]>=0 && one.up[l]<6 && one.share[l]>=0 && one.share[l]<=1,"ice within its bounds",one.up[l]); }
+        }
+        check(off<=n/200,"floats and doubles give one ice",double(off)/n);
+    }
+}
+}
+int main() {
+    bergs(); parts(); places(); fields();
+    if (!failures) std::puts("planet ice: ok");
+    return failures!=0;
+}

@@ -263,7 +263,8 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   float far=uMore.x>0.?max(max(smoothstep(4e3,8e3,dist),1.-uMore.z),smoothstep(.12,.35,dot(up,V))*smoothstep(80.,300.,dist)):0., dep=4e3, dc=4e3; vec2 rise=vec2(0.);
   if(far<1.){ float lv=bedOf(q,pix); dep=-bedAt(q,lv); if(dep<20.&&dist<4e3){ vec3 b=bedSoft(q,min(max(lv,.5)+1.,5.)); dc=-b.x; rise=b.yz; } }
   float nu=max(dot(up,V),.002), shore=uMore.x>0.?shoreAt(uv):-60.; vec4 sheet=uMore.x>0.?sheetAt(uv):vec4(.32,.27,.19,-dep); if(sheet.a>5e4) sheet=vec4(0.,0.,0.,-4e3); if(far>0.){ dep=mix(dep,-sheet.a,far); vec2 z=3.5/vec2(textureSize(tex6,0)); dc=mix(dc,-.25*(shoreAt(uv+z)+shoreAt(uv-z)+shoreAt(uv+vec2(z.x,-z.y))+shoreAt(uv+vec2(-z.x,z.y))),far); }
-  float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam; vec4 sl=seaSlope(q,max(dep,.02),pix,foam), sf=seaSurf(q,dc,dep); { float near=smoothstep(3.,.6,pix)*(1.-far); sl.xy-=clamp(rise*sf.w,-.7,.7)*near; 
+  // Shallows calm the waves close by; a pixel of a hundred metres holds open water too, or the sun's path breaks off at every shelf.
+  float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam; vec4 sl=seaSlope(q,max(dep,60.*smoothstep(20.,200.,pix)+.02),pix,foam), sf=seaSurf(q,dc,dep); { float near=smoothstep(3.,.6,pix)*(1.-far); sl.xy-=clamp(rise*sf.w,-.7,.7)*near; 
     float face=.12*8.98*sqrt(wNorth.w*max(dc,.02))*max(nu,.05)/pix; foam+=mix(.10*sf.z,sf.y,smoothstep(.5,2.,face))*smoothstep(6.,1.5,pix); }          // fronts thinner than a pixel: their mean sl*=still; foam*=still;
   vec3 M=normalize(up-wEast.xyz*sl.x-wNorth.xyz*sl.y), L;
   if(below){ o=vec4(rtsEncodeScene(fromBelow(up,V,M,dist,sqrt((sl.z+sl.w)*.5)+.01)),1.); return; }
@@ -280,10 +281,10 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   vec3 body=(deepC+vec3(.02,.075,.07)*clamp(foam,0.,1.)*.45)/3.14159*Ed+thin*(E+skyE)/3.14159, Lw=body; float film=1.;
   // Bodies afloat (a of the marks is 0: icebergs, undersides of floes) have walls, no bed: the bent ray walks through the picture until it meets one.
   bool solid=uMore.y>0.&&dist<6e3&&sheet.a>-3e3&&sheet.a<4.&&textureLod(tex7,uv,0.).a<.5;
-  if(solid){ vec3 Rr=refract(-V,normalize(mix(M,up,smoothstep(60.,600.,dist))),.75); float t=.12, was=0., hitAt=-1.; vec4 s=vec4(0.);
+  if(solid){ vec3 Rr=refract(-V,normalize(mix(M,up,mix(.6,1.,smoothstep(20.,400.,dist)))),.75); float t=.12, was=0., hitAt=-1.; vec4 s=vec4(0.);
     for(int i=0;i<20;i++){ vec3 B=vP+Rr*t; vec3 b=vec3(dot(B,uX.xyz),dot(B,uY.xyz),dot(B,uZ.xyz)); vec2 u1=(b.xy/max(-b.z,1e-3)/uLens.xy+uLens.zw)*.5+.5; if(any(lessThan(u1,vec2(0.)))||any(greaterThan(u1,vec2(1.)))) break;
       bool in_=textureLod(tex7,u1,0.).a<.5&&length(B)>groundFar(u1,normalize(B)); if(in_){ s=sheetAt(u1); hitAt=t; } if(i>13||(in_&&i<13)) { if(i<14) i=13; if(in_) t=(was+t)*.5; else { was=t; t=hitAt>0.?(t+hitAt)*.5:t; } if(hitAt<0.) break; } else { was=t; t*=1.65; if(t>70.) break; } }
-    if(hitAt>0.){ float dv=max(swell-max(s.a,-80.),0.); Lw=s.rgb/3.14159*Ed*exp(-(k+vec3(0.,.004,.012))*(dv*1.1+hitAt)-.02*hitAt)*smoothstep(66.,18.,hitAt)+body*(1.-exp(-(k*2.+.03)*max(dv,hitAt*.5))); } }
+    if(hitAt>0.){ float dv=max(swell-max(s.a,-80.),0.); Lw=s.rgb/3.14159*Ed*.8*exp(-(k+vec3(0.,.006,.016))*(dv*1.1+hitAt)-.02*hitAt)*smoothstep(60.,8.,hitAt)+body*(1.-exp(-(k*2.+.03)*max(dv,hitAt*.5))); } }
   else if(dep<90.||sheet.a>-90.){ float d1=max(dep,0.); vec3 lit=sheet.rgb/3.14159*Ed*exp(-k*2.1*d1), farL=lit+body*(1.-exp(-(k*2.+.03)*d1)); Lw=farL;
     float nearB=smoothstep(2600.,1200.,dist)*uMore.x; if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+swell,0.)/ct,60.); vec3 b=vec3(dot(B,uX.xyz),dot(B,uY.xyz),dot(B,uZ.xyz)); vec2 u1=(b.xy/max(-b.z,1e-3)/uLens.xy+uLens.zw)*.5+.5;
       vec2 in1=min(u1,1.-u1); u1=mix(uv,clamp(u1,.002,.998),smoothstep(.002,.05,min(in1.x,in1.y)));                     // what lies outside the picture gives way to the bed straight behind

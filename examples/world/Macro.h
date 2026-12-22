@@ -146,7 +146,7 @@ public:
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define MC_FORM "+t(0)+"\n#define MC_LOOK "+t(1)+"\n#define MC_LEAN "+(lean ? "1" : "0")+
             "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[2]; vec4 mcForm[8]; vec4 mcMean[8]; vec4 mcOwn[8];"
-            " vec4 uMcA[8]; vec4 uMcB[8]; vec4 uMcG[8]; vec4 uMcS[8]; vec4 uMcT[8]; uvec4 uMcK[8]; vec4 uMcL[72]; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl()+kSkin+kGround;
+            " vec4 uMcA[8]; vec4 uMcB[8]; vec4 uMcG[8]; vec4 uMcS[8]; vec4 uMcT[8]; uvec4 uMcK[8]; vec4 uMcL[72]; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
     }
 
 private:
@@ -187,14 +187,14 @@ void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,float w,inout vec4 for
   vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
   vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x+s*t.y,c*t.y-s*t.x),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
-void mcCoat(int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 form,out vec4 look){
+void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 form,out vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);
   bool low=f.x+f.y<1.; vec3 w=low?vec3(1.-f.x-f.y,f.x,f.y):vec3(f.x+f.y-1.,1.-f.x,1.-f.y); ivec2 o=low?ivec2(0):ivec2(1),u=low?ivec2(1,0):ivec2(0,1),v=low?ivec2(0,1):ivec2(1,0);
 #if MC_LEAN
   ivec2 k=w.x>=w.y&&w.x>=w.z?o:w.y>=w.z?u:v; mcLay(i,a+k,(f-vec2(k))*cell,fit,gx,gy,1.,form,look);
 #else
   w=pow(w,vec3(5.)); w/=w.x+w.y+w.z; w=max(w-.03,0.); w/=w.x+w.y+w.z;
-  if(w.x>0.)mcLay(i,a+o,(f-vec2(o))*cell,fit,gx,gy,w.x,form,look); if(w.y>0.)mcLay(i,a+u,(f-vec2(u))*cell,fit,gx,gy,w.y,form,look); if(w.z>0.)mcLay(i,a+v,(f-vec2(v))*cell,fit,gx,gy,w.z,form,look);
+  for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
 #endif
 }
 bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
@@ -210,8 +210,9 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<8;k++) if(mcHas(k)&&w[k]>0.){ float v=w[k]*(.75+.5*(k%2==0?n1:n2)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
   if(i<0||wi<.04) return; float cover=1.-lie.w;
   vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=j>=0&&wj>wi*.35;
-  for(int k=0;k<3;k++) if(planes[k]>.02){ vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,l;
-    mcCoat(i,c,g,M,hx,hy,f,l); F+=planes[k]*f; L+=planes[k]*l; N1+=planes[k]*(X*f.x+Y*f.y); if(two){ mcCoat(j,c,g,M,hx,hy,f,l); Fj+=planes[k]*f; Lj+=planes[k]*l; Nj+=planes[k]*(X*f.x+Y*f.y); } }
+  int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
+  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
+    mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
   float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own)*rel;
   if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own)*clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
   if(i>3) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
@@ -220,7 +221,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   if(px<.005){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
     vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
     macroSkin(i,c,g,hx,hy,1.,normalize(-d*R),normalize(S*R),a,h,r,l); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
-    n=normalize(n+S*max(0.,level*.32-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
+    n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much); }
 }
 
