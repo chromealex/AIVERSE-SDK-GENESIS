@@ -246,12 +246,14 @@ Ground beside the picture casts too (`this.casters`). The light of the sky (`uSk
 
 The viewer on AIVERSE draws the same planets with a ground worked out on the processor, in worker threads of the page.
 `examples/planet/Tile.h` is the contract: a tile of a cube face, what lies at a point, the class `Surface`.
-`examples/planet/Ground.h` is the ground itself, `Open.cpp` makes it from the files above. No renderer, no disk, no JSON
+`examples/planet/Ground.h` is the ground itself, on the lattices of `Noise.h`, `Open.cpp` makes it from the files above. No renderer, no disk, no JSON
 library: only the standard library, so it builds for wasm as it is.
 
 - The shapes are those of `orbit.js` and `landforms.js`, on the same lattices and with the same seed: a planet keeps its face.
   Two things are better. Waves wider than a pixel of a measured map are no longer added on top of it, so the shores and
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
+- Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
+  begins below their spacing.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's

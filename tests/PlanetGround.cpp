@@ -96,6 +96,20 @@ void steps(const Ground& g,const std::string& name) {
     }
     check(walls==0,(name+" the ground has no steps").c_str(),walls);
 }
+// Hills measured every 30 metres: they replace the map, the drawn relief begins below them.
+struct Hills : Survey {
+    double spacing(double step) const override { return std::max(30.,step); }
+    bool height(Vec d,double,double& metres) const override { metres=2000+300*std::sin(d.x*4000)*std::sin(d.y*4000); return true; }
+};
+void survey(Ground& g) {
+    const Hills hills;
+    g.measure(&hills);
+    tiles(g,"surveyed:");
+    double off=0;
+    for (int k=0;k<200;++k) { const Vec d=direction(20+k*.01,30+k*.013); double h=0; hills.height(d,5,h); off=std::max(off,std::fabs(g.height(d,5)-h)); }
+    check(off<60,"the ground follows the survey",off);
+    g.measure(nullptr);
+}
 // The files of genesis_globe as the page hands them over.
 void files() {
     constexpr int w=16;
@@ -119,9 +133,10 @@ void files() {
 
 int main() {
     files();
-    const Ground living=planet(false), bare=planet(true);
+    Ground living=planet(false), bare=planet(true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:");
+    survey(living);
     steps(living,"living:"); steps(bare,"airless:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;

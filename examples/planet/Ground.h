@@ -10,8 +10,7 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
-#include "Lanes.h"
-#include "Tile.h"
+#include "Noise.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -19,9 +18,6 @@
 #include <vector>
 
 namespace genesis::planet {
-
-using Real=Lanes<float>;
-using Exact=Lanes<double>;
 
 struct Color { float r=0, g=0, b=0; };               // linear
 
@@ -60,11 +56,19 @@ struct Fields {
     }
 };
 
-class Ground final : public Surface {
+// Measured heights finer than the map: of the Earth, downloaded for the tiles in sight. The answer may depend on the
+// direction and the mesh only, never on the tile, or neighbours would not meet.
+class Survey {
 public:
-    static constexpr int sizes=25;                   // 41 km to 2 mm
-    static constexpr double widest=40960;
+    virtual ~Survey()=default;
+    /// Metres between the measurements a mesh of `step` metres is given; 0 where the map is good enough.
+    virtual double spacing(double step) const=0;
+    /// Metres above the sea, smooth between the measurements; false where none are at hand.
+    virtual bool height(Vec direction,double step,double& metres) const=0;
+};
 
+class Ground final : public Surface, private Lattice {
+public:
     // Tiles of up to `cells` squares a side, a multiple of eight.
     Ground(const Look& look,Fields maps,int cells=128) : look(look), maps(std::move(maps)), largest(cells) {
         R=look.radiusM;
@@ -91,6 +95,8 @@ public:
     double radius() const override { return R; }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     const Look& planet() const { return look; }
+    /// Must outlive the ground; to be set between two calls of fill().
+    void measure(const Survey* s) { survey=s; }
 
     double height(Vec direction,double step) const override {
         std::array<Vec,kLanes> d;
@@ -140,13 +146,13 @@ public:
 private:
     Look look;
     Fields maps;
+    const Survey* survey=nullptr;
     int largest, larger=0;
     double R=0, wet=0, crater=0, terraced=18000, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
     bool airless=false, beds=false;
     std::array<double,sizes> light{};
 
-    template<class F> using Three=Vec3<F>;
     // All that one size of relief hands to the next. Only numbers: nodes are blended field by field.
     template<class F> struct State {
         F coarse, fine;                              // metres, waves above and below 100 m
@@ -160,109 +166,12 @@ private:
     };
     static constexpr std::size_t numbers=sizeof(State<Real>)/sizeof(Real);
     struct Point { Three<Real> n; State<Real> s; };
-    // Where a tile's numbers count from: cells and places in them for its middle, plain and pushed aside.
-    template<class F> struct Frame {
-        struct Origin { std::array<std::uint32_t,3> c; std::array<double,3> f; };
-        std::array<Origin,sizes+2> plain, pushed;    // the last two are the widest craters
-        Vec middle;
-        double base=0, thick=0;                      // the height and the thickness of beds the samples count from
-        int first=0;                                 // the first size left for the samples
-        bool nodes=false;                            // the sizes before it, and the maps, come from nodes
-    };
     mutable std::vector<Point> points;
     mutable std::vector<State<Exact>> nodeStates;
     mutable std::vector<float> nodeValues, rowValues;
 
-    static double lerp(double a,double b,double t) { return a+(b-a)*t; }
-    static double ramp(double a,double b,double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
-    static double wave(int k) { return std::ldexp(widest,k<sizes ? -k : sizes+2-k); }        // sizes+0 and +1: 164 and 82 km
 
-    // ----- noise on whole cells, which wrap round 2^32 -------------------------------------------------------------
-    using Cell=std::array<Bits,3>;
-    static GENESIS_LANES Bits hash(const Bits& x,const Bits& y,const Bits& z,std::uint32_t s) {
-        Bits h=(Bits(s*0x9E3779B1u)^x)*Bits(0x85EBCA77u); h=h^(h>>15);
-        h=(h^y)*Bits(0xC2B2AE3Du); h=h^(h>>13);
-        h=(h^z)*Bits(0x27D4EB2Fu); h=h^(h>>16);
-        return (h*Bits(0x165667B1u))^(h>>11);
-    }
-    template<class F> static GENESIS_LANES Three<F> three(const Bits& h) {
-        const Bits m(1023u);
-        const F k(1./1023);
-        return {number<F>(h&m)*k,number<F>((h>>10)&m)*k,number<F>((h>>20)&m)*k};
-    }
-    template<class F> static GENESIS_LANES F one(Bits h) { h=(h^(h>>13))*Bits(0x5bd1e995u); return number<F>((h>>8)&Bits(0xffffu))*F(1./65535); }
 
-    template<class F> struct Noise { F v; Three<F> d; };
-    // Gradient noise; with its slope if asked.
-    template<bool slope,class F> static Noise<F> noise(const std::array<std::uint32_t,3>& from,const Three<F>& at,std::uint32_t s) {
-        const Three<F> fl{whole(at.x),whole(at.y),whole(at.z)}, w=at-fl;
-        const Bits x=cells(fl.x)+Bits(from[0]), y=cells(fl.y)+Bits(from[1]), z=cells(fl.z)+Bits(from[2]);
-        const auto fade=[](const F& t) { return t*t*t*(t*(t*F(6)-F(15))+F(10)); };
-        const auto turn=[](const F& t) { return F(30)*t*t*(t*(t-F(2))+F(1)); };
-        const F ux=fade(w.x), uy=fade(w.y), uz=fade(w.z), one(1);
-        const F tx=slope ? turn(w.x) : F(0), ty=slope ? turn(w.y) : F(0), tz=slope ? turn(w.z) : F(0);
-        F v(0);
-        Three<F> d{F(0),F(0),F(0)};
-        for (unsigned k=0;k<8;++k) {
-            const unsigned i=k&1, j=(k>>1)&1, l=k>>2;
-            const Bits h=hash(x+Bits(i),y+Bits(j),z+Bits(l),s), m(1023u);
-            const F q(2./1023);
-            const Three<F> g{number<F>(h&m)*q-one,number<F>((h>>10)&m)*q-one,number<F>((h>>20)&m)*q-one};
-            const F a=g.x*(w.x-F(double(i)))+g.y*(w.y-F(double(j)))+g.z*(w.z-F(double(l)));
-            const F wx=i ? ux : one-ux, wy=j ? uy : one-uy, wz=l ? uz : one-uz, yz=wy*wz, all=wx*yz;
-            v+=a*all;
-            if constexpr (slope) {
-                const F ax=a*wx;
-                d.x+=g.x*all+(i ? a*tx : -(a*tx))*yz;
-                d.y+=g.y*all+(j ? ax*ty : -(ax*ty))*wz;
-                d.z+=g.z*all+(l ? ax*tz : -(ax*tz))*wy;
-            }
-        }
-        const F k(1.5);
-        return {v*k,{d.x*k,d.y*k,d.z*k}};
-    }
-    template<class F> static F bump(const Three<F>& at,std::uint32_t s) { return noise<false>({0,0,0},at,s).v; }
-    // Each size stands turned against the last, or the lattice would show.
-    template<class V> static GENESIS_LANES V turned(int k,const V& p) {
-        using N=std::remove_cvref_t<decltype(p.x)>;
-        const N a(.8), b(.6);
-        if (k%3==0) return {a*p.x-b*p.y,b*p.x+a*p.y,p.z};
-        if (k%3==1) return {p.x,a*p.y-b*p.z,b*p.y+a*p.z};
-        return {b*p.x-a*p.z,p.y,a*p.x+b*p.z};
-    }
-    template<class V> static GENESIS_LANES V back(int k,const V& p) {
-        using N=std::remove_cvref_t<decltype(p.x)>;
-        const N a(.8), b(.6);
-        if (k%3==0) return {a*p.x+b*p.y,b*N(-1)*p.x+a*p.y,p.z};
-        if (k%3==1) return {p.x,a*p.y+b*p.z,b*N(-1)*p.y+a*p.z};
-        return {b*p.x+a*p.z,p.y,a*N(-1)*p.x+b*p.z};
-    }
-    template<class F> static GENESIS_LANES Three<F> lattice(const typename Frame<F>::Origin& o,int k,const Three<F>& P) {
-        const Three<F> q=turned(k,P);
-        const F s(1/wave(k));
-        return {q.x*s+F(o.f[0]),q.y*s+F(o.f[1]),q.z*s+F(o.f[2])};
-    }
-    template<class F> static GENESIS_LANES F value(const Frame<F>& f,int k,const Three<F>& P,std::uint32_t s) { return noise<false>(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),s).v; }
-
-    template<class F> struct Stripes { F c, s; };
-    // Stripes across a direction with a wandering phase: gullies.
-    template<class F> static Stripes<F> stripes(const std::array<std::uint32_t,3>& from,const Three<F>& at,const Three<F>& along,double often,std::uint32_t s) {
-        const F half(.5);
-        const Three<F> f{at.x-half,at.y-half,at.z-half}, fl{whole(f.x),whole(f.y),whole(f.z)}, w=f-fl;
-        const Bits x=cells(fl.x)+Bits(from[0]), y=cells(fl.y)+Bits(from[1]), z=cells(fl.z)+Bits(from[2]);
-        F a(0), b(0), n(.01);
-        for (unsigned k=0;k<8;++k) {
-            const unsigned i=k&1, j=(k>>1)&1, l=k>>2;
-            const Three<F> r=three<F>(hash(x+Bits(i),y+Bits(j),z+Bits(l),s));
-            const F e(.4);
-            const Three<F> q{w.x-F(double(i))-(r.x-half)*e,w.y-F(double(j))-(r.y-half)*e,w.z-F(double(l))-(r.z-half)*e};
-            const F m0=most(F(1)-dot(q,q)*F(1.56),F(0)), m=m0*m0*m0;
-            F c, si;
-            turn(dot(q,along)*F(often),c,si);
-            a+=m*c; b+=m*si; n+=m;
-        }
-        return {a/n,b/n};
-    }
     template<class F> static GENESIS_LANES F softMin(const F& a,const F& b,const F& k) { const F m=most(k-planet::size(a-b),F(0))/k; return least(a,b)-m*m*k*F(.25); }
 
     // Craters of one size, 0.2 to 0.4 of a cell across; there are four times more of half the size, as on the Moon. Each has
@@ -393,6 +302,7 @@ private:
             const Exact a(w*l*(k ? .10 : .07));
             bx+=q.x*a; by+=q.y*a;
         }
+        const double finer=survey ? survey->spacing(step) : 0;
         std::array<Vec,kLanes> east, north;
         Exact spread, h;
         for (int l=0;l<kLanes;++l) {
@@ -411,6 +321,7 @@ private:
             }
             const double px=R*2*kPi/maps.width;
             spread[l]=std::sqrt(std::max(mm-m*m,0.)); h[l]=m+h0;
+            if (finer>0) measured(n,step,finer,h[l],x,y,px,c);
             east[std::size_t(l)]=normalize({n.z+1e-9,0,-n.x}); north[std::size_t(l)]=cross(n,east[std::size_t(l)]);
             const Vec g=east[std::size_t(l)]*(x/(px*std::max(c,.05)))-north[std::size_t(l)]*(y/px);
             using T=std::remove_cvref_t<decltype(s.map.v[0])>;
@@ -451,6 +362,15 @@ private:
             }
         }
         s.dunes=smooth(.25,.62,s.sand)*(unit-s.mountain)*(look.sea ? smooth(8,40,s.map) : unit);
+    }
+    // Height and slope from the survey; the slope in units of the map's pixels, as start() has it.
+    void measured(Vec n,double step,double spacing,double& h,double& x,double& y,double px,double c) const {
+        double mid, a, b, up, down;
+        if (!survey->height(n,step,mid)) return;
+        h=mid;
+        const Vec e=normalize({n.z+1e-9,0,-n.x})*(spacing/R), o=cross(n,e);
+        if (survey->height(normalize(n+e),step,a) && survey->height(normalize(n-e),step,b)) x=(a-b)/(2*spacing)*px*std::max(c,.05);
+        if (survey->height(normalize(n+o),step,up) && survey->height(normalize(n-o),step,down)) y=-(up-down)/(2*spacing)*px;
     }
     template<class F> static F dry(const State<F>& s) { return F(1)-clamp01(s.trees+s.herbs); }
     template<class F> static void zero(State<F>& s) { auto* p=reinterpret_cast<F*>(&s); for (std::size_t i=0;i<numbers;++i) p[i]=F(0); }
@@ -526,8 +446,8 @@ private:
             s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
         }
         for (int k=k0;k<k1;++k) {
-            const double l=wave(k), w=ramp(1.9,3.6,l/step);
-            if (w<=0) break;
+            const double l=wave(k), shown=ramp(1.9,3.6,l/step), w=shown*unknown(l,step);
+            if (shown<=0) break;
             const std::uint32_t id=seed+unsigned(k)*7u;
             const auto& from=f.pushed[std::size_t(k)];
             const Three<F> x=lattice<F>(from,k,P+s.bend);
@@ -544,7 +464,7 @@ private:
                 const F plain=mix(F(.0085),F(.017),F(small)*(unit-F(.6)*s.sand))*mix(s.rolling,unit,F(small));
                 slope=mix(plain,range,k<4 ? mix(s.fold,mt,F(k*.25)) : mt)*(F(.45)+F(.55)*calm)*F(airless ? 1.25 : 1);
             }
-            const F tilt=slope*F(light[std::size_t(k)]*w*unknown(l))*mix(F(.45),unit,s.inland)*(unit-s.deep);
+            const F tilt=slope*F(light[std::size_t(k)]*w)*mix(F(.45),unit,s.inland)*(unit-s.deep);
             F v=nz.v;
             Three<F> dv=dn;
             if (ranges && l>30) {                    // folds with a crest a little worn: the gullies need a slope without jumps
@@ -571,7 +491,7 @@ private:
                 }
             }
             if (crater>0 && l>1.5 && l*.2>step*.45) {
-                const double share=crater*ramp(smallest,smallest*6,l);
+                const double share=crater*ramp(smallest,smallest*6,l)*unknown(l*.3,step);
                 if (share>.004) {
                     const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
                     const F on=unit-F(.85)*s.laid, high=c.height*F(l)*on;
@@ -595,7 +515,7 @@ private:
     template<class F> void land(State<F>& s,const Frame<F>& f,const Three<F>& P,double step) const {
         const F unit(1), zero(0), h=s.map, base(f.base);
         // Beds lie flat; the land between them is their tops, the way down a wall and the rubble under it.
-        if (beds) {
+        if (beds && !(survey && survey->spacing(step)>0)) {      // measured cliffs stand by themselves
             F flat=(unit-smooth(0,.35,s.dunes))*dry(s)*(unit-s.ice)*(unit-s.mountain)*(unit-smooth(0,1,s.deep));
             if (look.sea) flat*=smooth(20,90,h);
             flat*=smooth(.006,.05,s.steep);          // no escarpment runs over level ground
@@ -659,7 +579,10 @@ private:
         }
     }
     // Folds wider than the pixels of a measured map are in the map already.
-    double unknown(double l) const { return look.measuredRelief ? 1-ramp(.8,2.2,l*maps.width/(2*kPi*R)) : 1; }
+    double unknown(double l,double step) const {
+        const double finer=survey ? survey->spacing(step) : 0;
+        return finer>0 ? 1-ramp(1.6,4.4,l/finer) : look.measuredRelief ? 1-ramp(.8,2.2,l*maps.width/(2*kPi*R)) : 1;
+    }
     // Eight places in doubles from their directions alone.
     void direct(State<Exact>& s,const std::array<Vec,kLanes>& d,double step,int upto=sizes) const {
         static const Frame<Exact> whole{};           // the planet's own middle
@@ -679,7 +602,8 @@ private:
         Vec bend;
         int first=0;
         const int m=n/kLanes, per=m/kLanes+1;
-        if (m>=3 && side<(look.measuredRelief ? 10000 : 900)) {   // the maps are smooth over a tile; drawn ones only past the bends of their shores, which end at 1.3 km
+        const double finer=survey ? survey->spacing(step) : 0;      // between nodes the survey must be smooth too
+        if (m>=3 && side<(look.measuredRelief ? 10000 : 900) && (finer<=0 || step*kLanes*2<finer)) {   // the maps are smooth over a tile; drawn ones only past the bends of their shores, which end at 1.3 km
             // Rims of craters and crests of dunes are sharp: nodes would blunt them unless they are far wider than the tile.
             while (first<sizes && wave(first)>=side*(crater>0 ? 128 : 8)) ++first;
             State<Exact> s;
