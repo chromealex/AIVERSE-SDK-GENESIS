@@ -161,7 +161,7 @@ class Moon{
   get caption(){return say(LEGEND);}
   // The demo writes its cards and labels in English and as it goes: every line is replaced before it is drawn.
   speak(){this.words([this.doc&&this.doc.body]);}
-  words(roots){
+  words(roots){if(!this.doc)return;
     const put=n=>{if(!n.parentNode||/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName))return;let was=this.lines.get(n);if(!was||n.nodeValue!==was.out){was={text:n.nodeValue};this.lines.set(n,was);}
       const m=/^(\s*)([^]*?)(\s*)$/.exec(was.text);was.out=m[1]+say(m[2])+m[3];if(n.nodeValue!==was.out)n.nodeValue=was.out;};
     for(const e of roots){if(!e)continue;if(e.nodeType===3){put(e);continue;}const walk=this.doc.createTreeWalker(e,4);let n;while((n=walk.nextNode()))put(n);}

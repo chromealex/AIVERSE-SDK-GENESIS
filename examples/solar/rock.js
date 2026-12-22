@@ -8,7 +8,7 @@
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-const SKY = `void main(){O=vec4(show(stars(ray())),1.);}`;
+const SKY = `void main(){vec3 d=ray();O=vec4(sunny(show(stars(d)),d,1.),1.);}`;
 const COPY = `#version 300 es
 precision mediump float;uniform sampler2D uMap;out vec4 O;void main(){O=vec4(texelFetch(uMap,ivec2(gl_FragCoord.xy),0).rgb,1.);}`;
 // The place of a vertex: of the body itself, or of a boulder set on it.
@@ -105,7 +105,7 @@ window.GenesisRock = (Far, HEAD) => class Rock extends Far {
   }
   draw() {
     const gl = this.gl, v = this.v, a = this.axes, e = this.eye, S = this.sun, sx = unit(cross(Math.abs(S[1]) > .99 ? [1, 0, 0] : [0, 1, 0], S)), sy = cross(S, sx); this.target(); this.gather();
-    const set = q => { const u = q.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(q.p); f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...S); f("uSX", ...sx); f("uSY", ...sy); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uPix", 2 * a.th / this.h); f("uBack", this.o.back === undefined ? -1 : this.o.back); f("uFlat", 1); return f; };
+    const set = q => { const u = q.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(q.p); f("uEye", ...e); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...S); f("uSX", ...sx); f("uSY", ...sy); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uPix", 2 * a.th / this.h); f("uSunR", this.sunR); f("uBack", this.o.back === undefined ? -1 : this.o.back); f("uFlat", 1); return f; };
     // Two shadow maps: of the whole body, and of the ground in view when the camera is low.
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.viewport(0, 0, 2048, 2048); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); const dq = this.program("depth", DEPTH_F, DEPTH_V); let near = [0, 0, 0, 0];
     if (this.cam.dist < .6) { const size = Math.pow(2, Math.ceil(Math.log2(clamp(this.cam.dist * 1.5, .01, .7)) * 2) / 2), g = this.ground(this.cam.dir), c = this.cam.dir.map(x => x * g), k = 2 * size / 2048, X = Math.round(dot(c, sx) / k) * k, Y = Math.round(dot(c, sy) / k) * k; near = [0, 1, 2].map(i => sx[i] * X + sy[i] * Y).concat(size); }
