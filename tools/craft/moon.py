@@ -156,7 +156,7 @@ def lev_2(name="lev_2"):
         m.lathe("alloy", [(R * .93, gap - .0015), (R, gap)], 56, (0, R, 0), X * s)
         for i in range(12):                             # grooves grip the sand
             a = TAU * i / 12
-            m.pipe("darkgrey", [rovers.around((0, R, 0), R * math.cos(t) + .0006, a, s * (gap + R * math.sin(t))) for t in [.95 * k / 10 for k in range(11)]], .0009, 5)
+            m.pipe("darkgrey", [rovers.around((0, R, 0), R * math.cos(t) + .0010, a, s * (gap + R * math.sin(t))) for t in [.95 * k / 10 for k in range(11)]], .0009, 5)
         m.tube("dark", (0, R, 0), (s * gap, R, 0), .009, n=20)
     m.box("dark", (0, R, 0), (.0165, .015, .019), .003)
     m.box("orange", (0, R + .017, -.004), (.010, .0022, .012), .001)

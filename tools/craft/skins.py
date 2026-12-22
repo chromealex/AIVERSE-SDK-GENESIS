@@ -38,8 +38,8 @@ REGOLITH = np.array((.105, .098, .088), "f4")       # dust of the Moon, linear; 
 MOON = {n: .34 if n in moon.rovers.CRAFT else .55 if n in ("rashid", "tenacious") or n.startswith("wreck") else .20 for n in moon.CRAFT}
 FINE = {*LANDED, *moon.OLD, "wreck_stage", "wreck_lander", "luna_9", "luna_13", "tiangong"} - {"pioneer_small"}    # pictures of 2048; seen only as a whole, a craft has enough of 1024
 CRAFT = {**venus.CRAFT, **moon.CRAFT, **more.CRAFT, **near.CRAFT, **far.CRAFT}
-for tiny in ("minerva", "minerva_ii"):              # solid() welds their thin cells together, they keep the finishes of kit.py
-    CRAFT.pop(tiny)
+for bare in ("minerva", "minerva_ii", "sep"):       # solid() welds thin cells together; a box with 18 m of wires leaves no room for pictures. They keep the finishes of kit.py
+    CRAFT.pop(bare)
 NASA = re.findall(r"^  (\w+): \{file:", (ROOT / "tools/craft/nasa.mjs").read_text("utf-8"), re.M)
 
 
