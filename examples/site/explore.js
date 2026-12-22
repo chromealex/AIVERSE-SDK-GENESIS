@@ -179,7 +179,7 @@ function clock(t=solar&&active()===solar?solar.timing:null){const e=clockBox;box
 // A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
 let here=null,hereOf='';
 function locate(s,near){
-  const e=$('#here'),w=now.tiny?host:now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft';if(e.hidden===on)e.hidden=!on;if(!on)return;
+  const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft';if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
   if(hereOf!==w.id){hereOf=w.id;const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
