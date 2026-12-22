@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: sliders let go of the mouse for certain (`examples/atlas/slide.js`): the page itself follows the pointer and ends the drag at any sign that the button is up. Safari could leave the knob running after the mouse.
 - Site: [one age for the whole system](docs/planet-time.md#возраст-всей-системы-на-главном-экране) on the main screen. The Sun from a young star to a white dwarf, the disc of dust, wider orbits, bodies not born yet or swallowed; the moment stays in flight. The end of an ocean is a smooth change with its name and the stretch in which it may come.
 - [Set lava](docs/macro-materials.md#застывшая-лава) close up on AIVERSE: ropes, sharp blocks, a skin of glass with burst blisters and pillows under water, sculpted in Blender and carried on by the engine's grains; `Cover::lava` says where, the bed of the deep has it.
 - World viewer on AIVERSE: [Venus close up](docs/world-viewer.md#плиты-венеры) (`examples/planet/Slabs.h`): slabs of layered basalt with cracks, true edges and rubble, dark soil between them, orange light of the thick sky that fades in cracks; sharp down to a millimetre. Stones of all bodies no longer stand on upright sides or hang over edges, and darken the ground under them where the sky gives the light.

@@ -339,7 +339,7 @@ function mount(box,opt){
     box.className=opt.age?'gt gt-aside':'gt';box.innerHTML=`<canvas class="gt-sky" aria-hidden="true"></canvas><div class="gt-shade"></div><div class="gt-in"><h2>${T('От рождения до далёкого будущего')}</h2><div class="gt-globe"></div>
 <div class="gt-say"><div class="gt-when"><span></span></div><p class="gt-age"></p><h3></h3><p class="gt-text"></p><p class="gt-src"></p></div>
 <div class="gt-life"><div class="gt-figs"></div><div class="gt-rows"></div></div>
-<div class="gt-bar"><button type="button" class="gt-b gt-play" aria-label="${T('Показать всю историю')}">${PLAY}</button><div class="gt-line"><div class="gt-track"><canvas height="1"></canvas><input type="range" min="0" max="4000" step="1" aria-label="${T('Возраст планеты')}"><div class="gt-knob"></div></div><div class="gt-marks"></div></div>
+<div class="gt-bar"><button type="button" class="gt-b gt-play" aria-label="${T('Показать всю историю')}">${PLAY}</button><div class="gt-line"><div class="gt-track"><canvas height="1"></canvas><input type="range" data-edge="0" min="0" max="4000" step="1" aria-label="${T('Возраст планеты')}"><div class="gt-knob"></div></div><div class="gt-marks"></div></div>
 <div class="gt-steps"><button type="button" class="gt-b" data-step="-1" aria-label="${T('Предыдущее событие')}" title="${T('Предыдущее событие')}">${BACK}</button><button type="button" class="gt-b" data-step="1" aria-label="${T('Следующее событие')}" title="${T('Следующее событие')}">${NEXT}</button></div></div>
 <div class="gt-foot"></div></div>`;
     const input=$('input');input.oninput=()=>{play(false);set(input.value/4000);};
