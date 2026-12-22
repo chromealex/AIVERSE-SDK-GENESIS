@@ -8,7 +8,7 @@ import http from "node:http"; import fs from "node:fs"; import path from "node:p
 const here = path.dirname(new URL(import.meta.url).pathname), arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; };
 const root = path.join(here, "../../examples"), [W, H] = arg("size", "2560x1300").split("x").map(Number), dpr = +arg("dpr", 2), shots = arg("shots", ""), body = arg("body", "saturn");
 const chrome = arg("chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find(f => fs.existsSync(f)));
-const page = `<!doctype html><body style="margin:0;background:#000"><div id=v style="width:100vw;height:100vh"></div><script src="/solar/solar.js"></script>`;
+const page = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000;overflow:hidden;font-family:system-ui"><div id=v style="width:100vw;height:100vh"></div><script src="/solar/solar.js"></script>`;
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]); if (u === "/") { r.setHeader("content-type", "text/html"); return r.end(page); }
   const f = path.join(root, path.normalize(u)); fs.readFile(f, (e, d) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", f.endsWith(".js") ? "text/javascript" : f.endsWith(".json") ? "application/json" : "application/octet-stream"); r.end(d); }); });
 await new Promise(ok => server.listen(0, ok));
