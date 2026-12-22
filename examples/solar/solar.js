@@ -381,7 +381,7 @@ class Solar {
   capture() { this.stage.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }
 }
-window.GenesisSolar = { parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
+window.GenesisSolar = { sky: { pole, inBody, fromBody }, parts: { Far, HEAD, GIANT, tools: { VS, script, TAU, RAD, clamp, mix, dot, mul, add, cross, len, unit, turned, dirOf, latOf, lonOf } }, async mount(el, o = {}) { const v = new Solar(el, o); v.on = o.interactive !== false; await v.show(o.body || "saturn"); return v; },
   // a spacecraft alone on a transparent canvas, for its small picture
   async still(el, body, size, base = HERE) {
     await script(base + "probe.js"); const o = { size: [size, size], preserve: true, known: () => false }, over = new Orbits(el, o), host = { over, o, anchor: { x: .5, y: .5, radius: .38 } }, c = new (window.GenesisProbe({ add, mul, dot, cross, len, unit, clamp, turnBy, RAD }))(host); over.host = { id: "earth", view: { radiusKm: 6378 }, facts: {} }; over.data = { jd: 2461330.5, hosts: { sun: [] } }; over.turn = 0; over.rate = 0; over.rows = [{ id: body.id, a: 1.07, e: 0, M: 0, n: 90, P: [.8, .5, .33], Q: unit([-.5, .8, 0]) }];
