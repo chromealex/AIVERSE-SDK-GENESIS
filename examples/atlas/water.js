@@ -97,7 +97,7 @@ vec3 seen(vec2 uv,out vec3 at){ float z=textureLod(uSceneD,uv,0.).r; vec4 p=uInv
 const SURFACE = `
     float dist=length(vW), pix=dist*uPixel; vec2 bed=bedAt(uTB,vT); if(uFade<1.) bed=mix(bedAt(uPB,uPar.xy+vT*uPar.z),bed,uFade);
     float dep=-bed.x, foam; vec2 q=seaQ(vW); vec4 sl=seaSlope(q,max(dep,.02),pix,foam); vec4 sf=seaSurf(q,-bed.y,dep);
-    { vec2 qx=dFdx(q), qy=dFdy(q); float D=qx.x*qy.y-qx.y*qy.x, hx=-dFdx(bed.y), hy=-dFdy(bed.y), near=smoothstep(3.,.6,pix); if(abs(D)>1e-12&&near>0.) sl.xy+=clamp(vec2(hx*qy.y-hy*qx.y,hy*qx.x-hx*qy.x)/D*sf.w,-.7,.7)*near; foam+=sf.y; }
+    { vec2 qx=dFdx(q), qy=dFdy(q); float D=qx.x*qy.y-qx.y*qy.x, near=smoothstep(3.,.6,pix); ivec2 c=clamp(ivec2(vT*INNER_)+2,ivec2(12),ivec2(248)); vec2 gt=vec2(texelFetch(uTB,c-ivec2(12,0),0).g-texelFetch(uTB,c+ivec2(12,0),0).g,texelFetch(uTB,c-ivec2(0,12),0).g-texelFetch(uTB,c+ivec2(0,12),0).g)*INNER_/24.; float hx=dot(gt,dFdx(vT)), hy=dot(gt,dFdy(vT));  if(abs(D)>1e-12&&near>0.) sl.xy+=clamp(vec2(hx*qy.y-hy*qx.y,hy*qx.x-hx*qy.x)/D*sf.w,-.7,.7)*near; foam+=sf.y; }
     vec3 M=normalize(up-uWE*sl.x-uWN*sl.y); float var=sl.z+sl.w, sg=sqrt(var*.5), nv=dot(M,V), nu=max(dot(up,V),.002);
     // Seen edge-on, the slopes that lean to the eye fill the view: the mirror looks higher into the sky than flat water would.
     vec3 Vh=V-up*dot(V,up); Vh/=max(length(Vh),1e-4); float lean=var*.5/(max(nv,0.)+sg*.8+1e-4); vec3 W=normalize(M+Vh*(lean+max(.01-nv,0.)*1.1)); nv=clamp(dot(W,V),.004,1.);
@@ -113,7 +113,7 @@ const SURFACE = `
       if(uNearBed>0.){ float nearB=smoothstep(2600.,1200.,dist); if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+dot(vP-vW,up),0.)/ct,60.), at; vec4 c=uVPw*vec4(B*uK,1.); vec2 u0=gl_FragCoord.xy/uRes, u1=clamp(c.xy/c.w*.5+.5,.002,.998); u1=mix(u0,u1,smoothstep(0.,.03,min(min(u0.x,1.-u0.x),min(u0.y,1.-u0.y))));
         vec3 s=seen(u1,at); if(dot(at,at)<dot(vP,vP)*.9999||dot(at,at)==0.) s=seen(u0,at); float dv=max(dot(vP-at,up),0.), way=dv/ct; film=smoothstep(0.,.03,dv); foam+=smoothstep(.10,.015,dv)*sf.z*.55; Lw=mix(Lw,s*exp(-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } } }
     vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+glit)*mix(.35,1.,film);
-    float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(1.,.45+.75*w+.25*t2,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
+    float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+uWAt[6]; float t1=texture(uFoamT,p/3.+sl.xy*.03).r, t2=texture(uFoamT,p.yx/12.+.3).r, t3=texture(uFoamT,p/.75).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,1.3)); float thick=mix(.85,.22+1.05*w*w+.30*t2*t3+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
     seaA=mix(1.,cov,smoothstep(500.,2600.,dist));`;
 
 // The ground under the sea and along it, in the tile's own programs.
