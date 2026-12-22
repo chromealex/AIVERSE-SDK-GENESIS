@@ -34,7 +34,7 @@ int main() {
     }
     Ways ways; ways.make();
     for (bool leaves:{false,true}) for (int j=1;j<Ways::kRows;j+=7) { const double b=Ways::passes(leaves,double(j)/(Ways::kRows-1)); near("row",Ways::row(b)*(Ways::kRows-1),j,1e-3); const auto* p=&ways.texels[std::size_t((leaves*Ways::kRows+j)*Ways::kWidth)*4];
-        if (leaves) { near("leaves as it came",p[4*(Ways::kWidth-1)],0,1e-3*b); near("whole way",p[1],out(1e-15,1/b),2e-3); } else if (b>.01) near("ends at the horizon",p[4*(Ways::kWidth-1)]/b,.5,2e-3); }
+        if (leaves) { near("leaves as it came",p[4*(Ways::kWidth-1)],0,1e-3*b); near("whole way",p[1],out(1e-15,1/b),2e-3); } else near("ends at the horizon",p[4*(Ways::kWidth-1)],.5,2e-3); }
     // Gas: no jump where the last orbit ends; face on only gravity and its own clock.
     near("gas at 6",gas(5.99999,3,1.5,true),gas(6,3,1.5,true),2e-3); near("gas from above",gas(10,0,0,true),std::sqrt(.7),1e-12);
     std::printf(bad ? "%d wrong\n" : "light around a hole: all right\n",bad); return bad!=0;

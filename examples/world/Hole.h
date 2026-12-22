@@ -120,8 +120,8 @@ struct Images {
     }
 };
 
-/// Every ray there is, once for all eyes: b/r over the share of its way. Rows 0..kRows-1: rays that fall in, from infinity to the horizon;
-/// the rest: rays that leave again. A texel: b/r, the angle of the whole way, 0, 0.
+/// Every ray there is, once for all eyes: how close it is over the share of its way. Rows 0..kRows-1: rays that fall in, from infinity to the horizon;
+/// the rest: rays that leave again. A texel: 1/r, for the leaving ones b/r; the angle of the whole way; 0, 0.
 struct Ways {
     static constexpr int kWidth=192, kRows=96;
     static constexpr double kDense=7;
@@ -145,7 +145,7 @@ struct Ways {
                 return angle;
             };
             const double whole=leaves ? way(0,0,nullptr) : b<1e-3 ? .5*b : way(0,0,nullptr); std::vector<double> u(kWidth); way(whole,(kWidth-1)*8,u.data());
-            for (int i=0;i<kWidth;++i) { auto* x=&texels[((std::size_t(leaves)*kRows+std::size_t(j))*kWidth+std::size_t(i))*4]; x[0]=float(std::max(u[std::size_t(i)],0.)*b); x[1]=float(whole); }
+            for (int i=0;i<kWidth;++i) { auto* x=&texels[((std::size_t(leaves)*kRows+std::size_t(j))*kWidth+std::size_t(i))*4]; x[0]=float(std::max(u[std::size_t(i)],0.)*(leaves ? b : 1)); x[1]=float(whole); }
         }
     }
 };

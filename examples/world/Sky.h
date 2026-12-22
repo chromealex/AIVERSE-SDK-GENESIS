@@ -38,7 +38,7 @@ public:
             gfx::ShaderDesc d; d.glslVertex=v; d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=1; d.label=name;
             const auto h=dev.createShader(d); if(!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
         };
-        starShader_=shader(kStarV,kStarF,1,"Sky stars"); farShader_=shader(kFarV,kFarF,2,"Sky far light"); lineShader_=shader(kLineV,kLineF,0,"Sky orbits");
+        starShader_=shader(kStarV,kStarF,1,"Sky stars"); farShader_=shader(kFarV,std::string(kFarBlock)+kMilkyGlsl+kFarF,2,"Sky far light"); lineShader_=shader(kLineV,kLineF,0,"Sky orbits");
         if(!starShader_.valid() || !farShader_.valid() || !lineShader_.valid()) return false;
         gfx::PipelineDesc p; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.depthTest=true;
         p.shader=farShader_; p.indexType=gfx::IndexType::None; p.label="Sky far light"; farPipe_=dev.createPipeline(p);
@@ -86,8 +86,9 @@ public:
         if(e<1) { const double E=2*std::atan(h); curve<180>(view,[&](double t, double step) { const double x=E-2*kPi*t+step; return p*(std::cos(x)-e)+q*std::sin(x)-eye; },unit,strength); }
         else { const double H=2*std::atanh(std::clamp(h,-.999999,.999999)), start=std::min(H,0.)-1.5; curve<180>(view,[&](double t, double step) { const double x=course::mix(H,start,t)+step; return p*(e-std::cosh(x))+q*std::sinh(x)-eye; },unit,strength); }
     }
-    /// camera: of the scene, jittered like everything else. night: 0 under a blue sky, 1 in space and in the dark.
-    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
+    /// camera: of the scene, jittered like everything else. night: 0 under a blue sky, 1 in space and in the dark. lines: only the orbits,
+    /// the stars are drawn by somebody else.
+    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1, bool lines=false) {
         using namespace course;
         const float asp=float(width)/float(std::max(height,1)), th=std::tan(camera.fovY*.5f); const mat4 clip=camera.proj(asp,dev.info().clipDepthZeroToOne)*camera.view();
         Uniforms u{};
@@ -101,14 +102,14 @@ public:
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
         const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*(camera.lensShift.x*th*asp)-t*(camera.lensShift.y*th);
         store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th/height)); store(u.home,g,0);
-        if((have_[MilkyWay] || have_[Galaxy]) && night>.003) {
+        if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
             u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,c.count);
         };
-        cloud(near_,u.more[3]); cloud(giants_,float(out*night*9));
+        if(!lines) { cloud(near_,u.more[3]); cloud(giants_,float(out*night*9)); }
         if(!indices_.empty()) {
             for(int i=0;i<3;++i) for(int k=0;k<4;++k) u.turn[i][k]=clip.m[i*4+k];
             for(int k=0;k<4;++k) u.home[k]=clip.m[12+k];
@@ -150,6 +151,12 @@ public:
         return out;
     }
     int orbits() const { return orbits_; }
+    /// For the sky around a black hole (Holes.h): the picture, the near stars and how many. Any may be missing yet.
+    gfx::TextureHandle picture(Picture p) const { return maps_[p]; }
+    gfx::TextureHandle places() const { return near_.places; }
+    std::uint32_t count() const { return near_.count; }
+    static Vec toGalaxy(Vec v) { return galactic(v); }
+    static const char* milky() { return kMilkyGlsl; }
 
     void shutdown(gfx::Device& dev) {
         for(auto* p:{&starPipe_,&farPipe_,&linePipe_}) if(p->valid()) dev.destroyPipeline(*p);
@@ -240,6 +247,7 @@ private:
     }
 
 #define GENESIS_SKY_BLOCK "layout(std140) uniform U0 { vec4 uTurn[3]; vec4 uEye; vec4 uMore; vec4 uRight; vec4 uUp; vec4 uBack; vec4 uHome; };\n"
+    static constexpr const char* kFarBlock=GENESIS_SKY_BLOCK;
     static constexpr const char* kStarV=GENESIS_SKY_BLOCK R"(
 uniform highp sampler2D tex0;
 out vec2 vQ; out vec3 vC;
@@ -259,21 +267,26 @@ void main(){ float r=dot(vQ,vQ); o=vec4(rtsEncodeScene(vC*exp(-r*1.15)*smoothste
 out vec3 vD;
 void main(){ vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.; vD=uRight.xyz*q.x+uUp.xyz*q.y+uBack.xyz; gl_Position=vec4(q,.99997,1.); }
 )";
-    // Galactic axes at the Sun: x to the centre, y along the rotation, z north. The picture of the Galaxy: 36 kpc, the Sun below the centre.
-    static constexpr const char* kFarF=GENESIS_SKY_BLOCK R"(
-uniform sampler2D tex0; uniform sampler2D tex1; in vec3 vD; layout(location=0) out vec4 o;
+    /// tex0: the picture of the Milky Way. d: galactic axes, px: radians in a pixel. With crowd above zero another sky: old stars, that many of them.
+    static constexpr const char* kMilkyGlsl=R"(
+uniform sampler2D tex0;
 uint mixed(uvec2 p,uint s){ uint h=s*0x9E3779B1u; h=(h^p.x)*0x85EBCA77u; h^=h>>15; h=(h^p.y)*0xC2B2AE3Du; h^=h>>13; return h*0x165667B1u^h>>16; }
 float value(vec2 p,uint s){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); uvec2 k=uvec2(ivec2(i)); vec4 h=vec4(mixed(k,s),mixed(k+uvec2(1u,0u),s),mixed(k+uvec2(0u,1u),s),mixed(k+uvec2(1u,1u),s))/4294967295.; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)*2.-1.; }
 // The Milky Way by four samples of a smooth kernel: no squares when a pixel of the picture is wider than one of the screen.
 vec3 band(vec2 uv,float px){ vec2 n=vec2(textureSize(tex0,0)); float lod=log2(max(px*n.x*.159154943,1e-4)); if(lod>0.) return textureLod(tex0,uv,lod).rgb;
   vec2 p=uv*n-.5, f=fract(p), f2=f*f, f3=f2*f; p-=f; vec2 w0=(1.-f)*(1.-f)*(1.-f)/6., w1=(4.-6.*f2+3.*f3)/6., w3=f3/6., w2=1.-w0-w1-w3, a=w0+w1, b=w2+w3, s=(p-.5+w1/a)/n, t=(p+1.5+w3/b)/n;
   return a.y*(a.x*textureLod(tex0,s,0.).rgb+b.x*textureLod(tex0,vec2(t.x,s.y),0.).rgb)+b.y*(a.x*textureLod(tex0,vec2(s.x,t.y),0.).rgb+b.x*textureLod(tex0,t,0.).rgb); }
-void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
-  if(uMore.z<1.){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); vec3 m=band(uv,px); m*=m*mix(vec3(1.),m,.2);
+vec3 milky(vec3 d,float px,float crowd){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); vec3 m; if(crowd>0.)m=vec3(1.,.72,.46)*crowd; else { m=band(uv,px); m*=m*mix(vec3(1.),m,.2); }
     // Closer than the picture is sharp, its light falls apart into faint stars: drawn, as many as there is light.
     float l=max(m.r,max(m.g,m.b)), g=0.; for(int k=0;k<2;++k){ vec2 n=vec2(2600.,1300.)*(k==0?1.:2.3), q=uv*n; uvec2 i=uvec2(q); uint h=mixed(i,50u+uint(k)); vec2 a=vec2(h&1023u,h>>10&1023u)/1023.*.7+.15, e=(fract(q)-a)/n*vec2(6.2831853*sqrt(max(1.-d.z*d.z,0.)),3.14159265)/px;
       float r=float(h>>20)/4095.; g+=exp(-dot(e,e)*1.6)*step(r,.75*sqrt(l))*(.25+r*r*2.); }
-    c+=(m*.065+(m/max(l,.02)*.5+.5)*g*.07*min(1.,.0007/px))*(1.-uMore.z); }
+    return m*.065+(m/max(l,.02)*.5+.5)*g*.07*min(1.,.0007/px); }
+)";
+    // Galactic axes at the Sun: x to the centre, y along the rotation, z north. The picture of the Galaxy: 36 kpc, the Sun below the centre.
+    static constexpr const char* kFarF=R"(
+uniform sampler2D tex1; in vec3 vD; layout(location=0) out vec4 o;
+void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
+  if(uMore.z<1.)c+=milky(d,px,0.)*(1.-uMore.z);
   if(uMore.z>0.){ const float H=.55, R=17.5; vec3 e=vec3(-uHome.y,uHome.x-8.15,uHome.z), r=vec3(-d.y,d.x,d.z);
     float z=abs(r.z)<1e-5?1e-5:r.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
     float A=max(dot(r.xy,r.xy),1e-6), B=dot(e.xy,r.xy), D=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(D,0.)))/A); t1=min(t1,(-B+sqrt(max(D,0.)))/A);
