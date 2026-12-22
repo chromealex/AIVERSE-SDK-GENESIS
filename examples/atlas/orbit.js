@@ -84,7 +84,7 @@ float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
   for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
     vec3 c=vec3(o)+(r-.5)*.7-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
     float rad=.07+.13*fract(a*37.7)*fract(a*37.7), t=length(c)/rad; if(t>2.4) continue; float fresh=fract(a*91.3); fresh=.3+.7*fresh;
-    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off)); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
+    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off))*smoothstep(0.,.12*keep+.004,keep-a); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
   return h; }
 // Domes in cells: boulders, pebbles, tree crowns. x: height in cells, y: which one.
 vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, float square){
@@ -95,9 +95,10 @@ vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, floa
     float d=length(c), h;
     if(square>0.){ // a stone: a block with five uneven sides and a slanted top, its edges worn round
       vec3 t1=normalize(e-n*dot(e,n)+n*1e-4), t2=cross(n,t1); vec2 q=vec2(dot(c,t1),dot(c,t2)); float g=0.;
-      for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.55*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
+      for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.40*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
       d=mix(d,g,square*.8)/rad; if(d>=1.) continue; float body=(.72+.45*r.x)*pow(1.-d*d*d,.9), top=.50+.34*r.y+(r.z-.35)*q.x/rad*.8+.25*q.y/rad, k=.16; float m=clamp(.5+.5*(top-body)/k,0.,1.); h=rad*max(mix(top,body,m)-k*m*(1.-m),0.)*mix(1.,body,.15)*smoothstep(.42,.30,abs(off)); }
     else { d/=rad; if(d>=1.) continue; h=rad*sqrt(1.-d*d); }
+    h*=smoothstep(0.,.12*keep+.004,keep-a);   // where they thin out they shrink: cut in two, they were walls
     if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
   return best; }
 void main(){
@@ -105,9 +106,9 @@ void main(){
   vec3 n; vec3 d=offs(t,n);
   float c1=length(n.xz); vec2 dm=mapAt(d,n);
   vec2 f=uFracH+dm*uSize; vec2 fl=floor(f); ivec2 b=uBaseH+ivec2(fl); f-=fl;
-  ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.; vec2 g2=vec2(0);
-  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
-  float sd=sqrt(max(hh-h*h,0.));
+  ivec2 z=textureSize(uHeight,0); vec4 wx=bs(f.x),wy=bs(f.y),dx=ds(f.x),dy=ds(f.y); float h=0.,hh=0.,h0=fetchW(uHeight,b,z).r; vec2 g2=vec2(0);   // from the nearest height: squares of kilometres would leave no digits for metres
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ float v=fetchW(uHeight,b+ivec2(i-1,j-1),z).r-h0; float w=wx[i]*wy[j]; h+=v*w; hh+=v*v*w; g2+=v*vec2(dx[i]*wy[j],wx[i]*dy[j]); }
+  float sd=sqrt(max(hh-h*h,0.)); h+=h0;
   vec4 life=cubic(uLife,uBaseL,uFracL+dm*uSize*.5), gr=cubic(uGround,uBaseL,uFracL+dm*uSize*.5);
   float px=uR*6.2831853/uSize.x;
   vec3 east=normalize(vec3(n.z,0,-n.x)+vec3(1e-9,0,0)), north=cross(n,east);
@@ -130,21 +131,21 @@ void main(){
       if(lam<1.) slope=mix(.030,.055,mt)*(1.-.75*ice);
       float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
-      if(mt>.02&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
+      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
       }
       float add=amp*v; g+=(dv-n*dot(dv,n))*amp/lam;
       if(k<2) warp+=dn*lam*.05;
       // Gullies: water (or falling rock) carves stripes down the slope; the next octave follows the new slope.
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
-        float sl=length(g); vec3 side=cross(n,gb/(length(gb)+1e-5));
-        float cut=smoothstep(.012,.32,sl)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
+        float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
+        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
         if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
       if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
-      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.||arid>.6?1.5:1.);
+      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
         float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
         if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       gb=ga; ga=g;
@@ -159,7 +160,7 @@ void main(){
           fine+=am*w*(1.-uFlat); }  } }
   }
   // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
-  if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=fl+.5*(q+sqrt(q*q+m*m)); }
+  if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
   oH=vec4(coarse,fine,0,0);
   oA=vec4(life.rgb,sand);
   oB=vec4(tree>0.?.5+.5*dome:0.,rockM,clamp(cav*.5+.5,0.,1.),tint);
@@ -800,11 +801,12 @@ class View {
     const far = clamp(Math.log(cam.dist / (R * .35)) / Math.log(3.2 / .35), 0, 1);
     if (this.orbit) { const rad = Math.max(a.radius * 2 * th, .02), s = Math.sin(Math.atan(rad)); this.far = cam.dist = R / s - R; }
     ox = (a.x - .5) * 2 * (this.orbit ? 1 : far * .0); oy = (.5 - a.y) * 2 * (this.orbit ? 1 : 0); if (!this.orbit && this.shift) { this.shift = mix(this.shift, 0, .12); if (this.shift < .002) this.shift = 0; ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift; }
+    const free = this.ride; if (free) { ox = free.ox; oy = free.oy; }                      // a camera carried by something that flies: {eye, x, y, z, ox, oy}
     const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000); this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt;
     let e0 = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n0 = cross(up, e0); const fwdH = unit(add(mulS(n0, Math.cos(cam.head)), e0, Math.sin(cam.head)));
-    const low = Math.min(cam.tilt, 1.56), raise = cam.tilt - low, back = unit(add(mulS(up, Math.cos(low)), fwdH, -Math.sin(low))); /* past the horizon the eye stays and the head goes up, to the sky */ let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist);
+    const low = Math.min(cam.tilt, 1.56), raise = free ? 0 : cam.tilt - low, back = unit(add(mulS(up, Math.cos(low)), fwdH, -Math.sin(low))); /* past the horizon the eye stays and the head goes up, to the sky */ let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist); if (free) { eye = free.eye; base = add(eye, free.z, -cam.dist); }
     let r = len(eye), clear = r - R; if (this.g.rocky && !this.orbit && clear < 20000) { const ed = mulS(eye, 1 / r), g = this.follow("eye", ed, Math.max(cam.dist * .01, .02)), m = Math.max(.012, Math.min(cam.dist * .12, 60)); if (clear < g + m) { eye = mulS(ed, R + g + m); r = R + g + m; } clear = r - R - g; }
-    this.altitude = Math.max(clear, .01); this.eye = eye; this.base = base; let z = unit(add(eye, base, -1)); const upv = cam.tilt < .001 ? fwdH : up, x = unit(cross(upv, z)); if (raise > 0) z = unit(rotate(z, x, raise)); const y = cross(z, x);
+    this.altitude = Math.max(clear, .01); this.eye = eye; this.base = base; let z = unit(add(eye, base, -1)); const upv = free ? free.y : cam.tilt < .001 ? fwdH : up, x = unit(cross(upv, z)); if (raise > 0) z = unit(rotate(z, x, raise)); const y = cross(z, x);
     this.close = Math.max(.006, Math.min(cam.dist, this.altitude) * .55); const near = this.near0 = Math.max(.004, Math.min(cam.dist, this.altitude) * (cam.dist > R ? .5 : .16)), hz = Math.sqrt(Math.max(r * r - R * R, 0)), farZ = (cam.dist > R * .2 ? r + R * .1 : hz + Math.sqrt(2 * R * Math.max(this.g.heightM[1] * 1.2, 100)) + 2000) * 1.02;
     const K = this.K = 1 / Math.max(near, 1e-3), nn = near * K, ff = farZ * K; this.focal = this.h / 2 / th;
     const P = [1 / (th * asp), 0, 0, 0, 0, 1 / th, 0, 0, -ox, -oy, -(ff + nn) / (ff - nn), -1, 0, 0, -2 * ff * nn / (ff - nn), 0], Vw = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]; this.VP = mul(P, Vw); this.inv = invert(this.VP); this.axes = { x, y, z, th, asp, ox, oy };
