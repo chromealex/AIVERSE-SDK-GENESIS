@@ -48,7 +48,7 @@ struct GiantLook {
 };
 
 struct GiantQuality {
-    double pixels=.36e6; int steps=96, noise=128, sheet=1024, curls=8, folds=15;      // sheet: side of the squares round the eye, pixels; how many sizes of curls and of folds
+    double pixels=.3e6; int steps=76, noise=128, sheet=1024, curls=8, folds=15;      // sheet: side of the squares round the eye, pixels; how many sizes of curls and of folds
     static GiantQuality phone() { return {.12e6,56,64,512,5,11}; }
 };
 
@@ -452,10 +452,11 @@ float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      /
 vec3 torn(vec3 p,float h,float big,float mid){ return p+uEast*(h*.8+(big-.5)*9e4+(mid-.5)*3e4)+uNorth*(h*.35-(big-.5)*3e4+(mid-.5)*4e4); }
 vec4 volumeMatter(vec3 p,float foot){
   float h0=high(p); if(h0>uLid.x+wWall.x) return vec4(0.); vec3 p0=p; vec4 S=storm(p,h0); float h=h0-S.x, big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; vec4 P=icePatch(patchAt(iceLean(torn(p,h,big,mid),h))); P.a*=1.-.9*max(S.y,S.z); if(aShare.w>0.) mid=mix(mid,.5,.65*smoothstep(400.,2000.,foot));      // from afar a calm deck
-  hereP=P; hereW=heaveWide(p,P); vec2 lift=heave(p,P,hereW,big,mid)*(1.-max(S.y,S.z)); float hh=h-lift.x;
+  bool about=S.z>0.; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x-aWell.z*.75&&h<aDeck[i].y+aWell.z*1.45) about=true;      // between the decks there is only haze: nothing to ask
+  hereP=P; hereW=about?heaveWide(p,P):vec2(.5); vec2 lift=about?heave(p,P,hereW,big,mid)*(1.-max(S.y,S.z)):vec2(0.); float hh=h-lift.x;
   float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h0,1.).a), wet=rain(p,h);
-  bool any=false; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) any=true;
-  float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,S.z>0.?max(log2(foot/160.),0.):0.).g; fine=(1.-a)*.34; if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); }
+  bool any=false; if(about) for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) any=true;
+  float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,S.z>0.?max(log2(foot/160.),0.):0.).g; fine=(1.-a)*.34; if(any||S.z>0.){ if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); } }
   haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); haze*=(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z); gas*=1.-.92*max(S.y,S.z); float s=haze+gas; vec3 c=P.rgb*(aShare.w>0.?vec3(1.):pow(P.rgb/max(max(P.r,P.g),max(P.b,.05)),vec3(2.2)))*haze+mix(P.rgb,vec3(.56,.72,1.),aShare.w>0.?.75:.5)*gas*.9;
   if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,hh,P,big,mid,fine,well(p0,i,mix(mid,big,.4))-.55*S.z+(i==1?lift.y*.62:0.))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*(aShare.w>0.?mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,.25):mix(vec3(.9),P.rgb*1.25,i<=1?.85:.45)); own=stormDark(own,p0,i); c+=own*d*(i<2?iceDeck(P.g):1.); s+=d; } }
   if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
