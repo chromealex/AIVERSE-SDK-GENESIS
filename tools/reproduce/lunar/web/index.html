@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07090c">
 <title>GENESIS · Moon</title>
+<script>// The Moon lives on the main screen of the site, which holds this page in a frame. Its own address leads there; ?alone stays.
+{const at=/\/moon\/(vsm\/)?(index\.html)?$/.exec(location.pathname);if(at&&self===top&&!/[?&]alone\b/.test(location.search))location.replace((at[1]?'../../':'../')+location.search+'#moon');}</script>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}

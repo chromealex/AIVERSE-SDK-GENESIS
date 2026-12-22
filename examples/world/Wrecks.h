@@ -8,12 +8,16 @@
 //             of its bed: water in front of them, daylight from above, the lamp of Undersea.h
 //   finish    rust, paint, planks, mud and growth are painted by the shader from the place on the hull; a model has no pictures
 //
+//   grown     rusticles, fallen flakes and clods: a hull only says where each stands, the shapes are one set for all (wreck/rusticles.bin).
+//             Every one is drawn as finely as it is near, so what one swims up to is round and porous and the file of a hull stays small
+//
 //   wrecks.askModel=[](const std::string& name) {...};      later  wrecks.model(dev, name, bytes, size);     models/<name>.glb, whole
 //
 // Add it before the sea. Water thin enough to see a whole ship is Sea::thin().
 #include "../../tools/macro/EngineGlsl.h"
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
+#include "Lamp.h"
 #include "Volume.h"
 #include "Waves.h"
 #include <cstring>
@@ -21,6 +25,8 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace genesis::world {
@@ -100,7 +106,7 @@ public:
     /// A model came: a GLB of tools/places/wrecks.py. False when it is broken.
     bool model(gfx::Device& dev, const std::string& name, const std::uint8_t* bytes, std::size_t size) {
         Hull h; std::vector<Point> points; std::vector<std::uint32_t> index;
-        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost;
+        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost; if (h.state==Hull::Ready) thin(points,index,h);
         if (h.state==Hull::Ready) {
             gfx::BufferDesc b; b.size=points.size()*sizeof(Point); b.data=points.data(); b.label="wreck"; h.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); h.index=dev.createBuffer(b); h.count=std::uint32_t(index.size());
@@ -114,31 +120,67 @@ public:
         float lo=1e9f, hi=-1e9f; for (const auto& q:p) { lo=std::min(lo,q.at[2]); hi=std::max(hi,q.at[2]); }
         length=hi-lo; return i.size()/3;
     }
-    /// How bright the lamps of the diver should be (Undersea::torch) so many metres from a hull: full from afar, never a white spot on the plates.
-    static double torch(double metres) { return std::clamp(metres*metres*.12,.8,8.); }
+    /// The shapes of what grows on hulls: rusticles.bin of examples/world/wreck, once.
+    bool shapes(gfx::Device& dev, const std::uint8_t* b, std::size_t size) {
+        std::uint32_t head[4]{}; if (size<16) return false; std::memcpy(head,b,16);
+        const std::size_t vertices=16+std::size_t(head[1])*24, index=vertices+std::size_t(head[2])*16;
+        if (head[0]!=0x54535552 || head[1]>256 || size!=index+std::size_t(head[3])*4) return false;
+        levels_.resize(std::size_t(head[1])*3); std::memcpy(levels_.data(),b+16,levels_.size()*8);
+        for (const auto& l:levels_) if (std::size_t(l.first)+l.count>head[3]) { levels_.clear(); return false; }
+        gfx::BufferDesc d; d.size=std::size_t(head[2])*16; d.data=b+vertices; d.label="rusticles"; shapePoints_=dev.createBuffer(d);
+        d.type=gfx::BufferType::Index; d.size=std::size_t(head[3])*4; d.data=b+index; shapeIndex_=dev.createBuffer(d);
+        return shapePoints_.valid() && shapeIndex_.valid();
+    }
+    /// How finely things that grow are drawn: 1 on a desktop, less on a phone.
+    void fineness(double k) { fine_=k; }
+    /// Metres to the part of a hull the eye looks at, drawn halfway to the nearest one in the picture, for the lamps under water (Stage::ahead).
+    double ahead(const Frame& f) const {
+        double best=1e9, near=1e9; if (f.body!=body_) return best;
+        const Vec look=Lens::of(f).z*-1;
+        for (const auto& s:shown_) {
+            const Vec r=f.eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)}, d[3]={planet::dot(look,s.part->side),planet::dot(look,s.part->up),planet::dot(look,s.part->bow)};
+            for (const auto& q:s.hull->skin) { const double x=q[0]-p[0], y=q[1]-p[1], z=q[2]-p[2], along=x*d[0]+y*d[1]+z*d[2]; const double far=x*x+y*y+z*z; if (along<=.1 || along*along<.78*far) continue; near=std::min(near,far); if (along<best && along*along>.955*far) best=along; }
+        }
+        return near>1e8 ? 1e9 : best>1e8 ? std::sqrt(near)*1.5 : std::sqrt(best*std::sqrt(near));
+    }
+    /// Hulls near a place for the light that goes from surface to surface (Stage::solids): cells of half a metre are fine enough for it.
+    void solids(Vec place, double reach, Solids& out) const {
+        for (const auto& s:shown_) {
+            const Vec r=s.at-place; const auto& a=*s.part; std::uint32_t paint[4]; for (int k=0;k<4;++k) paint[k]=out.paint(kBare[k]);
+            const auto put=[&](const std::array<float,3>& q) { const Vec v=r+a.side*double(q[0])+a.up*double(q[1])+a.bow*double(q[2]); return aiverse::render::float3{float(v.x),float(v.y),float(v.z)}; };
+            const double c[3]={-planet::dot(r,a.side),-planet::dot(r,a.up),-planet::dot(r,a.bow)};
+            for (const auto& t:s.hull->coarse) {
+                const auto& q=s.hull->corners[t[0]]; if (std::fabs(q[0]-c[0])>reach || std::fabs(q[1]-c[1])>reach || std::fabs(q[2]-c[2])>reach) continue;
+                out.add(put(q),put(s.hull->corners[t[1]]),put(s.hull->corners[t[2]]),paint[t[3]]);
+            }
+        }
+    }
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
         const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet;
-        const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind) {
-            const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+vs;      // the sun's map is flat: no place() there
+        const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind, bool grown=false) {
+            const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+(grown ? "#define WRECK_GROWN\nuniform highp sampler2D tex"+std::to_string(textures-1)+";\n#define PLACES tex"+std::to_string(textures-1)+"\n" : std::string())+vs;      // the sun's map is flat: no place() there
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
             gfx::PipelineDesc p; p.shader=dev.createShader(s); if (!p.shader.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return gfx::PipelineHandle{}; } shaders_.push_back(p.shader);
             p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label=label; p.attrCount=3;
             p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,20};
+            if (grown) { p.stride=16; p.attrCount=2; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; }
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
         lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make("void main() {}\n",0,1,"wrecks shadow",2);
+        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make("void main() {}\n",1,1,"rusticles shadow",2,true);
         gfx::TextureDesc d; d.width=d.height=kSide; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=11; d.mipmaps=true;
         d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
-        return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid();
+        d={}; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
+        return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid() && grownLit_.valid() && grownBare_.valid() && grownNear_.valid() && grownCast_.valid();
     }
 
-    void prepare(gfx::Device&, const Frame& f) override { if (f.body==body_) choose(f); }
+    void prepare(gfx::Device& dev, const Frame& f) override { if (f.body==body_) { choose(f); grow(dev,f); } }
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override {
         if (f.body!=body_) return;
-        choose(f);              // this pass comes before prepare()
+        choose(f); grow(dev,f);         // this pass comes before prepare()
         draw(dev,f,bare_,clip,0);
     }
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) draw(dev,f,cast_,f.sunClip,-1); }
@@ -184,8 +226,9 @@ public:
     void shutdown(gfx::Device& dev) override {
         for (auto& [n,h]:hulls_) free(dev,h);
         hulls_.clear(); shown_.clear();
-        for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
-        for (auto* p:{&lit_,&bare_,&near_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* t:{&form_,&look_,&grownAt_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
+        for (auto* b:{&shapePoints_,&shapeIndex_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
+        for (auto* p:{&lit_,&bare_,&near_,&cast_,&grownLit_,&grownBare_,&grownNear_,&grownCast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
         shaders_.clear();
     }
@@ -194,8 +237,33 @@ private:
     static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
     struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
-    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin; };
+    struct Grown { float at[3]; std::int16_t axes[9]; std::uint8_t shape, finish, tint[3], none; };        // one that hangs or lies: place, its axes with their lengths in 1/8192 m
+    static_assert(sizeof(Grown)==36);
+    struct Level { std::uint32_t first, count; };
+    struct Heap { std::size_t hull; std::uint32_t level, first, count; };                       // so many of one shape in the texture of places
+    static constexpr int kRow=256, kRows=192;
+    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; std::vector<Grown> grown; };      // coarse: three corners and the paint of kBare
     struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
+    inline static const aiverse::render::float3 kBare[4]{{.17f,.115f,.075f},{.24f,.13f,.065f},{.20f,.17f,.13f},{.33f,.29f,.22f}};      // steel under rust, hanging rust, planks, mud: what they throw back on the whole
+    // Corners that share a cell become one; what falls together is dropped.
+    static void thin(const std::vector<Point>& points, const std::vector<std::uint32_t>& index, Hull& h) {
+        constexpr float cell=.5f; std::unordered_map<std::uint64_t,std::uint32_t> cells; std::vector<std::uint32_t> of(points.size());
+        const auto key=[&](const float* p) { std::uint64_t k=0; for (int c=0;c<3;++c) k=k<<21|(std::uint64_t(std::int64_t(std::floor(p[c]/cell))+(1<<20))&0x1fffff); return k; };
+        std::vector<int> n;
+        for (std::size_t i=0;i<points.size();++i) {
+            const auto [at,fresh]=cells.try_emplace(key(points[i].at),std::uint32_t(h.corners.size())); if (fresh) { h.corners.push_back({0,0,0}); n.push_back(0); }
+            of[i]=at->second; ++n[of[i]]; for (std::size_t c=0;c<3;++c) h.corners[of[i]][c]+=points[i].at[c];
+        }
+        for (std::size_t i=0;i<n.size();++i) for (auto& v:h.corners[i]) v/=float(n[i]);
+        std::unordered_set<std::uint64_t> seen;
+        for (std::size_t i=0;i+2<index.size();i+=3) {
+            std::uint32_t a[3]={of[index[i]],of[index[i+1]],of[index[i+2]]}; if (a[0]==a[1] || a[1]==a[2] || a[0]==a[2]) continue;
+            const int fin=points[index[i]].normal[3]; if (fin==16) continue;
+            std::uint32_t b[3]={a[0],a[1],a[2]}; std::sort(b,b+3); if (!seen.insert((std::uint64_t(b[0])<<42)^(std::uint64_t(b[1])<<21)^b[2]).second) continue;
+            const bool lies=points[index[i]].normal[1]>210 && fin!=19 && fin!=21;       // silt lies on whatever looks up
+            h.coarse.push_back({a[0],a[1],a[2],fin==20 || lies ? 3u : fin==12 || fin==13 ? 2u : fin==19 || fin==21 ? 1u : 0u});
+        }
+    }
     struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
 
     struct alignas(16) Skin { float4 form[5], mean[5], a[5], b[5], g[5], s[5], t[5]; std::uint32_t k[5][4]; float4 l[45]; };
@@ -232,21 +300,60 @@ private:
         }
         std::sort(shown_.begin(),shown_.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.at-f.eye)<planet::length(b.at-f.eye); });
     }
+    /// Sorts what grows near the eye by shape and by how finely it is drawn, and sends the places to the card. Only when the eye has moved.
+    void grow(gfx::Device& dev, const Frame& f) {
+        if (levels_.empty()) return;
+        const Vec look=Lens::of(f).z*-1; std::size_t all=0; for (const auto& s:shown_) all+=s.hull->grown.size();
+        if (all==sortedAll_ && planet::length(f.eye-sortedEye_)<.05 && planet::dot(look,sortedLook_)>.9998) return;
+        sortedAll_=all; sortedEye_=f.eye; sortedLook_=look; heaps_.clear(); rows_.clear();
+        std::vector<std::vector<const Grown*>> bins(levels_.size());
+        for (std::size_t h=0;h<shown_.size();++h) {
+            const auto& s=shown_[h]; const Vec r=f.eye-s.at; const auto own=[&](Vec v) { return std::array<double,3>{planet::dot(v,s.part->side),planet::dot(v,s.part->up),planet::dot(v,s.part->bow)}; };
+            const auto e=own(r), l=own(look); for (auto& b:bins) b.clear();
+            for (const auto& g:s.hull->grown) {
+                const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z); double size=0;
+                for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
+                if (d>size*320*fine_ || x*l[0]+y*l[1]+z*l[2]<-size) continue;
+                bins[std::size_t(g.shape)*3+(d<size*9*fine_ ? 0 : d<size*45*fine_ ? 1 : 2)].push_back(&g);
+            }
+            for (std::size_t b=0;b<bins.size();++b) {
+                const std::size_t room=std::size_t(kRow*kRows)-rows_.size()/16, n=std::min(bins[b].size(),room); if (!n) continue;
+                heaps_.push_back({h,std::uint32_t(b),std::uint32_t(rows_.size()/16),std::uint32_t(n)});
+                for (std::size_t i=0;i<n;++i) {
+                    const Grown& g=*bins[b][i]; const float k=1/8192.f, t=1/255.f; const auto* a=g.axes;
+                    rows_.insert(rows_.end(),{g.at[0],g.at[1],g.at[2],float(g.finish),a[0]*k,a[1]*k,a[2]*k,g.tint[0]*t,a[3]*k,a[4]*k,a[5]*k,g.tint[1]*t,a[6]*k,a[7]*k,a[8]*k,g.tint[2]*t});
+                }
+            }
+        }
+        if (rows_.empty()) return;
+        const int rows=int((rows_.size()/16+kRow-1)/kRow); rows_.resize(std::size_t(rows)*kRow*16);
+        gfx::TextureUploadDesc u; u.width=kRow*4; u.height=rows; u.rowPitchBytes=kRow*64; u.slicePitchBytes=u.rowPitchBytes*rows; u.data=rows_.data(); dev.updateTextureRegion(grownAt_,u);
+    }
     void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, int kind) const {      // -1 a shadow, 0 the sheet, 1 with light
         if (shown_.empty() || !pipe.valid()) return;
         const auto on=[&](gfx::PipelineHandle h) { dev.setPipeline(h); if (kind<0) return; if (kind>0 && h_.bind) h_.bind(dev,f);
             const int t=kind>0 ? h_.textures : 0; dev.setTexture(t,form_); dev.setTexture(t+1,look_); dev.setUniforms(kind>0 ? 3 : 1,&skin_,sizeof(skin_)); };
         on(pipe);
         const auto rise=[](double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); };
-        for (const auto& s:shown_) {
-            if (!kind) on(closeBy(s,f.eye) ? near_ : bare_);
+        const auto place=[&](const Shown& s, float first) {
             Uniforms u{}; std::copy(clip.m,clip.m+16,u.clip);
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,normals_ ? 1 : 0); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
-            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),0};
+            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
             for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c]);
-            dev.setUniforms(0,&u,sizeof(u)); dev.setVertexBuffer(s.hull->points); dev.setIndexBuffer(s.hull->index); dev.drawIndexed(s.hull->count);
+            dev.setUniforms(0,&u,sizeof(u)); };
+        for (const auto& s:shown_) {
+            if (!kind) on(closeBy(s,f.eye) ? near_ : bare_);
+            place(s,0); dev.setVertexBuffer(s.hull->points); dev.setIndexBuffer(s.hull->index); dev.drawIndexed(s.hull->count);
+        }
+        if (heaps_.empty()) return;
+        std::size_t hull=~std::size_t(0);
+        for (const auto& h:heaps_) {
+            if (h.hull>=shown_.size()) continue;
+            const auto& s=shown_[h.hull];
+            if (h.hull!=hull) { hull=h.hull; on(kind<0 ? grownCast_ : kind>0 ? grownLit_ : closeBy(s,f.eye) ? grownNear_ : grownBare_); dev.setTexture(kind<0 ? 0 : (kind>0 ? h_.textures : 0)+2,grownAt_); dev.setVertexBuffer(shapePoints_); dev.setIndexBuffer(shapeIndex_); }
+            place(s,float(h.first)); const Level& l=levels_[h.level]; dev.drawIndexed(l.count,l.first,0,h.count);
         }
     }
 
@@ -290,18 +397,29 @@ private:
                 for (std::size_t i=0;i<ix.count;++i) { const double v=ix.at(i,0); if (v>=double(at.count)) return false; index.push_back(first+std::uint32_t(v)); }
             }
         }
+        for (std::size_t at=bin+word(12+8+text);at+8<=size;at+=8+word(at)) if (word(at+4)==0x574F5247 && at+8+word(at)<=size) {       // GROW
+            hull.grown.resize(word(at)/sizeof(Grown)); std::memcpy(hull.grown.data(),b+at+8,hull.grown.size()*sizeof(Grown)); break; }
         return !index.empty();
     }
 
     Hooks h_; int body_=-1; double bed_=6371000, sight_=900; bool normals_=false;
     std::vector<Place> places_; std::map<std::string,Hull> hulls_; std::vector<Shown> shown_; int wanted_=0, waiting_=0;
-    gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_; Skin skin_{}; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_; Skin skin_{}; gfx::PipelineHandle grownLit_, grownBare_, grownNear_, grownCast_; gfx::TextureHandle grownAt_; gfx::BufferHandle shapePoints_, shapeIndex_;
+    std::vector<Level> levels_; std::vector<Heap> heaps_; std::vector<float> rows_; std::size_t sortedAll_=~std::size_t(0); Vec sortedEye_{}, sortedLook_{}; double fine_=1; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
     // x.w: metres in a unit; y.w: a pixel at one metre; z.w: the sheet takes normals, turned by wTurn into the axes of the body; at.w: height of the bed over the sea; how: mud, growth, share of the daylight that water sends from all sides
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 wClip; vec4 wX,wY,wZ,wAt,wHow,wTurn[3]; };\n";
     static constexpr const char* kVertex=R"(
-layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aTint; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise,vWorn;
-void main(){ vAt=aAt.xyz; vRise=aAt.w; vWorn=aTint.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.); vPos=wAt.xyz+wX.xyz*aAt.x+wY.xyz*aAt.y+wZ.xyz*aAt.z;
+layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise,vWorn;
+#ifdef WRECK_GROWN
+void main(){ int i=int(wHow.w+.5)+gl_InstanceID, w=textureSize(PLACES,0).x/4; ivec2 q=ivec2(i%w*4,i/w); vec4 at=texelFetch(PLACES,q,0), a=texelFetch(PLACES,q+ivec2(1,0),0), b=texelFetch(PLACES,q+ivec2(2,0),0), c=texelFetch(PLACES,q+ivec2(3,0),0);
+  vec3 p=aAt.xyz, n=(aNormal.xyz*255.-128.)/127.; vAt=at.xyz+a.xyz*p.x+b.xyz*p.y+c.xyz*p.z; vRise=0.; vWorn=0.; vec3 t=vec3(a.w,b.w,c.w); vTint=vec4(t*t,at.w);
+  vNormal=normalize(a.xyz*(n.x/max(dot(a.xyz,a.xyz),1e-8))+b.xyz*(n.y/max(dot(b.xyz,b.xyz),1e-8))+c.xyz*(n.z/max(dot(c.xyz,c.xyz),1e-8)))*(dot(cross(a.xyz,b.xyz),c.xyz)<0.?-1.:1.);
+#else
+layout(location=2) in vec4 aTint;
+void main(){ vAt=aAt.xyz; vRise=aAt.w; vWorn=aTint.w; vNormal=(aNormal.xyz*255.-128.)/127.; vTint=vec4(aTint.rgb*aTint.rgb,aNormal.w*255.);
+#endif
+  vPos=wAt.xyz+wX.xyz*vAt.x+wY.xyz*vAt.y+wZ.xyz*vAt.z;
 #ifdef WRECK_CAST
   gl_Position=wClip*vec4(vPos/wX.w,1.);
 #else
@@ -350,19 +468,20 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   if(fin==16){ alb=vec3(.0025); return; }
   if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
+  if(pl.z<8.){ float hollow=.5+.5*nz(vec3(vRise*.55,p.z*.4,3.),71u), a=6.2832*p.z/.91; vec3 T=normalize(cross(G,vec3(0.,1.,0.))+vec3(1e-4)); n=normalize(n+T*sin(a)*.11*hollow*sign(T.z)+vec3(0.,1.,0.)*nz(vec3(vRise*.8,p.z*.8,9.),72u)*.16); }
   // Which surface lies here, and which lies on it.
-  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:fin==19?0:1, B=-1; float w=0.;
-  float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.24+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
+  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0.;
+  float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.52+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
   if(steel){ B=0; w=drape; if(fin==11){ float worn=smoothstep(-.10,.26,mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
-  float mud=(fin==20||fin==19?0.:wHow.x)*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
-  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*1.7:p; float qk=fin==19?1.7:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
+  float mud=(fin==20||fin==19?0.:wHow.x*(1.+clamp(vRise,-1.,0.)))*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
+  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
   if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
-    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*vec3(1.02,1.,.90),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
-    if(fin==19) alb*=1.7; if(fresh) alb=mix(alb*vec3(1.55,.82,.42),alb,smoothstep(.0,.5,mid)*.7);
+    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
+    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb*.95,y*vec3(1.9,.95,.42),fresh?.9:.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb*=1.35*mix(vec3(1.),vec3(1.05,1.12,1.3),smoothstep(.1,.5,nz(p*7.,65u))); }
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
-    if(fin==17) alb*=.85; if(fin==13) alb*=.8; if(fin==20) alb*=vTint.rgb/vec3(.37,.32,.245)*1.08;
+    if(fin==17) alb*=.85; if(fin==13) alb*=.8; if(fin==20) alb*=vTint.rgb/vec3(.37,.32,.245)*.86;
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
 #ifdef WRECK_NEAR
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }

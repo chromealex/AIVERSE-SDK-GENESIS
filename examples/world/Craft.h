@@ -38,6 +38,10 @@ public:
     struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false; };  // metres; axes of the model in the body's
     /// False while the ground or the card is not there yet. `id` is the card's or the live one.
     bool place(int body, const std::string& id, double julianDay, Place&);
+    /// What to mark at a body now: number of the card in the file, place in the body's axes, the orbit (null on the ground).
+    /// A flyby of a planet is long over and is left out; round the Sun everything still flies.
+    struct Mark { int card=0; Vec at; const Way* way=nullptr; double size=1; bool works=false; const std::string* id=nullptr, * live=nullptr; };
+    void marks(int body, double julianDay, std::vector<Mark>&);
     /// Keeps the model of this one at hand from any distance: the camera is on its way. Empty lets it go.
     void aim(int body, const std::string& id);
 
@@ -60,7 +64,7 @@ private:
         double seen=-1e9;
     };
     struct Item {
-        std::string id, live, model;
+        int card=0; std::string id, live, model;
         double lat=0, lon=0, altitude=0, heading=0, size=3;
         bool onGround=false, passes=false, hasWay=false, settled=false, fine=false;     // fine: the ground is asked again, the eye is near
         Way way;
@@ -76,7 +80,7 @@ private:
     bool pose(int body, const Body&, Item&, const Shape*, Place&);
     Shape* shape(aiverse::gfx::Device&, const std::string& model);
     bool finishes(aiverse::gfx::Device&);
-    bool dress(aiverse::render::Model&, const std::string& glb, Shape&);
+    bool dress(aiverse::render::Model&, const std::string& glb, Shape&, double tilt);
 
     Want want_; Read read_; Height height_; Own own_;
     std::map<int,Body> bodies_;

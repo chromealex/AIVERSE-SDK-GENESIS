@@ -197,7 +197,7 @@ give the same samples.
 
 - `Library::from(names, durations, gaitSpeeds, cruise)` reads clip names (the `Walk`, ladder,
   `<A>To<B>`, action, emotion and motion clips above) and the gait speeds the bake wrote
-  (`genesis-bake/9` sidecar `gaits`). The version also enters the cache key
+  (`genesis-bake/10` sidecar `gaits`). The version also enters the cache key
   to avoid replaying earlier clips after the reach correction.
 - `Input`: `dt`, `speed` (m/s at the baked size), `turn` (rad/s, + = left), `climb` (m/s),
   `medium` (ground / water / air), `mood` (calm / fear / threat / curious), `cruise`,

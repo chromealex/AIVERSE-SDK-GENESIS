@@ -31,7 +31,9 @@ struct Body {
     bool faces=false;                       // keeps one side to the host
     float color[3]{.3f,.3f,.3f};            // mean reflectance, linear
     double rings[2]{0,0};                   // inner and outer, m
-    double starK=5772;
+    double starK=5772, starG=274;           // of a star: K, m/s2
+    float light[3]{1,1,1};                  // of a star beside the Sun's, linear, luminance 1
+    bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, from the Sun, m, axes of space
 };
 
@@ -55,6 +57,7 @@ struct Space {
     }
     Vec fromHost(int i, double jd) const {
         const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd).out(b.stand);
         if (b.a<=0) return b.at;
         const Vec v=ellipse(b,jd-epoch);
         return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
@@ -64,6 +67,8 @@ struct Space {
         for (;i>=0;i=bodies[std::size_t(i)].parent) v=v+fromHost(i,jd);
         return v;
     }
+    /// The star a body belongs to; of a star, itself; -1: none.
+    int starOf(int i) const { while (i>=0 && bodies[std::size_t(i)].look!=Body::Star) i=bodies[std::size_t(i)].parent; return i; }
     /// b seen from a. Common hosts are left out, so a moon's place near its planet keeps its millimetres.
     Vec from(int a, int b, double jd) const {
         std::vector<int> up;
@@ -75,6 +80,7 @@ struct Space {
     }
     Axes axes(int i, double jd) const {
         const Body& b=bodies[std::size_t(i)];
+        if (b.stands) return axes(b.parent,jd);
         Axes s=still(b);
         if (b.faces && b.a>0) {
             const Vec to=fromHost(i,jd)*-1, x=normalize(to-s.y*dot(s.y,to));

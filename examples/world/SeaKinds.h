@@ -18,6 +18,15 @@
 namespace genesis::world {
 using planet::Vec;
 using Bed=planet::Seabed::Kind;
+/// What the workers send for a tile of the bed: its places and the mean temperature of the air over it; nothing for land.
+inline void growBed(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
+    constexpr std::size_t n=std::size_t(planet::Seabed::kPatch+1)*std::size_t(planet::Seabed::kPatch+1)*sizeof(Bed);
+    static std::vector<Bed> places(n/sizeof(Bed));
+    const auto* sea=dynamic_cast<const planet::Seabed*>(&s);
+    if (!sea || !sea->patch(t,places.data())) return;
+    const double air=sea->airC(t.at(.5,.5));
+    out.resize(n+sizeof air); std::memcpy(out.data(),places.data(),n); std::memcpy(out.data()+n,&air,sizeof air);
+}
 
 /// What a kind asks about a place.
 struct Haunt {
@@ -27,7 +36,7 @@ struct Haunt {
     int sea=-1;                                                     // which of a computed planet's seas
     bool in(const char* b) const { return std::strcmp(basin,b)==0; }
 };
-enum class Way { Roam, School, Cruise, Drift, Stand, Walk, Home };
+enum class Swims { Roam, School, Cruise, Drift, Stand, Walk, Home };
 struct LifeModel {
     std::string file, name, latin;
     int move=0;                 // how the body moves, see the vertex shader of Undersea.h
@@ -38,7 +47,7 @@ struct LifeModel {
     bool tinted=false; std::array<float,3> main{}, second{};
 };
 struct Range { double from=0, to=0; };
-struct Swimmer { LifeModel m; double speed; Way way; Range deep, off; int count; std::function<bool(const Haunt&)> where; };
+struct Swimmer { LifeModel m; double speed; Swims way; Range deep, off; int count; std::function<bool(const Haunt&)> where; };
 struct Sitter { LifeModel m; double grid, share; Range size, deep; double tilt; std::function<double(const Bed&, const Haunt&)> holds; bool hard=false; };
 
 namespace life {
@@ -56,7 +65,12 @@ inline const char* basin(double lat, double lon) {
 }
 struct Vent { double lat, lon; };
 /// TAG, Lucky Strike, East Pacific Rise, Endeavour, Galapagos Rift.
-inline constexpr Vent kVents[]={{26.14,-44.83},{37.29,-32.28},{9.83,-104.29},{47.95,-129.1},{.8,-86.2}};
+/// The springs of Volcanoes.h that build chimneys of sulphides.
+inline const std::vector<Vent> kVents=[] {
+    std::vector<Vent> o{{.8058,-86.2267}};              // the warm springs of the Galapagos have life and no chimneys
+    for (const auto& v:planet::kEarthVolcanoes) if (v.smoke==planet::Volcano::Black) o.push_back({v.lat+v.smokeNorth/111195,v.lon+v.smokeEast/111195/std::cos(v.lat*planet::kPi/180)});
+    return o;
+}();
 inline double metres(double lat, double lon, double lat2, double lon2) { return std::hypot(lat-lat2,(lon-lon2)*std::cos(lat*planet::kPi/180))*111195; }
 inline bool west(const Haunt& e) { return e.in("pacific") || e.in("indian"); }
 inline bool oceans(const Haunt& e) { return !e.in("med") && !e.in("arctic"); }
@@ -67,41 +81,41 @@ inline double soft(const Bed& h) { return smooth(.35,.12,h.rock)*smooth(.85,.95,
 /// model, name, Latin, motion, rate and size of the stroke; speed m/s, how it goes about, depths in the water, metres above the bed, how many, where
 inline std::vector<Swimmer> earthSwimmers() {
     std::vector<Swimmer> all;
-    const auto swim=[&](LifeModel m, double speed, Way way, Range deep, Range off, int n, std::function<bool(const Haunt&)> where) { all.push_back({std::move(m),speed,way,deep,off,n,std::move(where)}); };
-    swim({"bluetang","Синий хирург","Paracanthurus hepatus",1,5,.5},.5,Way::Roam,{2,40},{.4,4},6,[](const Haunt& e) { return west(e) && e.reef>.35; });
-    swim({"idol","Мавританский идол","Zanclus cornutus",1,4,.5},.4,Way::Roam,{3,60},{.4,4},3,[](const Haunt& e) { return west(e) && e.reef>.3; });
-    swim({"sergeant","Рыба-сержант","Abudefduf saxatilis",1,6,.6},.5,Way::School,{1,15},{.6,5},34,[](const Haunt& e) { return atl(e) && e.reef>.25; });
-    swim({"sergeant","Рыба-сержант","Abudefduf vaigiensis",1,6,.6},.5,Way::School,{1,15},{.6,5},34,[](const Haunt& e) { return west(e) && e.reef>.25; });
-    swim({"reefshark","Серая рифовая акула","Carcharhinus amblyrhynchos",1,2.2,.8},.9,Way::Cruise,{3,90},{1,14},2,[](const Haunt& e) { return west(e) && e.reef>.2 && e.bed>7; });
-    swim({"turtle","Зелёная черепаха","Chelonia mydas",5,1.5,1},.5,Way::Cruise,{1,40},{.8,30},1,[](const Haunt& e) { return oceans(e) && e.sst>20 && e.bed<200; });
-    swim({"manta","Гигантская манта","Mobula birostris",3,1.3,1},1.3,Way::Cruise,{2,120},{3,4e3},1,[](const Haunt& e) { return oceans(e) && e.sst>23 && e.bed>14; });
-    swim({"tuna","Желтопёрый тунец","Thunnus albacares",1,7,.5},3,Way::School,{2,150},{8,9e3},14,[](const Haunt& e) { return oceans(e) && e.sst>21 && e.bed>120; });
-    swim({"blueshark","Синяя акула","Prionace glauca",1,2,.9},1,Way::Cruise,{2,300},{10,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.sst>9 && e.bed>150; });
-    swim({"dolphin","Афалина","Tursiops truncatus",2,5,.8},2.6,Way::School,{.8,30},{1.5,9e3},5,[](const Haunt& e) { return !e.in("arctic") && e.sst>11 && e.bed>12; });
-    swim({"humpback","Горбатый кит","Megaptera novaeangliae",2,.8,1},1.6,Way::Cruise,{4,150},{5,9e3},1,[](const Haunt& e) { return !e.in("med") && e.bed>45; });
-    swim({"spermwhale","Кашалот","Physeter macrocephalus",2,.8,1},1.7,Way::Cruise,{6,1300},{25,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.bed>900; });
-    swim({"sardine","Европейская сардина","Sardina pilchardus",1,9,.7},.9,Way::School,{4,90},{2,200},420,[](const Haunt& e) { return (e.in("med") || (atl(e) && e.lon>-32)) && within(e.lat,14,62) && within(e.sst,9,24) && e.bed<400; });
-    swim({"sardine","Тихоокеанская сардина","Sardinops sagax",1,9,.7},.9,Way::School,{4,90},{2,200},420,[](const Haunt& e) { return west(e) && within(e.sst,10,23) && std::fabs(e.lat)<58 && e.bed<400; });
-    swim({"cod","Атлантическая треска","Gadus morhua",1,3,.6},.5,Way::School,{5,420},{.5,14},9,[](const Haunt& e) { return (atl(e) || (e.in("arctic") && within(e.lon,-60,60))) && e.lat>40 && e.sst<15 && e.bed<500; });
-    swim({"moonjelly","Ушастая аурелия","Aurelia aurita",4,2.2,1},.06,Way::Drift,{1,60},{1,200},9,[](const Haunt& e) { return (atl(e) || e.in("med")) && within(e.sst,5,24) && e.bed<250; });
-    swim({"hatchetfish","Рыба-топорик","Argyropelecus aculeatus",1,6,.5},.12,Way::Roam,{200,900},{30,9e3},7,[](const Haunt& e) { return !e.in("arctic") && e.bed>350; });
-    swim({"lanternfish","Светящийся анчоус","Benthosema glaciale",1,7,.7},.3,Way::School,{250,1100},{20,9e3},60,[](const Haunt& e) { return (atl(e) && e.lat>25) || e.in("med"); });
-    swim({"lanternfish","Светящийся анчоус","Myctophum punctatum",1,7,.7},.3,Way::School,{250,1000},{20,9e3},60,[](const Haunt& e) { return atl(e) && within(e.lat,0,25); });
-    swim({"lanternfish","Светящийся анчоус","Diaphus",1,7,.7},.3,Way::School,{250,1000},{20,9e3},60,[](const Haunt& e) { return west(e) && std::fabs(e.lat)<55; });
-    swim({"oarfish","Сельдяной король","Regalecus glesne",1,1.6,.35},.4,Way::Cruise,{150,1000},{30,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.sst>13 && e.bed>400 && e.luck<.3; });
-    swim({"vampire","Адский вампир","Vampyroteuthis infernalis",7,1.1,1},.1,Way::Drift,{600,1500},{100,9e3},2,[](const Haunt& e) { return oceans(e) && std::fabs(e.lat)<45 && e.bed>900; });
-    swim({"squid","Гигантский кальмар","Architeuthis dux",9,1.2,1},.7,Way::Cruise,{400,1000},{60,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.bed>700 && e.luck>.45; });
-    swim({"crownjelly","Перифилла","Periphylla periphylla",4,1.1,1},.07,Way::Drift,{500,2800},{20,9e3},3,[](const Haunt& e) { return !e.in("med") && e.bed>600; });
-    swim({"atolla","Атолла","Atolla wyvillei",4,1.6,1},.05,Way::Drift,{600,4500},{40,9e3},4,[](const Haunt& e) { return !e.in("med") && e.bed>800; });
-    swim({"anglerfish","Чёрный удильщик","Melanocetus johnsonii",1,1.3,.4},.05,Way::Drift,{900,3000},{60,9e3},1,[](const Haunt& e) { return oceans(e) && std::fabs(e.lat)<60 && e.bed>1200; });
-    swim({"rattail","Абиссальный макрурус","Coryphaenoides armatus",1,1.8,.7},.15,Way::Roam,{2000,4900},{.2,3},3,[](const Haunt& e) { return !e.in("med") && !e.in("arctic"); });
-    swim({"dumbo","Осьминог-гримпотевтис","Grimpoteuthis",7,1.2,1},.09,Way::Drift,{1000,5500},{.5,6},1,[](const Haunt& e) { return oceans(e); });
-    swim({"tripodfish","Рыба-тренога","Bathypterois grallator",0,0,0},0,Way::Stand,{900,4700},{.32,.33},2,[](const Haunt& e) { return oceans(e) && within(e.lat,-27,45) && !(e.in("pacific") && e.lon<-100); });
-    swim({"seapig","Морская свинья (голотурия)","Scotoplanes",8,.6,1},.004,Way::Walk,{1200,5900},{.028,.03},14,[](const Haunt& e) { return oceans(e); });
-    swim({"isopod","Гигантский изопод","Bathynomus giganteus",8,2,1},.02,Way::Walk,{310,2300},{.05,.055},5,[](const Haunt& e) { return atl(e) && e.lon<-40 && within(e.lat,-15,40); });
-    swim({"snailfish","Марианский морской слизень","Pseudoliparis swirei",1,3,.6},.12,Way::Roam,{6200,8100},{.1,1.2},6,[](const Haunt& e) { return within(e.lat,10,18) && within(e.lon,140,149); });
-    swim({"amphipod","Бокоплав хирондиллея","Hirondellea gigas",8,6,1},.08,Way::Walk,{6000,11000},{.012,.05},60,[](const Haunt& e) { return e.in("pacific") && e.lon>120; });
-    swim({"ventshrimp","Креветка-римикарис","Rimicaris exoculata",8,5,1},.05,Way::Walk,{1700,4100},{.012,.3},160,[](const Haunt& e) { return atl(e) && e.vent && e.lat<37; });
+    const auto swim=[&](LifeModel m, double speed, Swims way, Range deep, Range off, int n, std::function<bool(const Haunt&)> where) { all.push_back({std::move(m),speed,way,deep,off,n,std::move(where)}); };
+    swim({"bluetang","Синий хирург","Paracanthurus hepatus",1,5,.5},.5,Swims::Roam,{2,40},{.4,4},6,[](const Haunt& e) { return west(e) && e.reef>.35; });
+    swim({"idol","Мавританский идол","Zanclus cornutus",1,4,.5},.4,Swims::Roam,{3,60},{.4,4},3,[](const Haunt& e) { return west(e) && e.reef>.3; });
+    swim({"sergeant","Рыба-сержант","Abudefduf saxatilis",1,6,.6},.5,Swims::School,{1,15},{.6,5},34,[](const Haunt& e) { return atl(e) && e.reef>.25; });
+    swim({"sergeant","Рыба-сержант","Abudefduf vaigiensis",1,6,.6},.5,Swims::School,{1,15},{.6,5},34,[](const Haunt& e) { return west(e) && e.reef>.25; });
+    swim({"reefshark","Серая рифовая акула","Carcharhinus amblyrhynchos",1,2.2,.8},.9,Swims::Cruise,{3,90},{1,14},2,[](const Haunt& e) { return west(e) && e.reef>.2 && e.bed>7; });
+    swim({"turtle","Зелёная черепаха","Chelonia mydas",5,1.5,1},.5,Swims::Cruise,{1,40},{.8,30},1,[](const Haunt& e) { return oceans(e) && e.sst>20 && e.bed<200; });
+    swim({"manta","Гигантская манта","Mobula birostris",3,1.3,1},1.3,Swims::Cruise,{2,120},{3,4e3},1,[](const Haunt& e) { return oceans(e) && e.sst>23 && e.bed>14; });
+    swim({"tuna","Желтопёрый тунец","Thunnus albacares",1,7,.5},3,Swims::School,{2,150},{8,9e3},14,[](const Haunt& e) { return oceans(e) && e.sst>21 && e.bed>120; });
+    swim({"blueshark","Синяя акула","Prionace glauca",1,2,.9},1,Swims::Cruise,{2,300},{10,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.sst>9 && e.bed>150; });
+    swim({"dolphin","Афалина","Tursiops truncatus",2,5,.8},2.6,Swims::School,{.8,30},{1.5,9e3},5,[](const Haunt& e) { return !e.in("arctic") && e.sst>11 && e.bed>12; });
+    swim({"humpback","Горбатый кит","Megaptera novaeangliae",2,.8,1},1.6,Swims::Cruise,{4,150},{5,9e3},1,[](const Haunt& e) { return !e.in("med") && e.bed>45; });
+    swim({"spermwhale","Кашалот","Physeter macrocephalus",2,.8,1},1.7,Swims::Cruise,{6,1300},{25,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.bed>900; });
+    swim({"sardine","Европейская сардина","Sardina pilchardus",1,9,.7},.9,Swims::School,{4,90},{2,200},420,[](const Haunt& e) { return (e.in("med") || (atl(e) && e.lon>-32)) && within(e.lat,14,62) && within(e.sst,9,24) && e.bed<400; });
+    swim({"sardine","Тихоокеанская сардина","Sardinops sagax",1,9,.7},.9,Swims::School,{4,90},{2,200},420,[](const Haunt& e) { return west(e) && within(e.sst,10,23) && std::fabs(e.lat)<58 && e.bed<400; });
+    swim({"cod","Атлантическая треска","Gadus morhua",1,3,.6},.5,Swims::School,{5,420},{.5,14},9,[](const Haunt& e) { return (atl(e) || (e.in("arctic") && within(e.lon,-60,60))) && e.lat>40 && e.sst<15 && e.bed<500; });
+    swim({"moonjelly","Ушастая аурелия","Aurelia aurita",4,2.2,1},.06,Swims::Drift,{1,60},{1,200},9,[](const Haunt& e) { return (atl(e) || e.in("med")) && within(e.sst,5,24) && e.bed<250; });
+    swim({"hatchetfish","Рыба-топорик","Argyropelecus aculeatus",1,6,.5},.12,Swims::Roam,{200,900},{30,9e3},7,[](const Haunt& e) { return !e.in("arctic") && e.bed>350; });
+    swim({"lanternfish","Светящийся анчоус","Benthosema glaciale",1,7,.7},.3,Swims::School,{250,1100},{20,9e3},60,[](const Haunt& e) { return (atl(e) && e.lat>25) || e.in("med"); });
+    swim({"lanternfish","Светящийся анчоус","Myctophum punctatum",1,7,.7},.3,Swims::School,{250,1000},{20,9e3},60,[](const Haunt& e) { return atl(e) && within(e.lat,0,25); });
+    swim({"lanternfish","Светящийся анчоус","Diaphus",1,7,.7},.3,Swims::School,{250,1000},{20,9e3},60,[](const Haunt& e) { return west(e) && std::fabs(e.lat)<55; });
+    swim({"oarfish","Сельдяной король","Regalecus glesne",1,1.6,.35},.4,Swims::Cruise,{150,1000},{30,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.sst>13 && e.bed>400 && e.luck<.3; });
+    swim({"vampire","Адский вампир","Vampyroteuthis infernalis",7,1.1,1},.1,Swims::Drift,{600,1500},{100,9e3},2,[](const Haunt& e) { return oceans(e) && std::fabs(e.lat)<45 && e.bed>900; });
+    swim({"squid","Гигантский кальмар","Architeuthis dux",9,1.2,1},.7,Swims::Cruise,{400,1000},{60,9e3},1,[](const Haunt& e) { return !e.in("arctic") && e.bed>700 && e.luck>.45; });
+    swim({"crownjelly","Перифилла","Periphylla periphylla",4,1.1,1},.07,Swims::Drift,{500,2800},{20,9e3},3,[](const Haunt& e) { return !e.in("med") && e.bed>600; });
+    swim({"atolla","Атолла","Atolla wyvillei",4,1.6,1},.05,Swims::Drift,{600,4500},{40,9e3},4,[](const Haunt& e) { return !e.in("med") && e.bed>800; });
+    swim({"anglerfish","Чёрный удильщик","Melanocetus johnsonii",1,1.3,.4},.05,Swims::Drift,{900,3000},{60,9e3},1,[](const Haunt& e) { return oceans(e) && std::fabs(e.lat)<60 && e.bed>1200; });
+    swim({"rattail","Абиссальный макрурус","Coryphaenoides armatus",1,1.8,.7},.15,Swims::Roam,{2000,4900},{.2,3},3,[](const Haunt& e) { return !e.in("med") && !e.in("arctic"); });
+    swim({"dumbo","Осьминог-гримпотевтис","Grimpoteuthis",7,1.2,1},.09,Swims::Drift,{1000,5500},{.5,6},1,[](const Haunt& e) { return oceans(e); });
+    swim({"tripodfish","Рыба-тренога","Bathypterois grallator",0,0,0},0,Swims::Stand,{900,4700},{.32,.33},2,[](const Haunt& e) { return oceans(e) && within(e.lat,-27,45) && !(e.in("pacific") && e.lon<-100); });
+    swim({"seapig","Морская свинья (голотурия)","Scotoplanes",8,.6,1},.004,Swims::Walk,{1200,5900},{.028,.03},14,[](const Haunt& e) { return oceans(e); });
+    swim({"isopod","Гигантский изопод","Bathynomus giganteus",8,2,1},.02,Swims::Walk,{310,2300},{.05,.055},5,[](const Haunt& e) { return atl(e) && e.lon<-40 && within(e.lat,-15,40); });
+    swim({"snailfish","Марианский морской слизень","Pseudoliparis swirei",1,3,.6},.12,Swims::Roam,{6200,8100},{.1,1.2},6,[](const Haunt& e) { return within(e.lat,10,18) && within(e.lon,140,149); });
+    swim({"amphipod","Бокоплав хирондиллея","Hirondellea gigas",8,6,1},.08,Swims::Walk,{6000,11000},{.012,.05},60,[](const Haunt& e) { return e.in("pacific") && e.lon>120; });
+    swim({"ventshrimp","Креветка-римикарис","Rimicaris exoculata",8,5,1},.05,Swims::Walk,{1700,4100},{.012,.3},160,[](const Haunt& e) { return atl(e) && e.vent && e.lat<37; });
     return all;
 }
 /// model, name, Latin, motion, -, sway; cells of the globe's grid in metres, share of cells taken, sizes, depths of the bed, share of its slope taken, chance to hold there
@@ -124,13 +138,13 @@ inline std::vector<Sitter> earthSitters() {
     sit({"seagrass","Посидония","Posidonia oceanica",6,1,.5},.62,.85,{.8,1.3},{1,38},.3,[](const Bed& h,const Haunt& e) { return e.in("med") ? soft(h) : 0.; });
     sit({"kelp","Гигантская ламинария (макроцистис)","Macrocystis pyrifera",6,1,.10},3.4,.55,{.7,1.25},{5,32},0,[](const Bed& h,const Haunt& e) { return e.in("pacific") && within(e.sst,7,20) && ((within(e.lat,27,60) && within(e.lon,-155,-112)) || (e.lat<-5 && within(e.lon,-82,-68)) || (within(e.lat,-56,-38) && e.lon>144)) ? smooth(.1,.4,h.rock) : 0.; });
     sit({"seapen","Умбеллула","Umbellula",6,1,.12},13,.35,{.7,1.5},{500,6200},0,[](const Bed& h,const Haunt& e) { return oceans(e) ? soft(h) : 0.; });
-    sit({"smoker","Чёрный курильщик","",0,1,0},9,.6,{.6,1.5},{1500,4500},0,[](const Bed&,const Haunt& e) { return e.vent ? std::exp(-((e.ventM/45)*(e.ventM/45))) : 0.; });
+    // The chimneys themselves are drawn by Vents.h, with their smoke.
     sit({"riftia","Рифтия","Riftia pachyptila",6,1,.03},2.3,.55,{.5,1.3},{1500,3600},.2,[](const Bed&,const Haunt& e) { return e.in("pacific") && e.vent && e.lat<28 ? std::exp(-((e.ventM/38)*(e.ventM/38))) : 0.; });
     return all;
 }
 inline const Swimmer& clownfish(bool eastern) {
-    static const Swimmer both[2]={{{"clownfish","Рыба-клоун","Amphiprion ocellaris",1,8,.8},.16,Way::Home,{1,15},{.1,2},4,nullptr},
-                                  {{"clownfish","Рыба-клоун","Amphiprion percula",1,8,.8},.16,Way::Home,{1,15},{.1,2},4,nullptr}};
+    static const Swimmer both[2]={{{"clownfish","Рыба-клоун","Amphiprion ocellaris",1,8,.8},.16,Swims::Home,{1,15},{.1,2},4,nullptr},
+                                  {{"clownfish","Рыба-клоун","Amphiprion percula",1,8,.8},.16,Swims::Home,{1,15},{.1,2},4,nullptr}};
     return both[eastern];
 }
 
@@ -177,12 +191,12 @@ struct Computed {
                 s.holds=[lives,frond](const Bed& q, const Haunt& e) { return lives(e) ? smooth(.8,.92,q.up)*(frond ? smooth(.05,.35,q.rock) : smooth(.4,.15,q.rock)) : 0.; };
                 sit.push_back(std::move(s)); continue;
             }
-            double size[3]={1,1,1}, speed=.08, n=1; Way way=Way::Cruise;
-            const auto plan=[&](const char* name, int move, double rate, double stroke, Way go, double count, double a, double b, double c) { m.name=name; m.move=move; m.rate=rate; m.stroke=stroke; way=go; n=count; size[0]=a; size[1]=b; size[2]=c; };
-            if (m.file=="plan_finned") plan("Пловец с плавниками",1,5,.55,Way::School,16,1,.25,.18);
-            else if (m.file=="plan_tentacled") plan("Мягкотелый пловец со щупальцами",7,1.5,.8,Way::Drift,3,.645,.33,.33);
-            else if (m.file=="plan_radial") plan("Дрейфующий купол",4,1.9,1,Way::Drift,6,.36,1,1);
-            else if (m.file=="plan_flippered") plan("Пловец с ластами",5,2,.9,Way::Cruise,2,1,.246,.232);
+            double size[3]={1,1,1}, speed=.08, n=1; Swims way=Swims::Cruise;
+            const auto plan=[&](const char* name, int move, double rate, double stroke, Swims go, double count, double a, double b, double c) { m.name=name; m.move=move; m.rate=rate; m.stroke=stroke; way=go; n=count; size[0]=a; size[1]=b; size[2]=c; };
+            if (m.file=="plan_finned") plan("Пловец с плавниками",1,5,.55,Swims::School,16,1,.25,.18);
+            else if (m.file=="plan_tentacled") plan("Мягкотелый пловец со щупальцами",7,1.5,.8,Swims::Drift,3,.645,.33,.33);
+            else if (m.file=="plan_radial") plan("Дрейфующий купол",4,1.9,1,Swims::Drift,6,.36,1,1);
+            else if (m.file=="plan_flippered") plan("Пловец с ластами",5,2,.9,Swims::Cruise,2,1,.246,.232);
             else continue;
             const double k=m.move==4 ? w : l/size[0];
             const float a=fit(h/k/size[1]), b=fit(w/k/size[2]), along=fit(l/k/size[0]);

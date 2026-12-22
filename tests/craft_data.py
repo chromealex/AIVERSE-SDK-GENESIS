@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CRAFT = ROOT / "examples/craft"
-KINDS = {"lander", "rover", "helicopter", "balloon", "probe", "impactor", "sample", "orbiter", "flyby"}
+KINDS = {"lander", "rover", "helicopter", "balloon", "probe", "impactor", "sample", "orbiter", "flyby", "instrument", "stage"}
 STATES = {"stands", "wreck", "gone", "unknown", "active", "left", "silent"}
 DATE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?$")
 
@@ -28,8 +28,8 @@ def check(c, body, seen, said):
     assert c["name"]["ru"] and c["name"]["en"] and not re.search("[а-яё]", c["name"]["en"], re.I), where
     assert c["kind"] in KINDS and c["state"] in STATES, where
     assert DATE.match(c["launch"]) and DATE.match(c["arrival"]) and c["launch"] <= c["arrival"], where
-    assert c["end"] or c["state"] in ("active", "unknown"), where + ": the last day of contact, or null for a craft at work"
-    assert c["end"] is None or DATE.match(c["end"]), where
+    assert c.get("end", True) or c["state"] in ("active", "unknown"), where + ": the last day of contact, null for a craft at work, no key if unknown or it had no radio"
+    assert c.get("end") is None or DATE.match(c["end"]), where
     assert c["found"] and c["fate"], where
     at = c.get("at")
     if at:
@@ -46,7 +46,7 @@ def check(c, body, seen, said):
             magic, version, size = struct.unpack("<4sII", data[:12])
             assert magic == b"glTF" and version == 2 and size == len(data), name
             assert (CRAFT / "models" / (name + ".webp")).exists(), name + ": python3 tools/craft/build.py --pictures"
-    if c["model"]:
+    if c["model"] and c["model"] != "impact":     # what is left of a crash has no size of its own
         assert c["sizeM"] > 0, where
     said.update(re.split(r", | и ", c["country"]))
     said.update(c[k] for k in ("worked", "fate", "found", "modelNote") if c.get(k))
