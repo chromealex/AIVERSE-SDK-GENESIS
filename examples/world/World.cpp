@@ -399,6 +399,7 @@ smooth(.9f);
     bool found(Fauna::Found& f) { if (!fauna || !fauna->rules.found(f)) return false; seeking=false; return true; }
     /// One frame of them; true while some are in the picture.
     bool wild(int near, Vec dir, double dt) {
+        if (herd && stroll.on()) herd->settling(true);      // the walk opens with its animals
         if (!fauna || !herd || stroll.on()) return false;
         // A flight to a place: its herds and their models are looked for before the camera is there.
         if (landing.body>=0 && course.moving()) landing.at=seconds;
