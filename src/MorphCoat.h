@@ -545,7 +545,10 @@ inline Materials buildCoatMaterials(const Plan& plan, const Surface& surface, st
             if (token == "coat-plates") look.cover = "plates", look.down = false, look.relief = std::max(k.relief, .8);
             if (look.cover == "plates" && k.cover != "plates") look.featureM = std::max(k.featureM, tileM/6);
             index[token] = (int)out.materials.size();
+            // The name tells a renderer with finer maps of its own what this is and how many hairs, scales or
+            // cells lie across one UV unit (examples/scene/Craft.h Covers).
             out.materials.push_back({token, std::clamp(1 - look.gloss, .08, 1.), coatTiles(look, tileM, seed), normal});
+            out.materials.back().name = token + "*" + std::to_string(std::lround(std::max(tileM/look.featureM, 1.)));
         }
         faces.push_back(index.at(token));
     }

@@ -73,6 +73,8 @@ try {
   await page.addStyleTag({ path: path.join(panel, 'main.css') });
   await page.addScriptTag({ path: path.join(nodeModules, 'react/umd/react.production.min.js') });
   await page.addScriptTag({ path: path.join(nodeModules, 'react-dom/umd/react-dom.production.min.js') });
+  // As packaged: the Russian of the model's English (examples/atlas/words.js) in front of the module.
+  await page.addScriptTag({ path: path.join(here, '..', 'examples', 'atlas', 'words.js') });
   const source = fs.readFileSync(path.join(panel, 'main.js'), 'utf8');
   await page.evaluate(async source => {
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));

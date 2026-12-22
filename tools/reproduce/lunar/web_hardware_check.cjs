@@ -93,12 +93,9 @@ const server=http.createServer((req,res)=>{
         // then level three when a nearby stone fills the sightline.
         await page.goto(base+"?gfx=webgl2&crater=Titov&distance=0.085&time=8.6");
         await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="2");
-        for(const [key,index,limit] of [["a",0,-.131],["w",1,-.34]]) {
-            await page.keyboard.down(key);
-            await page.waitForFunction(([axis,end])=>
-                JSON.parse(document.querySelector("canvas").dataset.pose)[axis]<end,[index,limit]);
-            await page.keyboard.up(key);
-        }
+        await page.keyboard.down("s");
+        await page.waitForFunction(()=>JSON.parse(document.querySelector("canvas").dataset.pose)[1]>.585);
+        await page.keyboard.up("s");
         await page.waitForFunction(()=>document.querySelector("canvas").dataset.macro==="3");
         assert.deepEqual(errors,[]);
         console.log("Orbiter and macro focus passed");
