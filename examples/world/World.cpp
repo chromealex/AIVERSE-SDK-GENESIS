@@ -1,4 +1,5 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
+#include "Rings.h"
 #include "Clouds.h"
 #include "Course.h"
 #include "Grass.h"
@@ -47,7 +48,8 @@ class World {
     struct Extra { AirModel model; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, pressure=101325, day=24; bool airy=false, cloudy=false, globe=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
-    Clouds* clouds=nullptr; 
+    Clouds* clouds=nullptr;
+    Rings* rings=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr;
     std::vector<Name> labels;
@@ -212,6 +214,7 @@ public:
             for (int i=0;i<4;++i) b.pole[i]=q["pole"][std::size_t(i)].toDouble(); b.faces=q["faces"].boolean();
             if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
+            if (q.has("stand")) { b.stands=true; b.stand=vec(q["stand"]); }
             space.bodies.push_back(b);
             Extra e; e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : 1.03; e.sea=q["sea"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (q.has("air")) air(e,q["air"]);
@@ -249,6 +252,8 @@ public:
         auto t=std::make_unique<Stones>(); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         auto c=std::make_unique<Clouds>();
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
+        auto r=std::make_unique<Rings>();
+        if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
             [this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
@@ -326,6 +331,13 @@ public:
         if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
         auto& x=extra[std::size_t(i)];
         if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
+        if (what==2 && rings) {
+            const auto& b=space.bodies[std::size_t(i)]; RingSet s; s.radius=b.radius; s.flattening=b.flat; s.inner=b.rings[0]/b.radius; s.outer=b.rings[1]/b.radius; s.gain=x.skin.gain;
+            s.blocks=b.id=="saturn"; if (!s.blocks) s.wakes.clear(); else s.gain=1.2;
+            s.profile=rgba; s.profileWidth=w; if (!rings->add(*dev,i,s)) pageFail("rings: no picture");
+            // A place in the rings becomes the block that is really there.
+            for (auto& p:space.bodies) if (p.stands && p.parent==i) if (const auto n=rings->pick(i,p.stand,1); n.radius>0) { p.stand=n.at; p.radius=n.radius; }
+        }
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
         (what==1 ? x.skin.map : x.skin.rings)=dev->createTexture(t); dirty=true;
     }
@@ -458,7 +470,7 @@ public:
             if (px>3 && b.rings[1]>0) need(int(i),2);
             if (px>30 && x.globe) need(int(i),4);
             if (x.globe && int(i)==near && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
-            items.push_back({int(i),d});
+            if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); }
             if (px>30 && x.globe) ground.choose(f,pixel,planes,x.sea && !(sea && seaOf==int(i)),v);
@@ -522,7 +534,7 @@ public:
         renderer.drawCustom([&](gfx::Device& d) {
             for (const auto& i:items) {
                 const auto k=std::size_t(i.body); const auto& v=views[k];
-                heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
+                if (!rings || !rings->has(i.body)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
                 ground.drawSea(d,renderer,v);
                 if (extra[k].airy && v.frame.pixels>3) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) l->blend(d,v.frame);
