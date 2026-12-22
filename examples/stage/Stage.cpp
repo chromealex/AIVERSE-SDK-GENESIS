@@ -54,7 +54,7 @@ EMSCRIPTEN_KEEPALIVE int stage_open(int phone, int alpha, int shadows) {
 EMSCRIPTEN_KEEPALIVE void stage_picture(int n, const std::uint8_t* rgba, int w, int h) { Image i; i.width=w; i.height=h; i.rgba.assign(rgba,rgba+std::size_t(w)*std::size_t(h)*4); S.pictures[n]=std::move(i); }
 /// clips: names in the order of wish, "Walk|Swim". ground: height of the soles in the model.
 EMSCRIPTEN_KEEPALIVE int stage_load(const char* key, const char* bytes, int size, const char* clips, float ground, int keep) {
-    std::string plain; if (!unpack(std::string(bytes,std::size_t(size)),plain,S.error)) return 0; std::unique_ptr<render::Model> m;
+    std::string plain; if (!unpack(std::string(bytes,std::size_t(size)),plain,S.error,S.phone)) return 0; std::unique_ptr<render::Model> m;
     try { m=open(plain); } catch (const std::exception& e) { S.error=e.what(); }
     if (!m) return 0; const auto lo=m->boundsMin, hi=m->boundsMax; S.bounds[0]=lo.x; S.bounds[1]=lo.y; S.bounds[2]=lo.z; S.bounds[3]=hi.x; S.bounds[4]=hi.y; S.bounds[5]=hi.z;
     int clip=m->clips.empty() ? -1 : 0; for (std::string_view all=clips;!all.empty();) { const auto n=all.find('|'); if (const int c=m->findClip(std::string(all.substr(0,n))); c>=0) { clip=c; break; } if (n==all.npos) break; all.remove_prefix(n+1); }
@@ -83,7 +83,7 @@ EMSCRIPTEN_KEEPALIVE int stage_microbes(const char* look, int close) {
 EMSCRIPTEN_KEEPALIVE int stage_field(float poleX, float poleZ) {
     const Image soil[3]{S.pictures[0],S.pictures[1],S.pictures[2]}; S.field=std::make_unique<Field>(); if (!S.field->init(*S.dev,soil,S.phone)) { S.error=S.field->error(); return 0; }
     auto stones=Field::things(S.phone ? 18 : 42); for (int i=0;i<3;++i) { Image p=S.pictures[3+i]; p.name="rock"+std::to_string(i); stones->images.push_back(std::move(p)); } auto& m=stones->materials[0]; m.baseTex=0; m.normalTex=1; m.mrTex=2; m.metallic=0;
-    for (auto& p:stones->meshes[0].primitives) render::generateTangents(stones->vertices,stones->indices,p.firstIndex,p.indexCount);
+    if (S.phone) { stones->images.resize(1); m.normalTex=m.mrTex=-1; } else for (auto& p:stones->meshes[0].primitives) render::generateTangents(stones->vertices,stones->indices,p.firstIndex,p.indexCount);
     S.pictures.clear(); if (!put("stones",std::move(stones)) || !put("pole",Field::pole())) return 0; S.bodies["pole"].at={poleX,0,poleZ};
     S.field->light(S.r.lighting); S.r.lighting.tonemap=true; S.r.setShadowBounds({-4.5f,-.2f,-3},{4.5f,3.5f,3}); return 1;
 }

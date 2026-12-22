@@ -68,11 +68,11 @@ public:
         return error_.empty();
     }
     void begin() { tasks_.clear(); }
-    /// nodes: the pose in the model's space, or null for the pose of rest. Many layers of fur are thinned to every third.
+    /// nodes: the pose in the model's space, or null for the pose of rest.
     void add(const render::Model& m, const render::mat4& world, const std::vector<render::mat4>* nodes) {
-        const auto& pose=nodes ? *nodes : m.bindWorld; int layers=0, layer=0; for (const auto& a:m.materials) layers+=a.alpha==render::AlphaMode::Mask;
+        const auto& pose=nodes ? *nodes : m.bindWorld;
         for (std::size_t i=0;i<m.nodes.size();++i) { const auto& n=m.nodes[i]; if (n.mesh<0) continue; for (const auto& p:m.meshes[std::size_t(n.mesh)].primitives) {
-            const auto& a=m.materials[std::size_t(p.material)]; if (a.alpha==render::AlphaMode::Mask && layers>4 && layer++%3!=1) continue;
+            const auto& a=m.materials[std::size_t(p.material)];
             Task t{&m,&p,&a,world,{}}; if (n.skin>=0 && !p.jointPalette.empty()) render::paletteMatrices(m,m.skins[std::size_t(n.skin)],p,pose,t.bones); else t.world=world*pose[i]; tasks_.push_back(std::move(t)); } }
     }
     void draw(render::Renderer3D& r) {
