@@ -550,6 +550,7 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 # The sound of the site: its labels, words, files and sums (needs node for the sums).
@@ -564,7 +565,7 @@ target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
 add_executable(world_traffic tests/traffic.cpp)
 add_test(NAME world_traffic COMMAND world_traffic)
-
+add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
 add_test(NAME world_granules COMMAND world_granules)
@@ -578,10 +579,9 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
-add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
-
 # All known asteroids and comets: the files, the search and the orbits (docs/solar.md; the last two need node).
 add_test(NAME small_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/small_bodies.py")
+add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")
 # Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
 add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
 # Animals of the living planets: packed bodies, lands and names (docs/globe.md).

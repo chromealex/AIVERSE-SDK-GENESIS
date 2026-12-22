@@ -10,6 +10,16 @@ struct Test : SpaceWorlds {
     using SpaceWorlds::SpaceWorlds;
     double ground(int i, Vec d, double) const override { return space.bodies[std::size_t(i)].look==genesis::world::Body::Globe ? 3000*std::sin(d.x*40)*std::cos(d.z*31) : 0; }
 };
+/// Saturn with the way down of Giant.h, in short.
+struct Air final : Test {
+    using Test::Test; const Course* c=nullptr; int giant=-1;
+    static constexpr double kOpen=250e3, kLow=8e3, kBend=25e3, kEnd=2.4e6;
+    static double sunk(double d) { return d>=kOpen ? 0 : kBend*std::sinh(std::asinh(kEnd/kBend)*std::min(1.,std::log(kOpen/d)/std::log(kOpen/kLow))); }
+    Anchor anchor(int i) const override { Anchor a=Test::anchor(i); if(i==giant) { a.closest=kLow; a.level=kOpen; } return a; }
+    double ground(int i, Vec d, double k) const override { return i==giant ? -sunk(c->spot().distance) : Test::ground(i,d,k); }
+    double height(int, double d, double tilt) const override { return d*std::cos(tilt)-sunk(d); }
+    double reach(int i, double h, double tilt) const override { double a=std::log(kLow), b=std::log(1e8); for(int k=0;k<60;++k) { const double m=(a+b)/2; (height(i,std::exp(m),tilt)<h ? a : b)=m; } return std::exp((a+b)/2); }
+};
 int bad=0;
 void fail(const std::string& what) { if(++bad<=20) std::printf("FAIL %s\n",what.c_str()); }
 
@@ -114,6 +124,17 @@ int main() {
         if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
     }
 
+    // The sticks: the head turns and the eye stays; a full stroke goes a few heights a second, however far the point looked at is.
+    for(double h:{2.,300.,20000.}) {
+        Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=h/std::cos(.9); at.tilt=.9; at.heading=.4; c.start(w,earth,at); c.step(w,dt);
+        const Vec eye=c.view().eye; const double high=c.view().altitude;
+        for(int k=0;k<60;++k) { c.gaze(1,.4,dt); c.step(w,dt); }
+        if(length(c.view().eye-eye)>high*.05) fail("gaze: the eye leaves by "+std::to_string(length(c.view().eye-eye)/high)+" heights");
+        if(std::fabs(c.spot().heading-.4)<.5 || c.spot().tilt<=.9) fail("gaze: the head does not turn");
+        const Vec from=c.view().eye; for(int k=0;k<60;++k) { c.drive(0,1,dt); c.step(w,dt); }
+        const double way=length(c.view().eye-from), s=60*dt; if(way<high*.5*s || way>(high*3+3)*s) fail("drive: "+std::to_string(way/s)+" m/s at "+std::to_string(high)+" m");
+    }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
@@ -122,6 +143,15 @@ int main() {
       if(one.turn>5 || one.jump>.35) fail("another choice: "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); }
     { Course c; c.start(w,earth); c.fly(w,mars); c.ready(false); for(int k=0;k<1200;++k) c.step(w,dt); const double wait=c.view().focus; if(!c.flying() || wait<1e7) fail("does not wait for the destination");
       c.ready(true); for(int k=0;k<400;++k) c.step(w,dt); if(c.flying()) fail("does not go on after waiting"); }
+    // Ahead into a giant from its overview, a look around in the clouds, back out the same way, in again and out by looking up.
+    { Air air{s}; Course c; air.c=&c; air.giant=saturn; air.date=w.date; c.start(air,saturn); const double R=s.bodies[std::size_t(saturn)].radius; double most=0, high=0; Vec was;
+      const auto go=[&](double ahead, double seconds) { for(int k=0;k<int(seconds/dt);++k) { if(ahead) c.cruise(ahead*dt,0); c.step(air,dt); const Vec e=c.view().eye; if(!std::isfinite(length(e))) { fail("into a giant: not a number"); return; } high=length(e)-R; if(length(was)>0) most=std::max(most,length(e-was)/(std::fabs(high)+2e4)); was=e; } };
+      go(0,.1); most=0; was={}; go(1,60); if(high>-2e4) fail("ahead does not lead into the clouds: "+std::to_string(high/1e3)+" km");
+      go(0,3); const Vec still=c.view().eye; for(int k=0;k<40;++k) { c.turn(6,-3); c.step(air,dt); } if(length(c.view().eye-still)>3e3) fail("a look around in the clouds moves the camera "+std::to_string(length(c.view().eye-still)/1e3)+" km"); was=c.view().eye;
+      if(dot(c.view().axes.z,c.view().eye)>0 && dot(c.view().axes.z,course::unit(c.view().eye))>.2) fail("no look at the horizon and up");
+      go(0,1); for(int k=0;k<300;++k) c.turn(0,-6); go(1,60); if(!c.inOverview()) fail("up does not lead out: "+std::to_string(high/1e3)+" km");
+      go(0,.5); go(1,60); if(high>-2e4) fail("not in again"); go(-1,150); if(high<1e6) fail("backwards does not lead out: "+std::to_string(high/1e3)+" km");
+      if(most>.2) fail("a jump on the way into a giant: "+std::to_string(most)); }
     std::printf("%d flights: at most %.2f degrees and %.2f of the distance a frame, %.1f s; over the ground %.2f degrees; %d failures\n",flights,all.turn,all.jump,longest,ground,bad);
     return bad ? 1 : 0;
 }

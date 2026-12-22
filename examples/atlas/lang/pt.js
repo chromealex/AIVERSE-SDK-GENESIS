@@ -1547,6 +1547,8 @@ GENESIS_LANG({
 "Включить прожектор":"Ligar o holofote",
 "Выключить прожектор":"Desligar o holofote",
 "Прожектор":"Holofote",
+"Лететь и плыть":"Voar e nadar",
+"Повернуть взгляд":"Olhar em volta",
 "Показать звезду: время пойдёт к свету":"Mostrar a estrela: o tempo irá até a luz",
 "Сегодня звезда здесь не восходит":"Hoje a estrela não nasce aqui",
 "Вернуть настоящее время":"Voltar ao tempo real",
@@ -2640,9 +2642,6 @@ GENESIS_LANG({
 "Шведский военный корабль опрокинулся в первом же плавании, в ста двадцати метрах от берега. В 1961 году его подняли почти целым, он стоит в музее в Стокгольме.":"O navio de guerra sueco virou-se logo na primeira viagem, a cento e vinte metros da margem. Em 1961 foi erguido quase inteiro e está num museu em Estocolmo.",
 "«Мэри Роуз»":"Mary Rose",
 "Корабль Генриха Восьмого опрокинулся в бою на глазах у берега. В 1982 году подняли половину корпуса, она хранится в музее в Портсмуте.":"O navio de Henrique VIII virou-se em combate à vista da costa. Em 1982 ergueu-se metade do casco, guardada num museu em Portsmouth.",
-"Отдалитесь: вокруг Солнца идут планеты, 17 000 настоящих астероидов и 7 249 тел за Нептуном.":"Afaste-se: em volta do Sol giram os planetas, 17 000 asteroides reais e 7249 corpos além de Netuno.",
-"Настоящие орбиты: 17 000 самых ярких тел по каталогу Центра малых планет. Точки увеличены: сами астероиды отсюда не видны.":"Órbitas reais: os 17 000 corpos mais brilhantes do catálogo do Minor Planet Center. Os pontos estão ampliados: os asteroides não são visíveis daqui.",
-"Настоящие орбиты 7 249 открытых тел. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.":"Órbitas reais de 7249 corpos descobertos. Conhecem-se muito mais onde os telescópios olharam com mais frequência. Os pontos estão ampliados.",
 "извергался в 2015 году":"entrou em erupção em 2015",
 "Осевой вулкан":"Monte submarino Axial",
 "Самый изученный подводный вулкан: приборы на нём связаны с берегом кабелем. Извергался в 1998, 2011 и 2015 годах, наверху у него провал длиной восемь километров.":"O vulcão submarino mais estudado: seus instrumentos estão ligados à costa por cabo. Entrou em erupção em 1998, 2011 e 2015 e tem no topo uma caldeira de oito quilômetros.",
@@ -2700,6 +2699,5 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"A profundidade, o lugar e o tamanho da montanha são medidos; as rochas, chaminés e correntes são desenhadas.",
 "Подводные вулканы":"Vulcões submarinos",
 "Все места":"Todos os lugares",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado.",
-
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"O vulcão sob a água não está desenhado aqui, só o lugar está marcado."
 });

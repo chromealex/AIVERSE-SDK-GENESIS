@@ -288,7 +288,7 @@ float rain(vec3 p,float h){                               // curtains under the 
   vec4 L=aDeck[uNL-1]; float u=(L.x-h)/6.5e4; if(u<=-.06||u>=1.) return 0.; vec3 q=p-uUp*dot(p,uUp)*.93; float a=textureLod(tex0,TA*q/9.1e4+aNo[1].xyz,0.).r, b=textureLod(tex0,TC*q/1.9e4+aNo[2].xyz,0.).a;
   return smoothstep(.56,.80,a+(b-.5)*.5)*smoothstep(-.06,.05,u)*pow(1.-max(u,0.),1.4)*7e-5; }
 float sheets(vec3 p,float h,float mid){ return .10+1.9*smoothstep(.44,.70,textureLod(tex0,vec3(dot(p,uEast)/9e5,dot(p,uNorth)/6e5,h/9e4)+aNo[0].yzx,0.).a+(mid-.5)*.22); }   // haze lies in sheets
-float well(vec3 p,int i){ vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-aWell.xy)/(6e3+.42*(aDeck[i].y-aDeck[i].x)); float r=dot(q,q); return aWell.z*1.25*exp(-r*r); }   // a dry clearing on the way down, like the one the Galileo probe fell into
+float well(vec3 p,int i,float rough){ vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-aWell.xy)/(6e3+.42*(aDeck[i].y-aDeck[i].x)); float r=dot(q,q)*exp((rough-.5)*5.); return aWell.z*1.25*exp(-r*r); }   // a dry clearing on the way down, like the one the Galileo probe fell into
 float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      // how much of the deck's matter is here
   vec4 L=aDeck[i]; float u=(h-L.x)/(L.y-L.x); if(u<=0.||u>=1.) return 0.; float H=clamp(.5+.42*P.a*((i&1)==1?1.:-1.),0.,1.), kind=aTint[i].w;
   float c=L.w+(H-.5)*.75+(big-.5)*1.15-gap, top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8)); if(kind>1.5) top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
@@ -301,10 +301,10 @@ vec4 volumeMatter(vec3 p,float foot){
   bool any=false; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y) any=true;
   float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,0.).g; fine=(1.-a)*.34; if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); }
   haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); float s=haze+gas; vec3 c=P.rgb*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
-  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,h,P,big,mid,fine,well(p,i))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,i<=1?.75:.25); c+=own*d; s+=d; } }
+  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,h,P,big,mid,fine,well(p,i,mix(mid,big,.4)))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,i<=1?.75:.25); c+=own*d; s+=d; } }
   if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
   return vec4(c/max(s,1e-12),s); }
-float coarse(vec3 p){ float h=high(p); if(h>uLid.x) return 0.; float s=airAt(h,2.).a; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y){ vec4 P=patchAt(p); s+=aDeck[i].z*lay(i,h,P,textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r,.17,well(p,i)); } return s; }
+float coarse(vec3 p){ float h=high(p); if(h>uLid.x) return 0.; float s=airAt(h,2.).a; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&h>aDeck[i].x&&h<aDeck[i].y){ vec4 P=patchAt(p); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; s+=aDeck[i].z*lay(i,h,P,big,mid,.17,well(p,i,mix(mid,big,.4))); } return s; }
 float volumeEnd(vec2 uv,vec3 d){ return 1e30; }
 vec2 meet(vec3 d,float z){ float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); float m=-.5*(b+(b<0.?-q:q)),r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m); return vec2(min(r0,r1),max(r0,r1)); }
 bool volumeSpan(vec3 d,float end,out vec2 span){ float lid=aDeck[0].y+2.6e4; vec2 a=meet(d,lid); if(a.y<=0.||a.x>1e29) return false; span=vec2(max(a.x,0.),min(a.y,end)); float under=uAlt>aDeck[1].x?aDeck[uNL-1].x-5e4:min(uAlt,aDeck[uNL-1].x)-9e5; vec2 b=meet(d,max(under,uLid.y-2e5)); if(b.x>0.&&b.x<1e29) span.y=min(span.y,b.x); span.y=min(span.y,span.x+(uAlt<lid?1.5e6:5e6)); return span.y>span.x; }

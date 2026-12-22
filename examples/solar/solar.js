@@ -227,6 +227,15 @@ class Far {
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)); return unit(add(mul(cross(u, e), Math.cos(c.head)), e, Math.sin(c.head))); }
   turn(dx, dy) { const c = this.cam; this.leave(); this.turnTo = null; c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > 1 ? .6 : 1.5); }
   held(dt) { const k = this.keys, s = 520 * dt * (k.has("shift") ? 3 : 1); let on = false; for (const [q, a, b] of [["KeyW", 0, s], ["KeyS", 0, -s], ["KeyA", s, 0], ["KeyD", -s, 0]]) if (k.has(q)) { this.leave(); this.pan(a, b); on = true; } for (const [q, a] of [["Equal", -1.4], ["NumpadAdd", -1.4], ["Minus", 1.4], ["NumpadSubtract", 1.4]]) if (k.has(q)) { this.zoom(Math.exp(a * dt)); on = true; } for (const [q, a] of [["KeyJ", .5], ["KeyL", -.5]]) if (k.has(q)) { this.sun = turned(this.sun, [0, 1, 0], a * dt); on = true; } return on; }
+  // The two sticks of touch.js, -1..1: W A S D by degrees, and a turn of the head with the eye where it is.
+  drive(x, y, dt) {
+    const keys = this.keys; if (!keys || !this.body) return; const c = this.cam, free = this.mode && this.mode !== "far", a = this.axes, usual = a && !free ? 520 * c.dist * this.R * a.th / (this.canvas.clientHeight / 2) / Math.max(Math.cos(c.tilt), .35) : 1, k = free ? 2.2 : Math.min(2.2, (Math.max(this.altitude, .5) * 2 + 1.5) / usual);
+    for (const [v, more, less] of [[y, "KeyW", "KeyS"], [x, "KeyD", "KeyA"]]) if (v) { this.keys = new Set([v > 0 ? more : less]); this.held(dt * k * Math.abs(v)); } this.keys = keys; this.wake();
+  }
+  gaze(x, y, dt) {
+    if (!this.body) return; const c = this.cam; if (this.mode && this.mode !== "far" || this.orbit || c.dist > .1) return this.turn(x * 260 * dt, -y * 180 * dt);
+    this.leave(); this.turnTo = null; const was = this.forward(), a = c.dist * Math.sin(c.tilt), h = c.dist * Math.cos(c.tilt); c.head += x * 1.3 * dt; c.tilt = clamp(c.tilt + y * .9 * dt, 0, Math.max(c.tilt, 1.45)); c.dist = h / Math.cos(c.tilt); c.dir = unit(add(add(c.dir, was, -a), this.forward(), c.dist * Math.sin(c.tilt))); this.wake();
+  }
   interact(on = true) { const had = !!this.off, c = this.canvas; (this.off || []).forEach(f => f()); this.off = null; this.keys = null; c.style.touchAction = c.style.cursor = ""; if (on) this.input(); else if (had && this.body) this.home(); return this; }
   input() {
     const c = this.canvas, off = this.off = [], on = (n, f, o) => { c.addEventListener(n, f, o); off.push(() => c.removeEventListener(n, f, o)); }, ptr = new Map(); let pinch = null; this.keys = new Set(); c.style.touchAction = this.o.touch || "none"; if (!c.hasAttribute("tabindex")) c.tabIndex = 0; c.style.outline = "none";
@@ -347,8 +356,8 @@ class Orbits {
   tag() { const t = document.createElement("span"); t.className = "solar-tag"; t.style.cssText = "position:absolute;left:0;top:0;font-size:12px;line-height:1;font-weight:500;letter-spacing:.01em;color:#dfe7fa;text-shadow:0 0 6px #000,0 0 2px #000;white-space:nowrap;padding:6px 8px;will-change:transform"; this.words.append(t); return t; }
   note(s) { if (!s) { if (this.mark) this.mark.style.display = "none"; return; } const t = this.mark = this.mark || this.tag(); t.style.display = ""; t.style.color = "#fff"; t.textContent = `${s.name} · ${s.old ? "≈ " : ""}${Math.round(s.altitudeKm).toLocaleString(window.T ? window.T.locale : undefined)} ${word("км")}`; t.style.transform = `translate(${(s.xy[0] + 3).toFixed(1)}px,${(s.xy[1] - 12).toFixed(1)}px)`; }
   label(rows, v, spin) {
-    const W = this.words.clientWidth, H = this.words.clientHeight, taken = []; let k = 0; const most = W < 700 ? 9 : 22;
-    for (const r of rows) { r.xy = null; if (r.id === this.close || r.fade < .12 && r !== this.hot) continue; const s = this.screen(r.p, v, spin); if (!s) continue; const x = s[0] * W, y = s[1] * H; r.xy = [x, y]; if (x < 4 || y < 4 || x > W - 8 || y > H - 8) continue; if (k >= most && r !== this.hot) continue; if (/^S\//.test(r.name) && r !== this.hot) continue; const wide = r.name.length * 7 + 16; if (r !== this.hot && taken.some(t => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + wide)) continue; taken.push([x, y, wide]);
+    const W = this.words.clientWidth, H = this.words.clientHeight, taken = []; let k = 0; const most = W < 700 ? 9 : 22; if (!((this.looked = (this.looked || 0) + 1) & 15) || !this.busy) { const o = this.words.getBoundingClientRect(); this.busy = [...document.querySelectorAll(".sky~.here,.bar>*")].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]; }); }   // what of the page lies over the picture
+    for (const r of rows) { r.xy = null; if (r.id === this.close || r.fade < .12 && r !== this.hot) continue; const s = this.screen(r.p, v, spin); if (!s) continue; const x = s[0] * W, y = s[1] * H; r.xy = [x, y]; if (x < 4 || y < 4 || x > W - 8 || y > H - 8) continue; if (k >= most && r !== this.hot) continue; if (/^S\//.test(r.name) && r !== this.hot) continue; const wide = r.name.length * 7 + 16; if (r !== this.hot && taken.some(t => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + wide) || r !== this.hot && this.busy.some(b => x < b[2] && x + wide > b[0] && y - 12 < b[3] && y + 10 > b[1])) continue; taken.push([x, y, wide]);
       let t = this.tags[k++]; if (!t) this.tags.push(t = this.tag());
       if (t.textContent !== r.name) t.textContent = r.name; const live = this.o.known(r.id); t.style.opacity = r === this.hot ? 1 : clamp(r.fade, .25, .92) * (live ? 1 : .72); t.style.color = r === this.hot ? "#fff" : live ? "#eaf0ff" : "#b9c3da"; t.style.display = ""; t.style.transform = `translate(${(x + 3).toFixed(1)}px,${(y - 12).toFixed(1)}px)`; }
     for (; k < this.tags.length; k++) this.tags[k].style.display = "none";
@@ -433,6 +442,9 @@ class Solar {
   interact(on = true) { this.on = !!on; for (const v of [this.globe, this.space, this.rock, this.probe]) if (v && v !== this.live) v.interact(false); if (this.live && !!this.live.off !== this.on) this.live.interact(this.on); return this; }
   go(o) { if (o.hour !== undefined || o.sun) this.sunny = false; this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
+  get steers() { return !!(this.live && this.live.drive); }                            // a craft is only looked at, there is nowhere to fly beside it
+  drive(x, y, dt) { if (this.steers) this.live.drive(x, y, dt); this.wake(); }
+  gaze(x, y, dt) { if (this.steers) this.live.gaze(x, y, dt); this.wake(); }
   home() { this.live.home(); this.sunny = true; this.dawn = false; this.face(); this.wake(); }
   rise(quick) { if (!this.live.rise || this.live.orbit) return this.home(); this.live.rise(quick); if (!quick && !this.sunny) this.sunny = this.dawn = true; this.wake(); }   // the same without a jump; the Sun of this hour comes back gradually
   async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = this.words(); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.live === this.probe && this.probe) this.over.rate = 1; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
