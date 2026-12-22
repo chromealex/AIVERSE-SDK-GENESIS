@@ -188,6 +188,15 @@ void heights(Ground& g) {
     check(p.water==200,"the level of the lake",p.water);
     p=place(12.5,25.5,16);
     check(std::fabs(p.height-Earth::land(12.5,25.5)-80)<.1,"the top of a summit",p.height);
+    // The slope told with a height is that of the heights beside it, on a summit's side too.
+    for (const auto& [lat,lon] : {std::pair{12.5,25.5005},std::pair{12.5004,25.4996}}) {
+        const Vec d=direction(lat,lon), e=normalize({d.z,0,-d.x}), o=cross(d,e);
+        constexpr double aside=.5, step=2.4;
+        const auto up=[&](Vec v) { Survey::Place q; check(h.at(normalize(d+v*(aside/6371000)),step,q),"an answer beside",lat); return q.height; };
+        check(h.at(d,step,p),"an answer",lat);
+        const double off=std::hypot((up(e)-up(e*-1.))/(2*aside)-p.east,(up(o)-up(o*-1.))/(2*aside)-p.north);
+        check(std::hypot(p.east,p.north)>.05 && off<.02,"the slope of the measured ground",off);
+    }
     // One zoom fades into the next, with the latitude and with the mesh.
     double last=0, jump=0;
     for (int i=0;i<=4000;++i) {
