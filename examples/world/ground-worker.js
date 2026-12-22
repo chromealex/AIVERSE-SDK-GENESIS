@@ -124,7 +124,7 @@ async function city(body, kind, detail, x, y) {
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
-const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast'.split(' ');
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast incertum basalt tiles'.split(' ');
 async function landmark(body, kind, detail, i, y) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)

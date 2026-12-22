@@ -1,7 +1,7 @@
 #pragma once
 // Famous buildings with models of their own, docs/landmarks.md. Where they stand is the table of planet/Landmarks.h: the city leaves their
 // place empty. A model has five details, tools/landmarks/pack.py; one melts into the next through a net of dots, so nothing jumps.
-// Sixteen stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
+// Nineteen stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
 //
 //   Wants: face 0, level the detail, x the building: eight bytes, the height of the ground as a double, then the opened file of pack.py
 //          face 1, level 0, x the stuff, y side / 256:  every level of `look`, then of `form`, from the largest to one dot, RGBA
@@ -79,7 +79,7 @@ public:
         // Five streams go back into points of twenty bytes.
         std::vector<std::uint8_t> v(N*20); static constexpr std::size_t at[]{0,8,12,16,20}; const auto* from=b; std::array<bool,kStuffs> met{};
         for (int k=0;k<4;++k) { const auto w=at[k+1]-at[k]; for (std::size_t i=0;i<N;++i) std::memcpy(&v[i*20+at[k]],from+i*w,w); from+=N*w; }
-        for (std::size_t i=0;i<N;++i) met[v[i*20+6]&15]=true;
+        for (std::size_t i=0;i<N;++i) met[std::min<std::size_t>(v[i*20+6],kStuffs-1)]=true;
         gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=v.size(); q.data=v.data(); s.points=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.size=std::size_t(n[1])*4; q.data=from; s.index=dev.createBuffer(q); s.count=n[1];
         if (!o.known) { o.known=true; o.high=high; } o.stuffs.clear(); for (int i=0;i<kStuffs;++i) if (met[std::size_t(i)]) o.stuffs.push_back(i);
         o.box[0]=s.box[0]; o.box[1]=s.box[1]; o.box[2]=s.box[2]; for (int k=0;k<3;++k) o.box[3+k]=s.box[3+k]; }
@@ -88,7 +88,7 @@ public:
         if (f.body!=body_ || draw_.empty() || f.altitude>9000) return;
         dev.setPipeline(castPipe_);
         for (std::size_t i=0;i<draw_.size();++i) { const auto& d=draw_[i]; if (d.lo>0 || d.distance>4000) continue;     // the coarser of two, and never the finest: the map of the sun has no dots for it
-            Drawn e=d; for (int k=std::max(d.detail,1);k<kDetails;++k) if (d.of->mesh[std::size_t(k)].points.valid()) { e.mesh=&d.of->mesh[std::size_t(k)]; break; }
+            Drawn e=d; if (d.detail==0 && d.of->mesh[1].points.valid()) e.mesh=&d.of->mesh[1];      // not a still coarser one: its pavements lie higher and would shade these
             put(dev,f,e,f.sunClip); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
@@ -178,9 +178,10 @@ void main(){
     vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1); vec3 T=(r1*ux.x+r2*uy.x)*sign(det), B=(r1*ux.y+r2*uy.y)*sign(det); float big=max(dot(T,T),dot(B,B)); if(big>0.) n=normalize(n*sqrt(max(1.-dot(b,b),.05))+(T*b.x+B*b.y)*inversesqrt(big)); }
   vec3 base=look.rgb*look.rgb; base=mix(base,base*2.*v_c,look.a); rough=clamp(rough*mix(1.35,.65,v_gloss),.06,1.);
   // Soot and rain: darker in the hollows, dust near the pavement.
-  float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
+  float dust=lMore.z>0.?smoothstep(1.4,0.,v_z)*.35:0.;      // ruins count their heights from the middle of a square, not from the ground
+  base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
-  vec3 low=v_sky*.20+v_sun*max(mu,0.)*.12, light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
+  vec3 low=v_sky*.20+v_sun*max(mu,0.)*(lMore.z>0.?.12:.24), light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;

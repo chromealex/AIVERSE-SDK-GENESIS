@@ -1,6 +1,8 @@
 #pragma once
 // Famous buildings that have models of their own (examples/world/Landmarks.h): where they stand, and round which place the houses of the map are left out.
+#include "Patches.h"
 #include <array>
+#include <span>
 namespace genesis::town {
 struct Landmark { const char* name; double lat, lon, turn, clear; float flood=1; };     // turn: degrees from north, clockwise; clear: metres, a house whose middle is nearer is not drawn; flood: light of its lamps at night
 inline constexpr std::array kLandmarks{
@@ -20,6 +22,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
+#include "PompeiiSquares.inc"
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
 };
 /// More circles without houses of the map, for what is longer than it is wide.
@@ -33,4 +36,10 @@ inline constexpr std::array kCleared{
     Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
 };
+/// Ruins that have models of their own: within the outline neither houses nor streets nor gardens of the map are drawn. Metres east and north of the place.
+struct Ruin { double lat, lon; std::span<const planet::Corner> around; };
+inline constexpr planet::Corner kPompeii[]{
+#include "PompeiiAround.inc"
+};
+inline constexpr std::array kRuins{Ruin{40.7497,14.4848,kPompeii}};
 }
