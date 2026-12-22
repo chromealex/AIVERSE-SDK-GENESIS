@@ -285,7 +285,7 @@ private:
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
         u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.y*(survey_ ? -.22*arm : 0)+lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
-        u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={0,float(sight_),normals_ ? 1.f : 0.f,1};
+        u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={2*lens.wide[1]/float(f.height),float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
         const Vec q=f.eye*(1/kFlakes); u.second={float(q.x-std::floor(q.x)),float(q.y-std::floor(q.y)),float(q.z-std::floor(q.z)),float(f.width)/float(f.height)};
     }
@@ -324,7 +324,7 @@ private:
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint; };
 // unit: metres, squeezed far things, seconds, first row; body: half size, length, motion, stroke; form.w: seen through; main.w: painted here; second.w: depth of the skin's relief in half sizes;
-// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way
+// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.x: a pixel at one metre, y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
@@ -332,10 +332,10 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
-out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep;
+out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare;
 float s16(float lo,float hi){ float v=lo+hi*256.; return (v>=32768.?v-65536.:v)/32767.; } float s8(float v){ return (v>=128.?v-256.:v)/127.; }
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
-  float half_=lBody.x, L=lBody.y, m=lBody.z, A=iC.w*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
+  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
   // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid. k: which part of the body, f: how far along it.
@@ -349,6 +349,8 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   else if(m==9.){ if(k==2) p.yz+=f*f*L*.018*vec2(sin(ph-f*7.+p.z*3.),cos(ph*.9-f*6.+p.y*3.)); if(k==1) p.y+=f*L*.012*sin(ph*3.+p.x/L*40.); }
   vec3 F=iB.xyz, U=iC.xyz, R=cross(F,U), q=(F*(p.x+sway.x)+U*(p.y+sway.y)+R*(p.z+sway.z))*iA.w;
   if(m==6.){ float g=f*f*half_*iA.w*A; q+=lFlow.xyz*g*(.55+lFlow.w*sin(time*.9+ph)+.18*sin(time*2.3+ph*3.+f*4.)); q+=cross(lFlow.xyz,U)*g*.25*sin(time*1.3+ph*2.+f*5.); }
+  // Rays of fins and feelers thinner than a pixel would break into dots: nothing is drawn thinner than one.
+  float slim=lMisc.x*length(iA.xyz+q)*.55; q+=(F*n.x+U*n.y+R*n.z)*slim;
   if(m==0.||m==6.) vAo=mix(.45,1.,smoothstep(0.,.45,p.y/half_+.1));                                  // what stands close on the bed gets less light at its foot
   vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vK=float(k); vDeep=lSecond.w*half_*iA.w; vec3 g=vP/lUnit.x; gl_Position=lClip*vec4(lUnit.y>.5?place(g):g,1.); }
 )";
@@ -373,11 +375,12 @@ void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp)
 vec3 seen(vec3 p,vec3 day,vec3 lamp){ float t=length(p); vec3 T=exp(-uLost.rgb*t); return (day*T+waterGlow(p/t,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w)))*lGain.rgb+lamp*T; }
 )";
     static constexpr const char* kSkin=R"(
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep;
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare;
 // The height of the skin tilts the normal: scales, folds, suckers. A step of one in 255 is the grain of the picture itself and would draw contour lines on a smooth shell.
 vec3 relief(vec3 N){ if(vDeep<=0.) return N; vec2 z=1./vec2(textureSize(RELIEF,0)), g=vec2(texture(RELIEF,vT+vec2(z.x,0.)).r-texture(RELIEF,vT-vec2(z.x,0.)).r,texture(RELIEF,vT+vec2(0.,z.y)).r-texture(RELIEF,vT-vec2(0.,z.y)).r);
   g=(g-clamp(g,-.006,.006))/z*.5*vDeep; vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
-void main(){ vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
+void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(vShare>0.?n>=vShare:n<-vShare) discard; }      // a share of the grains: levels that change places, what only just takes shape
+  vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); lit(a,N,vP,vAo,s.a*.45,d,l); float al=1.;
   if(thin>.02){ lit(a,-N,vP,vAo,0.,d2,l2); d+=d2*thin*.6; l+=l2*thin*.6; }                              // fins, blades and soft bodies let light through
