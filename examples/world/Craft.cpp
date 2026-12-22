@@ -216,12 +216,14 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     }
     if (!it.onGround && !(it.altitude>0)) return false;     // a working craft whose orbit has not come yet
     if (it.onGround) settle(index,body,it,p.size);     // until it answers, the mean height will do for a camera on its way
-    p.at=it.direction*(body.radius+(it.onGround ? it.ground : it.altitude));
+    p.at=it.direction*(body.radius+(it.onGround ? it.ground : rise(index,it)));
     const Vec n=north(it.direction), e=cross(n,it.direction), y=it.up;
     const Vec f=n*std::cos(it.heading*kRad)+e*std::sin(it.heading*kRad);
     p.y=y; p.z=normalize(f-y*dot(f,y)); p.x=cross(y,p.z);
     return true;
 }
+
+double Craft::rise(int body, const Item& it) const { return it.altitude+(level ? level(body,it.direction) : 0); }
 
 void Craft::marks(int index, double jd, std::vector<Mark>& out) {
     const auto b=bodies_.find(index);
@@ -230,7 +232,7 @@ void Craft::marks(int index, double jd, std::vector<Mark>& out) {
         if (it.passes && !b->second.star) continue;
         fly(index,b->second,it,jd);
         if (!it.hasWay && !it.onGround && !(it.altitude>0)) continue;
-        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : rise(index,it)));
         out.push_back({it.card,at,it.hasWay ? &it.way : nullptr,it.size,!it.live.empty(),&it.id,&it.live});
     }
 }
@@ -255,7 +257,7 @@ double Craft::nearest(int index, Vec eye, double jd) {
         const auto s=shapes_.find(it.model);
         if (s==shapes_.end() || !s->second.model || (it.passes && !(index==aimBody_ && it.id==aim_))) continue;
         fly(index,b->second,it,jd);
-        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : rise(index,it)));
         best=std::min(best,std::max(length(at-eye)-s->second.size*.55,.02));
     }
     return best;
@@ -577,7 +579,7 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         const Shape* have=known!=shapes_.end() && known->second.model ? &known->second : nullptr;
         fly(f.body,b->second,it,f.julianDay);
         // Before the ground has answered the distance comes from the radius alone.
-        const Vec rough=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+it.altitude);
+        const Vec rough=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+rise(f.body,it));
         const double size=have ? have->size : it.size;
         it.fine=it.onGround && length(rough-f.eye)<2e4;
         const double about=std::max(length(rough-f.eye)-(it.onGround ? 9e3 : 0),size);

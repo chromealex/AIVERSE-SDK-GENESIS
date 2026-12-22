@@ -1860,7 +1860,7 @@ GENESIS_LANG({
 "58 минут под парашютом":"58 minutes under a parachute",
 "Замолчал на глубине около 150 километров, при давлении в 23 земных, а потом расплавился и испарился.":"Fell silent about 150 kilometres down, at 23 times Earth’s air pressure, then melted and vaporised.",
 "Первым измерил воздух Юпитера изнутри: воды мало, ветер 700 километров в час даже в глубине.":"The first to measure Jupiter’s air from inside: little water, and winds of 700 kilometres per hour even deep down.",
-"Показан в сборе с тепловым щитом, как при входе.":"Shown complete with its heat shield, as it entered.",
+"Две минуты после входа: парашют раскрыт, тепловой щит только что отделился. Это было при давлении 0,35 бар, глубже, чем задумано. По плану щит падал бы при 0,1 бар.":"Two minutes after entry: the parachute is open and the heat shield has just fallen off. This happened at a pressure of 0.35 bar, deeper than intended. By plan the shield was to fall at 0.1 bar.",
 "Работает дольше плана. Когда топливо кончится, орбита сама опустится, и «Юнона» сгорит в Юпитере.":"Has outlived its plan. When the fuel runs out, its orbit will sink by itself and Juno will burn up in Jupiter.",
 "Заглянула под облака: полосы Юпитера уходят на 3000 километров вглубь, а ядро размыто.":"Looked below the clouds: Jupiter’s bands go 3,000 kilometres deep, and its core is blurred.",
 "Ушёл к границе Солнечной системы. Связи нет с 2003 года.":"Left for the edge of the Solar System. No contact since 2003.",
