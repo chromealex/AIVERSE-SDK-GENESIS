@@ -353,7 +353,7 @@ inline Lattice formLattice(const Plant& p,float viewM,float treeK) {
 // `calendar`: the year of the biome the scene stands in.
 inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,int32_t seaCm,
                           std::function<int32_t(int64_t,int64_t)> height,float viewM,float treeM=320.f,
-                          const plantlife::Calendar& calendar={}) {
+                          const plantlife::Calendar& calendar={},int grassBlades=3072,int grassSegments=3) {
     Plants out;
     out.calendar=calendar;
     out.calm=out.air=plantlife::air(spec.environment);
@@ -471,7 +471,10 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
         if (const char* v=std::getenv("GENESIS_WILD_MEADOW"); v && *v=='0') meadow.species.clear();
         out.meadow=!meadow.species.empty();
         auto q=tw::meadowGrassQuality(tw::GrassTier::Medium,meadow);
-        q.maxBladesPerPatch=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_BLADES",3072),64,8192));   // 5 m patches: ~120 blades per square metre
+        // Blades and bends of the quality profile (quality::Look::grassBlades / grassSegments): 3072 per
+        // 5 m patch is ~120 blades per square metre; phones draw a third of that with two bends.
+        q.maxBladesPerPatch=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_BLADES",grassBlades),64,8192));
+        q.bladeSegments=uint32_t(std::clamp(envNumber("GENESIS_WILD_GRASS_SEGMENTS",grassSegments),1,4));
         q.maxGpuPatches=213;   // every patch of the widest ring (8: 213 patches; ultra draws ring 6 = 121)
         q.maxUploadsPerFrame=6;
         q.naturalBlades=true;

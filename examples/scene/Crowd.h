@@ -880,6 +880,7 @@ public:
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
     float treeM=320.f;                         // forest detail scale (quality::Look::treeM), read when the world is built
     int grassRing=5, grassPermille=1000;       // meadow ring and density (quality::Look), applied every frame
+    int grassBlades=3072, grassSegments=3;     // meadow blades per patch and bends (quality::Look), read when the world is built
     // Vegetation relative to the planet's balance at a point (living::World::vegetation): plants
     // thin out and shrink where grazers ate them down and grow back when the cell recovers.
     std::function<float(float,float)> vegetation;
@@ -917,7 +918,7 @@ public:
         seaCm_=seaLevelCm(spec_,terrain_);
         const auto t=terrain_;
         heightCm_=[t](int64_t x,int64_t z) { return tw::heightAtCm(t,x,z); };
-        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM,calendar);
+        plants_=terra::buildPlants(spec_,terrain_,seaCm_,heightCm_,viewM,treeM,calendar,grassBlades,grassSegments);
         const auto* cover=spec_.plant("ground");
         green_=cover ? std::clamp(float(cover->coverPermille)*.001f,0.f,1.f) : 0.f;
         materials_.bare=cover_<=0 && !spec_.trees;
