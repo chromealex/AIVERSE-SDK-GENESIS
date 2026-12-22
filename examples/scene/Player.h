@@ -79,7 +79,7 @@ public:
     }
 
     // Draw at the ground point (x, y, z), facing `facing` (radians, scene convention: 0 = +X).
-    void draw(render::Renderer3D& r,float x,float y,float z,float facing,render::float4 tint={1,1,1,1}) {
+    void draw(render::Renderer3D& r,float x,float y,float z,float facing,render::float4 tint={1,1,1,1},float scale=1) {
         if (!body_) return;
         const auto& b=*body_;
         const auto& m=*b.model;
@@ -102,7 +102,7 @@ public:
         d.pose=&pose;   // blendshape weights: the face skin of Talk / Smile / Frown / Surprise
         // Morphospace +Z forward -> scene +X forward; feet on the ground point.
         d.world=render::mat4::translate({x,y,z})*render::mat4::rotateY(-facing)*render::mat4::rotateY(1.5707963f)*
-                render::mat4::translate({-b.centreX,-b.ground,-b.centreZ});
+                render::mat4::scale({scale,scale,scale})*render::mat4::translate({-b.centreX,-b.ground,-b.centreZ});
         d.tint=tint;
         r.drawModel(d);
         // Where the head is now (a suit's helmet goes around it): the first node named head.

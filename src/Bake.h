@@ -181,7 +181,9 @@ inline Result bakeAt(const mo::Plan& plan,const Options& o,double resolution) {
     if (o.coat) mo::paintCoat(plan,surface,*o.coat,o.seed);
     if (o.faces && o.skinned) mo::addMouthBag(plan,surface);
     if (o.faces && o.skinned) mo::paintMouth(plan,surface);
-    surface=mo::unwrap(surface);
+    std::vector<int> comb;   // hair lies along the body, down the legs
+    if (o.coat) for (const auto& p:plan.parts) comb.push_back(p.role=="limb" || p.role=="digit" ? 1 : 2);
+    surface=mo::unwrap(surface,comb);
     mo::Skin skin=mo::bindSkin(plan,surface);
     mo::Materials pbr=o.coat ? mo::buildCoatMaterials(plan,surface,o.seed,*o.coat) : mo::buildMaterials(plan,surface,o.seed);
     std::vector<mo::MorphTarget> targets;
@@ -357,7 +359,7 @@ inline Result bakeHumanoid(const mo::HumanoidLook& look,Options o={}) {
 // The sidecar the scene reads next to the GLB.
 inline std::string meta(const Result& r) {
     char head[768];
-    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/6\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
+    std::snprintf(head,sizeof head,"{\"version\":\"genesis-bake/7\",\"resolution\":%.3f,\"faces\":%d,\"vertices\":%d,"
         "\"repaired\":%d,\"stripped\":%d,\"missing\":%d,\"walking\":%s,\"pattern\":\"%s\",\"stride\":%.6f,\"speed\":%.6f,\"cycle\":%.6f,\"hip\":%.6f,"
         "\"ground\":%.6f,\"meshMs\":%.1f,\"exportMs\":%.1f,\"legNodes\":[",r.resolution,r.faces,r.vertices,r.repaired,r.stripped,r.missing,
         r.walking ? "true" : "false",r.pattern.c_str(),r.stride,r.speed,r.cycle,r.hip,r.ground,r.meshMs,r.exportMs);
