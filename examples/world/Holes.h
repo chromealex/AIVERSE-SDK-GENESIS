@@ -37,12 +37,12 @@ public:
         int steps=30, rim=6;                    // samples along a ray through a hot cloud; rays of a pixel at the rim of the shadow
         double points=0, clear=0;               // clear: where there is no gas
         std::uint32_t crowd=14000; bool fine=true;
-        static Quality phone() { Quality q; q.steps=12; q.rim=3; q.points=130e3; q.clear=260e3; q.crowd=4000; q.fine=false; return q; }
+        static Quality phone() { Quality q; q.steps=9; q.rim=5; q.points=100e3; q.clear=180e3; q.crowd=4000; q.fine=false; return q; }
     };
     bool init(gfx::Device& dev) { return init(dev,Quality{}); }
     bool init(gfx::Device& dev, const Quality& quality) {
         quality_=quality;
-        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(quality.steps)+"\n#define RIM "+std::to_string(quality.rim)+"\n"+(quality.fine ? "#define FINE\n#define JITTER .2\n" : "#define JITTER .1\n")+kGasGlsl+kLensF, star=rays+kStarV;
+        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(quality.steps)+"\n#define RIM "+std::to_string(quality.rim)+"\n"+(quality.fine ? "#define FINE\n#define JITTER .2\n" : "#define JITTER 0.\n")+kGasGlsl+kLensF, star=rays+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV;       // every star has a second image on the other side of the hole, mostly too faint to see: a phone leaves it out
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* name) {
             gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=1; d.label=name;
             const auto h=dev.createShader(d); if (!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
@@ -113,7 +113,7 @@ public:
         const auto stars=[&](gfx::TextureHandle places, std::uint32_t count, Vec from, const Axes& axes, float strength) {
             if (!places.valid() || !count || strength<=.003f) return;
             put(u.home,from,strength); const Vec e[3]{{1,0,0},{0,1,0},{0,0,1}}; for (int i=0;i<3;++i) put(u.space[i],axes.in(e[i]),0);
-            dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,places); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,count*2);
+            dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,places); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,quality_.fine ? count*2 : count);
         };
         stars(sky.places(),std::uint32_t(sky.count()*sky.keep),eye*(1/Sky::kPc),own,home); if (now_->crowd>0) stars(crowd_,crowds_,{},Axes{},dense);
         // Over the stars: a disc hides those behind it.
@@ -294,13 +294,13 @@ vec4 ray(float aside,float fine,float px){
 void main(){
   vec3 d=normalize(vD); float px=uBack.w/dot(vD,vD)*length(uBack.xyz), off=abs(atan(length(cross(d,uEye.xyz)),-dot(d,uEye.xyz))-uRay.z)/px;
   // At the rim the whole sky and all of the gas are drawn again and again, each time thinner: there a pixel takes the mean of several rays.
-  int n=off<4.?RIM:1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray((float(i)+.5)/float(n)-.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
+  int n=off<(RIM>5?4.:2.)?RIM:1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray((float(i)+.5)/float(n)-.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
   s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";
     static constexpr const char* kStarV=R"(
 uniform highp sampler2D tex0;
 out vec2 vQ; out vec3 vC;
-void main(){ int id=gl_InstanceID>>1, other=gl_InstanceID&1; vec4 a=texelFetch(tex0,ivec2(id&511,id>>9),0); vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 p=a.xyz-uHome.xyz; float d=max(length(p),1e-6), m=floor(a.w)*.125-12.+5.*log(d)/2.302585-5.;
+void main(){ int id=gl_InstanceID>>TWO, other=gl_InstanceID&TWO; vec4 a=texelFetch(tex0,ivec2(id&511,id>>9),0); vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 p=a.xyz-uHome.xyz; float d=max(length(p),1e-6), m=floor(a.w)*.125-12.+5.*log(d)/2.302585-5.;
   float x=fract(a.w)*2.99573-1.05987; p/=d; vec3 s=uSpace[0].xyz*p.x+uSpace[1].xyz*p.y+uSpace[2].xyz*p.z, e=uEye.xyz; float cs=dot(s,e); vec3 t=s-e*cs; float sn=max(length(t),1e-5), f=atan(sn,cs); t/=sn; if(other==1){ t=-t; f=6.28318531-f; }
   float y=f*.159154943*511.; int i=min(int(y),510); vec4 u=texelFetch(tex3,ivec2(i,0),0), v=texelFetch(tex3,ivec2(i+1,0),0); vec2 h=hermite(u.xy,v.xy,y-float(i),1./511.); float off=uRay.w*(exp(h.x)-1.), g=uRay.z+off;
   // The lens draws a star out and makes it brighter as much as it makes it larger.
