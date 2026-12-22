@@ -8,6 +8,7 @@
 #include "Exoplanet.h"
 #include "ExoplanetBiosphere.h"
 #include "ExoplanetCatalog.h"
+#include "ExoplanetForecast.h"
 #include "ExoplanetLifeless.h"
 #include "ExoplanetMinds.h"
 #include "ExoplanetSources.h"
@@ -65,6 +66,7 @@ struct Options {
     int uncertainty=0;                  // samples of the catalogue errors (0: off)
     bool biosphere=false, biosphereCurves=false;   // probabilistic timelines (ExoplanetBiosphere.h)
     bool lifeless=false, lifelessProfiles=false;    // the lifeless twin (ExoplanetLifeless.h)
+    bool spectrum=false, spectrumBands=false;       // transit spectra and JWST transits (ExoplanetForecast.h)
     long long biosphereDraw=-1;         // seed of one sampled history (-1: none)
     bool organisms=false;               // measured limits of Earth's organisms against the planet (ExoplanetOrganisms.h)
     bool minds=false;                   // thinking species: odds, habitat, technology ceiling (ExoplanetMinds.h)
@@ -97,7 +99,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"temperatureC",&Input::temperatureC},{"bondAlbedo",&Input::bondAlbedo},{"surfaceAlbedo",&Input::surfaceAlbedo},{"oceanPermille",&Input::oceanPermille},
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
         {"waterVapourPpm",&Input::waterVapourPpm},{"acidClouds",&Input::acidClouds},{"hazeAbsorbedShare",&Input::hazeAbsorbedShare},
-        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm}};
+        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc}};
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
         {"starTemperatureK",{2000,50000}},{"starLuminositySun",{1e-6,1e6}},{"starRadiusSun",{0.05,100}},
@@ -107,7 +109,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"carbonDioxidePpm",{0,1e6}},{"hydrogenPpm",{0,1e6}},{"methanePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
         {"waterVapourPpm",{0,1e5}},{"acidClouds",{0,1}},{"hazeAbsorbedShare",{0,1}},
-        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}}};
+        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}}};
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
@@ -193,6 +195,17 @@ inline Input parse(const std::string& args,Options& o) {
                     else throw std::invalid_argument("Expected lifeless {profiles: bool}");
                 }
             } else throw std::invalid_argument("Expected lifeless true, false or {profiles}");
+        } else if (key=="spectrum") {
+            // true: the transit spectra of the planet with and without life and how many JWST
+            // transits tell them apart; {"bands": true} adds the spectra themselves.
+            if (v.type==Value::Type::Bool) o.spectrum=v.b;
+            else if (v.isObject()) {
+                o.spectrum=true;
+                for (const auto& [k,x] : v.obj) {
+                    if (k=="bands" && x.type==Value::Type::Bool) o.spectrumBands=x.b;
+                    else throw std::invalid_argument("Expected spectrum {bands: bool}");
+                }
+            } else throw std::invalid_argument("Expected spectrum true, false or {bands}");
         } else if (key=="organisms") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected organisms true or false");
             o.organisms=v.b;
@@ -523,10 +536,9 @@ inline Value levers(const Input& measured,const Planet& base) {
 
 // The lifeless twin: its climate, each gas living and lifeless, the routes to
 // oxygen without life and which pairs only life explains.
-inline Value lifelessValue(const Input& in,const Options& o) {
+inline Value lifelessValue(const lifeless::Twin& t,const Options& o) {
     namespace l=lifeless;
     namespace chem=photochem;
-    const auto t=l::twin(in);
     auto num=[](double v) { return Value::number(number(v<1e-25 ? 0 : v)); };
     auto out=Value::object();
     out.set("method",Value::string(t.method));
@@ -581,6 +593,66 @@ inline Value lifelessValue(const Input& in,const Options& o) {
     auto sources=Value::array();
     for (const char* x : l::ref::all) sources.push(Value::string(x));
     out.set("sources",std::move(sources));
+    return out;
+}
+
+// The planet's transit spectra with and without life, and JWST's chances with them.
+inline Value spectrumValue(const lifeless::Twin& t,const Input& in,const Options& o) {
+    namespace sp=spectrum;
+    const auto f=forecast::forecast(t,in,in.distancePc);
+    auto out=Value::object();
+    if (!f.reason.empty()) { out.set("reason",Value::string(f.reason)); return out; }
+    auto num=[](double v) { return Value::number(number(v)); };
+    auto count=[&](double n) { return std::isfinite(n) ? num(n) : Value{}; };        // null: not within 1000
+    const bool counted=known(in.distancePc);
+    out.set("depthPpm",num(f.depthPpm)).set("transitMinutes",num(f.transitMinutes)).set("scaleHeightKm",num(f.scaleHeightKm)).set("ppmPerScaleHeight",num(f.ppmPerScaleHeight));
+    if (counted) out.set("distancePc",num(f.distancePc)).set("brightnessTrappist1",num(f.brightness));
+    auto views=Value::array();
+    for (const auto& v : f.views) {
+        auto x=Value::object();
+        x.set("run",Value::string(lifeless::runNames[v.run])).set("clouds",Value::boolean_(v.cloudy)).set("lowestRayKm",num(v.spectrum.edgeM/1000));
+        if (counted) x.set("transitsAir5",count(v.air)).set("transitsAir5Spots",count(v.airSpots));
+        auto gases=Value::object();
+        for (const auto& g : v.gases) if (g.ppm>=1) {
+            auto y=Value::object();
+            y.set("ppm",num(g.ppm)).set("um",num(g.um));
+            if (counted) y.set("transits3",count(g.transits)).set("transits3Spots",count(g.transitsSpots));
+            gases.set(sp::table::names[g.gas],std::move(y));
+        }
+        x.set("gases",std::move(gases));
+        if (o.spectrumBands) {
+            auto a=Value::array();
+            for (double h : v.spectrum.heightM) a.push(num(h/1000));
+            x.set("heightKm",std::move(a));
+        }
+        views.push(std::move(x));
+    }
+    out.set("views",std::move(views));
+    if (!f.contests.empty()) {
+        auto list=Value::array();
+        for (const auto& c : f.contests) {
+            auto x=Value::object();
+            x.set("against",Value::string(lifeless::runNames[c.run])).set("clouds",Value::boolean_(c.cloudy)).set("largestPpm",num(c.largestPpm)).set("um",num(c.um));
+            if (counted) x.set("transits3",count(c.transits)).set("transits3Spots",count(c.transitsSpots)).set("transits3SpotsTenthCO",count(c.tenthMonoxideSpots));
+            list.push(std::move(x));
+        }
+        out.set("livingAgainstLifeless",std::move(list));
+        if (counted) out.set("transitsToTellLife",count(f.tellsSpots)).set("transitsToTellLifeTenthCO",count(f.tellsTenthMonoxide));
+    }
+    if (o.spectrumBands) {
+        auto um=Value::array(), ppm=Value::array();
+        for (int b=0;b<sp::bands;++b) um.push(num(sp::middleUm(b)));
+        out.set("um",std::move(um));
+        if (counted) { for (int b=0;b<telescope::prism;++b) ppm.push(num(1e6*f.noise[b])); out.set("noisePpm",std::move(ppm)); }
+    }
+    auto notes=Value::array();
+    if (!known(in.radiusEarth)) notes.push(Value::string("No measured radius: this planet is not known to cross its star, the spectrum is what a transit would show."));
+    if (!counted) notes.push(Value::string("Give distancePc to count transits."));
+    else if (f.brightness>1.5) notes.push(Value::string("Its star is too bright for NIRSpec PRISM: the counts only compare it with TRAPPIST-1."));
+    notes.push(Value::string("Expected significance of a known spectrum with NIRSpec PRISM; a search among many airs needs more. `Spots`: after a free parabola and a floor of 10 ppm. null: over 1000 transits."));
+    notes.push(Value::string("CO of lifeless CO2 airs is known to about a factor of ten; sulfur, chlorine and haze are missing. The star's own CO bands lie where the planet's would."));
+    if (!f.contests.empty()) notes.push(Value::string("Telling these two airs apart is not finding life: the difference is evidence only as far as the list of lifeless airs is complete."));
+    out.set("notes",std::move(notes));
     return out;
 }
 
@@ -739,7 +811,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","atmosphere","youngWaterLoss"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","atmosphere","youngWaterLoss"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }
@@ -817,7 +889,11 @@ inline std::string reply(const std::string& args) {
     }
     if (o.organisms) main.set("organisms",organismsValue(p));
     if (o.biosphere) main.set("biosphere",biosphereValue(in,o));
-    if (o.lifeless) main.set("lifeless",lifelessValue(in,o));
+    if (o.lifeless || o.spectrum) {
+        const auto t=lifeless::twin(in);
+        if (o.lifeless) main.set("lifeless",lifelessValue(t,o));
+        if (o.spectrum) main.set("spectrum",spectrumValue(t,in,o));
+    }
     if (o.minds) main.set("minds",minds::json(minds::assess(in)));
     for (const auto& [k,v] : main.obj) out.set(k,v);
     if (o.levers) out.set("levers",levers(in,p));

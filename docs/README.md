@@ -144,6 +144,7 @@ Labels:
 | Paper A (exoplanet climate and life model): manuscript, figures, data provenance | `paper/A` | [paper/A/README.md](../paper/A/README.md) |
 | Reproduce the papers from an empty machine: pinned engine, CTest, figures, container, citation | `tools/reproduce/reproduce.sh` | [reproduce.md](reproduce.md) |
 | The lifeless twin of a planet: photochemistry, abiotic oxygen, which gases are evidence | `exoplanet` key `lifeless`, CTest `exoplanet_lifeless` | [lifeless.md](lifeless.md) |
+| Transit spectra with and without life, transits JWST needs, dated forecast for TRAPPIST-1 e | `exoplanet` key `spectrum`, CTest `exoplanet_spectrum` | [spectrum.md](spectrum.md), [forecast](forecast-trappist-1e.md) |
 | Limits of Earth's organisms against known places and Apai et al. 2025 | CTest `exoplanet_organisms` | [organisms.md](organisms.md) |
 | Validation of the exoplanet column against line-by-line, Earth, Mars, Venus, THAI, JWST | CTest `exoplanet_validation` | [validation.md](validation.md) |
 

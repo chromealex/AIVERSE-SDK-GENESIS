@@ -71,6 +71,7 @@ inline Input venus() {
 inline Input trappist(const char* name,double a,double days,double m,double r) {
     Input p;
     p.name=name;
+    p.distancePc=12.43;                      // Gaia DR3
     p.teffK=2566; p.luminositySun=5.50e-4; p.massSun=0.0898; p.radiusSun=0.1192; p.ageGyr=7.6;
     xray(p,26.80,"Wheatley et al. 2017, MNRAS 465, L74: XMM X-ray of TRAPPIST-1");    // L_X / L_bol 2-4e-4, the middle
     p.flareSlope=0.61; p.flareIntercept=18.1;   // Evryscope + K2, bolometric (Glazer et al. 2020)
@@ -93,7 +94,7 @@ inline Input trappist1g() { return trappist("TRAPPIST-1 g",0.04683,12.352446,1.3
 // Proxima Centauri b: Suarez Mascareno et al. 2025 (A&A); system age 4.85 Gyr (Thevenin et al. 2002).
 inline Input proximab() {
     Input p;
-    p.name="Proxima Centauri b";
+    p.name="Proxima Centauri b"; p.distancePc=1.302;
     p.teffK=2900; p.luminositySun=1.51e-3; p.massSun=0.1221; p.radiusSun=0.141; p.ageGyr=4.85;
     xray(p,26.93,"Ribas et al. 2017, A&A 603, A58: Proxima's high-energy output");    // L_X / L_bol 10^-3.83, flares averaged in
     p.flareSlope=0.98; p.flareIntercept=30.6;   // Evryscope with the superflare, bolometric (Howard et al. 2018)
@@ -105,7 +106,7 @@ inline Input proximab() {
 // Kepler-442 b: Torres et al. 2015 (ApJ 800, 99). Radius only; age 2.9 (+8.1 -0.2) Gyr.
 inline Input kepler442b() {
     Input p;
-    p.name="Kepler-442 b";
+    p.name="Kepler-442 b"; p.distancePc=366;
     p.teffK=4402; p.luminositySun=0.117; p.massSun=0.609; p.radiusSun=0.598; p.ageGyr=2.9;
     p.semiMajorAU=0.409; p.periodDays=112.3053; p.radiusEarth=1.34;
     err(p,"starTemperatureK",100); err(p,"starLuminositySun",0.0161,0.0242); err(p,"starMassSun",0.026,0.030);
@@ -115,7 +116,7 @@ inline Input kepler442b() {
 // Kepler-186 f: Torres et al. 2015 (radius), Souto et al. 2017 (star); age ~4 Gyr (Quintana et al. 2014).
 inline Input kepler186f() {
     Input p;
-    p.name="Kepler-186 f";
+    p.name="Kepler-186 f"; p.distancePc=177.6;
     p.teffK=3755; p.luminositySun=0.055; p.massSun=0.544; p.radiusSun=0.523; p.ageGyr=4.0;
     p.semiMajorAU=0.432; p.periodDays=129.9444; p.radiusEarth=1.17;
     // Star: Torres et al. 2015 (log L -1.260 +0.079 -0.050); orbit +0.171 -0.053 AU and radius +-0.08 (Quintana et al. 2014).
@@ -126,7 +127,7 @@ inline Input kepler186f() {
 // Kepler-452 b: Jenkins et al. 2015 (AJ 150, 56).
 inline Input kepler452b() {
     Input p;
-    p.name="Kepler-452 b";
+    p.name="Kepler-452 b"; p.distancePc=552;
     p.teffK=5757; p.luminositySun=1.2; p.massSun=1.037; p.radiusSun=1.11; p.ageGyr=6.0;
     p.semiMajorAU=1.046; p.periodDays=384.843; p.radiusEarth=1.63;
     err(p,"starTemperatureK",85); err(p,"starMassSun",0.047,0.054); err(p,"starRadiusSun",0.09,0.15); err(p,"ageGyr",2);
@@ -136,7 +137,7 @@ inline Input kepler452b() {
 // TOI-700 d: Gilbert et al. 2023 (ApJL 944, L35); age > 1.5 Gyr (Gilbert et al. 2020), left unknown.
 inline Input toi700d() {
     Input p;
-    p.name="TOI-700 d";
+    p.name="TOI-700 d"; p.distancePc=31.13;
     p.teffK=3459; p.luminositySun=0.0229; p.massSun=0.415; p.radiusSun=0.42;
     p.semiMajorAU=0.1633; p.periodDays=37.4260; p.eccentricity=0.042; p.radiusEarth=1.073;
     // log L -1.64 +-0.05.
@@ -147,7 +148,7 @@ inline Input toi700d() {
 // LHS 1140 b: Cadieux et al. 2024 (ApJL 960, L3); age > 5 Gyr.
 inline Input lhs1140b() {
     Input p;
-    p.name="LHS 1140 b";
+    p.name="LHS 1140 b"; p.distancePc=14.96;
     p.teffK=3096; p.luminositySun=0.00398; p.massSun=0.1844; p.radiusSun=0.2159; p.ageGyr=5;
     xray(p,26.13,"Foster et al. 2022: XMM X-ray of LHS 1140");    // 1.34e26 erg/s
     p.semiMajorAU=0.0946; p.periodDays=24.73723; p.eccentricity=0; p.massEarth=5.60; p.radiusEarth=1.730;
@@ -159,7 +160,7 @@ inline Input lhs1140b() {
 // Teegarden's Star b: Dreizler et al. 2024 (A&A 684, A117); age ~8 Gyr.
 inline Input teegardenb() {
     Input p;
-    p.name="Teegarden's Star b";
+    p.name="Teegarden's Star b"; p.distancePc=3.831;
     p.teffK=2904; p.luminositySun=7.3e-4; p.massSun=0.097; p.radiusSun=0.107; p.ageGyr=8;
     xray(p,25.62,"Fuhrmeister et al. 2024: Chandra and XMM X-ray of Teegarden's Star");    // quiescent 3.6-4.2e25 erg/s
     p.semiMajorAU=0.0259; p.periodDays=4.906; p.minimumMassEarth=1.16;
@@ -171,7 +172,7 @@ inline Input teegardenb() {
 // K2-18 b: Benneke et al. 2019, Cloutier et al. 2019 (mass 8.63, radius 2.61).
 inline Input k218b() {
     Input p;
-    p.name="K2-18 b";
+    p.name="K2-18 b"; p.distancePc=38.03;
     p.teffK=3457; p.luminositySun=0.0253; p.massSun=0.4951; p.radiusSun=0.4445;
     // Age from the star's rotation and activity (Guinan & Engle 2019, 2.4 +- 0.6 Gyr);
     // Sairam & Madhusudhan 2025 give 2.9-3.1 Gyr, inside its error.
