@@ -75,8 +75,8 @@ const SKY_FS = `in vec2 vUv; out vec4 o; uniform float uMu,uAlt; void main(){ fl
   for(int k=0;k<24;k++){ float u0=float(k)/24., u1=float(k+1)/24.; u0*=u0; u1*=u1; vec3 x=p+d*e*(u0+u1)*.5; float dt=e*(u1-u0), r=length(x); vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 S=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,dot(x,s)/r)+(uBr*q.x+uBms*q.y)*multiAt(r,dot(x,s)/r); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   o=vec4(L*uSunE,1); }`;
 // How high and how low a tile goes: its points into one pixel, the least wins.
-const RANGE_VS = `uniform sampler2D uH; out vec2 vH; void main(){ ivec2 p=ivec2(gl_VertexID%87,gl_VertexID/87)*3; vec2 c=texelFetch(uH,p,0).rg; vH=vec2(c.x+c.y,-(c.x+c.y)); gl_Position=vec4(0,0,0,1); gl_PointSize=1.; }`;
-const RANGE_FS = `in vec2 vH; out vec4 o; void main(){ o=vec4(vH,0,1); }`;
+const RANGE_VS = `uniform sampler2D uH,uA; out vec3 vH; void main(){ ivec2 p=ivec2(gl_VertexID%87,gl_VertexID/87)*3; vec2 c=texelFetch(uH,p,0).rg; vH=vec3(c.x+c.y,-(c.x+c.y),-texelFetch(uA,p,0).b); gl_Position=vec4(0,0,0,1); gl_PointSize=1.; }`;
+const RANGE_FS = `in vec3 vH; out vec4 o; void main(){ o=vec4(vH,1); }`;
 const BED_FS = `uniform sampler2D uH; out vec4 o; void main(){ vec2 c=texelFetch(uH,ivec2(gl_FragCoord.xy),0).rg; o=vec4(clamp(vec2(c.x+c.y,c.x),-6e4,6e4),0,0); }`;
 const HERE_FS = `out vec4 o; uniform float uDepth; void main(){ vec2 q=vec2(0); vec3 m; for(int i=0;i<4;i++){ m=seaMove(q,uDepth,uDepth,.002); q=-m.xy; } o=vec4(m.z,0,0,0); }`;
 
@@ -100,7 +100,7 @@ const SURFACE = `
     float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)); vec3 R=reflect(-V,W); R=normalize(R+up*max(0.,.01-dot(R,up))*1.4);
     vec3 mir=skyAt(R,up,clamp(log2(1.+sg*28.),0.,4.));
     float a2=var+3e-5; vec3 H=normalize(V+uSun); float ch=max(dot(M,H),1e-3), c2=ch*ch, D=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), ns=max(dot(M,uSun),0.), F=.02+.98*pow(1.-max(dot(V,H),0.),5.);
-    float gl0=max(nu,sg*.75), gs=max(mu,sg*.75); vec3 glit=E*F*D*step(0.,dot(M,uSun)+sg*2.)/(4.*gl0*gs+.004)*max(ns,sg*.35)*sh;
+    float gl0=max(nu,sg*.75), gs=max(mu,sg*.75); vec3 glit=E*min(F*D*step(0.,dot(M,uSun)+sg*2.)/(4.*gl0*gs+.004)*max(ns,sg*.35),24.)*sh;
     // Under the surface: the glow of the water itself, and the bed where light still comes back from it.
     vec3 Ed=E*max(mu,0.)*.95+skyE*uSunE*1.0, k=uClearK, deepC=vec3(.0028,.0125,.0245)*mix(vec3(1),vec3(1.5,1.6,.95),smoothstep(120.,8.,dep));
     float crest=clamp((dot(vP-vW,up)+.25)*1.1,0.,1.6)*uWOn; vec3 thin=vec3(.004,.034,.026)*crest*(pow(max(dot(-V,normalize(uSun-up*mu+1e-4)),0.),3.)*1.1+.12)*(1.-.6*nv);
@@ -108,7 +108,7 @@ const SURFACE = `
     if(dep<90.){ float d1=max(dep,0.); vec3 lit=alb/3.14159*Ed*exp(-k*2.1*d1), farL=lit+body*(1.-exp(-(k*2.+.03)*d1)); Lw=farL;
       if(uNearBed>0.){ float nearB=smoothstep(2600.,1200.,dist); if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+dot(vP-vW,up),0.)/ct,60.), at; vec4 c=uVPw*vec4(B*uK,1.); vec2 u0=gl_FragCoord.xy/uRes, u1=clamp(c.xy/c.w*.5+.5,.002,.998); u1=mix(u0,u1,smoothstep(0.,.08,min(min(u0.x,1.-u0.x),min(u0.y,1.-u0.y))));
         vec3 s=seen(u1,at); if(dot(at,at)<dot(vP,vP)*.9999||dot(at,at)==0.) s=seen(u0,at); float dv=max(dot(vP-at,up),0.), way=dv/ct; film=smoothstep(0.,.03,dv); foam+=smoothstep(.10,.015,dv)*sf.z*.55; Lw=mix(Lw,s*exp(-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } } }
-    vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+min(glit,uSunE*60.))*mix(.35,1.,film);
+    vec3 Lf=mir*fr; L=Lw*(1.-fr)+(Lf*mix(1.,.85,1.-cs)+glit)*mix(.35,1.,film);
     float fo=clamp(foam,0.,1.); if(fo>.004){ vec2 p=q+uWAt+(vP-vW).xy*0.; float t1=texture(uFoamT,p/3.1+sl.xy*.03).r, t2=texture(uFoamT,p.yx/13.7+.3).r, t3=texture(uFoamT,p/.71).g, near=smoothstep(.02,.004,pix); float w=mix(t1*.62+t2*.38,(t1*.5+t2*.3)+t3*.28,near); float c=smoothstep(1.02-fo,1.38-fo*.75,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix)); vec3 Nf=normalize(mix(up,M,.7)); L=mix(L,vec3(.62,.64,.65)*(.82+.25*t3)*(E*max(dot(Nf,uSun),0.)*sh+skyE*uSunE)/3.14159,c*.94); }
     seaA=mix(1.,cov,smoothstep(500.,2600.,dist));`;
 
@@ -195,10 +195,16 @@ const layer = {
   baked(v, t) {
     const W = v.water, gl = v.gl, p = t.parent; t.low = undefined; t.top = undefined; if (!W.on || p && p.low !== undefined && p.tex && p.low > 6 + p.texel * .4) { t.low = 1e9; return; }
     t.bed = (W.free = W.free || []).pop() || v.texture(v.parts.TEX, v.parts.TEX, gl.RG16F, 0, 0, null, {}); this.quad(v, W.bedF, v.parts.TEX, v.parts.TEX); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.bed, 0); v.use("waterBed"); v.tex("uH", v.scratch[0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    this.quad(v, W.oneF, 1, 1); gl.clearColor(6e4, 6e4, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendEquation(gl.MIN); v.use("waterRange"); v.tex("uH", v.scratch[0]); gl.drawArrays(gl.POINTS, 0, 87 * 87); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
-    const bed = t.bed, got = a => { if (t.bed !== bed) return; t.low = a[0]; t.top = -a[1]; if (t.low > 1 + t.texel * .15) { W.free.push(t.bed); t.bed = null; } }; if (v.instant || v.o.manual) { const a = new Float32Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, a); got(a); } else v.later(got);
+    this.quad(v, W.oneF, 1, 1); gl.clearColor(6e4, 6e4, 6e4, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendEquation(gl.MIN); v.use("waterRange"); v.tex("uH", v.scratch[0]); v.tex("uA", v.scratch[1]); gl.drawArrays(gl.POINTS, 0, 87 * 87); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+    const bed = t.bed, got = a => { if (t.bed !== bed) return; t.low = a[0]; t.top = -a[1]; t.ice = -a[2]; if (t.low > 1 + t.texel * .15) { W.free.push(t.bed); t.bed = null; } }; if (v.instant || v.o.manual) { const a = new Float32Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, a); got(a); } else v.later(got);
   },
-  forget(v, t) { if (t.bed) { const W = v.water; if ((W.free = W.free || []).length < 40) W.free.push(t.bed); else v.gl.deleteTexture(t.bed); t.bed = null; } },
+  // Open sea over a deep bed is the same everywhere: the parts of such a tile need no pictures of their own.
+  lend(v, t) {
+    const p = t.parent, W = v.water; if (!W || !W.on || !p || t.level < 6 || !(p.top < -1000) || p.ice > .012) return null; const gl = v.gl;
+    if (!W.open) { const N = v.parts.TEX, fill = (inner, c, near) => { const x = v.texture(N, N, inner, 0, 0, null, { nearest: near }), f = v.target([x]); gl.viewport(0, 0, N, N); gl.clearColor(...c); gl.clear(gl.COLOR_BUFFER_BIT); gl.deleteFramebuffer(f); return x; }; W.open = [fill(gl.R32F, [0, 0, 0, 0], true), fill(gl.RGB10_A2, [.5, 1, .5, 0], false), fill(gl.RGBA8, [.05, .12, .16, 0], false)]; W.deep = fill(gl.RG16F, [-4000, -4000, 0, 0], false); }
+    t.bed = W.deep; t.low = t.top = -4000; t.ice = 0; t.h0 = 0; t.hr = Math.min(t.rad * t.rad / v.R, 3000) + 12; t.texel = v.R * t.span / v.parts.INNER * .82; return W.open;
+  },
+  forget(v, t) { if (t.bed === v.water.deep) t.bed = null; if (t.bed) { const W = v.water; if ((W.free = W.free || []).length < 40) W.free.push(t.bed); else v.gl.deleteTexture(t.bed); t.bed = null; } },
   // A tile so deep that no light comes back from its bed: only the water is drawn.
   hidden(v, t) { return v.water.on && t.bed && t.top !== undefined && t.top < -95 && !(t.parent && t.fadeing); },
   // How the sea stands at the camera, metres; it rides on the waves.
