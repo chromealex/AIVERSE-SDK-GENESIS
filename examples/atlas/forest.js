@@ -122,10 +122,10 @@ layout(location=0) out vec4 o; uniform vec3 uSun,uCam; uniform float uTall; unif
 ${SHADE.replace(/\bvP\b/g, "gP")}${UNDERCLOUD}${COARSE}
 void main(){ vec4 c=skin(), m=texture(uShape,vU,-.7); vec3 alb=c.rgb*c.rgb*vTint, up=normalize(vUp), N=normalize(vM*(m.xyz*2.-1.)+up*.02), V=normalize(-vP); float ao=m.a;
   gP=vP+uSun*uTall*.45; float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu), skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(up):0.; vec3 E=uSunE*T*day*overcast(vP,mu); float nl=dot(N,uSun), k=max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,nl))*mix(.62,1.,smoothstep(-.6,.5,nl));   // the side away from the star lies in the crown's own shadow
-  float back=max(-nl,0.)*.12+.06+pow(max(dot(-V,uSun),0.),4.)*.5; vec3 through=alb*vec3(1.25,1.2,.45);
+  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(up):0.; vec3 E=uSunE*T*day*overcast(vP,mu); float nl=dot(N,uSun), k=max(nl*.72+.18,0.)*mix(.72,1.1,smoothstep(-.4,.4,nl));
+  float back=max(-nl,0.)*.30+.10+pow(max(dot(-V,uSun),0.),4.)*.85; vec3 through=alb*vec3(1.25,1.2,.45);
   vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.10,.115,.06)*(.35+.65*ao);
-  sh*=smoothstep(.0,.62,ao)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*coarse(length(vP)));   // too far for shadow maps the lower half stands in the shade of the neighbours
+  sh*=smoothstep(.0,.3,ao)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*coarse(length(vP)));   // too far for shadow maps the lower half stands in the shade of the neighbours
   o=vec4((alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159,1); }`;
 // What lies deeper than its surroundings in a picture is dark: the gaps between the sprays, which a card has no depth for.
 const HOLLOW_FS = HEAD + `
@@ -133,7 +133,7 @@ in vec2 vUv; out vec4 o; uniform sampler2D uSkin,uShape,uDepth; uniform vec2 uCe
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy), z=textureSize(uDepth,0), c=z/ivec2(uCells), lo=p/c*c, hi=lo+c-1; vec4 m=texelFetch(uShape,p,0); float d=texelFetch(uDepth,p,0).r, s=0., n=0.;
   if(texelFetch(uSkin,p,0).a<.5){ o=m; return; }
   for(int i=0;i<40;i++){ float r=1.+13.*sqrt((float(i)+.5)/40.), a=float(i)*2.39996; ivec2 q=p+ivec2(round(vec2(cos(a),sin(a))*r)); if(any(lessThan(q,lo))||any(greaterThan(q,hi))) continue; float e=(d-texelFetch(uDepth,q,0).r)*${CELL}.; n+=1.; s+=clamp(e/r*2.2,0.,1.)*step(e,40.); }
-  o=vec4(m.rgb,m.a*pow(1.-s/max(n,1.),1.6)); }`;
+  o=vec4(m.rgb,m.a*pow(1.-s/max(n,1.),1.1)); }`;
 const SNAP_VS = HEAD + `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aO; layout(location=3) in vec2 aT; layout(location=4) in vec4 aN; layout(location=5) in vec4 aD;
 uniform vec2 uModel; uniform vec3 uView; uniform float uBarkScale; out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo;
@@ -219,6 +219,15 @@ const methods = {
           const bush = sort === sorts[sorts.length - 1] && sorts.length > 1, old = round ? (bush ? -.30 : -.42) + .3 * r : clamp(soft(x0, x1, x2, 9, 7000) * 1.1 - .25 + (r - .35) * .9, 0, 1);   // below zero: a sapling, a tenth to a third of a tree
           out.push(u, v, old, sort.first + Math.floor(a * 977) % sort.n + a * (round ? .8 : .9998)); } } yield; } }
   },
+  // One empty draw of a program of the wood with its own kinds of vertices and target: only then does the driver build it whole.
+  warmWood(name) {
+    const gl = this.gl, far = name.startsWith("far"); if (!this.coldVao) { this.coldVao = gl.createVertexArray(); gl.bindVertexArray(this.coldVao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 256, gl.STATIC_DRAW); this.coldFar = gl.createVertexArray();
+      [[0, 4, gl.SHORT, true, 0], [1, 4, gl.SHORT, false, 8], [3, 2, gl.UNSIGNED_SHORT, false, 16], [4, 4, gl.BYTE, true, 20], [5, 4, gl.BYTE, true, 24]].forEach(([l, n, t, k, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, k, 28, o); });
+      for (const v of [this.coldVao, this.coldFar]) { gl.bindVertexArray(v); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(2, 1); } }
+    let f = null, t = []; if (name === "snap" || name === "hollow") { t = (name === "snap" ? [0, 1] : [0]).map(() => this.texture(4, 4, gl.RGBA8, 0, 0, null, {})); if (name === "snap") t.push(this.texture(4, 4, gl.DEPTH_COMPONENT24, 0, 0, null, { nearest: true })); f = this.target(name === "snap" ? t.slice(0, 2) : t, t[2]); }
+    gl.bindVertexArray(name === "hollow" ? this.empty : far ? this.coldFar : this.coldVao); if (name === "snap") gl.disableVertexAttribArray(2); if (name === "hollow") { gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLES, 0, 3); } else gl.drawArraysInstanced(far ? gl.TRIANGLE_STRIP : gl.TRIANGLES, 0, far ? 4 : 3, 1);
+    if (name === "snap") gl.enableVertexAttribArray(2); gl.bindVertexArray(null); if (f) gl.deleteFramebuffer(f); t.forEach(x => gl.deleteTexture(x));
+  },
   skins(t) { this.tex("uLeaves", this.leafPics[t.skin[0]]); this.tex("uRelief", this.leafPics[t.skin[1]]); this.tex("uRind", this.leafPics[t.skin[2]]); },
   // The pictures of the far trees, taken from the models: colour and cover, normal and the light inside the crown.
   snap() {
@@ -255,13 +264,13 @@ const methods = {
     // Up to here the ground is always fine enough to stand trees on. When the models come the wood grows out from the eye.
     const grow = this.instant ? 1 : clamp((this.time - this.woodBorn) / .8, 0, 1); if (grow < 1) this.fading = true;
     this.woodReach = 2 * this.R / 2 ** this.farLevel / INNER * .8 * this.focal / this.sharp / this.ease * .5 * grow * (this.o.treeReach || 1);
-    const near = this.crown * (this.mobile ? 14 : 24) * 1.2 * (this.o.treeDetail || 1), all = up(this.treeLevel); for (const t of all) t.away = len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad;
+    const near = this.crown * (this.mobile ? 7 : 14) * 1.2 * (this.o.treeDetail || 1), all = up(this.treeLevel); for (const t of all) t.away = len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad;
     this.woods = all.filter(t => t.away <= near); this.sortTrees(); for (const t of all) if (t.away > near) t.d = t.away;
     this.afar([...all.filter(t => t.away > near), ...list.filter(t => t.level < this.treeLevel && t.level >= this.farLevel)]);
   },
   // Which model every tree near the eye shows: runs of [tile, variant, level, first, count], cards of [tile, first, count].
   sortTrees() {
-    const far = this.crown, V = this.models.tree.length, near = (this.mobile ? [.8, 4, 14] : [1.8, 8, 24]).map(v => v * far * (this.o.treeDetail || 1)), eye = this.eye, end = performance.now() + (this.instant ? 1e9 : 6); let total = 0, under = 0; const sets = [];
+    const far = this.crown, V = this.models.tree.length, near = (this.mobile ? [1, 7, 7] : [2.5, 14, 14]).map(v => v * far * (this.o.treeDetail || 1)), eye = this.eye, end = performance.now() + (this.instant ? 1e9 : 6); let total = 0, under = 0; const sets = [];
     for (const t of this.woods) { const q = this.plant(t, end); if (!q) { this.fading = true; continue; } if (q.n) { sets.push([t, q]); total += q.n; } q.used = this.tick; }
     if (!this.treeAll || this.treeAll.length < total * 4) this.treeAll = new Float32Array(total * 6); const all = this.treeAll, keys = this.treeKeys && this.treeKeys.length >= total ? this.treeKeys : this.treeKeys = new Uint8Array(total + (total >> 1)), count = new Uint32Array(V * 3 + 1); let base = 0;
     for (const [t, q] of sets) {
@@ -279,13 +288,13 @@ const methods = {
     if (main) { this.lit(); if (c) { this.v3("uLeaf", c.leafColor); this.v3("uBark", c.stemColor.map(v => v * .5)); } }
     const tile = t => { this.where(t); this.v3("uRel", add(mulS(t.n0, this.R + t.base), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uTK", t.tex[3]); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); };
     if (this.woods.length && M.tree.length) { this.f("uGrass", 0); let last = null, skin = null;
-      for (const [t, v, l, first, n] of this.runs) { const V = M.tree[v], m = V[main ? l : Math.max(l, 1)]; this.f("uModel", ...V.size); this.f("uForm", ...V.form); if (V.skin !== skin) this.skins({ skin: skin = V.skin }); if (t !== last) { tile(t); last = t; } gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 4); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n); } }
+      for (const [t, v, l, first, n] of this.runs) { const V = M.tree[v], m = V[main ? l : Math.max(l, 1)]; this.f("uModel", ...V.size); this.f("uForm", ...V.form); if (V.skin !== skin) this.skins({ skin: skin = V.skin }); if (t !== last) { tile(t); last = t; } gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 16); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n); } }
     if (main && this.lawns.length) { const far = this.grassSize * (this.mobile ? 3 : 6); this.skins({ skin: LAWN }); gl.bindVertexArray(M.tuft.vao); this.f("uGrass", 1); this.f("uTall", this.tall); this.f("uRange", far); for (const t of this.lawns) { const d = Math.max(0, len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad), n = Math.round(this.tufts * clamp(1.05 - d / far, 0, 1) ** 1.4); if (n < 1) continue; tile(t); gl.uniform1i(this.cur.u.uTile, (t.x * 7919 + t.y * 104729 + t.face) | 0); gl.drawElementsInstanced(gl.TRIANGLES, M.tuft.count, gl.UNSIGNED_SHORT, 0, n); } }
   },
 };
 return { GLSL, methods, programs: { hollow: [kit.QUAD_VS, HOLLOW_FS], plant: [PLANT_VS, PLANT_FS], plantDepth: [flat(PLANT_VS), PLANT_DEPTH_FS], snap: [SNAP_VS, SNAP_FS], far: [IMP_VS, IMP_FS], farDepth: [flat(IMP_VS), IMP_DEPTH_FS] } };
 };
-const greens = l => { const lum = l[0] * .3 + l[1] * .6 + l[2] * .1; return [1.02, 1.05, .52].map((v, i) => (l[i] * .55 + v * lum * .45) * CROWNS); }, CROWNS = .74;   // the leaves as in PLANT_FS, times what the crowns shade of each other
+const greens = l => { const lum = l[0] * .3 + l[1] * .6 + l[2] * .1; return [1.02, 1.05, .52].map((v, i) => (l[i] * .55 + v * lum * .45) * CROWNS); }, CROWNS = .8;   // the leaves as in PLANT_FS, times what the crowns shade of each other
 let made = null; const glsl = {};
 (window.GenesisLayers = window.GenesisLayers || {}).forest = {
   order: 20, glsl,
