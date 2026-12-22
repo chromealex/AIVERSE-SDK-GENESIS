@@ -108,7 +108,13 @@ async function city(body, kind, detail, x, y) {
     for (let part = 0; part < 2; part++) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += c < 3 ? a.data[4 * ((part * 512 + j * k + v) * 512 + i * k + u) + c] : a.data[4 * ((1024 + j * k + v) * 512 + i * k + u) + part]; o[4 * (s * (s * part + j) + i) + c] = sum / (k * k); }
     return o;
   }
-  if (kind === 8) return (await load('town/cars.bin'))[0];
+  if (kind === 8) {      // what stands in the streets: the models, then pictures of look over form
+    if (!x || x > 12) return unzip((await load(`town/street/${x ? 'people' : 'things'}.bin`))[0], 'deflate');
+    const a = await pixels(new Blob([(await load(`town/street/${x - 1}.webp`))[0]], { type: 'image/webp' })), s = 256 * y, k = 1024 / s, o = new Uint8Array(s * s * 8); if (a.width !== 1024 || a.height !== 2048) throw new Error('street ' + x + ': size');
+    if (k === 1) return new Uint8Array(a.data.buffer.slice(0));
+    for (let j = 0; j < 2 * s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += a.data[4 * ((j * k + v) * 1024 + i * k + u) + c]; o[4 * (j * s + i) + c] = sum / (k * k); }
+    return o;
+  }
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
