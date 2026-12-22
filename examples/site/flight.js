@@ -123,7 +123,7 @@ window.GenesisFlight=(box,o)=>{
     for(let i=0;i<6000;i++){const R=Math.exp(mix(-.2,10.2,rnd()));let d=ball();d=add(d,pole,-dot(d,pole)*smooth(300,3000,R)*.97);b.push(...mul(d,R),...tint(),.25+.7*rnd());}   // light years, as many at every scale
     const im=new Image();im.onload=()=>{galaxy=texture(im);};im.src=G.picture+V;sky=points(new Float32Array(a));near=points(new Float32Array(b));
     for(const w of o.worlds())if(w.set==='solar'&&(w.kind==='planet'||w.kind==='star'))face(w);
-    for(const [f,c] of [['main.bin',[1,.84,.66]],['kuiper.bin',[.7,.8,1]]])fetch(o.solar+f+V).then(r=>r.arrayBuffer()).then(x=>belts.push(belt(x,c))).catch(()=>{});
+    for(const [f,c] of [['main.bin',[.47,.42,.36]],['kuiper.bin',[.52,.46,.42]]])fetch(o.solar+f+V).then(r=>r.arrayBuffer()).then(x=>belts.push(belt(x,c))).catch(()=>{});
   })();}
   function belt(b,c){const d=new DataView(b),n=b.byteLength/16,out=new Float32Array(n*7),F=data.ecliptic,mu=.01720209895*(AU/SUN)**1.5,t=days();
     for(let i=0;i<n;i++){const k=i*16,u=j=>d.getUint16(k+4+j*2,true)/65535,a=d.getFloat32(k,true),e=u(0),ci=Math.cos(u(1)*Math.PI),si=Math.sin(u(1)*Math.PI),N=u(2)*TAU,w=u(3)*TAU,M=(u(4)*TAU+mu*a**-1.5*t)%TAU;let E=M+e*Math.sin(M);for(let j=0;j<5;j++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));

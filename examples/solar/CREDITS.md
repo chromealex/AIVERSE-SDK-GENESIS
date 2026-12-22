@@ -32,6 +32,7 @@
 | Что изменено в формах и картах неправильных тел | швы сшиты, грубые формы скруглены, частые прорежены в Blender; карты переведены в серый, подкрашены, выровнена яркость | |
 | `rocks.bin`: валуны | сделаны в Blender для GENESIS (`tools/solar/rocks.py`) | как SDK |
 | `orbits.json`: спутники, карликовые планеты, астероиды, кометы | NASA / JPL SSD, собрано в @johnmorrisdotca/wakusei-planets (MIT) | числа |
+| `small/`: все астероиды и кометы | NASA / JPL Small-Body Database, <https://ssd.jpl.nasa.gov/tools/sbdb_query.html>, по наблюдениям, собранным в Центре малых планет МАС; дата снимка в `small/small.json` | с указанием источника |
 | `main.bin` | Minor Planet Center, International Astronomical Union, MPCORB от 21.10.2026. Свежая копия: <https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT>. Заголовок каталога: `MPCORB-header.txt` | условия в заголовке |
 | `kuiper.bin` | тела за Нептуном: JPL Small-Body Database (проект Cosmos) | числа |
 | `iss`, `hubble`, `lro`, `juno-probe`, `webb` | NASA 3D Resources, <https://github.com/nasa/NASA-3D-Resources>, подготовлены в Blender | свободно, с указанием NASA |
