@@ -207,13 +207,30 @@ inline std::vector<Planet> deriveAll(const std::vector<Input>& inputs) {
     return planets;
 }
 
-// Runs the model `samples` times.
-inline Result run(const Input& in,int samples,std::uint64_t seed) {
+// Sampled inputs and their planets. The odds of life read the same ones (ExoplanetOdds.h),
+// so both keys of a reply speak of the same worlds.
+inline constexpr std::uint64_t defaultSeed=0x9E3779B97F4A7C15ull;
+struct Draw {
+    std::uint64_t seed=0;
+    std::vector<Input> inputs;
+    std::vector<Planet> planets;
+};
+inline Draw draw(const Input& in,int samples,std::uint64_t seed=defaultSeed) {
+    Draw d;
+    d.seed=seed;
+    d.inputs=sample(in,plan(in),samples,seed);
+    d.planets=deriveAll(d.inputs);
+    return d;
+}
+
+// The spread over a draw of samples.
+inline Result run(const Input& in,const Draw& drawn) {
+    const auto& planets=drawn.planets;
+    const int samples=int(planets.size());
     Result r;
     r.samples=samples;
-    r.seed=seed;
+    r.seed=drawn.seed;
     r.varied=plan(in,&r.fixed);
-    const auto planets=deriveAll(sample(in,r.varied,samples,seed));
     std::vector<std::vector<double>> values;
     std::vector<double> habitable;
     for (const auto& g : organisms::groups()) r.organisms.push_back({g.id});
@@ -239,4 +256,6 @@ inline Result run(const Input& in,int samples,std::uint64_t seed) {
     r.habitablePermille=detail::stats(std::move(habitable));
     return r;
 }
+// Runs the model `samples` times.
+inline Result run(const Input& in,int samples,std::uint64_t seed) { return run(in,draw(in,samples,seed)); }
 } // namespace aiverse::genesis::exoplanet::uncertainty

@@ -1,0 +1,40 @@
+name: Spacecraft orbits
+# Fresh orbits of satellites and probes for the site (tools/solar/live.py), once a day. The page reads them
+# from the gh-pages branch, folder live/. Run from another branch it only tries: nothing is published.
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sky
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/solar
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+          sparse-checkout: live
+      - run: python3 tools/solar/live.py published/live --old published/live
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live
+          path: published/live
+          retention-days: 3
+      - if: github.ref == 'refs/heads/main'
+        working-directory: published
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add live
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh spacecraft orbits"
+          git pull --rebase origin gh-pages
+          git push origin HEAD:gh-pages

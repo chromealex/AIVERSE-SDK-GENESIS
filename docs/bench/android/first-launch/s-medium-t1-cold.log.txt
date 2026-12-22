@@ -1,0 +1,213 @@
+12-22 13:55:19.264 21306 21325 I AIVERSE : [cpu] game thread on 4 of 8 cores (max 2400000 kHz)
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_WILD_REPORT=s-medium-t1-cold.json
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_WILD_SCRIPT=walk
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_WILD_QUIT_AFTER=300
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_WILD_STATS=100
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_QUALITY=medium
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: GENESIS_WILD_STATS=20
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: AIVERSE_GL_PROGRAM_CACHE=$APP_FILES
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: AIVERSE_GL_PROGRAM_LOG=1
+12-22 13:55:19.264 21306 21326 I AIVERSE : android env: AIVERSE_GL_BUILD_THREADS=1
+12-22 13:55:19.294 21306 21325 I AIVERSE : [gfx] screen 2400x1080, render 1600x720 (scale 0.667)
+12-22 13:55:19.296 21306 21325 I AIVERSE : [gfx] screen 2400x1080, render 1200x540 (scale 0.500)
+12-22 13:55:19.300 21306 21326 I AIVERSE : [gfx] 1 program build threads
+12-22 13:55:19.312 21306 21326 I AIVERSE : quality medium (gpu "GLES3 Adreno (TM) 610 / OpenGL ES 3.2 V@0615.97 (GIT@c484bf3a2d, Iab9fc6d226, 1745573854) (Date:04/25/25)", 8 threads, 3601 MB): load 360 m, hot 90 m, agents <= 1200, drawn <= 10000
+12-22 13:55:19.312 21306 21326 I AIVERSE : crowd step: CPU
+12-22 13:55:19.312 21306 21326 I AIVERSE : creature cache $APP_FILES read only (no baker at )
+12-22 13:55:20.182 21306 21326 I AIVERSE : player figure ready
+12-22 13:55:20.187 21306 21326 I AIVERSE : genesis.world {"preset":"earth","creatures":[{"role":"producer"},{"role":"grazer"},{"role":"predator"}]}
+12-22 13:55:20.213 21306 21325 I AIVERSE : [gfx] screen 2400x1080, render 900x405 (scale 0.375)
+12-22 13:55:20.228 21306 21326 I AIVERSE : planet earth: ground soil, sea water, life animals, breathable air
+12-22 13:55:20.228 21306 21326 I AIVERSE : grazer mass=70000g present=1 perKm2=1322 group=4-32 flight=14832 alert=22248 tame=589 feed=150 stalk=0 attack=0 bite=0 flee=14000
+12-22 13:55:20.228 21306 21326 I AIVERSE :   social present=1 mating=polygyny care=mother leader=matriarch display=spar gestation=193d litter=1 care=115d maturity=386d mate=672+200 birth=200+200 young=250 female=700 male=1280 rank=600 territory=0m defend=70000g
+12-22 13:55:20.228 21306 21326 I AIVERSE :   memory present=1 span=173d learn=800 fear=1000/500/150 avoid=1000 vigilance=800
+12-22 13:55:20.228 21306 21326 I AIVERSE :   terrain active=1 hip=630 jump=500 walk=600 climb=1700 climbSpeed=555 turn=2367 dig=150000
+12-22 13:55:20.228 21306 21326 I AIVERSE : predator mass=31500g present=1 perKm2=120 group=1-5 flight=14208 alert=21312 tame=964 feed=100 stalk=10620 attack=2124 bite=118 flee=9000
+12-22 13:55:20.228 21306 21326 I AIVERSE :   social present=1 mating=monogamy care=group leader=alpha display=posture gestation=54d litter=5 care=162d maturity=378d mate=53+200 birth=200+200 young=300 female=500 male=1080 rank=900 territory=89m defend=94500g
+12-22 13:55:20.228 21306 21326 I AIVERSE :   memory present=1 span=142d learn=900 fear=1000/500/150 avoid=1000 vigilance=800
+12-22 13:55:20.228 21306 21326 I AIVERSE :   terrain active=1 hip=424 jump=500 walk=700 climb=2400 climbSpeed=456 turn=2886 dig=150000
+12-22 13:55:20.228 21306 21326 I AIVERSE : flyer mass=400g present=1 perKm2=1600 group=3-12 flight=8440 alert=12660 tame=300 feed=150 stalk=0 attack=0 bite=0 flee=20000
+12-22 13:55:20.228 21306 21326 I AIVERSE :   social present=1 mating=monogamy care=both leader=none display=song gestation=18d litter=4 care=36d maturity=144d mate=151+200 birth=200+200 young=0 female=500 male=1000 rank=300 territory=0m defend=0g
+12-22 13:55:20.228 21306 21326 I AIVERSE :   memory present=1 span=47d learn=600 fear=1000/500/150 avoid=1000 vigilance=800
+12-22 13:55:20.228 21306 21326 I AIVERSE :   terrain active=0 hip=0 jump=0 walk=600 climb=0 climbSpeed=0 turn=3000 dig=0
+12-22 13:55:20.228 21306 21326 I AIVERSE : crawler mass=0g present=1 perKm2=266 group=3-10 flight=1000 alert=1500 tame=0 feed=0 stalk=0 attack=0 bite=0 flee=2000
+12-22 13:55:20.228 21306 21326 I AIVERSE :   social present=1 mating=promiscuity care=none leader=none display=none gestation=10d litter=50 care=0d maturity=60d mate=173+200 birth=200+200 young=0 female=500 male=1000 rank=0 territory=0m defend=0g
+12-22 13:55:20.228 21306 21326 I AIVERSE :   memory present=1 span=1d learn=0 fear=300/150/45 avoid=200 vigilance=400
+12-22 13:55:20.228 21306 21326 I AIVERSE :   terrain active=0 hip=0 jump=0 walk=600 climb=0 climbSpeed=0 turn=3000 dig=0
+12-22 13:55:20.228 21306 21326 I AIVERSE : swimmer mass=2000g present=1 perKm2=1904 group=6-24 flight=4944 alert=7416 tame=0 feed=0 stalk=0 attack=0 bite=0 flee=3450
+12-22 13:55:20.228 21306 21326 I AIVERSE :   social present=1 mating=promiscuity care=none leader=none display=none gestation=5d litter=1000 care=0d maturity=356d mate=187+200 birth=200+200 young=0 female=500 male=1000 rank=0 territory=0m defend=0g
+12-22 13:55:20.228 21306 21326 I AIVERSE :   memory present=1 span=5d learn=300 fear=600/300/90 avoid=500 vigilance=400
+12-22 13:55:20.228 21306 21326 I AIVERSE :   terrain active=0 hip=0 jump=0 walk=600 climb=0 climbSpeed=0 turn=3000 dig=0
+12-22 13:55:21.919 21306 21326 I AIVERSE : sea reef: 100 m of water over 9.0 m of map; sunlit to 61 m (scales finned swimmer, ectotherm, endoskeleton) twilight to 100 m (scales finned swimmer, ectotherm, endoskeleton) floor to 100 m (scales finned swimmer, ectotherm, endoskeleton); reef
+12-22 13:55:21.919 21306 21326 I AIVERSE : sea reef: 100 m of water over 9.0 m of map; sunlit to 61 m (scales finned swimmer, ectotherm, endoskeleton) twilight to 100 m (scales finned swimmer, ectotherm, endoskeleton) floor to 100 m (scales finned swimmer, ectotherm, endoskeleton); reef
+12-22 13:55:21.919 21306 21326 I AIVERSE : sea sea-ice: 3688 m of water over 9.0 m of map; sunlit to 49 m (scales finned swimmer, ectotherm, endoskeleton) twilight to 487 m (skin soft swimmer with 10 arms, ectotherm, hydrostatic body) dark to 3688 m (skin soft swimmer with 10 arms, ectotherm, hydrostatic body) floor to 3688 m (skin soft swimmer with 10 arms, ectotherm, hydrostatic body); vents
+12-22 13:55:21.919 21306 21326 I AIVERSE : sea coastal-sea: 100 m of water over 9.0 m of map; sunlit to 48 m (scales finned swimmer, ectotherm, endoskeleton) twilight to 100 m (scales finned swimmer, ectotherm, endoskeleton) floor to 100 m (scales finned swimmer, ectotherm, endoskeleton)
+12-22 13:55:21.987 21306 21326 I AIVERSE : sea floor: 4 vents within 300 m
+12-22 13:55:22.261 21306 21326 I AIVERSE : sound: 21 animal sounds of this planet
+12-22 13:55:23.226 21306 21326 I AIVERSE : evolved lines: 76 animals of 26 biomes, 0 with another body than the biome's cheapest plan (966 ms)
+12-22 13:55:26.001 21306 21326 I AIVERSE : terra plant canopy (branched, broad) as oak: 2040-2760 cm, trunk 22 cm
+12-22 13:55:28.953 21306 21326 I AIVERSE : terra plant shrub (branched, broad) as apple: 127-172 cm, trunk 2 cm
+12-22 13:55:28.954 21306 21326 I AIVERSE : terra ground vertex colour, 2 plant models in 2 layers, grass plan meadow
+12-22 13:55:30.164 21306 21326 I AIVERSE : realm: biome broadleaf-forest, people predator
+12-22 13:55:31.188 21306 21326 I AIVERSE : wild ready: 96 regions, 128 herds, 1225 animals, 124 tiles
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elelmo sighted
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elelmo diet
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elelmo young
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elvekmir sighted
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elvekmir diet
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Shadra sighted
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Shadra diet
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elelmo herd
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Shadra herd
+12-22 13:55:31.189 21306 21326 I AIVERSE : journal: Elvekmir herd
+12-22 13:55:31.189 21306 21326 I AIVERSE : goal: Record a first species in the journal
+12-22 13:55:31.189 21306 21326 I AIVERSE : task posted: Scout the land 600 m to the north-east
+12-22 13:55:31.189 21306 21326 I AIVERSE : task posted: Tell us of the Elsorli: learn 5 facts of it
+12-22 13:55:31.189 21306 21326 I AIVERSE : task posted: Scout the land 600 m to the north-east
+12-22 13:55:31.206 21306 21326 I AIVERSE : [gfx] program 'shadow' from a build thread in 1 ms (vs 884, fs 16 bytes)
+12-22 13:55:31.352 21306 21326 I AIVERSE : [render] slow frame: 154.3 ms CPU in render/resolve: shadow.sun 30.3 | vt.feedback 1.3 | main.opaqueMeshes 35.0 | main.gbufferModels 65.1 | main.transparentMeshes 1.7 | post 20.1
+12-22 13:55:31.362 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 1 stored, 0 not cached, 0 rejected; 1 on build threads (1 ms there, 1 shaders shared a program)
+12-22 13:55:31.857 21306 21326 I AIVERSE : [gfx] program 'model shadow' from a build thread in 639 ms (vs 8514, fs 3109 bytes)
+12-22 13:55:31.857 21306 21326 I AIVERSE : [gfx] shader 'model shadow' ready after 0.6 s, 2 binds skipped
+12-22 13:55:31.860 21306 21326 I AIVERSE : [gfx] program 'model shadow' from a build thread in 641 ms (vs 8515, fs 3110 bytes)
+12-22 13:55:31.860 21306 21326 I AIVERSE : [gfx] shader 'model shadow' ready after 0.6 s, 4 binds skipped
+12-22 13:55:31.863 21306 21326 I AIVERSE : [gfx] program 'model shadow' from a build thread in 643 ms (vs 6095, fs 2753 bytes)
+12-22 13:55:31.863 21306 21326 I AIVERSE : [gfx] shader 'model shadow' ready after 0.6 s, 1 binds skipped
+12-22 13:55:31.876 21306 21326 I AIVERSE : [gfx] program 'lit' from a build thread in 647 ms (vs 1631, fs 94295 bytes)
+12-22 13:55:31.876 21306 21326 I AIVERSE : [gfx] shader 'lit' ready after 0.6 s, 0 binds skipped
+12-22 13:55:32.699 21306 21326 I AIVERSE : [gfx] program 'lit' from a build thread in 1368 ms (vs 1631, fs 94255 bytes)
+12-22 13:55:32.699 21306 21326 I AIVERSE : [gfx] shader 'lit' ready after 1.4 s, 1 binds skipped
+12-22 13:55:32.711 21306 21326 I AIVERSE : [render] slow frame: 1339.5 ms CPU in render/resolve: shadow.sun 499.8 | vt.feedback 5.1 | main.opaqueMeshes 34.9 | main.gbufferModels 21.6 | main.transparentMeshes 767.3 | post 10.2
+12-22 13:55:32.712 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 6 stored, 0 not cached, 0 rejected; 6 on build threads (644 ms there, 1 shaders shared a program)
+12-22 13:55:33.594 21306 21326 I AIVERSE : [gfx] program 'lit' from a build thread in 2353 ms (vs 1631, fs 94255 bytes)
+12-22 13:55:33.594 21306 21326 I AIVERSE : [gfx] shader 'lit' ready after 2.4 s, 2 binds skipped
+12-22 13:55:33.657 21306 21326 I AIVERSE : [render] slow frame: 936.5 ms CPU in render/resolve: shadow.sun 29.7 | main.opaqueMeshes 883.1 | main.gbufferModels 20.2 | main.transparentMeshes 1.0 | post 1.8
+12-22 13:55:34.175 21306 21326 I AIVERSE : journal: Elelmo flight
+12-22 13:55:34.176 21306 21326 I AIVERSE : journal: Elelmo studied
+12-22 13:55:35.939 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 4671 ms (vs 11433, fs 95231 bytes)
+12-22 13:55:35.939 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 4.7 s, 9 binds skipped
+12-22 13:55:35.941 21306 21326 I AIVERSE : [render] slow frame: 799.2 ms CPU in render/resolve: shadow.sun 2.9 | main.opaqueMeshes 2.2 | main.gbufferModels 792.8
+12-22 13:55:35.944 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 8 stored, 0 not cached, 0 rejected; 7 on build threads (3046 ms there, 1 shaders shared a program)
+12-22 13:55:38.037 21306 21326 I AIVERSE : frame 20: 0.0 fps, cpu 738.65 ms (render 7.88), sim 1118 us/frame, collect 277 us, submit 165 us | animals 1314 loaded, 79 agents, 65 drawn (L0 0 L1 0 L2 6 L3 59), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.4), grass 89, trees 3899, tiles 129 | draw calls 1051, instanced draws 52, instances 809, model triangles 273058 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 277 members on cpu (cpu 0 us, gpu 0 us) | player 12,1 health 1000 tamed 0
+12-22 13:55:38.037 21306 21326 I AIVERSE : small life: 454 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:55:38.037 21306 21326 I AIVERSE : realm: sky=cloudy cloud=541 rain=0.000mm/d wind=1.7m/s from 242 T=7.1C light=622 vis=20000m moisture=104mm dryness=302 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 25 rain sheets 0
+12-22 13:55:39.406 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 8136 ms (vs 11434, fs 95232 bytes)
+12-22 13:55:39.406 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 8.1 s, 42 binds skipped
+12-22 13:55:39.409 21306 21326 I AIVERSE : [render] slow frame: 966.7 ms CPU in render/resolve: shadow.sun 2.8 | main.opaqueMeshes 2.1 | main.gbufferModels 960.5
+12-22 13:55:39.410 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 9 stored, 0 not cached, 0 rejected; 8 on build threads (5481 ms there, 1 shaders shared a program)
+12-22 13:55:40.855 21306 21326 I AIVERSE : quality medium: shadows tier 1, resolution 0.75 of the device's
+12-22 13:55:42.453 21306 21326 I AIVERSE : frame 40: 4.5 fps, cpu 71.05 ms (render 8.91), sim 1178 us/frame, collect 214 us, submit 151 us | animals 1314 loaded, 84 agents, 47 drawn (L0 0 L1 0 L2 3 L3 44), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.6), grass 89, trees 3899, tiles 130 | draw calls 1038, instanced draws 52, instances 734, model triangles 262290 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 281 members on cpu (cpu 0 us, gpu 0 us) | player 18,3 health 1000 tamed 0
+12-22 13:55:42.454 21306 21326 I AIVERSE : small life: 454 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:55:42.454 21306 21326 I AIVERSE : realm: sky=cloudy cloud=539 rain=0.000mm/d wind=1.8m/s from 242 T=6.9C light=623 vis=20000m moisture=104mm dryness=303 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 25 rain sheets 0
+12-22 13:55:43.107 21306 21326 I AIVERSE : quality medium: governor level 1 (16.7 ms, 263k triangles average)
+12-22 13:55:47.317 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 16039 ms (vs 11498, fs 102278 bytes)
+12-22 13:55:47.317 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 16.0 s, 85 binds skipped
+12-22 13:55:47.319 21306 21326 I AIVERSE : [render] slow frame: 2650.0 ms CPU in render/resolve: shadow.sun 2.9 | main.opaqueMeshes 2.1 | main.gbufferModels 2644.0
+12-22 13:55:47.320 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 10 stored, 0 not cached, 0 rejected; 9 on build threads (8837 ms there, 1 shaders shared a program)
+12-22 13:55:49.020 21306 21326 I AIVERSE : frame 60: 3.0 fps, cpu 164.11 ms (render 20.03), sim 1217 us/frame, collect 220 us, submit 93 us | animals 1314 loaded, 77 agents, 13 drawn (L0 0 L1 0 L2 0 L3 13), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 6.0), grass 89, trees 3899, tiles 130 | draw calls 957, instanced draws 54, instances 729, model triangles 284621 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 288 members on cpu (cpu 0 us, gpu 0 us) | player 24,6 health 1000 tamed 0
+12-22 13:55:49.021 21306 21326 I AIVERSE : small life: 363 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:55:49.021 21306 21326 I AIVERSE : realm: sky=cloudy cloud=536 rain=0.000mm/d wind=1.8m/s from 242 T=6.8C light=625 vis=20000m moisture=104mm dryness=304 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:55:50.134 21306 21326 I AIVERSE : quality medium: shadows tier 1, resolution 0.75 of the device's
+12-22 13:55:51.639 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 20352 ms (vs 11499, fs 102279 bytes)
+12-22 13:55:51.639 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 20.4 s, 132 binds skipped
+12-22 13:55:51.641 21306 21326 I AIVERSE : [render] slow frame: 962.3 ms CPU in render/resolve: shadow.sun 2.9 | main.opaqueMeshes 2.2 | main.gbufferModels 956.1
+12-22 13:55:51.642 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 11 stored, 0 not cached, 0 rejected; 10 on build threads (12088 ms there, 1 shaders shared a program)
+12-22 13:55:53.546 21306 21326 I AIVERSE : frame 80: 4.4 fps, cpu 73.79 ms (render 21.99), sim 1133 us/frame, collect 244 us, submit 86 us | animals 1328 loaded, 93 agents, 16 drawn (L0 0 L1 0 L2 0 L3 16), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 8.2), grass 89, trees 3899, tiles 130 | draw calls 945, instanced draws 52, instances 742, model triangles 280793 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 272 members on cpu (cpu 0 us, gpu 0 us) | player 29,10 health 1000 tamed 0
+12-22 13:55:53.547 21306 21326 I AIVERSE : small life: 363 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:55:53.547 21306 21326 I AIVERSE : realm: sky=cloudy cloud=533 rain=0.000mm/d wind=1.8m/s from 242 T=6.6C light=627 vis=20000m moisture=104mm dryness=305 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:55:56.179 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 24883 ms (vs 9079, fs 101922 bytes)
+12-22 13:55:56.179 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 24.9 s, 930 binds skipped
+12-22 13:55:56.181 21306 21326 I AIVERSE : [render] slow frame: 1040.1 ms CPU in render/resolve: shadow.sun 2.5 | main.opaqueMeshes 2.0 | main.gbufferModels 1034.5
+12-22 13:55:56.183 21306 21326 I AIVERSE : quality medium: governor level 2 (16.7 ms, 281k triangles average)
+12-22 13:55:56.183 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 12 stored, 0 not cached, 0 rejected; 11 on build threads (15581 ms there, 1 shaders shared a program)
+12-22 13:55:56.436 21306 21326 I AIVERSE : quality medium: shadows tier 1, resolution 0.50 of the device's
+12-22 13:55:56.735 21306 21325 I AIVERSE : [gfx] screen 2400x1080, render 600x270 (scale 0.250)
+12-22 13:55:57.741 21306 21326 I AIVERSE : frame 100: 4.8 fps, cpu 82.93 ms (render 7.85), sim 1114 us/frame, collect 197 us, submit 75 us | animals 1328 loaded, 93 agents, 8 drawn (L0 0 L1 0 L2 0 L3 8), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.3), grass 57, trees 3899, tiles 128 | draw calls 895, instanced draws 53, instances 692, model triangles 271327 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 278 members on cpu (cpu 0 us, gpu 0 us) | player 33,15 health 1000 tamed 0
+12-22 13:55:57.741 21306 21326 I AIVERSE : small life: 290 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:55:57.742 21306 21326 I AIVERSE : realm: sky=cloudy cloud=530 rain=0.000mm/d wind=1.9m/s from 242 T=6.5C light=629 vis=20000m moisture=104mm dryness=306 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:00.402 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 29098 ms (vs 9097, fs 101940 bytes)
+12-22 13:56:00.402 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 29.1 s, 1063 binds skipped
+12-22 13:56:00.404 21306 21326 I AIVERSE : [render] slow frame: 750.0 ms CPU in render/resolve: shadow.sun 2.3 | main.opaqueMeshes 2.0 | main.gbufferModels 744.5
+12-22 13:56:00.405 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 13 stored, 0 not cached, 0 rejected; 12 on build threads (18966 ms there, 1 shaders shared a program)
+12-22 13:56:00.407 21306 21326 I AIVERSE : journal: Elsorli sighted
+12-22 13:56:00.783 21306 21326 I AIVERSE : frame 120: 6.6 fps, cpu 68.68 ms (render 8.25), sim 1468 us/frame, collect 207 us, submit 28 us | animals 1328 loaded, 81 agents, 0 drawn (L0 0 L1 0 L2 0 L3 0), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.3), grass 57, trees 3899, tiles 128 | draw calls 899, instanced draws 52, instances 653, model triangles 268083 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 281 members on cpu (cpu 0 us, gpu 0 us) | player 35,19 health 1000 tamed 0
+12-22 13:56:00.783 21306 21326 I AIVERSE : small life: 290 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:56:00.783 21306 21326 I AIVERSE : realm: sky=cloudy cloud=528 rain=0.000mm/d wind=1.9m/s from 242 T=6.4C light=631 vis=20000m moisture=104mm dryness=307 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:02.414 21306 21326 I AIVERSE : quality medium: governor level 3 (16.7 ms, 262k triangles average)
+12-22 13:56:02.909 21306 21326 I AIVERSE : [gfx] program 'lit' from a build thread in 376 ms (vs 1631, fs 94255 bytes)
+12-22 13:56:02.909 21306 21326 I AIVERSE : [gfx] shader 'lit' ready after 0.4 s, 0 binds skipped
+12-22 13:56:02.927 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 16 ms (vs 11434, fs 95232 bytes)
+12-22 13:56:04.857 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 1929 ms (vs 11499, fs 102279 bytes)
+12-22 13:56:04.857 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 1.9 s, 0 binds skipped
+12-22 13:56:04.871 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 15 ms (vs 11433, fs 95231 bytes)
+12-22 13:56:04.890 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 19 ms (vs 11498, fs 102278 bytes)
+12-22 13:56:05.716 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 825 ms (vs 9079, fs 101922 bytes)
+12-22 13:56:05.716 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 0.8 s, 0 binds skipped
+12-22 13:56:06.999 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 1283 ms (vs 9097, fs 101940 bytes)
+12-22 13:56:06.999 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 1.3 s, 0 binds skipped
+12-22 13:56:07.015 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 16 ms (vs 8297, fs 94573 bytes)
+12-22 13:56:07.814 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 797 ms (vs 8277, fs 94553 bytes)
+12-22 13:56:07.814 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 0.8 s, 0 binds skipped
+12-22 13:56:07.818 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 22 stored, 0 not cached, 0 rejected; 21 on build threads (31177 ms there, 1 shaders shared a program)
+12-22 13:56:08.730 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 1715 ms (vs 9035, fs 94896 bytes)
+12-22 13:56:08.731 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 1.7 s, 32 binds skipped
+12-22 13:56:08.733 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 23 stored, 0 not cached, 0 rejected; 22 on build threads (31994 ms there, 1 shaders shared a program)
+12-22 13:56:08.995 21306 21326 I AIVERSE : frame 140: 2.4 fps, cpu 323.16 ms (render 7.92), sim 1077 us/frame, collect 162 us, submit 2 us | animals 1328 loaded, 81 agents, 0 drawn (L0 0 L1 0 L2 0 L3 0), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.4), grass 57, trees 3899, tiles 118 | draw calls 873, instanced draws 48, instances 633, model triangles 230916 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 281 members on cpu (cpu 0 us, gpu 0 us) | player 37,23 health 1000 tamed 0
+12-22 13:56:08.996 21306 21326 I AIVERSE : small life: 232 motes, 0 lights, 0 deep swimmers, 0 reef and vent stands
+12-22 13:56:08.996 21306 21326 I AIVERSE : realm: sky=cloudy cloud=525 rain=0.000mm/d wind=2.0m/s from 242 T=6.2C light=633 vis=20000m moisture=103mm dryness=308 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:11.946 21306 21326 I AIVERSE : [gfx] program 'halo' from a build thread in 1353 ms (vs 276, fs 282 bytes)
+12-22 13:56:11.947 21306 21326 I AIVERSE : [gfx] shader 'halo' ready after 1.4 s, 0 binds skipped
+12-22 13:56:11.948 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 24 stored, 0 not cached, 0 rejected; 23 on build threads (31995 ms there, 1 shaders shared a program)
+12-22 13:56:13.583 21306 21326 I AIVERSE : frame 160: 4.4 fps, cpu 87.82 ms (render 18.04), sim 1185 us/frame, collect 136 us, submit 2 us | animals 1328 loaded, 81 agents, 0 drawn (L0 0 L1 0 L2 0 L3 0), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 7.5), grass 57, trees 3899, tiles 118 | draw calls 868, instanced draws 46, instances 624, model triangles 232712 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 275 members on cpu (cpu 0 us, gpu 0 us) | player 39,29 health 1000 tamed 0
+12-22 13:56:13.584 21306 21326 I AIVERSE : small life: 232 motes, 3 lights, 3 deep swimmers, 0 reef and vent stands
+12-22 13:56:13.584 21306 21326 I AIVERSE : realm: sky=cloudy cloud=522 rain=0.000mm/d wind=2.0m/s from 242 T=6.1C light=635 vis=20000m moisture=103mm dryness=308 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:16.833 21306 21326 I AIVERSE : quality medium: governor level 4 (16.7 ms, 235k triangles average)
+12-22 13:56:16.833 21306 21326 I AIVERSE : frame 180: 6.2 fps, cpu 20.49 ms (render 7.69), sim 1108 us/frame, collect 127 us, submit 2 us | animals 1328 loaded, 81 agents, 0 drawn (L0 0 L1 0 L2 0 L3 0), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.5), grass 57, trees 3899, tiles 117 | draw calls 863, instanced draws 43, instances 614, model triangles 225597 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 236 members on cpu (cpu 0 us, gpu 0 us) | player 40,35 health 1000 tamed 0
+12-22 13:56:16.833 21306 21326 I AIVERSE : small life: 232 motes, 6 lights, 7 deep swimmers, 0 reef and vent stands
+12-22 13:56:16.833 21306 21326 I AIVERSE : realm: sky=cloudy cloud=520 rain=0.000mm/d wind=2.1m/s from 242 T=5.9C light=636 vis=20000m moisture=103mm dryness=309 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:17.139 21306 21326 I AIVERSE : [gfx] program 'model shadow' from a build thread in 45270 ms (vs 5375, fs 2435 bytes)
+12-22 13:56:17.139 21306 21326 I AIVERSE : [gfx] shader 'model shadow' ready after 45.3 s, 180 binds skipped
+12-22 13:56:17.141 21306 21326 I AIVERSE : [gfx] program 'model shadow' from a build thread in 45270 ms (vs 5395, fs 2455 bytes)
+12-22 13:56:17.141 21306 21326 I AIVERSE : [gfx] shader 'model shadow' ready after 45.3 s, 180 binds skipped
+12-22 13:56:17.147 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 26 stored, 0 not cached, 0 rejected; 25 on build threads (32032 ms there, 1 shaders shared a program)
+12-22 13:56:18.971 21306 21326 I AIVERSE : journal: Elsorli diet
+12-22 13:56:20.184 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 12370 ms (vs 8314, fs 94590 bytes)
+12-22 13:56:20.184 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 12.4 s, 60 binds skipped
+12-22 13:56:20.190 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 27 stored, 0 not cached, 0 rejected; 26 on build threads (34201 ms there, 1 shaders shared a program)
+12-22 13:56:20.853 21306 21326 I AIVERSE : frame 200: 5.0 fps, cpu 60.56 ms (render 19.01), sim 1148 us/frame, collect 141 us, submit 20 us | animals 1328 loaded, 120 agents, 1 drawn (L0 0 L1 0 L2 0 L3 1), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 6.9), grass 57, trees 3899, tiles 106 | draw calls 851, instanced draws 44, instances 682, model triangles 221981 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 183 members on cpu (cpu 0 us, gpu 0 us) | player 39,41 health 1000 tamed 0
+12-22 13:56:20.854 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 9 deep swimmers, 0 reef and vent stands
+12-22 13:56:20.854 21306 21326 I AIVERSE : realm: sky=cloudy cloud=517 rain=0.000mm/d wind=2.1m/s from 242 T=5.8C light=639 vis=20000m moisture=103mm dryness=309 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:22.191 21306 21326 I AIVERSE : journal: Elsorli measured
+12-22 13:56:22.353 21306 21326 I AIVERSE : event bitten predator at 39,45
+12-22 13:56:23.434 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 15619 ms (vs 8334, fs 94610 bytes)
+12-22 13:56:23.434 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 15.6 s, 75 binds skipped
+12-22 13:56:23.436 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 28 stored, 0 not cached, 0 rejected; 27 on build threads (35069 ms there, 1 shaders shared a program)
+12-22 13:56:24.874 21306 21326 I AIVERSE : frame 220: 5.0 fps, cpu 58.07 ms (render 18.67), sim 1281 us/frame, collect 177 us, submit 56 us | animals 1328 loaded, 117 agents, 1 drawn (L0 0 L1 0 L2 0 L3 1), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 5.4), grass 57, trees 3899, tiles 105 | draw calls 849, instanced draws 47, instances 718, model triangles 212255 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 186 members on cpu (cpu 0 us, gpu 0 us) | player 38,47 health 1000 tamed 0
+12-22 13:56:24.875 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 11 deep swimmers, 0 reef and vent stands
+12-22 13:56:24.875 21306 21326 I AIVERSE : realm: sky=cloudy cloud=515 rain=0.000mm/d wind=2.1m/s from 242 T=5.7C light=640 vis=20000m moisture=103mm dryness=310 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:26.565 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 14065 ms (vs 8276, fs 94552 bytes)
+12-22 13:56:26.566 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 14.1 s, 45 binds skipped
+12-22 13:56:26.568 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 29 stored, 0 not cached, 0 rejected; 28 on build threads (37318 ms there, 1 shaders shared a program)
+12-22 13:56:28.657 21306 21326 I AIVERSE : event bitten predator at 35,51
+12-22 13:56:29.375 21306 21326 I AIVERSE : frame 240: 4.4 fps, cpu 63.17 ms (render 8.14), sim 1313 us/frame, collect 191 us, submit 48 us | animals 1338 loaded, 112 agents, 5 drawn (L0 0 L1 0 L2 0 L3 5), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 3.6), grass 57, trees 3899, tiles 104 | draw calls 849, instanced draws 45, instances 700, model triangles 198213 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 204 members on cpu (cpu 0 us, gpu 0 us) | player 35,54 health 1000 tamed 0
+12-22 13:56:29.375 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 11 deep swimmers, 0 reef and vent stands
+12-22 13:56:29.375 21306 21326 I AIVERSE : realm: sky=cloudy cloud=515 rain=0.000mm/d wind=2.1m/s from 242 T=5.7C light=640 vis=20000m moisture=103mm dryness=311 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 13 villagers 0 rain sheets 0
+12-22 13:56:31.224 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 5809 ms (vs 8296, fs 94572 bytes)
+12-22 13:56:31.224 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 5.8 s, 9 binds skipped
+12-22 13:56:31.242 21306 21326 I AIVERSE : [gfx] program 'model' from a build thread in 5826 ms (vs 9034, fs 94895 bytes)
+12-22 13:56:31.242 21306 21326 I AIVERSE : [gfx] shader 'model' ready after 5.8 s, 9 binds skipped
+12-22 13:56:31.245 21306 21326 I AIVERSE : [gfx] programs built: 0 from source (0 ms), 0 from the binary cache (0 ms), 31 stored, 0 not cached, 0 rejected; 30 on build threads (40340 ms there, 1 shaders shared a program)
+12-22 13:56:31.642 21306 21326 I AIVERSE : culture: Village 1 learnt wheel
+12-22 13:56:31.643 21306 21326 I AIVERSE : village 0 built 0 at 365,-612
+12-22 13:56:32.690 21306 21326 I AIVERSE : frame 260: 6.0 fps, cpu 27.63 ms (render 12.30), sim 1846 us/frame, collect 140 us, submit 53 us | animals 1338 loaded, 109 agents, 7 drawn (L0 0 L1 0 L2 0 L3 7), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 6.2), grass 55, trees 3899, tiles 104 | draw calls 835, instanced draws 43, instances 662, model triangles 172279 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 223 members on cpu (cpu 0 us, gpu 0 us) | player 32,59 health 1000 tamed 0
+12-22 13:56:32.690 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 11 deep swimmers, 0 reef and vent stands
+12-22 13:56:32.690 21306 21326 I AIVERSE : realm: sky=cloudy cloud=515 rain=0.000mm/d wind=2.1m/s from 242 T=5.7C light=640 vis=20000m moisture=103mm dryness=311 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 9 villagers 0 rain sheets 0
+12-22 13:56:35.402 21306 21326 I AIVERSE : frame 280: 7.4 fps, cpu 27.78 ms (render 11.83), sim 2263 us/frame, collect 125 us, submit 47 us | animals 1338 loaded, 103 agents, 4 drawn (L0 0 L1 0 L2 0 L3 4), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 6.0), grass 46, trees 3899, tiles 104 | draw calls 834, instanced draws 43, instances 648, model triangles 160229 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 229 members on cpu (cpu 0 us, gpu 0 us) | player 29,62 health 1000 tamed 0
+12-22 13:56:35.402 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 11 deep swimmers, 0 reef and vent stands
+12-22 13:56:35.402 21306 21326 I AIVERSE : realm: sky=cloudy cloud=515 rain=0.000mm/d wind=2.1m/s from 242 T=5.7C light=640 vis=20000m moisture=103mm dryness=312 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 9 villagers 0 rain sheets 0
+12-22 13:56:38.149 21306 21326 I AIVERSE : frame 300: 7.3 fps, cpu 26.48 ms (render 12.08), sim 2140 us/frame, collect 126 us, submit 34 us | animals 1338 loaded, 103 agents, 1 drawn (L0 0 L1 0 L2 0 L3 1), real bodies 0 (0 breeds), plants by layer 2037/1862/0 (sized in 1.3 ms, submitted in 6.0), grass 37, trees 3899, tiles 103 | draw calls 838, instanced draws 48, instances 682, model triangles 160472 | bodies resident 0 (0 MB budgeted, 0.0 MB measured), loading 0, waiting 0, loads 0, evictions 0, read max 0 ms, upload max 0.0 ms | crowd 229 members on cpu (cpu 0 us, gpu 0 us) | player 25,65 health 1000 tamed 0
+12-22 13:56:38.150 21306 21326 I AIVERSE : small life: 186 motes, 6 lights, 11 deep swimmers, 0 reef and vent stands
+12-22 13:56:38.150 21306 21326 I AIVERSE : realm: sky=cloudy cloud=515 rain=0.000mm/d wind=2.1m/s from 242 T=5.7C light=640 vis=20000m moisture=103mm dryness=312 drought=0 flood=0mm strikes=0/min month=9 dust=0 frost=0 | fires 0 burning, 0 ha burnt | villages 3, people 175 | vegetation 1.00 grazers 1.00 predators 1.00 | drawn flames 0 smoke 0 scorch 0 huts 9 villagers 0 rain sheets 0
+12-22 13:56:38.255 21306 21325 I AIVERSE : [android] game loop exit: quit requested; backend=gles initialized=1 destroyRequested=0 gpuError=
+12-22 13:56:38.398 21306 21326 I AIVERSE : report s-medium-t1-cold.json
+12-22 13:56:38.567 21306 21325 I AIVERSE : [android] aiverseMain returned 0

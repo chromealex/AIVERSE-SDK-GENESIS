@@ -23,6 +23,7 @@ holding one. For each planet the script
    loads three from a CDN);
 4. draws the planet as a globe with `genesis_globe` (docs/globe.md) into `<out>/<planet>/globe/`
    and takes its portrait `globe/orbit.jpg` with examples/atlas/orbit.js (--no-globe leaves it out);
+   examples/evolution.py adds its story from birth to the death of the star (`evolution/`, docs/planet-time.md);
 5. writes `<out>/<planet>/atlas.json`, `atlas.js` (the same data for file:// pages),
    `forms/<form>.glb`, `forms/<form>.png`, and `<out>/index.html`: the planet from orbit in the
    header (examples/atlas/space.js), the tree, a card per species
@@ -291,6 +292,20 @@ def globe(bin_dir, out_dir, folder, req, log):
     srv.shutdown()
 
 
+def evolution(bin_dir, folder, req, log):
+    """The planet from its birth to the death of its star (examples/evolution.py), for the slider of the page."""
+    try:
+        import evolution as story
+    except ImportError as e:                     # numpy or Pillow is missing: the page goes without the slider
+        log(f"  evolution skipped: {e}")
+        return False
+    try:
+        return story.build(bin_dir, folder, req, log)
+    except (RuntimeError, OSError) as e:
+        log(f"  evolution failed: {e}")
+        return False
+
+
 def sky_of(data):
     """Sky light tint from the star's red share: bluish under the Sun, amber under a red dwarf."""
     red = data.get("environment", {}).get("redPermille", 500)
@@ -390,6 +405,8 @@ def main():
         # The planet from orbit (globe/orbit.jpg and the maps of orbit.js), when the generator wrote it.
         if (folder / "globe" / "orbit.jpg").exists():
             index[-1]["globe"] = True
+        if not a.no_globe and evolution(a.bin, folder, req, log):
+            index[-1]["evolution"] = True
     # Planets already in the output folder stay in the index.
     known = {p["slug"] for p in index}
     old = a.out / "planets.js"
@@ -399,9 +416,8 @@ def main():
             index = [p for p in json.loads(m.group(1)) if p["slug"] not in known and (a.out / p["slug"] / "atlas.js").exists()] + index
     (a.out / "planets.js").write_text("window.PLANETS=" + json.dumps(index, ensure_ascii=False) + ";\n", encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
-    for page in ("index.html", "i18n.js", "space.js", "words.js", "microbes.js", "orbit.js"):
-        if (HERE / "atlas" / page).exists():
-            shutil.copy(HERE / "atlas" / page, a.out / page)
+    for page in [HERE / "atlas" / "index.html", *sorted((HERE / "atlas").glob("*.js"))]:
+        shutil.copy(page, a.out / page.name)
     shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
     log(f"wrote {a.out / 'index.html'}")
 
