@@ -42,6 +42,7 @@ GENESIS_LANG({
 "На орбите тихо":"Stille im Orbit",
 "Воздух слишком разрежен, звук в нём не слышен.":"Die Luft ist zu dünn, in ihr ist kein Schall zu hören.",
 "Здесь нет воздуха, поэтому нет и звука.":"Hier gibt es keine Luft, also auch keinen Schall.",
+"Радиоволны Земли слышны рядом с искусственным спутником: подлетите к любому.":"Die Radiowellen der Erde sind neben einem Satelliten zu hören: Fliegen Sie zu einem beliebigen.",
 "Спуститесь к поверхности: там звучат настоящие записи с Марса.":"Gehen Sie hinunter zur Oberfläche: Dort laufen echte Aufnahmen vom Mars.",
 "Спуститесь к поверхности: там звучит рассчитанный ветер.":"Gehen Sie hinunter zur Oberfläche: Dort ist der berechnete Wind zu hören.",
 "Погрузитесь в облака: там звучит рассчитанный шум падения.":"Tauchen Sie in die Wolken ein: Dort ist das berechnete Rauschen des Falls zu hören.",
