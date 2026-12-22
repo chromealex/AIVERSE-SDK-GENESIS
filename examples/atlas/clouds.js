@@ -14,7 +14,7 @@
  *   vec3  cloudLight(vec3 p, vec3 d, vec4 m, float foot) radiance scattered towards the camera, before the albedo
  *   vec3  cloudGlow(vec3 p, vec4 m)                      radiance of its own
  *
- * Ready for them: `uniform sampler3D uNoise`, `uFoot` (a pixel at one metre), cloudPhase(c), cloudMany(od, c).
+ * Ready for them: `uniform sampler3D uNoise`, `uFoot` (a pixel at one metre), `uJit` (0..1, another every frame), cloudPhase(c), cloudMany(od, c).
  */
 (function () {
 "use strict";
@@ -34,7 +34,7 @@ void main(){ vec3 p=vec3(vUv,uZ); float w4=cells(p,4,1u), w8=cells(p,8,2u), w16=
   float a=soft(p,4,5u)*.55+soft(p,8,6u)*.28+soft(p,16,7u)*.14+soft(p,32,8u)*.07; float big=w4*.6+w8*.27+w16*.13, mid=w8*.6+w16*.27+w32*.13, fine=w16*.62+w32*.38;
   o=clamp(vec4((a*1.1+.5)*.45+big*.80-.12,mid*1.25-.12,fine*1.25-.12,a*1.5+.5),0.,1.); }`;
 const SHARED = `
-uniform sampler3D uNoise; uniform float uFoot;
+uniform sampler3D uNoise; uniform float uFoot,uJit;
 // Two lobes: the bright rim towards the star and the soft glow away from it.
 float cloudPhase(float c){ const float g=.80, h=-.22; float a=1.+g*g-2.*g*c, b=1.+h*h-2.*h*c; return .0795775*((1.-g*g)/(a*sqrt(a))*.62+(1.-h*h)/(b*sqrt(b))*.38); }
 // Light that has scattered many times forgets its direction and goes deeper (after Wrenninge 2013); what is left
@@ -44,7 +44,7 @@ float cloudMany(float od,float c){ return exp(-od)*cloudPhase(c)*1.5+exp(-od*.32
 const RAY = `uniform vec4 uLens; uniform vec3 uX,uY,uZ;   // half width and height of the view at one metre, shift of its middle
 vec3 ray(vec2 uv){ vec2 s=(uv*2.-1.-uLens.zw)*uLens.xy; return normalize(uX*s.x+uY*s.y-uZ); }
 `;
-const MARCH = hooks => TOP + SHARED + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform float uSteps,uJit;
+const MARCH = hooks => TOP + SHARED + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform float uSteps;
 ` + hooks + `
 void main(){ vec3 d=ray(vUv); float end=cloudEnd(vUv,d); vec2 s; o=vec4(0,0,0,1); oF=vec4(-1e30,min(end,1e30),0,0); if(!cloudSpan(d,end,s)||s.y<=s.x) return; oF.x=-max(mix(s.x,s.y,.4),1.);
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0.; vec3 S=vec3(0); bool first=true;

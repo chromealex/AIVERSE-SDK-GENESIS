@@ -6,7 +6,7 @@
 //   height.bin    relief, width x width/2 int16 (metres / 2 above sea level, metres / 8 below), each row
 //                 as differences, low and high bytes apart, zlib
 //   life.jpg      red trees, green grass, blue ice;   ground.jpg  red loose sand, green warm month, blue tone
-//   clouds.jpg    red thick cloud, green cirrus
+//   clouds.jpg    red thick cloud (its edge at a quarter), green cirrus, blue how high the clouds reach in their layer
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
 // `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
@@ -26,6 +26,7 @@
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
+#include "Exoplanet.h"
 #include "Globe.h"
 #include "Mineral.h"
 #include "Sky.h"
@@ -183,6 +184,8 @@ int main(int argc,char** argv) try {
     }
     in.landPlants=herbs.isObject() || canopy.isObject();
     if (request.find("planet") && in.seed==1) for (char c:text(request,"planet")) in.seed=in.seed*1099511628211ull^std::uint64_t((unsigned char)c);
+    // The cloud cover the climate was solved with (Exoplanet.h).
+    if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : g::exoplanet::detail::earthShortwave().cover*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
     if (!relief.empty()) in.relief=readRelief(relief,in.width);
 
     auto m=g::globe::make(in);
@@ -217,8 +220,8 @@ int main(int argc,char** argv) try {
         a[3*i]=byte(trees[i]); a[3*i+1]=byte(grass[i]); a[3*i+2]=byte(ice[i]);
         b[3*i]=byte(sand[i]); b[3*i+1]=byte((temp[i]-cold)/(hot-cold)); b[3*i+2]=byte(tone[i]);
     }
-    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
-    jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,84);
+    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=m.cloudTop.empty() ? 0 : byte(m.cloudTop[i]); }
+    jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,91);
 
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
     const double starR=std::sqrt(std::max(lum,1e-9))*(5772/starK)*(5772/starK);
@@ -238,6 +241,7 @@ int main(int argc,char** argv) try {
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
         ",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
+        (m.cloudTop.empty() ? std::string() : ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+"}")+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
         ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
         ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(.00465*starR/std::max(au,1e-4))+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+

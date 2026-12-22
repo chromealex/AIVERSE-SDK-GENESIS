@@ -52,6 +52,7 @@ struct Input {
     double ageGyr=4.57;
     double radiusKm=6371;
     double waterOceans=1;
+    double cloudCover=-1;        // share of the sky under cloud (of the day side on a locked planet); below 0: from the rain
     int width=2048;              // equirectangular, height = width / 2
     std::vector<float> relief;   // measured heights above sea level, metres, width x width/2; empty: drawn
 };
@@ -66,6 +67,8 @@ struct Maps {
     std::vector<float> sand;                 // loose fines: dunes and dust, 0..1
     std::vector<float> tone;                 // slow variation of the ground's colour, 0..1
     std::vector<float> cloud, cirrus;        // opacity 0..1
+    std::vector<float> cloudTop;             // how high the clouds of the place reach, share of the layer 0..1
+    double cloudBaseM=1000, cloudTopM=11000; // the layer: where rising air condenses, where it stops (tropopause)
     float low=0, high=0;                     // height range
     double oceanShare=0, cloudShare=0, iceShare=0, treeShare=0;
     bool plates=false;
@@ -636,7 +639,7 @@ inline Maps make(const Input& in) {
             ue[C.at(x,y)]=float(u); un[C.at(x,y)]=float(v);
         } });
         const double peakRain=*std::max_element(seaRain.begin(),seaRain.end());
-        std::vector<float> field(N), high(N), bias(N);
+        std::vector<float> field(N), high(N), bias(N), deep(N), shallow(N);
         const int steps=22; const double dt=.0075;
         rows(G.h,[&](int y) { for (int x=0;x<G.w;++x) {
             const V d=G.dir(x,y); V p=d; const auto i=G.at(x,y);
@@ -646,7 +649,7 @@ inline Maps make(const Input& in) {
                 const double u=C.sample(ue,px,py), v=C.sample(un,px,py);
                 const V east=unit(V{p.z,0,-p.x})*-1.0, north=cross(p,east)*-1.0;
                 p=unit(p-east*(u*dt)-north*(v*dt));
-                if (k==steps/4) near2=p;
+                if (k==2) near2=p;
                 if (k==steps/2) mid=p;
             }
             const double lat=climateLat(d)+4*fbm(d*3,3,seed+92);
@@ -657,46 +660,76 @@ inline Maps make(const Input& in) {
                 bias[i]=0;
                 continue;
             }
-            const double wet=band(seaRain,lat)/std::max(peakRain,1.0);
+            const double wet=band(seaRain,lat)/std::max(peakRain,1.0), t=m.temperature[i], sun=locked ? d.x : 0;
             const double large=fbm(p*3.1,7,seed+93,.57), streak=ridged(mid*6.5,6,seed+94)-.42;
             // Showers: clumps over warm wet water and land; closed cells over cool seas.
-            const double warm=smooth(14,26,m.temperature[i]);
-            const double clump=fbm(mid*13.0,5,seed+95,.62);
-            double lowsAdd=0;
+            const double warm=smooth(14,26,t);
+            const double clump=fbm(near2*13.0,6,seed+95,.62);
+            // Lows: a head wound around the middle, a front that trails from it, dry air drawn in behind the front.
+            double lowsAdd=0, storm=0;
             for (const auto& l:lows) {
                 const V q=d-l.c; const double r=std::sqrt(dot(q,q))/l.r;
-                if (r<2.2) lowsAdd+=.34*dmath::exp(-r*r*.8)-.1*dmath::exp(-r*r*18);
+                if (r>3) continue;
+                const V e2=unit(V{l.c.z,0,-l.c.x})*-1.0, n2=cross(l.c,e2)*-1.0;
+                const double ex=dot(q,e2)/l.r, ny=dot(q,n2)/l.r*(l.spin>0 ? 1 : -1), turned=1.9*dmath::log(r+.12)+1.1*large;
+                // The angle from the arm of a spiral that ends as a front towards the equator.
+                const double c=dmath::cos(turned), k=dmath::sin(turned), along=(-ny*c-ex*k)/std::max(r,.02), aside=(ex*c-ny*k)/std::max(r,.02);
+                const double arm=smooth(.35,1,along)*dmath::exp(-r*r*.24), head=dmath::exp(-r*r*2.6), dry=smooth(.1,.9,-aside)*dmath::exp(-(r-.8)*(r-.8)*2.4);
+                const double add=(.50*arm+.34*head-.34*dry-.16*dmath::exp(-r*r*40))*std::abs(l.spin);
+                lowsAdd+=add; storm=std::max(storm,(.8*arm+.6*head)*std::abs(l.spin));
             }
-            double deck=0;
-            if (locked) { const double c=d.x; deck=.24*smooth(.2,.95,c)-.35*smooth(.1,-.5,c); }   // day-side convection
-            const double landDry=h[i]>0 ? -.30*smooth(.75,.2,m.rain[i]/std::max(double(e.rain_mm),1.0)) : 0;
+            // A locked planet: the air rises under the star and sinks at night (Yang, Cowan & Abbot 2013).
+            const double deck=locked ? .42*smooth(-.05,.80,sun)-.55*smooth(.15,-.45,sun) : 0;
+            const double landDry=h[i]>0 ? -.34*smooth(.75,.2,m.rain[i]/std::max(double(e.rain_mm),1.0)) : 0;
+            // Low sheets lie over cool water beside warm air and over the polar seas; little rain falls from them.
+            const double cool=h[i]>0 ? .25 : 1, sheet=locked ? 0 : cool*(.30*smooth(17,6,t)*smooth(-22,-4,t)+.22*smooth(20,24,t)*smooth(.62,.35,wet)*smooth(-.1,.35,fbm(d*2.2,3,seed+88)));
             // Fine structure drifts only a little: old filaments mix away, new cells keep forming.
             const double cells2=fbm(near2*34.0,5,seed+99,.6), broken=smooth(-.35,.45,fbm(d*5.0,3,seed+89));
-            field[i]=float(large*1.0+streak*.34*(1-warm*.5)+clump*(.20+.30*warm)+cells2*(.16+.30*broken));
-            bias[i]=float((wet-.55)*.55+lowsAdd+deck+landDry);
-            high[i]=float(ridged(mid*4.0+V{0,0,fbm(mid*9.0,3,seed+97)*.5},6,seed+98)*.7+large*.5+bias[i]*.6);
+            const double cluster=fbm(mid*5.5+V{0,mid.y*6,0},4,seed+87,.5);
+            field[i]=float(large*.85+streak*.30*(1-warm*.5)+warm*cluster*.85+clump*(.20+.34*warm)+cells2*(.14+.24*broken));
+            bias[i]=float((wet-.55)*.70+lowsAdd+deck+landDry+sheet);
+            high[i]=float(ridged(mid*4.0+V{0,0,fbm(mid*9.0,3,seed+97)*.5},6,seed+98)*.7+large*.5+(bias[i]-sheet)*.6);
+            // Towers where warm wet air rises, thick layers along the fronts, shallow clouds elsewhere.
+            const double tower=locked ? .85*smooth(.35,.95,sun) : warm*smooth(.45,.9,wet);
+            deep[i]=float(std::max(tower*(.55+.9*clump),std::min(storm,1.0)*.72)); shallow[i]=float(.09+.09*smooth(-.4,.4,large)+.06*warm);
         } });
         if (!in.rocky || in.overcast) for (std::size_t i=0;i<N;++i) {
             m.cloud[i]=float(clamp01(.5+field[i]*.55)); m.cirrus[i]=float(clamp01(.5+high[i]*.7));
         } else {
             for (std::size_t i=0;i<N;++i) field[i]+=bias[i];
-            // The share of sky that looks cloudy from above: Earth ~0.55, more with more vapour, none in thin dry air.
-            const double share=std::clamp(.72*std::sqrt(double(e.rain_mm)/892)*std::min(std::sqrt(air+.05),1.05)+.02,.04,.88);
+            // The share of sky that looks cloudy from above: the model's own when the caller knows it, else Earth's
+            // ~0.55, more with more vapour, none in thin dry air. On a locked planet it is the share of the day side.
+            double share=in.cloudCover>=0 ? in.cloudCover : .72*std::sqrt(double(e.rain_mm)/892)*std::min(std::sqrt(air+.05),1.05)+.02;
+            if (locked && in.cloudCover>=0) share=share*.5+.04;
+            share=std::clamp(share,.04,.88);
             const double cut=level(field,G,1-share), cutHigh=level(high,G,1-share*.75);
+            double hot=-200, mean=0, area=0;
+            for (int y=0;y<G.h;++y) for (int x=0;x<G.w;++x) { const double t=m.temperature[G.at(x,y)], c=G.cosLat[std::size_t(y)]; hot=std::max(hot,t); mean+=c*t; area+=c; }
+            // The layer: rising air condenses where it has cooled to its dew point and stops at the tropopause,
+            // whose temperature is about three quarters of the ground's (the skin temperature of a grey air).
+            const double kelvin=mean/area+273.15, fall=6.5*g/1000, cold=.745*kelvin-273.15;
+            m.cloudBaseM=std::clamp(850/g*sq(kelvin/288)*mix(1.6,1,clamp01(double(e.rain_mm)/700)),300.0,3500.0);
+            m.cloudTopM=std::clamp((hot-cold)/fall,m.cloudBaseM+1500,30000.0);
+            m.cloudTop.resize(N);
             for (std::size_t i=0;i<N;++i) {
-                m.cloud[i]=float(smooth(-.10,locked ? 1.15 : .62,field[i]-cut));
+                const double over=field[i]-cut;
+                m.cloud[i]=float(clamp01(over>0 ? .2+.8*(1-dmath::exp(-1.1*over)) : .2+.88*over));
                 m.cirrus[i]=float(clamp01((high[i]-cutHigh)*1.6)*.7);
+                const double reach=clamp01((m.temperature[i]-cold)/std::max(hot-cold,1.0));            // cold air has a low ceiling
+                m.cloudTop[i]=float(clamp01(mix(shallow[i],std::max<double>(shallow[i],reach),clamp01(deep[i])*smooth(-.05,.45,over))+std::max(double(h[i])*.9,0.0)/(m.cloudTopM-m.cloudBaseM)));   // air climbs over the mountains
             }
         }
     }
 
     // ---- what came out ----------------------------------------------------------------------
     double area=0, s=0, ic=0, cl=0, tr=0;
+    const bool sheets=!m.cloudTop.empty();
+    const auto drawn=[&](float v) { return sheets ? float(smooth(.16,.36,v)) : v; };                 // about .2 is the edge of a cloud
     m.low=m.height[0]; m.high=m.height[0];
     for (int y=0;y<G.h;++y) for (int x=0;x<G.w;++x) {
         const auto i=G.at(x,y); const double c=G.cosLat[std::size_t(y)];
         area+=c; if (water && m.height[i]<=0) s+=c;
-        ic+=c*m.ice[i]; cl+=c*std::max(m.cloud[i],m.cirrus[i]*.6f); tr+=c*m.trees[i];
+        ic+=c*m.ice[i]; cl+=c*std::max(drawn(m.cloud[i]),m.cirrus[i]*.6f); tr+=c*m.trees[i];
         m.low=std::min(m.low,m.height[i]); m.high=std::max(m.high,m.height[i]);
     }
     m.oceanShare=s/area; m.iceShare=ic/area; m.cloudShare=cl/area; m.treeShare=tr/area;

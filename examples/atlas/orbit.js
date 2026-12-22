@@ -262,44 +262,56 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
     E+=L; }
   o=vec4(E/64.*3.14159,1); }`;
 const CLOUD = `
-uniform sampler2D uCloud,uWeather; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover; uniform vec3 uWx[4]; uniform vec2 uWs;   // uDeck: bottom, top, density per metre, on; uWx: middle and axes of the weather sheets, which of them are drawn; uWs: their half widths
+uniform sampler2D uCloud,uWeather,uWorld; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover,uKinds; uniform vec3 uWx[4]; uniform vec2 uWs;   // uDeck: bottom, top, optical depth against Earth's, on; uWx: middle and axes of the weather sheets, which of them are drawn, is the whole world; uWs: their half widths
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
 vec2 coverAt(vec3 n,float lod){ return textureLod(uCloud,mapUv(n),lod).rg; }
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
-float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
-  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).r*gx.x+textureLod(uCloud,t.zy,0.).r*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).r*gx.x+textureLod(uCloud,t.zw,0.).r*gx.y)*gy.y; }
-// How much cloud stands over a place: the smooth cover of the map and eight octaves of torn detail, each turned so
-// that no pattern repeats, none finer than foot shows. Above 0 there is a cloud; the more, the higher it grows.
-float weather(vec3 n,float foot){ float s=1.7e6, a=.5, e=0., lost=0.; vec3 q=n*uRg; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
-  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
-  float x=(smoothCover(n)*uCover-.565)*1.8+e*1.3, w=.05+lost*.5; return x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w); }   // what is too fine to see still softens the edge
-// The same from the sheets drawn around the camera; past them, from space, it is worked out in place.
-float weatherAt(vec3 n,float foot){ float k=dot(n,uWx[0]); if(k>.9){ vec2 g=vec2(dot(n,uWx[1]),dot(n,uWx[2]))/k*uRg; float m=max(abs(g.x),abs(g.y)); vec2 z=vec2(textureSize(uWeather,0)), h=.5/z;
-    float e=max(m/uWs.x,foot/(uWs.x*.012)), f=max(m/uWs.y,foot/(uWs.y*.012)); if(uWx[3].y>0.&&f<.97){ vec2 u=g/uWs.y*.5+.5; float b=textureLod(uWeather,vec2(.5+u.x*.5,u.y),0.).r; if(e<.97){ u=g/uWs.x*.5+.5; b=mix(textureLod(uWeather,vec2(u.x*.5,u.y),0.).r,b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weather(n,foot),smoothstep(.8,.96,f)):b; } }
-  return weather(n,foot); }
-float cloudTop(float x){ return x<=0.?0.:1.-exp(-1.4*pow(x,.85)); }   // of the layer
-float cloudBody(float x){ x=clamp(x*1.15,0.,1.); return .012+.988*x*x; }   // thin edges let the ground through
+vec2 smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
+  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).rb*gx.x+textureLod(uCloud,t.zy,0.).rb*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).rb*gx.x+textureLod(uCloud,t.zw,0.).rb*gx.y)*gy.y; }
+// How much cloud stands over a place and how high it may grow (share of the layer): the smooth cover of the map and
+// eight octaves of torn detail, each turned so that no pattern repeats, none finer than foot shows. Above 0 there is a cloud.
+vec2 weather(vec3 n,float foot){ float s=1.7e6, a=.5, e=0., lost=0., up=0.; vec3 q=n*uRg; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
+  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*(uKinds>0.&&k<3?.3:1.)*mix(v.g*1.5,v.r*.75+v.g*1.1,smoothstep(1.,4.,float(k))); up+=w*v.g*(k<3?.35:.7); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
+  vec2 c=smoothCover(n); float x=uKinds>0.?(c.x*uCover-.27)*1.25+e*1.25:(c.x*uCover-.565)*1.8+e*1.3, w=.05+lost*.5; if(uKinds<=0.) c.y=clamp(.12+.7*x,.1,.8);
+  c.y=clamp(c.y*(1.+clamp(.85*up,-.5,.5)),0.,1.);
+  return vec2(x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w),c.y); }   // what is too fine to see still softens the edge
+// The same from the sheets drawn around the camera; past them from the sheet of the whole planet or in place.
+vec2 weatherFar(vec3 n,float foot){ return uWx[3].z>0.?textureLod(uWorld,mapUv(n),0.).rg:weather(n,foot); }
+vec2 weatherAt(vec3 n,float foot){ float k=dot(n,uWx[0]); if(k>.9){ vec2 g=vec2(dot(n,uWx[1]),dot(n,uWx[2]))/k*uRg; float m=max(abs(g.x),abs(g.y));
+    float e=max(m/uWs.x,foot/(uWs.x*.012)), f=max(m/uWs.y,foot/(uWs.y*.012)); if(uWx[3].y>0.&&f<.97){ vec2 u=g/uWs.y*.5+.5, b=textureLod(uWeather,vec2(.5+u.x*.5,u.y),0.).rg; if(e<.97){ u=g/uWs.x*.5+.5; b=mix(textureLod(uWeather,vec2(u.x*.5,u.y),0.).rg,b,smoothstep(.8,.96,e)); } return f>.8?mix(b,weatherFar(n,foot),smoothstep(.8,.96,f)):b; } }
+  return weatherFar(n,foot); }
+// Height of the top as a share of the layer and optical depth of the whole column: thin sheets let the ground through, towers do not.
+float cloudTop(vec2 w){ return w.x<=0.?0.:max(w.y,.05)*(1.-exp(-1.7*pow(w.x,.75))); }
+float cloudDepth(vec2 w){ float x=clamp(w.x*1.1,0.,1.); return uDeck.z*(x*1.2+x*x*mix(15.,70.,w.y)); }
 // Light that comes through the clouds above a place on the ground.
-float cloudShade(vec3 w,vec3 s,float foot){ float e=hit(w,s,uRg+mix(uDeck.x,uDeck.y,.22)).y; if(e<=0.) return 1.; float x=weatherAt(normalize(w+s*e),max(foot,120.)), od=cloudTop(x)*cloudBody(x)*(uDeck.y-uDeck.x)*uDeck.z*.8; return .68*exp(-od*.45)+.32/(1.+.055*od); }`;
-const WEATHER_FS = HEAD + LIGHT + CLOUD + `in vec2 vUv; out vec4 o; uniform float uSide; void main(){ vec2 g=(vUv*2.-1.)*uSide/uRg; o=vec4(weather(normalize(uWx[0]+uWx[1]*g.x+uWx[2]*g.y),uSide/${SHEET / 4}.),0,0,1); }`;
+float cloudShade(vec3 w,vec3 s,float foot){ float e=hit(w,s,uRg+mix(uDeck.x,uDeck.y,.1)).y; if(e<=0.) return 1.; float od=cloudDepth(weatherAt(normalize(w+s*e),max(foot,120.)))*.8; return .68*exp(-od*.45)+.32/(1.+.055*od); }`;
+const WEATHER_FS = HEAD + LIGHT + CLOUD + `in vec2 vUv; out vec4 o; uniform float uSide; void main(){ vec3 n; float f;
+  if(uSide>0.){ vec2 g=(vUv*2.-1.)*uSide/uRg; n=normalize(uWx[0]+uWx[1]*g.x+uWx[2]*g.y); f=uSide/${SHEET / 4}.; } else { float a=(vUv.x-.5)*6.2831853, b=(.5-vUv.y)*3.14159265; n=vec3(cos(b)*cos(a),sin(b),-cos(b)*sin(a)); f=-uSide; }
+  o=vec4(weather(n,f),0,1); }`;
 // What clouds.js asks of a planet with one layer: places from the camera in metres, heights from differences.
-const CLOUD_HOOKS = LIGHT + CLOUD + `uniform sampler2D uDepth,uSkyE; uniform vec3 uCam,uSun,uAt[3]; uniform mat4 uInv; uniform float uK,uAlt,uRocky; uniform vec2 uNearFar;
+const CLOUD_HOOKS = LIGHT + CLOUD + `uniform sampler2D uDepth,uSkyE; uniform vec3 uCam,uSun,uAt[5]; uniform mat4 uInv; uniform float uK,uAlt,uRocky; uniform vec2 uNearFar;
+float gGap=0., gTall=1e9;   // how far below the last looked-at place the clouds end: empty air is crossed in one stride; gTall: height of the cloud there
 float high(vec3 p){ float a=length(uCam); return uAlt+(2.*dot(uCam,p)+dot(p,p))/(length(uCam+p)+a); }
 float cloudEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5, b=floor(q); q-=b; ivec2 i=ivec2(b), e=ivec2(n)-1; float A=1.-texelFetch(uDepth,clamp(i,ivec2(0),e),0).r, B=1.-texelFetch(uDepth,clamp(i+ivec2(1,0),ivec2(0),e),0).r, C=1.-texelFetch(uDepth,clamp(i+ivec2(0,1),ivec2(0),e),0).r, D=1.-texelFetch(uDepth,clamp(i+1,ivec2(0),e),0).r;
   float z=max(max(A,B),max(C,D)); z=1.-(min(min(A,B),min(C,D))<z*.8?z:mix(mix(A,B,q.x),mix(C,D,q.x),q.y)); if(z<1.){ vec4 q=uInv*vec4(uv*2.-1.,z*2.-1.,1.); return length(q.xyz/q.w)/uK; } float g=uRocky>0.?hit(uCam,d,uRg).x:-1.; return g>0.&&g<1e29?g:1e30; }
 bool cloudSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(uCam,d,uRg+uDeck.y), b=hit(uCam,d,uRg+uDeck.x); if(a.y<=0.) return false; s=vec2(max(a.x,0.),a.y); if(b.x<1e29){ if(uAlt>uDeck.x){ if(b.x>0.) s.y=b.x; } else s.x=b.y; } s.y=min(min(s.y,s.x+5e5),end); return s.y>s.x; }
-float cloudStep(vec3 p,float t,float foot,float last){ float h=uDeck.y-uDeck.x, f=clamp(t*.022,h*.004,h*.05); return last>0.?max(f,foot):max(f*2.6,min(h*.12,t*.10+h*.01)); }
-float body(vec3 p,float foot,bool fine){ float a=high(p), hf=(a-uDeck.x)/(uDeck.y-uDeck.x); if(hf<=0.||hf>=1.) return 0.; float x=weatherAt(normalize(uCam+p),foot); if(x<-.14) return 0.;
-  // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top.
-  float s=(uDeck.y-uDeck.x)/6300., w=1.-smoothstep(400.*s,1800.*s,foot), e=0.; vec4 n=vec4(.46); if(w>0.){ n=mix(n,textureLod(uNoise,p/(11000.*s)+uAt[0],log2(max(foot/(86.*s),1.))),w); }
-  float v=x+((n.r-.46)*.54+(n.a-.5)*.34)*mix(.55,1.,hf), top=cloudTop(v), q=top-hf; if(q<=0.) return 0.;
-  if(fine&&foot<260.*s){ float m=textureLod(uNoise,(p+vec3(n.a,n.r,n.g)*500.*s)/(2300.*s)+uAt[1],log2(max(foot/(18.*s),1.))).g; e=(1.-m)*(1.-smoothstep(60.*s,260.*s,foot)); if(foot<34.*s){ float k=textureLod(uNoise,p/(410.*s)+uAt[2],log2(max(foot/(3.2*s),1.))).g; e+=(.5-k)*.34*(1.-smoothstep(9.*s,34.*s,foot)); } }
-  q-=max(e,0.)*(.105-.05*hf)*(1.-smoothstep(.10,.34,q)); if(q<=0.) return 0.;
-  return smoothstep(0.,.055+.10*hf,q)*smoothstep(0.,.035,hf+(n.a-.5)*.03)*cloudBody(v); }
-vec4 cloudMatter(vec3 p,float foot){ return vec4(1,1,1,body(p,foot,true)*uDeck.z); }
-vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=uCam+p; float r=length(w), mu=dot(w,uSun)/r, day=smoothstep(-.13,-.02,mu); vec3 sky=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb; float hf=clamp((high(p)-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec3 L=sky*.3183*(.22+.55*hf);
-  if(day<=0.) return L; float od=0., t=0., h=max((uDeck.y-uDeck.x)*.018,foot*.4); for(int k=0;k<5;k++){ od+=body(p+uSun*(t+h*.5),max(foot,h*.35),k<2)*h; t+=h; h*=2.5; }
-  od*=uDeck.z; L+=uSunE*transAt(r,mu)*day*cloudMany(od,dot(d,uSun)); return L; }
+float cloudStep(vec3 p,float t,float foot,float last){ float h=uDeck.y-uDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.00583715,.06711056)))+uJit*7.+t/g*.37); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
+float body(vec3 p,float foot,bool fine){ float H=uDeck.y-uDeck.x, a=high(p)-uDeck.x, s=clamp(H/12000.,.35,2.); if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(uCam+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), low=1.-smoothstep(.12,.45,w.y), most=cloudTop(vec2(w.x+.36*big,w.y))*H; if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.)*.99; } if(a>=most) return 0.;
+  // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top. Two turned
+  // lattices of the coarse noise together never repeat; a shallow cloud is made of smaller cells than a tower.
+  vec2 e=vec2(0); vec3 u=vec3(0);
+  if(big>0.){ const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6); vec4 n=textureLod(uNoise,p/(11000.*s)+uAt[0],log2(max(foot/(86.*s),1.))), m=textureLod(uNoise,M*(p/(17300.*s)+uAt[3]),log2(max(foot/(135.*s),1.))); u=vec3(n.a,n.r,n.g); float calm=textureLod(uFluff,p/(130000.*s)+uAt[4],0.).g; e.x=min(((n.r-.46)*mix(.55,.34,low)+(m.r-.46)*mix(.55,.40,low)+(m.a-.5)*.30)*mix(.25,1.25,smoothstep(.3,.7,calm)),.36)*big; }
+  if(foot<500.*s){ float m=textureLod(uNoise,(p+u*500.*s)/(2300.*s)+uAt[1],log2(max(foot/(18.*s),1.))).g, k=1.-smoothstep(110.*s,500.*s,foot); e.x+=(m-.5)*k*mix(.16,.62,low); e.y=(1.-m)*k; }
+  float v=w.x+e.x, T=cloudTop(vec2(v,w.y))*H, q=T-a; if(q<=0.) return 0.;
+  if(fine&&foot<34.*s){ float k=textureLod(uNoise,p/(410.*s)+uAt[2],log2(max(foot/(3.2*s),1.))).g; e.y+=(.5-k)*.5*(1.-smoothstep(9.*s,34.*s,foot)); }
+  float bite=min(900.*s,T*.55); q-=max(e.y,0.)*bite*(1.-.5*a/T)*(1.-smoothstep(bite,bite*3.,q)); if(q<=0.) return 0.;
+  return smoothstep(0.,mix(.10,.28,a/T)*min(T,3500.*s),q)*smoothstep(0.,min(T*.2,220.*s),a-max(u.y-.35,0.)*min(T*.35,900.*s))*cloudDepth(vec2(v,w.y))/max(T,300.*s)*1.25; }
+// A drop throws most light forwards, so a sheet hides less than its optical depth says: seen whole, from afar, it
+// counts as about a seventh of itself (1-g). Up close the edge of a single cloud is as sharp as its drops make it.
+vec4 cloudMatter(vec3 p,float foot){ return vec4(1,1,1,body(p,foot,true)*mix(1.,.14,smoothstep(150.,2500.,foot))); }
+vec3 cloudLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=uCam+p; float r=length(w), mu=dot(w,uSun)/r, day=smoothstep(-.13,-.02,mu); vec3 sky=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb, sun=transAt(r,mu); sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float hf=clamp((high(p)-uDeck.x)/(uDeck.y-uDeck.x)*1.6,0.,1.); vec3 L=sky*.3183*(.22+.55*hf);
+  if(day<=0.) return L; float od=0., t=0., h=max((uDeck.y-uDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+uSun*(t+h*.5),max(foot,h*.35),false)*h; t+=h; h*=2.6; }
+  L+=uSunE*sun*day*cloudMany(od,dot(d,uSun)); return L; }
 vec3 cloudGlow(vec3 p,vec4 m){ return vec3(0); }
 `;
 const MESH_VS = HEAD + PLACE + `
@@ -428,7 +440,7 @@ void main(){
   vec3 T=vec3(1), S=vec3(0), Sw=vec3(0);
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+uDither,vec2(.06711056,.00583715))));
   if(deck){ // a planet-wide deck: its top is what space sees; under it only its glow
-    float rd=uRg+uDeck.y; vec2 h=hit(cam,d,rd);
+    float rd=uRg+uDeck.y; vec2 h=hit(cam,d,rd); vec3 haze=uDeckCol/3.14159*uSunE*.62*max(.02,smoothstep(-.1,.8,dot(cam,uSun)/rc));   // bright mist at the top of the deck, dim ochre glow deep in it
     if(rc>rd){ if(h.x>0.&&h.x<1e29&&h.x<tEnd+1e9){ vec3 x=cam+d*h.x, n=normalize(x); vec2 cv=coverAt(n,0.); float w=(cv.x-.5), y=(cv.y-.5); float e=(fluff(x,210000.)-.5)*.5+(fluff(x.zxy,60000.)-.5)*.4+(fluff(x.yzx,17000.)-.5)*.25;
         float mu=dot(n,uSun), nv=max(-dot(d,n),.05), l=max(mu+.04,0.)/1.04; vec3 col=uDeckCol*(1.+vec3(.10,.17,.42)*w+vec3(.03,.05,.12)*y+e*.035);
         if(uMarks>0.){ // sulfuric clouds that race around the planet in days: dark arms open away from the equator, streaks trail behind, a pale collar at the poles
@@ -436,8 +448,8 @@ void main(){
           vec3 st=vec3(q.x,q.y*3.4,q.z)*uRg; float s1=fluff(st,5.2e6), s2=fluff(st.zxy,1.9e6), s3=fluff(st.yzx,7.e5); float body=1.-smoothstep(.70,1.12,al);
           float arm=smoothstep(-.35,.95,q.x/max(length(q.xz),.01)+(s1-.5)*1.5), dark=clamp((arm*.95+(s1-.5)*.6+(s2-.5)*.45+(s3-.5)*.3)*body,0.,1.);
           col*=(1.-vec3(.13,.18,.29)*dark)*(1.+.07*smoothstep(.75,1.15,al)); }
-        L=col/3.14159*uSunE*l*mix(1.,1.7*nv/(nv+l+.05),.45); tEnd=h.x; sky=false; } }
-    else { float t=min(tEnd,h.y); vec3 a=vec3(1)-exp(-uFogCol*0.-vec3(uFog.w)*t); vec3 up=cam/rc; vec3 gl=uFog.rgb*(sky?mix(1.,1.35,max(dot(d,up),0.)):1.)*max(.03,smoothstep(-.25,.5,dot(up,uSun))); if(sky) L=gl; else L=mix(L,gl,a); o=vec4(L,1); sky=false; at=vec2(1e30,-1e30); }
+        L=col/3.14159*uSunE*l*mix(1.,1.7*nv/(nv+l+.05),.45); L=mix(L,haze,exp(-(rc-rd)/3500.)*(1.-exp(-h.x/6000.))); tEnd=h.x; sky=false; } }
+    else { float deep=smoothstep(0.,26000.,rd-rc); float t=min(tEnd,h.y); vec3 a=vec3(1)-exp(-uFogCol*0.-vec3(max(uFog.w,(1.-deep)*6e-4))*t); vec3 up=cam/rc; vec3 gl=uFog.rgb*(sky?mix(1.,1.35,max(dot(d,up),0.)):1.)*max(.03,smoothstep(-.25,.5,dot(up,uSun))); gl=mix(haze*(sky?mix(.92,1.12,max(dot(d,up),0.)):1.),gl,deep); if(sky) L=gl; else L=mix(L,gl,a); o=vec4(L,1); sky=false; at=vec2(1e30,-1e30); }
   }
   float t0=max(at.x,0.), t1=min(at.y,tEnd);
   if(t1>t0){
@@ -454,7 +466,7 @@ void main(){
   }
   float gain=1.; if(uDeck.w>0.&&!deck) gain=mix(pow(cloudShade(cam*(uRg+1.)/rc,uSun,500.),-.62),1.,smoothstep(uDeck.x,mix(uDeck.x,uDeck.y,.75),rc-uRg));   // eyes get used to an overcast day
   if(sky){ float a=acos(clamp(c,-1.,1.)); float disc=smoothstep(uSunR*1.04,uSunR*.96,a); float lim=sqrt(max(0.,1.-a*a/(uSunR*uSunR))); if(!(g>0.&&g<1e29)) L+=uSunE*disc*(90.*(.4+.6*lim))+uSunE*.012*pow(max(0.,1.-a*3.),6.)+uSunE*.35*exp(-a/max(uSunR,.002)*.55); L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b)))); }
-  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.72,.52,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure*gain; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.62,.50,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure*gain; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
@@ -654,7 +666,7 @@ class View {
     this.airless = g.pressurePa < 60; if (this.airless) sc.Br = sc.Bms = sc.Bme = sc.Bo = [0, 0, 0];
     sc.Rt = this.R + (over || !g.rocky ? sc.deckAlt + sc.Hr * 7 : clamp(Math.max(sc.Hr, sc.Hm) * 8.5, 12000, 160000));
     const s = g.star.color; this.sunE = s.map(v => v * Math.PI);
-    const thick = !over && g.rocky && g.shares.cloud > .01, top = clamp(sc.Hr * .95, 3500, 14000); this.deck = [clamp(sc.Hr * .16, 700, 2500), over || !g.rocky ? sc.deckAlt : top, .012 * 7000 / top, thick || over || !g.rocky ? 1 : 0];
+    const thick = !over && g.rocky && g.shares.cloud > .01, top = clamp(sc.Hr * .95, 3500, 14000); this.deck = [g.clouds ? g.clouds.baseM : clamp(sc.Hr * .16, 700, 2500), over || !g.rocky ? sc.deckAlt : g.clouds ? g.clouds.topM : top, 1, thick || over || !g.rocky ? 1 : 0];
     // A camera balanced for daylight under this air: white clouds look white. The star keeps most of its own colour.
     { const s0 = sc, t = [0, 1, 2].map(i => Math.exp(-(s0.Br[i] * s0.Hr + s0.Bme[i] * s0.Hm * .1 + s0.Bo[i] * s0.Hr * 1.9) * 1.6)), y = t[1]; this.white = over || !g.rocky ? [1, 1, 1] : t.map(v => clamp(Math.pow(y / v, .7), .8, 1.3)); this.white = this.white.map((v, i) => v * Math.pow(s[1] / s[i], .62)); }
     this.exposure = 2.35 / (s[0] * .25 + s[1] * .65 + s[2] * .1); this.lapse = clamp(6.5 * g.gravityG, 0, 10);
@@ -787,9 +799,9 @@ class View {
     ox = (a.x - .5) * 2 * (this.orbit ? 1 : far * .0); oy = (.5 - a.y) * 2 * (this.orbit ? 1 : 0); if (!this.orbit && this.shift) { this.shift = mix(this.shift, 0, .12); if (this.shift < .002) this.shift = 0; ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift; }
     const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000); this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt;
     let e0 = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n0 = cross(up, e0); const fwdH = unit(add(mulS(n0, Math.cos(cam.head)), e0, Math.sin(cam.head)));
-    const back = unit(add(mulS(up, Math.cos(cam.tilt)), fwdH, -Math.sin(cam.tilt))); let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist);
+    const low = Math.min(cam.tilt, 1.56), raise = cam.tilt - low, back = unit(add(mulS(up, Math.cos(low)), fwdH, -Math.sin(low))); /* past the horizon the eye stays and the head goes up, to the sky */ let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist);
     let r = len(eye), clear = r - R; if (this.g.rocky && !this.orbit && clear < 20000) { const ed = mulS(eye, 1 / r), g = this.follow("eye", ed, Math.max(cam.dist * .01, .02)), m = Math.max(.012, Math.min(cam.dist * .12, 60)); if (clear < g + m) { eye = mulS(ed, R + g + m); r = R + g + m; } clear = r - R - g; }
-    this.altitude = Math.max(clear, .01); this.eye = eye; this.base = base; const z = unit(add(eye, base, -1)), upv = cam.tilt < .001 ? fwdH : up; let x = unit(cross(upv, z)); const y = cross(z, x);
+    this.altitude = Math.max(clear, .01); this.eye = eye; this.base = base; let z = unit(add(eye, base, -1)); const upv = cam.tilt < .001 ? fwdH : up, x = unit(cross(upv, z)); if (raise > 0) z = unit(rotate(z, x, raise)); const y = cross(z, x);
     this.close = Math.max(.006, Math.min(cam.dist, this.altitude) * .55); const near = this.near0 = Math.max(.004, Math.min(cam.dist, this.altitude) * (cam.dist > R ? .5 : .16)), hz = Math.sqrt(Math.max(r * r - R * R, 0)), farZ = (cam.dist > R * .2 ? r + R * .1 : hz + Math.sqrt(2 * R * Math.max(this.g.heightM[1] * 1.2, 100)) + 2000) * 1.02;
     const K = this.K = 1 / Math.max(near, 1e-3), nn = near * K, ff = farZ * K; this.focal = this.h / 2 / th;
     const P = [1 / (th * asp), 0, 0, 0, 0, 1 / th, 0, 0, -ox, -oy, -(ff + nn) / (ff - nn), -1, 0, 0, -2 * ff * nn / (ff - nn), 0], Vw = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1]; this.VP = mul(P, Vw); this.inv = invert(this.VP); this.axes = { x, y, z, th, asp, ox, oy };
@@ -818,22 +830,26 @@ class View {
   }
   cloudUniforms() {
     const gl = this.gl, c = this.cam; this.tex("uCloud", this.cTex); this.tex("uFluff", this.fluff, gl.TEXTURE_3D); this.f("uDeck", ...this.deck); this.f("uCover", this.o.cover === undefined ? 1 : this.o.cover);
-    this.tex("uWeather", this.weatherT || this.cTex); this.f("uWs", ...SIDES); const l = this.cur.u.uWx; if (l) gl.uniform3fv(l, [...(this.mid || [0, 1, 0]), ...(this.midX || [1, 0, 0]), ...(this.midY || [0, 0, 1]), 0, this.mid ? 1 : 0, 0]);
+    this.tex("uWeather", this.weatherT || this.cTex); this.f("uWs", ...SIDES); this.f("uKinds", this.g.clouds ? 1 : 0); this.tex("uWorld", this.worldT || this.cTex); const l = this.cur.u.uWx; if (l) gl.uniform3fv(l, [...(this.mid || [0, 1, 0]), ...(this.midX || [1, 0, 0]), ...(this.midY || [0, 0, 1]), 0, this.mid ? 1 : 0, this.worldT && !this.baking && this.altitude > this.R * .9 ? 1 : 0]);
   }
   // The weather around the camera, worked out once for a stretch of the way: two sheets side by side, 150 and 1200 km to a side.
   weather() {
-    const gl = this.gl, e = unit(this.eye), key = [this.g.name, this.cTex, this.o.cover]; if (this.altitude > 3e6) { this.mid = null; return; } if (this.mid && len(add(e, this.mid, -1)) * this.R < SIDES[0] * .2 && key.every((k, i) => k === this.midKey[i])) return;
-    if (!this.weatherT) { this.weatherT = this.texture(SHEET * 2, SHEET, gl.R16F, 0, 0, null, {}); this.weatherF = this.target([this.weatherT]); }
-    this.mid = null; const x = unit(cross(Math.abs(e[1]) > .9 ? [1, 0, 0] : [0, 1, 0], e)), y = cross(e, x); gl.bindFramebuffer(gl.FRAMEBUFFER, this.weatherF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); this.use("weather"); this.air(); this.cloudUniforms(); this.tex("uWeather", null); gl.uniform3fv(this.cur.u.uWx, [...e, ...x, ...y, 0, 0, 0]);
-    SIDES.forEach((d, i) => { this.f("uSide", d); gl.viewport(i * SHEET, 0, SHEET, SHEET); gl.drawArrays(gl.TRIANGLES, 0, 3); }); this.mid = e; this.midX = x; this.midY = y; this.midKey = key;
+    const gl = this.gl, e = unit(this.eye), key = [this.g.name, this.cTex, this.o.cover], same = k => k && key.every((v, i) => v === k[i]), paint = (f, x, y, w, h, side) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); this.f("uSide", side); gl.viewport(x, y, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const begin = uWx => { this.mid = null; this.baking = true; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); this.use("weather"); this.air(); this.cloudUniforms(); this.tex("uWeather", null); this.tex("uWorld", null); gl.uniform3fv(this.cur.u.uWx, uWx); this.baking = false; };
+    // From space: the whole planet once, as fine as a pixel of the full disc.
+    if (this.altitude > this.R * .9) { this.mid = null; if (same(this.worldKey)) return; const W = this.mobile ? 2048 : 4096; if (!this.worldT) { this.worldT = this.texture(W, W / 2, gl.RG16F, 0, 0, null, { wrap: true }); this.worldF = this.target([this.worldT]); } begin([...e, 1, 0, 0, 0, 1, 0, 0, 0, 0]); paint(this.worldF, 0, 0, W, W / 2, -TAU * this.R / W); this.worldKey = key; return; }
+    if (this.altitude > 3e6) { this.mid = null; return; } if (this.mid && len(add(e, this.mid, -1)) * this.R < SIDES[0] * .2 && same(this.midKey)) return;
+    if (!this.weatherT) { this.weatherT = this.texture(SHEET * 2, SHEET, gl.RG16F, 0, 0, null, {}); this.weatherF = this.target([this.weatherT]); }
+    const x = unit(cross(Math.abs(e[1]) > .9 ? [1, 0, 0] : [0, 1, 0], e)), y = cross(e, x); begin([...e, ...x, ...y, 0, 0, 0]);
+    SIDES.forEach((d, i) => paint(this.weatherF, i * SHEET, 0, SHEET, SHEET, d)); this.mid = e; this.midX = x; this.midY = y; this.midKey = key;
   }
   // The clouds themselves, walked through by clouds.js at half the resolution.
   sky3d() {
     const gl = this.gl, C = window.GenesisClouds, a = this.axes, eye = this.eye; if (!this.deck[3] || this.g.overcast || !this.g.rocky || !C) return this.pass = null;
-    const P = this.walker || (this.walker = new C.Pass(gl, { hooks: CLOUD_HOOKS, size: this.mobile ? 64 : 128 })), was = this.eye0 || eye, move = add(eye, was, -1), turn = this.axes0 ? len(add(a.x, this.axes0.x, -1)) + len(add(a.z, this.axes0.z, -1)) + Math.abs(a.ox - this.axes0.ox) : 1, k = (this.deck[1] - this.deck[0]) / 6300, s = this.deck[1] + this.R;
+    const P = this.walker || (this.walker = new C.Pass(gl, { hooks: CLOUD_HOOKS, size: this.mobile ? 64 : 128 })), was = this.eye0 || eye, move = add(eye, was, -1), turn = this.axes0 ? len(add(a.x, this.axes0.x, -1)) + len(add(a.z, this.axes0.z, -1)) + Math.abs(a.ox - this.axes0.ox) : 1, k = clamp((this.deck[1] - this.deck[0]) / 12000, .35, 2), s = this.deck[1] + this.R;
     if (len(move) > this.altitude * 1e-4 || turn > 1e-5) this.settle = 24; else if (this.settle > 0) this.settle--;
     const v = { x: a.x, y: a.y, z: a.z, lens: [a.th * a.asp, a.th, a.ox, a.oy], move, width: this.w, height: this.h, scale: this.mobile ? .4 : .5, steps: this.mobile ? 30 : 64, instant: this.instant, reset: len(move) > this.altitude * .6 };
-    const set = q => { this.cur = q; this.air(); this.cloudUniforms(); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE); this.v3("uCam", eye); this.v3("uSun", this.sunDir); this.m4("uInv", this.inv); this.f("uK", this.K); this.f("uAlt", len(eye) - this.R); this.f("uRocky", this.altitude > 3e4 ? 1 : 0); const l = q.u.uAt; if (l) gl.uniform3fv(l, [11000, 2300, 410].flatMap(w => eye.map(e => { const t = e / (w * k); return t - Math.floor(t); }))); };
+    const set = q => { this.cur = q; this.air(); this.cloudUniforms(); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE); this.v3("uCam", eye); this.v3("uSun", this.sunDir); this.m4("uInv", this.inv); this.f("uK", this.K); this.f("uAlt", len(eye) - this.R); this.f("uRocky", this.altitude > 3e4 ? 1 : 0); const l = q.u.uAt; if (l) gl.uniform3fv(l, [11000, 2300, 410, 17300, 130000].flatMap(w => eye.map(e => { const t = e / (w * k); return t - Math.floor(t); }))); };
     let on = false; for (let i = this.finish ? 14 : 1; i > 0; i--) { on = P.draw(v, set); v.move = [0, 0, 0]; v.reset = false; } this.eye0 = [...eye]; this.axes0 = a; this.pass = on ? P : null; if (!on) this.settle = 24;
   }
   frame(budget) {
@@ -884,13 +900,13 @@ class View {
   leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.spinning = false; this.still = false; this.wake(); }
   zoom(f, px, py) {
     if (!this.g) return; const c = this.cam, min = this.g.rocky ? .02 : this.sky.deckAlt * .6, far = this.far || this.R * 5, max = Math.max(this.R * 5, far, this.reach || 0), was = c.dist; const p = px !== undefined && f < 1 ? this.pick(px, py) : null; this.leave(); const d = clamp(c.dist * f, min, max), k = 1 - d / c.dist; c.dist = d;
-    if (p && k > 0) { const u = unit(p); c.dir = unit(add(mulS(c.dir, 1 - k), u, k)); } if (c.dist > this.R * 1.5) c.tilt *= .9; this.still = false; this.wake(); if (f > 1 && c.dist > far * .68 && was < far) {   // `reach` lets a page go on outwards, past the overview
+    if (p && k > 0) { const u = unit(p); c.dir = unit(add(mulS(c.dir, 1 - k), u, k)); } if (c.dist > 2e4 && c.tilt > 1.56) c.tilt = Math.max(1.56, c.tilt * .97); if (c.dist > this.R * 1.5) c.tilt *= .9; this.still = false; this.wake(); if (f > 1 && c.dist > far * .68 && was < far) {   // `reach` lets a page go on outwards, past the overview
       const dir = c.dir; this.orbit = true; this.shift = 0; this.spinning = true; c.dir = dir; c.tilt = 0; c.head = 0; }
   }
   pan(dx, dy) { const c = this.cam, a = this.axes; this.spinning = false; const k = (this.orbit ? this.altitude : c.dist) / (this.canvas.clientHeight / 2) * a.th / this.R, up = c.dir, s = 1 / Math.max(Math.cos(c.tilt), .35); const fwd = unit(add(a.y, up, -dot(a.y, up))), fw = len(fwd) > .5 ? fwd : a.y; const t = add(mulS(a.x, -dx * k), fw, dy * k * s), l = len(t); if (l > 0) { const ax = cross(up, mulS(t, 1 / l)), n = unit(rotate(up, ax, Math.min(l, .5))); // carry the heading along
       const e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)), no = cross(n, e), f = rotate(this.forward(), ax, Math.min(l, .5)); c.dir = n; if (!this.orbit) c.head = Math.atan2(dot(f, e), dot(f, no)); } this.still = false; this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
-  turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
+  turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : c.dist > 2e4 ? 1.56 : 2.7); }
   // The way down waits a little for the ground it leads to.
   glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
