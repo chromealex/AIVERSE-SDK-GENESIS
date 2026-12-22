@@ -14,7 +14,7 @@ const CSS=`.dive-panel{position:absolute;z-index:3;left:var(--edge);top:84px;bot
 .dive-panel.on{opacity:1;visibility:visible;transition:opacity .6s}.dive-panel b{display:block;font-size:34px;font-weight:500;line-height:1.05;letter-spacing:-.02em}.dive-panel :is(b,.p){font-variant-numeric:tabular-nums}.dive-read .p{font-size:20px}.dive-read .s{font-size:13px}
 .dive-note{margin-top:6px;height:56px}.dive-strip,.dive-names{position:absolute;top:158px;bottom:12px}.dive-strip{left:0;width:26px;border-radius:13px;overflow:hidden;box-shadow:0 0 0 1px #ffffff30}.dive-strip canvas{width:100%;height:100%;display:block}
 .dive-names{left:44px;right:0}.dive-names span{position:absolute;left:0;transform:translateY(-50%);color:#d5dcec;transition:color .3s;white-space:nowrap}.dive-names .now{color:#fff;font-weight:600}
-.dive-names small{font-size:12px;opacity:.8}
+.dive-panel.sea b{font-size:26px;line-height:1.15}.dive-names small{font-size:12px;opacity:.8}
 .dive-bead{position:absolute;left:-49px;width:36px;height:3px;margin-top:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 6px #000}
 @media(max-width:820px){.dive-panel{left:20px;top:104px;bottom:auto;width:62vw}.dive-panel b{font-size:26px}.dive-strip,.dive-names,.dive-note{display:none}}
 @media(min-width:821px) and (max-width:1100px){.dive-panel{top:190px}}
@@ -56,9 +56,9 @@ window.GenesisDepths=parent=>{
   return {sea(u){
     const on=!!u;if(!on)return this.show(null,null);const now=performance.now();if(now-told<90)return;told=now;
     const h=canvas.parentNode.clientHeight,bed=Math.max(u.bedM,u.depthM+.4),was=of&&of.sea;el.classList.add('on');if(!was||Math.abs(was-bed)>bed*.03||size!==h||code!==T.code){of={sea:bed};size=h;code=T.code;if(h)water(bed);}
-    const bar=u.pressurePa/1e5;set(big,T.num(bar,bar<10?1:0)+' '+T('бар'));set(small,T('дно на глубине {h}',{h:long(bed)}));set(basis,T('расчёт'));set(note,u.light<1e-5?T('Солнечный свет сюда не доходит.'):'');
-    const zone=ZONES.filter(z=>z[0]<=u.depthM).pop();for(const n of names.children)if(n!==bead)n.classList.toggle('now',!!zone&&n.dataset.name===zone[1]);bead.style.top=100*down(u.depthM,of.sea)+'%';
-  },show(P,r){
+    const zone=ZONES.filter(z=>z[0]<=u.depthM).pop()||ZONES[0];el.classList.add('sea');set(big,T(zone[1]));set(small,T('дно на глубине {h}',{h:long(bed)}));set(basis,'');set(note,u.light<1e-5?T('Солнечный свет сюда не доходит.'):'');
+    for(const n of names.children)if(n!==bead)n.classList.toggle('now',n.dataset.name===zone[1]);bead.style.top=100*down(u.depthM,of.sea)+'%';
+  },show(P,r){el.classList.remove('sea');
     const on=!!(P&&r);el.classList.toggle('on',on);if(!on)return;const now=performance.now();if(now-told<90)return;told=now;
     const h=canvas.parentNode.clientHeight;if(of!==P||size!==h||code!==T.code){of=P;size=h;code=T.code;if(h)draw(P);}
     const bar=r.pressurePa/1e5;set(big,T.num(Math.round(r.temperatureC))+' °C');set(small,T.num(bar,clamp(1-Math.floor(Math.log10(Math.max(bar,1e-4))),0,3))+' '+T('бар'));set(basis,T(r.basis==='measured'?'измерено':'расчёт'));

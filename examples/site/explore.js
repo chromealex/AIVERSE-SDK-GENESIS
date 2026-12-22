@@ -178,6 +178,7 @@ function height(v){
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
   for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
   where(s,h);
+  const off=now.atlas&&now.set==='far';$('#how').hidden=!off||/hypothetical/.test(now.id);$('#guess').hidden=!(off&&!s.orbit&&h>-200&&h<3e3&&/plants|animals/.test(now.atlas.stage));      // nobody has seen life there
   const near=!reading&&(!!(v.view&&v.view.falling)||!s.orbit&&h<R*1.1);box.classList.toggle('near',near);$('#home').hidden=!near||!!(v.view&&v.view.falling);locate(s,near);
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead

@@ -1701,6 +1701,8 @@ GENESIS_LANG({
 "Где аппарат сейчас, неизвестно: свежие орбиты не загрузились":"Não se sabe onde a nave está agora: as órbitas recentes não carregaram",
 "не работает":"fora de serviço",
 "дно на глубине {h}":"fundo a {h}",
+"Облик условный: жизнь здесь не обнаружена":"Aspeto imaginado: não foi encontrada vida aqui",
+"Измерены только размер или масса планеты, её орбита и звезда. Воздух, температуру, моря и рельеф посчитала модель. Растения и животные нарисованы по земному образцу.":"Só foram medidos o tamanho ou a massa do planeta, a sua órbita e a sua estrela. O ar, a temperatura, os mares e o relevo foram calculados pelo modelo. As plantas e os animais são desenhados segundo os da Terra.",
 "Солнечная зона":"Zona fótica",
 "Сумеречная зона":"Zona crepuscular",
 "Полуночная зона":"Zona da meia-noite",
