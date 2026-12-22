@@ -86,6 +86,25 @@ int main(int argc,char** argv) {
     double in=0, on=0;
     for (int i=0;i<4000;++i) { const double h=w->height(direction(10+((i%5)*.05-.1)*metre,20+(i*.005)*metre),.004)-100; in+=h<-.008; on+=h==0; }
     check(in>400 && in<2400,"soles press a part of the way",in); check(on>400,"bare ground between the prints",on);
+    // Craters of falls: a bowl with a flat floor and a rim, ejecta on the ground, nothing far away; from afar no relief of it.
+    const auto fall=[&](double east,double north,double wide,double deep,bool dark) {
+        auto f=file(Tracks::crater|(dark ? 1024u : 0u),{{10-north/2*metre,20-east/2*metre/std::cos(10*kPi/180)},{10+north/2*metre,20+east/2*metre/std::cos(10*kPi/180)}});
+        const auto w=std::uint32_t(std::lround(wide*100))|std::uint32_t(std::lround(deep*100))<<16; for (int i=0;i<4;++i) f[std::size_t(8+i)]=std::uint8_t(w>>(8*i));
+        return f;
+    };
+    const auto pit=Tracks::press(std::make_unique<Ball>(),fall(0,15,14.9,2.2,false)), gouge=Tracks::press(std::make_unique<Ball>(),fall(25,0,2.5,.35,true));
+    const auto dip=[&](const Surface& s,double east,double north,double step) { return s.height(direction(10+north*metre,20+east*metre/std::cos(10*kPi/180)),step)-100; };
+    check(std::fabs(dip(*pit,0,0,.05)+2.2)<.02 && std::fabs(dip(*pit,1.2,1.2,.05)+2.2)<.1,"the floor of a crater",dip(*pit,0,0,.05));
+    double rim=0; for (int i=0;i<64;++i) rim+=dip(*pit,8*std::cos(i*kPi/32),8*std::sin(i*kPi/32),.05)/64;
+    check(rim>.15 && rim<.7,"its rim",rim);
+    check(dip(*pit,75,0,.05)==0 && dip(*pit,0,0,30)==0,"nothing far away and from afar",dip(*pit,75,0,.05));
+    check(dip(*gouge,8,0,.05)<-.15 && dip(*gouge,0,8,.05)>-.01,"a gouge is long and narrow",dip(*gouge,8,0,.05));
+    for (int level=15;level<=22;++level) {
+        const Tile t=over(10+7*metre,20,level); const Baked a=bake(*pit,t), b=bake(*pit,{t.face,level,t.x+1,t.y}); double worst=0; int light=0;
+        for (int j=-1;j<=N+1;++j) for (int i=-1;i<=1;++i) worst=std::max(worst,std::fabs(a.h[std::size_t((j+1)*W+N+i+1)]-b.h[std::size_t((j+1)*W+i+1)]));
+        for (const auto& c:a.c) light+=c.color[0]>112;
+        check(worst<1e-6,"neighbours meet at a crater",worst); if (t.side(R)/N<4 && t.side(R)>30) check(light>20,"light ejecta",light);
+    }
     // The Moon.
     std::ifstream f(argv[1],std::ios::binary);
     const std::vector<char> bytes((std::istreambuf_iterator<char>(f)),{});
@@ -98,6 +117,7 @@ int main(int argc,char** argv) {
     if (argc>2) {
         const std::string to=argv[2];
         picture(*g,10,20+30*metre,19,to+"/turn.pgm"); picture(*g,10+.915*metre,20+10*metre,22,to+"/rut.pgm"); picture(*w,10,20+10*metre,22,to+"/boots.pgm");
+        picture(*pit,10,20,17,to+"/pit.pgm"); picture(*pit,10,20,18,to+"/pit_near.pgm"); picture(*gouge,10,20,17,to+"/gouge.pgm");
         picture(*moon,.67416,23.47314,17,to+"/apollo11.pgm"); picture(*moon,38.3151705,-35.0079815,17,to+"/lunokhod.pgm"); picture(*moon,-3.0128,-23.4219,15,to+"/apollo12.pgm");
     }
     if (!failures) std::printf("planet tracks: ok, %d places\n",marks);

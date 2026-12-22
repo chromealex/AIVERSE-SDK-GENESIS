@@ -698,10 +698,102 @@ def board(d):
     return m
 
 
+# ---- fences and hedges: a piece two metres long, x looks across it
+
+def railing(d, high=1.15, kerb=0., gap=.125, r=.0085):
+    """Bars with points between two rails."""
+    m = Thing(d)
+    if kerb:
+        m.block(-.15, .15, -1.0, 1.0, -.35, kerb, (.42, .39, .33), .85, .015)
+    lo, hi = kerb + .12, high - .14
+    for z in (lo, hi) + ((high - .32,) if high > 1.6 else ()):
+        m.block(-.018, .018, -1.0, 1.0, z - .010, z + .010, DARK, .45)
+    n = round(2 / gap)
+    step = (1, 1, 2, 4)[d]
+    for k in range(0, n, step):
+        y = -1 + (k + .5 * step) * gap
+        a = r if d < 2 else r * step * .8
+        post = k in (0, n // 2) and d < 2
+        if post:
+            a = r * 2
+        c = np.array([(a, 0), (0, a), (-a, 0), (0, -a)]) if d else a * np.stack([np.cos(np.arange(6) * np.pi / 3), np.sin(np.arange(6) * np.pi / 3)], 1)
+        q = len(c)
+        top = high - .06
+        v = np.concatenate([np.column_stack([c[:, 0], c[:, 1] + y, np.full(q, z)]) for z in (-.2 if not kerb else kerb, top)])
+        f = np.array([t for i in range(q) for t in ((i, (i + 1) % q, q + (i + 1) % q), (i, q + (i + 1) % q, q + i))])
+        m.add(*smooth(v, f, 80), PLAIN, DARK, .45)
+        if d < 2:      # the point: a small leaf of iron
+            b = 2.1 * a
+            v = np.array([(a * .7, y, top), (0, y + b, top + .035), (-a * .7, y, top), (0, y - b, top + .035), (0, y, high + (.05 if post else .02)), (0, y, top - .012)])
+            f = np.array([(5, 0, 1), (5, 1, 2), (5, 2, 3), (5, 3, 0), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)])
+            m.add(*facets(v, f), PLAIN, DARK, .45)
+    return m
+
+
+def railing_high(d):
+    return railing(d, 2.25, .35, .14, .0105)
+
+
+def hoops(d):
+    """Low bent rods round the flower beds."""
+    m = Thing(d)
+    if d == 3:
+        return m.block(-.01, .01, -1, 1, .33, .36, GREEN, .5)
+    w = .30
+    for k in range(10):
+        y = -1 + .1 + k * .2
+        m.pipe([(0, y - w / 2, -.1), (0, y - w / 2, .28), *arc((0, y - w / 2, .30), (0, y - w / 2, .46), (0, y, .46), (5, 3, 2)[d]), *arc((0, y, .46), (0, y + w / 2, .46), (0, y + w / 2, .30), (5, 3, 2)[d]), (0, y + w / 2, -.1)], .008, GREEN, sides=(6, 4, 3)[d])
+    return m.block(-.006, .006, -1, 1, .14, .155, GREEN, .5)
+
+
+def hedge(d):
+    """A clipped hedge, 0.8 m high: leaves over a dark core."""
+    m = Thing(d)
+    r = np.random.default_rng(4)
+    for k in range((900, 260, 70, 20)[d]):
+        s = (.045, .075, .14, .27)[d] * r.uniform(.8, 1.25)
+        side = r.choice(5, p=(.32, .32, .30, .03, .03))
+        y, z, x = r.uniform(-1, 1), r.uniform(.02, .80), r.uniform(-.26, .26)
+        p, q = [((.27, y, z), (1, 0, .15)), ((-.27, y, z), (-1, 0, .15)), ((x, y, .80), (0, 0, 1)), ((x, 1, z), (0, 1, .1)), ((x, -1, z), (0, -1, .1))][side]
+        p = np.array(p) + r.normal(size=3) * .012
+        q = np.array(q) + r.normal(size=3) * .45
+        q /= np.linalg.norm(q)
+        u = np.cross(q, r.normal(size=3))
+        u /= np.linalg.norm(u)
+        w = np.cross(q, u) * .6
+        m.sheet([p - u * s, p - w * s, p + u * s, p + w * s], LEAF, np.array([.036, .080, .022]) * r.uniform(.6, 1.45), .6)
+    v, f = box(-.245, .245, -1, 1, -.1, .775)
+    m.add(*facets(v, f), LEAF, (.017, .038, .011), .9)
+    return m
+
+
+def flowers(d):
+    """A metre of a bed: low green with blossoms of a summer bedding."""
+    m = Thing(d)
+    r = np.random.default_rng(12)
+    hue = [(.80, .28, .02), (.75, .55, .03), (.55, .03, .04), (.42, .08, .35), (.70, .66, .55)]
+    for k in range((110, 40, 14, 5)[d]):      # leaves
+        x, y = r.uniform(-.5, .5, 2)
+        h, w, a = r.uniform(.12, .30), (.022, .04, .08, .16)[d] * r.uniform(.8, 1.4), r.uniform(0, 6.3)
+        u, v = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0]) * .1
+        m.sheet([np.array([x, y, 0]) - u * w * .4, np.array([x, y, h * .55]) - u * w + v * .4, np.array([x, y, h]) + v, np.array([x, y, h * .55]) + u * w + v * .4], LEAF, np.array([.05, .12, .03]) * r.uniform(.6, 1.5), .6)
+    for k in range((64, 30, 14, 7)[d]):      # blossoms: a cup of petals
+        x, y, z, q = *r.uniform(-.48, .48, 2), r.uniform(.24, .40), (.030, .042, .06, .085)[d] * r.uniform(.75, 1.25)
+        c = np.array(hue[int((y + .5) * 2.4 + r.uniform(0, 2.6)) % 5]) * r.uniform(.8, 1.1)
+        n = (6, 5, 4, 4)[d]
+        t = r.uniform(0, 6.3) + np.arange(n) * 2 * np.pi / n
+        rim = np.stack([x + q * np.cos(t), y + q * np.sin(t), np.full(n, z + q * .35)], 1)
+        a = np.array([[[x, y, z], rim[i], rim[(i + 1) % n]] for i in range(n)])
+        m.add(*facets(a.reshape(-1, 3), np.arange(3 * n).reshape(-1, 3)), LEAF, c, .7)
+        if d == 0:
+            m.pipe([(x, y, .05), (x, y, z)], .0025, (.05, .12, .03), sides=3)
+    return m
+
+
 THINGS = [('lamp', lamp), ('lantern', lantern), ('signal', signal), ('bench', bench), ('bin', bin_), ('benchParis', bench_paris), ('binParis', bin_paris), ('dumpster', dumpster), ('wheelie', wheelie), ('bollard', bollard),
           ('bollardParis', bollard_paris), ('bicycle', bicycle), ('rack', rack), ('shelter', shelter), ('stopPole', stop_pole), ('signPost', sign_post), ('cabinet', cabinet), ('manhole', manhole), ('grate', grate), ('morris', morris),
           ('kiosk', kiosk), ('postbox', postbox), ('hydrant', hydrant), ('vending', vending), ('pole', pole), ('wire', wire), ('cafeTable', cafe_table), ('cafeChair', cafe_chair), ('parasol', parasol), ('planter', planter), ('cone', cone),
-          ('bags', bags), ('blade', blade), ('board', board), ('signalUS', signal_us), ('scooter', scooter), ('treeGrate', tree_grate)]
+          ('bags', bags), ('blade', blade), ('board', board), ('signalUS', signal_us), ('scooter', scooter), ('treeGrate', tree_grate), ('railing', railing), ('railingHigh', railing_high), ('hoops', hoops), ('hedge', hedge), ('flowers', flowers)]
 
 
 def size_of(m):
