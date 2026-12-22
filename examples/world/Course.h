@@ -28,6 +28,7 @@ struct Anchor {
     Vec star;                   // from the body to the star that lights it; zero for a star
     int host=-1;                // planet of a moon or a craft, not the star
     bool craft=false;
+    double level=0;             // m: from six times this distance to it the wheel lifts the eyes to the horizon; a giant has nothing to look at below
 };
 
 /// The scene answers for the date it shows.
@@ -186,7 +187,7 @@ public:
         if(deeper && deeper(on_,f,spot_.distance)) { turning_=false; return; }
         const Anchor b=w.anchor(on_); const double was=spot_.distance;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,b.closest,std::max(far_*1.8,kReach));
-        if(f<1) { turning_=false; return; }
+        if(f<1) { turning_=false; if(b.level>0) spot_.tilt=std::max(spot_.tilt,1.42*(1-course::smooth(std::log(b.level),std::log(b.level*6),std::log(spot_.distance)))); return; }
         outward(was);
         if(spot_.distance>far_*.68 && was<far_) { overview_=true; slack_=std::log(spot_.distance/far_); }
     }

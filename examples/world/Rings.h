@@ -402,6 +402,8 @@ layout(std140) uniform U0 {
   vec4 uShadeX,uShadeY,uShadeZ,uShadeOff[2];     // axes of the shadow maps; the eye in each of them
 };
 )";
+public:
+    /// hash(), r01(), grad(), noised(): the noise on whole cells, for other layers too.
     static constexpr const char* kNoise=R"(
 uint hash(ivec3 p,uint s){ uint h=s*0x9E3779B1u; h=(h^uint(p.x))*0x85EBCA77u; h^=h>>15; h=(h^uint(p.y))*0xC2B2AE3Du; h^=h>>13; h=(h^uint(p.z))*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^h>>11; }
 float r01(uint h){ return float(h&0xffffffu)/16777215.; }
@@ -415,6 +417,7 @@ vec4 noisedAt(ivec3 b,vec3 x,uint s){                      // gradient noise and
     +du*(vec3(vb,vc,ve)-va+u.yzx*vec3(va-vb-vc+vd,va-vc-ve+vg,va-vb-ve+vf)+u.zxy*vec3(va-vb-ve+vf,va-vb-vc+vd,va-vc-ve+vg)+u.yzx*u.zxy*(-va+vb+vc-vd+ve-vf-vg+vh))); }
 vec4 noised(vec3 x,uint s){ return noisedAt(ivec3(0),x,s); }
 )";
+private:
     // The ring as measured, how it is dealt out, and what lies between the blocks.
     static constexpr const char* kRing=R"(
 uniform sampler2D tex1;
