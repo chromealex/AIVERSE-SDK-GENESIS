@@ -18,6 +18,7 @@ const turned = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), d = dot(k,
 const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; };
 const latOf = d => Math.asin(clamp(d[1], -1, 1)) / RAD, lonOf = d => Math.atan2(-d[2], d[0]) / RAD;
 const HERE = (typeof document !== "undefined" && document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
+const word = t => window.T ? window.T(t) : t;                                       // the site's translations, when the page has them
 const once = {}; const script = src => once[src] = once[src] || new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
 const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); });
 
@@ -260,7 +261,7 @@ class Orbits {
     return [(dot(r, a.x) / (a.th * a.asp * w) + a.ox) * .5 + .5, .5 - (dot(r, a.y) / (a.th * w) + a.oy) * .5, w]; }
   clear() { for (const t of this.tags || []) t.remove(); this.tags = []; this.note(null); }
   tag() { const t = document.createElement("span"); t.className = "solar-tag"; t.style.cssText = "position:absolute;left:0;top:0;font-size:12px;line-height:1;font-weight:500;letter-spacing:.01em;color:#dfe7fa;text-shadow:0 0 6px #000,0 0 2px #000;white-space:nowrap;padding:6px 8px;will-change:transform"; this.words.append(t); return t; }
-  note(s) { if (!s) { if (this.mark) this.mark.style.display = "none"; return; } const t = this.mark = this.mark || this.tag(); t.style.display = ""; t.style.color = "#fff"; t.textContent = `${s.name} · ${Math.round(s.altitudeKm).toLocaleString(this.o.lang || undefined)} km`; t.style.transform = `translate(${(s.xy[0] + 3).toFixed(1)}px,${(s.xy[1] - 12).toFixed(1)}px)`; }
+  note(s) { if (!s) { if (this.mark) this.mark.style.display = "none"; return; } const t = this.mark = this.mark || this.tag(); t.style.display = ""; t.style.color = "#fff"; t.textContent = `${s.name} · ${Math.round(s.altitudeKm).toLocaleString(window.T ? window.T.locale : undefined)} ${word("км")}`; t.style.transform = `translate(${(s.xy[0] + 3).toFixed(1)}px,${(s.xy[1] - 12).toFixed(1)}px)`; }
   label(rows, v, spin) {
     const W = this.words.clientWidth, H = this.words.clientHeight, taken = []; let k = 0; const most = W < 700 ? 9 : 22;
     for (const r of rows) { r.xy = null; if (r.fade < .12 && r !== this.hot) continue; const s = this.screen(r.p, v, spin); if (!s) continue; const x = s[0] * W, y = s[1] * H; r.xy = [x, y]; if (x < 4 || y < 4 || x > W - 8 || y > H - 8) continue; if (k >= most && r !== this.hot) continue; if (/^S\//.test(r.name) && r !== this.hot) continue; const wide = r.name.length * 7 + 16; if (r !== this.hot && taken.some(t => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + wide)) continue; taken.push([x, y, wide]);
@@ -291,7 +292,7 @@ class Solar {
     const token = this.token = {}; if (!this.bodies) { const d = await json(this.base + "bodies.json"); this.bodies = new Map((d.bodies || d).filter(b => b.ready !== false).map(b => [b.id, b])); } const b = this.bodies.get(id); if (!b) throw new Error("no body " + id); const at = b.view.as ? { ...this.bodies.get(b.view.as), view: { ...this.bodies.get(b.view.as).view, ...b.view } } : b;
     const kind = at.view.type === "globe" ? "globe" : "space"; if (!this[kind]) await this.make(kind); if (token !== this.token) return this; const v = this[kind]; v.anchor = { ...v.anchor, ...this.anchor }; this.over.show(at, this.base, this.lang).then(() => { if (token === this.token) this.widen(); });
     if (kind === "globe") await v.show((this.o.maps || {})[id] || at.view.maps || this.base + id + "/globe/"); else await v.show(at, this.base); if (token !== this.token) return this;
-    this.body = at; this.live = v; for (const k of ["globe", "space"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = b.caption || ""; this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); this.wake(); return this;
+    this.body = at; this.live = v; for (const k of ["globe", "space"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = word(b.caption || ""); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); this.wake(); return this;
   }
   hover(e) {
     if (e.buttons || e.pointerType === "touch" || !this.live) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y), tell = this.o.onHover || (() => {});

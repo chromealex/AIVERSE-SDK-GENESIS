@@ -747,8 +747,8 @@ class View {
   // Everything the picture needs, at once; for stills and tests.
   capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
-  loop(now) {
-    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; this.raf = -1;   // busy: a wake() from inside must not start a second loop const dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = this.keysMove(dt) || this.glide(dt);
+  loop(now) { // while it runs, raf is busy: a wake() from inside must not start a second loop
+    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; this.raf = -1; const dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = this.keysMove(dt) || this.glide(dt);
     if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .02)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .02)); }
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     // Keep it moving: a slow machine gets fewer pixels, never less ground.
