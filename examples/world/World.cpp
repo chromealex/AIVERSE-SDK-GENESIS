@@ -950,9 +950,9 @@ EMSCRIPTEN_KEEPALIVE void world_stroke(double ahead, double aside, int fast) { a
 EMSCRIPTEN_KEEPALIVE void world_lives(int body, const char* text) { app->lives(body,text); }
 EMSCRIPTEN_KEEPALIVE void world_surface(int body, int w, int h, const std::uint8_t* t, double scale, double low) { app->surface(body,w,h,t,scale,low); }
 /// A model of examples/atlas/sea after inflate and its picture; size 0: it could not be loaded.
-EMSCRIPTEN_KEEPALIVE void world_model(const char* file, const std::uint8_t* bytes, int size, int w, int h, const std::uint8_t* rgba) {
+EMSCRIPTEN_KEEPALIVE void world_model(const char* file, const std::uint8_t* bytes, int size, int w, int h, const std::uint8_t* rgba, int rw, int rh, const std::uint8_t* relief) {
     if (!app->undersea) return;
-    if (size>0) app->undersea->model(*app->device(),file,bytes,std::size_t(size),w,h,rgba); else app->undersea->lost(file);
+    if (size>0) app->undersea->model(*app->device(),file,bytes,std::size_t(size),w,h,rgba,{rw,rh,rw>0 ? relief : nullptr}); else app->undersea->lost(file);
     app->dirty=true;
 }
 /// under water, depth, height of the bed, pressure in Pa, C, share of daylight, temperature measured, level 0..1, look, heading, lat, lon

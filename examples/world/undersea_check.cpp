@@ -135,9 +135,11 @@ int main(int argc, char** argv) {
     sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
+    // After the picture: width, height and bytes of NAME.r.webp, if there are any.
+    const auto reliefOf=[](const Bytes& m, std::size_t at) { std::uint32_t w[2]{}; if (m.size()>at+8) std::memcpy(w,m.data()+at,8); return w[0] && m.size()>=at+8+std::size_t(w[0])*w[1]*4 ? gw::Undersea::Sheet4{int(w[0]),int(w[1]),m.data()+at+8} : gw::Undersea::Sheet4{}; };
     const auto model3d=[&](const std::string& file) {
         const auto m=read(life+"/"+file+".raw"); std::uint32_t head[3]{}; if (m.size()>12) std::memcpy(head,m.data(),12);
-        if (m.size()<12+std::size_t(head[0])+std::size_t(head[1])*head[2]*4 || !under.model(*dev,file,m.data()+12,head[0],int(head[1]),int(head[2]),m.data()+12+head[0])) std::fprintf(stderr,"no model %s\n",file.c_str()); };
+        if (m.size()<12+std::size_t(head[0])+std::size_t(head[1])*head[2]*4 || !under.model(*dev,file,m.data()+12,head[0],int(head[1]),int(head[2]),m.data()+12+head[0],reliefOf(m,12+head[0]+std::size_t(head[1])*head[2]*4))) std::fprintf(stderr,"no model %s\n",file.c_str()); };
     if (const auto t=read(life+"/surface.raw");t.size()>8) { std::uint32_t w[2]; std::memcpy(w,t.data(),8); if (earth && t.size()==8+std::size_t(w[0])*w[1]) under.temperatures(int(w[0]),int(w[1]),t.data()+8,.13,-2); }
     double beds=0; int bedCount=0;
     // What the workers of the page do: tiles of the bed. In a flight they and the files come between the frames, for a still at once.
