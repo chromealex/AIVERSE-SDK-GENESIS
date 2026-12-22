@@ -370,19 +370,33 @@ inline Maps make(const Input& in) {
             base[C.at(x,y)]=float(z);
             up[C.at(x,y)]=float((belt+old*.6)*land*peaks);
         } });
-        // Hotspots: chains of shield volcanoes trailing across their plate.
+        // Hotspots: chains of shield volcanoes trailing across their plate. The plume pulses and the plate turns, so they
+        // stand at uneven distances, off the line, large and small, some grown together.
+        Random odd{seed+77};
         for (int i=0;i<9;++i) {
             const V c=rnd.sphere(), way=unit(cross(rnd.sphere(),c));
             const double tall=(4200+rnd.u()*4200)*relief;
             const int chain=3+int(rnd.u()*6);
+            struct Shield { V at; double tall, wide; };
+            std::vector<Shield> shields;
+            const V side=cross(c,way);
+            double along=0, off=0;
+            for (int k=0;k<chain;++k) {
+                const double big=.45+.75*odd.u();
+                shields.push_back({unit(c+way*along+side*off),tall*(1-k*.13)*big,(95.0-k*7)*(.55+.6*big)});
+                along+=.010+.036*odd.u(); off+=(odd.u()-.5)*.022+.004*k*(i%2 ? 1 : -1);
+            }
             rows(C.h,[&](int y) { for (int x=0;x<C.w;++x) {
                 const V d=C.dir(x,y);
                 if (dot(d,c)<.92) continue;
                 double add=0;
                 for (int k=0;k<chain;++k) {
-                    const V q=unit(c+way*(k*.028))-d;
-                    const double r=std::sqrt(dot(q,q))*R/(95.0-k*7);
-                    add=std::max(add,tall*(1-k*.13)*std::max(0.0,1-r)*(1-.4*r));
+                    const Shield& s=shields[std::size_t(k)];
+                    const V q=s.at-d;
+                    const double near=std::sqrt(dot(q,q))*R/s.wide;
+                    if (near>1.5) continue;
+                    const double r=near*(1+.28*fbm(d*70.0,3,seed+78));
+                    add=std::max(add,s.tall*std::max(0.0,1-r)*(1-.4*r));
                 }
                 base[C.at(x,y)]+=float(add);
             } });
