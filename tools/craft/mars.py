@@ -1323,6 +1323,28 @@ def mom():
     return m
 
 
+def tianwen_orbiter():
+    m = Craft("tianwen_orbiter")
+    m.quilt("gold", (1.0, 1.45, 1.0), (0, 0, 0), cell=.13, puff=.012, crumple=.014, seed=12)
+    m.nozzle((0, -1.46, 0), .10, .34, .52, "dark")                                       # 3000 N engine
+    m.dish("white", (0, .55, 1.02), (0, .35, 1), 1.25, .32, back="grey", feed=.80)       # 2.5 m antenna
+    for s in (-1, 1):
+        m.pipe("alloy", [(s * 1.0, .1, 0), (s * 1.5, .1, 0)], .04, 10)
+        for k in range(3):
+            with m.at(move(s * (2.45 + 1.95 * k), .1, 0) @ turn(PI * .44, "X")):
+                m.solar(.94, 1.05, 14, 16, back="dark")
+    m.lathe("alloy", [(.55, 0), (.70, 0), (.70, .10), (.55, .10)], 40, (0, 1.45, 0))      # ring that held the capsule
+    m.tube("dark", (.45, .2, -1.0), (.45, .2, -1.45), .20, n=28)                         # high resolution camera
+    m.tube("grey", (-.35, .3, -1.0), (-.35, .3, -1.20), .10, n=22)
+    m.pipe("steel", [(.9, -1.2, .9), (3.9, -3.2, 3.6)], .012, 6)                         # radar and magnetometer booms
+    m.pipe("steel", [(-.9, -1.2, .9), (-3.9, -3.2, 3.6)], .012, 6)
+    m.pipe("alloy", [(.9, 1.2, -.9), (1.9, 2.0, -3.0)], .016, 7)
+    for x in (-.7, .7):
+        for z in (-.7, .7):
+            m.nozzle((x, -1.46, z), .02, .05, .10, "dark")
+    return m
+
+
 CRAFT = {
     "mars3": mars3, "prop_m": prop_m, "mars2_wreck": mars2_wreck, "viking": viking, "pathfinder": pathfinder, "sojourner": sojourner,
     "mpl_wreck": mpl_wreck, "ds2": ds2, "beagle2": beagle2, "mer": mer, "mer_lander": mer_lander, "phoenix": lambda: hex_lander("phoenix"),
@@ -1339,5 +1361,5 @@ CRAFT = {
     "heatshield_msl": heatshield("heatshield_msl", 4.5, .85, 6, .12),
     "mariner4": mariner4, "mariner67": mariner67, "mariner9": mariner9, "viking_orbiter": viking_orbiter,
     "mars_orbiter_71": soviet_orbiter("mars_orbiter_71", True), "mars_orbiter_73": soviet_orbiter("mars_orbiter_73", False),
-    "phobos2": phobos2, "mgs": mgs, "mco": mco, "odyssey_model": odyssey, "maven_model": maven, "mangalyaan": mom,
+    "phobos2": phobos2, "mgs": mgs, "mco": mco, "odyssey_model": odyssey, "maven_model": maven, "mangalyaan": mom, "tianwen_orbiter": tianwen_orbiter,
 }

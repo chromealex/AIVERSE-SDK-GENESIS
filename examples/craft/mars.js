@@ -1,6 +1,6 @@
 /* GENESIS, Mars: the tracks of the rovers, unbroken from the lander to the place where each one stands (docs/craft-mars.md).
  *
- * Data: mars-tracks.json, written by tools/craft/mars_tracks.py. The tracks lie on the finished ground of orbit.js: every pixel of
+ * Data: mars/tracks.json, written by tools/craft/mars_tracks.py. The tracks lie on the finished ground of orbit.js: every pixel of
  * the ground looks up the few pieces of path near it in a small grid that follows the camera. Close by they are ruts with
  * crumbled edges and prints of the cleats, from a height a thin line. A dashed line is a reconstructed stretch; pale dots are flights.
  */
@@ -30,14 +30,17 @@ void main(){
     if(uOn[i]<.5||cell(i)<7.*foot) continue; vec3 w=p+uOff[i]; float h=uR/(uR+dot(w,uU[i])); vec2 q=vec2(dot(w,uE[i]),dot(w,uN[i]))*h, g=q/cell(i)+${N / 2}.;
     if(any(lessThan(g,vec2(0)))||any(greaterThanEqual(g,vec2(${N}.)))) continue;
     uvec2 e=texelFetch(uGrid,ivec2(g)+ivec2(0,i*${N}),0).rg; int n=int(e.y); if(n==0) discard;
-    float best=1e9,U=0.,S=0.,W=.1,deep=.01,near=1e9,sNear=0.,kind=0.,cleat=.06; vec2 side=vec2(1,0);
+    float best=1e9,U=0.,S=0.,W=.1,deep=.01,near=1e9,sNear=0.,kind=0.,cleat=.06; vec2 side=vec2(1,0),toLine=vec2(1,0);
     for(int k=0;k<${MOST};k++){ if(k>=n) break; int at=int(e.x)+k*3; vec4 A=texelFetch(uSegs,ivec2(at%${WIDE},at/${WIDE}),0), B=texelFetch(uSegs,ivec2((at+1)%${WIDE},(at+1)/${WIDE}),0), C=texelFetch(uSegs,ivec2((at+2)%${WIDE},(at+2)/${WIDE}),0);
-      vec2 v=A.zw-A.xy, r=q-A.xy; float l2=max(dot(v,v),1e-8), t=clamp(dot(r,v)/l2,0.,1.); r-=v*t; float a=length(r), s=B.x+sqrt(l2)*t;
-      if(a<near){ near=a; sNear=s; kind=B.y; }
-      if(B.y<1.5){ float x=a-B.z, u=x/(B.w*.5); if(abs(u)<best){ best=abs(u); U=u; S=s; W=B.w; deep=C.x; cleat=C.y; side=a>1e-5?r/a:vec2(1,0); } } }
+      vec2 v=A.zw-A.xy, r=q-A.xy; float l2=max(dot(v,v),1e-8), T=dot(r,v)/l2, t=clamp(T,0.,1.); vec2 near2=r-v*t; float a=length(near2), s=B.x+sqrt(l2)*t;
+      if(a<near){ near=a; sNear=s; kind=B.y; toLine=near2; }
+      // Neighbours meet in the plane that halves the bend; where the rover turned on the spot (C.z, C.w = 9) the wheels drew a circle.
+      if(B.y<1.5&&(C.z>8.?a<B.z+B.w*2.:dot(r,vec2(cos(C.z),sin(C.z)))>=0.)&&(C.w>8.?a<B.z+B.w*2.:dot(q-A.zw,vec2(cos(C.w),sin(C.w)))<0.)){
+        if((T>0.||C.z<8.)&&(T<1.||C.w<8.)){ r-=v*T; a=length(r); s=B.x+sqrt(l2)*T; } else r=near2;
+        float x=a-B.z, u=x/(B.w*.5); if(abs(u)<best){ best=abs(u); U=u; S=s; W=B.w; deep=C.x; cleat=C.y; side=a>1e-5?r/a:vec2(1,0); } } }
     vec4 res=vec4(0,0,0,1);
     // Ruts: light of the pressed ground against the light of the flat one, a little darker where the bright dust is gone.
-    float seen=smoothstep(.75,.18,slant/W)*step(best,3.);
+    float seen=smoothstep(1.5,.4,slant/W)*step(best,3.);
     if(seen>0.){
       vec2 along=vec2(-side.y,side.x); float d=max(.0035,foot*.9); vec2 h0=rut(U,S,q,foot,cleat);
       float hx=rut(U+d/(W*.5),S,q+side*d,foot,cleat).x-h0.x, hs=rut(U,S+d,q+along*d,foot,cleat).x-h0.x; vec2 gr=-(side*hx+along*hs)*deep/d;
@@ -47,10 +50,10 @@ void main(){
       float lit=(.30+max(dot(nn,uSun),0.)*(1.-.85*dark))/(.30+mu); res.a=mix(1.,clamp(lit,.25,1.9)*mix(1.,.74,h0.y),seen);
     }
     // Seen from a height the ruts are finer than a pixel: a line one can follow stands for them.
-    float line=smoothstep(.10,.45,slant/.3)*step(near,cell(i)*.25); if(kind>1.5) line=max(line,.0)*.75;
-    if(line>0.){ float wide=1.05*foot, a=smoothstep(wide+foot*.6,max(wide-foot*.6,0.),near*foot/max(slant,foot)*1.); float period=exp2(ceil(log2(11.*foot)));
-      if(kind>.5) a*=smoothstep(.50,.42,abs(fract(sNear/period)-.5)*(kind>1.5?1.9:1.35)); a*=line*.88;
-      vec3 col=kind>1.5?vec3(.62,.80,.95):vec3(1.,.80,.50); float day=smoothstep(-.12,.25,dot(up,uSun)); col*=mix(.03,.62,day); res=vec4(res.rgb*(1.-a)+col*a,res.a*(1.-a)); }
+    float line=smoothstep(.5,1.6,slant/.3)*step(near,cell(i)*.25);
+    if(line>0.){ vec3 e=(uE[i]*toLine.x+uN[i]*toLine.y)/max(near,1e-5), V=p/dist; float px=near*length(e-V*dot(e,V))/foot, wide=max(1.,uRes.y/900.), a=smoothstep(wide+.6,wide-.6,px), period=exp2(ceil(log2(11.*foot*wide)));
+      if(kind>.5) a*=smoothstep(kind>1.5?.27:.36,kind>1.5?.20:.29,abs(fract(sNear/period)-.5)); a*=line*.8;
+      vec3 col=kind>1.5?vec3(.20,.34,.46):vec3(.50,.29,.10); col*=mix(.04,1.,smoothstep(-.12,.25,dot(up,uSun))); res=vec4(res.rgb*(1.-a)+col*a,res.a*(1.-a)); }
     if(res.a==1.&&dot(res.rgb,vec3(1))==0.) discard; o=res; return; }
   discard;
 }`;
@@ -64,6 +67,16 @@ function thin(x, y, keep, tolerance) {
   const out = []; for (let i = 0; i < n; i++) if (on[i]) out.push(i); return out;
 }
 
+// A rover does not turn in a corner: bends up to 60 degrees become arcs, sharper ones stay (it turned on the spot).
+const SPOT = Math.cos(60 * RAD);
+function bend(x, y, made) {
+  const X = [x[0]], Y = [y[0]], F = [made[0]], n = x.length;
+  for (let i = 1; i < n - 1; i++) { const ax = x[i] - x[i - 1], ay = y[i] - y[i - 1], bx = x[i + 1] - x[i], by = y[i + 1] - y[i], a = Math.hypot(ax, ay), b = Math.hypot(bx, by), c = (ax * bx + ay * by) / (a * b || 1), k = Math.min(3, a * .45, b * .45), steps = Math.min(6, Math.ceil(Math.acos(Math.max(-1, Math.min(1, c))) / (8 * RAD)));
+    if (c < SPOT || steps < 2) { X.push(x[i]); Y.push(y[i]); F.push(made[i]); continue; }
+    for (let j = 0; j <= steps; j++) { const t = j / steps, u = 1 - t; X.push(x[i] + u * u * -ax / a * k + t * t * bx / b * k); Y.push(y[i] + u * u * -ay / a * k + t * t * by / b * k); F.push(t < .5 ? made[i - 1] : made[i]); } }
+  X.push(x[n - 1]); Y.push(y[n - 1]); F.push(0); return [X, Y, F];
+}
+
 class Tracks {
   constructor(ctx, data) {
     const v = this.v = ctx.view, gl = this.gl = ctx.gl || v.gl, G = window.GenesisOrbit.GLSL, R = this.R = v.R; this.ctx = ctx; this.levels = CELL.map(() => ({ on: false, dir: null })); this.notes = [];
@@ -73,9 +86,11 @@ class Tracks {
       const n = r.pts.length / 2, lat = new Float64Array(n), lon = new Float64Array(n), x = new Float64Array(n), y = new Float64Array(n), s = new Float64Array(n), made = new Uint8Array(n), keep = new Uint8Array(n), k = R * RAD, c = Math.cos(r.lat * RAD); let a = 0, b = 0;
       for (let i = 0; i < n; i++) { a += r.pts[i * 2]; b += r.pts[i * 2 + 1]; lat[i] = r.lat + a * 1e-7; lon[i] = r.lon + b * 1e-7; x[i] = b * 1e-7 * k * c; y[i] = a * 1e-7 * k; if (i) s[i] = s[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); }
       for (const [i0, i1] of r.made || []) { for (let i = i0; i < i1; i++) made[i] = 1; keep[i0] = keep[i1] = 1; const m = (i0 + i1) >> 1; this.notes.push({ dir: dirOf(lat[m], lon[m]), size: Math.max(s[i1] - s[i0], 20), route: r }); }
-      const at = CELL.map((q, l) => l ? thin(x, y, keep, q / 70) : Array.from({ length: n }, (_, i) => i)), step = 64, boxes = []; // every 64 points one centre and reach, to skip what is far
-      const dirs = Array.from({ length: n }, (_, i) => dirOf(lat[i], lon[i])), lists = at.map(ix => { const out = []; for (let i = 0; i < ix.length - 1; i += step) { const e = Math.min(i + step, ix.length - 1), m = dirs[ix[(i + e) >> 1]]; let reach = 0; for (let j = i; j <= e; j++) { const d = dirs[ix[j]]; reach = Math.max(reach, Math.hypot(d[0] - m[0], d[1] - m[1], d[2] - m[2]) * R); } out.push([i, e, m, reach]); } return out; });
-      return { ...r, s, made, dirs, at, lists, length: s[n - 1] };
+      const fine = { s: [0] }; { const [X, Y, F] = bend(x, y, made), m = X.length; fine.made = F; fine.dirs = X.map((q, i) => dirOf(r.lat + Y[i] / k, r.lon + q / k / c)); for (let i = 1; i < m; i++) fine.s.push(fine.s[i - 1] + Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]));
+        const way = X.map((q, i) => i < m - 1 ? Math.atan2(Y[i + 1] - Y[i], X[i + 1] - q) : 0); way[m - 1] = way[m - 2]; fine.cut = way.map((w, i) => { if (!i || i === m - 1) return w; const d = Math.atan2(Math.sin(w - way[i - 1]), Math.cos(w - way[i - 1])); return Math.cos(d) < SPOT ? 9 : way[i - 1] + d / 2; }); }
+      const at = CELL.map((q, l) => l ? thin(x, y, keep, q / 70) : fine.dirs.map((_, i) => i)), step = 64, boxes = []; // every 64 points one centre and reach, to skip what is far
+      const dirs = Array.from({ length: n }, (_, i) => dirOf(lat[i], lon[i])), sets = CELL.map((_, l) => l ? { s, made, dirs } : fine), lists = at.map((ix, l) => { const dirs = sets[l].dirs; const out = []; for (let i = 0; i < ix.length - 1; i += step) { const e = Math.min(i + step, ix.length - 1), m = dirs[ix[(i + e) >> 1]]; let reach = 0; for (let j = i; j <= e; j++) { const d = dirs[ix[j]]; reach = Math.max(reach, Math.hypot(d[0] - m[0], d[1] - m[1], d[2] - m[2]) * R); } out.push([i, e, m, reach]); } return out; });
+      return { ...r, made: null, sets, at, lists, length: s[n - 1] };
     });
   }
   sheet(f) { const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
@@ -85,10 +100,10 @@ class Tracks {
       if (L.dir && Math.hypot(L.dir[0] - dir[0], L.dir[1] - dir[1], L.dir[2] - dir[2]) * R < CELL[l] * N * .12) return; changed = true;
       L.dir = dir; const e = Math.hypot(dir[0], dir[2]) || 1; L.E = [dir[2] / e, 0, -dir[0] / e]; L.F = [dir[1] * L.E[2] - dir[2] * L.E[1], dir[2] * L.E[0] - dir[0] * L.E[2], dir[0] * L.E[1] - dir[1] * L.E[0]];
       const cells = L.cells = Array.from({ length: N * N }, () => null), size = CELL[l], half = size * N / 2; L.on = false;
-      for (const r of this.routes) { const flat = i => { const d = r.dirs[i], q = R / dot(d, dir); return [dot(d, L.E) * q, dot(d, L.F) * q]; };
+      for (const r of this.routes) { const set = r.sets[l], flat = i => { const d = set.dirs[i], q = R / dot(d, dir); return [dot(d, L.E) * q, dot(d, L.F) * q]; };
         for (const [i0, i1, m, reach] of r.lists[l]) { if (Math.hypot(m[0] - dir[0], m[1] - dir[1], m[2] - dir[2]) * R > reach + half * 1.5 + size) continue; let a = flat(r.at[l][i0]);
           for (let i = i0; i < i1; i++) { const j = r.at[l][i], b = flat(r.at[l][i + 1]), pad = size * .27 + (l ? 0 : .2), lo = [0, 1].map(k => Math.max(0, Math.floor((Math.min(a[k], b[k]) - pad) / size + N / 2))), hi = [0, 1].map(k => Math.min(N - 1, Math.floor((Math.max(a[k], b[k]) + pad) / size + N / 2)));
-            if (lo[0] <= hi[0] && lo[1] <= hi[1]) { const seg = [a[0], a[1], b[0], b[1], r.s[j], r.air ? 2 : r.made[j], r.gauge / 2 || 0, r.wheel || .1, r.depth || .01, r.cleat || .06, 0, 0], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9;
+            if (lo[0] <= hi[0] && lo[1] <= hi[1]) { const seg = [a[0], a[1], b[0], b[1], set.s[j], r.air ? 2 : set.made[j], r.gauge / 2 || 0, r.wheel || .1, r.depth || .01, r.cleat || .06, l ? 0 : set.cut[j], l ? 0 : set.cut[j + 1]], vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9;
               for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) { const cx = (x + .5 - N / 2) * size, cy = (y + .5 - N / 2) * size, t = Math.max(0, Math.min(1, ((cx - a[0]) * vx + (cy - a[1]) * vy) / l2)); if (Math.hypot(cx - a[0] - vx * t, cy - a[1] - vy * t) > size * .7072 + pad) continue;
                 const c = cells[y * N + x] = cells[y * N + x] || []; c.push(seg); L.on = true; } }
             a = b; } } }
@@ -102,7 +117,7 @@ class Tracks {
     const v = this.v, gl = this.gl, base = v.base, r = len(base); if (v.orbit || v.cam.dist > 4e5) return this.label(null); const dir = base.map(q => q / r); this.place(dir); this.label(dir); if (!this.levels.some(L => L.on)) return;
     if (this.colour !== v.sceneC) { if (this.flat) gl.deleteFramebuffer(this.flat); this.flat = v.target([this.colour = v.sceneC]); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.flat); gl.viewport(0, 0, v.w, v.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE); gl.bindVertexArray(this.none);
-    const u = v.use("marsTracks").u; if (this.unit === undefined) this.unit = u.uGrid ? gl.getUniform(v.cur.p, u.uGrid) || 0 : 0; this.sampler(v.cur, "uGrid", this.grid);
+    const u = v.use("marsTracks").u; this.sampler(v.cur, "uGrid", this.grid);
     v.tex("uSegs", this.segs); v.tex("uDepth", v.sceneD); v.m4("uInv", v.inv); v.f("uRes", v.w, v.h); v.f("uK", v.K); v.f("uR", this.R); v.f("uPix", 1 / v.focal); v.v3("uSun", v.sunDir); v.v3("uCam", v.eye);
     const flat = k => new Float32Array(this.levels.flatMap(k)), off = this.levels.flatMap(L => v.eye.map((e, i) => e - L.dir[i] * this.R)); gl.uniform3fv(u.uOff, new Float32Array(off)); gl.uniform3fv(u.uE, flat(L => L.E)); gl.uniform3fv(u.uN, flat(L => L.F)); gl.uniform3fv(u.uU, flat(L => L.dir)); gl.uniform1fv(u.uOn, flat(L => [L.on ? 1 : 0]));
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.enable(gl.DEPTH_TEST);
@@ -122,7 +137,7 @@ class Tracks {
 
 const all = window.GenesisCraft && window.GenesisCraft.modules || (window.GenesisCraftModules = window.GenesisCraftModules || {});
 all.mars = {
-  async load(ctx) { const r = await fetch((ctx.base || "") + "mars-tracks.json" + (window.GENESIS_V || "")); if (!r.ok) throw new Error("mars-tracks.json: " + r.status); this.tracks = new Tracks(ctx, await r.json()); },
+  async load(ctx) { const r = await fetch((ctx.base || "") + "mars/tracks.json" + (window.GENESIS_V || "")); if (!r.ok) throw new Error("mars/tracks.json: " + r.status); this.tracks = new Tracks(ctx, await r.json()); },
   draw() { if (this.tracks) this.tracks.draw(); },
   shadow() {},
   dispose() { if (this.tracks) this.tracks.dispose(); this.tracks = null; }

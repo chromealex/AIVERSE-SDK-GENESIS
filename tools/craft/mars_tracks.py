@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paths of the Mars rovers and of Ingenuity for the site: NASA files -> examples/craft/mars-tracks.json.
+"""Paths of the Mars rovers and of Ingenuity for the site: NASA files -> examples/craft/mars/tracks.json.
 
     python3 tools/craft/mars_tracks.py <folder with the NASA files> [--stats out.json]
 
@@ -174,7 +174,8 @@ def main():
     samples = [{"lat": round(f["geometry"]["coordinates"][1], 8), "lon": round(f["geometry"]["coordinates"][0] % 360, 8), "p": f["properties"]}
                for f in json.loads((a.data / "M20_SAMPLE_v3.json").read_text())["features"]]
     stats["samples"] = samples
-    out = Path(__file__).resolve().parents[2] / "examples/craft/mars-tracks.json"
+    out = Path(__file__).resolve().parents[2] / "examples/craft/mars/tracks.json"
+    out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"routes": routes}, ensure_ascii=False, separators=(",", ":")) + "\n")
     stats["bytes"] = out.stat().st_size
     text = json.dumps(stats, ensure_ascii=False, indent=1)
