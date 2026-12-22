@@ -280,7 +280,7 @@ to African Mammals* (2015).
 
 ## Каталог планет
 
-`catalog/` — страница всех известных планет ([catalog.md](catalog.md)). `site.py` копирует папку `examples/catalog` как есть.
+Все известные планеты — раздел «Другие звёзды» (`examples/site/stars.js`, данные из `examples/catalog`, [catalog.md](catalog.md)). `site.py` копирует папку `examples/catalog` как есть.
 
 ## Языки
 

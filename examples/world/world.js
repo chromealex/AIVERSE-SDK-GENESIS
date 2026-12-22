@@ -66,7 +66,7 @@ function other(q, infos) {
 // Dust over Mars in a clear season: optical depth .45 (Lemmon et al. 2015, Icarus 251, 96: .3 to 1 away from storms). Without it shadows there are black.
 // From space it stays as it was: the map was taken through this dust already.
 const DUST = 14200;
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.overcast && g.air && g.air.ground) { const y = c => .3 * c[0] + .59 * c[1] + .11 * c[2], c = g.air.ground, k = .24 / Math.max(y(c), 1e-3) / Math.max(.05, y(g.ground.soil)); b.air.glow = c.map(v => v * k); } if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }      // maps made before the clouds had a thickness
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }      // maps made before the clouds had a thickness
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille, miePermille: DUST }); };
 
@@ -329,9 +329,11 @@ async function mount(canvas, o) {
     others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet', gas: numbers of a planet without a ground}. Its look is computed: pages say so
     scene, crafts, lost: null, drawn: false,
     stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
-    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 22); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
+    /// A check: sights of 960 that fall through the ground in the last frame. There must be none, whatever is loading.
+    holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 24); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
-        sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20], orbit: s[3] > s[20] * .6 }; },
+        sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20], orbit: s[3] > s[20] * .6, sea: !!s[23] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
@@ -416,11 +418,12 @@ async function mount(canvas, o) {
     /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
     hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
-    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and far clocks in seconds, their rate,
+    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
+    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
     get falling() {
-      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 14); if (!s[0]) return null;
-      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], inside: s[1] <= 2 };
+      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
+      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
     },
     home() { M._world_rise(); return this; },
     /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
