@@ -1,0 +1,457 @@
+#pragma once
+// Measured heights of the whole Earth for Ground::measure: land, sea floor, ice. The same data and the same rules as in the
+// first viewer (examples/atlas/heights.js), where the faults of the data are told at length; docs/globe.md, "Высоты Земли".
+//
+// No network and no zlib here. The page asks wants() what a tile of the ground lacks, downloads and unpacks it and hands it
+// over, until wants() is empty; only then may the tile be filled. All files are one of
+//   terrarium/z/x/y   the open Terrain Tiles; their source names are in the header x-amz-meta-x-imagery-sources
+//   ice/n_1_2         examples/atlas/heights/ice, the surface of the polar ice
+// A height is worked out from the direction and the mesh step alone, in doubles, smooth between the measurements.
+#include "Ground.h"
+#include "Json.h"
+#include <cstring>
+#include <map>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
+namespace genesis::planet {
+
+class Heights final : public Survey {
+public:
+    /// How many downloaded tiles stay in memory, a quarter to half a megabyte each; those of one ground tile are at most 30 or so.
+    explicit Heights(std::size_t keep=160) : keep(keep) {}
+
+    /// heights.json; dry.bin without its first four bytes: the names of the blocks and, out of zlib, the blocks; geoid.bin out of zlib.
+    bool open(std::string_view json,std::span<const std::uint8_t> names,std::span<const std::uint8_t> blocks,std::span<const std::uint8_t> geoid) {
+        const Json j(json);
+        sheetStep=j.number("ice.step"); sheetSize=int(j.number("ice.size"));
+        if (sheetStep<=0 || sheetSize<2 || sheetSize>4096 || blocks.size()!=names.size()/2*65536 || geoid.size()!=360*41*2) return false;
+        recent=nullptr; masks.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
+        for (int i=0;j.has("ice.chunks."+std::to_string(i));++i) { int k=0; if (sheetOf(j.word("ice.chunks."+std::to_string(i)),k)) sheets[k]; }
+        for (int i=0;j.has("levels."+std::to_string(i));++i) levels.push_back(j.number("levels."+std::to_string(i),dry));
+        for (int i=0;j.has("points."+std::to_string(i)+".5");++i) {
+            const auto p="points."+std::to_string(i)+".";
+            marks.push_back({direction(j.number(p+"1"),j.number(p+"2")),j.number(p+"4"),j.number(p+"5")});
+        }
+        for (std::size_t i=0;i*2+1<names.size();++i) masks[names[i*2]*256+names[i*2+1]].assign(blocks.begin()+std::ptrdiff_t(i*65536),blocks.begin()+std::ptrdiff_t(i*65536+65536));
+        undulation=differences(geoid,360,41);
+        ready=levels.size()>=2;
+        return ready;
+    }
+    /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
+    void around(const Fields& map) { polar=&map; }
+
+    /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
+    std::vector<std::string> wants(const Tile& tile,int n) const {
+        std::vector<std::string> list;
+        const double step=tile.side(kRadius)/n;
+        if (!ready || spacing(step)<=0) return list;
+        ++clock;
+        std::vector<std::uint64_t> need;
+        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) {
+            const Spot s=spot(tile.at(i/16.,j/16.));
+            const Zoom z=zoom(s,step);
+            if (s.lat<-kEdge || s.lat>kEdge) { double h, share; ice(s.lat,s.lon,h,share,&list); continue; }
+            for (int zoom=z.a;zoom<=z.b;++zoom) {
+                const double size=std::ldexp(256.,zoom);
+                for (int k=0;k<4;++k) need.push_back(key(zoom,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256))));
+            }
+        }
+        std::sort(need.begin(),need.end());
+        need.erase(std::unique(need.begin(),need.end()),need.end());
+        for (const auto k : need) {
+            const auto i=all.find(k);
+            if (i==all.end()) list.push_back(name(k));
+            lacks(k,i==all.end() ? nullptr : &i->second,list);
+        }
+        std::sort(list.begin(),list.end());
+        list.erase(std::unique(list.begin(),list.end()),list.end());
+        return list;
+    }
+    /// A tile as the PNG has it, 256 x 256 pixels of three or four bytes, not through a canvas: it may round colours.
+    bool terrain(int z,int x,int y,std::span<const std::uint8_t> pixels,std::string_view sources) {
+        const std::size_t ch=pixels.size()/65536;
+        if ((ch!=3 && ch!=4) || pixels.size()!=ch*65536 || z<0 || z>kFinest || x<0 || y<0 || x>>z || y>>z) return false;
+        Piece p;
+        p.raw.resize(65536);
+        for (std::size_t i=0;i<65536;++i) p.raw[i]=float(pixels[i*ch]*256+pixels[i*ch+1]+pixels[i*ch+2]/256.-32768);
+        if (!sources.empty()) p.step=1e9;
+        while (!sources.empty()) {
+            const auto end=std::min(sources.find(','),sources.size());
+            auto s=sources.substr(0,end);
+            sources.remove_prefix(std::min(end+1,sources.size()));
+            while (!s.empty() && s.front()==' ') s.remove_prefix(1);
+            p.step=std::min(p.step,stepOf(s));
+            p.rock|=s.starts_with("etopo1"); p.arctic|=s.starts_with("pgdc"); p.shore|=s.starts_with("ned_topobathy") || s.starts_with("uk_lidar");
+            p.mixed|=!s.starts_with("pgdc") && !s.starts_with("gmted") && !s.starts_with("etopo");
+        }
+        p.used=clock; recent=nullptr;
+        all[key(z,x,y)]=std::move(p);
+        while (all.size()>keep) {                    // the longest unused goes, never one of the tile asked for last
+            auto old=all.begin();
+            for (auto i=all.begin();i!=all.end();++i) if (i->second.used<old->second.used) old=i;
+            if (old->second.used>=clock) break;
+            all.erase(old);
+        }
+        return true;
+    }
+    /// A piece of the ice by its name in wants() without "ice/", out of zlib.
+    bool sheet(std::string_view name,std::span<const std::uint8_t> raw) {
+        int k=0;
+        if (!sheetOf(name,k) || raw.size()!=std::size_t(sheetSize)*std::size_t(sheetSize)*2) return false;
+        const auto i=sheets.find(k);
+        if (i==sheets.end()) return false;
+        i->second=differences(raw,sheetSize,sheetSize);
+        return true;
+    }
+
+    double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
+    bool at(Vec d,double step,Place& o) const override {
+        if (spacing(step)<=0) return false;
+        const Spot s=spot(d);
+        const int code=s.lat<-60 ? 0 : codeAt(s.x,s.y);
+        o.water=code<int(levels.size()) ? levels[std::size_t(code)] : 0;
+        o.east=o.north=std::numeric_limits<double>::quiet_NaN();
+        double finer=0;
+        if (s.lat>kEdge) {
+            if (!polar || !coarse(s,o.height)) return false;
+            finer=2*kPi*kRadius/polar->width;
+        } else if (s.lat<-kEdge) {
+            double share=0;
+            if (!ice(s.lat,s.lon,o.height,share,nullptr)) return false;
+            finer=kSheet;
+        } else {
+            const Zoom z=zoom(s,step);
+            double other=0, wide=0;
+            Slope one{}, two{};
+            if (look(z.a,s,o.height,finer,one) && (z.a==z.b || look(z.b,s,other,wide,two))) {
+                if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; one.east+=(two.east-one.east)*z.mix; one.north+=(two.north-one.north)*z.mix; }
+                if (s.lat<=84) { o.east=one.east; o.north=one.north; }
+            } else {                                 // not what this mesh needs, but a camera may ask for any: the nearest there is
+                bool found=false;
+                for (int k=1;k<6 && !found;++k) found=(z.b>=k && look(z.b-k,s,o.height,finer,one)) || (z.b+k<=kFinest && look(z.b+k,s,o.height,finer,one));
+                if (!found) return false;
+            }
+            finer=std::exp(finer);
+            if (s.lat>84 && polar && coarse(s,other)) o.height+=(other-o.height)*std::min((s.lat-84)/(kEdge-84),1.);
+        }
+        // What the grid cut off a summit comes back once the mesh is fine enough to show it.
+        for (const Mark& m : marks) {
+            const Vec a=d-m.at;
+            if (std::fabs(a.y)>.002) continue;       // twelve kilometres at most
+            const double r=dot(a,a)*kRadius*kRadius, q=1-r/(m.reach*m.reach);
+            if (q<=0) continue;
+            const double add=m.add*std::clamp(m.reach/step/1.5-.4,0.,1.)*q;
+            o.height+=add*q;
+            const Vec e=normalize({d.z+1e-9,0,-d.x}), down=a*(-4*add*kRadius/(m.reach*m.reach));
+            o.east+=dot(down,e); o.north+=dot(down,cross(d,e));
+        }
+        const double deep=o.water>dry ? smooth(0,40,o.water-o.height) : 0;      // the floor of the sea was measured far more coarsely
+        o.spacing=finer+(std::max(finer,kSea)-finer)*deep;
+        return true;
+    }
+
+private:
+    static constexpr double kRadius=6371000, kEdge=85.05, kSea=1850, kSheet=2000;
+    static constexpr int kFinest=15, kSeam=16;       // pixels on both sides of a border over which the spacing of one tile turns into the other's
+    static constexpr int kNone=-32768;
+    struct Spot { double lat, lon, x, y, narrow; };  // degrees; the place on the square map of the tiles, 0..1; cosine of the latitude
+    struct Slope { double east, north; };            // metres a metre
+    struct Zoom { int a, b; double mix; };
+    struct Mark { Vec at; double add, reach; };
+    struct Piece {
+        std::vector<float> raw, height;              // as downloaded; as it should be, empty until asked for
+        double step=30;
+        bool rock=false, arctic=false, mixed=false, shore=false;   // coarse sea floor, ArcticDEM, others beside it, a floor measured finely
+        std::uint64_t used=0;
+    };
+    std::size_t keep;
+    bool ready=false;
+    double sheetStep=0;
+    int sheetSize=0;
+    const Fields* polar=nullptr;
+    std::vector<double> levels;                      // of water by the code of the mask: 0 the sea, 1 dry land below it, then lakes
+    std::vector<Mark> marks;
+    std::unordered_map<int,std::vector<std::uint8_t>> masks;
+    std::vector<std::int16_t> undulation;            // of the geoid over the ellipsoid, decimetres, 90 to 50 N
+    std::map<int,std::vector<std::int16_t>> sheets;  // empty: exists, not downloaded
+    mutable std::unordered_map<std::uint64_t,Piece> all;
+    mutable std::uint64_t clock=1, last=0;
+    mutable const Piece* recent=nullptr;
+
+    static double smooth(double a,double b,double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
+    static std::uint64_t key(int z,int x,int y) {
+        const int m=1<<z;
+        return std::uint64_t(z)<<40|std::uint64_t(std::clamp(y,0,m-1))<<20|std::uint64_t(((x%m)+m)%m);
+    }
+    static int zOf(std::uint64_t k) { return int(k>>40); }
+    static int yOf(std::uint64_t k) { return int(k>>20&0xfffff); }
+    static int xOf(std::uint64_t k) { return int(k&0xfffff); }
+    static std::string name(std::uint64_t k) { return "terrarium/"+std::to_string(zOf(k))+"/"+std::to_string(xOf(k))+"/"+std::to_string(yOf(k)); }
+    static int sheetKey(bool south,int x,int y) { return (south ? 1<<20 : 0)|(x+512)<<10|(y+512); }
+    static std::string sheetName(int k) { return std::string(k>>20 ? "s_" : "n_")+std::to_string((k>>10&1023)-512)+"_"+std::to_string((k&1023)-512); }
+    static bool sheetOf(std::string_view s,int& k) {
+        const auto cut=s.size()>2 ? s.find('_',2) : std::string_view::npos;
+        if (cut==std::string_view::npos) return false;
+        const int x=std::atoi(std::string(s.substr(2,cut-2)).c_str()), y=std::atoi(std::string(s.substr(cut+1)).c_str());
+        if (x<-512 || x>511 || y<-512 || y>511) return false;
+        k=sheetKey(s[0]=='s',x,y);
+        return true;
+    }
+    static double stepOf(std::string_view s) {       // metres between the measurements of a source
+        static constexpr struct { std::string_view head; double step; } known[]={{"ned19",3},{"ned13",10},{"ned_topobathy",10},{"uk_lidar",2},
+            {"pgdc_5m",5},{"arcticdem",5},{"au_",5},{"austria",10},{"kartverket",10},{"norway",10},{"nzlinz",10},{"at_",10},{"nrcan",20},{"cdem",20},
+            {"srtm",30},{"ned",30},{"eudem",30},{"mx_",30},{"inegi",30}};
+        for (const auto& q : known) if (s.starts_with(q.head)) return q.step;
+        if (s.find("mea075")!=s.npos) return 225;
+        return s.starts_with("gmted") ? 900 : s.starts_with("etopo1") ? kSea : 30;
+    }
+    static std::vector<std::int16_t> differences(std::span<const std::uint8_t> raw,int w,int h) {
+        const auto n=std::size_t(w)*std::size_t(h);
+        std::vector<std::int16_t> o(n);
+        std::uint16_t last=0;
+        for (std::size_t i=0;i<n;++i) {
+            if (i%std::size_t(w)==0) last=0;
+            const unsigned zig=unsigned(raw[i])|unsigned(raw[n+i])<<8;
+            last=std::uint16_t(last+std::uint16_t((zig>>1)^(0u-(zig&1u))));
+            o[i]=std::int16_t(last);
+        }
+        return o;
+    }
+    static Spot spot(Vec d) {
+        Spot s;
+        s.narrow=std::hypot(d.x,d.z);
+        s.lat=std::atan2(d.y,s.narrow)*180/kPi; s.lon=longitude(d);
+        const double q=std::clamp(d.y,-.99627,.99627);                    // 85.05 degrees
+        s.x=s.lon/360+.5; s.y=.5-std::log((1+q)/(1-q))/(4*kPi);
+        return s;
+    }
+    // The zoom whose pixels are as far apart as the mesh: it follows the latitude, so one zoom fades into the next.
+    static Zoom zoom(const Spot& s,double step) {
+        const double want=std::log2(2*kPi*6378137*std::max(s.narrow,.05)/256/step)-.7, whole=std::floor(want);
+        const int most=s.lat<-60 ? 8 : kFinest, a=int(std::clamp(whole,0.,double(most))), b=int(std::clamp(whole+1,0.,double(most)));
+        const double mix=std::min((want-whole)/.15,1.);
+        return mix>=1 ? Zoom{b,b,1} : Zoom{a,b,mix};
+    }
+    int codeAt(double x,double y) const {
+        const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
+        const auto m=masks.find((a>>8)*256+(b>>8));
+        return m==masks.end() ? 0 : m->second[std::size_t((b&255)*256+(a&255))];
+    }
+    // The surface of the polar ice; share: how much of the four measurements around is ice. False where there is none, or it lacks.
+    bool ice(double lat,double lon,double& h,double& share,std::vector<std::string>* lacking) const {
+        share=0;
+        if (std::fabs(lat)<=59) return false;
+        const double r=(90-std::fabs(lat))*kRadius*kPi/180/sheetStep, a=lon*kPi/180, px=r*std::sin(a), py=r*std::cos(a);
+        const int x0=int(std::floor(px)), y0=int(std::floor(py));
+        const double fx=px-x0, fy=py-y0;
+        double sum=0, top=0;
+        bool hit=false, whole=true;
+        for (int k=0;k<4;++k) {
+            const int x=x0+(k&1), y=y0+(k>>1), cx=int(std::floor(double(x)/sheetSize)), cy=int(std::floor(double(y)/sheetSize)), id=sheetKey(lat<0,cx,cy);
+            const auto c=sheets.find(id);
+            int v=kNone;
+            if (c!=sheets.end()) {
+                if (c->second.empty()) { whole=false; if (lacking) lacking->push_back("ice/"+sheetName(id)); }
+                else v=c->second[std::size_t(y-cy*sheetSize)*std::size_t(sheetSize)+std::size_t(x-cx*sheetSize)];
+            }
+            const double q=(k&1 ? fx : 1-fx)*(k>>1 ? fy : 1-fy);
+            if (q>top) { top=q; hit=v!=kNone; }
+            if (v!=kNone) { sum+=v*q; share+=q; }
+        }
+        if (!whole || !hit) return false;
+        h=sum/share;
+        return true;
+    }
+    bool coarse(const Spot& s,double& h) const {
+        const int w=polar->width;
+        if (w<8 || polar->height.size()!=std::size_t(w)*std::size_t(w/2)) return false;
+        const double u=s.x*w-.5, v=std::clamp((.5-s.lat/180)*w/2-.5,0.,w/2-1.001);
+        const int x=int(std::floor(u)), y=int(v);
+        const auto at=[&](int a,int b) { return double(polar->height[std::size_t(b)*std::size_t(w)+std::size_t((a+w)%w)]); };
+        const double fx=u-x, fy=v-y;
+        h=(at(x,y)*(1-fx)+at(x+1,y)*fx)*(1-fy)+(at(x,y+1)*(1-fx)+at(x+1,y+1)*fx)*fy;
+        return true;
+    }
+
+    const Piece* piece(std::uint64_t k) const {
+        const auto i=all.find(k);
+        if (i==all.end()) return nullptr;
+        i->second.used=clock;
+        return &i->second;
+    }
+    // The tiles a tile leans on: the sea floor under the zeros of a fine one, the reference of ArcticDEM, the ice.
+    static std::vector<std::uint64_t> floors(std::uint64_t k) {
+        std::vector<std::uint64_t> o;
+        const int z=zOf(k);
+        if (z<=8) return o;
+        const double s=std::ldexp(256.,8-z);
+        for (int j=0;j<2;++j) for (int i=0;i<2;++i) {
+            const auto q=key(8,int(std::floor((xOf(k)*s+(i ? s+2 : -2.))/256)),int(std::floor((yOf(k)*s+(j ? s+2 : -2.))/256)));
+            if (std::find(o.begin(),o.end(),q)==o.end()) o.push_back(q);
+        }
+        return o;
+    }
+    static std::uint64_t reference(std::uint64_t k) { const int d=zOf(k)-9; return key(9,xOf(k)>>d,yOf(k)>>d); }
+    static double latitudeOf(double y) { return std::atan(std::sinh(kPi*(1-2*y)))*180/kPi; }
+    void lacks(std::uint64_t k,Piece* p,std::vector<std::string>& list) const {
+        if (p) { p->used=clock; if (!p->height.empty()) return; }
+        const auto need=[&](std::uint64_t q) { if (const auto i=all.find(q); i==all.end()) list.push_back(name(q)); else i->second.used=clock; };
+        for (const auto q : floors(k)) need(q);
+        const int z=zOf(k);
+        const double size=std::ldexp(1.,z), north=latitudeOf(yOf(k)/size), south=latitudeOf((yOf(k)+1)/size);
+        if (z>9 && (p ? p->arctic : north>55)) need(reference(k));
+        if (north<59 && south>-59) return;
+        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) { double h, share; ice(latitudeOf((yOf(k)+j/16.)/size),(xOf(k)+i/16.)/size*360-180,h,share,&list); }
+        if (p) prepare(k,*p,&list);
+    }
+    // ArcticDEM came into the tiles over the ellipsoid instead of the sea level, up to 70 m too high. In a tile of several
+    // sources the coarser tile tells which of them a block of 32 pixels is from.
+    void lower(std::uint64_t k,const Piece& p,const Piece& ref,std::vector<float>& h) const {
+        const int z=zOf(k), d=z-9;
+        const double size=std::ldexp(256.,z);
+        const int x0=(xOf(k)&((1<<d)-1))*256>>d, y0=(yOf(k)&((1<<d)-1))*256>>d;
+        const auto low=[&](int i,int j) { return double(ref.raw[std::size_t(std::min(255,y0+(j>>d))*256+std::min(255,x0+(i>>d)))]); };
+        const auto over=[&](int i,int j) {
+            const double lon=(xOf(k)*256.+i)/size*360, v=90-std::clamp(latitudeOf((yOf(k)*256.+j)/size),50.,89.99);
+            const int a=int(lon), b=int(v);
+            const double u=lon-a, w=v-b;
+            const auto g=[&](int q,int r) { return undulation[std::size_t(std::min(r,40)*360+q%360)]/10.; };
+            return (g(a,b)*(1-u)+g(a+1,b)*u)*(1-w)+(g(a,b+1)*(1-u)+g(a+1,b+1)*u)*w;
+        };
+        for (int by=0;by<256;by+=32) for (int bx=0;bx<256;bx+=32) {
+            const double up=over(bx+16,by+16);
+            if (p.mixed && !ref.rock) {
+                double sum=0;
+                for (int j=by;j<by+32;j+=2) for (int i=bx;i<bx+32;i+=2) sum+=double(h[std::size_t(j*256+i)])-low(i,j);
+                if (std::fabs(sum/256-up)>std::fabs(sum/256)) continue;
+            }
+            for (int j=by;j<by+32;++j) for (int i=bx;i<bx+32;++i) {
+                float& v=h[std::size_t(j*256+i)];
+                if (v==0 || v<std::min(up,0.)-12) continue;
+                v=v-up<4 && low(i,j)<0 ? 0 : float(v-up);
+            }
+        }
+    }
+    // The floor of the sea from the tiles of zoom 8, smooth: a fine mesh sees one of their pixels as half a kilometre.
+    bool floorAt(double x,double y,double& h) const {
+        const double u=x*65536-.5, v=y*65536-.5;
+        const int i=int(std::floor(u)), j=int(std::floor(v));
+        double wx[4], wy[4];
+        weights(u-i,wx); weights(v-j,wy);
+        h=0;
+        std::uint64_t last=~0ull;
+        const Piece* p=nullptr;
+        for (int b=0;b<4;++b) for (int a=0;a<4;++a) {
+            const int px=(i+a-1)&65535, py=std::clamp(j+b-1,0,65535);
+            const auto k=key(8,px>>8,py>>8);
+            if (k!=last) { p=piece(k); last=k; }
+            if (!p) return false;
+            h+=double(p->raw[std::size_t((py&255)*256+(px&255))])*wx[a]*wy[b];
+        }
+        return true;
+    }
+    bool prepare(std::uint64_t k,Piece& p,std::vector<std::string>* lacking) const {
+        const int z=zOf(k);
+        const double size=std::ldexp(256.,z);
+        std::vector<float> h=p.raw;
+        const bool arctic=p.arctic && z>9;
+        if (arctic) {
+            const Piece* ref=piece(reference(k));
+            if (!ref) return false;
+            lower(k,p,*ref,h);
+        }
+        const std::size_t before=lacking ? lacking->size() : 0;
+        for (int j=0;j<256;++j) {
+            const double y=(yOf(k)*256.+j+.5)/size, lat=latitudeOf(y);
+            for (int i=0;i<256;++i) {
+                const double x=(xOf(k)*256.+i+.5)/size;
+                float& v=h[std::size_t(j*256+i)];
+                double frozen=0, share=0;
+                const bool icy=std::fabs(lat)>59 && ice(lat,x*360-180,frozen,share,lacking);
+                if (lacking && lacking->size()>before) return false;
+                if (icy && (lat<0 || z<11 || (p.rock && !p.arctic))) { v=float(frozen); continue; }
+                const int code=lat<-60 ? 0 : codeAt(x,y);
+                if (lat<-60) v=std::min(v,-10.f);
+                // The finest tiles leave the sea at zero or have its floor as squares of a kilometre; at some seams of their sources there are pits of 16 km.
+                const bool empty=std::fabs(v)<.5f && (z>10 || p.arctic), flat=z>10 && p.rock && !p.shore && v<-.5f, torn=!p.rock && !p.shore && v<-30;
+                if (z>8 && code!=1 && (empty || flat || torn)) {
+                    double deep=0;
+                    if (!floorAt(x,y,deep)) return false;
+                    v=float(std::min(deep,(std::max(double(v),0.)-.5)*4));            // the shore smeared over a few pixels just above zero is water still
+                }
+                if (code<2 || code>=int(levels.size())) continue;
+                const double level=levels[std::size_t(code)];                         // a lake is measured as its surface: some depth under it
+                if (code==2 ? v<level+1 && v>level-12 : v<level+15) v=float(level-6);
+            }
+        }
+        p.height=std::move(h);
+        if (z!=8 && z!=9) { p.raw.clear(); p.raw.shrink_to_fit(); }
+        return true;
+    }
+    static void weights(double t,double* w) {        // through the samples: a summit keeps its height
+        w[0]=((2-t)*t-1)*t/2; w[1]=((3*t-5)*t*t+2)/2; w[2]=((4-3*t)*t+1)*t/2; w[3]=(t-1)*t*t/2;
+    }
+    static void changes(double t,double* w) {        // of the weights, a pixel on
+        w[0]=((4-3*t)*t-1)/2; w[1]=(9*t-10)*t/2; w[2]=((8-9*t)*t+1)/2; w[3]=(3*t-2)*t/2;
+    }
+    const Piece* whole(std::uint64_t k) const {
+        if (recent && k==last) return recent;        // most places follow one another
+        const auto i=all.find(k);
+        if (i==all.end() || (i->second.height.empty() && !prepare(k,i->second,nullptr))) return nullptr;
+        last=k; recent=&i->second;
+        return recent;
+    }
+    // Height at one zoom and the logarithm of the distance between the measurements.
+    bool look(int z,const Spot& s,double& h,double& finer,Slope& slope) const {
+        const int side=256<<z;
+        const double u=s.x*side-.5, v=s.y*side-.5;
+        const int i=int(std::floor(u)), j=int(std::floor(v));
+        double wx[4], wy[4], sx[4], sy[4], gx=0, gy=0;
+        weights(u-i,wx); weights(v-j,wy); changes(u-i,sx); changes(v-j,sy);
+        const int px=((i%side)+side)%side, py=std::clamp(j,0,side-1);
+        const Piece* own=whole(key(z,px>>8,py>>8));
+        if (!own) return false;
+        h=0;
+        const int ox=px&255, oy=py&255;
+        if (ox>0 && ox<254 && oy>0 && oy<254) {
+            const float* p=own->height.data()+(oy-1)*256+ox-1;
+            for (int b=0;b<4;++b,p+=256) {
+                const double line=p[0]*wx[0]+p[1]*wx[1]+p[2]*wx[2]+p[3]*wx[3];
+                h+=wy[b]*line; gy+=sy[b]*line; gx+=wy[b]*(p[0]*sx[0]+p[1]*sx[1]+p[2]*sx[2]+p[3]*sx[3]);
+            }
+        } else for (int b=0;b<4;++b) for (int a=0;a<4;++a) {
+            const int x=((i+a-1)%side+side)%side, y=std::clamp(j+b-1,0,side-1);
+            const Piece* p=whole(key(z,x>>8,y>>8));
+            if (!p) return false;
+            const double q=p->height[std::size_t((y&255)*256+(x&255))];
+            h+=q*wx[a]*wy[b]; gx+=q*sx[a]*wy[b]; gy+=q*wx[a]*sy[b];
+        }
+        const double wide=side/(2*kPi*kRadius*std::max(s.narrow,.05));
+        slope={gx*wide,-gy*wide};
+        const double pixel=2*kPi*6378137*s.narrow/side, near=smooth(80,50,pixel);     // coarse tiles name coarse sources; closer there is better
+        const auto log=[&](const Piece& p) { const double fine=std::min(p.step,30.); return std::log(std::max(fine+(p.step-fine)*near,pixel)); };
+        finer=log(*own);
+        // Tiles differ in their sources: the spacing turns from one into the other over a strip along the border.
+        const double cx=(u+.5)/256, cy=(v+.5)/256, ex=cx-std::floor(cx)-.5, ey=cy-std::floor(cy)-.5;
+        const double strip=double(kSeam)/256, tx=smooth(.5-strip,.5+strip,std::fabs(ex)), ty=smooth(.5-strip,.5+strip,std::fabs(ey));
+        const int hx=int(std::floor(cx)), hy=int(std::floor(cy)), nx=hx+(ex<0 ? -1 : 1), ny=hy+(ey<0 ? -1 : 1);
+        double sum=0, w=0;
+        if (tx>0 || ty>0) for (int k=0;k<4;++k) {
+            const double q=(k&1 ? tx : 1-tx)*(k>>1 ? ty : 1-ty);
+            if (q<=0) continue;
+            const auto p=all.find(key(z,k&1 ? nx : hx,k>>1 ? ny : hy));
+            if (p==all.end()) return false;
+            sum+=q*log(p->second); w+=q;
+        }
+        if (w>0) finer=sum/w;
+        if (std::fabs(s.lat)>59 && (s.lat<0 || z<11 || (own->rock && !own->arctic))) {
+            double frozen=0, share=0;
+            if (ice(s.lat,s.lon,frozen,share,nullptr)) finer+=(std::max(finer,std::log(kSheet))-finer)*smooth(.5,1,share);
+        }
+        return true;
+    }
+};
+
+} // namespace genesis::planet
