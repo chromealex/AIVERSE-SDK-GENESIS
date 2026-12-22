@@ -38,7 +38,7 @@ public:
         /// float wreckShade(vec3 place, vec3 normal): 1 in the sun. bind() sets its textures and blocks; U0 is ours.
         std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind;
     };
-    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}; };      // axes: port, up, bow in the body's
+    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1; };      // axes: port, up, bow in the body's
     struct Place { std::string id, name, kind; Vec at; double depth=0; int rank=0; std::vector<Part> parts; };
 
     explicit Wrecks(Hooks h) : h_(std::move(h)) {}
@@ -67,12 +67,14 @@ public:
                 const Vec east=planet::normalize(std::fabs(a.up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},a.up)), north=planet::cross(a.up,east);
                 const double h=j.number(s+"heading")*planet::kPi/180;
                 a.bow=north*std::cos(h)+east*std::sin(h); a.side=planet::cross(a.up,a.bow);
+                a.rust=j.number(s+"rust",1);                                                // how far rust has come, 1 as on the Titanic
                 for (int c=0;c<3;++c) { a.eye[c]=j.number(s+"eye."+std::to_string(c)); a.look[c]=j.number(s+"look."+std::to_string(c)); }
                 q.parts.push_back(std::move(a));
             }
             places_.push_back(std::move(q));
         }
     }
+    int body() const { return body_; }      // -1: no file yet
     const std::vector<Place>& places() const { return places_; }
     std::vector<planet::Seabed::Deep> deeps() const {
         std::vector<planet::Seabed::Deep> d; for (const auto& p:places_) if (!p.parts.empty()) d.push_back({p.at,p.depth}); return d;
@@ -311,6 +313,7 @@ private:
             const auto& s=shown_[h]; const Vec r=f.eye-s.at; const auto own=[&](Vec v) { return std::array<double,3>{planet::dot(v,s.part->side),planet::dot(v,s.part->up),planet::dot(v,s.part->bow)}; };
             const auto e=own(r), l=own(look); for (auto& b:bins) b.clear();
             for (const auto& g:s.hull->grown) {
+                if (g.finish!=20 && s.part->rust<1 && ((&g-s.hull->grown.data())*2654435761u&0xffffffu)/16777216.>s.part->rust) continue;
                 const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z); double size=0;
                 for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
                 if (d>size*320*fine_ || x*l[0]+y*l[1]+z*l[2]<-size) continue;
@@ -338,10 +341,11 @@ private:
         const auto place=[&](const Shown& s, float first) {
             Uniforms u{}; std::copy(clip.m,clip.m+16,u.clip);
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
-            u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,normals_ ? 1 : 0); u.at=axis(s.at-f.eye,-s.place->depth);
+            u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,(normals_ ? 1 : -1)*(1+s.part->rust)); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
             const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
-            for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c]);
+            const double far=rise(80,900,z), red=rise(4300,5300,z), shell[3]={.33,.28,.20}, mud[3]={.34,.30,.235}, clay[3]={.25,.155,.10};      // what has settled is the bed around it (Seabed.h)
+            for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c],shell[c]+(mud[c]+(clay[c]-mud[c])*red-shell[c])*far);
             dev.setUniforms(0,&u,sizeof(u)); };
         for (const auto& s:shown_) {
             if (!kind) on(closeBy(s,f.eye) ? near_ : bare_);
@@ -413,7 +417,8 @@ private:
 layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise,vWorn;
 #ifdef WRECK_GROWN
 void main(){ int i=int(wHow.w+.5)+gl_InstanceID, w=textureSize(PLACES,0).x/4; ivec2 q=ivec2(i%w*4,i/w); vec4 at=texelFetch(PLACES,q,0), a=texelFetch(PLACES,q+ivec2(1,0),0), b=texelFetch(PLACES,q+ivec2(2,0),0), c=texelFetch(PLACES,q+ivec2(3,0),0);
-  vec3 p=aAt.xyz, n=(aNormal.xyz*255.-128.)/127.; vAt=at.xyz+a.xyz*p.x+b.xyz*p.y+c.xyz*p.z; vRise=0.; vWorn=0.; vec3 t=vec3(a.w,b.w,c.w); vTint=vec4(t*t,at.w);
+  vec3 p=aAt.xyz, n=(aNormal.xyz*255.-128.)/127.; vAt=at.xyz+a.xyz*p.x+b.xyz*p.y+c.xyz*p.z; vRise=0.; vWorn=at.w>19.5&&at.w<20.5&&dot(b.xyz,b.xyz)<.12*dot(a.xyz,a.xyz)?.85*smoothstep(.45,1.,length(p.xz)):0.;      // silt thins out to nothing at its edge
+   vec3 t=vec3(a.w,b.w,c.w); vTint=vec4(t*t,at.w);
   vNormal=normalize(a.xyz*(n.x/max(dot(a.xyz,a.xyz),1e-8))+b.xyz*(n.y/max(dot(b.xyz,b.xyz),1e-8))+c.xyz*(n.z/max(dot(c.xyz,c.xyz),1e-8)))*(dot(cross(a.xyz,b.xyz),c.xyz)<0.?-1.:1.);
 #else
 layout(location=2) in vec4 aTint;
@@ -449,7 +454,8 @@ vec3 plates(inout vec3 n,float foot){
 void skCopy(int i,vec2 uv,vec2 gx,vec2 gy,float turn,float w,inout vec4 f,inout vec4 l){ float k=skForm[i].x; vec2 m=vec2(turn,1.); vec4 a=textureGrad(SK_FORM,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k), b=textureGrad(SK_LOOK,vec3(uv*m*k+(turn<0.?vec2(.37,.61):vec2(0.)),float(i)),gx*m*k,gy*m*k); a.xy=(a.xy*2.-1.)*skForm[i].z*m; f+=a*w; l+=vec4(b.rgb*b.rgb,b.a)*w; }
 // p in metres, N the normal of the shape. s: slope of the surface in the axes of the model; hao: height 0..1, openness.
 void skin(int i,vec3 p,vec3 N,vec3 px,vec3 py,out vec3 s,out vec2 hao,out vec4 look){
-  s=vec3(0.); hao=vec2(.5,1.); look=vec4(skMean[i].rgb,.9); if(skForm[i].w<.5) return; vec3 a=pow(abs(N),vec3(6.)); a/=a.x+a.y+a.z; vec4 L=vec4(0.); vec2 H=vec2(0.); float sum=0.;
+  s=vec3(0.); hao=vec2(.5,1.); look=vec4(skMean[i].rgb,.9); if(skForm[i].w<.5) return; vec3 a=pow(abs(N)*.3+abs(normalize(cross(px,py)+N*1e-12))*.7,vec3(6.)); a/=a.x+a.y+a.z; vec4 L=vec4(0.);      // by the face, not by the smoothed normal: that one smears the sheet over edges
+  vec2 H=vec2(0.); float sum=0.;
   for(int k=0;k<3;k++){ float w=k==0?a.x:k==1?a.y:a.z; if(w<.12) continue; bool lie=i==3&&k!=1;      // boards run along the ship, on a side too
     vec2 u=k==0?vec2(p.z,-p.y):k==1?p.xz:vec2(p.x,-p.y), gx=k==0?vec2(px.z,-px.y):k==1?px.xz:vec2(px.x,-px.y), gy=k==0?vec2(py.z,-py.y):k==1?py.xz:vec2(py.x,-py.y); if(lie){ u=u.yx; gx=gx.yx; gy=gy.yx; }
     float m=smoothstep(-.10,.10,nz(vec3(u*.75,float(i)*3.7),91u)); vec4 f=vec4(0.), l=vec4(0.); if(m<.99) skCopy(i,u,gx,gy,1.,1.-m,f,l); if(m>.01) skCopy(i,u,gx,gy,-1.,m,f,l);
@@ -464,6 +470,7 @@ void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21; if(fresh) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
   float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
+  vec3 bed=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*.80/max(skMean[4].rgb,vec3(.2)); float rusty=abs(wZ.w)-1.;
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
   if(fin==16){ alb=vec3(.0025); return; }
   if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
@@ -472,16 +479,16 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   // Which surface lies here, and which lies on it.
   bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0.;
   float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.52+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
-  if(steel){ B=0; w=drape; if(fin==11){ float worn=smoothstep(-.10,.26,mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
+  if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
   float mud=(fin==20||fin==19?0.:wHow.x*(1.+clamp(vRise,-1.,0.)))*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
   vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
-  if(fin!=14){ alb=l.rgb;
+  if(A==4) l.rgb*=bed; if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
-    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
+    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,(rusty-1.)*.3+nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
     if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb*.95,y*vec3(1.9,.95,.42),fresh?.9:.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb*=1.35*mix(vec3(1.),vec3(1.05,1.12,1.3),smoothstep(.1,.5,nz(p*7.,65u))); }
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
-    if(fin==17) alb*=.85; if(fin==13) alb*=.8; if(fin==20) alb*=vTint.rgb/vec3(.37,.32,.245)*.86;
+    if(fin==17) alb*=.85; if(fin==13) alb*=.8;
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
 #ifdef WRECK_NEAR
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
