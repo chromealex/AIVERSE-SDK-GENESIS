@@ -293,8 +293,8 @@ class Thing:
                 v = p.v.reshape(n, 5, 3)[pick].copy(); w = min(2.2, (n/len(pick))**.5); mid = v[:, [0, 0, 2, 2, 4]]*.5+v[:, [1, 1, 3, 3, 4]]*.5
                 v = mid+(v-mid)*w
                 f = (np.array([[0, 1, 3], [0, 3, 2], [2, 3, 4]])[None]+np.arange(len(pick))[:, None, None]*5).reshape(-1, 3)
-                q = Piece(p.surface, p.tint, v.reshape(-1, 3), f, p.uv.reshape(n, 5, 2)[pick].reshape(-1, 2), p.two, p.paint, shade=p.shade.reshape(n, 5)[pick].ravel()*.5+.0+.5*p.ao.reshape(n, 5)[pick].ravel())
-                q.colour = p.shade.reshape(n, 5)[pick].ravel()*p.ao.reshape(n, 5)[pick].ravel()
+                q = Piece(p.surface, p.tint, v.reshape(-1, 3), f, p.uv.reshape(n, 5, 2)[pick].reshape(-1, 2), p.two, p.paint)
+                q.colour = p.shade.reshape(n, 5)[pick].ravel()*(.62+.38*p.ao.reshape(n, 5)[pick].ravel())     # loose ends catch the light
                 q.n = straw_normals(q.v); out.append(q); continue
             out.append(reduced(p, max(want, 8)))
         return out
