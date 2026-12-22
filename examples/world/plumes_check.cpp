@@ -58,7 +58,7 @@ static const std::uint8_t* bytes(const std::string& s) { return reinterpret_cast
 
 // main() is the platform's, it calls this.
 int aiverseMain(int argc, char** argv) {
-    if (argc<9) { std::fprintf(stderr,"genesis_plumes_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]\n"); return 2; }
+    if (argc<9) { std::fprintf(stderr,"genesis_plumes_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_LAT SUN_LON [WIDTH HEIGHT SECONDS]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     const std::filesystem::path body(argv[1]);
     std::intptr_t p[12]{};
@@ -128,7 +128,7 @@ int aiverseMain(int argc, char** argv) {
     }
     ground.begin(1e4); ground.choose(f,pixel,planes,false,v);
     const double t1=clock();
-    const std::string id=ring ? "saturn" : body.filename().string(); plumes.add(0,id); plumes.instant(true); plumes.possible(true); if (id=="saturn") f.pixels=1000;
+    const std::string id=ring ? "saturn" : body.filename().string(); plumes.add(0,id); plumes.instant(true); if (id=="triton" && !std::getenv("NOGAS")) { const double t=clock(); std::vector<gw::Want> list; plumes.prepare(*dev,f); plumes.wants(list); for (const auto& w:list) { std::vector<std::uint8_t> b; gw::growTape(surface,w.tile,b); plumes.give(*dev,0,w.tile,b.data(),b.size()); } std::printf("gas %.1f s\n",clock()-t); } plumes.possible(true); if (id=="saturn") f.pixels=1000;
     // The depth of the ground at half the size, as groundPass() of the viewer.
     { gfx::TextureDesc t; t.width=f.width/2; t.height=f.height/2; t.filter=gfx::Filter::Nearest; t.renderTarget=true; t.format=gfx::PixelFormat::Depth; f.groundDepth=dev->createTexture(t); t.format=gfx::PixelFormat::RGBA16F; const auto sheet=dev->createTexture(t); t.format=gfx::PixelFormat::RGBA8; const auto marks=dev->createTexture(t);
       gfx::RenderTargetPassDesc q; q.colorCount=2; q.colors[0].texture=sheet; q.colors[0].clearColor[3]=60000; q.colors[1].texture=marks; q.depth.texture=f.groundDepth; dev->beginRenderTargets(q);

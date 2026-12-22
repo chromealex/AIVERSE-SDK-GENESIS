@@ -6,11 +6,13 @@
 //              from orbit into the jet; detail finer than a pixel is not asked for
 //   lava       open lakes on the ground of Io, laid on the depth of the ground: crust in plates, melt in the cracks
 //   grains     ice that flies past the eye inside a jet
+//   column     the smoke of Triton rises in its thin air: a record of the engine's own gas solver (Gas.h); until that has come, noise
 //   ring       the E ring of Saturn, seen best against the Sun
 //
 // Places and heights come from planet/Plumes.h, which says what was measured. Dust is drawn denser than it is, else a jet would be seen
 // only on long exposures against the Sun: how the light depends on the Sun's side is kept. The page has to say so (docs/plumes.md).
 #include "../planet/Plumes.h"
+#include "Gas.h"
 #include "Volume.h"
 #include <functional>
 #include <map>
@@ -43,20 +45,25 @@ public:
     bool init(gfx::Device& dev) override {
         if (!noise_.init(dev,phone_ ? 32 : 64)) { error_=noise_.error(); return false; }
         const std::string head=std::string(kPlaceGlsl)+kBlock, rays=std::string(kPlaceGlsl)+kBlock+kLensGlsl+kGround;
-        const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+kLava, grain=head+kGrain, ring=rays+kRing;
+        const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+kLava, gas="#define GAS\n"+rays+"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kItems+kDust, grain=head+kGrain, ring=rays+kRing;
         const auto pipe=[&](gfx::PipelineHandle& out, const std::string& v, const std::string& f, gfx::CullMode cull, gfx::BlendMode blend, const char* label) {
-            gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=2; s.uniformSlots=2; s.label=label;
+            gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=3; s.uniformSlots=2; s.label=label;
             const auto h=dev.createShader(s); if (!h.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return false; }
             shaders_.push_back(h);
             gfx::PipelineDesc p; p.shader=h; p.indexType=gfx::IndexType::None; p.cull=cull; p.blend=blend; p.depthWrite=false; p.label=label;
             out=dev.createPipeline(p); if (!out.valid()) error_=std::string(label)+": "+std::string(dev.lastError());
             return out.valid(); };
-        return pipe(dust_,hull,dust,gfx::CullMode::Front,gfx::BlendMode::Premultiplied,"plumes") && pipe(lava_,hull,lava,gfx::CullMode::Front,gfx::BlendMode::Premultiplied,"open lava") &&
+        return pipe(dust_,hull,dust,gfx::CullMode::Front,gfx::BlendMode::Premultiplied,"plumes") && pipe(gas_,hull,gas,gfx::CullMode::Front,gfx::BlendMode::Premultiplied,"column of Triton") && pipe(lava_,hull,lava,gfx::CullMode::Front,gfx::BlendMode::Premultiplied,"open lava") &&
                pipe(grain_,grain,kGrainSkin,gfx::CullMode::None,gfx::BlendMode::Additive,"grains of a geyser") && pipe(ring_,kFullScreen,ring,gfx::CullMode::None,gfx::BlendMode::Additive,"E ring");
     }
 
+    /// The record of rising gas, once, for Triton. The worker's rule is growTape().
+    void wants(std::vector<Want>& list) override { if (gasFor_>=0 && !tape_.ready()) list.push_back({gasFor_,kGasTape,1}); }
+    void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override { if (t==kGasTape) tape_.take(dev,bytes,size); }
+
     void prepare(gfx::Device& dev, const Frame& f) override {
         const auto i=bodies_.find(f.body); if (i==bodies_.end() || !wanted(i->second,f)) return;
+        if (i->second.id=="triton" && f.altitude<6e5) gasFor_=f.body;
         noise_.step(dev,instant_ ? 1<<20 : 3);
     }
 
@@ -69,18 +76,18 @@ public:
         const auto bind=[&](gfx::PipelineHandle p) { dev.setPipeline(p); dev.setTexture(0,noise_.body()); dev.setTexture(1,f.groundDepth); };
         if (m.id=="saturn") { u_.how={float(phone_ ? 10 : 20),0,0,0}; bind(ring_); dev.setUniforms(0,&u_,sizeof(u_)); dev.draw(3); return; }
         gather(m,f);
-        count_=int(m.items.size()); if (m.lakes.empty() && m.items.empty()) return;
+        count_=int(m.items.size()+m.smoke.size()); if (m.lakes.empty() && !count_) return;
         const auto hulls=[&](gfx::PipelineHandle p, const std::vector<Item>& list) {
             if (list.empty()) return;
             bind(p); const std::size_t n=std::min<std::size_t>(list.size(),kMost); std::copy_n(list.begin(),n,all_.items);
             dev.setUniforms(0,&u_,sizeof(u_)); dev.setUniforms(1,&all_,sizeof(all_)); dev.draw(std::uint32_t(n)*36); };
-        hulls(lava_,m.lakes); hulls(dust_,m.items); if (after_) after_();
+        hulls(lava_,m.lakes); hulls(dust_,m.items); if (!m.smoke.empty()) dev.setTexture(2,tape_.texture()); hulls(gas_,m.smoke); if (after_) after_();
         if (inside_>.02) { dev.setPipeline(grain_); dev.setUniforms(0,&u_,sizeof(u_)); dev.draw(std::uint32_t((phone_ ? 500 : 1800)*inside_)*6); }
     }
     double ready() const override { return asked_ ? noise_.share() : 1; }
     void shutdown(gfx::Device& dev) override {
-        noise_.shutdown(dev);
-        for (auto* p:{&dust_,&lava_,&grain_,&ring_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        noise_.shutdown(dev); tape_.shutdown(dev);
+        for (auto* p:{&dust_,&gas_,&lava_,&grain_,&ring_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
         shaders_.clear(); for (auto& b:bodies_) { b.second.items.clear(); b.second.lakes.clear(); }
     }
@@ -95,13 +102,14 @@ private:
     struct Block { float clip[16]; float4 x, y, z; float lens[4], depth[4]; float4 eye, sun, light, how, drift, axis, tint; float4 torch[3]; };
     // eye.w radius of the body; sun.w seconds; light.w size of a pixel at one metre; how: steps, ground's depth is there, radius of the ball that hides, Io's warmth;
     // drift: the lattice of the grains, its side; axis: their way, length of a streak; tint: gravity, picture's size
-    struct Moon { std::string id; std::vector<Item> items, lakes; std::map<std::pair<int,int>,double> heights; };
+    struct Moon { std::string id; std::vector<Item> items, lakes, smoke; std::map<std::pair<int,int>,double> heights; };
 
     Height height_; std::function<void()> after_; bool phone_, possible_=false, instant_=false, asked_=false;
     std::map<int,Moon> bodies_;
     Noise noise_;
     std::vector<gfx::ShaderHandle> shaders_;
-    gfx::PipelineHandle dust_, lava_, grain_, ring_;
+    GasTape tape_; int gasFor_=-1;
+    gfx::PipelineHandle dust_, gas_, lava_, grain_, ring_;
     Block u_{}; All all_{};
     double inside_=0; int count_=0;
     std::string error_;
@@ -137,7 +145,7 @@ private:
     }
 
     void gather(Moon& m, const Frame& f) {
-        m.items.clear(); m.lakes.clear(); inside_=0;
+        m.items.clear(); m.lakes.clear(); m.smoke.clear(); inside_=0;
         const double foot=u_.light.w, R=f.radius;
         const auto put=[&](std::vector<Item>& to, Kind k, Vec base, Vec axis, double tall, double wide, double grows, double thick, double seed, const float* tint, double pipe) {
             to.push_back({pack(base,k),pack(axis,tall),{float(wide+.45*foot*planet::length(base)),float(grows),float(thick),float(seed)},{tint[0],tint[1],tint[2],float(pipe)}}); };
@@ -189,8 +197,9 @@ private:
                 put(m.items,Jet,base,planet::leaning(a,p.tilt,p.azimuth),p.tall,p.wide,.27,p.thick,seed,p.tint,-1);
             } else {
                 // A straight column up to the still air of the upper layer, then the wind lays it over: pieces that follow the curve of the moon.
-                put(m.items,Jet,base,planet::leaning(a,3,p.azimuth),p.tall*1.02,150,.045,p.thick*1.5,seed,p.tint,p.tall*1.02);
-                const Vec wind=planet::leaning(a,90,p.azimuth); const double az=6; double s=0, wide=430;
+                if (tape_.ready()) put(m.smoke,Jet,base,planet::leaning(a,3,p.azimuth),p.tall*1.02,55,.17*.5,p.thick*1.5,seed,p.tint,p.tall*1.02);      // widens as gasWide() with the way up at a half
+                else put(m.items,Jet,base,planet::leaning(a,3,p.azimuth),p.tall*1.02,150,.045,p.thick*1.5,seed,p.tint,p.tall*1.02);
+                const Vec wind=planet::leaning(a,90,p.azimuth); const double az=6; double s=0, wide=520;
                 for (int k=0;k<az;++k) {
                     const double run=p.wide*(k<2 ? .10 : .20), b=s+run; const auto on=[&](double x) { return planet::normalize(d+wind*(std::tan(x/R)))*(R+p.tall*(1-.10*x/p.wide)+400*std::sin(x/23000.+seed*9)*std::min(x/9000,1.)); };
                     const Vec from=on(s)-f.eye, to=on(b)-f.eye, way=to-from; const double grows=.040*(k<2 ? 1.2 : 1);
@@ -292,9 +301,16 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
     if(kind==1){ float y=dot(w,v), r=y/W; loc=vec3(y,dot(w,u),0.); float ends=smoothstep(-60.,60.,loc.y+q.look.w*y)*(1.-smoothstep(-60.,60.,loc.y+q.axis.w*y-length(q.look.xyz))); D=.028*q.how.z*bell(r*r)/W*(.30*exp(-max(s,0.)/3200.)+.70*exp(-max(s,0.)/420.))*ends*smoothstep(-25.,2.,s); D*=clamp(1.+2.4*billows(vec3(loc.x,loc.y*1.,0.),s,W*1.6,foot,140.,seed),0.,4.); }
     else { vec3 y=w-a*s; float r2=dot(y,y)/(W*W); loc=vec3(dot(y,u),dot(y,v),0.);
       if(pipe){ float e2=smoothstep(-W,W,s)*(1.-smoothstep(-W,W,s-q.look.w+(w0<400.?r2*W*.3:0.)));      // the pieces of a cloud fade over into each other
+#ifdef GAS
+        vec2 at=loc.xy; float t=mod(pSun.w,7200.), luck=fract(seed*3.7), n=billows(loc,s*.8,W*.8,foot,14.,seed), g; at*=exp(-1.1*n); g=gasJet(at,s*.5,w0,40.,t,luck);
+        D=q.how.z*1.7/w0*g*e2*(.25+1.5*smoothstep(-.30,.32,n));
+        if(D>1e-7){ vec3 to=vec3(dot(pSun.xyz,u),dot(pSun.xyz,v),dot(pSun.xyz,a))*W*.55; float g2=gasJet(at+to.xy,(s+to.z)*.5,w0,40.,t,luck); float n2=billows(loc+vec3(to.xy,0.)*.5,(s+to.z*.5)*.8,W*.8,foot,14.,seed); gain=clamp(1.35*exp(-.8*q.how.z*g2*W/w0)*(1.+1.7*(n-n2)),.12,1.7); }
+#else
         float go=q.how.y>.0449&&w0<400.?22.:12., n=billows(loc,s*.8,W*.8,foot,go,seed); r2*=exp(-2.4*n); D=q.how.z*.75/W*bell(r2)*e2*smoothstep(-.32,.30,n);
         // Soot is thick enough to shade itself: less light where more of it lies towards the Sun.
-        if(D>0.){ vec3 to=vec3(dot(pSun.xyz,u),dot(pSun.xyz,v),dot(pSun.xyz,a)); float n2=billows(loc+vec3(to.xy,0.)*W*.3,(s+to.z*W*.3)*.8,W*.8,foot,go,seed); gain=clamp(.72+1.9*(n-n2)+.22*dot(vec3(loc.xy,0.),to)/W,.12,1.7); } }
+        if(D>0.){ vec3 to=vec3(dot(pSun.xyz,u),dot(pSun.xyz,v),dot(pSun.xyz,a)); float n2=billows(loc+vec3(to.xy,0.)*W*.3,(s+to.z*W*.3)*.8,W*.8,foot,go,seed); gain=clamp(.72+1.9*(n-n2)+.22*dot(vec3(loc.xy,0.),to)/W,.12,1.7); }
+#endif
+      }
       else if(vapour||haze){ D=q.how.z*.40/W*bell(r2)*exp(-max(s,0.)/H)*(w0/W*.6+.4); }
       else { // number per metre falls with height, the width grows: a dense root and a long faint veil
         float h=max(s,0.), f=.62*exp(-h/2600.)+.30*exp(-h/16000.)+.08*exp(-h/70000.); D=.40*q.how.z*f*19./(W*W)*bell(r2)*smoothstep(-w0*2.,0.,s);
