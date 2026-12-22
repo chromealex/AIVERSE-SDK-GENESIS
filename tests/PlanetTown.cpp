@@ -66,12 +66,12 @@ int main() {
             for (const auto i:m.index) if (i>=m.points.size()) { check(false,"index of the houses",double(i)); break; }
             const Vec mid{m.centre[0],m.centre[1],m.centre[2]}; for (const auto& p:m.points) top=std::max(top,std::sqrt(planet::dot(mid+Vec{p.at[0],p.at[1],p.at[2]},mid+Vec{p.at[0],p.at[1],p.at[2]}))-R-40);
             const auto o=detail ? town::parcel(c,m,detail) : town::parcel(c,m,0,sub); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); const std::uint32_t z=detail ? 1 : 4;
-            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
+            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand)+m.lanes.size()*sizeof(town::Lane) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
         }
         check(points<=last,"farther is lighter",double(points)); if (detail) last=points; if (detail<2) check(top>18 && top<32,"the tallest roof",top); if (!detail) check(stands>0 && stands<=c.cars.size(),"what stands in the streets",double(stands));
     }
     // Lamps keep off the carriageway, and nothing of the invented is in a house.
-    for (const auto& q:c.cars) if (q.kind==5 || q.kind==6) for (const auto& r:c.roads) if (r.way<town::Pedestrian) for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy),1e-9), t=std::clamp(((q.at.x-r.line[i-1].x)*dx+(q.at.y-r.line[i-1].y)*dy)/(l*l),0.,1.);
+    for (const auto& q:c.cars) if (q.kind==town::Lamp || q.kind==town::Lantern) for (const auto& r:c.roads) if (r.way<town::Pedestrian) for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy),1e-9), t=std::clamp(((q.at.x-r.line[i-1].x)*dx+(q.at.y-r.line[i-1].y)*dy)/(l*l),0.,1.);
         if (const double d=std::hypot(r.line[i-1].x+dx*t-q.at.x,r.line[i-1].y+dy*t-q.at.y)*c.metres/town::kUnit; d<r.wide*.5) { check(false,"a lamp stands on the road",d); break; } }
     for (const auto& p:c.wood) for (const auto& h:c.houses) { bool in=false; for (const auto& q:h.rings) for (std::size_t i=0,k=q.size()-1;i<q.size();k=i++) if ((q[i].y>p.at.y)!=(q[k].y>p.at.y) && p.at.x<double(q[k].x-q[i].x)*(p.at.y-q[i].y)/(q[k].y-q[i].y)+q[i].x) in=!in; if (in) check(false,"a tree in a house",p.at.x); }
     // A dome drawn as a pile of slices becomes one; a part that hangs over nothing comes down.
