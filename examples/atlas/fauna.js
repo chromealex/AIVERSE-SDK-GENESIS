@@ -243,8 +243,8 @@ class Fauna {
     const v = this.v, gl = v.gl; if (!this.runs || !this.runs.length) return; const q = v.use(main ? "fauna" : "faunaDepth"); v.m4("uVP", VP); v.f("uK", K); v.f("uR", v.R);
     if (main) { v.air(); v.cloudUniforms(); v.v3("uSun", v.sunDir); v.v3("uCam", v.eye); v.tex("uSkyE", v.skyE); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR); v.v3("uSB", v.SB); if (v.SM.length && q.u.uSM) gl.uniformMatrix4fv(q.u.uSM, false, v.SM); }
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); const texel = main ? 0 : 2 * v.SR[cascade] / v.shadowSize;
-    for (const r of this.runs) {
-      const n = main ? r.n : r.whole, t = r.t; if (!n || !main && (texel > r.f.top * .7 || r.d > v.SR[cascade] * 2.5 + 300)) continue; const m = r.b.levels[main ? r.l : Math.max(r.l, 1)], p = t.parent && t.parent.tex ? t.parent : null, fade = p && t.last >= v.frames - 1 && t.from >= 0 && !v.instant ? clamp((v.time - t.from) / .35, 0, 1) : 1;
+    for (const r of this.runs) {      // a tile may have been dropped since the herds were counted
+      const n = main ? r.n : r.whole, t = r.t; if (!n || !t.tex || !main && (texel > r.f.top * .7 || r.d > v.SR[cascade] * 2.5 + 300)) continue; const m = r.b.levels[main ? r.l : Math.max(r.l, 1)], p = t.parent && t.parent.tex ? t.parent : null, fade = p && t.last >= v.frames - 1 && t.from >= 0 && !v.instant ? clamp((v.time - t.from) / .35, 0, 1) : 1;
       v.where(t); v.v3("uRel", add(mulS(t.n0, v.R + t.base), v.eye, -1)); v.f("uBaseP", (p || t).base - t.base); v.tex("uTH", t.tex[0]); v.tex("uPH", (p || t).tex[0]); v.f("uFade", fade); v.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1);
       v.tex("uBones", r.b.bones); if (main) v.tex("uSkin", r.b.skin); v.v3("uMiddle", r.f.middle); v.f("uHalf", r.f.half); v.f("uLong", r.f.long); v.f("uFine", r.l < 2 ? 1 : 0);
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); for (let k = 0; k < 4; k++) gl.vertexAttribPointer(7 + k, 4, gl.FLOAT, false, 64, r.first * 64 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n);
