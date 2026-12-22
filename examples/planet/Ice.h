@@ -171,7 +171,7 @@ public:
             const double lam=wave(k), shown=ramp(.35,1.6,lam*kRidge*1.5/step_)*c.ridges; if (shown<=0) break;
             if (away_[k/2]) continue;
             const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*kRidge)*half, x=v.edge*F(1/kRidge)/half;
-            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5)), flank=bell(x*x*F(.16))*on;
+            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5)), flank=most(bell(x*x*F(.16))*F(1.02)-F(.02),none)*on;       // nothing is left at five widths
             o.up+=on*wide*(F(.30)*crest-F(.16)*trough); o.light+=on*(crest*F(.25)-trough*F(.5)); o.salt=most(o.salt,flank*(F(.35)+F(.65)*fract(v.border*F(29)))); near=most(near,flank);
         }
         return near;
@@ -179,7 +179,7 @@ public:
     /// The tile lies round `middle` (of the planet, metres), no place farther than `reach`: ridges that do not come so far are left out.
     void around(const Vec& middle, double reach) requires std::is_same_v<F,Exact> {
         const V P{F(middle.x),F(middle.y),F(middle.z)}, n=P*F(1/kind_.radius), q=P+folds(P);
-        for (int k=1;k<12;k+=2) { const double lam=wave(k); away_[k/2]=reach*1.6<lam*.02 && (piece(k,q,n,889u+unsigned(k),unit_(),.004,2).edge[0]-reach*1.6/lam)/kRidge/1.5>8.5; }
+        for (int k=1;k<12;k+=2) { const double lam=wave(k); away_[k/2]=reach*1.6<lam*.2 && (piece(k,q,n,889u+unsigned(k),unit_(),.004,2).edge[0]-reach*1.6/lam)/kRidge/1.5>5; }
         // No noise climbs by more than four over one of its cells.
         calm_=kind_.crust.chaos<=0 || (value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))[0]+reach*4*(1/wave(0)+.7/wave(1)+.4/wave(3))<.16;
         idle_=calm_; for (int k=1;k<12;k+=2) if (!away_[k/2] && kind_.crust.ridges>0 && ramp(.35,1.6,wave(k)*kRidge*1.5/step_)>0) idle_=false;
@@ -201,7 +201,7 @@ public:
             o.up-=floor*some*F(lam*.055*w)*(F(.6)+F(.8)*v.id); o.light+=(F(.45)-floor)*some*F(.35*w); low-=floor*some*F(.12*w);
         }
         const double seen=drawn(13,2,6);                // fields of clear ice and of dust have edges once the mesh can carry them
-        const auto part=[&](const F& v, double share) { return share<=0 ? none : mix(F(share),smooth(-.10,.10,v+F((share-.5)*1.7)),F(seen)); };
+        const auto part=[&](const F& v, double share) { return share<=0 ? none : mix(F(share),smooth(-.32,.32,v+F((share-.5)*1.9)),F(seen)); };
         o.dust=part(lag,c.dust); F bare=part(film-near*F(.1),c.clear);
         V lump{none,none,none}; for (int k=12;k<21;k+=3) { const double w=drawn(k,2,5); if (w<=0) break; lump=lump+slope(k,P,937u+unsigned(k))*F(wave(k)*.11*w); }     // no straight edges
         if (step_<8) for (int k=11;k<18;k+=3) {         // cracks of the cold, the ice in them is clear

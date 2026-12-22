@@ -393,7 +393,7 @@ async function mount(canvas, o) {
     flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
     /// To an airliner and on beside it. False when it is not in the last snapshot.
     follow(icao, fly = true) { return !!this.flight(icao) && !!heapText('flight-' + icao, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
-    sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors' },
+    sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors', ice: 'Вид льда вблизи расчётный: снимков с такого расстояния нет' },
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.

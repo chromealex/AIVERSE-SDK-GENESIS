@@ -58,8 +58,8 @@ vec4 iceNoise(vec3 x,uint s){ const mat3 turn=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64
 // with it (frost and ice are about so much brighter than the dust between them).
 void crustParts(vec3 q,float pixel,inout float snow,inout float ice,inout vec3 albedo){
   float s=clamp(snow+ice,0.,1.), free=4.*s*(1.-s), mixed=4.*ice*(1.-ice); if(max(free,mixed)<.02) return;
-  float n=0., a=.5, t, c; for(int k=0;k<6;k++){ float per=k==0?1.3:k==1?4.1:k==2?13.:k==3?41.:k==4?130.:430., on=smoothstep(2.5,6.,1./(per*pixel)); if(on<=0.) break; n+=iceNoise(q*per,uint(877+k)).x*a*on; a*=.9; }
-  t=smoothstep(.12,.88,s+n*free*.55), c=smoothstep(.12,.88,ice+n*mixed*.55); const vec3 r=vec3(1.1,1.35,1.6);
+  float n=0., a=.30, t, c; for(int k=0;k<6;k++){ float per=k==0?1.3:k==1?4.1:k==2?13.:k==3?41.:k==4?130.:430., on=smoothstep(2.5,6.,1./(per*pixel)); if(on<=0.) break; n+=iceNoise(q*per,uint(877+k)).x*a*on; a*=1.12; }
+  t=smoothstep(.15,.85,s+n*free*.75); c=smoothstep(.15,.85,ice+n*mixed*.75); const vec3 r=vec3(1.1,1.35,1.6);
   albedo*=(1.+t*r)/(1.+s*r); ice=min(c,t); snow=t-ice; }
 void crustSurface(vec3 q,vec3 up,vec3 V,float pixel,float snow,float ice,inout vec3 N,inout vec3 albedo,inout float rough){
   if(ice>.05){ vec3 T=refract(-V,normalize(mix(up,N,.5)),1./1.31); float l=dot(albedo,vec3(.3,.59,.11)), w=0.;
