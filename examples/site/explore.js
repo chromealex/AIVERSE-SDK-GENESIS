@@ -144,7 +144,7 @@ function where(s,h){
 const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
 $('#spot').addEventListener('click',async()=>{const e=$('#spot'),text=spot+'\n'+link();try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
   e.firstChild.textContent=T('Ссылка скопирована');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
-let arrive=null;                            // the view a link asks for, taken once its world is there
+let arrive=null;                            // the view a link asks for, taken once its world is there, in the light of the morning
 const rodMarks=[...document.querySelectorAll('#rod span')];
 let stage='';
 async function land(w){
@@ -165,7 +165,7 @@ async function bring(w){
       await need('solar/solar.js');if(me!==mine)return;live.hidden=true;other.hidden=false;
       if(solar)await solar.show(w.solar);else solar=await window.GenesisSolar.mount(other,{body:w.solar,anchor:a,interactive:true,maps:Object.fromEntries(worlds.filter(x=>x.solar&&x.maps).map(x=>[x.id,x.maps])),onFrame:height,onPick:id=>go(id),onHover:tell,onLive:clock});
     }
-    if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go(arrive);arrive=null;}
+    if(me!==mine)return;const v=active();v.layout(anchor());clock();sky.classList.add('on');height(v);$('#cap').textContent=v.caption||'';if(arrive){v.go({...arrive,hour:11});arrive=null;}
     if(S.craft&&w.solar)need('craft/craft.js').then(()=>{if(me===mine)tellAll('genesis:land',{world:w,view:v,sky,spots});}).catch(e=>console.warn(e));else tellAll('genesis:land',{world:w,view:v,sky,spots});
   }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
@@ -198,7 +198,7 @@ spots.addEventListener('click',e=>{const b=e.target.closest('[data-i]'),v=active
   for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.home();return;}
   const h=now.highlights[+b.dataset.i];say(story=T(h.text));
-  if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000});
+  if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 
 // ---- instruments -----------------------------------------------------------------
@@ -234,19 +234,19 @@ const draw={
     if(!gs.length||!(w.pressurePa>1e-6)){g.setLineDash([2,5]);g.lineWidth=1;g.strokeStyle='#a9b4cf';g.beginPath();g.arc(x,y,r*.8,0,7);g.stroke();g.setLineDash([]);}
     else for(const [n,q] of gs){const s=q/gs.reduce((k,x)=>k+x[1],0);g.strokeStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x,y,r-l/2,a,a+Math.max(.04,s*2*Math.PI)-(s<.98?.03:0));g.stroke();a+=s*2*Math.PI;}
     g.textAlign='left';gs.slice(0,3).forEach(([n,s],i)=>{if(!s)return;const yy=y-16+i*19;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
-  jump(w,t){const p=pen('i-jump');if(!p||!w.gravity)return;const {g,w:W,h:H}=p,v=2.97,G=9.81*w.gravity,top=v*v/2/G,earth=.45,tall=Math.max(.7,top*1.1),r=clamp(H*.13,8,14),k=(H-10-2*r)/tall,y0=H-6;
+  jump(w,t){const p=pen('i-jump');if(!p||!w.gravity)return;const {g,w:W,h:H}=p,v=2.97,G=9.81*w.gravity,top=v*v/2/G,earth=.45,tall=Math.max(.7,top*1.1),r=clamp(H*.13,8,14),k=Math.max(1,H-10-2*r)/tall,y0=H-6;
     const air=2*v/G,u=calm?air/2:(bounce%1)*(air+.5),h=u<air?v*u-G*u*u/2:0,X=W*.3;
     g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';const er=T('на Земле');g.fillText(er,W,e+4);const q=W-g.measureText(er).width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
     g.fillStyle='#fff';g.fillRect(W*.12,y0-top*k-2*r,W*.36,1);g.fillStyle='#0008';g.beginPath();g.ellipse(X,y0+1,r*(1.2-.5*h/top),3,0,0,7);g.fill();
     const rgb=starRGB(w.starK),q=g.createRadialGradient(X-r*.4,y0-r-h*k-r*.45,r*.1,X,y0-r-h*k,r*1.05);q.addColorStop(0,`rgb(${rgb})`);q.addColorStop(.18,'#c9d0dc');q.addColorStop(.55,'#6c7686');q.addColorStop(.86,'#1d222d');q.addColorStop(1,'#475064');g.fillStyle=q;g.beginPath();g.arc(X,y0-r-h*k,r,0,7);g.fill();},
-  star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W}=p,H=p.h-20,Rs=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2),size=Rs/w.au,k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
+  star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W}=p,H=Math.max(12,p.h-20),Rs=Math.sqrt(w.starL||1)*Math.pow(5772/(w.starK||5772),2),size=Rs/w.au,k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
     glow(g,x1,y,a,starRGB(w.starK),.5);sun(g,w,x1,y,a);if(w.id!=='earth'){glow(g,x2,y,b,starRGB(5772),.4);g.drawImage(disc(5772),x2-b,y-b,2*b,2*b);
       g.fillStyle='#c5cfe4';g.textAlign='center';const l=T('отсюда'),m=T('с Земли'),d=(g.measureText(l).width+g.measureText(m).width)/2+14-(x2-x1),q=Math.max(0,d/2);g.fillText(l,Math.max(x1-q,g.measureText(l).width/2),p.h-6);g.fillText(m,Math.min(x2+q,W-g.measureText(m).width/2),p.h-6);}},
   // The orbit from above, with its true shape: the star in the focus, the nearest point on the left, the farthest on
   // the right. The planet starts where it is today and keeps Kepler's pace, faster near the star.
-  orbit(w,t){const p=pen('i-orbit');if(!p||!w.au)return;const {g,w:W}=p,H=p.h-20,L=w.starL||1,T0=clamp(w.starK||5772,2600,7200)-5780,S0=(a,b,c,d,e)=>a+T0*(b+T0*(c+T0*(d+T0*e)));
+  orbit(w,t){const p=pen('i-orbit');if(!p||!w.au)return;const {g,w:W}=p,H=Math.max(12,p.h-20),L=w.starL||1,T0=clamp(w.starK||5772,2600,7200)-5780,S0=(a,b,c,d,e)=>a+T0*(b+T0*(c+T0*(d+T0*e)));
     const inn=Math.sqrt(L/S0(1.107,1.332e-4,1.58e-8,-8.308e-12,-1.931e-15)),out=Math.sqrt(L/S0(.356,6.171e-5,1.698e-9,-3.198e-12,-5.575e-16)),e=w.ecc||0,a=w.au,b=a*Math.sqrt(1-e*e),near=a*(1-e),far=a*(1+e);
-    const l=Math.max(near,out),r=Math.max(far,out),k=Math.min((W-26)/(l+r),(H-22)/2/Math.max(b,out)),x=(W-(l+r)*k)/2+l*k,y=H/2,cx=x+(far-near)/2*k;
+    const l=Math.max(near,out),r=Math.max(far,out),k=Math.min(Math.max(8,W-26)/(l+r),Math.max(8,H-22)/2/Math.max(b,out)),x=(W-(l+r)*k)/2+l*k,y=H/2,cx=x+(far-near)/2*k;
     const spot=M=>{M%=2*Math.PI;let E=M+e*Math.sin(M);for(let i=0;i<9;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));return [x-a*(Math.cos(E)-e)*k,y+b*Math.sin(E)*k];};
     g.fillStyle='#7fd8a72e';g.beginPath();g.arc(x,y,out*k,0,2*Math.PI);g.closePath();g.moveTo(x+inn*k,y);g.arc(x,y,inn*k,0,2*Math.PI);g.fill('evenodd');
     g.strokeStyle='#ffffff8c';g.lineWidth=1;g.beginPath();g.ellipse(cx,y,a*k,b*k,0,0,7);g.stroke();
@@ -258,10 +258,10 @@ const draw={
     else{g.fillStyle='#fff';g.fillRect(x-near*k-1.5,y-1.5,3,3);g.fillRect(x+far*k-1.5,y-1.5,3,3);g.fillStyle='#c5cfe4';g.textAlign='left';g.fillText(d(near),0,p.h-6);g.textAlign='right';g.fillText(d(far),W,p.h-6);}},
   size(w){const p=pen('i-size');if(!p||!w.radiusKm)return;const {g,w:W,h:H}=p,q=w.radiusKm/6371,k=Math.min((H-4)/2/Math.max(1,q),(W-14)/2/(1+q)),a=q*k,b=k,x1=(W-2*a-2*b-12)/2+a,x2=x1+a+12+b,base=(H+2*Math.max(a,b))/2,e=thumb('atlas/earth/globe/thumb.webp');
     face(g,w,x1,base-a,a/.92);if(w.id!=='earth')pic(g,e,x2,base-b,b/.92);},
-  round(w,t){const p=pen('i-round'),host=worlds.find(x=>x.id===w.parent);const orbit=w.orbitKm||w.heightKm&&host&&host.radiusKm+w.heightKm;if(!p||!host||!orbit)return;const {g,w:W,h:H}=p,q=.3,x=W/2,y=H/2,ry=Math.min(H/2-10,(W/2-12)*q),rx=ry/q,R=Math.max(5,Math.min(H*.42,rx*host.radiusKm/orbit)),r=w.sizeM?10:clamp(R*w.radiusKm/host.radiusKm,3.5,11),f=t*.6+.6,px=x+rx*Math.cos(f),py=y+ry*Math.sin(f),back=Math.sin(f)<0;
+  round(w,t){const p=pen('i-round'),host=worlds.find(x=>x.id===w.parent);const orbit=w.orbitKm||w.heightKm&&host&&host.radiusKm+w.heightKm;if(!p||!host||!orbit)return;const {g,w:W,h:H}=p,q=.3,x=W/2,y=H/2,ry=Math.max(3,Math.min(H/2-10,(W/2-12)*q)),rx=ry/q,R=Math.max(5,Math.min(H*.42,rx*host.radiusKm/orbit)),r=w.sizeM?10:clamp(R*w.radiusKm/host.radiusKm,3.5,11),f=t*.6+.6,px=x+rx*Math.cos(f),py=y+ry*Math.sin(f),back=Math.sin(f)<0;
     const half=(a,b)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,a,b);g.stroke();};g.strokeStyle='#ffffff8c';g.lineWidth=1;
     half(Math.PI,2*Math.PI);if(back)face(g,w,px,py,r/.92);pic(g,thumb(host.thumb),x,y,R/.92);half(0,Math.PI);if(!back)face(g,w,px,py,r/.92);},
-  long(w){const p=pen('i-long');if(!p||!w.sizeM)return;const {g,w:W,h:H}=p,k=Math.min((W-70)/w.sizeM,(H-26)/w.sizeM*1.25,(H-26)/1.8),a=w.sizeM*k,x=W/2-20,y=H-14,m=1.8*k;   // the craft over its measure, a person beside it
+  long(w){const p=pen('i-long');if(!p||!w.sizeM)return;const {g,w:W,h:H}=p,k=Math.max(1e-4,Math.min((W-70)/w.sizeM,(H-26)/w.sizeM*1.25,(H-26)/1.8)),a=w.sizeM*k,x=W/2-20,y=H-14,m=1.8*k;   // the craft over its measure, a person beside it
     face(g,w,x,y-6-a*.4,a/2/.92);g.fillStyle='#a9b4cf';g.fillRect(x-a/2,y,a,1);g.fillRect(x-a/2,y-4,1,9);g.fillRect(x+a/2,y-4,1,9);
     const q=Math.min(W-26,x+a/2+18+m*.3);g.fillStyle='#fff';g.beginPath();g.arc(q,y-m*.91,m*.085,0,7);g.fill();g.beginPath();g.roundRect(q-m*.13,y-m*.8,m*.26,m*.42,m*.07);g.fill();g.fillRect(q-m*.1,y-m*.42,m*.085,m*.42);g.fillRect(q+m*.015,y-m*.42,m*.085,m*.42);
     g.textAlign='center';g.fillStyle='#a9b4cf';if(m<14)g.fillText(T('человек'),Math.min(q,W-28),y-m-8);},
@@ -324,10 +324,10 @@ function gauges(w,ms=900){
   if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);paint();if(!tick)tick=requestAnimationFrame(beat);
 }
 let t0=0,seen=true,tick=0;
-function paint(t=performance.now()/1000){if(cur)for(const k in draw)draw[k](cur,t);}
+function paint(t=performance.now()/1000){if(cur)for(const k in draw)try{draw[k](cur,t);}catch(e){if(!paint.told)console.warn(paint.told=e);}}   // a drawing that fails never holds up the world
 function beat(ms){tick=0;if(!seen||document.hidden||!cur)return;const flow=!!from;if(calm&&!flow)return;
   if(ms-t0>(flow?15:30)&&!box.classList.contains('near')){const t=ms/1000,since=ms-t0;if(cur&&cur.gravity)bounce+=Math.min(.1,(ms-t0)/1000)/(2*2.97/9.81/cur.gravity+.5);t0=ms;
-    if(flow){went+=Math.min(50,since);const x=clamp(went/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);paint(t);}else{draw.jump(cur,t);draw.orbit(cur,t);draw.round(cur,t);}}
+    if(flow){went+=Math.min(50,since);const x=clamp(went/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);paint(t);}else{for(const k of ['jump','orbit','round'])try{draw[k](cur,t);}catch(e){}}}
   tick=requestAnimationFrame(beat);}
 // Other blocks (the evolution slider) send their numbers here: dispatchEvent(new CustomEvent('genesis:world',{detail:{meanC,pressurePa,gases,…}})); no detail brings today back.
 addEventListener('genesis:world',e=>{if(now&&cur)gauges({...now,...(e.detail||{})},e.detail?260:700);});
@@ -349,7 +349,7 @@ function modes(w){const p=pairOf(w),e=$('#modes');e.hidden=!p;if(p)e.innerHTML=p
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)choose(worlds.find(w=>w.id===b.dataset.mode));});
 function open(w){const on=w.parent||w.like||w.id;if(set!==w.set||!wheel.has(on)){set=w.set;sets();wheel.fill(sorted(set),on);}choose(w);}
 async function go(id){
-  const m=/^(.+)@(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+),(-?[\d.]+))?$/.exec(id);if(m){id=m[1];arrive={lat:+m[2],lon:+m[3],distance:+m[4],tilt:+(m[5]||0),heading:+(m[6]||0)};if(now&&now.id===id&&active()&&sky.classList.contains('on')){active().go(arrive);arrive=null;return true;}}
+  const m=/^(.+)@(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,(-?[\d.]+),(-?[\d.]+))?$/.exec(id);if(m){id=m[1];arrive={lat:+m[2],lon:+m[3],distance:+m[4],tilt:+(m[5]||0),heading:+(m[6]||0)};if(now&&now.id===id&&active()&&sky.classList.contains('on')){active().go({...arrive,hour:11});arrive=null;return true;}}
   const w=worlds.find(x=>x.id===id)||(S.solar&&Object.values(await known()).flat().find(x=>x.id===id));if(w)open(w);return !!w;}
 new ResizeObserver(()=>{wheel.refit();moons.refit();lay();place();paint();}).observe(box);
 sets();wheel.fill(sorted(set),'earth');const asked=decodeURIComponent(location.hash.slice(1));if(!asked||!await go(asked))go('earth');
