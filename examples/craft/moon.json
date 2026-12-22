@@ -173,9 +173,8 @@
     "errorKm": 0.0003,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -201,11 +200,12 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "lrrr",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 0.6,
+   "viewM": 1.4
   },
   {
    "id": "apollo-14-lrrr",
@@ -228,11 +228,12 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "lrrr",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 0.6,
+   "viewM": 1.4
   },
   {
    "id": "apollo-15-lrrr",
@@ -255,11 +256,12 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "lrrr",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 0.6,
+   "viewM": 1.4
   },
   {
    "id": "lunokhod-1",
@@ -283,12 +285,12 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 2.2,
-   "viewM": 8,
+   "model": "lunokhod",
+   "sizeM": 2.3,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 4
   },
   {
    "id": "lunokhod-2",
@@ -312,12 +314,12 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 2.2,
-   "viewM": 8,
+   "model": "lunokhod",
+   "sizeM": 2.3,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 4
   },
   {
    "id": "apollo-11-pse",
@@ -340,11 +342,12 @@
     "errorKm": 0.0004,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "pse",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 1.4,
+   "viewM": 2.5
   },
   {
    "id": "apollo-12-lm",
@@ -367,9 +370,8 @@
     "errorKm": 0.0022,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -396,11 +398,12 @@
     "errorKm": 0.0022,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "alsep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.5,
+   "viewM": 4
   },
   {
    "id": "apollo-12-pse",
@@ -424,11 +427,12 @@
     "errorKm": 0.0026,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "pse",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 1.4,
+   "viewM": 2.5
   },
   {
    "id": "apollo-14-lm",
@@ -451,9 +455,8 @@
     "errorKm": 0.0004,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -480,11 +483,12 @@
     "errorKm": 0.0004,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "alsep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.5,
+   "viewM": 4
   },
   {
    "id": "apollo-14-pse",
@@ -508,11 +512,12 @@
     "errorKm": 0.0004,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "pse",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 1.4,
+   "viewM": 2.5
   },
   {
    "id": "apollo-15-lm",
@@ -535,9 +540,8 @@
     "errorKm": 0.001,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -564,11 +568,12 @@
     "errorKm": 0.0005,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "alsep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.5,
+   "viewM": 4
   },
   {
    "id": "apollo-15-pse",
@@ -592,11 +597,12 @@
     "errorKm": 0.0003,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "pse",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 1.4,
+   "viewM": 2.5
   },
   {
    "id": "apollo-15-lrv",
@@ -619,12 +625,12 @@
     "errorKm": 0.0005,
     "heading": 0
    },
-   "model": null,
+   "model": "lrv",
    "sizeM": 3.1,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 5
   },
   {
    "id": "apollo-16-lm",
@@ -647,9 +653,8 @@
     "errorKm": 0.003,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -676,11 +681,12 @@
     "errorKm": 0.003,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "alsep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.5,
+   "viewM": 4
   },
   {
    "id": "apollo-16-pse",
@@ -704,11 +710,12 @@
     "errorKm": 0.0025,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "pse",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 1.4,
+   "viewM": 2.5
   },
   {
    "id": "apollo-16-lrv",
@@ -731,12 +738,12 @@
     "errorKm": 0.0037,
     "heading": 0
    },
-   "model": null,
+   "model": "lrv",
    "sizeM": 3.1,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 5
   },
   {
    "id": "apollo-17-lm",
@@ -759,9 +766,8 @@
     "errorKm": 0.0035,
     "heading": 0
    },
-   "model": null,
-   "sizeM": 4.2,
-   "viewM": 8,
+   "model": "lm",
+   "sizeM": 9.4,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -788,11 +794,12 @@
     "errorKm": 0.0035,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "alsep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.5,
+   "viewM": 4
   },
   {
    "id": "apollo-17-lrv",
@@ -815,12 +822,12 @@
     "errorKm": 0.0032,
     "heading": 0
    },
-   "model": null,
+   "model": "lrv",
    "sizeM": 3.1,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 5
   },
   {
    "id": "apollo-17-sep",
@@ -843,11 +850,12 @@
     "errorKm": 0.0037,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "sep",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 70,
+   "viewM": 8
   },
   {
    "id": "surveyor-1",
@@ -871,9 +879,8 @@
     "errorKm": 0.0054,
     "heading": 0
    },
-   "model": null,
+   "model": "surveyor",
    "sizeM": 4.3,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -900,9 +907,8 @@
     "errorKm": 0.0026,
     "heading": 0
    },
-   "model": null,
+   "model": "surveyor",
    "sizeM": 4.3,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -929,9 +935,8 @@
     "errorKm": 0.0094,
     "heading": 0
    },
-   "model": null,
+   "model": "surveyor",
    "sizeM": 4.3,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -958,9 +963,8 @@
     "errorKm": 0.0066,
     "heading": 0
    },
-   "model": null,
+   "model": "surveyor",
    "sizeM": 4.3,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -987,9 +991,8 @@
     "errorKm": 0.0027,
     "heading": 0
    },
-   "model": null,
+   "model": "surveyor",
    "sizeM": 4.3,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1015,9 +1018,8 @@
     "errorKm": 0.0037,
     "heading": 0
    },
-   "model": null,
+   "model": "luna_return",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1043,9 +1045,8 @@
     "errorKm": 0.0005,
     "heading": 0
    },
-   "model": null,
+   "model": "luna_rover",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1071,9 +1072,8 @@
     "errorKm": 0.0043,
     "heading": 0
    },
-   "model": null,
+   "model": "luna_return",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1099,9 +1099,8 @@
     "errorKm": 0.0134,
     "heading": 0
    },
-   "model": null,
+   "model": "luna_rover",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1125,11 +1124,11 @@
     "lat": 12.6667,
     "lon": 62.1511,
     "errorKm": 0.003,
-    "heading": 0
+    "heading": 0,
+    "tilt": 90.0
    },
-   "model": null,
+   "model": "luna_return",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1155,9 +1154,8 @@
     "errorKm": 0.0037,
     "heading": 0
    },
-   "model": null,
+   "model": "luna_return",
    "sizeM": 4,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
    ]
@@ -1184,11 +1182,11 @@
     "errorKm": 0.0091,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "change_lander",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.7
   },
   {
    "id": "yutu-1",
@@ -1211,12 +1209,12 @@
     "errorKm": 0.0129,
     "heading": 0
    },
-   "model": null,
+   "model": "yutu",
    "sizeM": 1.5,
-   "viewM": 8,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "viewM": 2.8
   },
   {
    "id": "ranger-6",
@@ -1240,11 +1238,12 @@
     "errorKm": 0.0044,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "ranger-7",
@@ -1268,11 +1267,12 @@
     "errorKm": 0.0048,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "ranger-8",
@@ -1296,11 +1296,12 @@
     "errorKm": 0.0046,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "ranger-9",
@@ -1324,11 +1325,12 @@
     "errorKm": 0.0058,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-13-sivb",
@@ -1351,11 +1353,12 @@
     "errorKm": 0.0098,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-14-sivb",
@@ -1378,11 +1381,12 @@
     "errorKm": 0.0045,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-15-sivb",
@@ -1405,11 +1409,12 @@
     "errorKm": 0.0038,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-16-sivb",
@@ -1432,11 +1437,12 @@
     "errorKm": 0.0112,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-17-sivb",
@@ -1459,11 +1465,12 @@
     "errorKm": 0.0056,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "grail-a",
@@ -1487,11 +1494,12 @@
     "errorKm": 0.0107,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "grail-b",
@@ -1515,11 +1523,12 @@
     "errorKm": 0.0122,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "ladee",
@@ -1543,11 +1552,12 @@
     "errorKm": 0.0067,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "apollo-12-lmas",
@@ -1571,11 +1581,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "surveyor-3-retrorocket",
@@ -1598,11 +1609,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "surveyor-5-retrorocket",
@@ -1625,11 +1637,12 @@
     "errorKm": 0.0075,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "surveyor-6-retrorocket",
@@ -1652,11 +1665,12 @@
     "errorKm": 0.0065,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "chang-e-4",
@@ -1680,11 +1694,11 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "change_lander",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.7
   },
   {
    "id": "chang-e-5",
@@ -1707,11 +1721,11 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "change_return",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.7
   },
   {
    "id": "beresheet",
@@ -1735,11 +1749,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "longjiang-2",
@@ -1763,11 +1778,12 @@
     "errorKm": 0.0071,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "vikram-1",
@@ -1791,11 +1807,12 @@
     "errorKm": 0.0091,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "chang-e-5-t1-booster",
@@ -1818,11 +1835,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "hakuto-r-1",
@@ -1846,11 +1864,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "vikram-2",
@@ -1873,11 +1892,11 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "vikram",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.6
   },
   {
    "id": "luna-25",
@@ -1901,11 +1920,12 @@
     "errorKm": 0.0185,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "slim",
@@ -1926,13 +1946,14 @@
     "lat": -13.316,
     "lon": 25.251,
     "errorKm": 0.01,
-    "heading": 0
+    "heading": 0,
+    "tilt": 90.0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "slim",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 2.7
   },
   {
    "id": "im-1",
@@ -1953,13 +1974,14 @@
     "lat": -80.1276,
     "lon": 1.4367,
     "errorKm": 0.01,
-    "heading": 0
+    "heading": 0,
+    "tilt": 30.0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "nova_c",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.6
   },
   {
    "id": "chang-e-6",
@@ -1982,11 +2004,11 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "change_return",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.7
   },
   {
    "id": "lcross",
@@ -2010,11 +2032,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "blue-ghost-1",
@@ -2038,11 +2061,11 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "blue_ghost",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 3.5
   },
   {
    "id": "im-2",
@@ -2064,13 +2087,14 @@
     "lat": -84.7906,
     "lon": 29.19567,
     "errorKm": 0.005,
-    "heading": 0
+    "heading": 0,
+    "tilt": 90.0
    },
-   "model": null,
-   "viewM": 8,
+   "model": "nova_c",
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "sizeM": 4.6
   },
   {
    "id": "hakuto-r-2",
@@ -2094,11 +2118,12 @@
     "errorKm": 0.01,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "falcon-9-2025-stage",
@@ -2121,11 +2146,12 @@
     "errorKm": 0.03,
     "heading": 0
    },
-   "model": null,
-   "viewM": 40,
+   "model": "impact",
+   "viewM": 12,
    "sources": [
     "https://data.lroc.im-ldi.com/lroc/view_rdr/SHAPEFILE_ANTHROPOGENIC_OBJECTS"
-   ]
+   ],
+   "modelNote": "Как выглядят обломки, никто не видел: вид условный."
   },
   {
    "id": "luna-2",
@@ -2901,13 +2927,13 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
+   "model": "yutu",
    "sizeM": 1.5,
-   "viewM": 8,
    "modelNote": "Место примерное: точных координат нет.",
    "sources": [
     "https://lroc.im-ldi.com/images/1109"
-   ]
+   ],
+   "viewM": 2.8
   },
   {
    "id": "rashid",
@@ -2988,13 +3014,13 @@
     "errorKm": 0.0,
     "heading": 0
    },
-   "model": null,
+   "model": "pragyan",
    "sizeM": 0.9,
-   "viewM": 8,
    "modelNote": "Место примерное: точных координат нет.",
    "sources": [
     "https://www.isro.gov.in/ISRO_EN/ch3_Discovery_of_a_buried_crater_on_the_moon.html"
-   ]
+   ],
+   "viewM": 1.5
   },
   {
    "id": "lev-1",

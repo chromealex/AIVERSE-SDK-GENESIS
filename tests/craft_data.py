@@ -46,7 +46,7 @@ def check(c, body, seen, said):
             magic, version, size = struct.unpack("<4sII", data[:12])
             assert magic == b"glTF" and version == 2 and size == len(data), name
             assert (CRAFT / "models" / (name + ".webp")).exists(), name + ": python3 tools/craft/build.py --pictures"
-    if c["model"]:
+    if c["model"] and c["model"] != "impact":     # what is left of a crash has no size of its own
         assert c["sizeM"] > 0, where
     said.update(re.split(r", | и ", c["country"]))
     said.update(c[k] for k in ("worked", "fate", "found", "modelNote") if c.get(k))
