@@ -22,8 +22,8 @@ const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.c
 const latOf = d => Math.asin(clamp(d[1], -1, 1)) / RAD, lonOf = d => Math.atan2(-d[2], d[0]) / RAD;
 const HERE = (typeof document !== "undefined" && document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
 const word = t => window.T ? window.T(t) : t;                                       // the site's translations, when the page has them
-const once = {}; const script = src => once[src] = once[src] || new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
-const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); });
+const once = {}; const script = src => once[src] = once[src] || new Promise((ok, no) => { const s = document.createElement("script"); s.src = src + (window.GENESIS_V || ""); s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+const fetched = {}; const json = u => fetched[u] = fetched[u] || fetch(u + (window.GENESIS_V || "")).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); });
 
 /* ----- shaders ----- */
 const VS = `#version 300 es
@@ -145,7 +145,8 @@ class Far {
   get min() { return this.v.near || .004; }
   get max() { return this.v.far || 40; }
   setup() {
-    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2) * this.scale; [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
+    const c = this.canvas, dpr = Math.min(devicePixelRatio || 1, this.mobile ? 1.6 : 2, Math.sqrt((this.mobile ? 1.1e6 : 4.2e6) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale;   // a large Retina window has 11 Mpx
+    [this.w, this.h] = this.o.size || [Math.max(2, Math.round(c.clientWidth * dpr)), Math.max(2, Math.round(c.clientHeight * dpr))]; if (c.width !== this.w || c.height !== this.h) { c.width = this.w; c.height = this.h; }
     const cam = this.cam, a = this.anchor, asp = this.w / this.h, th = Math.tan(.31); if (this.orbit) { const rad = Math.max(a.radius * (this.v.frame || 1) * 2 * th, .01); this.far = cam.dist = 1 / Math.sin(Math.atan(rad)) - 1; }
     const k = this.orbit ? 1 : this.shift = this.shift < .002 ? 0 : this.shift * .88, ox = (a.x - .5) * 2 * k, oy = (.5 - a.y) * 2 * k, up = cam.dir, e = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n = cross(up, e), fwd = unit(add(mul(n, Math.cos(cam.head)), e, Math.sin(cam.head)));
     const g = this.focus(up), back = unit(add(mul(up, Math.cos(cam.tilt)), fwd, -Math.sin(cam.tilt))); let eye = add(mul(up, g), back, cam.dist); const lift = len(eye) - this.ground(unit(eye)); if (lift < this.min * .5) eye = mul(unit(eye), this.ground(unit(eye)) + this.min * .5);
@@ -272,7 +273,7 @@ class Orbits {
   at(r) { if (r.probe) this.aim(r); if (r.e >= 1) { const m = r.M + r.n * this.t; let H = Math.asinh(m / r.e); for (let i = 0; i < 30; i++) H -= (r.e * Math.sinh(H) - H - m) / (r.e * Math.cosh(H) - 1); return add(mul(r.P, r.a * (Math.cosh(H) - r.e)), r.Q, -r.a * Math.sqrt(r.e * r.e - 1) * Math.sinh(H)); }
     const M = ((r.M + r.n * this.t + Math.PI) % TAU + TAU) % TAU - Math.PI; let E = r.e < .8 ? M + r.e * Math.sin(M) : Math.sign(M) * 3; for (let i = 0; i < 12; i++) E -= (E - r.e * Math.sin(E) - M) / (1 - r.e * Math.cos(E)); r.E = E; const b = Math.sqrt(1 - r.e * r.e); return add(mul(r.P, r.a * (Math.cos(E) - r.e)), r.Q, r.a * b * Math.sin(E)); }
   draw(v, dt) { // v: {eye (radii), axes, sun, altitude (radii), glow}
-    const c = this.canvas, gl = this.gl, dpr = Math.min(devicePixelRatio || 1, 2), [w, h] = this.o.size || [Math.round(c.clientWidth * dpr), Math.round(c.clientHeight * dpr)]; if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const c = this.canvas, gl = this.gl, dpr = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(5.5e6 / Math.max(1, c.clientWidth * c.clientHeight)))), [w, h] = this.o.size || [Math.round(c.clientWidth * dpr), Math.round(c.clientHeight * dpr)]; if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const show = this.host && v.altitude > .06; this.tick(dt); if (!show) { this.label([], v); if (this.solid) this.solid.draw(this); return; }
     const a = v.axes, spin = this.spin(), use = p => { const u = p.u, f = (n, ...x) => u[n] && gl["uniform" + x.length + "f"](u[n], ...x); gl.useProgram(p.p); f("uEye", ...v.eye); f("uX", ...a.x); f("uY", ...a.y); f("uZ", ...a.z); f("uSun", ...v.sun); f("uLens", a.th * a.asp, a.th, a.ox, a.oy); f("uFlat", this.flat); f("uView", w, h); gl.uniformMatrix3fv(u.uSpin, false, spin); return f; };
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
@@ -322,7 +323,7 @@ class Solar {
     this.body = at; this.stage = v; this.live = craft ? this.probe : v; this.craftBody = craft; this.sunny = true; this.swing = null; if (craft) { v.interact(false); this.over.solid = this.probe; this.over.self = id; if (this.over.rate !== 1 || this.over.warp) this.rate(1); this.probe.anchor = { ...this.anchor }; this.probe.home(); } for (const k of ["globe", "space", "rock"]) if (this[k]) this[k].canvas.style.visibility = k === kind ? "" : "hidden"; this.caption = word(b.caption || ""); this.widen(); if (b.view.go) this.go(b.view.go); this.layout(this.anchor); this.interact(this.on); if (!craft) this.face(); this.wake(); return this;
   }
   hover(e) {
-    if (e.buttons || e.pointerType === "touch" || !this.live || this.live === this.probe) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y), tell = this.o.onHover || (() => {});
+    if (e.buttons || e.pointerType === "touch" || !this.live || this.live === this.probe) return; const r = this.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = this.over.near(x, y) || this.over.pin || null, tell = this.o.onHover || (() => {});
     if (h !== this.over.hot) { this.over.hot = h; this.stage.canvas.style.cursor = h && this.bodies.get(h.id) ? "pointer" : ""; tell(h && { id: h.id, name: h.name, radiusKm: h.km, distanceKm: h.a * this.live.R / 1000, periodDays: TAU / h.n, known: !!this.bodies.get(h.id) }); }
     if (this.body.id !== "earth" || h || performance.now() - (this.looked || 0) < 90) return; this.looked = performance.now(); const s = this.over.satellite(x, y, this.eye()); if (!s) { if (this.craft) { this.craft = null; this.over.note(null); tell(null); } return; }
     this.lists = this.lists || {}; (this.lists[s.names] = this.lists[s.names] || fetch(s.names).then(q => q.text()).then(t => t.split("\n"))).then(n => { s.name = n[s.index]; this.craft = s; this.over.note(s); tell(s); });
@@ -362,6 +363,8 @@ class Solar {
   go(o) { if (o.hour !== undefined || o.sun) this.sunny = false; this.live.go(o); this.wake(); return this; }
   zoom(f, x, y) { this.live.zoom(f, x, y); this.wake(); }
   home() { this.live.home(); this.sunny = true; this.face(); this.wake(); }
+  async speak(lang) { this.lang = lang; if (!this.body) return; this.caption = word((this.craftBody || this.body).caption || ""); const pin = this.over.pin && this.over.pin.id, k = this.over.filter; this.over.clear(); await this.over.show(this.body, this.base, lang); this.over.filter = k; if (this.o.onLive) this.o.onLive(this.timing); this.mark(pin); }   // the moons' names in another language
+  mark(id) { this.over.pin = this.over.hot = id ? (this.over.rows || []).find(r => r.id === id) || null : null; this.wake(); }   // keep one moon's orbit lit
   filter(kinds) { this.over.filter = kinds; this.wake(); }                          // which classes of satellites to show, null for all
   capture() { this.stage.capture(); this.trace(0); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); if (this.probe) this.probe.dispose(); this.watch.disconnect(); for (const v of [this.globe, this.space, this.rock]) if (v) { v.dispose(); v.canvas.remove(); } this.over.dispose(); for (const [n, f, c] of [["pointerdown", this.down, true], ["pointermove", this.move], ["click", this.tap]]) this.el.removeEventListener(n, f, c); }

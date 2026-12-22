@@ -6,6 +6,7 @@ on:
     - cron: '41 2 * * *'
   workflow_dispatch:
   push:
+    branches-ignore: [main, codex/genesis-sdk-integration, gh-pages]
     paths: [tools/solar/live.py, .github/workflows/sky.yml]
 permissions:
   contents: write
