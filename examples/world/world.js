@@ -100,7 +100,8 @@ function ahead(gl) {
     raw.useProgram(p); real = p; for (const [n, v] of q.units) raw.uniform1i(raw.getUniformLocation(p, n), v);
     for (const [n, v] of q.blocks) { const i = v === null ? gl.INVALID_INDEX : raw.getUniformBlockIndex(p, n); if (i !== gl.INVALID_INDEX) raw.uniformBlockBinding(p, i, v); } q.parts = null;
   };
-  const use = () => { const q = made.get(want); if (q && !q.done) settle(want, q); if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
+  // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
+  const use = () => { const q = made.get(want); if (q && !q.done) { if (gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) { gl.late = (gl.late || 0) + 1; return false; } settle(want, q); } if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
   own('shaderSource', (s, t) => { texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
@@ -150,7 +151,7 @@ async function mount(canvas, o) {
     };
   }
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
-  const veil = {}, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
+  const veil = {}, rest = { free: 0 }, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
   // Craft with models of their own in the Solar System's viewer; tools/craft/probes.py turns them into packed GLB files.
   const PROBES = ['iss', 'webb', 'hubble', 'lro'], packed = new Set(PROBES.map(p => `models/${p}.glb`));
   const inflate = async b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };   // some servers unpack it themselves
@@ -317,7 +318,11 @@ async function mount(canvas, o) {
       if (veil.sync) return; veil.pack ||= gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, veil.pack); if (veil.w !== w) gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); veil.gl = gl; veil.w = w; veil.h = h; veil.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     },
-    frame(drawn) { const v = veil, gl = v.gl; if (drawn) v.age = (v.age || 0) + 1; if (v.sync && gl.getSyncParameter(v.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(v.sync); v.sync = null; v.age = 0; v.thin ||= new Uint8Array(v.w * v.h * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, v.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v.thin); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+    // Reading back waits until the other process has done all it was sent, so it stands before the work of a frame, never after it.
+    before() { const v = veil, gl = v.gl; if (v.sync && gl.getSyncParameter(v.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(v.sync); v.sync = null; v.age = 0; v.thin ||= new Uint8Array(v.w * v.h * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, v.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v.thin); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } },
+    // A short timer that comes on time says that the page is free; while it works, or stands in a drawing call, the timer is late.
+    idle() { if (!rest.on) { rest.on = setInterval(() => { const n = performance.now(); if (n - rest.at < 12) rest.free += n - rest.at; rest.at = n; }, 4); rest.at = performance.now(); } const f = rest.free; rest.free = 0; return f; },
+    frame(drawn) { if (drawn) veil.age = (veil.age || 0) + 1;
       view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
     file,
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
@@ -455,6 +460,8 @@ async function mount(canvas, o) {
     /// null above the water. level: 0 the surface, 1 the bed.
     get under() { const p = M._world_under() >> 3, s = M.HEAPF64.subarray(p, p + 12); return s[0] ? { depthM: s[1], bedM: -s[2], pressurePa: s[3], temperatureC: s[4], light: s[5], measured: !!s[6], level: s[7], look: s[8], heading: s[9], lat: s[10], lon: s[11] } : null; },
     /// Who is near under water: {name, latin, distance}.
+    /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
+    sharp(fix = -1) { return M._world_scale(fix); },
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
     /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },

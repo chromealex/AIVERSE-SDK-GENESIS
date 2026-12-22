@@ -13,6 +13,7 @@
 #include "Craft.h"
 #include "FaunaLayer.h"
 #include "Finish.h"
+#include "Tempo.h"
 #include "Floes.h"
 #include "Dive.h"
 #include "Foot.h"
@@ -43,6 +44,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <tuple>
 #include <emscripten/emscripten.h>
 
 using namespace genesis;
@@ -63,11 +65,20 @@ EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name), { Module['world'].wreck(UTF8ToString(name)); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
+/// What the page read back is taken here, while nothing of this frame has been sent yet.
+EM_JS(void, pageBefore, (), { Module['world'].before(); });
+/// Milliseconds since the last question in which the page had nothing to do.
+EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
+/// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
+EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
+/// How many things were left out since the last question.
+EM_JS(int, pageLate, (), { const n=GLctx.late|0; GLctx.late=0; return n; });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
 EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
 
 namespace {
+struct Patient { Patient() { pagePatient(1); } ~Patient() { pagePatient(0); } };
 double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); }
 
 class World {
@@ -804,6 +815,7 @@ public:
     }
     double held=0;                              // seconds the picture has stood while only the clouds move
     double drew_=0; int slow_=0, quick_=0, scale_=0;
+    Tempo tempo;                                // a computer: how often to draw and with how many pixels
 
     /// Water under the camera, or over it.
     bool overSea() const { return home_!=aged && extra[std::size_t(home_)].sea && bedAt(home_,eyeOver)<-.5; }
@@ -823,11 +835,13 @@ public:
     void frame(double dt) {
         if (!ready || !dev->framebufferWidth() || !dev->framebufferHeight()) return;
         elapsed=std::min(.1,elapsed+dt);
-        if (prior && dev->gpuCompletedFence()<prior) return;            // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; pace();
+        const double tick=emscripten_get_now();
+        if (!lean && tempo.early(tick)) return;                         // a screen of 240 Hz does not need 240 pictures a second
+        if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
+        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (!lean && tempo.draw(tick,pageIdle())) dirty=true;
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
-        const int w=dev->framebufferWidth(), h=dev->framebufferHeight();
+        const int outW=dev->framebufferWidth(), outH=dev->framebufferHeight(); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
         worlds.date=jd;
         {   // A flight waits far from a world whose ground is not there yet.
             const int to=hostOf(course.wanted()); const bool globe=extra[std::size_t(to)].globe;
@@ -914,14 +928,16 @@ public:
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
         if (still>1.2 && !waves && held+dt<(lean ? .062 : .031)) { held+=dt; pageFrame(0); return; }
         dt+=held; held=0;
+        tempo.rest(still>.35 && !waves);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
         const bool calm=still>.05 && !waves;
-        setenv("AIVERSE_PRISMA_JITTER",calm ? "1" : "0",1);
-        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=calm ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
+        std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
+        if (clouds) clouds->effort(tempo.effort());
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
@@ -1106,13 +1122,13 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),w,h);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),outW,outH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
             if (open_<1) for (auto& l:labels) if (l.body!=near) l.strength*=float(open_);
         }
-        signs(look,e.body,e.at,unit,w,h);
+        signs(look,e.body,e.at,unit,outW,outH);
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
@@ -1125,6 +1141,7 @@ public:
         });
         const bool zero=dev->info().clipDepthZeroToOne;
         renderer.drawCustomOpaque([&](gfx::Device& d) {
+            const Patient patient;
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
@@ -1157,6 +1174,7 @@ public:
             if (ours>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
+            const Patient patient;
             bindSun(renderer);
             for (const auto& i:items) {
                 const auto k=std::size_t(i.body); const auto& v=views[k];
@@ -1168,14 +1186,15 @@ public:
             if (searched) { Frame f=front.frame; f.camera=jittered.camera; f.groundDepth=groundDepth; beam.draw(d,renderer,f,front.air); }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
-        const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,w,h);
+        const bool wet=lens_.wet(); if (wet) pass.colorTarget=lens_.target(*dev,outW,outH);
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         dev->endPass();
-        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,w,h); dev->endPass(); } else lens_.forget(*dev);
+        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,outW,outH); dev->endPass(); } else lens_.forget(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         renderer.collectRetiredTargets();
         ground.trim(*dev,lean ? 320 : 900);
+        if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1);
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
@@ -1451,6 +1470,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_near() {
     for (const auto& q:app->undersea->life().seen()) o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\n";
     return o.c_str();
 }
+/// Share of the sides of the picture that is drawn now. fix: hold it at that, for measurements; 0: by itself; below 0: only ask.
+EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.hold(fix); app->dirty=true; } return app->tempo.scale(); }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
@@ -1470,6 +1491,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
 int aiverseMain(int,char**) {
     setenv("AIVERSE_PRISMA_TEMPORAL","1",1);
     setenv("AIVERSE_PRISMA_JITTER","1",1);
+    setenv("AIVERSE_PRISMA_UPSCALE","1",1);
     setenv("AIVERSE_WEB_MAX_PIXELS","4200000",1);
     platform::AppConfig cfg; cfg.title="GENESIS"; cfg.highDpi=true; cfg.graphics="webgl2";
     platform::AppCallbacks cb;
