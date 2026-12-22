@@ -19,6 +19,13 @@ def words(sea):
     return "\n".join(out) + "\n"
 
 
+def relief(path):
+    if not path.exists():
+        return b""
+    sheet = Image.open(path).convert("RGBA")
+    return struct.pack("<2I", *sheet.size) + sheet.tobytes()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     kind = p.add_mutually_exclusive_group(required=True)
@@ -39,7 +46,7 @@ def main():
     (a.out / "surface.raw").write_bytes(struct.pack("<2I", sst["w"], sst["h"]) + base64.b64decode(sst["t"]))
     for mesh in sorted(a.life.glob("*.bin")):
         body, skin = zlib.decompress(mesh.read_bytes()), Image.open(mesh.with_suffix(".webp")).convert("RGBA")
-        (a.out / f"{mesh.stem}.raw").write_bytes(struct.pack("<3I", len(body), *skin.size) + body + skin.tobytes())
+        (a.out / f"{mesh.stem}.raw").write_bytes(struct.pack("<3I", len(body), *skin.size) + body + skin.tobytes() + relief(mesh.with_suffix(".r.webp")))
 
 
 if __name__ == "__main__":

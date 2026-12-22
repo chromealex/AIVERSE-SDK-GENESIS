@@ -733,10 +733,80 @@ def ventshrimp():  # Rimicaris exoculata: no eyes, a wide shield over the gills 
 
 
 @kind
+def shrimpswarm():  # a palm of wall under Rimicaris: seventy of them side by side and over each other, heads every way
+    _, k, w = ventshrimp(); m = Mesh(); r = np.random.default_rng(14); n = 74; ns, na = 13, 8; s = np.linspace(0, 1, ns); a = np.linspace(2 * math.pi, 0, na, endpoint=False)
+    y = np.interp(s, [0, .05, .18, .32, .42, .58, .72, .84, 1], [0, .0, .018, .030, .035, .045, .025, -.018, -.072]); h = np.interp(s, [0, .05, .18, .32, .42, .58, .72, .84, 1], [.02, .075, .105, .108, .095, .090, .076, .056, .02]); z = np.interp(s, [0, .05, .18, .32, .42, .58, .72, .84, 1], [.03, .09, .13, .125, .092, .08, .068, .052, .035])
+    for i in range(n if FINE > .4 else 48):
+        L = .055 * (.7 + .5 * r.random()); d = .125 * math.sqrt((i + .3) / n); b = 2.4 * i; t = r.random() * 6.28; roll = (r.random() - .5) * .9; tip = (r.random() - .5) * .5; x = np.array([math.cos(t) * math.cos(tip), math.sin(tip), math.sin(t) * math.cos(tip)]); side = np.cross(x, [0, 1, 0]); side /= np.linalg.norm(side); up_ = np.cross(side, x); up_, side = up_ * math.cos(roll) + side * math.sin(roll), side * math.cos(roll) - up_ * math.sin(roll)
+        o = np.array([d * math.cos(b), L * .16 + .022 * r.random() * (1 - d / .15), d * math.sin(b)]); at = lambda p: o + (p[..., :1] * x + p[..., 1:2] * up_ + p[..., 2:] * side) * L
+        p = np.stack(np.broadcast_arrays((.5 - s)[:, None], y[:, None] + h[:, None] * np.cos(a), z[:, None] * np.sin(a)), -1); v = np.where(a <= math.pi, a / math.pi, 2 - a / math.pi); m.grid(at(p), np.stack(np.broadcast_arrays((.004 + .992 * s)[:, None], (2 + (BODY - 5) * v)[None] / H), -1), 0, 0, True)
+        if FINE < .4: continue
+        for q in (1, -1):
+            tube(m, at(np.array([[.47, -.01, q * .03], [.56, .02, q * .08], [.62, .0, q * .15]])), np.array([.012, .007, .002]) * L, 3, None, 2, [0, .5], False)
+            for j in range(4 if FINE == 1 else 2): e = .36 - .07 * j; tube(m, at(np.array([[e, -.05, q * .07], [e + .03 - .03 * j, -.09, q * .15], [e + .05 - .04 * j, -.17, q * .19]])), np.array([.013, .010, .004]) * L, 3, None, 2, [0, .4], False)
+    return m, k, w
+
+
+@kind
 def riftia():  # Riftia pachyptila: white tubes, red plumes of fine threads around a pale core
     k = Skin((.66, .64, .57), (.74, .72, .65), (.58, .56, .48), gloss=.3, rough=.2, deep=.0035).rings(30, .30, .14, .4).grain(70, 30, .3, .12).blotch(20, 10, (.42, .32, .18), .54, .70, .6).blotch(50, 22, (.30, .27, .22), .62, .72, .5, seed=2).scars(30, (.40, .36, .28), .04, .002, .4, 0, 1, 0, 1); n_ = H - BODY; q = .5 + .5 * np.cos(X * 6.283 * 60 + 5 * np.sin(Y * 7)); lam = .5 + .5 * np.cos(Y * 6.283 * 34 + X * 12); k.fin = mixc(np.broadcast_to(rgb(.62, .015, .012), (n_, W, 3)), rgb(.80, .07, .045), ease(.1, .9, Y)) * (.55 + .45 * q)[..., None] * (1 - .25 * lam * (1 - q))[..., None]; k.fin = mixc(k.fin, rgb(.86, .52, .46), ease(.93, .99, Y) * .6); k.fr = .5 + .45 * (q - .5) + .15 * (lam - .5); k.fg[:] = .7; k.ft[:] = .55; m = Mesh(); r = np.random.default_rng(4); t = np.linspace(0, 1, 18)
     for i in range(24):
         a = 2.4 * i; d = .055 * math.sqrt(i + .4); h = 1.0 * (1.15 - .5 * r.random()) * (1 - .3 * d); b = np.array([d * math.cos(a), 0, d * math.sin(a)]); lean = np.array([math.cos(a), 0, math.sin(a)]) * (.25 * d / .27 + .1 * r.random()); q = b + np.stack([lean[0] * h * t**1.6 + .02 * np.sin(t * 5 + i), h * t, lean[2] * h * t**1.6 + .02 * np.cos(t * 4 + i * 2)], -1); o = (i % 4) * .25; tube(m, q, np.interp(t, [0, .96, 1], [.013, .0185, .0215]), 11, lambda a, b, o=o: np.stack([.01 + .98 * b, (4 + 60 * a + 62 * (o * 4)) * Q / H], -1), 0, [0, .02]); e = q[-1]; dr = q[-1] - q[-2]; dr /= np.linalg.norm(dr); x = np.cross(dr, [0, 0, 1]); x /= np.linalg.norm(x); y = np.cross(dr, x); c = np.linspace(0, 2 * math.pi, 25); u = np.linspace(0, 1, 11); s = .85 + .3 * r.random(); rad = np.interp(u, [0, .10, .35, .75, .93, 1], [.011, .021, .032, .030, .017, .004]) * s; flat = .55 + .45 * np.abs(np.cos(c)); p = e + dr * (u[:, None, None] * .22 * s) + rad[:, None, None] * ((1 + .10 * np.cos(c * 11) * np.sin(u * 3.1)[:, None])[..., None] * (np.cos(c)[:, None] * x + (np.sin(c) * .62)[:, None] * y)[None]); m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(np.mod(c[None] / 6.284 * 2 + .13 * i, 2) - 1), u[:, None])), .03 + .12 * u[:, None] * np.ones(25), 2)
+    return m, k, (1, .3, .08)
+
+
+def tubes(m, seed, n, spread, high, rad, plume, lean=.25, sides=9):  # a thicket of worms in tubes; plume: length and width of the gills, 0: none to be seen
+    r = np.random.default_rng(seed); t = np.linspace(0, 1, 14 if FINE == 1 else 7)
+    for i in range(n if FINE > .4 else n // 2):
+        a = 2.4 * i; d = spread * math.sqrt((i + .4) / n); h = high * (1.2 - .7 * r.random()) * (1 - .35 * d / spread); out = np.array([math.cos(a), 0, math.sin(a)]); k = lean * d / spread + .12 * r.random(); w = r.random(4) * 6
+        q = out * d + np.stack([out[0] * h * k * t**1.6 + .05 * h * np.sin(t * 6 + w[0]), h * t, out[2] * h * k * t**1.6 + .05 * h * np.sin(t * 5 + w[1])], -1); o = (i % 4) * 62
+        tube(m, q, np.interp(t, [0, .96, 1], [.75, 1, 1.12]) * rad, sides if FINE == 1 else 5, lambda a, b, o=o: np.stack([.01 + .98 * b, (4 + 60 * a + o) * Q / H], -1), 0, [0, .02])
+        if plume[0]: e = q[-1]; dr = q[-1] - q[-2]; dr /= np.linalg.norm(dr); u = np.linspace(0, 1, 6); tube(m, e + dr * u[:, None] * plume[0], np.interp(u, [0, .3, .7, 1], [.5, 1, .8, .1]) * plume[1], sides if FINE == 1 else 5, None, 2, [.03, .15], False)
+
+
+@kind
+def ridgeia():  # Ridgeia piscesae of the northeast Pacific: thin tubes grown into a bush, small red gills
+    k = Skin((.52, .47, .36), (.62, .57, .45), (.40, .35, .26), gloss=.3, rough=.2, deep=.0015).rings(40, .30, .14, .4).grain(70, 30, .3, .12).blotch(20, 10, (.30, .20, .10), .5, .68, .7).blotch(40, 18, (.20, .24, .34), .60, .72, .5, seed=2); k.limb((.50, .012, .012), (.66, .05, .035), high=.3, k=.3, thin=.5, gloss=.6)
+    m = Mesh(); tubes(m, 6, 70, .22, .62, .0055, (.045, .0085), .6); return m, k, (1, .3, .08)
+@kind
+def sclerolinum():  # Sclerolinum contortum of the Arctic: a lawn of threads a hand high, crooked and brown
+    k = Skin((.30, .22, .13), (.38, .29, .18), (.25, .18, .10), gloss=.25, rough=.2, deep=.0008).rings(36, .3, .2, .5).grain(60, 30, .3, .15).blotch(16, 9, (.62, .58, .50), .56, .72, .6); m = Mesh(); tubes(m, 8, 230, .24, .15, .0014, (0, 0), 1.1, 5); return m, k, (1, .3, .08)
+
+
+@kind
+def ventcrab():  # Bythograeidae, the blind white crabs of the hot springs
+    k = Skin((.80, .77, .70), (.86, .83, .76), (.74, .68, .60), gloss=.55, rough=.10, deep=.0012, thin=.15).blotch(20, 12, (.58, .44, .28), .54, .72, .55).blotch(46, 26, (.40, .30, .20), .62, .74, .5, seed=3).grain(110, 60, .25, .10).warts(90, 50, .16, .3, .08, share=.5).specks(70, 40, (.55, .36, .20), .2, .5, share=.4); k.press(ease(.02, .0, np.abs(S - .56 - .10 * np.cos(V * 6.283))), -.25); k.press(ease(.012, .0, np.abs(V - .13)) * ease(.25, .35, S) * ease(.8, .7, S), -.2)
+    L = .070; m = Mesh(); at = body(m, L, [(0, .10), (.08, .19), (.35, .27), (.7, .25), (1, .10)], [(0, .02), (.1, -.05), (.5, -.12), (1, -.04)], [(0, .30), (.06, .50), (.25, .74), (.45, .78), (.75, .60), (1, .26)], 1.0, 48, 44)
+    k.limb((.80, .74, .64), (.88, .82, .74), rings=0, high=.35, k=.2, thin=.2, gloss=.5, warts=60)
+    for z in (1, -1):
+        for i in range(4):  # four pairs of walking legs, spread like a fan
+            a = math.radians(38 - 34 * i); c = np.array([.16 - .13 * i, .0, .60 - .05 * abs(i - 1)]); d = np.array([math.sin(a), 0, math.cos(a)]); leg(m, [c, c + d * .28 + [0, .16, 0], c + d * .72 + [0, .22, 0], c + d * 1.05 + [0, .0, 0], c + d * 1.30 + [0, -.26, 0]], .085, L, z, .5, 9)
+        c = np.array([.36, .0, .46]); leg(m, [c, c + [.20, .04, .22], c + [.46, .06, .16]], .115, L, z, .25, 9); e = (c + [.46, .06, .16]) * [1, 1, z] * L  # the claw: a thick palm and two fingers
+        d = np.array([.80, -.05, -.60 * z]); d /= np.linalg.norm(d); x = np.array([.60 * z, 0, .80]); u = np.linspace(0, 1, 14); tube(m, e + d * (u[:, None] - .06) * .46 * L, np.interp(u, [0, .12, .45, .75, 1], [.07, .14, .185, .14, .07]) * L, 14, None, 2, [.2, .3])
+        for o, b in ((.075, .035), (-.075, -.050)): tube(m, e + (d * (.38 + u[:, None] * .36) + x * (o - b * 2.0 * u[:, None]**2)) * L, np.interp(u, [0, .2, 1], [.085, .070, .008]) * L, 10, None, 2, [.3, .4])
+        for l, o in ((.12, .10), (.20, .16)): tube(m, np.array([[.47, .12, z * o], [.47 + l * .7, .16, z * (o + .03)], [.47 + l, .13, z * (o + .06)]]) * L, np.array([.018, .012, .003]) * L, 6, None, 2, [0, .5])
+    return m, k, (1, .3, .08)
+
+
+@kind
+def ventmussel():  # a bed of Bathymodiolus: brown shells wedged on end between each other, old ones worn pale at the beak
+    k = Skin((.30, .185, .070), (.36, .235, .095), (.20, .115, .045), gloss=.55, rough=.2, deep=.0022); q = .5 + .5 * np.cos((np.hypot(S * 1.0, (V - .5) * .55) * 34 + .5 * noise(W, BODY, 10, 6, 3)) * 6.283); k.press(q**3, -.35); k.c *= (1 - .30 * q**3)[..., None]; k.put(ease(.26, .06, S + .12 * (noise(W, BODY, 14, 8, 5) - .5)), (.62, .52, .40), .85).blotch(16, 9, (.13, .07, .03), .52, .68, .6).blotch(30, 14, (.62, .60, .54), .66, .78, .6, seed=4).grain(90, 40, .2, .1)
+    m = Mesh(); r = np.random.default_rng(9); n = 46; ns, na = (20, 22) if FINE == 1 else (10, 10) if FINE == .5 else (6, 7); s = np.linspace(0, 1, ns); a = np.linspace(0, 2 * math.pi, na, endpoint=False)
+    for i in range(n if FINE > .4 else 30):
+        L = .115 * (.55 + .6 * r.random()); d = .19 * math.sqrt((i + .3) / n); b = 2.4 * i + .4 * r.random(); wide = L * .235 * np.sqrt(np.clip(s / .10, 0, 1)) * (1 + .75 * s) * np.sqrt(np.clip((1 - s) / .30, 0, 1)); fat = wide * .66 * (1 - .28 * s); p = np.zeros((ns, na, 3)); p[..., 0] = (s * L)[:, None]; p[..., 1] = wide[:, None] * np.cos(a) + (.10 * L * np.sin(s * 2.6))[:, None]; p[..., 2] = fat[:, None] * np.sign(np.sin(a)) * np.abs(np.sin(a))**.8
+        x = np.array([(r.random() - .5) * 1.1, 1.0 * (r.random() > .22) + .05, (r.random() - .5) * 1.1]); x /= np.linalg.norm(x); y = np.cross(x, [math.sin(b * 3), .2, math.cos(b * 3)]); y /= np.linalg.norm(y); z = np.cross(x, y); o = np.array([d * math.cos(b), -.022 + .035 * (1 - d / .19) * r.random(), d * math.sin(b)])
+        v = np.where(a <= math.pi, a / math.pi, 2 - a / math.pi); m.grid(o + p[..., :1] * x + p[..., 1:2] * y + p[..., 2:] * z, np.stack(np.broadcast_arrays((.004 + .992 * s)[:, None], (2 + (BODY - 5) * v)[None] / H), -1), 0, 0, True)
+    return m, k, (1, .3, .08)
+
+
+@kind
+def ventbarnacle():  # Vulcanolepas, stalked barnacles: scaly stalks, a head of pale plates, long feet that strain the water, dark with bacteria
+    k = Skin((.56, .47, .36), (.64, .55, .43), (.48, .39, .29), gloss=.4, rough=.2, deep=.0016).rings(26, .45, .3, .15).warts(60, 40, .3, .3, .12).blotch(20, 10, (.30, .20, .12), .52, .68, .55).grain(80, 40, .2, .1); k.limb((.80, .76, .68), (.30, .24, .19), rings=5, high=.4, k=.3, thin=.3, gloss=.45)
+    m = Mesh(); r = np.random.default_rng(12); n = 54; u = np.linspace(0, 1, 10)
+    for i in range(n if FINE > .4 else 34):
+        d = .17 * math.sqrt((i + .3) / n); b = 2.4 * i; h = .10 * (.5 + .7 * r.random()); o = np.array([math.cos(b), 0, math.sin(b)]); q = o * d + np.stack([o[0] * h * .6 * u**1.5, h * u, o[2] * h * .6 * u**1.5], -1); tube(m, q, np.interp(u, [0, .8, 1], [.007, .0085, .010]), 9 if FINE == 1 else 5, lambda a, b_: np.stack([.01 + .70 * b_, (4 + 440 * a) * Q / H], -1), 0, [0, .04]); e = q[-1]; dr = q[-1] - q[-2]; dr /= np.linalg.norm(dr)
+        tube(m, e + dr * u[:, None] * .034, np.interp(u, [0, .15, .55, 1], [.010, .0145, .0125, .002]), 9 if FINE == 1 else 5, lambda a, b_: fin_uv(a, b_ * .45), 2, [.04, .06]); x = np.cross(dr, [.3, .1, .9]); x /= np.linalg.norm(x)
+        for j in range(5 if FINE == 1 else 2): g = (j - 2) * .28; tube(m, e + dr * .026 + (dr * u[:, None] + x * (g * u + .5 * u**2)[:, None]) * .038, np.interp(u, [0, 1], [.0013, .0004]), 4, lambda a, b_: fin_uv(a, .6 + .4 * b_), 2, [.06, .5], False)
     return m, k, (1, .3, .08)
 
 
