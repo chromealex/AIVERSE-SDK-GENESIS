@@ -318,8 +318,9 @@ or B data change.
 
 The parts of a reply are separate models, so they can disagree. A check of all
 15 catalogue planets with every key on (December 2026) found eight such places;
-`agreement()` in `tests/Exoplanet.cpp` now holds each of them. A ninth came from
-the Studio window and is held by `tests/ExoplanetOdds.cpp`.
+`agreement()` in `tests/Exoplanet.cpp` now holds each of them. Three more came
+from the Studio window: the limits for animals, held by `tests/ExoplanetOdds.cpp`, and two
+temperatures that were the ends of a search, not balances.
 
 | Where | What disagreed | Now |
 |---|---|---|
@@ -332,6 +333,8 @@ the Studio window and is held by `tests/ExoplanetOdds.cpp`.
 | `atmosphere: retained` | silently ignored where the pressure is given | a note says so |
 | Trace oxygen (Proxima b) | 2×10⁻⁹ from the climate, 6×10⁻⁴ from the photochemistry | both, named: `oxygenPermille` is that of photosynthesis, `oxygenChemistryPermille` (with `lifeless`) adds what starlight splits from CO2. Neither reaches an ozone layer |
 | Large animals (Kepler-442 b) | the stage asked for oxygen alone, the odds also for CO2 and heat animals stand: 27 and 17 % of the same samples | one set of limits: O2 at least 2.1 kPa (Catling et al. 2005), CO2 at most 5 kPa (Schwieterman et al. 2019), 50 °C (Clarke 2014). Oxygen does not help an animal that CO2 kills. The clocks of `biosphere` count only the years that meet the last two |
+| Far frozen planets (Kepler-442 b at 0.82 AU, some samples of Kepler-186 f) | 40 K, below what sunlight alone gives: 8 bar of CO2 stayed in an air colder than its frost point | CO2 above saturation freezes onto the ground (Turbet et al. 2017): 207 K. The poles and the night side would trap more; that is not modelled. Where CO2 falls under half of the air the column stops condensing it aloft, so such temperatures are good to some 10 K |
+| Thin wet airs (Earth with 1/30 of its air) | 147 °C: clouds faded away with the air above them, and a search with no balance gave its upper end | clouds are water, so they keep their share of reflection below 0.3 of Earth's air (0.40 at 0.25 bar against 0.44 at 1 bar in 3D, Zhang & Yang 2020): 2 °C. No balance at all now means a runaway |
 
 ## In the live scene
 

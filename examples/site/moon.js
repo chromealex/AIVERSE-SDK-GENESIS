@@ -12,15 +12,17 @@
 const R=1737400,ORBIT=4200000,START=23.47314,LOW=R*1.1,RAD=Math.PI/180;     // ORBIT, START: how the demo opens
 const disc=d=>Math.tan(Math.asin(R/(R+d)))/Math.tan(.36)/2,DISC=disc(ORBIT);     // its disc from a distance: radius over the shorter side of the frame
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),turn=x=>((x+180)%360+360)%360-180;
+const HIGH=700000;                                                             // above it the demo draws only the globe
+const apart=(a,b)=>{const p=a.lat*RAD,q=b.lat*RAD;return Math.acos(clamp(Math.sin(p)*Math.sin(q)+Math.cos(p)*Math.cos(q)*Math.cos((a.lon-b.lon)*RAD),-1,1));};
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LOOK=`
 html,body{background:#000!important}
-.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot,#stream{display:none!important}
+#clock,.signature,footer h1,footer .caption,#range,#level,#sun,#touchHud .hint,#touchHud .zoom,#boot,#stream{display:none!important}
 main{background:none!important;padding:92px clamp(20px,2.6vw,60px) 22px!important}
 header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20px,2.6vw,60px)!important}
 #eva,header,footer{transition:opacity .4s}html:not(.near) #eva,html:not(.near) header,html:not(.near) footer{opacity:0;visibility:hidden}
 #eva,header,footer,#guide,#markerList,#orbitInfo,#lro{font-family:Geologica,system-ui,sans-serif!important}
-#clock{font:500 15px Geologica,system-ui,sans-serif!important;color:#fff!important;text-align:right}#key{font:13px Geologica,system-ui,sans-serif!important}
+#key{font:13px Geologica,system-ui,sans-serif!important}
 .controls{flex-direction:column;align-items:flex-start!important;gap:8px!important;margin:0 auto 0 0;font-size:13px!important}
 #eva [data-tool]{border-radius:99px!important;padding:0 18px!important;background:#0006!important}#guide{font-size:13px!important}
 #markers span{width:calc(16px*var(--back,1));height:calc(16px*var(--back,1));left:calc(-8px*var(--back,1));top:calc(-8px*var(--back,1));font-size:calc(10px*var(--back,1))}
@@ -28,7 +30,7 @@ header{justify-content:flex-end!important}#eva{top:92px!important;left:clamp(20p
 #orbitInfo{bottom:90px!important}
 html.touch main{padding:64px 12px 66px!important}html.touch #eva{top:64px!important;left:12px!important}html.touch #touchHud{display:flex!important}
 @media(max-height:560px){.controls{display:none!important}}
-@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}header{justify-content:flex-start!important;margin:10px 0 0 142px}#clock{text-align:left}
+@media(max-width:600px){html main{padding-top:100px!important}html.touch #eva{top:100px!important}#key{display:none!important}
 #touchHud .tools{position:fixed;left:12px;top:190px;bottom:auto;right:auto;display:flex;flex-direction:column;align-items:flex-start;gap:8px}#touchHud .rail{flex-direction:column!important}#touchHud [data-tool="4"]{display:none!important}
 html.walking #touchHud .tools{top:252px}html.walking #touchHud .time{display:none}
 #guide{margin-top:-24px;left:66px!important;max-width:220px!important}}`;
@@ -78,7 +80,7 @@ class Moon{
   }
   // ---- the demo's page: also after it reloads itself on another backend
   enter(){
-    const w=this.frame.contentWindow,d=w&&w.document,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
+    const w=this.frame.contentWindow,d=this.frame.contentDocument,c=d&&d.getElementById('canvas');if(!c||!w.Module||!w.Module.projectSites||!d.head)return;
     if(c!==this.canvas){this.canvas=c;this.win=w;this.doc=d;this.loaded=false;if(window.GenesisDetail)window.GenesisDetail.watch(w);this.dress();}
     if(!this.loaded&&d.getElementById('boot').hidden&&c.dataset.pose){this.loaded=true;this.meet().catch(e=>console.warn(e));}
   }
@@ -135,8 +137,15 @@ class Moon{
   // Straight down the middle: without a pointer the demo does not hold the zoom to the point under it.
   zoom(f){if(!this.canvas||!(f>0))return;this.win.dispatchEvent(new this.win.Event('blur'));this.mouse('wheel',{deltaY:Math.log(f)*100/.16});}
   async click(aim){this.aim=aim;this.mouse('mousemove');await this.frames(2);this.mouse('mousedown',{buttons:1});await this.frames(2);this.mouse('mouseup');await this.frames(4);this.aim=undefined;}
+  async reach(distance,ok){                                                       // the demo eases towards its own goal: send the whole way once, then wait for it
+    const d=clamp(distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
+    for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
+    await this.until(()=>!ok()||there(),20000);
+  }
   async go(o){
     if(!this.canvas)return this;const M=this.win.Module,all=M.sites,me=this.going={},ok=()=>!this.dead&&me===this.going;if(this.tracking){this.home();await this.until(()=>!this.tracking,4000);}
+    // A place out of sight of a low camera: the demo would build its ground in one frame and stand still. From above it builds it piece by piece.
+    if(o.lat!==undefined&&this.pose.distance<HIGH&&apart(this.pose,{lat:o.lat,lon:o.lon??this.pose.lon})*R>20000){o={distance:this.pose.distance,...o};await this.reach(HIGH*1.15,ok);if(!ok())return this;}
     if(o.lat!==undefined||o.lon!==undefined){
       const lat=o.lat??this.pose.lat,lon=o.lon??this.pose.lon;let i=all.findIndex(s=>Math.hypot(s[2]-lat,turn(s[3]-lon)*Math.cos(lat*RAD))<.02);
       if(i>=0)await this.click(i);
@@ -145,11 +154,7 @@ class Moon{
         M.sites=list;await this.click(i);M.sites=all;if(ok())await this.click(-1);
       }
     }
-    if(o.distance&&ok()){                                                         // the demo eases towards its own goal: send the whole way once, then wait for it
-      const d=clamp(o.distance,.02,ORBIT),there=()=>Math.abs(Math.log(d/this.pose.distance))<.01;
-      for(let left=Math.log(d/this.pose.distance);Math.abs(left)>1e-6&&ok();){const part=clamp(left,-3,3);left-=part;this.zoom(Math.exp(part));await this.frames(2);}
-      if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.until(()=>!ok()||there(),20000);
-    }
+    if(o.distance&&ok()){if(o.hour!==undefined)this.day(this.pose.lon,o.hour,ok);await this.reach(o.distance,ok);}
     return this;
   }
   // Daylight at a place: holds the demo's key of time, two hours a second, until the Sun is up there.

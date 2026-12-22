@@ -94,6 +94,20 @@ inline const tw::TreePreset& presetFor(const Plant& p,bool canopy) {
     return tw::botanicalTreePresets()[4];
 }
 
+// Engines with grown trees (TreeProfile::grownForm): crowns that grow towards light, leaves with veins.
+// GENESIS_WILD_GROWN=0 keeps the preset's recipe.
+template <class Profile> bool grow(Profile& out,const Plant& p,const tw::TreePreset& preset) {
+    if constexpr (requires { out.grownForm; }) {
+        if (envNumber("GENESIS_WILD_GROWN",1)==0) return false;
+        const std::string_view name=preset.name;
+        const int h=(out.minHeightCm+out.maxHeightCm)/2;
+        setGrownForm(out,std::string_view(name=="spruce" || (name=="pine" && h<450) ? "spruce" : name=="pine" ? "pine" : h<450 ? "shrub" : name=="birch" || name=="poplar" ? "birch" : "oak"));
+        out.crownRadiusCm=std::clamp(int(p.crownMm/20),h/6,h*7/10);
+        return true;
+    }
+    return false;
+}
+
 // The plan's sizes on the preset's recipe. Heights in cm, trunk radius from the plan's stem.
 inline tw::TreeProfile treeProfile(const Plant& p,const tw::TreePreset& preset,uint32_t id) {
     tw::TreeProfile out=preset.profile;
@@ -116,6 +130,7 @@ inline tw::TreeProfile treeProfile(const Plant& p,const tw::TreePreset& preset,u
     }
     if (p.branchAngleMrad>0 && preset.profile.shape==tw::CrownShape::Broadleaf)
         out.branchRisePermille=uint32_t(std::clamp<int64_t>(int64_t(1000*std::cos(double(p.branchAngleMrad)*.001)*.8),60,900));
+    grow(out,p,preset);
     return out;
 }
 
@@ -503,7 +518,10 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
             if (!vegetation.empty()) tw::applyBotanicalTexture(model,0,vegetation,bark,readFile);
             if (model.materials.size()<2) return;
             auto& leaf=model.materials[1];
-            if (!vegetation.empty() && tw::applyBotanicalTexture(model,1,vegetation,leaves,readFile) && leaf.baseTex>=0 &&
+            if (leaf.baseTex>=0) {   // a grown tree brings pictures of its own leaves
+                neutralise(model.images[std::size_t(leaf.baseTex)]);
+                *textured=true;
+            } else if (!vegetation.empty() && tw::applyBotanicalTexture(model,1,vegetation,leaves,readFile) && leaf.baseTex>=0 &&
                 std::size_t(leaf.baseTex)<model.images.size()) {
                 neutralise(model.images[std::size_t(leaf.baseTex)]);
                 *textured=true;
@@ -511,8 +529,8 @@ inline Plants buildPlants(const Spec& spec,const tw::TerrainSettings& terrain,in
             leaf.baseColor={1,1,1,leaf.baseColor.w};
             leaf.thinTransmission=.35f;   // sunlight through the crown: leaves against the light glow
         });
-        // Trees come in one prototype with 85..115 % of its size; forms in three.
-        const int variants=form ? 3 : 1;
+        // Recipe trees come in one prototype with 85..115 % of its size; grown trees and forms in three.
+        tw::TreeProfile trial; const int variants=form || grow(trial,p,preset) ? 3 : 1;
         for (int k=0;k<variants;++k,++id) {
             const auto profile=treeProfile(p,preset,id);
             tw::FoliageSpecies placement;
@@ -575,7 +593,11 @@ inline void seasonPlants(Plants& pl,double year) {
             const bool organ=l.plan.leaf==plantlife::Leaf::trap || l.plan.leaf==plantlife::Leaf::pitcher;
             const I bloom=organ ? 1000 : l.phase.bloomPermille/50*50;
             auto tint=plantlife::terra::foliageTint(l.plan,l.phase,l.neutral);
-            if (l.tree) for (auto* t:{&tint.tintRPermille,&tint.tintGPermille,&tint.tintBPermille}) *t=std::min<uint32_t>(*t*3/2,2000);   // a crown passes light that single leaves do not show
+            if (l.tree) {   // a crown passes light that single leaves do not show, yellower than what they return; the skin of a leaf returns 2 % of any colour
+                const uint32_t through=tint.tintGPermille/6, skin=uint32_t(18000/std::max<I>(l.neutral,1));
+                for (auto* t:{&tint.tintRPermille,&tint.tintGPermille,&tint.tintBPermille})
+                    *t=std::min<uint32_t>(*t*3/2+skin+(t==&tint.tintRPermille ? through : 0),2000);
+            }
             if (!l.tree) {
                 // Terra copies materials when the tint changes; its unused deciduous cover carries the
                 // flowers' step so that they are copied too (every prototype here is evergreen).
