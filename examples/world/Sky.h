@@ -223,7 +223,7 @@ private:
 
     /// A flat ring of light in the plane of the star's equator, where the orbits of a drawn system lie.
     void zone(const Space& space, const Worlds& worlds, const View& view, const Zone& z, double unit, int height, double lines) {
-        const Vec eye=view.from(worlds,z.star); const double px=z.at[3]/std::max(length(eye),z.at[3]*.05)*height/(2*Course::kLens), all=lines*course::smooth(14,60,px); if(all<=.003) return;
+        const Vec eye=view.from(worlds,z.star); const double px=z.at[3]/std::max(length(eye),z.at[3]*.05)*height/(2*Course::kLens), all=lines*course::smooth(14,60,px)*course::smooth(.9,1.6,length(eye)/z.at[3]); if(all<=.003) return;      // from inside, beside a planet, it would only tint the sky
         const Axes host=Space::still(space.bodies[std::size_t(z.star)]); constexpr int N=160; const auto first=vertices_.size();
         for(int k=0;k<=N;++k) for(int i=0;i<4;++i) {
             const double a=2*kPi*k/N; const Vec r=(host.x*std::cos(a)+host.z*std::sin(a))*z.at[i]-eye;
@@ -327,7 +327,7 @@ void main(){ vec4 c=uTurn[0]*a_at.x+uTurn[1]*a_at.y+uTurn[2]*a_at.z+uHome; c.xy+
 )";
     static constexpr const char* kLineF=R"(
 in vec3 vE; layout(location=0) out vec4 o;
-void main(){ if(vE.z>.5){ o=vec4(rtsEncodeScene(vec3(.05,.34,.17)*vE.y*.55),vE.y*.1); return; } float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
+void main(){ if(vE.z>.5){ o=vec4(rtsEncodeScene(vec3(.05,.34,.17)*vE.y*.24),vE.y*.06); return; } float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
 )";
 #undef GENESIS_SKY_BLOCK
 };

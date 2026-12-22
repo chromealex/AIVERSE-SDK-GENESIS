@@ -47,7 +47,7 @@ const P = (n, m, r, a, e, water, air, more = {}) => ({ n, m, r, a, e, water, air
 const STARTS = {
   // What somebody sees who comes for the first time: one of each kind, everything holds.
   first: { name: 'Новая система', star: { m: .86, age: 4.2 }, planets: [
-    P('Арра', .3, .64, .3, .05, 0, 0, { f: .9, seed: 11 }), P('Велора', 1.1, 1.02, .74, .02, 1, 1000, { f: 5.4, w: 1, tilt: 21, seed: 42, moons: [M('Мира', 1500, 310000, { f: 2, seed: 5 })] }), P('Норис', 3.2, 1.72, 1.3, .03, 300, 1000, { f: 2.4, w: 4, tilt: 9, seed: 7 }),
+    P('Арра', .3, .64, .3, .05, 0, 0, { f: .9, seed: 11 }), P('Велора', 1.1, 1.02, .64, .02, 1, 1000, { f: 5.4, w: 1, tilt: 21, seed: 42, moons: [M('Мира', 1500, 310000, { f: 2, seed: 5 })] }), P('Норис', 3.2, 1.72, 1.3, .03, 300, 1000, { f: 2.4, w: 4, tilt: 9, seed: 7 }),
     P('Зелдон', 240, 11.2, 2.9, .04, 0, 1000, { f: 3.6, w: 2, tilt: 24, day: 11, ring: 1, seed: 3, moons: [M('Кида', 1900, 520000, { f: 1, seed: 8 }), M('Тарна', 2400, 1100000, { f: 4, water: .2, air: 1200, seed: 9 })] }), P('Ориса', 16, 4, 5.4, .02, 0, 1000, { f: 0.2, day: 16, tilt: 40, seed: 12 })] },
   sun: { name: 'Солнечная система', star: { m: 1, age: 4.57 }, planets: [
     P('Меркурий', .0553, .383, .387, .206, 0, 0, { day: 1407.6, tilt: 0, w: 1.35, f: 3 }), P('Венера', .815, .95, .723, .007, 0, 90000, { day: 2802, tilt: 3, w: 2.3, f: 1 }), P('Земля', 1, 1, 1, .017, 1, 1000, { day: 23.93, tilt: 23.4, w: 1.8, f: 0, moons: [M('Луна', 1737, 384400)] }),
@@ -67,6 +67,7 @@ function random(dice = Math.random, ru = true) {
   for (let a = Math.max(.02, .35 * Math.sqrt(star.light)) * between(.5, 1.3, dice), n = 3 + Math.floor(dice() * 6), i = 0; i < n && a < 60; i++, a *= between(1.45, 2.3, dice)) {
     const far = a > ice, big = dice() < (far ? .7 : .12), m = big ? between(far ? 12 : 6, far ? 900 : 60, dice) : between(.08, 4, dice), of = big ? 'gas' : far ? 'water' : 'rock', wet = Math.abs(Math.log(a / Math.sqrt(star.light))) < .45;
     const p = { n: name(dice, ru), m: +m.toPrecision(3), r: O.radius(m, of) * between(.94, 1.06, dice), a: +a.toPrecision(3), e: +(dice() ** 3 * .2).toFixed(3), w: dice() * TAU, f: dice() * TAU, water: big ? 0 : wet || far ? +between(.2, 6, dice).toPrecision(2) : 0, air: big ? 1000 : m < .15 ? 0 : +between(300, 3000, dice).toPrecision(2), ring: big && dice() < .45 ? 1 : 0, day: 0, tilt: Math.round(dice() * 40), seed: Math.floor(dice() * 1e6), moons: [] };
+    if (p.a * (1 - p.e) < 1.2 * Math.max(O.torn(p, star), star.radius * O.SUN / O.AU)) continue;
     const near = O.roche(p), out = O.leash(p, s.m); let r = near * between(1.8, 3, dice);
     for (let k = Math.floor(dice() * (big ? 5 : 2.4)); k-- > 0 && r < out * .7; r *= between(1.6, 2.4, dice)) p.moons.push({ n: name(dice, ru), r: Math.round(between(300, Math.min(big ? 3200 : 1900, p.r * 6371 * .3), dice)), a: +r.toPrecision(4), f: dice() * TAU, water: 0, air: 0, seed: Math.floor(dice() * 1e6) });
     planets.push(p);
@@ -76,9 +77,9 @@ function random(dice = Math.random, ru = true) {
 
 // ---- for the model and along the orbits -----------------------------------------------------------------------------------
 const days = (q, p) => O.period(p.a, q.star.m), moonDays = (p, o) => TAU * Math.sqrt((o.a / O.AU) ** 3 / (O.G * (p.m + O.moonMass(o.r)) * O.EARTH));
-function climate(q, p, moon) {
+function climate(q, p, moon) {      // the model takes no body lighter than a thousandth of the Earth: a small moon answers as one of 640 km, both have no air
   const s = O.star(q.star), out = { starTemperatureK: Math.round(s.kelvin), starRadiusSun: +s.radius.toPrecision(5), starMassSun: s.mass, ageGyr: Math.min(q.star.age || 4.57, s.lives, 13.8), semiMajorAU: +p.a.toPrecision(5), eccentricity: +p.e.toFixed(4), tiltDeg: moon ? 0 : Math.round(p.tilt), evolve: false, biomes: false, future: false };
-  const b = moon ? { massEarth: O.moonMass(moon.r), radiusEarth: moon.r / O.RE, water: moon.water, air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: p.water, air: p.air };
+  const b = moon ? { massEarth: Math.max(.001, O.moonMass(moon.r)), radiusEarth: Math.max(.1, moon.r / O.RE), water: moon.water, air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: p.water, air: p.air };
   const day = moon ? moonDays(p, moon) * 24 : p.day; if (day) out.rotationHours = +day.toPrecision(5);
   return Object.assign(out, { massEarth: +b.massEarth.toPrecision(4), radiusEarth: +b.radiusEarth.toPrecision(4), waterOceans: b.water, volatilesPermille: Math.round(b.air) });
 }

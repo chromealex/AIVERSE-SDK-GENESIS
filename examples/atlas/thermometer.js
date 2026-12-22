@@ -140,6 +140,7 @@ function mount(parent,o){
   function look(){
     if(document.hidden)return;const v=o.idle&&o.idle()?null:o.view();if(!v){show(false);return;}
     const w=o.world&&o.world();let r=null,p=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&window.GenesisManometer.read(v,w);}catch(e){}      // between two worlds a view has no state yet
+    if(w&&w.calculated)for(const x of [r,p])if(x)x.basis='model';      // a world somebody has put together: nothing there is measured
     if(mano)mano.show(p);box.classList.toggle('mute',!r);box.classList.toggle('both',!!(p&&r));
     if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
     const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|'),rule=R.join();

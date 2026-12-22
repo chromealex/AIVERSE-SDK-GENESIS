@@ -204,7 +204,7 @@ let here=null,hereOf='';
 function locate(s,near){
   const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft'&&w.set!=='holes';if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
-  if(hereOf!==w.id){hereOf=w.id;const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
+  if(hereOf!==w.id+(w.face||'')){hereOf=w.id+(w.face||'');const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
 }
 $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
@@ -238,15 +238,16 @@ let landed=null;                            // the world the scene has come to
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(!now)return;chart.show(now);if(now.set==='far'&&!now.ly){for(const w of worlds)if(w.set==='far')w.ly=window.GenesisGalaxy.where(w).ly;if(now.ly&&goal)gauges({...now},300);}}).catch(e=>console.warn(e));
 function glance(){if(!scene||flat(now))return;if(scene.state().galaxy>.5)scene.home();else scene.view.go({distance:1.2e21,fly:true});}
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
+let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
   if(stars)stars.view.hide();live.hidden=flat(w);sky.classList.toggle('flat',flat(w));
   try{
     if(flat(w)){still.hidden=true;stars.view.layout(anchor());stars.view.show(w);clock();sky.classList.add('on');height(stars.view);$('#cap').textContent=w.caption;landed=w;return;}   // drawn from its numbers (stars.js), until the scene builds such planets itself
-    if(!scene){still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
+    if(raising)await raising;if(!scene){raising=(async()=>{still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
       const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>w.set==='mine'?forge:stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.flies?'sun':w.id,anchor:anchor(),onFrame:height,onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
         onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
-      scene=made;still.hidden=true;if(me!==mine)return;lay();}sky.classList.add('on');
+      scene=made;still.hidden=true;lay();})();try{await raising;}finally{raising=null;}}if(me!==mine)return;sky.classList.add('on');
     if(!await scene.show(w,!calm&&!!landed&&!flat(landed)&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});

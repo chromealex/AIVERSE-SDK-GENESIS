@@ -8,10 +8,11 @@ const core = {}, load = (name, make) => core[name] = core[name] || (importScript
 let turn = 0;
 async function follow(q, orbits) {
   const me = ++turn, it = GenesisOrbits.future(q, { orbits }); let told = 0;
+  const began = performance.now(), over = () => it.fate === 'breaks' || it.fate === 'shaken' && performance.now() - began > 15e3;      // after a close meeting: what comes of it
   for (;;) {
     it.run(40); if (me !== turn) return; const now = performance.now();
-    if (it.done || now - told > 250) { told = now; postMessage({ future: true, years: it.years, goal: it.goal / 365.25, fate: it.fate, events: it.events.slice(0, 40), done: it.done || it.fate === 'breaks' }); }
-    if (it.done || it.fate === 'breaks') return;
+    if (it.done || over() || now - told > 250) { told = now; postMessage({ future: true, years: it.years, goal: it.goal / 365.25, fate: it.fate, events: it.events.slice(0, 40), done: it.done || over() }); }
+    if (it.done || over()) return;
     await new Promise(r => setTimeout(r, 4));      // questions about the climate go first
   }
 }

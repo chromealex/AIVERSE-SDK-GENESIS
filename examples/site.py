@@ -1,13 +1,14 @@
 """The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
     python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
-    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page]
+    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page] [--model MODEL]
     python3 examples/site.py --out site --publish                    # push it to the gh-pages branch
 
 * --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
 * --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --world is a build of examples/world (docs/world-viewer.md): the scene of all planets; --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
+* --model is a build of examples/site/forge (docs/own-system.md): the model of GENESIS for systems people put together.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -326,6 +327,11 @@ def build(a):
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
+    if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
+        shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
+        for part in ("model-core", "surface-core"):
+            for kind in (".js", ".wasm"):
+                shutil.copy(a.model / (part + kind), a.out / "forge")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -356,7 +362,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -436,6 +442,7 @@ def main():
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
+    ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()

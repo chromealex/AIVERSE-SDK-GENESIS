@@ -46,8 +46,8 @@ async function solar(o) {
 // A system of systems.json (tools/world/systems.py) as such a tree. Sizes and distances are the catalogue's. How the orbit is turned in the sky and where
 // on it the planet stands nobody knows: the orbits lie along the line of sight, as those of planets that pass before their star do, the rest comes from the
 // name. A second answer about the same planet stands a thousand astronomical units aside: out of sight, near enough for a short flight.
-// The maps of a globe: a folder, or files made in the page, {'height.bin': address, ...}. One that is not there answers 404 as a server would.
-const partOf = (u, n) => typeof u === 'string' ? u + n : u[n] || 'data:text/plain;missing';
+// The maps of a globe: a folder, or files made in the page, {'height.bin': address, ...}. get(): one that is not there answers 404 as a server would.
+const partOf = (u, n) => typeof u === 'string' ? u + n : u[n] || 'data:text/plain;missing', get = (u, n) => typeof u === 'string' || u[n] ? fetch(partOf(u, n)) : Promise.resolve({ ok: false, status: 404 });
 const PC = 3.0857e16, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lean = (a, b, t) => a.map((v, i) => v * Math.cos(t) + b[i] * Math.sin(t));
 const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD], drawn = name => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 // A planet may bring numbers of its own: tiltDeg, dayHours (0: one side to the star), phase and apsis (radians), rings {inner, outer in radii, picture}, moons
@@ -245,7 +245,7 @@ async function mount(canvas, o) {
       const mesh = shape ? await shape.arrayBuffer() : new ArrayBuffer(0), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
       for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(entry), mesh, picture, most: big });
     } else {
-      const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await fetch(partOf(u, n)); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
+      const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await get(u, n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
       const [relief, ...pics] = await Promise.all([file('height.bin', true), file('life.jpg'), file('ground.jpg'), file('clouds.jpg'), b.info.color === 'measured' ? file('color.jpg') : null]);
       const raw = await new Response(relief.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), pictures = await Promise.all(pics.map(p => p && p.blob()));
       const { deeps } = id === 'earth' ? await wrecks() : { deeps: null };
@@ -299,7 +299,7 @@ async function mount(canvas, o) {
     async seas(body) {
       try {
         if (names[body] === 'earth') { const j = await json(o.sea + 'surface.json'), t = Uint8Array.from(atob(j.t), c => c.charCodeAt(0)); heap(t, p => M._world_surface(body, j.w, j.h, p, j.scale, j.low)); return; }
-        const r = await fetch(partOf(globes[body], 'sea.json')); if (r.ok) heap(new TextEncoder().encode(seaLines(await r.json()) + '\0'), p => M._world_lives(body, p));
+        const r = await get(globes[body], 'sea.json'); if (r.ok) heap(new TextEncoder().encode(seaLines(await r.json()) + '\0'), p => M._world_lives(body, p));
       } catch (e) { console.warn('world: seas: ' + e.message); }
     },
     async need(body, what) {
