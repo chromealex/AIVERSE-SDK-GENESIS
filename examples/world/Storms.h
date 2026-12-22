@@ -57,7 +57,8 @@ struct Storms {
     static Sky sky(const std::vector<Hurricane>& all, double radius, double flat) {
         Sky s{}; const std::size_t n=std::min(all.size(),kMost);
         for (std::size_t i=0;i<n;++i) {
-            const auto& h=all[i]; const Vec a=place(flat,h.lat,h.lon); const double y=a.y/(1-flat), here=radius/std::sqrt(a.x*a.x+y*y+a.z*a.z); s.at[i]=pack(a,h.high/2/here);      // the poles are nearer to the middle s.shape[i]={float(h.wide/h.high),float(h.spin),float(h.eye/h.high),float(h.kind)};
+            // The poles are nearer to the middle.
+            const auto& h=all[i]; const Vec a=place(flat,h.lat,h.lon); const double y=a.y/(1-flat), here=radius/std::sqrt(a.x*a.x+y*y+a.z*a.z); s.at[i]=pack(a,h.high/2/here); s.shape[i]={float(h.wide/h.high),float(h.spin),float(h.eye/h.high),float(h.kind)};
             s.tint[i]={float(h.tint[0]),float(h.tint[1]),float(h.tint[2]),float(h.tint[3])}; s.more[i]={0,float(h.eye>0 ? h.inner/h.eye : 0),float(h.shown),float(h.core)}; s.wall[i]={float(h.wall),float(h.depth),float(h.rim()),0};
         }
         return s;
