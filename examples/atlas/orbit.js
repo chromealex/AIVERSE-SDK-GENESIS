@@ -50,6 +50,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *
  * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
  *   height.head
+ *   height.start   before the octaves: change sand, ice, arid, mt, all 0..1
  *   height.octave  once per octave k, wavelength lam, weight w (0 where the tile is too coarse), lattice place x (turned
  *                  by r; its cell is `cell`, not uCell[k]), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
  *   height.land    after the octaves, land and shore: coarse (waves over 100 m) and fine, metres
@@ -60,7 +61,8 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * The sea has a tile's height 0; its bed is t.bed (water.js), drawn as ground, with the water over it in a program of its own.
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["ground.js", "water.js"];           // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["landforms.js", "ground.js", "water.js"]; // files of layers, as "ice.js"; view option layers: [...] instead
+
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
 const Star = () => window.GenesisStar;                                             // star.js, fetched by the first planet
@@ -145,7 +147,7 @@ vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, floa
       vec3 t1=normalize(e-n*dot(e,n)+n*1e-4), t2=cross(n,t1); vec2 q=vec2(dot(c,t1),dot(c,t2)); float g=0.;
       for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.40*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
       d=mix(d,g,square*.8)/rad; if(d>=1.) continue; float body=(.72+.45*r.x)*pow(1.-d*d*d,.9), top=.50+.34*r.y+(r.z-.35)*q.x/rad*.8+.25*q.y/rad, k=.16; float m=clamp(.5+.5*(top-body)/k,0.,1.); h=rad*max(mix(top,body,m)-k*m*(1.-m),0.)*mix(1.,body,.15)*smoothstep(.42,.30,abs(off)); }
-    else { d/=rad; if(d>=1.) continue; h=rad*sqrt(1.-d*d); }
+    else { d/=rad; if(d>=1.) continue; h=rad*sqrt(1.-d*d)*smoothstep(.42,.30,abs(off)); }
     h*=smoothstep(0.,.12*keep+.004,keep-a);   // where they thin out they shrink: cut in two, they were walls
     if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
   return best; }
@@ -163,12 +165,13 @@ void main(){
   vec3 g=east*(g2.x/(px*max(c1,.05)))-north*(g2.y/px);         // slope of the map, metres per metre
   float inland=uSeaOn>0.?smoothstep(-20.,260.,h):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,h):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
-  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0.;
+  float coarse=h, fine=0., cav=0., rockM=0., tint=.5, keep=0., steep=0., dug=0.;   // dug: what craters add to the height, for layers that shape the land without them
   vec3 P=d*uR, warp=vec3(0);
   float relief=1./max(uG,.35);
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
+  /*@height.start*/
   if(deep<1.){
-    vec3 ga=g, gb=g;                                             // slopes one and two octaves back: they turn more slowly
+    float high=1.; vec3 ga=g, gb=g;                              // high: near the crests of the ranges so far; slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
       if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
@@ -176,23 +179,24 @@ void main(){
       vec4 nz=noised(cell,x,s); vec3 dn=transpose(r)*nz.yzw;
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
       float small=smoothstep(400.,20.,lam);
-      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),mix(.115,.15,small),mt)*mix(1.,.45,ice)*(uAirless>0.?1.25:1.);
+      // Ranges: the big folds carry the height, their flanks get finer and calmer; crests are broken rock, valleys are filled.
+      float range=(k<4?.215:k==4?.18:k==5?.145:k==6?.12:k<9?.10:.09+.05*small)*mix(1.,.30+.80*high,smoothstep(1.,5.,float(k)));
+      float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),range,mt)*mix(1.,.45,ice*(1.-.8*mt))*(uAirless>0.?1.25:1.);
       if(lam<1.) slope=.022*lam*(1.-.75*ice)+.004;   // finer ground is ground.js
-      float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
+      float light=pow(relief,mix(.12,.65,smoothstep(800.,20000.,lam)));      // weak gravity holds higher mountains, but rubble rests at the same angle
+      float amp=lam*slope*light*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
-      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
+      if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.004), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.8); v=mix(v,q*.8-.35,mt*.8);   // a crest a little worn: the gullies need a slope without jumps
+        high=mix(high,clamp(q*1.35,0.,1.)*(.35+.65*high),smoothstep(24000.,9000.,lam)*w);
       }
       float add=amp*v; g+=(dv-n*dot(dv,n))*amp/lam;
       if(k<2) warp+=dn*lam*.05;
       // Gullies: water (or falling rock) carves stripes down the slope; the next octave follows the new slope.
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
-        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
-      // Dunes: 1.3 km and 320 m apart, the ripples between them are ground.js.
-      if(sand>.25&&(k==5||k==7)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(cell,x,r*wd,k>10?1.7:1.1,s+9u);
-        float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
+        float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice*(1.-.7*mt))*(1.-.8*sand)*mix(1.,.25+1.1*smoothstep(-.30,.35,nz.x),mt)*mix(1.,.45,smoothstep(1500.,150.,lam)*mt);   // some flanks are cut to ribs, some are one wall
+        if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*light*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; dug+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       /*@height.octave*/
       gb=ga; ga=g; if(lam>20.) steep=length(g);
       if(lam>100.) coarse+=add; else fine+=add;
@@ -285,6 +289,7 @@ void main(){
       col=mix(seen,mix(seen,col*dot(seen,Y)/max(dot(col,Y),.01),.3*near)*clamp(k,.45,1.7),mix(.12,.8,near)); }
     // Life: herbs between the stones, crowns above them.
     float dry=smoothstep(.85,.15,A.g+mott*.45+tone*.3);
+    dry=max(dry,.85*smoothstep(12.,21.,temp+mott*3.)*smoothstep(.34,.04,A.r+mott*.10));                // hot open country is straw most of the year
     float herb=clamp(A.g*1.2+(mott*.62+tone*.3)*(1.-A.g*.5),0.,1.)*smoothstep(.46,.20,steep)*(1.-rocky*.8)*uPlants;
     vec3 grass=mix(mix(uHerb,uSoil,.24)+.006,mix(uHerb,uSoil,.70)*1.15,dry)*(1.+n3*.28+n4*.34+tone*.25);
     col=mix(col,grass,herb*.93);
@@ -294,7 +299,8 @@ void main(){
     col=mix(col,leaf*(1.+mott*.30+tone*.30),min(1.,wood*1.15)*uFar*.94);
     /*@color.land*/
     // Snow and glaciers.
-    float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
+    float ice=A.b; ice=clamp(ice+4.*ice*(1.-ice)*clamp((h-max(hbase,0.))/900.,-.5,.6),0.,1.);   // where the map says partly, the heights have it
+    float cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
     col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;
@@ -832,9 +838,9 @@ class View {
   air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); }
   describe() {
     const g = this.g, m = [], c = []; if (g.caption) return g.caption;
-    m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(word("растения и их цвет"));
+    m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(g.cover === "measured" ? word("вид и цвет растений") : word("растения и их цвет"));
     if (g.relief !== "measured") c.push(g.rocky ? word("расположение материков и гор") : word("рисунок облаков"));  if (g.rocky) c.push(word("детали мельче 20 км")); if (g.shares.cloud > .01 && g.rocky) c.push(word("рисунок облаков"));
-    const seen = g.relief !== "measured" ? "" : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
+    const seen = g.relief !== "measured" ? "" : g.cover === "measured" ? word("По измерениям: рельеф (NASA), леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).") + " " : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
     return seen + word("Из модели:") + " " + m.join(", ") + word(". Условно:") + " " + c.join(", ") + ".";
   }
 

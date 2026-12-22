@@ -5,7 +5,7 @@
 
 ```sh
 genesis_globe '{"planet":"toi-700d"}' OUT                                         # 2–3 МБ, 3–8 с
-genesis_globe '{"planet":"earth"}' OUT --relief examples/planets/earth-relief.bin  # материки по измерениям
+genesis_globe '{"planet":"earth"}' OUT --relief examples/planets/earth-relief.bin --color examples/planets/earth-color.jpg --cover examples/planets/earth-cover.jpg  # материки, леса и пустыни по измерениям
 genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin --color examples/planets/mars-color.jpg
 ```
 
@@ -23,14 +23,19 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
-рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), климат,
-леса и облака посчитаны моделью.
+рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), леса, травы,
+ледники и цвет пустынь сняты спутниками; климат и облака посчитаны моделью.
 
-| Планета | По измерениям | Источник (USGS Astrogeology, общественное достояние) |
+| Планета | По измерениям | Источник (карты USGS Astrogeology в общественном достоянии) |
 |---|---|---|
+| Земля | доли деревьев, трав и льда | ESA WorldCover 2021 v200, 10 м; в карте шаг 20 км. Антарктиды в данных нет, она покрыта льдом |
+| Земля | цвет голого грунта | композит Copernicus Sentinel-2 из того же набора; в карте шаг 10 км, под растениями средний цвет почвы |
 | Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м |
 | Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км |
 | Венера | рельеф | Magellan Global Topography, 4641 м; 8 % пробелов закрыты соседними высотами |
+
+Карты Земли собирает `tools/site/earth_cover.py`. Лицензия CC BY 4.0, указывать обязательно: © ESA WorldCover
+project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
 
 Мозаика Viking сдвинута в синий, поэтому тон восстановлен по красному каналу: светлые и тёмные области
 измерены, оттенок подобран. Поверхность Венеры из космоса не видна: с орбиты показаны облака, их рисунок
@@ -43,7 +48,7 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 |---|---|
 | `globe.json` | числа планеты: радиус, воздух, звезда, доли моря, льда, облаков, цвета грунта и листьев |
 | `height.bin` | высоты 2048 × 1024, `int16`: метры / 2 над морем, метры / 8 под ним; разности по строке, zlib |
-| `life.jpg` | деревья, травы, лёд |
+| `life.jpg` | деревья, травы, лёд; с `--cover` измеренные |
 | `ground.jpg` | рыхлый песок, тёплый месяц, тон грунта |
 | `clouds.jpg` | плотные облака, перистые |
 | `color.jpg` | измеренный цвет поверхности, корень из отражения; только с `--color` |
