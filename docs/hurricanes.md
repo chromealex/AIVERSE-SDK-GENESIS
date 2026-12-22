@@ -49,3 +49,5 @@ view.hurricane('south-polar-hurricane', 'saturn');  // в глаз, к осве�
 
 `world_storms` в CTest: источники, места, направление вращения, высота стенок и дна. Кадр без браузера: `giant_check.cpp`, например
 `genesis_giant_check examples/solar saturn OUT.jpg 89.3 0 20000 0 180 22` (у стенки северного глаза).
+
+На настоящей видеокарте: `SITE=... node tools/bench/hurricanes.mjs OUT` летит в каждый глаз, снимает кадры и меряет время кадра.
