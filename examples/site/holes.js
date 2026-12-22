@@ -39,10 +39,10 @@ const make=({T,fmt,near2})=>{
   function cells(w,cell){
     if(w.of){const q=w.of;
       cell('mate',T('Оборот вокруг дыры'),circle(q.star.days),T('Дыра в отмеченной точке, форма орбиты настоящая'),true);
-      cell('mass',T('Масса'),T('{n} масс Солнца',{n:near2(q.star.massSun)}),'');cell('size2',T('Размер'),T('{n} Солнц в поперечнике',{n:near2(q.star.radiusSun)}),q.drawn.includes('star')?T('Оценка по цвету и яркости'):'');
+      cell('mass',T('Масса звезды'),T('{n} масс Солнца',{n:near2(q.star.massSun)}),'');cell('size2',T('Размер'),T('{n} Солнц в поперечнике',{n:near2(q.star.radiusSun)}),q.drawn.includes('star')?T('Оценка по цвету и яркости'):'');
       return;}
     const far=w.ly>5e8;
-    cell('mass',T('Масса'),T('{n} масс Солнца',{n:large(w.massSun)}),w.massError?T('Точность измерения ±{n}\u00a0%',{n:near2(w.massError/w.massSun*100)}):T('Лучшая из опубликованных оценок'));
+    cell('mass',T('Масса дыры'),T('{n} масс Солнца',{n:large(w.massSun)}),w.massError?T('Точность измерения ±{n}\u00a0%',{n:near2(w.massError/w.massSun*100)}):T('Лучшая из опубликованных оценок'));
     cell('away',T('От Земли'),T('{n} св. лет',{n:w.ly<1e4?fmt(w.ly):large(w.ly)}),far?T('Вселенная растёт: пока свет шёл к нам, дыра ушла дальше'):T('Столько лет шёл к нам её свет'));
     cell('edge',T('Поперечник горизонта'),large(2*w.radiusKm)+' '+T('км'),T('Из-под этой границы не выходит даже свет'),true);
     if(w.mate)cell('mate',T('Звезда рядом обходит дыру за'),circle(w.mate.days),T('Дыра в отмеченной точке, форма орбиты настоящая'),true);

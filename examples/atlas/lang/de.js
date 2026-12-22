@@ -2789,4 +2789,6 @@ GENESIS_LANG({
 "сут":"Tage",
 "трлн":"Bio.",
 "тыс.":"Tsd.",
+"Масса дыры":"Masse des Lochs",
+"Масса звезды":"Masse des Sterns",
 });

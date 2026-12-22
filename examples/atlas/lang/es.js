@@ -2789,4 +2789,6 @@ GENESIS_LANG({
 "сут":"días",
 "трлн":"billones",
 "тыс.":"mil",
+"Масса дыры":"Masa del agujero",
+"Масса звезды":"Masa de la estrella",
 });
