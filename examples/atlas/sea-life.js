@@ -4,6 +4,9 @@
  *   Ranges are rounded from FishBase, SeaLifeBase and the papers named in docs/sea.md. Animals are models (tools/blender/sea.py), their
  *   places and paths are drawn: a kind shown here lives in such a place, nobody claims it was seen at this very point.
  *
+ *   Any other planet has what the model of GENESIS computed for it (globe/sea.json, written by examples/atlas.py): body plan, size, colours
+ *   and the seas it lives in. Its models are the plan_* ones, stretched to those numbers; the names say that it is a computation.
+ *
  *   What sits on the bed is laid on a grid fixed to the globe, so it is where it was when you come back.
  */
 (function () {
@@ -82,11 +85,33 @@ const SIT = [
   B("riftia", "Рифтия", "Riftia pachyptila", 6, .03, 2.3, .55, [.5, 1.3], [1500, 3600], .2, (h, e) => e.basin === "pacific" && e.vent && Math.exp(-((e.ventM / 38) ** 2))),
 ];
 
+/* ---------- the seas of a computed planet ------------------------------------------------------------------ */
+// plan: the name shown, motion, stroke, how it goes about, how many together, sizes of the model itself (length, height, width), and the axes these mean
+const PLANS = {
+  plan_finned: { name: "Пловец с плавниками", move: 1, stroke: [5, .55], way: "school", n: 16, of: [1, .25, .18] },
+  plan_tentacled: { name: "Мягкотелый пловец со щупальцами", move: 7, stroke: [1.5, .8], way: "drift", n: 3, of: [.645, .33, .33], upright: true },
+  plan_radial: { name: "Дрейфующий купол", move: 4, stroke: [1.9, 1], way: "drift", n: 6, of: [.36, 1, 1], bell: true },
+  plan_flippered: { name: "Пловец с ластами", move: 5, stroke: [2, .9], way: "cruise", n: 2, of: [1, .246, .232] },
+  plan_frond: { name: "Водное растение с перистыми листьями", still: true, sway: .10 }, plan_tuft: { name: "Водная трава", still: true, sway: .32 },
+};
+const NEAREST = { reef: 40, "coastal-sea": 200, "open-ocean": 1e5 };                                                     // depth of the bed a kind of sea goes down to
+function seaOf(biomes, e, lat) { // which of the planet's seas this place belongs to
+  let best = null, least = 1e9; for (const b of biomes) { const kind = b.kind === "sea-ice" ? (e.sst < 0 ? 0 : 60) : e.bed > (NEAREST[b.kind] || 1e5) ? 45 : e.bed < (b.kind === "open-ocean" ? 200 : 0) ? 20 : 0, d = Math.abs(lat - b.lat) + kind; if (d < least) { least = d; best = b.id; } } return best;
+}
+function computed(data) {
+  const swim = [], sit = []; for (const l of data.life) {
+    const P = PLANS[l.plan]; if (!P || l.share < 100) continue; const share = Math.round(l.share / 10), at = e => l.biomes.includes(e.biome), note = () => word("расчёт модели, такое тело в {n} % прогонов").replace("{n}", share), s = { model: l.plan, name: P.name, latin: l.plan + l.id, note, move: P.move, tint: l.colors, id: l.id };
+    if (P.still) { const h = l.height, frond = l.plan === "plan_frond", tall = frond && h > 3; sit.push({ ...s, model: tall ? "plan_tall" : l.plan, move: 6, sway: P.sway, still: true, size: [.55, 1.1], grid: frond ? clamp(h * .32, .8, 4) : clamp(h * .9, .4, 1.2), share: .62 * share / 100, deep: [frond ? Math.max(2, h * .7) : 1, 45], tilt: frond ? .1 : .4, hard: frond, scale: tall ? h / 14 : h, form: [1, 1, 1], holds: (q, e) => at(e) && smooth(.8, .92, q.up) * (frond ? smooth(.05, .35, q.rock) : smooth(.4, .15, q.rock)) }); continue; }
+    const k = P.bell ? l.width : l.length / P.of[0], a = clamp(l.height / k / P.of[1], .6, 1.7), b = clamp(l.width / k / P.of[2], .6, 1.7), len0 = clamp(l.length / k / P.of[0], .6, 1.7);
+    swim.push({ ...s, stroke: P.stroke, way: P.way, speed: P.move === 1 ? 1.1 * l.length + .1 : P.move === 5 ? .9 * l.length + .2 : .08, deep: [1, 260], off: [.5, 9e3], n: Math.max(1, Math.round(P.n * (.4 + l.share / 1000))), where: at, scale: k, form: P.bell ? [1, len0, 1] : P.upright ? [b, 1, a] : [1, a, b] });
+  } return { swim, sit, biomes: data.biomes };
+}
+
 /* ---------- drawing ------------------------------------------------------------------------------------------ */
 const BEAST_VS = HEAD + `
 layout(location=0) in vec4 aP; layout(location=1) in vec3 aN; layout(location=2) in float aK; layout(location=3) in vec2 aT; layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC;
-uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK;
-void main(){ vec3 p=aP.xyz*uHalf, n=aN; float f=max(aP.w,0.), L=uLong, ph=iB.w, m=uWay.x, A=iC.w*uWay.y; int k=int(aK+.5); vAo=1.; vec3 sway=vec3(0);
+uniform mat4 uVP; uniform float uK,uHalf,uLong,uTime,uSurge; uniform vec3 uForm; uniform vec2 uWay; uniform vec3 uFlow; out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK;
+void main(){ vec3 p=aP.xyz*uHalf*uForm, n=normalize(aN/uForm); float f=max(aP.w,0.), L=uLong, ph=iB.w, m=uWay.x, A=iC.w*uWay.y; int k=int(aK+.5); vAo=1.; vec3 sway=vec3(0);
   float s=clamp(.5-p.x/L,0.,1.3);
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x+=n.z*(a/L)*5.6*cos(w)*-1.; if(k==1) p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.), p.y+=f*L*.02*sin(ph*.6); }
   else if(m==2.){ float a=L*A*(.004+.085*s*s*s), w=ph-s*3.; p.y+=a*sin(w); n.x+=n.y*(a/L)*3.*cos(w)*-1.; if(k==1) p.y+=f*L*.035*sin(ph*.5+.7); }
@@ -101,9 +126,9 @@ void main(){ vec3 p=aP.xyz*uHalf, n=aN; float f=max(aP.w,0.), L=uLong, ph=iB.w, 
   if(m==0.||m==6.) vAo=mix(.45,1.,smoothstep(0.,.45,(p.y/uHalf+.1)));
   vP=iA.xyz+q; vN=F*n.x+U*n.y+R*n.z; vT=aT; vK=aK; gl_Position=uVP*vec4(vP*uK,1); }`;
 const beastFS = LIT => HEAD + NOISE + `
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; layout(location=0) out vec4 o; uniform sampler2D uSkin; uniform float uClearJ,uTime,uShine,uTinted; uniform vec3 uMainC,uSecond; uniform vec3 uBehind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
 ${SHADE}${LIT}
-void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb, N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
+void main(){ vec4 s=texture(uSkin,vT); vec3 a=s.rgb*s.rgb; if(uTinted>0.) a=uMainC*a.r+uSecond*a.g+vec3(a.b); vec3 N=normalize(vN), V=normalize(-vP); if(dot(N,V)<0.) N=-N; float sh=shade(N);
   vec3 c=lit(a,N,vP,vAo,sh,s.a*.9); float al=1.;
   if(vK==2.||vK==6.||vK==1.) c+=lit(a,-N,vP,vAo,sh,0.)*.35;                                  // thin fins, blades and tentacles let light through
   if(uClearJ>0.&&vK==5.){ float e=1.-abs(dot(N,V)); c=c*.55+lit(a,-N,vP,1.,1.,0.)*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,uClearJ,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
@@ -133,13 +158,17 @@ const hash = (a, b, c) => { let h = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul(b |
 
 class Life {
   constructor(sea) {
-    this.sea = sea; this.v = sea.v; this.gl = sea.v.gl; this.models = this.v.beasts = this.v.beasts || new Map(); this.earth = this.v.g.name === "Earth"; this.patches = new Map(); this.herds = new Map(); this.rnd = hash(this.v.g.seed || 1, 7, 9); this.buf = this.gl.createBuffer(); this.clock = 0; this.on = false; this.luck = this.rnd();
+    this.sea = sea; this.v = sea.v; this.gl = sea.v.gl; this.models = this.v.beasts = this.v.beasts || new Map(); this.earth = this.v.g.name === "Earth"; this.patches = new Map(); this.herds = new Map(); this.rnd = hash(this.v.g.seed || 1, 7, 9); this.buf = this.gl.createBuffer(); this.clock = 0; this.on = false; this.luck = this.rnd(); this.swims = this.earth ? SWIM : []; this.sits = this.earth ? SIT : []; this.fits3 = new Map(); if (!this.earth) this.ask();
     if (!this.v.programs.beast) { this.v.program("beast", BEAST_VS, beastFS(window.GenesisSea.LIT)); this.v.program("beastDark", BEAST_VS, DARK_FS); }
   }
+  async ask() { try { const r = await fetch(this.v.from + "sea.json"); if (!r.ok) return; const l = computed(await r.json()); if (this.gone) return; this.biomes = l.biomes; this.swims = l.swim; this.sits = l.sit; this.patches.clear(); this.v.wake(); } catch (e) { console.warn("sea-life.js sea.json:", e.message); } }
   enter() { this.on = true; this.patches.clear(); this.herds.clear(); this.clock = 0; this.luck = this.rnd(); }
   leave() { this.on = false; this.herds.clear(); if (this.tags) this.tags.style.opacity = 0; }
   dispose() { this.gone = true; for (const m of this.models.values()) m.dispose && m.dispose(); this.models.clear(); this.gl.deleteBuffer(this.buf); if (this.tags) this.tags.remove(); }
   model(name) { let m = this.models.get(name); if (!m) this.models.set(name, m = new Model(this, name)); return m; }
+  modelOf(s) { // the model of a kind; that of a computed body is a plan stretched to its numbers
+    const m = this.model(s.model); if (!s.scale || m.state !== "ready") return m; let f = this.fits3.get(s); if (!f) { const k = s.scale, [x, y, z] = s.form; f = Object.assign(Object.create(m), { half: m.half * k * Math.max(x, y, z), long: m.long * k * x, low: m.low * k * y, high: m.high * k * y, form: s.form, bare: m.half * k }); this.fits3.set(s, f); } return f;
+  }
   get here() { return [this.sea.at[0], this.sea.y, this.sea.at[1]]; }                                                 // east, up from the level of the sea, north of where the dive began
 
   /* ----- the bed around: height, reef and rock read back from the shader that makes them ----- */
@@ -163,9 +192,9 @@ class Life {
   dirIn(t, u, w) { return unit(add(add(t.q0, t.U, u * t.span), t.V, w * t.span)); }
   // What sits in this patch: a grid of every kind, one draw of luck per cell, kept if the bed there suits it.
   settle(p) {
-    p.sits = []; if (!this.earth) return; const v = this.v, t = p.t, e0 = this.place(this.dirIn(t, .5, .5)), size = v.R * t.span * .82, mid = this.bedIn(p, .5, .5); if (mid > -1) return; const thin = v.mobile ? .5 : 1;
-    SIT.forEach((s, si) => {
-      if (-mid < s.deep[0] - 12 || -mid > s.deep[1] + 25) return; if (!(s.holds({ reef: 1, rock: s.model === "kelp" ? 1 : 0, up: 1 }, { ...e0, ventM: 0 }) > 0)) return; const n = Math.max(1, Math.round(size / s.grid)), r = hash(p.i * 7 + p.face, p.j * 13, si + 1);
+    p.sits = []; if (!this.sits.length) return; const v = this.v, t = p.t, e0 = this.place(this.dirIn(t, .5, .5)), size = v.R * t.span * .82, mid = this.bedIn(p, .5, .5); if (mid > -1) return; const thin = v.mobile ? .5 : 1;
+    this.sits.forEach((s, si) => {
+      if (-mid < s.deep[0] - 12 || -mid > s.deep[1] + 25) return; if (!(s.holds({ reef: 1, rock: s.model === "kelp" || s.hard ? 1 : 0, up: 1 }, { ...e0, ventM: 0 }) > 0)) return; const n = Math.max(1, Math.round(size / s.grid)), r = hash(p.i * 7 + p.face, p.j * 13, si + 1);
       for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
         const u = (a + r()) / n, w = (b + r()) / n, luck = r(), k = mix(s.size[0], s.size[1], r() ** 1.6), yaw = r() * TAU, ph = r(), h = this.bedIn(p, u, w), z = -h; if (z < s.deep[0] || z > s.deep[1]) continue;
         const du = 1.2 / INNER, sx = (this.bedIn(p, u + du, w) - this.bedIn(p, u - du, w)) / (2 * du * size), sy = (this.bedIn(p, u, w + du) - this.bedIn(p, u, w - du)) / (2 * du * size), up = 1 / Math.sqrt(1 + sx * sx + sy * sy), at = (EDGE + w * INNER | 0) * TEX + (EDGE + u * INNER | 0), d = this.dirIn(t, u, w);
@@ -177,7 +206,7 @@ class Life {
   }
   place(dir = this.sea.dir, bed) { // what a kind asks about a place
     const lat = latOf(dir), lon = lonOf(dir), z = -this.sea.y; const e = { lat, lon, basin: basin(lat, lon), bed: bed === undefined ? -(this.sea.bed || -4000) : bed, z, sst: this.sea.surfaceC === undefined ? (this.sea.temperature(0), this.sea.surfaceC) : this.sea.surfaceC, reef: this.reef || 0, luck: this.luck };
-    const v = VENTS.find(q => Math.hypot(lat - q[1], (lon - q[2]) * Math.cos(lat * Math.PI / 180)) * 111195 < 400); e.vent = v || null; return e;
+    const v = VENTS.find(q => Math.hypot(lat - q[1], (lon - q[2]) * Math.cos(lat * Math.PI / 180)) * 111195 < 400); e.vent = this.earth && v || null; if (this.biomes) e.biome = seaOf(this.biomes, e, this.v.g.locked ? Math.acos(clamp(dot(dir, this.v.sun0), -1, 1)) * 180 / Math.PI - 90 : lat); return e;
   }
 
   /* ----- those who move ----- */
@@ -194,10 +223,10 @@ class Life {
   }
   fits(s, e) { return e.z > s.deep[0] - 12 && e.z < s.deep[1] + 15 && (s.off[1] > 200 || e.bed - e.z < Math.min(s.off[1] + 22, sight0(this.sea) * .8)) && s.where(e); }
   census(slow) { // once a second: who should be here, who has gone out of sight
-    const e = this.place(), c = this.here; let big = 0; for (const s of SWIM) if (this.herds.has(s) && this.model(s.model).half > 2) big++;
-    let left = 9; SWIM.forEach((s, si) => {
-      const fits = this.earth && this.fits(s, e), herd = this.herds.get(s); if (!fits) { if (herd) { herd.gone = true; if (herd.all.every(a => Math.hypot(a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]) > this.sea.sight)) this.herds.delete(s); } return; }
-      if (herd) { herd.gone = false; return; } const m = this.model(s.model); if (m.state !== "ready") return; if (m.half > 2 && s.model !== "manta") { if (big || !slow && this.rnd() > .12) return; big++; } const q = slow ? hash(si, 5, Math.round(e.lat * 50)) : this.rnd, n = Math.max(1, Math.round(s.n * (this.v.mobile ? .4 : 1) * (s.n > 1 ? .75 + .5 * q() : 1))); const h = { s, m, all: [], shape: null };
+    const e = this.place(), c = this.here; let big = 0; for (const s of this.swims) if (this.herds.has(s) && this.modelOf(s).half > 2) big++;
+    this.swims.forEach((s, si) => {
+      const fits = this.fits(s, e), herd = this.herds.get(s); if (!fits) { if (herd) { herd.gone = true; if (herd.all.every(a => Math.hypot(a.p[0] - c[0], a.p[1] - c[1], a.p[2] - c[2]) > this.sea.sight)) this.herds.delete(s); } return; }
+      if (herd) { herd.gone = false; return; } const m = this.modelOf(s); if (m.state !== "ready") return; if (m.half > 2 && s.model !== "manta") { if (big || !slow && this.rnd() > .12) return; big++; } const q = slow ? hash(si, 5, Math.round(e.lat * 50)) : this.rnd, n = Math.max(1, Math.round(s.n * (this.v.mobile ? .4 : 1) * (s.n > 1 ? .75 + .5 * q() : 1))); const h = { s, m, all: [], shape: null };
       if (s.way === "school") { const p = this.spot(s, m, slow || q() < .6, q); if (!p) return; const a = this.agent(p, q); a.n = n; a.r = Math.cbrt(n) * m.long * (n > 100 ? .62 : 1.05); a.at = Float32Array.from({ length: n * 4 }, () => 0); for (let i = 0; i < n; i++) { let x, y, z; do { x = q() * 2 - 1; y = q() * 2 - 1; z = q() * 2 - 1; } while (x * x + y * y + z * z > 1); a.at.set([x * 1.5, y * .62, z, q()], i * 4); } h.all.push(a); }
       else for (let i = 0; i < n; i++) { const p = this.spot(s, m, slow || q() < .5, q); if (p) h.all.push(this.agent(p, q)); } if (h.all.length) this.herds.set(s, h);
     });
@@ -225,8 +254,8 @@ class Life {
   gather(dt) {
     const sea = this.sea, v = this.v, R = v.R, slow = v.instant || v.o.manual, up = sea.dir, sight = sea.see ? 90 : sea.sight; this.arrive(); this.ground = this.bedPatch(sea.gap > 60 ? .4 : v.mobile ? .8 : 1.15); this.seen = new Map(); const bins = new Map(), P = v.planes, px = v.focal;
     { let r = 0, n = 0; for (const p of this.ground) if (p.reef && Math.hypot(...add(mulS(p.t.c || up, 1), up, -1)) * R < 60) { for (let i = 0; i < p.reef.length; i += 97) { r += p.reef[i]; n++; } } this.reef = n ? r / n / 255 : this.reef || 0; }
-    const put = (s, m, k, x, y, z, f, u, ph, amp, near = 0) => { const r = m.half * k, d = Math.hypot(x, y, z); if (d - r > sight) return; for (const p of P) if (p[0] * x + p[1] * y + p[2] * z < -r * 1.1) return; const size = r / Math.max(d, .1) * px; if (size < .7) return; const l = Math.min(m.levels.length - 1, size > 170 ? 0 : size > 42 ? 1 : 2) , lv = v.mobile ? Math.min(l + 1, m.levels.length - 1) : l, key = s.model + "|" + s.latin + "|" + lv; let b = bins.get(key); if (!b) bins.set(key, b = { s, m, lv, a: [] }); b.a.push(x, y, z, k, f[0], f[1], f[2], ph, u[0], u[1], u[2], amp); const w = this.seen.get(s), score = size * smooth(sight, sight * .4, d); if (!w || w.score < score) this.seen.set(s, { score, p: [x, y, z], r, d, k, high: m.high * k }); };
-    const E = v.eye, far = Math.min(sight, v.mobile ? 24 : 46); if (sea.gap < 80) for (const p of this.ground) for (const q of p.sits) { const m = this.model(q.s.model); if (m.state !== "ready") continue; const H = R + q.h - .05 * q.k * m.half, x = q.d[0] * H - E[0], y = q.d[1] * H - E[1], z = q.d[2] * H - E[2], d = Math.hypot(x, y, z), lim = Math.min(sight, Math.max(far, m.half * 14)); if (d > lim) continue; const k = q.k * smooth(lim, lim * .85, d), low = m.low * k; put(q.s, m, k, x - q.N[0] * low, y - q.N[1] * low, z - q.N[2] * low, q.f, q.N, q.ph * TAU, 1); }
+    const put = (s, m, k, x, y, z, f, u, ph, amp, near = 0) => { const r = m.half * k, d = Math.hypot(x, y, z); if (d - r > sight) return; for (const p of P) if (p[0] * x + p[1] * y + p[2] * z < -r * 1.1) return; const size = r / Math.max(d, .1) * px; if (size < .7) return; const l = Math.min(m.levels.length - 1, s.still ? size > 170 ? 0 : size > 42 ? 1 : 2 : size > (s.n > 20 ? 120 : 55) ? 0 : size > (s.n > 100 ? 40 : 14) ? 1 : 2) , lv = v.mobile ? Math.min(l + 1, m.levels.length - 1) : l, key = s.model + "|" + s.latin + "|" + lv; let b = bins.get(key); if (!b) bins.set(key, b = { s, m, lv, a: [] }); b.a.push(x, y, z, k, f[0], f[1], f[2], ph, u[0], u[1], u[2], amp); const w = this.seen.get(s), score = size * smooth(sight, sight * .4, d); if (!w || w.score < score) this.seen.set(s, { score, p: [x, y, z], r, d, k, high: m.high * k }); };
+    const E = v.eye, far = Math.min(sight, v.mobile ? 24 : 46); if (sea.gap < 80) for (const p of this.ground) for (const q of p.sits) { const m = this.modelOf(q.s); if (m.state !== "ready") continue; const H = R + q.h - .05 * q.k * m.half, x = q.d[0] * H - E[0], y = q.d[1] * H - E[1], z = q.d[2] * H - E[2], d = Math.hypot(x, y, z), lim = Math.min(sight, Math.max(far, m.half * 14)); if (d > lim) continue; const k = q.k * smooth(lim, lim * .85, d), low = m.low * k; put(q.s, m, k, x - q.N[0] * low, y - q.N[1] * low, z - q.N[2] * low, q.f, q.N, q.ph * TAU, 1); }
     this.clock -= dt; if (this.clock <= 0 || slow) { this.clock = 1; this.census(slow); }
     const { e, n } = sea.frameAt(), c = this.here, W = (x, y, z) => add(add(mulS(e, x), up, y), n, z);
     for (const h of this.herds.values()) for (const a of h.all) {
@@ -240,7 +269,7 @@ class Life {
     const v = this.v, gl = this.gl, sea = this.sea; v.use(main ? "beast" : "beastDark"); v.m4("uVP", VP); v.f("uK", K); v.f("uTime", v.time % 4096); v.f("uSurge", 1.2 * Math.exp(sea.y / 18) + .25); v.v3("uFlow", unit(add(sea.frameAt().e, sea.frameAt().n, .4)));
     if (main) { sea.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.f("uShine", .5 / sea.exposure); v.v3("uBehind", sea.E.map((q, i) => q * sea.scatter[i] / sea.c[i] * .0796)); }
     for (const b of this.lots || []) {
-      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.half); v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.f("uClearJ", clear); }
+      const clear = CLEARLY[b.s.model] || 0; if (!main && clear) continue; const l = b.m.levels[main ? b.lv : Math.min(b.m.levels.length - 1, Math.max(b.lv, 1) + cut)]; v.f("uHalf", b.m.bare || b.m.half); v.v3("uForm", b.m.form || [1, 1, 1]); if (main) { v.f("uTinted", b.s.tint ? 1 : 0); if (b.s.tint) { v.v3("uMainC", b.s.tint[0]); v.v3("uSecond", b.s.tint[1]); } } v.f("uLong", b.m.long); v.f("uWay", b.s.move, b.s.still ? b.s.sway : b.s.stroke[1]); if (main) { v.tex("uSkin", b.m.skin); v.f("uClearJ", clear); }
       gl.bindVertexArray(l.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); [4, 5, 6].forEach((a, i) => gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, b.first * 4 + i * 16));
       if (clear && main) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, 0, b.a.length / 12); if (clear && main) gl.disable(gl.BLEND);
     }
@@ -252,16 +281,16 @@ class Life {
   draw() { this.gl.disable(this.gl.CULL_FACE); this.pass(this.v.VP, this.v.K, true, 0); }
 
   /* ----- names ----- */
-  near() { return this.seen ? [...this.seen].sort((a, b) => b[1].score - a[1].score).filter((q, i, l) => l.findIndex(o => o[0].name === q[0].name) === i).map(([s, w]) => ({ name: word(s.name), latin: s.latin, distanceM: +w.d.toFixed(1), animal: !s.still })) : []; }
+  near() { return this.seen ? [...this.seen].sort((a, b) => b[1].score - a[1].score).filter((q, i, l) => l.findIndex(o => o[0].name === q[0].name) === i).map(([s, w]) => ({ name: word(s.name), latin: s.note ? "" : s.latin, note: s.note ? s.note() : undefined, distanceM: +w.d.toFixed(1), animal: !s.still })) : []; }
   labels() { // the three most in view carry their names
     const v = this.v; if (v.o.bare || v.bare) return; const box = this.tags || (this.tags = this.makeTags()), w = v.canvas.clientWidth, h = v.canvas.clientHeight; box.style.opacity = this.on ? 1 : 0; const best = [...this.seen].filter(([, q]) => q.score > 16).sort((a, b) => b[1].score * (b[0].still ? .45 : 1) - a[1].score * (a[0].still ? .45 : 1)), used = [], names = new Set();
-    let i = 0; for (const [s, q] of best) { if (i >= (v.mobile ? 2 : 3)) break; if (names.has(s.name)) continue; const top = add(q.p, this.sea.dir, Math.min(q.r * .75, q.high || q.r)), m = v.VP, K = v.K, x = top[0] * K, y = top[1] * K, z = top[2] * K, W = m[3] * x + m[7] * y + m[11] * z + m[15]; if (W <= 0) continue; const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / W * .5 + .5) * w, sy = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / W * .5) * h - 10; if (sx < w * .06 || sx > w * .94 || sy < h * .12 || sy > h * .93 || used.some(u => Math.abs(u[0] - sx) < 150 && Math.abs(u[1] - sy) < 44)) continue; used.push([sx, sy]); names.add(s.name); const t = box.children[i++]; const a = word(s.name); if (t.firstChild.textContent !== a) t.firstChild.textContent = a; if (t.lastChild.textContent !== s.latin) t.lastChild.textContent = s.latin; t.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`; t.style.opacity = 1; }
+    let i = 0; for (const [s, q] of best) { if (i >= (v.mobile ? 2 : 3)) break; if (names.has(s.name)) continue; const top = add(q.p, this.sea.dir, Math.min(q.r * .75, q.high || q.r)), m = v.VP, K = v.K, x = top[0] * K, y = top[1] * K, z = top[2] * K, W = m[3] * x + m[7] * y + m[11] * z + m[15]; if (W <= 0) continue; const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / W * .5 + .5) * w, sy = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / W * .5) * h - 10; if (sx < w * .06 || sx > w * .94 || sy < h * .12 || sy > h * .93 || used.some(u => Math.abs(u[0] - sx) < 150 && Math.abs(u[1] - sy) < 44)) continue; used.push([sx, sy]); names.add(s.name); const t = box.children[i++]; const a = word(s.name); if (t.firstChild.textContent !== a) t.firstChild.textContent = a; const under = s.note ? s.note() : s.latin; if (t.lastChild.textContent !== under) { t.lastChild.textContent = under; t.lastChild.style.fontStyle = s.note ? "normal" : ""; } t.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`; t.style.opacity = 1; }
     for (; i < 3; i++) box.children[i].style.opacity = 0;
   }
   makeTags() { const b = document.createElement("div"); b.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#fff;font-size:13px;line-height:1.25;text-align:center;text-shadow:0 0 6px #000c,0 0 2px #000a;transition:opacity .4s"; for (let i = 0; i < 3; i++) { const t = document.createElement("div"); t.style.cssText = "position:absolute;left:0;top:0;opacity:0;white-space:nowrap;transition:opacity .35s"; const n = document.createElement("div"), l = document.createElement("i"); l.style.cssText = "font-size:12px;color:#dbe3f3"; t.append(n, l); b.append(t); } (this.v.canvas.parentElement || document.body).append(b); return b; }
 }
 const v0 = t => add(add(t.q0, t.U, 1 - t.x * t.span), t.V, 1 - t.y * t.span), sight0 = sea => sea.sight || 60;           // the middle of the tile's face of the cube
-const CLEARLY = { moonjelly: 1, crownjelly: .6, atolla: .5 };
+const CLEARLY = { moonjelly: 1, crownjelly: .6, atolla: .5, plan_radial: .8 };
 const CLOWN = [S("clownfish", "Рыба-клоун", "Amphiprion ocellaris", 1, [8, .8], .16, "home", [1, 20], [.1, 2], 4, () => false), S("clownfish", "Рыба-клоун", "Amphiprion percula", 1, [8, .8], .16, "home", [1, 20], [.1, 2], 4, () => false)];
 window.GenesisSeaLife = { Life, SWIM, SIT, VENTS };
 })();

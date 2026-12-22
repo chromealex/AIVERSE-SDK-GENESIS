@@ -273,8 +273,9 @@ def build(a):
     for js in (HERE / "atlas").glob("*.js"):
         shutil.copy(js, atlas)
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    if (HERE / "atlas" / "plants").is_dir():      # what orbit.js loads near the ground
-        shutil.copytree(HERE / "atlas" / "plants", atlas / "plants")
+    for models in ("plants", "sea"):      # what orbit.js loads near the ground and under water
+        if (HERE / "atlas" / models).is_dir():
+            shutil.copytree(HERE / "atlas" / models, atlas / models)
     page = (HERE / "atlas" / "index.html").read_text(encoding="utf-8")
     nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
     page = replaced(page, "<!--site-nav-->", nav)

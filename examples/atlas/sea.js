@@ -63,7 +63,7 @@ vec3 lit(vec3 alb,vec3 N,vec3 p,float ao,float sh,float gloss){
   float dy=dot(p,uUp); vec3 E=uEcam*exp(uKd*min(dy,uDepth)), V=normalize(-p); float nl=max(dot(N,uSunW),0.)/max(dot(uUp,uSunW),.35), hemi=.5+.5*dot(N,uUp);
   float k=uCausA>.001?mix(1.,dapple(p,length(p)*.0012),uCausA*1.25):1.;
   vec3 L=E*1.35*(uBeam*nl*k*sh+(1.-uBeam*.85)*mix(.16,1.,hemi)*ao+uBeam*.10*(1.-hemi)*ao);
-  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*cone/(1.+r*r*.07)*exp(-uC*r); L+=I*max(dot(N,l),0.)*mix(.6,1.,ao);
+  vec3 l=uLampP-p; float r=length(l); l/=r; float cone=smoothstep(.62,.96,dot(-l,uLampD))*.94+.06; vec3 I=uLampI*cone/(1.+r*r*.022)*exp(-uC*r*.4); L+=I*max(dot(N,l),0.)*mix(.6,1.,ao);
   vec3 o=alb*L/3.14159; if(gloss>0.){ vec3 H=normalize(V+uSunW); float f=pow(1.-max(dot(N,V),0.),4.); o+=gloss*(E*uBeam*k*sh*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,uSunW))+E*f*hemi*.06+I*pow(max(dot(N,normalize(V+l)),0.),42.)*.22); } return o; }
 `;
 const BED_FS = HEAD + NOISE + `
@@ -86,7 +86,7 @@ void main(){
   vec4 q=uInv*vec4(vUv*2.-1.,1.,1.); vec3 d=normalize(q.xyz/q.w); float z=texture(uDepthT,vUv).r, tEnd=1e5, mu=dot(d,uUp); vec3 L=vec3(0);
   if(z<1.){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz/p.w)/uK; L=texture(uColor,vUv).rgb; }
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  if(mu>.004){ float ts=uDepth/mu; if(ts<tEnd){ // the surface from below
+  if(mu>.004&&uDepth<900.){ float ts=uDepth/mu; if(ts<tEnd){ // the surface from below
     vec3 p=d*ts; vec2 at=vec2(dot(p,uEa),dot(p,uNo))+uCOw; float pix=ts*uPixel/max(mu,.15); vec3 w=waves(at,pix); vec3 N=normalize(uUp-uEa*w.x-uNo*w.y); float far=smoothstep(120.,20.,pix*60.);
     vec3 r=refract(d,-N,1.333), es=uEcam*exp(uKd*uDepth); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
     vec3 m0=reflect(d,N); m0-=uUp*max(dot(m0,uUp)+.02,0.); vec3 under=haze(normalize(m0),1e3,es,.0)*1.15;
@@ -97,7 +97,7 @@ void main(){
   vec3 T=exp(-uC*tEnd*uClear); float shaft=1.;
   if(uShafts>0.){ float s=0., n=0., e=min(tEnd,min(26.,uDepth/max(mu,.02))); for(int i=0;i<9;i++){ float t=e*(float(i)+jit)/9.; vec3 p=d*t; float z=uDepth-dot(p,uUp); vec2 u=surf(p); float w=exp(-.05*t); s+=w*(textureLod(uCaus,u*.31,3.2+z*.02).r*.6+textureLod(uCaus,u*.83+.4,3.6+z*.03).r*.4); n+=w; } s/=n; shaft=1.+(s-1.)*uShafts; }
   vec3 S=haze(d,tEnd*uClear,uEcam,max(shaft,0.))*mix(1.,max(shaft,.25),.35*step(.001,uShafts));
-  { vec3 w=uLampP; float c=dot(d,uLampD); S+=uLampI*vec3(.5,.85,1.)*.00022*pow(smoothstep(.45,1.,c),3.)*(1.-exp(-.16*min(tEnd,30.))); }        // the lamp's own haze
+  { vec3 w=uLampP; float c=dot(d,uLampD); S+=uLampI*vec3(.22,.8,1.)*.0004*pow(smoothstep(.45,1.,c),3.)*(1.-exp(-.16*min(tEnd,30.))); }        // the lamp's own haze
   L=L*T+S;
   if(uPlunge>0.){ // the crowd of bubbles that comes along through the surface
     vec2 v=(vUv-.5)*vec2(uAsp,1.); float b=0., g=0.; for(int k=0;k<4;k++){ float s=5.+5.*float(k); vec2 x=v*s+vec2(float(k)*7.3,-uTime*(1.6+.5*float(k))*s*.22); vec2 i=floor(x), f=x-i-.5; uint h=hsh(ivec3(ivec2(i),k),77u); vec3 r=h3(h); if(h1(h)>uPlunge*.95) continue; float a=length(f-(r.xy-.5)*.5)/(.12+.26*r.z); if(a<1.){ g=max(g,(1.-a*a)*.5); b=max(b,smoothstep(.55,.98,a)*.9+smoothstep(.35,.0,length(f-(r.xy-.5)*.5-.10)/(.12+.26*r.z))*.9); } }
@@ -202,10 +202,10 @@ class Sea {
     const s = v.sunE, air = [.92, .88, .80], E0 = [0, 1, 2].map(i => s[i] * (air[i] * Math.pow(high, 1.15) + .08) * day * mix(1, .12, this.ice)), E = E0.map((q, i) => q * Math.exp(-kd[i] * z)), f = Math.max(E[1], E[2] * .8);
     this.day = day; this.dark = this.see ? 0 : 1 - smooth(-5.2, -3.1, Math.log10(Math.max(f, 1e-12)) - Math.log10(3)); const floor = 3e-4; this.exposure = 5.6 / Math.pow(Math.max(f, floor), .93) * (1 + .25 * smooth(.0, 40, z));
     const side = add(v.sunDir, up, -mu), ref = add(mulS(side, 1 / 1.333), up, Math.sqrt(1 - Math.min(1, dot(side, side)) / 1.777)); this.sunW = unit(mu > 0 ? ref : up); this.E = this.see ? E0.map(q => q * .55) : E; this.k = this.see ? kd.map(() => 1e-5) : kd; this.c = c;
-    this.white = this.see ? [1, 1, 1] : [clamp(Math.pow(E[2] / Math.max(E[0], 1e-9), .45), 1, 3.2) * mix(1, .5, this.dark), 1, clamp(Math.pow(E[1] / Math.max(E[2], 1e-9), .72), .96, 3)]; if (this.see) this.exposure = 1.05; if (this.dark > 0) this.white = this.white.map(q => mix(q, 1, this.dark));
+    this.white = this.see ? [1, 1, 1] : [clamp(Math.pow(E[2] / Math.max(E[0], 1e-9), .45), 1, 3.2) * mix(1, .5, this.dark), 1, clamp(Math.pow(E[1] / Math.max(E[2], 1e-9), .72), .96, 3)]; if (this.see) this.exposure = 1.05; if (this.dark > 0) this.white = this.white.map((q, i) => mix(q, [2.1, 1, .82][i], this.dark));   // a camera set for its own lamp
     this.sight = this.see ? 6e4 : clamp(4.6 / Math.min(...c), 14, 130) * mix(1, .5, this.dark); this.beam = clamp(.78 * Math.exp(-z * .018), 0, 1) * smooth(.02, .3, mu) * (1 - this.ice * .9); this.caus = this.see ? 0 : Math.exp(-z / 26) * smooth(.05, .4, mu) * (1 - this.ice);
     this.scatter = this.see ? [2e-6, 4e-6, 7e-6] : this.c.map((q, i) => q * [.16, .40, .66][i] * 1.4);
-    this.lamp = 90 * this.dark / this.exposure;
+    this.lamp = 40 * this.dark / this.exposure;
   }
   common() { // what every shader of the sea asks for
     const v = this.v, { up, e, n } = this.frameAt(), a = v.axes, lampAt = add(add(mulS(a.x, .55), a.y, .35), a.z, .1), aim = unit(add(mulS(a.z, -7), lampAt, -1)), mod = (x, m) => x - Math.floor(x / m) * m;

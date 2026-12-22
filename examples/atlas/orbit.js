@@ -146,7 +146,7 @@ void main(){
   vec3 g=east*(g2.x/(px*max(c1,.05)))-north*(g2.y/px);         // slope of the map, metres per metre
   float inland=uSeaOn>0.?smoothstep(-20.,260.,h):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,h):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
-  float coarse=h, fine=0., cav=0., dome=0., rockM=0., tint=.5, tree=0.;
+  float coarse=h, fine=0., bare=h, cav=0., dome=0., rockM=0., tint=.5, tree=0.;
   vec3 P=d*uR, warp=vec3(0);
   float relief=1./max(uG,.35);
   float ice=life.b, sand=gr.r*(1.-life.b), arid=1.-clamp(life.g+life.r,0.,1.);
@@ -178,13 +178,13 @@ void main(){
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
       if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
         float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
-        if(o.x>0.){ add+=o.x*lam*w*.9*(uSeaOn>0.&&k<15?smoothstep(-1.,4.,h):1.); rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
+        if(o.x>0.){ float a=o.x*lam*w*.9*(uSeaOn>0.&&k<15?smoothstep(-1.,4.,h):1.); add+=a; bare-=a; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       /*@height.octave*/
-      gb=ga; ga=g;
+      gb=ga; ga=g; bare+=add;
       if(lam>100.) coarse+=add; else fine+=add;
     }
     // Forest: crowns as domes, close enough to see them; far away only their colour is left.
-    float dry=uSeaOn>0.?smoothstep(.1,1.6,coarse+fine):1.;   // no trees in the sea
+    float dry=uSeaOn>0.?max(smoothstep(.3,2.8,bare),smoothstep(40.,90.,h)):1.;   // no trees in the sea, nor on a stone that looks out of it
     if(uPlants>0.&&life.r>.05&&dry>0.){ int k=int(clamp(floor(log2(L0/(uTreeM*1.7))+.5),0.,24.)); float lam=L0/exp2(float(k)), w=smoothstep(1.2,3.,lam/uTexel)*smoothstep(.0,.02,uTexel);
       if(k<uOct&&w>0.){ mat3 r=rot(k); vec3 x=uFrac[k]+r*P/lam; float gap=noised(uCell[max(k-3,0)],uFrac[max(k-3,0)]+rot(max(k-3,0))*(P+warp)/(lam*8.),77u).x;
         vec3 o=domes(uCell[k],x,normalize(r*n),211u,clamp(life.r*1.25+gap*.55,0.,1.)*(1.-smoothstep(.55,.9,length(g))),.26,.48,0.);
@@ -193,9 +193,9 @@ void main(){
           fine+=am*w*(1.-uFlat); }  } }
   }
   /*@height.land*/
-  /*SEA:height*/                                                  // sea.js bakes the bed from these same lines
   // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
   if(uSeaOn>0.){ float fl=smoothstep(12.,90.,h)*min(h*.45,h-8.), q=coarse-fl, m=6.+.10*abs(h-fl); if(fl>0.) coarse=mix(coarse,fl+.5*(q+sqrt(q*q+m*m)),smoothstep(0.,12.,fl)); }   // slowly: a step here was a wall across the meadow
+  /*SEA:height*/                                                  // sea.js bakes the bed from these same lines
   /*@height.end*/
   oH=vec4(coarse,fine,0,0);
   oA=vec4(life.rgb,sand);
@@ -666,7 +666,7 @@ class View {
 
   /* ----- a planet ----- */
   async show(maps) {
-    const token = this.token = {}; maps = maps.replace(/\/?$/, "/");
+    const token = this.token = {}; maps = this.from = maps.replace(/\/?$/, "/");
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;

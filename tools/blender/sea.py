@@ -1,4 +1,5 @@
-"""Life of Earth's seas for the way under water (examples/atlas/sea-life.js), modelled in Blender.
+"""Life of the seas for the way under water (examples/atlas/sea-life.js), modelled in Blender: Earth's kinds and, for
+computed planets, the body plans of the model (names plan_*).
 
     python3 tools/blender/sea.py examples/atlas/sea [name ...]      # needs the packages bpy, numpy, pillow; about 2 minutes
 
@@ -642,11 +643,12 @@ def smoker():  # a chimney of sulphides at a hot vent
 
 
 @kind
-def kelp():  # stands in until Terra grows it: a stalk of Macrocystis with blades and floats
-    k = Skin((.10, .075, .012), (.12, .09, .015), (.10, .075, .012), gloss=.5); k.fins((.13, .095, .014), (.19, .15, .025), rays=12, k=.25, gloss=.5); m = Mesh(); H1 = 14.0; r = np.random.default_rng(3); s = np.linspace(0, 1, 40)
+def kelp(k=None):  # stands in until Terra grows it: a stalk of Macrocystis with blades and floats
+    if k is None: k = Skin((.10, .075, .012), (.12, .09, .015), (.10, .075, .012), gloss=.5); k.fins((.13, .095, .014), (.19, .15, .025), rays=12, k=.25, gloss=.5)
+    m = Mesh(); H1 = 14.0; r = np.random.default_rng(3); s = np.linspace(0, 1, 40)
     for g in range(3):
         a = 2.1 * g; st = np.stack([.10 * math.cos(a) + .5 * s * math.cos(a) + .15 * np.sin(s * 9 + g), H1 * (1 - .12 * g) * s, .10 * math.sin(a) + .5 * s * math.sin(a) + .15 * np.cos(s * 8 + g)], -1); tube(m, st, .009, 5, flex=[0, 1])
-        for i in range(46): u = .05 + .94 * i / 46; c = np.array([np.interp(u, s, st[:, j]) for j in range(3)]); b = 2.4 * i + g; d = np.array([math.cos(b), .35, math.sin(b)]); l = .55 + .25 * r.random(); t = np.linspace(0, 1, 8); w = .055 * np.sin(np.clip(t * .93 + .07, 0, 1) * math.pi)**.7; x = np.array([-math.sin(b), .3, math.cos(b)]); q = c + d[None] * (l * t)[:, None] - np.stack([0 * t, .30 * l * t**2, 0 * t], -1); e = np.linspace(-1, 1, 4); p = q[:, None] + x * (w[:, None] * e[None])[..., None] + np.array([0, 1, 0]) * (.02 * np.sin(t * 16)[:, None] * e[None])[..., None]; m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(e)[None], t[:, None])), np.broadcast_to(u + 0 * t[:, None], (8, 4)), 2); tube(m, c + d[None] * (np.linspace(0, .09, 5))[:, None], [.004, .016, .019, .014, .003], 6, flex=[u, u])
+        for i in range(46): u = .05 + .94 * i / 46; c = np.array([np.interp(u, s, st[:, j]) for j in range(3)]); b = 2.4 * i + g; d = np.array([math.cos(b), .35, math.sin(b)]); l = .55 + .25 * r.random(); t = np.linspace(0, 1, 8); w = .10 * np.sin(np.clip(t * .93 + .07, 0, 1) * math.pi)**.7; x = np.array([-math.sin(b), .3, math.cos(b)]); q = c + d[None] * (l * t)[:, None] - np.stack([0 * t, .30 * l * t**2, 0 * t], -1); e = np.linspace(-1, 1, 4); p = q[:, None] + x * (w[:, None] * e[None])[..., None] + np.array([0, 1, 0]) * (.02 * np.sin(t * 16)[:, None] * e[None])[..., None]; m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(e)[None], t[:, None])), np.broadcast_to(u + 0 * t[:, None], (8, 4)), 2); tube(m, c + d[None] * (np.linspace(0, .09, 5))[:, None], [.005, .022, .027, .020, .004], 6, flex=[u, u])
     return m, k, (1, .3, .08)
 
 
@@ -654,6 +656,65 @@ def kelp():  # stands in until Terra grows it: a stalk of Macrocystis with blade
 def seagrass():  # stands in until Terra grows it: Posidonia oceanica
     k = Skin((.05, .09, .02), (.05, .09, .02), (.05, .09, .02)); k.fins((.045, .085, .018), (.10, .13, .035), rays=5, k=.2, gloss=.4); m = Mesh(); r = np.random.default_rng(1); t = np.linspace(0, 1, 8)
     for i in range(46): a = 2.4 * i; d = .32 * math.sqrt(i / 46); l = .45 + .35 * r.random(); b = r.random() * 6.28; lean = r.normal(0, .22, 2); c = np.stack([d * math.cos(a) + lean[0] * l * t**2, l * t * (1 - .12 * t), d * math.sin(a) + lean[1] * l * t**2], -1); x = np.array([math.cos(b), 0, math.sin(b)]) * .0048; p = np.stack([c - x * (1 - .5 * t**6)[:, None], c + x * (1 - .5 * t**6)[:, None]], 1); m.grid(p, fin_uv(*np.broadcast_arrays(np.array([0, 1.])[None], t[:, None])), np.broadcast_to(t[:, None], (8, 2)), 2)
+    return m, k, (1, .4, .12)
+
+
+# ----- bodies the model of a planet asks for -----
+# GENESIS gives a computed swimmer its plan, length, height, width and colours. These are the plans at a length of one metre: the
+# viewer stretches them to the numbers and mixes the skin: red is the share of the body's colour, green of its second colour, blue
+# what stays grey (eyes, the inside of a mouth).
+def plan_skin(gloss=.5, seed=1): k = Skin((.80, .0, .0), (.62, .26, .0), (.16, .74, .03), (.30, .60), gloss=gloss, seed=seed, rough=.14); k.iris = rgb(.10, .55, .02); k.pupil = .50; return k
+
+
+@kind
+def plan_finned():  # two pairs of side fins, one on the back, one tail
+    k = plan_skin(.55).scales(58, 30, .26).mouth(.06, .60, .4, .7).gill(.235, .55, 1, .25, .82, bend=.03).line(.40, .06, .35); k.put(ease(.62, .30, cells(W, BODY, 30, 13, 21)[0]) * ease(.52, .25, V) * ease(.18, .30, S), (.30, .02, .0), .55); k.fins((.52, .20, .0), (.20, .70, .02), rays=30, k=.4)
+    m, k, l = fish(1.0, [(0, .0), (.05, .050), (.16, .108), (.32, .135), (.55, .115), (.80, .055), (.95, .030), (1, .030)], [(0, -.02), (.05, -.052), (.16, -.095), (.32, -.115), (.55, -.10), (.80, -.05), (.95, -.030), (1, -.030)], [(0, .012), (.06, .045), (.18, .080), (.34, .090), (.6, .066), (.85, .024), (1, .010)], k, (.115, .36, .0215), [(.30, .66, [.02, .105, .085, .05, .015], .7)], [(.62, .82, [.02, .075, .05, .01], .7)], (.21, .165, .62, 1), (.26, .60, .20, .085, .18), None)
+    for z in (1, -1): c = np.array([-.06, -.092, z * .035]); sheet(m, [c + [.045, 0, 0], c - [.045, 0, 0]], [c + [-.055, -.10, z * .075], c + [-.125, -.085, z * .070], c + [-.10, -.02, z * .03]], 12, 5, .004, 1)
+    return m, k, l
+
+
+@kind
+def plan_tentacled():  # a soft body with eight arms below the head: it stands upright and lives by its arms
+    k = plan_skin(.5, 4); k.put(ease(.50, .72, noise(W, BODY, 34, 20, 3, 3)), (.22, .72, .0), .75); k.put(ease(.16, .04, cells(W, BODY, 60, 30, 5)[0]), (.95, .0, .0), .45); k.fins((.60, .22, .0), (.16, .74, .02), rays=26, k=.16, gloss=.45); k.pupil = .44; m = Mesh(); R = .165
+    q = np.array([(.001, 3.55), (.28, 3.48), (.62, 3.20), (.90, 2.62), (1.0, 1.95), (.90, 1.30), (.66, .88), (.60, .62), (.70, .30), (.72, .0), (.55, -.28), (.02, -.36)]); i, j = np.arange(len(q)), np.linspace(0, len(q) - 1, 45); revolve(m, np.stack([curve(np.stack([i, q[:, c]], -1), j) for c in (0, 1)], -1) * R, 44, None, 0, 0.0)
+    for z in (1, -1): ball(m, np.array([.14, .42, z * .60]) * R, .24 * R, eye_uv, 3, 16, (.3, .05, z), .8)
+    arms(m, 8, 3.1 * R, .17 * R, .50 * R, -.05 * R, .42, .30, .55, seed=4, hang=.86); return m, k, (1, .3, .08)
+
+
+@kind
+def plan_radial():  # a bell with a ring of tentacles; the height is that of the bell, the size is its width
+    k = bell((.50, .26, .06), (.62, .20, .05), (.30, .56, .08)); k.put(ease(.35, 0, .5 + .5 * np.cos(S * 2 * math.pi * 16)) * ease(.22, .42, V), (.95, .02, .0), .6); k.put(ease(.16, .02, V), (.10, .80, .06), .6); k.fins((.45, .42, .06), rays=3, k=.1); return jelly(.5, [(.001, .62), (.22, .60), (.48, .52), (.74, .35), (.92, .12), (1, -.05), (.95, -.10), (.84, .02), (.62, .20), (.34, .32), (.05, .36)], k, 72, 16, (4, 1.0, .13, -.24), (24, 2.2, .020, -.06, .965), 16, .02)
+
+
+@kind
+def plan_flippered():  # breathes air: a long body, four flippers, a head on a short neck
+    k = plan_skin(.6, 6).mouth(.055, .60, .5, .6); k.put(ease(.60, .30, noise(W, BODY, 26, 16, 12, 3)) * ease(.55, .35, V), (.95, .0, .0), .5); k.fins((.62, .16, .0), (.80, .04, .0), rays=6, k=.10, gloss=.5); k.iris = rgb(.02, .04, .02); m = Mesh()
+    at = body(m, 1.0, [(0, .004), (.03, .036), (.10, .066), (.17, .064), (.23, .066), (.36, .118), (.52, .128), (.74, .080), (.92, .026), (1, .008)], [(0, -.012), (.03, -.040), (.10, -.054), (.17, -.056), (.23, -.070), (.36, -.112), (.52, -.118), (.74, -.072), (.92, -.024), (1, -.008)], [(0, .008), (.03, .030), (.10, .058), (.17, .056), (.23, .064), (.36, .108), (.52, .116), (.74, .072), (.92, .026), (1, .008)], 1.0, 72, 32)
+    for z in (1, -1):
+        c = at(.085, .30 * math.pi); c[2] = abs(c[2]) * z * .95; ball(m, c, .0165, eye_uv, 3, 14, (.25, .15, z), .6)
+        for x, l, w, sw in ((.17, .34, .085, .16), (-.20, .24, .070, .16)): b = np.array([[x + w / 2, -.045, z * .080], [x - w / 2, -.045, z * .080]]); sheet(m, b, np.array([[x - sw * .5, -.075, z * (.08 + l * .93)], [x - sw, -.085, z * (.08 + l)], [x - sw * 1.1, -.075, z * (.08 + l * .80)], [x - sw * .9, -.06, z * (.08 + l * .45)]]), 20, 8, 0, 1, (0, 1), thick=.022)
+    return m, k, (1, .25, .06)
+
+
+@kind
+def plan_frond():  # a water plant of fronds, one metre tall
+    k = plan_skin(); k.fins((.80, .10, .0), (.95, .16, .0), rays=14, k=.3, gloss=.5); m = Mesh(); r = np.random.default_rng(3); s = np.linspace(0, 1, 30)
+    for g in range(5):
+        a = 1.257 * g; h = 1 - .09 * g; st = np.stack([(.012 + .10 * s**1.5) * math.cos(a) + .012 * np.sin(s * 8 + g), h * s, (.012 + .10 * s**1.5) * math.sin(a) + .012 * np.cos(s * 7 + g)], -1); tube(m, st, np.interp(s, [0, 1], [.0045, .0012]), 5, uvf=None, flex=[0, 1])
+        for i in range(34): u = .06 + .93 * i / 34; c = np.array([np.interp(u, s, st[:, j]) for j in range(3)]); b = 2.4 * i + g; d = np.array([math.cos(b), .55, math.sin(b)]); l = (.10 + .05 * r.random()) * (1.15 - .6 * u); t = np.linspace(0, 1, 7); w = .16 * l * np.sin(np.clip(t * .93 + .07, 0, 1) * math.pi)**.7; x = np.array([-math.sin(b), .2, math.cos(b)]); q = c + d[None] * (l * t)[:, None] - np.stack([0 * t, .35 * l * t**2, 0 * t], -1); e = np.linspace(-1, 1, 4); p = q[:, None] + x * (w[:, None] * e[None])[..., None] + np.array([0, 1, 0]) * (.05 * l * np.sin(t * 14)[:, None] * e[None])[..., None]; m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(e)[None], t[:, None])), np.broadcast_to(u + 0 * t[:, None], (7, 4)), 2)
+    return m, k, (1, .3, .08)
+
+
+@kind
+def plan_tall():  # fronds of a plant taller than three metres: its leaves do not grow with it. 14 metres, like the kelp
+    k = plan_skin(); k.fins((.80, .10, .0), (.95, .16, .0), rays=12, k=.25, gloss=.5); return kelp(k)
+
+
+@kind
+def plan_tuft():  # a tuft of narrow blades, one metre tall
+    k = plan_skin(); k.fins((.80, .08, .0), (.92, .20, .0), rays=5, k=.2, gloss=.4); m = Mesh(); r = np.random.default_rng(1); t = np.linspace(0, 1, 9)
+    for i in range(40): a = 2.4 * i; d = .10 * math.sqrt(i / 40); l = .72 + .30 * r.random(); b = r.random() * 6.28; out = .10 + .22 * r.random(); c = np.stack([(d + out * l * t**1.8) * math.cos(a), l * t * (1 - .16 * t), (d + out * l * t**1.8) * math.sin(a)], -1); x = np.array([math.cos(b), 0, math.sin(b)]) * .0085; p = np.stack([c - x * (1 - .8 * t**4)[:, None], c + x * (1 - .8 * t**4)[:, None]], 1); m.grid(p, fin_uv(*np.broadcast_arrays(np.array([0, 1.])[None], t[:, None])), np.broadcast_to(t[:, None], (9, 2)), 2)
     return m, k, (1, .4, .12)
 
 
