@@ -93,6 +93,7 @@ void main(){
   vec3 L=E*nl*sh*(alb*(1.-metal)/3.14159*(1.-F)+min(F*D(nh,a)*G,vec3(30.)));
   L+=alb*(1.-metal)*amb*ao;
   vec3 R=reflect(-V,N), Fr=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); L+=around(R,up,low,high,hor,rough)*Fr*mix(ao,1.,.25);
+  if(uTorch.x>0.) L+=torchOn(vP,N,alb*(1.-metal))+uTorch*torchBeam(vP)*Fr*mix(.10,.5,pow(nv,2./max(a,.05)))*mix(ao,1.,.25);
   L+=uLight*uTint; o=vec4(finish(L),1);
 }`;
 // Light on a craft of a round planet: the same sun, sky, clouds and glow of a deck that the ground has.
@@ -154,7 +155,7 @@ class Painter {
 
 /* ---------- a sheet of our own over the viewers of rocks and giants ------------------------------------ */
 // Rock and Far keep their own depth, so craft there are drawn on a clear canvas above, lit by the sun and by the body.
-const PLAIN = `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
+const PLAIN = G => G.TORCH + `uniform vec3 uSun,uCam,uSunE; uniform float uR,uFill;
 in vec3 vP;
 vec2 hitb(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r,q=b*b-c; return q<0.?vec2(1e30):vec2(-b-sqrt(q),-b+sqrt(q)); }
 void lit(vec3 up,vec3 N,out vec3 E,out float sh,out vec3 low,out vec3 high,out vec3 amb,out float hor){
@@ -175,8 +176,8 @@ class Sheet {
   dispose() { this.canvas.remove(); const x = this.gl && this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
 class SheetPainter extends Painter {
-  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN)); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
-  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); this.solid(list); }
+  constructor(v) { super(v); const G = window.GenesisOrbit.GLSL; this.program("craft", VS(G.HEAD), BODY_FS(G, PLAIN(G))); this.white = this.texture(1, 1, new Uint8Array([255, 255, 255, 255])); }
+  paint(list, q) { const v = this.v, gl = this.gl; if (!list.length) { if (v.full) v.clear(); return; } v.aim(q, Math.max(.02, Math.min(...list.map(m => len(m.rel) - m.model.radius)) * .5)); v.clear(); v.full = true; this.use("craft"); v.m4("uVP", v.VP); v.f("uK", v.K); v.v3("uSun", q.sun); v.v3("uSunE", [3.14, 3.14, 3.14]); v.v3("uCam", q.eye); v.f("uR", q.R); v.f("uFill", q.fill || .02); v.f("uPixel", 1 / v.focal); v.v3("uGround", q.soil); const L = window.GenesisLamp; if (L) { const t = L.beam(q.lamp, q.axes, 2.6, () => Math.min(...list.map(m => len(m.rel)))); for (const k in t) v.f(k, ...t[k]); } this.solid(list); }
 }
 
 /* ---------- where a craft is ---------------------------------------------------------------------------- */
@@ -250,7 +251,9 @@ class Fleet {
   foot(key, dir, reach) {
     let f = this.feet.get(key); if (f) return f.ready ? f : null; const v = this.v, N = this.north(dir), E = cross(N, dir), r = clamp(reach * .3, .1, 4); if (!this.orbit) { const h = this.rough(dir), e = .01, at = (a, b) => v.ground(unit(add(add(dir, N, a * e), E, b * e))) * v.R; const up = unit(add(add(dir, N, -(at(1, 0) - at(-1, 0)) / (2 * e * v.R)), E, -(at(0, 1) - at(0, -1)) / (2 * e * v.R))); this.feet.set(key, f = { ready: true, h, up }); return f; }
     f = { ready: false, v: [] }; this.feet.set(key, f); const pts = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]], g = v.g, done = () => { const [, n, s, e, w] = f.v, m = (n + s + e + w) / 4; f.h = Math.min(m, f.v[0] + .04 * r); f.up = unit(add(add(dir, N, clamp((s - n) / (2 * r), -.45, .45)), E, clamp((w - e) / (2 * r), -.45, .45))); f.ready = true; this.wake(); };
-    let left = 5; pts.forEach(([a, b], i) => { const d = unit(add(add(dir, N, a / v.R), E, b / v.R)); if (v.instant || v.o.manual) { f.v[i] = v.height(d, FINE); if (!--left) done(); } else { v.probe(d, FINE); v.later(h => { if (this.gone || v.g !== g) return; f.v[i] = v.wet ? Math.max(h[0] + h[1], 0) : h[0] + h[1]; if (!--left) done(); }); } }); return f.ready ? f : null;
+    // Asked in the middle of a frame, from the shadow pass too: a probe draws into a target of its own, so the one in hand is put back.
+    const gl = v.gl, target = gl.getParameter(gl.FRAMEBUFFER_BINDING), box = gl.getParameter(gl.VIEWPORT), deep = gl.isEnabled(gl.DEPTH_TEST), cur = v.cur;
+    let left = 5; pts.forEach(([a, b], i) => { const d = unit(add(add(dir, N, a / v.R), E, b / v.R)); if (v.instant || v.o.manual) { f.v[i] = v.height(d, FINE); if (!--left) done(); } else { v.probe(d, FINE); v.later(h => { if (this.gone || v.g !== g) return; f.v[i] = v.wet ? Math.max(h[0] + h[1], 0) : h[0] + h[1]; if (!--left) done(); }); } }); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(...box); if (deep) gl.enable(gl.DEPTH_TEST); if (cur && cur.p) gl.useProgram((v.cur = cur).p); return f.ready ? f : null;
   }
   north(d) { const e = Math.abs(d[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], d)); return cross(d, e); }
   frameOf(dir, up, heading) { const n = this.north(dir), e = cross(n, dir), a = (heading || 0) * RAD, f0 = add(mul(n, Math.cos(a)), e, Math.sin(a)), y = up || dir, z = unit(add(f0, y, -dot(f0, y))), x = cross(y, z); return [...x, ...y, ...z]; }
@@ -312,7 +315,7 @@ class Fleet {
     const pick = this.shown || this.hot, R = v.R, near = v.cam.dist * this.unit < R * .02; const close = this.held && this.row(this.held); if (this.over) this.over.close = close && this.reach(this.held) / Math.max(1, v.cam.dist * this.unit) * H / v.axes.th > 8 ? close.id : null;   // its point gives way to the model
     for (const q of this.shown && this.hot && this.hot !== this.shown ? [this.shown, this.hot] : [pick]) if (q && !this.row(q)) this.trace(g, q);
     const kept = [], out = [], px = H / 2 / v.axes.th; for (const [q, b] of this.tags) { const main = q === this.shown || q === this.hot; let s = null; if (this.row(q)) { b.hidden = true; continue; } if (main || q.group !== "pass" && (q.group !== "orbit" || manmade())) { const p = this.place(q); if (!this.behind(p)) s = this.see(p); if (s) s.size = this.reach(q) / s.d * px; } if (s && (s.x < -20 || s.y < -20 || s.x > W + 20 || s.y > H + 20)) s = null; if (s && near && !main && s.d > 4e5) s = null; out.push([q, b, s, main]); }
-    out.sort((a, b) => b[3] - a[3] || (a[0].group > b[0].group ? 1 : a[0].group < b[0].group ? -1 : 0)); if (!(this.count = (this.count || 0) + 1 & 15) || !this.gap) { const l = this.box.querySelector(".lift"), r = this.sky.getBoundingClientRect(); this.gap = l && !l.hidden && l.offsetWidth ? l.getBoundingClientRect().left - r.left - 6 : W; const f = this.box.querySelector("label.crafts span"); this.from = f && f.offsetWidth && W > 820 && !this.box.matches(".near,.crafts") ? f.getBoundingClientRect().right - r.left + 6 : 0; } const gap = Math.min(W, this.gap);
+    out.sort((a, b) => b[3] - a[3] || (a[0].group > b[0].group ? 1 : a[0].group < b[0].group ? -1 : 0)); if (!(this.count = (this.count || 0) + 1 & 15) || !this.gap) { const l = this.box.querySelector(".lift"), r = this.sky.getBoundingClientRect(); this.gap = l && !l.hidden && l.offsetWidth ? l.getBoundingClientRect().left - r.left - 6 : W; const f = this.box.querySelector("label.crafts span"); this.from = f && f.offsetWidth && W > 820 && !this.box.matches(".near,.crafts") ? f.getBoundingClientRect().right - r.left + 6 : 0; this.taken = [...this.box.querySelectorAll(".bar>*,.here")].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); } kept.push(...this.taken); const gap = Math.min(W, this.gap);
     for (const [q, b, s, main] of out) { let ok = !!s; if (s) { if (s.size < 26) { const live = q.state === "active", air = q.group !== "ground"; g.beginPath(); g.arc(s.x, s.y, main ? 5.5 : 3.6, 0, TAU); if (air) { g.lineWidth = 1.8; g.strokeStyle = main ? "#fff" : "#cfe0ff"; g.stroke(); } else { g.fillStyle = live ? "#7dffb0" : main ? "#fff" : "#ffe2a8"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#000a"; g.stroke(); } }
         if (!b.wide) { b.hidden = false; b.style.visibility = "hidden"; b.wide = b.offsetWidth; b.style.visibility = ""; } const w = b.wide, lift = s.size > 26 ? s.size * .55 + 16 : 0, left = s.x + w + 14 > gap, x = lift ? s.x - w / 2 : left ? s.x - w - 9 : s.x + 9, y = lift ? s.y - lift - 14 : s.y - 14; if (s.size > 60 && main) ok = false; const box = [x, y + 3, x + w, y + 25]; if (ok && !main) for (const k of kept) if (box[0] < k[2] && box[2] > k[0] && box[1] < k[3] && box[3] > k[1]) { ok = false; break; } if (x < this.from || x + w > gap) ok = false; if (ok) { kept.push(box); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.classList.toggle("on", main); } } if (b.hidden === ok) b.hidden = !ok; }
     g.font = "500 13px Geologica,sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 6; for (const q of this.list) for (const p of q.parts || []) if (p.seen) { const s = this.see(p.seen); if (s && s.d < 600 && s.d > 3) g.fillText(T(p.name), s.x, s.y - clamp(px * 1.6 / s.d, 12, 90)); } g.shadowBlur = 0;
@@ -367,5 +370,5 @@ async function card(id) {
   const f = fleet, home = homeOf(id); if (f && f.open(id, true)) return; if (f && home && f.row({ live: id })) { const d = await get(home + ".json").catch(() => null), c = d && d.craft.find(x => x.id === id); if (f !== fleet) return; if (c && !f.find(id)) f.extra.push(f.ready({ ...c, live: id }, f.v.R)); if (f.open(id, true)) return; }
   waiting = id; if (home && window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at !== home) window.GENESIS_EXPLORE.go(home);
 }
-window.GenesisCraft = { modules, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
+window.GenesisCraft = { modules, parse, show, hide, card, has: id => !!(fleet && fleet.find(id) || homeOf(id)), fly: id => fleet && fleet.fly(id), get fleet() { return fleet; } };
 })();
