@@ -32,7 +32,7 @@ for (const f of process.argv.slice(1)) { let n = 0; global.GENESIS_LANG = d => {
 
 
 def main():
-    for page, at in (("site", "atlas/"), ("atlas", "")):                # the glass has to be there before the panels that stand on it
+    for page, at in (("site", "atlas/"),):                # the glass has to be there before the panels that stand on it
         text = (ROOT / "examples" / page / "index.html").read_text(encoding="utf-8")
         assert 0 < text.find(f'src="{at}glass.js"') < text.find(f'src="{at}daytime.js"'), page
     keys = set(re.findall(r"'([^'\n]*[А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))

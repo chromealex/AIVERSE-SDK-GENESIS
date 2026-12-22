@@ -125,7 +125,7 @@ class World {
                 const Vec sun=normalize(p.at)*-1, side=normalize(cross(sun,std::fabs(sun.y)<.9 ? Vec{0,1,0} : Vec{0,0,1}));
                 a.axes={own.out(side),own.out(cross(sun,side)*-1),own.out(sun*-1)};
             }
-            a.radius=p.size*.5; a.closest=p.size*.04; a.craft=true; a.host=star ? -1 : c->body;
+            a.radius=p.size*.5; a.closest=p.size*.04; a.craft=true; a.landed=p.stands; if (p.stands) a.fit=1.3; a.host=star ? -1 : c->body;
             a.star=(star ? Vec{} : SpaceWorlds::anchor(c->body).star)-own.out(p.at);
             return a;
         }
@@ -294,7 +294,7 @@ public:
         dirty=true;
     }
     static StarSpec specOf(const Body& b) {
-        StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=b.id=="sun"; std::copy_n(b.light,3,q.tint);
+        StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=q.gilded=b.id=="sun"; std::copy_n(b.light,3,q.tint);
         for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c);
         if (q.spots) q.seed=1;
         return q;
