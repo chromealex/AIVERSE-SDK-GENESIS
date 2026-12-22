@@ -5,6 +5,7 @@
 #include "Light.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <utility>
 #include <array>
 #include <functional>
 #include <map>
@@ -40,6 +41,8 @@ public:
     void under(int body, const CloudAir::Block& air, bool airy, float3 soil) { auto& u=under_[body]; u.air=air; u.airy=airy; u.soil=soil; }
     /// Once a frame, before light(): milliseconds for the light that bounces between a craft and its ground; 0: none.
     void bounce(double milliseconds) { tracing_=broken_ ? 0 : milliseconds; glows_=false; }
+    /// Did a craft in orbit ask for the engine's shadow map in the last frame.
+    bool shaded() { return std::exchange(shaded_,false); }
     /// That light is still on its way: the picture is not final.
     bool settling() const { return glows_ && bounce_.ready()<1; }
 
@@ -100,7 +103,7 @@ private:
     std::vector<float3> means_;                      // of every finish: what it gives back without its metal
     std::map<int,Under> under_;
     Daylight day_; Bounce bounce_;
-    double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false, broken_=false;
+    double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false, broken_=false, shaded_=false;
     bool dressed_=false, loaded_=false;              // one model a frame
     int aimBody_=-1; std::string aim_;
     double now_=0; std::size_t waiting_=0, wanted_=0;
