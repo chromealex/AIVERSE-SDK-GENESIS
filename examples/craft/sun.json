@@ -1,6 +1,10 @@
 {
  "body": "sun",
  "module": null,
+ "pole": [
+  286.13,
+  63.87
+ ],
  "craft": [
   {
    "id": "parker",
@@ -117,7 +121,19 @@
    "modelNote": "Антенны размахом 32 метра показаны короче.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1974-097A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     97238616,
+     0.523077,
+     23.4593,
+     0,
+     134.2,
+     204.4
+    ],
+    "shape": true
+   }
   },
   {
    "id": "helios-2",
@@ -140,7 +156,19 @@
    "modelNote": "Антенны размахом 32 метра показаны короче.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1976-003A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     94994648,
+     0.543307,
+     23.4393,
+     0,
+     15.7,
+     127.9
+    ],
+    "shape": true
+   }
   },
   {
    "id": "ulysses",
@@ -163,7 +191,18 @@
    "modelNote": "Проволочные антенны размахом 72 метра показаны короче.",
    "sources": [
     "https://science.nasa.gov/mission/ulysses/"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     511370537.0,
+     0.586222108,
+     100.13357,
+     338.15348,
+     350.8692,
+     25.81517
+    ]
+   }
   },
   {
    "id": "genesis-probe",
@@ -185,7 +224,18 @@
    "sizeM": 6.8,
    "sources": [
     "https://science.nasa.gov/mission/genesis/"
-   ]
+   ],
+   "path": {
+    "jd": 2458849.499199,
+    "els": [
+     140799448.0,
+     0.0514477983,
+     23.67372,
+     0.34823,
+     39.26273,
+     193.65346
+    ]
+   }
   },
   {
    "id": "voyager-1",
@@ -256,7 +306,18 @@
    "sizeM": 8.3,
    "sources": [
     "https://science.nasa.gov/mission/pioneer-10/"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     -1037719580.0,
+     1.74308598,
+     26.2601,
+     356.78875,
+     322.01231,
+     1046.49214
+    ]
+   }
   },
   {
    "id": "pioneer-11",
@@ -278,7 +339,18 @@
    "sizeM": 8.3,
    "sources": [
     "https://science.nasa.gov/mission/pioneer-11/"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     -1216103410.0,
+     2.13670666,
+     9.53039,
+     36.2987,
+     137.75625,
+     730.64258
+    ]
+   }
   },
   {
    "id": "new-horizons",
@@ -467,7 +539,18 @@
    "sources": [
     "https://www.planetary.org/articles/tianwen-2-has-collected-asteroid-samples-from-kamooalewa",
     "https://en.wikipedia.org/wiki/Tianwen-2"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     149694844.0,
+     0.102117829,
+     27.5481,
+     15.50488,
+     355.71953,
+     76.52519
+    ]
+   }
   },
   {
    "id": "webb",
@@ -535,7 +618,19 @@
    "sizeM": 2.9,
    "sources": [
     "https://en.wikipedia.org/wiki/Giotto_(spacecraft)"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     132394116,
+     0.175141,
+     25.5293,
+     0,
+     180.3,
+     47.3
+    ],
+    "shape": true
+   }
   },
   {
    "id": "vega-1-halley",
@@ -557,7 +652,19 @@
    "sizeM": 9.8,
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1984-125A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     125662211,
+     0.166667,
+     25.7393,
+     0,
+     188.9,
+     281.9
+    ],
+    "shape": true
+   }
   },
   {
    "id": "vega-2-halley",
@@ -579,7 +686,19 @@
    "sizeM": 9.8,
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1984-128A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     125662211,
+     0.166667,
+     25.7393,
+     0,
+     40.4,
+     91.8
+    ],
+    "shape": true
+   }
   },
   {
    "id": "suisei",
@@ -601,7 +720,19 @@
    "sizeM": 2.5,
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1985-073A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     126410201,
+     0.195266,
+     24.3393,
+     0,
+     201.4,
+     252.4
+    ],
+    "shape": true
+   }
   },
   {
    "id": "sakigake",
@@ -623,7 +754,19 @@
    "sizeM": 10,
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1985-001A"
-   ]
+   ],
+   "path": {
+    "jd": 2451545.0,
+    "els": [
+     154833796,
+     0.111111,
+     23.5093,
+     0,
+     190.5,
+     161.9
+    ],
+    "shape": true
+   }
   },
   {
    "id": "ice",
@@ -638,7 +781,7 @@
    "end": "2014-09-16",
    "worked": "36 лет",
    "state": "left",
-   "fate": "В 2014 году любители ненадолго вернули связь, но двигатели не заработали. Точное место неизвестно.",
+   "fate": "В 2014 году любители ненадолго вернули связь, но двигатели не заработали.",
    "found": "Первым прошёл сквозь хвост кометы, Джакобини — Циннера.",
    "at": null,
    "model": "ice",
@@ -646,7 +789,18 @@
    "modelNote": "Проволочные антенны размахом 92 метра показаны короче.",
    "sources": [
     "https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1978-079A"
-   ]
+   ],
+   "path": {
+    "jd": 2457386.499199,
+    "els": [
+     164572587.0,
+     0.0802740856,
+     24.29531,
+     358.02996,
+     296.85629,
+     91.89318
+    ]
+   }
   },
   {
    "id": "deep-space-1",
@@ -661,14 +815,25 @@
    "end": "2001-12-18",
    "worked": "3 года",
    "state": "left",
-   "fate": "Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "fate": "Молча кружит вокруг Солнца.",
    "found": "Проверил ионный двигатель в полёте и снял ядро кометы Борелли.",
    "at": null,
    "model": "deep_space_1",
    "sizeM": 11.8,
    "sources": [
     "https://science.nasa.gov/mission/deep-space-1/"
-   ]
+   ],
+   "path": {
+    "jd": 2453003.499199,
+    "els": [
+     200930597.0,
+     0.0881375774,
+     23.3747,
+     0.07131,
+     337.58813,
+     251.91054
+    ]
+   }
   },
   {
    "id": "stardust",
@@ -690,7 +855,18 @@
    "sizeM": 5,
    "sources": [
     "https://science.nasa.gov/mission/stardust/"
-   ]
+   ],
+   "path": {
+    "jd": 2455632.499199,
+    "els": [
+     201775741.0,
+     0.280244661,
+     28.03371,
+     343.44353,
+     149.28942,
+     123.74005
+    ]
+   }
   },
   {
    "id": "deep-impact",
@@ -705,14 +881,25 @@
    "end": "2013-08-08",
    "worked": "8 лет",
    "state": "left",
-   "fate": "Связь пропала в августе 2013 года, скорее всего из-за сбоя часов. Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "fate": "Связь пропала в августе 2013 года, скорее всего из-за сбоя часов. Молча кружит вокруг Солнца.",
    "found": "Снял удар своего снаряда по комете Темпеля 1, а в 2010 году комету Хартли 2.",
    "at": null,
    "model": "deep_impact",
    "sizeM": 3.9,
    "sources": [
     "https://en.wikipedia.org/wiki/Deep_Impact_(spacecraft)"
-   ]
+   ],
+   "path": {
+    "jd": 2458857.499199,
+    "els": [
+     164162855.0,
+     0.111087189,
+     23.37289,
+     8.06675,
+     321.43616,
+     66.17774
+    ]
+   }
   },
   {
    "id": "deep-impact-impactor",
@@ -737,7 +924,8 @@
    ]
   },
   {
-   "id": "ace", "live": "ace",
+   "id": "ace",
+   "live": "ace",
    "name": {
     "ru": "ACE",
     "en": "ACE"
@@ -761,7 +949,8 @@
    ]
   },
   {
-   "id": "wind", "live": "wind",
+   "id": "wind",
+   "live": "wind",
    "name": {
     "ru": "Wind",
     "en": "Wind"
@@ -784,7 +973,8 @@
    ]
   },
   {
-   "id": "dscovr", "live": "dscovr",
+   "id": "dscovr",
+   "live": "dscovr",
    "name": {
     "ru": "DSCOVR",
     "en": "DSCOVR"
@@ -807,7 +997,8 @@
    ]
   },
   {
-   "id": "solar-1", "live": "solar-1",
+   "id": "solar-1",
+   "live": "solar-1",
    "name": {
     "ru": "SOLAR-1",
     "en": "SOLAR-1"
@@ -822,13 +1013,16 @@
    "fate": "Работает с июня 2026 года в 1,5 миллиона километров от Земли.",
    "found": "Первым предупреждает о выбросах Солнца, которые летят к Земле.",
    "at": null,
-   "model": "solar_1", "modelNote": "Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.", "sizeM": 6,
+   "model": "solar_1",
+   "modelNote": "Чертежей в открытых источниках мы не нашли, поэтому форма приблизительная.",
+   "sizeM": 6,
    "sources": [
     "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"
    ]
   },
   {
-   "id": "imap", "live": "imap",
+   "id": "imap",
+   "live": "imap",
    "name": {
     "ru": "IMAP",
     "en": "IMAP"
@@ -850,7 +1044,8 @@
    ]
   },
   {
-   "id": "aditya-l1", "live": "aditya-l1",
+   "id": "aditya-l1",
+   "live": "aditya-l1",
    "name": {
     "ru": "«Адитья-L1»",
     "en": "Aditya-L1"
@@ -865,7 +1060,8 @@
    "fate": "Стоит между Землёй и Солнцем и обходит эту точку за 178 дней.",
    "found": "Первая солнечная обсерватория Индии. Смотрит на корону без перерывов.",
    "at": null,
-   "model": "aditya_l1", "sizeM": 6.4,
+   "model": "aditya_l1",
+   "sizeM": 6.4,
    "sources": [
     "https://www.isro.gov.in/ISRO_EN/Aditya_L1_Mission_Completion_of_First_Halo_Orbit.html"
    ]
@@ -883,14 +1079,25 @@
    "end": "2018-11-15",
    "worked": "9 лет",
    "state": "left",
-   "fate": "Кончилось топливо. Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "fate": "Кончилось топливо. Молча кружит вокруг Солнца.",
    "found": "Нашёл больше 2700 планет у других звёзд. Многие из них есть в нашем каталоге.",
    "at": null,
    "model": "kepler",
    "sizeM": 5,
    "sources": [
     "https://science.nasa.gov/mission/kepler/"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     151559848.0,
+     0.036079613,
+     23.03673,
+     0.50025,
+     87.82532,
+     238.27126
+    ]
+   }
   },
   {
    "id": "spitzer",
@@ -905,14 +1112,25 @@
    "end": "2020-01-30",
    "worked": "16 лет",
    "state": "left",
-   "fate": "Его выключили в 2020 году. Молча кружит вокруг Солнца. Точное место неизвестно.",
+   "fate": "Его выключили в 2020 году. Молча кружит вокруг Солнца.",
    "found": "Видел тепло планет и звёзд. Нашёл большую часть семёрки планет TRAPPIST-1.",
    "at": null,
    "model": "spitzer",
    "sizeM": 4.5,
    "sources": [
     "https://science.nasa.gov/mission/spitzer/"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     151719162.0,
+     0.0112845053,
+     24.26964,
+     358.09331,
+     153.80483,
+     123.37954
+    ]
+   }
   },
   {
    "id": "gaia",
@@ -927,14 +1145,25 @@
    "end": "2025-03-27",
    "worked": "11 лет",
    "state": "left",
-   "fate": "Газ кончился, и его увели от Земли на свою орбиту вокруг Солнца. Точное место неизвестно.",
+   "fate": "Газ кончился, и его увели от Земли на свою орбиту вокруг Солнца.",
    "found": "Измерил места и движение почти двух миллиардов звёзд.",
    "at": null,
    "model": "gaia",
    "sizeM": 10,
    "sources": [
     "https://en.wikipedia.org/wiki/List_of_objects_at_Lagrange_points"
-   ]
+   ],
+   "path": {
+    "jd": 2461396.499199,
+    "els": [
+     157017910.0,
+     0.0255187633,
+     23.425,
+     0.19442,
+     188.34805,
+     220.47278
+    ]
+   }
   }
  ]
 }

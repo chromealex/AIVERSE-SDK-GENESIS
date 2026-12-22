@@ -247,7 +247,8 @@ int main(int argc,char** argv) try {
     }
     for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
     if (!photo.empty()) std::filesystem::copy_file(photo,out/"photo.jpg",std::filesystem::copy_options::overwrite_existing);
-    jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,84);
+    jpeg(out/"life.jpg",a,w,h,95); jpeg(out/"ground.jpg",b,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
+    jpeg(out/"clouds.jpg",c,m.w,m.h,84);
     const bool bodies=!m.cloudAmount.empty();
     if (bodies) {
         for (std::size_t i=0;i<m.cloudAmount.size();++i) { c[3*i]=byte(m.cloudAmount[i]); c[3*i+1]=byte(m.cloudVeil[i]); c[3*i+2]=byte(m.cloudTop[i]); }
