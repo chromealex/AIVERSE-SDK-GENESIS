@@ -1454,6 +1454,8 @@ GENESIS_LANG({
 "Включить прожектор":"Turn the searchlight on",
 "Выключить прожектор":"Turn the searchlight off",
 "Прожектор":"Searchlight",
+"Лететь и плыть":"Fly and swim",
+"Повернуть взгляд":"Look around",
 "Показать звезду: время пойдёт к свету":"Show the star: time will run towards daylight",
 "Сегодня звезда здесь не восходит":"The star does not rise here today",
 "Вернуть настоящее время":"Back to real time",

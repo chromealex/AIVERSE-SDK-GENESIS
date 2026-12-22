@@ -30,6 +30,7 @@ struct Name {
 
 class Sky {
 public:
+    double keep=1;                              // the share of the stars a phone draws, the brightest
     enum Picture { MilkyWay, Galaxy };
     static constexpr double kPc=3.0857e16;
 
@@ -106,7 +107,7 @@ public:
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
-            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,c.count);
+            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*keep)));
         };
         cloud(near_,u.more[3]); cloud(giants_,float(out*night*9));
         if(!indices_.empty()) {
@@ -136,6 +137,8 @@ public:
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }
+            // Another star's planets have no names here, and the star itself has one only on a flight through the Galaxy.
+            if(!end && view.galaxy<.02 && space.starOf(int(i))!=space.starOf(from) && space.starOf(int(i))!=space.starOf(to)) continue;
             if(!end) {
                 const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) k*=smooth(12,30,gap(s,seen[std::size_t(j)])-seen[std::size_t(j)].px); };
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;

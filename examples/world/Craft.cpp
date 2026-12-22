@@ -127,6 +127,7 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
         else if (at.isObject()) {
             it.lat=number(at,"lat"); it.lon=number(at,"lon"); it.heading=number(at,"heading"); it.altitude=number(at,"altitudeKm")*1000;
             it.onGround=!(it.altitude>0);
+            if (const double tilt=number(at,"tilt"); tilt!=0 && !it.model.empty()) it.model+="@"+std::to_string(int(std::lround(tilt)));    // a shape of its own
         } else continue;
         const Json& path=c["path"];     // a silent craft of the Sun goes on along its last orbit; past a planet the moment of the card stays
         if (star && it.live.empty() && path["els"].size()==6) it.track={number(path,"jd"),1,gm,false,{six(path["els"])}};
@@ -262,7 +263,7 @@ bool Craft::finishes(gfx::Device& device) {
 }
 
 // kit.py leaves out what can be derived: the chart of a finish is the plane its triangle faces, one repeat in 1.44 m.
-bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
+bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double tilt) {
     std::uint32_t words=0;
     if (glb.size()<20) return false;
     std::memcpy(&words,glb.data()+12,4);
@@ -346,6 +347,19 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         p.firstVertex=first; p.vertexCount=std::uint32_t(vertices.size())-first;
         p.firstIndex=firstIndex; p.indexCount=std::uint32_t(indices.size())-firstIndex;
     }
+    // One that has fallen lies over towards its heading: its lowest point on the ground, its middle over the spot.
+    if (tilt!=0) {
+        const float cs=float(std::cos(tilt*kRad)), sn=float(std::sin(tilt*kRad));
+        render::float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f};
+        const auto turn=[&](float& y, float& z) { const float was=y; y=was*cs-z*sn; z=was*sn+z*cs; };
+        for (auto& v:vertices) {
+            turn(v.pos.y,v.pos.z); turn(v.nrm.y,v.nrm.z); turn(v.tangent.y,v.tangent.z);
+            lo={std::min(lo.x,v.pos.x),std::min(lo.y,v.pos.y),std::min(lo.z,v.pos.z)};
+            hi={std::max(hi.x,v.pos.x),std::max(hi.y,v.pos.y),std::max(hi.z,v.pos.z)};
+        }
+        const render::float3 off{(lo.x+hi.x)/2,lo.y,(lo.z+hi.z)/2};
+        for (auto& v:vertices) v.pos=v.pos-off;
+    }
     m.vertices=std::move(vertices); m.indices=std::move(indices);
     m.markGeometryChanged(); m.markMaterialChanged();
     m.finalize();
@@ -379,7 +393,8 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     s.seen=now_;
     if (s.model || s.failed) return s.model ? &s : nullptr;
     ++waiting_;
-    const std::string file="models/"+model+".glb";
+    const auto mark=model.find('@');
+    const std::string file="models/"+model.substr(0,mark)+".glb";
     const int here=want_(file);
     if (here<0) { s.failed=true; --waiting_; return nullptr; }
     if (!here || !finishes(device) || loaded_) return nullptr;
@@ -387,7 +402,7 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     std::string bytes;
     std::unique_ptr<render::Model> m;
     if (read_(file,bytes)) m=render::loadModel(file,read_);
-    if (!m || !dress(*m,bytes,s) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
+    if (!m || !dress(*m,bytes,s,mark==std::string::npos ? 0 : std::atof(model.c_str()+mark+1)) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
     s.model=std::move(m); --waiting_;
     return &s;
 }

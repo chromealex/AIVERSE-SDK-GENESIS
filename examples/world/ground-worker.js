@@ -3,9 +3,9 @@
 importScripts('ground.js');
 let ground = null; const bodies = {};
 const ready = GenesisGround().then(m => { ground = m; });
-async function pixels(blob) {
-  const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(image.width, image.height), g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(image, 0, 0); return g.getImageData(0, 0, image.width, image.height);
+async function pixels(blob, most) {
+  const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
 }
 
 // Measured heights: planet/Heights.h names what a tile lacks, here it is downloaded and unpacked.
@@ -14,7 +14,7 @@ const measured = {}, loading = new Map(); let server = 0, quiet = 0, bad = 0;
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const put = a => { const p = ground._malloc(a.byteLength); ground.HEAPU8.set(a, p); return p; }, text = s => put(new TextEncoder().encode(s + '\0'));
 const held = (list, call) => { const p = list.map(a => typeof a === 'string' ? text(a) : put(a)); try { return call(...p); } finally { p.forEach(q => ground._free(q)); } };
-async function load(url) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(url + ': ' + r.status); return [new Uint8Array(await r.arrayBuffer()), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(t); } }
+async function load(url) { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); try { const r = await fetch(url, { signal: stop.signal, cache: 'force-cache' }); if (!r.ok) throw new Error(url + ': ' + r.status); return [new Uint8Array(await r.arrayBuffer()), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(t); } }
 // PNG by hand: a canvas may round, and every unit here is metres.
 async function png(b) {
   const d = new DataView(b.buffer), parts = []; let p = 8, ch = 3;
@@ -54,11 +54,11 @@ onmessage = async e => {
     try {
       const failed = n => { if (n < 0) throw new Error('the files do not open'); return n; };
       if (m.mesh) {
-        const picture = m.picture ? await pixels(m.picture) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = put(new Uint8Array(m.mesh)), color = picture ? put(picture.data) : 0;
+        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = put(new Uint8Array(m.mesh)), color = picture ? put(picture.data) : 0;
         try { bodies[m.open] = failed(g._world_open_rock(t, bytes.length, mesh, m.mesh.byteLength, picture ? picture.width : 0, picture ? picture.height : 0, color)); } finally { for (const p of [t, mesh, color]) if (p) g._free(p); }
         postMessage({ opened: m.open }); return;
       }
-      const info = JSON.parse(m.json), pictures = await Promise.all(m.pictures.map(b => b ? pixels(b) : null)), text = put(new TextEncoder().encode(m.json)), relief = put(new Uint8Array(m.relief)), table = g._malloc(48);
+      const info = JSON.parse(m.json), pictures = await Promise.all(m.pictures.map(b => b ? pixels(b, m.most) : null)), text = put(new TextEncoder().encode(m.json)), relief = put(new Uint8Array(m.relief)), table = g._malloc(48);
       const row = []; for (const p of pictures) row.push(p ? p.width : 0, p ? p.height : 0, p ? put(p.data) : 0);
       g.HEAP32.set(row, table >> 2);
       bodies[m.open] = failed(g._world_open(text, new TextEncoder().encode(m.json).length, info.width, info.width / 2, relief, table));
@@ -72,6 +72,8 @@ onmessage = async e => {
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
     return;
   }
+  if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
+  if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);

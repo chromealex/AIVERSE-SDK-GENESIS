@@ -97,9 +97,11 @@ public:
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
-    virtual Climate climate(Vec /*direction*/) const { return {}; }
+    /// The ground this one is laid over (Volcanoes, Seabed, Tracks); null for a ground of its own. What it does not change it takes from there.
+    virtual const Surface* under() const { return nullptr; }
+    virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.
-    virtual const Wood* wood() const { return nullptr; }
+    virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }
 };
 /// The maps may go away after the call.
 std::unique_ptr<Surface> open(const Maps&);

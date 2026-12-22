@@ -1550,6 +1550,8 @@ GENESIS_LANG({
 "Включить прожектор":"Scheinwerfer einschalten",
 "Выключить прожектор":"Scheinwerfer ausschalten",
 "Прожектор":"Scheinwerfer",
+"Лететь и плыть":"Fliegen und schwimmen",
+"Повернуть взгляд":"Umsehen",
 "Показать звезду: время пойдёт к свету":"Den Stern zeigen: die Zeit läuft zum Tageslicht",
 "Сегодня звезда здесь не восходит":"Der Stern geht hier heute nicht auf",
 "Вернуть настоящее время":"Zurück zur Echtzeit",

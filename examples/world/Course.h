@@ -3,7 +3,7 @@
 // to any other, by way of the Galaxy when it belongs to another star. No renderer and no page here, only numbers.
 //
 //   Course course;  course.start(worlds, body);
-//   course.wheel(.3); course.pan(dx,dy,height); course.turn(dx,dy); course.rise(); course.fly(worlds, other); course.layout(.6,.5,.37);
+//   course.wheel(.3); course.pan(dx,dy,height); course.turn(dx,dy); course.cruise(ahead,aside); course.rise(); course.fly(worlds, other); course.layout(.6,.5,.37);
 //   each frame:  course.step(worlds, dt);  const View& v=course.view();
 //   v.eyeFrom(worlds, i), v.turnFor(worlds, i, turn)   ->   Frame::eye and Frame::turn of body i
 //
@@ -39,6 +39,10 @@ public:
     virtual Vec place(int) const=0;             // from the Sun, light years as well: only the Galaxy needs it
     /// What the camera stands on, above the radius: ground, or the sea where it is higher. `step`: details smaller than this do not matter.
     virtual double ground(int, Vec, double) const { return 0; }
+    /// Where Anchor::level is not zero, the camera's foot sinks as it comes closer. The eye's height over the air's own level at this
+    /// distance and tilt, and the distance that brings it to a height.
+    virtual double height(int, double distance, double tilt) const { return distance*std::cos(tilt); }
+    virtual double reach(int, double height, double tilt) const { return height/std::max(std::cos(tilt),.02); }
 };
 
 namespace course {
@@ -156,12 +160,14 @@ public:
     // ---- what the page and the hand ask for
     /// Stand over a body at once, for the first frame and for links.
     void start(const Worlds& w, int body, std::optional<Spot> at={}) {
-        on_=body; trip_={}; glide_={}; stop(); shift_=-1; ground_=0; fresh_=true;
+        on_=body; trip_={}; glide_={}; stop(); gaze_=0; shift_=-1; ground_=0; fresh_=true;
         const Anchor b=w.anchor(body); far_=overview(b);
-        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=spot_.distance>=far_*.98; }
+        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=atOverview(); }
         else { spot_=meeting(w,body,b); overview_=true; }
         if(overview_) { spot_.tilt=0; spot_.heading=0; }
     }
+    /// Farther is a place of its own: whole belts are looked at from there.
+    bool atOverview() const { return std::fabs(spot_.distance/far_-1)<.02; }
     /// To another body, or to a place on it. The way starts from wherever the camera is, also in the middle of another flight.
     void fly(const Worlds& w, int body, std::optional<Spot> at={}) {
         then_=at && at->distance>0 ? at : std::nullopt;
@@ -183,7 +189,7 @@ public:
         if(busy() && !climb_.on) return;
         const Anchor b=w.anchor(on_); const double was=spot_.distance;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,b.closest,std::max(far_*1.8,kReach));
-        if(f<1) { turning_=false; if(b.level>0) spot_.tilt=std::max(spot_.tilt,1.42*(1-course::smooth(std::log(b.level),std::log(b.level*6),std::log(spot_.distance)))); return; }
+        if(f<1) { turning_=false; lift(b,1.42); return; }
         outward(was);
         if(spot_.distance>far_*.68 && was<far_) { overview_=true; slack_=std::log(spot_.distance/far_); }
     }
@@ -202,8 +208,38 @@ public:
     void turn(double dx, double dy) {
         if(busy()) return;
         climb_={}; turning_=toDay_=false; overview_=false;
-        spot_.heading+=dx*.005; spot_.tilt=course::clamp(spot_.tilt-dy*.005,0,limit(spot_.distance));
+        if(level_>0 && spot_.distance<level_*6) hand_=true;
+        if(level_>0 && air_<level_) {     // in the air only the eyes turn, the camera stays where it is
+            const Vec f=forward(); spot_.heading+=dx*.005; move((forward()-f)*(spot_.distance*std::sin(spot_.tilt)/radius_));
+            gaze_=course::clamp(gaze_-dy*.005,-spot_.tilt,2.75-spot_.tilt); return;
+        }
+        spot_.heading+=dx*.005;
+        spot_.tilt=course::clamp(spot_.tilt-dy*.005,0,limit(spot_.distance));
     }
+    /// The two sticks of atlas/touch.js, shares of a full stroke -1..1. drive: to the right and ahead, by the height above the ground, not by the way to the point looked at.
+    void drive(double x, double y, double dt) {
+        const double usual=520*spot_.distance*kLens*2/900/std::max(std::cos(spot_.tilt),.35), k=520*std::min(2.2,(std::max(view_.altitude,.5)*2+1.5)/std::max(usual,1e-9))*dt;
+        pan(-x*k,y*k,900);
+    }
+    /// The head turns, to the right and up; near the ground the eye stays where it is and the point it looks at moves.
+    void gaze(double x, double y, double dt) {
+        if(busy()) return;
+        if(overview_) { turn(x*260*dt,-y*180*dt); return; }
+        climb_={}; turning_=toDay_=false;
+        // The body is round: from a height the point looked at runs away to the horizon much faster than over a plain.
+        const double R=radius_+ground_, d=spot_.distance, t=spot_.tilt, high=d*(d+2*R*std::cos(t))/(std::sqrt(R*R+d*d+2*R*d*std::cos(t))+R), r=R+high;
+        const double behind=std::atan2(d*std::sin(t),R+d*std::cos(t)), far=std::asin(std::min(1.,std::sin(std::max(t,1.45))*R/r));
+        const double down=course::clamp(t-behind+y*.9*dt,0,std::max(far,t-behind)), c=std::cos(down), s=std::sin(down);
+        spot_.distance=high*(r+R)/(r*c+std::sqrt(std::max(0.,R*R*c*c-high*(R+r)*s*s)));
+        const double ahead=std::atan2(spot_.distance*s,r-spot_.distance*c); spot_.tilt=down+ahead;
+        // Back to the place under the eye, a turn there, and ahead to the new point.
+        const Vec f=forward(), up=course::unit(spot_.direction*std::cos(behind)-f*std::sin(behind)), on=course::unit(f*std::cos(behind)+spot_.direction*std::sin(behind));
+        const Vec to=course::rotate(on,up,-x*1.3*dt), n=course::unit(up*std::cos(ahead)+to*std::sin(ahead)), g=to*std::cos(ahead)-up*std::sin(ahead), e=east(n);
+        spot_.direction=n; spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
+    }
+    /// Flight where there is no ground: ahead goes where the eyes look, into the clouds and through them, back the same way out.
+    /// Seconds of flight this frame, below zero backwards; aside: to the right. Spent smoothly by step().
+    void cruise(double ahead, double aside) { if(!busy()) { push_[0]+=ahead; push_[1]+=aside; } }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
     /// The destination may be shown: until then the flight waits far from it. The scene clears it while the body loads.
@@ -215,11 +251,11 @@ public:
         dt=clamp(dt,0,.05);
         for(int i=0;i<3;++i) have_[i]+=(want_[i]-have_[i])*(1-std::exp(-5*dt));
         if(trip_.on) { travel(w,dt); fresh_=false; return; }
-        const Anchor b=w.anchor(on_); radius_=b.radius; far_=overview(b);
+        const Anchor b=w.anchor(on_); radius_=b.radius; far_=overview(b); level_=b.level; if(spot_.distance>level_*6) hand_=false;
         if(glide_.on) slide(dt);
         else {
             if(std::fabs(speed_)>1e-3) { const double s=clamp(speed_*std::min(1.,dt*9),-6*dt,6*dt); speed_-=s; zoom(w,std::exp(s)); } else speed_=0;
-            settle(w,b,dt);
+            sail(w,b,dt); settle(w,b,dt);
         }
         if(overview_) spot_.distance=far_*std::exp(slack_);
         if(goal_>=0 && (overview_ || spot_.distance>far_*.6) && spot_.tilt<.35) { const double v=climb_.on ? climb_.top*.6/kRho : 0; compose(w,b,dt); depart(w,std::exchange(goal_,-1)); trip_.v=v; return; }
@@ -236,7 +272,7 @@ public:
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
-    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
+    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
@@ -255,11 +291,16 @@ private:
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true;
     double slack_=0, shift_=-1, speed_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
+    static constexpr double kAir=1.42;
+    double level_=0, gaze_=0, push_[2]{}, sail_[2]{};    // gaze_: how far above the point the camera hangs on the eyes look
+    double air_=1e30;           // height of the eye where level_ is not zero
+    bool out_=false;            // the flight leads away from the planet
+    bool hand_=false;           // the hand chose where to look, the way down leaves it so
     std::array<double,3> rate_{}, want_{.5,.5,.37}, have_{.5,.5,.37};
     Climb climb_; Glide glide_; Trip trip_; View view_;
 
     bool busy() const { return trip_.on || glide_.on || goal_>=0; }
-    void stop() { slack_=speed_=0; turning_=toDay_=false; climb_={}; rate_={}; goal_=-1; then_.reset(); }
+    void stop() { slack_=speed_=0; push_[0]=push_[1]=sail_[0]=sail_[1]=0; turning_=toDay_=false; climb_={}; rate_={}; goal_=-1; then_.reset(); }
     double overview(const Anchor& b) const { return b.radius*b.fit/std::sin(std::atan(std::max(2*have_[2]*kLens,.02)))-b.radius; }
     static double limit(double) { return 1.56; }
     static Vec east(Vec up) { return std::fabs(up.y)>.9999 ? Vec{0,0,1} : course::unit(cross({0,1,0},up)); }
@@ -316,6 +357,35 @@ private:
         }
     }
 
+    // ---- in the air of a body without a ground
+    void lift(const Anchor& b, double to) {
+        if(b.level>0 && !hand_) spot_.tilt=std::max(spot_.tilt,to*(1-course::smooth(std::log(b.level),std::log(b.level*6),std::log(spot_.distance))));
+    }
+    void sail(const Worlds& w, const Anchor& b, double dt) {
+        using namespace course;
+        const bool asked=push_[0] || push_[1]; if(!asked) out_=false;
+        for(int i=0;i<2;++i) { const double to=dt>0 && b.level>0 ? clamp(push_[i]/dt,-4,4) : 0; push_[i]=0; sail_[i]+=(to-sail_[i])*(1-std::exp(-4*dt)); if(std::fabs(sail_[i])<1e-3) sail_[i]=0; }
+        if(!sail_[0] && !sail_[1]) return;
+        if(asked) { climb_={}; turning_=toDay_=false; speed_=0; } else if(climb_.on) { sail_[0]=sail_[1]=0; return; }
+        const double was=spot_.distance, h=w.height(on_,was,spot_.tilt), v=std::fabs(h)*.32+7e3, look=spot_.tilt+gaze_; if(asked && was<b.level*6) out_=look>kPi/2;
+        if(out_ && overview_) { sail_[0]=sail_[1]=0; return; }         // out again: the key that brought it here does not turn it back
+        double ahead=std::sin(look)*sail_[0]*v*dt;
+        if(was>b.level*6) { if(sail_[0]) zoom(w,std::exp(clamp((out_ ? .6 : -.6)*sail_[0]*dt,-.3,.3))); ahead=was<b.radius*.2 ? (spot_.distance-was)*std::sin(spot_.tilt) : 0; }
+        else {
+            const double to=w.reach(on_,h-std::cos(look)*sail_[0]*v*dt,spot_.tilt);
+            if(to>b.level*6) zoom(w,to/was); else { overview_=false; slack_=0; spot_.distance=std::max(to,b.closest); if(to<was && sail_[0]>0) lift(b,1.2); }
+            ahead+=(spot_.distance-was)*std::sin(spot_.tilt);        // the eye hangs behind its foot
+        }
+        const Vec f=forward(); move((f*ahead+cross(f,spot_.direction)*(sail_[1]*v*dt))*(1/b.radius)); if(overview_) keepPole();
+    }
+    /// The foot goes over the body, t in radii; the eyes keep their side.
+    void move(Vec t) {
+        const double l=length(t); if(!(l>0)) return;
+        const Vec up=spot_.direction, axis=cross(up,t*(1/l)), n=course::unit(course::rotate(up,axis,std::min(l,.1))), g=course::rotate(forward(),axis,std::min(l,.1)), e=east(n);
+        spot_.direction=n; spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
+    }
+    double airy(double height) const { return level_>0 ? 1-course::smooth(level_,level_*5,height) : 0; }        // from high above the planet comes back into the picture
+
     // ---- from place to place on one body
     void glide(const Worlds& w, Spot to) {
         using namespace course;
@@ -335,7 +405,7 @@ private:
         spot_.distance=p.distance; const double e=smooth(0,1,k), flat=1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(spot_.distance));
         const double floor=mix(1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(g.from.distance)),1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(g.to.distance)),e);
         spot_.tilt=mix(g.from.tilt,g.to.tilt,e)*(floor>1e-3 ? std::min(1.,flat/floor) : 1); spot_.heading=g.from.heading+wrap(g.to.heading-g.from.heading)*e;
-        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; spot_=to; overview_=spot_.distance>=far_*.98; }
+        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; spot_=to; overview_=atOverview(); }
     }
     /// Speeds up gently, brakes in time, and creeps in at the end.
     static void pace(double& s, double& v, double end, double fast, double seconds, double dt) {
@@ -430,7 +500,10 @@ private:
         }
         v.focus=near>0 ? spot_.distance : spot_.distance+b.radius;
         const double to=overview_ ? 1 : smooth(std::log(far_*.12),std::log(far_*.6),std::log(spot_.distance));
-        shift_=shift_<0 ? to : shift_+(to-shift_)*(1-std::exp(-7.5*dt)); v.axes=look; lens(v); view_=v;
+        shift_=shift_<0 ? to : shift_+(to-shift_)*(1-std::exp(-7.5*dt)); v.axes=look;
+        air_=level_>0 ? w.height(on_,spot_.distance,spot_.tilt) : 1e30;
+        if(const double a=gaze_*airy(air_);a!=0) { v.axes.y=rotate(look.y,look.x,a); v.axes.z=rotate(look.z,look.x,a); } else if(!sail_[0] || overview_) gaze_=0;
+        lens(v); view_=v;
     }
     void lens(View& v) const { v.lens[0]=(have_[0]-.5)*2*shift_; v.lens[1]=(.5-have_[1])*2*shift_; }
 };
