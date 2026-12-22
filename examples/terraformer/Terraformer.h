@@ -62,8 +62,8 @@ inline std::vector<Level> levels() {
          {{"predator",K::Describes,"limbless",0,"predator is limbless"}},2},
         {"Gliders","Flyers that glide on skin membranes instead of wings.",
          {{"flyer",K::Describes,"gliding",0,"flyer glides on membranes"}},1},
-        {"Giant birds","Flyers at least half a metre long.",
-         {{"flyer",K::MinLengthMm,"",500,"flyer at least 500 mm"}},1},
+        {"Giant birds","Flyers with a trunk at least 34 cm long.",
+         {{"flyer",K::MinLengthMm,"",340,"flyer at least 340 mm"}},1},
         {"Dark sea","A warm world of a dim star: the grazers turn cold-blooded, and the sea holds animals with arms.",
          {{"grazer",K::Thermo,"ectotherm",0,"grazer is ectotherm"},{"swimmer",K::Describes,"arms",0,"swimmer has arms"}},1},
     };
