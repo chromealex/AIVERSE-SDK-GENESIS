@@ -331,7 +331,7 @@ function followLro(){
     update();
   };
   async function refresh(){
-    for(const url of ["https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/gh-pages/lro.json","lro.json"]){
+    for(const url of ["https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/gh-pages/moon/lro.json","lro.json"]){
       try{
         const response=await fetch(url,{cache:"no-cache"});
         if(!response.ok)continue;

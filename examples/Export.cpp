@@ -110,7 +110,7 @@ int asset(int argc, char** argv) {
         else if (a == "--name" && i + 1 < argc) name = ident(argv[++i]);
         else if (a == "--tubes") o.tubes = true;
         else if (a == "--loft") o.loft = true;
-        else if (a == "--blend") o.blend = true;
+        else if (a == "--blend") o.blend = o.anatomy = true;
         else if (a == "--manoeuvres") o.manoeuvres = true;
         else if (a == "--faces") o.faces = true, o.live = true;   // blendshape face + emotion clips
         else if (a == "--fur") o.fur = true;                     // needs --coat

@@ -6,7 +6,8 @@
 // linear taper: right for the cost model and the Q1 checks, but a vertebrate built that way reads as
 // stick legs and a hose neck, because a real animal carries its muscle near the body. This pass
 // adds it, on a copy of the plan, for game bakes only (Q1, the Python parity and the planet model
-// are untouched; positions and lengths do not move, so gaits, rigs and clips are unchanged):
+// are untouched). First pose() of MorphSculpt.h settles stance, skull and eyes; furred bodies on legs
+// then take their muscles from there. The others:
 //   * legs: the upper segment swells into a thigh or shoulder, up to about two fifths of the body's
 //     own radius where the leg roots, easing back to the plan's shin by mid leg;
 //   * neck: at least a taper from three fifths of the body's girth to the head, so it flows out of
@@ -14,6 +15,7 @@
 // Exoskeletons, shells and soft bodies keep their plan (thin jointed legs are what they look like),
 // and so do the legs of winged bodies.
 #include "MorphPlan.h"
+#include "MorphSculpt.h"
 #include <algorithm>
 #include <cmath>
 
@@ -48,8 +50,10 @@ inline Vec2 radiiNear(const Part& part, const Vec3& q) {
 }  // namespace anatomy
 
 inline Plan fleshOut(const Plan& plan, const AnatomyOptions& o = {}) {
-    if (!anatomy::fleshy(plan)) return plan;
     Plan out = plan;
+    if (plan.parts.empty() || plan.parts.front().plant) return out;
+    pose(out);
+    if (!anatomy::fleshy(plan) || sculpt::read(plan).upright) return out;
     const Part& body = plan.parts.front();
     double bodyMax = 0;
     Vec2 bodyBig{0, 0};

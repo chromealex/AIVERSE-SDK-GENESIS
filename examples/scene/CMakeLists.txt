@@ -72,6 +72,8 @@ if(WIN32)
 endif()
 add_dependencies(genesis_wild genesis_bake)
 target_compile_definitions(genesis_wild PRIVATE "GENESIS_BAKER=\"$<TARGET_FILE:genesis_bake>\"")
+# Buildings, stones and corals made in Blender (tools/blender, Craft.h); GENESIS_KIT_DIR overrides it at run time.
+target_compile_definitions(genesis_wild PRIVATE "GENESIS_KIT_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/kit\"")
 # Planet-shaped physical sky (AIVERSE PR 591): radius, scale heights and dust colour of the
 # planet's air when the engine's PhysicalSkySettings has them (Atmosphere.h).
 file(STRINGS "${AIVERSE_ROOT}/engine/render/PhysicalSky.h" genesis_sky_planet REGEX "rayleighHeight")

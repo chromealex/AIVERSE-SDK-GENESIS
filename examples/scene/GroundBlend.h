@@ -175,7 +175,7 @@ inline std::shared_ptr<const render::graph::Program> program(const Look& k) {
     const auto litter=g.expr("litter",{M,f1,G},"smoothstep(.06,.2,a.x*.5+a.y*.55+a.z*.3+(b.w-c.w)*.22)");
     const auto shore=g.expr("shore",{P,M,s1,G},"max(smoothstep(-.35,.35,"+n(k.sea+.8)+"+b.y*1.1+b.z*.7-a.y+(c.w-d.w)*.5),1-step("+n(k.ice+.05)+",a.y))");
     const auto rock=g.expr("rock",{N,M,R},"smoothstep(-.05,.05,.815-a.y+b.y*.1+b.z*.05+(c.w-.5)*.12)");
-    const auto frost=g.expr("frost",{I,N,M,R},"smoothstep(0,.22,(1-a.w)*1.25-.24+b.y*.12-.1+(c.y+c.z)*.22*(a.w))");
+    const auto frost=g.expr("frost",{I,N,M,R},"smoothstep(-.12,.34,(1-a.w)*1.45-.62+b.y*.42+b.x*.22+(c.y+c.z)*.22*a.w)*min((1-a.w)*8,1)");
     // Colour. The grass is the month's; dry and lush patches of it, tips paler than roots.
     const std::string soil=GraphWriter::rgb(k.soil), sand=GraphWriter::rgb(k.sand), rockC=GraphWriter::rgb(k.rock);
     const auto grassC=g.expr("grassC",{I,M,G,V},
