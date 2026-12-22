@@ -402,8 +402,8 @@ void main(){
     float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*sKind.z; c+=vec3(1.,.93,.84)*k; }
   // The wind of a hot bright star: its light drives off so much gas that the gas itself glows with scattered light, about a
   // hundredth of the disc at the edge. It comes in clumps, and a heavy neighbour gathers it into a stream towards itself.
-  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH), sum=0., jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y);
-    for(int k=0;k<MARCH;k++){ vec3 p=(e+d*(a+dt*(float(k)+jit)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
+  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH), sum=0.;
+    for(int k=0;k<MARCH;k++){ vec3 p=(e+d*(a+dt*(float(k)+.5)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
       float lump=textureLod(uGas,m*1.9+vec3(0.,0.,l*.22-sTime.w*4e-6),0.).a*.6+textureLod(uWide,m*2.3-l*.13+sTime.w*2e-6,0.).g*.6, den=exp((lump-.55)*3.4)/(l*l*v);
       if(pulled){ float side=length(p-sPull.xyz*dot(p,sPull.xyz)), far=sForm.y/R; den+=to>0.?14.*exp(-side*side/(.055+.05*max(far-l,0.)*max(far-l,0.)))*smoothstep(far*1.02,far*.9,l)*(.4+lump)/max(l,.6):0.; }
       sum+=den*(1.-sqrt(max(1.-1./max(l*l,1.),0.))); }
