@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Forest of the viewer on AIVERSE](docs/world-viewer.md#лес) (`examples/planet/Wood.h`, `examples/world/Forest.h`): Terra's trees on their own places from the ground to orbit, without rows and without a border between models, cards and the ground; on the Earth spruce, pine, birch, oak, palms and savanna acacias by climate.
 - Rover ruts and footprints for the viewer on AIVERSE ([docs/craft.md](docs/craft.md#колеи-и-следы)): `examples/planet/Tracks.h` presses routes into the ground of any body, with the 2132 sections of the Moon in `examples/craft/moon.tracks.bin`. 19 models of lunar craft joined the common set with pictures for the cards.
 - Planet viewer: the ice no longer holds up the first picture. Its heights are programs of their own (`heightIce`, `heightCrust`), built aside after the planet is in the picture and only for worlds with ice; tiles with ice are made again when it is there. Without a video card the Earth opens in 9.5 s instead of 28, Europa in 9 instead of 31; not measured on a real one yet.
 - Lunar web player: crater rims are no longer circles. Fresh craters have broken rims, slides and hummocky ejecta ([surface shading](docs/lunar-web/README.md#surface-shading)).

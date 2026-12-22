@@ -13,6 +13,7 @@
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
+#include "Wood.h"
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -29,6 +30,7 @@ struct Look {
     std::uint64_t seed=0;
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
+    Wood wood;                                       // where canopy
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
@@ -125,6 +127,14 @@ public:
         State<Exact> s;
         direct(s,d,step);
         return s.coarse[0]+s.fine[0];
+    }
+    const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
+    Climate climate(Vec direction) const override {
+        std::array<Vec,kLanes> d;
+        d.fill(normalize(direction));
+        State<Exact> s;
+        direct(s,d,500);
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         if (n<kLanes || n>largest || n%kLanes) return;
@@ -763,15 +773,18 @@ private:
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<=n+1 || g*kLanes+l==n+2) cover[(j+1)*row+at[std::size_t(l)]+1]=out[l];
         }
     }
+    template<class F> F warm(const State<F>& s,const F& pole,const F& h) const {
+        const F t=mix(F(look.coldC),F(look.hotC),s.warmth)-F(lapse/1000)*most(h-most(s.map,F(0)),F(-3000));
+        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
+        // of summer above it, warmer over high plateaus.
+        return look.earth ? least(t,F(38.2)-pole*pole*F(42.9)+most(s.map,F(0))*F(.0016)-most(h,F(0))*F(.0065)) : t;
+    }
     void shade(Cover (&out)[kLanes],const Point& p,const Real& h,const Real& steep,const Real& bend,double step) const {
         const State<Real>& s=p.s;
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
         const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
         const double bare=look.herbs ? 0 : 1;
-        Real temp=mix(Real(look.coldC),Real(look.hotC),s.warmth)-Real(lapse/1000)*most(h-most(s.map,zero),Real(-3000));
-        // The climate of the model is some ten degrees too warm on the Earth's middle latitudes: annual mean by latitude (North 1975), nine degrees
-        // of summer above it, warmer over high plateaus.
-        if (look.earth) temp=least(temp,Real(38.2)-p.n.y*p.n.y*Real(42.9)+most(s.map,zero)*Real(.0016)-most(h,zero)*Real(.0065));
+        const Real temp=warm(s,p.n.y,h);
         const Real above=h-s.water;                   // the water
         const Real hollow=clamp01(s.hollow*Real(.5)+Real(.5));
         const Three<Real> uSoil=color(look.soil), uSand=color(look.sand);

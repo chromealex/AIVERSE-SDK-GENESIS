@@ -8,6 +8,7 @@
 #include "SeaKinds.h"
 #include "Sheet.h"
 #include "../planet/Scree.h"
+#include "../planet/Wood.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,7 @@ world::Sheet sheet;
 /// What the layers grow on a tile: the name of the layer and its rule. Bytes as Layer::give() takes them.
 struct Grow { const char* layer; void (*grow)(const planet::Surface&, const planet::Tile&, std::vector<std::uint8_t>&); };
 constexpr Grow kGrow[]{
+    {"forest",planet::growWood},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
     {"vents",planet::growVents},
