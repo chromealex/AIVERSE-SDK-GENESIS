@@ -137,7 +137,7 @@ inline bool read(const std::uint8_t* data, std::size_t size, Cell& c) {
 struct Habit { float pitched=.7f, mansard=0; int palette=0; float storey=3.1f; };     // palettes: 0 plaster, 1 Paris stone, 2 brick, 3 sand, 4 panels and plaster, 5 pale concrete
 inline Habit habit(double lat, double lon) {
     const auto in=[&](double a, double b, double c, double d) { return lat>a && lat<b && lon>c && lon<d; };
-    if (in(48.5,49.2,1.8,2.9)) return {.35f,.75f,1,3.2f};
+    if (in(48.5,49.2,1.8,2.9)) return {.35f,.86f,1,3.2f};
     if (in(40.3,41.2,-74.6,-73.4)) return {.05f,0,2,3.2f};
     if (in(37.2,38.1,-122.7,-121.7)) return {.15f,0,0,3.1f};
     if (in(49.8,59,-8,1.8)) return {.8f,0,2,3};
@@ -156,7 +156,7 @@ inline float storey(Use u) { return u==Office || u==Hall ? 3.7f : u==Works ? 5.f
 namespace detail {
 /// sRGB to the square root of the linear reflectance, kept to what paint and stone give in the open.
 inline Color paint(Color c, float most=.72f) {
-    const auto one=[&](std::uint8_t v) { const float x=v/255.f, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); return std::uint8_t(std::lround(std::sqrt(std::clamp(l*1.08f,.02f,most))*255)); };
+    const auto one=[&](std::uint8_t v) { const float x=v/255.f, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); return std::uint8_t(std::lround(std::sqrt(std::clamp(l*.84f,.02f,most))*255)); };
     return {one(c[0]),one(c[1]),one(c[2])};
 }
 inline Color hex(std::uint32_t v) { return {std::uint8_t(v>>16),std::uint8_t(v>>8),std::uint8_t(v)}; }
@@ -320,7 +320,7 @@ inline void finish(Cell& c) {
         const bool small=h.area<420 && h.height<13 && !h.part;
         if (h.roof==AnyRoof) {
             h.roof=FlatRoof;
-            if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<2500 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
+            if (way.mansard>0 && h.height>10 && h.height<32 && h.area>50 && h.area<7000 && h.use!=Office && h.use!=Works && r<way.mansard) h.roof=Mansard;
             else if (small && h.area>28 && h.use!=Shop && h.use!=Works && h.use!=Canopy && r<way.pitched) h.roof=h.use==Shed ? (q<.5f ? Lean : Gabled) : q<.55f ? Gabled : Hipped;
             else if (way.palette==0 && way.pitched>.4f && h.height<26 && h.area<1500 && h.use!=Works && h.use!=Shop && h.use!=Canopy && !h.part && r<way.pitched*.9f) h.roof=Hipped;
             else if (h.use==Temple && h.area<1800 && way.palette!=3 && !h.part) h.roof=Gabled;
@@ -364,10 +364,10 @@ inline void finish(Cell& c) {
         else if (h.use==Works) h.wall=paint(jitter(hex(q<.5f ? 0xb9bcbc : 0xa8a096),s));
         else h.wall=paint(jitter(hex(walls[way.palette][h.seed&7]),s));
         static constexpr std::uint32_t clay[4]={0xa3603f,0x96553a,0xb0714c,0x8a4d38}, slate[4]={0x5a5f66,0x4c5056,0x6b6a68,0x575049}, zinc[4]={0x8d959c,0x9aa1a6,0x7f878e,0x888d90}, felt[8]={0x8c8a84,0x9b988f,0x77756f,0xa9a69d,0x6a6964,0xb8b5ac,0x878a8a,0x9e958a}, dust[4]={0xb7a585,0xc4b292,0xa79373,0xbbaf99};
-        if (h.hasRoof) h.top=paint(calm(h.top));
+        if (h.hasRoof) h.top=paint(calm(h.top),.42f);
         else {
             const int k=(h.seed>>3)&3;
-            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : felt[h.seed>>5]) : h.roof==Mansard ? zinc[k] : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
+            const std::uint32_t v=h.roof==FlatRoof ? (way.palette==3 ? dust[k] : way.palette==1 && q<.7f ? zinc[k] : felt[h.seed>>5]) : h.roof==Mansard ? zinc[k] : h.stuff==Glass ? tall[h.seed&7] : h.roof==Dome || h.roof==Onion ? (q<.4f ? 0xb08d3c : 0x6f8f86) :
                 way.palette==1 ? (q<.6f ? zinc[k] : slate[k]) : way.palette==2 ? (q<.6f ? slate[k] : clay[k]) : way.palette==4 || c.lat>54 ? (q<.55f ? zinc[k] : q<.8f ? 0x7a4a3a : 0x58705c) : way.palette==5 ? (q<.6f ? slate[k] : 0x6d7f94) : clay[k];
             h.top=paint(jitter(hex(v),s^3));
         }
@@ -954,6 +954,10 @@ public:
     Mask(const Cell& c, const Flat& f) : x_(c.x), y_(c.y), n_(std::ldexp(1.0,c.z)), side_(std::clamp(int(c.metres/16)*8,64,2048)), bits_(std::size_t(side_)*std::size_t(side_)/8,0) {
         const auto fill=[&](int from, int to, bool wet) { for (auto i=f.first[from];i+2<f.first[to];i+=3) { const auto &a=f.points[f.index[i]], &b=f.points[f.index[i+1]], &d=f.points[f.index[i+2]]; if (!wet || a.kind==255) paint(a.x*side_,a.y*side_,b.x*side_,b.y*side_,d.x*side_,d.y*side_); } };
         fill(Flat::Areas,Flat::Paths,true); fill(Flat::Kerbs,Flat::Marks,false); fill(Flat::Roofs,Flat::Crowns,false);
+        for (const auto& r:c.roads) if (r.way==Rail && !r.bridge && !r.tunnel) for (std::size_t i=1;i<r.line.size();++i) {     // nothing leans over the rails
+            const double k=double(side_)/kUnit, ax=r.line[i-1].x*k, ay=r.line[i-1].y*k, bx=r.line[i].x*k, by=r.line[i].y*k, l=std::hypot(bx-ax,by-ay); if (l<1e-6) continue; const double w=5/c.metres*side_/l, x=(by-ay)*w, y=(ax-bx)*w;
+            paint(ax-x,ay-y,bx-x,by-y,bx+x,by+y); paint(ax-x,ay-y,bx+x,by+y,ax+x,ay+y);
+        }
     }
     /// From the end of a parcel: side*side/8 bytes.
     Mask(std::uint32_t x, std::uint32_t y, int z, int side, const std::uint8_t* bits) : x_(x), y_(y), n_(std::ldexp(1.0,z)), side_(side), bits_(bits,bits+std::size_t(side)*std::size_t(side)/8) {}
