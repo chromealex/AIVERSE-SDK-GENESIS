@@ -104,10 +104,10 @@ const server=http.createServer((req,res)=>{
                 console.log('flight',goal,'m',key);
             }
         }
-        await tab.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.sunVsm||'{}').draws>0,
+        await tab.waitForFunction(()=>JSON.parse(document.querySelector('canvas').dataset.lean||'[]')[2]>0,
             {},{timeout:record?5000:20000}).catch(()=>{});
         const result=await tab.evaluate(()=>({
-            sun:JSON.parse(document.querySelector('canvas').dataset.sunVsm||'{}'),
+            surface:JSON.parse(document.querySelector('canvas').dataset.lean||'[]'),
             misses:window.Module?.aiverseWgslMisses||[]
         }));
         if (!gpu||failed) throw Error('WebGPU initialization or device failure');
@@ -118,10 +118,10 @@ const server=http.createServer((req,res)=>{
             fs.writeFileSync(path.join(corpus,p.f+'.frag.glsl'),p.fs);
             fs.writeFileSync(path.join(corpus,p.v+'-'+p.f+'.pair'),'');
         }
-        console.log(distance+' m',result.sun,'missing',result.misses.length);
+        console.log(distance+' m','surface',result.surface,'missing',result.misses.length);
         if (result.misses.length) process.exitCode=3;
-        else if (!result.sun.admitted || !result.sun.draws || result.sun.fallbacks)
-            throw Error('SunVSM receiver did not draw cleanly');
+        else if (!(result.surface[2]>0))
+            throw Error('The surface shader did not draw');
     } finally { await browser.close(); }
 })().catch(err=>{console.error(err.message);process.exitCode=1}).finally(()=>server.close());
 JS

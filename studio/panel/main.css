@@ -129,3 +129,14 @@
 .genesis-chance { font-size: 1.05em; }
 .genesis-assumption { margin-top: 8px; padding: 6px 8px; border-left: 3px solid var(--aiverse-accent, #6aa7ff); background: rgba(106,167,255,0.06); }
 .genesis-zone { display: block; }
+
+/* evidence labels and shares of runs in the atlas card (ensemble) */
+.genesis-ev-label { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 600; color: #fff; background: var(--ev, #888); }
+.genesis-reasons li { margin-bottom: 6px; }
+.genesis-ev { margin-top: 2px; }
+.genesis-ev-bar { position: relative; height: 6px; max-width: 320px; background: var(--aiverse-border, #3a3f46); border-radius: 3px; margin: 3px 0; }
+.genesis-ev-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.genesis-ev-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--aiverse-text, #ddd); text-decoration: none; }
+.genesis-variants ul { margin: 0; padding-left: 16px; font-size: 11px; }
+.genesis-variants li.is-shown { font-weight: 600; }
+.genesis-legend .genesis-ev-label { margin-left: 4px; }
