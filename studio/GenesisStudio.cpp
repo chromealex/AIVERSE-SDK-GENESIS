@@ -378,10 +378,14 @@ std::string opList() {
     exoplanet.set("name", Value::string("genesis_exoplanet"))
              .set("description", Value::string(
                  "GENESIS: a real or imagined planet from astronomy (star, orbit, mass, radius, age) -> air, climate, verdict "
-                 "(surface, climate, liquidWater, stage none/subsurface/microbial/plants/animals), why (each conclusion with its "
+                 "(surface, climate, liquidWater; stage none/subsurface/microbial/plants/animals = how far the CONDITIONS allow life, "
+                 "not that life is there: claim is observed on today's Earth only, else conditions; means says it in words), zone "
+                 "(habitable zone edges), why (each conclusion with its "
                  "numbers and papers), biochemistry and habitats, life (microbes, plant and animal plans) and request (world keys). "
                  "{catalogue:true} lists the measured planets. Options: levers (what would change the verdict, ~1-6 s), timeline "
-                 "(the planet at each age), uncertainty (spread from catalogue errors, seconds). Slow ones: pass background:true "
+                 "(the planet at each age), uncertainty (spread from catalogue errors, seconds), odds:true (~10 s: per level life/"
+                 "photosynthesis/animals the share of samples where the conditions hold and the chance only as a range given them, "
+                 "plus the assumption behind it; never quote one overall life percent). Slow ones: pass background:true "
                  "and call again with the same request until status is ready (reply inside). summary:true drops citations. "
                  "Pass the reply's request, or {exoplanet:<request>}, to genesis_world and genesis_populate."))
              .set("schema", std::move(exoSchema));
