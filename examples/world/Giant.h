@@ -38,7 +38,7 @@ struct GiantLook {
         if (v.has("storm")) for (std::size_t i=0;i<2;++i) storm[i]=v["storm"][i].toDouble();
         if (v.has("tones")) for (std::size_t i=0;i<4;++i) for (std::size_t j=0;j<3;++j) tones[i][j]=v["tones"][i][j].toDouble();
         if (v.has("hexagon")) hexagon=std::sin(std::atan(std::tan(v["hexagon"].toDouble()*planet::kPi/180)*(1-flat)*(1-flat)));
-        if (v.has("ice")) ice.read(v["ice"]);
+        if (v.has("ice")) { ice.read(v["ice"]); if (!ice.shadow) outer=0; }
         if (!v.has("hurricanes")) return;
         for (const auto& q:v["hurricanes"].items()) { Hurricane h; if (hurricanes.size()<Storms::kMost && Hurricane::read(q,h)) hurricanes.push_back(h); }
     }
@@ -220,8 +220,8 @@ private:
         const double free=z-Storms::lift(p.storm);              // in the eye of a hurricane the light of higher air comes down
         const auto lit=air.read(0,free), up=air.read(1,free), hot=air.read(2,z); const double bright=std::max(shade(lit)*.75+shade(up)*.35+shade(hot),1e-12), glow=shade(hot)/bright, x=bright/std::lerp(.85,.42,glow);
         // The eye gets used to the dark, and to the colour of the light, though not entirely.
-        const double sun=planet::dot(g.up,Vec{p.body.sun.x,p.body.sun.y,p.body.sun.z}), low=std::lerp(1.,1.05*std::pow(std::clamp(sun,.05,1.),-.30),1-smooth(1.5e5,1.2e6,z)), expose=low*(free>decks[0].high ? 1 : std::min(std::pow(x,x<1 ? -.84 : -1.),2e4)); Body& o=p.body; double q[3], c[3]; for (int i=0;i<3;++i) q[i]=lit[std::size_t(i)]*.75+up[std::size_t(i)]*.35+1e-14;
-        const double y=.2126*q[0]+.7152*q[1]+.0722*q[2], k=.5*smooth(decks[0].high,decks[1].low,z)*(1-glow)*smooth(-6,-4,std::log10(lit[1]+1e-12)); for (int i=0;i<3;++i) c[i]=std::pow(std::clamp(y/q[i],.3,4.),k);
+        const double sun=planet::dot(g.up,Vec{p.body.sun.x,p.body.sun.y,p.body.sun.z}), low=p.look.ice.base>0 ? 1 : std::lerp(1.,1.05*std::pow(std::clamp(sun,.05,1.),-.30),1-smooth(1.5e5,1.2e6,z)), expose=low*(free>decks[0].high ? 1 : std::min(std::pow(x,x<1 ? -.84 : -1.),2e4))*(p.look.ice.base>0 ? std::lerp(.72,1.,smooth(decks[1].low,decks[1].high+2e4,z)) : 1); Body& o=p.body; double q[3], c[3]; for (int i=0;i<3;++i) q[i]=lit[std::size_t(i)]*.75+up[std::size_t(i)]*.35+1e-14;
+        const double y=.2126*q[0]+.7152*q[1]+.0722*q[2], k=(p.look.ice.base>0 ? .35 : .5)*smooth(decks[0].high,decks[1].low,z)*(1-glow)*smooth(-6,-4,std::log10(lit[1]+1e-12)); for (int i=0;i<3;++i) c[i]=std::pow(std::clamp(y/q[i],.3,4.),k);
         o.white={float(c[0]),float(c[1]),float(c[2]),0}; o.tone={float(expose),float(smooth(std::log(4),std::log(400),std::log(expose))*(1-glow)*.7),float(smooth(.02,.4,glow)),z<0 ? 1.f : 0.f};
         b.up=pack(g.up,z); b.east=pack(g.east,n/R); b.north=pack(g.north,n*n*n/flat/flat/R); b.star=pack({p.body.sun.x,p.body.sun.y,p.body.sun.z},smooth(decks[1].low,decks[last].high,z));
         b.hub=pack(e,1-smooth(decks[0].high-1e4,decks[0].high+9e4,z)); b.lid={float(air.top()),float(air.end()),float(std::lerp(9e6,3e8,1-smooth(-5,-3,std::log10(lit[1]+1e-12)))),float(decks.size())};
@@ -298,11 +298,11 @@ vec4 eddies(vec3 p,vec3 n,float w,out vec3 slope){
     // Young small eddies, not yet drawn out by the large ones: they tear the smooth bands of the curls.
     float torn=smoothstep(-.25,.35,noised(u*26.,95u).x)*mix(.25,1.,rough)*storm*(1.-calm*.8); vec3 v=u; float m=.030; for(int k=0;k<CURLS-1;k++){ float f=smoothstep(2.*w0,5.*w0,m)*torn; if(f<=0.) break; vec4 e=noised(v/m,uint(350+k)); vec3 go=cross(n,e.yzw)*m*.34*f; v+=go; q+=go*.55; curl+=(.25-abs(e.x))*f*.62*pow(.86,float(k)); m*=.5; }
     w*=min(wide,9.); }
-  float l=uDetail.x; vec3 st=vec3(1.,mix(uDetail.z,1.,rough*storm),1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x), push=mix(.17,.17+.20*rough+.14*rough*busy,storm); if(storm>0.) l*=mix(1.,3.4,storm);
+  float l=uDetail.x; vec3 st=vec3(1.,mix(uDetail.z,1.,rough*storm),1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x), push=mix(.17,.17+.20*rough+.14*rough*busy,storm)*(uIce.x>0.?.4:1.); if(storm>0.) l*=mix(1.,3.4,storm);
   for(int k=0;k<FOLDS;k++){ float f=smoothstep(1.4*w,3.5*w,l)*busy; if(f<=0.) break; vec4 e=noised(q*st/l,uint(k+11)); vec3 g=e.yzw*st; q+=cross(n,g)*l*push*f; float ridge=(.32-abs(e.x))*1.6; h+=mix(e.x,ridge,storm*.55)*a*f; slope+=(g-n*dot(g,n))*a*f*(1.-storm*.55*(e.x>0.?1.:0.)*2.); l*=.53; a*=mix(.74,.80,storm); }
   q=normalize(q); float lat=asin(clamp(q.y,-1.,1.)); lat=atan(tan(lat)/(uFlat*uFlat)); vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,.5-lat/3.14159265);
   vec3 c=lin(textureLod(uMap,uv,max(log2(max(w,w0)*.16*float(textureSize(uMap,0).x)),0.)).rgb);
-  if(uIce.x>0.) c=iceClouds(c,q,n,max(w,w0));
+  if(uIce.x>0.) c=iceClouds(c,q,u,w0);
   float s=uStorm.y; if(s>0.){ float warm=noised(p*vec3(4.,9.,4.),93u).x,cold=smoothstep(.60,.80,al+warm*.16+curl*.05)*(1.-.55*smoothstep(.12,.45,noised(p*vec3(7.,11.,7.),94u).x));      // the colours are those of the map and of the tones: true ones, nothing is made stronger
     float d=h*1.3+curl*1.2,bold=mix(.35,1.,rough),grain=1.+.30*h; vec3 deep=mix(uTones[0].rgb,uTones[1].rgb,cold),top=mix(uTones[2].rgb,uTones[3].rgb,cold),pale=mix(deep,top,.36);
     c=mix(c,mix(c*mix(.62,.45,cold),mix(deep,top,.15+.12*curl),.35+.5*cold),min(s*bold*1.3,1.)*smoothstep(.3,.8,rough));                              // towards the poles the clouds are thin and the depth shows between them
@@ -366,27 +366,28 @@ float sheets(vec3 p,float h,float mid){ return .55+.9*smoothstep(.40,.74,texture
 float well(vec3 p,int i,float rough){ vec2 q=(vec2(dot(p,uEast),dot(p,uNorth))-aWell.xy)/(6e3+.42*(aDeck[i].y-aDeck[i].x)); float r=dot(q,q)*exp((rough-.5)*5.); return 1.25*exp(-r*r); }   // a dry clearing on the way down, like the one the Galileo probe fell into
 // Clouds are no tables: where gas rises their tops stand higher, and here and there a tower goes up through them. In heights by which the pressure falls e times.
 // x: how far the tops of the clouds are lifted, y: 0..1, how open they are to what lies below. Long ridges lie along the wind, cells sit on them, towers stand in groups.
-vec2 heave(vec3 p,vec4 P,float mid){ if(aWell.z<=0.) return vec2(0.); vec3 g=p-uUp*dot(p,uUp)*.55; float x=dot(p,uEast),y=dot(p,uNorth),a=clamp(P.a,-1.,1.),far=1.-.85*smoothstep(1200.,4000.,length(p)*uFoot);
+vec2 heave(vec3 p,vec4 P,float mid){ if(aWell.z<=0.) return vec2(0.); vec3 g=p-uUp*dot(p,uUp)*.3; float x=dot(p,uEast),y=dot(p,uNorth),a=clamp(P.a,-1.,1.),far=1.-.85*smoothstep(1200.,4000.,length(p)*uFoot);
   float wide=textureLod(tex0,vec3(x/2.3e6,y/7e5,.37)+aNo[0].zxy*.13,0.).a, bend=(wide-.5)*1.1, ridge=textureLod(tex0,vec3(x/1.5e6+bend*.2,y/2.6e5+bend,.61)+aNo[0].yxz*.17,0.).a, big=textureLod(tex0,TA*g/2.6e5+aNo[0].xyz,0.).r, own=textureLod(tex0,TB*g/7.4e4+aNo[1].zxy,0.).r;
-  float crest=smoothstep(.40,.66,ridge+a*.10), stir=far*mix(.10,1.,crest*smoothstep(.34,.56,wide+a*.1+(big-.5)*.3)), up=smoothstep(.55,.70,big+(own-.5)*.5+(mid-.5)*.32+(wide-.5)*1.3);
-  return vec2(aWell.z*(.16*a+.42*(crest-.5)+stir*(.24*(own-.5)+.20*(mid-.5))+.70*up*smoothstep(.2,.7,crest)*(.4+.6*far)),1.-smoothstep(.28,.47,ridge+a*.10+(big-.5)*.35)); }
+  float crest=smoothstep(.30,.76,ridge+a*.10+(big-.5)*.22), stir=far*mix(.10,1.,crest*smoothstep(.34,.56,wide+a*.1+(big-.5)*.3)), up=smoothstep(.50,.86,big*.8+.1+(own-.5)*.40+(mid-.5)*.42+(wide-.5)*1.1);
+  return vec2(aWell.z*(.14*a+.30*(crest-.5)+stir*(.20*(own-.5)+.34*(mid-.5))+.62*up*smoothstep(.2,.7,crest)*(.4+.6*far)),1.-smoothstep(.28,.47,ridge+a*.10+(big-.5)*.35)); }
 float lay(int i,float h,vec4 P,float big,float mid,float fine,float gap){      // how much of the deck's matter is here
   vec4 L=aDeck[i]; float u=(h-L.x)/(L.y-L.x); if(u<=0.||u>=1.) return 0.; float H=clamp(.5+.42*P.a*((i&1)==1?1.:-1.),0.,1.), kind=aTint[i].w;
-  float c=L.w+(H-.5)*(aShare.w>0.?1.3:.75)+(big-.5)*1.15-gap, top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8)); if(kind>1.5) top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
+  float c=L.w+(H-.5)*(aShare.w>0.?1.:.75)+(big-.5)*1.15-gap, top=mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8)); if(kind>1.5) top=mix(top*.7,1.,smoothstep(.62,.80,big+(mid-.5)*.35));
   float prof=smoothstep(0.,.10,u)*smoothstep(top,top*.62,u);
   float d=clamp((c+(mid-.5)*1.1-.36)*2.1,0.,1.)*prof; if(kind>2.5&&aShare.w>0.) d=iceLens(u,big,mid,fine); else if(kind>2.5){ float v=(u-.28-.44*big-(mid-.5)*.25)/.30; d=smoothstep(.12,1.15,P.a*1.1+(mid-.5)*1.1+(L.w-.34)-v*v*.55-fine*.9)*smoothstep(0.,.1,u)*smoothstep(1.,.9,u)*1.3; }   // ice: lenses with thin edges, no walls
   return clamp(d-fine*(1.-.55*d),0.,1.)*1.7; }
 vec4 volumeMatter(vec3 p,float foot){
-  float h0=high(p); if(h0>uLid.x+wWall.x) return vec4(0.); vec3 p0=p; vec4 S=storm(p,h0); float h=h0-S.x; vec4 P=icePatch(patchAt(p)); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); float hh=h-lift.x;
+  float h0=high(p); if(h0>uLid.x+wWall.x) return vec4(0.); vec3 p0=p; vec4 S=storm(p,h0); float h=h0-S.x; vec4 P=icePatch(patchAt(iceLean(p,h))); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r, mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r; if(aShare.w>0.) mid=mix(mid,.5,.65*smoothstep(400.,2000.,foot));      // from afar a calm deck
+  vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); float hh=h-lift.x;
   float rise=clamp(P.a,-1.,1.)*1.5e4+(big-.5)*1.3e4+(mid-.5)*4e3, haze=airAt(h-rise*smoothstep(aDeck[0].x-2e4,aDeck[0].y,h),2.).a, gas=thin(airAt(h0,1.).a), wet=rain(p,h);
   bool any=false; for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) any=true;
   float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,0.).g; fine=(1.-a)*.34; if(foot<900.) fine+=(1.-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(1.-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(1.-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); }
   haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); haze*=(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z); gas*=1.-.92*max(S.y,S.z); float s=haze+gas; vec3 c=P.rgb*(aShare.w>0.?vec3(1.):mix(vec3(1.),P.rgb/max(max(P.r,P.g),max(P.b,.05)),.9))*haze+mix(P.rgb,vec3(.56,.72,1.),.75)*gas*.9;
-  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,hh,P,big,mid,fine,well(p0,i,mix(mid,big,.4))-.55*S.z+(i==1?lift.y*.62:0.))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*(aShare.w>0.?mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,.25):mix(vec3(.9),P.rgb*1.25,i<=1?.85:.45)); own=stormDark(own,p0,i); c+=own*d; s+=d; } }
+  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,hh,P,big,mid,fine,well(p0,i,mix(mid,big,.4))-.55*S.z+(i==1?lift.y*.62:0.))*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*(aShare.w>0.?mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,.25):mix(vec3(.9),P.rgb*1.25,i<=1?.85:.45)); own=stormDark(own,p0,i); c+=own*d*(i<2?iceDeck(P.g):1.); s+=d; } }
   if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
   if(S.z>0.){ float w=stormWall(S,h,fine); c+=vec3(.62)*w; s+=w; vec3 a=c/max(s,1e-12); c=mix(c,dot(a,vec3(.3,.55,.15))*stormTone(S,h0)*s,S.z*.92); }   // a wall shows the browner layers under the white ones
   return vec4(c/max(s,1e-12),s); }
-float coarse(vec3 p){ vec3 p0=p; float h=high(p); if(h>uLid.x+wWall.x) return 0.; vec4 S=storm(p,h); h-=S.x; float s=airAt(h,2.).a*(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z)+stormWall(S,h,.17); if(h>aDeck[1].y+aWell.z*1.4||h<aDeck[uNL-1].x-aWell.z*.5) return s; vec4 P=icePatch(patchAt(p)); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r,hh=h; vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); hh-=lift.x;
+float coarse(vec3 p){ vec3 p0=p; float h=high(p); if(h>uLid.x+wWall.x) return 0.; vec4 S=storm(p,h); h-=S.x; float s=airAt(h,2.).a*(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z)+stormWall(S,h,.17); if(h>aDeck[1].y+aWell.z*1.4||h<aDeck[uNL-1].x-aWell.z*.5) return s; vec4 P=icePatch(patchAt(iceLean(p,h))); float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r,hh=h; vec2 lift=heave(p,P,mid)*(1.-max(S.y,S.z)); hh-=lift.x;
   for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) s+=aDeck[i].z*lay(i,hh,P,big,mid,.17,well(p0,i,mix(mid,big,.4))-.55*S.z+(i==1?lift.y*.62:0.)); return s; }
 float volumeEnd(vec2 uv,vec3 d){ return 1e30; }
 vec2 meet(vec3 d,float z){ float x=dot(d,uEast),y=dot(d,uNorth),a=.5*(uBow.x*x*x+uBow.y*y*y)+1e-16,b=dot(d,uUp),c=uAlt-z,q=b*b-4.*a*c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); float m=-.5*(b+(b<0.?-q:q)),r0=m/a,r1=c/(abs(m)<1e-20?1e-20:m); return vec2(min(r0,r1),max(r0,r1)); }
