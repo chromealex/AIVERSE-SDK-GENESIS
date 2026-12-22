@@ -54,12 +54,12 @@ const SWIM = [
   S("anglerfish", "Чёрный удильщик", "Melanocetus johnsonii", 1, [1.3, .4], .05, "drift", [900, 3000], [60, 9e3], 1, e => oceans(e) && Math.abs(e.lat) < 60 && e.bed > 1200),
   S("rattail", "Абиссальный макрурус", "Coryphaenoides armatus", 1, [1.8, .7], .15, "roam", [2000, 4900], [.2, 3], 3, e => e.basin !== "med" && e.basin !== "arctic"),
   S("dumbo", "Осьминог-гримпотевтис", "Grimpoteuthis", 7, [1.2, 1], .09, "drift", [1000, 5500], [.5, 6], 1, e => oceans(e)),
-  S("tripodfish", "Рыба-тренога", "Bathypterois grallator", 0, [0, 0], 0, "stand", [900, 4700], [.32, .33], 2, e => oceans(e) && Math.abs(e.lat) < 42),
-  S("seapig", "Морская свинья (голотурия)", "Scotoplanes globosa", 8, [.6, 1], .004, "walk", [1200, 5900], [.028, .03], 14, e => oceans(e)),
-  S("isopod", "Гигантский изопод", "Bathynomus giganteus", 8, [2, 1], .02, "walk", [310, 2140], [.05, .055], 5, e => atl(e) && e.lon < -40 && within(e.lat, -15, 40)),
-  S("snailfish", "Марианский морской слизень", "Pseudoliparis swirei", 1, [3, .6], .12, "roam", [6000, 8000], [.1, 1.2], 6, e => within(e.lat, 10, 18) && within(e.lon, 140, 149)),
+  S("tripodfish", "Рыба-тренога", "Bathypterois grallator", 0, [0, 0], 0, "stand", [900, 4700], [.32, .33], 2, e => oceans(e) && within(e.lat, -27, 45) && !(e.basin === "pacific" && e.lon < -100)),
+  S("seapig", "Морская свинья (голотурия)", "Scotoplanes", 8, [.6, 1], .004, "walk", [1200, 5900], [.028, .03], 14, e => oceans(e)),
+  S("isopod", "Гигантский изопод", "Bathynomus giganteus", 8, [2, 1], .02, "walk", [310, 2300], [.05, .055], 5, e => atl(e) && e.lon < -40 && within(e.lat, -15, 40)),
+  S("snailfish", "Марианский морской слизень", "Pseudoliparis swirei", 1, [3, .6], .12, "roam", [6200, 8100], [.1, 1.2], 6, e => within(e.lat, 10, 18) && within(e.lon, 140, 149)),
   S("amphipod", "Бокоплав хирондиллея", "Hirondellea gigas", 8, [6, 1], .08, "walk", [6000, 11000], [.012, .05], 60, e => e.basin === "pacific" && e.lon > 120),
-  S("ventshrimp", "Креветка-римикарис", "Rimicaris exoculata", 8, [5, 1], .05, "walk", [1700, 4100], [.012, .3], 160, e => atl(e) && e.vent),
+  S("ventshrimp", "Креветка-римикарис", "Rimicaris exoculata", 8, [5, 1], .05, "walk", [1700, 4100], [.012, .3], 160, e => atl(e) && e.vent && e.lat < 37),
 ];
 // model, name, Latin, motion, sway, tiles of the globe's grid (m), share of cells, size range, [shallowest, deepest] bed, may tilt with the slope, where it takes hold: (h: {reef, rock, up}, e) -> chance
 const B = (model, name, latin, move, sway, grid, share, size, deep, tilt, holds) => ({ model, name, latin, move, sway, grid, share, size, deep, tilt, holds, still: true });
@@ -82,7 +82,7 @@ const SIT = [
   B("kelp", "Гигантская ламинария (макроцистис)", "Macrocystis pyrifera", 6, .10, 3.4, .55, [.7, 1.25], [5, 32], 0, (h, e) => e.basin === "pacific" && within(e.sst, 7, 20) && (within(e.lat, 27, 60) && within(e.lon, -155, -112) || e.lat < -5 && within(e.lon, -82, -68) || within(e.lat, -56, -38) && e.lon > 144) && smooth(.1, .4, h.rock)),
   B("seapen", "Умбеллула", "Umbellula", 6, .12, 13, .35, [.7, 1.5], [500, 6200], 0, (h, e) => oceans(e) && soft(h)),
   B("smoker", "Чёрный курильщик", "", 0, 0, 9, .6, [.6, 1.5], [1500, 4500], 0, (h, e) => e.vent && Math.exp(-((e.ventM / 45) ** 2))),
-  B("riftia", "Рифтия", "Riftia pachyptila", 6, .03, 2.3, .55, [.5, 1.3], [1500, 3600], .2, (h, e) => e.basin === "pacific" && e.vent && Math.exp(-((e.ventM / 38) ** 2))),
+  B("riftia", "Рифтия", "Riftia pachyptila", 6, .03, 2.3, .55, [.5, 1.3], [1500, 3600], .2, (h, e) => e.basin === "pacific" && e.vent && e.lat < 28 && Math.exp(-((e.ventM / 38) ** 2))),
 ];
 
 /* ---------- the seas of a computed planet ------------------------------------------------------------------ */
@@ -234,7 +234,7 @@ class Life {
   }
   agent(p, q) { const a = q() * TAU; return { p, v: [Math.sin(a), 0, Math.cos(a)], goal: null, ph: q() * 20, k: .82 + .3 * q(), luck: q() }; }
   clowns(e, slow) { // they live in the arms of an anemone and nowhere else
-    if (!west(e) || !within(e.lon, 90, 175) || e.z > 25) return; const key = CLOWN[e.lon > 143 ? 1 : 0]; let h = this.herds.get(key); const m = this.model("clownfish"); if (m.state !== "ready") return; if (!h) this.herds.set(key, h = { s: key, m, all: [], homes: new Set() }); const c = this.here, R = this.v.R, sea = this.sea;
+    if (!west(e) || !within(e.lon, 90, 175) || !within(e.lat, -21, 31) || e.lon > 143 && e.lat < -19 || e.z > 18) return; const key = CLOWN[e.lon > 143 ? 1 : 0]; let h = this.herds.get(key); const m = this.model("clownfish"); if (m.state !== "ready") return; if (!h) this.herds.set(key, h = { s: key, m, all: [], homes: new Set() }); const c = this.here, R = this.v.R, sea = this.sea;
     for (const p of this.ground || []) for (const s of p.sits) if (s.s.model === "anemone" && !h.homes.has(s)) { const o = add(s.d, sea.o, -1), x = dot(o, sea.oe) * R, z = dot(o, sea.on0) * R; if (Math.hypot(x - c[0], z - c[2]) > 14) continue; h.homes.add(s); const q = hash(s.ph * 1e6, 3, 1); for (let i = 0; i < 3 + q() * 2; i++) { const a = this.agent([x + (q() - .5) * .3, s.h + .24 * s.k + q() * .16, z + (q() - .5) * .3], q); a.home = [x, s.h + .27 * s.k, z]; a.k = i ? .55 + .3 * q() : 1; h.all.push(a); } }
     h.all = h.all.filter(a => Math.hypot(a.p[0] - c[0], a.p[2] - c[2]) < 24 || (h.homes.clear(), false));
   }
@@ -291,6 +291,6 @@ class Life {
 }
 const v0 = t => add(add(t.q0, t.U, 1 - t.x * t.span), t.V, 1 - t.y * t.span), sight0 = sea => sea.sight || 60;           // the middle of the tile's face of the cube
 const CLEARLY = { moonjelly: 1, crownjelly: .6, atolla: .5, plan_radial: .8 };
-const CLOWN = [S("clownfish", "Рыба-клоун", "Amphiprion ocellaris", 1, [8, .8], .16, "home", [1, 20], [.1, 2], 4, () => false), S("clownfish", "Рыба-клоун", "Amphiprion percula", 1, [8, .8], .16, "home", [1, 20], [.1, 2], 4, () => false)];
+const CLOWN = [S("clownfish", "Рыба-клоун", "Amphiprion ocellaris", 1, [8, .8], .16, "home", [1, 15], [.1, 2], 4, () => false), S("clownfish", "Рыба-клоун", "Amphiprion percula", 1, [8, .8], .16, "home", [1, 15], [.1, 2], 4, () => false)];
 window.GenesisSeaLife = { Life, SWIM, SIT, VENTS };
 })();
