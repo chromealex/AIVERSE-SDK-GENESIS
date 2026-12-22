@@ -1,6 +1,7 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Ground.h"
 #include "Json.h"
+#include "Plumes.h"
 #include "Rock.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
@@ -48,7 +49,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
     }
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
-    if (!l.sea) return std::make_unique<Ground>(l,std::move(f));
+    if (!l.sea) return Vented::over(std::make_unique<Ground>(l,std::move(f)),g.word("name"));
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;

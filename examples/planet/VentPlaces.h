@@ -2,6 +2,7 @@
 // Where the mouths, chimneys and lobes of lava of a volcano stand, to the centimetre: worked out by the worker that has the ground
 // and sent to the viewer's layer (examples/world/Vents.h) as bytes. No renderer.
 #include "Ground.h"
+#include "Plumes.h"
 #include "Seabed.h"
 #include <cstring>
 
@@ -25,6 +26,7 @@ inline Ground* groundOf(Surface* s) {
         if (auto* g=dynamic_cast<Ground*>(s)) return g;
         if (auto* b=dynamic_cast<Seabed*>(s)) s=const_cast<Surface*>(&b->land());
         else if (auto* v=dynamic_cast<Volcanoes*>(s)) s=const_cast<Surface*>(&v->land());
+        else if (auto* e=dynamic_cast<Vented*>(s)) s=const_cast<Surface*>(&e->land());
         else return nullptr;
     }
     return nullptr;
