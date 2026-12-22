@@ -13,7 +13,8 @@ const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestA
 
 window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
-  const view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], anchor: o.anchor, start: o.start,
+  let view = null;      // frames come before mount() has returned: a world of another star loads for long
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   let trip = 0, tags = [], hot = null, seen = [];
 
@@ -34,7 +35,7 @@ window.GenesisScene = async (canvas, o) => {
     for (; k < tags.length; k++) tags[k].hidden = true;
   }
   let last = 0;
-  function tick() { const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } o.onFrame(scene); }
+  function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } o.onFrame(scene); }
 
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
