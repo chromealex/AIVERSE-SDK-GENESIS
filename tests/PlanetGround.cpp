@@ -96,19 +96,30 @@ void steps(const Ground& g,const std::string& name) {
     }
     check(walls==0,(name+" the ground has no steps").c_str(),walls);
 }
-// Hills measured every 30 metres: they replace the map, the drawn relief begins below them.
+// Hills measured every 30 metres, with a lake 1900 m up: they replace the map, the drawn relief begins below them.
 struct Hills : Survey {
     double spacing(double step) const override { return std::max(30.,step); }
-    bool height(Vec d,double,double& metres) const override { metres=2000+300*std::sin(d.x*4000)*std::sin(d.y*4000); return true; }
+    bool at(Vec d,double step,Place& p) const override { p.height=2000+300*std::sin(d.x*4000)*std::sin(d.y*4000); p.water=1900; p.spacing=spacing(step); return true; }
 };
 void survey(Ground& g) {
     const Hills hills;
     g.measure(&hills);
     tiles(g,"surveyed:");
     double off=0;
-    for (int k=0;k<200;++k) { const Vec d=direction(20+k*.01,30+k*.013); double h=0; hills.height(d,5,h); off=std::max(off,std::fabs(g.height(d,5)-h)); }
+    for (int k=0;k<200;++k) { const Vec d=direction(20+k*.01,30+k*.013); Survey::Place p; hills.at(d,5,p); off=std::max(off,std::fabs(g.height(d,5)-p.height)); }
     check(off<60,"the ground follows the survey",off);
+    check(g.water(direction(20,30),5)==1900,"the level of the lake",g.water(direction(20,30),5));
+    for (int level : {11,17}) {
+        const double q=std::ldexp(1.,level-1);
+        double a=0, b=0;
+        const int face=faceOf(direction(20,30),a,b);
+        const Baked t=bake(g,{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)});
+        int wrong=0;
+        for (std::size_t i=0;i<t.h.size();++i) if (t.h[i]<1899 && t.c[i].wet<250) ++wrong;
+        check(wrong==0,"what lies below the lake is under water",wrong);
+    }
     g.measure(nullptr);
+    check(g.water(direction(20,30),5)==0,"the sea without a survey",0);
 }
 // The files of genesis_globe as the page hands them over.
 void files() {

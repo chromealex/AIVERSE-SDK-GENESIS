@@ -1,7 +1,7 @@
 // Small pictures of the bodies on a transparent ground: examples/solar/<id>/thumb.webp, 512 x 512.
 //   node tools/solar/thumbs.js [id ...]        needs Playwright with Chromium; draws in software, a few seconds a body
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path");
-const root = path.resolve(__dirname, "../../examples"), type = { ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg" };
+const root = path.resolve(__dirname, "../../examples"), type = { ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split("?")[0]); if (u === "/") { r.setHeader("content-type", "text/html"); r.end("<body><div id=c style='width:512px;height:512px'></div>"); return; }
   fs.readFile(path.join(root, path.normalize(u)), (e, b) => { if (e) { r.statusCode = 404; r.end(); return; } r.setHeader("content-type", type[path.extname(u)] || "application/octet-stream"); r.end(b); }); });
 (async () => {
