@@ -70,6 +70,8 @@ try {
   await page.addStyleTag({ path: path.join(panel, 'main.css') });
   await page.addScriptTag({ path: path.join(nodeModules, 'react/umd/react.production.min.js') });
   await page.addScriptTag({ path: path.join(nodeModules, 'react-dom/umd/react-dom.production.min.js') });
+  // As packaged: the Russian of the model's English (examples/atlas/words.js) in front of the module.
+  await page.addScriptTag({ path: path.join(here, '..', 'examples', 'atlas', 'words.js') });
   const source = fs.readFileSync(path.join(panel, 'main.js'), 'utf8');
   await page.evaluate(async source => {
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
@@ -115,7 +117,7 @@ try {
   await page.waitForFunction(k => document.querySelector(`input[data-key="${k}"]`)?.closest('.genesis-slider').classList.contains('is-pinned'), leverKey, { timeout: 15000 });
   // Earth: animals, a 3D draft, the age strip picks an age.
   await page.locator('select[data-key="planet"]').selectOption('earth');
-  await page.waitForFunction(() => /Earth/.test(document.querySelector('.genesis-exo-name')?.innerText || ''), null, { timeout: 15000 });
+  await page.waitForFunction(() => /Земля|Earth/.test(document.querySelector('.genesis-exo-name')?.innerText || ''), null, { timeout: 15000 });
   await page.waitForSelector('.genesis-card[data-niche="grazer"]', { timeout: 15000 });
   if (await count('.genesis-card[data-niche]') !== 5) fail('Earth should show five animals');
   await page.waitForSelector('.genesis-cards .genesis-mesh-label[data-status="ready"]', { timeout: 120000 });
@@ -150,6 +152,12 @@ try {
   await page.locator('.genesis-atlas .genesis-reasons').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(outDir, 'exoplanet-evidence.png') });
+  // Russian window: the model's English goes through examples/atlas/words.js.
+  if (!/Первая жизнь/.test(await page.locator('.genesis-atlas .genesis-tree').innerText())) fail('atlas tree should be in Russian');
+  if (!/^\S*\s*Размер/.test(await page.locator('.genesis-atlas .genesis-reasons li').first().innerText())) fail('atlas reasons should be in Russian');
+  const english = await page.evaluate(() => [...document.querySelectorAll('.genesis-exoplanet li, .genesis-exoplanet p, .genesis-card-text, .genesis-chip, h4')]
+    .filter(e => !e.children.length || e.matches('li, p')).map(e => e.innerText).filter(x => /\b[a-z]{3,} [a-z]{3,} [a-z]{3,} [a-z]{3,}\b/.test(x)));
+  console.log('english left: ' + english.length + (english.length ? '\n  ' + english.slice(0, 40).join('\n  ') : ''));
   // A docked Studio panel is narrow (845 px in a 1440 x 900 window): nothing may stick out.
   await page.setViewportSize({ width: 845, height: 1100 });
   await page.waitForTimeout(300);
