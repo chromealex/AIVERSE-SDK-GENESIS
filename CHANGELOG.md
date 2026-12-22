@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Uranus and Neptune](docs/ice-giants.md) in the viewer on AIVERSE (`examples/world/IceGiant.h`, `tools/solar/ice.py`): colours from their measured spectra, high clouds of methane ice that are the same from orbit and beside the eye, the pale polar hood, thirteen rings of Uranus with the blocks of the epsilon ring close up, the arcs of Neptune.
 - World viewer on AIVERSE: [the sea from below](docs/sea.md#в-просмотрщике-на-aiverse): dive and come up with the keys, a cloud of small bubbles, water that runs off the lens, schools of fish that each decide for themselves, sea animals with relief skins, a diver's lamp in the deep, the bed down to its pebbles (`Undersea.h`, `Dive.h`, `Shoal.h`, `WetLens.h`, `examples/planet/Seabed.h`).
 - [Real surfaces for the craft of Mars](docs/craft.md#нарисованная-поверхность) (`tools/craft/skin.py`): paint, metal, foil, seams, rivets, scuffs, flags and dust in colour, relief and gloss maps on 40 models. Perseverance, Curiosity, Spirit and Opportunity, InSight, Ingenuity, Viking, Mars Odyssey, MGS and MAVEN are now NASA's own models. InSight's instruments stand on the ground, Ingenuity has its broken blades. The site's viewer reads normal and occlusion-roughness-metal maps.
 - Site: a lander that has fallen lies on its side or leans as it does on the Moon: `at.tilt` in [the craft format](docs/craft.md), for SLIM, IM-1, IM-2 and Luna 23.
