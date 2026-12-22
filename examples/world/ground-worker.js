@@ -124,7 +124,7 @@ async function city(body, kind, detail, x, y) {
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
-const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast'.split(' ');
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast lime'.split(' ');
 async function landmark(body, kind, detail, i, y) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
@@ -164,6 +164,7 @@ onmessage = async e => {
           measured[m.open] = m.heights; await sites().then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
+      if (m.deeps) held([new Uint8Array(m.deeps.buffer, m.deeps.byteOffset, m.deeps.byteLength)], p => g._world_deeps(bodies[m.open], p, m.deeps.length / 4));
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
