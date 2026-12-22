@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Studio window «Экзопланета»: the atlas card shows the evidence labels (physics, pattern, hypothesis, drawn), shares of runs against the null models and the other bodies of the niche from the atlas `ensemble` (1024 runs), like the atlas page.
 - [Site](docs/site.md): home page, atlas of planets and the TOI-715 b page at https://chromealex.github.io/AIVERSE-SDK-GENESIS/genesis/, built and published by `examples/site.py` (models packed to a fifth of their size). The atlas header has a place for the planet seen from orbit (`examples/atlas/space.js`); until the pictures exist it shows the rim of the air. `examples/planets/atlas.json` lists the public planets.
 - Engine pin raised to AIVERSE `9cca2a4c` (5.1.0 with PR 659). Android no longer shows "not responding" when a key or touch comes during a long first frame, and later launches load shader programs from a GLES binary cache. On a Galaxy A05s the first frame of a medium relaunch takes under a second instead of 32-46 s ([docs/bench/android](docs/bench/android/README.md#first-launch-shader-compiles-and-not-responding)).
 - Atlas page: microbes have a picture, a turning macro shot of a cut microbial mat and its cells under a microscope with a true scale bar (`examples/atlas/microbes.js`), instead of an empty window. Layers and sizes are those of Earth's mats, the colours come from the star; the page says that it is a drawing.
