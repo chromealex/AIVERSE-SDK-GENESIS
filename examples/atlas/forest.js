@@ -25,11 +25,11 @@ const GLSL = {
   "height.land": `
   if(uPlants>0.&&life.r>.02&&deep<1.){ int k=int(clamp(floor(log2(${L0}./(uTreeM*1.7))+.5),0.,24.)); float grove=0., lost=0.;
     for(int j=8;j>=2;j-=2){ int q=max(k-j,0); float lam=${L0}./exp2(float(q)), a=j==8?.35:j==6?.50:j==4?.50:.38, w=smoothstep(2.,4.5,lam/uTexel); if(w>0.) grove+=a*w*noised(uCellW[q],uFracW[q]+rot(q)*(P+warp)/lam,77u+uint(j)).x; lost+=a*(1.-w)*.35; }
-    float river=uSeaOn>0.?exp(-pow((coarse-h*.55)/(10.+.06*h),2.))*smoothstep(12.,60.,h):0., moist=clamp(-cav*.45,-.12,.30)+.28*river;
+    float river=uSeaOn>0.?exp(-pow((coarse-h*.55)/(10.+.06*h),2.))*smoothstep(12.,60.,h)*(1.-uLandOn):0., moist=clamp(-cav*.45,-.12,.30)+.28*river;
     float e=.16+lost; keep=smoothstep(-e,e,grove+(life.r-.42)*1.25+moist)*mix(.5,1.,life.r)*(1.-smoothstep(.55,1.0,steep))+.03*life.r;
     // The line of trees on a mountain: the warm month cools with height above what the map knows; wind and snow fray it.
-    float warm=mix(uWoodTemp.x,uWoodTemp.y,gr.g), limit=min(7.,warm-3.); keep*=smoothstep(limit-2.,limit+2.,warm-uWoodTemp.z*(coarse-max(h,0.))/1000.+grove*2.5);
-    if(uSeaOn>0.) keep*=smoothstep(3.,8.,coarse+fine); }`,
+    float warm=mix(uWoodTemp.x,uWoodTemp.y,gr.g), limit=min(7.,warm-3.); keep*=smoothstep(limit-2.,limit+2.,warm-uWoodTemp.z*(coarse-max(hMap,0.))/1000.+grove*2.5);
+    if(uSeaOn>0.) keep*=smoothstep(3.,8.,coarse+fine-level); }`,
   "color.land": `
     { float wood=B.x*uPlants; vec3 litter=uSoil*.42+uLeaf*.12, shoots=mix(uLeaf,uHerb,.3)*.36+uSoil*.05;   // leaf litter under a few trees, undergrowth in a closed wood
       col=mix(col,mix(litter,shoots,smoothstep(.3,.8,wood+mott*.2))*(1.+n3*.35+n4*.35),.85*smoothstep(0.,.55,wood)); }`,
