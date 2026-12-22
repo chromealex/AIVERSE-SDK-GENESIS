@@ -34,7 +34,8 @@ std::unique_ptr<Surface> open(const Maps& m) {
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit");
-    if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{}); }
+    if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
+        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth); }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;

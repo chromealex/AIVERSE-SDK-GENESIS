@@ -336,6 +336,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
+    add_executable(planet_wood tests/Wood.cpp)
+    add_test(NAME planet_wood COMMAND planet_wood)
     # Volcanoes of the sea floor and what stands on them (docs/volcanoes.md).
     add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
     add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
