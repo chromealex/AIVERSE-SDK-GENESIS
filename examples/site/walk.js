@@ -4,12 +4,12 @@
 //   const w=await walk(element,'earth');      // null: this planet has no walk
 //   w.close();                                // when the page moves on to another planet
 //
-// The page needs i18n.js (T) and nothing else: styles, texts and scene come from here. AIVERSE draws it (walk-live.js). The scene
+// The page needs i18n.js (T), an import map for three and nothing else: styles, texts and scene come from here. The scene
 // loads when the block is about to be seen. The block is as wide as its element; --walk-height sets its height.
 const HOME=new URL('.',import.meta.url).href,V=window.GENESIS_V||'';
 export const WALKS=['earth','planet-of-an-f-star-hypothetical','kepler-452b','super-earth-of-a-k-star-hypothetical'];
 
-const CSS=`.walking .scene-names{visibility:hidden}.gwalk{position:relative;height:var(--walk-height,clamp(460px,82svh,900px));overflow:hidden;background:#0b1226;color:#0b1226;container-type:inline-size;font-size:17px;line-height:1.45}
+const CSS=`.gwalk{position:relative;height:var(--walk-height,clamp(460px,82svh,900px));overflow:hidden;background:#0b1226;color:#0b1226;container-type:inline-size;font-size:17px;line-height:1.45}
 .gwalk canvas,.gwalk .veil{position:absolute;inset:0;width:100%;height:100%;display:block}.gwalk .veil{background:#b9d3ea;pointer-events:none}
 .gwalk::after{content:"";position:absolute;inset:auto 0 0;height:88px;background:linear-gradient(transparent,#0b1226a8 70%);pointer-events:none}
 .gwalk .told{position:absolute;left:clamp(10px,2.4cqw,36px);top:clamp(10px,2.4cqw,36px);max-width:min(440px,calc(100cqw - 20px));box-sizing:border-box;margin:0;padding:14px 18px 15px;border-radius:16px;background:#ffffffe0}
@@ -42,19 +42,18 @@ export async function walk(host,slug){
   const box=document.createElement('section'),$=s=>box.querySelector(s);box.className='gwalk';
   box.innerHTML='<canvas></canvas><div class="veil"></div><div class="tags"></div><div class="told"><b></b><p></p></div><p class="fine"></p>';host.append(box);
   let scene=null,closed=false;
-  const write=()=>{if(closed)return;const w=words(p);$('.told b').textContent=w[0];$('.told p').textContent=w[1];$('.fine').textContent=w[2];box.setAttribute('aria-label',w[0]);if(scene)scene.name();};
-  write();T.onchange?.(write);
+  const write=()=>{if(closed)return;const w=words(p);$('.told b').textContent=w[0];$('.told p').textContent=w[1];$('.fine').textContent=w[2];$('canvas').setAttribute('aria-label',w[0]);if(scene)scene.name();};
+  $('canvas').setAttribute('role','img');write();T.onchange?.(write);
   // Scrolling past the block is a few steps to the side.
   const along=()=>{if(!scene)return;const r=box.getBoundingClientRect();scene.along(Math.max(0,Math.min(1,(innerHeight-r.top)/(innerHeight+r.height))));};
   addEventListener('scroll',along,{passive:true,capture:true});
-  // Without WebGL 2, or when the scene does not come: a frame of the same scene.
-  const flat=()=>{$('.veil').style.cssText=`background:url("${HOME}world/walk/${p.live}.jpg") center/cover`;};
+  // Without WebGL: the same animals as pictures.
+  const flat=()=>{$('.tags').innerHTML=`<div style="position:absolute;inset:auto 0 14%;display:flex;justify-content:center;height:46%">${p.cast.animals.filter(a=>a.png).map(a=>`<img alt="${esc(T(a.label))}" src="${esc(HOME+a.png)}" style="height:100%;object-fit:contain;flex:0 1 30%">`).join('')}</div>`;};
   const seen=new IntersectionObserver(async es=>{
     if(!es.some(e=>e.isIntersecting))return;seen.disconnect();
-    try{
-      const m=await import('./walk-live.js'+V);if(closed)return;
-      const s=await m.mount({canvas:$('canvas'),veil:$('.veil'),tags:$('.tags'),told:$('.told'),planets:[p],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,base:HOME,label,flat});
-      if(closed)return s.close();scene=s;}
+    try{const m=await import('./diorama.js'+V);if(closed)return;
+      const s=await m.mount({canvas:$('canvas'),veil:$('.veil'),tags:$('.tags'),told:$('.told'),planets:[p],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,base:HOME,label});
+      if(closed)return s.close();scene=s;await s.show(0);along();}
     catch(e){if(closed)return;console.warn(e);flat();}
   },{rootMargin:'60% 0px'});seen.observe(box);
   return {element:box,close(){closed=true;seen.disconnect();removeEventListener('scroll',along,{capture:true});scene?.close();box.remove();}};

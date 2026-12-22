@@ -248,17 +248,17 @@ def viking(n):
 
 def odyssey(n):
     obj = n.mesh("odyssey_model", "Mars Odyssey/Mars Odyssey.glb")
-    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil")}, size=2048, dust=0)
+    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil")}, size=1024, dust=0)
 
 
 def mgs(n):
     obj = n.mesh("mgs", "Mars Global Surveyor/Mars Global Surveyor.glb")
-    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil"), "krinkle": dict(kit="blackfoil")}, size=2048, dust=0)
+    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil"), "krinkle": dict(kit="blackfoil")}, size=1024, dust=0)
 
 
 def maven(n):
     obj = n.mesh("maven_model", "Mars Atmosphere and Volatile EvolutioN (MAVEN) (B)/Mars Atmosphere and Volatile EvolutioN (MAVEN) (B).glb")
-    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil")}, size=2048, dust=0)
+    return obj, dict(look={"foil_gold": dict(kit="gold"), "foil_silver": dict(kit="silverfoil")}, size=1024, dust=0)
 
 
 kit.MATERIALS.update({"vikinggrey": (kit.WHITE, (.66, .65, .61)), "vikingwhite": (kit.WHITE, (.95, .94, .90))})
@@ -268,8 +268,8 @@ MODELS = {"perseverance": perseverance, "curiosity": curiosity, "mer": mer, "ins
 OURS = {"mars3": (2048, .62), "prop_m": (1024, .55), "mars2_wreck": (1024, .62), "pathfinder": (2048, .52), "sojourner": (2048, .45), "mpl_wreck": (1024, .60), "ds2": (1024, .55),
         "beagle2": (2048, .50), "mer_lander": (2048, .50), "phoenix": (2048, .58), "schiaparelli": (1024, .60), "zhurong": (2048, .55), "tianwen_lander": (2048, .45),
         "skycrane_wreck": (2048, .45), "aeroshell_m20": (2048, .40), "aeroshell_phoenix": (1024, .55), "aeroshell_tianwen": (1024, .45), "chute_m20": (2048, .42),
-        "chute_phoenix": (1024, .60), "chute_tianwen": (1024, .45), "heatshield_mer": (2048, .50), "mariner4": (2048, 0), "mariner67": (2048, 0), "mariner9": (2048, 0),
-        "viking_orbiter": (2048, 0), "mars_orbiter_71": (2048, 0), "mars_orbiter_73": (2048, 0), "phobos2": (2048, 0), "mco": (2048, 0), "mangalyaan": (2048, 0), "tianwen_orbiter": (2048, 0)}
+        "chute_phoenix": (1024, .60), "chute_tianwen": (1024, .45), "heatshield_mer": (2048, .50), "mariner4": (1024, 0), "mariner67": (1024, 0), "mariner9": (1024, 0),
+        "viking_orbiter": (1024, 0), "mars_orbiter_71": (1024, 0), "mars_orbiter_73": (1024, 0), "phobos2": (1024, 0), "mco": (1024, 0), "mangalyaan": (1024, 0), "tianwen_orbiter": (1024, 0)}
 # Flags that were there: on the lander of Tianwen 1 and on its rover (their own photographs of June 2021), on Phoenix by the disc.
 DECALS = {"tianwen_lander": lambda: [((-1.21, .98, .34), (-1, 0, 0), (0, 1, 0), .46, china())],
           "zhurong": lambda: [((.285, .715, .683), (0, 0, 1), (0, 1, 0), .16, china())],

@@ -21,7 +21,7 @@ foreach(o AIVERSE_BUILD_TESTS AIVERSE_BUILD_EDITOR AIVERSE_BUILD_TOOLS AIVERSE_B
 endforeach()
 add_subdirectory("${AIVERSE_ROOT}" engine)
 
-add_executable(genesis_world World.cpp Craft.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+add_executable(genesis_world World.cpp Craft.cpp Light.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
 set_target_properties(genesis_world PROPERTIES OUTPUT_NAME engine SUFFIX ".js")
 target_link_libraries(genesis_world PRIVATE aiverse_runtime)
 get_directory_property(AIVERSE_NOTICE_OUTPUT DIRECTORY "${AIVERSE_ROOT}" DEFINITION AIVERSE_NOTICE_OUTPUT)

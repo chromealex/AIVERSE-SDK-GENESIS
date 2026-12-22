@@ -1,18 +1,26 @@
-/* GENESIS: the places of known disasters on the Earth, and what is left of them on the sea floor: the list and the cards.
+/* GENESIS: the places of known disasters on the Earth, and what is left of them on the sea floor.
  *
  *   The site tells which world is on the screen: 'genesis:land' {world: {id}, view, sky, spots} and 'genesis:leave'.
- *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
+ *   GenesisPlaces.open(id);  GenesisPlaces.dive(id, part);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
  *
- * Data, models and their fields: docs/places.md. The marks, the wrecks and the way down are those of the scene (site/scene.js, world/Wrecks.h).
+ * Data, models and their fields: docs/places.md. The planet's viewer calls view.places in every frame (atlas/orbit.js):
+ * step() moves the camera, under(sea) draws the wrecks into the water of sea.js with its light, after() sets the marks.
+ * `deeps` are the measured depths: the bed under a wreck lies there and not where the coarse map has it.
  * The panel looks like the one of the spacecraft and takes its style from craft/craft.css.
  */
 (() => {
 "use strict";
-const RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const TAU = Math.PI * 2, RAD = Math.PI / 180;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => mul(a, 1 / (len(a) || 1));
+const turned = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), d = dot(k, v) * (1 - c), x = cross(k, v); return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d]; };
+const dirOf = (lat, lon) => { const a = lat * RAD, o = lon * RAD; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)]; };
+const northOf = d => cross(d, Math.abs(d[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], d))), nearer = (from, to) => from + ((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const HERE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, ""), V = window.GENESIS_V || "";
 const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : t, { num: (x, d = 0) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: d }), locale: "ru-RU", onchange() {} });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"]];
 
 /* ---------- words ---------------------------------------------------------------------------------------- */
@@ -22,33 +30,92 @@ const people = p => { const d = p.dead; if (!d) return ""; if (d.length > 1) ret
 const metres = m => m >= 1e3 ? T("{x} км", { x: T.num(m / 1e3, m < 1e4 ? 1 : 0) }) : T("{x} м", { x: T.num(m) });
 const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
 
+/* ---------- a wreck in the water ------------------------------------------------------------------------- */
+const WRECK_VS = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; uniform mat4 uVP; uniform mat3 uM; uniform vec3 uRel; uniform float uK; out vec3 vP,vO,vNo; out vec4 vC;
+void main(){ vO=aP; vNo=aN; vC=aC; vP=uM*aP+uRel; gl_Position=uVP*vec4(vP*uK,1); }`;
+// What the sea does to steel, paint and wood: rust in layers and in runs down the sides, mud on whatever looks up,
+// a skin of life where there is light and food. The numbers of the finishes are those of tools/places/wrecks.py.
+const WRECK_FS = `layout(location=0) out vec4 o; uniform mat3 uM; uniform int uFin; uniform vec3 uTint; uniform float uSilt,uGrow,uPixel;
+float nz(vec3 p,uint s){ return noised(ivec3(0),p,s).x; }
+float fb(vec3 p,uint s,float foot){ float a=0.,w=.55,f=1.; for(int i=0;i<5;i++){ float k=smoothstep(.7,.2,f*foot); if(k<=0.) break; a+=w*k*nz(p*f+float(i)*7.3,s+uint(i)); w*=.55; f*=2.13; } return a; }
+vec3 bump(vec3 n,vec3 p,float f,float amount,float foot,uint s){ float w=amount*smoothstep(.45,.12,f*foot); if(w<=0.) return n; vec3 g=noised(ivec3(0),p*f+17.,s).yzw; return normalize(n-(g-n*dot(g,n))*w); }
+void main(){
+  vec3 n=normalize(vNo); if(!gl_FrontFacing) n=-n; float foot=length(vP)*uPixel, up=n.y, ao=vC.r*mix(.45,1.,smoothstep(-.5,2.5,vO.y)); vec3 p=vO, alb=uTint; float gloss=0.;
+  float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.), runs=fb(p*vec3(1.7,.16,1.7),41u,foot*1.7)*(1.-abs(up));
+  vec3 rust=mix(vec3(.060,.021,.010),vec3(.205,.080,.028),smoothstep(-.45,.5,mid+.6*broad)); rust=mix(rust,vec3(.36,.150,.045),smoothstep(.10,.55,runs+.5*fine)*.75); rust=mix(rust,vec3(.030,.016,.012),smoothstep(.12,.5,-runs-.35*fine)*.6); rust*=1.+.55*fine;
+  if(uFin==10||uFin==17||uFin==19){ alb=rust*(uFin==17?.72:1.); n=bump(n,p,1.6,.20,foot,3u); n=bump(n,p*vec3(1.,.35,1.),7.,.22,foot,4u); n=bump(n,p,26.,.20,foot,5u); }
+  else if(uFin==11){ float worn=smoothstep(-.05,.22,mid*.8+runs*.8+fine*.45+broad*.5-.10); alb=mix(uTint*(.78+.5*fine+.25*runs),rust,worn*.92); n=bump(n,p,5.,.10+.16*worn,foot,4u); n=bump(n,p,26.,.05+.16*worn,foot,5u); }
+  else if(uFin==12){ float b=p.x/.13, l=abs(fract(b)-.5), k=smoothstep(.6,.25,foot/.13); alb=mix(vec3(.105,.075,.050),vec3(.17,.13,.09),.5+.6*nz(vec3(floor(b)*3.1,p.y*.2,p.z*.35),51u))*(1.+.5*fine); alb*=1.-.75*k*smoothstep(.40,.47,l); alb=mix(alb,rust*.8,smoothstep(.18,.40,mid)); n=bump(n,p*vec3(1.,1.,.15),18.,.20,foot,6u); }
+  else if(uFin==13){ alb=mix(vec3(.085,.052,.028),vec3(.20,.135,.075),.5+.55*mid+.35*nz(p*vec3(9.,9.,.5),52u))*(1.+.4*fine); n=bump(n,p*vec3(1.,1.,.12),14.,.18,foot,6u); }
+  else if(uFin==14){ alb=mix(uTint*.55,uTint*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
+  else if(uFin==15){ alb=mix(vec3(.10,.17,.13),vec3(.24,.17,.07),smoothstep(-.1,.35,mid+fine*.5)); gloss=.35; }
+  else if(uFin==16){ alb=vec3(.0025); }
+  else if(uFin==18){ alb=vec3(.10,.075,.05)*(1.+.6*fine); }
+  else if(uFin==20){ alb=uTint*(1.25+.25*fine); ao=vC.r; }
+  vec3 N=normalize(uM*n), V=normalize(-vP); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
+  if(uFin!=16){ float g=uGrow*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine),g*.8);
+    float s=uSilt*smoothstep(.42,.93,N.y*0.+n.y+.30*mid+.16*fine); alb=mix(alb,vec3(.235,.200,.150)*(1.+.25*fine),s*.88); gloss*=1.-s; }
+  o=vec4(lit(max(alb,vec3(.002)),N,vP,ao,shade(N),gloss),1); }`;
+class Wrecks {
+  constructor(view, places) { this.v = view; this.gl = view.gl; this.places = places; this.models = new Map(); this.near = []; }
+  get ready() { const v = this.v, k = v.parallel, P = window.GenesisOrbit.parts; if (!window.GenesisSea) return false;
+    if (!v.programs.wreck) v.program("wreck", P.HEAD + WRECK_VS, P.HEAD + P.NOISE + "in vec3 vP,vO,vNo; in vec4 vC; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;\n" + P.SHADE + window.GenesisSea.LIT + WRECK_FS), v.program("wreckDepth", P.HEAD + WRECK_VS, P.HEAD + "void main(){}");
+    return this.built = this.built || !k || ["wreck", "wreckDepth"].every(n => this.gl.getProgramParameter(v.programs[n].p, k.COMPLETION_STATUS_KHR)); }
+  model(name) { // null until it has come
+    if (!name) return null;   // a place without a hull of ours: a layer of its own draws it
+    if (this.models.has(name)) return this.models.get(name); this.models.set(name, null);
+    Promise.all([fetch(HERE + "models/" + name + ".glb" + V).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), parser()]).then(([b, parse]) => parse(b)).then(m => { if (this.dead) return; const gl = this.gl, buf = (d, at, n, type, norm) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, !!norm, 0, 0); };
+      const skin = []; for (const p of m.parts) for (let i = 0; i < p.P.length; i += 3 * 41) if (p.P[i + 1] > .6) skin.push([p.P[i], p.P[i + 1], p.P[i + 2]]);   // enough of its points to tell how near one is
+      this.models.set(name, { lo: m.lo, hi: m.hi, skin, radius: Math.max(...m.hi, ...m.lo.map(l => -l)), parts: m.parts.map(p => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(p.P, 0, 3, gl.FLOAT); buf(p.N, 1, 3, gl.FLOAT); buf(p.C, 2, 4, gl.UNSIGNED_BYTE, true); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.ix, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: p.ix.length, finish: p.finish, tint: p.tint }; }) }); this.v.still = false; this.v.wake();
+    }).catch(e => console.warn("places.js:", name, e.message)); return null; }
+  gather(sea) { const v = this.v, out = []; for (const p of this.places) for (const q of p.parts || []) { const rel = add(mul(q.dir, v.R - p.depthM), v.eye, -1), d = len(rel); if (d > 2500) continue; const m = this.model(q.model); if (m && d - m.radius * 1.7 < sea.sight) out.push({ m, rel, M: q.M, place: p }); } return this.near = out; }
+  solid(list, how) { const v = this.v, gl = this.gl; for (const q of list) { v.v3("uRel", q.rel); gl.uniformMatrix3fv(v.cur.u.uM, false, q.M); if (how) { const z = q.place.depthM; v.f("uSilt", mix(.85, .75, smooth(100, 1500, z))); v.f("uGrow", smooth(420, 60, z)); } for (const p of q.m.parts) { if (how) { gl.uniform1i(v.cur.u.uFin, p.finish); v.v3("uTint", p.tint); } gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null); }
+  draw(sea) { const v = this.v, gl = this.gl, list = this.gather(sea); if (!list.length || !this.ready) return; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    v.use("wreck"); sea.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.m4("uVP", v.VP); v.f("uK", v.K); v.f("uPixel", 1 / v.focal); this.solid(list, true); }
+  shadow(m) { if (!this.near.length || !this.ready) return; const v = this.v; v.use("wreckDepth"); v.m4("uVP", m); v.f("uK", 1); this.solid(this.near.map(q => q.rel ? q : q)); }
+}
+// The reader of GLB files is the one of the spacecraft.
+const script = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+const parser = async () => { if (!window.GenesisCraft) await script(HERE + "../craft/craft.js" + V); return window.GenesisCraft.parse; };
+
 /* ---------- the places of one planet ---------------------------------------------------------------------- */
 class Atlas {
   constructor(d, data) {
-    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = true; this.clear = 0; this.near = null; this.part = 0;
+    this.facade = d.view; const v = this.v = d.view.live || d.view; this.sky = d.sky; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.side = [0, 0]; this.lit = true;
+    // What a layer of the viewer draws can be dived to only where the viewer has it.
+    for (const p of this.list) if (p.layer && !(v.layers && v.layers[p.layer])) p.parts = null;
+    for (const p of this.list) { p.dir = dirOf(p.at.lat, p.at.lon); for (const q of p.parts || []) { q.dir = q.lat === undefined ? p.dir : dirOf(q.lat, q.lon); const n = northOf(q.dir), e = cross(n, q.dir), a = q.heading * RAD, z = add(mul(n, Math.cos(a)), e, Math.sin(a)); q.M = [...cross(q.dir, z), ...q.dir, ...z]; } }
+    this.sunk = this.list.filter(p => p.parts && !p.layer); this.deeps = []; this.chosen = []; this.wrecks = new Wrecks(v, this.sunk);
     const make = (tag, c, to) => { const e = document.createElement(tag); e.className = c; if (to) to.append(e); if (tag === "button") e.type = "button"; return e; };
+    this.layer = make("div", "place-layer", d.sky); this.ink = make("canvas", "", this.layer); this.tags = new Map(); this.hints = [];
+    for (const p of this.list) { const b = make("button", "place-tag", this.layer); b.dataset.kind = p.parts ? "wreck" : p.kind; b.append(document.createElement("span")); b.hidden = true; b.onclick = () => this.open(p.id, true); b.onpointerenter = () => { this.hot = p; this.wake(); }; b.onpointerleave = () => { this.hot = null; this.wake(); }; this.tags.set(p, b); }
     this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e);
     this.button = make("button", "craft-button place-button"); this.button.onclick = () => this.panel.hidden ? this.browse() : this.close();
-    this.off = [["click", this.box, e => { if (e.target.closest(".craft-button:not(.place-button)")) this.close(); }], ["keydown", window, e => { if (e.key === "Escape" && !this.panel.hidden) this.close(); }]].map(([n, el, f]) => { el.addEventListener(n, f, true); return () => el.removeEventListener(n, f, true); });
-    this.clock = setInterval(() => this.look(), 60); this.words();
+    const stop = e => { if (!this.panel.contains(e.target) && !this.layer.contains(e.target)) this.halt(); }; this.off = [["pointerdown", this.box, stop], ["wheel", this.box, stop], ["click", this.box, e => { if (e.target.closest(".craft-button:not(.place-button),.craft-tag")) this.close(); }], ["genesis:craft", window, e => { if (e.detail.open) this.close(); }],
+      ["keydown", window, e => { if (e.key === "Escape" && !this.panel.hidden) this.close(); else if (/^(Key[WASD]|Arrow|Equal|Minus|Numpad)/.test(e.code)) this.halt(); }]].map(([n, el, f]) => { el.addEventListener(n, f, { capture: true, passive: true }); return () => el.removeEventListener(n, f, { capture: true }); });
+    v.places = this; this.words(); this.wake();
   }
-  dispose() { clearInterval(this.clock); this.off.forEach(f => f()); this.view.thin(0); this.panel.remove(); this.button.remove(); if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); }
+  dispose() { const v = this.v; this.gone = this.wrecks.dead = true; this.off.forEach(f => f()); if (v.places === this) v.places = null; this.layer.remove(); this.panel.remove(); this.button.remove(); if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.box.classList.remove("sunken"); }
   get fleet() { return window.GenesisCraft && window.GenesisCraft.fleet; }
+  get sea() { const s = this.v.sea; return s && s.on ? s : null; }
+  get moving() { return !!(this.flight || this.round); }
   find(id) { return this.list.find(p => p.id === id); }
+  wake() { this.v.still = false; this.v.wake(); }
   words() { this.button.textContent = T("Места") + " · " + T.num(this.list.length); this.button.setAttribute("aria-pressed", !this.panel.hidden); let d = this.spots && this.spots.querySelector("div"); if (this.spots && !d) { d = document.createElement("div"); this.spots.append(d); } if (d) { const other = d.querySelector(".craft-button:not(.place-button)"); other ? other.after(this.button) : d.prepend(this.button); this.spots.hidden = false; }
-    if (!this.panel.hidden) this.shown ? this.card(this.shown) : this.catalog(); }
-  // Whose water the camera is in. Beside a wreck it is shown clear and lit until the card is asked for the real one; everywhere else it is as it is.
-  look() {
-    const u = this.scene.under, far = p => { const a = (p.at.lat - u.lat) * RAD, b = ((p.at.lon - u.lon + 540) % 360 - 180) * RAD * Math.cos(u.lat * RAD); return Math.hypot(a, b) * 6371e3; }, near = u && this.list.filter(p => p.parts).map(p => [far(p), p]).filter(q => q[0] < 2e4).sort((a, b) => a[0] - b[0])[0], p = near ? near[1] : null;
-    if (this.wet !== !!u) { this.wet = !!u; this.panel.classList.toggle("deep", this.wet); }
-    if (p !== this.near) { this.near = p; if (!p) this.lit = true; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
-    const to = p && this.lit ? 1 : 0; if (this.clear !== to) this.view.thin(this.clear = calm ? to : clamp(this.clear + Math.sign(to - this.clear) * .05, 0, 1));
+    for (const [p, b] of this.tags) { b.firstChild.textContent = T(p.name); b.title = T(p.name) + ", " + year(p); b.wide = 0; } if (!this.panel.hidden) this.shown ? this.card(this.shown) : this.catalog(); this.wake(); }
+
+  /* ----- the camera ----- */
+  // Where the diver looks at a piece from: `eye` and `look` are metres in the model's own axes, port, up, bow.
+  pose(p, q, eye = q.eye, look = q.look) { const R = this.v.R, X = q.M.slice(0, 3), Z = q.M.slice(6, 9), at = a => unit(add(add(mul(q.dir, R), X, a[0]), Z, a[2])), dir = at(eye), to = at(look), t = mul(add(to, dir, -1), R), n = northOf(dir), e = cross(n, dir), f = Math.hypot(dot(t, n), dot(t, e)); return { dir, y: -(q.depthM || p.depthM) + eye[1], head: Math.atan2(dot(t, e), dot(t, n)), el: Math.atan2(look[1] - eye[1], f) }; }
+  halt() { if (this.flight || this.round) { this.flight = this.round = null; this.refresh(); } }
+  free() { const f = this.fleet; if (f) { f.halt(); f.held = null; } const v = this.v; v.speed = 0; v.flick = v.climb = v.turnTo = null; this.round = null; this.last = performance.now(); }
+  // Through the air: the speed goes with the height, so far ways are flown high and fast.
+  fly(p, then, to = p.dir, d1, tilt1, head1 = 0) {
+    this.free(); if (this.sea) this.sea.leave(true); const v = this.v; if (v.orbit) v.leave(); const c = v.cam, d0 = c.dist, from = c.dir, th = Math.acos(clamp(dot(from, to), -1, 1)); d1 = d1 || (p.seeKm || 3) * 1000; if (tilt1 === undefined) tilt1 = mix(1.05, .12, smooth(Math.log(4e4), Math.log(6e5), Math.log(d1)));
+    const top = Math.min(th * v.R * 1.3, v.R * 1.8), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u), way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128));
+    const s0 = v.sunDir, want = dot(s0, to) < .4, e = unit(cross([0, 1, 0], to)), s1 = want ? unit(add(add(mul(to, .72), e, .55), northOf(to), .3)) : s0; if (want) { this.facade.sunny = false; this.lent = true; }     // else solar.js puts the Sun back where it is now
+    this.flight = { kind: "air", p, t: 0, T: calm.matches || v.instant ? 0 : 2.2 + .28 * (Math.abs(Math.log(d0 / d1)) + 2 * hump), L, way, from, to, th, axis: th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0], tilt0: c.tilt, tilt1, head0: c.head, head1: nearer(c.head, head1), s0, s1, then }; this.wake();
   }
-<<<<<<< HEAD
-  async dive(id, i = 0) { const p = this.find(id); if (!p || !p.parts || !p.parts[i]) return false; this.part = i; const ok = await this.view.wreck(id, i); if (this.shown === p) this.card(p, true); return ok; }
-  // Over the place: close by day, from where the land round it is seen; over a wreck just above the water.
-  fly(p) { this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? .95 : p.seeKm > 100 ? .3 : .9, hour: 11 }); }
-=======
   dive(id, i = 0) {
     const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return; const s = this.sea, a = this.pose(p, q); this.part = i; this.wrecks.model(q.model); if (s && len(add(s.dir, p.dir, -1)) * this.v.R < 2e4) { this.swim(a); return this.refresh(); }
     this.fly(p, () => { this.flight = { kind: "wait", p, a }; this.v.dip(); }, a.dir, 46, 1.12, a.head); this.refresh();
@@ -105,33 +172,35 @@ class Atlas {
   // The land a disaster took, or how well its place is known: a circle on the ground.
   ring(g, p) { const R = this.v.R, dist = len(add(mul(p.dir, R), this.v.eye, -1)); for (const [km, name] of [[p.circle && p.circle.km, p.circle && p.circle.name], [p.at.errorKm]]) { const r = (km || 0) * 1000; if (!r || r * 40 < dist || dist < r * .12) continue; const a = r / R, N = northOf(p.dir), E = cross(N, p.dir); g.strokeStyle = name ? "#ffd0bcd8" : "#ffffffa0"; g.lineWidth = 1.6; g.setLineDash(name ? [] : [5, 5]); g.beginPath(); let up = true, best = null; for (let i = 0; i <= 120; i++) { const u = i / 120 * TAU, d = unit(add(mul(p.dir, Math.cos(a)), add(mul(N, Math.cos(u)), E, Math.sin(u)), Math.sin(a))), at = mul(d, R + this.rough(d)), q = this.behind(at) ? null : this.see(at); if (!q || q.back) { up = true; continue; } up ? g.moveTo(q.x, q.y) : g.lineTo(q.x, q.y); up = false; if (!best || q.y > best.y) best = q; } g.stroke(); g.setLineDash([]);
       if (name && best) { g.font = "500 13px Geologica,sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 6; g.fillText(T(name), best.x, Math.min(best.y + 20, this.H - 12)); g.shadowBlur = 0; } } }
->>>>>>> origin/main
 
   /* ----- the panel: all places, then one card ----- */
-  show(html, keep) { const f = this.fleet, top = keep ? this.panel.scrollTop : 0; if (f && !f.panel.hidden) f.close(); this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = top; this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
-  close() { if (this.panel.hidden) return; this.shown = null; this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); }
+  show(html, keep) { const f = this.fleet, top = keep ? this.panel.scrollTop : 0; if (f && !f.panel.hidden) f.close(); this.panel.innerHTML = html; this.panel.hidden = false; this.panel.scrollTop = top; this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); this.wake(); }
+  close() { if (this.panel.hidden) return; this.shown = null; this.round = null; this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); this.wake(); }
+  refresh() { if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
   browse() { this.shown = null; this.catalog(); }
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {
     this.tab = this.tab || KINDS[0][0]; const rows = this.rows(this.tab), icon = p => p.parts && p.parts[0].model ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i></i>";
     this.show(`<header><h2>${esc(T("Места"))}</h2><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header><nav>${KINDS.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="place-list${rows.some(p => p.parts) ? " seen" : ""}">${rows.map(p => `<button type="button" data-id="${p.id}">${icon(p)}<span><b>${esc(T(p.name))}</b><small>${esc([year(p), p.dead && (p.dead[0] ? T("погибло: {n}", { n: people(p) }) : T("никто не погиб")), p.depthM && T("глубина {x}", { x: T("{x} м", { x: T.num(p.depthM) }).replace(" ", "\u00a0") })].filter(Boolean).join(" · "))}</small></span></button>`).join("")}</div>`);
   }
-  open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; if (go && this.near !== p) this.fly(p); this.card(p); return true; }
+  open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; const s = this.sea; if (go && !(s && p.parts && len(add(s.dir, p.dir, -1)) * this.v.R < 2e4)) { this.card(p); p.parts && p.parts.length ? this.dive(id) : this.fly(p, null, p.dir, 0); } this.card(p); return true; }
   card(p, keep) {
-    this.shown = p; const here = this.near === p, row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude;
+    this.shown = p; const s = this.sea, here = s && p.parts && len(add(s.dir, p.dir, -1)) * this.v.R < 2e4, row = (k, t) => t ? `<div><dt>${esc(T(k))}</dt><dd>${esc(t)}</dd></div>` : "", at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude;
     if (at.errorKm) notes.unshift(T(p.parts && p.parts[0].model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (p.parts && p.parts[0].model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные.")); if (here && this.lit) notes.push(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров.")); else if (!p.parts) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const rows = this.rows(p.kind), i = rows.indexOf(p), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return `<button type="button" data-id="${n.id}"><small>${esc(T(t))}</small>${esc(T(n.name))}</button>`; }, tool = (k, t, on) => `<button type="button" data-do="${k}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${esc(T(t))}</button>`;
-    const acts = here ? `<div class="place-acts">${p.parts.length > 1 ? p.parts.map((q, i) => `<button type="button" data-part="${i}" aria-pressed="${i === this.part}">${esc(T(q.name))}</button>`).join("") : ""}</div><div class="place-acts">${tool("light", "Как на самом деле", !this.lit)}${tool("up", "Всплыть")}</div>` : p.parts ? `<button type="button" class="craft-go" data-do="dive">${esc(T("Погрузиться на {x}", { x: T("{x} м", { x: T.num(p.depthM) }) }))}</button>` : `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>`;
+    const acts = here ? `<div class="place-acts">${p.parts.length > 1 ? p.parts.map((q, i) => `<button type="button" data-part="${i}" aria-pressed="${i === this.part}">${esc(T(q.name))}</button>`).join("") : ""}</div><div class="place-acts">${tool("round", "Облететь", !!this.round)}${tool("light", "Как на самом деле", !this.lit)}${tool("up", "Всплыть")}</div>` : p.parts ? `<button type="button" class="craft-go" data-do="dive">${esc(T("Погрузиться на {x}", { x: T("{x} м", { x: T.num(p.depthM) }) }))}</button>` : `<button type="button" class="craft-go" data-do="fly">${esc(T("Подлететь"))}</button>`;
     this.show(`<header><button type="button" data-do="list">‹ ${esc(T("Все места"))}</button><button type="button" data-do="close" aria-label="${esc(T("Закрыть"))}">×</button></header>${p.parts && p.parts[0].model && !here ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="">` : ""}<h2>${esc(T(p.name))}</h2><p class="craft-kind">${esc(when(p))}</p>${acts}
 <p class="craft-found">${esc(T(p.text))}</p><dl>${row("Погибли", people(p))}${row("Спаслись", p.saved && T.num(p.saved))}${row("Магнитуда", m && m.map(x => T.num(x, 1)).join("–"))}${row("Глубина", p.depthM && T("{x} м", { x: T.num(p.depthM) }))}${row("Найден на дне", p.found && String(p.found))}${row("Место", angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon, "{x}° в. д.", "{x}° з. д."))}</dl>
 <p class="craft-note">${esc(notes.join(" "))}</p><p class="craft-src">${esc(T("Источники"))}: ${p.sources.map(s => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(new URL(s).hostname.replace(/^www\./, ""))}</a>`).join(", ")}</p><footer>${side(-1, "Назад")}${side(1, "Дальше")}</footer>`, keep);
   }
-  click(e) { const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown; if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part); else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p) })[d.do](); }
+  light() { // in the real dark one has to come close: along the line of sight, up to a few metres from the piece
+    this.lit = !this.lit; const s = this.sea, p = this.shown, q = p && p.parts && p.parts[this.part || 0], m = q && this.wrecks.model(q.model); if (s && m) { let eye = q.eye; if (!this.lit) for (let t = 0; t < 1; t += .02) { const e = q.eye.map((x, i) => mix(x, q.look[i], t)), d = Math.min(...m.skin.map(a => Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]))); if (d < 6.5) break; eye = e; } this.swim(this.pose(p, q, eye)); } this.wake(); this.refresh(); }
+  click(e) { const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown; if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part); else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.open(p.id, true), dive: () => this.dive(p.id), round: () => this.around(), light: () => this.light(), up: () => this.up() })[d.do](); }
 }
 
 /* ---------- the world on the screen ------------------------------------------------------------------------ */
 let atlas = null, turn = 0, book = null;
-async function show(d) { hide(); const me = ++turn; if (d.world.id !== "earth" || !d.view.engine) return null; book = book || fetch(HERE + "earth.json" + V).then(r => { if (!r.ok) throw new Error("earth.json: " + r.status); return r.json(); }).catch(e => { book = null; throw e; }); const data = await book; return me === turn ? atlas = new Atlas(d, data) : null; }
+async function show(d) { hide(); const me = ++turn; if (d.world.id !== "earth") return null; book = book || fetch(HERE + "earth.json" + V).then(r => { if (!r.ok) throw new Error("earth.json: " + r.status); return r.json(); }).catch(e => { book = null; throw e; }); const data = await book; const v = d.view.live || d.view; if (me !== turn || !v.air || !window.GenesisOrbit) return null; return atlas = new Atlas(d, data); }
 function hide() { turn++; if (atlas) atlas.dispose(); atlas = null; }
 addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("places.js:", x.message))); addEventListener("genesis:leave", hide); T.onchange(() => setTimeout(() => atlas && atlas.words(), 0));
 for (const f of [document.querySelector('link[href*="craft/craft.css"]') ? "" : "../craft/craft.css", "places.css"]) if (f) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + f + V; document.head.append(l); }
