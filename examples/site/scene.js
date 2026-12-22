@@ -34,8 +34,8 @@ window.GenesisScene = async (canvas, o) => {
     }
     for (; k < tags.length; k++) tags[k].hidden = true;
   }
-  let last = 0;
-  function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } o.onFrame(scene); }
+  let last = 0, deep = null;      // the scale of layers in a giant (depths.js)
+  function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth; if (q || deep) (deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement)).show(q && view.giants && view.giants[view.state().body], q); o.onFrame(scene); }
 
   // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
