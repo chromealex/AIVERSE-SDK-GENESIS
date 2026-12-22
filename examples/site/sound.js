@@ -95,9 +95,9 @@ const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar};
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
 const FILES={
-  'mars-wind':{credit:NASA,link:'https://science.nasa.gov/resource/perseverance-rovers-supercam-records-wind-on-mars'},
+  'mars-wind':{cut:true,credit:NASA,link:'https://science.nasa.gov/resource/perseverance-rovers-supercam-records-wind-on-mars'},
   'mars-helicopter':{credit:NASA,link:'https://science.nasa.gov/resource/listen-to-nasas-ingenuity-mars-helicopter-in-flight-2/'},
-  'mars-rover':{credit:'NASA/JPL-Caltech',link:'https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/'},
+  'mars-rover':{cut:true,credit:'NASA/JPL-Caltech',link:'https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/'},
   earth:{credit:IOWA,link:'https://space-audio.org/sounds/EarthChorus/'},
   jupiter:{credit:IOWA,link:'https://space.physics.uiowa.edu/plasma-wave/juno/audio/201608/jno-bKOM-16-240.html'},
   saturn:{credit:IOWA,link:'https://space.physics.uiowa.edu/space-audio/cassini/SKR1/'}};
@@ -189,7 +189,7 @@ function look(){
   const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;
   q('.kind').textContent=T(KINDS[p.kind]);q('h2').textContent=p.title;q('.text').textContent=bad?T('Запись не загрузилась, пробуем ещё раз.'):p.text;
   which.replaceChildren(...(p.choices||[]).map(([id,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',id===p.key);b.onclick=()=>{choice=id;look();[...which.children].find(x=>x.getAttribute('aria-pressed')==='true')?.focus();};return b;}));
-  const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T('Мы выровняли громкость.'));}
+  const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T(FILES[p.key].cut?'Мы выровняли громкость и срезали самый низкий гул.':'Мы выровняли громкость.'));}
 }
 const slim=matchMedia('(max-width:820px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
 let rest=0;

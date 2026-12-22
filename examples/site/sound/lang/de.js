@@ -4,6 +4,7 @@ GENESIS_LANG({
 "Громкость":"Lautstärke",
 "Источник:":"Quelle:",
 "Мы выровняли громкость.":"Wir haben die Lautstärke angeglichen.",
+"Мы выровняли громкость и срезали самый низкий гул.":"Wir haben die Lautstärke angeglichen und das tiefste Grollen abgeschnitten.",
 "Запись не загрузилась, пробуем ещё раз.":"Die Aufnahme wurde nicht geladen, neuer Versuch.",
 "Запись":"Aufnahme",
 "Данные, переведённые в звук":"In Ton übersetzte Daten",

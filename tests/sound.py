@@ -48,7 +48,7 @@ def main():
         assert not keys ^ set(have), (code, sorted(keys ^ set(have)))
         for k, v in have.items():
             assert set(re.findall(r"\{\w+\}", k)) == set(re.findall(r"\{\w+\}", v)), (code, k)
-    files = set(re.findall(r"^  '?([\w-]+)'?:\{credit:", text, re.M))
+    files = set(re.findall(r"^  '?([\w-]+)'?:\{(?:cut:true,)?credit:", text, re.M))
     assert files == {f.stem for f in (SITE / "sound").glob("*.mp3")}, files
     credits = (SITE / "sound/CREDITS.md").read_text(encoding="utf-8")
     assert all(f"`{f}.mp3`" in credits for f in files)
