@@ -134,7 +134,9 @@ public:
         if (f.altitude>cards) { block(*l,f,cards); ground(*l,f,0); return; }
         if (!l->baked) { bake(dev,*l); l->baked=true; }
         choose(*l,f,cards); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); l->drawn=true;
-        if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
+        if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
+            if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
+        }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn) return;

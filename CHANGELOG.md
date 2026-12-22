@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Forest of the viewer on AIVERSE](docs/world-viewer.md#лес) (`examples/planet/Wood.h`, `examples/world/Forest.h`): Terra's trees on their own places from the ground to orbit, without rows and without a border between models, cards and the ground; on the Earth spruce, pine, birch, oak, palms and savanna acacias by climate.
 - Ice of the planets in C++ for the viewer on AIVERSE ([docs/globe.md](docs/globe.md#ice)): floes with their own thickness and underside, glaciers, icy crusts on the tiles of the ground, and icebergs as closed bodies that float by their weight (`examples/planet/Ice.h`, `Iceberg.h`). `Cover` has a share of clear ice. In the present viewer the middle of ice sheets lies under snow instead of scaly clear ice.
 - Site: [a searchlight](docs/site.md#прожектор) (`examples/atlas/lamp.js`): over the dark side of a planet, moon, asteroid or craft a glass button turns on a beam from the camera that follows the pointer. A button in the panel of time takes the hour to daylight and turns the camera to the star; the small Sun of far worlds dazzles and is no longer lost among the stars.
 - Site: [every known asteroid and comet](docs/solar.md#все-известные-астероиды-и-кометы) on its own orbit (`examples/solar/small.js`, data of JPL by `tools/solar/small.py`), as dull stones instead of bright dots. A search by name, number or designation, groups with counts, a card and the whole orbit of the chosen body; a new world «Comets».
