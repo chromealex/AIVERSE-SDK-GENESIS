@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- `genesis_globe` writes clouds as a layer with a thickness ([docs/globe.md](docs/globe.md#карты)): `cloud-layer.jpg` (amount, cirrus, height of the tops) and `clouds` in `globe.json` (base, tropopause, wind, circulation cells), all from the planet's climate. The flat `clouds.jpg` is unchanged.
 - A box “Artificial satellites”, first on the arc of moons of the site ([docs/solar.md](docs/solar.md)): hides or shows the points, orbits and names of spacecraft round every world; the choice is kept in the browser.
 - [Mars: spacecraft and rover tracks](docs/craft-mars.md): 54 craft with cards; the paths of Sojourner, Spirit, Opportunity, Curiosity, Perseverance, Zhurong and Ingenuity's 72 flights lie on the ground unbroken from the lander to the parked machine, as ruts close by and a line from a height, reconstructed stretches dashed and labelled. Layer `examples/atlas/sites.js` keeps the grown ground passable where a craft stands.
 - Snow and sand up close ([docs/macro-materials.md](docs/macro-materials.md)): snow is fine grains frozen together with light passing through and rare sparkles instead of white facets, sand is a mixture of three sizes of grains instead of an even tiling; one snow on ground and ice. The grain shader is shared with C++ (`tools/macro/skin.py`).
