@@ -30,7 +30,7 @@ def index():
 
 
 # Worlds whose fine ground is grown from noise; the names are those of globe.json.
-GROWN = {"mars": "Mars"}
+GROWN = {"mars": "Mars", "moon": "Moon"}
 
 
 def places():
@@ -93,6 +93,8 @@ if __name__ == "__main__":
         sys.path[:0] = [str(ROOT / "tools/reproduce/lunar/hardware"), str(ROOT / "tools/craft")]
         from kit import write_glb
         models = importlib.import_module(sys.argv[1]).CRAFT
+        if sys.argv[1] == "mars":
+            sys.exit("the craft of Mars wear painted skins: python3 tools/craft/mars_skin.py (docs/craft-mars.md)")
         (CRAFT / "models").mkdir(parents=True, exist_ok=True)
         for name in sys.argv[2:] or models:
             path = CRAFT / "models" / (name + ".glb")

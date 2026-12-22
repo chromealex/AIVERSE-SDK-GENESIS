@@ -87,6 +87,12 @@ add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/
 target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
 add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
 
+# Models of the site's cards as the engine's stage opens them (docs/stage.md).
+add_executable(stage_unpack tests/Stage.cpp examples/stage/meshopt/vertexcodec.cpp examples/stage/meshopt/indexcodec.cpp
+  examples/stage/meshopt/vertexfilter.cpp ${AIVERSE_ROOT}/third_party/meshoptimizer/src/allocator.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(stage_unpack PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include ${AIVERSE_ROOT}/third_party/meshoptimizer/src)
+add_test(NAME stage_unpack COMMAND stage_unpack)
+
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
@@ -340,6 +346,13 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)
     set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # Ruts and footprints pressed into any ground, and the routes on the Moon.
+    add_executable(planet_tracks tests/PlanetTracks.cpp)
+    add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
+    add_executable(world_foot examples/world/foot_check.cpp)
+    target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
+    add_test(NAME world_foot COMMAND world_foot)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
@@ -534,6 +547,7 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 # The sound of the site: its labels, words, files and sums (needs node for the sums).

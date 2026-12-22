@@ -18,9 +18,8 @@ holding one. For each planet the script
    docs/mechanics.md): a body whose legs, muscles, wings or warmth cannot hold there gets no
    model; its species stays in the tree with the reason;
    bodies that only the ensemble gives (`variantForms`) are meshed the same way;
-3. renders every GLB to a PNG in headless Chromium with three.js (Node Playwright, like
-   examples/gait_preview.py; pass --three DIR with an unpacked `three` package, or the page
-   loads three from a CDN);
+3. renders every GLB to a PNG in headless Chromium with the AIVERSE engine (Node Playwright;
+   pass --stage DIR with a build of examples/stage, docs/stage.md);
 4. draws the planet as a globe with `genesis_globe` (docs/globe.md) into `<out>/<planet>/globe/`
    and takes its portrait `globe/orbit.jpg` with examples/atlas/orbit.js (--no-globe leaves it out);
    examples/evolution.py adds its story from birth to the death of the star (`evolution/`, docs/planet-time.md);
@@ -142,42 +141,9 @@ def mesh(bin_dir, form, folder, budget, log, judge=None):
     return None
 
 
-RENDER = r"""<!doctype html><html><body style="margin:0;background:transparent">
-<script type="importmap">{"imports":{"three":"THREE/build/three.module.js","three/addons/":"THREE/examples/jsm/"}}</script>
-<script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const W=640,H=480;
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
-renderer.setSize(W,H);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;
-document.body.appendChild(renderer.domElement);
-window.shoot=async(url,sky)=>{
-  const scene=new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(sky||0xdfe8ff,0x6b5a45,1.6));
-  const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(3,6,4);sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-  const g=await new GLTFLoader().loadAsync(url);
-  const root=g.scene;scene.add(root);
-  if(g.animations.length){const m=new THREE.AnimationMixer(root);
-    const c=g.animations.find(a=>a.name==='Idle')||g.animations.find(a=>/^(Swim|Walk|Flap|Slither|Glide)/.test(a.name))||g.animations[0];
-    m.clipAction(c).play();m.setTime(c.name==='Idle'?0:c.duration*0.3);}
-  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
-  root.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
-  const r=Math.max(size.x,size.y,size.z);
-  const ground=new THREE.Mesh(new THREE.CircleGeometry(r*1.2,64),new THREE.ShadowMaterial({opacity:.28}));
-  ground.rotation.x=-Math.PI/2;ground.position.y=box.min.y;ground.receiveShadow=true;scene.add(ground);
-  sun.shadow.camera.left=sun.shadow.camera.bottom=-r*2;sun.shadow.camera.right=sun.shadow.camera.top=r*2;
-  sun.position.set(c.x+r*2,c.y+r*4,c.z+r*3);sun.target.position.copy(c);scene.add(sun.target);
-  sun.shadow.camera.near=r*.1;sun.shadow.camera.far=r*12;sun.shadow.camera.updateProjectionMatrix();
-  const cam=new THREE.PerspectiveCamera(30,W/H,r/100,r*100);
-  const dir=new THREE.Vector3(1,.55,1.25).normalize();
-  const dist=r/(2*Math.tan(Math.PI*30/360))*1.25;
-  cam.position.copy(c).addScaledVector(dir,dist);cam.lookAt(c);
-  renderer.setClearColor(0x000000,0);renderer.render(scene,cam);
-  return renderer.domElement.toDataURL('image/png');
-};
-window.ready=true;
+RENDER = """<!doctype html><html><body style="margin:0;background:transparent"><canvas width="640" height="480"></canvas>
+<script src="/stage/stage.js"></script><script>
+GenesisStage.portraits(document.querySelector('canvas')).then(p=>{window.shoot=(url,sky)=>p.shoot(url,sky||0xdfe8ff);window.ready=true;});
 </script></body></html>"""
 
 NODE = r"""
@@ -192,13 +158,15 @@ await b.close();})();
 """
 
 
-def render(out_dir, jobs, three):
-    """Renders [(glb, png, sky)] with three.js in headless Chromium."""
+def render(out_dir, jobs, stage):
+    """Renders [(glb, png, sky)] with the engine (a build of examples/stage) in headless Chromium."""
     if not jobs:
         return
-    page = RENDER.replace("THREE/", "/three/" if three else "https://unpkg.com/three@0.160.0/")
+    if not stage:
+        print("no --stage: the models stay without pictures", file=sys.stderr)
+        return
     tmp = Path(tempfile.mkdtemp(prefix="atlas-render-"))
-    (tmp / "render.html").write_text(page, encoding="utf-8")
+    (tmp / "render.html").write_text(RENDER, encoding="utf-8")
     (tmp / "render.js").write_text(NODE, encoding="utf-8")
     root = out_dir.resolve()
 
@@ -207,8 +175,8 @@ def render(out_dir, jobs, three):
             path = path.split("?")[0]
             if path == "/render.html":
                 return str(tmp / "render.html")
-            if three and path.startswith("/three/"):
-                return str(Path(three) / path[len("/three/"):])
+            if path.startswith("/stage/"):
+                return str(Path(stage) / path[len("/stage/"):])
             return str(root / path.lstrip("/"))
 
         def log_message(self, *a):
@@ -362,7 +330,7 @@ def main():
     ap.add_argument("planets", nargs="*")
     ap.add_argument("--bin", type=Path, required=True, help="build directory with genesis_exoplanet and genesis_export")
     ap.add_argument("--out", type=Path, default=Path("atlas"))
-    ap.add_argument("--three", default=os.environ.get("GENESIS_THREE"), help="unpacked three package (node_modules/three)")
+    ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md): draws the pictures and the 3D bodies")
     ap.add_argument("--budget", type=int, default=120, help="seconds per mesher attempt")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--ensemble", type=int, default=1024, help="runs behind the share of every trait, 0..4096 (docs/evidence.md)")
@@ -431,7 +399,7 @@ def main():
                 for fut in cf.as_completed(futs):
                     meshed[futs[fut]] = fut.result()
             jobs = [(forms_dir / f"{fid}.glb", forms_dir / f"{fid}.png", sky_of(data)) for fid, m in sorted(meshed.items()) if m]
-            render(a.out, jobs, a.three)
+            render(a.out, jobs, a.stage)
         for f in data["forms"] + extra:
             m = meshed.get(f["id"])
             f["mesher"] = m
@@ -466,6 +434,8 @@ def main():
     shutil.copy(HERE / "atlas" / "milkyway.jpg", a.out)
     for models in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
         shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
+    if a.stage:
+        shutil.copytree(a.stage, a.out / "stage", dirs_exist_ok=True)      # the engine that shows a body in 3D
     log(f"wrote {a.out / 'index.html'}")
 
 
