@@ -360,6 +360,8 @@ async function mount(canvas, o) {
     /// The searchlight: power 0..1 and where it points, shares of the picture.
     searchlight(power, x = .5, y = .5) { M._world_lamp(power, x, y); return this; },
     /// The box “Artificial satellites”: marks and orbits of what flies. Follows window.GENESIS_SATELLITES by itself.
+    /// Eruptions into space that are suspected and not confirmed: Europa. Off at first; whoever turns them on says so beside the picture.
+    plumes(possible) { M._world_plumes(possible ? 1 : 0); return this; },
     satellites(on) { M._world_satellites(on ? 1 : 0); return this; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
     go(q) { if (q.body && !names.includes(q.body)) return this.fetch(q.body, () => this.go(q)); asked++; const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },

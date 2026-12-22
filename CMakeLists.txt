@@ -349,6 +349,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
     add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
     set_tests_properties(sea_volcanoes PROPERTIES TIMEOUT 300)
+    # Mouths of eruptions on Enceladus, Io and Triton (docs/plumes.md).
+    add_executable(planet_plumes tests/PlanetPlumes.cpp)
+    add_test(NAME planet_plumes COMMAND planet_plumes)
     # Its ice: closed icebergs that float upright, floes and glaciers alike in floats and doubles.
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)

@@ -57,12 +57,12 @@ window.GenesisScene = async (canvas, o) => {
     },
     go(q) {
       if (q.ring) { view.show('saturn-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
-      const { hour, ...at } = q; view.go({ fly: !still, ...at }); const s = view.state().sun;      // a place opens by daylight: its own if it has it now
+      const { hour, sun, ...at } = q; view.go({ fly: !still, ...at }); if (sun) { view.sunOver(...sun); return this; } const s = view.state().sun;      // a place opens by daylight: its own if it has it now
       if (hour != null && s && s.real !== undefined && at.lat != null) { const c = Math.sin(at.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(at.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((at.lon - s.lon) * RAD); if (c < .2) view.sunOver(s.lat, at.lon + (12 - hour) * 15); }
       return this;
     },
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
-    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
+    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, maybe(on) { view.plumes(on); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js

@@ -41,7 +41,7 @@ inline constexpr Plume kPlumes[]={
     {"io","pele",-18.72,104.72,Plume::Umbrella,Plume::Measured,300e3,560e3,{.86f,.62f,.42f},.055f,9000,0,0,0,0,1979},
     {"io","prometheus",-1.52,206.07,Plume::Umbrella,Plume::Measured,75e3,125e3,{.80f,.86f,1.f},.24f,5200,3000,0,0,0,1996},
     {"io","tvashtar",62.77,236.47,Plume::Umbrella,Plume::Measured,330e3,520e3,{.70f,.82f,1.f},.075f,14000,0,0,0,0,2007},
-    {"io","loki",17.9,57.4,Plume::Umbrella,Plume::Seen,90e3,140e3,{.92f,.88f,.80f},.16f,0,0,0,0,0,1979},
+    {"io","loki",17.9,57.4,Plume::Umbrella,Plume::Seen,90e3,140e3,{.92f,.88f,.80f},.16f,100e3,-190e3,-155e3,0,0,1979},
     {"io","amirani",24.47,245.32,Plume::Umbrella,Plume::Seen,80e3,120e3,{.86f,.88f,.95f},.17f,5000,0,0,0,0,1979},
     {"io","marduk",-29.28,150.27,Plume::Umbrella,Plume::Seen,85e3,130e3,{.92f,.80f,.66f},.15f,4000,0,0,0,0,1979},
     {"io","masubi",-49.6,303.82,Plume::Umbrella,Plume::Measured,100e3,150e3,{.84f,.88f,1.f},.15f,4500,0,0,0,0,1979},
@@ -146,7 +146,7 @@ public:
     }
     Vented(std::unique_ptr<Surface> land, std::string_view name) : land_(std::move(land)), R_(land_->radius()), ice_(name=="Enceladus") {
         for (const auto& p:kPlumes) if (std::string_view(p.body)==(name=="Io" ? "io" : name=="Triton" ? "triton" : "")) {
-            const auto a=standing(direction(p.lat,p.lon)); spots_.push_back({&p,a,p.kind==Plume::Wind ? 26000. : std::max(p.lava*2.2,3000.)});
+            const auto a=standing(direction(p.lat,p.lon)); spots_.push_back({&p,a,p.kind==Plume::Wind ? 26000. : std::max(p.lava*2.2+std::hypot(p.lavaEast,p.lavaNorth),3000.)});
         }
         if (ice_) for (const auto& j:jetsOfEnceladus()) { mouths_.push_back(j.at); axes_.push_back(standing(j.at)); }
     }
@@ -244,7 +244,7 @@ private:
                 h+=seen(500)*38*std::exp(-std::pow(r/420,2))+seen(60)*9*std::exp(-std::pow((e-size-16)/18,2))-seen(60)*70*ramp(size+6,size*.4,e);
                 if (c) { const double a=std::max(down,0.)+std::max(-down,0.)*4, soot=std::exp(-std::pow(a/9000,1.2)-std::pow(over/(900+.22*std::fabs(down)),2))*(.75+.5*wavy(down*.3,over,1700,k+2)+.25*wavy(down*.3,over,380,k+3)*seen(380));
                     const double dark[3]{.12,.10,.085}, hole[3]{.02,.018,.016}; tint(*c,dark,std::clamp(.72*soot,0.,.85)); tint(*c,hole,.9*ramp(size,size*.5,e)*seen(60)); c->snow=std::uint8_t(c->snow*(1-std::clamp(soot,0.,1.))); }
-            } else if (s.plume->lava>0) {
+            } else if (s.plume->lava>0 && s.plume->lava<30e3) {      // the lake of Loki is on the map itself
                 // A shallow caldera with a floor of cooled basalt; what is open and hot is drawn by the viewer's layer over it.
                 const double u=x-s.plume->lavaEast, w=y-s.plume->lavaNorth, q=std::hypot(u,w)/s.plume->lava, e=q*(1+.22*wavy(u,w,s.plume->lava*.9,k+4)+.10*wavy(u,w,s.plume->lava*.3,k+5)+.03*wavy(u,w,s.plume->lava*.08,k+6));
                 const double in=ramp(1.22,1.10,e);

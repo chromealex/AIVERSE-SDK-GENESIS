@@ -28,6 +28,8 @@ public:
     void add(int body, std::string_view id) {
         if (id=="enceladus" || id=="io" || id=="triton" || id=="europa" || id=="saturn") bodies_[body].id=std::string(id);
     }
+    /// How far the dust reaches, in radii of the body (of its outer ring at Saturn): so that it is drawn while the ball is beside the picture.
+    static double reach(std::string_view id) { return id=="enceladus" ? 1.8 : id=="europa" ? 1.6 : id=="saturn" ? 3.6 : id=="io" ? 1.35 : 1.06; }
     bool has(int body) const { return bodies_.contains(body); }
     /// The plumes of Europa: suspected, not confirmed. Whoever turns them on has to say it beside the picture.
     void possible(bool on) { possible_=on; }
@@ -180,7 +182,7 @@ private:
             const Vec d=planet::direction(p.lat,p.lon); const auto a=planet::standing(d); const Vec base=d*(R+level(m,f,-2,n,d))-f.eye; const double seed=n++*.37+.11;
             if (!sees(base,std::max(p.tall,p.wide)*2)) continue;
             if (p.kind==planet::Plume::Umbrella) {
-                put(m.items,Umbrella,base,d,p.tall,p.wide,p.lava>0 ? p.lava : 0,p.thick,seed,p.tint,0);
+                put(m.items,Umbrella,base,d,p.tall,p.wide,p.lava>0 && std::hypot(p.lavaEast,p.lavaNorth)<p.lava*2 ? p.lava : 0,p.thick,seed,p.tint,0);
                 if (p.lava>0) { const Vec c=planet::normalize(d+a.east*(p.lavaEast/R)+a.north*(p.lavaNorth/R)); const float none[3]{0,0,0}; put(m.lakes,Lake,c*(R+level(m,f,-3,n,c))-f.eye,c,p.lava,p.lava,0,1,seed,none,0); }
             } else if (p.kind==planet::Plume::Vapour) {
                 put(m.items,Jet,base,planet::leaning(a,p.tilt,p.azimuth),p.tall,p.wide,.27,p.thick,seed,p.tint,-1);
@@ -215,7 +217,7 @@ void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; I
   vec3 a=q.axis.xyz, u, v, p; float up=b.z*.5+.5; 
   if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=14000.*up-20., side=3.*(q.how.x+q.how.y*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
   else if(kind==2){ frameOf(a,u,v); float r=q.how.x*1.06; p=q.base.xyz+(u*b.x+v*b.y)*r+a*(q.axis.w*1.03*up-(1.-up)*r*r*.5/pEye.w*1.1); }
-  else if(kind==3){ frameOf(a,u,v); p=q.base.xyz+(u*b.x+v*b.y)*q.how.x*1.5+a*b.z*(500.+q.how.x*.05); }
+  else if(kind==3){ frameOf(a,u,v); p=q.base.xyz+(u*b.x+v*b.y)*q.how.x*1.5+a*b.z*(500.+q.how.x*.09); }
   else { frameOf(a,u,v); float h=jetTop(q)*up-(1.-up)*q.how.x*1.3; p=q.base.xyz+(u*b.x+v*b.y)*3.2*(q.how.x+q.how.y*max(h,0.))+a*h; }
   gl_Position=pClip*vec4(place(p/uZ.w),1.); 
   // Only what stands in front of the whole eruption may hide it: the ground is met along the ray.
@@ -313,11 +315,14 @@ float fine(vec2 p,uint s){ vec2 b=floor(p), f=p-b; f=f*f*f*(f*(f*6.-15.)+10.); i
 // xy: ways to the two nearest seeds, z: a number of the plate
 vec3 plates(vec2 p,uint s,float time){ vec2 b=floor(p), f=p-b; vec3 m=vec3(9.,9.,0.); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 c=ivec2(x,y); uint h=h2(ivec2(b)+c,s); vec2 r=r2(h), e=vec2(c)+.5+.42*sin(time*(.4+r.yx)+r*6.283)-f; float d=length(e); if(d<m.x) m=vec3(d,m.x,r.x); else if(d<m.y) m.y=d; } return m; }
 void main(){ Item q=pAll[vId]; vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv), a=q.axis.xyz, u, v; float t=groundFar(uv,d); if(t>1e29) discard; frameOf(a,u,v); vec3 w=d*t-q.base.xyz; if(abs(dot(w,a))>600.+q.how.x*.08) discard; vec2 p=vec2(dot(w,u),dot(w,v)); float R=q.axis.w, seed=q.how.w, foot=pLight.w*t/max(-dot(d,normalize(pEye.xyz+d*t)),.08);
-  float edge=length(p)/R+(soft(p/R*.21+seed,seed)-.5)*.9+(soft(p/R*.8+seed,seed+.3)-.5)*.35, isle=soft(p/R*.45-seed,seed+.6); float in_=smoothstep(.62,.56,edge)*smoothstep(.63,.57,isle); if(in_<=0.) discard;
+  float edge=length(p)/R+(soft(p/R*.21+seed,seed)-.5)*.9+(soft(p/R*.8+seed,seed+.3)-.5)*.35, isle=soft(p/R*.45-seed,seed+.6); bool loki=R>3e4;
+  // Loki Patera is on the map: a dark horseshoe 190 km across round a pale island (p runs to the west and the south).
+  if(loki){ edge=length(p)/95e3*.585+(soft(p/9e4+.3,.4)-.5)*.10+(soft(p/2.4e4,.7)-.5)*.05; isle=.60-(length((p-vec2(30e3,-25e3))*vec2(1.,.86))/53e3-1.+(soft(p/7e4,.2)-.5)*.35)*.5; }
+  float in_=smoothstep(.62,loki?.60:.56,edge)*smoothstep(loki?.61:.63,loki?.59:.57,isle); if(in_<=0.) discard;
   float heat=0., shade=0., all=0., time=pSun.w*.05; vec2 pp=p+vec2(fine(p*.0031,1u)-.5,fine(p*.0031,2u)-.5)*260.;
   float keep=0.; for(int k=0;k<5;k++){ float size=k==0?1400.:k==1?310.:k==2?70.:k==3?14.:2.6, on=smoothstep(1.2,4.,size/foot); if(on<=0.) break; pp+=(vec2(fine(p/size*.9,uint(k)+3u),fine(p/size*.9,uint(k)+11u))-.5)*size*.8+(vec2(fine(p/size*3.1,uint(k)+19u),fine(p/size*3.1,uint(k)+27u))-.5)*size*.22; vec3 c=plates(pp/size,uint(k)+31u,time*(k<2?.15:.5)); float gap=(c.y-c.x), wide=k==0?.045:.07; float crack=smoothstep(wide,0.,gap)*(.35+.85*fine(p/size*.8,uint(k)+41u)); if(k>1) heat*=1.-on*.34*(1.-smoothstep(wide*3.,0.,gap)); heat=max(heat,on*crack*(k<2?1.:k==2?.80:.62)); shade+=on*(c.z-.5)*.5; heat=max(heat,on*(k==1||k==2?1.:0.)*step(.90,c.z)*(.40+.45*fine(p/size*2.3,51u))*smoothstep(0.,.10,gap)); keep=max(keep,on); }
   float shore=smoothstep(.50,.555,edge)*smoothstep(.62,.575,edge); heat=max(heat,shore*(.35+.8*soft(p/R*3.1,.4)));
-  float mean_=.30; heat=mix(mean_*(.7+.8*soft(p/R*1.3,.25)),heat,keep); heat*=.92+.16*sin(pSun.w*1.7+soft(p*.01,.3)*20.);
+  float mean_=loki?.05:.26; heat=mix(mean_*(.7+.8*soft(p/R*1.3,.25)),heat,keep); heat*=.92+.16*sin(pSun.w*1.7+soft(p*.01,.3)*20.);
   vec3 n=normalize(pEye.xyz+d*t); vec3 crust=vec3(.030,.027,.026)*(1.+shade)*(pLight.rgb*max(dot(n,pSun.xyz),0.)*lit(d*t+n*50.)+lamp(d*t)*2.+.002);
   o=vec4(rtsEncodeScene((crust+hot(heat)*3.2)*in_),in_); }
 )";
