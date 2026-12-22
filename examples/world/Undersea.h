@@ -31,6 +31,8 @@ public:
     /// The cloud of bubbles of an entry through the surface, so many seconds old; the page never needs it, checks do.
     void splash(Vec at, double seconds) { entered_=at; air_=seconds; }
     void normals(bool on) { normals_=on; }
+    /// How much stronger than a diver's the lamp is: 8 beside a wreck, as a survey vessel has it.
+    void torch(double k) { torch_=k; }
     SeaLife& life() { return life_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
     void set(int body, double coldC=-19, double middleC=15) { body_=body; coldC_=coldC; middleC_=middleC; airC_=middleC; sst_.clear(); white_={}; }
@@ -184,7 +186,7 @@ private:
     Sea& sea_; bool phone_, instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, rayShare_=0;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, torch_=1, rayShare_=0;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_;
@@ -228,7 +230,7 @@ private:
     }
     void light(const Frame& f, const Lens& lens, const SeaLife::View& v) {
         const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z), kd=sea_.lossDown(), lost=sea_.lossAlong();
-        const double z=sea_.depth(), mu=planet::dot(up,sun), high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
+        const double z=sea_.litDepth(), mu=planet::dot(up,sun), high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
         const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
         dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
         bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
@@ -239,7 +241,7 @@ private:
         if (planet::length(white_)<=0) white_=instant_ ? want : Vec{1,1,1};
         white_=white_+(want-white_)*k;
         const double lit=std::max(dark_,.4*life::smooth(90,210,z));
-        lamp_=kLampPower*lit; rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
+        lamp_=kLampPower*lit*torch_; rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),0};
@@ -305,7 +307,8 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
     // Light on a thing in the water: x the day's part, still to be dimmed on its way to the eye; the lamp's part is ready for the open eye.
     static constexpr const char* kLit=R"(
 float ign(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); }
-vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3); return vec3(1.9,1.,.80)*lLamp.w*(smoothstep(.62,.96,dot(-l,lAim.xyz))*.94+.06)/(1.+r*r*.022)*exp(-uLost.rgb*r*.4); }
+// What rust and mud lose of their red on the way back to the eye within sixteen metres, the lamp gives more of; the shine right before the glass is held back.
+vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3); return vec3(1.9,1.,.80)*lLamp.w*(smoothstep(.62,.96,dot(-l,lAim.xyz))*.94+.06)*mix(.42,1.,smoothstep(.6,5.,r))/(1.+r*r*.016)*exp(min(max(uLost.rgb-uLost.g,vec3(0.))*min(r,16.)*.66-uLost.g*r*.18,vec3(8.))); }
 vec3 dayAt(vec3 p){ return daylight(uA.w,uSun.w)*exp(-uKd.rgb*max(uKd.w-dot(p,uUp.xyz),0.)); }
 void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp){
   vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l); float z=max(uKd.w-dot(p,up),0.), nl=max(dot(N,S),0.)/max(dot(up,S),.35), hemi=.5+.5*dot(N,up), foot=length(p)*uB.w, k=1.;

@@ -7,6 +7,7 @@
 #include "Meadow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Wood.h"
 #include <algorithm>
@@ -67,6 +68,11 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
 }
 /// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
 EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
+/// Measured depths, four numbers each: the direction and metres (Wrecks::deeps). Before the tiles are asked for.
+EMSCRIPTEN_KEEPALIVE void world_deeps(int body, const double* q, int n) {
+    auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get()); if (!bed) return;
+    std::vector<planet::Seabed::Deep> d; for (int i=0;i<n;++i,q+=4) d.push_back({{q[0],q[1],q[2]},q[3]}); bed->deeps(std::move(d));
+}
 /// Names of files a tile still waits for, one a line; empty: it may be filled.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
