@@ -2536,6 +2536,517 @@
    },
    "soft": 0
   },
+  "lava_aa": {
+   "title": {
+    "ru": "Глыбовая лава",
+    "en": "Blocky lava"
+   },
+   "group": "rock",
+   "metres": 1.8,
+   "deep": 0.214907,
+   "middle": 0.3654,
+   "steep": 4.3608,
+   "light": 0.03553,
+   "mean": [
+    1.141,
+    0.9531,
+    0.8671
+   ],
+   "palette": [
+    [
+     0.024,
+     0.023,
+     0.024
+    ],
+    [
+     0.045,
+     0.038,
+     0.034
+    ],
+    [
+     0.08,
+     0.05,
+     0.036
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.92,
+   "through": 0,
+   "where": {
+    "slot": "flow",
+    "kind": "blocky"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
+    "grain": {
+     "seed": 440,
+     "cellMetres": 0.00026,
+     "minDiameter": 0.00018,
+     "maxDiameter": 0.00048,
+     "maxHeight": 8e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.5
+    },
+    "appearance": {
+     "pattern": "sedimentLight",
+     "strength": 0.45,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.84,
+     "grainMix": 0.93,
+     "roughnessVariation": 0.18
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.004,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.45,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0009,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.0016,
+     "featureMetresV": 0.0016,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.5,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0004,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.42,
+     "jitter": 0.95,
+     "density": 0.5,
+     "seed": 7,
+     "axis": "u",
+     "amplitudeMetres": -0.00012,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 20,
+   "grit": [
+    0.15,
+    0.004
+   ],
+   "soft": 0,
+   "packed": {
+    "grains": 30769,
+    "scales": [
+     0.037,
+     5e-07
+    ],
+    "detail": [
+     0.45,
+     0.08,
+     0.72,
+     3.558017
+    ],
+    "keys": [
+     3600848738,
+     3015953,
+     3,
+     10
+    ],
+    "grain": [
+     0.000260002,
+     0.00018,
+     0.00048,
+     8e-05
+    ],
+    "shape": [
+     0.6,
+     1
+    ],
+    "pigment": [
+     0.93,
+     0.84,
+     0.5
+    ],
+    "surface": [
+     [
+      5,
+      250,
+      250,
+      0.4,
+      0.95,
+      0.45,
+      5,
+      1,
+      -0.0009,
+      -0.55
+     ],
+     [
+      5,
+      625,
+      625,
+      0.42,
+      0.95,
+      0.5,
+      6,
+      1,
+      -0.0004,
+      -0.55
+     ],
+     [
+      5,
+      2000,
+      2000,
+      0.42,
+      0.95,
+      0.5,
+      7,
+      1,
+      -0.00012,
+      -0.55
+     ]
+    ]
+   }
+  },
+  "lava_glass": {
+   "title": {
+    "ru": "Стекловидная корка лавы",
+    "en": "Glassy lava crust"
+   },
+   "group": "rock",
+   "metres": 1.2,
+   "deep": 0.046771,
+   "middle": 0.4888,
+   "steep": 2.2375,
+   "light": 0.0215,
+   "mean": [
+    1.0634,
+    0.9772,
+    0.9489
+   ],
+   "palette": [
+    [
+     0.011,
+     0.012,
+     0.015
+    ],
+    [
+     0.034,
+     0.03,
+     0.026
+    ],
+    [
+     0.06,
+     0.046,
+     0.034
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.24,
+   "through": 0,
+   "where": {
+    "slot": "flow",
+    "kind": "glass"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 93
+    },
+    "appearance": {
+     "strength": 0.4,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.003,
+     "roughnessVariation": 0.5
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.38,
+     "jitter": 0.95,
+     "density": 0.16,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0004,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.22,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0001,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 21,
+   "grit": [
+    0.11,
+    0.004
+   ],
+   "soft": 0,
+   "packed": {
+    "grains": 0,
+    "scales": [
+     0.003,
+     1e-07
+    ],
+    "detail": [
+     0.4,
+     0.08,
+     0.75,
+     3.946546
+    ],
+    "keys": [
+     4174146118,
+     8388623,
+     2,
+     0
+    ],
+    "grain": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "shape": [
+     0,
+     0
+    ],
+    "pigment": [
+     0,
+     0,
+     0
+    ],
+    "surface": [
+     [
+      5,
+      500,
+      500,
+      0.38,
+      0.95,
+      0.16,
+      5,
+      1,
+      -0.0004,
+      -0.55
+     ],
+     [
+      5,
+      2000,
+      2000,
+      0.4,
+      0.95,
+      0.22,
+      6,
+      1,
+      -0.0001,
+      -0.55
+     ]
+    ]
+   }
+  },
+  "lava_pillow": {
+   "title": {
+    "ru": "Подушечная лава",
+    "en": "Pillow lava"
+   },
+   "group": "rock",
+   "metres": 3.4,
+   "deep": 0.33603,
+   "middle": 0.5001,
+   "steep": 2.6958,
+   "light": 0.03869,
+   "mean": [
+    1.0449,
+    0.9923,
+    0.9184
+   ],
+   "palette": [
+    [
+     0.016,
+     0.016,
+     0.017
+    ],
+    [
+     0.045,
+     0.043,
+     0.04
+    ],
+    [
+     0.21,
+     0.19,
+     0.155
+    ]
+   ],
+   "tied": "rock",
+   "roughness": 0.55,
+   "through": 0,
+   "where": {
+    "slot": "flow",
+    "kind": "pillow"
+   },
+   "aiverseMacro": {
+    "version": 1,
+    "preset": "stone",
+    "grain": {
+     "seed": 93
+    },
+    "appearance": {
+     "strength": 0.4,
+     "chroma": 0.08,
+     "firstScaleMetres": 0.003,
+     "roughnessVariation": 0.5
+    },
+    "tileMetres": [
+     1,
+     1
+    ]
+   },
+   "surface": [
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.002,
+     "width": 0.38,
+     "jitter": 0.95,
+     "density": 0.2,
+     "seed": 5,
+     "axis": "u",
+     "amplitudeMetres": -0.0004,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    },
+    {
+     "op": "macroPores",
+     "tileMetresU": 0.008,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.0005,
+     "featureMetresV": 0.0005,
+     "width": 0.4,
+     "jitter": 0.95,
+     "density": 0.45,
+     "seed": 6,
+     "axis": "u",
+     "amplitudeMetres": -0.0001,
+     "reliefBoundMetres": 0.002,
+     "tone": -0.55
+    }
+   ],
+   "layer": 22,
+   "grit": [
+    0.11,
+    0.004
+   ],
+   "soft": 0,
+   "packed": {
+    "grains": 0,
+    "scales": [
+     0.003,
+     1e-07
+    ],
+    "detail": [
+     0.4,
+     0.08,
+     0.75,
+     3.946546
+    ],
+    "keys": [
+     4174146118,
+     8388623,
+     2,
+     0
+    ],
+    "grain": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "shape": [
+     0,
+     0
+    ],
+    "pigment": [
+     0,
+     0,
+     0
+    ],
+    "surface": [
+     [
+      5,
+      500,
+      500,
+      0.38,
+      0.95,
+      0.2,
+      5,
+      1,
+      -0.0004,
+      -0.55
+     ],
+     [
+      5,
+      2000,
+      2000,
+      0.4,
+      0.95,
+      0.45,
+      6,
+      1,
+      -0.0001,
+      -0.55
+     ]
+    ]
+   }
+  },
   "granite": {
    "title": {
     "ru": "Гранит",
@@ -2618,7 +3129,7 @@
     ]
    },
    "surface": [],
-   "layer": 20,
+   "layer": 23,
    "grit": [
     0.11,
     0.004
@@ -2741,7 +3252,7 @@
     ]
    },
    "surface": [],
-   "layer": 21,
+   "layer": 24,
    "grit": [
     0.14,
     0.004
@@ -2897,7 +3408,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 22,
+   "layer": 25,
    "grit": [
     0.15,
     0.005
@@ -3073,7 +3584,7 @@
      "tone": 0.1
     }
    ],
-   "layer": 23,
+   "layer": 26,
    "grit": [
     0.2,
     0.005
@@ -3217,7 +3728,7 @@
      "tone": -0.55
     }
    ],
-   "layer": 24,
+   "layer": 27,
    "grit": [
     0.17,
     0.003
@@ -3356,7 +3867,7 @@
     ]
    },
    "surface": [],
-   "layer": 25,
+   "layer": 28,
    "grit": [
     0.12,
     0.008
@@ -3482,7 +3993,7 @@
     ]
    },
    "surface": [],
-   "layer": 26,
+   "layer": 29,
    "grit": [
     0.07,
     0.008
@@ -3597,7 +4108,7 @@
     ]
    },
    "surface": [],
-   "layer": 27,
+   "layer": 30,
    "grit": [
     0.05,
     0.004
@@ -3733,7 +4244,7 @@
      "tone": -0.3
     }
    ],
-   "layer": 28,
+   "layer": 31,
    "grit": [
     0.05,
     0.002
@@ -3874,7 +4385,7 @@
      "tone": 0.096
     }
    ],
-   "layer": 29,
+   "layer": 32,
    "grit": [
     0.05,
     0.001
@@ -4017,7 +4528,7 @@
      "tone": 0.08
     }
    ],
-   "layer": 30,
+   "layer": 33,
    "grit": [
     0.13,
     0.004
@@ -4200,7 +4711,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 31,
+   "layer": 34,
    "grit": [
     0.04,
     0.001
@@ -4376,7 +4887,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 32,
+   "layer": 35,
    "grit": [
     0.16,
     0.0016
@@ -4540,7 +5051,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 33,
+   "layer": 36,
    "grit": [
     0.16,
     0.0016
@@ -4716,7 +5227,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 34,
+   "layer": 37,
    "grit": [
     0.025,
     0.001
@@ -4889,7 +5400,7 @@
      "tone": -0.16000000000000003
     }
    ],
-   "layer": 35,
+   "layer": 38,
    "grit": [
     0.02,
     0.0005
@@ -5061,7 +5572,7 @@
      "tone": -0.2
     }
    ],
-   "layer": 36,
+   "layer": 39,
    "grit": [
     0.21,
     0.006
@@ -5253,7 +5764,7 @@
      "tone": -0.3
     }
    ],
-   "layer": 37,
+   "layer": 40,
    "grit": [
     0.15,
     0.004
@@ -5421,7 +5932,7 @@
      "tone": -0.25
     }
    ],
-   "layer": 38,
+   "layer": 41,
    "grit": [
     0.09,
     0.004
@@ -5596,7 +6107,7 @@
      "tone": -0.4
     }
    ],
-   "layer": 39,
+   "layer": 42,
    "grit": [
     0.15,
     0.004
@@ -5780,7 +6291,7 @@
      "tone": -0.4
     }
    ],
-   "layer": 40,
+   "layer": 43,
    "grit": [
     0.1,
     0.003

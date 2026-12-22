@@ -19,6 +19,25 @@ std::vector<std::uint8_t> three(const Picture& p) {
     for (std::size_t i=0;i<n;++i) for (std::size_t c=0;c<3;++c) o[i*3+c]=p.rgba[i*4+c];
     return o;
 }
+/// The crusts of the icy moons and of Pluto. Large lines are measured, the rest is a judgement from spectra and heat:
+///   Europa      ridges and chaos stained by salts that the electrons of Jupiter turned brown; frost sintered, no dust to speak of
+///   Enceladus   snow of its own plumes over everything, blocks as large as houses on it, clear ice only where it broke
+///   Ganymede    half old dark ground, half bright; frost has parted from the dust in patches
+///   Callisto    a dark mantle of dust, bright frost left on what stands above it
+///   Triton      nitrogen ice, annealed until one sees into it, eaten into bowls, pink from methane
+///   Pluto       nitrogen and methane going to vapour: pits with sharp rims, brown tholins between them
+/// Others: as old as their craters say.
+CrustKind crustOf(std::string_view name, double craters) {
+    CrustKind c; const double t=std::clamp((.55-craters)/.30,0.0,1.0), fresh=t*t*(3-2*t);
+    c.ridges=c.chaos=fresh; c.salt=0;
+    if (name=="Europa") c={1,1,.7,.85,.16,.03,0,1,.8,{.90,.77,.68},{.60,.50,.42}};
+    else if (name=="Enceladus") c={.8,.35,.95,.45,.07,0,0,.9,.5,{.80,.93,1.02},{.8,.8,.8}};
+    else if (name=="Ganymede") c={.12,0,.5,.8,.10,.48,0,.7,0,{1,1,1},{.50,.45,.39}};
+    else if (name=="Callisto") c={0,0,.55,1,.05,.90,.25,.7,0,{1,1,1},{.42,.37,.32}};
+    else if (name=="Triton") c={.6,.3,.25,.45,.42,.06,.75,.45,.6,{1.02,.90,.85},{.50,.42,.38}};
+    else if (name=="Pluto") c={.1,0,.35,.6,.26,.30,1,.65,.4,{.94,.80,.69},{.66,.54,.45}};
+    return c;
+}
 } // namespace
 
 std::unique_ptr<Surface> open(const Maps& m) {
@@ -31,7 +50,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed);
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
-    l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice"; l.earth=g.word("name")=="Earth";
+    l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit");

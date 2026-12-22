@@ -60,4 +60,4 @@ void experiment() {
 
 ## Limits and licensing
 
-Tested on Linux, macOS and Windows. Bodies come with walk, run, swim and flight clips. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK code is licensed under Apache-2.0 ([LICENSE](LICENSE)). The Virtual Earth research track was split out of the SDK and frozen.
+Tested on Linux, macOS and Windows. Bodies come with walk, run, swim and flight clips. Photorealism depends on the source and lighting. The 30 source assets are CC0. The SDK is licensed under Apache-2.0: you may sell games made with it. The site, its scene, models and pictures are for noncommercial use only (PolyForm Noncommercial 1.0.0, CC BY-NC 4.0). [LICENSE](LICENSE) says which folder is which; for a commercial permission open an [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues). Third-party maps, data and models keep their own terms: [NOTICE](NOTICE). The licence does not cover the GENESIS and AIVERSE names and logos. The Virtual Earth research track was split out of the SDK and frozen.
