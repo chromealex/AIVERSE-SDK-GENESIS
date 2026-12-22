@@ -2080,6 +2080,7 @@ GENESIS_LANG({
 "Что с ним, неизвестно":"Sort inconnu",
 "Работает сейчас":"En service",
 "Улетел дальше":"Parti plus loin",
+"Модель не загрузилась. Проверьте связь и нажмите «Подлететь» ещё раз.":"Le modèle ne s’est pas chargé. Vérifiez la connexion et appuyez de nouveau sur « S’en approcher ».",
 "Лежит на поверхности":"Repose à la surface",
 "{x} тыс. км":"{x} milliers de km",
 "{x} км":"{x} km",
