@@ -22,17 +22,30 @@ namespace genesis::planet {
 enum class Berg : std::uint8_t { Tabular, Blocky, Wedge, Dome, Pinnacle, Arch, Bit };
 inline constexpr int kBergs=7;
 
-/// Which berg stands in a place: kind and length from the hash of the place. Tables come off ice shelves, the rest off glaciers;
-/// small ones are many (lengths fall off as a power law, Tournadre et al. 2016).
+/// What a berg grows from: kind and length are drawn from the hash of its place. Tables come off ice shelves, the rest off glaciers.
 struct BergSeed { Berg kind=Berg::Blocky; std::uint32_t seed=1; double length=80; };
-inline BergSeed bergOf(std::uint32_t hash, bool shelves) {
-    const auto part=[&](std::uint32_t salt) { std::uint32_t h=(hash^salt)*0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; h^=h>>13; h*=0xC2B2AE3Du; h^=h>>16; return double(h>>8)/16777216.0; };
-    BergSeed b; b.seed=hash; const double u=part(11), v=part(23);
-    b.length=std::min(5/std::pow(1-u*.9995,.62),600.0);
-    if (b.length<15) b.kind=Berg::Bit;
-    else if (shelves && v<(b.length>120 ? .75 : .35)) b.kind=Berg::Tabular;
-    else { constexpr Berg rest[]={Berg::Blocky,Berg::Wedge,Berg::Dome,Berg::Pinnacle,Berg::Pinnacle,Berg::Wedge,Berg::Arch,Berg::Dome}; b.kind=rest[std::min(7,int(part(37)*8))]; if (b.kind==Berg::Arch && b.length<40) b.kind=Berg::Pinnacle; }
+inline double bergPart(std::uint32_t hash, std::uint32_t salt) { std::uint32_t h=(hash^salt)*0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; h^=h>>13; h*=0xC2B2AE3Du; h^=h>>16; return double(h>>8)/16777216.0; }
+inline BergSeed bergOf(std::uint32_t hash, double length, bool shelves) {
+    BergSeed b{Berg::Bit,hash,length}; if (length<15) return b;
+    if (shelves && bergPart(hash,23)<(length>120 ? .75 : .35)) { b.kind=Berg::Tabular; return b; }
+    constexpr Berg rest[]={Berg::Blocky,Berg::Wedge,Berg::Dome,Berg::Pinnacle,Berg::Pinnacle,Berg::Wedge,Berg::Arch,Berg::Dome};
+    b.kind=rest[std::min(7,int(bergPart(hash,37)*8))]; if (b.kind==Berg::Arch && length<40) b.kind=Berg::Pinnacle;
     return b;
+}
+
+/// Bergs stand in cells of the planet's cube, one or none in each: three sizes of cells, the small ones for the many small pieces
+/// (lengths fall off as a power law, Tournadre et al. 2016).
+struct BergCells { double side, share, least, most; };       // metres of a cell, how many of them hold a berg, lengths
+inline constexpr BergCells kBergCells[3]={{3600,.34,90,600},{900,.30,15,110},{110,.16,2,14}};
+struct BergPlace { BergSeed seed; Vec up; double turn=0, chance=0; };     // direction from the planet's centre; way of its x axis from the east; chance: the berg is there while the sea allows more than this; they drift in fields, so whole groups of cells are full or empty
+inline int bergLevel(const BergCells& c, double radius) { return std::clamp(int(std::lround(std::log2(radius*kPi/2/c.side))),0,24); }
+/// A closed-form answer: the same cell always holds the same berg. shelves: what breaks off here comes from ice shelves.
+inline BergPlace bergAt(int size, const Tile& cell, std::uint32_t planet, bool shelves) {
+    std::uint32_t h=(planet+std::uint32_t(size)*7919u)*0x9E3779B1u; for (const std::uint32_t v:{std::uint32_t(cell.face),std::uint32_t(cell.x),std::uint32_t(cell.y)}) { h=(h^v)*0x85EBCA77u; h^=h>>13; }
+    h*=0xC2B2AE3Du; h^=h>>16; const auto& c=kBergCells[size];
+    std::uint32_t g=(planet+977u)*0x9E3779B1u; const int up=std::max(0,cell.level-3); for (const std::uint32_t v:{std::uint32_t(cell.face*8+size),std::uint32_t(cell.x>>(cell.level-up)),std::uint32_t(cell.y>>(cell.level-up))}) { g=(g^v)*0x85EBCA77u; g^=g>>13; }
+    const double field=size==0 ? 1 : bergPart(g,13), thin=size==0 ? 1 : field<.35 ? 6 : field<.7 ? 1.2 : .45; const double u=bergPart(h,3);
+    return {bergOf(h,c.least*std::pow(c.most/c.least,std::pow(u,1.7)),shelves),cell.at(.15+.7*bergPart(h,5),.15+.7*bergPart(h,7)),bergPart(h,9)*2*kPi,bergPart(h,11)*thin};
 }
 
 class IcebergShape : Lattice {
@@ -207,6 +220,25 @@ inline IcebergMesh meshIceberg(const IcebergShape& berg, double step, std::array
 }
 inline IcebergMesh meshIceberg(const IcebergShape& berg, double step) {
     const int r=int(std::ceil(berg.reach()/step))+2; return meshIceberg(berg,step,{-r,int(std::floor(berg.bottom()/step))-2,-r},{r,int(std::ceil(berg.top()/step))+2,r});
+}
+
+/// A berg by parts, for a viewer: a cube around all of it, halved again and again towards the eye. A part has kBergPart cells to a side.
+inline constexpr int kBergPart=24;
+struct BergPart { BergSeed berg; int level=0, x=0, y=0, z=0; };        // x, y, z of 0..2^level
+inline double bergHalf(double length) { return length*.8+1; }           // of the cube around the middle of its water line
+inline double bergStep(double length, int level) { return 2*bergHalf(length)/kBergPart*std::ldexp(1.0,-level); }
+struct BergPoint { float place[3]; std::int8_t normal[4]; std::uint8_t look[4]; };      // metres from the middle of the part; snow, blue, light
+struct BergMesh { std::vector<BergPoint> points; std::vector<std::uint16_t> index; };
+/// It reaches a cell over its borders: a neighbour twice as coarse leaves no crack.
+inline BergMesh meshPart(const IcebergShape& shape, const BergPart& p) {
+    const double step=bergStep(shape.length(),p.level); const int first=-(kBergPart/2)*(1<<p.level); const std::array<int,3> from{first+p.x*kBergPart-1,first+p.y*kBergPart-1,first+p.z*kBergPart-1};
+    const auto m=meshIceberg(shape,step,from,{from[0]+kBergPart+2,from[1]+kBergPart+2,from[2]+kBergPart+2}); BergMesh out; if (m.points.size()>65535) return out;
+    out.points.reserve(m.points.size()); out.index.assign(m.index.begin(),m.index.end());
+    for (const auto& v:m.points) {
+        BergPoint q{}; for (int a=0;a<3;++a) { q.place[a]=float(double(v.place[a])-(from[std::size_t(a)]+1+kBergPart/2)*step); q.normal[a]=std::int8_t(std::lround(double(v.normal[a])*127)); }
+        const auto byte=[](float x) { return std::uint8_t(std::lround(std::clamp(x,0.f,1.f)*255)); }; q.look[0]=byte(v.look.snow); q.look[1]=byte(v.look.blue); q.look[2]=byte(v.look.light*.5f+.5f); out.points.push_back(q);
+    }
+    return out;
 }
 
 } // namespace genesis::planet
