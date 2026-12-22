@@ -23,8 +23,8 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
-рельеф измерен (NASA, 8 бит, шаг 24,8 м; береговая линия по маске суши, глубины по палитре ETOPO1), леса, травы,
-ледники и цвет пустынь сняты спутниками; климат и облака посчитаны моделью.
+рельеф измерен ([ниже](#высоты-земли)), леса, травы, ледники и цвет пустынь сняты спутниками; климат и облака
+посчитаны моделью.
 
 | Планета | По измерениям | Источник (карты USGS Astrogeology в общественном достоянии) |
 |---|---|---|
@@ -59,6 +59,50 @@ project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ES
 `src/Globe.h`: плиты и пояса гор на столкновениях, реки размывают рельеф (stream power, Braun & Willett 2013);
 у малых сухих миров вместо плит щиты, рифт и кратеры. Дождь приходит от моря, облака вытянуты ветром ячеек и
 циклонов. Это только картинка: в симуляцию ничего не возвращается, результат не зависит от числа потоков.
+
+## Высоты Земли
+
+`examples/atlas/heights.js` подгружает измеренные высоты по частям, от грубых к подробным, и `orbit.js` строит на них
+грунт. Плитка ждёт свои высоты до 1,5 с, потом печётся по тому, что есть, и плавно меняется, когда они пришли. Без
+сети или при сбое остаётся карта `height.bin` с шагом 20 км. На высоте больше 2500 км ничего не загружается.
+
+```js
+await view.heightAt(27.988, 86.925);   // {height: 8788, water: null, step: 30, survey: {name: "Everest", height: 8849}}
+const earth = GenesisHeights.open({base: "heights/"}); await earth.at(lat, lon);   // то же без просмотрщика
+```
+
+`height` — метры над уровнем моря, дно со знаком минус; `water` — уровень воды в этом месте или `null` на суше;
+`step` — расстояние между измерениями, метры. Без сети обещание отклоняется. Мельче `step` рельеф дорисован, об этом говорит `view.caption`.
+
+| Где | Источник | Шаг |
+|---|---|---|
+| Суша от 60° ю. ш. до 60° с. ш. | SRTM, EU-DEM; местами 3DEP, данные Австрии, Норвегии, Канады, Австралии и других | 30 м, местами 2–20 м |
+| Арктика | ArcticDEM | 5 м |
+| Лёд Антарктиды и Гренландии | Copernicus DEM GLO-90, осреднён | 2 км |
+| Дно морей | ETOPO1 | 2 км |
+| Сибирь и острова без съёмки точнее | GMTED2010 | 250 м |
+
+Плитки — открытый набор [Terrain Tiles](https://registry.opendata.aws/terrain-tiles) (Mapzen, AWS Open Data), без ключа и
+оплаты; браузер берёт их прямо из хранилища AWS, на сайте их нет. [Условия источников](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) требуют
+подписи: она в `GenesisHeights.CREDITS` и в `NOTICE`. В папке `examples/atlas/heights/` (3 МБ) лежит то, чего в плитках нет:
+
+- поверхность льда: под Гренландией и Антарктидой в крупных плитках высота скального ложа;
+- поправка ArcticDEM: в плитках он отсчитан от эллипсоида, это до 70 м выше уровня моря;
+- суша ниже уровня моря, уровни Каспия (−27 м) и Мёртвого моря (−411 м, съёмка 2000 года; сейчас озеро ниже);
+- 58 вершин и впадин по геодезическим измерениям: сетка 30 м срезает острую вершину на 5–540 м.
+
+Собирает её и `examples/planets/earth-relief.bin` скрипт `tools/globe/earth_heights.py`.
+
+Сверка: высшая или низшая точка модели у 55 из 58 мест отличается от измеренной не больше чем на 13 м (Винсон
+на 55 м, впадины Милуоки и Моллой на 90 м); это работа поправок, сами плитки ниже. Без поправок: Москва 148 м, Лхаса 3652 м, Восток
+3492 м (3488), Купол А 4083 м (4093), впадина Ассаль −151 м (−155). Бездна Челленджера −10 935 м задана поправкой, в
+ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
+
+Снег в горах Земли не измерен: его граница посчитана по широте и высоте (около 3 км в Альпах, 5,8 км у Эвереста), потому что модель
+климата в средних широтах теплее настоящей.
+
+Не измерено или неточно: озёра показаны как ровная суша на высоте воды; береговая линия у отмелей и лагун гуляет до 2 км;
+вулканы и ледники сняты в 2000–2015 годах; выше 85° с. ш. дно по карте с шагом 20 км.
 
 ## Просмотрщик
 
@@ -178,7 +222,7 @@ Elfouhaily (1997) и зыби, преобразованием Фурье на в
 
 ## Ограничения
 
-- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы, даже на Земле.
+- Карта грубее 20 км: заливы, острова и долины меньше этого нарисованы везде, кроме Земли.
 - У венерианских облаков и глубоких оболочек виден верх облаков, поверхности под оболочкой нет.
 - Нужен WebGL 2 с рендером в `float`; без него страница оставляет `orbit.jpg`.
 
@@ -256,6 +300,13 @@ library: only the standard library, so it builds for wasm as it is.
   plains of the Earth and the canyons of Mars stand as measured; and no escarpment runs over level ground.
 - Finer measured heights come through the class `Survey` (`Ground::measure`): they replace the map, and the drawn relief
   begins below their spacing.
+- For the Earth that class is `examples/planet/Heights.h`: the data and the rules of `heights.js` (land 30 m, sea floor and
+  polar ice 2 km, lakes at their own level, dry land below the sea, surveyed summits). It does no loading: `wants(tile,n)`
+  names the files a tile lacks, the page hands them over with `terrain()` and `sheet()` until the list is empty, and only then
+  may the tile be filled. A camera must ask for heights with the step of a mesh that is loaded. A tile on measured heights
+  takes about 110 ms of one core instead of 45.
+- Snow ends where the land says: up the heights, in hollows, on slopes turned from the star (from the point under the star
+  on a locked planet), in patches from whole countries to a hand; where the map has no ice, only cold makes snow.
 - Craters are uneven: sharp rims, terraces, central peaks, chutes and rays, each with an age of its own.
 - Edges of a tile and single places (`height()`) are worked out in doubles from the direction alone, so neighbours meet bit
   for bit. Inside, relief many times wider than the tile comes from every eighth sample, the rest in floats from the tile's

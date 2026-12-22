@@ -64,6 +64,7 @@ def bytes_of(a):
 def layer(name, material, table, out):
     slope, height, sky, colour, rough, row = read(material, table)
     light = float(brightness(colour).mean())
+    colour0 = colour.mean((0, 1))
     steep = float(max(np.percentile(np.abs(slope), 99.8), .05))
     form, look = np.zeros((2 * SIZE, SIZE, 4), np.uint8), np.zeros((2 * SIZE, SIZE, 4), np.uint8)
     square, size = (slope * slope).sum(-1), SIZE
@@ -87,7 +88,7 @@ def layer(name, material, table, out):
         files[kind] = path.stat().st_size
     print(name, files, flush=True)
     return {"title": material["title"], "group": material["group"], "metres": row["side"], "deep": row["deep"], "middle": row["middle"], "steep": round(steep, 4),
-            "light": round(light, 5), "palette": material["palette"], "tied": material.get("tied"), "roughness": material["roughness"], "through": material.get("through", 0),
+            "light": round(light, 5), "mean": [round(float(v) / light, 4) for v in colour0], "palette": material["palette"], "tied": material.get("tied"), "roughness": material["roughness"], "through": material.get("through", 0),
             "where": material["where"], "aiverseMacro": material["aiverseMacro"], "surface": material.get("surface", [])}
 
 
@@ -144,7 +145,8 @@ def main():
     path = a.out / "layers.json"
     old = json.loads(path.read_text(encoding="utf-8"))["layers"] if a.only and path.exists() else {}
     made = old | {name: layer(name, materials[name], table, a.out) for name in chosen}
-    rows = {name: dict(made[name], layer=i) for i, name in enumerate(n for n in materials if n in made)}
+    packed = json.loads((HERE / "macro" / "materials.json").read_text(encoding="utf-8"))       # the profile as numbers for the shader
+    rows = {name: dict(made[name], layer=i, grit=materials[name].get("grit"), soft=materials[name].get("soft", 0), packed=packed[name]) for i, name in enumerate(n for n in materials if n in made)}
     path.write_text(json.dumps({"version": 1, "size": SIZE, "format": "tools/macro/pack.py", "layers": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
