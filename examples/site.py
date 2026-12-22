@@ -169,6 +169,8 @@ def facts(data, src):
     out = {"au": d.get("semiMajorAU"), "periodDays": d.get("periodDays"), "dayHours": d.get("dayHours"), "locked": bool(d.get("locked")),
            "eccentricity": d.get("eccentricity"), "starL": d.get("starLuminositySun"), "starM": d.get("starMassSun"),
            "ocean": e["oceanPermille"] / 1000, "gases": [["N₂", round(max(0, 1 - sum(air.values())), 4)], *([k, v] for k, v in air.items() if v > 1e-4)]}
+    if data["exoplanet"]["derived"].get("eccentricity", {}).get("source") != "observed":
+        out["roundAssumed"] = True               # nobody measured the shape of the orbit: the model takes a circle
     globe = src / "globe" / "globe.json"
     if globe.exists():
         g = json.loads(globe.read_text(encoding="utf-8"))
