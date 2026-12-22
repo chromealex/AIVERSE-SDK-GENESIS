@@ -714,7 +714,7 @@ public:
         if (to==scale_) return; scale_=to; slow_=quick_=0; constexpr const char* k[]={"","0.62","0.5","0.4"};
         if (to) setenv("AIVERSE_RENDER_SCALE",k[to],1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
     }
-    double held=0; int rested=0;                // seconds the picture has stood on a phone at rest
+    double held=0;                              // seconds the picture has stood while only the clouds move
     double drew_=0; int slow_=0, quick_=0, scale_=0;
 
     // ---- one frame
@@ -806,8 +806,8 @@ public:
         const bool waves=busy || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
         if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
-        // A phone at rest draws the weather a third as often: it goes on by itself, and the battery lasts.
-        if (lean && still>1.2 && !waves && ++rested%3) { held+=dt; pageFrame(0); return; }
+        // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
+        if (still>1.2 && !waves && held+dt<(lean ? .062 : .031)) { held+=dt; pageFrame(0); return; }
         dt+=held; held=0;
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
