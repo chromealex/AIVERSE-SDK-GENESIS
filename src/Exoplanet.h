@@ -1010,15 +1010,22 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         }
         return cooling ? lo : hi;
     };
-    // The same for the searches: a sea under an air that is steam from the ground up
-    // is boiling. Its emission is the flat steam limit, which a 0.2 % change of
-    // sunlight meets anywhere from 310 to 420 K under a thin air: no state to stay in.
-    auto settle=[&](double t,double c,double w,double bg) {
-        return column::steam(airAt(t,c,w,bg)) ? 1.0 : net(t,c,w,bg);
+    // The balance of a planet whose air at temperature t holds co2(t). Under an air
+    // that is steam from the ground up the emission is the flat steam limit, which a
+    // 0.2 % change of sunlight meets anywhere from 310 to 420 K when the air is thin:
+    // a sea that has a balance below the steam stays there. Without one (a hydrogen
+    // layer that warms the sea until its steam sheds the heat) the steam's counts.
+    auto balance=[&](auto&& co2At,auto&& wetOf,double bg,double lo,double hi) {
+        auto f=[&](double t) { const double c=co2At(t); return net(t,c,wetOf(c),bg); };
+        const double sea=warmRoot([&](double t) {
+            const double c=co2At(t);
+            return column::steam(airAt(t,c,wetOf(c),bg)) ? 1.0 : net(t,c,wetOf(c),bg);
+        },lo,hi);
+        return sea<hi*0.999 ? sea : warmRoot(f,lo,hi);
     };
     constexpr double searchFloor=40, thermostatTop=420;    // K, the ends of the searches
     auto surfaceT=[&](double c,double w,double bg) {
-        return warmRoot([&](double t) { return settle(t,c,w,bg); },searchFloor,w>0 ? 400.0 : 2500.0);
+        return balance([&](double) { return c; },[&](double) { return w; },bg,searchFloor,w>0 ? 400.0 : 2500.0);
     };
     // The warmest belt above the global mean: the tropics (~15 K) of a spinning
     // planet; on a locked one the day side, from the heat-redistribution scaling
@@ -1114,7 +1121,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         } else {
             // 1. Thermostat: the temperature where weathering at that temperature
             //    leaves just the CO2 that keeps it there (bisection; unique root).
-            T=warmRoot([&](double t) { const double c=weathered(t); return settle(t,c,wetAt(c),background); },150.0,thermostatTop);
+            T=balance(weathered,wetAt,background,150.0,thermostatTop);
             co2=weathered(T);
             double tau=0;
             net(T,co2,wetAt(co2),background,&tau);
@@ -1148,7 +1155,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                     // is taken, so the colder poles and night side would trap still more.
                     const double given=co2;
                     auto held=[&](double t) { return std::min(given,column::detail::frostCo2Pa(t)); };
-                    T=warmRoot([&](double t) { const double c=held(t); return settle(t,c,wetAt(c),background); },searchFloor,wetAt(given)>0 ? 400.0 : 2500.0);
+                    T=balance(held,wetAt,background,searchFloor,wetAt(given)>0 ? 400.0 : 2500.0);
                     co2=held(T);
                     collapsed=co2<0.99*given;
                     if (collapsed) notes.push_back("So cold that CO2 freezes onto the ground: the air holds only "+fmt("%.3g",co2)+" Pa of it, the rest lies as ice.");
