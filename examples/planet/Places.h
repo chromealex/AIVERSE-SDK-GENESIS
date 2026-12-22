@@ -56,7 +56,7 @@ private:
 #include "places/Eiffel.h"
 #include "places/LosRodeos.h"
 #include "places/Osutaka.h"
-namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
+namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the sign, tools/landmarks/mesamota.py
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare)*0,GoneAll,places::redSquare},
