@@ -22,6 +22,7 @@ namespace genesis::world {
 struct Anchor {
     Axes axes;                  // its own +X, +Y (north), +Z in space
     double radius=1;
+    bool landed=false;          // a craft that stands on the ground
     double fit=1;               // how much wider than the body its overview is: 2.3 with the rings of Saturn
     double closest=.02;         // from the ground, m
     Vec star;                   // from the body to the star that lights it; zero for a star
@@ -316,6 +317,9 @@ private:
             const Vec up=unit(w.apart(b.host,body)); Vec d=cross(up,sun);
             d=unit(dot(d,d)>1e-6 ? d : cross(up,kNorth));
             const Vec lit=sun-up*std::min(0.,dot(sun,up));        // never from under its own horizon
+            if(b.landed) {      // as a photographer would: from the lit side, a little above, the horizon behind it
+                const Vec flat=lit-up*dot(lit,up), side=dot(flat,flat)>.01 ? unit(flat) : d; s.direction=b.axes.in(unit(side*.8+d*.45+up*.42)); return s;
+            }
             s.direction=b.axes.in(unit(unit(dot(lit,lit)>1e-4 ? lit : d)*.9+up*.3+d*.35)); return s;
         }
         if(length(b.side)>0) { s.direction=unit(b.side); return s; }
@@ -499,6 +503,8 @@ private:
         const double g=near>0 ? w.ground(on_,spot_.direction,clamp(spot_.distance*.002,.01,3000))*near : 0;
         ground_=fresh_ ? g : ground_+(g-ground_)*(1-std::exp(-dt*(spot_.distance<100 ? 14 : 8)));
         const auto [base,look]=stand(b,spot_,ground_); View v; v.body=on_; v.focus=spot_.distance+(near>0 ? 0 : b.radius); v.eye=base+look.z*spot_.distance;
+        // A craft is looked at in its middle, not at the top of the ball around it; close up the camera goes over its skin.
+        if(b.craft) v.eye=v.eye-b.axes.out(spot_.direction)*(b.radius*smooth(std::log(b.radius*.6),std::log(b.radius*3),std::log(spot_.distance)));
         double r=length(v.eye); v.altitude=r-b.radius;
         if(near>0 && !b.craft) {           // the slope behind the camera may be higher than the ground it looks at
             const Vec d=v.eye*(1/r); const double e=w.ground(on_,b.axes.in(d),clamp(spot_.distance*.01,.02,3000)), m=clamp(spot_.distance*.12,.012,60);
