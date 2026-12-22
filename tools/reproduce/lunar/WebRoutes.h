@@ -45,6 +45,7 @@ void main() {
     v_kind=vec3(a_kind.y,a_kind.z,0.0);
     p=mix(p,u_eye.xyz,u_scale.z);
     gl_Position=u_viewProj*(u_world*vec4(p,1.0));
+    gl_Position.z-=u_eye.w*gl_Position.w;   // as WebLean moves the ground
 })";
     static constexpr const char* fragment=R"(
 in vec4 v_at;
@@ -196,7 +197,7 @@ public:
         ib=dev.createBuffer(d);
     }
     // `eye` in metres of the landing frame, `pixel` in radians.
-    void draw(aiverse::render::Renderer3D& renderer,aiverse::render::float3 eye,float units,float pixel) {
+    void draw(aiverse::render::Renderer3D& renderer,aiverse::render::float3 eye,float units,float pixel,float bias) {
         if(!vb.valid() || !ib.valid())return;
         visible.clear();
         // A chunk smaller than a pixel and a half has nothing to show.
@@ -209,7 +210,7 @@ public:
         Uniforms u{};
         const auto world=aiverse::render::mat4::scale({units,units,units});
         std::copy_n(world.m,16,u.world);
-        u.eye[0]=eye.x;u.eye[1]=eye.y;u.eye[2]=eye.z;
+        u.eye[0]=eye.x;u.eye[1]=eye.y;u.eye[2]=eye.z;u.eye[3]=bias;
         u.scale[0]=pixel;u.scale[1]=core;u.scale[2]=.004f;
         renderer.drawCustom([this,u,&renderer](Device& dev) {
             dev.setPipeline(pipe);

@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — cosmetic mesh authoring only. Renderer3D handles
 // visibility, surface lighting, temporal reprojection and shadow casting.
 #pragma once
+#include "LunarRocks.h"
 #include "WebGround.h"
 #include "engine/render/Renderer3D.h"
 
@@ -38,6 +39,11 @@ class WebGrains {
     std::vector<aiverse::render::Material> powderMaterial,rockMaterial;
     static constexpr double fineStart=.041,fineFull=.022;
 
+    // Metres of the landing frame on the chart of the stones. Tiles count
+    // their cells there, so a new frame finds the same fragments.
+    double anchorX=0,anchorZ=0;
+    uint32_t frame=0;
+    static constexpr uint32_t soil=0x5e7825abu;
     static uint32_t mix(uint32_t x) {
         x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
         return x^(x>>16);
@@ -228,7 +234,7 @@ class WebGrains {
             vertex.tangent={outward.x,outward.y,outward.z,1.f};
             const float value=colour*(.52f+.51f*fleck+.27f*crack+.09f*vein+
                                        (fleck>.94f ? .46f : 0.f));
-            const float tint=hue+.056f*(chip-.5f);
+            const float tint=hue+.012f*(chip-.5f);
             auto channel=[&](float scale,int shift) {
                 const auto get=[&](uint32_t color){return float((color>>shift)&255);};
                 const float parent=(k*get(A.color)+i*get(B.color)+j*get(C.color))*inv;
@@ -309,12 +315,13 @@ class WebGrains {
     }
 
     bool fill(Device& device,Tile& tile,const WebGround& bed,const SurfaceCharts& charts,
-                     int tx,int tz,uint32_t site,int band,int group,bool inspect,int fx,int fz) {
+                     int tx,int tz,int band,int group,bool inspect,int fx,int fz) {
         namespace r=aiverse::render;
+        constexpr uint32_t site=soil;
         Model& m=tile.mesh;
         if (tile.resident) r::releaseModel(device,m);
         tile.resident=false;
-        tile.x=tx; tile.z=tz; tile.site=site;
+        tile.x=tx; tile.z=tz; tile.site=frame;
         tile.inspect=inspect; tile.focusX=fx; tile.focusZ=fz;
         const auto [width,count]=bands[band];
         const float spacing=width/count;
@@ -366,8 +373,8 @@ class WebGrains {
                 const uint32_t bits=mix(site^mix(uint32_t(a))^mix(0x9e3779b9u+uint32_t(b)));
                 const float f=float(bits&1023)/1023;
                 const float chip=float((bits>>10)&255)/255;
-                const double x=bend(b,528211u)+step*(a+.32*(double((bits>>18)&127)/127-.5));
-                const double z=bend(a,77597u)+step*(b+.32*(double(bits>>25)/127-.5));
+                const double x=bend(b,528211u)+step*(a+.32*(double((bits>>18)&127)/127-.5))-anchorX;
+                const double z=bend(a,77597u)+step*(b+.32*(double(bits>>25)/127-.5))-anchorZ;
                 const auto dust=powder(x,z,site);
                 const float light=std::max(0.f,dust.tint);
                 const float grain=.31f*chip+.69f*f;
@@ -443,15 +450,15 @@ class WebGrains {
         }
         // Sparse angular fragments between centimetre clasts. A separate
         // stream keeps all larger stones fixed when fragment counts change.
-        if (band==0) for (uint32_t i=group;i<1700;i+=groups) {
+        if (band==0) for (uint32_t i=group;i<1100;i+=groups) {
             const auto key=mix(salt+0x9e3779b9u+i);
-            const double x=width*(tx+double(key&65535)/65536+jitter(key));
-            const double z=width*(tz+double(key>>16)/65536+jitter(key^0x73ea41u));
+            const double x=width*(tx+double(key&65535)/65536+jitter(key))-anchorX;
+            const double z=width*(tz+double(key>>16)/65536+jitter(key^0x73ea41u))-anchorZ;
             const auto bits=mix(key);
             const float radius=.00023f+.00091f*float(bits&255)/255;
             if(bed.touchesSole(x,z,1.3f*radius))continue;
             if(rolls(bed,x,z,bits))continue;
-            const float top=radius*(.21f+.55f*float((bits>>8)&255)/255);
+            const float top=radius*(.42f+.62f*float((bits>>8)&255)/255);
             const float angle=6.2831853f*float(bits>>16)/65536;
             const float u=radius*std::cos(angle),v=radius*std::sin(angle);
             const float yOffset=powder(x,z,site).lift;
@@ -465,11 +472,19 @@ class WebGrains {
                 p.tangent={t.x,t.y,t.z,1};
                 p.color=0xff000000u|0x010101u*uint32_t(tint*(113+(bits>>25)));
             };
-            emit(.16f*u,.16f*v,top,1);
-            emit(u,v,-.15f*radius-yOffset,.6f);
-            emit(-.58f*u-.74f*v,-.58f*v+.74f*u,-.15f*radius-yOffset,.72f);
-            emit(-.73f*u+.52f*v,-.73f*v-.52f*u,-.15f*radius-yOffset,.8f);
-            m.indices.insert(m.indices.end(),{first,first+2,first+1,first,first+3,first+2,first,first+1,first+3});
+            // A tilted broken face above three uneven sides.
+            const float corner[3][2]{{1,0},{-.58f,.74f},{-.73f,-.52f}};
+            for(int k=0;k<3;++k) {
+                const float a=corner[k][0],b=corner[k][1],cut=.50f+.11f*float((bits>>(3*k))&3);
+                const float du=a*u-b*v,dv=a*v+b*u;
+                emit(cut*du,cut*dv,top*(.62f+.19f*float((bits>>(2*k+9))&2)),1);
+                emit(du,dv,-.15f*radius-yOffset,.62f+.09f*k);
+            }
+            m.indices.insert(m.indices.end(),{first,first+4,first+2});
+            for(uint32_t k=0;k<3;++k) {
+                const uint32_t a=first+2*k,b=first+2*((k+1)%3);
+                m.indices.insert(m.indices.end(),{a,b,b+1,a,b+1,a+1});
+            }
         }
         // Interleave ownership across the fragment boundaries. Keep each
         // original cell seed and position, including on negative tile indices.
@@ -494,8 +509,8 @@ class WebGrains {
             };
             // A jittered world cell with a broad size distribution; shape
             // and occasional pale inclusions vary independently of the view.
-            const double x=double(width)*(sourceX+(cellX+random())/count+(band?0:jitter(key)));
-            const double z=double(width)*(sourceZ+(cellZ+random())/count+(band?0:jitter(key^0x58ab03u)));
+            const double x=double(width)*(sourceX+(cellX+random())/count+(band?0:jitter(key)))-anchorX;
+            const double z=double(width)*(sourceZ+(cellZ+random())/count+(band?0:jitter(key^0x58ab03u)))-anchorZ;
             const float size=random();
             // The broad field contains partly buried gravel, not a
             // centimetre rock in every 30 mm cell. Keep a long fine tail.
@@ -504,23 +519,21 @@ class WebGrains {
                                spacing*(.024f+.22f*size*size*size);
             if(bed.touchesSole(x,z,1.6f*radius))continue;
             if(rolls(bed,x,z,key))continue;
-            const float height=radius*(.19f+.49f*random())*(band>=2?.75f:.69f);
+            const float height=radius*(.34f+.52f*random())*(band>=2?.75f:.82f);
             // Anchor each crown to the compacted bed before the finer
             // mesh arrives. The rim still extends below the bare terrain.
-            const float base=powder(x,z,site).lift+.0000105f;
+            const float base=powder(x,z,site).lift+.0000105f-.05f*radius;
             const float aspect=.41f+.56f*random();
             const float angle=6.2831853f*random();
             const float cs=std::cos(angle),sn=std::sin(angle);
             const float lean=(random()-.5f)*.60f;
-            const float colour=.29f+.44f*random()+.23f*random();
-            const float hue=(random()-.5f)*.13f;
+            const float colour=.46f+.30f*random()+.18f*random();
+            const float hue=(random()-.5f)*.03f;
             const uint32_t begin=uint32_t(m.vertices.size());
-            // Spend the old fracture budget on silhouette vertices.
-            // Large fragments average nine sides x five triangles, the
-            // same 45 as five old wedges x three subdivided faces.
+            // The pebbles are the stones that LunarGravel.h scatters.
             const bool large=radius>.0015f;
-            const uint32_t sides=large ? 8+state%3 : radius>.00066f ? 5 : 4+state%3;
-            const uint32_t rings=large?3:2;
+            const uint32_t sides=radius>.00066f ? 5 : 4+state%3;
+            constexpr uint32_t rings=2;
             const float bedY=large?float(bed.height(x,z)):0.f;
             const auto slope=large?bed.smoothNormal(x,z):r::float3{0,1,0};
             auto emit=[&](float u,float v,float altitude,r::float3 normal,float occlusion) {
@@ -551,26 +564,29 @@ class WebGrains {
             const float cx=.57f*lean,cz=.11f*aspect*(random()-.5f);
             const float tiltX=.26f*(random()-.5f),tiltZ=.20f*(random()-.5f);
             const float seam=6.2831853f*random();
-            emit(cx,cz,height*.92f,{-cs*tiltX+sn*tiltZ,1,-sn*tiltX-cs*tiltZ},1);
-            for (uint32_t s=0;s<sides;++s) {
+            if(!large)emit(cx,cz,height*.92f,{-cs*tiltX+sn*tiltZ,1,-sn*tiltX-cs*tiltZ},1);
+            if(!large)for (uint32_t s=0;s<sides;++s) {
                 const float theta=(s+.38f*random())*6.2831853f/sides;
                 const float dx=std::cos(theta),dz=std::sin(theta);
                 const float extent=.93f+.13f*random()+.10f*std::sin(3*theta+seam);
                 const float u=extent*dx-cx,v=extent*dz*aspect-cz;
                 const float nx=cs*dx-sn*dz,nz=sn*dx+cs*dz;
-                const float cut=large?.42f+.18f*random():.52f+.21f*random();
+                const float cut=.52f+.21f*random();
                 const float top=.77f+.16f*random()+tiltX*dx+tiltZ*dz;
                 emit(cx+cut*u,cz+cut*v,top*height,
                      {.31f*nx,1,.31f*nz},.90f+.15f*random());
-                if(large) {
-                    const float edge=.76f+.14f*random();
-                    emit(cx+edge*u,cz+edge*v,(.36f+.25f*random())*top*height,
-                         {nx,.57f+.38f*random(),nz},.73f+.23f*random());
-                }
                 // The drawn powder can lie lower than the exact height on a
                 // sharp crest. A short root keeps fine grains from standing
                 // there like bristles.
                 emit(cx+u,cz+v,-.13f*radius-std::clamp(base,0.f,2*radius),{nx,.13f,nz},.48f);
+            }
+            const auto& part=LunarRocks::parts[mix(key^0x3c51u)%LunarRocks::stones][1];
+            if(large)for(uint32_t q=0;q<part.vertices;++q) {
+                const int16_t* p=LunarRocks::points+7*(part.vertex+q);
+                const float X=LunarRocks::unit*p[0],Y=LunarRocks::unit*p[1],Z=aspect*LunarRocks::unit*p[2];
+                const float nx=p[3],ny=p[4]*radius/(1.25f*height),nz=p[5]/aspect;
+                emit(X,Z,Y>0?1.25f*height*Y:Y/.3f*(.13f*radius+std::clamp(base,0.f,2*radius)),
+                     {cs*nx-sn*nz,ny,sn*nx+cs*nz},p[6]/127.f);
             }
             // Decay extra chips towards the parent surface, instead of
             // changing every stone at the same inspection radius.
@@ -586,7 +602,11 @@ class WebGrains {
                 if (detail>0) crag(m,a,b,c,begin,state,n,radius,colour,hue,detail);
                 else m.indices.insert(m.indices.end(),{a,b,c});
             };
-            for (uint32_t s=0;s<sides;++s) {
+            if(large)for(uint32_t q=0;q<part.triangles;++q) {
+                const uint16_t* f=LunarRocks::indices+3*(part.triangle+q);
+                face(begin+f[0],begin+f[1],begin+f[2]);
+            }
+            else for (uint32_t s=0;s<sides;++s) {
                 const uint32_t a=begin+1+rings*s,b=begin+1+rings*((s+1)%sides);
                 face(begin,b,a);
                 for(uint32_t row=0;row+1<rings;++row) {
@@ -693,7 +713,8 @@ public:
     int level() const { return closeRock ? 3 : visibleLevel; }
 
     bool update(Device& dev,const WebGround& bed,const SurfaceCharts& charts,double x,double z,double distance,
-                uint32_t seed,bool enabled) {
+                uint32_t frameId,double ax,double az,bool enabled) {
+        frame=frameId;anchorX=ax;anchorZ=az;
         for (auto& t:tiles) t.visible=false;
         visibleLevel=0;
         // A fixed modulo cache bounds the number of GPU resources. Keep
@@ -724,7 +745,7 @@ public:
             const int k=distance<fineStart ? (pass+3)%4 : pass;
             const auto [width,count]=bands[k];
             const int side=k ? 3 : coarseSide;
-            const int cx=int(std::floor(x/width)),cz=int(std::floor(z/width));
+            const int cx=int(std::floor((x+ax)/width)),cz=int(std::floor((z+az)/width));
             // Fine layers start earlier than the resolvable range, keeping
             // the 85 mm and 20 mm inspection stops fully populated.
             const double far=k==3 ? fineStart : k==2 ? .145 : k==1 ? .455 : 4.*lens;
@@ -735,16 +756,16 @@ public:
             for (int row=0;row<side;++row) for (int col=0;col<side;++col) {
                 const int i=cx+order[col],j=cz+order[row];
                 const int slot=side*wrap(j,side)+wrap(i,side);
-                const double dx=x/width-(i+.5),dz=z/width-(j+.5);
+                const double dx=(x+ax)/width-(i+.5),dz=(z+az)/width-(j+.5);
                 const bool inspect=k<2 && distance<.115 &&
-                    std::abs(focusStep*fx-(i+.5)*width)<width*.5+margin &&
-                    std::abs(focusStep*fz-(j+.5)*width)<width*.5+margin;
+                    std::abs(focusStep*fx+ax-(i+.5)*width)<width*.5+margin &&
+                    std::abs(focusStep*fz+az-(j+.5)*width)<width*.5+margin;
                 for (int group=0;group<(k?1:groups);++group) {
                     const int index=k ? coarseSlots+9*(k-1)+slot : groups*slot+group;
                     auto& tile=tiles[index];
                     float fraction;
                     if (!k) {
-                        const auto bits=mix(seed^uint32_t(i)*0xd192ed03u^uint32_t(j)*0x94d049bbu);
+                        const auto bits=mix(soil^uint32_t(i)*0xd192ed03u^uint32_t(j)*0x94d049bbu);
                         const double phase=(group+double(bits&65535)/65536)/groups;
                         const double start=(2.65+1.35*phase)*lens;
                         const double full=(near+.35*phase)*lens;
@@ -768,13 +789,13 @@ public:
                     // Only replace it when inspecting a different footprint.
                     const bool refocus=inspect &&
                         (!tile.inspect || tile.focusX!=fx || tile.focusZ!=fz);
-                    const bool missing=!tile.resident || tile.x!=i || tile.z!=j || tile.site!=seed;
+                    const bool missing=!tile.resident || tile.x!=i || tile.z!=j || tile.site!=frame;
                     if (missing || refocus) {
                         if (budget<=0 || emscripten_get_now()>=deadline) {
                             catchUp=true;
                             if (missing) continue;
                         } else {
-                            if (!fill(dev,tile,bed,charts,i,j,seed,k,group,inspect,fx,fz)) return false;
+                            if (!fill(dev,tile,bed,charts,i,j,k,group,inspect,fx,fz)) return false;
                             budget-=k==2 ? 3 : 1;
                         }
                     }
