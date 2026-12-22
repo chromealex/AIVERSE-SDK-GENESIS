@@ -74,7 +74,7 @@ function mount(parent, o) {
   function say(f) {
     const g = f.felt / 9.80665, broken = f.r <= f.craft, hour = f.left === null ? '' : T('до центра') + ' ' + span(f.left);
     if (f.inside) return [T('Горизонт пройден, назад пути нет'), f.mode === 'brake' ? T('двигатель лишь меняет срок') + ', ' + hour : hour];
-    if (broken && f.mode !== 'hang') return [T('Аппарат уже разорван притяжением'), T('дальше летит только взгляд')];
+    if (broken) return [T('Аппарат уже разорван притяжением'), f.mode === 'hang' ? T('перегрузка') + ' ' + large(g) + ' g' : T('дальше летит только взгляд')];
     if (f.mode === 'hang') return [f.sinking ? T('Спуск к самому краю') : T('Двигатель держит'), T('перегрузка') + ' ' + large(g) + ' g' + (g > 100 ? ', ' + T('живой не выдержит') : '')];
     if (f.mode === 'brake') return [T('Торможение'), T('перегрузка') + ' ' + large(g) + ' g'];
     return [f.felt > 1 ? T('Разгон до свободного падения') : T('Падение, вы невесомы'), hour];
