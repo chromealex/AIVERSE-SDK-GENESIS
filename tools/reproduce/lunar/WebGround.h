@@ -77,7 +77,7 @@ public:
                     const float blend=std::clamp((1.93f-r)*3.5f,0.f,1.f);
                     surface+=blend*(-.38f*wall+(.155f+.049f*ripple-.158f*cut)*rim*rim+
                         .092f*cut*slump*slump+
-                        (.018f+.029f*rim+.013f*slump)*noise+.38f*std::clamp(p.y-surface,-.09f,.09f));
+                        (.018f+.029f*rim+.013f*slump)*noise+.38f*std::clamp(p.y-surface,0.f,.01f));
                 }
             }
             p.y=std::lerp(surface,p.y,t*t*(3-2*t));
