@@ -344,6 +344,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)
     set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # Ruts and footprints pressed into any ground, and the routes on the Moon.
+    add_executable(planet_tracks tests/PlanetTracks.cpp)
+    add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")

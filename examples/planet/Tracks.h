@@ -1,0 +1,224 @@
+#pragma once
+// Wheel ruts and footprints pressed into the ground of any body: a Surface over another Surface. The routes are lines from
+// published positions (docs/lunar-sites.md); single prints and lugs are illustrative. No renderer here.
+//
+// A mark belongs to the route and not to the tile: on a finer step it only gains detail. What a step cannot hold is not
+// pressed but darkens the ground by its share, so a route stays visible from as far as it is on photographs.
+#include "Noise.h"
+#include <cstring>
+#include <memory>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace genesis::planet {
+
+class Tracks final : public Surface {
+public:
+    enum Kind : unsigned { boots=1, lrv, lunokhod, yutu, pragyan };
+    /// How a kind marks the ground, metres. gauge: half the distance between the ruts, tread: half the width of one.
+    struct Mark { double gauge, tread, depth, pitch; };
+    static Mark mark(unsigned kind) {
+        switch (kind) {
+            case lrv: return {.915,.115,.013,.098};
+            case lunokhod: return {.80,.15,.022,.070};
+            case yutu: return {.62,.075,.013,.047};
+            case pragyan: return {.29,.04,.008,.032};
+            default: return {.11,.075,.018,.035};
+        }
+    }
+    static constexpr double coarsest=4;     // metres of a step beyond which nothing is left to see
+
+    /// Bytes of tracks.bin: sections, then kind | flags << 8 (1 starts at a lander, 2 ends under the vehicle), source, points,
+    /// and latitude, longitude in 1e-7 degree; little-endian words. A broken file leaves the ground as it is.
+    static std::unique_ptr<Surface> press(std::unique_ptr<Surface> ground, std::span<const std::uint8_t> file) {
+        auto t=std::unique_ptr<Tracks>(new Tracks);
+        if (!ground || !t->read(file,ground->radius())) return ground;
+        t->ground_=std::move(ground);
+        return t;
+    }
+    const Surface& ground() const { return *ground_; }
+
+    double radius() const override { return ground_->radius(); }
+    double warmth(Vec d) const override { return ground_->warmth(d); }
+    double sea() const override { return ground_->sea(); }
+    double height(Vec d, double step) const override {
+        double h=ground_->height(d,step);
+        if (step>coarsest) return h;
+        double lift=0;
+        for (const auto& s:sections_) {
+            if (length(d-s.middle)*radius()>s.reach) continue;
+            Near best;
+            for (const auto& c:s.chunks) if (length(d-c.middle)*radius()<=c.reach) for (int i=c.from;i<c.to;++i) approach(s,i,d,step,best);
+            if (best.segment>=0) { const Print p=print(s,best,step); if (std::fabs(p.lift)>std::fabs(lift)) lift=p.lift; }
+        }
+        return h+lift;
+    }
+    void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
+        ground_->fill(tile,n,height,cover);
+        const double R=radius(), step=tile.side(R)/n;
+        if (step>coarsest) return;
+        const Vec middle=tile.at(.5,.5); const double around=tile.side(R)*.9+4*step;
+        const int w=n+3; const auto count=std::size_t(w)*std::size_t(w);
+        std::vector<Near> near; std::vector<int> touched; std::vector<Print> prints;
+        for (const auto& s:sections_) {
+            if (length(middle-s.middle)*R>s.reach+around) continue;
+            if (near.empty()) { near.resize(count); prints.resize(count); }
+            touched.clear();
+            for (const auto& c:s.chunks) {
+                if (length(middle-c.middle)*R>c.reach+around) continue;
+                for (int k=c.from;k<c.to;++k) {
+                    // Only the points of the tile this piece can reach.
+                    const auto a=onTile(tile,s.points[std::size_t(k)]), b=onTile(tile,s.points[std::size_t(k)+1]);
+                    const double pad=(s.wide+step)/step*1.5+1;       // a face stretches its tiles by up to a third
+                    const int i0=std::max(-1,int(std::floor(std::min(a.first,b.first)*n-pad))), i1=std::min(n+1,int(std::ceil(std::max(a.first,b.first)*n+pad)));
+                    const int j0=std::max(-1,int(std::floor(std::min(a.second,b.second)*n-pad))), j1=std::min(n+1,int(std::ceil(std::max(a.second,b.second)*n+pad)));
+                    for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) {
+                        const int at=(j+1)*w+i+1; Near& q=near[std::size_t(at)];
+                        const bool fresh=q.segment<0;
+                        approach(s,k,tile.at(double(i)/n,double(j)/n),step,q);
+                        if (fresh && q.segment>=0) touched.push_back(at);
+                    }
+                }
+            }
+            for (const int at:touched) {
+                Near& q=near[std::size_t(at)];
+                const Print p=print(s,q,step);
+                Print& o=prints[std::size_t(at)];
+                if (std::fabs(p.lift)>std::fabs(o.lift)) o.lift=p.lift;      // the deeper mark wins where two cross
+                if (std::fabs(p.shade-1)>std::fabs(o.shade-1)) o.shade=p.shade;
+                q={};
+            }
+        }
+        if (near.empty()) return;
+        for (std::size_t i=0;i<count;++i) {
+            height[i]+=prints[i].lift;
+            if (prints[i].shade!=1) for (auto& c:cover[i].color) c=std::uint8_t(std::clamp(std::lround(c*std::sqrt(prints[i].shade)),0l,255l));   // colour is a square root
+        }
+    }
+
+private:
+    struct Chunk { int from=0, to=0; Vec middle; double reach=0; };
+    struct Section {
+        unsigned kind=0; std::uint32_t seed=0;
+        double from=0, wide=0, whole=0;     // metres: where the marks start, how far they reach aside, length
+        std::vector<Vec> points; std::vector<double> along;
+        std::vector<Chunk> chunks; Vec middle; double reach=0;
+    };
+    struct Near { int segment=-1; double away=1e30, along=0, side=0; };
+    struct Print { double lift=0, shade=1; };
+    std::unique_ptr<Surface> ground_;
+    std::vector<Section> sections_;
+
+    static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
+    static std::pair<double,double> onTile(const Tile& t, Vec d) {
+        const Face& f=kFaces[t.face]; const double k=std::max(dot(d,f.out),1e-3), s=std::ldexp(2.0,-t.level);
+        return {(std::atan(dot(d,f.across)/k)*4/kPi+1)/s-t.x,(std::atan(dot(d,f.along)/k)*4/kPi+1)/s-t.y};
+    }
+    /// The nearest place of the route. Counted from the point the piece begins at, so every tile gets the same bits.
+    void approach(const Section& s, int k, Vec d, double step, Near& best) const {
+        const double R=ground_->radius(); const Vec a=s.points[std::size_t(k)], ab=(s.points[std::size_t(k)+1]-a)*R, p=(d-a)*R;
+        const double l=length(ab); if (!(l>0)) return;
+        const Vec t=ab*(1/l); const double u=dot(p,t), v=dot(p,cross(a,t)), end=std::clamp(u,0.,l), away=std::hypot(u-end,v);
+        if (away>=best.away || away>s.wide+step) return;
+        // Past the first and the last point nothing has rolled.
+        const bool out=(k==0 && u<0) || (std::size_t(k)+2==s.points.size() && u>l);
+        best={k,away,s.along[std::size_t(k)]+(out ? u : end),v<0 ? -away : away};
+    }
+    /// Noise -1..1 that stays with the route; gone before its size falls under two steps.
+    static double soil(double x, double y, double size, double step, std::uint32_t seed) {
+        const double keep=ease((.5-step/size)*4); if (keep<=0) return 0;
+        x/=size; y/=size; const double fx=std::floor(x), fy=std::floor(y); x-=fx; y-=fy;
+        const auto at=[&](int i, int j) {
+            const auto h=Lattice::hash(std::uint32_t(std::int64_t(fx)+i),std::uint32_t(std::int64_t(fy)+j),7u,seed);
+            return (double(h&0xffffu)/32767.5-1)*(x-i)+(double(h>>16)/32767.5-1)*(y-j);
+        };
+        const double a=ease(x), b=ease(y);
+        return keep*std::clamp(1.4*std::lerp(std::lerp(at(0,0),at(1,0),a),std::lerp(at(0,1),at(1,1),a),b),-1.,1.);
+    }
+    /// Share of a step's square that lies inside a strip `wide` across, from the distance to its edge.
+    static double share(double edge, double wide, double step) { return ease(edge/std::max(step,1e-9)+.5)*std::min(1.,wide/step); }
+
+    Print print(const Section& s, const Near& q, double step) const {
+        const Mark m=mark(s.kind);
+        if (q.along<s.from || q.along>s.whole) return {};
+        return s.kind==boots ? sole(s,m,q,step) : rut(s,m,q,step);
+    }
+    Print rut(const Section& s, const Mark& m, const Near& q, double step) const {
+        const double v=std::fabs(q.side)-m.gauge, x=q.along, y=q.side;
+        const double scale=m.tread/.115, lump=soil(x,y,.061,step,s.seed), clod=soil(x,y,.023,step,s.seed+1), slump=soil(x,y,.17,step,s.seed+2);
+        const double edge=m.tread-std::fabs(v)+scale*(.010*slump+.006*lump+.0035*clod);
+        const double fine=ease(2-step/m.tread);                         // the strip has two steps at least
+        const double wall=ease((edge+.003)/std::max(.019,step)), dark=share(m.tread-std::fabs(v),2*m.tread,step);
+        const double berm=ease((edge+.055*scale)/(.045*scale))*(1-wall);
+        // Lugs press bars across the way, those of the lunar rover chevrons.
+        const double held=ease((.42-step/m.pitch)*5), z=x+(s.kind==lrv ? -.49*std::fabs(v) : 0.)+.003*clod;
+        const double worn=std::clamp(1-.9*std::max(0.,lump)-.7*std::max(0.,slump),.15,1.);          // slumped walls bury the bars
+        const double bar=held*worn*ease((.25-std::fabs(std::remainder(z,m.pitch))/m.pitch)/.17);
+        const double lift=fine*(m.depth*(-wall+.30*berm+.28*bar*wall)+.0022*clod*berm);
+        return {lift,1-.30*dark*(1-.35*bar)+.08*berm*fine};
+    }
+    /// Prints along a walk: left and right in turn, each a little off the line.
+    Print sole(const Section& s, const Mark& m, const Near& q, double step) const {
+        constexpr double stride=.62, half=.165;
+        const double dark=share(m.gauge+m.tread-std::fabs(q.side),2*(m.gauge+m.tread),step)*.42;     // the share of the strip the soles cover
+        const double seen=ease(1.6-step/.06);
+        if (seen<=0) return {0,1-.30*dark};
+        Print o;
+        const auto near=std::int64_t(std::floor(q.along/stride));
+        for (std::int64_t i=near-1;i<=near+1;++i) {
+            const auto h=Lattice::hash(std::uint32_t(i),3u,5u,s.seed);
+            const double foot=i&1 ? 1 : -1, c=(double(h&255u)/255-.5), e=(double((h>>8)&255u)/255-.5), turn=foot*.12+.12*c;
+            const double x=q.along-(double(i)+.5+.16*e)*stride, y=q.side-foot*m.gauge-.05*c;
+            if ((double(i)+.5)*stride>s.whole-half || i<0) continue;
+            const double u=x*std::cos(turn)+y*std::sin(turn), v=y*std::cos(turn)-x*std::sin(turn);
+            // The outline of a sole 33 cm long, wider at the toe.
+            const double width=.075+.032*u-.005*ease(1-std::fabs(u+.045)/.065), r=u>0 ? .073 : .054, a=std::fabs(u)-(half-r), b=std::fabs(v)-(width-r);
+            double edge=r-std::hypot(std::max(a,0.),std::max(b,0.))-std::min(0.,std::max(a,b));
+            if (edge<-.05) continue;
+            const double lump=soil(u,v,.022,step,h), clod=soil(u,v,.011,step,h+1);
+            edge+=.0011*clod+.0015*lump;
+            const double wall=ease((edge+.001)/std::max(.006,step)), inside=ease((edge-.008)/.004);
+            const double held=ease((.42-step/m.pitch)*5), bar=held*inside*ease((.137-std::fabs(u))/.008)*ease((.012-std::fabs(std::remainder(u,m.pitch)))/.009);
+            const double berm=ease((edge+.031+.009*lump)/.020)*(1-wall);
+            const double lift=berm*std::max(.001,.0032+.0022*lump+.0024*clod)-m.depth*wall+.0048*bar;
+            if (std::fabs(lift)>std::fabs(o.lift)) o={lift,1-.45*wall+.40*bar+.10*berm};
+        }
+        return {o.lift*seen,std::lerp(1-.30*dark,o.shade,seen)};
+    }
+
+    bool read(std::span<const std::uint8_t> file, double R) {
+        std::size_t at=0;
+        const auto word=[&](std::uint32_t& v) { if (at+4>file.size()) return false; v=std::uint32_t(file[at])|std::uint32_t(file[at+1])<<8|std::uint32_t(file[at+2])<<16|std::uint32_t(file[at+3])<<24; at+=4; return true; };
+        std::uint32_t count=0; if (!word(count) || count>10000) return false;
+        for (std::uint32_t k=0;k<count;++k) {
+            std::uint32_t head=0, source=0, points=0;
+            if (!word(head) || !word(source) || !word(points) || points<2 || points>65535 || (file.size()-at)/8<points) return false;
+            Section s; s.kind=head&255; s.seed=k*2654435761u+17;
+            if (s.kind<boots || s.kind>pragyan) return false;
+            for (std::uint32_t i=0;i<points;++i) {
+                std::uint32_t la=0, lo=0; word(la); word(lo);
+                const Vec d=direction(double(std::int32_t(la))*1e-7,double(std::int32_t(lo))*1e-7);
+                if (!s.points.empty() && length(d-s.points.back())*R<1e-4) continue;
+                s.along.push_back(s.points.empty() ? 0 : s.along.back()+length(d-s.points.back())*R); s.points.push_back(d);
+            }
+            if (s.points.size()<2) continue;
+            const Mark m=mark(s.kind); s.wide=m.gauge+m.tread+.12; s.whole=s.along.back();
+            if (head&256) s.from=s.kind==lunokhod ? 4.2 : s.kind==yutu ? 4 : s.kind==pragyan ? 3 : 0;    // the foot of the ramp
+            const int last=int(s.points.size())-1;
+            for (int i=0;i<last;i+=32) s.chunks.push_back(bound(s,i,std::min(i+32,last),R));
+            const Chunk all=bound(s,0,last,R); s.middle=all.middle; s.reach=all.reach;
+            sections_.push_back(std::move(s));
+        }
+        return at==file.size() && !sections_.empty();
+    }
+    static Chunk bound(const Section& s, int from, int to, double R) {
+        Vec low{2,2,2}, high{-2,-2,-2};
+        for (int i=from;i<=to;++i) { const Vec p=s.points[std::size_t(i)]; low={std::min(low.x,p.x),std::min(low.y,p.y),std::min(low.z,p.z)}; high={std::max(high.x,p.x),std::max(high.y,p.y),std::max(high.z,p.z)}; }
+        Chunk c{from,to,(low+high)*.5,0};
+        for (int i=from;i<=to;++i) c.reach=std::max(c.reach,length(s.points[std::size_t(i)]-c.middle)*R);
+        c.reach+=s.wide+coarsest; return c;
+    }
+};
+
+} // namespace genesis::planet
