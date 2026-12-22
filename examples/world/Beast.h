@@ -1,0 +1,25 @@
+#pragma once
+// One animal as Herd.h draws it. Apart from the drawing, so that the rules of who lives where are checked without a renderer.
+#include "../planet/Tile.h"
+#include <cstdint>
+
+namespace genesis::world {
+using planet::Vec;
+
+/// What an animal does; the pose goes from `was` to `act` with `blend`.
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide };
+
+struct Beast {
+    std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands
+    int kind=0;                     // index given by Herd::kind()
+    Vec dir{0,1,0};                 // unit, own axes of the body
+    double lift=0;                  // metres over the ground, for birds
+    double heading=0;               // radians from north towards east
+    double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
+    float size=1;                   // of the grown animal
+    float tint[3]{1,1,1};
+    Deed was=Deed::Stand, act=Deed::Stand;
+    float blend=1;
+};
+
+} // namespace genesis::world

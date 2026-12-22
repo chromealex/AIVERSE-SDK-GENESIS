@@ -38,6 +38,7 @@ public:
         return t;
     }
     const Surface& ground() const { return *ground_; }
+    const Surface* under() const override { return ground_.get(); }
     /// The same without a route yet, for a walker (tread()). A ground that has tracks already comes back as it is.
     static std::unique_ptr<Surface> bare(std::unique_ptr<Surface> ground) {
         if (!ground || dynamic_cast<Tracks*>(ground.get())) return ground;

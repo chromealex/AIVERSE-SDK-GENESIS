@@ -2,6 +2,7 @@
 // fit together, the same place always holds the same ice, and floats inside a tile agree with doubles at its edge.
 #include "../examples/planet/Ice.h"
 #include "../examples/planet/Iceberg.h"
+#include "../examples/planet/Ground.h"
 #include <cstdio>
 #include <map>
 #include <set>
@@ -113,9 +114,41 @@ void fields() {
         check(off<=n/200,"floats and doubles give one ice",double(off)/n);
     }
 }
+// The lower side of the floes: under the water, over the bed, under a floe or its ledge, the same from two tiles that meet.
+void keels() {
+    Look look;
+    look.sea=look.earth=true; look.seed=7;
+    Fields maps;
+    maps.width=256; maps.height.assign(256*128,-4000.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,0);
+    for (std::size_t i=2;i<maps.life.size();i+=3) maps.life[i]=215;
+    const Ground ground(look,std::move(maps),128);
+    constexpr int n=64, row=n+3;
+    static float low[row*row], there[row*row], next[row*row], nextThere[row*row];
+    static double high[row*row];
+    int under=0, over=0, tiles=0;
+    double apart=0;
+    for (const int level : {16,18}) for (int k=0;k<6;++k) {
+        double a=0, b=0;
+        const int face=faceOf(direction(-62.36+k*.004,.07),a,b);
+        const double q=std::ldexp(1.,level-1);
+        const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y};
+        if (!ground.underside(t,n,low,there)) continue;
+        ++tiles;
+        ground.fill(t,n,high,nullptr);
+        for (int i=0;i<row*row;++i) if (there[i]>=.5f) {
+            ++under; check(low[i]<=-.4f && low[i]>-40,"a keel is under the water",low[i]);
+            over+=high[i]>=-.75;
+        }
+        ground.underside(right,n,next,nextThere);
+        for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (there[i+n+1]>.6f && nextThere[i+1]>.6f) apart=std::max(apart,std::fabs(double(low[i+n+1])-next[i+1])); }
+    }
+    check(tiles>3 && under>5000,"there are floes to look at",under);
+    check(over>under*.97,"every keel has its floe above",double(over)/std::max(under,1));
+    check(apart<.05,"keels of two tiles meet",apart);
+}
 }
 int main() {
-    bergs(); parts(); places(); fields();
+    bergs(); parts(); places(); fields(); keels();
     if (!failures) std::puts("planet ice: ok");
     return failures!=0;
 }
