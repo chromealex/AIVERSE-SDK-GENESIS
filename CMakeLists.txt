@@ -508,6 +508,8 @@ set_tests_properties(scene_parity PROPERTIES DEPENDS "scene_0;scene_1")
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
 # Rover paths on Mars: whole, of the known length (docs/craft-mars.md).
 add_test(NAME mars_tracks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/mars_tracks.py")
+# Spacecraft on the bodies: data, models, words (docs/craft.md).
+add_test(NAME craft_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/craft_data.py")
 add_test(NAME kerr_parity COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
     "${CMAKE_SOURCE_DIR}/tests/kerr.py"
     "$<TARGET_FILE:genesis_kerr0>" "$<TARGET_FILE:genesis_kerr1>")
