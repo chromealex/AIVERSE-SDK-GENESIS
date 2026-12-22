@@ -319,8 +319,21 @@ class Plates:
         seam, fill = self.close(on, z[row, col], SEAM * float(smooth(10, 60, abs(ago))))
         world = np.where(seam, fill, np.where(on, z[row, col], bed))
         y, x = pixel(spin(q[self.near], self.v), W, H)                               # where a place of today was then
-        strip = ~self.core & (self.id < self.n) & seam[y, x]
-        return np.where(strip, world[y, x], z), world, on | seam, plate, row, col, y, x
+        # Under a neighbour the strip has the neighbour's ground, so no crack opens between the two.
+        strip = ~self.core & ~self.far & (seam | on if abs(ago) > 30 else seam)[y, x]
+        z = np.where(strip, world[y, x], z)
+        # Drowned edges of today leave a chain of pools where two plates stood together: inside the land they were land.
+        joint = np.zeros((H, W), bool)
+        for axis in (0, 1):
+            joint |= plate != np.roll(plate, 1, axis)
+        for _ in range(4):
+            joint = joint | np.roll(joint, 1, 0) | np.roll(joint, -1, 0) | np.roll(joint, 1, 1) | np.roll(joint, -1, 1)
+        pool = self.close(world > 0, world, 220 * float(smooth(10, 60, abs(ago))))[0] & joint & (world > -900)
+        world = np.where(pool, 90, world)
+        z = np.where(pool[y, x] & ~self.far & (z > -900), np.maximum(z, 90), z)
+        if abs(ago) > 30:
+            z = np.where((world[y, x] > 0) & ~self.far, np.maximum(z, np.minimum(world[y, x], 150)), z)
+        return z, world, on | seam, plate, row, col, y, x
 
     def inland(self, land):
         """Kilometres from every piece of land to the nearest sea."""
@@ -384,7 +397,7 @@ def build(path, dst, now, today, seen, plain, level, paint, after_that, snowball
             clouds = clouds // np.array([3, 3, 1], np.uint8)
         cover, ice = np.clip(np.round(cover), 0, 255).astype(np.uint8), np.clip(np.round(ice), 0, 255).astype(np.uint8)
         clouds = soften(clouds, 2.2)
-        flat = np.where(p.far, today if a == 0 else BED, z[p.row, p.col] if a else today)
+        flat = np.where(p.far, today if a == 0 else BED, z) if a else today
         heights = np.stack([code(flat), soften(np.repeat(ice[..., None], 3, 2), .8)[..., 0], np.zeros_like(ice)], -1)
         wet = world - sea < 0
         mean = lambda m: float(np.average(m, weights=p.area))

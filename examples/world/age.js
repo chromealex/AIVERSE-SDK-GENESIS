@@ -26,7 +26,7 @@ async function plates(base, z, map, sheets) {
   const now = d.cells.reduce((a, c, i) => Math.abs(c - d.now) < Math.abs(d.cells[a] - d.now) ? i : a, 0), all = pixels(sheet, w * 3, h, now * h, h), fine = new Float32Array(z.v.length);
   const code = (x, y) => all[(clamp(y, 0, h - 1) * w * 3 + w * 2 + (x + w) % w) * 4];
   for (let y = 0, i = 0; y < z.h; y++) { const v = (y + .5) * h / z.h - .5, y0 = Math.floor(v), fy = v - y0; for (let x = 0; x < z.w; x++, i++) { const u = (x + .5) * w / z.w - .5, x0 = Math.floor(u), fx = u - x0;
-    fine[i] = z.v[i] - decode(lerp(lerp(code(x0, y0), code(x0 + 1, y0), fx), lerp(code(x0, y0 + 1), code(x0 + 1, y0 + 1), fx), fy)); } }
+    fine[i] = smooth(-900, -50, z.v[i]) * (z.v[i] - decode(lerp(lerp(code(x0, y0), code(x0 + 1, y0), fx), lerp(code(x0, y0 + 1), code(x0 + 1, y0 + 1), fx), fy))); } }      // edges of today's shelf are left out: they were not there
   map(0, z.w, z.h, halves(fine));
   const find = (a, t) => { let i = 0; while (i < a.length - 2 && a[i + 1] <= t) i++; return [i, clamp((t - a[i]) / (a[i + 1] - a[i]), 0, 1)]; };
   return {
@@ -79,8 +79,9 @@ async function open(story, base, send, map, sheets, turns) {
       if (!shown) shown = want.slice(); else for (let i = 0; i < 40; i++) { const x = STEP.has(i) ? want[i] : LOG.has(i) ? Math.exp(lerp(Math.log(shown[i]), Math.log(want[i]), k)) : lerp(shown[i], want[i], k); far = Math.max(far, Math.abs(x - want[i]) / Math.max(Math.abs(want[i]), .3)); shown[i] = x; }
       if (drift && stands != null) far = Math.max(far, Math.abs(aim - stands));
       const end = far < .002 && k < 1 ? 1 : k; if (end === 1) shown.set(want);
+      // No ground at one of the two ages: between them it is there or not, a mean would be a pool on a seam.
       WHERE.forEach((at, c) => { if (!at) return; const out = c < 4 ? a : b, [panel, colour] = at;
-        for (let r = 0, j = 0; r < h; r++) for (let x = 0, i = (r * w * wide + panel * w) * 4 + colour; x < w; x++, i += 4, j++) { const o = j * 8 + c, v = now[o] += (p[i] + (q[i] - p[i]) * m - now[o]) * end; out[j * 4 + c % 4] = v + .5; } });
+        for (let r = 0, j = 0; r < h; r++) for (let x = 0, i = (r * w * wide + panel * w) * 4 + colour; x < w; x++, i += 4, j++) { const o = j * 8 + c, none = drift && c === 3 && (p[i] < 8 || q[i] < 8), v = now[o] += ((none ? m < .5 ? p[i] : q[i] : p[i] + (q[i] - p[i]) * m) - now[o]) * end; out[j * 4 + c % 4] = v + .5; } });
       if (drift) { stands = stands == null || end === 1 ? aim : lerp(stands, aim, end); turns(new Uint8Array(drift.turns(stands).buffer), drift.d.plates, drift.fine(stands)); }
       send(shown); map(1, w, h, a); map(2, w, h, b); settled = end === 1; return true;
     }
