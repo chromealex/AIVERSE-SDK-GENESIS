@@ -455,7 +455,7 @@ async function mount(canvas, o) {
     },
     /// Up from under water, by itself, to three metres over it. False when the camera is not there.
     surface() { return !!M._world_surface_up(); },
-    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies.
+    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies | 'inside' an icy moon.
     get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low', 'inside'][M._world_mode()]; },
     /// Held keys, the same everywhere: ahead, aside, up -1..1 and seconds since the last call; zeros once they are let go. The page's own keys do it by themselves (gestures()).
     keys(ahead, aside = 0, up = 0, fast = false, dt = 1 / 60) { return !!M._world_keys(ahead, aside, up, fast ? 1 : 0, dt); },
@@ -653,7 +653,7 @@ function gestures(c, view) {
   // Keys, the same everywhere: W A S D ahead and aside, E and Q up and down, Shift faster. From orbit the body moves under the camera, near the ground
   // the camera flies where it looks, over land, into the water and out of it; on the ground it walks and Space jumps. The arrows only where nothing else needs them.
   const held_ = new Set(), way = { KeyW: [1, 0, 0], ArrowUp: [1, 0, 0], KeyS: [-1, 0, 0], ArrowDown: [-1, 0, 0], KeyD: [0, 1, 0], ArrowRight: [0, 1, 0], KeyA: [0, -1, 0], ArrowLeft: [0, -1, 0], KeyE: [0, 0, 1], Space: [0, 0, 1], KeyQ: [0, 0, -1] };
-  const free = m => m === 'fly' || m === 'swim' || m === 'walk'; let last = 0, fast = false, raf = 0, freed = -1e9;
+  const free = m => m === 'fly' || m === 'swim' || m === 'walk' || m === 'inside'; let last = 0, fast = false, raf = 0, freed = -1e9;
   const push = now => {
     raf = 0; const dt = Math.min(.1, Math.max(0, now - last) / 1000), sum = [0, 0, 0]; last = now; if (!held_.size) { view.keys(0, 0, 0, false, 0); return; }
     for (const k of held_) way[k].forEach((v, i) => sum[i] += v); view.keys(...sum.map(Math.sign), fast, dt); raf = requestAnimationFrame(push);
@@ -663,7 +663,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || !c.offsetWidth) return;
@@ -677,7 +677,7 @@ function gestures(c, view) {
   let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
   const catchIt = e => {
     if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
-    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse

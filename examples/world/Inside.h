@@ -133,10 +133,11 @@ private:
         const auto& m=*moon_; const double high[]={kOver,m.table()+9,ceiling().y,floor().y}, y1=high[goal_]; if (!gone_ && !pace_) own_=false;
         dt=std::min(dt,.1); const double side=y1>eye_.y ? 1 : -1;
         // From somewhere else in the crack or the sea first back to the way.
-        const Vec on=track(eye_.y); Vec off=eye_-on; const bool tight=eye_.y>-m.ice-3 && eye_.y<2;
-        if (tight && std::fabs(off.x)>.5) { eye_.x-=std::clamp(off.x,-14*dt,14*dt); Field f=field_; eye_.z+=(f.midst(float(eye_.x),float(eye_.y))-eye_.z)*(1-std::exp(-dt*3)); keep(); return; }
+        const Vec on=track(eye_.y); Vec off=eye_-on; const bool tight=eye_.y>-m.ice-3 && eye_.y<(side<0 ? 6 : 2);
+        if (tight && std::fabs(off.x)>.5) { const double pull=eye_.y>2 ? 60 : 14; eye_.x-=std::clamp(off.x,-pull*dt,pull*dt); Field f=field_; eye_.z+=(f.midst(float(eye_.x),float(eye_.y))-eye_.z)*(1-std::exp(-dt*3)); keep(); return; }
         off=off*std::exp(-dt*1.1);
-        const double left=std::fabs(y1-eye_.y), want=std::min((gone_+2.2)*1.05,left*.85+.25), v=pace_=std::min(want,pace_+(want+4)*dt*2), go=std::min(v*dt,left);
+        const bool over=side<0 && eye_.y>0; if (over) gone_=std::min(gone_,4.);      // slowly through the mouth, from however high
+        const double left=std::fabs(y1-eye_.y), want=std::min(over ? 5+eye_.y*1.3 : (gone_+2.2)*1.05,left*.85+.25), v=pace_=std::min(want,pace_+(want+4)*dt*2), go=std::min(v*dt,eye_.y>5 && side<0 ? std::min(left,eye_.y-4) : left);
         gone_+=go; const double y=eye_.y+side*go; eye_=track(y)+Vec{off.x,0,off.z};
         // The eyes: down the shaft on the way, at each stop towards what is there. A hand that turns the head keeps it.
         if (!own_) {

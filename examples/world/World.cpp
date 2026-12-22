@@ -826,7 +826,7 @@ public:
         return std::max(h,std::isfinite(wave) ? clampd(wave,0,25) : 0.0);
     }
     // ---- inside an icy moon (Inside.h): down the crack of a geyser to the bed of its ocean
-    inside::Way way; std::unique_ptr<InsideLayer> deep; bool deepBroken=false; int moonOf=-1; double veil_=0, taped_=-1e9;
+    inside::Way way; std::unique_ptr<InsideLayer> deep; bool deepBroken=false, warm_=false; int moonOf=-1; double veil_=0, taped_=-1e9;
     struct Entry { bool on=false; int body=0, stop=0; double waited=0; } entry;
     /// The mouth of the way in, body axes: up, along the crack, across it.
     struct Door { Vec up, along, across; };
@@ -860,7 +860,10 @@ public:
             entry.waited+=std::min(dt,.5); dirty=true;
             if (deep && deep->broken()) { pageFail(deep->error().c_str()); deepBroken=true; entry.on=false; return; }
             if (deep && deep->ready(*dev) && (share>.9 || entry.waited>6)) {
-                moonOf=entry.body; const auto& m=*inside::moon(space.bodies[std::size_t(moonOf)].id); const Door d=door(m); const Vec over_=pose_.eye-d.up*(space.bodies[std::size_t(moonOf)].radius+floorAt(moonOf,d.up)), to=pose_.look.z*-1;
+                const auto& m=*inside::moon(space.bodies[std::size_t(entry.body)].id); const Door d=door(m); const Vec over_=pose_.eye-d.up*(space.bodies[std::size_t(entry.body)].radius+floorAt(entry.body,d.up)), to=pose_.look.z*-1;
+                if (planet::length(over_)>400) { if (entry.waited>20) entry.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
+                if (!warm_) { warm_=true; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
+                moonOf=entry.body;
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
         }
@@ -1017,7 +1020,7 @@ public:
         if (foot.on()) stride(dt);
         if (dive.on()) soar(dt);
         inwards(dt);
-        if (way.on() && InsideLayer::cover(way)>=1) { frameInside(dt,outW,outH); return; }
+        if (InsideLayer::whole(way)) { frameInside(dt,outW,outH); return; }
         View look=way.on() ? inView() : course.view();
         if (dive.on()) {
             const Axes a=space.axes(dive.body(),jd); const auto t=dive.axes(); const View before=look;

@@ -38,8 +38,9 @@ public:
     /// 0: as dark as it is, seen by the lamp of the camera; 1: the whole room lit, which the page has to call invented.
     void clear(double k) { clearWant_=k; }
     void instant(bool on) { instant_=on; }
-    /// How much of the picture is covered, 0..1. At 1 nothing outside has to be drawn.
-    static double cover(const inside::Way& w) { return w.on() ? std::clamp((14-w.eye().y)/24,0.,1.) : 0; }
+    /// How plain the room is, 0..1. From over the ground it is seen only through the opening of the crack; whole() says that nothing outside is seen.
+    static double cover(const inside::Way& w) { return w.on() ? std::clamp((150-w.eye().y)/70,0.,1.) : 0; }
+    static bool whole(const inside::Way& w) { return w.on() && w.eye().y<=0; }
 
     /// day: light of the Sun on white snow at the mouth, as the scene gives it.
     /// covers: how much of the picture, where it is not cover(): the last look at a room one has left at once.
@@ -56,13 +57,13 @@ public:
         // The camera sets itself for the way to what it sees, as an eye does.
         double sum=0; for (const auto& [a,b]:{std::pair{0.,0.},{.6,.45},{-.6,.45},{.6,-.45},{-.6,-.45}}) sum+=std::log(ahead(w,planet::normalize(l.z*-1+l.x*(a*l.wide[0])+l.y*(b*l.wide[1]))));
         const double want=std::clamp(std::exp(sum/5),1.5,wet ? 17. : 13.); set_=set_<=0 ? want : set_+(want-set_)*(instant_ ? 1 : 1-std::exp(-f.dt*2.2));
-        const double power=(wet ? .9 : .36)*(set_*set_*.8+.5)*(1-.55*rush);
+        const double power=(wet ? .78 : .28)*(set_*set_*.8+.5)*(1-.55*rush);
         // Under water it gives back the colours lost on the way there and back, as a diver's camera does, up to where red is gone for good.
         const double both=wet ? std::min(1.7*set_,15.) : 0; u.tint={float(std::exp(.222*std::min(both,10.))),float(std::exp(.057*both)),float(std::exp(.033*both)*.93),0};
         u.lamp=pack(at,power); u.aim=pack(aim_,std::lerp(wet ? 62. : 48.,240.,clear_)*(1-.72*rush));
         // Pure cold water, a little cloudy: losses a metre. Red goes first.
         u.water={.21f,.045f,.021f,float(.012+.02*rush)}; u.state={float(std::fmod(f.seconds,3600)),float(rush),float(covers>=0 ? covers : cover(w)),float(clear_)};
-        const double mouth=std::exp(std::min(w.eye().y,0.)/26); u.day={day.x,day.y,day.z,float(mouth)};
+        const double mouth=std::exp(std::min(w.eye().y,0.)/26); const float sun=float(.62); u.day={day.x*sun,day.y*sun,day.z*sun,float(mouth)};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(wet ? 1 : 0),float(std::fmod(f.seconds*60,64))};
         const double flow=wet ? .02 : w.eye().y>m.table()+60 ? 26 : 9;      // vapour carries grains up, m/s
         rise_=std::fmod(rise_+(flow-0.)*f.dt,1e6); const Vec q=w.eye()*(1/kCube); const double r=rise_/kCube; const auto part=[](double a) { return float(a-std::floor(a)); };
@@ -175,9 +176,11 @@ vec3 looking(vec3 p,vec3 d,float far,out float t){ t=walk(p,d,.02,far); return t
 void main(){
   float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L; bool wet=iSize.z>.5; float t, far=iAim.w, level=iEye.w<.5?(iCave.x-e.y)/d.y:-1.;
   bool out_=!wet&&d.y>0.&&e.y<0.; if(out_) far=min(far*3.,-e.y/d.y);
+  // From over the ground: through the opening alone. It closes some way off, where the ground is no longer the plane it is cut in.
+  float t0=.02, hole=1.; if(e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
   vec3 lost=lossTo(wet), air;
   if(level>0.&&level<far){                     // the ray meets the water in the crack
-    t=walk(e,d,.02,level); if(t<level) L=lit(e+d*t,d,t); else {
+    t=walk(e,d,t0,level); if(t<level) L=lit(e+d*t,d,t); else {
       vec3 p=e+d*level; t=level; float foot=t*iSize.x, k=iState.x, a=.02+foot; vec2 u=p.xz;
       // It boils in the cold: domes of bubbles come up and burst.
       #define BOIL(at) (soft(vec3((at).x*1.1,k*1.4,(at).y*1.1))*.30+soft(vec3((at).x*3.3+5.,k*3.1,(at).y*3.3))*.11+(foot<.03?soft(vec3((at).x*11.,k*6.,(at).y*11.))*.028:0.))
@@ -187,12 +190,12 @@ void main(){
       r.y=wet?min(r.y,-.05):max(r.y,.05); r=normalize(r); seen=looking(p+r*.03,r,22.,t2)*exp(-lost*min(t2,40.));
       vec3 under=wet?vec3(.30,.36,.38)*s1*.5+iDay.rgb*iDay.w:vec3(.012,.045,.055)*s1*3.;
       L=mix(under,seen,f)+vec3(.80,.86,.88)*foam*s1*(.35+.65*max(n.y*(wet?-1.:1.),0.)); L*=exp(-lost*length(p-e-iLamp.xyz))*iTint.rgb; }
-  } else { t=walk(e,d,.02,far); if(t<far) L=lit(e+d*t,d,t); else { L=vec3(0.); if(out_&&far<iAim.w*2.99){ L=iDay.rgb*(.10+.5*soft(vec3(e.xz*.1+d.xz*9.,iState.x*.6))); } else if(out_) L=iDay.rgb*.30*exp(-(-e.y/d.y-far)/55.); } }
-  t=min(t,far); vec3 way=exp(-lost*t); L=L*way*smoothstep(0.,.18,1.-t/iAim.w+(out_?1.:0.));
+  } else { t=walk(e,d,t0,far); if(t<far) L=lit(e+d*t,d,t); else { L=vec3(0.); if(out_&&far<iAim.w*2.99){ L=iDay.rgb*(.10+.5*soft(vec3(e.xz*.1+d.xz*9.,iState.x*.6)))*smoothstep(.0,.35,d.y); } else if(out_) L=iDay.rgb*.30*exp(-(-e.y/d.y-far)/55.)*smoothstep(.0,.35,d.y); } }
+  t=min(t,far); vec3 way=exp(-lost*t); L=L*way*smoothstep(0.,.18,1.-(t-t0)/iAim.w+(out_?1.:0.));
   if(iEye.w>.5&&iState.y<.5){ vec4 s=smoke(e,d,t,jit); L=L*(1.-s.a)+s.rgb; }
   L+=glowTo(d,t,jit,wet)*(1.-.5*iState.y); if(iState.w>0.&&wet) L+=vec3(.016,.075,.10)*iState.w*(1.-exp(-t*.011));
   if(!wet) L+=iDay.rgb*iDay.w*.10*(1.-exp(-t*.05));
-  L/=1.+.30*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0006; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*iState.z; }
+  L/=1.+.30*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0006; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*iState.z*hole; }
 )";
     // Grains: ice that flies up with the vapour, flakes and small bubbles in the water. Streaks as long as the way of one sixtieth of a second.
     static constexpr const char* kDrift=R"(
