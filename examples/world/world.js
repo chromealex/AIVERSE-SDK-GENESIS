@@ -70,7 +70,7 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille, miePermille: DUST }); };
 
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
-const LAYER_FILES = { grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
+const LAYER_FILES = { traces: 'traces.txt', grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
 // The engine asks the driver "any error?", "is this target complete?" and "what was set here?" dozens of times a frame. In a page each
 // question waits until the other process has done all that was sent to it: nine tenths of the time of a frame. Once the scene stands
@@ -405,6 +405,8 @@ async function mount(canvas, o) {
     craft(id, body, fly = true) {
       const c = crafts.find(c => c.id === id && (!body || c.body === body)); if (c && o.daylight && c.at && !c.orbit) view.time(M._world_daylight(names.indexOf(c.body), c.at.lat, c.at.lon));
       return !!c && !!heapText(c.id, p => M._world_visit(names.indexOf(c.body), p, fly ? 1 : 0)); },
+    /// Searched areas, strips and finds of a place of a disaster (Traces.h); no name: none. True: it has some.
+    trace(id = '') { const b = new TextEncoder().encode(id + '\0'); return !!heap(b, p => M._world_trace(p)); },
     /// Airliners and trains (Traffic.h): what to draw; true, false or nothing: as it was.
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
     /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds

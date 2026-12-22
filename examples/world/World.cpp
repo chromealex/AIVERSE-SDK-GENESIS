@@ -1,6 +1,7 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Cities.h"
 #include "Landmarks.h"
+#include "Traces.h"
 #include "Traffic.h"
 
 #include "Rings.h"
@@ -218,6 +219,13 @@ public:
         if (!add(std::move(t))) { traffic=nullptr; return; }
         if (cities) cities->onTracks=[this](int z, int x, int y, const std::vector<town::RailLine>& l) { if (traffic) traffic->rails(z,x,y,l); };
     }
+    /// Searched areas, strips and finds of the place whose card is open.
+    Traces* traces=nullptr;
+    void addTraces() {
+        auto t=std::make_unique<Traces>([this](Vec dir) { double h=0; return earth>=0 && ground.height(earth,dir,space.bodies[std::size_t(earth)].radius,h) ? h : NAN; },
+            [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean ? 512 : 1024);
+        traces=t.get(); if (!add(std::move(t))) traces=nullptr;
+    }
     int earth=-1;
     void addCraft() {
         auto c=std::make_unique<Craft>(
@@ -315,7 +323,7 @@ public:
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
             if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
-            if (b.id=="earth" && traffic) traffic->body(earth=int(space.bodies.size()));
+            if (b.id=="earth") { earth=int(space.bodies.size()); if (traffic) traffic->body(earth); if (traces) traces->body(earth); }
             if (q.has("at")) b.at=vec(q["at"]);
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
             b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
@@ -1182,6 +1190,8 @@ EMSCRIPTEN_KEEPALIVE void world_track(int body, const char* id, double gm, doubl
 }
 EMSCRIPTEN_KEEPALIVE int world_visit(int body, const char* id, int fly) { return app->visit(body,id,fly); }
 /// Id of the craft the camera is at or flies to; empty over a body.
+/// The place of a disaster whose traces are shown (traces.txt); none for a name that has none.
+EMSCRIPTEN_KEEPALIVE int world_trace(const char* id) { app->dirty=true; return app->traces && app->traces->choose(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void world_traffic(int planes, int trains) { if (app->traffic) { app->traffic->planes=planes; app->traffic->railways=trains; } app->dirty=true; }
 /// Data of the airliner under a point of the page, or (x<0) of the one with this address; empty: none.
 EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao) {
@@ -1368,7 +1378,7 @@ int aiverseMain(int,char**) {
     cb.init=[](gfx::Device& d) {
         app=std::make_unique<World>();
         if (!app->init(d)) { const std::string e="init: "+std::string(d.lastError()); pageFail(e.c_str()); return; }
-        app->addCraft(); app->addTraffic(app->lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }));
+        app->addCraft(); app->addTraces(); app->addTraffic(app->lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }));
         EM_ASM({ Module['world'].started(); });
     };
     cb.frame=[](gfx::Device&,double dt) { if (app) app->frame(dt); };

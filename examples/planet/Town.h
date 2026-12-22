@@ -554,7 +554,7 @@ inline Flat flat(const Cell& c) {
         fill(a.rings,k,a.kind<=Pitch ? 80 : a.kind==Plaza ? (stones ? 50 : 40) : a.kind==Parking ? 0 : 120);
     }
     for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,sea,255);
-    for (const auto& a:c.patches) if (a.made) fill(a.rings,a.paint,a.look);
+    for (const auto& a:c.patches) if (a.made && a.look!=20) fill(a.rings,a.paint,a.look);
     close(Flat::Areas);
     // A way over a paved square is the square itself.
     const auto onSquare=[&](const Road& r) { if (r.way<Service || r.way>Footway || r.earth || r.line.empty()) return false; const Point p=r.line[r.line.size()/2]; for (const auto& a:c.patches) if (a.kind==Plaza) { bool in=false; for (const auto& o:a.rings) for (std::size_t i=0,j=o.size()-1;i<o.size();j=i++) if ((o[i].y>p.y)!=(o[j].y>p.y) && p.x<double(o[j].x-o[i].x)*(p.y-o[i].y)/double(o[j].y-o[i].y)+o[i].x) in=!in; if (in) return true; } return false; };
@@ -574,6 +574,7 @@ inline Flat flat(const Cell& c) {
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
     for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,r.earth ? earth : r.paved ? gray(104,4) : k==Service ? gray(82,1) : road,r.earth ? 120 : r.paved ? 40 : 0);
+    for (const auto& a:c.patches) if (a.made && a.look==20) fill(a.rings,a.paint,a.look);        // paint of a place lies on its asphalt, with the ways for it is seen from afar
     close(Flat::Roads);
     // Lines on the asphalt: the middle, lanes, kerbs of fast roads, zebras. None run across a crossing.
     std::unordered_map<std::uint64_t,std::array<float,2>> met; const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
