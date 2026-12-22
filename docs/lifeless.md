@@ -110,6 +110,8 @@ LIMIT=900 python3 tools/validation/photochem_reference.py co2-sun.json
 python3 tools/validation/photo_tables.py <atmos>/PHOTOCHEM/DATA > src/ExoplanetUltraviolet.h
 ```
 
+The spectra of these airs and how many transits tell them apart: [spectrum.md](spectrum.md).
+
 ## Limits
 
 * CO of CO2 airs is known to a factor of about ten: the models disagree by that
