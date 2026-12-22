@@ -3,7 +3,7 @@
 //
 //   GenesisTouch.mount(parent, {view: () => view, idle: () => false});   // -> {box, words(), dispose()}
 //
-// A viewer gives two methods, both with shares of a full stroke, -1..1, and the seconds since the last call:
+// A viewer gives two methods, both with shares of a full stroke, -1..1, and the seconds since the last call (the last one of a stroke carries zeros):
 // `drive(x, y, dt)`, x to the right, y ahead, and `gaze(x, y, dt)`, x to the right, y up. A viewer whose object cannot be
 // flown over right now answers `steers` with false. From `state()` the sticks read `altitude`, `orbit` and `dive`.
 //
@@ -47,6 +47,7 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime .run{width:40px;height:40px;grid-column:1;grid-row:1}.explore.pilot>.daytime .side{grid-column:3;grid-row:1}.explore.pilot>.daytime .side button{width:40px;height:40px}.explore.pilot>.daytime .sky-day{grid-column:2;grid-row:1;height:44px}
 .explore.pilot>.daytime.fixed .in{grid-template-columns:minmax(0,1fr) auto}.explore.pilot>.daytime.fixed .sky-day{grid-column:1}.explore.pilot>.daytime.fixed .side{grid-column:2}
 .explore.pilot :is(.sea-panel,.dive-panel){top:calc(132px + var(--top));left:var(--left)}
+.explore.pilot>.spot{font-size:14px;padding:0 12px}.explore.pilot>.spot span{overflow:hidden;text-overflow:ellipsis}.explore.pilot>.spot svg{flex:none}
 .explore.pilot .thermo{right:calc(var(--right) + 104px);top:calc(150px + var(--top));transform:none;height:clamp(84px,17vh,170px)}
 .explore.pilot>.detail{top:auto;right:var(--right);bottom:calc(var(--low) + var(--stick) + 88px)}
 .explore.pilot :is(.rod span,.foot details,.sea-strip,.sea-names,.sea-bead,.sea-note,.dive-strip,.dive-names,.dive-bead,.dive-note),.explore.pilot.deep .thermo{display:none}
@@ -56,8 +57,14 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime{top:calc(8px + var(--top));left:calc(50% - 170px);right:auto;width:260px}
 .explore.pilot>.here{bottom:calc(var(--low) + var(--stick) + 22px);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 28px);left:calc(var(--left) + 82px)}
 .explore.pilot>.spot{left:calc(50% + 40px);bottom:var(--low);max-width:calc(50% - var(--stick) - 76px)}.explore.pilot .foot{bottom:var(--low)}
-.explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top))}
+.explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
 .explore.pilot>.detail{top:calc(170px + var(--top));bottom:auto}.explore.pilot .lift .detail{top:calc(100% + 10px)}
+}
+/* On its side with the bars of the browser: 250 pixels are left. */
+@media(max-height:300px){
+.sticks{--stick:92px;--foot:10px}.explore.pilot{--stick:92px;--low:10px}
+.explore.pilot :is(.rod,.here),.explore.pilot>.here{display:none}.explore.pilot .lift .detail{display:none}
+.explore.pilot>.detail{top:calc(62px + var(--top));right:calc(var(--right) + 76px)}
 }
 /* The overview of a phone on its side. */
 @media(max-height:500px) and (min-width:821px){.explore:not(.pilot){min-height:0}.explore:not(.pilot) .gauges{display:block;overflow-y:auto;scrollbar-width:none}.explore:not(.pilot) .gauge{height:136px;border-right:0;padding-left:0}.explore:not(.pilot) :is(.name p,.spots,.foot){display:none}.explore:not(.pilot) .sets{top:60px;gap:0 16px}.explore:not(.pilot) .sets button{font-size:14px}.explore:not(.pilot) .wheel{top:110px}.explore:not(.pilot) .rod{height:70px}.explore:not(.pilot) .lift{top:142px;transform:none}.explore:not(.pilot)>.daytime .side{display:none!important}.explore:not(.pilot)>.galaxy{display:none}}`;
@@ -83,7 +90,7 @@ function mount(parent,o){
   function run(){if(!raf){then=performance.now();raf=requestAnimationFrame(step);}}
   function step(t){
     raf=0;const v=on?o.view():null,dt=clamp((t-then)/1000,0,.4),k=1-Math.exp(-dt*11);then=t;let busy=false;
-    for(const kind of ['go','look']){const s=sticks[kind];s.is=s.is.map((x,i)=>{const n=x+(s.want[i]-x)*k;return s.want[i]||Math.abs(n)>.004?n:0;});if(!s.is[0]&&!s.is[1]&&!s.want[0]&&!s.want[1])continue;busy=true;if(able(v)&&dt)v[kind==='go'?'drive':'gaze'](s.is[0],s.is[1],dt);}
+    for(const kind of ['go','look']){const s=sticks[kind],went=s.is[0]||s.is[1];s.is=s.is.map((x,i)=>{const n=x+(s.want[i]-x)*k;return s.want[i]||Math.abs(n)>.004?n:0;});if(!went&&!s.want[0]&&!s.want[1])continue;busy=true;if(able(v)&&dt)v[kind==='go'?'drive':'gaze'](s.is[0],s.is[1],dt);}
     if(busy)raf=requestAnimationFrame(step);
   }
   function look(){

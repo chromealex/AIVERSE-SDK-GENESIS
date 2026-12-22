@@ -91,7 +91,7 @@ private:
     bool pose(int body, const Body&, Item&, const Shape*, Place&);
     Shape* shape(aiverse::gfx::Device&, const std::string& model);
     bool finishes(aiverse::gfx::Device&);
-    bool dress(aiverse::render::Model&, const std::string& glb, Shape&);
+    bool dress(aiverse::render::Model&, const std::string& glb, Shape&, double tilt);
 
     Want want_; Read read_; Height height_; Own own_;
     std::map<int,Body> bodies_;

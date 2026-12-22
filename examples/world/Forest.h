@@ -37,6 +37,12 @@ struct ForestPlan {
     planet::Wood wood;                          // as Surface::wood() has it
     float leaf[3]{.022f,.086f,.007f}, bark[3]{.33f,.25f,.18f};
 };
+/// What towns say about trees: Cities.h. `changes` grows when an answer may have become another one; 0: no towns yet.
+struct ForestTown {
+    std::function<unsigned()> changes;
+    std::function<bool(int body, Vec direction)> taken;                                                     // a house, a road or water stands there
+    std::function<void(int body, Vec direction, double metres, const std::function<void(Vec)>&)> trees;     // feet of the single trees of the map, metres from the centre
+};
 struct ForestQuality {
     double models[3]={2.5,14,14};               // to here a level is drawn, in crowns; the third keeps its crown worse than a card, it only casts shadows
     double all=80, cards=420;                   // to here every tree has its card; to here half of them
@@ -117,6 +123,7 @@ public:
             p.reach=std::max(p.reach,double(std::sqrt(t.x*t.x+t.y*t.y+t.z*t.z))+land.plan.wood.heightM);
         }
     }
+    void town(ForestTown t) { town_=std::move(t); }
     /// For stills: nothing grows in, everything stands at once.
     void instant(bool on) { instant_=on; }
     /// For a caller with a shadow map of its own: metres round the eye that it covers. Farther a tree shades itself.
@@ -133,7 +140,7 @@ public:
         std::fill(l->ground,l->ground+2,float4{-2,-1,0,0});
         if (f.altitude>cards) { block(*l,f,cards); ground(*l,f,0); return; }
         if (!l->baked) { bake(dev,*l); l->baked=true; }
-        choose(*l,f,cards); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); l->drawn=true;
+        choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); l->drawn=true;
         if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
             if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
         }
@@ -192,7 +199,7 @@ private:
     struct Variant { double height=1, crown=1, bark=1; Mesh level[3]; };
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; };
     struct Form { const Species* species; int variant; float4 size; };
-    struct Patch { planet::Grove grove; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
+    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
@@ -201,10 +208,10 @@ private:
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
         Air air; gfx::TextureHandle skin, shape, trees; int room=0;
-        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1; bool baked=false, drawn=false;
+        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1; bool baked=false, drawn=false; Patch street; Vec streetEye;
         int cols() const { return forms.size()>10 ? 4 : 2; }                // of forms on the sheet of cards
         int rows() const { return kRises*((int(forms.size())+cols()-1)/cols()); }
-        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,skin); world::drop(dev,shape); world::drop(dev,trees); }
+        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,street.sheet); world::drop(dev,skin); world::drop(dev,shape); world::drop(dev,trees); }
     };
     struct Shader {
         gfx::ShaderHandle shader; gfx::PipelineHandle pipe; std::string v, f;
@@ -317,7 +324,7 @@ private:
             needs_.push_back({f.body,t,1/(d+w.crownM)*(seen(t.at(.5,.5)*foot,t.side(f.radius)*.8+w.heightM) ? 4 : 1)*(t.level==near ? 1 : 2)});
             return nullptr;
         };
-        const auto show=[&](Patch* p, double d) { if (p && !p->grove.trees.empty()) l.shown.push_back({p,d,seen(p->grove.middle,p->reach)}); };
+        const auto show=[&](Patch* p, double d) { if (p && !(p->grove.trees.empty() && p->whole.empty())) l.shown.push_back({p,d,seen(p->grove.middle,p->reach)}); };
         const auto walk=[&](auto&& self, const planet::Tile& t) -> void {
             const double d=away(t); if (d>cards || (t.level>0 && planet::dot(t.at(.5,.5),f.eye)<0)) return;
             const auto child=[&](int i, int n) { const int k=1<<n; return planet::Tile{t.face,t.level+n,t.x*k+i%k,t.y*k+i/k}; };
@@ -335,6 +342,33 @@ private:
         std::sort(l.shown.begin(),l.shown.end(),[](const Shown& a, const Shown& b) { return a.d<b.d; });
     }
     static float part(float x) { return x-std::floor(x); }
+
+    // Trees give way to houses and roads, a few tiles a frame, and the single trees of the map come in.
+    void settle(Land& l, const Frame& f) {
+        const unsigned now=town_.changes ? town_.changes() : 0; if (!now) return;
+        int left=instant_ ? 1<<20 : 6;
+        for (const auto& s:l.shown) {
+            auto& p=*const_cast<Patch*>(s.patch); if (s.d>7000 || !left) break;
+            if (p.town==now) continue;
+            p.town=now; --left; auto all=p.whole.empty() ? p.grove.trees : std::move(p.whole); p.whole.clear();
+            std::vector<planet::Tree> free; for (const auto& t:all) if (!town_.taken(f.body,planet::normalize(p.grove.middle+Vec{t.x,t.y,t.z}))) free.push_back(t);
+            if (free.size()==p.grove.trees.size() && free.size()==all.size()) continue;
+            if (free.size()<all.size()) p.whole=std::move(all);
+            p.grove.trees=std::move(free); p.fresh=true;
+        }
+        Patch& q=l.street; constexpr double reach=1800;
+        if (f.altitude<3000 && (q.town!=now || planet::length(l.streetEye-f.eye)>reach*.25)) {
+            // They are of the kinds that grow nearby, as high as gardeners let them.
+            std::vector<float> near; for (const auto& s:l.shown) { for (const auto& t:s.patch->grove.trees) if (t.age>=0 && !l.plan.wood.kinds[std::min(std::size_t(t.kind),l.count.size()-1)].bush) near.push_back(t.model); if (near.size()>200) break; }
+            if (q.town==0) q.born=now_;
+            q.town=now; l.streetEye=f.eye; q.grove.middle=planet::normalize(f.eye)*f.radius; q.grove.trees.clear(); q.reach=reach*1.1; q.fresh=true;
+            town_.trees(f.body,planet::normalize(f.eye),reach,[&](Vec at) {
+                const std::uint32_t h=planet::wood::hash(41,int(std::floor(at.x)),int(std::floor(at.y)),int(std::floor(at.z))); const Vec d=at-q.grove.middle; const float a=float(h>>8)/16777216.f;
+                q.grove.trees.push_back({float(d.x),float(d.y),float(d.z),a,.08f+.2f*part(a*61.f),0,1.3f,near.empty() ? float(int(part(a*977.f)*float(l.count[0]))) : near[h%near.size()]});
+            });
+        }
+        if (!q.grove.trees.empty() && f.altitude<6000) l.shown.insert(l.shown.begin(),{&q,0,true});
+    }
 
     // Models of this frame, sorted into runs of one mesh, and the sheets of new cards.
     void fill(gfx::Device& dev, Land& l, const Frame& f) {
@@ -371,7 +405,7 @@ private:
         const int rows=int((all.size()+kInRow-1)/kInRow);
         if (rows>l.room) { world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
         if (rows) { all.resize(std::size_t(rows)*kInRow); dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); }
-        for (const auto& s:l.shown) if (auto* p=const_cast<Patch*>(s.patch); p->fresh) {
+        for (const auto& s:l.shown) if (auto* p=const_cast<Patch*>(s.patch); p->fresh && !p->grove.trees.empty()) {
             const int n=int((p->grove.trees.size()+kInRow-1)/kInRow); auto trees=p->grove.trees; trees.resize(std::size_t(n)*kInRow);
             world::drop(dev,p->sheet); p->sheet=data(dev,n,trees.data()); p->fresh=false;
         }
@@ -396,7 +430,7 @@ private:
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
         for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*.55f+to[i]*lum*.45f)*.74f;        // leaves as the cards show them, less what crowns shade of each other
         g.leaf.w=1; g.bark=color(l.plan.bark,.5f); g.bark.w=float(2/(f.camera.proj(1,false).at(1,1)*f.height));
-        g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); g.reach.w=l.share<.999 && !instant_ ? float(l.share) : 1;
+        g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); { const double s=std::clamp((l.share-.55)/.45,0.0,1.0); g.reach.w=float(s*s*(3-2*s)); }      // the ground lets go of its colour when the trees are there
         const double lam[3]={1.3,3.7,11};
         for (int i=0;i<3;++i) { const double w=l.plan.wood.crownM*lam[i]; const Vec q=f.eye*(1/w), k{std::floor(q.x),std::floor(q.y),std::floor(q.z)}; g.cell[i]=pack(k,w); g.part[i]=pack(q-k); }
     }
@@ -414,14 +448,14 @@ private:
         }
         dev.setPipeline(cards.pipe); light(); dev.setTexture(1,l.skin); dev.setTexture(2,l.shape); if (!cast) drawnCards_=0;
         for (const auto& s:l.shown) {
-            if (cast ? s.d>shadowReach_ : !s.seen) continue;
+            if (s.patch->grove.trees.empty() || (cast ? s.d>shadowReach_ : !s.seen)) continue;
             const Vec o=s.patch->grove.middle-f.eye; const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
             const float4 u[3]={{0,0,0,0},{0,0,0,0},pack(o,grown)};
             dev.setTexture(4,s.patch->sheet); dev.setUniforms(0,u,sizeof u); dev.draw(std::uint32_t(s.patch->grove.trees.size()*6)); if (!cast) drawnCards_+=int(s.patch->grove.trees.size());
         }
     }
 
-    ForestLight light_; ForestQuality q_; std::string error_;
+    ForestLight light_; ForestQuality q_; ForestTown town_; std::string error_;
     std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
     Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;

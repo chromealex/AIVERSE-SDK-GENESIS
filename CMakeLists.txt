@@ -350,6 +350,10 @@ foreach(mode IN ITEMS 0 1)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
+    # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
+    add_executable(world_foot examples/world/foot_check.cpp)
+    target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
+    add_test(NAME world_foot COMMAND world_foot)
     # The same for the asteroids, small moons and comet of examples/solar.
     add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
@@ -566,6 +570,14 @@ add_test(NAME world_granules COMMAND world_granules)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# The diver and the schools of fish (docs/sea.md).
+add_executable(world_sea examples/world/sea_check.cpp)
+target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_sea COMMAND world_sea)
+# Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
+add_executable(world_wrecks examples/world/wrecks_check.cpp)
+target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)

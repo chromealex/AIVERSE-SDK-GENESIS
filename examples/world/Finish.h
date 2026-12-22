@@ -14,8 +14,13 @@ public:
         double unit=1;              // metres in a unit of the scene
         double reach=1;             // metres to what the camera looks at
         bool corners=false;         // shade where the sky does not get to: near things only
+        bool lean=false;            // a phone: no passes over the whole picture, no memory for the frame before
     };
     void set(aiverse::render::Prisma& prisma, const Now& n) {
+        if (n.lean) {
+            if (!lean_) prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12,"threshold":1.6},{"type":"fxaa"}]})"),aiverse::Json());
+            lean_=true; return;
+        }
         // The radius follows the view in steps, so a slow approach does not set everything anew each frame.
         const double wide=n.corners ? std::exp2(std::round(std::log2(std::max(n.reach*.12,1e-4))*2)/2)/n.unit : 0;
         if (n.history==history_ && std::fabs(wide-wide_)<=.02*wide_) return;
@@ -29,7 +34,7 @@ public:
         prisma.configure(aiverse::Json::parse(text),aiverse::Json());
     }
 private:
-    float history_=-1; double wide_=-1;
+    bool lean_=false; float history_=-1; double wide_=-1;
 };
 
 } // namespace genesis::world
