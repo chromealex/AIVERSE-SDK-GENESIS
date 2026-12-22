@@ -241,7 +241,7 @@ int main(int argc,char** argv) try {
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
         ",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
-        (m.cloudTop.empty() ? std::string() : ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+"}")+
+        (m.cloudTop.empty() ? std::string() : ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+",\"windMS\":"+fix(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+"}")+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
         ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
         ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(.00465*starR/std::max(au,1e-4))+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+

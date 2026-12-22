@@ -1,6 +1,7 @@
 /* Volumetric clouds for WebGL 2: the part every sky shares. No dependencies; `window.GenesisClouds`.
  *
- *   noise(gl, n)   a repeating n^3 RGBA8 texture, drawn a few slices at a time: call `.step(k)` until `.ready`
+ *   noise(gl, n, fine)   a repeating n^3 texture, drawn a few slices at a time: call `.step(k)` until `.ready`; fine:
+ *                  half floats instead of bytes, whose steps show as terraces on a slope several kilometres high
  *   Pass           a ray march at a part of the resolution, gathered over frames
  *   GLSL           for the shader that puts the clouds into the full picture: cloudAt()
  *
@@ -47,12 +48,12 @@ vec3 ray(vec2 uv){ vec2 s=(uv*2.-1.-uLens.zw)*uLens.xy; return normalize(uX*s.x+
 const MARCH = hooks => TOP + SHARED + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform float uSteps;
 ` + hooks + `
 void main(){ vec3 d=ray(vUv); float end=cloudEnd(vUv,d); vec2 s; o=vec4(0,0,0,1); oF=vec4(-1e30,min(end,1e30),0,0); if(!cloudSpan(d,end,s)||s.y<=s.x) return; oF.x=-max(mix(s.x,s.y,.4),1.);
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0.; vec3 S=vec3(0); bool first=true;
-  for(float i=0.;i<uSteps;i++){ float foot=max(t*uFoot,1e-3), h=cloudStep(d*t,t,foot,last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(uSteps-i))-1.),(s.y-t)*.5)); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0.; vec3 S=vec3(0); bool first=true;
+  for(float i=0.;i<uSteps;i++){ float foot=max(t*uFoot,1e-3), h=cloudStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(uSteps-i))-1.),(s.y-t)*.5)); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=cloudMatter(p,foot);
-    if(m.a>0.){ if(last<=0.&&was>0.){ float f=cloudStep(p,t,foot,m.a); if(was>f*1.6){ t-=was-f*jit; last=1e-9; was=0.; continue; } }   // met it in a long stride: go back and walk
+    if(m.a>0.){ if(last<=0.&&was>0.){ float f=cloudStep(p,t,foot,m.a); if(was>f*1.6){ walk=t; t-=was-f*jit; was=0.; last=1e-9; continue; } }   // met it in a long stride: go back and walk up to this place
       float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); S+=T*a*(cloudLight(p,d,m,foot)*m.rgb+cloudGlow(p,m)); wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.006){ T=0.; break; } }
-    last=m.a>0.?m.a:last>0.&&last<1e-8?last:0.; if(m.a<=0.&&last>0.&&was>0.) last=0.; was=h; t+=h; }
+    last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.x=wt/w; }`;
 // Frames are gathered where the cloud was seen before; what the neighbours do not confirm is let go.
 const GATHER = TOP + RAY + `layout(location=0) out vec4 o; layout(location=1) out vec4 oF; uniform sampler2D uNow,uFar,uOld; uniform vec4 uLens0; uniform vec3 uX0,uY0,uZ0,uMove; uniform float uKeep;
@@ -79,8 +80,8 @@ function use(gl, q) {   // looks at the result only when it is needed: the drive
 }
 const bind = (gl, q, k, t, how) => { if (q.unit[k] === undefined) return; gl.activeTexture(gl.TEXTURE0 + q.unit[k]); gl.bindTexture(how || gl.TEXTURE_2D, t); };
 
-function noise(gl, n = 128) {
-  const tex = gl.createTexture(), levels = Math.log2(n) - 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, tex); gl.texStorage3D(gl.TEXTURE_3D, levels, gl.RGBA8, n, n, n);
+function noise(gl, n = 128, fine = false) {
+  const tex = gl.createTexture(), levels = Math.log2(n) - 1; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, tex); gl.texStorage3D(gl.TEXTURE_3D, levels, fine ? gl.RGBA16F : gl.RGBA8, n, n, n);
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const q = build(gl, "noise", NOISE), f = gl.createFramebuffer(), vao = gl.createVertexArray(); let z = 0;
   const it = { tex, n, ready: false, step(k = 8) {
@@ -91,8 +92,8 @@ function noise(gl, n = 128) {
 }
 
 class Pass {
-  // o.hooks: GLSL with the functions above; o.noise: a noise() to share, otherwise one is made (o.size: its side).
-  constructor(gl, o) { this.gl = gl; this.steps = o.steps || 64; this.noise = o.noise || noise(gl, o.size || 128); this.march = build(gl, "march", MARCH(o.hooks)); this.gather = build(gl, "gather", GATHER); this.vao = gl.createVertexArray(); this.n = 0; this.calm = 0; this.w = 0; this.old = null; }
+  // o.hooks: GLSL with the functions above; o.noise: a noise() to share, otherwise one is made (o.size: its side, o.fine).
+  constructor(gl, o) { this.gl = gl; this.steps = o.steps || 64; this.noise = o.noise || noise(gl, o.size || 128, o.fine); this.march = build(gl, "march", MARCH(o.hooks)); this.gather = build(gl, "gather", GATHER); this.vao = gl.createVertexArray(); this.n = 0; this.calm = 0; this.w = 0; this.old = null; }
   get ready() { return this.noise.ready; }
   room(w, h) {
     if (this.w === w && this.h === h) return; const gl = this.gl; this.free(); this.w = w; this.h = h; this.calm = 0;

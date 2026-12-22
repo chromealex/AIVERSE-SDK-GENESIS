@@ -68,6 +68,8 @@ struct Maps {
     std::vector<float> tone;                 // slow variation of the ground's colour, 0..1
     std::vector<float> cloud, cirrus;        // opacity 0..1
     std::vector<float> cloudTop;             // how high the clouds of the place reach, share of the layer 0..1
+    double cloudWindMS=0;                    // wind that carries the clouds, m/s; it turns with every circulation cell
+    int cloudCells=0;                        // circulation cells in a hemisphere, 0 on a locked planet
     double cloudBaseM=1000, cloudTopM=11000; // the layer: where rising air condenses, where it stops (tropopause)
     float low=0, high=0;                     // height range
     double oceanShare=0, cloudShare=0, iceShare=0, treeShare=0;
@@ -710,6 +712,9 @@ inline Maps make(const Input& in) {
             const double kelvin=mean/area+273.15, fall=6.5*g/1000, cold=.745*kelvin-273.15;
             m.cloudBaseM=std::clamp(850/g*sq(kelvin/288)*mix(1.6,1,clamp01(double(e.rain_mm)/700)),300.0,3500.0);
             m.cloudTopM=std::clamp((hot-cold)/fall,m.cloudBaseM+1500,30000.0);
+            // Earth's clouds ride at some 10 m/s, twice the wind at the ground; elsewhere as its surface wind.
+            m.cloudWindMS=10*double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000;
+            m.cloudCells=locked ? 0 : std::max(1,int(cells.climate.nCells));
             m.cloudTop.resize(N);
             for (std::size_t i=0;i<N;++i) {
                 const double over=field[i]-cut;
