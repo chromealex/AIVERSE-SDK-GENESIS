@@ -1,5 +1,5 @@
 // The walk drawn live by AIVERSE: the viewer of worlds (examples/world) at the place of one walk, for walk.js.
-// Same face as diorama.js: mount(o) gives {show, along, name, close}. The engine stays on the page once loaded: a second walk takes it over.
+// mount(o) gives {show, along, name, close}. The engine stays on the page once loaded: a second walk takes it over.
 let engine=null,canvas=null;
 
 const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s);});
