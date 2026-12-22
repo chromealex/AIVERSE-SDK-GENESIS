@@ -64,8 +64,8 @@ return class Probe {
   state() { const l = this.p ? unit(this.p) : [1, 0, 0]; return { lat: Math.asin(l[1]) / RAD, lon: Math.atan2(-l[2], l[0]) / RAD, distance: this.altitude, tilt: 90 - this.pitch / RAD, heading: this.yaw / RAD, altitude: this.altitude, orbit: this.orbit, shadow: this.lit < .5, lost: this.lost, heightKm: this.p ? (len(this.p) - 1) * this.km : NaN }; }
   layout(a) { Object.assign(this.anchor, a); this.wake(); }
   leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.wake(); }
-  zoom(f) { const was = this.dist; this.leave(); this.dist = clamp(was * f, .35, 40); if (f > 1 && was < this.far && this.dist >= this.far * .98) { this.orbit = true; } this.wake(); }
-  go(o) { if (o.distance) { this.orbit = false; this.shift = 0; this.dist = clamp(o.distance / this.R, .35, 40); } if (o.heading !== undefined) this.yaw = o.heading * RAD; if (o.tilt !== undefined) this.pitch = (90 - o.tilt) * RAD; this.wake(); return this; }
+  zoom(f) { const was = this.dist; this.leave(); this.dist = clamp(was * f, this.v.near || .55, 40); if (f > 1 && was < this.far && this.dist >= this.far * .98) { this.orbit = true; } this.wake(); }
+  go(o) { if (o.distance) { this.orbit = false; this.shift = 0; this.dist = clamp(o.distance / this.R, this.v.near || .55, 40); } if (o.heading !== undefined) this.yaw = o.heading * RAD; if (o.tilt !== undefined) this.pitch = (90 - o.tilt) * RAD; this.wake(); return this; }
   step(dt) { if (Math.abs(this.speed) > 1e-3) { const s = this.speed * Math.min(1, dt * 9); this.speed -= s; this.zoom(Math.exp(s)); } else this.speed = 0; if (this.orbit && this.yaw !== null && !this.held && !this.host.over.calm) this.yaw += dt * .05; }
   interact(on = true) {
     for (const f of this.off || []) f(); this.off = null; const c = this.host.live === this && this.host.stage ? this.host.stage.canvas : null; if (!on || !c) return this; const off = this.off = [], ptr = new Map(), hear = (n, f, o) => { c.addEventListener(n, f, o); off.push(() => c.removeEventListener(n, f, o)); }; let pinch = 0; c.style.touchAction = this.o.touch || "none"; if (!c.hasAttribute("tabindex")) c.tabIndex = 0; c.style.outline = "none";

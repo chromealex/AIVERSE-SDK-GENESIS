@@ -52,6 +52,7 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64, SHEET = 1024;
 const LAYERS = [];                                   // files of layers, as "ice.js"; view option layers: [...] instead
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
+const Star = () => window.GenesisStar;                                             // star.js, fetched by the first planet
 function script(file) { return scripts[file] = scripts[file] || new Promise(done => { const e = document.createElement("script"); e.src = HERE + file; e.onload = done; e.onerror = () => { console.warn("orbit.js: no " + file); done(); }; document.head.append(e); }); }
 
 /* ---------- shaders ---------------------------------------------------------------------------------- */
@@ -296,7 +297,8 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
   for(int i=0;i<64;i++){ float z=sqrt((float(i)+.5)/64.), a=float(i)*2.39996; vec3 d=vec3(sqrt(1.-z*z)*cos(a),z,sqrt(1.-z*z)*sin(a)); float e=hit(p,d,uRt).y; vec3 T=vec3(1),L=vec3(0); float c=dot(d,s);
     for(int k=0;k<20;k++){ float u0=float(k)/20., u1=float(k+1)/20.; u0*=u0; u1*=u1; vec3 x=p+d*e*(u0+u1)*.5; float dt=e*(u1-u0), r=length(x); vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 S=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,dot(x,s)/r)+(uBr*q.x+uBms*q.y)*multiAt(r,dot(x,s)/r); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
     E+=L; }
-  o=vec4(E/64.*3.14159,1); }`;
+  // Starlight, far brighter than it is beside the star: an eye used to the dark sees the ground at night.
+  o=vec4(E/64.*3.14159+vec3(.0022,.0028,.004)*smoothstep(.02,-.14,mu),1); }`;
 const CLOUD = `
 uniform sampler2D uCloud,uWeather,uWorld; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover,uKinds; uniform vec3 uWx[4]; uniform vec2 uWs; uniform vec4 uGale,uBlow; uniform vec2 uSlip;   // uDeck: bottom, top, optical depth against Earth's, on; uWx: middle and axes of the weather sheets, which of them are drawn, is the whole world; uWs: their half widths; uGale: speed of the wind at the clouds, circulation cells in a hemisphere (0: locked), seconds since the whole world was drawn; uBlow: for how long the wind has carried two generations of clouds and how much of each is seen; uSlip: metres since the sheets were drawn
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
@@ -484,7 +486,7 @@ void main(){
   vec3 up=normalize(vN), N=normalize(nn.xyz*2.-1.), V=normalize(-vP); vec3 alb=cc.rgb*cc.rgb; float mat=cc.a;
   /*@mesh.surface*/
   float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float cs=uDeck.w>0.&&mu>-.05?cloudShade(vP+uCam,uSun,length(vP)*uPixel):1.;
+  float cs=1.; if(uDeck.w>0.&&mu>-.05){ vec3 w=vP+uCam; float e=hit(w,uSun,uRg+mix(uDeck.x,uDeck.y,.4)).y; vec2 cv=coverAt(normalize(w+uSun*max(e,0.)),1.); cs=1.-(.72*smoothstep(.38,.85,cv.x)+.06*cv.y)*uCover; }
   float nl=dot(N,uSun), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.); vec3 L;
   float sh=nl>0.&&day>0.?shade(N):0.; vec3 E=uSunE*T*day*cs;
   float water=1.-smoothstep(.12,.38,mat);
@@ -515,9 +517,21 @@ void main(){ ivec2 z=textureSize(uColor,0); vec2 p=1./vec2(z); vec3 m=texture(uC
   vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.0078)),-8.,8.)*p;
   vec3 A=.5*(texture(uColor,vUv-g/6.).rgb+texture(uColor,vUv+g/6.).rgb), B=A*.5+.25*(texture(uColor,vUv-g*.5).rgb+texture(uColor,vUv+g*.5).rgb); float l=lum(B); o=vec4(l<lo||l>hi?A:B,1); }`;
 const FINAL_FS = at => HEAD + NOISE + LIGHT + CLOUD + at + `
-in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE,uCloudC,uCloudT; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars; uniform vec3 uGone,uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite;
+in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepth,uSkyE,uCloudC,uCloudT; uniform mat4 uInv; uniform vec3 uCam,uSun; uniform float uK,uFar,uExposure,uSunR,uOver,uStars; uniform vec3 uGone,uDeckCol,uFogCol; uniform vec4 uFog; uniform vec2 uRes; uniform float uRocky,uMarks; uniform float uPix,uDither,uVeil,uReach,uNear; uniform vec3 uWhite,uStarCol; uniform sampler2D uStarFace;
+float halo(float x){x=max(x,1.);return (.5*exp(-(x-1.)*2.)+.12*exp(-(x-1.)*.45))*clamp((9.-x)/4.,0.,1.);}   // the line of star.js
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
 float fluff(vec3 p,float s){ return texture(uFluff,p/s).r; }
+float cloudD(vec3 p,float r,float far,out float hf){ vec3 n=p/r; float a=r-uRg; hf=clamp((a-uDeck.x)/(uDeck.y-uDeck.x),0.,1.); vec2 cv=coverAt(n,far>4e6?.6:0.);
+  float c=cv.x; if(uClear.w>0.) c*=smoothstep(uClear.w*.6,uClear.w*2.4,length(p-uClear.xyz)); if(c<.01) return 0.;
+  float d1=fluff(p+vec3(0,uDrift*uRg,0),190000.), d2=fluff(p.zxy,53000.); float e=(d1-.5)*.75+(d2-.5)*.55; if(far<3e6) e+=(fluff(p.yzx,15000.)-.5)*.42; if(far<2.5e5) e+=(fluff(p,3900.)-.5)*.30;
+  float top=mix(.35,1.,smoothstep(.1,.9,c+e*.4)); float prof=smoothstep(0.,.12,hf)*smoothstep(top,top*.55,hf);
+  float q=clamp(c*1.02+e*smoothstep(0.,.3,c)*(.62-.25*c)-.17,0.,1.); return q*q*(.35+.65*q)*mix(1.,.35+1.3*d2*d1*2.,smoothstep(.3,.9,q))*prof*uCover; }
+// Clouds from space: a sheet with the smooth cover of the map and eight octaves of torn detail, each turned so that no pattern repeats.
+float smoothCover(vec3 n){ vec2 z=vec2(textureSize(uCloud,0)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
+  vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,0.).r*gx.x+textureLod(uCloud,t.zy,0.).r*gx.y)*gy.x+(textureLod(uCloud,t.xw,0.).r*gx.x+textureLod(uCloud,t.zw,0.).r*gx.y)*gy.y; }
+float sheet(vec3 p,float c,float foot,int oct){ float s=1.7e6, a=.5, e=0.; vec3 q=p; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0,.48,.64,.6);
+  for(int k=0;k<oct;k++){ float w=smoothstep(1.2,4.,s*.125/foot); if(w<=0.) break; vec2 v=textureLod(uFluff,q/s,0.).rg-.5; e+=a*w*mix(v.g*1.5,v.r*1.25+v.g*.5,smoothstep(1.,4.,float(k))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); s*=.46; a*=.66; }
+  float x=max((c-.55)*1.8+e*1.3,0.); return 34.*x*x; }   // optical depth
 // The Milky Way shows only from the ground at night: an exposure for a sunlit planet does not catch it.
 vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.; vec3 q=d*s; ivec3 i=ivec3(floor(q)); vec3 f=q-vec3(i); uint h=hsh(i,uint(400+k)); vec3 r=h3(h); float m=h1(h); if(m>.955){ vec3 z=normalize(vec3(i)+.2+.6*r)*s; float e=length(z-q); float b=pow((m-.955)*22.2,14.)*1.6+.012; c+=b*exp(-e*e*(k==0?140.:52.))*mix(vec3(1.,.78,.6),vec3(.7,.83,1.2),r.y); } }
   float band=exp(-pow(dot(d,normalize(vec3(.42,.78,-.46)))*3.2,2.)); vec4 z=noised(ivec3(0),d*4.+7.,9u), y=noised(ivec3(0),d*13.,10u); return c+(uStars-.75)*4.*vec3(.011,.0105,.012)*band*max(0.,.55+z.x+.5*y.x); }
@@ -555,8 +569,13 @@ void main(){
     if(!did){ Sw+=T*Sc; T*=Tc; }
   }
   float gain=1.; if(uDeck.w>0.&&!deck) gain=mix(pow(cloudShade(cam*(uRg+1.)/rc,uSun,500.),-.62),1.,smoothstep(uDeck.x,mix(uDeck.x,uDeck.y,.75),rc-uRg));   // eyes get used to an overcast day
-  if(sky){ float a=acos(clamp(c,-1.,1.)); float disc=smoothstep(uSunR*1.04,uSunR*.96,a); float lim=sqrt(max(0.,1.-a*a/(uSunR*uSunR))); if(!(g>0.&&g<1e29)) L+=uSunE*disc*(90.*(.4+.6*lim))+uSunE*.012*pow(max(0.,1.-a*3.),6.)+uSunE*.35*exp(-a/max(uSunR,.002)*.55); L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b)))); }
-  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.62,.50,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure*gain; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2)); L+=(jit-.5)/255.*1.4; o=vec4(L,1);
+  if(sky) L+=stars(d)*uStars*(1.-smoothstep(0.,.02,max(S.r+Sw.r,max(S.g+Sw.g,S.b+Sw.b))));
+  float cut=sky?0.:(1.-uVeil)*exp(-tEnd/uReach); L=L*pow(max(T,vec3(1e-4)),vec3(1.-cut*.6))+S*(1.-cut)+Sw*mix(.62,.50,smoothstep(2e4,2e5,rc-uRg)); L*=uWhite; L*=uExposure*gain; L*=1.+1.2*uNear*exp(-dot(L,vec3(.2126,.7152,.0722))*9.); L=aces(L); L=mix(L,L*L*(3.-2.*L),.4-.45*uNear); { float y=dot(L,vec3(.2126,.7152,.0722)); L=clamp(mix(vec3(y),L,1.16-.2*uNear),0.,1.); } L=pow(L,vec3(1./2.2));
+  // The star as star.js draws it on the page: over the finished picture, in screen colours, reddened by the air in front.
+  if(sky&&!(g>0.&&g<1e29)){ float R=max(uSunR,uPix*1.3), a=2.*asin(min(length(d-uSun)*.5,1.)); vec3 air=pow(clamp(T,0.,1.),vec3(1./2.2));
+    vec3 X=normalize(cross(abs(uSun.y)>.9?vec3(1,0,0):vec3(0,1,0),uSun)), Y=cross(uSun,X); vec2 w=vec2(dot(d,X),dot(d,Y))/R; vec3 f=texture(uStarFace,w*.5+.5).rgb;
+    L=1.-(1.-L)*(1.-uStarCol*air*halo(a/R)*.9); L=mix(L,max(L,f*air),clamp((R-a)/uPix+.5,0.,1.)); }
+  L+=(jit-.5)/255.*1.4; o=vec4(L,1);
 }`;
 
 /* ---------- small helpers --------------------------------------------------------------------------- */
@@ -603,7 +622,7 @@ class View {
     this.maxTiles = this.mobile ? 170 : 600; this.sharp = (this.mobile ? 2.1 : 1.15) / this.o.quality; this.scale = 1;
     this.blown = { age: 0, way: [0, 0, 0], rise: [0, 0, 0], two: [0, 0, 1, 0] }; this.programs = {}; this.free = []; this.slots = {}; this.packs = []; this.asked = []; this.running = []; this.room = this.mobile ? 2 : 4; this.beat = 1 / 60; this.dead = false; this.time = 0; this.frames = 0; this.good = 0; this.hold = 0; this.top = 1; this.since = 1e3; this.ease = 1;
     this.layers = []; const files = this.o.layers || LAYERS;
-    this.begun = Promise.all(files.map(script)).then(() => { if (this.dead) return;
+    this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
       const own = src => weave(src, this.layers); this.program("height", QUAD_VS, own(HEIGHT_FS)); this.program("color", QUAD_VS, own(COLOR_FS)); this.program("mesh", MESH_VS, own(MESH_FS));
       this.each("ready"); });
@@ -798,10 +817,11 @@ class View {
       sc.deckAlt = g.deckAltM || (over ? 62000 : 40000); const above = .055 * 9.8 / (g.gravityG * 9.8); sc.Hr = Math.min(sc.Hr, 6500); sc.Hm = 4200; const lift = Math.exp(sc.deckAlt / sc.Hr); sc.Br = [5.75e-6, 13.5e-6, 33.1e-6].map(v => v * above * lift * 1.6); sc.Bme = [1, 1, 1].map(() => 2.2e-6 * Math.exp(sc.deckAlt / sc.Hm)); sc.Bms = over ? [.98, .94, .80].map((v, i) => v * sc.Bme[i]) : [...sc.Bme]; }
     this.airless = g.pressurePa < 60; if (this.airless) sc.Br = sc.Bms = sc.Bme = sc.Bo = [0, 0, 0];
     sc.Rt = this.R + (over || !g.rocky ? sc.deckAlt + sc.Hr * 7 : clamp(Math.max(sc.Hr, sc.Hm) * 8.5, 12000, 160000));
-    const s = g.star.color; this.sunE = s.map(v => v * Math.PI);
+    const s = Star().linear(g.star.temperatureK); this.sunE = s.map(v => v * Math.PI);
     const thick = !over && g.rocky && g.shares.cloud > .01, top = clamp(sc.Hr * .95, 3500, 14000); this.deck = [g.clouds ? g.clouds.baseM : clamp(sc.Hr * .16, 700, 2500), over || !g.rocky ? sc.deckAlt : g.clouds ? g.clouds.topM : top, 1, thick || over || !g.rocky ? 1 : 0];
     // A camera balanced for daylight under this air: white clouds look white. The star keeps most of its own colour.
-    { const s0 = sc, t = [0, 1, 2].map(i => Math.exp(-(s0.Br[i] * s0.Hr + s0.Bme[i] * s0.Hm * .1 + s0.Bo[i] * s0.Hr * 1.9) * 1.6)), y = t[1]; this.white = over || !g.rocky ? [1, 1, 1] : t.map(v => clamp(Math.pow(y / v, .7), .8, 1.3)); this.white = this.white.map((v, i) => v * Math.pow(s[1] / s[i], .62)); }
+    { const s0 = sc, t = [0, 1, 2].map(i => Math.exp(-(s0.Br[i] * s0.Hr + s0.Bme[i] * s0.Hm * .1 + s0.Bo[i] * s0.Hr * 1.9) * 1.6)), y = t[1]; this.white = over || !g.rocky ? [1, 1, 1] : t.map(v => clamp(Math.pow(y / v, .7), .8, 1.3)); const eye = Star().balance(s); this.white = this.white.map((v, i) => v * eye[i]); }
+    { const k = g.star.temperatureK || 5772, p = Star().pixels(k); if (this.starFace) this.gl.deleteTexture(this.starFace); this.starFace = this.texture(p.size, p.size, this.gl.RGBA8, this.gl.RGBA, this.gl.UNSIGNED_BYTE, p.data, { mips: 9 }); this.starCol = Star().colour(k); }
     this.exposure = 2.35 / (s[0] * .25 + s[1] * .65 + s[2] * .1); this.lapse = clamp(6.5 * g.gravityG, 0, 10);
     const gl = this.gl; gl.bindVertexArray(this.empty); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     for (const [n, t, w, h] of [["trans", this.trans, 256, 64], ["multi", this.multi, 32, 32], ["skye", this.skyE, 128, 1]]) { const f = this.target([t]); gl.viewport(0, 0, w, h); this.use(n); this.air(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f); }
@@ -1005,19 +1025,19 @@ class View {
   }
   frame(budget) {
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
-    if (this.deck[3] && g.rocky && !g.overcast) this.weather(); if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.each("bind", "mesh"); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); }
     this.each("draw"); this.sky3d(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.v3("uGone", this.blown.way); if (this.pass) { this.tex("uCloudC", this.pass.color); this.tex("uCloudT", this.pass.far); } else if (g.rocky) { this.tex("uCloudC", null); this.tex("uCloudT", null); this.f("uDeck", this.deck[0], this.deck[1], this.deck[2], 0); } this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
     this.f("uMarks", g.deckMarks !== undefined ? g.deckMarks : g.overcast ? 1 : 0); this.v3("uDeckCol", g.deckColor || (g.overcast ? [.86, .76, .55] : [.62, .80, .86])); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     // Eyes adapt: near the ground the exposure follows the light there.
-    const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1); this.f("uExposure", this.exposure * mix(1, adapt * (this.airless ? .8 : 1.2), low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1) * (1 + 5 * smooth(-.08, -.26, mu)); this.f("uExposure", this.exposure * mix(1, adapt * (this.airless ? .8 : 1.2), low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
   }
   // Everything the picture needs, at once; for stills and tests.
-  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.finish = true; this.frame(1e9); this.finish = this.instant = false; return this.canvas; }
+  capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   // Keep it moving: a slow machine gets fewer pixels and fewer new tiles in a frame, never less ground.
   warm() { // the programs the ground needs are built while the planet still turns far away, one per frame

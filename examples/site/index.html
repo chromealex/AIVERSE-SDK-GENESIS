@@ -23,7 +23,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <div class="sky" id="sky"><img id="still" alt="" hidden></div>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
-    <a href="atlas/">Атлас жизни</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a href="moon/">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+    <a href="atlas/">Атлас жизни</a><a href="catalog/">Каталог</a><a href="toi-715b/" data-showcase>TOI-715 b</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
   </nav>
   <div class="dial" id="dial">
     <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
@@ -39,6 +39,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <output id="high"></output>
   </div>
   <button type="button" class="spot" id="spot" hidden title="Скопировать ссылку на это место"><span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5v-.5a1.5 1.5 0 0 0-1.5-1.5H6A2.5 2.5 0 0 0 3.5 6v8A1.5 1.5 0 0 0 5 15.5h.5"/></svg></button>
+  <div class="galaxy" id="galaxy"></div>
   <div class="spots" id="spots" hidden><div class="clock" id="clock" hidden><span></span> <button type="button"></button></div></div>
   <aside class="gauges" id="gauges" aria-label="Показания"></aside>
   <div class="foot" id="foot"><a class="down" href="#gravity" aria-label="Дальше: тяжесть и звери">Дальше</a><details id="about"><summary>Что здесь измерено, а что нарисовано</summary><p><span id="cap"></span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
@@ -73,9 +74,8 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <p class="fine">Тела, покров, походка и размеры посчитаны моделью, рейка — два метра. Небо, почва и расстановка условные.</p>
   </div>
 </section>
-<section class="all" id="planets"><div class="wrap"><h2>Все планеты</h2><div id="gallery"></div></div></section>
+<section class="all" id="planets"><div class="wrap"><h2>Все планеты</h2><div id="gallery"></div><p class="every"><a href="catalog/">Каталог всех известных экзопланет</a></p></div></section>
 <section class="more">
-  <a class="tall" href="moon/"><img src="moon.jpg" alt="Лунный диск с высоты 4200 км" loading="lazy" width="1230" height="692"><div><h2>Полёт над Луной</h2><p>С орбиты до двух сантиметров от грунта, прямо в браузере.</p></div></a>
   <!--showcase--><a class="tall" href="toi-715b/"><img src="toi-715b/hero.jpg" alt="Кадр живого мира TOI-715 b" loading="lazy" width="1280" height="720"><div><h2>TOI-715 b целиком</h2><p>Одна планета от измерений до живого мира: климат, вода, шанс жизни, спектр для JWST.</p></div></a><!--/showcase-->
 </section>
 </main>
@@ -85,10 +85,12 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 </div></footer>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
 <script src="site.js"></script>
+<script src="atlas/star.js"></script>
 <script src="atlas/space.js"></script>
 <script src="lib/gsap.min.js"></script>
 <script src="lib/ScrollTrigger.min.js"></script>
 <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script src="atlas/daytime.js"></script>
 <script src="explore.js"></script>
 <script src="gallery.js"></script>
 <script src="home.js"></script>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Все известные планеты: каталог GENESIS</title>
+<meta name="description" content="Каталог всех подтверждённых экзопланет: поиск, отбор, рассчитанный вид каждой планеты и пометки, что измерено, а что нет.">
+<meta name="theme-color" content="#070b1d">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="catalog.css">
+<script src="../atlas/i18n.js"></script>
+<script>if(T.code!=='ru')document.write('<script src="lang/'+T.code+'.js"><\/script>')</script>
+</head>
+<body>
+<a class="skip" href="#list">К списку планет</a>
+<header>
+  <nav class="bar" aria-label="Разделы">
+    <a class="logo" href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a>
+    <a href="../atlas/">Атлас жизни</a><a href="./" aria-current="page">Все планеты</a><a href="../moon/">Луна</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+  </nav>
+  <div class="head"><h1><b id="total">&nbsp;</b> <span id="word"></span></h1>
+  <p>Все подтверждённые планеты у других звёзд. Наведите курсор на любую, чтобы узнать имя, и нажмите, чтобы рассмотреть.</p></div>
+</header>
+<form class="tools" id="tools" role="search">
+  <input type="search" id="q" placeholder="Имя планеты или звезды" aria-label="Имя планеты или звезды" autocomplete="off" spellcheck="false">
+  <div class="chips" id="kinds" role="group" aria-label="Тип планеты"></div>
+  <div class="chips" id="where" role="group" aria-label="Условия"></div>
+  <div class="picks">
+    <label><span>Не дальше</span><select id="far"></select></label>
+    <label><span>Как нашли</span><select id="method"></select></label>
+    <button type="button" id="reset" hidden>Сбросить отбор</button>
+  </div>
+</form>
+<section class="swarm" id="swarm" aria-label="Все планеты по размеру и температуре"><canvas id="field"></canvas><div class="tip" id="tip" hidden></div><p class="wait" id="wait" role="status">Загружаю каталог</p></section>
+<main id="list">
+  <div class="found"><h2 id="count" aria-live="polite"></h2><label><span>Сначала</span><select id="sort"></select></label></div>
+  <div class="cards" id="cards"></div><div id="more" aria-hidden="true"></div>
+</main>
+<footer>
+  <p>Этих планет никто не видел вблизи. Их вид нарисован по расчёту: размер, свет звезды и климат даёт модель GENESIS, узор облаков и материков условный.</p>
+  <p id="source"></p>
+  <p lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p>
+  <p><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a><a href="archive.csv" download>Скачать таблицу CSV</a><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/docs/catalog.md">Как это посчитано</a></p>
+</footer>
+<dialog id="card" aria-labelledby="name">
+  <div class="view"><canvas id="live"></canvas><p class="note">Вид рассчитан, снимков планеты нет</p></div>
+  <article id="facts"></article>
+  <button type="button" class="close" id="close" autofocus aria-label="Закрыть"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</dialog>
+<script src="../atlas/star.js"></script>
+<script src="view.js"></script>
+<script src="catalog.js"></script>
+</body>
+</html>

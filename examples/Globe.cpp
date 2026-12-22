@@ -224,7 +224,8 @@ int main(int argc,char** argv) try {
     jpeg(out/"life.jpg",a,w,h,90); jpeg(out/"ground.jpg",b,w,h,90); jpeg(out/"clouds.jpg",c,m.w,m.h,91);
 
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
-    const double starR=std::sqrt(std::max(lum,1e-9))*(5772/starK)*(5772/starK);
+    // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
+    const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
     auto plant=[&](const Value& p) {
         if (!p.isObject()) return std::string("null");
         const auto& L=p["leafColor"].arr; const auto& S=p["stemColor"].arr;
@@ -244,7 +245,7 @@ int main(int argc,char** argv) try {
         (m.cloudTop.empty() ? std::string() : ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+",\"windMS\":"+fix(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+"}")+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
         ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
-        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(.00465*starR/std::max(au,1e-4))+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
+        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
         ",\"air\":"+g::sky::json(air)+"}\n";
     save(out/"globe.json",j);
     std::cout<<text(sum,"name")<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)
