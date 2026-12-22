@@ -744,6 +744,18 @@ public:
     }
     double drew_=0; int slow_=0, quick_=0, scale_=0;
 
+    /// Sights of the picture that fall through the ground of the last frame, of a grid of 40 by 24. A check: there must be none.
+    float3 sight_[3];           // the camera's axes in the scene, of the last frame
+    int gaps(double* place) {
+        if (views.empty()) return 0; const auto& v=views[std::size_t(home_)]; if (v.tiles.empty() || !dev->framebufferHeight()) return 0;
+        const double t=std::tan(camera.fovY*.5), a=double(dev->framebufferWidth())/dev->framebufferHeight(); std::vector<planet::Vec> s; Vec at{};
+        const float3 x=sight_[0], y=sight_[1], z=sight_[2]*-1.f;
+        for (int j=0;j<24;++j) for (int i=0;i<40;++i) {
+            const float u=float((((i+.5)/40*2-1)-camera.lensShift.x)*t*a), w=float((1-(j+.5)/24*2-camera.lensShift.y)*t); const float3 d=x*u+y*w+z;
+            s.push_back(normalize(v.frame.turn[0]*double(d.x)+v.frame.turn[1]*double(d.y)+v.frame.turn[2]*double(d.z)));
+        }
+        const int n=ground.bare(v,s,submerged ? 250 : 1e9,&at); if (place) { place[0]=planet::latitude(at); place[1]=planet::longitude(at); } return n;
+    }
     // ---- one frame
     void frame(double dt) {
         if (!ready || !dev->framebufferWidth() || !dev->framebufferHeight()) return;
@@ -872,7 +884,7 @@ public:
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
-            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(1.,.5,local),street>0 ? 9 : 5)*(1-.78*facing);
+            const double want=near==sun ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(1.,.5,local),street>0 ? 9 : 5)*(1-.78*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.);      // clouds over a sea are white from orbit
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
@@ -889,6 +901,7 @@ public:
             torch.colour=float3{1,.985f,.94f}*float(power); torch.to=to_; torch.reach=float(std::max(far,.01)); torch.at=(cy*.26f-cx*.2f)*torch.reach;
             torch.rim=float(std::cos(std::atan(wide*.86))); torch.full=float(std::cos(std::atan(wide*.34)));
         }
+        sight_[0]=cx; sight_[1]=cy; sight_[2]=cz;
         float3 planes[4];
         {
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h, sx=camera.lensShift.x, sy=camera.lensShift.y;
@@ -1142,6 +1155,8 @@ extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
 EMSCRIPTEN_KEEPALIVE void world_layer(const char* name, int on) { app->layer(name,on); }
 EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
+/// How many sights of 960 fall through the ground; the place of the last one, degrees.
+EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
