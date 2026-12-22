@@ -76,7 +76,12 @@ public:
         eye_=worlds.place(view.body)+view.eye; galaxy_=view.galaxy; vertices_.clear(); indices_.clear(); orbits_=0;
         const double radius=worlds.anchor(view.body).radius; if(lines<0) lines=std::max(view.between,smooth(std::log(6.),std::log(20.),std::log(view.focus/radius)));
         lines*=1-smooth(.02,.3,view.galaxy); if(lines<=.003) return;
+        for(const auto& z:zones_) zone(space,worlds,view,z,unit,height,lines);
         for(std::size_t i=0;i<space.bodies.size();++i) orbit(space,worlds,view,int(i),date,unit,height,lines);
+    }
+    /// Where water can be liquid around a star: four distances, m, the light grows between the first two and fades between the last two; all zero: no zone.
+    void zone(int star, const double at[4]) {
+        std::erase_if(zones_,[&](const Zone& z) { return z.star==star; }); if(at[3]>0) zones_.push_back({star,{at[0],at[1],at[2],at[3]}});
     }
     /// After look(): the orbit of a craft. eye: from the centre of its host; low, along: the pericentre's direction and the
     /// one of the motion there, all in space. Straight ways (e<0) have no line.
@@ -133,7 +138,7 @@ public:
         for(std::size_t i=0;i<n;++i) { seen[i]=project(view.from(worlds,int(i))*-1,space.bodies[i].radius); if(seen[i].px>3 || seen[i].far<space.bodies[i].radius*300) large.push_back(int(i)); }
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
-            const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in) continue;
+            const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in || b.gone) continue;
             double k=1-smooth(height*.1,height*.2,s.px*(b.look==world::Body::Hole ? 12 : 1));
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
@@ -169,7 +174,8 @@ public:
 
 private:
     struct Point { float at[4]; };       // parsecs from the Sun; (absolute magnitude + 12) * 8, its fraction the temperature
-    struct Vertex { float at[4], edge[4]; };        // scene; strength; to the edge of the line, pixels; which edge
+    struct Vertex { float at[4], edge[4]; };        // scene; strength; to the edge of the line, pixels; which edge; 1: not a line but the zone of a star
+    struct Zone { int star; double at[4]; };
     struct Cloud { gfx::TextureHandle places; std::uint32_t count=0; };    // a texture: not every backend steps a vertex stream by instances
     struct Uniforms { float turn[3][4], eye[4], more[4], right[4], up[4], back[4], home[4]; };
     gfx::ShaderHandle starShader_, farShader_, lineShader_;
@@ -182,6 +188,7 @@ private:
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     double galaxy_=0;
     int orbits_=0;
+    std::vector<Zone> zones_;
     std::vector<Vertex> vertices_;
     std::vector<std::uint16_t> indices_;
 
@@ -214,6 +221,17 @@ private:
         put(dev,giants_,all);
     }
 
+    /// A flat ring of light in the plane of the star's equator, where the orbits of a drawn system lie.
+    void zone(const Space& space, const Worlds& worlds, const View& view, const Zone& z, double unit, int height, double lines) {
+        const Vec eye=view.from(worlds,z.star); const double px=z.at[3]/std::max(length(eye),z.at[3]*.05)*height/(2*Course::kLens), all=lines*course::smooth(14,60,px); if(all<=.003) return;
+        const Axes host=Space::still(space.bodies[std::size_t(z.star)]); constexpr int N=160; const auto first=vertices_.size();
+        for(int k=0;k<=N;++k) for(int i=0;i<4;++i) {
+            const double a=2*kPi*k/N; const Vec r=(host.x*std::cos(a)+host.z*std::sin(a))*z.at[i]-eye;
+            const double d=length(r)/unit, squeeze=d>kPlain ? kPlain*(1+std::log(d/kPlain))/d : 1; const Vec s=r*(squeeze/unit);
+            vertices_.push_back({{float(dot(scene_[0],s)),float(dot(scene_[1],s)),float(dot(scene_[2],s)),float(i==1 || i==2 ? all : 0)},{0,0,0,1}});
+            if(k && i) { const int v=int(first)+k*4+i; for(const int o:{-5,-4,-1,-1,-4,0}) indices_.push_back(std::uint16_t(v+o)); }
+        }
+    }
     void orbit(const Space& space, const Worlds& worlds, const View& view, int i, double date, double unit, int height, double lines) {
         using namespace course;
         const auto& b=space.bodies[std::size_t(i)]; if(b.a<=0 || b.n==0 || b.e>=1 || b.parent<0) return;
@@ -304,12 +322,12 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
   o=vec4(rtsEncodeScene(c*uMore.y),0.); }
 )";
     static constexpr const char* kLineV=GENESIS_SKY_BLOCK R"(
-layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_edge; out vec2 vE;
-void main(){ vec4 c=uTurn[0]*a_at.x+uTurn[1]*a_at.y+uTurn[2]*a_at.z+uHome; c.xy+=a_edge.xy*uEye.xy*1.6*c.w; gl_Position=c; vE=vec2(a_edge.z*1.6,a_at.w); }
+layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_edge; out vec3 vE;
+void main(){ vec4 c=uTurn[0]*a_at.x+uTurn[1]*a_at.y+uTurn[2]*a_at.z+uHome; c.xy+=a_edge.xy*uEye.xy*1.6*c.w; gl_Position=c; vE=vec3(a_edge.z*1.6,a_at.w,a_edge.w); }
 )";
     static constexpr const char* kLineF=R"(
-in vec2 vE; layout(location=0) out vec4 o;
-void main(){ float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
+in vec3 vE; layout(location=0) out vec4 o;
+void main(){ if(vE.z>.5){ o=vec4(rtsEncodeScene(vec3(.05,.34,.17)*vE.y*.55),vE.y*.1); return; } float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
 )";
 #undef GENESIS_SKY_BLOCK
 };

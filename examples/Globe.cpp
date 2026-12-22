@@ -12,6 +12,7 @@
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
 // `--photo`: the land as it looks from above, black where unknown; goes along as photo.jpg for the viewer on AIVERSE.
+// `--face 1`: also face.jpg, the planet as it looks from afar without clouds, for a ball that stands in while the ground loads.
 // `--cover`: what covers the land, an equirectangular JPEG: red trees, green herbs, blue ice, each a share of the ground.
 // `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
 // it goes to OUT/color.jpg and its white places are the ice.
@@ -135,9 +136,9 @@ std::string heights(const g::globe::Maps& m) {
 } // namespace
 
 int main(int argc,char** argv) try {
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n"; return 2; }
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg] [--face 1]\n"; return 2; }
     g::globe::Input in;
-    std::string relief, color, cover, photo;
+    std::string relief, color, cover, photo; bool face=false;
     for (int i=3;i+1<argc;i+=2) {
         const std::string k=argv[i];
         if (k=="--seed") in.seed=std::stoull(argv[i+1]);
@@ -146,6 +147,7 @@ int main(int argc,char** argv) try {
         else if (k=="--color") color=argv[i+1];
         else if (k=="--cover") cover=argv[i+1];
         else if (k=="--photo") photo=argv[i+1];
+        else if (k=="--face") face=std::string(argv[i+1])!="0";
         else throw std::runtime_error("unknown option "+k);
     }
     plugins::configureGame(R"({"plugins":{"genesis":{}}})");
@@ -246,6 +248,18 @@ int main(int argc,char** argv) try {
         b[3*i]=byte(sand[i]); b[3*i+1]=byte((temp[i]-cold)/(hot-cold)); b[3*i+2]=byte(tone[i]);
     }
     for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
+    if (face) {
+        const auto high=half(m.height,m.w,m.h); std::vector<unsigned char> f(trees.size()*3);
+        const auto leaf=[](const Value& p,double* c) { const auto* v=p.isObject() ? p.find("leafColor") : nullptr; if (v && v->arr.size()==3) for (std::size_t k=0;k<3;++k) c[k]=v->arr[k].num(c[k]); };
+        double wood[3]{.03,.06,.02}, herb[3]{.07,.11,.035}; leaf(canopy,wood); leaf(herbs,herb); const double deep[3]{.012,.035,.075}, shoal[3]{.04,.13,.15};
+        for (std::size_t i=0;i<trees.size();++i) for (std::size_t k=0;k<3;++k) {
+            const auto& q=look.minerals; const double soil=double(q.soilR[k])*.001, rock=double(q.rockR[k])*.001, loose=double(q.sandR[k])*.001;
+            double c=std::lerp(rock*(1-tone[i])+soil*tone[i],loose,double(sand[i])); c=std::lerp(c,herb[k],double(grass[i])*.9); c=std::lerp(c,wood[k],double(trees[i])*.95);
+            if (look.sea!=g::surface::Sea::none && high[i]<=0) c=std::lerp(deep[k],shoal[k],std::exp(high[i]/60.));
+            f[3*i+k]=byte(std::pow(std::lerp(c,.82,double(ice[i])),1/2.2));
+        }
+        jpeg(out/"face.jpg",f,w,h,90);
+    }
     if (!photo.empty()) std::filesystem::copy_file(photo,out/"photo.jpg",std::filesystem::copy_options::overwrite_existing);
     jpeg(out/"life.jpg",a,w,h,95); jpeg(out/"ground.jpg",b,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
     jpeg(out/"clouds.jpg",c,m.w,m.h,84);

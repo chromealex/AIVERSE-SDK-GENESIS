@@ -22,8 +22,10 @@ const LIGHTEST = DWARFS[0][1], HEAVIEST = DWARFS[DWARFS.length - 1][1];
 function star(q) {
   const s = typeof q === 'number' ? { m: q } : q, m = clamp(s.m || 1, LIGHTEST, HEAVIEST); let i = 0; while (i < DWARFS.length - 2 && DWARFS[i + 1][1] < m) i++;
   const a = DWARFS[i], b = DWARFS[i + 1], t = Math.log(m / a[1]) / Math.log(b[1] / a[1]), mix = k => a[k] * (b[k] / a[k]) ** t;
-  const kelvin = s.k || mix(2), radius = s.r || mix(3), near = DWARFS.reduce((p, d) => Math.abs(Math.log(d[2] / kelvin)) < Math.abs(Math.log(p[2] / kelvin)) ? d : p);
-  return { mass: m, kelvin, radius, light: radius ** 2 * (kelvin / 5772) ** 4, kind: near[0], lives: Math.min(2e4, 10 * m ** -2.5) };      // Gyr on the main sequence, as src/Exoplanet.h
+  // A star brightens while it burns its hydrogen: 1 / (1 + .4 (1 - t)), t against the Sun's place in its life (Gough 1981, Solar Physics 74, 21). Its size carries that here.
+  const lives = Math.min(2e4, 10 * m ** -2.5), grows = s.age ? 1 / (1 + .4 * (1 - Math.min(s.age / lives, 1) / .457)) : 1;
+  const kelvin = s.k || mix(2), radius = (s.r || mix(3)) * Math.sqrt(grows), near = DWARFS.reduce((p, d) => Math.abs(Math.log(d[2] / kelvin)) < Math.abs(Math.log(p[2] / kelvin)) ? d : p);
+  return { mass: m, kelvin, radius, light: radius ** 2 * (kelvin / 5772) ** 4, kind: near[0], lives };      // Gyr on the main sequence, as src/Exoplanet.h
 }
 
 // ---- planets ---------------------------------------------------------------------------------------------------------
