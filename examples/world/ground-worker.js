@@ -155,7 +155,7 @@ onmessage = async e => {
     try {
       const failed = n => { if (n < 0) throw new Error('the files do not open'); return n; };
       if (m.mesh) {
-        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = put(new Uint8Array(m.mesh)), color = picture ? put(picture.data) : 0;
+        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = m.mesh.byteLength ? put(new Uint8Array(m.mesh)) : 0, color = picture ? put(picture.data) : 0;
         try { bodies[m.open] = failed(g._world_open_rock(t, bytes.length, mesh, m.mesh.byteLength, picture ? picture.width : 0, picture ? picture.height : 0, color)); } finally { for (const p of [t, mesh, color]) if (p) g._free(p); }
         postMessage({ opened: m.open }); return;
       }

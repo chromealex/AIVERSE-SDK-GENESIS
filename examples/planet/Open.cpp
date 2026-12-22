@@ -1,6 +1,7 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Ground.h"
 #include "Json.h"
+#include "Moonlet.h"
 #include "Rock.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
@@ -81,7 +82,7 @@ std::unique_ptr<Surface> open(const Maps& m) {
 std::unique_ptr<Surface> openRock(const Shape& m) {
     const Json g(m.body);
     const double km=g.number("facts.radiusKm");
-    if (!m.mesh || !(km>0)) return nullptr;
+    if (!(km>0)) return nullptr;
     RockLook l;
     l.radiusM=km*1000;
     l.craters=g.number("view.craters",.8); l.grit=g.number("view.grit",.5); l.start=g.number("view.start",.06); l.spots=g.number("view.spots",.10);
@@ -91,7 +92,18 @@ std::unique_ptr<Surface> openRock(const Shape& m) {
     l.color[0]=c.r; l.color[1]=c.g; l.color[2]=c.b;
     RockSkin skin;
     if (m.color.rgba && m.color.width>1 && m.color.height>1) skin={m.color.width,m.color.height,three(m.color)};
-    auto rock=std::make_unique<Rock>(l,std::span(m.mesh,m.size),std::move(skin));
+    std::span<const std::uint8_t> mesh(m.mesh,m.size);
+    std::vector<std::uint8_t> made;
+    if (!m.mesh) {      // nobody has measured its shape: Moonlet.h
+        if (!g.has("view.axes.2")) return nullptr;
+        MoonletLook q;
+        for (int k=0;k<3;++k) q.axes[k]=g.number("view.axes."+std::to_string(k),1);
+        q.smooth=g.number("view.smooth"); q.lobe=g.number("view.lobe"); q.craters=l.craters; q.seed=2166136261u;
+        for (const char c:id) q.seed=(q.seed^std::uint8_t(c))*16777619u;
+        l.seed=q.seed%100003;
+        made=Moonlet(q).shape(); mesh=made;
+    }
+    auto rock=std::make_unique<Rock>(l,mesh,std::move(skin));
     if (!rock->whole()) return nullptr;
     return rock;
 }

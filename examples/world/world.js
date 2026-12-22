@@ -16,27 +16,30 @@ const UNIT = { sun: 695700, earth: 6378.137, mars: 3396.19, jupiter: 71492, satu
 const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .22, .32], moon: [.12, .115, .105], mars: [.28, .15, .08], jupiter: [.50, .44, .36], saturn: [.52, .46, .33], uranus: [.33, .54, .59], neptune: [.24, .47, .59], titan: [.24, .16, .06], io: [.5, .46, .25], europa: [.55, .52, .46], enceladus: [.8, .8, .8] };
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
 
+// One body of bodies.json or moons.json as the module reads it; at: the numbers of the bodies by their names.
+function solid(b, orbits, at) {
+  const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = (v.type === 'giant' && v.radiusKm || b.facts.radiusKm) * 1000;      // giants are flat: the mean radius is not their equator's
+  if (host && !row) console.warn('world: no orbit for ' + b.id);
+  const pole = v.pole ? [...v.pole, 0, 24 / v.spinHours * 360] : POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
+  const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
+    flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id] && !v.pole, ...(v.type === 'rock' && b.facts.gravityMs2 ? { gravity: b.facts.gravityMs2 } : {}), color: TINT[b.id] || v.color || [.2, .19, .18] };
+  if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
+  if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
+  if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
+  return q;
+}
+
 // The whole Solar System as one tree: numbers of bodies.json, orbits of orbits.json, axes of the IAU.
 async function solar(o) {
   const [list, orbits] = await Promise.all([json(o.solar + 'bodies.json'), json(o.solar + 'orbits.json')]);
   const known = list.bodies.filter(b => b.facts && b.facts.radiusKm && !['craft', 'belt'].includes(b.kind)), at = {}, out = [];
   known.sort((a, b) => (a.kind === 'star' ? 0 : a.parent ? 2 : 1) - (b.kind === 'star' ? 0 : b.parent ? 2 : 1)); known.forEach((b, i) => at[b.id] = i);
-  for (const b of known) {
-    const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = (v.type === 'giant' && v.radiusKm || b.facts.radiusKm) * 1000;      // giants are flat: the mean radius is not their equator's
-    if (host && !row) console.warn('world: no orbit for ' + b.id);
-    const pole = POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
-    const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
-      flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id], color: TINT[b.id] || v.color || [.2, .19, .18] };
-    if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
-    if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
-    if (v.rings) q.rings = v.rings.map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
-    out.push(q);
-  }
+  for (const b of known) out.push(solid(b, orbits, at));
   // A place on the side of the rings that is lit until 2039, in the axes of the planet that turn with it. The viewer moves it to the block that is there.
   if (at.saturn !== undefined) { const s = out[at.saturn], r = 2.1 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
   // The same in the epsilon ring of Uranus, 80 degrees from the end of its orbit: its light side is the northern one until 2049.
   if (at.uranus !== undefined) { const u = out[at.uranus], r = 51149e3; out.push({ id: 'uranus-rings', parent: at.uranus, radius: 2, look: 'point', flat: 0, gain: 1, pole: u.pole, color: [.2, .2, .19], stand: [r * Math.cos(80 * RAD), 5, -r * Math.sin(80 * RAD)] }); }
-  return { epoch: orbits.jd, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
+  return { epoch: orbits.jd, orbits, bodies: out, files: Object.fromEntries(known.map(b => [b.id, b])) };
 }
 
 // A system of systems.json (tools/world/systems.py) as such a tree. Sizes and distances are the catalogue's. How the orbit is turned in the sky and where
@@ -159,16 +162,16 @@ async function mount(canvas, o) {
   /// What goes round the planets as points (Swarm.h): satellites of today's feed or of the snapshot in solar/, and moons without a body of their own.
   const swarms = {};
   async function circle() {
-    const put = (body, rows, epoch, j2, names, old) => { if (!rows.length) return; const n = heap(new Uint8Array(new Float32Array(rows).buffer), p => M._world_swarm(names_(body), p, rows.length / 8, epoch, j2)); if (n >= 0) swarms[n] = { names, old }; }, names_ = id => names.indexOf(id);
+    const put = (body, rows, epoch, j2, names, old, ids) => { if (!rows.length) return; const n = heap(new Uint8Array(new Float32Array(rows).buffer), p => M._world_swarm(names_(body), p, rows.length / 8, epoch, j2)); if (n >= 0) swarms[n] = { names, old, ids }; if (ids) ids.forEach((id, i) => { if (names_(id) >= 0) M._world_swarm_drop(n, i); }); }, names_ = id => names.indexOf(id);
     const orbits = await json(o.solar + 'orbits.json'), J2 = 1.08262668e-3, TAU = 2 * Math.PI, R = Math.PI / 180;
     for (const [host, rows] of Object.entries(orbits.hosts)) if (host !== 'sun' && names_(host) >= 0) {
-      const out = [], called = [];
+      const out = [], called = [], ids = [];
       for (const [id, name, a, e, M0, n, px, py, pz, qx, qy, qz, km, kind] of rows) {
         if (kind === 'craft' || names_(id) >= 0) continue;
         const P = [pz, px, py], Q = [qz, qx, qy], W = [P[1] * Q[2] - P[2] * Q[1], P[2] * Q[0] - P[0] * Q[2], P[0] * Q[1] - P[1] * Q[0]], flat = Math.hypot(W[0], W[1]) < 1e-6;
-        out.push(a, e, Math.acos(Math.max(-1, Math.min(1, W[2]))), flat ? 0 : Math.atan2(W[0], -W[1]), flat ? Math.atan2(P[1], P[0]) : Math.atan2(P[2], Q[2]), M0 * R, n * R, (kind === 'inner' || kind === 'regular' ? 7 : W[2] >= 0 ? 8 : 9) + .99 * Math.min(1, (km || 1) / 60)); called.push(name);
+        out.push(a, e, Math.acos(Math.max(-1, Math.min(1, W[2]))), flat ? 0 : Math.atan2(W[0], -W[1]), flat ? Math.atan2(P[1], P[0]) : Math.atan2(P[2], Q[2]), M0 * R, n * R, (kind === 'inner' || kind === 'regular' ? 7 : W[2] >= 0 ? 8 : 9) + .99 * Math.min(1, (km || 1) / 60)); called.push(name); ids.push(id);
       }
-      put(host, out, orbits.jd, 0, called, false);
+      put(host, out, orbits.jd, 0, called, false, ids);
     }
     if (names_('earth') < 0) return;
     const live = o.live ? await json(o.live).catch(() => null) : null, now = live && live.satellites && Math.abs(Date.now() / 864e5 + 2440587.5 - live.satellites.jd) < 6 ? live.satellites : null;
@@ -225,8 +228,8 @@ async function mount(canvas, o) {
     used[body] = performance.now(); tidy();
     const b = scene.bodies[body], id = names[body];
     if (b.look === 'rock') {
-      const entry = scene.files[id], shape = await fetch(o.solar + id + '/shape.bin'); if (!shape.ok) throw new Error(id + '/shape.bin: ' + shape.status);
-      const mesh = await shape.arrayBuffer(), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
+      const entry = scene.files[id], shape = entry.view.axes ? null : await fetch(o.solar + id + '/shape.bin'); if (shape && !shape.ok) throw new Error(id + '/shape.bin: ' + shape.status);
+      const mesh = shape ? await shape.arrayBuffer() : new ArrayBuffer(0), r = entry.view.map === false ? null : await fetch(o.solar + id + '/color.jpg'), picture = r && r.ok ? await r.blob() : null;
       for (const w of pool) w.postMessage({ open: body, json: JSON.stringify(entry), mesh, picture, most: big });
     } else {
       const u = globes[body]; if (!u) return; const file = async (n, must) => { const r = await fetch(u + n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
@@ -326,8 +329,18 @@ async function mount(canvas, o) {
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js'; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
+  // Four hundred small moons (solar/moons.json, tools/solar/moons.py) are points of the swarm until somebody goes to one: then it is a body, and stays.
+  let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });
+  async function moon(id) {
+    const row = Object.keys(scene.orbits.hosts).some(h => h !== 'sun' && scene.orbits.hosts[h].some(r => r[0] === id)); if (!row) return false;
+    const b = (await smalls()).get(id); if (!b) return false; if (names.includes(id)) return true;
+    const host = names.indexOf(b.parent), q = { ...solid(b, scene.orbits, { [b.parent]: host }), host };
+    scene.files[id] = b; names.push(id); scenery([q]); scene.bodies.push(q);
+    for (const [n, l] of Object.entries(swarms)) { const i = l.ids ? l.ids.indexOf(id) : -1; if (i >= 0) M._world_swarm_drop(+n, i); }
+    return true;
+  }
   async function join(id) {
-    if (names.includes(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
+    if (names.includes(id) || await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
     const q = (await systems()).find(q => q.star.id === id || q.planets.some(p => p.id === id)); if (!q) throw new Error('no world ' + id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
@@ -344,6 +357,7 @@ async function mount(canvas, o) {
   const moving = { planes: true, trains: true }, flightOf = p => { const s = M.UTF8ToString(p); return s ? JSON.parse(s) : null; };
   const airs = id => { const b = scene.bodies[names.indexOf(id)]; return b && b.giant || view.giants && view.giants[id]; };      // of a giant: of its own body when it is computed, else of giants.json
   const view = {
+    moons: smalls,  // the small moons: a Map of their entries, {name, facts, caption: what is measured of it and what is worked out}
     others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet', gas: numbers of a planet without a ground}. Its look is computed: pages say so
     scene, crafts, lost: null, drawn: false,
     stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
@@ -524,10 +538,10 @@ async function mount(canvas, o) {
     },
     /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
-    /// ... and the one within `px` pixels of a place: {name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
+    /// ... and the one within `px` pixels of a place: {id (of a moon: show(id) goes there), name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
     circling(x, y, px = 9) {
       const p = M._world_swarm_pick(x, y, px / canvas.clientHeight) >> 3, s = M.HEAPF64.subarray(p, p + 8), l = swarms[s[0]]; if (!l) return null;
-      return { name: l.names[s[1]] || '', kind: SWARM[s[7]], altitudeKm: s[2], periodMin: s[3], inclinationDeg: s[4], x: s[5], y: s[6], old: l.old };
+      return { id: l.ids ? l.ids[s[1]] : null, name: l.names[s[1]] || '', kind: SWARM[s[7]], altitudeKm: s[2], periodMin: s[3], inclinationDeg: s[4], x: s[5], y: s[6], old: l.old };
     },
     /// The whole of a belt around the Sun: 'asteroids' or 'kuiper'.
     belt(which, fly = true) { return this.go({ body: 'sun', lat: 28, lon: 0, distance: which === 'kuiper' ? 1.1e13 : 1.5e12, tilt: 0, heading: 0, fly }); },

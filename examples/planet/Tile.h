@@ -116,7 +116,7 @@ std::unique_ptr<Surface> open(const Maps&);
 /// Files of a small body, examples/solar/<body>. The mesh may go away after the call.
 struct Shape {
     std::string_view body;                  // its entry of bodies.json, whole
-    const std::uint8_t* mesh=nullptr;       // shape.bin
+    const std::uint8_t* mesh=nullptr;       // shape.bin; null: worked out from `view.axes` (Moonlet.h)
     std::size_t size=0;
     Picture color;                          // color.jpg, may be absent
 };
