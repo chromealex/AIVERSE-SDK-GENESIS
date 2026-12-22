@@ -57,6 +57,9 @@ public:
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
     virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}
+    /// Inside the pass of groundSheet, groundMarks and groundDepth, after the ground: what the water has to refract, such as the lower part
+    /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
+    virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near

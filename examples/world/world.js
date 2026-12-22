@@ -33,11 +33,11 @@ async function solar(o) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
-    try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
+    try { const g = b.info = await json(url + 'globe.json'); b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
   const pool = [], open = {}, waiting = []; let M = null, turn = 0;
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
@@ -76,6 +76,8 @@ async function mount(canvas, o) {
   const view = {
     names, scene, lost: null, drawn: false,
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 13); return { body: names[s[0]], lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12] }; },
+    /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}.
+    names() { const n = M._malloc(4), p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); } return out; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
     go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview.
@@ -93,6 +95,12 @@ async function mount(canvas, o) {
   });
   text(JSON.stringify({ epoch: scene.epoch, bodies: scene.bodies.map(({ info, ...b }) => b) }));
   view.time(o.jd); view.layout(o.anchor || {}); view.show(o.start, false);
+  (async () => {      // the sky behind everything
+    try {
+      const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
+      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
+    } catch (e) { console.warn('world: sky ' + e.message); }
+  })();
   gestures(canvas, view); return view;
 }
 
