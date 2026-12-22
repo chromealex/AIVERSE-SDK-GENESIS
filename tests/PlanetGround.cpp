@@ -76,12 +76,11 @@ void tiles(const Ground& g,const std::string& name) {
 void steps(const Ground& g,const std::string& name) {
     std::uint32_t s=7;
     const auto random=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
-    const int deep=g.slabby() ? 5 : 3;         // slabs have true edges some centimetres high: only a mesh of millimetres tells them from a wall
     int walls=0;
     for (int k=0;k<24;++k) {
         Tile t{int(random()*6),14,std::int32_t(random()*16384),std::int32_t(random()*16384)};
         double jump=0;
-        for (int depth=0;depth<=deep;++depth) {
+        for (int depth=0;depth<4;++depth) {
             const Baked b=bake(g,t);
             double worst=0;
             int x=0, y=0;
@@ -92,11 +91,31 @@ void steps(const Ground& g,const std::string& name) {
             }
             if (worst<.004 || (depth && worst<jump*.3)) break;
             jump=worst;
-            if (depth==deep) { ++walls; std::fprintf(stderr,"  a step of %.3f m at %.6f, %.6f\n",jump,latitude(t.at(.5,.5)),longitude(t.at(.5,.5))); break; }
+            if (depth==3) { ++walls; std::fprintf(stderr,"  a step of %.3f m at %.6f, %.6f\n",jump,latitude(t.at(.5,.5)),longitude(t.at(.5,.5))); break; }
             t={t.face,t.level+3,t.x*8+x/8,t.y*8+y/8};
         }
     }
     check(walls==0,(name+" the ground has no steps").c_str(),walls);
+}
+// Slabs have true edges some centimetres high, so a mesh can't tell them from a wall. Walk over them and halve every rise: a slope runs out, a wall stays.
+void edges(const Ground& g,const std::string& name) {
+    std::uint32_t s=11;
+    const auto random=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
+    const double step=.002, stride=.02;
+    int walls=0;
+    for (int k=0;k<40;++k) {
+        const Vec from=direction(random()*160-80,random()*360-180), along=normalize(cross(from,direction(random()*160-80,random()*360-180)));
+        const auto h=[&](double m) { return g.height(normalize(from+along*(m/g.radius())),step); };
+        double last=h(0);
+        for (int i=1;i<=400;++i) {
+            const double here=h(i*stride);
+            double a=(i-1)*stride, b=i*stride, ha=last, hb=here;
+            last=here;
+            while (std::fabs(hb-ha)>.003 && b-a>2e-5) { const double m=(a+b)/2, hm=h(m); if (std::fabs(hm-ha)>std::fabs(hb-hm)) { b=m; hb=hm; } else { a=m; ha=hm; } }
+            if (std::fabs(hb-ha)>.003) { if (++walls<6) std::fprintf(stderr,"  a wall of %.3f m, line %d at %.4f m\n",std::fabs(hb-ha),k,a); }
+        }
+    }
+    check(walls==0,(name+" no slab ends in a wall").c_str(),walls);
 }
 // Hills measured every 30 metres, with a lake 1900 m up: they replace the map, the drawn relief begins below them.
 struct Hills : Survey {
@@ -252,7 +271,7 @@ int main() {
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living);
-    steps(living,"living:"); steps(bare,"airless:"); steps(slabs,"slabs:");
+    steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;
 }
