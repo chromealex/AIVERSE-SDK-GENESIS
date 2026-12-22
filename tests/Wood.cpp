@@ -1,4 +1,4 @@
-// The planting rules of examples/planet/Wood.h: no rows, the same trees from every tile, bare places stay bare.
+// The planting rules of examples/planet/Wood.h: no rows, the same trees from every tile.
 #include "../examples/planet/Wood.h"
 #include <cstdio>
 #include <limits>
@@ -56,14 +56,6 @@ int main() {
     check(nearest>.15*wood.crownM,"two trunks keep apart",nearest);
     ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
 
-    const Vec d=direction(48,11); WoodSite site{.8,300,.1,0,20};
-    double least=1, most=0, mean=0; const int n=400;
-    for (int i=0;i<n;++i) { const double k=woodShare(direction(48,11+i*.002),ball.radius(),wood,site,10); least=std::min(least,k); most=std::max(most,k); mean+=k/n; }
-    check(least<.25 && most>.8,"groves and clearings",most-least); check(mean>.45 && mean<.95,"a wooded land is mostly wood",mean);
-    const double melted=woodShare(d,ball.radius(),wood,site,1e5); check(std::fabs(melted-mean)<.2,"from orbit the mean of the groves is left",melted-mean);
-    WoodSite x=site; x.aboveSeaM=1; check(woodShare(d,ball.radius(),wood,x,10)==0,"no trees in the surf");
-    x=site; x.warmC=1; check(woodShare(d,ball.radius(),wood,x,10)<.01,"no trees where summer is cold");
-    x=site; x.steep=1.2; check(woodShare(d,ball.radius(),wood,x,10)<.05,"no trees on a cliff");
-    std::printf("%zu trees, %.2f of the hoped, nearest %.1f m, mean density %.2f\n",all.size(),double(grown)/hoped,nearest,mean);
+    std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);
     return bad ? 1 : 0;
 }

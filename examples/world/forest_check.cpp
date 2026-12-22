@@ -31,30 +31,6 @@ static bool context() {
 static std::string file(const std::string& path) { std::ifstream in(path,std::ios::binary); return {std::istreambuf_iterator<char>(in),{}}; }
 struct Image { int w=0, h=0; std::uint8_t* p=nullptr; explicit Image(const std::string& path) { int n; p=stbi_load(path.c_str(),&w,&h,&n,4); } ~Image() { stbi_image_free(p); } Image(const Image&)=delete; gp::Picture view() const { return {w,h,p}; } };
 
-/// The maps as they are and the density of the wood by its rule, as every Surface should write it.
-struct Wooded final : gp::Surface {
-    std::unique_ptr<gp::Surface> base; const Image& ground; gp::Wood wood; double warm[2]{}, lapse=6.5;
-    Wooded(std::unique_ptr<gp::Surface> b, const Image& g) : base(std::move(b)), ground(g) {}
-    double radius() const override { return base->radius(); }
-    double sea() const override { return base->sea(); }
-    double height(Vec d, double step) const override { return base->height(d,step); }
-    double summer(Vec d) const {
-        const double u=(gp::longitude(d)+180)/360*ground.w-.5, v=(90-gp::latitude(d))/180*ground.h-.5, x=std::floor(u), y=std::floor(v);
-        const auto at=[&](double i, double j) { return ground.p[(std::size_t(std::clamp(int(j),0,ground.h-1))*std::size_t(ground.w)+std::size_t((int(i)%ground.w+ground.w)%ground.w))*4+1]/255.0; };
-        const double k=gp::wood::mix(gp::wood::mix(at(x,y),at(x+1,y),u-x),gp::wood::mix(at(x,y+1),at(x+1,y+1),u-x),v-y); return gp::wood::mix(warm[0],warm[1],k);
-    }
-    void fill(const gp::Tile& t, int n, double* h, gp::Cover* c) const override {
-        base->fill(t,n,h,c); const int W=n+3; const double step=t.side(radius())/n, sea=base->sea();
-        for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
-            const auto at=[&](int a, int b) { return h[std::clamp(b,0,W-1)*W+std::clamp(a,0,W-1)]; }; gp::Cover& q=c[j*W+i];
-            const double dx=(at(i+1,j)-at(i-1,j))/(2*step), dy=(at(i,j+1)-at(i,j-1))/(2*step), here=at(i,j); const Vec d=t.at(double(i-1)/n,double(j-1)/n);
-            const double cave=(at(i+1,j)+at(i-1,j)+at(i,j+1)+at(i,j-1)-4*here)/step;
-            gp::WoodSite s; s.map=q.trees/255.0; s.steep=std::hypot(dx,dy); s.moist=std::clamp(cave*.45,-.12,.30); s.warmC=summer(d); if (std::isfinite(sea)) s.aboveSeaM=here-sea;
-            q.trees=std::uint8_t(std::lround(gp::woodShare(d,radius(),wood,s,step)*255));
-        }
-    }
-};
-
 // The ground: tiles as Ground.h of the viewer chooses them, colour and trees at every point.
 struct Knot { float at[3], normal[3], look[4]; };
 struct Piece { Vec middle; gfx::BufferHandle knots; };
@@ -98,10 +74,12 @@ int main(int argc, char** argv) {
     Image life(maps+"life.jpg"), soil(maps+"ground.jpg");
     int size=0; const std::string packed=file(maps+"height.bin"); char* relief=stbi_zlib_decode_malloc(packed.data(),int(packed.size()),&size);
     const int width=int(number("width",2048)); if (!life.p || !soil.p || size!=width*width) { std::fprintf(stderr,"no maps in %s\n",maps.c_str()); return 1; }
-    Wooded ground(gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}),soil); std::free(relief);
+const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}); std::free(relief);
+    if (!surface) { std::fprintf(stderr,"no ground in %s\n",maps.c_str()); return 1; }
+    const gp::Surface& ground=*surface;
     const auto canopy=text.find("\"canopy\":{"); if (canopy==std::string::npos) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
     auto plan=gw::ForestPlan::of(number("heightM",20,canopy),number("crownM",10,canopy),word("habit",canopy),word("leaf",canopy));
-    triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); float warm[3]; triple("warmC",0,warm); ground.warm[0]=double(warm[0]); ground.warm[1]=double(warm[1]); ground.wood=plan.wood;
+    triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark);
     plan.air.rayleighPermille=number("rayleighPermille",1000); plan.air.rayleighHeightM=number("rayleighHeightM",8000); plan.air.miePermille=number("miePermille",1000); plan.air.mieHeightM=number("mieHeightM",1200); plan.air.ozone=true;
 
     const double lat=std::atof(argv[4]), lon=std::atof(argv[5]), alt=std::atof(argv[6]), rad=gp::kPi/180, pitch=std::atof(argv[7])*rad, heading=std::atof(argv[8])*rad, high=std::atof(argv[9])*rad, R=ground.radius();
@@ -145,9 +123,8 @@ int main(int argc, char** argv) {
         for (int j=0;j<N+3;++j) for (int i=0;i<N+3;++i) p[std::size_t(j*(N+3)+i)]=t.at(double(i-1)/N,double(j-1)/N)*(R+std::max(h[std::size_t(j*(N+3)+i)],ground.sea()));
         const Vec mid=p[std::size_t((N/2+1)*(N+3)+N/2+1)];
         for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
-            const std::size_t a=std::size_t((j+1)*(N+3)+i+1); const Vec q=p[a]-mid, n=gp::normalize(gp::cross(p[a+1]-p[a-1],p[a+N+3]-p[a-N-3])); const double g=c[a].grass/255.0, w=c[a].snow/255.0;
-            const auto mix=gp::wood::mix; const bool wet=h[a]<ground.sea();
-            k[std::size_t(j*W+i)]={{float(q.x),float(q.y),float(q.z)},{float(n.x),float(n.y),float(n.z)},{float(mix(mix(.17,.055,g),.8,w)),float(mix(mix(.12,.085,g),.82,w)),float(mix(mix(.07,.022,g),.85,w)),wet ? -1.f : c[a].trees/255.f}};
+            const std::size_t a=std::size_t((j+1)*(N+3)+i+1); const Vec q=p[a]-mid, n=gp::normalize(gp::cross(p[a+1]-p[a-1],p[a+N+3]-p[a-N-3])); const auto lin=[&](int m) { const float v=c[a].color[m]/255.f; return v*v; }; const bool wet=h[a]<ground.sea();
+            k[std::size_t(j*W+i)]={{float(q.x),float(q.y),float(q.z)},{float(n.x),float(n.y),float(n.z)},{lin(0),lin(1),lin(2),wet ? -1.f : c[a].trees/255.f}};
         }
         gfx::BufferDesc b; b.size=k.size()*sizeof(Knot); b.data=k.data(); pieces.push_back({mid,dev->createBuffer(b)});
     };

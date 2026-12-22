@@ -2,10 +2,8 @@
 // Where trees stand on a planet. No renderer here.
 //
 // A tree has a place and a number `a` (0..1) that belong to the planet for ever; it stands where a < keep, the density of the
-// wood there. A change of climate or season changes the density, never the places, and every distance shows the same trees.
-//
-//   woodShare()   density of the wood at a point: what a Surface writes into Cover::trees
-//   plant()       the trees of one tile; whoever draws them decides which model stands for a kind
+// wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
+// or season changes the density, never the places, and every distance shows the same trees.
 #include "Tile.h"
 #include <algorithm>
 #include <vector>
@@ -40,32 +38,6 @@ inline double soft(Vec p, int seed) {
     return sum;
 }
 } // namespace wood
-
-/// What woodShare() asks about a point.
-struct WoodSite {
-    double map=0;               // share of trees the map gives for the whole neighbourhood, 0..1
-    double aboveSeaM=1e9;       // 1e9 on a dry planet
-    double steep=0;             // rise over run
-    double moist=0;             // -0.1 on a ridge .. 0.3 in a hollow or by a river
-    double warmC=20;            // warmest month at this height
-};
-
-/// Density of the wood, 0..1: groves and clearings of four sizes, hollows, bare cliffs, shores and the line of trees.
-/// `step`: metres between the points asked for; groves smaller than that melt into their mean.
-inline double woodShare(Vec d, double radius, const Wood& w, const WoodSite& s, double step) {
-    if (s.map<=.02 || s.aboveSeaM<=3) return 0;
-    const double wave[4]={435,109,27,6.8}, size[4]={.35,.50,.50,.38};       // in crowns
-    double grove=0, lost=0;
-    for (int i=0;i<4;++i) {
-        const double lam=wave[i]*w.crownM, seen=wood::smooth(2,4.5,lam/std::max(step,1e-9));
-        if (seen>0) grove+=size[i]*seen*(wood::soft(d*(radius/lam)+Vec{.37*i,.71*i,.13*i},w.seed+77+i)*2-1)*1.25;
-        lost+=size[i]*(1-seen)*.35;
-    }
-    const double e=.16+lost;
-    double keep=wood::smooth(-e,e,grove+(s.map-.42)*1.25+s.moist)*wood::mix(.5,1,s.map)*(1-wood::smooth(.55,1,s.steep))+.03*s.map;
-    keep*=wood::smooth(5,9,s.warmC+grove*2.5);                              // frayed by wind and snow, not a level line
-    return std::clamp(keep*wood::smooth(3,8,s.aboveSeaM),0.0,1.0);
-}
 
 /// One tree, laid out for the video card. Metres from the middle of its tile, body axes.
 struct Tree {

@@ -1,0 +1,43 @@
+// The ground of a planet from the files genesis_globe wrote, unpacked by the page.
+#include "Ground.h"
+#include "Json.h"
+#include <charconv>
+#include <string>
+
+namespace genesis::planet {
+namespace {
+std::vector<std::uint8_t> three(const Picture& p) {
+    std::vector<std::uint8_t> o;
+    if (!p.rgba) return o;
+    const auto n=std::size_t(p.width)*std::size_t(p.height);
+    o.resize(n*3);
+    for (std::size_t i=0;i<n;++i) for (std::size_t c=0;c<3;++c) o[i*3+c]=p.rgba[i*4+c];
+    return o;
+}
+} // namespace
+
+std::unique_ptr<Surface> open(const Maps& m) {
+    const Json g(m.globe);
+    if (!m.relief || m.width<8 || m.height*2!=m.width || !g.has("radiusKm")) return nullptr;
+    Look l;
+    l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
+    l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
+    l.craterShare=g.number("craters",1);
+    const auto seed=g.word("seed");
+    std::from_chars(seed.data(),seed.data()+seed.size(),l.seed);
+    l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
+    l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice"; l.earth=g.word("name")=="Earth";
+    l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
+    l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
+    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit");
+    if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{}); }
+    l.herb=g.color("plants.ground.leafColor",l.leaf);
+    Fields f;
+    f.width=m.width;
+    f.height=Fields::heights({m.relief,std::size_t(m.width)*std::size_t(m.height)*2},m.width);
+    f.life=three(m.life); f.ground=three(m.ground);
+    if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
+    if (!f.whole()) return nullptr;
+    return std::make_unique<Ground>(l,std::move(f));
+}
+} // namespace genesis::planet

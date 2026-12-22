@@ -206,11 +206,12 @@ struct Pilot {
         if (e.type==E::MouseMove || e.type==E::MouseDown || e.type==E::MouseUp) {
             if(touchPointer) havePointer=touchPointer=false;
             if (e.type==E::MouseMove && havePointer && !e.deltaX && !e.deltaY) {
-                e.deltaX=e.x-lastX;
-                e.deltaY=e.y-lastY;
+                e.deltaX=e.x-lastX/scaleX;
+                e.deltaY=e.y-lastY/scaleY;
             }
-            lastX=e.x;
-            lastY=e.y;
+            // Like a finger, the mouse reports window units, picking works in framebuffer pixels.
+            lastX=e.x*scaleX;
+            lastY=e.y*scaleY;
             havePointer=true;
         }
         adapter.onEvent(e);
