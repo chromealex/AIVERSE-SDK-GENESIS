@@ -8,20 +8,29 @@
 ## Собрать и опубликовать
 
 ```sh
-npm i three@0.160.0 gltfpack gsap                      # в папке вне репозитория, ниже она NODE
+npm i gltfpack                                    # в папке вне репозитория, ниже она NODE
 python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE examples/planets/atlas.json
-python3 examples/site.py --atlas atlas --out site --stage STAGE --three NODE/node_modules/three \
-  --gltfpack NODE/node_modules/gltfpack/cli.js --gsap NODE/node_modules/gsap --showcase page
+python3 examples/site.py --atlas atlas --out site --stage STAGE --world WORLD --animals ANIMALS \
+  --gltfpack NODE/node_modules/gltfpack/cli.js --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
 python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
 ```
+
+`WORLD` — [общая сцена на AIVERSE](world-viewer.md) (`examples/world/build.sh`), `ANIMALS` — модели животных для неё.
+
+**Две сцены, пока телефоны не готовы.** Компьютеры получают общую сцену (`explore.js` и `scene.js`), телефоны
+(`pointer: coarse`) прежний просмотрщик (`explore-old.js`, `orbit.js` и его слои). Выбор делает `index.html`, вручную его
+меняют `?scene=old` и `?scene=new` в адресе. Если общая сцена не запустилась, страница сама открывает старую.
+Когда новая пойдёт на телефонах, удалите `explore-old.js`: без него `site.py` не кладёт на сайт ни старый
+просмотрщик, ни его данные. Вес сайта вместе с `moon/` около 990 МБ при пределе GitHub Pages в 1 ГБ, поэтому модели
+упакованы gzip под прежними именами, а растения и море старый просмотрщик берёт из `world/`.
 
 Список планет сайта: `examples/planets/atlas.json` (id каталога или запрос со своим `slug`, он же адрес
 страницы). Атлас из 11 планет с 1024 прогонами считается 6–7 минут на 4 ядрах, сборка сайта — 10 секунд.
 После правок модели заново запускайте все шаги: главная берёт числа и картинки из атласа.
 
 `gltfpack` сжимает 196 моделей с 212 до 46 МБ, имена костей остаются: по ним страница красит части тела.
-`STAGE` — сборка [сцены одной модели](stage.md): карточки существ, микробы и животное у рейки рисует AIVERSE. Three.js нужен только прогулке (`diorama.js`), лежит на самом сайте и уйдёт вместе с ней. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
+`STAGE` — сборка [сцены одной модели](stage.md): карточки существ, микробы и животное у рейки рисует AIVERSE. К адресам скриптов сборка дописывает `?v=<хеш>`, чтобы браузер не брал старые. `--publish` не переписывает историю ветки и останавливается, если
 меняется что-то в `moon/`.
 
 ## Главная

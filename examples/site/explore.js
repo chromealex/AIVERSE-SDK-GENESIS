@@ -221,7 +221,8 @@ async function bring(w){
     if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
-  }catch(e){console.warn(e);$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+  }catch(e){console.warn(e);if(!scene&&!/[?&]scene=/.test(location.search)){const u=new URL(location.href);u.searchParams.set('scene','old');location.replace(u);return;}      // the scene did not start here: the old viewer may
+    $('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>scene;
 // + and −: a press is a step, a held button goes on until it is let go, down through the surface of a sea and up again.
