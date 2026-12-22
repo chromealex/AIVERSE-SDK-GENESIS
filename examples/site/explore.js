@@ -212,7 +212,7 @@ async function glance(){
 }
 // From close to the ground the view itself goes up first: the flight sets off from the overview, with nothing cut out.
 async function aloft(v,off){
-  if(!v||!v.rise||v.state().orbit||document.hidden)return true;v.rise(true);
+  if(!v||!v.rise||v.state().orbit||flight.away(v)||document.hidden)return true;v.rise(true);
   for(const end=performance.now()+4500;performance.now()<end&&!v.state().orbit;){await new Promise(ok=>setTimeout(ok,30));if(off())return false;}return true;
 }
 async function bring(w){
