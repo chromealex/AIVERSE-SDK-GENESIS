@@ -390,6 +390,8 @@ class Solar {
   }
   // An asteroid or a comet was pressed: its orbit is lit, on the main screen its card opens.
   async stone(h, x, y) { const s = this.over.small; try { const row = h && /asteroid|comet|dwarf/.test(h.kind) ? (await s.find(h.name, 1))[0] : null, b = row ? await s.reach(row) : await s.pick(x, y, this.eye()); if (b || !h) s.choose(b); } catch (e) { console.warn(e); } }
+  // Whether a world is drawn by the globe of atlas/orbit.js, the one with the long programs.
+  globular(id) { let b = this.bodies && this.bodies.get(id); if (b && b.view.type === "craft") b = this.bodies.get(b.view.over); if (b && b.view.as) b = this.bodies.get(b.view.as); return !!b && b.view.type === "globe"; }
   // What a click can open: a world of its own, or a craft that has a card (examples/craft/craft.js).
   opens(id) { return !!(this.o.listed && this.o.listed(id) || this.bodies && this.bodies.get(id) || window.GenesisCraft && window.GenesisCraft.has(id)); }
   hover(e) {

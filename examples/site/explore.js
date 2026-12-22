@@ -222,10 +222,12 @@ async function aloft(v,off){
   if(!v||!v.rise||v.state().orbit||flight.away(v)||document.hidden)return true;v.rise(true);
   for(const end=performance.now()+4500;performance.now()<end&&!v.state().orbit;){await new Promise(ok=>setTimeout(ok,30));if(off())return false;}return true;
 }
+// The first planet with ground stops the page for seconds while the driver builds its programs: under its picture that is a wait, in a flight a freeze.
+const smoothly=w=>!!(window.GenesisOrbit&&window.GenesisOrbit.primed)||!!(w.solar&&solar&&!solar.globular(w.solar));
 async function bring(w){
   tellAll('genesis:leave',{world:w});
   const me=++mine,a=anchor(),was=landed;box.classList.remove('near');$('#home').hidden=true;
-  if(moon){moon.dispose();moon=null;}let trip=false;if(S.solar&&was&&!calm&&!arrive)try{await wings();if(me!==mine)return;const v=was.solar?solar:view;if(!flight.flying&&!await aloft(v,()=>me!==mine))return;trip=await flight.leave(v,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();if(trip){box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;}
+  if(moon){moon.dispose();moon=null;}let trip=false;if(S.solar&&was&&!calm&&!arrive&&smoothly(w))try{await wings();if(me!==mine)return;const v=was.solar?solar:view;if(!flight.flying&&!await aloft(v,()=>me!==mine))return;trip=await flight.leave(v,was,w);}catch(e){console.warn(e);}if(me!==mine)return;if(!trip&&flight)flight.stop();if(trip){box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;}
   sky.classList.remove('on');still.hidden=trip||!w.still;if(w.still)still.src=w.still;lay();
   try{
     if(!w.solar){

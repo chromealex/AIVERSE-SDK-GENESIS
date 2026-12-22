@@ -736,7 +736,7 @@ class View {
   async steady(token, most = this.mobile ? 4000 : 9000) {
     if (!this.o.steady || this.primed || this.o.manual) return; const end = performance.now() + most, on = () => this.token === token && !this.dead; let calm = 0, seen = -1;
     while (on() && calm < 9 && performance.now() < end && this.visible && !document.hidden) { if (this.frames !== seen) { seen = this.frames; calm = this.prepared() ? calm + 1 : 0; } await new Promise(r => setTimeout(r, 20)); }
-    if (on() && (calm > 8 || performance.now() >= end)) this.primed = true;   // hidden half way: the next show waits again
+    if (on() && (calm > 8 || performance.now() >= end)) this.primed = api.primed = true;   // hidden half way: the next show waits again
   }
   prepared() { const I = this.ice; return this.frames > 5 && !this.pending && !(I && I.wanted && !I.on) && (!this.g.rocky || !!this.warmed); }
   drop() { if (this.sea) this.sea.dropped(); const gl = this.gl; if (this.roots) this.roots.forEach(t => { const f = t => { this.each("forget", t); if (t.tex && !t.lent) t.tex.forEach(x => gl.deleteTexture(x)); if (t.land) gl.deleteTexture(t.land.tex); t.gone = true; if (t.kids) t.kids.forEach(f); }; f(t); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
