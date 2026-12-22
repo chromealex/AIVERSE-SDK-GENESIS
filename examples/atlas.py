@@ -240,6 +240,45 @@ const d=await p.evaluate(async maps=>{const c=document.querySelector('canvas');
 """
 
 
+# Body of a computed swimmer or water plant -> the model of tools/blender/sea.py that carries its plan.
+def sea_plan(topology):
+    if topology.startswith("frond/"):
+        return "plan_frond"
+    if topology.startswith("tuft/"):
+        return "plan_tuft"
+    for word in ("radial", "tentacled", "flippered"):
+        if topology.endswith("/" + word):
+            return "plan_" + word
+    return "plan_finned" if topology.startswith("endo/") else None
+
+
+def sealife(data):
+    """Who lives in the seas of a computed planet, for the way under water (examples/atlas/sea-life.js, docs/sea.md)."""
+    marine = {b["id"]: b for b in data["biomes"] if b.get("marine")}
+    forms = {v["topology"]: v for v in data.get("variantForms", []) if v["group"] in ("swimmer", "aquatic")}
+    life = []
+    for s in data["species"]:
+        if s["group"] not in ("swimmer", "aquatic") or not s.get("viable", True):
+            continue
+        homes = [b for b in s["biomes"] if b in marine]
+        for v in s.get("variants", []):
+            plan = sea_plan(v["topology"])
+            if not homes or not plan:
+                continue
+            row = {"kind": s["group"], "plan": plan, "biomes": homes, "share": v["share"], "shown": v["shown"], "id": s["id"]}
+            if s["group"] == "aquatic":
+                row |= {"height": s["heightMm"] / 1000, "colors": [s["leafColor"], s["leafColor"]]}
+            elif v["shown"]:
+                row |= {"length": s["lengthMm"] / 1000, "width": s["widthMm"] / 1000, "height": s["depthMm"] / 1000, "colors": [s["color"], s["accent"]]}
+            else:
+                body = (forms.get(v["topology"]) or {}).get("vector")
+                if not body:
+                    continue
+                row |= {"length": body["length"], "width": body["width"], "height": body["depth"], "colors": [body["color"], body["accent"]]}
+            life.append(row)
+    return {"schema": 1, "biomes": [{"id": b["id"], "kind": b["kind"], "lat": b["latMeanTenths"] / 10, "tempC": b["meanTenthsC"] / 10} for b in marine.values()], "life": life}
+
+
 def globe(bin_dir, out_dir, folder, req, log):
     """The planet's maps and its portrait from orbit. A machine without the generator or Chromium goes without."""
     exe = bin_dir / f"genesis_globe{EXE}"
@@ -250,7 +289,7 @@ def globe(bin_dir, out_dir, folder, req, log):
     cmd = [str(exe), json.dumps(req), str(dst)]
     # Measured worlds: heights and, where the ground is seen from space, its colour.
     name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
-    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg")):
+    for option, data in (("--relief", f"{name}-relief.bin"), ("--color", f"{name}-color.jpg"), ("--cover", f"{name}-cover.jpg")):
         if name and (HERE / "planets" / data).is_file():
             cmd += [option, str(HERE / "planets" / data)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
@@ -258,6 +297,10 @@ def globe(bin_dir, out_dir, folder, req, log):
     if r.returncode:
         return
     (dst / "orbit.jpg").unlink(missing_ok=True)
+    computed = folder / "atlas.js"
+    if computed.exists() and name != "earth":
+        text = computed.read_text(encoding="utf-8")
+        (dst / "sea.json").write_text(json.dumps(sealife(json.JSONDecoder().raw_decode(text[text.index("]=") + 2:])[0]), separators=(",", ":")), encoding="utf-8")
     root = out_dir.resolve()
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -272,7 +315,7 @@ def globe(bin_dir, out_dir, folder, req, log):
                 super().do_GET()
 
         def translate_path(self, path):
-            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith("/plants/") else str(root / path.split("?")[0].lstrip("/"))
+            return str(HERE / "atlas" / path[1:]) if path.endswith(".js") and (HERE / "atlas" / path[1:]).exists() or path.startswith(("/plants/", "/sea/", "/ground/")) else str(root / path.split("?")[0].lstrip("/"))
 
         def log_message(self, *a):
             pass
@@ -350,9 +393,10 @@ def main():
             if (a.out / p["slug"] / "globe" / "orbit.jpg").exists():
                 p["globe"] = True
         page.write_text("window.PLANETS=" + json.dumps(listed, ensure_ascii=False) + ";\n", encoding="utf-8")
-        for script in ("star.js", "space.js", "orbit.js", "clouds.js"):
-            shutil.copy(HERE / "atlas" / script, a.out / script)
-        shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)
+        for script in (HERE / "atlas").glob("*.js"):
+            shutil.copy(script, a.out / script.name)
+        for models in ("plants", "sea", "ground"):
+            shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
         return
     if not a.planets:
         ap.error("name a planet")
@@ -418,7 +462,8 @@ def main():
     shutil.copytree(HERE / "atlas" / "lang", a.out / "lang", dirs_exist_ok=True)
     for page in [HERE / "atlas" / "index.html", *sorted((HERE / "atlas").glob("*.js"))]:
         shutil.copy(page, a.out / page.name)
-    shutil.copytree(HERE / "atlas" / "plants", a.out / "plants", dirs_exist_ok=True)      # what orbit.js loads near the ground
+    for models in ("plants", "sea", "ground"):      # what orbit.js loads near the ground and under water
+        shutil.copytree(HERE / "atlas" / models, a.out / models, dirs_exist_ok=True)
     log(f"wrote {a.out / 'index.html'}")
 
 

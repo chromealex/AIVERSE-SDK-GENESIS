@@ -1,0 +1,23 @@
+name: Spacecraft paths
+# Orbits and flybys of past missions from JPL Horizons (tools/craft/paths.py). They never change, so this runs only
+# when the list does. The result is an artifact; `paths.py --apply` writes it into examples/craft.
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/craft/paths.py, .github/workflows/craft-paths.yml]
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/craft
+      - run: python3 tools/craft/paths.py paths.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: craft-paths
+          path: paths.json
+          retention-days: 7
