@@ -152,9 +152,9 @@ def curtain():
     metres = 1.8
     px = metres / SIDE
     h, tag = (.004 * fractal(120, 1) + .0015 * fractal(18, 2)).astype(np.float32), np.zeros((SIDE, SIDE), int)
-    lean = blur(fractal(300, 3, 4), 14) * .8
+    lean = blur(fractal(300, 3, 4), 18) * .42
     ropes(h, tag, 150, (.30, 1.2), (.009, .024), px, lean, 4)
-    ropes(h, tag, 430, (.10, .7), (.004, .013), px, lean * 1.5, 5)
+    ropes(h, tag, 430, (.10, .7), (.004, .013), px, lean * 1.3, 5)
     ropes(h, tag, 26, (.35, 1.1), (.024, .050), px, lean * .7, 6)
     rope = sm(0, 1, (tag > 0).astype(np.float32))
     warts(h, tag, 2300, (.0025, .009), px, 7, .7)

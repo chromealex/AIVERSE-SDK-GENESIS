@@ -336,14 +336,15 @@ void skin(int i,vec3 p,vec3 N,vec3 px,vec3 py,out vec3 s,out vec2 hao,out vec4 l
     vec2 u=k==0?vec2(p.z,-p.y):k==1?p.xz:vec2(p.x,-p.y), gx=k==0?vec2(px.z,-px.y):k==1?px.xz:vec2(px.x,-px.y), gy=k==0?vec2(py.z,-py.y):k==1?py.xz:vec2(py.x,-py.y); if(lie){ u=u.yx; gx=gx.yx; gy=gy.yx; }
     float m=smoothstep(-.10,.10,nz(vec3(u*.75,float(i)*3.7),91u)); vec4 f=vec4(0.), l=vec4(0.); if(m<.99) skCopy(i,u,gx,gy,1.,1.-m,f,l); if(m>.01) skCopy(i,u,gx,gy,-1.,m,f,l);
     if(lie) f.xy=f.yx; s+=w*(k==0?vec3(0.,-f.y,f.x):k==1?vec3(f.x,0.,f.y):vec3(f.x,-f.y,0.)); H+=w*f.zw; L+=w*l; sum+=w; }
-  s/=sum; hao=H/sum; look=L/sum; }
+  s/=sum; hao=H/sum; look=L/sum;
+  if(i==4){ float f=smoothstep(-.22,.30,nz(p*.37,92u)+.6*nz(p*1.3,93u)); look.rgb=mix(mix(look.rgb,skMean[i].rgb*1.12,.75),look.rgb,f); s*=mix(.4,1.,f); hao.y=mix(1.,hao.y,mix(.3,1.,f)); } }
 #ifdef WRECK_NEAR
 void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n){ vec3 a=abs(n); int k=a.y>=a.x&&a.y>=a.z?1:a.x>=a.z?0:2; float pix=max(length(px),length(py)), much=1.-smoothstep(.0012,.0034,pix); if(much<=0.) return;
   vec2 u=k==0?p.zy:k==1?p.xz:p.xy, gx=k==0?px.zy:k==1?px.xz:px.xy, gy=k==0?py.zy:k==1?py.xz:py.xy; vec2 b=floor(u/8.); vec3 X=k==0?vec3(0.,0.,1.):vec3(1.,0.,0.), Y=k==1?vec3(0.,0.,1.):vec3(0.,1.,0.), Z=vec3(k==0,k==1,k==2); if(dot(n,Z)<0.) Z=-Z;
   mat3 R=mat3(X,Y,Z); vec3 h=n*R, c=alb; h.z=max(h.z,.05); h=normalize(h); vec3 t=toward*R; t.z=max(t.z,.08); t=normalize(t); float rough=.9, lit=1.; macroSkin(i,ivec2(b),u-b*8.,gx,gy,1.,t,normalize(t+vec3(-.25,.35,.1)),c,h,rough,lit); n=normalize(mix(n,R*h,much)); alb=mix(alb,c*mix(.55,1.,lit),much); }
 #endif
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
-  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
+  n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21; if(fresh) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
   float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
   if(fin==16){ alb=vec3(.0025); return; }
@@ -358,7 +359,8 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
   if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
-    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*vec3(1.02,1.,.90),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75); }
+    if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*vec3(1.02,1.,.90),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
+    if(fin==19) alb*=1.7; if(fresh) alb=mix(alb*vec3(1.55,.82,.42),alb,smoothstep(.0,.5,mid)*.7);
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
     if(fin==17) alb*=.85; if(fin==13) alb*=.8; if(fin==20) alb*=vTint.rgb/vec3(.37,.32,.245)*1.08;
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
