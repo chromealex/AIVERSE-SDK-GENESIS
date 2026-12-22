@@ -28,7 +28,7 @@ struct Lattice {
         struct Origin { std::array<std::uint32_t,3> c; std::array<double,3> f; };
         std::array<Origin,sizes+2> plain, pushed;    // the last two are the widest craters
         Vec middle;
-        double base=0, thick=0;                      // the height and the thickness of beds the samples count from
+        double base=0;                               // the height the samples count from
         int first=0;                                 // the first size left for the samples
         bool nodes=false;                            // the sizes before it, and the maps, come from nodes
     };
