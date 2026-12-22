@@ -1870,24 +1870,69 @@
    },
    "aiverseMacro": {
     "version": 1,
-    "preset": "stone",
+    "mode": "granular",
+    "maxDisplacementMetres": 0.0025,
+    "maxDetail": 3,
+    "density": 1.0,
     "grain": {
-     "seed": 97
+     "seed": 450,
+     "cellMetres": 0.00026,
+     "minDiameter": 0.00018,
+     "maxDiameter": 0.00048,
+     "maxHeight": 5e-05,
+     "minAspect": 0.6,
+     "layoutVersion": 10,
+     "microShadowStrength": 0.3
     },
     "appearance": {
-     "pattern": "fibresU",
-     "strength": 0.36,
-     "chroma": 0.08,
-     "firstScaleMetres": 0.003,
-     "roughnessVariation": 0.35,
-     "anisotropy": 0.25
+     "pattern": "sedimentLight",
+     "strength": 0.4,
+     "chroma": 0.06,
+     "firstScaleMetres": 0.037,
+     "minScaleMetres": 5e-07,
+     "maxOctaves": 19,
+     "persistence": 0.72,
+     "grainTint": 0.5,
+     "grainMix": 0.6,
+     "roughnessVariation": 0.18
     },
     "tileMetres": [
      1,
      1
     ]
    },
-   "surface": [],
+   "surface": [
+    {
+     "op": "macroFlakes",
+     "tileMetresU": 0.032,
+     "tileMetresV": 0.032,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.002,
+     "width": 0.46,
+     "jitter": 1,
+     "density": 0.7,
+     "seed": 1,
+     "axis": "u",
+     "amplitudeMetres": 0.00026,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    },
+    {
+     "op": "macroFlakes",
+     "tileMetresU": 0.012,
+     "tileMetresV": 0.012,
+     "featureMetresU": 0.001,
+     "featureMetresV": 0.00075,
+     "width": 0.46,
+     "jitter": 1,
+     "density": 0.6,
+     "seed": 3,
+     "axis": "u",
+     "amplitudeMetres": 7e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.1
+    }
+   ],
    "layer": 23
   },
   "lichen": {
@@ -2562,11 +2607,11 @@
     "en": "Dry grass"
    },
    "group": "plants",
-   "metres": 0.6,
-   "deep": 0.050086,
-   "middle": 0.3309,
-   "steep": 3.1757,
-   "light": 0.29932,
+   "metres": 0.32,
+   "deep": 0.055531,
+   "middle": 0.2855,
+   "steep": 3.2255,
+   "light": 0.30987,
    "palette": [
     [
      0.06,
@@ -2618,34 +2663,34 @@
    },
    "surface": [
     {
-     "op": "macroFibres",
-     "tileMetresU": 0.008,
-     "tileMetresV": 0.008,
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
      "featureMetresU": 0.000125,
-     "featureMetresV": 0.002,
-     "width": 0.4,
-     "jitter": 0.45,
+     "featureMetresV": 0.0001,
+     "width": 0.14,
+     "jitter": 1,
      "density": 1,
      "seed": 1,
-     "axis": "v",
-     "amplitudeMetres": 1.4e-05,
+     "axis": "u",
+     "amplitudeMetres": 1.1e-05,
      "reliefBoundMetres": 0.001,
-     "tone": 0.11200000000000002
+     "tone": 0.1
     },
     {
      "op": "macroPores",
      "tileMetresU": 0.008,
      "tileMetresV": 0.008,
-     "featureMetresU": 0.00025,
+     "featureMetresU": 0.0005,
      "featureMetresV": 0.0005,
-     "width": 0.35,
-     "jitter": 0.75,
-     "density": 0.7,
+     "width": 0.3,
+     "jitter": 0.9,
+     "density": 0.4,
      "seed": 2,
-     "axis": "v",
-     "amplitudeMetres": -4.8e-06,
+     "axis": "u",
+     "amplitudeMetres": -1.6e-05,
      "reliefBoundMetres": 0.001,
-     "tone": -0.16000000000000003
+     "tone": -0.25
     }
    ],
    "layer": 32
@@ -2656,11 +2701,11 @@
     "en": "Living grass"
    },
    "group": "plants",
-   "metres": 0.6,
-   "deep": 0.050086,
-   "middle": 0.3309,
-   "steep": 3.1757,
-   "light": 0.15034,
+   "metres": 0.32,
+   "deep": 0.055531,
+   "middle": 0.2855,
+   "steep": 3.2255,
+   "light": 0.15549,
    "palette": [
     [
      0.03,
@@ -2712,34 +2757,34 @@
    },
    "surface": [
     {
-     "op": "macroFibres",
-     "tileMetresU": 0.008,
-     "tileMetresV": 0.008,
+     "op": "macroCells",
+     "tileMetresU": 0.004,
+     "tileMetresV": 0.004,
      "featureMetresU": 0.000125,
-     "featureMetresV": 0.002,
-     "width": 0.4,
-     "jitter": 0.45,
+     "featureMetresV": 0.0001,
+     "width": 0.14,
+     "jitter": 1,
      "density": 1,
      "seed": 1,
-     "axis": "v",
-     "amplitudeMetres": 1.4e-05,
+     "axis": "u",
+     "amplitudeMetres": 1.1e-05,
      "reliefBoundMetres": 0.001,
-     "tone": 0.11200000000000002
+     "tone": 0.1
     },
     {
      "op": "macroPores",
      "tileMetresU": 0.008,
      "tileMetresV": 0.008,
-     "featureMetresU": 0.00025,
+     "featureMetresU": 0.0005,
      "featureMetresV": 0.0005,
-     "width": 0.35,
-     "jitter": 0.75,
-     "density": 0.7,
+     "width": 0.3,
+     "jitter": 0.9,
+     "density": 0.4,
      "seed": 2,
-     "axis": "v",
-     "amplitudeMetres": -4.8e-06,
+     "axis": "u",
+     "amplitudeMetres": -1.6e-05,
      "reliefBoundMetres": 0.001,
-     "tone": -0.16000000000000003
+     "tone": -0.25
     }
    ],
    "layer": 33
@@ -3107,33 +3152,48 @@
    "surface": [
     {
      "op": "macroFibres",
-     "tileMetresU": 0.008,
-     "tileMetresV": 0.008,
-     "featureMetresU": 0.002,
-     "featureMetresV": 0.0002,
+     "tileMetresU": 0.024,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.004,
+     "featureMetresV": 0.001,
      "width": 0.4,
-     "jitter": 0.5,
-     "density": 0.9,
+     "jitter": 1,
+     "density": 0.7,
      "seed": 1,
      "axis": "u",
-     "amplitudeMetres": 2e-05,
+     "amplitudeMetres": 6e-05,
+     "reliefBoundMetres": 0.001,
+     "tone": 0.06
+    },
+    {
+     "op": "macroFibres",
+     "tileMetresU": 0.012,
+     "tileMetresV": 0.008,
+     "featureMetresU": 0.002,
+     "featureMetresV": 0.00025,
+     "width": 0.4,
+     "jitter": 1,
+     "density": 0.6,
+     "seed": 2,
+     "axis": "u",
+     "amplitudeMetres": 1.6e-05,
      "reliefBoundMetres": 0.001,
      "tone": 0.06
     },
     {
      "op": "macroPores",
-     "tileMetresU": 0.008,
-     "tileMetresV": 0.008,
-     "featureMetresU": 0.0008,
-     "featureMetresV": 0.0004,
+     "tileMetresU": 0.016,
+     "tileMetresV": 0.016,
+     "featureMetresU": 0.0016,
+     "featureMetresV": 0.0008,
      "width": 0.4,
      "jitter": 0.9,
-     "density": 0.35,
-     "seed": 2,
+     "density": 0.4,
+     "seed": 3,
      "axis": "u",
-     "amplitudeMetres": -3e-05,
+     "amplitudeMetres": -0.00012,
      "reliefBoundMetres": 0.001,
-     "tone": -0.2
+     "tone": -0.3
     }
    ],
    "layer": 37
