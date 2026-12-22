@@ -79,6 +79,8 @@ const CAUS_FS = HEAD + `in vec2 vUv; out vec4 o; uniform float uTime; void main(
 const ACES = `vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }`;
 const WATER_FS = HEAD + NOISE + LIGHT + LIT + ACES + `
 in vec2 vUv; out vec4 o; uniform sampler2D uColor,uDepthT,uSkyE; uniform mat4 uInv; uniform float uK,uTime,uExposure,uPlunge,uWaves,uIce,uClear,uAsp,uShafts,uPixel; uniform vec3 uCam,uSun,uB,uWhite; uniform vec2 uCOw;
+/*WAVES*/
+uniform float uBedZ;
 vec3 waves(vec2 q,float pix){ vec2 s=vec2(0); float t=uTime; for(int k=0;k<6;k++){ float lam=42./pow(2.25,float(k)); if(lam<pix*2.) break; float w=smoothstep(2.,6.,lam/pix); vec4 z=noised(ivec3(k*17),vec3(q/lam,t*sqrt(9.8/lam)*.30+float(k)*3.1),uint(61+k)); s+=z.yz*w*(k<2?.045:.075); } return vec3(s*uWaves,0); }
 // Light scattered to the eye along a ray: closed form, for light that fades with depth.
 vec3 haze(vec3 d,float t,vec3 E,float sun){ vec3 e=max(uC-uKd*dot(d,uUp),uC*.12); float g=.86, c=dot(d,uSunW), k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24; return E*uB*(1.+uBeam*ph*sun)*(1.-exp(-e*t))/e*.0796; }
@@ -87,7 +89,13 @@ void main(){
   if(z<1.){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz/p.w)/uK; L=texture(uColor,vUv).rgb; }
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(mu>.004&&uDepth<900.){ float ts=uDepth/mu; if(ts<tEnd){ // the surface from below
-    vec3 p=d*ts; vec2 at=vec2(dot(p,uEa),dot(p,uNo))+uCOw; float pix=ts*uPixel/max(mu,.15); vec3 w=waves(at,pix); vec3 N=normalize(uUp-uEa*w.x-uNo*w.y); float far=smoothstep(120.,20.,pix*60.);
+    vec3 p=d*ts; vec2 at=vec2(dot(p,uEa),dot(p,uNo))+uCOw; float pix=ts*uPixel/max(mu,.15); 
+#ifdef SHARED
+    float foam; vec4 w=seaSlope(seaQ(p),uBedZ,pix,foam); vec3 N=normalize(uUp-uWE*w.x-uWN*w.y);
+#else
+    vec3 w=waves(at,pix); vec3 N=normalize(uUp-uEa*w.x-uNo*w.y);
+#endif
+    float far=smoothstep(120.,20.,pix*60.);
     vec3 r=refract(d,-N,1.333), es=uEcam*exp(uKd*uDepth); float m=dot(uUp,uSun); vec3 sky=texture(uSkyE,vec2(m*.5+.5,.5)).rgb/3.14159; float c0=max(dot(d,N),0.), F=1.;
     vec3 m0=reflect(d,N); m0-=uUp*max(dot(m0,uUp)+.02,0.); vec3 under=haze(normalize(m0),1e3,es,.0)*1.15;
     if(dot(r,r)>.5){ float ci=c0, ct=dot(r,N), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci); F=clamp(.5*(a*a+b*b),0.,1.); float up2=max(dot(r,uUp),0.), cs=max(dot(r,uSun),0.);
@@ -124,7 +132,7 @@ class Sea {
     this.v = view; this.on = false; this.roots = null; this.t = 0;
     const own = src => weave(src, view.layers || []), H = own(HEIGHT_FS).replace("uniform sampler2D uHeight", "uniform float uReef,uReefLat; uniform sampler2D uHeight").replace("/*SEA:height*/", BED_HEIGHT), C = own(COLOR_FS).replace("uniform sampler2D uSeen;", "uniform float uReef; uniform sampler2D uSeen;").replace("/*SEA:wet*/", "&&false").replace("/*SEA:color*/", BED_COLOR);
     if (H.indexOf("uSeed+901u") < 0 || C.indexOf("uReef-.18") < 0) throw new Error("orbit.js has lost the marks of sea.js");
-    view.program("heightDry", QUAD_VS, H); view.program("colorDry", QUAD_VS, C); view.program("bed", MESH_VS, BED_FS); view.program("caustic", QUAD_VS, CAUS_FS); view.program("water", QUAD_VS, WATER_FS); view.program("snow", SNOW_VS, SNOW_FS);
+    view.program("heightDry", QUAD_VS, H); view.program("colorDry", QUAD_VS, C); view.program("bed", MESH_VS, BED_FS); view.program("caustic", QUAD_VS, CAUS_FS); this.shared = !!(view.water && window.GenesisLayers && window.GenesisLayers.water); view.program("undersea", QUAD_VS, this.shared ? WATER_FS.replace("/*WAVES*/", `#define SHARED\n${window.GenesisLayers.water.glsl.waves}\n`) : WATER_FS);   // the waves of water.js, where the page has them, so that the sea is one seen from both sides view.program("snow", SNOW_VS, SNOW_FS);
     const gl = view.gl; this.causT = view.texture(256, 256, gl.R16F, 0, 0, null, { mips: 7, wrap: true, tile: true }); this.causF = view.target([this.causT]);
   }
   get ready() { const v = this.v, k = v.parallel; if (this.built) return true; if (k && !["heightDry", "colorDry", "bed", "caustic", "water", "snow"].every(n => v.gl.getProgramParameter(v.programs[n].p, k.COMPLETION_STATUS_KHR))) return false; return this.built = true; }
@@ -215,12 +223,13 @@ class Sea {
     if (!this.on) return false; const v = this.v, gl = v.gl, now = v.time, dt = clamp(now - (this.last || now), 0, .1); this.last = now;
     if (!this.roots) { this.wet.roots = v.roots; v.dry = true; this.roots = [0, 1, 2, 3, 4, 5].map(f => v.tile(f, 0, 0, 0, null)); this.probes = this.probes || new Map(); v.slots = {}; } v.dry = true; v.roots = this.roots; v.probes = this.probes;
     v.fading = true; v.collect(); v.fit(); if (!this.camera(dt)) return false; this.light(); this.matrices(); if (!this.of) this.known();
+    if (this.shared && -this.y < 900) window.GenesisLayers.water.begin(v);
     const deepSun = this.beam > .08, list = v.refresh(budget); v.woods = []; v.wood = []; v.lawns = []; const sun = v.sunDir; if (deepSun && !this.see) { v.sunDir = this.sunW; const d = v.cam.dist; v.cam.dist = this.gap; v.shadows(list); v.cam.dist = d; v.sunDir = sun; } else v.shadowOn = false; if (this.life) { this.life.gather(dt); this.life.shadows(); }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(v.empty); if (this.caus > .004) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.causF); gl.viewport(0, 0, 256, 256); v.use("caustic"); v.f("uTime", now % 2000); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, this.causT); gl.generateMipmap(gl.TEXTURE_2D); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, v.sceneF); gl.viewport(0, 0, v.w, v.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     v.use("bed"); this.common(); v.tex("uShadow", v.shadowT); v.f("uShadowOn", v.shadowOn ? 1 : 0); v.v3("uSR", v.SR || [0, 0, 0]); v.v3("uSB", v.SB || [0, 0, 0]); if (v.shadowOn && v.cur.u.uSM) gl.uniformMatrix4fv(v.cur.u.uSM, false, v.SM); v.drawTiles(list, v.VP, v.K, true);
     if (this.life) this.life.draw();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("water"); v.air(); this.common(); v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, v.lastF); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(v.empty); v.use("undersea"); v.air(); this.common(); if (this.shared) { window.GenesisLayers.water.waves(v); v.f("uBedZ", -(this.bed || -4000)); } v.tex("uColor", v.sceneC); v.tex("uDepthT", v.sceneD); v.tex("uSkyE", v.skyE); v.m4("uInv", v.inv); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uPlunge", this.plunge); v.f("uWaves", v.g.pressurePa > 600 ? clamp(Math.sqrt(v.g.pressurePa / 101325), .4, 1.3) : .2); v.f("uIce", this.ice); v.f("uClear", 1); v.f("uAsp", v.w / v.h); v.f("uPixel", 1 / v.focal); v.v3("uCam", v.eye); v.v3("uSun", v.sunDir); v.f("uCOw", this.at[0], this.at[1]);
     v.v3("uB", this.scatter); v.f("uShafts", this.see ? 0 : this.caus * .9 * smooth(.3, 2, -this.y)); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!this.see) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); v.use("snow"); this.common(); v.tex("uDepthT", v.sceneD); v.m4("uVP", v.VP); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uPx", v.focal); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uGlow", this.dark * (this.glows === undefined ? 1 : this.glows)); const m = x => x / SNOW - Math.floor(x / SNOW); v.f("uFl", m(-this.at[0]), m(-this.y), m(-this.at[1])); gl.drawArrays(gl.POINTS, 0, v.mobile ? 1100 : 3200); gl.disable(gl.BLEND); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); v.use("edge"); v.tex("uColor", v.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); v.frames++; this.instrument(); if (this.life) this.life.labels(); return true;
