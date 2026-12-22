@@ -4,7 +4,7 @@
     python3 tools/solar/live.py OUT [--old PREVIOUS]
 
 Writes into OUT, in the format of tools/solar/orbits.py:
-  satellites.bin, satellites.txt  every satellite CelesTrak lists as active and the four large clouds of debris;
+  satellites.bin, satellites.txt  every satellite CelesTrak lists as active;
   live.json  {jd, satellites: {jd, count, epoch}, craft: {host: [{id, en, ru, from, step, els: [[a, e, i, node, peri, M], ...]}]}}
              elements of named craft: kilometres and degrees on the ICRF equator, `from` and `step` in days (JD, UTC).
 A source that does not answer keeps its part of PREVIOUS: the page shows how old it is and hides what is too old.
@@ -45,15 +45,15 @@ def celestrak(group): return list(csv.DictReader(io.StringIO(get(f"https://celes
 def satellites(jd):
     """All rows brought to one date with the drift from the Earth's bulge and the measured drag."""
     nav = {r["NORAD_CAT_ID"] for r in celestrak("gnss")}; rows, names, named, seen, newest = [], [], [], set(), 0
-    for group, debris in (("active", False), ("fengyun-1c-debris", True), ("cosmos-2251-debris", True), ("iridium-33-debris", True), ("cosmos-1408-debris", True)):
+    for group in ("active", "science"):              # the second one adds telescopes that are not manoeuvring
         for r in celestrak(group):
             key = r["NORAD_CAT_ID"]
             if key in seen: continue
             seen.add(key); name, rev, e, inc = r["OBJECT_NAME"].strip(), float(r["MEAN_MOTION"]), float(r["ECCENTRICITY"]), float(r["INCLINATION"]); t = julian(dt.datetime.fromisoformat(r["EPOCH"]).replace(tzinfo=dt.timezone.utc)); d = jd - t
             if not 0 < rev < 18 or not 0 <= e < 1 or abs(d) > 30: continue
             newest = max(newest, t); n = rev * 2 * math.pi / 86400; a = (MU / n / n) ** (1 / 3); ci = math.cos(inc * RAD); k = 1.5 * J2 * (RE / a / (1 - e * e)) ** 2 * n * 86400 / RAD
-            kind = 6 if debris else 1 if name.startswith("STARLINK") else 2 if key in nav else 3 if abs(rev - 1.0027) < .02 and e < .02 else 0
-            row = (a / RE, e, inc, float(r["RA_OF_ASC_NODE"]) - k * ci * d, float(r["ARG_OF_PERICENTER"]) + k * (2 - 2.5 * (1 - ci * ci)) * d, float(r["MEAN_ANOMALY"]) / 360 + rev * d + float(r["MEAN_MOTION_DOT"]) * d * d, kind, 60 if debris else 120)
+            kind = 1 if name.startswith("STARLINK") else 2 if key in nav else 3 if abs(rev - 1.0027) < .02 and e < .02 else 0
+            row = (a / RE, e, inc, float(r["RA_OF_ASC_NODE"]) - k * ci * d, float(r["ARG_OF_PERICENTER"]) + k * (2 - 2.5 * (1 - ci * ci)) * d, float(r["MEAN_ANOMALY"]) / 360 + rev * d + float(r["MEAN_MOTION_DOT"]) * d * d, kind, 120)
             rows.append(row); names.append(name)
             if key in EARTH: i, en, ru = EARTH[key]; named.append({"id": i, "en": en, "ru": ru, "from": jd, "step": 1, "els": [[round(a, 3), round(e, 7), *(round(x % 360, 4) for x in row[2:5]), round(row[5] % 1 * 360, 4)]]})
     if len(rows) < 8000: raise ValueError(f"only {len(rows)} satellites")
