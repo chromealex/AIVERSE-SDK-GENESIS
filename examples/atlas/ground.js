@@ -65,7 +65,7 @@ void coat(int p,vec2 m,vec2 dx,vec2 dy,vec3 w,vec3 k,bool all,inout vec3 look,ou
   if(k.z>0.){ x=cellsAt(p,2,m,LS.z); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[2][i],1.,cellOf(p,2),x,J,LS.z,dx,dy,1.,true,s,q); fine+=w[i]*k.z*s; look+=w[i]*k.z*vec3((q.x-.5)*1.15,0.,q.z-.78); }
     m+=fine.xy*.0008; }   // a picture of a stone is coarser than a grain: its edges get the shape of the grains
   if(k.x>0.){ x=cellsAt(p,0,m,LS.x); for(int i=0;i<3;i++) if(w[i]>0.){ q=s=vec3(0); lay(uCoat[0][i],1.,cellOf(p,0),x,J,LS.x,dx,dy,1.,true,s,q); shape+=w[i]*k.x*s; look+=w[i]*k.x*(q-vec3(.5,uStone[uCoat[0][i]],uSkyM[uCoat[0][i]])); } }
-  if(k.y>0.){ x=cellsAt(p,1,m-fine.xy*.0006,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=s=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,s,q); shape+=w[i]*k.y*s*.8; look+=w[i]*k.y*vec3((q.x-.5)*.8,0.,q.z-.9); } }
+  if(k.y>0.){ x=cellsAt(p,1,m-fine.xy*.0006,LS.y); for(int i=0;i<3;i++) if(w[i]>0.&&uCoat[1][i]>=0){ q=s=vec3(0); lay(uCoat[1][i],.21,cellOf(p,1),x,J,LS.y,dx,dy,1.,true,s,q); shape+=w[i]*k.y*s*(i==2?.5:.8); look+=w[i]*k.y*vec3((q.x-.5)*.8,0.,q.z-.9); } }
   if(!all) shape=vec3(0); shape+=fine*.95;
   slope=shape.xy; }
 // N: normal, alb: colour, mat: .44 loose sand, .60 plain ground, .78 bare rock; ao: openness to the sky; lit: share of starlight.
@@ -97,8 +97,8 @@ float gndLay(int i,float k,vec2 t,int l,float s){ vec4 L=uGndL[i]; if(L.w<0.) re
   for(int j=0;j<3;j++){ if(w[j]<=0.) continue; ivec2 o=lo?ivec2(j==1,j==2):ivec2(j!=1,j!=2); uint h=hsh(ivec3(b+o,id),77u); vec3 r=h3(h); float a=id==0?(r.z-.5)*.5:h1(h)*6.2831853, c=cos(a), n=sin(a); mat2 R=mat2(c,n,-n,c); vec2 u=R*(uGndJ*(f-vec2(o))*s)/side+r.xy; u.y=-u.y; sum+=w[j]*(textureLod(uGndDeep,vec3(u,layer),lod).r-L.z)*L.y*k; }
   return sum; }
 float gndRelief(vec2 t,float kind,float wall){ vec2 k=1.-smoothstep(vec2(.05,.003),vec2(.22,.010),vec2(uTexel)); vec3 w=kinds(kind); float sum=0.;
-  for(int i=0;i<3;i++) if(w[i]>0.) sum+=w[i]*(gndLay(i,1.,t,0,${STEPS[0]})*k.x+(k.y>0.?.8*gndLay(3+i,.21,t,1,${STEPS[1]})*k.y:0.)); return sum*(1.-wall); }`;
-const RELIEF_END = `  if(uGndOn>0.&&uTexel<.22&&coarse+fine>0.) fine+=gndRelief(t,kind,wall)*(1.-smoothstep(.34,.60,life.b))*(uSeaOn>0.?smoothstep(0.,.6,coarse+fine):1.);
+  for(int i=0;i<3;i++) if(w[i]>0.) sum+=w[i]*(gndLay(i,1.,t,0,${STEPS[0]})*k.x+(k.y>0.?(i==2?.5:.8)*gndLay(3+i,.21,t,1,${STEPS[1]})*k.y:0.)); return sum*(1.-wall); }`;
+const RELIEF_END = `  if(uGndOn>0.&&uTexel<.22&&(uSeaOn<=0.||coarse+fine>0.)) fine+=gndRelief(t,kind,wall)*(1.-smoothstep(.34,.60,life.b))*(uSeaOn>0.?smoothstep(0.,.6,coarse+fine):1.);
 `;
 
 /* ---------- stones ------------------------------------------------------------------------------------ */
@@ -146,7 +146,7 @@ void main(){ gP=vP+uSun*vQ.w*(1.-smoothstep(20.,90.,vQ.w/(length(vP)*uPixel))); 
   float a=vQ.z, r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu), skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb; float cs=1.; if(uDeck.w>0.&&mu>-.05) cs=${S.CLOUD.includes("cloudShade") ? "cloudShade(vP+uCam,uSun,px)" : "1.-(.72*smoothstep(.38,.85,coverAt(up,1.).x))*uCover"};
   vec3 fines=uTinted>0.?mix(uFines,vTint,.85):uFines, c=uStoneC*(uTinted>0.?mix(1.,dot(vTint,vec3(.33))/max(dot(uFines,vec3(.33)),.02),.5):1.); vec3 alb=c*(.70+.62*fract(a*29.3))*mix(vec3(1.05,1.,.93),vec3(.95,1.,1.06),fract(a*71.9))*clamp(look.x*2.,.3,2.2);
   float lie=smoothstep(.45,.95,dot(N,up))*uDust*(.4+.9*fract(a*11.3)), foot=1.-smoothstep(.0,.13,vQ.y); alb=mix(alb,fines,clamp(max(lie,foot*(.35+uDust*.5)),0.,.92));
-  float ao=vQ.x*mix(.7,1.,look.z), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.), nl=dot(N,uSun), k=max(nl,0.)*smoothstep(-.12,.10,dot(G,uSun)), nv=max(dot(N,V),.02), hemi=.5+.5*dot(N,up), sh=k>0.&&day>0.?shade(G):0.; vec3 E=uSunE*T*day*cs;
+  float ao=mix(.3,1.,vQ.x)*mix(.7,1.,look.z), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.), nl=dot(N,uSun), k=max(nl,0.)*smoothstep(-.12,.10,dot(G,uSun)), nv=max(dot(N,V),.02), hemi=.5+.5*dot(N,up), sh=k>0.&&day>0.?shade(G):0.; vec3 E=uSunE*T*day*cs;
   if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
   vec3 L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,d))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+(E*max(mu,0.)*.5+skyE*.4)*fines*(1.-hemi)*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao+E*max(mu,0.)*fines*.10*(1.-uAirless)*(1.-sh)*hemi*ao);
   vec3 H=normalize(V+uSun); L+=E*sh*k*pow(max(dot(N,H),0.),18.)*.03; L+=alb*uGlow.rgb*uGlow.a*mix(.30,1.,hemi)*ao;
