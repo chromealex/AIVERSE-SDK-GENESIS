@@ -161,7 +161,7 @@ function mark(w){if(!solar)return;solar.mark(w.tiny?w.id:null);if(!w.swarm)solar
 const tellAll=(name,detail)=>dispatchEvent(new CustomEvent(name,{detail}));
 // From world to world the camera flies (flight.js); without WebGL 2, with calm motion or for a link to a place the picture just changes.
 let flight=null,landed=null;
-const wings=()=>need('galaxy.js').then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
+const wings=()=>need('galaxy.js').then(()=>need('course.js')).then(()=>need('flight.js')).then(()=>flight=flight||window.GenesisFlight(sky,{worlds:()=>worlds,solar:'solar/',anchor,starColour:k=>window.GenesisSpace.starColour(k)}));
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(now)chart.show(now);}).catch(e=>console.warn(e));
 async function glance(){
@@ -193,8 +193,12 @@ async function bring(w){
     if(S.solar&&!calm&&!flight)setTimeout(()=>wings().then(()=>flight.prepare()).catch(e=>console.warn(e)),1200);
   }catch(e){console.warn(e);if(flight)flight.stop();$('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
 }
+// A craft looked at close by belongs to the view under the demo (craft.js): the demo leaves for that time.
+let apart=false;
+addEventListener('genesis:craft',e=>{const {open,world}=e.detail;if(!world||world.id!=='moon'){apart=false;return;}apart=open;if(open){if(moon){moon.dispose();moon=null;clock();}}else if(now&&now.id==='moon'&&landed===world&&!moon){solar.home();dock(mine);}});
+addEventListener('genesis:leave',()=>{apart=false;});
 async function dock(me){                   // the Moon goes on into the lunar demo: craters, landing sites, tracks, LRO (moon.js)
-  try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine)return;   // not for a Moon that only passes by on the arc
+  try{await Promise.all([need('moon.js'),need('moon-words.js'),new Promise(ok=>setTimeout(ok,600))]);if(me!==mine||apart||moon)return;   // not for a Moon that only passes by on the arc
     moon=window.GenesisMoon.mount(sky,{under:solar,anchor:anchor(),onFrame:height,onReady:v=>{clock();$('#cap').textContent=v.caption;}});}catch(e){console.warn(e);}
 }
 const active=()=>{const w=now&&(now.tiny||now.swarm)?host:now;if(moon&&moon.on)return moon;return w&&!w.solar?view:solar;};
