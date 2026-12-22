@@ -142,7 +142,7 @@ struct Computed {
     std::vector<Sea> seas;
     std::vector<Swimmer> swim;
     std::vector<Sitter> sit;
-    /// Which of the seas a place belongs to; lat: on a planet that always shows one side to its star, degrees above its terminator.
+    /// Which of the seas a place belongs to; lat: on a planet that always shows one side to its star, degrees past its terminator into the night.
     int at(double lat, double bed, double sst) const {
         int best=-1; double least=1e9;
         for (const Sea& s:seas) {
@@ -170,6 +170,7 @@ struct Computed {
             if (m.file=="plan_frond" || m.file=="plan_tuft") {
                 const bool frond=m.file=="plan_frond", tall=frond && h>3;
                 m.name=frond ? "Водное растение с перистыми листьями" : "Водная трава"; m.move=6; m.stroke=frond ? .10 : .32;
+                if (!frond) h=std::min(h,2.);           // a tuft of blades does not hold itself up higher
                 if (tall) m.file="plan_tall";
                 m.scale=tall ? h/14 : h;
                 Sitter s; s.m=m; s.grid=frond ? std::clamp(h*.32,.8,4.) : std::clamp(h*.9,.4,1.2); s.share=.62*m.share/100; s.size={.55,1.1}; s.deep={frond ? std::max(2.,h*.7) : 1.,45}; s.tilt=frond ? .1 : .4; s.hard=frond;

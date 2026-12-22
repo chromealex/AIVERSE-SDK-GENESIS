@@ -70,6 +70,8 @@ public:
         for (const auto& s:swim_) if (fits(s,e,v)) add(s.m.file);
         return out;
     }
+    /// The bed around an eye that is on its way down: what ask() names then is what the dive begins with.
+    void approach(const View& v) { move(v); around(v); }
     void enter() { herds_.clear(); clock_=0; luck_=rnd_(); }
 
     /// A frame. The rows are sorted by model, kind and level of detail.
@@ -142,7 +144,7 @@ public:
         if (earth_) {
             e.basin=life::basin(e.lat,e.lon);
             for (const auto& q:life::kVents) if (const double m=life::metres(q.lat,q.lon,e.lat,e.lon);m<400) { e.vent=true; e.ventLat=q.lat; e.ventLon=q.lon; e.ventM=m; }
-        } else if (seas_) e.sea=seas_->at(v.solarHigh<1e8 ? v.solarHigh : e.lat,e.bed,e.sst);
+        } else if (seas_) e.sea=seas_->at(v.solarHigh<1e8 ? -v.solarHigh : e.lat,e.bed,e.sst);
         return e;
     }
 

@@ -186,7 +186,7 @@ private:
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
         const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)), plain=any(loose>F(.05));
-        F add(0);
+        F add(0), below(0);
         for (int k=2;k<sizes-1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
@@ -199,6 +199,10 @@ private:
             const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),hard);
             add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v;
             o.hollow+=v*F(shown*.10*ramp(60,4,l))*o.rocky;
+            if (reefs && l<1.6) {                       // knobs and folds of the colonies themselves
+                const F knob=F(.45)-F(1.9)*root(nz*nz+F(.0016));
+                add+=knob*F(l*(l>.3 ? .20 : .13))*w*o.reef*(F(.6)+F(.8)*o.tint); below+=knob*F(shown*(l>.3 ? .5 : .35));
+            }
             if (l<2.6 && l>.04) {                       // blocks fallen from the ledges
                 const auto d=domes(from,x,n,m_.seed+930u,(F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef),.10,.34,true);
                 const F h=least(d.high*F(l)*(F(.45)+F(.3)*d.tone)*F(lerp(1,.55,ramp(.7,2.4,l))),z*F(.5))*w;
@@ -229,6 +233,7 @@ private:
                 add+=F(l*.055)*(s.c*F(.5)+s.s*F(.18))*w*there; o.hollow+=s.c*F(shown*.18)*there;
             }
         }
+        o.hollow+=below*o.reef*F(.45);
         o.add=pick(depth>zero,least(add,z*F(.8)),zero);
         o.reef*=on; o.stone*=on;
         return o;
@@ -304,11 +309,14 @@ private:
             col=mix(col,rgb(.035,.028,.024),ore*(unit-settled*Real(.35)));
             if (any(s.reef>zero)) {                     // a skin of coralline pink, brown and ochre colonies with sand between
                 const Real a=patch(13,P,71)+patch(15,P,72)*Real(.6), b=patch(14,P,73)+patch(16,P,74)*Real(.6);
-                Three<Real> grown=mix(rgb(.20,.125,.06),rgb(.27,.20,.085),smooth(-.3,.4,a));
-                grown=mix(grown,rgb(.30,.13,.15),smooth(.15,.6,b));
-                grown=mix(grown,rgb(.12,.15,.07),smooth(.2,.7,-b)*Real(.8));
-                grown=mix(grown,rgb(.42,.36,.26),smooth(.45,.8,a*b*Real(2)+n4*Real(.3))*Real(.5));
-                col=mix(col,grown*((unit+n4*Real(.45)+bend*Real(.25))*(Real(.72)+s.tint*Real(.5))),s.reef*smooth(.30,.55,s.reef+hollow*Real(.9)+n3*Real(.25)));
+                // Every head has the colour of its own kind: brown and ochre most of all, some olive, some pink or violet.
+                const Real t=s.tint, own=t+a*Real(.06);
+                Three<Real> grown=mix(rgb(.17,.095,.045),rgb(.34,.23,.085),smooth(.05,.35,own));
+                grown=mix(grown,rgb(.15,.19,.065),smooth(.42,.48,own)); grown=mix(grown,rgb(.40,.28,.16),smooth(.60,.66,own));
+                grown=mix(grown,rgb(.34,.12,.17),smooth(.78,.82,own)); grown=mix(grown,rgb(.20,.13,.27),smooth(.90,.93,own));
+                grown=mix(grown,rgb(.36,.13,.16),smooth(.25,.7,b)*Real(.55));                                                   // crusts of coralline algae between them
+                grown=mix(grown,rgb(.46,.40,.29),smooth(.45,.8,a*b*Real(2)+n4*Real(.3))*Real(.5));
+                col=mix(col,grown*most((unit+n4*Real(.45)+bend*Real(.35))*(Real(.95)+hollow*Real(.9)),Real(.15)),s.reef*smooth(.30,.55,s.reef+hollow*Real(.9)+n3*Real(.25)));
             }
             const Real weed=(unit-far)*cold*smooth(40,8,z)*s.rocky;
             col=mix(col,rgb(.075,.062,.018)*(unit+n4*Real(.6)),weed*smooth(-.2,.5,n3+n2)*Real(.85));     // brown algae on cold rock
