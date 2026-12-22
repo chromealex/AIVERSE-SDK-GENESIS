@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the way down into Uranus and Neptune goes on to the middle ([docs/giants.md](docs/giants.md)): hot hydrogen, a mantle of water, pressed ices, a core of rock, all labelled as calculated. In all four giants the Sun fades by the depth of haze and clouds above the eye, clouds no longer hang in curtains and cost a fifth, and a probe near the eye is not covered by clouds behind it.
 - World viewer: the rings of Saturn up close ([docs/rings.md](docs/rings.md)). Blocks have faces and edges, small ones no longer stick out of large ones as bubbles, the ribbon breaks into streaks before it breaks into blocks. The place in the rings is now in ring C, where the planet and the stars show between the blocks
 - Every craft on the ground of the Moon can be looked at ([docs/craft.md](docs/craft.md#следы-падений)): new models of Luna 9, Luna 13, LEV-1, LEV-2, the Chang'e 6 rover, MAPP, YAOKI and Grace, painted surfaces on the older lunar models, and a crater with wreckage at 51 places of falls (`tools/craft/moon.py`, `tools/craft/moon_craters.py`, `planet::Tracks`). Craters measured by LRO have their true size; the cards say what is a guess.
 - Cities: rivers lie under the streets behind stone embankments, joinery of shops, gates and flowers on fronts, a light mode for phones.
