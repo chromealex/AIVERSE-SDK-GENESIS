@@ -267,8 +267,8 @@ public:
             if (q.has("stand")) { b.stands=true; b.stand=vec(q["stand"]); }
             if (giant && b.look==Body::Giant && q.has("detail")) {
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1);
-                l.read(q);
-                const double au=b.a/149597870700.; if (q.has("giant")) giant->add(int(space.bodies.size()),b.id,l,q["giant"]["sunlight"].toDouble(1),q["giant"]); else giant->add(int(space.bodies.size()),b.id,l,1/(au*au));
+                l.read(q); const double au=b.a/149597870700., light=q["sunlight"].toDouble(1/(au*au));       // against the Earth's; another star gives its own
+                if (q.has("giant")) giant->add(int(space.bodies.size()),b.id,l,light,q["giant"]); else giant->add(int(space.bodies.size()),b.id,l,light);
             }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();

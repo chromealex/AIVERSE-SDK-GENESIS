@@ -51,8 +51,13 @@ function other(q, infos) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [.2, .19, .18] : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       a: p.au * AU, e: p.e, m: drawn(p.id + ' phase') * 2 * Math.PI, n: 2 * Math.PI / p.days, p: [Math.cos(a), 0, -Math.sin(a)], q: [-Math.sin(a), 0, -Math.cos(a)], info: g };       // in the plane of the star's equator
-    if (!g || g.locked) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
-    else b.pole = [...poleOf(lean(n, lean(to, aside, drawn(p.id + ' season') * 2 * Math.PI), (g.tiltDeg || 0) * RAD)), 0, 360 / ((g.dayHours || 24) / 24) + days];
+    if (g ? g.locked : !p.gas || p.gas.locked) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
+    else b.pole = [...poleOf(lean(n, lean(to, aside, drawn(p.id + ' season') * 2 * Math.PI), (g && g.tiltDeg || 0) * RAD)), 0, 360 / ((g ? g.dayHours || 24 : p.gas.hours || 10) / 24) + days];
+    // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
+    if (p.gas && window.GenesisGas) {
+      const { dayHours, map, ...look } = GenesisGas.of(p, q.star); Object.assign(b, look, { look: 'giant', sunlight: p.gas.fluxEarth, map: map && { width: map.width, height: map.height, data: map.rgba } });
+      if (dayHours && !p.gas.locked) b.pole[3] = 360 / (dayHours / 24) + days;
+    }
     out.push(b);
   }
   return out;
@@ -218,7 +223,7 @@ async function mount(canvas, o) {
         }
         if (what === 128) { const p = await pixels(globes[body] + 'color.jpg', 1024); heap(p.data, a => M._world_picture(body, 128, p.width, p.height, a)); return; }
         if (what === 32) return void await photo(body, globes[body] + 'photo.jpg');
-        const p = await (what === 1 ? pixels(o.solar + names[body] + '/color.jpg', big) : exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
+        const p = await (what === 1 ? scene.bodies[body].map || pixels(o.solar + names[body] + '/color.jpg', big) : exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
       } catch (e) { console.warn('world: ' + e.message); view.lost = e.message; if (what === 4) M._world_bare(body); }
     },
     /// The engine sees a kind for the first time: its model is fetched.
@@ -231,12 +236,14 @@ async function mount(canvas, o) {
   let storm = null;
   const ages = { turn: 0, now: null, raf: 0, last: 0 }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
-  const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, ...b }) => b) })), coming = {}; let far = null, asked = 0;
-  const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn }; return s.systems; }, e => { far = null; throw e; });
+  const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ...b }) => b) })), coming = {}; let far = null, asked = 0;
+  const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   async function join(id) {
     if (names.includes(id)) return; const q = (await systems()).find(q => q.star.id === id || q.planets.some(p => p.id === id)); if (!q) throw new Error('no world ' + id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
-      if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js'; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); }));
+      const script = f => once(f, () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + f; s.onload = ok; s.onerror = () => no(new Error(f)); document.head.append(s); }));
+      if (!window.GenesisStar) await script('star.js');
+      if (!window.GenesisGas && q.planets.some(p => p.gas)) await script('gas.js').catch(e => console.warn('world: ' + e.message));
       const infos = {}, urls = {}; await Promise.all(q.planets.filter(p => p.globe).map(async p => { const u = urls[p.id] = o.globes(p.id) || o.atlas + p.globe + '/globe/'; infos[p.id] = await json(u + 'globe.json'); }));
       const list = other(q, infos); for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
       scenery(list); const first = scene.bodies.length; for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); if (view.wild) herdsOf(list.map(b => b.id));
@@ -245,7 +252,7 @@ async function mount(canvas, o) {
   const herdsOf = ids => { const t = view.wild.table, enc = new TextEncoder(); heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
   const box = () => view.satellites(window.GENESIS_SATELLITES.on);
   const view = {
-    others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet'}
+    others: {},     // planets of other stars and their stars: id: {name, star, variantOf, drawn: what is made up: 'place' in the Galaxy, 'orbit', 'planet', gas: numbers of a planet without a ground}. Its look is computed: pages say so
     scene, crafts, lost: null, drawn: false,
     stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 21); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
