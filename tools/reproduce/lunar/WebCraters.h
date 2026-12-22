@@ -1,8 +1,10 @@
 // GPU-TWIN: exempt — presentation-only relief shared by the terrain mesh and its shader.
 #pragma once
+#include "engine/gfx/Gfx.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace lunar::flight {
 // One crater field on the whole Moon, cut by the sphere out of fixed 3D cells.
@@ -110,6 +112,110 @@ vec3 craters(vec2 p,float foot) {
     // The Apollo raster replaces the field around the landing point.
     float open=u_site.z>0.5?ease1((distance(p,u_site.xy)-60.0)/260.0):1.0;
     return vec3(dot(slope,u_east.xyz),dot(slope,u_south.xyz),tone-1.0)*open+vec3(0.0,0.0,1.0);
+}
+)";
+    // Low-end GPUs cannot evaluate the cells per pixel. They read the narrow
+    // octaves from one tile, three octaves deep and eight wide cells across,
+    // laid at widths `reach(n)` metres. Mesh and tile split the field at the
+    // same distance from the landing point, so an approach moves nothing.
+    static constexpr int side=1024,layers=5;
+    static double reach(int n) { return 32*finest*double(1<<(3*n)); }
+    static double turn(int n) { return .7+2.3999632*n; }
+    static aiverse::gfx::TextureHandle create(aiverse::gfx::Device& dev) {
+        constexpr int mask=side-1;
+        std::vector<float> h(size_t(side)*side,0.f),tone(h.size(),1.f);
+        for(int cell=side/8,k=1;cell>=side/32;cell/=2,++k) {
+            const int cells=side/cell;
+            const auto bits=[&](int i,int j,int l) {
+                return mix(uint32_t(i&(cells-1))*0xd192ed03u+uint32_t(j&(cells-1))*0x94d049bbu+uint32_t(l)*0x369dea0fu+uint32_t(k)*0x9e3779b9u);
+            };
+            const auto swell=[&](int i,int j) {
+                float sum=0;
+                for(int l=0;l<2;++l)sum+=.5f*(float((bits(i,j,l)*0x9e3779b1u)&255u)/127.5f-1.f);
+                return .022f*cell*sum;
+            };
+            for(int j=0;j<cells;++j)for(int i=0;i<cells;++i) {
+                const float a=swell(i,j),b=swell(i+1,j),c=swell(i,j+1),d=swell(i+1,j+1);
+                for(int y=0;y<cell;++y)for(int x=0;x<cell;++x)
+                    h[i*cell+x+side*(j*cell+y)]+=std::lerp(std::lerp(a,b,smooth(float(x)/cell)),std::lerp(c,d,smooth(float(x)/cell)),smooth(float(y)/cell));
+                for(int l=0;l<2;++l) {
+                    const auto code=bits(i,j,l),kind=code*0x9e3779b1u;
+                    const float px=i-(float(code&255u)-127.5f)*.00265f,py=j-(float((code>>8)&255u)-127.5f)*.00265f;
+                    const float dz=.5f-l+(float((code>>16)&255u)-127.5f)*.00265f,r=.17f+.0085f*float(code>>27);
+                    const float left=2.25f*r*r-dz*dz;
+                    if(left<=0)continue;
+                    const float span=std::sqrt(left)*cell;
+                    const float fresh=smooth((float(kind>>24)/255.f-.76f)*5.f),worn=.035f+.095f*float((kind>>16)&255u)/255.f;
+                    for(int y=int(std::ceil(py*cell-span));y<=py*cell+span;++y)for(int x=int(std::ceil(px*cell-span));x<=px*cell+span;++x) {
+                        const float dx=float(x)/cell-px,dy=float(y)/cell-py;
+                        const float q=(dx*dx+dy*dy+dz*dz)/(r*r)*(1+.075f*std::sin(12*dx+7*dy-15*dz));
+                        if(q>=2.25f)continue;
+                        const float soft=.21f*smooth((q-.54f)/.65f)*(1-smooth((q-1.19f)/.86f))-(1-smooth(q/1.26f));
+                        const float t=(2.25f-q)/1.25f,crisp=q<1 ? 1.2f*q-1 : .2f*t*t*t;
+                        const size_t at=size_t(x&mask)+side*size_t(y&mask);
+                        h[at]+=cell*r*(worn*(1-fresh)*soft+.25f*fresh*crisp);
+                        tone[at]*=1+fresh*(.13f*smooth(t)-.06f*(1-smooth(q*2.5f)));
+                    }
+                }
+            }
+        }
+        aiverse::gfx::TextureDesc desc{};
+        desc.width=desc.height=side;
+        desc.repeat=true;
+        desc.mipLevels=11;
+        desc.label="Lunar crater tile";
+        const auto texture=dev.createTexture(desc);
+        if(!texture.valid())return texture;
+        struct Texel { float x,y,tone; };
+        std::vector<Texel> level(h.size());
+        for(int y=0;y<side;++y)for(int x=0;x<side;++x) {
+            const auto at=[&](int i,int j){return h[(i&mask)+side*(j&mask)];};
+            level[x+side*y]={.5f*(at(x+1,y)-at(x-1,y)),.5f*(at(x,y+1)-at(x,y-1)),tone[x+side*y]};
+        }
+        std::vector<float>{}.swap(h);std::vector<float>{}.swap(tone);
+        std::vector<uint8_t> bytes(4*level.size());
+        const auto pack=[](float v){return uint8_t(std::clamp(v,0.f,1.f)*255.f+.5f);};
+        aiverse::gfx::TextureUploadDesc upload{};
+        for(int n=side;n>0;n/=2,++upload.mipLevel) {
+            for(int i=0;i<n*n;++i) {
+                bytes[4*i]=pack(.5f+.5f*level[i].x);
+                bytes[4*i+1]=pack(.5f+.5f*level[i].y);
+                bytes[4*i+2]=pack(.5f*level[i].tone);
+                bytes[4*i+3]=255;
+            }
+            upload.width=upload.height=n;
+            upload.rowPitchBytes=4*n;
+            upload.data=bytes.data();
+            if(!dev.updateTextureRegion(texture,upload)) { dev.destroyTexture(texture);return {}; }
+            for(int y=0;y<n/2;++y)for(int x=0;x<n/2;++x) {
+                const int k=2*(x+n*y);
+                const auto a=level[k],b=level[k+1],c=level[k+n],d=level[k+n+1];
+                level[x+n/2*y]={.25f*(a.x+b.x+c.x+d.x),.25f*(a.y+b.y+c.y+d.y),.25f*(a.tone+b.tone+c.tone+d.tone)};
+            }
+        }
+        return texture;
+    }
+    static constexpr const char* tiled=R"(
+uniform mediump sampler2D tex1;
+float ease1(float u) { u=clamp(u,0.0,1.0); return u*u*(3.0-2.0*u); }
+vec3 craters(vec2 p,float foot) {
+    float pitch=max(0.15,u_east.w*length(p)),fine=log2(foot)+5.4150375;
+    mediump vec3 sum=vec3(0.0,0.0,1.0);
+    // Texels per pixel fall by three octaves from one width to the next.
+    for(int n=max(0,int(ceil((fine-4.5)/3.0)));n<5;++n) {
+        float lod=fine-3.0*float(n),wide=float(1<<(3*n));
+        mediump float part=1.0-ease1((1.5*wide/pitch-10.0)/15.0);
+        if(part<=0.0)break;
+        part*=clamp(4.5-lod,0.0,1.0);
+        float angle=0.7+2.3999632*float(n),c=cos(angle),s=sin(angle);
+        mat2 turn=mat2(c,s,-s,c);
+        mediump vec3 t=textureLod(tex1,turn*p/(24.0*wide)+u_phase[n].zw,lod).xyz;
+        sum.xy+=((t.xy*2.0-1.0)*turn)*part;
+        sum.z*=1.0+part*(2.0*t.z-1.0);
+    }
+    // The Apollo raster replaces the field around the landing point.
+    float open=u_site.z>0.5?ease1((distance(p,u_site.xy)-60.0)/260.0):1.0;
+    return (sum-vec3(0.0,0.0,1.0))*open+vec3(0.0,0.0,1.0);
 }
 )";
 };

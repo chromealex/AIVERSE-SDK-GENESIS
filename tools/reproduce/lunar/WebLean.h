@@ -43,7 +43,7 @@ private:
     std::vector<Range> ranges;
     aiverse::gfx::ShaderHandle shaders[4],depth;
     aiverse::gfx::PipelineHandle pipes[kinds][2],caster[kinds];
-    aiverse::gfx::TextureHandle white,flat;
+    aiverse::gfx::TextureHandle white,flat,bowls;
     aiverse::render::Renderer3D* renderer=nullptr;
     float lampPos[4]{},lampDir[4]{},lampColor[4]{};
     bool lamp=false,open=false;
@@ -202,9 +202,12 @@ void main() {
         t=normalize(vec3(1,0,0)-up*up.x);
         b=normalize(vec3(0,0,1)-up*up.z);
     }
-    // The chart looks down. Project the walls of a print from the side.
-    if(up.y<0.62) {
-        bool across=abs(up.x)>abs(up.z);
+    // The chart looks down. Project the walls of prints and chips from the
+    // side. Shared normals can hide a wall, so loose meshes ask the facet.
+    vec3 facet=abs(cross(dx,dy));
+    if(up.y<0.62 || (!land && facet.y<0.55*length(facet))) {
+        vec3 side=land?abs(up):facet;
+        bool across=side.x>side.z;
         p=vec2(across?v_loc.z:v_loc.x,v_loc.y);
         t=normalize((across?vec3(0,0,1):vec3(1,0,0))-up*(across?up.z:up.x));
         b=normalize(vec3(0,1,0)-up*up.y);
@@ -282,7 +285,7 @@ void main() {
             if(first)renderer->bindCustomSunFrame();
             first=false;
             bind(dev,item);
-            dev.setTexture(1,item.a.base);
+            dev.setTexture(1,bowls.valid() && (item.kind==Full || item.kind==Compact) ? bowls : item.a.base);
             dev.setTexture(2,item.a.normal);
             dev.setTexture(3,item.b.base);
             dev.setTexture(4,item.b.normal);
@@ -326,6 +329,7 @@ public:
         };
         white=texel(0xffffffffu);
         flat=texel(0xffff8080u);
+        if(WebBudget::phone())bowls=WebCraters::create(dev);
         namespace gfx=aiverse::gfx;
         const std::string shared=std::string(AIVERSE_GLSL_FRAME)+block+R"(
 #ifdef AIVERSE_HW_SHADOW
@@ -358,7 +362,7 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
         depth=dev.createShader(d);
         if(!depth.valid())return false;
         const auto full=vertex(false),dust=vertex(true);
-        const std::string dirt=shared+soil+WebRegolith::glsl+WebCraters::glsl+ground,metal=shared+equipment,disk=shared+tone;
+        const std::string dirt=shared+soil+WebRegolith::glsl+(bowls.valid()?WebCraters::tiled:WebCraters::glsl)+ground,metal=shared+equipment,disk=shared+tone;
         for(int i=0;i<4;++i) {
             d.glslVertex=i==Compact?dust.c_str():full.c_str();
             d.glslFragment=i==Metal?metal.c_str():i==3?disk.c_str():dirt.c_str();
@@ -465,6 +469,12 @@ vec3 film(vec3 c) { c*=1.5; return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),
             const double n=i-11,angle=n*2.3999632,k=std::pow(6.4,-n)/204.8,c=std::cos(angle),s=std::sin(angle);
             const double u=(c*x-s*z)*k+n*.381966,v=(s*x+c*z)*k+n*.754878;
             put(place.phase[i],float(u-std::floor(u)),float(v-std::floor(v)),0,0);
+        }
+        for(int i=0;i<WebCraters::layers;++i) {
+            const double angle=WebCraters::turn(i),k=1/WebCraters::reach(i),c=std::cos(angle),s=std::sin(angle);
+            const double u=(c*x-s*z)*k+i*.381966,v=(s*x+c*z)*k+i*.754878;
+            place.phase[i][2]=float(u-std::floor(u));
+            place.phase[i][3]=float(v-std::floor(v));
         }
     }
     void clearSky(float bias) { place.site[3]=bias; }
@@ -577,7 +587,7 @@ private:
     }
 public:
     void shutdown(Device& dev) {
-        for(auto t:{white,flat})if(t.valid())dev.destroyTexture(t);
+        for(auto t:{white,flat,bowls})if(t.valid())dev.destroyTexture(t);
         for(auto& row:pipes)for(auto p:row)if(p.valid())dev.destroyPipeline(p);
         for(auto p:caster)if(p.valid())dev.destroyPipeline(p);
         for(auto s:shaders)if(s.valid())dev.destroyShader(s);
