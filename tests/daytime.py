@@ -18,6 +18,8 @@ near(D.hourAt(30, 30, 1), 12, 1e-9, "noon"); near(D.hourAt(45, 30, 1), 13, 1e-9,
 for (const s of [1, -1]) for (const h of [0, 3.5, 12, 23.9]) near(D.hourAt(-170, D.sunAt(-170, h, s), s), h, 1e-9, "there and back");
 // Geometric day: 12 h at the equator and at an equinox, 24 h and none beyond the polar circle, 8 h 27 min at 46 N in December.
 near(D.light(0, 23.44), 12, 1e-6, "equator"); near(D.light(60, 0), 12, 1e-6, "equinox"); near(D.light(80, 23.44), 24, 0, "polar day"); near(D.light(80, -23.44), 0, 0, "polar night"); near(D.light(46, -23.44), 8.45, .03, "Alps, December");
+// The way of the star in the picture: its height at noon, at rise and at midnight.
+near(D.height(46, -23.44, 12), 20.56, 1e-6, "noon"); near(D.height(46, -23.44, 12 - 8.45 / 2), 0, .3, "rise"); near(D.height(0, 0, 0), -90, 1e-6, "midnight"); near(D.height(80, 23.44, 0), 13.44, 1e-6, "midnight sun");
 // The Sun over the Earth: June solstice of 2000 (01:48 UTC), March equinox of 2024 (03:06 UTC), and the equation of time, +16.4 min on 3 November.
 near(D.latOf(D.overEarth(Date.UTC(2000, 5, 21, 1, 48))), 23.44, .02, "solstice"); near(D.latOf(D.overEarth(Date.UTC(2024, 2, 20, 3, 6))), 0, .02, "equinox"); near(D.lonOf(D.overEarth(Date.UTC(2024, 10, 3, 12))), -4.11, .05, "equation of time");
 for (const [w, s] of [[{ id: "venus" }, -1], [{ id: "titania", parent: "uranus" }, -1], [{ id: "mars" }, 1]]) near(D.sense(w), s, 0, w.id);
@@ -30,6 +32,9 @@ for (const f of process.argv.slice(1)) { let n = 0; global.GENESIS_LANG = d => {
 
 
 def main():
+    for page, at in (("site", "atlas/"), ("atlas", "")):                # the glass has to be there before the panels that stand on it
+        text = (ROOT / "examples" / page / "index.html").read_text(encoding="utf-8")
+        assert 0 < text.find(f'src="{at}glass.js"') < text.find(f'src="{at}daytime.js"'), page
     keys = set(re.findall(r"'([^'\n]*[А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))
     assert len(keys) > 30, len(keys)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
