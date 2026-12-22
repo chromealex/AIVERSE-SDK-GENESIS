@@ -19,6 +19,8 @@
 (function () {
 "use strict";
 const TAU = Math.PI * 2, OCT = 25, L0 = 40960;       // octave k has wavelength L0 / 2^k metres
+const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
+const MODEL = { broad: [20, 6.6], needle: [24, 3.7], palm: [11, 3.1], bush: [2.2, 1.35] };   // height and crown radius of the models, metres
 const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
 
 /* ---------- shaders ---------------------------------------------------------------------------------- */
@@ -82,7 +84,7 @@ float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
   for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
     vec3 c=vec3(o)+(r-.5)*.7-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
     float rad=.07+.13*fract(a*37.7)*fract(a*37.7), t=length(c)/rad; if(t>2.4) continue; float fresh=fract(a*91.3); fresh=.3+.7*fresh;
-    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl; }
+    float bowl=t<1.?(t*t*1.25-1.):.25/(t*t*t)*smoothstep(2.4,1.2,t); h+=rad*.27*fresh*bowl*smoothstep(.42,.30,abs(off)); }   // the warp turns cells slowly out of the ground: they sink, they are not cut
   return h; }
 // Domes in cells: boulders, pebbles, tree crowns. x: height in cells, y: which one.
 vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, float square){
@@ -90,8 +92,13 @@ vec3 domes(ivec3 b, vec3 f, vec3 n, uint s, float keep, float r0, float r1, floa
   for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); uint q=hsh(i+o,s); vec3 r=h3(q); float a=h1(q); if(a>keep) continue;
     vec3 c=vec3(o)+(r-.5)*.6-w; float off=dot(c,n); if(abs(off)>.42) continue; c-=n*off;
     float rad=mix(r0,r1,fract(a*53.3)); vec3 e=normalize(vec3(r.y-.5,r.z-.5,r.x-.5)+.001); float st=.88+.24*r.z; c+=e*dot(c,e)*(st-1.);
-    vec3 e2=cross(n,e); float d=mix(length(c),max(abs(dot(c,normalize(e2+n*.001))),abs(dot(c,normalize(cross(n,e2)+.001))))*1.08,square*.55)/rad;
-    if(d>=1.) continue; float h=rad*mix(sqrt(1.-d*d),min(1.,(1.-d)*2.6)*(.75+.35*r.x+.5*dot(c,e)/rad),square); if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
+    float d=length(c), h;
+    if(square>0.){ // a stone: a block with five uneven sides and a slanted top, its edges worn round
+      vec3 t1=normalize(e-n*dot(e,n)+n*1e-4), t2=cross(n,t1); vec2 q=vec2(dot(c,t1),dot(c,t2)); float g=0.;
+      for(int j=0;j<5;j++){ float v=fract(a*(91.7+37.3*float(j))+r.x), w=(float(j)+.55*(v-.5))*1.2566; g=max(g,dot(q,vec2(cos(w),sin(w)))/(.70+.34*fract(v*7.3))); }
+      d=mix(d,g,square*.8)/rad; if(d>=1.) continue; float body=(.72+.45*r.x)*pow(1.-d*d*d,.9), top=.50+.34*r.y+(r.z-.35)*q.x/rad*.8+.25*q.y/rad, k=.16; float m=clamp(.5+.5*(top-body)/k,0.,1.); h=rad*max(mix(top,body,m)-k*m*(1.-m),0.)*mix(1.,body,.15)*smoothstep(.42,.30,abs(off)); }
+    else { d/=rad; if(d>=1.) continue; h=rad*sqrt(1.-d*d); }
+    if(h>best.x) best=vec3(h,fract(a*17.9),h/rad); }
   return best; }
 void main(){
   vec2 t=uProbe.z>0.?uProbe.xy:(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
@@ -130,7 +137,7 @@ void main(){
       // Gullies: water (or falling rock) carves stripes down the slope; the next octave follows the new slope.
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); vec3 side=cross(n,gb/(length(gb)+1e-5));
-        float cut=smoothstep(.012,.32,sl)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
+        float cut=smoothstep(.012,.32,sl)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
         if(cut>.01){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
       if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
       // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
@@ -174,6 +181,7 @@ void main(){
   int s=int(clamp(.4/uTexel,1.,48.));
   ivec2 xa=max(p-ivec2(s,0),ivec2(0)), xb=min(p+ivec2(s,0),ivec2(${TEX - 1})), ya=max(p-ivec2(0,s),ivec2(0)), yb=min(p+ivec2(0,s),ivec2(${TEX - 1}));
   float hx=(hAt(xb).x-hAt(xa).x)/float(xb.x-xa.x), hy=(hAt(yb).x-hAt(ya).x)/float(yb.y-ya.y);
+  float hill=1.-1./sqrt(1.+(hx*hx+hy*hy)/(uTexel*uTexel));   // how steep the land is without the crowns on it
   hx+=(hAt(p+ivec2(1,0)).y-hAt(p-ivec2(1,0)).y)*.5; hy+=(hAt(p+ivec2(0,1)).y-hAt(p-ivec2(0,1)).y)*.5;
   { float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+uAirless*.8*smoothstep(400.,9000.,uTexel); hx*=ex; hy*=ex; }   // shaded relief: seen from space, heights are drawn steeper, as on a map
   vec3 n,m; vec3 o=offs(t,n); vec3 ou=offs(t+vec2(1./${INNER}.,0),m), ov=offs(t+vec2(0,1./${INNER}.),m);
@@ -216,11 +224,11 @@ void main(){
     col=mix(col,grass,herb*.93);
     float tr=A.r*uPlants, crown=B.x>0.?1.:0.;
     float far=smoothstep(uTreeM*.42,uTreeM*1.1,uTexel); vec3 leaf=mix(uLeaf,vec3(1.02,1.05,.52)*dot(uLeaf,vec3(.3,.6,.1)),.5)*.6+uSoil*.025;
-    float wood=clamp(tr*1.25+mott*.75+tone*.25-.10,0.,1.)*smoothstep(.55,.3,steep);
-    col=mix(col,leaf*(1.+mott*.35+tone*.35),wood*far*.96);
+    float wood=clamp(tr*1.25+mott*.75+tone*.25-.10,0.,1.)*smoothstep(.55,.3,hill);
+    col=mix(col,leaf*(1.+mott*.35+tone*.35),wood*max(far,uFlat>0.?0.:.88)*.96);   // between the crowns of a far forest stand more leaves: every distance has the same mean colour
     if(crown>0.&&uFlat>0.) col=mix(col,uSoil*.42+uLeaf*.12,.65*smoothstep(.1,.9,(B.x-.5)*2.+n3*.35));                                             // litter under a standing tree
-    else if(crown>0.) col=mix(col,leaf*(.70+.55*(B.x-.5)*1.2+(B.w-.5)*.6+n4*.25),(1.-far));
-    if(tr>.05&&(crown<=0.||uFlat>0.)) col*=mix(1.,.62,(1.-far)*tr);                                                      // the shade under the trees
+    else if(crown>0.) col=mix(col,leaf*(1.+mott*.35+tone*.35)*(.80+.55*(B.x-.5)*1.2+(B.w-.5)*.6+n4*.25),(1.-far));
+    if(tr>.05&&uFlat>0.) col*=mix(1.,.62,(1.-far)*smoothstep(0.,.6,tr));                                                      // the shade under the trees
     // Snow and glaciers.
     float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
@@ -273,44 +281,58 @@ float shade(vec3 N){ if(uShadowOn<.5) return 1.; float d=length(vP);
     return s/8.; }
   return 1.; }
 `;
-/* Trees and grass near the eye. Trees stand where the forest of the ground has its crowns: the same lattice,
- * worked out on the CPU, and the tile says whether one grew; grass is scattered over small tiles by their number. */
+/* Trees and grass near the eye, modelled in Blender (tools/blender/plants.py, foliage.py). Trees stand where the
+ * forest of the ground has its crowns: the same lattice, worked out on the CPU, and the tile says whether one grew;
+ * grass is scattered over small tiles by their number. The models hold no colour: that is the planet's. */
 const PLANT_VS = HEAD + NOISE + PLACE + `
-layout(location=0) in vec3 aP; layout(location=1) in vec4 aQ; layout(location=2) in vec4 aI;   // point, (card corner, kind, number), tree: place, size, seed
-uniform sampler2D uTH,uTN,uTC; uniform mat4 uVP; uniform vec3 uRel,uSun; uniform float uK,uTime,uGrass,uTall,uRange,uGrow,uWind; uniform int uTile;
-out vec3 vP; out vec3 vN; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo;
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aO; layout(location=2) in vec4 aI; layout(location=3) in vec2 aT; layout(location=4) in vec4 aN; layout(location=5) in vec4 aD;   // see tools/blender/plants.py; aI: place on the tile, size, seed
+uniform sampler2D uTH,uTN,uTC; uniform mat4 uVP; uniform vec3 uRel; uniform vec4 uFace; uniform float uK,uTime,uGrass,uTall,uRange,uGrow,uWind; uniform vec2 uModel; uniform int uTile;
+out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo;
 void main(){
   vec2 t; float a; if(uGrass>0.){ uint h=hsh(ivec3(gl_InstanceID,uTile,7),51u); vec3 r=h3(h); t=r.xy; a=h1(h); } else { t=aI.xy; a=aI.w; }
   ivec2 at=ivec2(t*${INNER}.+.5)+${EDGE}; vec4 g=texelFetch(uTN,at,0); vec3 n; vec3 d=offs(t,n); float h=texelFetch(uTH,at,0).r;
   vec3 e=normalize(abs(n.y)<.99?vec3(n.z,0,-n.x):vec3(1,0,0)), f=cross(n,e), b=uRel+d*uR+n*h, up=n; float dist=length(b);
-  float yaw=a*39.7, c=cos(yaw), s=sin(yaw); vec3 x=e*c+f*s, z=f*c-e*s; vec3 p; vTint=vec3(.8+.4*fract(a*17.3)); vAo=1.;
-  float gust=noised(ivec3(0),vec3(dot(b,e)*.06+uTime*.5,dot(b,f)*.06,uTime*.15),5u).x;
-  if(uGrass>0.){
-    float on=g.a>.5&&g.a<.8?1.:g.a>.2&&g.a<.5?step(a,.45):0.; float size=uTall*(.45+.75*fract(a*7.1))*on*(1.-smoothstep(uRange*.55,uRange,dist))*uGrow;
-    float bend=aP.y*aP.y*(.35+.5*fract(a*3.7+aQ.w*.31)); vec3 out1=x*aP.x+z*aP.z, dir=normalize(x*aQ.x+z*aQ.y+1e-4);
-    float wide=max(1.,dist*.09); p=b+out1*size*vec3(1).x+up*aP.y*size+dir*bend*size*.8+e*gust*uWind*aP.y*aP.y*size*.5+cross(up,dir)*aQ.z*wide*size;
-    vN=normalize(up*1.1+dir*.5); vQ=vec4(0,0,2,aP.y); vec3 gc=texelFetch(uTC,at,0).rgb; vTint=gc*gc*mix(.75,1.75,aP.y)*(.8+.4*fract(a*17.3)); vAo=mix(.45,1.,aP.y); if(size<=.001) p=b;
+  float yaw=a*39.7, c=cos(yaw), s=sin(yaw); vec3 x=e*c+f*s, z=f*c-e*s; mat3 M=mat3(x,up,z); vec3 p, q;
+  float gust=noised(ivec3(0),vec3(dot(b,e)*.05+uTime*.45,dot(b,f)*.05,uTime*.13),5u).x*uWind, flut=sin(uTime*(3.1+aP.w*4.)+aP.w*60.+a*30.)*uWind;
+  if(uGrass>0.){ // crossed cards of a tuft, bent by their own weight and the wind
+    float on=g.a>.5&&g.a<.8?1.:g.a>.2&&g.a<.5?step(a,.45):g.a>.9?step(a,.5)*.62:0.; float far=smoothstep(uRange*.25,uRange,dist), size=uTall*(.62+.75*fract(a*7.1))*on*(1.-smoothstep(uRange*.7,uRange,dist)*.9)*uGrow*mix(1.,1.25,far);
+    float kind=fract(a*23.7); kind=g.a>.9?(kind<.55?1.:3.):kind<.44?0.:kind<.86?1.:kind<.94?2.:3.; vec3 r=x*aP.x+z*aP.z;
+    p=b+(r*1.12+up*(aP.y*1.02-.03))*size+(e*(gust*.8+flut*.08)+x*(fract(a*3.7)-.5)*.6)*aP.y*aP.y*size*.45; if(size<=.002) p=b;
+    vN=normalize(up+M*aN.xyz*.35); vD=up; vec3 gc=texelFetch(uTC,at,0).rgb; vTint=gc*gc*(.82+.36*fract(a*17.3)); vAo=mix(.42,1.05,aP.y); vQ=vec4((aT.x/65535.+kind)*.25,aT.y/65535.*.25+.5,2.,a);
   } else {
-    float on=step(.9,g.a), rad=aI.z, H=uTall*(.72+.45*fract(a*5.3)); float cr=clamp(rad*1.15,H*.33,H*.44), mid=H-cr;
-    float grow=on*uGrow; if(aQ.z<.5){ p=x*aP.x+z*aP.z; p=p*H+up*aP.y*mid; vN=normalize(x*aP.x+z*aP.z+up*.1); vQ=vec4(aQ.xy,0,aP.y); vAo=mix(1.,.45,aP.y); }
-    else { float lump=.82+.55*noised(ivec3(int(a*60000.)),aP*1.7,3u).x; vec3 q=(x*aP.x*rad+z*aP.z*rad)*lump+up*(aP.y*cr*lump+mid); vec3 o=normalize(x*aP.x+z*aP.z+up*aP.y+1e-3); float r=length(aP); vec3 v=normalize(b+q), r1=normalize(cross(v,up+.01)), u1=cross(r1,v);
-      float ca=cos(aQ.w*50.), sa=sin(aQ.w*50.), sz=rad*.21*(.7+.6*fract(aQ.w*7.)); r1=normalize(mix(r1,cross(o,up+x*.2),.35)); vec2 k=mat2(ca,sa,-sa,ca)*aQ.xy; q+=(r1*k.x+u1*k.y)*sz; p=q; vN=normalize(o+v*-.25); vQ=vec4(aQ.xy,1,aQ.w); vTint*=.75+.5*fract(aQ.w*13.7); vAo=mix(.25,1.,smoothstep(.35,1.,r))*mix(.6,1.,smoothstep(-.9,.5,aP.y)); }
-    p+=e*gust*uWind*smoothstep(0.,H,dot(p,up))*H*.012; p=b+p*grow; }
+    float on=step(.9,g.a), H=uTall*(.72+.45*fract(a*5.3)), W=aI.z*1.12, k=H/uModel.x, l=clamp(W/uModel.y,.35,1.6); vec3 o=aO.xyz/8192.;
+    vec3 pl=aP.xyz*2.*vec3(W,H,W); if(aO.w<.5) q=M*(pl+o*k); else if(aO.w<1.5) q=M*(pl+o*l);
+    else { vec3 m=b+M*pl, v=uFace.w>0.?uFace.xyz:normalize(m), r1=normalize(cross(v,up+.001)), u1=cross(r1,v); q=M*pl+(r1*o.x+u1*o.y)*l; vD=r1*-aD.y+u1*aD.x; }
+    if(aO.w<1.5) vD=M*aD.xyz;
+    float sway=aD.w; q+=e*gust*H*.014*(pl.y/H)*(pl.y/H)+(x*flut+up*flut*.6)*sway*.022*step(.5,aO.w);
+    vN=normalize(M*aN.xyz); vQ=vec4(aO.w<.5?aT/4096.:aT/65535.,step(.5,aO.w)*(aO.w<1.5?1.:1.5),aP.w); vTint=vec3(.80+.4*fract(a*17.3))*(.86+.28*fract(aP.w*31.7)); vAo=aN.w;
+    p=b+q*on*uGrow; }
   vP=p; vUp=up; gl_Position=uVP*vec4(p*uK,1); if(uGrass<=0.&&g.a<.9) gl_Position=vec4(2,2,2,1); }`;
 const LEAVES = `
-in vec3 vP; in vec3 vN; in vec3 vUp; in vec4 vQ; in vec3 vTint; in float vAo; uniform float uLeafy;
-bool gone(){ if(vQ.z<.5||vQ.z>1.5) return false; vec2 c=vQ.xy*4.5; if(dot(vQ.xy,vQ.xy)>1.) return true;               // a card is a spray of leaves
-for(int k=0;k<2;k++){ vec2 u=c+float(k)*vec2(.5,.37); ivec2 i=ivec2(floor(u)); vec3 r=h3(hsh(ivec3(i,k+int(vQ.w*4000.)),17u)); float b=r.x*6.28; vec2 q=mat2(cos(b),-sin(b),sin(b),cos(b))*(u-vec2(i)-.5-(r.yz-.5)*.35); if(length(q*vec2(1.,uLeafy))<.44-.25*max(q.x,0.)) return false; }
-  return true; }`;
-const PLANT_DEPTH_FS = HEAD + NOISE + LEAVES + `void main(){ if(gone()) discard; }`;
+in vec3 vP; in vec3 vN; in vec3 vD; in vec3 vUp; in vec4 vQ; in vec3 vTint; in float vAo; uniform sampler2D uLeaves;
+vec4 spray(){ vec4 c=texture(uLeaves,vQ.xy); vec2 w=fwidth(vQ.xy)*float(textureSize(uLeaves,0).x); float lod=max(0.,log2(max(w.x,w.y))); c.a*=1.+lod*.22; return c; }`;   // small pictures of leaves average to air: keep the crown closed
+const PLANT_DEPTH_FS = HEAD + LEAVES + `void main(){ if(vQ.z>.5){ if(spray().a<.5) discard; vec2 q=floor(vQ.xy*(vQ.z>1.2?72.:40.)); if(fract(sin(dot(q,vec2(12.99,78.23))+vQ.w*91.)*43758.5)<.34) discard; } }`;   // crowns let spots of sun through
 const PLANT_FS = HEAD + NOISE + LIGHT + CLOUD + LEAVES + `
-layout(location=0) out vec4 o; uniform vec3 uSun,uCam,uLeaf,uBark; uniform sampler2D uSkyE; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
-${SHADE}
-void main(){ if(gone()) discard; vec3 up=normalize(vUp), N=normalize(vN), V=normalize(-vP); float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu), skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
-  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(N):0.; vec3 E=uSunE*T*day, alb=vQ.z<.5?uBark*(.85+.75*noised(ivec3(0),vec3(vQ.x*46.,vQ.w*14.,3.),8u).x+.4*noised(ivec3(0),vec3(vQ.x*110.,vQ.w*70.,1.),8u).x):vQ.z<1.5?mix(uLeaf,vec3(1.02,1.05,.52)*dot(uLeaf,vec3(.3,.6,.1)),.5)*.6*vTint*(.75+.5*fract(vQ.w*91.7))+.002:vTint;
-  float nl=dot(N,uSun), k=max(nl*.8+.2,0.), back=vQ.z<.5?0.:pow(max(dot(-V,uSun),0.),3.)*.9+max(-nl,0.)*.35; if(vQ.z<.5) k=max(nl,0.);
-  vec3 through=alb*vec3(1.2,1.25,.6); vec3 L=(alb*(E*k*sh*mix(.6,1.,vAo)+mix(skyE,vec3(dot(skyE,vec3(.33))),.55)*5.5*mix(.45,1.,.5+.5*dot(N,up))*mix(.4,1.,vAo)+E*mu*.10*mix(.5,1.,vAo))+through*E*back*sh*vAo)/3.14159;
-  if(vQ.z>.5) L+=E*sh*pow(max(dot(N,normalize(V+uSun)),0.),24.)*(vQ.z>1.5?.018:.003)*vAo;
+layout(location=0) out vec4 o; uniform vec3 uSun,uCam,uLeaf,uBark; uniform sampler2D uSkyE,uRelief,uRind; uniform sampler2DShadow uShadow; uniform mat4 uSM[3]; uniform vec3 uSR; uniform float uShadowOn;
+vec3 gP;   // where the shadow is read: leaves of one card lie at different depths, a flat card must not show
+${SHADE.replace(/\bvP\b/g, "gP")}
+void main(){ float leafy=step(.5,vQ.z); vec4 c=vec4(1); vec3 m; vec3 bk=texture(uRind,vQ.xy).rgb; vec3 sp=vec3(1); 
+  c=spray(); if(leafy>.5&&c.a<.5) discard;
+  gP=vP+(leafy>.5?uSun*(vQ.z>1.8?.02:(vQ.z>1.2?1.5:.35)*(.25+1.5*fract(c.r*7.3+c.b+vQ.w*13.))):vec3(0));
+  vec3 up=normalize(vUp), G=normalize(vN), V=normalize(-vP), Y=normalize(vD-G*dot(vD,G)+1e-5), X=cross(Y,G);
+  if(leafy>.5) m=texture(uRelief,vQ.xy).xyz*2.-1.; else { m=vec3(bk.g,bk.b,0.)*2.-1.; m.z=sqrt(max(.05,1.-dot(m.xy,m.xy))); X=-X; }
+  vec3 N=normalize(X*m.x*1.15+Y*m.y*1.15+G*max(m.z,.25)*.9);
+  float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu), skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
+  float day=smoothstep(-.02,.03,mu), sh=day>0.?shade(leafy>.5?normalize(G+uSun*.6):G):0.; vec3 E=uSunE*T*day;
+  float lum=dot(uLeaf,vec3(.3,.6,.1)); vec3 green=mix(uLeaf,vec3(1.02,1.05,.52)*lum,.45); float s=c.r/.62; if(vQ.z<1.8) s=mix(s,s*s,.6);
+  vec3 leaf=vQ.z>1.8?vTint*(.35+.75*s)*mix(vec3(1.),vec3(1.22,1.08,.8),smoothstep(.8,1.5,s)*.5):green*vTint*(.18+.80*s)*mix(vec3(1),vec3(1.25,1.1,.7),fract(vQ.w*57.)*.35)+.0015;
+  vec3 rind=uBark*(.30+1.35*bk.r*bk.r*2.)*vTint; vec3 alb=leafy>.5?mix(leaf,uBark*.55*s,smoothstep(.4,.8,c.b)*step(vQ.z,1.8)):rind;
+  float nl=dot(N,uSun), ao=clamp(vAo,0.,1.), k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,uSun))):max(nl,0.);
+  // Light that comes through a leaf is yellower and strongest against the sun.
+  float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,uSun),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);
+  vec3 sky=mix(skyE,vec3(dot(skyE,vec3(.33))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*3.6, bounce=E*max(mu,0.)*vec3(.05,.055,.03)*mix(1.,.4,ao)+E*max(mu,0.)*vec3(.06,.07,.035)*(.35+.65*ao);
+  vec3 L=(alb*(E*k*sh*mix(.55,1.,ao)+sky+bounce)+through*E*back*sh*mix(.4,1.,ao))/3.14159;
+  vec3 H=normalize(V+uSun); float nh=max(dot(N,H),0.), fr=.04+.96*pow(1.-max(dot(V,H),0.),5.); if(leafy>.5) L+=E*sh*max(nl,0.)*fr*pow(nh,22.)*(vQ.z>1.2?.10:.55)*ao+skyE*.012*ao*pow(1.-max(dot(N,V),0.),3.);
   o=vec4(L,1); }`;
 const DEPTH_FS = HEAD + `void main(){}`;
 const MESH_FS = HEAD + NOISE + LIGHT + CLOUD + `
@@ -341,7 +363,7 @@ ${SHADE}void main(){
     // Airless dust throws light back towards the star (Lommel-Seeliger share, as on the Moon).
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
-    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce);
+    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce+E*max(mu,0.)*vec3(.05,.058,.034)*(1.-sh)*(1.-uAirless));
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
   L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up));
@@ -479,7 +501,7 @@ class View {
     const gl = this.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, o.mips || 1, inner, w, h);
     if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, fmt, type, data);
     const f = o.nearest ? gl.NEAREST : gl.LINEAR; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, o.mips ? gl.LINEAR_MIPMAP_LINEAR : f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, o.wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (o.mips) gl.generateMipmap(gl.TEXTURE_2D); return t;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, o.wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, o.tile ? gl.REPEAT : gl.CLAMP_TO_EDGE); if (o.tile) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); if (o.mips) gl.generateMipmap(gl.TEXTURE_2D); return t;
   }
   target(textures, depth) {
     const gl = this.gl, f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); textures.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
@@ -514,23 +536,29 @@ class View {
   /* ----- trees and grass ----- */
   grow() {
     const gl = this.gl, g = this.g, c = g.plants.canopy, h = g.plants.ground; this.trees = new Map(); this.treeLevel = 99; this.grassLevel = 99; this.treeTop = 0; if (this.plantVao) { this.plantVao.forEach(v => gl.deleteVertexArray(v.vao)); } this.plantVao = [];
-    let seed = 9; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const mesh = (v, ix, inst) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); const m = { vao, count: ix.length }; if (inst) { gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); } gl.bindVertexArray(null); this.plantVao.push(m); return m; };
     const level = size => Math.max(8, Math.round(Math.log2(2 * this.R / size)));
     if (c) {
-      this.crown = clamp(c.crownM, 2, 20); this.treeK = clamp(Math.floor(Math.log2(L0 / (this.crown * 1.7)) + .5), 0, 24); this.treeLam = L0 / 2 ** this.treeK; this.treeLevel = level(this.treeLam * 4.5); this.treeTop = c.heightM * 1.2;
-      const v = [], ix = [], tube = (a, b, r0, r1) => { const n0 = v.length / 7, d = unit(add(b, a, -1)), s = unit(cross(Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0], d)), t = cross(d, s); for (const [p, r] of [[a, r0], [b, r1]]) for (let i = 0; i <= 7; i++) { const w = i / 7 * TAU, q = add(add(p, s, Math.cos(w) * r), t, Math.sin(w) * r); v.push(...q, i / 7, 0, 0, 0); } for (let i = 0; i < 7; i++) ix.push(n0 + i, n0 + i + 1, n0 + i + 8, n0 + i + 1, n0 + i + 9, n0 + i + 8); };
-      tube([0, -.03, 0], [.004, .5, .003], .021, .015); tube([.004, .5, .003], [-.004, 1.05, .004], .015, .006); for (let i = 0; i < 6; i++) { const w = i * 2.4 + .3, y = .55 + i * .07; tube([0, y, 0], [Math.cos(w) * .16, y + .28, Math.sin(w) * .16], .008, .002); }
-      const cards = this.mobile ? 300 : 760, blobs = []; for (let i = 0; i < 15; i++) { const y = 1 - 2 * (i + .5) / 15, r = Math.sqrt(1 - y * y), w = i * 2.4; blobs.push([Math.cos(w) * r * .58, y * .60, Math.sin(w) * r * .58]); }
-      for (let i = 0; i < cards; i++) { const b = blobs[i % 15], y = 1 - 2 * rnd(), w = rnd() * TAU, r = Math.sqrt(1 - y * y), q = .30 + .14 * rnd(), p = [b[0] + Math.cos(w) * r * q, b[1] + y * q, b[2] + Math.sin(w) * r * q], id = rnd(), n0 = v.length / 7; for (const [a, e] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) v.push(...p, a, e, 1, id); ix.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3); }
-      this.tree = mesh(v, ix, true);
+      this.crown = clamp(c.crownM, 2, 20); this.treeK = clamp(Math.floor(Math.log2(L0 / (this.crown * 1.7)) + .5), 0, 24); this.treeLam = L0 / 2 ** this.treeK; this.treeTop = c.heightM * 1.2;
+      this.species = c.heightM < 4.5 ? "bush" : c.leaf === "needle" || c.habit === "columnar" ? "needle" : c.habit === "rosette" || c.leaf === "frond" ? "palm" : "broad";
     }
-    if (h && h.heightM > .03) {
-      const v = [], ix = []; for (let b = 0; b < 6; b++) { const w = b * 2.4, r = .06 + .16 * rnd(), n0 = v.length / 7, x = Math.cos(w) * r, z = Math.sin(w) * r, H = .7 + .4 * rnd(); for (let i = 0; i < 4; i++) { const y = i / 3, t = .013 * (1 - y * y * .95); for (const e of [-1, 1]) v.push(x, y * H, z, Math.cos(w + .8), Math.sin(w + .8), e * t, b); if (i) ix.push(n0 + i * 2 - 2, n0 + i * 2 - 1, n0 + i * 2, n0 + i * 2 - 1, n0 + i * 2 + 1, n0 + i * 2); } }
-      this.blade = mesh(v, ix, false); this.tall = clamp(h.heightM * .8, .05, 1.2); this.grassLevel = level(6.4); this.grassSize = 2 * this.R / 2 ** this.grassLevel; this.tufts = Math.round(clamp((this.grassSize / (this.tall * .30)) ** 2, 300, 6000) * (this.mobile ? .3 : 1));
-    }
+    if (h && h.heightM > .03) { this.tall = clamp(h.heightM * .8, .05, 1.2); this.lawnLevel = level(6.4); this.grassSize = 2 * this.R / 2 ** this.lawnLevel; this.tufts = Math.round(clamp((this.grassSize / (this.tall * .36)) ** 2, 200, 4200) * (this.mobile ? .3 : 1)); }
+    this.level = level; this.wants = c || h && h.heightM > .03 ? true : false; this.models = null; this.plantsReady = null;
+  }
+  // Models and pictures of plants, fetched when the camera comes down to a living world.
+  plants() {
+    if (!this.wants || this.plantsReady) return this.plantsReady; const g = this.g, gl = this.gl, base = this.o.plants || HERE + "plants/";
+    const get = async n => { const r = await fetch(base + n); if (!r.ok) throw new Error(n + ": " + r.status); return r.blob(); }, img = async (n, o) => { const b = await createImageBitmap(await get(n), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); return () => this.texture(b.width, b.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b, o); };
+    const kind = g.plants.canopy ? this.species : null;
+    return this.plantsReady = Promise.all([this.leaves ? null : Promise.all([img("foliage.webp", { mips: 7 }), img("relief.webp", { mips: 7 }), img("bark.webp", { mips: 9, tile: true })]), kind ? get(kind + ".bin").then(b => new Response(b.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()) : null]).then(([pics, bin]) => {
+      if (this.dead || this.g !== g) return; if (pics) this.leaves = pics.map(f => f());
+      const vao = () => { const v = gl.createVertexArray(); gl.bindVertexArray(v); return v; }, put = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }, link = () => { [[0, 4, gl.SHORT, true, 0], [1, 4, gl.SHORT, false, 8], [3, 2, gl.UNSIGNED_SHORT, false, 16], [4, 4, gl.BYTE, true, 20], [5, 4, gl.BYTE, true, 24]].forEach(([l, n, t, k, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, k, 28, o); }); };
+      const m = { tree: [], tuft: null };
+      if (bin) { const d = new DataView(bin), n = d.getUint32(0, true); let at = 4 + n * 16; for (let i = 0; i < n; i++) { const [v, l, nv, ni] = [0, 4, 8, 12].map(o => d.getUint32(4 + i * 16 + o, true)); const q = { vao: vao(), count: ni }; put(gl.ARRAY_BUFFER, new Uint8Array(bin, at, nv * 28)); link(); at += nv * 28; put(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, at, ni * 2)); at += ni * 2 + (ni * 2) % 4; gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1); (m.tree[v] = m.tree[v] || [])[l] = q; this.plantVao.push(q); } }
+      // A tuft: three cards through one root, three rows each, so that it can bend.
+      { const v = new ArrayBuffer(18 * 28), d = new DataView(v), ix = []; let k = 0; for (let c = 0; c < 3; c++) { const w = c * TAU / 6, x = Math.cos(w), z = Math.sin(w), n0 = k; for (let y = 0; y < 3; y++) for (const e of [-.5, .5]) { const o = k++ * 28; [x * e, y / 2, z * e, 0].forEach((q, i) => d.setInt16(o + i * 2, q * 32767, true)); d.setFloat32(o + 8, 0, true); [e + .5, 1 - y / 2].forEach((q, i) => d.setUint16(o + 16 + i * 2, q * 65535, true)); [-z, 0, x, 1].forEach((q, i) => d.setInt8(o + 20 + i, q * 127)); } for (let y = 0; y < 2; y++) { const a = n0 + y * 2; ix.push(a, a + 1, a + 3, a, a + 3, a + 2); } }
+        const q = { vao: vao(), count: ix.length }; put(gl.ARRAY_BUFFER, v); link(); put(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)); m.tuft = q; this.plantVao.push(q); }
+      gl.bindVertexArray(null); this.models = m; if (kind) this.treeLevel = this.level(this.treeLam * (this.mobile ? 4.5 : 9)); if (this.tall && g.plants.ground) this.grassLevel = this.lawnLevel; this.drop(); this.still = false; this.wake();
+    }).catch(e => { console.warn("orbit.js: no plants near the ground:", e.message); });
   }
   // The trees of one tile: the lattice points of domes() in the shader, with the same numbers.
   plant(t) {
@@ -541,18 +569,28 @@ class View {
       const h = hsh(x, y, z), r = [h & 1023, h >>> 10 & 1023, h >>> 20 & 1023].map(v => v / 1023), c = [x, y, z].map((v, i) => v + .5 + (r[i] - .5) * .6), p = [0, 1, 2].map(i => dot(m[i], c)), l = len(p); if (Math.abs(l - R / lam) > .42) continue;
       const w = dot(p, F), u = (dot(p, t.U) / w + 1) / t.span - t.x, v = (dot(p, t.V) / w + 1) / t.span - t.y; if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
       const a = (Math.imul(h ^ h >>> 13, 0x5bd1e995) >>> 8 & 0xffff) / 65535; out.push(u, v, mix(.26, .48, a * 53.3 % 1) * lam, a); }
-    const gl = this.gl; q = { n: out.length / 4, buf: gl.createBuffer() }; gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW); if (this.trees.size > 600) { this.trees.forEach(o => gl.deleteBuffer(o.buf)); this.trees.clear(); } this.trees.set(t, q); return q;
+    q = { n: out.length / 4, at: out }; if (this.trees.size > 900) this.trees.clear(); this.trees.set(t, q); return q;
   }
   stand(list) { // the tiles that carry trees and grass in this frame
-    const up = level => { const s = new Set(); if (level < 99) for (let t of list) { while (t && t.level > level) t = t.parent; if (t && t.level === level && t.tex) s.add(t); } return [...s]; }; this.woods = up(this.treeLevel); this.lawns = this.shadowOn === undefined || this.cam.dist < 400 ? up(this.grassLevel) : [];
+    const up = level => { const s = new Set(); if (level < 99) for (let t of list) { while (t && t.level > level) t = t.parent; if (t && t.level === level && t.tex) s.add(t); } return [...s]; }; this.woods = up(this.treeLevel); this.lawns = this.cam.dist < 600 ? up(this.grassLevel) : []; if (this.models && this.woods.length) this.sortTrees();
+  }
+  // Which model every tree shows: [tile, variant, level, first, count] into one buffer for the frame.
+  sortTrees() {
+    let under = 0; const all = [], runs = [], far = this.crown, V = this.models.tree.length, near = this.mobile ? [1.2, 9] : [3.2, 16];
+    for (const t of this.woods) {
+      const q = this.plant(t); if (!q.n) continue; const rel = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), d = len(rel), bins = {}, whole = d - t.rad > far * near[1] ? 2 : -1;
+      for (let i = 0; i < q.n; i++) { const [u, v, w, a] = q.at.slice(i * 4, i * 4 + 4); let l = whole; if (l < 0) { const p = add(mulS(unit(add(add(t.q0, t.U, u * t.span), t.V, v * t.span)), this.R + (t.h0 || 0)), this.eye, -1), e = len(p); under += Math.exp(-((e / far) ** 2) * .5); l = e < far * near[0] ? 0 : e < far * near[1] ? 1 : 2; } const k = Math.floor(a * 977) % V * 3 + l; (bins[k] = bins[k] || []).push(u, v, w, a); }
+      for (const k in bins) { runs.push([t, k / 3 | 0, k % 3, all.length, bins[k].length / 4]); for (const x of bins[k]) all.push(x); }
+    }
+    const gl = this.gl; this.treeBuf = this.treeBuf || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.DYNAMIC_DRAW); this.runs = runs; this.under = under;
   }
   drawPlants(VP, K, main) {
-    const gl = this.gl; if (!this.woods.length && !this.lawns.length) return; this.use(main ? "plant" : "plantDepth"); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R); this.f("uTime", this.time); this.f("uWind", this.calm.matches ? 0 : 1); const g = this.g, c = g.plants.canopy;
-    if (main) { this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length && this.cur.u.uSM) gl.uniformMatrix4fv(this.cur.u.uSM, false, this.SM); if (c) { this.v3("uLeaf", c.leafColor); this.v3("uBark", c.stemColor.map(v => v * .55)); } }
-    if (c) this.f("uLeafy", c.leaf === "needle" ? 5 : c.leaf === "blade" ? 3.4 : 1.9);
-    const tile = t => { this.where(t); this.v3("uRel", add(mulS(t.n0, this.R), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.f("uGrow", this.instant ? 1 : clamp((this.time - t.born) / .6, 0, 1)); };
-    if (this.woods.length) { gl.bindVertexArray(this.tree.vao); this.f("uGrass", 0); this.f("uTall", c.heightM); for (const t of this.woods) { const q = this.plant(t); if (!q.n) continue; tile(t); gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0); gl.drawElementsInstanced(gl.TRIANGLES, this.tree.count, gl.UNSIGNED_SHORT, 0, q.n); } }
-    if (main && this.lawns.length) { gl.bindVertexArray(this.blade.vao); this.f("uGrass", 1); this.f("uTall", this.tall); this.f("uRange", this.grassSize * 3.4); for (const t of this.lawns) { const d = Math.max(0, len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad), n = Math.round(this.tufts * clamp(1.15 - d / (this.grassSize * 3.6), 0, 1)); if (n < 1) continue; tile(t); gl.uniform1i(this.cur.u.uTile, (t.x * 7919 + t.y * 104729 + t.face) | 0); gl.drawElementsInstanced(gl.TRIANGLES, this.blade.count, gl.UNSIGNED_SHORT, 0, n); } }
+    const gl = this.gl, M = this.models; if (!M || !this.woods.length && !this.lawns.length) return; this.use(main ? "plant" : "plantDepth"); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R); this.f("uTime", this.time % 4096); this.f("uWind", this.calm.matches ? 0 : 1); const g = this.g, c = g.plants.canopy; this.tex("uLeaves", this.leaves[0]); this.f("uFace", ...mulS(this.sunDir, -1), main ? 0 : 1);   // masses of leaves turn to the camera, for shadows to the star
+    if (main) { this.tex("uRelief", this.leaves[1]); this.tex("uRind", this.leaves[2]); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length && this.cur.u.uSM) gl.uniformMatrix4fv(this.cur.u.uSM, false, this.SM); if (c) { this.v3("uLeaf", c.leafColor); this.v3("uBark", c.stemColor.map(v => v * .5)); } }
+    const tile = t => { this.where(t); this.v3("uRel", add(mulS(t.n0, this.R), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); };
+    if (this.woods.length && M.tree.length) { this.f("uGrass", 0); this.f("uTall", c.heightM); this.f("uModel", ...MODEL[this.species]); let last = null;
+      for (const [t, v, l, first, n] of this.runs) { const m = M.tree[v][main ? l : Math.max(l, 1)]; if (t !== last) { tile(t); last = t; } gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 4); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n); } }
+    if (main && this.lawns.length) { const far = this.grassSize * (this.mobile ? 3 : 6); gl.bindVertexArray(M.tuft.vao); this.f("uGrass", 1); this.f("uTall", this.tall); this.f("uRange", far); for (const t of this.lawns) { const d = Math.max(0, len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad), n = Math.round(this.tufts * clamp(1.05 - d / far, 0, 1) ** 1.4); if (n < 1) continue; tile(t); gl.uniform1i(this.cur.u.uTile, (t.x * 7919 + t.y * 104729 + t.face) | 0); gl.drawElementsInstanced(gl.TRIANGLES, M.tuft.count, gl.UNSIGNED_SHORT, 0, n); } }
   }
 
   /* ----- a planet ----- */
@@ -654,13 +692,15 @@ class View {
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.live++; t.born = this.time; t.fresh = true;
   }
+  ready(t) { if (t.level > 5) { t.h0 = this.height(t.c, Math.max(t.edge * 8, .1)); t.hr = Math.min(t.rad * .7, 4500) + .3 + (t.level < this.treeLevel ? this.treeTop : 0); } this.bake(t); }
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; if (t.tex) { this.free.push(t.tex); t.tex = null; this.live--; } }
-  select() {
+  // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
+  select(ahead = 1) {
     const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = this.g.heightM[1] * 1.15 + 400, rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200, horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
-    const fr = this.planes, k = this.focal / this.sharp; this.tick = (this.tick || 0) + 1;
+    const fr = this.planes, k = this.focal / this.sharp * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
-      if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad) { t.out = true; return true; }
+      if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { t.out = true; return true; }
       if (!t.tex) { want.push(t); return false; }
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
@@ -670,15 +710,17 @@ class View {
       out.push(t); return true;
     };
     this.roots.forEach(t => { if (!t.tex) { this.bake(t); } visit(t); });
-    want.sort((a, b) => a.level - b.level || a.d - b.d); this.pending = want.length; return [out, want];
+    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else this.pending = want.length; return [out, want];
   }
   refresh(budget) {
     const deadline = performance.now() + budget; let sel, baked = 0;
     for (let pass = 0; pass < 40; pass++) {
       sel = this.select(); if (!sel[1].length) break; let stop = false;
-      for (const t of sel[1]) { if (t.level > 5) { t.h0 = this.height(t.c, Math.max(t.edge * 8, .1)); t.hr = Math.min(t.rad * .7, 4500) + .3 + (t.level < this.treeLevel ? this.treeTop : 0); } this.bake(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= (this.mobile ? 3 : 8))) { stop = true; break; } }
+      for (const t of sel[1]) { this.ready(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= (this.mobile ? 3 : 8))) { stop = true; break; } }
       if (stop) { sel = this.select(); break; }
     }
+    // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
+    this.ahead = 0; if (!this.pending && !this.instant && this.live < this.maxTiles * .8) { const next = this.select(1.9)[1]; this.ahead = next.length; for (const t of next) { if (performance.now() > deadline || baked >= (this.mobile ? 1 : 4)) break; this.ready(t); baked++; this.ahead--; } }
     if (this.live > this.maxTiles) { const all = []; const walk = t => { if (t.kids) { t.kids.forEach(walk); if (t.kids.every(k => k.used < this.tick - 30 || (this.live > this.maxTiles * 1.5 && k.used < this.tick))) all.push(t); } }; this.roots.forEach(walk); all.sort((a, b) => Math.max(...a.kids.map(k => k.used)) - Math.max(...b.kids.map(k => k.used))); for (const t of all) { if (this.live < this.maxTiles * .85) break; if (t.kids) { t.kids.forEach(k => this.release(k)); t.kids = null; } } }
     this.baked = baked; return sel[0];
   }
@@ -707,7 +749,7 @@ class View {
   drawTiles(list, VP, K, main) {
     const gl = this.gl; gl.bindVertexArray(this.vao); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R);
     for (const t of list) {
-      this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; let fade = p && t.born !== undefined ? clamp((this.time - t.born) / .28, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.treeLevel && t.level > this.treeLevel - 6 ? this.treeTop : 0) : 0);
+      this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.treeLevel && t.level > this.treeLevel - 6 ? this.treeTop : 0) : 0);
       this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); }
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }
@@ -732,28 +774,28 @@ class View {
   }
   frame(budget) {
     const gl = this.gl, g = this.g; this.fading = false; this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
-    this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
       const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
-    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : this.cam.dist > 3e6 ? 14 : 20); this.f("uDither", 0); this.f("uVeil", mix(1, .30, smooth(5e2, 3e4, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
+    this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Math.max(g.star.radiusRad, .0035)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : this.cam.dist > 3e6 ? 14 : 20); this.f("uDither", 0); this.f("uVeil", mix(1, .30, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white);
     this.f("uMarks", g.overcast ? 1 : 0); this.v3("uDeckCol", g.overcast ? [.86, .76, .55] : [.62, .80, .86]); const gg = g.air.ground; this.f("uFog", gg[0] / 1000 * 4.5, gg[1] / 1000 * 4.5, gg[2] / 1000 * 4.5, 9e-6 * Math.min(4, Math.sqrt(g.pressurePa / 1e6 + .1)));
     // Eyes adapt: near the ground the exposure follows the light there.
-    const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1); this.f("uExposure", this.exposure * mix(1, adapt * 1.2, low)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const low = smooth(4e6, 2e5, this.altitude), adapt = g.overcast ? 1.6 : 1 / clamp(Math.pow(Math.max(mu, 0) * .85 + .15 * smooth(-.15, .15, mu), .55), .16, 1); this.f("uExposure", this.exposure * mix(1, adapt * 1.2, low) * (1 + .75 * (this.woods.length ? smooth(1, 6, this.under || 0) : 0) * smooth(60, 15, this.altitude))); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.use("edge"); this.tex("uColor", this.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); this.frames++;
   }
   // Everything the picture needs, at once; for stills and tests.
   capture() { this.instant = true; for (let i = 0; i < 12; i++) { this.frame(1e9); if (!this.pending) break; } this.frame(1e9); this.instant = false; return this.canvas; }
   wake() { if (!this.raf && !this.dead && this.g && this.visible && !document.hidden && !this.o.manual) { this.last = performance.now(); this.raf = requestAnimationFrame(t => this.loop(t)); } }
   loop(now) {
-    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; const dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = this.keysMove(dt) || this.glide(dt);
+    this.raf = 0; if (this.dead || !this.visible || document.hidden) return; const dt = clamp((now - this.last) / 1000, 0, .1); this.last = now; this.time += dt; const calm = this.calm.matches, moved = [this.keysMove(dt), this.glide(dt), this.coast(dt)].some(Boolean);
     if (this.orbit && this.spinning && this.o.spin && !calm) { this.cam.dir = unit(rotate(this.cam.dir, [0, 1, 0], dt * .02)); if (!this.g.locked) this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], dt * .02)); }
     const t0 = performance.now(); try { this.frame(this.mobile ? 6 : 9); } catch (e) { this.dead = true; console.error(e); if (this.o.onError) this.o.onError(e); return; }
     // Keep it moving: a slow machine gets fewer pixels, never less ground.
     if (dt > .036) this.slow++; else if (dt < .02) this.slow -= .25; this.slow = clamp(this.slow, -40, 20); if (this.slow > 14 && this.scale > .45) { this.scale *= .85; this.slow = 0; } else if (this.slow < -38 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.slow = 0; }
     if (this.o.onFrame) this.o.onFrame(this, dt, performance.now() - t0);
-    const moving = moved || this.pending || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); }
+    const moving = moved || this.pending || this.ahead || this.fading || this.shift || (this.g.sea === "water" && !calm) || (this.orbit && this.spinning && this.o.spin && !calm); if (moving || !this.still) { this.still = !moving; this.raf = requestAnimationFrame(t => this.loop(t)); }
   }
 
   /* ----- input ----- */
@@ -770,6 +812,7 @@ class View {
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
   turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
   glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const f = Math.exp(this.speed * Math.min(1, dt * 9)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
+  coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
   keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
     for (const [q, a] of [["KeyJ", 1], ["KeyL", -1]]) if (k.has(q) && !this.g.locked) { this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], a * dt * .5)); on = true; } return on; }
@@ -781,10 +824,10 @@ class View {
   input() {
     const c = this.canvas, on = (n, f, o) => { c.addEventListener(n, f, o); (this.off = this.off || []).push(() => c.removeEventListener(n, f, o)); }, ptr = new Map(); let pinch = null; this.keys = new Set(); c.style.touchAction = this.o.touch || "none"; if (!c.hasAttribute("tabindex")) c.tabIndex = 0; c.style.outline = "none";
     on("wheel", e => { if (!this.g || ((this.o.wheel ? this.o.wheel === "focus" : c.clientHeight < innerHeight * .9) && document.activeElement !== c && !e.ctrlKey)) return; e.preventDefault(); this.at = [e.clientX, e.clientY]; this.speed = clamp((this.speed || 0) + clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * (e.ctrlKey ? .008 : .0024), -2.4, 2.4); this.wake(); }, { passive: false });
-    on("pointerdown", e => { c.focus({ preventScroll: true }); c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = null; });
-    on("pointermove", e => { const p = ptr.get(e.pointerId); if (!p || !this.g) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (ptr.size === 1) { ptr.set(e.pointerId, [e.clientX, e.clientY]); if (e.buttons & 6 || e.ctrlKey || e.altKey) this.turn(dx, dy); else this.pan(dx, dy); return; }
+    on("pointerdown", e => { c.focus({ preventScroll: true }); c.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = null; this.flick = null; this.speed = 0; });
+    on("pointermove", e => { const p = ptr.get(e.pointerId); if (!p || !this.g) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (ptr.size === 1) { ptr.set(e.pointerId, [e.clientX, e.clientY]); if (e.buttons & 6 || e.ctrlKey || e.altKey) this.turn(dx, dy); else { this.pan(dx, dy); const f = this.flick || (this.flick = { x: 0, y: 0, t: e.timeStamp }), q = Math.max((e.timeStamp - f.t) / 1000, .004), w = Math.min(1, q * 18); f.x = mix(f.x, dx / q, w); f.y = mix(f.y, dy / q, w); f.t = e.timeStamp; } return; }
       ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) { this.zoom(clamp(pinch.d / d, .5, 2), m[0], m[1]); let w = an - pinch.an; w = Math.atan2(Math.sin(w), Math.cos(w)); if (!this.orbit) { this.cam.head -= w; this.turn(0, m[1] - pinch.m[1]); } } pinch = { d, an, m }; });
-    const up = e => { ptr.delete(e.pointerId); pinch = null; }; on("pointerup", up); on("pointercancel", up); on("contextmenu", e => e.preventDefault()); on("dblclick", e => { this.at = [e.clientX, e.clientY]; this.speed = -2; this.wake(); });
+    const up = e => { ptr.delete(e.pointerId); pinch = null; const f = this.flick; if (f && !ptr.size && e.timeStamp - f.t < 80 && !this.calm.matches) { const v = Math.hypot(f.x, f.y), m = Math.min(1, 2600 / (v + 1)); f.x *= m; f.y *= m; f.free = true; this.wake(); } else this.flick = null; }; on("pointerup", up); on("pointercancel", up); on("contextmenu", e => e.preventDefault()); on("dblclick", e => { this.at = [e.clientX, e.clientY]; this.speed = -2; this.wake(); });
     on("keydown", e => { if (e.metaKey || !this.g) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") { this.home(); this.wake(); } else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.45; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.still = false; this.wake(); });
     on("keyup", e => { this.keys.delete(e.key === "Shift" ? "shift" : e.code); }); on("blur", () => this.keys.clear());
   }
