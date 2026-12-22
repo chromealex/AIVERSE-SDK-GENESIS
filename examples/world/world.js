@@ -316,6 +316,14 @@ async function mount(canvas, o) {
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5); out.push({ file: Object.keys(kinds).find(k => !k.endsWith('.speed') && kinds[k] === r[0]), id: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
     /// Out of the window: no frames, the last picture stays.
+    /// What is at a place of the page, shares of it: a row of names(), the nearest mark within `px` pixels or the body whose disc is there; null: nothing.
+    pick(x, y, px = 24) {
+      const w = canvas.clientWidth, h = canvas.clientHeight; let best = null, least = Infinity;
+      for (const n of this.names()) { const d = Math.hypot((n.x - x) * w, (n.y - y) * h), r = n.radius * w / canvas.width; if (n.strength <= .05 || d > Math.max(px, r)) continue; const q = d <= px ? d : px + r; if (q < least) { least = q; best = n; } }
+      return best;
+    },
+    /// The whole of a belt around the Sun: 'asteroids' or 'kuiper'.
+    belt(which, fly = true) { return this.go({ body: 'sun', lat: 28, lon: 0, distance: which === 'kuiper' ? 1.1e13 : 1.5e12, tilt: 0, heading: 0, fly }); },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
@@ -344,7 +352,7 @@ async function mount(canvas, o) {
     if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
   json(HERE + LAYER_FILES.giants).then(b => view.giants = b).catch(() => {});
-  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return view;
+  if (o.gestures !== false) gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return window.GenesisWorld.view = view;
 }
 
 // sea.json in the lines SeaKinds.h reads; tools/world/undersea.py writes the same.
