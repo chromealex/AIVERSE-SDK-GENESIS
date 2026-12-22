@@ -53,16 +53,19 @@ async function mount(canvas, o) {
   }
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
   const files = new Map(), GM = 6.6743e-11, crafts = [];
+  // Craft with models of their own in the Solar System's viewer; tools/craft/probes.py turns them into packed GLB files.
+  const PROBES = ['iss', 'webb', 'hubble', 'lro'], packed = new Set(PROBES.map(p => `models/${p}.glb`));
+  const inflate = async b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };   // some servers unpack it themselves
   const file = name => {
     if (files.has(name)) return files.get(name); files.set(name, 0);
-    fetch(o.craft + name).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
+    fetch(o.craft + name + (packed.has(name) ? '.gz' : '')).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(b => packed.has(name) ? inflate(b) : b).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
   async function fleet() {
     const [index, live] = await Promise.all([json(o.craft + 'index.json'), o.live ? json(o.live).catch(() => null) : null]);
     await Promise.all(Object.keys(index).map(async id => {
-      const body = names.indexOf(id); if (body < 0) return; const cards = await json(o.craft + id + '.json'), f = scene.files[id].facts;
+      const body = names.indexOf(id); if (body < 0) return; const cards = await json(o.craft + id + '.json'), f = scene.files[id].facts; for (const c of cards.craft) if (!c.model && PROBES.includes(c.live)) c.model = c.live;
       heapText(JSON.stringify(cards), p => M._world_cards(body, (f.massKg || 0) * GM, id === 'sun' ? 1 : 0, f.pressurePa > 100 ? 0 : 1, p)); for (const c of cards.craft) crafts.push({ ...c, body: id });
       for (const t of live && live.craft[id] || []) if (t.els.length) { const rows = new Float64Array(t.els.flat()), g = (f.massKg || 0) * GM; heapText(t.id, n => heap(new Uint8Array(rows.buffer), p => M._world_track(body, n, g, t.from, t.step, id === 'earth' ? 1 : 0, t.els.length, p))); }
     }));
