@@ -24,11 +24,12 @@ public:
     struct Turn { Vec right, up, back; };
 
     bool on() const { return on_; }
+    bool airless() const { return suit_; }
     int body() const { return body_; }
     /// Heading from north eastwards, look up from the level, radians. gravity in m/s^2. suit: no air to breathe.
     void start(int body, Vec direction, double heading, double look, double gravity, bool suit) {
         *this={}; on_=true; body_=body; to_=planet::normalize(direction); heading_=heading; look_=std::clamp(look,-1.5,1.5);
-        g_=std::max(gravity,.02); leap_=suit ? 1.17 : 2.6; walk_=std::sqrt(.5*g_*kLeg); lope_=std::sqrt(1.6*g_*kLeg);
+        g_=std::max(gravity,.02); suit_=suit; leap_=suit ? 1.17 : 2.6; walk_=std::sqrt(.5*g_*kLeg); lope_=std::sqrt(1.6*g_*kLeg);
         // Next to no weight: a push would throw the walker off, so nobody moves faster than the ground can hold.
         lope_=std::max(lope_,.12); walk_=std::max(walk_,.06);
     }
@@ -86,7 +87,7 @@ public:
 
 private:
     static constexpr double kStride=.62;                                    // as Tracks lays the soles
-    bool on_=false, fast_=false, known_=false, fresh_=true;
+    bool on_=false, suit_=false, fast_=false, known_=false, fresh_=true;
     int body_=-1;
     Vec to_{0,0,1}, speed_{};
     double heading_=0, look_=0, g_=9.81, leap_=2.6, walk_=2.1, lope_=3.8, ahead_=0, aside_=0, ground_=0, lift_=0, rise_=0, swing_=0, eye_=NAN, gone_=0, since_=0;
