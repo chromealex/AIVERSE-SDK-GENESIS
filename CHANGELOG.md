@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Planet viewer: the programs of the stones are built while the planet is far and the pictures of the ground go to the video card one a frame, so the first descent does not stop there (`warm` in the layers' contract of `orbit.js`). Not measured on a real video card yet.
 - Asteroids, small moons and comet 67P: [macro down to 4 cm](docs/solar.md) on all 36 bodies (`examples/solar/rock.js`), gravel, pebbles, grains and stones with shadows; before, the descent ended at 2 % of the radius (Vesta 3 km). Ceres: the camera near the ground stood in the wrong place where the land is above 20 km (`orbit.js`).
 - [Mars: spacecraft and rover tracks](docs/craft-mars.md): 54 craft with cards; the paths of Sojourner, Spirit, Opportunity, Curiosity, Perseverance, Zhurong and Ingenuity's 72 flights lie on the ground unbroken from the lander to the parked machine, as ruts close by and a line from a height, reconstructed stretches dashed and labelled. Layer `examples/atlas/sites.js` keeps the grown ground passable where a craft stands.
 - Snow and sand up close ([docs/macro-materials.md](docs/macro-materials.md)): snow is fine grains frozen together with light passing through and rare sparkles instead of white facets, sand is a mixture of three sizes of grains instead of an even tiling; one snow on ground and ice. The grain shader is shared with C++ (`tools/macro/skin.py`).
