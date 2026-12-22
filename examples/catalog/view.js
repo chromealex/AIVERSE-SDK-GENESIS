@@ -117,8 +117,8 @@ const GIANT=[G(60,'#4f7fae','#6fa3c8','#9cc6da','#cfe4ee',.35,.55),G(95,'#8d7a5c
   G(1550,'#4a332c','#86634f','#b99a80','#d9bfa3',.7,.2),G(2100,'#6a4132','#a87253','#d9ab80','#f0cfa6',.6,.25),G(3000,'#a4603c','#d99762','#f4cb94','#fff0cc',.45,.3)];
 const SMALL=[G(60,'#3f74a8','#5b98c4','#86bcd6','#c8e2ec',.3,.6),G(140,'#5f97a8','#86b9c2','#b4d8d8','#e4f1ee',.3,.6),G(260,'#8aa9b8','#b5cbd2','#dfe9ea','#ffffff',.35,.55),G(420,'#4a7396','#6f9ab8','#a3c1d2','#c9dbe4',.3,.6),
   G(750,'#6c6f86','#8f90a2','#b5b0b5','#cbc4c4',.25,.7),G(1050,'#6f5a58','#96796f','#b99a89','#cdb29f',.35,.6),G(1500,'#5a3a2e','#91604a','#c0906e','#dcb48e',.5,.35),G(2300,'#8a4b30','#c47c50','#ecb884','#ffe0b0',.4,.3)];
-function starLight(k){const at=[[2500,[1,.62,.36]],[3500,[1,.77,.55]],[4600,[1,.88,.74]],[5800,[1,.98,.94]],[7000,[.93,.95,1]],[12000,[.78,.86,1]]];let i=1;k=clamp(k||5772,2500,12000);while(i<at.length-1&&k>at[i][0])i++;
-  return mix(mix(at[i-1][1],at[i][1],(k-at[i-1][0])/(at[i][0]-at[i-1][0])),[1,1,1],.35);}   // the eye gets used to the star
+// The light of the star as the main screen and the planet from orbit have it: atlas/star.js, with the same habit of the eye.
+function starLight(k){const S=window.GenesisStar,c=S.linear(k),w=S.balance(c),v=c.map((x,i)=>x*w[i]),y=v[0]*.25+v[1]*.65+v[2]*.1;return v.map(x=>x*.95/y);}
 function heatGlow(k){const x=clamp((k-900)/2600,0,1),s=clamp((k-1050)/900,0,1);return [1,.16+.5*x,.02+.3*x*x].map(v=>v*s*(.3+1.1*x));}
 function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
 function look(p){
