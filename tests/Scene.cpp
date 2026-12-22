@@ -180,10 +180,10 @@ void breedChecks(const Spec& spec,const char* preset,std::string& parity) {
         const auto& b=list[i];
         CHECK(b.key==again[i].key && b.key.size()==16);
         CHECK(b.key==bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft,b.coat));
-        // Flyers with feathers wear the plumage of their planet's coat (Coat.h); the others the plan colour.
-        const bool feathered=b.niche==bodyplan::Niche::flyer && bodyplan::design(b.niche,spec.environment).cover==bodyplan::Cover::feathers;
-        CHECK(b.coat.empty()!=feathered);
-        if (feathered) CHECK(b.coat.find("\"cover\":\"feathers\"")!=std::string::npos && b.key!=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft));
+        // Every breed wears its plan's cover in the colours of its planet (Coat.h), and the coat is part of the key.
+        const auto cover=std::string("\"cover\":\"")+bodyplan::name(bodyplan::design(b.niche,spec.environment).cover)+"\"";
+        CHECK(b.coat.find(cover)!=std::string::npos);
+        CHECK(b.key!=bakeKey(b.vector,b.seed,b.gravityMilliG,b.walk,b.loft));
         CHECK(b.loft==(b.niche==bodyplan::Niche::flyer));
         CHECK(keys.insert(b.key).second);   // no two breeds share a body
         CHECK(b.walk==(b.niche!=bodyplan::Niche::swimmer));

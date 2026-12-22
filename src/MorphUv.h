@@ -19,7 +19,9 @@ struct Chart {
     Vec3 v;
 };
 
-inline Chart chart(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>& ns, double scale, long long face) {
+// comb: the body axis (0, 1, 2) the hair of this face lies along, -1 for the plain charts of uv.py. The
+// chart is then turned so that v follows that axis: hair runs along the back and down the legs.
+inline Chart chart(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>& ns, double scale, long long face, int comb = -1) {
     const Vec3 &a = points[0], &b = points[1], &c = points[2];
     Vec3 d = sub(b, a), e = sub(c, a);
     Vec3 normal = pyUnit(cross(d, e), "degenerate frame");
@@ -34,11 +36,13 @@ inline Chart chart(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>&
         for (auto& n : ns) skip |= sign*n[k] <= 0;
         if (skip) continue;
         int i = (k + 1) % 3, j = (k + 2) % 3;
+        double us = sign;
+        if (comb == i) std::swap(i, j), us = -sign;   // a mirrored pair of axes keeps its handedness by the sign of u
         std::array<Vec2, 3> coords;
-        for (int m = 0; m < 3; ++m) coords[m] = {f32(sign*points[m][i]*scale), f32(points[m][j]*scale)};
+        for (int m = 0; m < 3; ++m) coords[m] = {f32(us*points[m][i]*scale), f32(points[m][j]*scale)};
         if (area(coords[0], coords[1], coords[2]) <= 0) continue;
         Vec3 v{j == 0 ? 1. : 0., j == 1 ? 1. : 0., j == 2 ? 1. : 0.};
-        Vec3 u{i == 0 ? sign : 0., i == 1 ? sign : 0., i == 2 ? sign : 0.};
+        Vec3 u{i == 0 ? us : 0., i == 1 ? us : 0., i == 2 ? us : 0.};
         Vec3 du = cross(v, normal), dv = cross(normal, u);
         bool ok = true;
         for (auto& n : ns) {
@@ -48,7 +52,7 @@ inline Chart chart(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>&
                 break;
             }
         }
-        if (ok) return {{k, (long long)sign}, coords, v};
+        if (ok) return {{comb == (k + 1) % 3 ? k + 4 : k, (long long)sign}, coords, v};
     }
     Vec3 u = pyUnit(d, "degenerate frame");
     Vec3 v = cross(normal, u);
@@ -61,7 +65,8 @@ inline Chart chart(const std::array<Vec3, 3>& points, const std::array<Vec3, 3>&
 }  // namespace uvd
 
 // uv.build: fills uvs, tangents and sources; duplicates seam vertices.
-inline Surface unwrap(const Surface& in) {
+// comb: per part, the axis its hair lies along (chart()); empty = the plain charts.
+inline Surface unwrap(const Surface& in, const std::vector<int>& comb = {}) {
     size_t size = in.positions.size();
     const auto& ids = in.indices;
     require(!ids.empty() && ids.size() % 3 == 0 && in.normals.size() == size && in.colors.size() == size,
@@ -95,7 +100,7 @@ inline Surface unwrap(const Surface& in) {
         std::array<int, 3> tri{ids[start], ids[start+1], ids[start+2]};
         for (int i : tri) require(i >= 0 && i < (int)size, "invalid index");
         auto c = uvd::chart({pos[tri[0]], pos[tri[1]], pos[tri[2]]}, {ns[tri[0]], ns[tri[1]], ns[tri[2]]}, scale,
-                            (long long)(start/3));
+                            (long long)(start/3), comb.empty() ? -1 : comb[(size_t)in.faceParts[start/3]]);
         for (int m = 0; m < 3; ++m) {
             int i = tri[m];
             auto key = std::make_pair(i, c.key);

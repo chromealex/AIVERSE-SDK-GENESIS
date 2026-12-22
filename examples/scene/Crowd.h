@@ -876,11 +876,13 @@ class Land {
 public:
     static constexpr float kTile=128.f;
     float viewM=900.f;
+    float farM=0;                              // relief beyond the drawn tiles, to the horizon (0: none): coarse, no plants
     int buildPerFrame=6;
     std::array<float,3> ringM{220,420,650};   // vertex spacing 1, 2, 4 m inside these distances, 8 m beyond
     float treeM=320.f;                         // forest detail scale (quality::Look::treeM), read when the world is built
     int grassRing=5, grassPermille=1000;       // meadow ring and density (quality::Look), applied every frame
     int grassBlades=3072, grassSegments=3;     // meadow blades per patch and bends (quality::Look), read when the world is built
+    bool blendGround=true;                     // surfaces blended per pixel (GroundBlend.h), read when the world is built
     // Vegetation relative to the planet's balance at a point (living::World::vegetation): plants
     // thin out and shrink where grazers ate them down and grow back when the cell recovers.
     std::function<float(float,float)> vegetation;
@@ -922,8 +924,10 @@ public:
         const auto* cover=spec_.plant("ground");
         green_=cover ? std::clamp(float(cover->coverPermille)*.001f,0.f,1.f) : 0.f;
         materials_.bare=cover_<=0 && !spec_.trees;
+        materials_.blended=blendGround;
         materials_.load(dev);
-        if (materials_.textured) {
+        if (materials_.blended) { white_=-1; paintGround(0,false); }
+        else if (materials_.textured) {
             // The planet's colours over the textures' own: base colour = wanted / texture mean.
             for (int k=0;k<4;++k)
                 materials_.materials[std::size_t(k)].uvScale={3.f/materials_.repeatM[std::size_t(k)],3.f/materials_.repeatM[std::size_t(k)]};
@@ -944,6 +948,7 @@ public:
     // The ground's colour now: the ground plants' month, and white over it: frost (Weather.h
     // `frostPermille`, water or CO2 ice) or the season's snow. Needs the terrain textures; the
     // vertex-colour fallback follows the plants' month only.
+    I snowPermille() const { return plants_.groundPhase.snowPermille; }
     void frost(I permille,bool carbonDioxide) {
         // A thin frost on grain tops brightens the ground far more than its share of the area
         // (Viking Lander 2's frost was microns thick yet plainly white): square root of the cover.
@@ -968,6 +973,8 @@ public:
     void release(gfx::Device& dev) {
         for (auto& [k,t]:tiles_) releaseTile(dev,t);
         tiles_.clear();
+        for (auto& [k,t]:far_) releaseTile(dev,t);
+        far_.clear();
         terra::releasePlants(plants_,dev);
         materials_.release(dev);
     }
@@ -999,6 +1006,7 @@ public:
             const float d=std::hypot((it->second.cx+.5f)*kTile-x,(it->second.cz+.5f)*kTile-z);
             if (d>viewM+2*kTile) { releaseTile(dev,it->second); it=tiles_.erase(it); } else ++it;
         }
+        updateFar(dev,x,z);
         terra::updateVegetation(plants_,{x,0,z},viewM,vegetation);
         plants_.grassRing=grassRing; plants_.grassPermille=grassPermille;
         if (heightCm_) terra::updatePlants(plants_,dev,{x,0,z},seaCm_,cover_,heightCm_);
@@ -1016,6 +1024,13 @@ public:
                 m.flags=render::kDrawStatic;
                 r.drawModel(m);
             } else r.drawMesh(t.mesh,{},{1,1,1,1},render::kDrawStatic);
+        }
+        if (ground) for (auto& [k,t]:far_) if (t.model) {
+            render::ModelDraw m;
+            m.model=t.model.get();
+            m.materials=groundNow_.get();
+            m.flags=render::kDrawStatic|render::kDrawNoCastShadow;
+            r.drawModel(m);
         }
         terra::drawPlants(plants_,r);
         return plants_.instances();
@@ -1039,9 +1054,29 @@ private:
     // Every tile draws with these (render::ModelDraw::materials), so a new colour needs no new tiles. A
     // change allocates a new set and keeps the last one for the frame still in flight.
     std::shared_ptr<const std::vector<render::Material>> groundNow_, groundBefore_;
+    static float3 linear(float3 c) { return {std::pow(c.x,2.2f),std::pow(c.y,2.2f),std::pow(c.z,2.2f)}; }   // shown colours are gamma 2.2
     void paintGround(float f,bool carbonDioxide) {
+        const bool program=white_<0 || carbonDioxide!=frostCo2_;
         white_=f; frostCo2_=carbonDioxide;
         if (!materials_.textured) return;
+        if (materials_.blended) {
+            if (program) {
+                const auto ice=mineral::frostReflect(carbonDioxide);
+                groundblend::Look k;
+                k.sea=ground_.sea; if (std::isfinite(ice_)) k.ice=ice_;
+                k.soil=linear(soil_); k.sand=linear(sand_); k.rock=linear(rock_);
+                k.frost={float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
+                k.green=green_;
+                k.wet=spec_.look.sea==surface::Sea::water;
+                materials_.setProgram(groundblend::program(k));
+            }
+            // The month's colour and the frost are the material's base colour: no shader is compiled for them.
+            const float3 g=linear(grass_);
+            for (auto& m:materials_.materials) m.baseColor={g.x,g.y,g.z,1-f};
+            groundBefore_=groundNow_;
+            groundNow_=std::make_shared<const std::vector<render::Material>>(materials_.materials.begin(),materials_.materials.end());
+            return;
+        }
         const float3 want[4]={grass_*.85f,mixc(grass_,soil_,.65f)*.6f,sand_,rock_};
         const auto ice=mineral::frostReflect(carbonDioxide);
         const float3 frost{float(ice[0])*1e-3f,float(ice[1])*1e-3f,float(ice[2])*1e-3f};
@@ -1058,7 +1093,77 @@ private:
         groundBefore_=groundNow_;
         groundNow_=std::make_shared<const std::vector<render::Material>>(materials_.materials.begin(),materials_.materials.end());
     }
-    struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; };
+    struct Tile { render::Mesh mesh; std::unique_ptr<render::Model> model; int step=0, cx=0, cz=0; float x=0, z=0; bool edge=false; };
+
+    // The land from the last tile to the horizon: kFar squares at 32 m vertex spacing, 128 m past 2.5 km.
+    // Where the drawn tiles lie over it, it sinks out of the way; squares on that edge follow the camera.
+    static constexpr float kFar=1024.f;
+    std::unordered_map<std::uint64_t,Tile> far_;
+    void updateFar(gfx::Device& dev,float x,float z) {
+        if (farM<=viewM || !materials_.blended) return;
+        const int span=int(std::ceil(farM/kFar)), cx0=int(std::floor(x/kFar)), cz0=int(std::floor(z/kFar));
+        std::vector<std::tuple<float,int,int,int>> want;
+        for (int dz=-span;dz<=span;++dz) for (int dx=-span;dx<=span;++dx) {
+            const int cx=cx0+dx, cz=cz0+dz;
+            const float mx=(float(cx)+.5f)*kFar, mz=(float(cz)+.5f)*kFar, d=std::hypot(mx-x,mz-z);
+            if (d>farM) continue;
+            const int step=d<2500.f ? 32 : 128;
+            const auto it=far_.find(living::detail::key(cx,cz));
+            const bool moved=it!=far_.end() && (it->second.edge || d<viewM+kFar) && std::hypot(it->second.x-x,it->second.z-z)>96.f;
+            if (it==far_.end() || it->second.step!=step || moved) want.push_back({d,cx,cz,step});
+        }
+        std::sort(want.begin(),want.end());
+        for (std::size_t i=0;i<want.size() && i<(far_.size()<40 ? 24u : 2u);++i) {
+            const auto [d,cx,cz,step]=want[i];
+            auto& t=far_[living::detail::key(cx,cz)];
+            releaseTile(dev,t);
+            t.step=step; t.cx=cx; t.cz=cz; t.x=x; t.z=z;
+            t.edge=d<viewM+kFar;
+            buildFar(dev,t);
+        }
+        for (auto it=far_.begin();it!=far_.end();) {
+            const float d=std::hypot((float(it->second.cx)+.5f)*kFar-x,(float(it->second.cz)+.5f)*kFar-z);
+            if (d>farM+2*kFar) { releaseTile(dev,it->second); it=far_.erase(it); } else ++it;
+        }
+    }
+    void buildFar(gfx::Device& dev,Tile& t) {
+        const int n=int(kFar)/t.step;
+        const float st=float(t.step), x0=float(t.cx)*kFar, z0=float(t.cz)*kFar;
+        auto m=std::make_unique<render::Model>();
+        m->path="genesis-far-ground";
+        std::vector<float> ys(std::size_t((n+3)*(n+3)));
+        const auto at=[&](int i,int j) -> float& { return ys[std::size_t((j+1)*(n+3)+i+1)]; };
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) at(i,j)=ground_.height(x0+float(i)*st,z0+float(j)*st);
+        std::vector<char> under(std::size_t((n+1)*(n+1)));
+        for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) {
+            render::ModelVertex v;
+            v.pos={x0+float(i)*st,at(i,j),z0+float(j)*st};
+            v.nrm=render::normalize({-(at(i+1,j)-at(i-1,j))/(2*st),1,-(at(i,j+1)-at(i,j-1))/(2*st)});
+            v.color=0xffffffffu;
+            const float over=viewM-std::hypot(v.pos.x-t.x,v.pos.z-t.z);   // metres inside the drawn tiles
+            under[std::size_t(j*(n+1)+i)]=over>200.f;
+            v.pos.y-=std::clamp(over*.2f+12.f,0.f,40.f)*(over>-60.f ? 1.f : 0.f)+(t.step>32 ? 4.f : 0.f);
+            m->vertices.push_back(v);
+        }
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const uint32_t a=uint32_t(j*(n+1)+i), b=a+1, c=a+uint32_t(n+1), d=c+1;
+            if (under[a] && under[b] && under[c] && under[d]) continue;
+            m->indices.insert(m->indices.end(),{a,c,b,b,c,d});
+        }
+        if (m->indices.empty()) return;
+        render::Primitive p;
+        p.firstIndex=0; p.indexCount=uint32_t(m->indices.size()); p.material=0;
+        p.firstVertex=0; p.vertexCount=uint32_t(m->vertices.size());
+        render::MeshDef md; md.name="far-ground"; md.primitives.push_back(std::move(p));
+        render::Node root; root.name="root";
+        render::Node node; node.name="ground"; node.parent=0; node.mesh=0;
+        m->nodes.push_back(root); m->nodes.push_back(node);
+        m->meshes.push_back(std::move(md));
+        materials_.attach(*m);
+        m->finalize();
+        render::uploadModel(dev,*m);
+        t.model=std::move(m);
+    }
 
     static void releaseMesh(gfx::Device& dev,render::Mesh& m) {
         if (m.vb.valid()) dev.destroyBuffer(m.vb);
@@ -1110,8 +1215,8 @@ private:
             render::ModelVertex v;
             v.pos={x0+float(i)*st,at(i,j),z0+float(j)*st};
             v.nrm=render::normalize({-dx,1,-dz});
-            v.uv={v.pos.x/uvM,v.pos.z/uvM};
-            const float k=.9f+.2f*living::detail::unit(living::detail::mix(living::detail::key(int(v.pos.x),int(v.pos.z))));
+            if (!materials_.blended) v.uv={v.pos.x/uvM,v.pos.z/uvM};   // the blended material maps by world position
+            const float k=materials_.blended ? 1.f : .9f+.2f*living::detail::unit(living::detail::mix(living::detail::key(int(v.pos.x),int(v.pos.z))));
             const float3 lit=underwater(v.pos.x,v.pos.z,v.pos.y);
             const auto byte=[&](float c) { return uint32_t(std::lround(std::clamp(k*c,0.f,1.f)*255.f)); };
             v.color=byte(lit.x)|(byte(lit.y)<<8)|(byte(lit.z)<<16)|0xff000000u;
@@ -1123,6 +1228,7 @@ private:
             const float3 nrm=render::normalize(render::cross(b-a,c-a));
             const float above=centre.y-ground_.sea;
             const float jitter=.08f*(noise(centre.x,centre.z,3.f)-.5f);
+            if (materials_.blended) return 0;   // the material decides per pixel
             if (above<.7f+jitter*6.f || centre.y<ice_+.05f) return 2;
             if (std::fabs(nrm.y)<.8f+jitter) return 3;
             if (noise(centre.x,centre.z,29.f)+jitter>.7f) return 1;
@@ -1145,7 +1251,7 @@ private:
                 va.pos.y-=drop; vb.pos.y-=drop;
                 const uint32_t la=uint32_t(m->vertices.size()); m->vertices.push_back(va);
                 const uint32_t lb=uint32_t(m->vertices.size()); m->vertices.push_back(vb);
-                auto& o=tris[1];
+                auto& o=tris[materials_.blended ? 0 : 1];
                 if (flip) o.insert(o.end(),{ta,tb,la,tb,lb,la});
                 else o.insert(o.end(),{ta,la,tb,tb,la,lb});
             }
@@ -1160,7 +1266,7 @@ private:
             p.material=s;
             p.firstVertex=0; p.vertexCount=uint32_t(m->vertices.size());
             m->indices.insert(m->indices.end(),tris[std::size_t(s)].begin(),tris[std::size_t(s)].end());
-            render::generateTangents(m->vertices,m->indices,p.firstIndex,p.indexCount);
+            if (!materials_.blended) render::generateTangents(m->vertices,m->indices,p.firstIndex,p.indexCount);
             md.primitives.push_back(std::move(p));
         }
         render::Node root; root.name="root";

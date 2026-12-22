@@ -97,10 +97,7 @@ struct RegionalForms {
                 const auto& plan=sites[best]->animals[idx].plan;
                 auto form=makeBreed(n,0,planGenes(),bodyplan::vector(plan),s.gravityMilliG);
                 form.regionalLengthMm=plan.lengthMm;
-                if (form.loft && plan.cover==bodyplan::Cover::feathers) {
-                    form.coat=plumage(s,plan,form.genes);
-                    form.key=bakeKey(form.vector,form.seed,form.gravityMilliG,form.walk,form.loft,form.coat);
-                }
+                dress(form,s,plan);
                 const auto match=std::find_if(visual.begin(),visual.end(),[&](const Breed& b){ return b.key==form.key; });
                 const auto slot=int(match-visual.begin());
                 if (match==visual.end()) visual.push_back(std::move(form));
@@ -133,6 +130,7 @@ struct RegionalForms {
                     if (f.color==plan.color && distance(f.plan,plan)<plan.lengthMm/2) { slot=f.slot; break; }
                 if (slot<0 && int(forms.size())<seaForms) {
                     auto form=makeBreed(Niche::swimmer,0,planGenes(),bodyplan::vector(plan),s.gravityMilliG);
+                    dress(form,s,plan);
                     const auto match=std::find_if(visual.begin(),visual.end(),[&](const Breed& v){ return v.key==form.key; });
                     slot=int(match-visual.begin());
                     if (match==visual.end()) visual.push_back(std::move(form));
