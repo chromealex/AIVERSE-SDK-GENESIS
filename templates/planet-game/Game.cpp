@@ -587,7 +587,9 @@ struct App {
         renderer.setShadowQuality(render::ShadowQuality::Medium);
         // A shader first needed in play compiles in the background and its body appears when it is ready,
         // instead of stopping the game for seconds. A captured frame waits for everything.
-        renderer.setAsyncPipelineCompiles(std::getenv("AIVERSE_SCREENSHOT")==nullptr);
+        const bool background=std::getenv("AIVERSE_SCREENSHOT")==nullptr;
+        renderer.setAsyncPipelineCompiles(background);
+        d.setAsyncPipelineVariants(background); // the HDR twin of every shader, a separate switch on Metal
         if (prisma.init(d)) {
             std::vector<std::string> issues;
             prisma.configure(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.1},{"type":"fxaa"}]})"),Json(),&issues);
