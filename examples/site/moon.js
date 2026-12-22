@@ -53,7 +53,7 @@ class Moon{
     M.projectSites=(...a)=>{Object.assign(this.pose,{heading:-a[2]/RAD,tilt:90-a[3]/RAD});return sites(...a);};
     M.siteAt=(...a)=>this.aim===undefined?at(...a):this.aim;
     w.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.stopImmediatePropagation();e.preventDefault();if(d.documentElement.classList.contains('walking'))this.key('f','KeyF');else this.home();},true);
-    this.speak();this.place();
+    this.speak();new w.MutationObserver(()=>this.words()).observe(d.body,{subtree:true,childList:true,characterData:true});this.place();
   }
   tell(){if(!this.said)this.said=requestAnimationFrame(()=>{this.said=0;if(this.dead)return;this.place();if(this.on&&this.o.onFrame)this.o.onFrame(this);});}
   get tracking(){return !!this.doc&&this.doc.body.classList.contains('tracking');}   // the camera flies with LRO
@@ -77,7 +77,7 @@ class Moon{
     const k=1+(a.radius*h/(DISC*Math.min(w,h))-1)*t,css=t?`translate(${((a.x-.5)*w*t).toFixed(2)}px,${((a.y-.5)*h*t).toFixed(2)}px) scale(${k.toFixed(5)})`:'';
     if(css!==this.css){this.css=css;this.frame.style.transform=css;}
     // From afar the demo is paler than the other worlds of the screen; the difference fades out before the ground is near.
-    if(this.canvas){const l=t?`brightness(${(1-.29*t).toFixed(3)}) contrast(${(1+.75*t).toFixed(3)}) sepia(${(.12*t).toFixed(3)})`:'';if(l!==this.look){this.look=l;this.canvas.style.filter=l;}}
+    if(this.canvas){const l=t?`brightness(${(1-.15*t).toFixed(3)}) contrast(${(1+.35*t).toFixed(3)}) sepia(${(.12*t).toFixed(3)})`:'';if(l!==this.look){this.look=l;this.canvas.style.filter=l;}}
     if(this.doc){const e=this.doc.documentElement;e.classList.toggle('near',!this.state().orbit&&(p.distance<LOW||this.tracking));const b=(1/k).toFixed(3);if(b!==this.back){this.back=b;e.style.setProperty('--back',b);}}
   }
   // ---- the visitor's own mouse and keys
@@ -118,6 +118,9 @@ class Moon{
     g.forEach((e,i)=>{if(i===2){const b=e.querySelector('#boost');if(b)b.after(' '+word[i]);}else if(i)put(e,' '+word[i]);else{const k=[...e.childNodes].filter(n=>n.nodeType===3&&n.nodeValue.trim());if(k[0])k[0].nodeValue=' '+word[0];if(k[1])k[1].nodeValue=' '+T('вернуть');}});
     put(d.querySelector('#eva [data-tool="8"]'),T('Астронавт'));put(d.querySelector('#eva [data-tool="9"]'),T('Прыжок'));
     const life={operating:T('Работает'),inactive:T('Отработал'),failed:T('Не заработал'),unknown:T('Неизвестно')};for(const e of d.querySelectorAll('#key [data-life]'))e.textContent=life[e.dataset.life]||e.textContent;
+  }
+  words(){                                                                     // the demo writes some lines itself, in English
+    const c=this.doc&&this.doc.getElementById('clock');if(c&&c.textContent.endsWith('local'))c.textContent=c.textContent.replace('local',T('местное время'));
   }
   dispose(){
     if(this.dead)return;this.dead=true;clearInterval(this.watch);cancelAnimationFrame(this.said);const f=this.frame;f.style.pointerEvents='none';this.sky.classList.remove('moon');if(this.under&&this.under.el){this.under.el.hidden=false;}
