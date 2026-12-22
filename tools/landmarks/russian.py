@@ -174,7 +174,7 @@ def tent(B, n, turn, at, r0, r1, z0, z1, stuff, color, ribs=None, bulge=0., rib=
 
 def slit(B, f, w, h, y, frame=WHITE, deep=.35, point=0., bars=True):
     """The hole of a window with its white frame; returns the outline to cut out of the wall."""
-    o = arch(w, h, 0, y, B.round(12, 4), point)
+    o = arch(w, h, 0, y, B.round(12, 4), point); deep = deep if B.fine(.15) else .02      # far away no reveal is drawn, so no gap may stay
     if B.fine(.15):
         B.sides(f, o, -deep, 0, 'plaster', frame, True)
     B.face(f, o, (), -deep, 'glass', srgb('#2a3138'))
