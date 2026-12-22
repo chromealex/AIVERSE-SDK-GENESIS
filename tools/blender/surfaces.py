@@ -364,7 +364,125 @@ def coral(s, rng):
     return .85
 
 
+# ---- the covers of animals: neutral, the plan paints them; the free ends of hair, feather and scale point down the image
+def cells(x, y, n, seed, jitter=.8):
+    """Distance to the nearest and second nearest of n by n points, in cells, and that point's own number 0..1."""
+    u, v = x*n, y*n; i, j = np.floor(u).astype(int), np.floor(v).astype(int); px, py, own = (lattice((n, n), seed+k) for k in range(3))
+    first, second, mine = np.full_like(u, 9.), np.full_like(u, 9.), np.zeros_like(u)
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            a, b = np.mod(j+dj, n), np.mod(i+di, n)
+            d = np.hypot(i+di+.5+jitter*(px[a, b]-.5)-u, j+dj+.5+jitter*(py[a, b]-.5)-v)
+            mine = np.where(d < first, own[a, b], mine); second = np.minimum(second, np.maximum(d, first)); first = np.minimum(first, d)
+    return first, second, mine
+
+
+def hairs(s, rng, count, length, width, wild, curl, depth):
+    """Tapering hairs that lie down the tile in locks: neighbours lean and lift together."""
+    seg = 7; t = np.linspace(0, 1, seg+1); cross = np.array([[-1, 0], [0, 1.2], [1, 0]]); faces = []
+    for j in range(seg):
+        for e in range(2):
+            a, b, c, d = j*3+e, j*3+e+1, (j+1)*3+e, (j+1)*3+e+1; faces += [[a, b, d], [a, d, c]]
+    faces = np.array(faces); x, y = rng.uniform(0, TILE, (2, count)); u, v = x/TILE, y/TILE
+    lean = (fbm(u, v, 5, 4, 101, 3)-.5)*wild*2.2+(fbm(u, v, 17, 11, 102, 2)-.5)*wild*1.6+rng.normal(0, wild*.12, count)
+    lift = fbm(u, v, 13, 7, 103, 3); lx = (noise(u, v, 22, 9, 104)-.5)*.10
+    for k in range(count):
+        ln, w = length*rng.uniform(.6, 1.2), width*rng.uniform(.6, 1.3); a = -math.pi/2+lean[k]; bend = rng.normal(0, curl)+lx[k]*4
+        ang = a+bend*t; step = ln/seg; px = np.r_[0, np.cumsum(np.cos(ang[:-1])*step)]; py = np.r_[0, np.cumsum(np.sin(ang[:-1])*step)]
+        z = -depth+depth*1.15*lift[k]*np.sin(np.minimum(t*1.25, 1)*math.pi/2)+rng.uniform(0, .02)-.02*t**3
+        ww = w*np.where(t < .55, 1, np.maximum(1-((t-.55)/.45)**2, .03)); n = np.stack([-np.sin(ang), np.cos(ang)], 1)
+        v3 = np.stack([np.stack([x[k]+px+n[:, 0]*ww*o, y[k]+py+n[:, 1]*ww*o, z+ww*up], 1) for o, up in cross], 1).reshape(-1, 3)
+        tone = rng.uniform(.62, 1.0)*(.35+.65*smooth(-.05, .45, t))*(.75+.35*lift[k]); s.add(v3, faces, np.repeat(tone, 3)[:, None]*[1, 1, 1])
+
+
+def fur(s, rng):
+    s.grid(lambda x, y: -.20+0*x, lambda x, y, h: [.10+0*x]*3, 20)
+    hairs(s, rng, 11000, .62, .0085, .34, .10, .16)
+    return .8
+
+
+def down(s, rng):
+    s.grid(lambda x, y: -.16+0*x, lambda x, y, h: [.22+0*x]*3, 20)
+    hairs(s, rng, 9000, .30, .007, 1.5, .9, .13)
+    return .95
+
+
+def feathers(s, rng):
+    s.grid(lambda x, y: -.2+0*x, lambda x, y, h: [.12+0*x]*3, 20)
+    n, gx, gy = 7, 16, 34; step = TILE/n
+    a, t = np.meshgrid(np.linspace(-1, 1, gx+1), np.linspace(0, 1, gy+1)); i = np.arange((gx+1)*gy).reshape(gy, gx+1)[:, :-1].ravel()
+    faces = np.concatenate([np.stack([i, i+1, i+gx+2], 1), np.stack([i, i+gx+2, i+gx+1], 1)])
+    for row in range(n):
+        for col in range(n):
+            cx, cy = (col+.5*(row % 2)+.25)*step+rng.normal(0, .008), (row+1.25)*step+rng.normal(0, .01); turn = rng.normal(0, .07); tone = rng.uniform(.82, 1.02)
+            half = step*.64*np.sqrt(np.maximum(1-(np.maximum(t-.58, 0)/.42)**2.4, 0))*(.55+.45*smooth(0, .35, t)); split = rng.uniform(.5, .95, 2)
+            barb = np.sin((t*34+np.abs(a)*7)*TAU2); notch = sum(np.exp(-((t-c+np.abs(a)*.12)/.012)**2)*np.exp(-((a-sg*.9)/.35)**2) for c, sg in zip(split, (-1, 1)))
+            px = a*half; py = -t*step*2.05; z = -.17+.16*t+.05*(1-a*a)-.03*smooth(.8, 1, t)+.0035*barb+.016*np.exp(-(a*half/.012)**2)*(1-t*.6)-.02*notch
+            v3 = np.stack([cx+px*math.cos(turn)-py*math.sin(turn), cy+px*math.sin(turn)+py*math.cos(turn), z], -1).reshape(-1, 3)
+            c = tone*(.42+.50*smooth(.15, .7, t))*(1+.10*barb)*(1-.35*notch)*(1-.18*np.exp(-(a*half/.012)**2)); s.add(v3, faces, np.repeat(c.reshape(-1, 1), 3, 1))
+    return .7
+
+
+def scales(s, rng):
+    s.grid(lambda x, y: -.2+0*x, lambda x, y, h: [.10+0*x]*3, 20)
+    n, g = 10, 18; step = TILE/n; r, q = np.meshgrid(np.linspace(0, 1, g+1), np.linspace(0, TAU2, 41)); i = np.arange((g+1)*40).reshape(40, g+1)[:, :-1].ravel()
+    faces = np.concatenate([np.stack([i, i+1, i+g+2], 1), np.stack([i, i+g+2, i+g+1], 1)])
+    for row in range(n):
+        for col in range(n):
+            cx, cy = (col+.5*(row % 2)+.25)*step+rng.normal(0, .004), (row+.8)*step+rng.normal(0, .004); tone = rng.uniform(.80, 1.02)
+            px = np.cos(q)*r*step*.56; py = np.sin(q)*r*step*.74; along = -py/(step*.74)
+            z = -.085+.055*along+.040*(1-r**2.6)+.0022*np.sin(r*26)*smooth(.2, .5, r)+.010*np.exp(-(px/.012)**2)*(1-r)
+            c = tone*(.55+.35*smooth(-.6, .5, along))*(1+.05*np.sin(r*26))*(1-.25*smooth(.90, 1, r)); s.add(np.stack([cx+px, cy+py, z], -1).reshape(-1, 3), faces, np.repeat(c.reshape(-1, 1), 3, 1))
+    return .55
+
+
+def skin(s, rng):
+    def parts(x, y):
+        wx, wy = x+.05*(fbm(x, y, 5, 5, 111, 3)-.5), y+.05*(fbm(x, y, 5, 5, 112, 3)-.5)
+        a, b, own = cells(wx, wy, 9, 113); c, d, small = cells(wx, wy, 34, 117)
+        return smooth(0, .26, b-a), smooth(0, .34, d-c), own, small, fbm(x, y, 4, 9, 121, 4)
+    def height(x, y):
+        pad, grain, own, small, fold = parts(x, y); return .045*pad+.022*grain*(.4+.6*pad)+.07*fold+.008*own+.006*fbm(x, y, 90, 90, 122, 2)
+    def colour(x, y, h):
+        pad, grain, own, small, fold = parts(x, y); t = (.40+.28*pad+.17*grain)*(.9+.12*own+.08*small)*(.8+.4*fold); return [t, t, t]
+    s.grid(height, colour, 800); return .75
+
+
+def chitin(s, rng):
+    def height(x, y):
+        a, b, own = cells(x, y, 9, 131, .7); return .06*smooth(0, .22, b-a)+.015*(1-a)+.02*fbm(x, y, 6, 6, 134, 3)-.012*smooth(.2, .08, cells(x, y, 26, 135, 1.)[0])
+    def colour(x, y, h):
+        a, b, own = cells(x, y, 9, 131, .7); t = (.42+.42*smooth(0, .22, b-a))*(.9+.16*own)*(1-.14*smooth(.2, .08, cells(x, y, 26, 135, 1.)[0])); return [t, t, t]
+    s.grid(height, colour, 800); return .35
+
+
+def plates(s, rng):
+    """Osteoderms: uneven bony shields with a keel and pits, skin between them."""
+    def parts(x, y):
+        a, b, own = cells(x+.03*(fbm(x, y, 6, 6, 141, 3)-.5), y+.03*(fbm(x, y, 6, 6, 142, 3)-.5), 7, 143, .62); pit = cells(x, y, 34, 147)[0]
+        return smooth(.05, .22, b-a), a, own, smooth(.30, .10, pit)
+    def height(x, y):
+        on, a, own, pit = parts(x, y); return on*(.05+.075*smooth(.7, 0, a)**1.5-.012*pit)+.03*fbm(x, y, 24, 24, 148, 4)
+    def colour(x, y, h):
+        on, a, own, pit = parts(x, y); t = (.30+.42*on+.14*smooth(.5, 0, a)*on)*(.88+.18*own)*(1-.22*pit*on)*(.75+.5*fbm(x, y, 20, 20, 149, 4)); return [t, t, t]
+    s.grid(height, colour, 800); return .8
+
+
+def shell(s, rng):
+    ring = lambda x, y: y*9+.6*np.sin(x*TAU2)*.35+1.2*(fbm(x, y, 3, 3, 151, 3)-.5)
+    saw = lambda r: (r-np.floor(r))
+    def height(x, y):
+        r = ring(x, y); return .06*saw(r)**.7*smooth(1, .93, saw(r))+.012*np.sin(r*5*TAU2)+.03*fbm(x, y, 8, 30, 152, 3)
+    def colour(x, y, h):
+        r = ring(x, y); t = (.50+.30*saw(r))*(.92+.07*np.sin(r*5*TAU2))*(.75+.5*fbm(x, y, 5, 14, 153, 4)); return [t, t, t]
+    s.grid(height, colour, 800); return .4
+
+
+TAU2 = 2*math.pi
+COVERS = dict(fur=fur, down=down, feathers=feathers, scales=scales, skin=skin, chitin=chitin, plates=plates, shell=shell)
+
 SURFACES = dict(masonry=masonry, rock=rock, thatch=thatch, timber=timber, planks=planks, daub=daub, cloth=cloth, earth=earth, cobble=cobble, coral=coral)
+ALL = SURFACES | {"cover-"+k: f for k, f in COVERS.items()}
 
 
 GRAIN = dict(masonry=.42, cobble=.42, earth=.2, rock=.25, daub=.15)
@@ -419,7 +537,7 @@ def studio():
 
 def make(name, out):
     studio()
-    s = Soup(); rough = SURFACES[name](s, np.random.default_rng(sum(map(ord, name))))
+    s = Soup(); rough = ALL[name](s, np.random.default_rng(sum(map(ord, name))))
     ob = s.build()
     colour, normal, ao = photograph(ob, "colour", 12), photograph(ob, "normal", 12), photograph(ob, "ao", 10)[..., 0]
     np.save(out/f"{name}_height.npy", ((photograph(ob, "height", 4)[..., 0]-.5)/2.5).astype(np.float32))
@@ -431,8 +549,10 @@ def make(name, out):
         dx, dy = (np.roll(grit, -1, 1)-np.roll(grit, 1, 1)), (np.roll(grit, -1, 0)-np.roll(grit, 1, 0))
         n = normal*2-1; n[..., 0] -= dx*amount*7; n[..., 1] -= dy*amount*7
         normal = n/np.linalg.norm(n, axis=-1, keepdims=True)*.5+.5
+    if name.startswith("cover-"):                # grey of one brightness: the animal's own colour multiplies it
+        colour = np.repeat(np.clip(colour.mean(-1, keepdims=True)/colour.mean()*.72, 0, 1), 3, -1)
     display = np.where(colour <= .0031308, colour*12.92, 1.055*np.maximum(colour, 1e-6)**(1/2.4)-.055)
-    display = display*(.55+.45*ao[..., None])
+    display = display*(.55+.45*ao[..., None]) if not name.startswith("cover-") else display*(.75+.25*ao[..., None])
     grey = colour.mean(-1)
     orm = np.stack([ao, np.clip(rough+.12*(.5-grey), 0, 1), np.zeros_like(ao)], -1)
     for suffix, image, quality in (("colour", display, 88), ("normal", normal, 92), ("orm", orm, 85)):
@@ -442,5 +562,5 @@ def make(name, out):
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[2:] or SURFACES:
+    for name in sys.argv[2:] or ALL:
         make(name, out)

@@ -590,7 +590,7 @@ struct App {
         const auto& l=baseLight;
         const float light=l.sunIntensity*lum(l.sunColor)*.8f+lum(l.skyColor);
         const float seen=albedo*light;
-        return std::clamp(.9f-.6f*std::log2(std::max(seen,1e-3f)/kEarthMeadow),-.5f,1.1f);
+        return std::clamp(.9f-.85f*std::log2(std::max(seen,1e-3f)/kEarthMeadow),-1.1f,1.1f);
     }
     // PRISMA's effects with the exposure of the place; again when it has moved.
     void grade() {
@@ -1227,7 +1227,7 @@ struct App {
             float4 tint{.62f,.60f,.56f,1};
             if (bare) {   // the stones of a bare planet wear its dust
                 const float3 c{std::pow(float(sl[0])*1e-3f,2.2f),std::pow(float(sl[1])*1e-3f,2.2f),std::pow(float(sl[2])*1e-3f,2.2f)};
-                const float k=.95f/std::max({c.x,c.y,c.z,.01f});
+                const float k=1.5f/std::max({c.x,c.y,c.z,.01f});
                 tint={c.x*k,c.y*k,c.z*k,1};
             }
             stones.draw(renderer,craftModels,[this](float x,float z) { return wild->height(x,z); },[this](float x,float z) {

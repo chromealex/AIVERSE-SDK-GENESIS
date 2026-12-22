@@ -315,7 +315,7 @@ def coral_branching(t, i):
         def f(u, v):
             a = u*TAU; along = np.minimum(v/.86, 1); tip = np.maximum(v-.86, 0)/.14*math.pi/2; q = (rad+(end-rad)*along)*np.cos(tip)*(1+.09*np.sin(3*a+ph[0]+v*9)+.07*np.sin(5*a-v*17+ph[1])); h = length*along+np.sin(tip)*end
             p = [at[k]+d[k]*h+side[k]*(np.cos(a)*q+bow*np.sin(along*math.pi))+up[k]*np.sin(a)*q for k in range(3)]; return tuple(p)
-        t.sheet("coral", (1, 1, 1), f, 14, max(10, int(length/.022)), (max(1, round(rad*TAU/.22)), length/.24), at+d*length*.5, amount=1.3, tile=.24, shade=lambda u, v: (1-.13*depth)*(.85+.15*v))
+        t.sheet("coral", (1.6, 1.55, 1.5), f, 14, max(10, int(length/.022)), (max(1, round(rad*TAU/.22)), length/.24), at+d*length*.5, amount=1.3, tile=.24, shade=lambda u, v: (1-.13*depth)*(.85+.15*v))
         if not depth: return
         forks = 5 if depth == 4 else 2+int(r.random()*1.7)
         for k in range(forks):
@@ -330,11 +330,11 @@ def coral_brain(t, i):
         w = wobble(n, 2.4, 5+i)*3.2+wobble(n, 5., 9+i)*1.1; groove = np.abs(np.sin(w*5.2+wobble(n, 9, 3+i)*.6))
         r = .62*(1+.10*wobble(n, 1.5, 11+i))+.034*np.minimum(groove, .8)
         return n[..., 0]*r, n[..., 1]*r*1.35, n[..., 2]*r
-    t.sheet("coral", (1, 1, 1), f, 300, 150, (6, 3), (0, .2, 0), amount=.35, tile=.4, shade=lambda u, v: .55+.45*smooth(.1, .5, v))
+    t.sheet("coral", (1.6, 1.55, 1.5), f, 300, 150, (6, 3), (0, .2, 0), amount=.35, tile=.4, shade=lambda u, v: .55+.45*smooth(.1, .5, v))
 
 
 THINGS = dict(stoneHut=(stone_hut, 3, 15000), daubHut=(daub_hut, 3, 15000), clayDome=(lambda t, i: dome(t, False), 1, 9000), snowDome=(lambda t, i: dome(t, True), 1, 9000),
               branchHut=(branch_hut, 2, 13000), windbreak=(windbreak, 1, 7000), workshop=(workshop, 1, 17000), kiln=(kiln, 1, 8000), forge=(forge, 1, 14000), stall=(stall, 1, 11000),
               watchtower=(watchtower, 1, 16000), granary=(granary, 1, 9000), hearth=(lambda t, i: hearth(t, True), 1, 5000), coldHearth=(lambda t, i: hearth(t, False), 1, 5000),
               totem=(totem, 1, 9000), palisade=(palisade, 2, 2600), fence=(fence, 1, 1200), wall=(wall, 2, 2600), menhir=(menhir, 3, 2600), lintel=(lintel, 1, 1600), cart=(cart, 1, 6000), bundle=(bundle, 1, 1800),
-              boulder=(boulder, 6, 2200), cobbles=(cobbles, 2, 2000), coralBranching=(coral_branching, 2, 9000), coralBrain=(coral_brain, 1, 6000))
+              boulder=(boulder, 6, 2200), cobbles=(cobbles, 2, 2000), coralBranching=(coral_branching, 2, 26000), coralBrain=(coral_brain, 1, 9000))

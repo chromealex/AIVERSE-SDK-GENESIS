@@ -875,7 +875,7 @@ with the body's joints, weights and blendshape offsets, so they walk and make fa
   90 px (Renderer3D reads it; other viewers draw the full mesh).
 - Flags: `genesis_bake --faces --fur`, `genesis_export asset --faces --fur --coat c.json`,
   `genesis_export player --hair`. Without `--coat`, fur uses the plan's cover with hair 1.2 % of the
-  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/7); fur in
+  body length. Scenes: creatures always bake `--faces` (bake version genesis-bake/8); fur in
   `genesis_wild` is opt-in with `GENESIS_SCENE_FUR=1` (the shells multiply faces about tenfold and
   their LODs replace the crowd's simplified skinned LODs). The player has hair (cache `player-4-*`).
 - Test: CTest `morph_face`. glTF Validator: no errors or warnings.

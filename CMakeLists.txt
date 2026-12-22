@@ -667,6 +667,7 @@ add_test(NAME morph_face COMMAND morph_face "${CMAKE_SOURCE_DIR}/morphospace/ref
 add_test(NAME scene_bake COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/scene_bake.py"
          "$<TARGET_FILE:genesis_bake>" "${CMAKE_BINARY_DIR}/scene-bake-0.vector.json" "${CMAKE_BINARY_DIR}/scene-bake")
 set_tests_properties(scene_bake PROPERTIES DEPENDS scene_0)
+add_test(NAME scene_kit COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/scene_kit.py" "${CMAKE_SOURCE_DIR}")
 # Engine export (docs/export.md): creatures and plants as named, grounded GLB for Blender, Unity, Unreal.
 add_executable(genesis_export examples/Export.cpp)
 target_include_directories(genesis_export PRIVATE examples/scene src)

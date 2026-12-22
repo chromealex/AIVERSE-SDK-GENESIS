@@ -691,8 +691,21 @@ public:
     static constexpr int levels=3;
     bool ready() const { return glb_!=nullptr; }
 
-    // Colour, normal, occlusion + roughness.
-    const std::array<render::Image,3>& maps(Surface s) const { return maps_[std::size_t(s)]; }
+    // Colour, normal, occlusion + roughness of a surface ("rock") or an animal's cover ("cover-fur"), read anew.
+    std::array<render::Image,3> maps(const std::string& name) const {
+        std::array<render::Image,3> out;
+        static constexpr const char* kind[3]={"_colour.jpg","_normal.jpg","_orm.jpg"};
+        for (std::size_t k=0;k<3;++k) {
+            std::string bytes;
+            if (!read(name+kind[k],bytes) || !render::decodeImage(bytes,out[k])) {
+                std::fprintf(stderr,"craft: no %s%s in %s\n",name.c_str(),kind[k],dir_.string().c_str());
+                out[k].width=out[k].height=1; out[k].rgba=k==1 ? std::vector<std::uint8_t>{128,128,255,255} : std::vector<std::uint8_t>{200,200,0,255};
+            }
+            out[k].name="craft/"+name+kind[k]; out[k].repeat=true;
+        }
+        return out;
+    }
+    std::array<render::Image,3> maps(Surface s) const { return maps(std::string(surfaceName[int(s)])); }
     int variants(const std::string& thing) const {
         int n=0;
         while (meshes_.count(name(thing,n,0))) ++n;
@@ -727,34 +740,23 @@ public:
 
 private:
     static std::string name(const std::string& thing,int variant,int level) { return thing+"."+std::to_string(variant)+"."+std::to_string(level); }
+    bool read(const std::string& file,std::string& bytes) const {
+        std::ifstream f(dir_/file,std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(f),{});
+        return !bytes.empty();
+    }
     Library() {
-        std::filesystem::path dir;
 #ifdef GENESIS_KIT_PATH
-        dir=GENESIS_KIT_PATH;
+        dir_=GENESIS_KIT_PATH;
 #endif
-        if (const char* e=std::getenv("GENESIS_KIT_DIR")) dir=e;
-        if (dir.empty()) return;
-        const auto read=[dir](const std::string& file,std::string& bytes) {
-            std::ifstream f(dir/file,std::ios::binary);
-            bytes.assign(std::istreambuf_iterator<char>(f),{});
-            return !bytes.empty();
-        };
-        for (int s=0;s<surfaces;++s) for (int k=0;k<3;++k) {
-            static constexpr const char* kind[3]={"_colour.jpg","_normal.jpg","_orm.jpg"};
-            const std::string file=std::string(surfaceName[s])+kind[k];
-            std::string bytes;
-            auto& i=maps_[std::size_t(s)][std::size_t(k)];
-            if (!read(file,bytes) || !render::decodeImage(bytes,i)) {
-                std::fprintf(stderr,"craft: no %s in %s, drawing the simple shapes\n",file.c_str(),dir.string().c_str());
-                return;
-            }
-            i.name="craft/"+file; i.repeat=true;
-        }
-        try { glb_=render::loadModel("kit.glb",read); }
+        if (const char* e=std::getenv("GENESIS_KIT_DIR")) dir_=e;
+        std::string glb;
+        if (dir_.empty() || !read("kit.glb",glb)) { std::fprintf(stderr,"craft: no kit.glb, drawing the simple shapes\n"); return; }
+        try { glb_=render::loadModel("kit.glb",[this](const std::string& file,std::string& bytes) { return read(file,bytes); }); }
         catch (const std::exception& e) { std::fprintf(stderr,"craft: kit.glb: %s\n",e.what()); return; }
         for (std::size_t i=0;i<glb_->meshes.size();++i) meshes_[glb_->meshes[i].name]=int(i);
     }
-    std::array<std::array<render::Image,3>,surfaces> maps_;
+    std::filesystem::path dir_;
     std::unique_ptr<render::Model> glb_;
     std::map<std::string,int> meshes_;
 };
@@ -787,7 +789,7 @@ inline std::unique_ptr<render::Model> standalone(gfx::Device& dev,const std::str
     std::vector<render::Image> images;
     for (const auto& p:s.parts) {
         parts.push_back({"p"+std::to_string(parts.size()),&p.mesh,material(p,int(images.size()),lib.ready()),{}});
-        if (lib.ready()) for (const auto& i:lib.maps(p.surface)) images.push_back(i);
+        if (lib.ready()) for (auto& i:lib.maps(p.surface)) images.push_back(std::move(i));
         else for (auto& i:maps(p.surface,256)) images.push_back(std::move(i));
     }
     auto out=finish(name,s,parts,std::move(images));
@@ -876,7 +878,7 @@ private:
         dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
         Part p; p.surface=s;      // the maps are named by a material so that the upload keeps them
         out=render::modelFromParts(std::string("craft-surface-")+surfaceName[int(s)],{{"dot",&dot,material(p,0,each()==3),{}}});
-        if (each()==3) for (const auto& i:Library::get().maps(s)) out->images.push_back(i);
+        if (each()==3) for (auto& i:Library::get().maps(s)) out->images.push_back(std::move(i));
         else for (auto& i:maps(s)) out->images.push_back(std::move(i));
         render::uploadModel(*dev_,*out);
         return *out;
@@ -929,6 +931,64 @@ private:
     std::map<int,std::unique_ptr<render::Model>> models_;
 };
 
+// ---- the covers of animals: hair, feathers, scales, skin photographed in Blender in place of the small
+// tiles of a baked body (MorphCoat.h). The maps are grey: the plan's colours and pattern multiply them.
+class Covers {
+public:
+    // On any thread, before upload: the coat materials of a body take the Blender maps by name.
+    static void dress(render::Model& m) {
+        if (!Library::get().ready()) return;
+        for (auto& mat:m.materials) {
+            const auto star=mat.name.find('*');
+            if (mat.name.compare(0,5,"coat-")!=0 || star==std::string::npos || mat.baseTex<0 || mat.normalTex<0 || mat.mrTex<0) continue;
+            const std::string cover="cover-"+mat.name.substr(5,star-5);
+            const auto* known=find(cover);
+            if (!known) continue;
+            int k=0;
+            for (int image:{mat.baseTex,mat.normalTex,mat.mrTex}) {
+                render::Image i;
+                i.name="craft/"+cover+"/"+std::to_string(k++); i.width=i.height=768; i.repeat=true; i.borrowedTexture=true;
+                m.images[std::size_t(image)]=std::move(i);
+            }
+            const float across=std::strtof(mat.name.c_str()+star+1,nullptr);     // hairs or scales in one UV unit
+            const float turns=std::clamp(std::round(across/known->features),1.f,8.f);
+            mat.uvScale={turns,turns};
+            mat.roughness=std::clamp(mat.roughness/known->rough,.05f,1.f); mat.metallic=1;      // the map's blue is 0
+            mat.occlusionTex=mat.mrTex;
+        }
+    }
+    // On the render thread, just before upload: the shared textures behind those names.
+    void lend(gfx::Device& dev,render::Model& m) {
+        for (auto& i:m.images) {
+            if (i.name.compare(0,12,"craft/cover-")!=0) continue;
+            const auto slash=i.name.rfind('/');
+            const std::string cover=i.name.substr(6,slash-6);
+            auto& from=maps_[cover];
+            if (!from) {
+                render::MeshBuilder dot;
+                dot.addTriangle(dot.addVertex({0,0,0},{0,1,0},0xffffffffu),dot.addVertex({.01f,0,0},{0,1,0},0xffffffffu),dot.addVertex({0,0,.01f},{0,1,0},0xffffffffu));
+                from=render::modelFromParts("craft-"+cover,{{"dot",&dot,material(Part{},0,true),{}}});
+                for (auto& map:Library::get().maps(cover)) from->images.push_back(std::move(map));
+                render::uploadModel(dev,*from);
+            }
+            i.tex=from->images[std::size_t(i.name[slash+1]-'0')].tex;
+        }
+    }
+    void release(gfx::Device& dev) {
+        for (auto& [name,m]:maps_) if (m) render::releaseModel(dev,*m);
+        maps_.clear();
+    }
+private:
+    struct Known { const char* name; float features, rough; };   // hairs (of a lock), vanes, scales across the map; its mean roughness
+    static const Known* find(const std::string& cover) {
+        static constexpr Known k[]={{"cover-fur",60,.8f},{"cover-down",50,.95f},{"cover-feathers",7,.7f},{"cover-scales",10,.55f},{"cover-skin",9,.75f},
+                                    {"cover-chitin",9,.35f},{"cover-plates",7,.8f},{"cover-shell",9,.4f}};
+        for (const auto& one:k) if (cover==one.name) return &one;
+        return nullptr;
+    }
+    std::map<std::string,std::unique_ptr<render::Model>> maps_;
+};
+
 // ---- the stones of the land: boulders and scatters of cobbles round the eye, more of them on steep,
 // high and bare ground. A stone's place, size and turn come from its cell alone, so it never moves.
 class Stones {
@@ -946,7 +1006,7 @@ public:
                 const float gx=(height(x+e,z)-height(x-e,z))/(2*e), gz=(height(x,z+e)-height(x,z-e))/(2*e), slope=std::hypot(gx,gz);
                 // Stones lie in families: a slow noise decides where the rock is near the surface.
                 const float family=smooth(.52f,.78f,noise(x*.021f,z*.021f,403)*.65f+noise(x*.07f,z*.07f,404)*.35f);
-                const float chance=std::min(.03f+.55f*family+.45f*smooth(.25f,.8f,slope)+.35f*bare,.9f);
+                const float chance=std::min(.03f+.55f*family+.45f*smooth(.25f,.8f,slope)+.45f*bare,.9f);
                 if (hash(i,j,405)>chance || clear(x,z)) continue;
                 const float big=hash(i,j,406), size=.22f+.5f*hash(i,j,407)+(big>.86f ? 1.5f*hash(i,j,408)*(.35f+family) : 0);
                 const bool scatter=hash(i,j,409)<.3f;
