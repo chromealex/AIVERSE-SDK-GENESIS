@@ -29,12 +29,14 @@ int main() {
         for (int row=eye.r()<3;row<2;++row) for (double c=.03;c<.995;c+=.0137) {
             const double a=rays.angle(row,c), x=c*(Rays::kWidth-1); const int i=int(x); const double t=x-i, h=1./(Rays::kWidth-1); const auto* p=&rays.texels[(std::size_t(row)*Rays::kWidth+std::size_t(i))*4];
             const double y=p[0]*(1+2*t)*(1-t)*(1-t)+p[4]*t*t*(3-2*t)+h*(p[1]*t*(1-t)*(1-t)-p[5]*t*t*(1-t)); near("ray table",y,eye.look(a).turn,2e-4*(1+y));
+            // On to infinity and back from the eye to it: together the whole way, or a disc under the eye tears (the bag of December 22).
+            if (const double back=std::lerp(p[2],p[6],t); row && eye.r()>3 && back<y) near("both ends",y+back,out(1e-15,1/eye.look(a).b),4e-3);
         }
         for (double s=.1;s<6;s+=.31) { const double x=s/(2*kPi)*(Images::kWidth-1); const int i=int(x); const double y=std::lerp(images.texels[std::size_t(i)*4],images.texels[std::size_t(i)*4+4],x-i), a=rays.edge+rays.narrow*std::expm1(y); near("star table",eye.look(a).turn,s,.01); }
     }
     Ways ways; ways.make();
     for (bool leaves:{false,true}) for (int j=1;j<Ways::kRows;j+=7) { const double b=Ways::passes(leaves,double(j)/(Ways::kRows-1)); near("row",Ways::row(b)*(Ways::kRows-1),j,1e-3); const auto* p=&ways.texels[std::size_t((leaves*Ways::kRows+j)*Ways::kWidth)*4];
-        if (leaves) { near("leaves as it came",p[4*(Ways::kWidth-1)],0,1e-3*b); near("whole way",p[1],out(1e-15,1/b),2e-3); } else near("ends at the horizon",p[4*(Ways::kWidth-1)],.5,2e-3); }
+        if (leaves) { near("leaves as it came",p[4*(Ways::kWidth-1)],0,1e-3*b); near("whole way",p[1],out(1e-15,1/b),std::min(2e-3,2e-2/b)); } else near("ends at the horizon",p[4*(Ways::kWidth-1)],.5,2e-3); }
     // Gas: no jump where the last orbit ends; face on only gravity and its own clock.
     near("gas at 6",gas(5.99999,3,1.5,true),gas(6,3,1.5,true),2e-3); near("gas from above",gas(10,0,0,true),std::sqrt(.7),1e-12);
     std::printf(bad ? "%d wrong\n" : "light around a hole: all right\n",bad); return bad!=0;

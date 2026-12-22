@@ -1,6 +1,8 @@
 #pragma once
 // Grass around the eye, from the last hundred metres down to the boots: tufts of AIVERSE Terra as real blades, tools/world/grass.py.
 // The workers say where they stand (Meadow.h). Far tufts have fewer and wider blades; farther still the ground's own colour is enough.
+// At the feet and closer to the eye every blade, stem and spikelet stands by itself: smooth bends, veins, hairs, nodes, husks.
+#include "Closeup.h"
 #include "Herd.h"
 #include "Meadow.h"
 #include <map>
@@ -15,7 +17,8 @@ public:
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
     /// near: how much sooner a tuft gives up its finer blades; most: triangles of a frame, past them the tufts thin out by themselves.
-    void quality(float share, float reach, float near=1, double most=1e9) { share_=share; far_=reach; near_=near; most_=most; }
+    /// close, tufts: metres to which tufts stand blade by blade, and how many of them at most.
+    void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; }
 
     bool file(gfx::Device& dev, const std::uint8_t* p, std::size_t size) override {
         const std::uint8_t* const end=p+size; const auto take=[&](void* to, std::size_t n) { if (std::size_t(end-p)<n) return false; std::memcpy(to,p,n); p+=n; return true; };
@@ -25,19 +28,31 @@ public:
             for (int l=0;l<3;++l) { const std::uint32_t base=std::uint32_t(vertices.size()/20); vertices.resize(vertices.size()+c[l*2]*20); if (!take(vertices.data()+base*20,c[l*2]*20)) return false;
                 std::vector<std::uint16_t> ix((c[l*2+1]+1)&~1u); if (!take(ix.data(),ix.size()*2)) return false; m.first[l]=std::uint32_t(index.size()); m.count[l]=c[l*2+1]; for (std::uint32_t i=0;i<c[l*2+1];++i) index.push_back(base+ix[i]); }
             models_.push_back(m); }
+        if (!take(mark,4) || std::memcmp(mark,"GRN1",4)) return false;
+        std::vector<float> t; const auto s16=[](const std::uint8_t* q) { std::int16_t v; std::memcpy(&v,q,2); return float(v)/40000.f; }; const auto s8=[](std::uint8_t v) { return float(std::int8_t(v))/127.f; };
+        for (auto& m:models_) { std::uint32_t c[2]; if (!take(c,8) || std::size_t(end-p)<std::size_t(c[0])*88+std::size_t(c[1])*16) return false; m.strips=int(c[0]); m.seeds=int(c[1]); m.stripAt=int(t.size()/4);
+            for (std::uint32_t i=0;i<c[0];++i, p+=88) for (int k=0;k<7;++k) { const auto* q=p+k*12; const float row[8]{s16(q),s16(q+2),s16(q+4),float(q[6])/20000.f,s8(q[7]),s8(q[8]),s8(q[9]),float(q[10])+256*float(k ? p[85] : p[84])}; t.insert(t.end(),row,row+8); }
+            m.seedAt=int(t.size()/4); for (std::uint32_t i=0;i<c[1];++i, p+=16) { const float row[8]{s16(p),s16(p+2),s16(p+4),float(p[12])/20000.f,s16(p+6),s16(p+8),s16(p+10),float(p[13])+256*float(p[14])}; t.insert(t.end(),row,row+8); } }
+        gfx::TextureDesc d; d.width=512; d.height=int((t.size()/4+511)/512); t.resize(std::size_t(d.height)*2048); d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=t.data(); d.label="grass pieces"; pieces_=dev.createTexture(d);
+        // A piece 0..1 along and -1..1 across: a blade at the eye, a blade at the feet, a spikelet at the eye, one at the feet.
+        for (const auto& [rows,cols]:{std::pair{20,6},{7,2},{5,5},{2,3}}) { std::vector<float> v; std::vector<std::uint16_t> ix; const int w=cols+1; for (int i=0;i<=rows;++i) for (int k=0;k<=cols;++k) { v.push_back(float(i)/float(rows)); v.push_back(float(k)/float(cols)*2-1); }
+            for (int i=0;i<rows;++i) for (int k=0;k<cols;++k) for (const int q:{0,1,w,1,w+1,w}) ix.push_back(std::uint16_t(i*w+k+q));
+            Piece g; g.count=std::uint32_t(ix.size()); gfx::BufferDesc e; e.size=v.size()*4; e.data=v.data(); g.vertices=dev.createBuffer(e); e.type=gfx::BufferType::Index; e.size=ix.size()*2; e.data=ix.data(); g.indices=dev.createBuffer(e); grids_.push_back(g); }
         gfx::BufferDesc b; b.size=vertices.size(); b.data=vertices.data(); vb_=dev.createBuffer(b); b={}; b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); ib_=dev.createBuffer(b);
         return vb_.valid() && ib_.valid();
     }
     bool init(gfx::Device& dev) override {
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest;
         t.width=Meadow::kTufts*2; t.height=kPatches; t.label="grass tufts"; tufts_=dev.createTexture(t); t.width=kPatches; t.height=1; t.label="grass patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="grass list"; list_=dev.createTexture(t);
-        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kFragment;
-        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
+        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kLight+kFragment;
+        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=5+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
         cast_="#define GENESIS_CAST\n"+vs_; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.label="grass shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
+        closeVs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kCloseVs; closeFs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+Closeup::kNoise+kLight+kCloseFs;
+        s.glslVertex=closeVs_.c_str(); s.glslFragment=closeFs_.c_str(); s.label="grass close up"; closeShader_=dev.createShader(s); { gfx::PipelineDesc c; c.shader=closeShader_; c.stride=8; c.attrCount=1; c.attrs[0]={0,gfx::VertexFormat::Float2,0}; c.indexType=gfx::IndexType::UInt16; c.cull=gfx::CullMode::None; c.label="grass close up"; closePipe_=dev.createPipeline(c); }
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
-        if (!pipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
+        if (!pipe_.valid() || !closePipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
         rows_.resize(std::size_t(kRow)*kList*4); return true;
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
@@ -56,7 +71,7 @@ public:
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
         missing_.clear(); drawn_=0; now_=f.seconds; if (f.altitude>200 || models_.empty()) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
-        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*3); for (auto& l:lists_) l.clear();
+        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*5); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
         const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
         for (int j=-reach;j<=reach;++j) for (int i=-reach;i<=reach;++i) {
             planet::Tile t{face,level,cx+i,cy+j}; const Vec there=t.at(.5,.5); const double way=std::max(0.,length(there-up)*f.radius-side*.7); if (way>far_) continue;
@@ -70,10 +85,13 @@ public:
             const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
                 if (q.rank>keep(d)*share_*thin_) continue;
-                const bool low=int(n)<p.low; const int kind=low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
-                lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
+                const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
+                if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
-        double triangles=0; for (std::size_t l=0;l<lists_.size();++l) triangles+=double(lists_[l].size())*models_[l/3].count[l%3]/3;
+        // Too many at the feet: all of them come from less far.
+        std::sort(close.begin(),close.end(),[](const Near& a, const Near& b) { return a.d<b.d; }); here_=close_; if (int(close.size())>tuftsClose_) { here_=close[std::size_t(tuftsClose_)].d; close.resize(std::size_t(tuftsClose_)); }
+        int fine=0; for (const auto& c:close) if (c.d<here_) lists_[models_.size()*3+std::size_t(c.model)*2+(c.d<.6f && ++fine<=4 ? 0 : 1)].push_back(c.id);
+        double triangles=0; for (std::size_t l=0;l<models_.size()*3;++l) triangles+=double(lists_[l].size())*models_[l/3].count[l%3]/3;
         thin_=std::clamp(thin_*std::clamp(float(most_/std::max(triangles,1.0)),.9f,1.05f),.05f,1.f);
         std::size_t at=0; const std::size_t most=std::size_t(kRow)*kList*4; for (auto& l:lists_) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); }
         drawn_=at; if (!at) return;
@@ -84,24 +102,32 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
 private:
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
-        struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16]; } u{}; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
-        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,4);   // the shadow shares the vertex shader, block U2 with it
-        dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
-        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
+        struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16], piece[4]; } u{}; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
+        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
+        dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
+        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         std::size_t at=0;
-        for (std::size_t i=0;i<lists_.size();++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? 2 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+        for (std::size_t i=0;i<models_.size()*3;++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? int(i%3)+1 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+        if (cast) return;
+        bool set=false;
+        for (std::size_t i=models_.size()*3;i<lists_.size();++i) { const auto n=lists_[i].size(); const std::size_t k=i-models_.size()*3; const Model& m=models_[k/2]; const bool fine=k%2==0;
+            if (n) for (const bool seeds:{false,true}) { const int count=seeds ? m.seeds : m.strips; if (!count) continue; if (!set) { dev.setPipeline(closePipe_); set=true; }
+                const Piece& g=grids_[(seeds ? 2 : 0)+(fine ? 0 : 1)]; u.misc[0]=float(at); u.misc[3]=m.top; u.piece[0]=float(seeds ? m.seedAt : m.stripAt); u.piece[1]=float(count); u.piece[2]=seeds; u.piece[3]=float(m.kind); dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(g.vertices); dev.setIndexBuffer(g.indices); dev.drawIndexed(g.count,0,0,std::uint32_t(n*std::size_t(count))); }
+            at+=n; }
     }
 public:
     double ready() const override { double near=0, all=0; for (const auto& w:missing_) near+=w.weight; all=near+double(map_.size())*.1; return missing_.empty() ? 1 : std::clamp(1-near/std::max(all,1e-6),0.,.99); }
     int body() const { return body_; }
     std::size_t tufts() const { return drawn_; }
     void shutdown(gfx::Device& dev) override {
-        for (auto* t:{&tufts_,&patches_,&list_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
+        for (auto& g:grids_) { dev.destroyBuffer(g.vertices); dev.destroyBuffer(g.indices); } grids_.clear(); if (closePipe_.valid()) dev.destroyPipeline(closePipe_); if (closeShader_.valid()) dev.destroyShader(closeShader_); closePipe_={}; closeShader_={};
+        for (auto* t:{&tufts_,&patches_,&list_,&pieces_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
     }
 private:
     static constexpr int kPatches=512, kRow=256, kList=256;
-    struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; };
+    struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; int strips=0, seeds=0, stripAt=0, seedAt=0; };
+    struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
     struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts; };
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
     float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
@@ -109,48 +135,112 @@ private:
     void drop() { auto old=map_.end(); for (auto i=map_.begin();i!=map_.end();++i) if (i->second.row>=0 && i->second.seen<now_-1 && (old==map_.end() || i->second.seen<old->second.seen)) old=i; if (old!=map_.end()) { free_.push_back(old->second.row); map_.erase(old); } }
     void clear() { for (auto& [k,p]:map_) if (p.row>=0) free_.push_back(p.row); map_.clear(); drawn_=0; }
 
-    static constexpr const char* kVertex=R"(
-layout(std140) uniform U0 { vec4 t_turn[3]; vec4 t_misc; vec4 t_up; vec4 t_wind; mat4 t_clip; };
-layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_look;
-uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2D tex3;
-out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; flat out vec3 v_sun; flat out vec3 v_sky; flat out float v_metre;
-void main(){
-  int i=int(t_misc.x+0.5)+gl_InstanceID, id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0.5), row=id/576, k=(id%576)*2;
-  vec4 at=texelFetch(tex1,ivec2(k,row),0), more=texelFetch(tex1,ivec2(k+1,row),0); vec3 o=texelFetch(tex2,ivec2(row,0),0).xyz;
-  vec3 root=o+vec3(dot(t_turn[0].xyz,at.xyz),dot(t_turn[1].xyz,at.xyz),dot(t_turn[2].xyz,at.xyz))*t_misc.y; float d=length(root)/t_misc.y;
-  vec3 up=t_up.xyz, e=normalize(cross(abs(up.z)<0.9?vec3(0,0,1):vec3(1,0,0),up)), n=cross(up,e); float c=cos(more.x), s=sin(more.x); vec3 X=e*c+n*s, Z=n*c-e*s;
+    // A tuft: where it stands, how it leans in the wind, its colour and the light at its foot.
+    static constexpr const char* kCommon=R"(
+layout(std140) uniform U0 { vec4 t_turn[3]; vec4 t_misc; vec4 t_up; vec4 t_wind; mat4 t_clip; vec4 t_piece; };
+uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2D tex3; uniform highp sampler2D tex4;
+struct Stand { vec3 root,X,Z,e,n,up,at; float d,size,rank,turn,dry,near; vec3 ground; };
+Stand stand(int i){ int id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0.5), row=id/576, k=(id%576)*2; Stand s;
+  vec4 at=texelFetch(tex1,ivec2(k,row),0), more=texelFetch(tex1,ivec2(k+1,row),0); vec3 o=texelFetch(tex2,ivec2(row,0),0).xyz; s.at=at.xyz; s.turn=more.x; s.rank=more.y; s.dry=more.z<-1.0?more.z+2.0:more.z;
+  s.root=o+vec3(dot(t_turn[0].xyz,at.xyz),dot(t_turn[1].xyz,at.xyz),dot(t_turn[2].xyz,at.xyz))*t_misc.y; float d=length(s.root)/t_misc.y; s.d=d;
+  vec3 up=t_up.xyz; s.up=up; s.e=normalize(cross(abs(up.z)<0.9?vec3(0,0,1):vec3(1,0,0),up)); s.n=cross(up,s.e); float c=cos(more.x), n=sin(more.x); s.X=s.e*c+s.n*n; s.Z=s.n*c-s.e*n;
   // Tufts that are about to thin out sink first, so none of them blinks.
-  float far=t_misc.z, keep=(1.0-0.62*clamp((d-14.0)/(far*0.45),0.0,1.0))*clamp((far-d)/(far*0.35),0.0,1.0), size=at.w*smoothstep(0.0,0.12,keep-more.y+0.001)*(1.0+0.35*clamp((d-14.0)/(far*0.45),0.0,1.0));
-  vec3 p=a_pos*size; float tall=a_nrm.w, w=t_wind.x, gust=sin(w*1.7+more.x*3.0)*0.5+sin(w*0.6+dot(at.xyz,vec3(0.31,0.17,0.23)))*0.9;
-  vec3 q=X*p.x+Z*p.z+up*(p.y-0.012); q+=(e*0.8+n*0.6)*(gust*t_wind.y*tall*tall*size*t_misc.w*2.0*a_look.z);
-  v_pos=root+q*t_misc.y;
+  float far=t_misc.z, keep=(1.0-0.62*clamp((d-14.0)/(far*0.45),0.0,1.0))*clamp((far-d)/(far*0.35),0.0,1.0); s.size=at.w*smoothstep(0.0,0.12,keep-more.y+0.001)*(1.0+0.35*clamp((d-14.0)/(far*0.45),0.0,1.0));
+  s.near=t_wind.z>0.0?clamp((t_wind.z-d)/(t_wind.z*0.25),0.0,1.0):0.0;       // 1: blade by blade
+  s.ground=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; s.ground*=s.ground; return s; }
+vec3 place(Stand s,vec3 p,float sway){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p*=s.size; float w=t_wind.x, gust=sin(w*1.7+s.turn*3.0)*0.5+sin(w*0.6+dot(s.at,vec3(0.31,0.17,0.23)))*0.9;
+  vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway); return s.root+q*t_misc.y; }
+vec3 tinted(Stand s,float dry){ dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(s.turn*7.0)); float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
+out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;
+void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(s.up,aTo.xyz); airThrough(normalize(s.root),s.d,v_haze,v_left); v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989; }
+)";
+    static constexpr const char* kVertex=R"(
+layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_look;
+void main(){
+  Stand s=stand(int(t_misc.x+0.5)+gl_InstanceID); v_pos=place(s,a_pos,a_look.z);
 #ifdef GENESIS_CAST
   gl_Position=t_clip*vec4(v_pos,1.0); return;
 #else
-  vec3 m=a_nrm.xyz*2.0-1.0; v_nrm=X*m.x+Z*m.z+up*m.y; v_look=vec4(tall,a_look.x,a_look.w,clamp(d/30.0,0.0,1.0));
-  vec3 g=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; g*=g;
-  float dry=clamp(more.z+(a_look.y-0.5)*0.7,0.0,1.0); vec3 own=mix(vec3(0.10,0.155,0.040),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(more.x*7.0));
-  float lum=dot(g,vec3(0.3,0.6,0.1)); v_col=mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45);
-  v_metre=1.0/t_misc.y; vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(up,aTo.xyz); vec3 left; airThrough(normalize(root),d,v_haze,left); v_col*=left; v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
-  gl_Position=u_viewProj*vec4(place(v_pos),1.0);
+  vec3 m=a_nrm.xyz*2.0-1.0; v_nrm=s.X*m.x+s.Z*m.z+s.up*m.y; v_look=vec4(a_nrm.w,a_look.x,a_look.w,clamp(s.d/30.0,0.0,1.0)); v_col=tinted(s,a_look.y); lit(s);
+  gl_Position=s.near>=1.0?vec4(2.0,2.0,2.0,1.0):u_viewProj*vec4(place(v_pos),1.0);
 #endif
 }
 )";
-    static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec4 v_look; in vec3 v_haze; flat in vec3 v_sun; flat in vec3 v_sky; flat in float v_metre;
+    // Light of a blade: the sun on it and through it, the sky, what the sunlit ground and the straw around throw back.
+    static constexpr const char* kLight=R"(
+in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec4 v_look; in vec3 v_haze; in vec3 v_left; flat in vec3 v_sun; flat in vec3 v_sky; flat in vec3 v_soil; flat in vec2 v_metre;
 layout(location=0) out vec4 o_color;
+float grain(){ return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); }
+// open: the sun over the tuft; it comes down between the blades, from one to the next, so the inside of a tuft is dim and warm and never black.
+vec3 blade(vec3 base,vec3 N,vec3 V,float tall,float pass,float shade,float open){ vec3 L=aTo.xyz, up=vec3(0.0,1.0,0.0); float nl=dot(N,L), deep=mix(0.30,1.0,smoothstep(0.0,0.75,tall)), mu=max(L.y,0.0);
+  float through=pass*(max(-nl,0.0)*0.62+0.10+0.35*pow(max(dot(-V,L),0.0),4.0)); vec3 glow=base*mix(vec3(1.25,1.12,0.62),vec3(1.0),smoothstep(0.9,1.4,base.r/max(base.g,1e-3)));
+  vec3 round_=v_sun*mu*mix(v_soil,v_col,0.5)*(0.55-0.35*N.y)*mix(0.45*open,1.0,shade); vec3 among=v_sun*mu*open*(0.13+0.32*tall)*(0.8+0.2*N.y)*mix(vec3(1.0),vec3(1.15,1.15,0.7),0.6);
+  vec3 c=base*(v_sun*shade*max(nl,0.0)*0.85*deep+v_sky*(0.45+0.55*tall)*(0.7+0.3*N.y)+among+round_*mix(0.6,1.0,tall))+glow*v_sun*shade*through*deep;
+  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up); return c; }
+)";
+    static constexpr const char* kFragment=R"(
+void main(){ if(v_metre.y>0.0&&grain()<v_metre.y) discard;
+  vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), N=normalize(v_nrm); if(dot(N,V)<0.0) N=-N; N=normalize(mix(N,up,(0.35+0.35*v_look.w)*smoothstep(0.02,0.2,v_look.w)+.12));
+  float shade=sunShade(v_pos,up), open=v_look.w<0.6?max(shade,sunShade(v_pos+L/v_metre.x,up)):shade, tall=v_look.x; vec3 H=normalize(V+L), base=v_col*(0.55+0.6*v_look.y);
+  vec3 c=blade(base,N,V,tall,v_look.z,shade,open)+v_sun*shade*0.05*pow(max(dot(N,H),0.0),18.0)*tall;
+  o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
+)";
+    // ---- blade by blade
+    static constexpr const char* kCloseVs=R"(
+layout(location=0) in vec2 a_at; out vec4 v_skin; flat out vec4 v_own;
+vec4 node(int k){ return texelFetch(tex4,ivec2(k%512,k/512),0); }
+vec4 along(vec4 a,vec4 b,vec4 c,vec4 d,float f){ return b+0.5*f*(c-a+f*(2.0*a-5.0*b+4.0*c-d+f*(3.0*(b-c)+d-a))); }
+vec4 slope(vec4 a,vec4 b,vec4 c,vec4 d,float f){ return 0.5*(c-a+f*(2.0*(2.0*a-5.0*b+4.0*c-d)+f*3.0*(3.0*(b-c)+d-a))); }
 void main(){
-  vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), N=normalize(v_nrm); if(dot(N,V)<0.0) N=-N; N=normalize(mix(N,up,0.35+0.35*v_look.w));
-  float nl=dot(N,L), shade=sunShade(v_pos,up), tall=v_look.x, deep=mix(0.30,1.0,smoothstep(0.0,0.75,tall)), through=v_look.z*0.55*max(-dot(N,L)*0.7+0.3,0.0)*(0.6+1.6*pow(max(dot(-V,L),0.0),4.0));
-  vec3 H=normalize(V+L); float shine=0.05*pow(max(dot(N,H),0.0),18.0)*tall;
-  vec3 base=v_col*(0.55+0.6*v_look.y);
-  vec3 c=base*(v_sun*shade*(max(nl,0.0)*0.85+through)*deep+v_sky*(0.35+0.65*tall)*(0.6+0.4*N.y))+v_sun*shade*shine;
-  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.25)*deep*torchShade(v_pos,up);
-  o_color=vec4(rtsEncodeScene(c+v_haze),1.0); }
+  int n=int(t_piece.y+0.5), i=gl_InstanceID/n, k=gl_InstanceID%n; Stand s=stand(int(t_misc.x+0.5)+i); float t=a_at.x, x=a_at.y, dry, sway=1.0; vec3 p, N, D;
+  if(t_piece.z>0.5){ // a spikelet: two husks round a grain, drawn out into an awn
+    int b=int(t_piece.x+0.5)+k*2; vec4 A=node(b), B=node(b+1); vec3 d=B.xyz-A.xyz; float l=length(d); d/=max(l,1e-6); vec3 u=normalize(cross(d,abs(d.y)<0.9?vec3(0,1,0):vec3(1,0,0))), v=cross(d,u); float own=floor(B.w/256.0)/255.0, w=x*3.14159265+own*6.28;
+    float f=t*1.35, r=A.w*0.62*(f<1.0?pow(sin(3.14159*pow(clamp(f*0.96+0.02,0.0,1.0),0.72)),0.7):0.0)+0.00004; vec3 o=u*cos(w)+v*sin(w)*0.6; p=A.xyz+d*l*f+o*r; N=normalize(u*cos(w)*0.6+v*sin(w)); D=d; dry=mod(B.w,256.0)/255.0; v_skin=vec4(x*A.w*1500.0,f*l*1000.0,f,A.w*1000.0); v_own=vec4(own,3.0,0.0,l*1000.0);
+  } else {
+    int b=int(t_piece.x+0.5)+k*14; float y=t*6.0; int j=min(int(y),5); float f=y-float(j); ivec4 q=ivec4(max(j-1,0),j,j+1,min(j+2,6))*2+b; vec4 A=node(q.x), B=node(q.y), C=node(q.z), E=node(q.w), P=along(A,B,C,E,f), M=slope(A,B,C,E,f), a=node(q.y+1), c=node(q.z+1);
+    float what=floor(node(b+1).w/256.0), own=floor(node(b+3).w/256.0)/255.0, l=0.0; for(int g=0;g<6;g++) l+=distance(node(b+g*2).xyz,node(b+g*2+2).xyz);
+    vec3 up=normalize(mix(a.xyz,c.xyz,f)); D=normalize(M.xyz+up*1e-6); vec3 W=normalize(cross(D,up)); up=cross(W,D); float h=max(P.w,0.00002); dry=mix(mod(a.w,256.0),mod(c.w,256.0),f)/255.0;
+    if(what>0.5&&what<1.5){ float w=x*3.14159265, z=t*l*1000.0, gap=78.0+34.0*own, ring=exp(-pow((fract(z/gap+own)-0.5)*gap/1.3,2.0)); h=(h*1.0+0.00016)*(1.0+0.42*ring); N=W*cos(w)+up*sin(w); p=P.xyz+N*h; v_skin=vec4(x*h*3141.6,z,t,h*1000.0); }
+    else { // a groove along the middle, edges that roll in as it dries, a little life in the margin
+      float roll=(0.42+0.75*dry)*(0.6+0.8*own), e=x*roll*1.5; vec3 o=W*(sin(e)/max(roll*1.5,1e-3))+up*((1.0-cos(e))/max(roll*1.5,1e-3)); float wave=sin(t*l*1000.0*0.16+own*50.0)*0.10*x*x*step(0.5,abs(x)); p=P.xyz+(o+up*wave)*h; N=normalize(up*cos(e)-W*sin(e)); v_skin=vec4(x*h*1000.0,t*l*1000.0,t,h*1000.0); }
+    v_own=vec4(own,what,node(b+4).w*1000.0,l*1000.0); sway=clamp(p.y/t_misc.w*1.4,0.0,1.0); }
+  v_pos=place(s,p,sway); vec3 w=N; v_nrm=s.X*w.x+s.Z*w.z+s.up*w.y; v_look=vec4(clamp(p.y/t_misc.w,0.0,1.0),dry,s.dry,s.turn); v_col=tinted(s,dry); lit(s);
+  gl_Position=s.near<=0.0?vec4(2.0,2.0,2.0,1.0):u_viewProj*vec4(place(v_pos),1.0);
+}
+)";
+    static constexpr const char* kCloseFs=R"(
+in vec4 v_skin; flat in vec4 v_own;
+float seen(float size,float px){ return 1.0-smoothstep(0.14,0.42,px/size); }
+void main(){ if(grain()>=v_metre.y) discard;
+  vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), G=normalize(v_nrm); bool under=dot(G,V)<0.0; if(under) G=-G; int s=int(v_own.x*255.0)*37+int(v_look.w*100.0);
+  float xm=v_skin.x, ym=v_skin.y, h=v_skin.w, t=v_skin.z, px=max(length(fwidth(v_skin.xy)),1e-4), what=v_own.y, own=v_own.x, dry=v_look.y, place_=clamp(v_skin.x/max(v_skin.w,1e-5),-1.0,1.0), side=abs(place_), high=0.0, shade=0.6, pass=0.5, rough=0.5; vec3 tone=vec3(1.0);      // millimetres
+  float dust=fuzz(vec2(xm*1.1,ym*0.09),s+30);
+  if(what<0.5||(what>1.5&&what<2.5)){
+    // Ribs with grooves between, the keel below, rows of long cells, hairs, teeth of silica along the edge.
+    float count=clamp(floor(v_own.z*2.0/0.42),5.0,15.0), u=(place_*0.5+0.5)*count, rib=pow(0.5-0.5*cos(6.2831853*u),0.7)*seen(0.4,px), mid=exp(-pow(xm/max(h*0.10,0.09),2.0)), row=floor(u*5.0), fibre=(fuzz(vec2(xm*26.0,ym*0.8),s)-0.5)*seen(0.04,px), streak=fuzz(vec2(xm*2.2,ym*0.03),s+1)-0.5;
+    float cells=(fuzz(vec2(u*15.0,ym*5.0+dice(ivec2(int(row),1),s)*7.0),s+2)-0.5)*seen(0.05,px), hair=smoothstep(0.74,0.92,fuzz(vec2(xm*16.0+ym*2.0,ym*4.2),s+3))*seen(0.07,px), tooth=abs(fract(ym/0.38+own)-0.5)*2.0; if(side>1.0-0.035*tooth*seen(0.3,px)) discard;
+    high=0.075*rib+0.018*fibre+0.010*cells+0.05*hair+(under?0.22:-0.16)*mid*min(h/2.5,1.0); shade=0.50+0.15*rib+0.10*mid+0.20*streak+0.13*fibre+0.10*cells+0.14*hair; pass=0.72-0.26*rib-0.34*mid+0.18*streak;
+    float brown=smoothstep(0.62,0.9,fuzz(vec2(xm*1.4,ym*0.05),s+4)*0.7+0.3*fuzz(vec2(xm*4.0,ym*0.6),s+5)); tone=mix(vec3(1.0),vec3(0.62,0.50,0.38),brown*(0.25+0.75*dry)); tone=mix(tone,vec3(1.35,1.0,0.55),smoothstep(0.86,1.0,t)*(1.0-dry)*0.8); tone*=mix(vec3(1.0),vec3(1.20,1.03,0.74),smoothstep(0.10,0.0,t)); rough=0.44+0.24*dry;
+    if(what>1.5){ tone*=mix(vec3(0.62,0.58,0.54),vec3(0.95,0.93,0.88),own); pass*=0.4; rough=0.85; }
+    if(under) { shade*=1.06; rough+=0.12; }
+  } else if(what<1.5){
+    // A stem: nodes, above each the sheath of a leaf that wraps it, open along one side.
+    float gap=78.0+34.0*own, z=fract(ym/gap+own)-0.5, ring=exp(-pow(z*gap/1.1,2.0)), sheath=step(0.0,z)*step(z,0.27+0.1*own), lip=exp(-pow((z-0.27-0.1*own)*gap/0.5,2.0)), rib=(0.5-0.5*cos(xm*(sheath>0.5?17.0:9.0)))*seen(0.4,px), fibre=(fuzz(vec3(xm*20.0,ym*0.5,1.0),s)-0.5)*seen(0.05,px), slit=smoothstep(0.10,0.0,abs(xm-h*0.4))*sheath*seen(0.15,px);
+    high=0.05*rib+0.02*fibre+0.12*sheath+0.10*lip-0.12*slit; shade=0.60+0.07*rib+0.16*fibre-0.26*ring+0.07*sheath-0.25*slit+0.10*lip; pass=0.10; tone=mix(vec3(1.0),vec3(0.75,0.50,0.40),ring*0.8)*mix(vec3(1.0),vec3(0.90,1.0,0.88),sheath); rough=mix(0.34,0.55,sheath);
+  } else {
+    // A husk: nerves to the point, a thin papery edge, short bristles; past it the awn.
+    float w=v_skin.w, nerve=pow(0.5+0.5*cos(xm/max(w,0.05)*21.0),4.0)*seen(w*0.2,px), edge=smoothstep(0.35,0.5,abs(fract(xm/max(w*1.5,0.05)*0.5+0.25)-0.5)), brist=smoothstep(0.76,0.9,fuzz(vec2(xm*14.0,ym*5.0),s+6))*seen(0.08,px), awn=step(0.99,t), skin=(fuzz(vec2(xm*22.0,ym*6.0),s+7)-0.5)*seen(0.05,px);
+    high=0.05*nerve+0.03*brist+0.015*skin-0.08*edge; shade=0.52+0.16*nerve+0.10*brist+0.14*skin+0.12*edge-0.16*smoothstep(0.55,0.95,t)*(1.0-awn); pass=0.32+0.35*edge; tone=mix(vec3(1.0,0.96,0.88),vec3(0.86,0.62,0.48),smoothstep(0.5,1.0,t)*(1.0-awn)*fract(own*13.0)); rough=0.6;
+  }
+  vec3 dx=dFdx(v_pos), dy=dFdy(v_pos), r1=cross(dy,G), r2=cross(G,dx); float det=dot(dx,r1), k=0.001/v_metre.x; vec3 g=sign(det)*(dFdx(high)*r1+dFdy(high)*r2)*k; float lim=2.0*abs(det)/max(length(g),1e-20); vec3 N=normalize(abs(det)*G-g*min(lim,1.0));
+  float shadow=sunShade(v_pos,up), open=max(shadow,sunShade(v_pos+L/v_metre.x,up)), tall=v_look.x, nl=max(dot(N,L),0.0); vec3 base=v_col*tone*(0.30+1.15*shade)*(0.86+0.28*own); base=mix(base,v_soil*1.15,(0.10+0.30*smoothstep(0.12,0.0,tall))*smoothstep(0.25,0.85,dust));
+  vec3 c=blade(base,N,V,tall,pass,shadow,open), H=normalize(V+L); float a=rough*rough, nh=max(dot(N,H),0.0), q=nh*nh*(a*a-1.0)+1.0, f=0.04+0.96*pow(1.0-max(dot(V,H),0.0),5.0);
+  c+=v_sun*shadow*a*a/(q*q)*f*nl*0.25/max(nl*max(dot(N,V),0.0)*0.7+0.3,0.1)*mix(0.35,1.0,tall)+v_sky*0.03*(1.0-rough)*pow(1.0-max(dot(N,V),0.0),4.0)*tall;
+  o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
-    gfx::BufferHandle vb_, ib_; gfx::TextureHandle tufts_, patches_, list_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
+    gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
 };
 
 } // namespace genesis::world
