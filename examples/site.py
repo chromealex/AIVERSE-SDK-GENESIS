@@ -7,10 +7,7 @@
 * --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
 * --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
-* --gsap is an unpacked `gsap` 3 package (npm pack gsap): the animation library, copied beside the pages. Without it
-  the site works and stands still;
-* --world is a build of examples/world (docs/world-viewer.md), the engine that draws every planet;
-* --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
+* --world is a build of examples/world (docs/world-viewer.md): the scene of all planets; --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -234,7 +231,7 @@ def card(entry, data, src):
 
 
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "time", "words", "life", "microbes")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "time", "words", "life")
 
 
 def replaced(text, old, new):
@@ -334,16 +331,6 @@ def build(a):
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
-    (a.out / "ground").mkdir()                     # seamless soil and rock, made in Blender for the living world
-    for kind in ("earth", "rock"):
-        for part in ("colour", "normal", "orm"):
-            shutil.copy(a.kit / f"{kind}_{part}.jpg", a.out / "ground")
-    (a.out / "lib").mkdir()
-    for name in ("gsap.min.js", "ScrollTrigger.min.js"):
-        if a.gsap:
-            shutil.copy(a.gsap / "dist" / name, a.out / "lib")
-        else:
-            (a.out / "lib" / name).write_text("", encoding="utf-8")
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
@@ -420,19 +407,15 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("site"))
     ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
-    ap.add_argument("--gsap", type=Path, help="unpacked gsap package; without it the pages do not move")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--animals", type=Path, help="models of the herds for the viewer on AIVERSE (tools/world/herd.mjs)")
-    ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.atlas:
-        if not a.world:
-            ap.error("--world is needed to build: the engine of the planets (docs/world-viewer.md)")
-        if not a.stage:
-            ap.error("--stage is needed to build: the engine of the cards (docs/stage.md)")
+        if not a.stage or not a.world:
+            ap.error("--stage and --world are needed to build")
         build(a)
     elif not a.publish:
         ap.error("give --atlas to build, --publish to push, or both")

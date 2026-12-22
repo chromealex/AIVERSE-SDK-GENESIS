@@ -37,9 +37,13 @@ window.GenesisScene = async (canvas, o) => {
   let last = 0;
   function tick() { if (!view) return; const t = performance.now(); if (view.drawn && t - last > 30) { last = t; names(); } o.onFrame(scene); }
 
+  // A satellite, a piece of debris or a nameless moon under the pointer says what it is; a finger asks by a tap.
+  let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
+    if (name !== round) { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
+  canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
+  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.id && (n.craft || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); });
 
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.loading; },
@@ -58,7 +62,7 @@ window.GenesisScene = async (canvas, o) => {
       return this;
     },
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
-    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter() {}, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
+    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
