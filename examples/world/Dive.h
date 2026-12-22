@@ -78,7 +78,7 @@ public:
         // Finer ground has come and the bed here lies elsewhere now, in the ocean by hundreds of metres: who swam over it goes with it
         // and is not left in open water with nothing in sight.
         const double was=bed_, above=height_-was; bed_=ground(to_);
-        if (known_ && !air() && !lifting_ && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-above)/45,0.,1.),std::max(kLid,height_));
+        if (known_ && !air() && !lifting_ && meant_==0 && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-above)/45,0.,1.),std::max(kLid,height_));
         known_=true; const bool wet=!air();
         // The keys. Near the ground, the bed and the surface it is a walker's speed, far from them it grows with the room there is.
         const double room=std::max(.5,this->room()), full=wet ? fast_ ? std::clamp(room*1.2,8.,120.) : std::clamp(room*.35,2.4,40.) : std::clamp(room*(fast_ ? 2.4 : .8),fast_ ? 9. : 3.,2e4);
