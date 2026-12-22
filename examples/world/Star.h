@@ -47,7 +47,7 @@ public:
         if (!dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="star: this backend cannot draw it yet"; return false; }
         const std::string head="#define DETAIL "+std::to_string(quality_.detail)+"\n#define FIBRE "+std::to_string(quality_.fibre)+"\n#define MARCH "+std::to_string(quality_.march)+"\n"+kPlaceGlsl+kView+kLensGlsl+kBlock+kShared;
         const std::string surface=head+kGas+kSurface;
-        gfx::ShaderDesc s; s.glslVertex=kFullScreen; s.glslFragment=surface.c_str(); s.textureSlots=4; s.uniformSlots=2; s.label="star surface";
+        gfx::ShaderDesc s; s.glslVertex=kFullScreen; s.glslFragment=surface.c_str(); s.textureSlots=4; s.uniformSlots=4; s.label="star surface";
         surface_=dev.createShader(s);
         if (!surface_.valid()) { error_="star surface: "+dev.lastError(); return false; }
         gfx::PipelineDesc p; p.shader=surface_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.label="star surface";
@@ -56,7 +56,7 @@ public:
         pixels_.assign(std::size_t(Granules::kSide)*Granules::kSide*4,128); g.data=pixels_.data(); map_=dev.createTexture(g);
         const std::uint32_t none=0; gfx::TextureDesc n; n.width=n.height=1; n.data=&none; none_=dev.createTexture(n);
         ok_=pipe_.valid() && map_.valid() && none_.valid() && noise_.init(dev,64) &&
-            around_.init(dev,"star surroundings",{head+kAround,2,2,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Premultiplied,true});
+            around_.init(dev,"star surroundings",{head+kAround,2,4,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Premultiplied,true});
         if (!ok_) error_="star: "+dev.lastError()+noise_.error()+around_.error();
         return ok_;
     }
@@ -163,7 +163,7 @@ private:
         const Lens l=Lens::of(f); View v{};
         std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),turnOf(++tick_),0,0};
         dev.setTexture(0,noise_.body()); dev.setTexture(1,noise_.soft()); dev.setTexture(2,map_); dev.setTexture(3,spots_.valid() ? spots_ : none_);
-        dev.setUniforms(0,&v,sizeof v); dev.setUniforms(1,&s.block,sizeof s.block);
+        dev.setUniforms(0,&v,sizeof v); dev.setUniforms(3,&s.block,sizeof s.block);
     }
     static float turnOf(std::uint32_t n) { return float(std::fmod(double(n)*.61803399,1.0)); }
     static constexpr float kWhite=.47f;      // light of the middle of the disc before the engine's tone curve, so that granules keep their shades
@@ -190,7 +190,7 @@ layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
 in vec2 vUv;
 )";
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U1 {
+layout(std140) uniform U3 {     // U1 is the engine's
   vec4 sEye;      // the eye from the centre, rounded to floats; altitude
   vec4 sLow;      // what the rounding took away; distance between granules
   vec4 sSize;     // radius, side of the square of granules, rows of patches from pole to pole, exposure

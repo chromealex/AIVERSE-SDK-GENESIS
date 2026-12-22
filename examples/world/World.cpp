@@ -471,7 +471,7 @@ public:
             if (int(i)==sun && b.look==Body::Star) {
                 if (px<(star ? kStarFrom : 4000)) continue;     // the sky draws it
                 // A small disc blinds, a large one has to show its cells.
-                if (star) star->exposure(float(std::exp(std::log(60.)*(1-clampd(std::log(px/kStarFrom)/std::log(10.),0,1)))));
+                if (star) star->exposure(float(std::exp(std::log(60.)*(1-clampd(std::log(px/kStarFrom)/std::log(4.),0,1)))));
             }
             if (!in || px<.02) continue;
             x.seen=true;
