@@ -130,6 +130,7 @@ list(APPEND files Surface.h Mineral.h)
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetEnvelope.h Fire.h
+  ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
   ExoplanetOcean.h ExoplanetOrganisms.h ExoplanetOrganismsCheck.h)
 set(staged_files ${files})
 list(TRANSFORM staged_files PREPEND "${staged_src}/")
@@ -198,6 +199,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_odds${mode} tests/ExoplanetOdds.cpp)
   target_link_libraries(exoplanet_odds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_odds_${mode} COMMAND exoplanet_odds${mode} "${CMAKE_BINARY_DIR}/exoplanet-odds-${mode}.txt")
+  # Transit spectra and the JWST forecast (src/ExoplanetSpectrum.h, ExoplanetForecast.h).
+  add_executable(exoplanet_spectrum${mode} tests/ExoplanetSpectrum.cpp)
+  target_link_libraries(exoplanet_spectrum${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_spectrum_${mode} COMMAND exoplanet_spectrum${mode} "${CMAKE_BINARY_DIR}/exoplanet-spectrum-${mode}.txt")
   # The lifeless twin and its photochemistry (src/ExoplanetLifeless.h).
   add_executable(exoplanet_lifeless${mode} tests/ExoplanetLifeless.cpp)
   target_link_libraries(exoplanet_lifeless${mode} PRIVATE genesis_package${mode} Threads::Threads)
@@ -563,6 +568,9 @@ set_tests_properties(exoplanet_biosphere_parity PROPERTIES DEPENDS "exoplanet_bi
 add_test(NAME exoplanet_odds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-odds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-odds-1.txt")
 set_tests_properties(exoplanet_odds_parity PROPERTIES DEPENDS "exoplanet_odds_0;exoplanet_odds_1")
+add_test(NAME exoplanet_spectrum_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-spectrum-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-spectrum-1.txt")
+set_tests_properties(exoplanet_spectrum_parity PROPERTIES DEPENDS "exoplanet_spectrum_0;exoplanet_spectrum_1")
 add_test(NAME exoplanet_lifeless_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-lifeless-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-lifeless-1.txt")
 set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lifeless_0;exoplanet_lifeless_1")

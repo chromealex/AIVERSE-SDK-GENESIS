@@ -282,6 +282,9 @@ No breaking changes: every stable method keeps its 0.1.0 schema, and a 0.1.0 pro
 - Fixed: `history` indexed its price table by a 5-form code; any new form overflowed it.
 - Terraformer level "Dark sea" now asks for cold-blooded grazers instead of none (grazer extinction under a dim star was seed luck).
 
+### Added: transit spectra with and without life
+- `exoplanet` takes `spectrum` (`true` or `{"bands": bool}`) and `distancePc`: transit spectra of the living planet and its lifeless twin from 0.6 to 17 um (HITRAN 2012 lines, clouds, refraction), and how many JWST NIRSpec PRISM transits show the air, each gas and the difference. Within 0.1 km of line by line on Earth; repeats the published odds for 15 transits of TRAPPIST-1 e. Dated forecast in [docs/forecast-trappist-1e.md](docs/forecast-trappist-1e.md), limits in [docs/spectrum.md](docs/spectrum.md)
+
 ### Added: the lifeless twin of a planet
 - `exoplanet` takes `lifeless` (`true` or `{"profiles": bool}`): the same planet had life never started. Climate with slower rock weathering, air from an own 1D photochemistry (30 species, `src/ExoplanetPhotochem.h`) over four runs of what is unknown, four routes to oxygen without life (`oxygenWithoutLife`), each gas living and lifeless (`gases`, `separates`) and the pairs only life explains (`pairs`, `distinguishable`). `derived` gains `youngOxygenKept` for planets that spent time above the runaway edge. Additive, schema stays 1. Test `exoplanet_lifeless_0/1` (+ parity), checks and limits in [docs/lifeless.md](docs/lifeless.md), `genesis_exoplanet --photochem-case`, `tools/validation/photochem_reference.py`.
 

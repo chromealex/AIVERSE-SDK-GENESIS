@@ -648,7 +648,7 @@ How to read it:
   the model would say of an Earth twin nobody has looked at.
 * **Air for animals** asks for more than the stage `animals` does: beside 2.1 kPa
   of O2, no more than 5 kPa of CO2 and 50 °C, the limits of Earth's animals
-  ([organisms.md](organisms.md)). They halve the share for Kepler-442 b (27 to 14 %).
+  ([organisms.md](organisms.md)). They cut the share for Kepler-442 b from 27 to 17 %.
 * **Water under ice or rock** has conditions only: Earth's record holds no origin
   of life there to learn a chance from.
 
