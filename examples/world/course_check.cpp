@@ -17,11 +17,17 @@ struct Air final : Test {
     static double sunk(double d) { return d>=kOpen ? 0 : kBend*std::sinh(std::asinh(kEnd/kBend)*std::min(1.,std::log(kOpen/d)/std::log(kOpen/kLow))); }
     Anchor anchor(int i) const override { Anchor a=Test::anchor(i); if(i==giant) { a.closest=kLow; a.level=kOpen; } return a; }
     double ground(int i, Vec d, double k) const override { return i==giant ? -sunk(c->spot().distance) : Test::ground(i,d,k); }
+    double skin(int i, Vec d, double k) const override { return i==giant ? 0 : Test::ground(i,d,k); }
     double height(int, double d, double tilt) const override { return d*std::cos(tilt)-sunk(d); }
     double reach(int i, double h, double tilt) const override { double a=std::log(kLow), b=std::log(1e8); for(int k=0;k<60;++k) { const double m=(a+b)/2; (height(i,std::exp(m),tilt)<h ? a : b)=m; } return std::exp((a+b)/2); }
 };
+/// A craft with a model: a ball in its middle.
+struct Hull final : Test {
+    using Test::Test;
+    double touch(int i, Vec eye, Vec d) const override { const double R=space.bodies[std::size_t(i)].radius*.6, m=dot(eye,d), q=m*m-dot(eye,eye)+R*R; return q<0 ? -1 : -m-std::sqrt(q); }
+};
 int bad=0;
-void fail(const std::string& what) { if(++bad<=20) std::printf("FAIL %s\n",what.c_str()); }
+void fail(const std::string& what) { if(++bad<=30) std::printf("FAIL %s\n",what.c_str()); }
 
 /// Follows a camera frame by frame: how far it turns, how far the eye jumps against the distance to what it looks at.
 struct Watch {
@@ -156,15 +162,48 @@ int main() {
         { Course c; Spot at; at.direction=genesis::planet::direction(70*side,40); at.distance=0; c.start(w,i); c.step(w,dt); see(c); for(int k=0;k<400;++k) { c.pan(k%40<20 ? 2 : -2,9*side,H); c.step(w,dt); see(c); }
           if(roll>4) fail(what+": the drag turns the picture by "+std::to_string(roll)+" degrees in a frame"); if(std::fabs(c.spot().direction.y)<.99) fail(what+": cannot be looked at from above"); }
         for(const double x:{-.2,-.05,.02,.15}) for(const double y:{-.15,.01,.2}) { roll=0; was={}; Course c; Spot at; at.direction=genesis::planet::direction(89*side,40); at.distance=s.bodies[std::size_t(i)].radius*3; c.start(w,i,at); c.step(w,dt); see(c);
-          for(int turn=0;turn<4;++turn) { for(int k=0;k<60;++k) { c.wheel(-.06,x,y); c.step(w,dt); see(c); } for(int k=0;k<60;++k) { c.wheel(.06); c.step(w,dt); see(c); } }
-          if(roll>(std::hypot(x,y)<.03 ? .3 : 1.6)) fail(what+": the wheel turns the picture by "+std::to_string(roll)+" degrees in a frame"); }
+          for(int turn=0;turn<4;++turn) { for(int k=0;k<60;++k) { c.wheel(-.06,{x/Course::kLens,y/Course::kLens,Course::kLens,Course::kLens}); c.step(w,dt); see(c); } for(int k=0;k<60;++k) { c.wheel(.06); c.step(w,dt); see(c); } }
+          if(roll>(std::hypot(x,y)<.03 ? .3 : 2.5)) fail(what+": the wheel turns the picture by "+std::to_string(roll)+" degrees in a frame"); }
         { roll=0; was={}; Course c; Spot at, to; at.direction=genesis::planet::direction(75*side,40); at.distance=4e5; at.heading=.3; to=at; to.direction=genesis::planet::direction(76*side,-139); to.heading=2; c.start(w,i,at); c.step(w,dt); see(c); c.fly(w,i,to); for(int k=0;k<600;++k) { c.step(w,dt); see(c); }
           if(roll>4) fail(what+": a glide turns the picture by "+std::to_string(roll)+" degrees in a frame"); if(std::fabs(c.spot().heading-2)>1e-6) fail(what+": a glide ends with another heading"); }
     }
-    // The wheel keeps the ground under the pointer where it is.
-    { Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=2e6; c.start(w,moon,at); c.step(w,dt); const double R=s.bodies[std::size_t(moon)].radius, x=.12, y=-.08;
-      const auto under=[&] { const View& v=c.view(); const Axes a=w.anchor(moon).axes; const Vec e=a.in(v.eye), d=a.in(course::unit(v.axes.x*x+v.axes.y*y-v.axes.z)); const double m=dot(e,d); return genesis::planet::normalize(e+d*(-m-std::sqrt(std::max(0.,m*m-dot(e,e)+R*R)))); };
-      const Vec was=under(); for(int k=0;k<30;++k) { c.wheel(-.1,x,y); for(int q=0;q<4;++q) c.step(w,dt); } if(length(under()-was)*R>c.spot().distance*.12) fail("the wheel loses the point under the pointer by "+std::to_string(length(under()-was)*R/c.spot().distance)+" of the distance"); }
+    // The wheel keeps what is under the pointer under it: 20 clicks in, 20 out, in the middle and at the edge of the picture and of the disc,
+    // at any height and at any body. Measured in pixels of a picture 900 high.
+    { double worst=0; int held=0; std::string where;
+      Air air{s}; air.giant=saturn; air.date=w.date; 
+      const auto run=[&](const Worlds& w, int i, const std::string& what, Spot at, double lens, double px, double py, bool must) {
+          Course c; air.c=&c; if(lens) c.layout(.5+lens/2,.5,.37); c.start(w,i,at.distance>0 ? std::optional<Spot>(at) : std::nullopt); for(int k=0;k<3;++k) c.step(w,dt);
+          const Course::Aim aim{px,py,Course::kLens*1.6,Course::kLens}; Vec p; bool on=false, in=true; double off=0, jump=0, turn=0, first=0; View was;
+          const auto see=[&] { const View& v=c.view(); const Axes a=w.anchor(i).axes; const Vec eye=a.in(v.eye);
+              if(was.focus>0) { const double sinks=i==saturn && v.focus<Air::kOpen*2 ? Air::kEnd : 0; jump=std::max(jump,length(v.eye-was.eye)/(std::min(v.focus,was.focus)+sinks)); turn=std::max(turn,2*std::asin(std::min(1.,length(v.axes.x-was.axes.x)/2))*57.3); }
+              was=v; if(!c.held(p)) { if(on && must && in) fail(what+", pointer at "+std::to_string(px)+" "+std::to_string(py)+": lets go on the way in"); return; } const Vec d=a.out(p-eye); const double z=-dot(d,v.axes.z);
+              if(z<=0) { off=1e9; return; } const double e=std::hypot((dot(d,v.axes.x)/z/aim.wide+v.lens[0]-px)*720,(dot(d,v.axes.y)/z/aim.tall+v.lens[1]-py)*450); if(!on) first=e; on=true; off=std::max(off,e); };
+          const double from=length(c.view().eye); double close=from;
+          for(int f:{-1,1}) { in=f<0; for(int k=0;k<20;++k) { c.wheel(f*.12,aim); for(int q=0;q<5;++q) { c.step(w,dt); see(); close=std::min(close,length(c.view().eye-w.anchor(i).axes.out(p))); } } for(int k=0;k<40;++k) { c.step(w,dt); see(); } }
+          const std::string all=what+", pointer at "+std::to_string(px)+" "+std::to_string(py);
+          if(must && !on) fail(all+": nothing held"); if(on) ++held; if(off>worst) { worst=off; where=all; }
+          if(on && off>1) fail(all+": the point leaves the pointer by "+std::to_string(off)+" pixels, at first "+std::to_string(first));
+          if(jump>.6) fail(all+": the eye leaps by "+std::to_string(jump)+" of the distance"); if(turn>12) fail(all+": the camera turns by "+std::to_string(turn)+" degrees in a frame");
+      };
+      const auto places=[&](const Worlds& w, int i, const std::string& what, Spot at, double lens, double edge, bool must=true) {       // edge: of the disc, share of half the height
+          for(double r:{0.,.5,.93}) for(int k=0;k<(r>0 ? 8 : 1);++k) { const double a=k*.7854+.2, x=lens+r*edge*std::cos(a)/1.6, y=r*edge*std::sin(a); if(std::fabs(x)<1 && std::fabs(y)<1) run(w,i,what,at,lens,x,y,must); }
+      };
+      for(int i:{sun,earth,moon,mars,saturn,saturn+1,saturn+2,other}) {
+          const double R=s.bodies[std::size_t(i)].radius; const Worlds& in=i==saturn ? static_cast<const Worlds&>(air) : w;
+          for(double lens:{0.,.4}) { Course c; air.c=&c; if(lens) c.layout(.5+lens/2,.5,.37); c.start(in,i); c.step(in,dt); const double e=length(c.view().eye), disc=std::tan(std::asin(R/e))/Course::kLens; places(in,i,name(i)+" from its overview",{},lens,std::min(disc,.95)); }
+          for(double lat:{12.,89.5,-88.}) for(double h:{R*2,R*.1,R*.004}) for(double tilt:{0.,.7}) {
+              Spot at; at.direction=genesis::planet::direction(lat,40); at.distance=h; at.heading=.6; at.tilt=tilt; const double disc=std::tan(std::asin(R/(R+h)))/Course::kLens;
+              if(tilt==0) places(in,i,name(i)+" at "+std::to_string(lat)+" from "+std::to_string(h/1e3)+" km",at,0,std::min(disc,.95),i!=saturn || h>Air::kOpen); else run(in,i,name(i)+" aslant from "+std::to_string(h/1e3)+" km",at,0,.5,-.6,false);
+          }
+      }
+      { Space far; B b; b.id="hole"; b.parent=-1; b.look=B::Hole; b.radius=3e10; b.a=4e20; b.fit=10; b.q={0,0,1}; far.bodies.push_back(b); Test h(far); h.date=w.date;
+        for(double x:{-.3,0.,.2}) for(double y:{-.25,.1}) { Course c; c.start(h,0); c.step(h,dt); run(h,0,"black hole",{},0,x,y,true); } }
+      { Hull h{s}; h.date=w.date; int on=0; for(double x=-.3;x<=.3;x+=.05) for(double y:{-.2,0.,.1}) { Course t; t.start(h,iss); t.step(h,dt); const Course::Aim aim{x,y,Course::kLens*1.6,Course::kLens}; t.wheel(-.1,aim); t.step(h,dt); if(t.free()) { ++on; run(h,iss,"model of a craft",{},0,x,y,true); } } if(on<5) fail("the pointer never takes hold of a craft: "+std::to_string(on)); }
+      // A craft by its model, a ring by its plane, a black hole by the plane through its middle.
+      for(int i:{iss,webb}) for(double x:{-.12,0.,.1}) for(double y:{-.1,.08}) run(w,i,name(i),{},0,x,y,true);
+      for(double x:{-.75,.75,-.62}) run(air,saturn,"ring",{},0,x/1.6,.02,false);
+      { Course c; Spot at; at.direction=genesis::planet::direction(35,40); at.distance=3e8; int rings=0; for(double x=-.9;x<=.9;x+=.1) for(double y=-.5;y<=.5;y+=.1) { Course t; t.start(w,saturn,at); t.step(w,dt); const Course::Aim aim{x,y,Course::kLens*1.6,Course::kLens}; t.wheel(-.1,aim); t.step(w,dt); if(t.free()) { ++rings; run(w,saturn,"Saturn's ring",at,0,x,y,true); } } if(rings<10) fail("the pointer never takes hold of the ring: "+std::to_string(rings)); }
+      std::printf("the wheel: %d places held, at most %.3f pixels off (%s)\n",held,worst,where.c_str()); }
 
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};

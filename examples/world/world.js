@@ -65,7 +65,7 @@ function other(q, infos) {
 // Dust over Mars in a clear season: optical depth .45 (Lemmon et al. 2015, Icarus 251, 96: .3 to 1 away from storms). Without it shadows there are black.
 // From space it stays as it was: the map was taken through this dust already.
 const DUST = 14200;
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.overcast && g.air && g.air.ground) { const y = c => .3 * c[0] + .59 * c[1] + .11 * c[2], c = g.air.ground, k = .24 / Math.max(y(c), 1e-3) / Math.max(.05, y(g.ground.soil)); b.air.glow = c.map(v => v * k); } if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }      // maps made before the clouds had a thickness
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }      // maps made before the clouds had a thickness
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille, miePermille: DUST }); };
 
@@ -435,7 +435,7 @@ dive(q = {}) {
     /// For checks: ms a frame for the light between a craft and its ground (0: none, -1: as usual), shade in its corners.
     bounce(ms = -1, corners = true) { M._world_bounce(ms, corners ? 1 : 0); return this; },
     /// x, y: shares of the picture; the ground there stays under the pointer.
-    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f) { M._world_zoom(f); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f, x = NaN, y = NaN) { M._world_zoom(f, x, y); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
@@ -573,7 +573,7 @@ function gestures(c, view) {
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { view.zoom(gap / d); const w = angle - t; if (!view.state().orbit) view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { const r = c.getBoundingClientRect(); view.zoom(gap / d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height); const w = angle - t; if (!view.state().orbit) view.turn(Math.atan2(Math.sin(w), Math.cos(w)) * 200, (a[1] + b[1]) / 2 - mid); } gap = d; angle = t; mid = (a[1] + b[1]) / 2;
   });
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());

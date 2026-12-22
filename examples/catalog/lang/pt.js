@@ -122,5 +122,7 @@ GENESIS_LANG({
 "Страница NASA":"Página da NASA",
 "Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.":"Dados: NASA Exoplanet Archive, obtidos em {d}. “Medido” significa tirado de um artigo científico; uma “estimativa” vem de outras grandezas, não da observação.",
 "Каталог не загрузился. Обновите страницу.":"O catálogo não carregou. Atualize a página.",
-"#экзопланета":{"one": "exoplaneta", "other": "exoplanetas"}
+"#экзопланета":{"one": "exoplaneta", "other": "exoplanetas"},
+"до {n} св. лет":"até {n} anos-luz",
+"Твёрдой поверхности нет. Высокая дымка прячет облака и делает цвет бледным.":"Não há superfície sólida. Uma névoa alta esconde as nuvens e deixa a cor pálida."
 });

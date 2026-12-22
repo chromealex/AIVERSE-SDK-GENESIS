@@ -1,6 +1,7 @@
 // Stills of the ground's materials alone on a headless GLES 3 context: a piece of a planet under the eye, what Ground.h does with
 // Macro.h, without tiles. The shares of what lies there are given, so every material can be looked at.
 //   genesis_macro_check GLOBE_DIR MATERIALS_DIR OUT.jpg METRES PITCH "sand rock snow ice grass trees" [WIDTH HEIGHT] [lean|full] [TILT]
+// Sand and rock both 1: set lava. SEA=METRES puts it under water, FLOW=0..3 shows one kind: ropes, blocks, glass, pillows.
 // TILT: degrees the ground rises away from the eye. METRES: from the eye to the ground along the middle of the picture. A share of 2 grows across the picture from 0 to 1.
 #include "Macro.h"
 #include "Volume.h"
@@ -35,7 +36,7 @@ in vec2 vUv; layout(location=0) out vec4 o;
 vec3 scene(vec2 uv){ vec2 s=(uv*2.-1.)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz); vec3 g=vec3(0,cos(uGrow.z),sin(uGrow.z)); float t=-uLens.z*g.y/min(dot(d,g),-1e-4); return d*t/uLens.w; }
 void main(){ vec2 uv=vUv+uShift.xy; vec3 p=scene(uv), up=uUp.xyz, n=vec3(0,cos(uGrow.z),sin(uGrow.z)); vec4 lie=mix(uShare,vec4(vUv.x),step(1.5,uShare)); vec2 grow=mix(uGrow.xy,vec2(vUv.x),step(1.5,uGrow.xy));
   vec3 alb=mix(mix(mix(uSoil.rgb,uSand.rgb,lie.x),uRock.rgb,lie.y),vec3(.03,.07,.015),max(grow.x,grow.y)*.8); alb=mix(alb,vec3(.8,.83,.87),lie.z);
-  float rough,sky,lit; macroGround(p,up,lie,grow,alb,n,rough,sky,lit);
+  float rough,sky,lit; mcSea=uShift.z; macroGround(p,up,lie,grow,alb,n,rough,sky,lit);
   vec3 v=-normalize(p), h=normalize(v+uSun.xyz); float nl=max(dot(n,uSun.xyz),0.), a2=pow(rough,4.), nh=max(dot(n,h),0.), k=nh*nh*(a2-1.)+1., f=.04+.96*pow(1.-max(dot(h,v),0.),5.);
   vec3 c=alb*(vec3(3.,2.85,2.6)*nl*lit+vec3(.42,.55,.8)*sky*(.6+.4*dot(n,up)))+vec3(3.,2.85,2.6)*nl*lit*f*a2/(k*k*4.*max(nl,.1)+1e-5);
   c*=.62; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.); }
@@ -63,12 +64,12 @@ int main(int argc, char** argv) {
     const double tall=std::tan(.31); put(0,tall*width/height,tall,high,f.unit); put(1,1,0,0,0); put(2,0,std::cos(pitch),-std::sin(pitch),0); put(3,0,std::sin(pitch),std::cos(pitch),0); put(4,0,1,0,0); put(5,f.sun.x,f.sun.y,f.sun.z,0);
     double q[6]{}; std::sscanf(argv[6],"%lf %lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4,q+5); put(6,q[0],q[1],q[2],q[3]); put(7,q[4],q[5],argc>10 ? std::atof(argv[10])*genesis::planet::kPi/180 : 0,0);
     const auto ground=[&](const char* k, int i) { const auto& c=g["ground"][k]; put(i,c[0].toDouble(.2),c[1].toDouble(.2),c[2].toDouble(.2),1); }; ground("soil",8); ground("rock",9); ground("sand",10);
-    gw::Program draw; const std::string body=gw::Macro::glsl(0,1,lean)+kView;
+    gw::Program draw; const char* flow=std::getenv("FLOW"); const std::string body=(flow ? "#define MC_FLOW "+std::string(flow)+"\n" : std::string())+gw::Macro::glsl(0,1,lean)+kView;
     if (!draw.init(*dev,"macro ground",{body,2,2,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",draw.error().c_str()); return 1; }
     const auto shot=gw::target(*dev,width,height,gfx::PixelFormat::RGBA8,false,"shot");
     std::vector<float> sum(std::size_t(width*height*3)); std::vector<std::uint8_t> out; constexpr int turns=4; const auto t0=std::chrono::steady_clock::now();
     for (int k=0;k<turns;++k) {     // gathers frames as PRISMA does
-        put(11,((k&1)*.5-.25)/width,((k>>1)*.5-.25)/height,0,0);
+        put(11,((k&1)*.5-.25)/width,((k>>1)*.5-.25)/height,std::getenv("SEA") ? std::atof(std::getenv("SEA")) : -1.,0);
         gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); draw.use(*dev); macro.bind(*dev,f,0,1); dev->setUniforms(0,&u,sizeof u); dev->draw(3); dev->endPass();
         dev->captureTexture(shot,[&](int,int,std::vector<std::uint8_t> a) { out=std::move(a); }); dev->endFrame(); dev->beginFrame(width,height);
         if (out.size()<std::size_t(width*height*4)) { std::fprintf(stderr,"no picture: %s\n",dev->lastError().c_str()); return 1; }
