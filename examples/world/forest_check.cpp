@@ -74,13 +74,13 @@ int main(int argc, char** argv) {
     Image life(maps+"life.jpg"), soil(maps+"ground.jpg");
     int size=0; const std::string packed=file(maps+"height.bin"); char* relief=stbi_zlib_decode_malloc(packed.data(),int(packed.size()),&size);
     const int width=int(number("width",2048)); if (!life.p || !soil.p || size!=width*width) { std::fprintf(stderr,"no maps in %s\n",maps.c_str()); return 1; }
-const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}); std::free(relief);
+    const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}); std::free(relief);
     if (!surface) { std::fprintf(stderr,"no ground in %s\n",maps.c_str()); return 1; }
     const gp::Surface& ground=*surface;
     const auto canopy=text.find("\"canopy\":{"); if (canopy==std::string::npos) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
-    auto plan=gw::ForestPlan::of(number("heightM",20,canopy),number("crownM",10,canopy),word("habit",canopy),word("leaf",canopy));
-    triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark);
-    plan.air.rayleighPermille=number("rayleighPermille",1000); plan.air.rayleighHeightM=number("rayleighHeightM",8000); plan.air.miePermille=number("miePermille",1000); plan.air.mieHeightM=number("mieHeightM",1200); plan.air.ozone=true;
+    if (!surface->wood()) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
+    gw::ForestPlan plan; plan.wood=*surface->wood(); triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); gw::AirModel gas;
+    gas.rayleighPermille=number("rayleighPermille",1000); gas.rayleighHeightM=number("rayleighHeightM",8000); gas.miePermille=number("miePermille",1000); gas.mieHeightM=number("mieHeightM",1200); gas.ozone=true;
 
     const double lat=std::atof(argv[4]), lon=std::atof(argv[5]), alt=std::atof(argv[6]), rad=gp::kPi/180, pitch=std::atof(argv[7])*rad, heading=std::atof(argv[8])*rad, high=std::atof(argv[9])*rad, R=ground.radius();
     gw::Frame f; f.width=argc>11 ? std::atoi(argv[10]) : 1280; f.height=argc>11 ? std::atoi(argv[11]) : 720;
@@ -101,16 +101,18 @@ const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(
     gw::ForestQuality quality; if (argc>13) for (int i=0;i<3;++i) quality.models[i]=std::atoi(argv[13])<=i ? 60 : 0;
     gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(shadow);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
-    for (const auto& k:plan.kinds) {
-        const std::string raw=file(plants+k.model+".bin"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n); const bool palm=k.model=="palm";
-        Image a(plants+(palm ? "foliage.png" : "leaves.png")), b(plants+(palm ? "relief.png" : "leaves-relief.png")), c(plants+(palm ? "bark.png" : k.model=="spruce" ? "bark-spruce.png" : "bark-oak.png"));
-        if (!bin || !a.p || !b.p || !c.p || !forest.model(*dev,k.model,{{bin,std::size_t(n)},a.view(),b.view(),c.view(),palm ? 11.0 : 0.0,palm ? 3.1 : 0.0})) { std::fprintf(stderr,"no model %s: %s\n",k.model.c_str(),forest.error().c_str()); return 1; }
+    for (const auto& k:plan.wood.kinds) {
+        const std::string name(k.model), raw=file(plants+name+".bin"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n); const bool palm=name=="palm", north=name=="pine" || name=="birch";
+        const std::string p[3]={palm ? "foliage" : north ? "leaves-north" : "leaves",palm ? "relief" : north ? "leaves-north-relief" : "leaves-relief",palm ? "bark" : "bark-"+(name=="shrub" ? "oak" : name)};
+        for (int i=0;i<3;++i) { Image a(plants+p[i]+".png"); if (!a.p) { std::fprintf(stderr,"no picture %s\n",p[i].c_str()); return 1; } forest.picture(*dev,p[i],a.view(),i==2); }
+        if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2],palm ? 11.0 : 0.0,palm ? 3.1 : 0.0})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
         std::free(bin);
     }
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     std::printf("models %.1f s, ",clock());
     std::size_t planted=0, tiles=0;
-    for (;;) { forest.prepare(*dev,f); const auto n=forest.needs(1000); if (n.empty()) break; for (const auto& q:n) { auto g=gp::plant(ground,q.tile,plan.wood,q.close); planted+=g.trees.size(); ++tiles; forest.give(q,std::move(g)); } }
+    std::vector<std::uint8_t> bytes; std::vector<gw::Want> wants;
+    for (;;) { forest.prepare(*dev,f); wants.clear(); forest.wants(wants); if (wants.empty()) break; for (const auto& q:wants) { bytes.clear(); gp::growWood(ground,q.tile,bytes); planted+=bytes.size()/sizeof(gp::Tree); ++tiles; forest.give(*dev,0,q.tile,bytes.data(),bytes.size()); } }
     std::printf("%zu trees planted in %zu tiles %.2f s, ",planted,tiles,clock());
 
     // Ground mesh.
@@ -136,7 +138,7 @@ const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(
     gfx::PipelineDesc pd; pd.shader=shader; pd.stride=sizeof(Knot); pd.attrCount=3; pd.attrs[0]={0,gfx::VertexFormat::Float3,0}; pd.attrs[1]={1,gfx::VertexFormat::Float3,12}; pd.attrs[2]={2,gfx::VertexFormat::Float4,24}; pd.cull=gfx::CullMode::None;
     const auto pipe=dev->createPipeline(pd); auto cd=pd; cd.depthOnly=true; cd.depthBiasConstant=3; cd.depthBiasSlope=3; const auto cast=dev->createPipeline(cd);
     gw::Program sky, film; if (!pipe.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
-    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(plan.air,R); air.prepare(*dev,f,lens);
+    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; forest.light(0,lit);
     const auto lay=[&](gfx::PipelineHandle p, bool sunward) {
         dev->setPipeline(p); if (!sunward) { light.bind(*dev,0); air.bind(*dev,5); forest.bindGround(*dev,0,3); } forest.bindShared(*dev,f,0,sunward); dev->setIndexBuffer(indices);
         for (const auto& q:pieces) { const aiverse::render::float4 u[2]={gw::pack(q.middle-f.eye),{sunward ? 1.f : 0.f,0,0,0}}; dev->setUniforms(0,u,sizeof u); dev->setVertexBuffer(q.knots); dev->drawIndexed(std::uint32_t(index.size())); } };

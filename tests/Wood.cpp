@@ -18,7 +18,7 @@ struct Ball : Surface {
 };
 
 int main() {
-    Ball ball; Wood wood; wood.crownM=14; wood.kinds=3; wood.shares[0]=1; wood.shares[1]=.2; wood.shares[2]=.14;
+    Ball ball; Wood wood; wood.crownM=14; wood.kinds={{.model="oak"},{.model="spruce",.share=.2},{.model="shrub",.share=.14,.bush=true}};
     const int level=woodLevel(ball.radius(),wood);
     const Tile big{4,level-2,(1<<(level-2))/2+7,(1<<(level-2))/3};
     const Grove far=plant(ball,big,wood,false);
@@ -54,6 +54,9 @@ int main() {
     double nearest=1e9;
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<i;++j) nearest=std::min(nearest,length(all[i]-all[j]));
     check(nearest>.15*wood.crownM,"two trunks keep apart",nearest);
+    const Wood earth=Wood::of(24,15,"branched","broad",true);
+    const auto most=[&](Climate c) { const WoodKind* o=nullptr; double top=0; for (const auto& k:earth.kinds) if (const double s=earth.share(k,c);s>top) { top=s; o=&k; } return o ? o->model : std::string_view("none"); };
+    check(most({3,.8})=="spruce" && most({15,.8})=="oak" && most({-5,.1})=="shrub","the Earth's trees follow the climate");
     ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
 
     std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);
