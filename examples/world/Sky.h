@@ -101,7 +101,7 @@ public:
         u.eye[3]=float(std::max(1.,height/1080.)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
         // Rays: the camera's axes in the Galaxy.
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
-        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*(camera.lensShift.x*th*asp)-t*(camera.lensShift.y*th);
+        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
         store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th/height)); store(u.home,g,0);
         if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
@@ -134,7 +134,7 @@ public:
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
             const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in) continue;
-            double k=1-smooth(height*.1,height*.2,s.px*(b.look==world::Body::Hole ? 12 : 1));
+            double k=b.look==world::Body::Hole ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }

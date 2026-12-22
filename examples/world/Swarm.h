@@ -43,6 +43,14 @@ public:
         for (const auto& r:l.rows) l.reach=std::max(l.reach,double(r.a*(1+r.e)));
         lists_.push_back(std::move(l)); return int(lists_.size())-1;
     }
+    /// One of them has become a body of the scene: its point goes. The texture is made anew, for this is seldom.
+    void drop(gfx::Device& dev, int list, int index) {
+        if (list<0 || std::size_t(list)>=lists_.size() || index<0 || std::size_t(index)>=lists_[std::size_t(list)].rows.size()) return;
+        List& l=lists_[std::size_t(list)]; Row& r=l.rows[std::size_t(index)]; r.a=.01f; r.e=0;      // to the middle of the planet, under its ground
+        std::vector<Row> all(std::size_t((l.rows.size()+kWide/2-1)/(kWide/2))*kWide/2); std::copy(l.rows.begin(),l.rows.end(),all.begin());
+        gfx::TextureDesc t; t.width=kWide; t.height=int(all.size()/(kWide/2)); t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="swarm orbits"; t.data=all.data();
+        const auto fresh=dev.createTexture(t); if (!fresh.valid()) return; dev.destroyTexture(l.sheet); l.sheet=fresh;
+    }
     void show(unsigned kinds) { kinds_=kinds; }
 
     void blend(gfx::Device& dev, const Frame& f) override {
@@ -66,7 +74,7 @@ public:
         const auto view=f.camera.view(); const double th=std::tan(f.camera.fovY*.5), asp=double(f.width)/f.height;
         Vec row[3]; for (int i=0;i<3;++i) row[i]=still_(f.body,f.julianDay,f.turn[i]); const Vec eye=still_(f.body,f.julianDay,f.eye)*(1/f.radius);
         for (std::size_t n=0;n<lists_.size();++n) if (const List& l=lists_[n];l.body==f.body) for (std::size_t i=0;i<l.rows.size();i+=l.rows.size()>5000 ? std::size_t(every) : 1) {
-            const Row& r=l.rows[i]; if (!(kinds_>>int(r.kind)&1)) continue;
+            const Row& r=l.rows[i]; if (r.a<.5f || !(kinds_>>int(r.kind)&1)) continue;
             const Vec at=place(r,f.julianDay-l.epoch,l.j2), d=at-eye;
             const auto c=view.transformPoint({float(planet::dot(row[0],d)),float(planet::dot(row[1],d)),float(planet::dot(row[2],d))}); if (c.z>=0) continue;
             const double px=.5+.5*(c.x/(-c.z*th*asp)+f.camera.lensShift.x), py=.5-.5*(c.y/(-c.z*th)+f.camera.lensShift.y), way=std::hypot((px-x)*asp,py-y); if (way>=far) continue;
