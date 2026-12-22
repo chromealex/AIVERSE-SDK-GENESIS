@@ -26,7 +26,7 @@ struct SmokePlace {
 };
 inline constexpr SmokePlace kSmokePlaces[]{
     {"nyos",SmokePlace::Jet,6.439207,10.295241,1.9,.07,4.6,9,.06,2500,false},
-    {"krakatoa",SmokePlace::Steam,-6.102,105.423,0,13,260,5,.62,30000,false},
+    {"krakatoa",SmokePlace::Steam,-6.102495,105.42291,0,13,260,5,.62,30000,false},
     {"chelyabinsk",SmokePlace::Trail,54.836,61.455,31700,0,0,0,0,900000,true},
 };
 /// The trail of Chelyabinsk. Places: CBET 3423, between them straight lines. Radii: Borovička et al. 2013 (10.1038/nature12671): dust from
