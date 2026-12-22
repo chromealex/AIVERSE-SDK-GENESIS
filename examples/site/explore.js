@@ -141,7 +141,7 @@ let reading=false,aside=0;                  // the «Atlas» tab, and how far th
 function anchor(){const a=middle();if(!aside||thin())return a;const k=(p,q)=>p+(q-p)*aside;return {x:k(a.x,1),y:k(a.y,.52),radius:k(a.radius,.42)};}
 function middle(){
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
-  const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;return {x:(l+room*.5)/w,y:.5,radius:Math.min(.37,room*.52/h)};
+  const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1100?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-150)/2));return {x:(l+room*.5)/w,y:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=ph*16/9;
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [view,solar,moon])if(v&&v.layout)v.layout(a);}

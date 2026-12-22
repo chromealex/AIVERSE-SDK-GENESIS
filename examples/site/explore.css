@@ -112,3 +112,4 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The first screen holds the page until «Дальше» is pressed: what is below takes no height, but keeps its layout. */
 .hold main,.hold footer{height:0;margin:0;padding:0;border:0;overflow:hidden;visibility:hidden}main section:focus{outline:none}
 @media(max-height:700px) and (min-width:821px) and (max-width:1100px){.explore:not(.near) .spots{bottom:18px}.explore:not(.near) .spots button:not(.craft-button){min-height:28px;font-size:14px}}
+@media(max-width:1100px) and (min-width:821px){.explore.near>.spot{bottom:118px}}
