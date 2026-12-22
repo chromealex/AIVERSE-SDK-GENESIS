@@ -14,7 +14,7 @@ using planet::cross; using planet::dot; using planet::length; using planet::norm
 namespace {
 constexpr double kRad=kPi/180;
 constexpr float kTile=1.44f;                        // metres of one repeat of a finish (kit.py, web_craft.py)
-constexpr int kFinishes=7, kFinishMaps=3;           // mylar, the eighth, is foil of another colour
+constexpr int kCells=4, kFinishes=7, kFinishMaps=3;           // mylar, the eighth, is foil of another colour
 constexpr double kKeep=20;                          // seconds a model stays after it was last seen
 constexpr double kPoint=1.2;                        // pixels: smaller is a point of the page
 
@@ -28,6 +28,18 @@ double chance(const std::string& s) {
     for (unsigned char c:s) h=(h^c)*16777619u;
     return h/4294967296.0;
 }
+// True anomaly from the mean one.
+double anomaly(double e, double m) {
+    if (e<1) {
+        m=std::remainder(m,2*kPi);
+        double E=e<.8 ? m : std::copysign(kPi*.9,m);
+        for (int k=0;k<30;++k) E-=(E-e*std::sin(E)-m)/(1-e*std::cos(E));
+        return 2*std::atan(std::sqrt((1+e)/(1-e))*std::tan(E/2));
+    }
+    double H=std::asinh(m/e);
+    for (int k=0;k<40;++k) H-=(e*std::sinh(H)-H-m)/(e*std::cosh(H)-1);
+    return 2*std::atan(std::sqrt((e+1)/(e-1))*std::tanh(H/2));
+}
 double number(const Json& j, const char* key, double none=0) { return j[key].toDouble(none); }
 std::array<double,6> six(const Json& j) {
     std::array<double,6> v{};
@@ -39,7 +51,7 @@ std::array<double,6> six(const Json& j) {
 struct Turn {
     Vec x,y,z; bool known=false;
     explicit Turn(const Json& pole) {
-        if (pole.size()<3) return;
+        if (pole.size()<2) return;
         const double a=pole[std::size_t(0)].toDouble()*kRad, d=pole[1].toDouble()*kRad;
         z={std::cos(d)*std::cos(a),std::cos(d)*std::sin(a),std::sin(d)};
         x={-std::sin(a),std::cos(a),0}; y=cross(z,x); known=true;
@@ -59,16 +71,7 @@ bool orbitOf(const Json& c, const std::string& id, double R, double gm, const Tu
         const auto [a,e,inc,node,peri,mean]=six(path["els"]);
         const double N=node*kRad, i=inc*kRad, u=peri*kRad, m=mean*kRad;
         const Vec X{std::cos(N),std::sin(N),0}, Y{-std::sin(N)*std::cos(i),std::cos(N)*std::cos(i),std::sin(i)};
-        double f=0;
-        if (e<1) {
-            double E=m;
-            for (int k=0;k<30;++k) E-=(E-e*std::sin(E)-m)/(1-e*std::cos(E));
-            f=2*std::atan(std::sqrt((1+e)/(1-e))*std::tan(E/2));
-        } else {
-            double H=std::asinh(m/e);
-            for (int k=0;k<40;++k) H-=(e*std::sinh(H)-H-m)/(e*std::cosh(H)-1);
-            f=2*std::atan(std::sqrt((e+1)/(e-1))*std::tanh(H/2));
-        }
+        const double f=anomaly(e,m);
         w={a*(1-e)*1000,e,own(X*std::cos(u)+Y*std::sin(u)),own(Y*std::cos(u)-X*std::sin(u)),f};
         return true;
     }
@@ -104,7 +107,8 @@ Vec onWay(const Way& w, double f) {
     return w.low*(r*std::cos(f))+w.along*(r*std::sin(f));
 }
 
-Craft::Craft(Want want, Read read, Height height) : want_(std::move(want)), read_(std::move(read)), height_(std::move(height)) {}
+Craft::Craft(Want want, Read read, Height height, Own own)
+    : want_(std::move(want)), read_(std::move(read)), height_(std::move(height)), own_(std::move(own)) {}
 
 bool Craft::init(gfx::Device& device) { device_=&device; return true; }
 
@@ -130,8 +134,26 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
     bodies_[index]=std::move(body);
 }
 
-void Craft::track(const std::string& live, const Way& way) {
-    for (auto& [index,body]:bodies_) for (auto& it:body.items) if (it.live==live) { it.way=way; it.hasWay=true; }
+void Craft::track(int body, const std::string& live, Track track) {
+    if (track.rows.empty()) return;
+    if (Item* it=find(body,live)) { it->track=std::move(track); it->tracked=0; }
+}
+
+// The nearest row of the feed carried on to the moment: Kepler, and the slow turn of node and pericentre at the Earth.
+void Craft::fly(int index, const Body&, Item& it, double jd) {
+    const Track& t=it.track;
+    if (t.rows.empty() || it.tracked==jd) return;
+    it.tracked=jd;
+    const int i=int(std::clamp(std::round((jd-t.from)/t.step),0.,double(t.rows.size()-1)));
+    const double dt=jd-t.from-i*t.step;
+    const auto [a,e,inc,node,peri,mean]=t.rows[std::size_t(i)];
+    const double n=std::sqrt(t.gm/std::pow(std::fabs(a)*1000,3))*86400, c=std::cos(inc*kRad), s=std::sin(inc*kRad);
+    const double drag=t.oblate ? 1.5*1.08262668e-3*std::pow(6378.137/(a*(1-e*e)),2)*n : 0;
+    const double N=node*kRad-drag*c*dt, w=peri*kRad+drag*(2-2.5*s*s)*dt;
+    const Vec X{std::cos(N),std::sin(N),0}, Y{-std::sin(N)*c,std::cos(N)*c,s};
+    it.way={std::fabs(a)*1000*std::fabs(1-e),e,own_(index,jd,X*std::cos(w)+Y*std::sin(w)),own_(index,jd,Y*std::cos(w)-X*std::sin(w)),
+            anomaly(e,mean*kRad+n*dt)};
+    it.hasWay=true;
 }
 
 Craft::Item* Craft::find(int body, const std::string& id) {
@@ -141,14 +163,14 @@ Craft::Item* Craft::find(int body, const std::string& id) {
     return nullptr;
 }
 
-// Four points round the craft and one below it, asked once: the ground never changes under it.
+// Four points round the craft and one below it. Near the eye asked again: finer tiles of the ground are still coming.
 bool Craft::settle(int index, const Body& body, Item& it, double reach) {
-    if (it.settled) return true;
+    if (it.settled && !it.fine) return true;
     const Vec d=it.direction, N=north(d), E=cross(N,d);
     const double r=std::clamp(reach*.3,.1,4.), R=body.radius;
     const auto at=[&](double n, double e) { return height_(index,normalize(d+N*(n/R)+E*(e/R)),.02); };
     const double c=at(0,0), n=at(r,0), s=at(-r,0), e=at(0,r), w=at(0,-r);
-    if (!std::isfinite(c+n+s+e+w)) return false;
+    if (!std::isfinite(c+n+s+e+w)) return it.settled;
     it.ground=std::min((n+s+e+w)/4,c+.04*r);
     it.up=normalize(d+N*std::clamp((s-n)/(2*r),-.45,.45)+E*std::clamp((w-e)/(2*r),-.45,.45));
     return it.settled=true;
@@ -167,7 +189,7 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
         return true;
     }
     if (!it.onGround && !(it.altitude>0)) return false;     // a working craft whose orbit has not come yet
-    if (it.onGround && !settle(index,body,it,p.size)) return false;
+    if (it.onGround) settle(index,body,it,p.size);     // until it answers, the mean height will do for a camera on its way
     p.at=it.direction*(body.radius+(it.onGround ? it.ground : it.altitude));
     const Vec n=north(it.direction), e=cross(n,it.direction), y=it.up;
     const Vec f=n*std::cos(it.heading*kRad)+e*std::sin(it.heading*kRad);
@@ -175,13 +197,36 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     return true;
 }
 
-bool Craft::place(int body, const std::string& id, Place& p) {
+bool Craft::place(int body, const std::string& id, double jd, Place& p) {
     Item* it=find(body,id);
     if (!it) return false;
+    fly(body,bodies_[body],*it,jd);
     const auto s=shapes_.find(it->model);
     if (!pose(body,bodies_[body],*it,s!=shapes_.end() && s->second.model ? &s->second : nullptr,p)) return false;
     if (s==shapes_.end() || !s->second.model) return true;
     if (it->size<p.size) p.size=it->size;       // thin booms longer than the craft itself
+    return true;
+}
+
+// Only what is drawn as a model can be come close to.
+double Craft::nearest(int index, Vec eye, double jd) {
+    double best=1e300;
+    const auto b=bodies_.find(index);
+    if (b==bodies_.end()) return best;
+    for (auto& it:b->second.items) {
+        const auto s=shapes_.find(it.model);
+        if (s==shapes_.end() || !s->second.model || (it.passes && !(index==aimBody_ && it.id==aim_))) continue;
+        fly(index,b->second,it,jd);
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        best=std::min(best,std::max(length(at-eye)-s->second.size*.55,.02));
+    }
+    return best;
+}
+
+bool Craft::hold(int body, const std::string& id, double jd, Vec& at, double& size) {
+    Place p;
+    if (!place(body,id,jd,p)) return false;
+    at=p.at+p.y*p.middle; size=p.size;
     return true;
 }
 
@@ -191,7 +236,7 @@ bool Craft::finishes(gfx::Device& device) {
     if (dressed_) return true;
     bool here=true;
     const auto file=[](int i) { return "finish/"+std::to_string(i/kFinishMaps)+std::string(1,"cnr"[i%kFinishMaps])+".jpg"; };
-    for (int i=0;i<kFinishes*kFinishMaps;++i) here=want_(file(i)) && here;
+    for (int i=0;i<kFinishes*kFinishMaps;++i) here=want_(file(i))!=0 && here;
     if (!here) return false;
     for (int i=0;i<kFinishes*kFinishMaps;++i) {
         render::Image image; std::string bytes;
@@ -216,6 +261,7 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape) {
         auto& mat=m.materials[i];
         const Json& tint=x["tint"];
         mat.baseColor={float(tint[std::size_t(0)].toDouble(1)),float(tint[1].toDouble(1)),float(tint[2].toDouble(1)),1};
+        if (finish[i]==kCells) { mat.baseColor.x*=2.4f; mat.baseColor.y*=2.4f; mat.baseColor.z*=2.4f; }     // there is no blue sky to mirror
         mat.metallic=mat.roughness=1; mat.doubleSided=true;
         const int first=int(m.images.size());
         for (int k=0;k<kFinishMaps;++k) {
@@ -290,12 +336,14 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     if (s.model || s.failed) return s.model ? &s : nullptr;
     ++waiting_;
     const std::string file="models/"+model+".glb";
-    if (!want_(file) || !finishes(device) || loaded_) return nullptr;
+    const int here=want_(file);
+    if (here<0) { s.failed=true; --waiting_; return nullptr; }
+    if (!here || !finishes(device) || loaded_) return nullptr;
     loaded_=true;
     std::string bytes;
     std::unique_ptr<render::Model> m;
     if (read_(file,bytes)) m=render::loadModel(file,read_);
-    if (!m || !dress(*m,bytes,s) || !render::uploadModel(device,*m)) { s.failed=true; return nullptr; }
+    if (!m || !dress(*m,bytes,s) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
     s.model=std::move(m); --waiting_;
     return &s;
 }
@@ -316,15 +364,17 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         if (it.model.empty() || (it.passes && !aimed)) continue;
         const auto known=shapes_.find(it.model);
         const Shape* have=known!=shapes_.end() && known->second.model ? &known->second : nullptr;
+        fly(f.body,b->second,it,f.julianDay);
         // Before the ground has answered the distance comes from the radius alone.
         const Vec rough=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+it.altitude);
         const double size=have ? have->size : it.size;
+        it.fine=it.onGround && length(rough-f.eye)<2e4;
         const double about=std::max(length(rough-f.eye)-(it.onGround ? 9e3 : 0),size);
         if (!aimed && size/about*focal<kPoint) continue;
         ++wanted_;
         const Shape* s=shape(*device_,it.model);
         Place p;
-        if (!s || !pose(f.body,b->second,it,s,p)) continue;
+        if (!s || !pose(f.body,b->second,it,s,p) || (it.onGround && !it.settled)) continue;
         const Vec to=p.at-f.eye;
         const double d=length(to);
         if (s->size/d*focal<kPoint) continue;
@@ -335,6 +385,33 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
         draw.world=matrix(f,p,grow);
         draw.persistentId=(std::uint64_t(f.body+1)<<32|i)+(std::uint64_t(0xC4AF)<<48);
         if (units>kPlain) draw.flags=render::kDrawNoCastShadow;
+        // The body stands between the craft and the Sun: what is left is the light of its edge.
+        if (!b->second.star && !it.onGround) {
+            const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+            const double along=dot(p.at,sun), aside=length(p.at-sun*along)/b->second.radius;
+            const float dark=along<0 ? float(1-std::clamp((aside-.995)/.01,0.,1.))*.85f : 0.f;
+            draw.tint={1-dark,1-dark,1-dark,1};
+        }
+        // Off the ground nothing else needs the sun's map: it goes round the craft at hand.
+        if (d<s->size*60 && !it.onGround && f.altitude>s->size*8) {
+            const float r=float(s->size*.62/f.unit);
+            const auto c=f.toScene(p.at+p.y*s->middle)*float(grow);
+            renderer.setShadowQuality(render::ShadowQuality::Medium);
+            renderer.setShadowBounds(c-render::float3{r,r,r},c+render::float3{r,r,r});
+            if (b->second.star) {           // the Sun's own frame has no direction to the Sun, and its light is not that of 1 au
+                renderer.lighting.sunDir=f.toSceneAxis(normalize(p.at)*-1);
+                renderer.lighting.sunIntensity=1.25f;
+            }
+            const float lit=b->second.star ? 0.f : float(std::pow(b->second.radius/length(p.at),2));
+            renderer.lighting.skyColor={.05f,.055f,.065f};
+            renderer.lighting.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
+        } else if (d<s->size*60 && it.onGround) {
+            const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
+            const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=b->second.airless ? .05f : .04f+.4f*day;
+            renderer.lighting.skyColor={sky,sky,sky};
+            const float low=.03f+.2f*day;
+            renderer.lighting.groundColor={low,low*.95f,low*.88f};
+        }
         renderer.drawModel(draw);
     }
 }

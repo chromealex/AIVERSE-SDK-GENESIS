@@ -2,6 +2,7 @@
 //
 //   const view = await GenesisWorld.mount(canvas, {solar: 'solar/', globes: id => 'atlas/' + id + '/globe/', anchor: {x: .5, y: .5}});
 //   view.show('titan');  view.go({lat, lon, distance, tilt, heading});  view.zoom(.8);  view.home();  view.state();
+//   view.craft('voyager-1');  view.crafts;                  // to a craft and its card's data (docs/craft.md)
 //   view.time(jd);  view.layout({x, y});  view.loading;  view.capture();
 (() => {
 'use strict';
@@ -33,7 +34,7 @@ async function solar(o) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
@@ -49,6 +50,22 @@ async function mount(canvas, o) {
       w.jobs--; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
       heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
     };
+  }
+  // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
+  const files = new Map(), GM = 6.6743e-11, crafts = [];
+  const file = name => {
+    if (files.has(name)) return files.get(name); files.set(name, 0);
+    fetch(o.craft + name).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
+    return 0;
+  };
+  const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
+  async function fleet() {
+    const [index, live] = await Promise.all([json(o.craft + 'index.json'), o.live ? json(o.live).catch(() => null) : null]);
+    await Promise.all(Object.keys(index).map(async id => {
+      const body = names.indexOf(id); if (body < 0) return; const cards = await json(o.craft + id + '.json'), f = scene.files[id].facts;
+      heapText(JSON.stringify(cards), p => M._world_cards(body, (f.massKg || 0) * GM, id === 'sun' ? 1 : 0, f.pressurePa > 100 ? 0 : 1, p)); for (const c of cards.craft) crafts.push({ ...c, body: id });
+      for (const t of live && live.craft[id] || []) if (t.els.length) { const rows = new Float64Array(t.els.flat()), g = (f.massKg || 0) * GM; heapText(t.id, n => heap(new Uint8Array(rows.buffer), p => M._world_track(body, n, g, t.from, t.step, id === 'earth' ? 1 : 0, t.els.length, p))); }
+    }));
   }
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const pixels = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
@@ -69,16 +86,19 @@ async function mount(canvas, o) {
       } catch (e) { console.warn('world: ' + e.message); view.lost = e.message; }
     },
     frame(drawn) { view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
+    file,
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
     started() { page.ok(); }
   };
   const view = {
-    names, scene, lost: null, drawn: false,
+    names, scene, crafts, lost: null, drawn: false,
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 11); return { body: names[s[0]], lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10] }; },
     get loading() { const s = this.state(); return s.share >= 1 && !this.lost ? null : { share: s.share, lost: !!this.lost }; },
     go(q) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     from(id) { const b = scene.files[id], v = b.view || {}, at = v.from || [12, 0], ring = v.rings ? v.rings[1] : 1; return { body: id, lat: at[0], lon: at[1], distance: b.facts.radiusKm * 1000 * (1 / Math.sin(Math.atan((this.anchor && this.anchor.radius || .37) * 2 * Math.tan(.31) * Math.min(1, canvas.clientWidth / canvas.clientHeight))) * (ring > 1 ? ring * .8 : 1) - 1), tilt: 0, heading: 0 }; },
     show(id, fly = true) { return this.go({ ...this.from(id), fly }); },
+    // Two and a half of its sizes away, a little from above. False: there is no such craft, or no way of it is known.
+    craft(id, q = {}) { const c = crafts.find(c => c.id === id && (!q.body || c.body === q.body)); return !!c && !!heapText(c.id, p => M._world_approach(names.indexOf(c.body), p, q.sizes || 2.7, q.tilt ?? (c.body === 'sun' ? 140 : 65), q.heading ?? NaN, q.fly === false ? 0 : 1)); },
     home() { return this.show(this.state().body); },
     zoom(f) { M._world_zoom(f); return this; }, turn(h, t) { M._world_turn(h, t); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
     // Where the body stands and how big it is, shares of the page (radius of the shorter side); the page may call it every frame.
@@ -92,7 +112,7 @@ async function mount(canvas, o) {
   });
   text(JSON.stringify({ epoch: scene.epoch, bodies: scene.bodies.map(({ info, ...b }) => b) }));
   view.time(o.jd); view.layout(o.anchor || {}); view.show(o.start, false);
-  gestures(canvas, view); return view;
+  gestures(canvas, view); view.fleet = fleet().catch(e => console.warn('world: ' + e.message)); return view;
 }
 
 function gestures(c, view) {

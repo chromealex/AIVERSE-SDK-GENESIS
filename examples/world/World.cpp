@@ -1,10 +1,14 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
+#include "Craft.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <emscripten/emscripten.h>
 
@@ -18,6 +22,7 @@ EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['w
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
+EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
 
 namespace {
@@ -40,8 +45,9 @@ Turn blend(const Turn& a, const Turn& b, double t) {
     return {turned(a.x,n,w*t),turned(a.y,n,w*t),turned(a.z,n,w*t)};
 }
 
-/// How a view of a body is held: a place on the ground, the way to it, tilt from the vertical, compass heading.
-struct Pose { int body=0; Vec at{1,0,0}; double distance=3e7, tilt=0, heading=0; };
+/// How a view of a body is held: a place on the ground, the way to it, tilt from the vertical, compass heading. `thing` is held
+/// instead of the place: a craft on the ground, in orbit or on its way.
+struct Pose { int body=0; Vec at{1,0,0}; double distance=3e7, tilt=0, heading=0; std::string thing; };
 
 class World {
     gfx::Device* dev=nullptr;
@@ -85,6 +91,42 @@ public:
     double shift[2]{0,0};                       // where the body stands on the page, NDC
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
+
+    Craft* craft=nullptr;
+    void addCraft() {
+        const auto file=[](const std::string& name) { return "/craft/"+name; };
+        auto c=std::make_unique<Craft>(
+            [](const std::string& name) { return pageFile(name.c_str()); },
+            [file](const std::string& name, std::string& out) {
+                std::ifstream in(file(name),std::ios::binary);
+                if (!in) return false;
+                out.assign(std::istreambuf_iterator<char>(in),{});
+                return true;
+            },
+            [this](int body, Vec dir, double) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) || !extra[std::size_t(body)].globe ? h : NAN; },
+            [this](int body, double day, Vec v) { return space.axes(body,day).in(v); });
+        craft=c.get(); add(std::move(c));
+    }
+    bool held(const Pose& p, Vec& at, double& size) const {
+        if (!p.thing.empty()) for (const auto& l:layers) if (l->hold(p.body,p.thing,jd,at,size)) return true;
+        return false;
+    }
+    /// The camera goes to a thing of a layer and stays with it. False while its place is not known yet.
+    bool approach(int body, const std::string& id, double sizes, double tilt, double heading, bool fly) {
+        Pose p; p.body=body; p.thing=id; p.tilt=tilt; p.heading=heading;
+        Vec at; double size=0;
+        if (!held(p,at,size)) return false;
+        p.at=normalize(at); p.distance=size*sizes;
+        if (!std::isfinite(heading)) {          // the Sun behind the shoulder
+            int sun=0; for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Star) { sun=int(i); break; }
+            const Vec light=body==sun ? p.at*-1 : normalize(space.axes(body,jd).in(space.from(body,sun,jd)));
+            const Vec n0=Vec{0,1,0}-p.at*p.at.y, n=length(n0)>1e-6 ? normalize(n0) : Vec{1,0,0}, e=cross(n,p.at);
+            p.heading=std::atan2(-dot(light,e),-dot(light,n))+.75;
+        }
+        if (craft) craft->aim(body,id);
+        go(p,fly);
+        return true;
+    }
 
     /// Clouds, sea, forest, craft: whatever is written to Layer.h. A layer that cannot start is left out.
     void add(std::unique_ptr<Layer> l) { if (l->init(*dev)) layers.push_back(std::move(l)); else { l->shutdown(*dev); pageFail(l->name()); } }
@@ -137,9 +179,10 @@ public:
     /// The point looked at, the camera's axes and the distance, all in axes of space, from the body's centre.
     void hold(const Pose& p, Vec& point, Turn& t) const {
         const Axes a=space.axes(p.body,jd);
-        const Vec up=normalize(p.at), n0=Vec{0,1,0}-up*up.y, north=length(n0)>1e-6 ? normalize(n0) : Vec{1,0,0}, east=cross(north,up);
+        Vec thing; double size=0; const bool own=held(p,thing,size);
+        const Vec up=normalize(own ? thing : p.at), n0=Vec{0,1,0}-up*up.y, north=length(n0)>1e-6 ? normalize(n0) : Vec{1,0,0}, east=cross(north,up);
         const Vec ahead=north*std::cos(p.heading)+east*std::sin(p.heading), back=up*std::cos(p.tilt)-ahead*std::sin(p.tilt), top=ahead*std::cos(p.tilt)+up*std::sin(p.tilt);
-        point=a.out(up*(space.bodies[std::size_t(p.body)].radius+floorOf(p)));
+        point=a.out(own ? thing : up*(space.bodies[std::size_t(p.body)].radius+floorOf(p)));
         t={a.out(cross(top,back)),a.out(top),a.out(back)};
     }
     Eye look() {
@@ -171,9 +214,18 @@ public:
         }
         pose=p; goal=p.distance; dirty=true;
     }
-    void zoom(double f) { goal=clampd(goal*f,.012,2e13); dirty=true; }
+    void zoom(double f) {
+        goal=clampd(goal*f,.012,2e13); dirty=true;
+        Vec at; double size=0;
+        if (flight.on || !held(pose,at,size)) return;
+        goal=std::max(goal,size*.45);
+        // Far enough away the hands hold the body again.
+        const double height=length(at)-space.bodies[std::size_t(pose.body)].radius;
+        if (goal>std::max(size*400,height*6)) { Pose p=pose; p.thing.clear(); p.at=normalize(at); p.distance=goal+std::max(height,0.0); p.tilt=0; if (craft) craft->aim(-1,""); go(p,true); }
+    }
     void drag(double dx, double dy) {           // shares of the page's height
         if (flight.on) return;
+        if (!pose.thing.empty()) { turn(dx*3,dy*2); return; }
         const double R=space.bodies[std::size_t(pose.body)].radius, k=std::min(pose.distance*2*std::tan(camera.fovY*.5)/R,1.6);
         const Vec up=normalize(pose.at), n0=Vec{0,1,0}-up*up.y, north=length(n0)>1e-6 ? normalize(n0) : Vec{1,0,0}, east=cross(north,up);
         const Vec ahead=north*std::cos(pose.heading)+east*std::sin(pose.heading), side=cross(ahead,up);
@@ -184,7 +236,8 @@ public:
         const Vec m0=Vec{0,1,0}-at*at.y, m=normalize(m0), e=cross(m,at), a2=normalize(ahead-at*dot(ahead,at));
         pose.at=at; pose.heading=std::atan2(dot(a2,e),dot(a2,m)); dirty=true;
     }
-    void turn(double heading, double tilt) { pose.heading+=heading; pose.tilt=clampd(pose.tilt+tilt,0,1.52); dirty=true; }
+    void turn(double heading, double tilt) { pose.heading+=heading; pose.tilt=clampd(pose.tilt+tilt,0,limit()); dirty=true; }
+    double limit() const { Vec at; double size=0; return held(pose,at,size) && length(at)>space.bodies[std::size_t(pose.body)].radius+floorOf(pose)+3000 ? 3.0 : 1.52; }
 
     render::Camera camera;
 
@@ -204,6 +257,8 @@ public:
         const int w=dev->framebufferWidth(), h=dev->framebufferHeight();
         if (flight.on) { flight.t+=dt/flight.secs; if (flight.t>=1) flight.on=false; }
         else pose.distance=std::exp(std::lerp(std::log(pose.distance),std::log(goal),1-std::exp(-dt*7)));
+        Vec thing; double thingSize=0; const bool holds=held(pose,thing,thingSize);
+        if (holds) pose.at=normalize(thing);
         Eye e=look();
         const auto n=space.bodies.size();
         // The body whose surface is nearest in its own radii gives the vertical.
@@ -219,7 +274,9 @@ public:
         const double least=.008;
         if (altitude<least) { const Vec lift=own.out(dir)*(least-altitude); e.at=e.at+lift; for (auto& v:to) v=v+lift; altitude=least; }
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
-        const double unit=clampd(altitude*.2,.002,1e12)/kNear;
+        double nearest=altitude;
+        for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
+        const double unit=clampd(nearest*.2,.002,1e12)/kNear;
         const Vec up=own.out(dir), n0=own.y-up*dot(own.y,up), north=length(n0)>1e-6 ? normalize(n0) : own.x, east=cross(north,up);
         const Turn scene{east,up,north*-1};
         const auto toScene=[&](Vec v) { return float3{float(dot(scene.x,v)),float(dot(scene.y,v)),float(dot(scene.z,v))}; };
@@ -231,8 +288,10 @@ public:
         camera.lensShift={float(shift[0]*fade),float(shift[1]*fade)};
         const double pixel=2*std::tan(camera.fovY*.5)/h;
 
-        const bool moved=near!=lastBody || length(to[std::size_t(near)]-lastEye)>altitude*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
-        lastBody=near; lastEye=to[std::size_t(near)]; lastAxes=e.turn; lastUnit=unit;
+        // Held on a craft the camera moves with it: only the way around it counts.
+        const Vec eye=holds && !flight.on ? e.turn.z*pose.distance : to[std::size_t(near)];
+        const bool moved=near!=lastBody || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
+        lastBody=near; lastEye=eye; lastAxes=e.turn; lastUnit=unit;
         if (moved || dirty || ground.fading()) still=0; else still+=dt;
         dirty=false;
         const bool waves=extra[std::size_t(near)].sea && altitude<3000;
@@ -305,7 +364,7 @@ public:
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
         Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
-        for (const auto& l:layers) for (const auto& i:items) l->submit(renderer,views[std::size_t(i.body)].frame);
+        for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (extra[i].seen || l->roams(int(i))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) { auto& v=views[std::size_t(near)]; ground.cast(d,v,renderer.lightViewProj(),reach*3); v.frame.sunClip=renderer.lightViewProj(); for (const auto& l:layers) l->shadow(d,v.frame); });
         const bool zero=dev->info().clipDepthZeroToOne;
         renderer.drawCustomOpaque([&](gfx::Device& d) {
@@ -366,6 +425,17 @@ EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go({body,planet::direction(lat,lon),distance,tilt*kPi/180,heading*kPi/180},fly);
 }
+EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) {
+    if (app->craft) app->craft->add(body,app->space.bodies[std::size_t(body)].radius,gm,json,star,airless);
+}
+EMSCRIPTEN_KEEPALIVE void world_track(int body, const char* id, double gm, double from, double step, int oblate, int count, const double* rows) {
+    Craft::Track t; t.gm=gm; t.from=from; t.step=step; t.oblate=oblate;
+    for (int i=0;i<count;++i) { std::array<double,6> r; std::copy_n(rows+i*6,6,r.begin()); t.rows.push_back(r); }
+    if (app->craft) app->craft->track(body,id,std::move(t));
+}
+EMSCRIPTEN_KEEPALIVE int world_approach(int body, const char* id, double sizes, double tilt, double heading, int fly) {
+    return app->approach(body,id,sizes,tilt*kPi/180,heading*kPi/180,fly);
+}
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->zoom(f); }
 EMSCRIPTEN_KEEPALIVE void world_drag(double x, double y) { app->drag(x,y); }
 EMSCRIPTEN_KEEPALIVE void world_turn(double h, double t) { app->turn(h,t); }
@@ -391,6 +461,7 @@ int aiverseMain(int,char**) {
     cb.init=[](gfx::Device& d) {
         app=std::make_unique<World>();
         if (!app->init(d)) { const std::string e="init: "+std::string(d.lastError()); pageFail(e.c_str()); return; }
+        app->addCraft();
         EM_ASM({ Module['world'].started(); });
     };
     cb.frame=[](gfx::Device&,double dt) { if (app) app->frame(dt); };

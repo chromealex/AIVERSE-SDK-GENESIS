@@ -60,6 +60,12 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // inside the engine's sun shadow pass
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
+    virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
+    /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
+    virtual bool roams(int /*body*/) const { return false; }
+    /// A thing the camera can be held on: its middle in the body's turning axes, metres, and its size.
+    virtual bool hold(int /*body*/, const std::string& /*id*/, double /*julianDay*/, Vec& /*at*/, double& /*size*/) { return false; }
     /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
     virtual double ready() const { return 1; }
     virtual void shutdown(aiverse::gfx::Device&) {}
