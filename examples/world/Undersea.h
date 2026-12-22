@@ -273,7 +273,7 @@ private:
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
         }
     }
-    static constexpr double kFlakes=16, kLampPower=8;                          // metres of the box the flakes fill; light of the lamp a metre away, for an eye that looks at the day
+    static constexpr double kFlakes=16, kLampPower=14;                          // metres of the box the flakes fill; light of the lamp a metre away, for an eye that looks at the day
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(

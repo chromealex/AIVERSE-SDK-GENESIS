@@ -11,6 +11,7 @@
 #include "Noise.h"
 #include "Tile.h"
 #include "Volcanoes.h"
+#include <map>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -52,7 +53,7 @@ public:
         const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
-        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(skin.lava),Exact(skin.own),step).add[0];
+        return h+shape<Exact>(whole,n*Exact(R_),n,Exact(z),Exact(warm(d)),Exact(calm),Exact(rugged(d,step)),Exact(skin.lava),Exact(skin.own),step).add[0];
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
@@ -73,17 +74,17 @@ public:
         const bool hot=fire_ && fire_->near(tile);
         for (int j=0;j<row;++j) for (int g=0;g<groups;++g) {
             Three<Real> P, up;
-            Real z, w, c(0), young(0), own(0);
+            Real z, w, r, c(0), young(0), own(0);
             for (int l=0;l<kLanes;++l) {
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
-                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); if (sounded) c[l]=calm_[std::size_t(j*row+i)];
+                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
                 if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
             if (!any(z>Real(0))) { s={}; continue; }
-            s=shape<Real>(f,P,up,z,w,c,young,own,step);
+            s=shape<Real>(f,P,up,z,w,c,r,young,own,step);
             for (int l=0;l<kLanes;++l) if (g*kLanes+l<row) height[j*row+g*kLanes+l]+=double(s.add[l]);
         }
         edges(tile,n,step,height);
@@ -146,6 +147,31 @@ private:
     }
     double warmth(Vec d) const override { return look(m_.warmth,d); }
     // Where reefs can grow, as far as warmth goes.
+    /// How broken the land is, 0 for a plain covered with mud: hills within kilometres and the slope right here leave the rock bare.
+    /// Worked out at the corners of cubes in space, so tiles that meet agree, and coarser for large tiles.
+    double rugged(Vec d, double step) const {
+        double cube=1200; while (cube<step*32) cube*=2;
+        const Vec p=d*(R_/cube); const double x=std::floor(p.x), y=std::floor(p.y), z=std::floor(p.z), u=p.x-x, v=p.y-y, w=p.z-z;
+        double o=0;
+        for (int k=0;k<8;++k) {
+            const Vec at{x+(k&1),y+(k>>1&1),z+(k>>2&1)};
+            o+=(k&1 ? u : 1-u)*(k&2 ? v : 1-v)*(k&4 ? w : 1-w)*broken(at,cube);
+        }
+        return o;
+    }
+    double broken(Vec at, double cube) const {
+        const std::array<std::int64_t,4> key{std::int64_t(at.x),std::int64_t(at.y),std::int64_t(at.z),std::int64_t(cube)};
+        if (const auto f=broken_.find(key);f!=broken_.end()) return f->second;
+        if (broken_.size()>20000) broken_.clear();
+        const Vec d=normalize(at), a=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)), b=cross(d,a);
+        const auto h=[&](double x, double y, double step) { return land_->height(normalize(d+a*(x/R_)+b*(y/R_)),step); };
+        constexpr double wide=4000, near=150;
+        const double s[5]={h(0,0,900),h(wide,0,900),h(-wide,0,900),h(0,wide,900),h(0,-wide,900)};
+        double m=0, q=0; for (double e:s) m+=e/5; for (double e:s) q+=(e-m)*(e-m)/5;
+        const double here=h(0,0,60), slope=std::hypot(h(near,0,60)-here,h(0,near,60)-here)/near;
+        return broken_[key]=ramp(120,900,std::sqrt(q))*.75+ramp(.10,.45,slope)*.5;
+    }
+    mutable std::map<std::array<std::int64_t,4>,double> broken_;
     double warm(Vec d) const {
         const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
         return ramp(t-.03,t+.03,warmth(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
@@ -212,11 +238,11 @@ private:
     }
 
     // ----- the forms ---------------------------------------------------------------------------------------------------
-    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& calm, const F& young, const F& own, double step) const {
+    template<class F> Shape<F> shape(const Frame<F>& f, const Three<F>& P, const Three<F>& up, const F& depth, const F& warm, const F& calm, const F& rough, const F& young, const F& own, double step) const {
         const F unit(1), zero(0), z=most(depth,zero), on=smooth(.4,7,z), far=smooth(60,900,z);
         const F broad=value(f,4,P,m_.seed+901u), patchy=value(f,7,P,m_.seed+902u);
         Shape<F> o;
-        o.rocky=clamp01(smooth(120,900,z)*F(.60)+smooth(.05,.55,broad+patchy*F(.45))*mix(F(.55),F(.35),far))*(unit-calm);
+        o.rocky=clamp01(rough+smooth(.05,.55,broad+patchy*F(.45))*mix(F(.55),F(.35),far))*(unit-calm);
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
         o.rocky=most(o.rocky,young); o.reef=o.reef*(unit-young);
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
@@ -282,14 +308,14 @@ private:
         static const Frame<Exact> whole{};
         const auto flush=[&] {
             Three<Exact> u;
-            Exact z, w, c(0), young(0), own(0);
+            Exact z, w, r, c(0), young(0), own(0);
             for (int l=0;l<kLanes;++l) {
                 const std::size_t k=std::size_t(l<have ? l : 0);
                 const double base=bases_[k];
-                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]); if (fire_) { const auto q=fire_->skin(d[k]); young[l]=q.lava; own[l]=q.own; }
+                u.x[l]=d[k].x; u.y[l]=d[k].y; u.z[l]=d[k].z; z[l]=sea_-base; w[l]=warm(d[k]); r[l]=rugged(d[k],step); if (fire_) { const auto q=fire_->skin(d[k]); young[l]=q.lava; own[l]=q.own; }
                 if (!calm_.empty()) c[l]=double(calm_[std::size_t(to[k])]);
             }
-            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,c,young,own,step);
+            const auto s=shape<Exact>(whole,u*Exact(R_),u,z,w,c,r,young,own,step);
             for (int l=0;l<have;++l) height[to[std::size_t(l)]]=std::floor((bases_[std::size_t(l)]+s.add[l])*1048576+.5)/1048576;
             have=0;
         };
