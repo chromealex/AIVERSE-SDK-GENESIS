@@ -58,7 +58,10 @@ inline Vec3 heading(double degrees) { const double r = degrees*PI/180; return {0
 // What the plan is, read once.
 struct Build {
     bool vertebrate = false;   // bones inside: skull, sockets and muscle make sense
-    bool upright = false;      // stands on legs under the trunk (furred, level trunk, four legs or more)
+    bool upright = false;      // stands on legs under the trunk (level trunk, four legs or more, or two)
+    bool biped = false;        // upright on one pair of legs, the trunk balanced over them
+    bool sprawled = false;     // legs out to the sides, belly low: lizards, newts
+    bool scaly = false;        // a reptile's skull, tail and feet; no ears
     bool winged = false;
     bool hoofed = false;       // long neck or horns: a plant eater on hooves; else paws
     int neck = -1, head = -1, tail = -1;
@@ -87,9 +90,17 @@ inline Build read(const Plan& plan) {
     const auto& c = body.cover;
     b.vertebrate = c == "fur" || c == "scales" || c == "feathers" || c == "skin";
     b.winged = wings;
-    b.upright = (c == "fur" || c == "skin") && !wings && !organs && b.legs.size() >= 4 && b.legs.size()%2 == 0 && f[2] > .85 && b.head >= 0;
+    b.scaly = c == "scales";
+    const bool walks = b.vertebrate && !wings && !organs && !b.legs.empty() && b.legs.size()%2 == 0 && f[2] > .85 && b.head >= 0;
+    if (walks) {
+        const auto& q = plan.parts[size_t(b.legs.front())].points;   // a sprawled leg reaches out as much as down
+        const double out = std::fabs(q.back()[0] - q.front()[0]), down = q.front()[1] - q.back()[1];
+        b.sprawled = b.legs.size() >= 4 && out > .55*down;
+    }
+    b.upright = walks && !b.sprawled;
+    b.biped = b.upright && b.legs.size() == 2;
     const double trunk = axisLength(body);
-    b.hoofed = !b.horns.empty() || (b.neck >= 0 && axisLength(plan.parts[size_t(b.neck)]) > .3*trunk);
+    b.hoofed = !b.scaly && !b.sprawled && (!b.horns.empty() || (b.neck >= 0 && axisLength(plan.parts[size_t(b.neck)]) > .3*trunk));
     return b;
 }
 
@@ -156,7 +167,7 @@ inline std::vector<Flesh> skullFlesh(const Plan& plan, const sculpt::Build& b) {
             add(at(.30, e*.56*w, .56*h), at(.42, e*.50*w, .46*h), .26*w, .20*w, .20*w);      // brow
         }
         add(at(.96, 0, .10*h), at(1.02, 0, .04*h), .36*w, .32*w, .15*w);                      // nose pad
-        if (b.upright) add(at(.06, 0, .30*h), at(.30, 0, .32*h), .62*h, .60*h, .3*h);         // cranium
+        if (b.upright && !b.scaly) add(at(.06, 0, .30*h), at(.30, 0, .32*h), .62*h, .60*h, .3*h);         // cranium
     }
     return out;
 }
@@ -227,6 +238,52 @@ inline void streamline(Plan& plan, const sculpt::Build& b) {
     }
 }
 
+// Claws and toes the plan hung on a leg follow its new foot, fanned about `ahead`.
+inline void claws(Plan& plan, int leg, const Vec3& ahead, double foot) {
+    using namespace sculpt;
+    const Vec3 toe = plan.parts[size_t(leg)].points.back(), f = unitOf(ahead), across = unitOf(crossed({0, 1, 0}, f));
+    std::vector<Part*> digits;
+    for (auto& p : plan.parts) if (p.role == "digit" && p.parent == leg && p.points.size() >= 2) digits.push_back(&p);
+    for (size_t i = 0; i < digits.size(); ++i) {
+        Part& p = *digits[i];
+        const double a = digits.size() > 1 ? 2*double(i)/double(digits.size() - 1) - 1 : 0, l = std::max(axisLength(p), 2.4*foot);
+        const Vec3 d = unitOf(go(f, across, .6*a));
+        for (size_t k = 0; k < p.points.size(); ++k) p.points[k] = go(toe, d, l*double(k)/double(p.points.size() - 1));
+    }
+}
+
+// Legs of a lizard: thigh and upper arm out to the sides, shank and forearm down, a flat foot with
+// its toes ahead and out. The thigh drops as far as the belly needs to clear the ground.
+inline void sprawl(Plan& plan, const sculpt::Build& b) {
+    using namespace sculpt;
+    const Part& body = plan.parts.front();
+    const double trunk = axisLength(body);
+    static const double share[4] = {.36, .36, .14, .14};
+    for (int i : b.legs) {
+        Part& p = plan.parts[size_t(i)];
+        const bool hind = p.points[2][2] < p.points[0][2];
+        const int side = p.points.back()[0] < 0 ? -1 : 1;
+        const double L = axisLength(p), t = std::clamp((p.points[0][2] - body.points.front()[2])/std::max(trunk, 1e-9), 0., 1.);
+        const size_t k = std::min(size_t(t*double(body.points.size() - 1) + .5), body.points.size() - 1);
+        const double foot = std::min(p.radii[3][0], .13*L);   // a digger's stout short legs stay legs
+        const Vec3 root{side*.55*body.radii[k][0], body.points[k][1] - .30*b.R, p.points[0][2]};
+        // Reach below the hip for a thigh `drop` degrees under the horizon, foot sloping 14 degrees.
+        auto reach = [&](double drop) { return L*(share[0]*std::sin(drop*PI/180) + share[1]*.95 + share[2]*.24) + foot; };
+        const double want = .82*b.R;   // hip to belly .70 R, and a little air
+        double lo = 6, hi = 46;   // steeper, and the gait (MorphGait.h) would take the thigh into the plane of the foot
+        for (int it = 0; it < 24; ++it) { const double m = (lo + hi)/2; (reach(m) < want ? lo : hi) = m; }
+        const double a = hi*PI/180, z = hind ? .42 : -.38;
+        p.points[0] = root;
+        p.points[1] = go(root, unitOf({side*std::cos(a), -std::sin(a)*std::sqrt(1 + z*z), z*std::cos(a)}), L*share[0]);
+        p.points[2] = go(p.points[1], unitOf({side*.16, -.95, hind ? -.27 : .27}), L*share[1]);
+        p.points[3] = go(p.points[2], unitOf({side*.42, -.24, .88}), L*share[2]);
+        p.points[4] = go(p.points[3], unitOf({side*.42, 0, .90}), L*share[3]);
+        const double r = std::min(.42*b.R, .30*L);
+        p.radii = {{std::max(r, 1.5*foot), std::max(r, 1.5*foot)}, {std::max(.40*r, 1.25*foot), std::max(.40*r, 1.25*foot)}, {1.05*foot, 1.05*foot}, {1.05*foot, .85*foot}, {.95*foot, .65*foot}};
+        claws(plan, i, {side*.42, -.10, .90}, foot);
+    }
+}
+
 // Posture and skull: see the header. Leaves plants, hard shells' legs, flyers' and swimmers' trunks alone.
 inline void pose(Plan& plan) {
     using namespace sculpt;
@@ -241,12 +298,15 @@ inline void pose(Plan& plan) {
         static const double wide[][2] = {{0, .46}, {.1, .74}, {.22, .90}, {.36, .86}, {.55, .98}, {.7, .96}, {.84, .82}, {.93, .66}, {1, .48}};
         static const double hoofDeep[][2] = {{0, .50}, {.1, .78}, {.22, .90}, {.36, .92}, {.55, 1.04}, {.7, 1.08}, {.84, 1.0}, {.93, .82}, {1, .60}};
         static const double pawDeep[][2] = {{0, .48}, {.1, .74}, {.22, .84}, {.36, .80}, {.55, .92}, {.7, 1.06}, {.84, .98}, {.93, .80}, {1, .58}};
+        // Two legs: heaviest over the hips, light in front, running out into the tail behind.
+        static const double pairWide[][2] = {{0, .40}, {.2, .70}, {.42, 1.0}, {.62, .92}, {.8, .80}, {.93, .60}, {1, .46}};
+        static const double pairDeep[][2] = {{0, .42}, {.2, .72}, {.42, 1.0}, {.62, 1.02}, {.8, .90}, {.93, .68}, {1, .52}};
         static const double back[][2] = {{0, .72}, {.1, .90}, {.22, .98}, {.45, .92}, {.65, .95}, {.8, 1.04}, {.9, 1.02}, {1, .92}};
         const size_t n = body.points.size();
         for (size_t i = 0; i < n; ++i) {
-            const double t = double(i)/double(n - 1), deep = b.hoofed ? curve(hoofDeep, t) : curve(pawDeep, t);
-            body.radii[i] = {b.W*curve(wide, t), b.R*deep};
-            body.points[i][1] += b.R*(curve(back, t) - deep);
+            const double t = double(i)/double(n - 1), deep = b.biped ? curve(pairDeep, t) : b.hoofed ? curve(hoofDeep, t) : curve(pawDeep, t);
+            body.radii[i] = {b.W*(b.biped ? curve(pairWide, t) : curve(wide, t)), b.R*deep};
+            body.points[i][1] += b.R*(b.biped ? .5*(1 - deep) : curve(back, t) - deep);
         }
     }
     // Neck: rises from the chest and bows over to the head.
@@ -264,7 +324,7 @@ inline void pose(Plan& plan) {
     }
     // Skull.
     Part& head = plan.parts[size_t(b.head)];
-    if (b.vertebrate && (b.upright || (body.cover == "scales" && !b.winged && b.legs.size() >= 4))) {
+    if (b.vertebrate && (b.upright || b.sprawled || (b.scaly && !b.winged && b.legs.size() >= 4))) {
         const double L = axisLength(head), pitch = b.upright ? (b.hoofed ? -28. : -10.) : 0.;
         double w0 = 0, h0 = 0;
         for (const auto& r : head.radii) w0 = std::max(w0, r[0]), h0 = std::max(h0, r[1]);
@@ -272,17 +332,17 @@ inline void pose(Plan& plan) {
         static const double hoofW[7] = {.80, 1.0, 1.0, .80, .58, .52, .46}, hoofH[7] = {.84, 1.0, .98, .82, .63, .52, .42};
         static const double pawW[7] = {.82, 1.02, 1.0, .74, .55, .50, .42}, pawH[7] = {.86, 1.0, .96, .74, .56, .50, .40};
         static const double lizW[7] = {.80, 1.0, 1.04, .92, .74, .58, .42}, lizH[7] = {.90, 1.0, .98, .82, .64, .50, .36};
-        const bool lizard = !b.upright;
+        const bool lizard = !b.upright || b.scaly;   // the skull; a scaly walker on straight legs has it too
         w0 = std::min(w0, (lizard ? .44 : b.hoofed ? .28 : .38)*L);
         h0 = std::min(h0, (lizard ? .33 : b.hoofed ? .34 : .39)*L);
-        const Vec3 d = lizard ? oldAxis : heading(pitch);
+        const Vec3 d = !b.upright ? oldAxis : heading(pitch);
         head.points.clear();
         head.radii.clear();
         for (int i = 0; i < 7; ++i) {
             head.points.push_back(i == 0 ? root : go(root, d, L*at[i]));
             head.radii.push_back({w0*(lizard ? lizW : b.hoofed ? hoofW : pawW)[i], h0*(lizard ? lizH : b.hoofed ? hoofH : pawH)[i]});
         }
-        if (lizard) {   // trunk, neck and tail in one line
+        if (!b.upright) {   // trunk, neck and tail in one line
             const size_t n = body.radii.size();
             for (size_t i = 0; i < n; ++i) {
                 const double t = double(i)/double(n - 1), u = std::max(t > .6 ? (t - .6)/.4 : (.35 - t)/.35, 0.), end = t > .6 ? .56 : .50;
@@ -365,12 +425,12 @@ inline void pose(Plan& plan) {
         }
         for (auto& q : h.radii) q = {q[0]*1.35, q[1]*1.35};
     }
-    if (!b.upright) return;
+    if (!b.upright && !b.sprawled) return;
     // Ears (added last: the references above point into the part list).
     std::vector<Part> added;
     bool ears = false;
     for (const auto& p : plan.parts) ears |= p.role == "flap" && p.parent == b.head;
-    if (!ears)
+    if (!ears && !b.scaly && !b.sprawled)
         for (int side : {-1, 1}) {
             const auto [p, d] = onSkull(.07, b.hoofed ? .62 : .95, side);
             const double l = (b.hoofed ? .46 : .34)*sk.L;
@@ -394,6 +454,7 @@ inline void pose(Plan& plan) {
             }
             added.push_back(std::move(ear));
         }
+    if (b.sprawled) { sprawl(plan, b); return; }
     // Legs: under the trunk, hind ones folded, fore ones straight. Lengths of whole legs stay.
     // All soles on one level: the leg pair that would hang lower folds a little more.
     static const double share[4] = {.27, .30, .28, .15};
@@ -402,7 +463,7 @@ inline void pose(Plan& plan) {
     std::vector<Set> set;
     for (int i : b.legs) {
         Part& p = plan.parts[size_t(i)];
-        Set s{&p, p.points[2][2] < p.points[0][2], p.points[0][0] < 0 ? -1 : 1, axisLength(p), {}};
+        Set s{&p, p.points[2][2] < p.points[0][2], p.points.back()[0] < 0 ? -1 : 1, axisLength(p), {}};
         const double L = axisLength(body), t = std::clamp((p.points[0][2] - body.points.front()[2])/std::max(L, 1e-9), 0., 1.);
         const size_t k = std::min(size_t(t*double(body.points.size() - 1) + .5), body.points.size() - 1);
         s.root = {s.side*.56*body.radii[k][0], body.points[k][1] - (s.hind ? .22 : .30)*b.R, p.points[0][2] + (s.hind ? -.02 : .04)*L};
@@ -434,19 +495,22 @@ inline void pose(Plan& plan) {
             p.points[size_t(k) + 1] = go(p.points[size_t(k)], unitOf({s.side*in, -std::cos(r), std::sin(r)}), s.L*share[k]);
         }
         p.radii = {{.30*b.R, .40*b.R}, {std::max(.15*b.R, 1.2*foot), std::max(.19*b.R, 1.2*footZ)}, {1.12*foot, 1.25*footZ}, {foot, 1.08*footZ}, {1.1*foot, 1.15*footZ}};
+        claws(plan, int(&p - plan.parts.data()), {0, -.25, 1}, foot);
     }
     if (b.tail >= 0) {
         Part& t = plan.parts[size_t(b.tail)];
-        const double L = axisLength(t), r0 = std::min(.20*b.R, .22*L);
+        const bool thick = b.scaly || b.biped;   // the trunk runs out into it: a counterweight
+        const double L = axisLength(t), r0 = thick ? std::min(body.radii.front()[1], .45*L) : std::min(.20*b.R, .22*L);
         const size_t n = t.points.size();
         t.points[0] = body.points.front();
         for (size_t k = 0; k < n; ++k) {
             const double u = double(k)/double(n - 1);
-            t.radii[k] = {r0*(1 - .72*u), r0*(1 - .72*u)};
+            const double r = r0*(thick ? 1 - .95*std::pow(u, .8) : 1 - .72*u);
+            t.radii[k] = {r, r};
             if (k == 0) continue;
-            const double pitch = b.hoofed ? -30 - 45*u : -48 + 40*u;   // below the horizon, to the rear
-            const double r = pitch*PI/180;
-            t.points[k] = go(t.points[k-1], {0, std::sin(r), -std::cos(r)}, L/double(n - 1));
+            const double pitch = thick ? -14 + 10*u : b.hoofed ? -30 - 45*u : -48 + 40*u;   // below the horizon, to the rear
+            const double a = pitch*PI/180;
+            t.points[k] = go(t.points[k-1], {0, std::sin(a), -std::cos(a)}, L/double(n - 1));
         }
     }
     for (auto& e : added) plan.parts.push_back(std::move(e));
@@ -460,6 +524,32 @@ inline std::vector<Flesh> muscles(const Plan& plan) {
     if (!b.vertebrate || b.head < 0) return out;
     out = skullFlesh(plan, b);
     auto add = [&](const Vec3& a, const Vec3& c, double ra, double rb, double blend) { out.push_back({a, c, ra, rb, blend, false}); };
+    if (b.sprawled) {
+        double from = INFINITY, to = -INFINITY;   // the grid of BlendOptions::cells over the body's length
+        for (const auto& p : plan.parts) for (const auto& q : p.points) from = std::min(from, q[2]), to = std::max(to, q[2]);
+        const double cell = (to - from)/120;
+        for (int i : b.legs) {
+            const Part& p = plan.parts[size_t(i)];
+            const auto& q = p.points;
+            const double thin = p.radii[2][0], r = p.radii[0][0], x = q[0][0];
+            const double L = axisLength(p);
+            add({.55*x, q[0][1] + .25*b.R, q[0][2]}, blend3(q[0], q[1], .75), 1.05*r, .62*r, .35*r);               // thigh, upper arm
+            add(blend3(q[1], q[2], .08), blend3(q[1], q[2], .60), std::max(.46*r, 1.25*thin), 1.05*thin, .6*thin);   // calf, forearm
+            add(q[2], go(q[2], {0, -1, -.2}, .3*thin), 1.15*thin, 1.05*thin, .5*thin);                                // ankle
+            const Vec3 ahead = unitOf({q[4][0] - q[3][0], 0, q[4][2] - q[3][2]}), across = unitOf(crossed({0, 1, 0}, ahead));
+            // Long toes, the middle ones longest: five, or three where five would run together on the
+            // mesher's grid (a toe needs a little more than a cell of radius).
+            const double tip = std::max(.28*thin, 1.35*cell), base = std::max(.46*thin, 1.45*cell);
+            const int toes = .30*L*.42 > 3.0*tip ? 5 : 3;
+            for (int e = 0; e < toes; ++e) {
+                const double a = 2.*e/(toes - 1) - 1;
+                const Vec3 from = go(go(q[3], across, .6*a*thin), {0, -1, 0}, .25*thin);
+                const Vec3 to = go(from, unitOf(go(ahead, across, .85*a)), L*(.30 - .07*a*a));
+                add(from, {to[0], to[1] - .15*thin, to[2]}, base, tip, .15*thin);
+            }
+        }
+        return out;
+    }
     if (!b.upright) return out;
     const Part& body = plan.parts.front();
     const double R = b.R, W = b.W;
@@ -493,7 +583,7 @@ inline std::vector<Flesh> muscles(const Plan& plan) {
         const Vec3 toe = unitOf({q[4][0] - q[3][0], q[4][1] - q[3][1], q[4][2] - q[3][2]});
         const double sole = q[4][1] - 1.1*thin;
         (void)side; (void)W;
-        if (b.hoofed) {
+        if (b.hoofed && !b.biped) {
             const Vec3 bottom{q[4][0], sole + .2*thin, q[4][2] + .55*thin};
             for (int e : {-1, 1}) add(go(go(q[4], toe, -1.4*thin), {1, 0, 0}, e*.35*thin), go(bottom, {1, 0, 0}, e*.52*thin), .75*thin, 1.05*thin, .25*thin);
         } else {

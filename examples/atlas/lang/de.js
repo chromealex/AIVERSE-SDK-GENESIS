@@ -1547,6 +1547,8 @@ GENESIS_LANG({
 "Включить прожектор":"Scheinwerfer einschalten",
 "Выключить прожектор":"Scheinwerfer ausschalten",
 "Прожектор":"Scheinwerfer",
+"Лететь и плыть":"Fliegen und schwimmen",
+"Повернуть взгляд":"Umsehen",
 "Показать звезду: время пойдёт к свету":"Den Stern zeigen: die Zeit läuft zum Tageslicht",
 "Сегодня звезда здесь не восходит":"Der Stern geht hier heute nicht auf",
 "Вернуть настоящее время":"Zurück zur Echtzeit",
@@ -2640,9 +2642,6 @@ GENESIS_LANG({
 "Шведский военный корабль опрокинулся в первом же плавании, в ста двадцати метрах от берега. В 1961 году его подняли почти целым, он стоит в музее в Стокгольме.":"Das schwedische Kriegsschiff kenterte auf seiner ersten Fahrt, hundertzwanzig Meter vor dem Ufer. 1961 wurde es fast vollständig gehoben, es steht in einem Museum in Stockholm.",
 "«Мэри Роуз»":"Mary Rose",
 "Корабль Генриха Восьмого опрокинулся в бою на глазах у берега. В 1982 году подняли половину корпуса, она хранится в музее в Портсмуте.":"Das Schiff Heinrichs VIII. kenterte im Gefecht in Sichtweite der Küste. 1982 hob man die Hälfte des Rumpfes, sie ist in einem Museum in Portsmouth zu sehen.",
-"Отдалитесь: вокруг Солнца идут планеты, 17 000 настоящих астероидов и 7 249 тел за Нептуном.":"Zoomen Sie heraus: Um die Sonne laufen die Planeten, 17.000 echte Asteroiden und 7.249 Körper jenseits von Neptun.",
-"Настоящие орбиты: 17 000 самых ярких тел по каталогу Центра малых планет. Точки увеличены: сами астероиды отсюда не видны.":"Echte Bahnen: die 17.000 hellsten Körper aus dem Katalog des Minor Planet Center. Die Punkte sind vergrößert, die Asteroiden selbst wären von hier nicht zu sehen.",
-"Настоящие орбиты 7 249 открытых тел. Их известно гораздо больше там, куда чаще смотрели телескопы. Точки увеличены.":"Echte Bahnen von 7.249 entdeckten Körpern. Wo Teleskope öfter hinsahen, kennt man weit mehr. Die Punkte sind vergrößert.",
 "извергался в 2015 году":"ausgebrochen 2015",
 "Осевой вулкан":"Axial Seamount",
 "Самый изученный подводный вулкан: приборы на нём связаны с берегом кабелем. Извергался в 1998, 2011 и 2015 годах, наверху у него провал длиной восемь километров.":"Der am besten erforschte Vulkan unter dem Meer: Seine Messgeräte sind per Kabel mit der Küste verbunden. Er brach 1998, 2011 und 2015 aus, oben hat er einen acht Kilometer langen Einbruch.",
@@ -2700,6 +2699,5 @@ GENESIS_LANG({
 "Глубина, место и размеры горы измерены, а форма отдельных скал, труб и потоков условная.":"Tiefe, Ort und Größe des Berges sind gemessen; einzelne Felsen, Schlote und Ströme sind gezeichnet.",
 "Подводные вулканы":"Vulkane unter Wasser",
 "Все места":"Alle Orte",
-"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Der Vulkan unter Wasser ist hier nicht gezeichnet, nur sein Ort ist markiert.",
-
+"Сам вулкан под водой здесь не нарисован, отмечено только его место.":"Der Vulkan unter Wasser ist hier nicht gezeichnet, nur sein Ort ist markiert."
 });
