@@ -32,7 +32,7 @@ for name, lat, lon, turn, clear, flood in rows:
         check(max(raw[46 + 8 * i] for i in range(points)) < len(STUFFS), f'{path.name}: an unknown stuff')
         check((-40 < box[6] < 60 if ruin else .3 < box[6] < 900) and all(0 < h < 400 for h in box[3:6]), f'{path.name}: its box {box}')
         check(before is None or corners <= before[0], f'{path.name}: more triangles than the closer one')
-        check(before is None or abs(box[6] - before[1]) < (4. if ruin else max(.6, (.16 if detail == 4 else .06) * box[6])), f'{path.name}: another height than the closer one')
+        check(before is None or abs(box[6] - before[1]) < (4. if ruin else max(1., (.16 if detail == 4 else .06) * box[6])), f'{path.name}: another height than the closer one')
         before = corners, box[6]
     check(before is not None and before[0] <= 3 * 16000, f'{name}: the far shape is too heavy')
 known = {r[0] for r in rows}

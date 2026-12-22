@@ -65,12 +65,29 @@ class IcePatch final : public Patch {
 public:
     IcePatch() : Patch(54.95966,60.32087,620) {}
     double lay(double x, double y, double step, double h, Cover* c) const override {
-        const double out=std::hypot(x,y)-430-70*clouds(x,y,160,step,77)-9*clouds(x,y,14,step,78), in=ramp(2.5,-2.5,out); if (in<=0) return h;
+        const double in=ramp(3,-1,beyond(town::kChebarkulIce,x,y)); if (in<=0) return h;
         const double drift=clouds(x*.6+y*.3,y-x*.3,22,step,79);
         if (c) { const double k=.80+.10*drift; tint(*c,{k*.93,k*.97,k},in); lie(*c,{.snow=1},in); }
-        return h+in*(.95+.05*drift*ramp(9,16,std::hypot(x,y)));
+        const double r=std::hypot(x,y); return h+in*(.95+.05*drift*ramp(9,16,r))-(step<1.5 ? .7*ramp(4.5,3.8,r) : 0);      // the water of the hole is the model's
     }
 };
 
-inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); return all; }
+/// Santorini: the walls of the caldera show lava, slag and ash one over another, pale pumice of the last great blast on top; Nea and Palea Kameni are bare
+/// lava. Where the walls are says the picture; the beds, their thickness and colours are drawn after descriptions, not measured.
+class SantoriniPatch final : public Patch {
+public:
+    SantoriniPatch() : Patch(36.404,25.396,8500) {}
+    double lay(double x, double y, double step, double h, Cover* c) const override {
+        if (!c || h<.5 || (x>4000 && y<-2200)) return h;
+        if (std::hypot(x+100,y-100)<1900) { lie(*c,{.rock=1},.9); tint(*c,{.060,.053,.047},.55); return h; }
+        const double wall=ramp(.40,.75,c->rock/255.); if (wall<=0) return h;
+        const double e=h+26*clouds(x,y,1500,step,31)+3*clouds(x,y,130,step,32), bed=std::floor(e/9), in=e/9-bed; const auto own=[&](int k) { return (cloud(bed*7.31+k*3.7,k*11.3+.37,1,33)+1)*.5; };
+        static constexpr double kKinds[5][3]{{.062,.054,.050},{.105,.092,.083},{.170,.068,.042},{.215,.180,.140},{.400,.360,.300}};
+        const double high=ramp(110,250,e), pick=own(1)+.32*high-.12; const auto& rgb=kKinds[pick<.36 ? 0 : pick<.52 ? 1 : pick<.61 ? 2 : pick<.82 ? 3 : 4];
+        const double edge=ramp(0,.10,in)*ramp(1,.92,in), rub=.82+.28*clouds(x,y,24,step,34); const double seen=wall*ramp(60,18,step)*(.35+.5*edge); tint(*c,{rgb[0]*rub,rgb[1]*rub,rgb[2]*rub},seen);
+        return h;
+    }
+};
+
+inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); return all; }
 } // namespace genesis::planet

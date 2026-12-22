@@ -43,7 +43,7 @@ inline constexpr std::array kLandmarks{
     Landmark{"armerowalls",4.9645000,-74.9055000,0,4,0.f},
     Landmark{"nyos",6.4392070,10.2952410,20,6,0.f},
     Landmark{"chebarkul",54.9596600,60.3208700,0,14,0.f},      // Popova et al. 2013
-    Landmark{"vredefort",-26.8776000,27.3270000,180,9,0.f},      // by the Vaal: an example of the rock, not a measured outcrop
+    Landmark{"vredefort",-26.8776000,27.3270000,180,9,0.f},      // looks to the north, where the sun is; by the Vaal: an example of the rock, not a measured outcrop
     Landmark{"charlemagne",48.8530929,2.3485719,-155.43,5,.25f},
     Landmark{"virgin",48.8525606,2.3513817,24.57,6,.25f},      // of the island of the Cite: the square and the garden of Notre-Dame, places/NotreDame.h
     Landmark{"necropolis",55.7537117,37.6198783,-47.094,30,0.45f},      // the Mausoleum with the stands and the graves
@@ -75,5 +75,7 @@ struct Ruin { double lat, lon; std::span<const planet::Corner> around; };
 inline constexpr planet::Corner kPompeii[]{
 #include "PompeiiAround.inc"
 };
-inline constexpr std::array kRuins{Ruin{40.7497,14.4848,kPompeii}};
+/// The sheet of ice on Lake Chebarkul round the hole of February 2013; its edge is drawn, the whole lake was frozen.
+inline constexpr planet::Corner kChebarkulIce[]{{493,0},{485,55},{441,101},{418,146},{400,193},{377,237},{335,267},{321,321},{273,342},{206,328},{169,352},{122,349},{81,353},{43,382},{0,427},{-50,442},{-98,428},{-156,446},{-195,405},{-229,365},{-287,360},{-329,329},{-368,293},{-401,252},{-432,208},{-411,144},{-383,87},{-398,45},{-367,0},{-369,-42},{-397,-91},{-394,-138},{-375,-180},{-351,-220},{-337,-269},{-287,-287},{-263,-330},{-251,-400},{-204,-423},{-162,-462},{-111,-486},{-53,-473},{0,-433},{46,-413},{94,-410},{128,-366},{178,-369},{228,-364},{249,-312},{279,-279},{304,-243},{327,-206},{343,-165},{401,-140},{456,-104},{456,-51}};
+inline constexpr std::array kRuins{Ruin{40.7497,14.4848,kPompeii},Ruin{54.95966,60.32087,kChebarkulIce}};
 }
