@@ -1,5 +1,6 @@
 // GPU-TWIN: exempt — static presentation mesh authoring, no simulation.
 #pragma once
+#include "LunarRocks.h"
 #include "engine/render/Model.h"
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,44 @@ struct GravelBatch {
     uint32_t state=97169431;
     unsigned count=0;
     int next=0;
+    int step=1800;   // candidates per call
+    // Metres of the landing frame on a chart that outlives it. Stones then
+    // belong to cells of the chart and keep their places in the next frame.
+    bool fixed=false;
+    double x=0,z=0;
     std::unique_ptr<aiverse::render::Model> mesh;
+};
+// Four populations with one candidate per chart cell. The coarser ones hold
+// larger stones and reach further from the landing point.
+struct FixedGravel {
+    struct Layer { float cell,reach,size; };
+    static constexpr Layer layers[]{{.46f,21.f,.85f},{2.1f,60.f,2.8f},{4.4f,155.f,5.5f},{17.f,430.f,11.f}};
+    static int side(const Layer& l) { return 2*int(std::ceil(l.reach/l.cell))+1; }
+    static int total() {
+        int n=0;
+        for(const auto& l:layers)n+=side(l)*side(l);
+        return n;
+    }
+    static uint32_t mix(uint32_t x) {
+        x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
+        return x^(x>>16);
+    }
+    // Sets the stream of the stone and its centre in the landing frame.
+    static bool pick(int i,double ax,double az,uint32_t& state,float& x,float& z,float& reach,float& size) {
+        uint32_t k=0;
+        while(i>=side(layers[k])*side(layers[k])) { i-=side(layers[k])*side(layers[k]);++k; }
+        const auto& l=layers[k];
+        const int n=side(l);
+        const double cell=l.cell,a=std::floor(ax/cell)+i%n-n/2,b=std::floor(az/cell)+i/n-n/2;
+        state=mix(uint32_t(int64_t(a))*0xd192ed03u^uint32_t(int64_t(b))*0x94d049bbu^(k+1)*0x9e3779b9u)|1u;
+        const uint32_t p=mix(state),q=mix(p);
+        x=float((a+double(p>>8)/16777216.)*cell-ax);
+        z=float((b+double(q>>8)/16777216.)*cell-az);
+        reach=l.reach;size=l.size;
+        // Thin out towards the end of the reach.
+        const float edge=(std::hypot(x,z)/reach-.7f)/.3f;
+        return float(q&255u)/255.f>=edge;
+    }
 };
 struct RockBound {
     aiverse::render::float3 centre;
@@ -53,14 +91,18 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
         return float(state>>8)*(1.f/16777216);
     };
     unsigned count=batch ? batch->count : 0;
-    const int first=batch ? batch->next : 0,total=extended?15500:10500;
-    const int stop=batch ? std::min(first+1800,total) : total;
+    const int first=batch ? batch->next : 0,total=batch && batch->fixed ? FixedGravel::total() : extended?15500:10500;
+    const int stop=batch ? std::min(first+batch->step,total) : total;
     for (int i=first;i<stop;++i) {
-        const float reach=i<7600 ? 20.f : i<10500 ? 57.f : 155.f;
-        const float cx=reach*(2*sample()-1),cz=reach*(2*sample()-1);
+        const bool fixed=batch && batch->fixed;
+        float reach=i<7600 ? 20.f : i<10500 ? 57.f : 155.f,cx,cz,scaleUp=0;
+        if(fixed) {
+            if(!FixedGravel::pick(i,batch->x,batch->z,state,cx,cz,reach,scaleUp))continue;
+        } else { cx=reach*(2*sample()-1);cz=reach*(2*sample()-1); }
         const float radius=std::hypot(cx,cz);
         const float k=sample();
-        const float size=(.012f+.056f*k*k*k+3.4f*std::max(0.f,k-.974f))*(radius<5 ? .55f : radius<20 ? 1.f : radius<57 ? 2.8f : 5.5f);
+        const float size=(.012f+.056f*k*k*k+3.4f*std::max(0.f,k-.974f))*
+            (fixed ? scaleUp : radius<5 ? .55f : radius<20 ? 1.f : radius<57 ? 2.8f : 5.5f);
         const int group=sample()<.19f ? 3 : 1;
         for (int j=0;j<group;++j) {
             const float a=sample()*6.2831853f;
@@ -106,6 +148,29 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                 constexpr int leanSegments[]={5,6,8,12,18},leanLayers[]={2,2,3,5,8};
                 const int steps=(pieces?leanSegments:segments)[detail],rows=(pieces?leanLayers:layers)[detail];
                 const auto firstIndex=uint32_t(m.indices.size());
+                if(fixed) {
+                    // A stone modelled in Blender, turned and stretched.
+                    constexpr int shown[]={0,1,2,3,4},leanShown[]={0,0,1,2,3};
+                    const int kind=int(roll()*LunarRocks::stones)%LunarRocks::stones;
+                    const auto& part=LunarRocks::parts[kind][(pieces?leanShown:shown)[detail]];
+                    const float cs=std::cos(a),sn=std::sin(a),tall=w*(.62f+.5f*roll()),deep=.72f+.28f*scale;
+                    for(uint32_t q=0;q<part.vertices;++q) {
+                        const int16_t* p=LunarRocks::points+7*(part.vertex+q);
+                        const float X=w*LunarRocks::unit*p[0],Y=LunarRocks::unit*p[1],Z=w*deep*LunarRocks::unit*p[2];
+                        const float nx=p[3],ny=p[4]*w/tall,nz=p[5]/deep;
+                        auto& v=m.vertices.emplace_back();
+                        v.pos={x+cs*X-sn*Z,y+(Y>0?tall:w)*Y,z+sn*X+cs*Z};
+                        v.nrm=r::normalize(r::float3{cs*nx-sn*nz,ny,sn*nx+cs*nz});
+                        const auto t=r::normalize(r::cross(std::abs(v.nrm.z)>.9f?r::float3{0,1,0}:r::float3{0,0,1},v.nrm));
+                        v.tangent={t.x,t.y,t.z,-1};
+                        v.uv={v.pos.x,v.pos.z};
+                        v.color=0xff000000u|0x010101u*uint32_t(255*std::min(1.f,p[6]/127.f*(.51f+.49f*tint)));
+                    }
+                    for(uint32_t q=0;q<3*part.triangles;++q)m.indices.push_back(start+LunarRocks::indices[3*part.triangle+q]);
+                    if(pieces)pieces->push_back({x,z,w,firstIndex,uint32_t(m.indices.size())-firstIndex});
+                    ++count;
+                    continue;
+                }
                 const float phase=roll()*6.2831853f;
                 const float cut=.57f+.27f*roll();
                 const float skew=.58f+.4f*roll();
@@ -201,10 +266,10 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
         }
     }
     if(stop<total) {
-        *batch={state,count,stop,std::move(model)};
+        batch->state=state;batch->count=count;batch->next=stop;batch->mesh=std::move(model);
         return {};
     }
-    if(batch)*batch={};
+    if(batch) { batch->state=GravelBatch{}.state;batch->count=0;batch->next=0;batch->mesh.reset(); }
     auto& p=m.meshes.emplace_back().primitives.emplace_back();
     p.indexCount=uint32_t(m.indices.size());
     p.vertexCount=uint32_t(m.vertices.size());

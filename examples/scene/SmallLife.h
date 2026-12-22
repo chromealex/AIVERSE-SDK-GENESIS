@@ -67,8 +67,12 @@ public:
             }
             wings_=model(dev,"wings",b,matte);
         }
-        branching_=craft::standalone(dev,"coral-branching",craft::branchingCoral());
-        massive_=craft::standalone(dev,"coral-massive",craft::massiveCoral());
+        const auto coral=[&](const char* thing,craft::Shape (*simple)()) {
+            const auto s=craft::Library::get().shape(thing,0,1,{1,1,1});
+            return craft::standalone(dev,thing,s.parts.empty() ? simple() : s);
+        };
+        branching_=coral("coralBranching",craft::branchingCoral);
+        massive_=coral("coralBrain",craft::massiveCoral);
         {   // a vent: leaning chimneys on a mound, 1 m tall
             render::MeshBuilder b;
             b.color(white).transform(mat4::scale({.7f,.16f,.7f})).sphere({0,0,0},1,8,18);
