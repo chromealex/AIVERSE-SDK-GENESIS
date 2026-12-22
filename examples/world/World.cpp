@@ -1,5 +1,6 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Cities.h"
+#include "Landmarks.h"
 #include "Rings.h"
 #include "Belt.h"
 #include "Clouds.h"
@@ -136,6 +137,7 @@ class World {
     const Visit* craftAt(int i) const { const auto k=std::size_t(i)-space.bodies.size(); return i>=int(space.bodies.size()) && k<visits.size() ? &visits[k] : nullptr; }
 public:
     Cities* cities=nullptr;
+    Landmarks* landmarks=nullptr;
     Space space;
     Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Bergs* bergs=nullptr;
     Eyes worlds{*this};
@@ -251,6 +253,7 @@ public:
             if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
             if (q.has("rings")) for (int i=0;i<2;++i) b.rings[i]=q["rings"][std::size_t(i)].toDouble();
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
+            if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
             if (q.has("stand")) { b.stands=true; b.stand=vec(q["stand"]); }
             if (giant && b.look==Body::Giant && q.has("detail")) {
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1);
@@ -311,6 +314,9 @@ smooth(.9f);
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { town->side=256; town->most=200u<<20; }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
+        auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
+        if (small) { known->side=512; known->finest=1; known->near=.5; }
+        if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
         auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { renderer.bindCustomSunFrame(); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.

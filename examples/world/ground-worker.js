@@ -117,6 +117,24 @@ async function city(body, kind, detail, x, y) {
   for (let i = 0; i < 3 && !g._world_town_known(x, y); i++) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; }
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
+// ---- famous buildings (Landmarks.h, docs/landmarks.md)
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast'.split(' ');
+async function landmark(body, kind, detail, i, y) {
+  const g = ground;
+  if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
+    const a = await pixels(new Blob([(await load('landmarks/' + STUFFS[i] + '.webp'))[0]], { type: 'image/webp' })), S = a.width, s = 256 * y, k = S / s; if (a.height !== 3 * S || k < 1) throw new Error(STUFFS[i] + ': size');
+    let all = 0; for (let n = s; n >= 1; n >>= 1) all += n * n * 4; const o = new Uint8Array(2 * all);
+    for (let part = 0, at = 0; part < 2; part++) {
+      for (let v = 0; v < s; v++) for (let u = 0; u < s; u++) for (let c = 0; c < 4; c++) { let sum = 0; for (let q = 0; q < k; q++) for (let p = 0; p < k; p++) { const f = 4 * (((c < 3 ? part : 2) * S + v * k + q) * S + u * k + p) + (c < 3 ? c : part); sum += a.data[f]; } o[at + 4 * (v * s + u) + c] = sum / (k * k) + .5; }
+      for (let n = s; n > 1; n >>= 1) { const to = at + n * n * 4, h = n >> 1; for (let v = 0; v < h; v++) for (let u = 0; u < h; u++) for (let c = 0; c < 4; c++) { const f = at + 4 * (2 * v * n + 2 * u) + c; o[to + 4 * (v * h + u) + c] = (o[f] + o[f + 4] + o[f + 4 * n] + o[f + 4 * n + 4] + 2) >> 2; } at = to; }
+      at += 4;
+    }
+    return o;
+  }
+  const cell = g._world_landmark_cell(i), name = g.UTF8ToString(g._world_landmark(i)), file = load(`landmarks/${name}-${detail}.bin`); file.catch(() => {});
+  for (let n = 0; measured[body] && n < 6 && performance.now() > quiet; n++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], cell & 65535, cell >> 16)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(w => bring(body, w))); }
+  const b = await unzip((await file)[0], 'deflate'), o = new Uint8Array(8 + b.length); new DataView(o.buffer).setFloat64(0, g._world_landmark_high(bodies[body], i), true); o.set(b, 8); return o;
+}
 onmessage = async e => {
   await ready; const m = e.data, g = ground;
   if (m.open !== undefined) {
@@ -146,6 +164,10 @@ onmessage = async e => {
   }
   if (m.grow === 'cities') {
     let bytes = EMPTY; try { bytes = await city(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('cities: ' + x.message); }
+    postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
+  }
+  if (m.grow === 'landmarks') {
+    let bytes = EMPTY; try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);
