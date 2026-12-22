@@ -112,7 +112,10 @@ inline double esMethane(double T) {
 inline double frostCo2(double p) {
     return 1/(1/216.58-dmath::log(std::max(p,1e-6)/5.18e5)*8.314462618/26100);
 }
-inline double tsat(double p) {      // its inverse
+inline double frostCo2Pa(double T) {      // the most CO2 the air holds over a ground at T
+    return 5.18e5*dmath::exp(std::min(26100/8.314462618*(1/216.58-1/std::max(T,20.0)),50.0));
+}
+inline double tsat(double p) {      // the inverse of es
     return 1/(1/273.16-dmath::log(std::max(std::min(p,2.2e7),1e-3)/611)*rv/latent);
 }
 // pi * integral of the Planck radiance over a band in wavenumber (cm^-1), W/m2.
@@ -166,6 +169,15 @@ struct Profile {
     std::array<Layer,detail::layers> layer{};
     double md=28.96;
 };
+// Relative humidity at the surface under a sea (Manabe & Wetherald 1967).
+inline constexpr double seaHumidity=0.77;
+// The vapour is half the air or more from the ground up: profile() then follows
+// the saturation curve all the way, and the OLR falls to the steam limit.
+inline bool steam(const Air& a) {
+    if (a.wet<=0) return false;
+    const double e=detail::es(a.surfaceK), dry=std::max(a.backgroundPa+a.co2Pa+a.ch4Pa+a.h2Pa,1e-3);
+    return e>=0.5*(dry+std::min(seaHumidity*a.wet*e,2.2e7));
+}
 inline Profile profile(const Air& a,double skinK) {
     using namespace detail;
     Profile out;
@@ -180,7 +192,7 @@ inline Profile profile(const Air& a,double skinK) {
     // a hot, deep CO2 adiabat is not too steep.
     auto cpAt=[&](double t) { return 1000*(29.1*(1-xc)+44.01*dmath::pow(std::max(t,100.0)/460,0.35)*xc)/md; };
     const double rd=rgas*1000/md;
-    const double rh0=0.77*a.wet;
+    const double rh0=seaHumidity*a.wet;
     const double ps=dry+(a.wet>0 ? std::min(rh0*es(ts),2.2e7) : 0);
     const double top=std::min(ps*1e-4,10.0);
     const double step=dmath::log(top/ps)/layers;
@@ -412,7 +424,9 @@ struct Shortwave { double clear=0, overcast=0, thick=0; };
 // surface temperature, wetness, CO2 share, dry column and oxygen (0..1, Earth's
 // O2 and ozone), each band as R0 + T a / (1 - Rs a). Columns past the table
 // (3 Earth columns) and CO2's stronger scattering add a Rayleigh layer on top;
-// columns below 0.3 fade linearly to the bare ground. Hydrogen counts in the
+// columns below 0.3 fade linearly to the bare ground, but keep their clouds: a
+// deck is water, not air, so it adds what it adds at 0.3 (a 3D model at 0.25 bar
+// still reflects 0.40 against 0.44 at 1 bar; Zhang & Yang 2020). Hydrogen counts in the
 // column as air, its stronger scattering per pascal in the Rayleigh layer.
 inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const StarBands& star) {
     using namespace shortwave;
@@ -464,17 +478,21 @@ inline Shortwave reflect(const Air& a,double ox,double ground,double teffK,const
             v[b][j]=std::clamp(v[b][j]+grow*(d10-(v[b][j]-r[b][j])),0.0,1.0);
         }
     }
+    Shortwave out;
+    auto mix=[&](int j) {
+        double s=0;
+        for (int b=0;b<bands;++b) s+=star.w[b]*(v[b][j]+ground*v[b][j+1]/(1-ground*v[b][j+2]));
+        return s;
+    };
+    out.clear=mix(0); out.overcast=mix(3); out.thick=mix(6);
     // Thinner than the table (RRTMG needs a troposphere): optically thin, so
     // reflection and absorption scale with the column towards the bare ground.
     const double thin=std::clamp(col/0.3,0.0,1.0);
-    for (int b=0;b<bands;++b) {
-        for (int j=0;j<9;j+=3) { v[b][j]*=thin; v[b][j+2]*=thin; v[b][j+1]=1-thin*(1-v[b][j+1]); }
-    }
-    Shortwave out;
-    for (int b=0;b<bands;++b) {
-        out.clear+=star.w[b]*(v[b][0]+ground*v[b][1]/(1-ground*v[b][2]));
-        out.overcast+=star.w[b]*(v[b][3]+ground*v[b][4]/(1-ground*v[b][5]));
-        out.thick+=star.w[b]*(v[b][6]+ground*v[b][7]/(1-ground*v[b][8]));
+    if (thin<1) {
+        const double deck=out.overcast-out.clear, thickDeck=out.thick-out.clear;
+        for (int b=0;b<bands;++b) { v[b][0]*=thin; v[b][2]*=thin; v[b][1]=1-thin*(1-v[b][1]); }
+        out.clear=mix(0);
+        out.overcast=out.clear+deck; out.thick=out.clear+thickDeck;
     }
     const double top=3;    // the table's last column
     const double extra=std::max(0.0,rayleigh(col,share,teffK,h2)-rayleigh(std::min(col,top),0,teffK));

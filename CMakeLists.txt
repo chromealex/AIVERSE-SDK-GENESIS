@@ -76,6 +76,11 @@ foreach(check IN ITEMS morph_axial_budget morph_axial_geometry morph_grass_geome
   set_tests_properties(${check} PROPERTIES LABELS "morph;q1" PROCESSORS 2)
 endforeach()
 # Thin organs (MorphSheet.h): swept wing/leaf/fin spans joined to the implicit body.
+# Materials close up for the site: the engine's own MACRO profiles and shader (docs/macro-materials.md).
+add_executable(genesis_macro tools/macro/Export.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(genesis_macro PRIVATE ${AIVERSE_ROOT} ${AIVERSE_ROOT}/libraries/include)
+add_test(NAME macro_materials COMMAND genesis_macro "${CMAKE_SOURCE_DIR}/examples/atlas/macro" --check)
+
 add_executable(morph_sheet tests/MorphSheet.cpp ${AIVERSE_ROOT}/engine/platform/PluginJson.cpp)
 target_include_directories(morph_sheet PRIVATE src ${AIVERSE_ROOT})
 target_compile_options(morph_sheet PRIVATE ${genesis_no_contract})
