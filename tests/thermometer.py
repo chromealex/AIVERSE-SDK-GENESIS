@@ -36,6 +36,8 @@ const flat = H.field(new Float32Array(64 * 32).fill(20), 64, 32, 10), g = { warm
 if (H.computed(g, flat, 60, 0, 20, 12, 0, 0).near <= H.computed(g, flat, 60, 0, -20, 12, 0, 0).near) throw new Error("summer in the north"); if (H.computed(g, flat, -60, 0, 20, 12, 0, 0).near >= H.computed(g, flat, -60, 0, -20, 12, 0, 0).near) throw new Error("summer in the south");
 if (H.read({ state: () => ({ temperature: { c: 5, kind: "air", basis: "model" } }) }, E).c !== 5) throw new Error("own answer"); if (H.read(at(0, 0, -20, sun, { dive: { depthM: 20, temperatureC: 26, basis: "computed" } }), E).kind !== "water") throw new Error("water");
 const deep = H.read(at(18, 0, -132000, sun, { dive: { pressurePa: 2.2e6, temperatureC: 153, windMs: 170, basis: "measured" } }), { id: "jupiter", kind: "planet", radiusKm: 69911, meanC: -108 }); if (deep.kind !== "gas" || deep.c !== 153 || deep.basis !== "probe") throw new Error("inside Jupiter " + JSON.stringify(deep));
+// The AIVERSE scene has no stage and names the place under its star.
+near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: 90 } }) }, moon).c, M(0, 0), 1e-6, "noon in the scene"); near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: -90 } }) }, moon).c, M(0, 180), 1e-6, "midnight in the scene");
 for (const w of [{ kind: "belt" }, { kind: "craft" }]) if (H.read(at(0, 0, 5, sun), w)) throw new Error("nothing to measure");
 const r = H.widen([-250, 50], 740); if (r[1] !== 1000 || H.marks(r).length > 8) throw new Error("scale " + r);
 """

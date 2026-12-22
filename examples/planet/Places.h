@@ -48,6 +48,10 @@ public:
     void row(Spot a, Spot b, double gap, float age, std::uint32_t kind) { const double l=std::hypot(b.e-a.e,b.n-a.n); const int n=int(l/gap); for (int i=0;i<=n;++i) { const double f=n ? double(i)/n : 0; tree(a.e+(b.e-a.e)*f,a.n+(b.n-a.n)*f,age*(.92f+.16f*chance(std::uint32_t(i)*7919u+std::uint32_t(int(a.e*10)))),kind); } }
     /// A thing of Street.h; heading in degrees from north, clockwise: where it looks.
     void thing(double e, double n, int kind, double heading, int kit=0, Color paint={128,128,128}, int seed=0) { Car q; q.at=at(e,n); q.dx=float(std::sin(heading*planet::kPi/180)); q.dy=float(-std::cos(heading*planet::kPi/180)); q.kind=std::uint8_t(kind); q.kit=std::uint8_t(kit); q.seed=std::uint8_t(seed); q.paint=paint; c_.kept.things.push_back(q); }
+    /// A line of pieces two metres long, or `piece`, that look across it: Railing, RailingHigh, Hoops, Hedge.
+    void fence(const std::vector<Spot>& l, int kind, double piece=2) {
+        for (std::size_t i=1;i<l.size();++i) { const double e=l[i].e-l[i-1].e, n=l[i].n-l[i-1].n, d=std::hypot(e,n); const int m=std::max(1,int(std::lround(d/piece))); if (d<piece*.4) continue;
+            for (int k=0;k<m;++k) { const double f=(k+.5)/m; thing(l[i-1].e+e*f,l[i-1].n+n*f,kind,std::atan2(n,-e)*180/planet::kPi,0,{128,128,128},k&255); } } }
     /// A house like those of the map; set what is known on the result (front, roof, floors with `counted`, use, stuff). Colours: sRGB.
     House_& house(const std::vector<std::vector<Spot>>& rings, double height, Color wall, Color top) { House_ h; for (const auto& r:rings) h.rings.push_back(ring(r)); h.height=float(height); h.measured=h.hasWall=h.hasRoof=h.made=true; h.wall=wall; h.top=top; c_.houses.push_back(std::move(h)); return c_.houses.back(); }
     const Cell& cell() const { return c_; }
@@ -58,10 +62,12 @@ private:
 // One include and one line for each place made by hand. Without corners a place is not there yet.
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
+#include "places/NotreDame.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
     {"eiffel",48.8582603,2.2945005,places::kEiffel,std::size(places::kEiffel)*0,GoneAll&~GoneWays,places::eiffel},
+    {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
 };
 namespace detail {
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).

@@ -158,7 +158,7 @@ layout(location=0) in vec4 a_a; layout(location=1) in vec4 a_b; layout(location=
 out vec3 v_pos; out vec3 v_n; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec3 v_c; out vec2 v_uv; out float v_gloss; out float v_z; flat out float v_stuff;
 void main(){ vec3 p=metres(a_a,a_b), s=scene(p), n=a_n.xyz/127.-128./127.; float dist=length(s)*lAt.w; vec3 up=normalize(lUp.xyz);
   v_pos=s; v_n=normalize(lEast.xyz*n.x+lNorth.xyz*n.y+lUp.xyz*n.z); v_c=a_c.rgb*a_c.rgb; v_uv=(a_uv.xz+a_uv.yw*256.)/512.; v_gloss=a_b.w/255.; v_stuff=a_b.z; v_z=p.z;
-  float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*lAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+  float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*lAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; v_sky=mix(v_sky,vec3(dot(v_sky,vec3(.2126,.7152,.0722))),.38); airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
     static constexpr const char* kFragment=R"(
 uniform highp sampler2DArray tex4; uniform highp sampler2DArray tex5;
@@ -181,7 +181,7 @@ void main(){
   // Soot and rain: darker in the hollows, dust near the pavement.
   float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
-  vec3 low=v_sky*.20+v_sun*max(mu,0.)*.12, light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
+  vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*.21, light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;

@@ -21,6 +21,8 @@ inline constexpr std::array kLandmarks{
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
     Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
+    Landmark{"charlemagne",48.8530929,2.3485719,-155.43,5,.25f},
+    Landmark{"virgin",48.8525606,2.3513817,24.57,6,.25f},      // of the island of the Cite: the square and the garden of Notre-Dame, places/NotreDame.h
     Landmark{"necropolis",55.7537117,37.6198783,-47.094,30,0.45f},      // the Mausoleum with the stands and the graves
     Landmark{"senate",55.7532329,37.6186868,0,86,0.8f},      // and the Arsenal
     Landmark{"lobnoye",55.7532365,37.6225083,0,8,0.4f},
