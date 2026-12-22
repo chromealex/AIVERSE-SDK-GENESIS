@@ -200,9 +200,9 @@ function lunar(m){
 // stands over, and `sunOver(lat, lon)`, which puts it there; `sunOver(null)` returns the real moment, when `state().sun.real` can be true.
 const engines=new WeakMap();
 function engine(v){
-  if(engines.has(v))return engines.get(v);const at=()=>v.state();
-  const s={spinning:false,get orbit(){return !!at().orbit;},cam:{get dir(){const p=at();return dirOf(p.lat,p.lon);},set dir(d){v.go({lat:latOf(d),lon:lonOf(d)});}},get sunDir(){const p=at().sun||{lat:0,lon:0};return dirOf(p.lat,p.lon);},set sunDir(d){v.sunOver(latOf(d),lonOf(d));}};
-  const e={stage:s,wake(){},go:o=>v.go(o),get real(){return at().sun&&at().sun.real!==undefined?true:undefined;},get sunny(){return !!(at().sun&&at().sun.real);},set sunny(on){if(on)v.sunOver(null);}};engines.set(v,e);return e;
+  if(engines.has(v))return engines.get(v);const at=()=>v.state();let to=null;const cam=(k,f=1)=>({get:()=>to&&k in to?to[k]/f:at()[k]/f,set:x=>{(to=to||{})[k]=x*f;}});
+  const s={spinning:false,get orbit(){return !!at().orbit;},cam:Object.defineProperties({get dir(){const p={...at(),...to};return dirOf(p.lat,p.lon);},set dir(d){to={...to,lat:latOf(d),lon:lonOf(d)};}},{head:cam('heading',1/RAD),tilt:cam('tilt',1/RAD),dist:cam('distance')}),get eye(){const e=at().eye;return e&&dirOf(e.lat,e.lon);},get altitude(){return at().altitude;},get R(){return at().radius;},leave(){},get sunDir(){const p=at().sun||{lat:0,lon:0};return dirOf(p.lat,p.lon);},set sunDir(d){v.sunOver(latOf(d),lonOf(d));}};
+  const e={stage:s,wake(){const q=to;to=null;if(q)v.go(q);},go:o=>v.go(o),get real(){return at().sun&&at().sun.real!==undefined?true:undefined;},get sunny(){return !!(at().sun&&at().sun.real);},set sunny(on){if(on)v.sunOver(null);}};engines.set(v,e);return e;
 }
 const top=document.querySelector('.explore#top');
 if(top){let view=null,moon=null;const at=()=>{const m=view&&window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;if(!m||!m.canvas||!m.canvas.dataset||!m.canvas.dataset.solarMinutes)return view;if(!moon||moon.m!==m)moon=lunar(m);return moon.has()?moon:view;};

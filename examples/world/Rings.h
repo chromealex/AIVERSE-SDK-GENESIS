@@ -46,7 +46,7 @@ public:
     bool init(gfx::Device& dev) override {
         const auto b=dev.info().backend;
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA32F)) { error_="rings: this backend cannot draw them yet"; return false; }
-        const std::string head=std::string(kPlaceGlsl)+kBlock+kNoise+kRing, shade=head+kShape+kLight;
+        const std::string head=std::string(kPlaceGlsl)+kBlock+kTorchGlsl+kNoise+kRing, shade=head+kShape+kLight;
         ok_=meshes(dev) && far_.init(dev,"rings",{std::string("in vec2 vUv; layout(location=0) out vec4 o;\n")+shade+kLensGlsl+kFar,3,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
         if (ok_) ok_=pipeline(dev,body_,bodyShader_,"ring blocks",head+kShape+kVertex,shade+kFragment,false) && pipeline(dev,cast_,castShader_,"ring block shadows",head+kShape+kCast,"void main(){}\n",true);
         for (auto& m:map_) { gfx::TextureDesc d; d.width=d.height=quality_.shadow; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=true; d.label="ring shadows"; m=dev.createTexture(d); ok_=ok_ && m.valid(); }
@@ -161,7 +161,7 @@ private:
         float proj[16]; float lens[4]; float4 x, y, z; float clip[4];
         float4 sun, light, eye, slab, radial, band, giant, split, last, more;
         std::int32_t cellB[kMarched][4]; float4 cellF[kMarched]; std::int32_t wakeB[2][4]; float4 wakeF[2];
-        float4 shadeX, shadeY, shadeZ, shadeOff[2];
+        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3];
     };
     // A shadow map stays as drawn until the eye leaves its middle: the blocks stand still, the star moves by days.
     struct Shade { Vec at, sun; bool there=false; };
@@ -234,7 +234,7 @@ private:
     void block(Ring& r, const Frame& f) {
         Block& b=r.block; const RingSet& s=r.set; const Lens lens=Lens::of(f); look(b,f);
         const Vec sun=planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
-        b.sun=pack(sun,1-s.flattening); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,0};
+        b.sun=pack(sun,1-s.flattening); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,0}; f.torch.pack(b.torch,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); });
         const double R=s.radius, d=std::max(std::hypot(f.eye.x,f.eye.z),1.0), pixel=pixelOf(f,lens);
         const Vec e=f.eye*(1/R); b.eye=pack(e,R);
         const bool near=s.blocks && std::fabs(f.eye.y)<3e7 && d/R>s.inner-.05 && d/R<s.outer+.05;
@@ -400,6 +400,7 @@ layout(std140) uniform U0 {
   vec4 uMore;      // point of the shadow maps, which one is being drawn, their half widths
   ivec4 uCellB[5]; vec4 uCellF[5]; ivec4 uWakeB[2]; vec4 uWakeF[2];
   vec4 uShadeX,uShadeY,uShadeZ,uShadeOff[2];     // axes of the shadow maps; the eye in each of them
+  vec4 aTorch,aTorchAt,aTorchTo;     // the searchlight, see Layer.h
 };
 )";
     static constexpr const char* kNoise=R"(
@@ -499,7 +500,7 @@ void main(){
   float dark=planetShade(uEye.xyz+vAt/uEye.w,0.)*.985+.015; vec3 L=iceLight(ice,N,e,y,tau,cover,cave); L+=ice*uGiant.rgb*max(dot(N,normalize(-(uEye.xyz+vAt/uEye.w)))*.6+.4,0.);
   // What hangs between the eye and the block.
   float T=exp(-haze(tau,uSlab.x,e,0.,t)); float same=abs(uSlab.x)<8.?.6:step(0.,uSlab.x*uSun.y), ph=max(dot(e,-uSun.xyz),0.);
-  L=L*T+g.rgb*sheetLight(g.a,same,ph)*(1.-T); o=vec4(rtsEncodeScene(L*dark*uLight.rgb),1.); }
+  L=L*T+g.rgb*sheetLight(g.a,same,ph)*(1.-T); o=vec4(rtsEncodeScene(L*dark*uLight.rgb+ice*torchLight(vAt,N)*cave*T),1.); }
 )";
     // The sheet, and blocks of a few pixels in it.
     static constexpr const char* kFar=R"(
@@ -517,16 +518,16 @@ float shaded(int k,vec3 p,float tau){                      // does a block of th
   float left=(d.y>0.?2.*K.z-e.y:e.y)/max(abs(d.y),1e-3)-gone; return exp(-partOf(k,tau)*max(left,0.)/(2.*K.z)); }
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
-  float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.); float T=1., tz=max(tr,0.);
+  float ph=max(dot(d,-uSun.xyz),0.), sl=max(abs(d.y),.012); vec3 c=vec3(0.), beam=vec3(0.); float T=1., tz=max(tr,0.);
   bool near=uSlab.z>0.&&(inside||tr*pix<4.);
-  if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(r,w); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015); }
+  if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(r,w); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
     float tm=clamp(tr>0.?tr:t0,t0,t1), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(r,max(foot/R,1e-9)); held0=g.a; float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0;
     for(int k=0;k<5;k++){ vec4 K=KIND[k]; float s0=k<4?uSplit[k]:uLast.x; vec2 z=vec2(-K.z-y,K.z-y)*inv; float a0=max(max(min(z.x,z.y),0.),s0-K.y), a1=min(min(max(z.x,z.y),best),reach(k)); if(a1<=a0) continue; float th, gone; vec3 n; uint i2; if(strike(k,d,a0,a1,tau,th,n,i2,gone)&&th<best){ best=th; hit=true; N=n; id=i2; kind=k; } late+=partOf(k,tau)*gone/(2.*K.z)*drawn(k,a1); }
     tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=g.rgb*sheetLight(g.a,same,ph)*(1.-T);
-    if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; T=0.; }
-    c*=dark; }
-  if(T>.9995) discard; gl_FragDepth=lensDepth(tz,along); o=vec4(rtsEncodeScene(c*uLight.rgb),1.-T); }
+    if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
+    c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
+  if(T>.9995) discard; gl_FragDepth=lensDepth(tz,along); o=vec4(rtsEncodeScene(c*uLight.rgb+beam),1.-T); }
 )";
 };
 
