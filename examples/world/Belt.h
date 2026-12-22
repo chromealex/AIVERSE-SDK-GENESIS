@@ -2,7 +2,7 @@
 // The belts of small bodies: every known asteroid as dull dust from afar, single stones around the eye from near.
 // One for the whole frame, like the sky, so the viewer calls it by itself:
 //
-//   belt.init(dev); belt.piece(dev, bytes, count, low, step, epoch, ecliptic);     // orbits-N.bin of examples/solar/small, unpacked
+//   belt.init(dev); belt.piece(dev, bytes, count, low, step, epoch);     // orbits-N.bin of examples/solar/small, unpacked
 //   each frame:  unit from away(); belt.look(eye from the Sun, body, eye from it, radius, scene, unit, date, camera, width, height)
 //   main pass, after the opaque ground:  belt.stones(dev, camera, w, h);  after the sky:  belt.dust(dev, camera, w, h)
 //
@@ -33,8 +33,8 @@ public:
     }
     const std::string& error() const { return error_; }
 
-    /// Bytes of orbits-N.bin, unpacked: n of every column of small.json. The ecliptic's three axes in space, as in orbits.json.
-    bool piece(gfx::Device& dev, const std::uint8_t* bytes, std::size_t size, double low, double step, double epoch, const Vec ecliptic[3]) {
+    /// Bytes of orbits-N.bin, unpacked: n of every column of small.json.
+    bool piece(gfx::Device& dev, const std::uint8_t* bytes, std::size_t size, double low, double step, double epoch) {
         const std::size_t n=size/16; if (!ok_ || !n) return false;
         const auto u16=[&](std::size_t at) { return float(bytes[at]|bytes[at+1]<<8); };
         Piece p; p.count=std::uint32_t(n); const int rows=int((n+kDustWide-1)/kDustWide); std::vector<float> a(std::size_t(rows)*kDustWide*4), b(a.size());
@@ -45,7 +45,7 @@ public:
         }
         gfx::TextureDesc t; t.width=kDustWide; t.height=rows; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="belt orbits"; t.data=a.data(); p.shape=dev.createTexture(t); t.data=b.data(); p.place=dev.createTexture(t);
         if (!p.shape.valid() || !p.place.valid()) return false;
-        epoch_=epoch; for (int i=0;i<3;++i) ecliptic_[i]=ecliptic[i]; pieces_.push_back(p); return true;
+        epoch_=epoch; pieces_.push_back(p); return true;
     }
 
     /// How thick the belts are at a place, 0..1; metres from the Sun, axes of space.
@@ -103,6 +103,8 @@ public:
     /// After the sky, over it. strength: 0 hides it.
     void dust(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float strength=1) {
         if (pieces_.empty() || strength<=0) return;
+        double all=0; for (const auto& p:pieces_) all+=p.count;
+        strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
         Dust u{}; put(u.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view());
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
         const Vec e{planet::dot(eye_,ecliptic_[0])/kAu,planet::dot(eye_,ecliptic_[1])/kAu,planet::dot(eye_,ecliptic_[2])/kAu};
@@ -128,6 +130,7 @@ private:
     struct Block { float clip[16]; float4 sun, light; };
     struct Dust { float clip[16]; float4 turn[3], eye, more; };
 
+    static constexpr Vec ecliptic_[3]={{1,0,0},{0,.9174821,.3977772},{0,-.3977772,.9174821}};     // of J2000, in space
     static double soft(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.0,1.0); return t*t*(3-2*t); }
     static void put(float* to, const aiverse::render::mat4& m) { for (int c=0;c<4;++c) for (int r=0;r<4;++r) to[c*4+r]=m.at(r,c); }
     gfx::ShaderHandle shader(gfx::Device& dev, const char* name, const std::string& v, const std::string& f, int textures, int uniforms) {
@@ -150,7 +153,7 @@ private:
     blocks::Range mesh_[kLods]{};
     std::vector<Piece> pieces_; std::array<std::vector<Stone>,kLods> lists_; std::vector<float> data_;
     gfx::TextureHandle table_[3]; int high_[3]{}, at_=0, count_=0;
-    Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, ecliptic_[3]{{1,0,0},{0,.9174821,.3977772},{0,-.3977772,.9174821}}, eye_;
+    Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     double unit_=1, date_=0, epoch_=0, pixel_=1e-3, away_=1e30, shown_=0;
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 uClip; vec4 uSun; vec4 uLight; };\n";    // uSun.w: angle of a pixel; uLight.w: days

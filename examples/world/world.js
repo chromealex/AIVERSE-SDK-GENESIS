@@ -94,6 +94,7 @@ async function mount(canvas, o) {
   };
   const view = {
     names, scene, lost: null, drawn: false,
+    stones: () => M._world_stones(),     // 0..1: stones closer together than in truth are in sight: tell the reader
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 13); return { body: names[s[0]], lat: s[1], lon: s[2], distance: s[3], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12] }; },
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}.
     names() { const n = M._malloc(4), p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); } return out; },
@@ -119,6 +120,11 @@ async function mount(canvas, o) {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
       for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
     } catch (e) { console.warn('world: sky ' + e.message); }
+    // The belts: every known asteroid, the brightest first; a phone takes three pieces. o.small: false leaves them out.
+    if (o.small !== false) try {
+      const u = o.small || o.solar + 'small/', m = await json(u + 'small.json'), phone = matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 4;
+      for (let i = 0; i < Math.min(m.chunks.length, phone ? 3 : 99); i++) { const r = await fetch(u + `orbits-${i}.bin`); if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); heap(b, p => M._world_belt(p, b.length, m.low, m.step, m.jd)); }
+    } catch (e) { console.warn('world: belts ' + e.message); }
   })();
   gestures(canvas, view); return view;
 }

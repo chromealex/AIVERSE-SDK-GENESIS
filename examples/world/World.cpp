@@ -1,5 +1,6 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Rings.h"
+#include "Belt.h"
 #include "Clouds.h"
 #include "Course.h"
 #include "Ground.h"
@@ -79,6 +80,7 @@ public:
     Eyes worlds{*this};
     Course course;
     Sky stars;
+    Belt belt; int home=-1;                     // home: our Sun, the only star whose small bodies are known
     double jd=2461397.5, seconds=0, altitude=0, share=0;
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
@@ -133,6 +135,7 @@ public:
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
+        if (!belt.init(d)) pageFail(belt.error().c_str());
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; });
@@ -212,6 +215,7 @@ public:
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
         double close=altitude;
         if (rings) for (std::size_t i=0;i<n;++i) if (rings->has(int(i))) close=std::min(close,rings->away(int(i),space.axes(int(i),jd).in(to[i])));
+        close=std::min(close,std::max(belt.away(),.1));
         const double unit=clampd(close*.2,.002,1e12)/kNear;
         const Vec up=own.out(dir), n0=own.y-up*dot(own.y,up), north=length(n0)>1e-6 ? normalize(n0) : own.x, east=cross(north,up);
         const Axes scene{east,up,north*-1};
@@ -306,6 +310,8 @@ public:
         }
         const Vec rows[3]{scene.x,scene.y,scene.z};
         stars.look(space,worlds,look,jd,unit,rows,h);
+        home=-1; for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun") home=int(i);
+        if (home>=0) belt.look(*dev,to[std::size_t(home)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         labels=stars.names(space,worlds,look,course.wanted(),look.body,w,h);
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
@@ -320,12 +326,16 @@ public:
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
             for (const auto& i:items) for (const auto& l:layers) l->opaque(d,views[std::size_t(i.body)].frame);
+            if (home>=0) { const double far=std::max(length(to[std::size_t(home)]),1.); const float3 star=toScene(normalize(to[std::size_t(home)]*-1)); const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f; belt.stones(d,jittered.camera,w,h,star,{power,power*.985f,power*.96f}); }
             const float glow=near==sun ? 0.f : 1.f;
             heaven.space(d,jittered,views[std::size_t(near==sun ? course.body() : near)].air,cx,cy,cz,glow);
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
-            stars.draw(d,jittered.camera,w,h,1-veil*clampd((f.sun.y+.22)/.2,0,1));
+            const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
+            stars.draw(d,jittered.camera,w,h,dark);
+            // Dust belongs to the view from afar: from a planet the belts are not to be seen.
+            if (home>=0) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
             for (const auto& i:items) {
@@ -411,6 +421,10 @@ EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, i
 EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
+/// orbits-N.bin of examples/solar/small, unpacked.
+EMSCRIPTEN_KEEPALIVE void world_belt(const std::uint8_t* p, int size, double low, double step, double epoch) { app->belt.piece(*app->device(),p,std::size_t(size),low,step,epoch); app->dirty=true; }
+/// 0..1: stones drawn closer together than they are stand in the picture, the page must say so.
+EMSCRIPTEN_KEEPALIVE double world_stones() { return app->belt.shown(); }
 /// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.
 EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
     static std::vector<float> o; o.clear();
