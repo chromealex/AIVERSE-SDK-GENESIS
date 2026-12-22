@@ -116,8 +116,9 @@ void Craft::add(int index, double radius, double gm, const std::string& cards, b
     Body body; body.radius=radius; body.star=star; body.airless=airless;
     const Json all=Json::parse(cards);
     const Turn own(all["pole"]);
+    int card=-1;
     for (const Json& c:all["craft"].items()) {
-        Item it;
+        Item it; it.card=++card;
         it.id=c.getStr("id"); it.live=c.getStr("live"); it.model=c.getStr("model"); it.size=number(c,"viewM",number(c,"sizeM",3));
         const std::string kind=c.getStr("kind");
         const Json& at=c["at"];
@@ -204,6 +205,18 @@ bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Plac
     const Vec f=n*std::cos(it.heading*kRad)+e*std::sin(it.heading*kRad);
     p.y=y; p.z=normalize(f-y*dot(f,y)); p.x=cross(y,p.z);
     return true;
+}
+
+void Craft::marks(int index, double jd, std::vector<Mark>& out) {
+    const auto b=bodies_.find(index);
+    if (b==bodies_.end()) return;
+    for (auto& it:b->second.items) {
+        if (it.passes && !b->second.star) continue;
+        fly(index,b->second,it,jd);
+        if (!it.hasWay && !it.onGround && !(it.altitude>0)) continue;
+        const Vec at=it.hasWay ? onWay(it.way,it.way.anomaly) : it.direction*(b->second.radius+(it.onGround ? it.ground : it.altitude));
+        out.push_back({it.card,at,it.hasWay ? &it.way : nullptr,it.size,!it.live.empty(),&it.id,&it.live});
+    }
 }
 
 bool Craft::place(int body, const std::string& id, double jd, Place& p) {
