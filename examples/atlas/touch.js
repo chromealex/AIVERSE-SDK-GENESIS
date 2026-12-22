@@ -47,6 +47,7 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime .run{width:40px;height:40px;grid-column:1;grid-row:1}.explore.pilot>.daytime .side{grid-column:3;grid-row:1}.explore.pilot>.daytime .side button{width:40px;height:40px}.explore.pilot>.daytime .sky-day{grid-column:2;grid-row:1;height:44px}
 .explore.pilot>.daytime.fixed .in{grid-template-columns:minmax(0,1fr) auto}.explore.pilot>.daytime.fixed .sky-day{grid-column:1}.explore.pilot>.daytime.fixed .side{grid-column:2}
 .explore.pilot :is(.sea-panel,.dive-panel){top:calc(132px + var(--top));left:var(--left)}
+.explore.pilot>.spot{font-size:14px;padding:0 12px}.explore.pilot>.spot span{overflow:hidden;text-overflow:ellipsis}.explore.pilot>.spot svg{flex:none}
 .explore.pilot .thermo{right:calc(var(--right) + 104px);top:calc(150px + var(--top));transform:none;height:clamp(84px,17vh,170px)}
 .explore.pilot>.detail{top:auto;right:var(--right);bottom:calc(var(--low) + var(--stick) + 88px)}
 .explore.pilot :is(.rod span,.foot details,.sea-strip,.sea-names,.sea-bead,.sea-note,.dive-strip,.dive-names,.dive-bead,.dive-note),.explore.pilot.deep .thermo{display:none}
@@ -56,7 +57,7 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime{top:calc(8px + var(--top));left:calc(50% - 170px);right:auto;width:260px}
 .explore.pilot>.here{bottom:calc(var(--low) + var(--stick) + 22px);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 28px);left:calc(var(--left) + 82px)}
 .explore.pilot>.spot{left:calc(50% + 40px);bottom:var(--low);max-width:calc(50% - var(--stick) - 76px)}.explore.pilot .foot{bottom:var(--low)}
-.explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top))}
+.explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
 .explore.pilot>.detail{top:calc(170px + var(--top));bottom:auto}.explore.pilot .lift .detail{top:calc(100% + 10px)}
 }
 /* The overview of a phone on its side. */
