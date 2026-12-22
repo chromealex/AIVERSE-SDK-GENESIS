@@ -88,3 +88,4 @@ footer p{max-width:80ch;margin-bottom:16px}footer a{color:var(--pale);margin-rig
 /* One planet, two answers */
 .pair{display:inline-flex;margin:8px 0 2px;padding:3px;border-radius:99px;background:#ffffff14}.pair button{min-height:40px;padding:0 13px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.pair button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .globe img{grid-area:1/1}.globe .was{animation:was .85s ease forwards;pointer-events:none}@keyframes was{to{opacity:0}}@media(prefers-reduced-motion:reduce){.globe .was{display:none}}
+.every{margin-top:48px;font-size:clamp(20px,2vw,28px)}.every a{display:inline-flex;align-items:center;min-height:48px}
