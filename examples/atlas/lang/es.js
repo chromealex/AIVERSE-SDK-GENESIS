@@ -1739,7 +1739,7 @@ GENESIS_LANG({
 "сутки сам по себе":"un día por su cuenta",
 "Врезался в комету Темпеля 1 со скоростью 10 км/с и испарился. От него остался кратер шириной около 150 метров.":"Chocó con el cometa Tempel 1 a 10 km/s y se evaporó. Dejó un cráter de unos 150 metros de ancho.",
 "Удар выбил тонкую, как тальк, пыль и лёд из-под поверхности кометы.":"El impacto lanzó hielo y polvo fino como talco desde debajo de la superficie.",
-"Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Работает ли он сейчас, мы не нашли.":"Está a 1,5 millones de kilómetros de la Tierra, hacia el Sol. Desde julio de 2026 los pronósticos del tiempo espacial ya no se apoyan en ella. No hemos podido averiguar si aún funciona.",
+"Стоит в 1,5 миллиона километров от Земли в сторону Солнца. С июля 2026 года прогнозы погоды в космосе на него уже не опираются. Сам он летом 2026 года ещё работал.":"Está a 1,5 millones de kilómetros de la Tierra, hacia el Sol. Desde julio de 2026 los pronósticos del tiempo espacial ya no se apoyan en ella. En el verano de 2026 aún funcionaba.",
 "Почти тридцать лет за час предупреждал Землю о магнитных бурях.":"Durante casi treinta años avisó a la Tierra de las tormentas magnéticas con una hora de antelación.",
 "Стоит между Землёй и Солнцем. Топлива хватит ещё на полвека.":"Está entre la Tierra y el Sol. Le queda combustible para otro medio siglo.",
 "Измеряет солнечный ветер и поймал больше ста тысяч ударов космических пылинок.":"Mide el viento solar y ha registrado más de cien mil impactos de polvo cósmico.",

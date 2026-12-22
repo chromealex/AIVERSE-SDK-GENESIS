@@ -12,7 +12,7 @@
  *   tiles      a cube of quadtrees; every tile bakes its own height, normal and colour once
  *   detail     each octave of the ground belongs to a wavelength, not to a zoom level: coming closer only
  *              adds shorter octaves, nothing already seen moves or disappears; a new tile fades in over its parent
- *   precision  tiles are placed relative to the camera in doubles and noise is looked up from an integer
+ *   precision  tiles are placed relative to the camera in doubles, heights count from the tile's own level and noise is looked up from an integer
  *              lattice cell per tile, so centimetres stay exact on a planet of 6,000 km
  *   light      single and multiple scattering (Hillaire 2020 tables) from the model's Rayleigh, haze and dust,
  *              cascaded shadows of the ground, clouds marched through the model's cloud map
@@ -32,10 +32,13 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  *   (window.GenesisLayers = window.GenesisLayers || {}).ice = {
  *     order: 10,                                            // layers go in this order, 0 when left out
  *     glsl: { "height.head": "...", "height.end": "..." },  // GLSL by slot; heads hold uniforms and functions
- *     ready(view) {},                                       // the programs are compiled: own programs, models
+ *     ready(view, shaders) {},                              // the programs are compiled: own programs, models; shaders: the
+ *                                                           // pieces of GLSL here (HEAD, NOISE, LIGHT, CLOUD, SHADE, QUAD_VS, HEIGHT_FS)
  *     show(view, globe) {},                                 // another planet: globe is its globe.json
  *     bind(view, stage, tile) {},                           // stage height, color (tile given), mesh (once a frame): set own uniforms
  *     tile(view, tile) {},                                  // the same for every tile the mesh stage draws
+ *     aim(view) {},                                         // the eye stands where it will be drawn from, nothing is drawn yet
+ *     top(view, dir) { return 0; },                         // metres its models rise above the ground there: the eye stays out
  *     shadow(view, m, i) {}, draw(view) {},                 // own models: into cascade i of the shadows, into the picture
  *     moving(view) { return false; },                       // true while the picture has to go on by itself
  *   };
@@ -43,14 +46,15 @@ const TEX = 261, INNER = 256, EDGE = 2, GRID = 64;
  * Slots and what they may change (names of a layer's own begin with the layer's name: iceCrack, uIceDrift):
  *   height.head
  *   height.octave  once per octave k, wavelength lam, weight w (0 where the tile is too coarse), lattice place x (turned
- *                  by r), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
+ *                  by r; its cell is `cell`, not uCell[k]), noise nz, slope g: change add, the metres of this octave, and rockM, cav, tint
  *   height.land    after the octaves, land and shore: coarse (waves over 100 m) and fine, metres
- *   height.end     last, everywhere, the open sea too (coarse below 0)
+ *   height.end     last, everywhere, the open sea too (coarse below 0); kind and wall say what lies here (near the ground)
  *   color.head, color.water (col, mat, N of a sea pixel), color.land (col, mat, before the snow), color.end
- *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile)
+ *   mesh.head, mesh.surface (per pixel of the screen: N, alb, mat, vP metres from the camera, vT place in the tile;
+ *                  ao, openness to the sky, and lit, share of the star's light, are 1 and go down)
  * A step in a height is a wall: fade things out, never cut them. tools/bench/orbit_ground.mjs finds walls.
  */
-const LAYERS = ["sites.js"];                                   // files of layers, as "ice.js"; view option layers: [...] instead
+const LAYERS = ["ground.js", "sites.js"];                        // files of layers, as "ice.js"; view option layers: [...] instead
 function weave(src, on) { return src.replace(/^[ \t]*\/\*@([\w.]+)\*\/\n/gm, (m, slot) => on.map(([name, l]) => l.glsl && l.glsl[slot] ? "// " + name + "\n" + l.glsl[slot] + "\n" : "").join("")); }
 const scripts = {};
 const Star = () => window.GenesisStar;                                             // star.js, fetched by the first planet
@@ -107,11 +111,15 @@ vec2 mapAt(vec3 d,vec3 n){
 const HEIGHT_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform vec2 uFracH,uFracL; uniform vec2 uSize;
 uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
+uniform ivec3 uCellW[${OCT}]; uniform vec3 uFracW[${OCT}]; uniform vec3 uWarp[9]; uniform float uWarpOn;   // the same places moved by the warp, and what is left of the warp over a small tile
 uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless; uniform vec4 uProbe; uniform uint uSeed;
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
 const float L0=${L0}.;
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
 vec4 ds(float t){ float s=1.-t; return vec4(-s*s,3.*t*t-4.*t,-3.*s*s+4.*s,t*t)*.5; }
+float oct(int k,vec3 P,uint s){ float lam=L0/exp2(float(k)); if(lam<uTexel*2.) return 0.; return noised(uCell[k],uFrac[k]+rot(k)*P/lam,uSeed+s).x*smoothstep(2.,4.,lam/uTexel); }
+// The patches of the ground, the same in the height and in the colour; y: their widest waves.
+vec2 mottle(vec3 P){ float n1=oct(4,P,31u)+.5*oct(5,P,32u)+.3*oct(6,P,33u), n2=oct(8,P,34u)+.6*oct(9,P,35u)+.4*oct(10,P,36u), n3=oct(12,P,37u)+.7*oct(13,P,38u)+.5*oct(14,P,39u), n0=oct(0,P,28u)+.7*oct(1,P,29u)+.6*oct(2,P,30u)+.5*oct(3,P,31u); return vec2(n0*.30+n1*.30+n2*.32+n3*.28,n0); }
 /*@height.head*/
 float craters(ivec3 b, vec3 f, vec3 n, uint s, float keep){
   f-=.5; vec3 fl=floor(f); ivec3 i=b+ivec3(fl); vec3 w=f-fl; float h=0.;
@@ -157,12 +165,13 @@ void main(){
     vec3 ga=g, gb=g;                                             // slopes one and two octaves back: they turn more slowly
     for(int k=0;k<uOct;k++){
       float lam=L0/exp2(float(k)); float w=smoothstep(1.9,3.6,lam/uTexel); if(w<=0.) break;
-      mat3 r=rot(k); vec3 x=uFrac[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
-      vec4 nz=noised(uCell[k],x,s); vec3 dn=transpose(r)*nz.yzw;
+      if(k==2&&uWarpOn>0.){ vec3 a=vec3((t.x*2.-1.)*(t.x-1.),4.*t.x*(1.-t.x),t.x*(2.*t.x-1.)), b=vec3((t.y*2.-1.)*(t.y-1.),4.*t.y*(1.-t.y),t.y*(2.*t.y-1.)); warp=vec3(0); for(int i=0;i<9;i++) warp+=uWarp[i]*a[i%3]*b[i/3]; }
+      ivec3 cell=uCellW[k]; mat3 r=rot(k); vec3 x=uFracW[k]+r*(P+warp)/lam; uint s=uSeed+uint(k)*7u;
+      vec4 nz=noised(cell,x,s); vec3 dn=transpose(r)*nz.yzw;
       // The plain rolls, the range is rough; fields of dunes and ice are smooth at small scales.
       float small=smoothstep(400.,20.,lam);
       float slope=mix(mix(.0085,.017,small*(1.-.6*sand)),mix(.115,.15,small),mt)*mix(1.,.45,ice)*(uAirless>0.?1.25:1.);
-      if(lam<1.) slope=mix(.030,.055,mt)*(1.-.75*ice);
+      if(lam<1.) slope=.022*lam*(1.-.75*ice)+.004;   // finer ground is ground.js
       float amp=lam*slope*relief*w*mix(.45,1.,inland)*(1.-deep);
       float v=nz.x; vec3 dv=dn;
       if(mt>0.&&lam>30.){ float sv=sqrt(v*v+.012), q=1.-sv*1.9; dv=mix(dn,-v/sv*dn*1.5,mt*.7); v=mix(v,q*.8-.35,mt*.7);   // a rounded crest: the gullies need a slope without jumps
@@ -173,15 +182,11 @@ void main(){
       if(lam<24000.&&lam>24.&&uWet+mt>.15){
         float sl=length(g); float turn=length(gb); vec3 side=cross(n,gb/(turn+1e-5));
         float cut=smoothstep(.012,.32,sl)*smoothstep(0.,.03,turn)*smoothstep(.15,.45,uWet+mt)*mix(.35,1.,uWet)*(1.-.7*ice)*(1.-.8*sand);
-        if(cut>0.){ vec2 st=stripes(uCell[k],x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
-      if(uCrater>0.&&lam>3.){ float cr=craters(uCell[k],x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
-      // Dunes: 1.3 km and 320 m apart, ripples of a hand's width.
-      if(sand>.25&&(k==5||k==7||k==18||k==19)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(uCell[k],x,r*wd,k>10?1.7:1.1,s+9u);
+        if(cut>0.){ vec2 st=stripes(cell,x,r*side,1.35,s+3u); float am=lam*.052*cut*w*relief*inland; add+=am*(st.x-.35); g-=side*st.y*am*8.5/lam*.8; cav+=cut*w*(st.x*.5)*smoothstep(12000.,300.,lam)*.32; } }
+      if(uCrater>0.&&lam>3.){ float cr=craters(cell,x,normalize(r*n),s+5u,uCrater*(lam>400.?.42:.30)*(1.-.75*sand)*(1.-ice)); add+=cr*lam*w*1.15; cav+=cr*1.4*w; }
+      // Dunes: 1.3 km and 320 m apart, the ripples between them are ground.js.
+      if(sand>.25&&(k==5||k==7)){ vec3 wd=normalize(east+north*(gr.b-.5)*1.6); vec2 st=stripes(cell,x,r*wd,k>10?1.7:1.1,s+9u);
         float crest=st.x*.5+.5; crest=mix(crest*crest,pow(crest,1.4),.5)+st.y*.13; add+=smoothstep(.3,.7,sand)*(1.-mt)*lam*(k>10?.035:.045)*relief*crest*w; }
-      // Stones: more of them on bare rock, none under ice; their size is the octave's.
-      if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
-        float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
-        if(o.x>0.){ float a=o.x*lam*w*.9*(uSeaOn>0.&&k<15?smoothstep(-1.,4.,h):1.); add+=a; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       /*@height.octave*/
       gb=ga; ga=g; if(lam>20.) steep=length(g);
       if(lam>100.) coarse+=add; else fine+=add;
@@ -193,11 +198,18 @@ void main(){
   // Woods: groves and glades of three sizes; more trees in hollows and along rivers, fewer on steep ground. A tree stands
   // where its own number is below keep (plant() in the viewer), so the same trees stand at every distance.
   if(uPlants>0.&&life.r>.02&&deep<1.){ int k=int(clamp(floor(log2(L0/(uTreeM*1.7))+.5),0.,24.)); float grove=0., lost=0.;
-    for(int j=6;j>=2;j-=2){ int q=max(k-j,0); float lam=L0/exp2(float(q)), a=j==6?.55:j==4?.50:.38, w=smoothstep(2.,4.5,lam/uTexel); if(w>0.) grove+=a*w*noised(uCell[q],uFrac[q]+rot(q)*(P+warp)/lam,77u+uint(j)).x; lost+=a*(1.-w)*.35; }
+    for(int j=6;j>=2;j-=2){ int q=max(k-j,0); float lam=L0/exp2(float(q)), a=j==6?.55:j==4?.50:.38, w=smoothstep(2.,4.5,lam/uTexel); if(w>0.) grove+=a*w*noised(uCellW[q],uFracW[q]+rot(q)*(P+warp)/lam,77u+uint(j)).x; lost+=a*(1.-w)*.35; }
     float river=uSeaOn>0.?exp(-pow((coarse-h*.55)/(10.+.06*h),2.))*smoothstep(12.,60.,h):0., moist=clamp(-cav*.45,-.12,.30)+.28*river;
     float e=.16+lost; keep=smoothstep(-e,e,grove+(life.r-.42)*1.25+moist)*mix(.5,1.,life.r)*(1.-smoothstep(.55,1.0,steep))+.03*life.r; if(uSeaOn>0.) keep*=smoothstep(3.,8.,coarse+fine); }
   /*SEA:height*/                                                  // sea.js bakes the bed from these same lines
+  // What lies here, 0 loose sand, .47 plain ground, 1 bare rock, and where it is too steep for loose things: the colour asks
+  // the same, so relief and colour of small things agree. Only near the ground; from afar COLOR_FS decides by itself.
+  float kind=.47, wall=0.;
+  if(uTexel<.6&&(uSeaOn<=0.||coarse+fine>0.)){ vec3 gt=g-n*dot(g,n); float st=1.-1./sqrt(1.+dot(gt,gt)); vec2 mt2=mottle(P); float tone=(gr.b-.5)*1.3+mt2.y*.22, bare=uPlants>0.||life.g>0.?0.:1.;
+    float rocky=clamp(smoothstep(.10,.34,st+mt2.x*.10)+mt*.18+smoothstep(.1,.6,mt2.x+tone)*.22*bare,0.,1.), sandy=smoothstep(.36,.62,sand*.80+mt2.x*.42+tone*.45)*(1.-smoothstep(.12,.40,st));
+    kind=mix(mix(.47,0.,sandy),1.,rocky*(1.-.6*sandy)); wall=smoothstep(.20,.36,st); kind=mix(kind,1.,smoothstep(.10,.20,st)); }
   /*@height.end*/
+  if(uSeaOn<=0.||coarse+fine>0.) rockM=kind*.75+wall*.25;   // the bed of the sea keeps its own
   oH=vec4(coarse,fine,keep,0);
   oA=vec4(life.rgb,sand);
   oB=vec4(keep,rockM,clamp(cav*.5+.5,0.,1.),tint);
@@ -205,11 +217,16 @@ void main(){
 }`;
 const COLOR_FS = HEAD + NOISE + PLACE + MAP + `
 uniform sampler2D uSeen; uniform ivec2 uBaseC; uniform vec2 uFracC; uniform float uMeasured;
-uniform sampler2D uH,uA,uB,uC; uniform float uTexel; uniform vec2 uTemp; uniform float uLapse,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare,uFar;
+uniform sampler2D uH,uA,uB,uC; uniform float uTexel,uBase; uniform vec2 uTemp; uniform float uLapse,uSeaOn,uSeaIce,uSnow,uPlants,uAirless,uG,uTreeM,uBare,uFar;
 uniform vec3 uSoil,uRock,uSand,uLeaf,uHerb,uSea; uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform uint uSeed;
 layout(location=0) out float oHeight; layout(location=1) out vec4 oNormal; layout(location=2) out vec4 oColor; layout(location=3) out float oKeep;
 vec2 hAt(ivec2 p){ return texelFetch(uH,clamp(p,ivec2(0),ivec2(${TEX - 1})),0).rg; }
 mat3 rot(int k){ int m=k%3; return m==0?mat3(.8,.6,0,-.6,.8,0,0,0,1):m==1?mat3(1,0,0,0,.8,.6,0,-.6,.8):mat3(.6,0,.8,0,1,0,-.8,0,.6); }
+// The long waves over a small tile, counted from the tile's own level: a float knows a height of kilometres to a
+// quarter of a millimetre, so they are a parabola through nine points. Neighbours share the points of their edge.
+vec3 longWaves(ivec2 p){ vec2 q=vec2(p-${EDGE})/${INNER / 2}.; vec3 r=vec3(0);
+  vec3 x=vec3((q.x-1.)*(q.x-2.)*.5,q.x*(2.-q.x),q.x*(q.x-1.)*.5), y=vec3((q.y-1.)*(q.y-2.)*.5,q.y*(2.-q.y),q.y*(q.y-1.)*.5), dx=vec3(q.x-1.5,2.-2.*q.x,q.x-.5)/${INNER / 2}., dy=vec3(q.y-1.5,2.-2.*q.y,q.y-.5)/${INNER / 2}.;
+  for(int j=0;j<3;j++) for(int i=0;i<3;i++){ float h=texelFetch(uH,ivec2(i,j)*${INNER / 2}+${EDGE},0).r-uBase; r+=h*vec3(x[i]*y[j],dx[i]*y[j],x[i]*dy[j]); } return r; }
 float oct(int k,vec3 P,uint s){ float lam=${L0}./exp2(float(k)); if(lam<uTexel*2.) return 0.; return noised(uCell[k],uFrac[k]+rot(k)*P/lam,uSeed+s).x*smoothstep(2.,4.,lam/uTexel); }
 /*@color.head*/
 void main(){
@@ -220,16 +237,18 @@ void main(){
   int s=int(clamp(.4/uTexel,1.,48.));
   ivec2 xa=max(p-ivec2(s,0),ivec2(0)), xb=min(p+ivec2(s,0),ivec2(${TEX - 1})), ya=max(p-ivec2(0,s),ivec2(0)), yb=min(p+ivec2(0,s),ivec2(${TEX - 1}));
   float hx=(hAt(xb).x-hAt(xa).x)/float(xb.x-xa.x), hy=(hAt(yb).x-hAt(ya).x)/float(yb.y-ya.y);
+  float level=c.x-uBase; if(uTexel*${INNER}.<3.){ vec3 l=longWaves(p); level=l.x; hx=l.y; hy=l.z; }
   float hill=1.-1./sqrt(1.+(hx*hx+hy*hy)/(uTexel*uTexel));   // how steep the land is without the crowns on it
   hx+=(hAt(p+ivec2(1,0)).y-hAt(p-ivec2(1,0)).y)*.5; hy+=(hAt(p+ivec2(0,1)).y-hAt(p-ivec2(0,1)).y)*.5;
   { float ex=1.+1.3*smoothstep(400.,9000.,uTexel)+uAirless*.8*smoothstep(400.,9000.,uTexel); hx*=ex; hy*=ex; }   // shaded relief: seen from space, heights are drawn steeper, as on a map
   vec3 n,m; vec3 o=offs(t,n); vec3 ou=offs(t+vec2(1./${INNER}.,0),m), ov=offs(t+vec2(0,1./${INNER}.),m);
   vec3 du=(ou-o)*uR+n*hx, dv=(ov-o)*uR+n*hy; vec3 N=normalize(cross(du,dv)); if(dot(N,n)<0.) N=-N;
-  float lap=(hAt(p+ivec2(1,0)).x+hAt(p-ivec2(1,0)).x+hAt(p+ivec2(0,1)).x+hAt(p-ivec2(0,1)).x-4.*c.x)+(hAt(p+ivec2(1,0)).y+hAt(p-ivec2(1,0)).y+hAt(p+ivec2(0,1)).y+hAt(p-ivec2(0,1)).y-4.*c.y);
+  float lap=(hAt(p+ivec2(1,0)).x+hAt(p-ivec2(1,0)).x+hAt(p+ivec2(0,1)).x+hAt(p-ivec2(0,1)).x-4.*c.x)*smoothstep(.02,.2,uTexel)+   // finer than that they are only the last digits of a float
+    (hAt(p+ivec2(1,0)).y+hAt(p-ivec2(1,0)).y+hAt(p+ivec2(0,1)).y+hAt(p-ivec2(0,1)).y-4.*c.y);
   float curv=clamp(-lap/uTexel*2.2,-1.,1.);
   vec4 A=texelFetch(uA,p,0),B=texelFetch(uB,p,0),C=texelFetch(uC,p,0);
   vec3 P=o*uR; float up=dot(N,n), steep=1.-up;
-  float n1=oct(4,P,31u)+.5*oct(5,P,32u)+.3*oct(6,P,33u), n2=oct(8,P,34u)+.6*oct(9,P,35u)+.4*oct(10,P,36u), n3=oct(12,P,37u)+.7*oct(13,P,38u)+.5*oct(14,P,39u), n4=oct(17,P,40u)+.7*oct(19,P,41u)+.6*oct(21,P,42u)+.5*oct(23,P,43u);
+  float n1=oct(4,P,31u)+.5*oct(5,P,32u)+.3*oct(6,P,33u), n2=oct(8,P,34u)+.6*oct(9,P,35u)+.4*oct(10,P,36u), n3=oct(12,P,37u)+.7*oct(13,P,38u)+.5*oct(14,P,39u), n4=oct(16,P,40u)+.7*oct(18,P,41u);
   float n0=oct(0,P,28u)+.7*oct(1,P,29u)+.6*oct(2,P,30u)+.5*oct(3,P,31u);
   float mott=n0*.30+n1*.30+n2*.32+n3*.28, tone=(C.y-.5)*1.3+n0*.22;
   vec3 col; float mat=.5, grown=0., keep=0.;                                 // what stands here: 1 a tree, .67 and .33 thick and thin grass
@@ -246,11 +265,12 @@ void main(){
     /*@color.water*/
   } else {
     // Bare ground: soil on the flats, rock on slopes and crests, loose sand in its fields.
-    float rocky=clamp(smoothstep(.10,.34,steep+mott*.10+max(curv,0.)*.05)+B.y*.9+C.z*.18+smoothstep(.1,.6,mott+tone)*.22*uBare,0.,1.);
+    float rocky=clamp(smoothstep(.10,.34,steep+mott*.10+max(curv,0.)*.05)+C.z*.18+smoothstep(.1,.6,mott+tone)*.22*uBare,0.,1.);
     float sandy=smoothstep(.36,.62,A.a*.80+mott*.42+tone*.45)*(1.-smoothstep(.12,.40,steep));
-    vec3 sandC=mix(uSand,uSoil,.35*uBare), soil=uSoil*(1.+tone*mix(.75,1.05,uBare)+mott*.48+n4*.14), rock=uRock*(1.+tone*.45+mott*.34+n4*.20+(B.w-.5)*.35*B.y);
+    float kind=min(B.y/.75,1.), wall=max(B.y*4.-3.,0.), told=smoothstep(.55,.25,uTexel); rocky=mix(rocky,max(kind-.47,0.)/.53,told); sandy=mix(sandy,max(1.-kind/.47,0.),told);
+    vec3 sandC=mix(uSand,uSoil,.35*uBare), soil=uSoil*(1.+tone*mix(.75,1.05,uBare)+mott*.48+n4*.14), rock=uRock*(1.+tone*.45+mott*.34+n4*.20);
     float bed=sin((h+n1*90.+n2*22.)/19.)*.5+.5; rock*=mix(1.,.80+.4*bed,smoothstep(.16,.42,steep)*.6);   // beds of rock on cliffs
-    col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
+    mat=mix(mix(.60,.44,sandy),.78,rocky*(1.-.6*sandy))+.055*wall*told; col=mix(soil,rock,rocky); col=mix(col,sandC*(1.+mott*.24+tone*.22+n4*.08),sandy);
     if(uSeaOn>0.){ float beach=smoothstep(4.5,1.2,h+n2*2.)*smoothstep(.22,.05,steep)*(1.-.55*max(A.r,A.g)); col=mix(col,mix(uSand,vec3(.36,.32,.25),.4)*mix(.62,1.05,smoothstep(.2,2.,h)),beach*.85); A.rg*=1.-beach; }
     if(uMeasured>0.){ // the colour a spacecraft saw; below its pixels the drawn ground gives the pattern
       vec2 z=vec2(textureSize(uSeen,0)), dm=mapAt(o,n), f=uFracC+dm*z; float px=uR*6.2831853/z.x, lod=log2(uTexel/px)+.4;
@@ -259,7 +279,7 @@ void main(){
       col=mix(seen,mix(seen,col*dot(seen,Y)/max(dot(col,Y),.01),.3*near)*clamp(k,.45,1.7),mix(.12,.8,near)); }
     // Life: herbs between the stones, crowns above them.
     float dry=smoothstep(.85,.15,A.g+mott*.45+tone*.3);
-    float herb=clamp(A.g*1.2+(mott*.62+tone*.3)*(1.-A.g*.5),0.,1.)*smoothstep(.46,.20,steep)*(1.-B.y*.95)*uPlants;
+    float herb=clamp(A.g*1.2+(mott*.62+tone*.3)*(1.-A.g*.5),0.,1.)*smoothstep(.46,.20,steep)*(1.-rocky*.8)*uPlants;
     vec3 grass=mix(mix(uHerb,uSoil,.24)+.006,mix(uHerb,uSoil,.70)*1.15,dry)*(1.+n3*.28+n4*.34+tone*.25);
     col=mix(col,grass,herb*.93);
     // The floor of the wood where trees stand on it; far away, where they are too small to draw, their crowns.
@@ -270,12 +290,12 @@ void main(){
     // Snow and glaciers.
     float ice=A.b, cold=smoothstep(.5,-3.,temp+n1*1.6+curv*1.5-(1.-up)*4.)*uSnow*(1.-A.a);
     float herbs=herb*(1.-sandy); float snow=clamp(max(smoothstep(.34,.60,ice+n1*.16-max(curv,0.)*.10),cold),0.,1.)*smoothstep(mix(.42,.62,ice),mix(.24,.40,ice),steep+n3*.03);
-    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(.5,1.,step(.5,snow));
+    col=mix(col,vec3(.82,.85,.89)*(1.+n2*.05+n4*.03),snow); mat=mix(mat,1.,step(.5,snow));
     keep=snow>.4?0.:B.x; grown=snow>.4?0.:herbs>.6?.67:herbs>.25?.33:0.;
     col*=1.+curv*mix(.22,.05,snow)+(B.z-.5)*mix(.75,.10,snow);
   }
   /*@color.end*/
-  oHeight=water?0.:h; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
+  oHeight=water?-uBase:level+c.y; oNormal=vec4(N*.5+.5,grown); oColor=vec4(sqrt(clamp(col,0.002,1.)),mat); oKeep=keep;
 }`;
 const LIGHT = `
 uniform float uRg,uRt,uHr,uHm; uniform vec3 uBr,uBms,uBme,uBo; uniform vec3 uSunE;
@@ -300,22 +320,22 @@ const SKYE_FS = HEAD + LIGHT + `in vec2 vUv; out vec4 o; void main(){ float mu=v
     for(int k=0;k<20;k++){ float u0=float(k)/20., u1=float(k+1)/20.; u0*=u0; u1*=u1; vec3 x=p+d*e*(u0+u1)*.5; float dt=e*(u1-u0), r=length(x); vec3 q=dens(r-uRg), ex=uBr*q.x+uBme*q.y+uBo*q.z, st=exp(-ex*dt); vec3 S=(uBr*q.x*phR(c)+uBms*q.y*phM(c))*transAt(r,dot(x,s)/r)+(uBr*q.x+uBms*q.y)*multiAt(r,dot(x,s)/r); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
     E+=L; }
   // Starlight, far brighter than it is beside the star: an eye used to the dark sees the ground at night.
-  o=vec4(E/64.*3.14159+vec3(.0022,.0028,.004)*smoothstep(.02,-.14,mu),1); }`;
+  o=vec4(E/64.*uSunE+vec3(.0022,.0028,.004)*smoothstep(.02,-.14,mu),1); }`;   // in the star's own colour: the sky of a red dwarf is not the blue of ours
 const CLOUD = `
 uniform sampler2D uCloud; uniform sampler3D uFluff; uniform vec4 uDeck; uniform float uCover; uniform vec4 uClear; uniform float uDrift;   // bottom, top, density per metre, on
 vec2 mapUv(vec3 n){ return vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }
 vec2 coverAt(vec3 n,float lod){ vec2 u=mapUv(n); u.x+=uDrift; return textureLod(uCloud,u,lod).rg; }`;
 const MESH_VS = HEAD + PLACE + `
-layout(location=0) in vec3 aT; uniform sampler2D uTH,uPH; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade; uniform vec3 uPar; uniform float uK;
+layout(location=0) in vec3 aT; uniform float uBase,uBaseP; uniform sampler2D uTH,uPH; uniform mat4 uVP; uniform vec3 uRel; uniform float uSkirt,uFade; uniform vec3 uPar; uniform float uK;
 out vec2 vT; out vec3 vP; out vec3 vN;
 float tent(sampler2D m,ivec2 i){ float s=0.; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) s+=texelFetch(m,i+ivec2(x,y),0).r*float((3-abs(x))*(3-abs(y))); return s/81.; }
 float bil(sampler2D m,vec2 q){ q+=${EDGE}.; vec2 f=floor(q); ivec2 i=ivec2(f); q-=f; return mix(mix(texelFetch(m,i,0).r,texelFetch(m,i+ivec2(1,0),0).r,q.x),mix(texelFetch(m,i+ivec2(0,1),0).r,texelFetch(m,i+ivec2(1,1),0).r,q.x),q.y); }
 void main(){ vec3 n; vec3 d=offs(aT.xy,n); float h=tent(uTH,ivec2(aT.xy*${INNER}.+.5)+${EDGE});
-  if(uFade<1.) h=mix(bil(uPH,(uPar.xy+aT.xy*uPar.z)*${INNER}.),h,uFade);
-  vP=uRel+d*uR+n*h; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); }   // a skirt is lit as the edge it hangs from`;
+  if(uFade<1.) h=mix(bil(uPH,(uPar.xy+aT.xy*uPar.z)*${INNER}.)+uBaseP,h,uFade);
+  vP=uRel+d*(uR+uBase)+n*h; vT=aT.xy; vN=n; gl_Position=uVP*vec4((vP-n*(aT.z*uSkirt))*uK,1); }   // a skirt is lit as the edge it hangs from`;
 const SHADE = `uniform vec3 uSB;                                               // how far a surface may sink before it shades itself, in depth
 float shade(vec3 N){ if(uShadowOn<.5) return 1.; float d=length(vP);
-  for(int i=0;i<3;i++){ if(i==0&&uSR.x<=0.) continue; vec4 q=uSM[i]*vec4(vP+N*uSR[i]*.0022,1); vec3 c=q.xyz*.5+.5; if(any(lessThan(c.xy,vec2(.02)))||any(greaterThan(c.xy,vec2(.98)))||c.z>1.) continue;
+  for(int i=0;i<3;i++){ if(i==0&&uSR.x<=0.) continue; vec4 q=uSM[i]*vec4(vP+N*uSR[i]*.0022,1); vec3 c=q.xyz*.5+.5; if(any(lessThan(c,vec3(.02)))||any(greaterThan(c,vec3(.98)))) continue;
     float s=0.; float px=1./float(textureSize(uShadow,0).x); vec2 tx=vec2(px,px*3.); float a=h1(uint(gl_FragCoord.x)*73856093u^uint(gl_FragCoord.y)*19349663u)*6.283; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
     for(int k=0;k<8;k++){ float r=sqrt((float(k)+.5)/8.)*1.9, t=float(k)*2.39996; vec2 u=c.xy+R*vec2(cos(t),sin(t))*r*tx.x; s+=texture(uShadow,vec3((u.x+float(i))/3.,u.y,c.z-uSB[i])); }
     return s/8.; }
@@ -326,12 +346,12 @@ float shade(vec3 N){ if(uShadowOn<.5) return 1.; float d=length(vP);
  * grass is scattered over small tiles by their number. The models hold no colour: that is the planet's. */
 const PLANT_VS = HEAD + NOISE + PLACE + `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aO; layout(location=2) in vec4 aI; layout(location=3) in vec2 aT; layout(location=4) in vec4 aN; layout(location=5) in vec4 aD;   // see tools/blender/plants.py; aI: place on the tile, size, seed
-uniform sampler2D uTH,uTN,uTC,uTK; uniform mat4 uVP; uniform vec3 uRel; uniform vec4 uFace; uniform float uK,uTime,uGrass,uTall,uRange,uGrow,uWind; uniform vec2 uModel; uniform vec4 uForm; uniform int uTile;
+uniform float uBase; uniform sampler2D uTH,uTN,uTC,uTK; uniform mat4 uVP; uniform vec3 uRel; uniform vec4 uFace; uniform float uK,uTime,uGrass,uTall,uRange,uGrow,uWind; uniform vec2 uModel; uniform vec4 uForm; uniform int uTile;
 out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo;
 void main(){
   vec2 t; float a; if(uGrass>0.){ uint h=hsh(ivec3(gl_InstanceID,uTile,7),51u); vec3 r=h3(h); t=r.xy; a=h1(h); } else { t=aI.xy; a=fract(aI.w)*1.0002; }
   ivec2 at=ivec2(t*${INNER}.+.5)+${EDGE}; vec4 g=texelFetch(uTN,at,0); vec3 n; vec3 d=offs(t,n); float h=texelFetch(uTH,at,0).r;
-  vec3 e=normalize(abs(n.y)<.99?vec3(n.z,0,-n.x):vec3(1,0,0)), f=cross(n,e), b=uRel+d*uR+n*h, up=n; float dist=length(b);
+  vec3 e=normalize(abs(n.y)<.99?vec3(n.z,0,-n.x):vec3(1,0,0)), f=cross(n,e), b=uRel+d*(uR+uBase)+n*h, up=n; float dist=length(b);
   float yaw=a*39.7, c=cos(yaw), s=sin(yaw); vec3 x=e*c+f*s, z=f*c-e*s; mat3 M=mat3(x,up,z); vec3 p, q;
   float gust=noised(ivec3(0),vec3(dot(b,e)*.05+uTime*.45,dot(b,f)*.05,uTime*.13),5u).x*uWind, flut=sin(uTime*(3.1+aP.w*4.)+aP.w*60.+a*30.)*uWind;
   if(uGrass>0.){ // crossed cards of a tuft, bent by their own weight and the wind
@@ -378,10 +398,10 @@ void main(){ float leafy=step(.5,vQ.z); vec4 c=vec4(1); vec3 m; vec3 bk=texture(
 // the model stands, as tall, with the same light. From here to where a crown is a pixel or two.
 const SIDES = 8, RISE = [8, 36, 66], CELL = 128;       // pictures round a tree, their heights in degrees, pixels
 const IMP_VS = HEAD + NOISE + PLACE + `
-layout(location=2) in vec4 aI; uniform sampler2D uTH,uTK; uniform mat4 uVP; uniform vec3 uRel; uniform vec4 uFace; uniform vec4 uForms[16]; uniform vec2 uReach; uniform float uK,uGrow,uKinds,uThin;
+layout(location=2) in vec4 aI; uniform float uBase; uniform sampler2D uTH,uTK; uniform mat4 uVP; uniform vec3 uRel; uniform vec4 uFace; uniform vec4 uForms[16]; uniform vec2 uReach; uniform float uK,uGrow,uKinds,uThin;
 out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; flat out mat3 vM;
 void main(){
-  vec2 t=aI.xy; float a=fract(aI.w)*1.0002, kind=floor(aI.w); vec4 F=uForms[int(kind)]; ivec2 at=ivec2(t*${INNER}.+.5)+${EDGE}; vec3 n; vec3 d=offs(t,n); vec3 b=uRel+d*uR+n*texelFetch(uTH,at,0).r, up=n;
+  vec2 t=aI.xy; float a=fract(aI.w)*1.0002, kind=floor(aI.w); vec4 F=uForms[int(kind)]; ivec2 at=ivec2(t*${INNER}.+.5)+${EDGE}; vec3 n; vec3 d=offs(t,n); vec3 b=uRel+d*(uR+uBase)+n*texelFetch(uTH,at,0).r, up=n;
   vec3 e=normalize(abs(n.y)<.99?vec3(n.z,0,-n.x):vec3(1,0,0)), f=cross(n,e); float yaw=a*39.7, c=cos(yaw), s=sin(yaw); vec3 x=e*c+f*s, z=f*c-e*s; vM=mat3(x,up,z);
   float size=uGrow*(1.-smoothstep(uReach.x,uReach.y,length(b)))*mix(1.,1.35,uThin); bool on=texelFetch(uTK,at,0).r>=a+.002&&size>.02&&(uThin<=0.||fract(a*331.7)<.5);
   float H=F.x*mix(.42,1.16,aI.z)*size, W=F.y*mix(.5,1.28,aI.z)*size; vec3 v=uFace.w>0.?uFace.xyz:normalize(b), r1=normalize(cross(v,up+.001)), u1=cross(r1,v), w=-(v*vM);
@@ -415,6 +435,8 @@ void main(){ float leafy=step(.5,vQ.z); vec4 c=spray(); if(leafy>.5&&c.a<.5) dis
   vec3 leaf=green*vTint*(.18+.80*s)*mix(vec3(1),vec3(1.25,1.1,.7),fract(vQ.w*57.)*.35)+.0015, alb=leafy>.5?mix(leaf,uBark*.55*s,smoothstep(.4,.8,c.b)):uBark*(.30+1.35*bk.r*bk.r*2.);
   oS=vec4(sqrt(clamp(alb,0.,1.)),1); oN=vec4(normalize(X*m.x*.8+Y*m.y*.8+G)*.5+.5,clamp(vAo,0.,1.)); }`;
 const DEPTH_FS = HEAD + `void main(){}`;
+// Into the shadow map: what stands nearer to the sun than the box of a cascade still throws its shadow, from the box's lid.
+const flat = vs => vs.replace("void main(){", "void place(){") + "\nvoid main(){ place(); gl_Position.z=max(gl_Position.z,-gl_Position.w); }";
 const MESH_FS = HEAD + NOISE + LIGHT + CLOUD + `
 in vec2 vT; in vec3 vP; in vec3 vN; layout(location=0) out vec4 o;
 uniform sampler2D uTN,uTC,uPN,uPC,uSkyE; uniform float uFade; uniform vec3 uPar; uniform vec3 uSun,uCam; uniform float uTime,uAirless,uWaves,uPixel;
@@ -426,11 +448,12 @@ void main(){
   vec2 u=(vT*${INNER}.+${EDGE}.+.5)/${TEX}.; vec4 nn=texture(uTN,u), cc=texture(uTC,u);
   if(uFade<1.){ vec2 v=((uPar.xy+vT*uPar.z)*${INNER}.+${EDGE}.+.5)/${TEX}.; nn=mix(texture(uPN,v),nn,uFade); cc=mix(texture(uPC,v),cc,uFade); }
   vec3 up=normalize(vN), N=normalize(nn.xyz*2.-1.), V=normalize(-vP); vec3 alb=cc.rgb*cc.rgb; float mat=cc.a;
+  float ao=1., lit=1.; vec3 N0=N;
   /*@mesh.surface*/
   float r=length(vP+uCam), mu=dot(up,uSun); vec3 T=transAt(max(r,uRg+1.),mu); vec3 skyE=texture(uSkyE,vec2(mu*.5+.5,.5)).rgb;
   float cs=1.; if(uDeck.w>0.&&mu>-.05){ vec3 w=vP+uCam; float e=hit(w,uSun,uRg+mix(uDeck.x,uDeck.y,.4)).y; vec2 cv=coverAt(normalize(w+uSun*max(e,0.)),1.); cs=1.-(.72*smoothstep(.38,.85,cv.x)+.06*cv.y)*uCover; }
   float nl=dot(N,uSun), day=smoothstep(-.02,.03,mu+max(r-uRg,0.)/uRg*2.); vec3 L;
-  float sh=nl>0.&&day>0.?shade(N):0.; vec3 E=uSunE*T*day*cs;
+  float sh=nl>0.&&day>0.?shade(N0)*lit:0.; vec3 E=uSunE*T*day*cs;
   float water=1.-smoothstep(.12,.38,mat);
   if(water>.5){
     // Sea: roughness grows with the area a pixel covers (Cox & Munk 1954), waves appear when they are wide enough to see.
@@ -445,10 +468,10 @@ void main(){
     // Airless dust throws light back towards the star (Lommel-Seeliger share, as on the Moon).
     if(uAirless>0.) k=mix(k,2.*k/(k+nv+1e-3)*.72,.6*uAirless);
     float hemi=.5+.5*dot(N,up); vec3 bounce=alb*(E*max(mu,0.)*.5+skyE*.4)*(1.-hemi);
-    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)+bounce+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless));
+    L=alb/3.14159*(E*k*sh+mix(skyE,vec3(dot(skyE,vec3(.33))),.4)*(3.6+2.4*smoothstep(3.,.05,length(vP)))*mix(.35,1.,hemi)*mix(.72,1.,cs)*ao+bounce*ao+E*max(mu,0.)*vec3(.115,.125,.075)*(1.-sh)*(1.-uAirless)*ao);
     if(mat>.85){ vec3 H=normalize(V+uSun); L+=E*sh*pow(max(dot(N,H),0.),40.)*.05; }
   }
-  L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up));
+  L+=alb*uGlow.rgb*uGlow.a*mix(.45,1.,.5+.5*dot(N,up))*ao;
   o=vec4(L,1);
 }`;
 // Smooths the edges the mesh and the horizon leave (FXAA, Lottes 2009, the short form).
@@ -481,7 +504,7 @@ vec3 stars(vec3 d){ vec3 c=vec3(0); for(int k=0;k<2;k++){ float s=k==0?90.:190.;
 void main(){
   float z=texture(uDepth,vUv).r; vec3 d=normalize((uInv*vec4(vUv*2.-1.,-1.,1.)).xyz); bool sky=z>=1.;   // from the near plane: at the far one w is lost in rounding a hand above the ground, and the picture went black
   float tEnd=1e30; vec3 L=vec3(0);
-  if(!sky){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz/p.w)/uK; L=texture(uColor,vUv).rgb; }
+  if(!sky){ vec4 p=uInv*vec4(vUv*2.-1.,z*2.-1.,1.); tEnd=length(p.xyz)/max(p.w,1e-12)/uK; L=texture(uColor,vUv).rgb; }
   vec3 cam=uCam; float rc=length(cam); vec2 at=hit(cam,d,uRt); float c=dot(d,uSun);
   bool deck=uOver>0.; float g=hit(cam,d,uRg).x; if(sky&&g>0.&&g<1e29&&uRocky>0.) { tEnd=g; }
   vec3 T=vec3(1), S=vec3(0), Sw=vec3(0);
@@ -543,6 +566,14 @@ const dirOf = (lat, lon) => { const a = lat * TAU / 360, o = lon * TAU / 360; re
 const latOf = d => Math.asin(clamp(d[1] / len(d), -1, 1)) * 360 / TAU, lonOf = d => Math.atan2(-d[2], d[0]) * 360 / TAU;
 const rotate = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), q = cross(k, v), d = dot(k, v) * (1 - c); return [v[0] * c + q[0] * s + k[0] * d, v[1] * c + q[1] * s + k[1] * d, v[2] * c + q[2] * s + k[2] * d]; };
 const ROT = [[[.8, .6, 0], [-.6, .8, 0], [0, 0, 1]], [[1, 0, 0], [0, .8, .6], [0, -.6, .8]], [[.6, 0, .8], [0, 1, 0], [-.8, 0, .6]]];   // columns, as in GLSL
+// The derivative of noised() in the shader, in doubles.
+function slopeOf(x, s) {
+  const c = x.map(Math.floor), w = x.map((v, i) => v - c[i]), u = w.map(v => v * v * v * (v * (v * 6 - 15) + 10)), du = w.map(v => 30 * v * v * (v * (v - 2) + 1)), out = [0, 0, 0];
+  for (let n = 0; n < 8; n++) { const o = [n & 1, n >> 1 & 1, n >> 2]; let h = Math.imul(s, 0x9E3779B1); h = Math.imul(h ^ c[0] + o[0], 0x85EBCA77); h ^= h >>> 15; h = Math.imul(h ^ c[1] + o[1], 0xC2B2AE3D); h ^= h >>> 13; h = Math.imul(h ^ c[2] + o[2], 0x27D4EB2F); h ^= h >>> 16; h = Math.imul(h, 0x165667B1) ^ h >>> 11;
+    const g = [h & 1023, h >>> 10 & 1023, h >>> 20 & 1023].map(v => v / 1023 * 2 - 1), v = g[0] * (w[0] - o[0]) + g[1] * (w[1] - o[1]) + g[2] * (w[2] - o[2]), f = o.map((b, i) => b ? u[i] : 1 - u[i]), e = o.map((b, i) => b ? du[i] : -du[i]);
+    out[0] += g[0] * f[0] * f[1] * f[2] + v * e[0] * f[1] * f[2]; out[1] += g[1] * f[0] * f[1] * f[2] + v * f[0] * e[1] * f[2]; out[2] += g[2] * f[0] * f[1] * f[2] + v * f[0] * f[1] * e[2]; }
+  return out.map(v => v * 1.5);
+}
 const rotK = (k, p) => { const m = ROT[k % 3]; return [0, 1, 2].map(i => m[0][i] * p[0] + m[1][i] * p[1] + m[2][i] * p[2]); };
 function mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }
 function invert(m) { // general 4x4
@@ -581,8 +612,8 @@ class View {
     this.begun = Promise.all([window.GenesisStar ? 0 : script("star.js"), ...files.map(script)]).then(() => { if (this.dead) return;
       const all = window.GenesisLayers || {}; this.layers = files.map(f => f.replace(/\.js$/, "")).filter(n => all[n]).map(n => [n, all[n]]).sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
       const own = src => weave(src, this.layers); this.program("height", QUAD_VS, own(HEIGHT_FS)); this.program("color", QUAD_VS, own(COLOR_FS)); this.program("mesh", MESH_VS, own(MESH_FS));
-      this.each("ready"); });
-    this.program("depth", MESH_VS, DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", PLANT_VS, PLANT_DEPTH_FS); this.program("snap", SNAP_VS, SNAP_FS); this.program("far", IMP_VS, IMP_FS); this.program("farDepth", IMP_VS, IMP_DEPTH_FS);
+      this.each("ready", { HEAD, NOISE, LIGHT, CLOUD, SHADE, QUAD_VS, HEIGHT_FS: own(HEIGHT_FS) }); });
+    this.program("depth", flat(MESH_VS), DEPTH_FS); this.program("plant", PLANT_VS, PLANT_FS); this.program("plantDepth", flat(PLANT_VS), PLANT_DEPTH_FS); this.program("snap", SNAP_VS, SNAP_FS); this.program("far", IMP_VS, IMP_FS); this.program("farDepth", flat(IMP_VS), IMP_DEPTH_FS);
     this.program("trans", QUAD_VS, TRANS_FS); this.program("multi", QUAD_VS, MULTI_FS); this.program("skye", QUAD_VS, SKYE_FS); this.program("final", QUAD_VS, FINAL_FS); this.program("edge", QUAD_VS, EDGE_FS);
     this.buffers(); this.interact(this.o.interactive);
     this.watch = new IntersectionObserver(e => { this.visible = e[e.length - 1].isIntersecting; this.wake(); }); this.visible = true; this.watch.observe(canvas);
@@ -602,7 +633,7 @@ class View {
       if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error("orbit.js " + name + ": " + (q.s.map(h => gl.getShaderInfoLog(h)).join("\n") || gl.getProgramInfoLog(q.p)));
       q.u = {}; q.unit = {}; let unit = 0; gl.useProgram(q.p);
       for (let i = 0, n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(q.p, i), k = a.name.replace(/\[0\]$/, ""), l = gl.getUniformLocation(q.p, a.name); q.u[k] = l;
-        if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_2D_SHADOW) { q.unit[k] = unit; gl.uniform1i(l, unit++); } }
+        if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_2D_ARRAY || a.type === gl.SAMPLER_2D_SHADOW) { q.unit[k] = unit; gl.uniform1i(l, unit++); } }
     }
     gl.useProgram(q.p); return this.cur = q;
   }
@@ -719,7 +750,7 @@ class View {
     this.use(main ? "far" : "farDepth"); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R); this.f("uTall", this.g.plants.canopy.heightM); if (this.cur.u.uForms) gl.uniform4fv(this.cur.u.uForms, this.models.tree.flatMap(v => v.form)); this.f("uReach", reach * .7, reach); this.f("uKinds", this.models.tree.length); this.f("uFace", ...mulS(this.sunDir, -1), main ? 0 : 1); this.tex("uSkin", this.shots[0]); this.tex("uShape", this.shots[1]);
     if (main) { this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length && this.cur.u.uSM) gl.uniformMatrix4fv(this.cur.u.uSM, false, this.SM); }
     gl.bindVertexArray(this.farVao); gl.enableVertexAttribArray(2); gl.vertexAttribDivisor(2, 1);
-    const put = (t, buf, first, n) => { if (t.d > (main ? reach : Math.min(near, reach))) return; this.where(t); this.v3("uRel", add(mulS(t.n0, this.R), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTK", t.tex[3]); this.f("uThin", !this.mobile && t.level === this.farLevel ? 1 : 0); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 4); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
+    const put = (t, buf, first, n) => { if (t.d > (main ? reach : Math.min(near, reach))) return; this.where(t); this.v3("uRel", add(mulS(t.n0, this.R + t.base), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTK", t.tex[3]); this.f("uThin", !this.mobile && t.level === this.farLevel ? 1 : 0); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 4); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
     for (const [t, first, n] of cards) put(t, this.treeBuf, first, n); for (const t of this.wood) { const q = this.trees.get(t); put(t, q.buf, 0, q.n); }
     gl.bindVertexArray(null);
   }
@@ -739,7 +770,7 @@ class View {
   drawPlants(VP, K, main) {
     const gl = this.gl, M = this.models; if (!M || !this.woods.length && !this.lawns.length) return; this.use(main ? "plant" : "plantDepth"); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R); this.f("uTime", this.time % 4096); this.f("uWind", this.calm.matches ? 0 : 1); const g = this.g, c = g.plants.canopy; this.tex("uLeaves", this.leaves[0]); this.f("uFace", ...mulS(this.sunDir, -1), main ? 0 : 1);   // masses of leaves turn to the camera, for shadows to the star
     if (main) { this.tex("uRelief", this.leaves[1]); this.tex("uRind", this.leaves[2]); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length && this.cur.u.uSM) gl.uniformMatrix4fv(this.cur.u.uSM, false, this.SM); if (c) { this.v3("uLeaf", c.leafColor); this.v3("uBark", c.stemColor.map(v => v * .5)); } }
-    const tile = t => { this.where(t); this.v3("uRel", add(mulS(t.n0, this.R), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uTK", t.tex[3]); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); };
+    const tile = t => { this.where(t); this.v3("uRel", add(mulS(t.n0, this.R + t.base), this.eye, -1)); this.tex("uTH", t.tex[0]); this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uTK", t.tex[3]); this.f("uGrow", this.instant ? 1 : mix(.8, 1, clamp((this.time - t.born) / .5, 0, 1))); };
     if (this.woods.length && M.tree.length) { this.f("uGrass", 0); let last = null;
       for (const [t, v, l, first, n] of this.runs) { const V = M.tree[v], m = V[main ? l : Math.max(l, 1)]; this.f("uModel", ...V.size); this.f("uForm", ...V.form); if (t !== last) { tile(t); last = t; } gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, first * 4); gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, n); } }
     if (main && this.lawns.length) { const far = this.grassSize * (this.mobile ? 3 : 6); gl.bindVertexArray(M.tuft.vao); this.f("uGrass", 1); this.f("uTall", this.tall); this.f("uRange", far); for (const t of this.lawns) { const d = Math.max(0, len(add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1)) - t.rad), n = Math.round(this.tufts * clamp(1.05 - d / far, 0, 1) ** 1.4); if (n < 1) continue; tile(t); gl.uniform1i(this.cur.u.uTile, (t.x * 7919 + t.y * 104729 + t.face) | 0); gl.drawElementsInstanced(gl.TRIANGLES, M.tuft.count, gl.UNSIGNED_SHORT, 0, n); } }
@@ -837,18 +868,27 @@ class View {
     if (t.n0) return t; const n = t.n0 = unit(t.q0), w = this.g.width, h = w / 2, u = ((Math.hypot(n[0], n[2]) < 1e-9 ? 0 : Math.atan2(-n[2], n[0])) / TAU + .5) * w - .5, v = (.5 - Math.asin(clamp(n[1], -1, 1)) / Math.PI) * h - .5;
     t.bh = [Math.floor(u), Math.floor(v)]; t.fh = [u - t.bh[0], v - t.bh[1]]; const u2 = (u + .5) / 2 - .5, v2 = (v + .5) / 2 - .5; t.bl = [Math.floor(u2), Math.floor(v2)]; t.fl = [u2 - t.bl[0], v2 - t.bl[1]];
     t.cell = new Int32Array(OCT * 3); t.frac = new Float32Array(OCT * 3); const p = mulS(n, this.R);
-    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } return t;
+    for (let k = 0; k < OCT; k++) { const q = rotK(k, p), l = L0 / 2 ** k; for (let i = 0; i < 3; i++) { const a = q[i] / l, b = Math.floor(a); t.cell[k * 3 + i] = b | 0; t.frac[k * 3 + i] = a - b; } } this.warp(t, p); return t;
   }
-  where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); }
-  lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
-  heightPass(t, texel) {
-    const gl = this.gl, g = this.g, u = this.use(this.dry ? "heightDry" : "height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
+  // The first two octaves push the finer ones about by kilometres. A float keeps half a millimetre of that, and the
+  // side of a stone turned it into ripples: a small tile gets the push of its corner in doubles, and its change over the tile.
+  warp(t, p) {
+    t.cellW = t.cell; t.fracW = t.frac; t.push = null; if (t.span * this.R > 100) return; const s = (this.g.seed % 100003) >>> 0;
+    const push = p => { let w = [0, 0, 0]; for (let k = 0; k < 2; k++) { const l = L0 / 2 ** k, d = slopeOf(rotK(k, add(p, w)).map(v => v / l), s + k * 7), m = ROT[k % 3]; w = w.map((v, i) => v + (m[i][0] * d[0] + m[i][1] * d[1] + m[i][2] * d[2]) * l * .05); } return w; };
+    const w0 = push(p), q = add(p, w0); t.push = new Float32Array(27); t.cellW = t.cell.slice(); t.fracW = t.frac.slice();
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) push(mulS(unit(add(add(t.q0, t.U, i / 2 * t.span), t.V, j / 2 * t.span)), this.R)).forEach((v, a) => { t.push[(j * 3 + i) * 3 + a] = v - w0[a]; });
+    for (let k = 2; k < OCT; k++) rotK(k, q).forEach((v, i) => { const a = v / L0 * 2 ** k, b = Math.floor(a); t.cellW[k * 3 + i] = b | 0; t.fracW[k * 3 + i] = a - b; });
+  }
+  where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); this.f("uBase", t.base || 0); }
+  lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); if (u.uCellW) gl.uniform3iv(u.uCellW, t.cellW); if (u.uFracW) gl.uniform3fv(u.uFracW, t.fracW); this.f("uWarpOn", t.push ? 1 : 0); if (t.push && u.uWarp) gl.uniform3fv(u.uWarp, t.push); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
+  heightPass(t, texel, program = this.dry ? "heightDry" : "height") {
+    const gl = this.gl, g = this.g, u = this.use(program).u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
     this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
-    const gl = this.gl, g = this.g; this.place(t); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX);
+    const gl = this.gl, g = this.g; this.place(t); let q = t; while (q && q.h0 === undefined) q = q.parent; t.base = q ? Math.round(q.h0) : 0; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.empty); gl.viewport(0, 0, TEX, TEX);
     const texel = t.texel = this.R * t.span / INNER * .82; gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); this.heightPass(t, texel); gl.drawArrays(gl.TRIANGLES, 0, 3);
     t.tex = this.free.pop() || [this.texture(TEX, TEX, gl.R32F, 0, 0, null, { nearest: true }), this.texture(TEX, TEX, gl.RGB10_A2, 0, 0, null, {}), this.texture(TEX, TEX, gl.RGBA8, 0, 0, null, {}), this.texture(TEX, TEX, gl.R8, 0, 0, null, { nearest: true })];
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
@@ -861,26 +901,31 @@ class View {
   // Bakes a tile. Its height comes back later; until then it stands where its parent does.
   ready(t) {
     const hr = Math.min(t.rad * .7, 4500) + .3 + this.treeTop, slow = this.instant || this.o.manual; if (t.level > 5 && slow) { t.h0 = this.height(t.c, Math.max(t.edge * 8, .1)); t.hr = hr; }
-    this.bake(t); if (t.level > 5 && !slow) { const x = t.tex; this.px = EDGE + INNER / 2; this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.bakeF); this.later(v => { if (t.tex === x) { t.h0 = v[0]; t.hr = hr; } }); this.px = 0; }
+    this.bake(t); if (t.level > 5 && !slow) { const x = t.tex; this.px = EDGE + INNER / 2; this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.bakeF); this.later(v => { if (t.tex === x) { t.h0 = v[0] + t.base; t.hr = hr; } }); this.px = 0; }
   }
+  // Forgets the tiles finer than so many metres a pixel: a layer has something new to put on them.
+  forget(texel) { const f = t => { if (t.kids) { if (t.texel < texel) { t.kids.forEach(k => this.release(k)); t.kids = null; } else t.kids.forEach(f); } }; this.roots.forEach(f); this.probes.clear(); this.still = false; }
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; if (t.tex) { this.free.push(t.tex); t.tex = null; this.live--; } }
   // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
   select(ahead = 1) {
     const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = Math.max(this.g.heightM[1] * 1.15 + 400, this.dry ? -low * 1.15 : 0), rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200; let horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
     if (this.dry) horizon = this.sight; const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
+    // Ground beside the picture that stands between the sun and the picture: it throws shadows into it.
+    const sun = this.sunDir, side = this.casts() && ahead === 1 ? 27 * Math.max(this.altitude, this.cam.dist * .35) : 0, cast = [], late = [];
+    const aside = (t, rel, d, rad) => { if (!side || t.level < 6) return; const a = dot(rel, sun); if (a < -rad - side || Math.sqrt(Math.max(d * d - a * a, 0)) > rad + side) return; t.used = this.tick; if (t.tex) cast.push(t); else late.push(t); };
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
-      if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { t.out = true; return true; }
+      if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { aside(t, rel, d, rad); return true; }
       if (!t.tex) { want.push(t); return false; }
       const px = t.edge / t.d * k * clamp(Math.sqrt(2.2 * this.altitude / t.d), .5, 1);   // ground seen edge-on needs fewer texels
       if (px > 1 && t.level < 24 && t.edge > .0012) {
         if (!t.kids) t.kids = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const n = this.tile(t.face, t.level + 1, t.x * 2 + a, t.y * 2 + b, t); n.h0 = t.h0; n.hr = t.hr; return n; });
-        const mark = out.length; let ok = true; for (const c of t.kids) ok = visit(c) && ok; if (ok) return true; out.length = mark;
+        const mark = out.length, shade = cast.length; let ok = true; for (const c of t.kids) ok = visit(c) && ok; if (ok) return true; out.length = mark; cast.length = shade;
       }
       out.push(t); return true;
     };
     this.roots.forEach(t => { if (!t.tex) { this.bake(t); } visit(t); });
-    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else this.pending = want.length; return [out, want];
+    want.sort((a, b) => a.level - b.level || a.d - b.d); if (ahead > 1) { const b = add(this.base, this.eye, -1), far = t => len(add(add(mulS(t.c, R + (t.h0 || 0)), cam, -1), b, -1)) / t.size; want.sort((a, b) => far(a) - far(b)); } else { this.pending = want.length; this.casters = cast; this.late = late; } return [out, want];
   }
   refresh(budget) {
     const deadline = performance.now() + budget; let sel, baked = 0;
@@ -889,6 +934,8 @@ class View {
       for (const t of sel[1]) { this.ready(t); baked++; if (performance.now() > deadline || (budget < 1e3 && baked >= this.room)) { stop = true; break; } }
       if (stop) { sel = this.select(); break; }
     }
+    // What only throws shadows comes after what is seen.
+    if (!this.pending && this.late.length) { let n = 0; for (const t of this.late) { this.ready(t); n++; baked++; if (this.instant ? false : performance.now() > deadline || baked >= this.room) break; } if (n < this.late.length) this.fading = true; sel = this.select(); if (this.instant && this.late.length) this.pending = 1; }
     // Time left: what the next step down or a turn will show is made before it is asked for, so nothing arrives late.
     this.ahead = 0; if (!this.pending && !this.instant && this.live < this.maxTiles * .8 && this.beat < .03) { const next = this.select(1.9)[1]; this.ahead = next.length; for (const t of next) { if (performance.now() > deadline || baked >= Math.max(1, this.room >> 1)) break; this.ready(t); baked++; this.ahead--; } }
     if (this.live > this.maxTiles) { const all = []; const walk = t => { if (t.kids) { t.kids.forEach(walk); if (t.kids.every(k => k.used < this.tick - 30 || (this.live > this.maxTiles * 1.5 && k.used < this.tick))) all.push(t); } }; this.roots.forEach(walk); all.sort((a, b) => Math.max(...a.kids.map(k => k.used)) - Math.max(...b.kids.map(k => k.used))); for (const t of all) { if (this.live < this.maxTiles * .85) break; if (t.kids) { t.kids.forEach(k => this.release(k)); t.kids = null; } } }
@@ -918,10 +965,10 @@ class View {
     ox = (a.x - .5) * 2 * (this.orbit ? 1 : far * .0); oy = (.5 - a.y) * 2 * (this.orbit ? 1 : 0); if (!this.orbit && this.shift) { this.shift = mix(this.shift, 0, .12); if (this.shift < .002) this.shift = 0; ox = (a.x - .5) * 2 * this.shift; oy = (.5 - a.y) * 2 * this.shift; }
     if (this.guest && this.guest.aim) ox += this.guest.aim(this);                         // a panel over one side: the target moves to the middle of what is left
     const free = this.ride; if (free) { ox = free.ox; oy = free.oy; }                      // a camera carried by something that flies: {eye, x, y, z, ox, oy}
-    const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000); this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt; if (this.guest && this.guest.lift) this.ground = this.guest.lift(this, this.ground);
+    const up = cam.dir, detail = clamp(cam.dist * .002, .01, 3000), stone = dir => this.orbit ? 0 : this.each("top", dir) || 0; this.ground = this.g.rocky && !this.orbit ? this.follow("base", up, detail) + (this.lift = mix(this.lift || 0, stone(up), this.o.manual ? 1 : .2)) : 0; if (!this.g.rocky || this.g.overcast && cam.dist > this.sky.deckAlt * 3) this.ground = this.g.overcast ? 0 : this.sky.deckAlt; if (this.guest && this.guest.lift) this.ground = this.guest.lift(this, this.ground);
     let e0 = Math.abs(up[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], up)), n0 = cross(up, e0); const fwdH = unit(add(mulS(n0, Math.cos(cam.head)), e0, Math.sin(cam.head)));
     const back = unit(add(mulS(up, Math.cos(cam.tilt)), fwdH, -Math.sin(cam.tilt))); let base = mulS(up, R + this.ground), eye = add(base, back, cam.dist); if (free) { eye = free.eye; base = add(eye, free.z, -cam.dist); }
-    let r = len(eye), clear = r - R; if (this.g.rocky && !this.orbit && clear < 20000) { const ed = mulS(eye, 1 / r), g = this.follow("eye", ed, Math.max(cam.dist * .01, .02)), m = Math.max(.012, Math.min(cam.dist * .12, 60)); if (clear < g + m) { eye = mulS(ed, R + g + m); r = R + g + m; } clear = r - R - g; }
+    let r = len(eye), clear = r - R; if (this.g.rocky && !this.orbit && clear < 20000) { const ed = mulS(eye, 1 / r), g = this.follow("eye", ed, Math.max(cam.dist * .01, .02)) + (this.lift2 = mix(this.lift2 || 0, stone(ed), this.o.manual ? 1 : .2)), m = Math.max(.012, Math.min(cam.dist * .12, 60)); if (clear < g + m) { eye = mulS(ed, R + g + m); r = R + g + m; } clear = r - R - g; }
     this.altitude = Math.max(clear, .01); this.eye = eye; this.base = base; const z = unit(add(eye, base, -1)), upv = free ? free.y : cam.tilt < .001 ? fwdH : up; let x = unit(cross(upv, z)); const y = cross(z, x);
     this.close = Math.max(.006, Math.min(cam.dist, this.altitude) * .55); const near = this.near0 = Math.max(.004, Math.min(cam.dist, this.altitude) * (cam.dist > R ? .5 : .16)), hz = Math.sqrt(Math.max(r * r - R * R, 0)), farZ = (cam.dist > R * .2 ? r + R * .1 : hz + Math.sqrt(2 * R * Math.max(this.g.heightM[1] * 1.2, 100)) + 2000) * 1.02;
     const K = this.K = 1 / Math.max(near, 1e-3), nn = near * K, ff = farZ * K; this.focal = this.h / 2 / th;
@@ -931,19 +978,21 @@ class View {
   drawTiles(list, VP, K, main) {
     const gl = this.gl; gl.bindVertexArray(this.vao); this.m4("uVP", VP); this.f("uK", K); this.f("uR", this.R);
     for (const t of list) {
-      this.where(t); const rel = add(mulS(t.n0, this.R), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.farLevel && t.level > this.farLevel - 6 ? this.treeTop : 0) : 0);
-      this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); this.each("tile", t); }
+      this.where(t); const rel = add(mulS(t.n0, this.R + t.base), this.eye, -1); this.v3("uRel", rel); const p = t.parent && t.parent.tex ? t.parent : null; if (main) { if (t.last !== this.frames - 1) t.from = p && p.last === this.frames - 1 ? this.time : -1; t.last = this.frames; } let fade = p && t.from >= 0 ? clamp((this.time - t.from) / .35, 0, 1) : 1; if (this.instant) fade = 1; if (fade < 1) this.fading = true; this.f("uFade", fade); this.f("uSkirt", main ? Math.min(t.size * .045, 6000) + (t.level < this.farLevel && t.level > this.farLevel - 6 ? this.treeTop : 0) : 0);
+      this.tex("uTH", t.tex[0]); const q = p || t; this.tex("uPH", q.tex[0]); this.f("uBaseP", q.base - t.base); this.f("uPar", p ? (t.x & 1) * .5 : 0, p ? (t.y & 1) * .5 : 0, p ? .5 : 1); if (main) { this.tex("uTN", t.tex[1]); this.tex("uTC", t.tex[2]); this.tex("uPN", q.tex[1]); this.tex("uPC", q.tex[2]); this.each("tile", t); }
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }
   }
+  casts() { return this.cam.dist < 1.2e6 && dot(unit(this.eye), this.sunDir) > -.05 && !this.g.overcast && this.g.rocky; }
   shadows(list) {
-    const c = this.cam, up = unit(this.eye), mu = dot(up, this.sunDir), gl = this.gl; this.SM = []; this.SR = [0, 0, 0]; this.SB = [0, 0, 0]; this.shadowOn = c.dist < 1.2e6 && mu > -.05 && !this.g.overcast && this.g.rocky; if (!this.shadowOn) return;
+    if (this.casters) list = list.concat(this.casters); const c = this.cam, gl = this.gl; this.SM = []; this.SR = [0, 0, 0]; this.SB = [0, 0, 0]; this.shadowOn = this.casts(); if (!this.shadowOn) return;
     const s = this.sunDir, sx = unit(cross(Math.abs(s[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s)), sy = cross(s, sx), N = this.shadowSize; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowF); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 2.5); this.use("depth");
     const mid = add(this.base, this.eye, -1), view = Math.max(this.altitude, c.dist * .35);
     [1.1, 5, 26].forEach((f, i) => {
-      const r = this.SR[i] = Math.max(view * f, .15), reach = Math.max(r * 2, Math.min(this.g.heightM[1] * 6 + 4000, 90000) * (i ? 1 : .4)), snap = 2 * r / N; this.SB[i] = snap * 1.6 / (r + reach) / 2; const cen = i < 1 ? mid : add(mulS(mid, 1 / Math.max(len(mid), 1e-6)), [0, 0, 0]).map(v => v * Math.min(len(mid), r * .5));
+      const r = this.SR[i] = Math.max(view * f, .15), deep = r * 16, snap = 2 * r / N; this.SB[i] = snap * .8 / deep;   // a box as deep as low light needs, no deeper: its depth has 24 bits
+      const cen = i < 1 ? mid : add(mulS(mid, 1 / Math.max(len(mid), 1e-6)), [0, 0, 0]).map(v => v * Math.min(len(mid), r * .5));
       const eyeS = [dot(this.eye, sx), dot(this.eye, sy)], cx = Math.round((dot(cen, sx) + eyeS[0]) / snap) * snap - eyeS[0], cy = Math.round((dot(cen, sy) + eyeS[1]) / snap) * snap - eyeS[1], cz = dot(cen, s);
-      const m = [sx[0] / r, sy[0] / r, -s[0] / (r + reach), 0, sx[1] / r, sy[1] / r, -s[1] / (r + reach), 0, sx[2] / r, sy[2] / r, -s[2] / (r + reach), 0, -cx / r, -cy / r, cz / (r + reach), 1]; this.SM.push(...m);
+      const m = [sx[0] / r, sy[0] / r, -s[0] / deep, 0, sx[1] / r, sy[1] / r, -s[1] / deep, 0, sx[2] / r, sy[2] / r, -s[2] / deep, 0, -cx / r, -cy / r, cz / deep, 1]; this.SM.push(...m);
       const near = list.filter(t => { const p = add(mulS(t.c, this.R + (t.h0 || 0)), this.eye, -1), a = dot(p, sx) - cx, b = dot(p, sy) - cy; return Math.abs(a) < r + t.rad * 1.4 && Math.abs(b) < r + t.rad * 1.4; });
       gl.viewport(i * N, 0, N, N); gl.scissor(i * N, 0, N, N); gl.enable(gl.SCISSOR_TEST); this.drawTiles(near, m, 1, false); if (this.woods.length && i < 2) this.drawPlants(m, 1, false); if (i) this.drawFar(m, 1, false, r * 1.5); this.each("shadow", m, i); if (this.guest && this.guest.shadow) this.guest.shadow(this, m, i); this.use("depth"); gl.disable(gl.SCISSOR_TEST);
     });
@@ -957,10 +1006,10 @@ class View {
   frame(budget) {
     if (this.sea ? this.sea.frame(budget) : this.wet && this.g.sea === "water" && this.altitude < 2e5 && this.dip()) return;   // under water sea.js draws
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
-    if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (this.altitude < 9e4) this.plants(); this.stand(list); this.each("aim"); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
     if (list.length) { this.use("mesh"); this.air(); this.cloudUniforms(); this.v3("uSun", this.sunDir); this.v3("uCam", this.eye); this.f("uTime", this.time); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uWaves", g.pressurePa > 600 ? clamp(Math.sqrt(g.pressurePa / 101325), .35, 1.4) : 0); this.f("uPixel", 1 / this.focal); this.tex("uSkyE", this.skyE); this.tex("uShadow", this.shadowT); this.f("uShadowOn", this.shadowOn ? 1 : 0); this.v3("uSR", this.SR); this.v3("uSB", this.SB); if (this.SM.length) { const l = this.cur.u.uSM; if (l) gl.uniformMatrix4fv(l, false, this.SM); }
-      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.f("uGlow", gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14); this.each("bind", "mesh"); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); }
+      const a = this.eye.map(v => v - Math.floor(v / 4096) * 4096); this.v3("uAnchorF", a); const gw = g.overcast ? 1 : 0, gl2 = g.air.ground; this.glow = [gl2[0] / 1000 * 3.2, gl2[1] / 1000 * 3.2, gl2[2] / 1000 * 3.2, gw * Math.max(.03, smooth(-.25, .5, mu)) * 14]; this.f("uGlow", ...this.glow); this.each("bind", "mesh"); this.drawTiles(list, this.VP, this.K, true); this.drawPlants(this.VP, this.K, true); this.drawFar(this.VP, this.K, true); }
     this.each("draw"); if (this.guest) this.guest.draw(this);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.lastF); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); this.use("final"); this.air(); this.cloudUniforms(); this.tex("uColor", this.sceneC); this.tex("uDepth", this.sceneD); this.tex("uSkyE", this.skyE);
     this.m4("uInv", this.inv); this.v3("uCam", this.eye); this.v3("uSun", this.sunDir); this.f("uK", this.K); this.f("uSunR", Star().size(g.star.fluxEarth, g.star.temperatureK, 1)); this.f("uOver", g.overcast || !g.rocky ? 1 : 0); this.f("uRocky", g.rocky && this.altitude > 3e4 ? 1 : 0); this.f("uStars", this.orbit ? .75 : 1); this.f("uSteps", this.mobile ? 7 : 14); this.f("uDither", 0); this.f("uPix", 1 / this.focal); this.f("uVeil", mix(1, .14, smooth(20, 4e3, this.altitude))); this.f("uNear", smooth(3000, 100, this.altitude)); this.f("uReach", this.altitude * 9); this.v3("uWhite", this.white); this.v3("uStarCol", this.starCol); this.tex("uStarFace", this.starFace);
