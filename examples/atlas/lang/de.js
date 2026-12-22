@@ -1652,6 +1652,7 @@ GENESIS_LANG({
 "{d} земных суток":"{d} Erdtage",
 "сейчас":"jetzt",
 "Сейчас":"Jetzt",
+"Подробнее о сутках":"Mehr über den Tag",
 "Вечный день":"Ewiger Tag",
 "Вечные сумерки":"Ewige Dämmerung",
 "Вечная ночь":"Ewige Nacht",
