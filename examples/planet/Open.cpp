@@ -1,5 +1,6 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page.
 #include "Ground.h"
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <map>
