@@ -567,6 +567,13 @@ function distanceText(m) {
 let fluff = null;                                     // the clouds' noise: a quarter of a second to make, the same for every view
 
 let seaAsked = null;
+// The packing of the pictures puts blue, which means ice, along every coast where green ends. No ice outlives a warm month above 13 C.
+async function thaw(life, ground, warmC) {
+  const w = life.width, h = life.height, c = Object.assign(document.createElement("canvas"), { width: w, height: h }), x = c.getContext("2d", { willReadFrequently: true });
+  const read = b => { x.drawImage(b, 0, 0, w, h); return x.getImageData(0, 0, w, h); }, gr = read(ground).data, li = read(life), a = li.data;
+  for (let i = 0; i < a.length; i += 4) { const warm = mix(warmC[0], warmC[1], gr[i + 1] / 255); a[i + 2] = Math.max(a[i + 2] - 8, 0) * 255 / 247 * (1 - smooth(8, 13, warm)); }
+  return createImageBitmap(li, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+}
 const sea3d = () => seaAsked = seaAsked || (window.GenesisSea ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = HERE + "sea.js"; s.onload = ok; s.onerror = () => { seaAsked = null; no(new Error("sea.js")); }; document.head.append(s); }));
 
 /* ---------- the view -------------------------------------------------------------------------------- */
@@ -676,7 +683,7 @@ class View {
     const token = this.token = {}; maps = this.from = maps.replace(/\/?$/, "/");
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-    const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;
+    const [g, bin, life0, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const life = await thaw(life0, ground, g.warmC); const seen = g.color === "measured" ? await image("color.jpg") : null;
     await this.begun;
     const raw = new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     if (this.token !== token || this.dead) return this;
