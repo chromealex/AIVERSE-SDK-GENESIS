@@ -1,5 +1,6 @@
 // Direct-to-scene HTML5 build of the Apollo 11 landing site.
 // GPU-TWIN: exempt — asset I/O, camera placement and existing rendering services.
+#include "WebBudget.h"
 #include "FlightCamera.h"
 #include "WebSun.h"
 #include "WebLamps.h"
@@ -12,6 +13,8 @@
 #include "WebShadows.h"
 #include "LanderFoil.h"
 #include "LunarGravel.h"
+#include "WebBlocks.h"
+#include "WebLean.h"
 #include "engine/core/ECS.h"
 #include "engine/render/Model.h"
 #include "engine/render/Prisma.h"
@@ -72,6 +75,22 @@ struct Apollo {
     std::vector<render::float3> obstacles;
     std::vector<RockBound> rocks;
     GravelBatch gravelBatch;
+    std::vector<GravelPiece> pieces;
+    WebBlocks tiles,heaps;
+    WebLean lean;
+    // Target size of a ground cell in half pixels. A slow phone grows it
+    // until a frame fits into 30 Hz, a fast one returns to the finest.
+    static constexpr float finest=18.f;
+    float cell=finest;
+    double paced=0,interval=25;
+    void pace() {
+        const double now=emscripten_get_now(),step=now-std::exchange(paced,now);
+        if(step>150)return;
+        interval=std::lerp(interval,step,.08);
+        cell=std::clamp(cell*(interval>29 ? 1.03f : interval<25 ? .99f : 1.f),finest,2.5f*finest);
+    }
+    WebLean::Mesh leanGround,leanStones;
+    const std::vector<uint32_t>* stoneCasts=nullptr;
     // Camera LOD only. Check the centre ray against nearby fragments.
     float rockDepth=0;
     bool facingRock(render::float3 eye,render::float3 dir) {
@@ -125,7 +144,7 @@ struct Apollo {
     unsigned frames=0,remaining=0,blocked=0;
     float beamU=0,beamV=0;
     bool lampOn=false;
-    uint64_t submitted=0;
+    uint64_t submitted=0,prior=0;
     double elapsed=0,expire=0;
     int frameWidth=0,frameHeight=0;
     double east=0,south=0,distance=0;
@@ -229,11 +248,19 @@ struct Apollo {
                 groundGrid.coreSize>model->vertices.size()) return fail("terrain core bounds");
             EM_ASM({Module['canvas'].dataset.trackVertices=$0;},
                    groundGrid.coreSize-size_t(WebGround::n)*WebGround::n);
-            charts.attach(*device,*model);
+            charts.attach(*device,*model,lean.ready() && !charts.dust.tex.valid() ?
+                WebRegolith::create(*device) : gfx::TextureHandle{});
+            if(WebBudget::phone())
+                tiles.ground(*model,WebGround::n,WebGround::rings,WebGround::spokes,
+                    uint32_t(groundGrid.coreSize),groundGrid.coreIndices,groundGrid.joint());
         }
 #ifdef AIVERSE_WITH_WEBGPU
         if (&model==&ground && virtualSun) prepareSun(*model);
 #endif
+        // The phone draws the ground through WebLean. Its model keeps the
+        // images, materials and block ranges.
+        if (&model==&ground && lean.ready() && !lean.upload(*device,*model,leanGround))
+            return fail("terrain vertices");
         const bool ok=strata.upload(*device,*model,&model==&ground?"ground":"globe");
         if (!ok) return fail(path+" upload");
 #ifdef AIVERSE_WITH_WEBGPU
@@ -263,9 +290,11 @@ struct Apollo {
                 names.build(dev,groundGrid,patch.lat,patch.lon);
                 obstacles.clear();
                 rocks.clear();
+                pieces.clear();
             }
             stones=gravel([this](double x,double z) { return groundGrid.height(x,z); },true,
-                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles,&rocks,staged ? &gravelBatch : nullptr);
+                [this](double x,double z,float r){return groundGrid.touchesSole(x,z,r);},&obstacles,&rocks,staged ? &gravelBatch : nullptr,
+                WebBudget::phone() ? &pieces : nullptr);
             if(gravelBatch.mesh)return true;
 #ifdef AIVERSE_WITH_WEBGPU
             if (stones && virtualSun) splitCasters(*stones);
@@ -273,7 +302,9 @@ struct Apollo {
             if (!stones || stones->vertices.empty()) return fail("empty gravel");
             EM_ASM({Module['canvas'].dataset.gravel=JSON.stringify([$0,$1]);},
                    stones->vertices.size(),stones->indices.size()/3);
-            if (!render::uploadModel(dev,*stones))
+            if(WebBudget::phone())heaps.gravel(*stones,std::exchange(pieces,{}));
+            if(lean.ready() && !lean.upload(dev,*stones,leanStones))return fail("gravel vertices");
+            if (!render::uploadModel(dev,*stones,false,true,false,WebBudget::phone()))
                 return fail("gravel upload");
             WebGrains::bindGravel(*stones,*ground);
             // The same filtered minerals as the surrounding fines, at a
@@ -303,6 +334,38 @@ struct Apollo {
         return true;
     }
 
+    // Mean linear reflectance of a white vertex.
+    static constexpr float reflectance=.62f;
+    WebLean::Skin soil(const render::Model& model) const {
+        WebLean::Skin skin;
+        skin.base=skin.normal=charts.dust.tex;
+        const auto c=field.owns(&model) ? model.materials.front().baseColor : render::float4{1,.985f,.97f,1};
+        skin.gain[0]=reflectance*c.x;skin.gain[1]=reflectance*c.y;skin.gain[2]=reflectance*c.z;
+        return skin;
+    }
+    // Ground and carved footprints share one surface.
+    void leanDust(const render::Model& model,WebLean::Mesh mesh,const render::ModelDraw& draw) {
+        const bool open=&model==ground.get();
+        const bool wide=renderer.shadowWorldTexelMetres()/location.previousUnits>WebBlocks::rib;
+        lean.draw(model,mesh,draw.world,soil(model),1,!(draw.flags&render::kDrawNoCastShadow) && (open || !wide),
+                  false,open && wide ? &tiles.smooth() : nullptr);
+    }
+    bool leanBody(const render::ModelDraw& draw,float orbit) {
+        const auto& model=*draw.model;
+        if(&model==ground.get()) { leanDust(model,leanGround,draw); return true; }
+        const bool rocks=&model==stones.get(),moon=&model==globe.get();
+        if(!rocks && !moon && !field.owns(&model))return false;
+        auto skin=soil(model);
+        if(moon && !lean.skin(model,draw.materials ? draw.materials->front() : model.materials.front(),skin))return false;
+        if(field.powder(&model))for(int i=0;i<3;++i)skin.gain[i]=reflectance*groundGrid.groundTint/.6075f;
+        const float alpha=moon && orbit<1 ? orbit : 1.f;
+        lean.draw(model,rocks?leanStones:WebLean::Mesh{},draw.world,skin,alpha,
+                  !moon && !(draw.flags&render::kDrawNoCastShadow) &&
+                  (rocks || field.casts(&model,renderer.shadowWorldTexelMetres()/location.previousUnits)),
+                  moon,rocks?stoneCasts:nullptr);
+        return true;
+    }
+
     void retarget(gfx::Device& dev,uint32_t next) {
         for (auto entity:landscape) world.destroy(entity);
         landscape.clear();
@@ -310,6 +373,8 @@ struct Apollo {
 #ifdef AIVERSE_WITH_WEBGPU
         if (localSun) { render::releaseModel(dev,*localSun); localSun.reset(); }
 #endif
+        lean.release(dev,leanGround);
+        lean.release(dev,leanStones);
         for (auto* mesh:{&stones,&ground}) if (*mesh) {
             strata.release(dev,**mesh);
             render::releaseModel(dev,**mesh);
@@ -353,6 +418,15 @@ struct Apollo {
             {"type":"smaa","threshold":0.065,"searchSteps":16},
             {"type":"fxaa"}]})"),Json());
         prisma.setQuality(render::PrismaQuality::High);
+        if(WebBudget::phone()) {
+            // No HDR target, history or post passes: the scene resolves its
+            // samples in tile memory and goes straight to the canvas.
+            prisma.configure(Json::parse(R"({"hdr":"off","effects":[]})"),Json());
+            prisma.setQuality(render::PrismaQuality::Low);
+            renderer.setMaterialQuality(render::MaterialQuality::Low);
+            renderer.setShadowQuality(render::ShadowQuality::Low);
+            if(!lean.init(dev))lean.shutdown(dev);   // Renderer3D draws the same blocks
+        }
         prisma.setViewDepthOfField(prisma.viewId(),{false});
         prisma.setPhysicalSky(webSky(WebLocation::a,1,true));
         if (!load("globe.glb",globe)) return false;
@@ -413,7 +487,8 @@ struct Apollo {
         if (!syncClock)
             nav.solarOffset=std::remainder(hour-WebLocation::localHour(clockLongitude,0),24.);
         light.sunDir=WebLocation::lunarSun(nav.solarOffset);
-        renderer.lights.setQuality(render::LightQuality::High);
+        renderer.lights.setQuality(WebBudget::phone() ?
+            render::LightQuality::Low : render::LightQuality::High);
         // Keep one resolution for the session, including repeated zooms.
         // Leave the smaller default on touch devices.
         if (EM_ASM_INT({return matchMedia("(pointer:fine)").matches && navigator.maxTouchPoints===0;}))
@@ -449,7 +524,10 @@ struct Apollo {
         // submissions to one outstanding GPU fence. The RHI polls this
         // timeline at beginFrame on both WebGL2 and WebGPU.
         elapsed=std::min(.1,elapsed+dt);
-        if (submitted && dev.gpuCompletedFence()<submitted) { ++blocked; return; }
+        // A phone may queue one more frame. Waiting for the previous one
+        // would round every frame up to the next display refresh.
+        const auto gate=lean.ready() ? prior : submitted;
+        if (gate && dev.gpuCompletedFence()<gate) { ++blocked; return; }
         dt=elapsed;
         elapsed=0;
         const bool loading=ready && !surfaceReady && EM_ASM_INT({return Module['siteAvailable']?1:0;});
@@ -910,7 +988,7 @@ struct Apollo {
         if (d==nav.goal) location.cursor.active=false;
         const auto sunDirection=fixed ? location.lunarSun(nav.solarOffset) : localSunDir;
         if(surfaceReady && (d<100 || steps.focused) &&
-           steps.update(dev,location,groundGrid,*ground,detailX,detailZ,d<35)) {
+           steps.update(dev,location,groundGrid,*ground,detailX,detailZ,d<(WebBudget::phone()?10:35))) {
 #ifdef AIVERSE_WITH_WEBGPU
             ++sunEpoch;
 #endif
@@ -1024,7 +1102,9 @@ struct Apollo {
         } else if(lensActive)prisma.setViewDepthOfField(prisma.viewId(),{false});
         lensActive=lensWeight>0;
         renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
-        const float lamps=webLamps(renderer,camera,units,eyeHeight,daylight,beamU,beamV,float(w)/h,eva.active);
+        render::PointLight beam;
+        const float lamps=webLamps(renderer,camera,units,eyeHeight,daylight,beamU,beamV,float(w)/h,eva.active,&beam);
+        if(lean.ready())lean.begin(renderer,lamps>0 ? &beam : nullptr);
         lampOn=lamps>0;
         EM_ASM({Module['canvas'].dataset.lamps=$0;},lamps);
         if (!virtualView) strata.includeSun(renderer);
@@ -1072,6 +1152,7 @@ struct Apollo {
             }
             if(body.site==-3) {
                 if(!carved)return;
+                if(lean.ready()) { leanDust(steps.mesh,{},draw); return; }
                 draw.materials=&charts.fine;
                 renderer.drawModel(draw);
                 if(charts.weight>.001f) {
@@ -1095,6 +1176,7 @@ struct Apollo {
                 if(lamps>.5f)draw.flags|=render::kDrawNoCastShadow;
                 draw.world=draw.world*M::translate({float(nav.east),float(height(nav.east,nav.south)+eva.lift),float(nav.south)})*
                     M::rotateY(camera.yaw+3.14159265f)*M::translate({0,0,-.17f});
+                if(lean.ready() && lean.equip(*suit,draw.world,&eva.joints,!(draw.flags&render::kDrawNoCastShadow)))return;
                 renderer.drawModel(draw);
                 return;
             }
@@ -1103,6 +1185,7 @@ struct Apollo {
                 if (!site.near || !site.family->mesh) return;
                 draw.model=site.family->mesh.get();
                 draw.world=draw.world*render::mat4::translate(site.position)*site.attitude;
+                if(lean.ready() && lean.equip(*draw.model,draw.world,nullptr,true))return;
                 renderer.drawModel(draw);
                 return;
             }
@@ -1158,7 +1241,15 @@ struct Apollo {
             if (body.model==stones.get() && stones->materials.size()==2)
                 stones->materials[1].castShadow=units<=1.f;
 #endif
-            if(body.model==ground.get()) {
+            if(WebBudget::phone()) {
+                const auto eye=camera.eye()*(1.f/units);
+                const float pixel=camera.fovY/h;
+                if(body.model==ground.get())
+                    tiles.select(*ground,eye,pixel,cell*float(std::lerp(1.,.45,Navigation::blend(d,800.,3000.))),
+                        WebGround::spokes,carved);
+                if(body.model==stones.get())stoneCasts=&heaps.select(*stones,eye,pixel,2.5f*cell/finest,
+                        1.5f*cell/finest*renderer.shadowWorldTexelMetres()/units);
+            } else if(body.model==ground.get()) {
                 // Keep the radial rings. Exactly one triangulation owns the core.
                 auto* surfaceModel=ground.get();
 #ifdef AIVERSE_WITH_WEBGPU
@@ -1174,6 +1265,7 @@ struct Apollo {
             const bool polarSurvey=polar>.75f && d>3000 && d<90000;
             const bool tread=macro || (d<35 && groundGrid.coreSize>WebGround::n*WebGround::n);
             const bool fullRock=stones && body.model==stones.get() && field.macroRocks(*stones,draw);
+            if(lean.ready() && leanBody(draw,orbit))return;
             if(!fullRock && (body.model!=ground.get() || (!carved && !tread && !polarSurvey)))strata.select(draw);
             if(body.model==globe.get() && draw.model!=body.model) orbital.bind(const_cast<render::Model&>(*draw.model));
             renderer.drawModel(draw);
@@ -1195,11 +1287,14 @@ struct Apollo {
             }
         });
         gfx::PassDesc pass;
+        if(lean.ready())EM_ASM({Module['canvas'].dataset.lean=JSON.stringify([$0,$1,$2]);},
+            double(lean.triangles),double(lean.shadowTriangles),lean.draws);
         pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         pass.clearColor[3]=1;
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
-        submitted=dev.gpuSubmissionFence();
+        prior=std::exchange(submitted,dev.gpuSubmissionFence());
+        if(lean.ready())pace();
         if (strata.changed || strata.minDepth!=lastLo || strata.maxDepth!=lastHi) remaining=settle;
         EM_ASM({
             Module['canvas'].dataset.renderStats=JSON.stringify({
@@ -1293,6 +1388,9 @@ struct Apollo {
             device->endResourceRetirement(orbital.fence);
         if (orbital.atlas.id) device->destroyTexture(orbital.atlas);
         if (orbital.colorAtlas.id) device->destroyTexture(orbital.colorAtlas);
+        lean.release(*device,leanGround);
+        lean.release(*device,leanStones);
+        lean.shutdown(*device);
         if (stones) render::releaseModel(*device,*stones);
         if (ground) render::releaseModel(*device,*ground);
         if(steps.resident)render::releaseModel(*device,steps.mesh);
@@ -1310,7 +1408,15 @@ int aiverseMain(int,char**) {
     static std::unique_ptr<Apollo> app;
     platform::AppConfig cfg;
     cfg.title="GENESIS Apollo 11";
-    cfg.highDpi=false;
+    cfg.highDpi=WebBudget::phone();
+    if(WebBudget::phone()) {
+        // WebLean carries GLSL only.
+        cfg.graphics="webgl2";
+        WebGround::n=321;
+        WebGround::rings=545;
+        WebGround::spokes=672;
+        setenv("AIVERSE_WEB_MAX_PIXELS","440000",1);
+    }
 #ifdef AIVERSE_WITH_WEBGPU
     // This pin only reads the logical texture slot layout from the URL.
     // The recorded SunVSM shaders use indices 25/26 but bind <16 textures.

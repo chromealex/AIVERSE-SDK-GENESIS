@@ -39,8 +39,9 @@ struct SurfaceCharts {
     aiverse::render::Image dust,slope,regional;
     int first=-1;
     void release(aiverse::gfx::Device& dev) {
-        for (auto* image:{&dust,&slope,&regional}) {
-            if (image->tex.valid()) dev.destroyTexture(image->tex);
+        for (auto* image:{&slope,&regional,&dust}) {
+            if (image->tex.valid() && (image==&dust || image->tex.id!=dust.tex.id))
+                dev.destroyTexture(image->tex);
             *image={};
         }
         first=-1;
@@ -78,7 +79,13 @@ struct SurfaceCharts {
         return bed;
     }
 
-    void attach(aiverse::gfx::Device& dev,aiverse::render::Model& model) {
+    // `relief` is one tile that replaces the three maps on phones.
+    void attach(aiverse::gfx::Device& dev,aiverse::render::Model& model,aiverse::gfx::TextureHandle relief={}) {
+        if(relief.valid())for(auto* image:{&dust,&slope,&regional}) {
+            image->tex=relief;
+            image->width=image->height=side;
+            image->borrowedTexture=true;
+        }
         namespace gfx=aiverse::gfx;
         if (!dust.tex.valid()) {
             gfx::TextureDesc desc{};

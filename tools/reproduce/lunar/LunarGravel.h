@@ -19,13 +19,19 @@ struct RockBound {
     aiverse::render::float3 centre;
     float radius;
 };
+// Index range of one stone, for layouts that draw a part of the field.
+struct GravelPiece {
+    float x,z,size;
+    uint32_t first,count;
+};
 // One stable field on the local tangent plane. A few chips lie near a
 // parent stone, with fewer and smaller fragments on the cleared pad.
 // The samples are cosmetic and do not locate actual Apollo rocks.
 template<class Height,class Exclude=std::nullptr_t>
 std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false,
         Exclude exclude=nullptr,std::vector<aiverse::render::float3>* blockers=nullptr,
-        std::vector<RockBound>* bounds=nullptr,GravelBatch* batch=nullptr) {
+        std::vector<RockBound>* bounds=nullptr,GravelBatch* batch=nullptr,
+        std::vector<GravelPiece>* pieces=nullptr) {
     namespace r=aiverse::render;
     auto model=batch && batch->mesh ? std::move(batch->mesh) : std::make_unique<r::Model>();
     auto& m=*model;
@@ -36,8 +42,9 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
     mat.name="Regolith fragments";
     mat.baseColor={.275f,.267f,.254f,1};
     mat.roughness=.94f;
-    m.vertices.reserve(extended?425000:95000);
-    m.indices.reserve(extended?2150000:240000);
+    // A caller that asks for the ranges gets the lean stones of the phone.
+    m.vertices.reserve(pieces?260000:extended?425000:95000);
+    m.indices.reserve(pieces?1050000:extended?2150000:240000);
     uint32_t state=batch ? batch->state : 97169431;
     auto sample=[&] {
         state^=state<<13;
@@ -96,7 +103,9 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                     sizeHint>.007f||radius<3.5f||(radius<20 && w>.051f) ? 3 :
                     sizeHint>.0035f||radius<7.f ? 2 : sizeHint>.0018f ? 1 : 0;
                 constexpr int segments[]={6,8,10,16,28},layers[]={2,2,4,7,14};
-                const int steps=segments[detail],rows=layers[detail];
+                constexpr int leanSegments[]={5,6,8,12,18},leanLayers[]={2,2,3,5,8};
+                const int steps=(pieces?leanSegments:segments)[detail],rows=(pieces?leanLayers:layers)[detail];
+                const auto firstIndex=uint32_t(m.indices.size());
                 const float phase=roll()*6.2831853f;
                 const float cut=.57f+.27f*roll();
                 const float skew=.58f+.4f*roll();
@@ -166,6 +175,7 @@ std::unique_ptr<aiverse::render::Model> gravel(Height height,bool extended=false
                     const auto t=r::normalize(axis-v.nrm*r::dot(axis,v.nrm));
                     v.tangent={t.x,t.y,t.z,-1};
                 }
+                if(pieces)pieces->push_back({x,z,w,firstIndex,uint32_t(m.indices.size())-firstIndex});
                 ++count;
                 continue;
             }

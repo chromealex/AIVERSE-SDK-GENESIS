@@ -1,6 +1,8 @@
 #pragma once
 #include "WebLocation.h"
 #include "WebGround.h"
+#include "WebBlocks.h"
+#include "WebBudget.h"
 #include <deque>
 
 namespace lunar::flight {
@@ -24,14 +26,21 @@ struct WebSteps {
     WebGround sculpt;
     double focusX=0,focusZ=0,focusReach=2.;
     bool focused=false;
+    double aimX=0,aimZ=0;
+    int held=0;
     bool update(aiverse::gfx::Device& dev,const WebLocation& patch,WebGround& bed,const aiverse::render::Model& ground,
                 double x,double z,bool close) {
         // Reuse the contact mesh while the aim point stays inside its fine band.
         const bool same=patch.lat==lat && patch.lon==lon && (!resident || bed.pressed);
+        // A rebuild takes several phone frames. Wait until the camera settles.
+        const double drift=std::hypot(x-aimX,z-aimZ);
+        aimX=x;aimZ=z;
+        if(WebBudget::phone() && close && !dirty && (same || !resident) && drift>.01 && ++held<15)return false;
         if(!dirty && same && close && focused && resident && std::hypot(x-focusX,z-focusZ)<focusReach)return false;
         const bool onTrack=close && bed.nearTrack(x,z);
         if(!dirty && !onTrack && !focused && (same || (trail.empty() && !resident)))return false;
         focused=onTrack;
+        held=0;
         focusReach=onTrack && bed.nearBoot(x,z) ? .45 : 2.;
         focusX=x;focusZ=z;
         using namespace aiverse::render;
@@ -57,6 +66,7 @@ struct WebSteps {
         mesh.meshes.resize(1);
         mesh.nodes.resize(1);mesh.nodes[0].mesh=0;
         sculpt.carve(mesh,bed,boots,onTrack?x:boots.back().x,onTrack?z:boots.back().z);
+        if(WebBudget::phone())WebBlocks::split(mesh);
         resident=uploadModel(dev,mesh);
         if(resident)bed.pressed=&sculpt;
         return true;

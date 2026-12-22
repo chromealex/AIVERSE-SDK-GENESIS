@@ -2,6 +2,15 @@
 
 Обновлено 20 декабря 2026. Короткая передача дел для следующих сессий и людей; подробности — в [STATUS.md](../STATUS.md), план — в [ROADMAP.md](../ROADMAP.md), карта систем — в [README.md](README.md).
 
+## Lunar demo on Android phones
+
+See tools/reproduce/lunar/{WebBudget.h,WebLean.h,WebRegolith.h,WebBlocks.h} and
+docs/lunar-web/README.md, section Android phones. Measure on a real phone with the
+tab visible: Chrome throttles background tabs. Triangles narrower than a pixel
+cost more than pixels there, so check their count before lowering the resolution.
+Close to prints smoothNormal related the pigment to 1 instead of the soil tint and
+made the bed three times too dark in every profile. That is fixed.
+
 ## Boot tread away from the lunar landing origin
 
 The Apollo 11 test projects 0.67471 N, 23.47271 E into the landing frame.

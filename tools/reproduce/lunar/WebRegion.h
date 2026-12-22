@@ -1,6 +1,7 @@
 // GPU-TWIN: exempt — static presentation mesh authoring for the lunar fly-in.
 #pragma once
 #include "WebAtlas.h"
+#include "WebBudget.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -73,10 +74,9 @@ class MareSurface {
     }
     // Slice a fixed 3D field with the lunar sphere. No longitude seam,
     // polar singularity, location-specific seed or screen-space origin.
-    static float detail(Point p) {
+    static float detail(Point p,uint32_t level=1,uint32_t last=8,double size=3.) {
         float h=0;
-        double size=3.;
-        for (uint32_t level=1;level<=8;++level,size*=3.) {
+        for (;level<=last;++level,size*=3.) {
             const double x=p.x*(R/size),y=p.y*(R/size),z=p.z*(R/size);
             const int a=int(std::floor(x)),b=int(std::floor(y)),c=int(std::floor(z));
             const float u=float(x-a),v=float(y-b),w=float(z-c);
@@ -144,7 +144,13 @@ public:
         const double up=std::sqrt(r*r-d2);
         const auto p=frame.direction(x/r,up/r,z/r);
         const auto data=WebAtlas::sampleXYZ(p.x,p.y,p.z);
-        const double h=heightAt(p,data.height);
+        double h=heightAt(p,data.height);
+        // Metre and half-metre bowls between the resolved craters and the
+        // gravel. Fade them out where the core grid gets wider than a bowl.
+        if (WebBudget::phone()) {
+            const float near=1-smooth(float((std::sqrt(d2)-14.)/34.));
+            if (near>0) h+=near*(.8f*detail(p,9,9,1.9)+.7f*detail(p,10,10,1.1));
+        }
         // Rationalized sphere sag avoids near-surface cancellation.
         const double radius=R+h;
         const float y=float(h-reference-d2/(radius+std::sqrt(radius*radius-d2)));

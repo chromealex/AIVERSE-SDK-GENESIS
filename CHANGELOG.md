@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Lunar web demo: [phone profile](docs/lunar-web/README.md#android-phones) with its own light renderer, soil fixed in metres and grain shadows. The bed next to boot prints is no longer three times too dark.
 - [Light of cool stars from BT-Settl model spectra and CO2's near infrared from ExoRT](docs/validation.md#shortwave-under-red-stars) in the exoplanet shortwave: an Earth twin's freezing edge under a 3400 K star now agrees with Kopparapu et al. 2014, the solar maximum greenhouse is within 5 %, THAI Ben2's albedo 0.21; Ben2's temperature and LTT 1445 A b explained as known misses.
 - Feet stay put on turns for bodies of any size: a planted sole keeps its heading for the whole stance, walkers turn no faster than `0.6 sqrt(g/L)` (`traverse::turnLimit`), and Climb plays at the pace its own feet keep. Distant herds choose paths off steep ground and water, and members on a slope too steep to walk are drawn climbing. **Changes living-world runs.** See [docs/living.md](docs/living.md#крупные-тела-и-новые-пропорции).
 - Mechanics check: a neck, leg or wing is measured by its own outline (in bodies of overlapping tubes the tip of the trunk inside the neck was taken for the neck), and a mesh over 30 % thinner than its plan no longer condemns the animal: the planned section is judged and the new warning `skin` names the flaw.
