@@ -17,6 +17,9 @@ window.GenesisScene = async (canvas, o) => {
   view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', globes: id => globes[id], anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   let trip = 0, tags = [], hot = null, seen = [];
+  // Keys of the moment and the way up from under water; the way to orbit is the page's own button.
+  let helm = null; if (!window.GenesisHelm) { const q = document.createElement('script'); q.src = 'world/helm.js'; q.onload = () => hand(); document.head.append(q); }
+  const hand = () => { if (!helm && canvas.isConnected) helm = window.GenesisHelm.mount(canvas.closest('.explore') || canvas.parentElement, { view: () => view, orbit: false }); }; if (window.GenesisHelm) hand();
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer);
@@ -63,7 +66,7 @@ window.GenesisScene = async (canvas, o) => {
     },
     craft(id) { return view.craft(id); }, home() { view.home(); }, rise() { view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(-4e4); else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
-    names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); view.dispose(); }
+    names: () => seen, words() { names(); if (helm) helm.words(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; if (helm) helm.dispose(); layer.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };

@@ -19,7 +19,9 @@ const CSS = `
 .helm .go{--glass-r:22px;display:flex;align-items:center;gap:8px;padding:0 18px 0 14px;font-weight:600;font-size:15px;white-space:nowrap}.helm .go svg,.helm .ask svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .helm .go:hover{background:#fffffff0;color:#0a0f1f}.helm button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .helm .ask{--glass-r:50%;width:44px;padding:0;display:grid;place-items:center}
-@media(pointer:coarse){.helm .keys,.helm .ask{display:none!important}.helm{bottom:calc(172px + env(safe-area-inset-bottom,0px))}}
+/* The main screen of the site has its own button to orbit at the foot. */
+.explore>.helm{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+@media(pointer:coarse){.helm .keys,.helm .ask{display:none!important}.helm,.explore>.helm{bottom:calc(172px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:900px){.helm .keys{gap:12px;padding:10px 12px}}
 @media(prefers-reduced-motion:reduce){.helm .keys{transition:none}}`;
 const cap = (x, y, s, w = 20) => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="5"/><text x="${x + w / 2}" y="${y + 14}">${s}</text>`;
