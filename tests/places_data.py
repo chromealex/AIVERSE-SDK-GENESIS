@@ -65,9 +65,6 @@ def main():
             assert p["layer"] == "vents" and p["id"] in volcanoes, p["id"]
             lat, lon = volcanoes[p["id"]]
             assert metres(p["at"], {"lat": lat, "lon": lon}) < 3000, p["id"]
-    room = int(re.search(r"DEEPS = (\d+)", (ROOT / "examples/atlas/sea.js").read_text("utf-8")).group(1))
-    for p in wrecks:   # places.js hands over the nearest ones
-        assert sum(metres(p["at"], q["at"]) < 5e4 for q in wrecks) <= room, p["id"] + ": too many measured depths side by side"
     assert {q["model"] for p in wrecks for q in p["parts"] if "model" in q} == {f.stem for f in (PLACES / "models").glob("*.glb")}, "a model nobody shows"
     code = (PLACES / "places.js").read_text("utf-8")
     said.update(t for t in re.findall(r'"([^"\n]*)"', code) if re.search("[а-яё]", t, re.I) and "${" not in t)

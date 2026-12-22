@@ -10,7 +10,7 @@ const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.
  try{await p.waitForFunction('window.view',null,{timeout:25000});}catch(e){console.log('no view',await p.textContent('output'));await b.close();process.exit(1);}
  const a=process.argv.slice(2);
  for(let i=0;i<a.length;i+=3){const t=Date.now();await p.evaluate('(()=>{const v=window.view;'+a[i+1]+'})()');await p.waitForTimeout(400);
-  try{await p.waitForFunction('(()=>{const s=view.state();return !s.flying&&s.share>=1&&!view.drawn})()',null,{timeout:1000*(+a[i+2]||25),polling:200});}catch(e){console.log('not settled');}
+  try{await p.waitForFunction('(()=>{const s=view.state();return !s.flying&&s.share>=.999&&!view.drawn})()',null,{timeout:1000*(+a[i+2]||25),polling:200});}catch(e){console.log('not settled');}
   console.log(a[i],Date.now()-t,'ms',JSON.stringify(await p.evaluate('({...view.state(),ms:view.ms,lost:view.lost})')));
   await p.screenshot({path:process.env.OUT+'/'+a[i]+'.jpg',type:'jpeg',quality:88,timeout:180000});}
  await b.close();process.exit(0);});

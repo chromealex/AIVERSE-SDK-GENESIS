@@ -28,6 +28,7 @@ struct Anchor {
     Vec star;                   // from the body to the star that lights it; zero for a star
     int host=-1;                // planet of a moon or a craft, not the star
     bool craft=false;
+    Vec side;                   // where to meet it from, its own axes; zero: over the lit side
     double level=0;             // m: from six times this distance to it the wheel lifts the eyes to the horizon; a giant has nothing to look at below
 };
 
@@ -103,7 +104,7 @@ struct Path {
     Path()=default;
     Path(double from, double to, double u, bool abroad) : w0(from), w1(to), across(u), galaxy(abroad) {
         if(galaxy) {
-            const double t=std::max({kTop,w0*3,w1*3});
+            const double t=std::max({kTop,w0*3,w1*3,u*1.1});     // another galaxy: both are in the picture
             a=std::log(t/w0); b=std::log(t/w1); length=(a+b)/kRho; top=a/kRho;
         } else if(u<1e-6*std::max(w0,w1)) { straight=true; length=std::fabs(std::log(w1/w0))/kRho; top=w1>w0 ? length : 0; }
         else { r0=lean(w0,w1); r1=lean(w1,w0); length=-(r0+r1)/kRho; top=-r0/kRho; }
@@ -321,7 +322,12 @@ private:
             }
             s.direction=b.axes.in(unit(unit(dot(lit,lit)>1e-4 ? lit : d)*.9+up*.3+d*.35)); return s;
         }
+        if(length(b.side)>0) { s.direction=unit(b.side); return s; }
         s.direction=unit(rotate(b.axes.in(sun),{0,1,0},.85)+Vec{0,.22,0});
+        if(b.fit>1.5 && b.fit<10) {                                            // rings: opened, from the side the star lights
+            const double lat=22*kPi/180, flat=std::hypot(s.direction.x,s.direction.z), k=std::cos(lat)/std::max(flat,1e-9);
+            s.direction=unit(Vec{s.direction.x*k,std::copysign(std::sin(lat),b.axes.in(sun).y),s.direction.z*k});
+        }
         return s;
     }
 
@@ -353,6 +359,7 @@ private:
             if(std::fabs(h)<2e-4 && std::fabs(l)<2e-4) { spot_.heading=head_; spot_.tilt=tilt_; turning_=false; rate_[0]=rate_[1]=0; }
             else { spot_.heading+=go(0,h,turnQuick_ ? 3.2 : 1.3,dt); spot_.tilt+=go(1,l,turnQuick_ ? 2.4 : 1.,dt); }
         }
+        if(length(b.side)>0) toDay_=false;
         if(toDay_ && (overview_ || spot_.distance>far_*.2)) {
             const Vec s=b.axes.in(b.star); const auto lon=[](Vec v) { return std::atan2(-v.z,v.x); };
             const double x=wrap(lon(spot_.direction)-lon(s)), l=clamp(x,-.9,.9)-x;
@@ -435,7 +442,7 @@ private:
             if(ha==hb) { const Vec o=u*.5+w.apart(ha,t.from); if(length(o)>far*.05) back=unit(o)+kNorth*.3; }      // among the moons the planet stays behind them
             t.mid=looking(back,kNorth);
         }
-        trip_=t; route(w); trip_.seconds=t.abroad ? 8 : clamp(1.6+trip_.path.length*kRho*.17,2.2,7.5);
+        trip_=t; route(w); trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 11 : 8) : clamp(1.6+trip_.path.length*kRho*.17,2.2,7.5);
         spot_=meeting(w,to,b); overview_=true; slack_=0; climb_={}; glide_={}; turning_=toDay_=false; speed_=0;
     }
     Vec line_;                  // from the point looked at when it began to the destination
@@ -465,7 +472,11 @@ private:
         // The destination turns under the camera: its side is taken anew, so the landing is exactly the overview.
         const Quat e=quat(stand(b,spot_).second);
         const Quat q=t.abroad ? slerp(slerp(t.q,t.mid,smooth(0,.4,k)),e,smooth(.6,1,k)) : slerp(slerp(slerp(t.q,t.mid,g),t.mid,g),slerp(t.mid,slerp(t.mid,e,g),g),g);
-        const Axes look=axes(q); const double out=t.abroad ? smooth(-4.5,-.7,std::log(p.distance/kTop)) : 0;
+        const Axes look=axes(q); double out=t.abroad ? smooth(-4.5,-.7,std::log(p.distance/kTop)) : 0;
+        if(t.abroad) {      // only the end that belongs to the Galaxy goes by way of its middle
+            const double share=t.path.across>0 ? p.done/t.path.across : 1; const auto ours=[&](int i) { return length(w.place(i))<1.5*kTop ? 1. : 0.; };
+            out*=ours(t.from)*(1-share)+ours(t.to)*share;
+        }
         const bool near=p.done<p.rest; const Vec d=unit(line_); Vec f=near ? t.off+d*p.done : d*-p.rest;
         const int base=near ? t.from : t.to;
         if(out>0) f=mix(f,kGalaxyCentre*(kHub*kKpc*.92)-w.place(base),out);
@@ -521,9 +532,13 @@ public:
     Anchor anchor(int i) const override {
         const world::Body& b=space.bodies[std::size_t(i)]; Anchor a;
         a.axes=space.axes(i,date); a.radius=b.radius; a.craft=b.look==world::Body::Point;
-        a.fit=b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
+        a.fit=b.fit>0 ? b.fit : b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
         a.closest=a.craft ? b.radius*.02 : .02;
         if(b.parent>=0 && space.bodies[std::size_t(b.parent)].look!=world::Body::Star) a.host=b.parent;
+        if(b.look==world::Body::Hole) {
+            // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
+            a.closest=b.radius*.5; a.side=b.fit<5 ? course::rotate(a.axes.in(course::kGalaxyCentre)*-1,{0,1,0},.1) : course::unit(Vec{.55,.2,.8});
+        }
         int star=i; while(star>=0 && space.bodies[std::size_t(star)].look!=world::Body::Star) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
         return a;

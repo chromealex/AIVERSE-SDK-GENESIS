@@ -637,7 +637,78 @@ inline I cost(const Setting& c,const Option& o) {
     return cost(c,o.skeleton,o.thermo,o.cover,o.legPairs,o.wingPairs,o.form);
 }
 
-// Every topology the niche allows with its price, cheapest first.
+// Skin, thickness and coat of the finished bodies, permille of the cube root of the mass in mg
+// (a cube of water with that mass has an edge of so many mm): measured on the meshes of all forms.
+struct Shape { I skin=0, thick=0, coat=0; };   // skin: per edge squared
+inline Shape shapeOf(Niche n,const Option& o,I gravity=1000) {
+    const bool walker=n==Niche::grazer || n==Niche::predator;
+    Shape s;
+    switch (o.form) {
+        case Form::limbless: s=walker ? Shape{11400,335,100} : Shape{8000,400,80}; break;
+        case Form::burrowing: s=walker ? Shape{7600,500,40} : Shape{8000,550,70}; break;
+        case Form::gliding: s={7050,535,68}; break;
+        case Form::flippered: s=o.cover==Cover::feathers ? Shape{9650,580,50} : Shape{7700,505,46}; break;
+        default:
+            s=walker ? Shape{9300,450,55} : n==Niche::swimmer ? Shape{9250,420,58} : n==Niche::crawler ? Shape{11200,385,70} :
+              o.cover==Cover::feathers ? Shape{6550,880,87} : Shape{5500,755,80};
+    }
+    // A shell stands off the body, bands lie close and thicken it.
+    if (o.cover==Cover::shell) {
+        if (walker && o.form==Form::burrowing) s={11700,325,0};
+        else { s.skin=s.skin*128/100; s.thick=s.thick*68/100; }
+    }
+    if (o.cover==Cover::plates) {
+        if (walker && o.form==Form::limbless) s={5250,800,0};         // rings close over the whole body
+        else { s.skin=s.skin*82/100; s.thick=s.thick*130/100; }
+    }
+    // Light worlds stretch a flyer's legs and wings and leave less of it in the trunk.
+    if (n==Niche::flyer) s.thick=mul(s.thick,std::min<I>(sqrtP(gravity),1000));
+    if (o.cover!=Cover::fur && o.cover!=Cover::feathers) s.coat=0;
+    return s;
+}
+// Warm blood has to make the heat its body loses. Permille of the heat lost at rest in the
+// coldest month that seven times the basal metabolism covers, the most an animal keeps up for
+// weeks (Peterson et al. 1990): the balance src/Mechanics.h strikes on the finished mesh, with
+// the same tissue, coat and layer of air or water. Below 1000 the body cools. Loss goes with the
+// mass as about M^1/3 to M^1/2 and heat as M^3/4, so small bodies fail first: no warm-blooded
+// animal is lighter than 1.8 g, and none lives in the sea without fur, feathers or thick fat.
+inline I warmthReserve(const Setting& c,const Option& o) {
+    constexpr I most=1000000;
+    if (o.thermo!=Thermo::endotherm) return most;
+    const bool wet=c.niche==Niche::swimmer;
+    const I colder=38-(wet ? std::max<I>(c.f.winter,-2) : c.f.winter);
+    if (colder<=0) return most;
+    const auto s=shapeOf(c.niche,o,c.f.gravity);
+    const I edge=std::max<I>(icbrt(c.massMg*1000),1);                 // tenths of a mm
+    const I skin=std::max<I>(s.skin*edge/100*edge/1000,1);            // mm2
+    const I thick=std::max<I>(edge*s.thick/10,1);                     // um
+    const I coat=s.coat ? std::min<I>(std::clamp<I>(edge*s.coat/10,3000,50000),thick*3/10) : 0;
+    // Resistances in 1e-6 m2 K/W: a coat conducts 0.04 W/m/K, fat 0.2.
+    I r=coat*25;
+    if (wet) r+=thick*15/100*5+2000;
+    else {
+        const I d=std::max<I>(thick*3/2,1);                           // um
+        // Mean wind at the height of the body, the 1/7 power law taken as 0.4 of that at 10 m.
+        const I wind=std::max<I>(3300*c.f.wind/1000*4/10,200);        // mm/s
+        const I re=std::clamp<I>(1225*c.f.density/1000*wind/1000*d/18000,1,1000000);
+        I lo=1, hi=4000;                                              // re^0.6, the fifth root of its cube
+        while (lo<hi) { const I m=(lo+hi+1)/2; if (m*m*m*m*m<=re*re*re) lo=m; else hi=m-1; }
+        const I h=6000*lo*1000/d+5000;                                // mW/m2/K: forced air and radiation
+        r+=std::min<I>(50000,d/2)+1000000000/h;
+    }
+    I lost=std::max<I>(skin*colder*1000000/std::max<I>(r,1),1);       // uW
+    const I g2=std::max<I>(isqrt(c.massMg*1000),1), g4=sqrtP(g2), g8=sqrtP(g4);   // roots of the mass in grams, permille
+    // A coat holds at least what living ones of that mass do, out of the wind: 5.1 g^0.56 mW/K
+    // under fur and 4.6 g^0.51 under feathers (Fristoe et al. 2015).
+    if (coat && !wet) lost=std::max<I>(std::min(lost,colder*(o.cover==Cover::fur ? mul(5100*g2/1000,sqrtP(g8)) : 4640*g2/1000)),1);
+    I made=134*mul(g2,g4);                                            // uW: 7 x 3.4 M^3/4
+    if (o.cover==Cover::feathers) made=std::max(made,279*mul(g2,g8)); // small birds in the cold (Swanson & Garland 2009)
+    return std::min(made*1000/lost,most);
+}
+// A fifth over the balance: the measured skins of one form differ by up to that much.
+inline bool staysWarm(const Setting& c,const Option& o) { return warmthReserve(c,o)>=1200; }
+
+// Every topology the niche allows and the planet lets live, with its price, cheapest first.
 inline std::vector<Option> options(const Setting& c) {
     std::vector<Option> out;
     for (auto form:{Form::legged,Form::limbless,Form::gliding,Form::tentacled,Form::radial,Form::burrowing,Form::flippered}) {
@@ -647,7 +718,7 @@ inline std::vector<Option> options(const Setting& c) {
                 for (int legs=0;legs<=4;++legs)
                     for (int wings=0;wings<=2;++wings)
                         for (auto cover:detail::covers(s,t,c.niche,form))
-                            if (allowed(c.niche,s,t,cover,legs,wings,form))
+                            if (allowed(c.niche,s,t,cover,legs,wings,form) && staysWarm(c,{s,t,cover,legs,wings,0,form}))
                                 out.push_back({s,t,cover,legs,wings,cost(c,s,t,cover,legs,wings,form),form});
     }
     std::stable_sort(out.begin(),out.end(),[](const Option& a,const Option& b){ return a.cost<b.cost; });
@@ -750,7 +821,12 @@ inline Plan develop(Niche n,const Environment& e,const Option& best) {
     const I slender=n==Niche::flyer ? 26 : n==Niche::swimmer ? 41 : 70;
     const I own=n==Niche::flyer ? 211 : n==Niche::swimmer ? 412 : 927;
     p.legWidthMm=std::max<I>(mul(mul(mul(reach,slender),sqrtP(G*2/std::max(p.legPairs,1))),sqrtP(sqrtP(sqrtP(reach*1000/own)))),reach*20/1000);
-    if (p.skeleton==Skeleton::exo) p.legWidthMm=std::max<I>(reach*30/1000,1);
+    if (p.skeleton==Skeleton::exo) {
+        p.legWidthMm=std::max<I>(reach*30/1000,1);
+        // A flyer lands on one to four pairs. The bending stress of a tube goes as load x length
+        // over the cube of its width, so the width follows the cube root of what each leg carries.
+        if (n==Niche::flyer) p.legWidthMm=std::max<I>(mul(mul(reach,34),cbrtP(mul(reach*1000/own,std::max<I>(sqrtP(G),1000))*3/std::max(p.legPairs,1))),p.legWidthMm);
+    }
     // Heavier worlds make bodies lower and wider.
     p.depthMm=mul(mul(mul(L,n==Niche::swimmer ? 340 : n==Niche::crawler ? 300 : walker ? 300 : 380),mul(stocky,trunk.girth)),divp(1000,cbrtP(G)));
     p.widthMm=mul(mul(mul(L,n==Niche::swimmer ? 200 : n==Niche::crawler ? 450 : walker ? 260 : 320),mul(stocky,trunk.girth)),cbrtP(G));

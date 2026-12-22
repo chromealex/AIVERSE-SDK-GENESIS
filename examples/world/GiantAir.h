@@ -18,13 +18,14 @@ public:
     static constexpr double kGas=8.314462;
     static constexpr int kRows=1024;
     enum Kind { Haze, Cumulus, Tower, Cirrus };
-    struct Deck { std::string name; Kind kind=Haze; double low=0, high=0, tau=0, cover=1; double tint[3]{1,1,1}, absorb[3]{0,0,0}; bool lightning=false, measured=false; };
+    struct Deck { std::string name; Kind kind=Haze; double low=0, high=0, tau=0, cover=1, drawn=1; double tint[3]{1,1,1}, absorb[3]{0,0,0}; bool lightning=false, measured=false; };
     struct At { double bar=0, kelvin=0; };
     struct Reading { double bar=0, kelvin=0, wind=0, light=0; int deck=-1; bool measured=false; };
 
-    /// One planet of dive.json; sunlight: how much brighter or dimmer the Sun is there than at the Earth.
-    bool open(const aiverse::Json& d, double sunlight) {
-        rows_.clear(); decks_.clear();
+    /// One planet of dive.json; sunlight: how much brighter or dimmer the Sun is there than at the Earth. All heights come out in
+    /// lengths of `unit` metres: air that is hot and light stands so much higher than Jupiter's, and is drawn as Jupiter's seen by a giant.
+    bool open(const aiverse::Json& d, double sunlight, double unit=1) {
+        rows_.clear(); decks_.clear(); wind_.clear(); unit_=unit;
         std::vector<std::pair<double,double>> known;
         for (const auto& p:d["profile"].items()) known.push_back({p[std::size_t(0)].toDouble(),p[std::size_t(1)].toDouble()});
         mu_=d["mu"].toDouble(); g_=d["gravity"].toDouble(); measured_=d["measuredTo"].toDouble(); const double end=d["endBar"].toDouble(), he=d["helium"].toDouble();
@@ -37,15 +38,16 @@ public:
             else T*=std::exp(step/((1-he)*hydrogen(T)+he*2.5));
             rows_.push_back({0,l,T});
         }
-        for (std::size_t i=1;i<rows_.size();++i) rows_[i].z=rows_[i-1].z-kGas*(rows_[i].K+rows_[i-1].K)*.5/(mu_*1e-3*g_)*step;
+        for (std::size_t i=1;i<rows_.size();++i) rows_[i].z=rows_[i-1].z-kGas*(rows_[i].K+rows_[i-1].K)*.5/(mu_*1e-3*g_*unit_)*step;
         const double zero=height(1); for (auto& r:rows_) r.z-=zero;
         for (const auto& q:d["layers"].items()) {
             Deck k; k.name=q["name"].str(); const auto kind=q["kind"].str(); k.kind=kind=="cumulus" ? Cumulus : kind=="tower" ? Tower : kind=="cirrus" ? Cirrus : Haze;
             k.low=height(q["baseBar"].toDouble()); k.high=height(q["topBar"].toDouble()); k.tau=q["tau"].toDouble(); k.cover=q.has("cover") ? q["cover"].toDouble() : 1;
             for (std::size_t c=0;c<3;++c) { k.tint[c]=q["tint"][c].toDouble(); k.absorb[c]=q["absorb"][c].toDouble(); }
-            k.lightning=q["lightning"].boolean(); k.measured=q["basis"].str()=="measured"; decks_.push_back(k);
+            k.drawn=q["drawn"].toDouble(1); k.lightning=q["lightning"].boolean(); k.measured=q["basis"].str()=="measured"; decks_.push_back(k);
         }
         if (decks_.size()<2 || decks_.size()>5) return false;
+        in_={}; if (d.has("inside")) { const auto& q=d["inside"]; for (const auto& r:q["rows"].items()) in_.rows.push_back({r[std::size_t(0)].toDouble(),r[std::size_t(1)].toDouble(),r[std::size_t(2)].toDouble()}); for (const auto& l:q["layers"].items()) in_.to.push_back(l["to"].toDouble()); in_.metal=q["metal"].toDouble(); in_.core=q["core"].toDouble(); in_.windEnds=q["windEndsKm"].toDouble(3000)*1000; }
         light(d.has("methane") ? d["methane"].toDouble() : .003,sunlight); return true;
     }
 
@@ -60,6 +62,8 @@ public:
         std::size_t a=0, b=rows_.size()-1; while (b-a>1) { const auto m=(a+b)/2; (rows_[m].z>z ? a : b)=m; }
         const auto &p=rows_[a], &q=rows_[b]; const double t=std::clamp((p.z-z)/(p.z-q.z),0.,1.); return {std::exp(std::lerp(p.l,q.l,t)),std::lerp(p.K,q.K,t)};
     }
+    /// How far up the pressure falls e times at 1 bar, m: clouds are as high as this lets them.
+    double scale() const { return kGas*at(0).kelvin/(mu_*1e-3*g_*unit_); }
     double wind(double bar) const {
         if (wind_.empty()) return 0; if (wind_.size()<2) return wind_[0].second;
         std::size_t k=1; while (k+1<wind_.size() && wind_[k].first<bar) ++k;
@@ -69,6 +73,17 @@ public:
         const auto a=at(std::min(z,top())); Reading r{a.bar,a.kelvin,wind(a.bar),read(0,z)[1],-1,a.bar<=measured_};
         for (std::size_t i=0;i<decks_.size();++i) if (z<=decks_[i].high && z>=decks_[i].low) { r.deck=int(i); break; }
         return r;
+    }
+    /// From where the profile ends down to the middle: published models of the structure, no spacecraft has been there. R: metres (in lengths of unit) from the centre to 1 bar.
+    struct Inside { std::vector<std::array<double,3>> rows; std::vector<double> to; double metal=0, core=0, windEnds=3e6; };
+    const Inside& inside() const { return in_; }
+    double floor(double R) const { return in_.rows.empty() ? end() : -R*.96; }
+    Reading reading(double z, double R) const {
+        if (z>=end() || in_.rows.empty()) return reading(z);
+        const double r=std::max(1+z/R,0.); std::array<double,3> a{1+end()/R,std::exp(rows_.back().l),rows_.back().K}, b=a; for (const auto& q:in_.rows) if (q[0]<a[0]) { b=q; if (b[0]<=r) break; a=q; }
+        const double t=a[0]>b[0] ? std::clamp((a[0]-r)/(a[0]-b[0]),0.,1.) : 1.; Reading o{std::exp(std::lerp(std::log(a[1]),std::log(b[1]),t)),std::exp(std::lerp(std::log(a[2]),std::log(b[2]),t)),0,0,-1,false};
+        o.wind=wind(o.bar)*(1-smooth(.5,1,-z*unit_/in_.windEnds)); for (std::size_t i=0;i<in_.to.size() && o.deck<0;++i) if (r>=in_.to[i]) o.deck=int(decks_.size()+i);
+        return o;
     }
     /// Three rows of kRows points from the top down, RGBA. 0: light that comes down and optical depth above; 1: light that comes up and
     /// what clear gas scatters a metre; 2: the glow of hot gas and what haze scatters a metre. Unit: a white cloud in full sun here.
@@ -81,8 +96,8 @@ public:
 
 private:
     struct Row { double z, l, K; };                         // height, logarithm of the pressure in bars, temperature
-    std::vector<Row> rows_; std::vector<Deck> decks_; std::vector<std::pair<double,double>> wind_; std::vector<float> table_;
-    double mu_=2.2, g_=10, measured_=1;
+    Inside in_; std::vector<Row> rows_; std::vector<Deck> decks_; std::vector<std::pair<double,double>> wind_; std::vector<float> table_;
+    double mu_=2.2, g_=10, measured_=1, unit_=1;
 
     static double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     // Heat capacity of hydrogen over R.
@@ -97,16 +112,16 @@ private:
     // Two streams per colour: clouds and haze scatter, hydrogen scatters (Rayleigh), methane and coloured haze absorb.
     // Deep gas shines by itself as a black body.
     void light(double methane, double sunlight) {
-        table_.assign(std::size_t(kRows)*3*4,0.f); const double dz=(top()-end())/(kRows-1), column=1e5/(mu_*1.66054e-27*g_); double F[3]{}, tau=0, soft=0;
+        table_.assign(std::size_t(kRows)*3*4,0.f); const double dz=(top()-end())/(kRows-1), column=1e5/(mu_*1.66054e-27*g_); double F[3]{}, tau=0, soft=0;      // haze is drawn clearer than it is, by `drawn`, else no cloud under it would be seen; the light and its number keep the true one. Of the clouds a part counts: the rest is their own shadow, which is marched
         constexpr double ray[3]={6.1e-32,9.4e-32,18.7e-32}, ch4[3]={11,1.2,.1}, pairs[3]={.007,.010,.016};
         for (int i=0;i<kRows;++i) {
-            const double z=top()-i*dz; const At a=at(z); const double H=kGas*a.kelvin/(mu_*1e-3*g_); double s=0, haze=0, own[3]{};
+            const double z=top()-i*dz; const At a=at(z); const double H=kGas*a.kelvin/(mu_*1e-3*g_*unit_); double s=0, haze=0, seen=0, own[3]{};
             for (const auto& l:decks_) {
                 const double u=(z-l.low)/(l.high-l.low); if (u<0 || u>1) continue;
                 const double f=l.kind==Haze ? l.tau/(l.high-l.low)*1.62*smooth(0,.15,u)*std::pow(1-u,.55) : l.tau*l.cover/(l.high-l.low);
-                s+=f; if (l.kind==Haze) haze+=f; for (int c=0;c<3;++c) own[c]+=f*l.absorb[c];
+                s+=f; seen+=f*(l.kind==Haze ? l.drawn : .3); if (l.kind==Haze) haze+=f*l.drawn; for (int c=0;c<3;++c) own[c]+=f*l.absorb[c];
             }
-            const double green=ray[1]*column*a.bar/H; tau+=(s+green)*dz; soft+=(s*.2+green)*dz;
+            const double green=ray[1]*column*a.bar/H; tau+=(seen+green)*dz; soft+=(s*.2+green)*dz;
             const auto put=[&](int row, int c, double v) { table_[std::size_t((row*kRows+i)*4+c)]=float(v); };
             for (int c=0;c<3;++c) {
                 const double ab=own[c]+(ch4[c]*methane+pairs[c])*a.bar/H, sc=s*.2+ray[c]*column*a.bar/H; F[c]+=std::sqrt(3*ab*(ab+sc))*dz;

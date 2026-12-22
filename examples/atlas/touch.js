@@ -36,9 +36,9 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>:is(.dial,.name,.gauges,.galaxy,.spots,.under,.article,.small-bodies),.explore.pilot .bar>:not(.logo,.sound){display:none!important}
 .explore.pilot .bar{height:auto;padding:calc(6px + var(--top)) var(--left) 0;flex-wrap:nowrap}.explore.pilot .bar .logo{margin-right:0}
 .explore.pilot .lift{right:var(--right);top:calc(64px + var(--top));transform:none}.explore.pilot .rod{height:clamp(96px,20vh,190px)}
-.explore.pilot>.here{left:var(--left);top:auto;bottom:calc(var(--low) + var(--stick) + 74px);width:76px}
-.explore.pilot>.spot{left:var(--left);right:auto;top:auto;bottom:calc(var(--low) + var(--stick) + 16px);max-width:calc(100% - 36px)}
-.explore.pilot>.lamp{left:calc(var(--left) + 90px);top:auto;bottom:calc(var(--low) + var(--stick) + 84px)}
+.explore.pilot>.here{right:var(--right);top:auto;bottom:calc(var(--low) + var(--stick) + 16px);width:76px}
+.explore.pilot>.spot{left:var(--left);right:auto;top:auto;bottom:calc(var(--low) + var(--stick) + 16px);max-width:calc(100% - 132px)}
+.explore.pilot>.lamp{left:var(--left);top:auto;bottom:calc(var(--low) + var(--stick) + 74px)}
 .explore.pilot .foot{left:0!important;right:0!important;top:auto;bottom:calc(var(--low) + var(--stick)/2 - 28px);align-items:center}
 .explore.pilot #home{width:56px;min-height:56px;height:56px;padding:0;font-size:0;border-radius:50%;color:#f6f8fc;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162663;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,0 6px 20px #0005}
 .explore.pilot #home::before{content:"";display:block;width:34px;height:34px;margin:auto;background:currentColor;-webkit-mask:var(--orbit) center/contain no-repeat;mask:var(--orbit) center/contain no-repeat;--orbit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23000' stroke='none'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='6' transform='rotate(-28 16 16)'/%3E%3Ccircle cx='27' cy='7.4' r='2.6' fill='%23000' stroke='none'/%3E%3C/svg%3E")}
@@ -49,14 +49,14 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot :is(.sea-panel,.dive-panel){top:calc(132px + var(--top));left:var(--left)}
 .explore.pilot>.spot{font-size:14px;padding:0 12px}.explore.pilot>.spot span{overflow:hidden;text-overflow:ellipsis}.explore.pilot>.spot svg{flex:none}
 .explore.pilot .thermo{right:calc(var(--right) + 104px);top:calc(150px + var(--top));transform:none;height:clamp(84px,17vh,170px)}
-.explore.pilot>.detail{top:auto;right:var(--right);bottom:calc(var(--low) + var(--stick) + 88px)}
+.explore.pilot>.detail{top:auto;right:var(--right);bottom:calc(var(--low) + var(--stick) + 106px)}
 .explore.pilot :is(.rod span,.foot details,.sea-strip,.sea-names,.sea-bead,.sea-note,.dive-strip,.dive-names,.dive-bead,.dive-note),.explore.pilot.deep .thermo{display:none}
 }
 @media(max-height:500px){
 .explore.pilot .rod{height:44px}.explore.pilot .lift{top:calc(8px + var(--top));flex-direction:row-reverse;align-items:flex-start;gap:12px}.explore.pilot .lift output{width:auto;padding-top:4px}
 .explore.pilot>.daytime{top:calc(8px + var(--top));left:calc(50% - 170px);right:auto;width:260px}
-.explore.pilot>.here{bottom:calc(var(--low) + var(--stick) + 22px);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 28px);left:calc(var(--left) + 82px)}
-.explore.pilot>.spot{left:calc(50% + 40px);bottom:var(--low);max-width:calc(50% - var(--stick) - 76px)}.explore.pilot .foot{bottom:var(--low)}
+.explore.pilot>.here{right:calc(var(--right) + var(--stick) + 26px);bottom:var(--low);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 70px)}
+.explore.pilot>.spot{max-width:50%}.explore.pilot .foot{bottom:var(--low)}
 .explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
 .explore.pilot>.detail{top:calc(170px + var(--top));bottom:auto}.explore.pilot .lift .detail{top:calc(100% + 10px)}
 }

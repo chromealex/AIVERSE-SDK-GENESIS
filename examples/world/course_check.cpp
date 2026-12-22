@@ -13,7 +13,7 @@ struct Test : SpaceWorlds {
 /// Saturn with the way down of Giant.h, in short.
 struct Air final : Test {
     using Test::Test; const Course* c=nullptr; int giant=-1;
-    static constexpr double kOpen=250e3, kLow=8e3, kBend=25e3, kEnd=2.4e6;
+    static constexpr double kOpen=250e3, kLow=1.5e3, kBend=25e3, kEnd=6.8e7;
     static double sunk(double d) { return d>=kOpen ? 0 : kBend*std::sinh(std::asinh(kEnd/kBend)*std::min(1.,std::log(kOpen/d)/std::log(kOpen/kLow))); }
     Anchor anchor(int i) const override { Anchor a=Test::anchor(i); if(i==giant) { a.closest=kLow; a.level=kOpen; } return a; }
     double ground(int i, Vec d, double k) const override { return i==giant ? -sunk(c->spot().distance) : Test::ground(i,d,k); }

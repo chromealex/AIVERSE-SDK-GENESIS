@@ -80,12 +80,20 @@ public:
         std::vector<planet::Seabed::Deep> d; for (const auto& p:places_) if (!p.parts.empty()) d.push_back({p.at,p.depth}); return d;
     }
     /// Where a diver looks at a part from, metres from the body's centre. False when there is nothing to dive to.
-    bool view(const std::string& id, int part, Vec& eye, Vec& look) {
+    /// `lamp`: in the dark one comes along the line of sight until the hull is this near, metres; known once the model is there, 0: from where one sees it whole.
+    bool view(const std::string& id, int part, Vec& eye, Vec& look, double lamp=0) {
         for (const auto& p:places_) if (p.id==id) {
             if (part<0 || std::size_t(part)>=p.parts.size()) return false;
             const Part& a=p.parts[std::size_t(part)]; const Vec o=a.up*(bed_-p.depth);
             eye=o+a.side*a.eye[0]+a.up*a.eye[1]+a.bow*a.eye[2]; look=o+a.side*a.look[0]+a.up*a.look[1]+a.bow*a.look[2];
-            ask(a.model); return true;
+            ask(a.model); const auto h=hulls_.find(a.model); if (lamp<=0 || h==hulls_.end() || h->second.skin.empty()) return true;
+            double t=0;
+            for (;t<.98;t+=.01) {
+                double near=1e30; float e[3]; for (int c=0;c<3;++c) e[c]=float(a.eye[c]+(a.look[c]-a.eye[c])*t);
+                for (const auto& q:h->second.skin) near=std::min(near,double((q[0]-e[0])*(q[0]-e[0])+(q[1]-e[1])*(q[1]-e[1])+(q[2]-e[2])*(q[2]-e[2])));
+                if (near<lamp*lamp) break;
+            }
+            eye=eye+(look-eye)*t; return true;
         }
         return false;
     }
@@ -489,7 +497,7 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
     if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,(rusty-1.)*.3+nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
     if(steel){ float bare=hang*(1.-w)*min(rusty,1.); alb*=mix(vec3(1.),vec3(.62,.47,.37),bare); s*=1.-.55*bare; }                 // bare plates between the runs are nearly black
-    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.12,.22,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*vec3(2.75,.66,.16),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
+    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.12,.22,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*mix(vec3(2.6,.72,.17),vec3(2.35,1.12,.30),smoothstep(-.25,.3,nz(p*2.1,68u)+.3*fine)),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
     if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
     if(fin==17) alb*=.85; if(fin==13) alb*=.8;
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }

@@ -73,15 +73,17 @@ def beads(r, kind):
         rope((0, 0, 0), 1., .085, .16)
         rope((.05, 0, .03), r.uniform(.3, .7), .06, .16)
     elif kind == "stream":                                            # a wandering ridge that breaks off, melts together again and sends branches out
-        way, y = 0., 0.
-        wide = r.uniform(.055, .10)
-        while y > -2. * r.uniform(.8, 1.):
-            way = .93 * way + r.normal(0, .022)
-            w = wide * (1 + .5 * np.sin(y * r.uniform(5, 6) + 2)) * (1 if y > -1.4 else 1.6 + y / 2.4)
-            for _ in range(5):
-                s = r.uniform(.012, .042)
-                C.append(np.array([[way + r.normal(0, max(w, .02)) * .75, y + r.normal(0, .02), r.uniform(-.01, .028)]])), R.append(np.array([s]))
-            y -= .024
+        long, wide = 2. * r.uniform(.8, 1.), r.uniform(.045, .085)
+        line = np.cumsum(r.normal(0, .011, 101))
+        line -= np.linspace(line[0], line[-1] * .4, 101)
+        thick = np.interp(np.linspace(0, 1, 101), np.linspace(0, 1, 14), r.uniform(.15, 1.5, 14)) * np.interp(np.linspace(0, 1, 101), [0, .04, .6, 1], [.6, 1, .85, .25])
+        for _ in range(520):                                          # knobs of every size, thrown and not laid in rows: thick places, thin places, gaps
+            k = r.random()
+            w = float(np.interp(k, np.linspace(0, 1, 101), thick))
+            if r.random() > .25 + w:
+                continue
+            big = r.uniform(.010, .021) if r.random() < .72 else r.uniform(.026, .050)
+            C.append(np.array([[float(np.interp(k, np.linspace(0, 1, 101), line)) + r.normal(0, wide * (.35 + .55 * w)), -k * long, r.uniform(-.012, .022) + .4 * big]])), R.append(np.array([big]))
         for _ in range(7):
             a = r.uniform(-1.3, 0)
             rope((r.uniform(-.17, .17), a, .012), r.uniform(.3, 1.) * (2 + a) * .6, r.uniform(.013, .030), .14, 1)

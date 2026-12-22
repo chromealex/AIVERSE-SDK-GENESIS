@@ -51,6 +51,7 @@ export async function walk(host,slug){
   const flat=()=>{$('.veil').style.cssText=`background:url("${HOME}world/walk/${p.live}.jpg") center/cover`;};
   const seen=new IntersectionObserver(async es=>{
     if(!es.some(e=>e.isIntersecting))return;seen.disconnect();
+    if(window.GENESIS_SCENE==='old')return flat();      // the old viewer holds the page: two scenes are too much for a phone
     try{
       const m=await import('./walk-live.js'+V);if(closed)return;
       const s=await m.mount({canvas:$('canvas'),veil:$('.veil'),tags:$('.tags'),told:$('.told'),planets:[p],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,base:HOME,label,flat});

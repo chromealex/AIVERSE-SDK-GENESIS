@@ -92,6 +92,17 @@ bool orbitOf(const Json& c, const std::string& id, double R, double gm, const Tu
     return false;
 }
 
+/// Of a picture, linear.
+float3 mean(const render::Image& image, bool colour) {
+    double all[3]{}; std::size_t n=0;
+    for (std::size_t i=0;i+3<image.rgba.size();i+=4*37) {
+        for (int c=0;c<3;++c) { const double x=image.rgba[i+std::size_t(c)]/255.; all[c]+=!colour ? x : x<=.04045 ? x/12.92 : std::pow((x+.055)/1.055,2.4); }
+        ++n;
+    }
+    const double k=n ? 1./double(n) : 0;
+    return {float(all[0]*k),float(all[1]*k),float(all[2]*k)};
+}
+
 render::mat4 matrix(const Frame& f, const Craft::Place& p, double grow) {
     render::mat4 m;
     const Vec axes[3]={p.x,p.y,p.z};
@@ -256,7 +267,9 @@ bool Craft::finishes(gfx::Device& device) {
     if (!here) return false;
     for (int i=0;i<kFinishes*kFinishMaps;++i) {
         render::Image image; std::string bytes;
-        if (!read_(file(i),bytes) || !render::decodeImage(bytes,image) || !render::uploadStandaloneImage(device,image)) image={};
+        const bool good=read_(file(i),bytes) && render::decodeImage(bytes,image);
+        if (good) means_.push_back(mean(image,i%kFinishMaps==0)); else means_.push_back({.5f,.5f,.5f});
+        if (!good || !render::uploadStandaloneImage(device,image)) image={};
         finish_.push_back(std::move(image));
     }
     return dressed_=true;
@@ -270,6 +283,7 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double
     const Json doc=Json::parse(glb.substr(20,words));
     const Json& materials=doc["materials"];
     std::vector<int> finish(m.materials.size(),-1);
+    for (auto& mat:m.materials) mat.occlusionTex=-1;      // no painted shade: the light of the scene makes its own
     for (std::size_t i=0;i<finish.size() && i<materials.size();++i) {
         const Json& x=materials[i]["extras"];
         if (!x["finish"].isNumber()) continue;
@@ -360,6 +374,36 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double
         const render::float3 off{(lo.x+hi.x)/2,lo.y,(lo.z+hi.z)/2};
         for (auto& v:vertices) v.pos=v.pos-off;
     }
+    // The rays between the craft and its ground see a colour a triangle.
+    for (std::size_t mesh=0;mesh<m.meshes.size();++mesh) for (const auto& p:m.meshes[mesh].primitives) {
+        if (p.material<0) continue;
+        const auto& mat=m.materials[std::size_t(p.material)]; const int own=finish[std::size_t(p.material)];
+        const float3 tint{mat.baseColor.x,mat.baseColor.y,mat.baseColor.z};
+        render::mat4 place; if (scale[mesh]<=0) for (std::size_t n=0;n<m.nodes.size();++n) if (m.nodes[n].mesh==int(mesh)) { place=m.bindWorld[n]; break; }
+        const auto texel=[&](int image, render::float2 uv, bool colour) {
+            const auto* t=image>=0 && image<int(m.images.size()) ? &m.images[std::size_t(image)] : nullptr;
+            if (!t || t->width<1 || t->rgba.size()<std::size_t(t->width)*std::size_t(t->height)*4) return float3{1,1,1};
+            const auto at=[](float x, int n) { return std::size_t(std::clamp(int((x-std::floor(x))*float(n)),0,n-1)); };
+            const auto* q=&t->rgba[(at(uv.y,t->height)*std::size_t(t->width)+at(uv.x,t->width))*4];
+            const auto f=[&](int c) { const float x=q[c]/255.f; return colour ? x*x : x; };
+            return float3{f(0),f(1),f(2)};
+        };
+        std::map<int,std::uint32_t> known;
+        for (std::uint32_t t=0;t+2<p.indexCount;t+=3) {
+            const auto &a=vertices[indices[p.firstIndex+t]], &b=vertices[indices[p.firstIndex+t+1]], &c=vertices[indices[p.firstIndex+t+2]];
+            const auto A=place.transformPoint(a.pos), B=place.transformPoint(b.pos), C=place.transformPoint(c.pos), n=render::cross(B-A,C-A);
+            if (render::dot(n,n)<1e-8f) continue;           // half a square centimetre: no ray finds less
+            float3 colour; float metal=mat.metallic;
+            if (own>=0) { colour=means_[std::size_t(own*kFinishMaps)]; metal*=means_[std::size_t(own*kFinishMaps+2)].z; }
+            else { const render::float2 uv{(a.uv.x+b.uv.x+c.uv.x)/3,(a.uv.y+b.uv.y+c.uv.y)/3}; colour=texel(mat.baseTex,uv,true); metal*=texel(mat.mrTex,uv,false).z; }
+            const float k=1-.35f*std::clamp(metal,0.f,1.f);     // metal gives light back too, only not to all sides alike
+            colour={std::clamp(colour.x*tint.x*k,0.f,1.f),std::clamp(colour.y*tint.y*k,0.f,1.f),std::clamp(colour.z*tint.z*k,0.f,1.f)};
+            const int shade=int(colour.x*15+.5f)*256+int(colour.y*15+.5f)*16+int(colour.z*15+.5f);
+            const auto [at,fresh]=known.try_emplace(shade,std::uint32_t(shape.albedos.size()));
+            if (fresh) shape.albedos.push_back(colour);
+            shape.skin.push_back({A,B,C,at->second});
+        }
+    }
     m.vertices=std::move(vertices); m.indices=std::move(indices);
     m.markGeometryChanged(); m.markMaterialChanged();
     m.finalize();
@@ -414,6 +458,42 @@ static float behind(Vec at, Vec sun, double radius) {
     return along<0 ? float(1-std::clamp((length(at-sun*along)/radius-.995)/.01,0.,1.)) : 0.f;
 }
 
+// The rays between the craft at hand and its ground: traced once in metres and axes of the scene, which near it do not turn.
+void Craft::glow(int index, const Body& body, const Item& it, std::size_t number, const Shape& s, const Place& p, const Frame& f, const Daylight::Light& l) {
+    glows_=false;
+    if (tracing_<=0 || s.skin.empty() || !it.settled || length(p.at-f.eye)>s.size*20) return;
+    const std::uint64_t key=(std::uint64_t(index+1)<<32)|(number+1);
+    const auto scene=[&](Vec v) { return float3{float(dot(f.turn[0],v)),float(dot(f.turn[1],v)),float(dot(f.turn[2],v))}; };
+    if (key!=standing_ || length(p.at-stood_)>s.size*.01) { standing_=key; stood_=p.at; since_=f.seconds; }       // the ground under it still gets its details
+    const bool other=!bounce_.holds(key), moved=length(foot_-p.at)>s.size*.01 || dot(east_,f.turn[0])<.9998;
+    if (other || (moved && f.seconds-since_>.5)) {
+        Bounce::Thing t; t.triangles=s.skin; t.albedos=s.albedos;
+        const float3 x=scene(p.x), y=scene(p.y), z=scene(p.z);
+        t.low={1e9f,1e9f,1e9f}; t.high={-1e9f,-1e9f,-1e9f};
+        for (auto& q:t.triangles) for (auto* v:{&q.a,&q.b,&q.c}) {
+            *v=x*v->x+y*v->y+z*v->z;
+            t.low={std::min(t.low.x,v->x),std::min(t.low.y,v->y),std::min(t.low.z,v->z)}; t.high={std::max(t.high.x,v->x),std::max(t.high.y,v->y),std::max(t.high.z,v->z)};
+        }
+        const Vec d=it.direction, N=north(d), E=cross(N,d);
+        constexpr int kKnots=17; std::array<float3,kKnots*kKnots> knots;
+        for (int j=0;j<kKnots;++j) for (int i=0;i<kKnots;++i) {
+            const auto far=[&](int k) { const double t=2.*k/(kKnots-1)-1; return t*std::fabs(t)*s.size*4; };
+            const double n=far(j), e=far(i); const Vec to=normalize(d+N*(n/body.radius)+E*(e/body.radius)); const double h=height_(index,to,.02);
+            knots[std::size_t(j*kKnots+i)]=scene(to*(body.radius+(std::isfinite(h) ? h : it.ground))-p.at);
+        }
+        t.albedos.push_back(under_[index].soil); const auto soil=std::uint32_t(t.albedos.size()-1);
+        for (int j=0;j+1<kKnots;++j) for (int i=0;i+1<kKnots;++i) {
+            const auto k=std::size_t(j*kKnots+i);
+            t.triangles.push_back({knots[k],knots[k+1],knots[k+kKnots],soil}); t.triangles.push_back({knots[k+1],knots[k+kKnots+1],knots[k+kKnots],soil});
+        }
+        if (!bounce_.take(*device_,key,std::move(t))) { broken_=true; tracing_=0; return; }
+        foot_=p.at; east_=f.turn[0];
+    }
+    bounce_.shine(f.sun,l.sun,l.sky);
+    bounce_.trace(tracing_);
+    glows_=true;
+}
+
 void Craft::light(render::Renderer3D& renderer, const Frame& f) {
     const auto b=bodies_.find(f.body);
     if (b==bodies_.end()) return;
@@ -440,14 +520,19 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         };
         if (it.onGround) {
             if (dot(it.direction,sun)<-.02 && lamp()) return;
-            const float day=float(std::clamp((dot(it.direction,sun)+.1)/.4,0.,1.)), sky=body.airless ? .05f : .04f+.4f*day, low=.03f+.2f*day;
-            light.sunIntensity*=float(std::clamp(dot(it.direction,sun)*12+.1,0.,1.));      // the ground hides it
-            light.skyColor={sky,sky,sky};
-            light.groundColor={low,low*.95f,low*.88f};
+            const Under& u=under_[f.body];
+            const double high=dot(it.direction,sun);
+            const auto l=day_.at(u.air,u.airy,f.sunColor,high);
+            glow(f.body,body,it,std::size_t(&it-b->second.items.data()),s,p,f,l);
+            const float up=float(std::max(high,0.)), left=glows_ ? 1-.85f*bounce_.ready() : 1.f;     // what is traced must not come twice; a rest is for the metals, which mirror only this
+            light.sunIntensity=1; light.sunColor=authored(l.sun);
+            light.skyColor=authored(l.sky);
+            light.groundColor=authored({u.soil.x*(l.sun.x*up+l.sky.x)*left,u.soil.y*(l.sun.y*up+l.sky.y)*left,u.soil.z*(l.sun.z*up+l.sky.z)*left});
             return;
         }
         light.sunDir=f.toSceneAxis(sun);
         light.sunIntensity=1.9f*(body.star ? 1 : f.sunColor.x);     // exposed for the craft, not for the bright ground below
+        light.sunColor=authored({1,.985f,.96f});
         const float lit=body.star ? 0.f : float(std::pow(body.radius/length(p.at),2));
         light.skyColor={.05f,.055f,.065f};
         light.groundColor={.05f+.2f*lit,.05f+.19f*lit,.055f+.17f*lit};
@@ -471,6 +556,7 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
             else ++s;
     }
     if (b==bodies_.end()) return;
+    if (glows_ && int(standing_>>32)==f.body+1) bounce_.attach(renderer,f.toScene(foot_),f.unit);
     const double focal=f.height/2./std::tan(f.camera.fovY/2.);
     for (std::size_t i=0;i<b->second.items.size();++i) {
         Item& it=b->second.items[i];
@@ -517,6 +603,7 @@ std::size_t Craft::resident() const {
 void Craft::shutdown(gfx::Device& device) {
     for (auto& [name,s]:shapes_) if (s.model) render::releaseModel(device,*s.model);
     for (auto& image:finish_) if (image.tex.valid()) device.destroyTexture(image.tex);
+    bounce_.drop();
     shapes_.clear(); finish_.clear(); dressed_=false;
 }
 
