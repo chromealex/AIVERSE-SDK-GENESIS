@@ -89,12 +89,14 @@ public:
         p->share=0; if (!draws(f)) { p->seen=false; return; }
         if (!p->open && book_.has(p->id)) { p->open=p->air.open(book_[p->id],p->sunlight); if (!p->open) error_="giants: "+p->id+" has no profile"; }
         body(*p,f); p->lens=Lens::of(f);
-        const double z=p->z; if (!p->open || z>5e7) { p->seen=false; return; }
-        // The noise and the programs are made while the planet is still far.
+        const double z=p->z; if (!p->open) { p->seen=false; return; }
+        // The noise and the programs are made behind the picture while the planet is still far.
         if (!p->made && !p->failed) { p->made=make(dev,*p); p->failed=!p->made; }
-        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5)) return;
-        if (z>=kTop) { p->seen=false; return; }
-        within_=true; spread(dev,*p,p->fresh || !p->seen || instant_); p->fresh=false;
+        const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
+        if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
+        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
+        if (z>=kTop) { if (z<4e6) { if (p->fresh) { for (bool& l:p->laid) l=false; p->fresh=false; } spread(dev,*p,false); } p->seen=false; return; }      // the sheets are laid on the way, one a frame
+        within_=true; spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
         if (!p->seen) p->well=planet::normalize(f.eye);
         block(*p,f);
         VolumePass::Shot s; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
@@ -153,7 +155,7 @@ private:
     bool make(gfx::Device& dev, Planet& p) {
         if (!noisy_) { noisy_=true; if (!noise_.init(dev,quality_.noise)) { error_=noise_.error(); return false; } }
         std::string hooks="uniform highp sampler3D tex0; uniform highp sampler2D tex1,tex2,tex3,tex4,tex5,tex6,tex7;\n"; hooks+=kAir; hooks+=kMatter;
-        if (!p.pass.init(dev,hooks,7)) { error_=p.pass.error(); return false; }
+        if (!p.pass.init(dev,hooks,7,!instant_)) { error_=p.pass.error(); return false; }
         std::vector<std::uint16_t> h; h.reserve(p.air.table().size()); for (float v:p.air.table()) h.push_back(half(v));
         gfx::TextureDesc d; d.width=GiantAir::kRows; d.height=3; d.format=gfx::PixelFormat::RGBA16F; d.data=h.data(); d.label="giant light"; p.table=dev.createTexture(d);
         for (auto& s:p.sheets) { s=target(dev,kSide,kSide,gfx::PixelFormat::RGBA16F,false,"giant sheet"); if (!s.valid()) return false; }
@@ -170,9 +172,15 @@ private:
         b.eye=pack(e,k); b.sun=pack(s,e.x*e.x+e.y*e.y/k/k+e.z*e.z-1); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,float(l.radius)};
         b.rings={float(l.inner),float(l.outer),float(l.ringGain),0}; b.detail={float(l.detail[0]),float(l.detail[1]),float(l.detail[2]),float(l.gain)}; b.haze={float(l.haze[0]),float(l.haze[1]),float(l.haze[2]),float(l.air)};
     }
-    // The sheets the eye has left are drawn anew, at most two a frame.
+    /// All sheets are there and the eye is over them.
+    static bool lies(const Planet& p) {
+        const Frame3 g=stand(p,planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}));
+        for (int i=0;i<kSheets;++i) if (!p.laid[i] || planet::length(p.anchors[i].at-g.at)>kHalf[i]/p.look.radius*.5) return false;
+        return true;
+    }
+    // The sheets the eye has left are drawn anew, one or two a frame.
     void spread(gfx::Device& dev, Planet& p, bool all) {
-        const Vec d=planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}); const Frame3 g=stand(p,d); int left=all ? kSheets : 2;
+        const Vec d=planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}); const Frame3 g=stand(p,d); int left=all ? kSheets : p.seen ? 2 : 1;
         for (int i=0;i<kSheets && left;++i) {
             const double l=kHalf[i]/p.look.radius; if (!all && p.laid[i] && planet::length(p.anchors[i].at-g.at)<l*.16) continue;
             --left; p.anchors[i]=g; p.laid[i]=true; if (!openTargets(dev,{p.sheets[i]},true,true)) { p.laid[i]=false; continue; }
