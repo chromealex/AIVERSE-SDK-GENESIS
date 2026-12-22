@@ -108,7 +108,7 @@ public:
             swim(*s,h,a,*m,v,std::min(v.dt,.05));
             const double half=m->half*scale(s->m), length=m->length*scale(s->m);
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
-            if (s->way==Way::School) {
+            if (s->way==Swims::School) {
                 const double t=v.seconds*.35, r=std::cbrt(double(a.mates.size()))*length*(a.mates.size()>100 ? .62 : 1.05);
                 const Vec side=planet::normalize(planet::cross(ahead,up_)), back=planet::cross(side,ahead);
                 for (const auto& q:a.mates) {
@@ -122,7 +122,7 @@ public:
                 continue;
             }
             Vec f=ahead, u;
-            if ((s->way==Way::Drift || s->way==Way::Stand) && s->m.move!=1) {
+            if ((s->way==Swims::Drift || s->way==Swims::Stand) && s->m.move!=1) {
                 f=planet::normalize(ahead-up_*planet::dot(ahead,up_));
                 u=planet::normalize(up_+f*(.22*std::sin(a.phase*.13+a.luck*9)));
                 f=planet::normalize(f-u*planet::dot(f,u));
@@ -290,7 +290,7 @@ private:
         for (int k=0;k<9;++k) {
             const double a=ahead ? head+(q()-.5)*1.3 : q()*kTurn, d=life::mix(close,R,ahead ? .15+.5*q() : std::sqrt(q())), x=here_[0]+std::sin(a)*d, z=here_[2]+std::cos(a)*d, b=bedNear(x,z,v);
             double y;
-            if (s.way==Way::Walk || s.way==Way::Stand) y=b+s.off.from;
+            if (s.way==Swims::Walk || s.way==Swims::Stand) y=b+s.off.from;
             else {
                 const double lo=std::max(-s.deep.to,b+s.off.from+half*.3), hi=std::min({-s.deep.from,b+s.off.to,-half*.6-.2});
                 if (lo>hi) continue;
@@ -326,7 +326,7 @@ private:
             Dice fixed(std::int64_t(si),5,std::lround(e.lat*50)); Dice& q=v.still ? fixed : rnd_;
             const int n=std::max(1,int(std::lround(s.count*(v.phone ? .4 : 1)*(s.count>1 ? .75+.5*q() : 1))));
             Herd h; V3 p;
-            if (s.way==Way::School) {
+            if (s.way==Swims::School) {
                 if (!spot(s,r,v.still || q()<.6,v,q,p)) continue;
                 Body a=body(p,q);
                 for (int k=0;k<n;++k) { double x, y, z; do { x=q()*2-1; y=q()*2-1; z=q()*2-1; } while (x*x+y*y+z*z>1); a.mates.push_back({float(x*1.5),float(y*.62),float(z),float(q())}); }
@@ -357,7 +357,7 @@ private:
         if (std::erase_if(h.all,[&](const Body& a) { return std::hypot(a.p[0]-here_[0],a.p[2]-here_[2])>24; })) h.homes.clear();
     }
     void swim(const Swimmer& s, Herd& h, Body& a, const LifeShape& m, const View& v, double dt) {
-        if (s.way==Way::Stand) return;
+        if (s.way==Swims::Stand) return;
         const double half=m.half*scale(s.m), length=m.length*scale(s.m), far=std::max(hyp(a.p,here_),1e-6), R=reach(s,half,v);
         const V3 d{here_[0]-a.p[0],here_[1]-a.p[1],here_[2]-a.p[2]};
         double speed=s.speed;
@@ -384,10 +384,10 @@ private:
         if (shy>0) { w={w[0]-d[0]/far*2*shy,w[1]-d[1]/far*shy,w[2]-d[2]/far*2*shy}; speed*=1+1.6*shy; }
         const double turn=1-std::exp(-dt*std::clamp(speed/std::max(length,.08)*1.6,.25,5.));
         V3 n{life::mix(a.v[0],w[0],turn),life::mix(a.v[1],w[1],turn),life::mix(a.v[2],w[2],turn)};
-        const double k=std::max(std::hypot(n[0],n[1],n[2]),1e-6), step=speed*(s.way==Way::Drift ? .6+.4*std::sin(a.phase) : 1)*dt;
+        const double k=std::max(std::hypot(n[0],n[1],n[2]),1e-6), step=speed*(s.way==Swims::Drift ? .6+.4*std::sin(a.phase) : 1)*dt;
         for (std::size_t i=0;i<3;++i) { a.v[i]=n[i]/k; a.p[i]+=a.v[i]*step; }
         const double b=bedNear(a.p[0],a.p[2],v);
-        if (s.way==Way::Walk) a.p[1]=life::mix(a.p[1],b+s.off.from,.3);
+        if (s.way==Swims::Walk) a.p[1]=life::mix(a.p[1],b+s.off.from,.3);
         else { const double lo=b+std::max(s.off.from,half*.35); a.p[1]=std::clamp(a.p[1],lo,std::max(lo,-half*.5-.1)); }
         a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);
     }
