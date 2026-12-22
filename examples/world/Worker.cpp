@@ -114,7 +114,11 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !built.count(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
     }
     if (std::size_t(body)<lolaOf.size() && lolaOf[std::size_t(body)]) for (const int k:lolaOf[std::size_t(body)]->wants({face,level,x,y},N)) { const auto [from,size]=lolaOf[std::size_t(body)]->range(k); words+="lola/"+std::to_string(k)+"/"+std::to_string(from)+"/"+std::to_string(size)+"\n"; }
-    if (const auto* s=planet::scarsOf(bodies[std::size_t(body)].get())) for (const auto id:s->wants({face,level,x,y},N)) { words+="plot/"; words+=id; words+='\n'; }
+    if (const auto* s=planet::scarsOf(bodies[std::size_t(body)].get())) {
+        for (const auto id:s->wants({face,level,x,y},N)) { words+="plot/"; words+=id; words+='\n'; }
+        if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& t:s->leans({face,level,x,y},N)) for (const auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/planet::Scars::kFine))))
+            if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
+    }
     return words.c_str();
 }
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }

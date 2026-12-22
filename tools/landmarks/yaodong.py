@@ -7,7 +7,7 @@ import numpy as np
 from kit import Frame, arch, srgb
 from ruin import heap
 
-LOESS, DARKER, BRICK, WOOD, PAPER = srgb('#a58b63'), srgb('#8a7350'), srgb('#7f7a72'), srgb('#5d4632'), srgb('#c7bda6')
+LOESS, DARKER, BRICK, WOOD, PAPER = srgb('#87704f'), srgb('#6f5c40'), srgb('#7f7a72'), srgb('#5d4632'), srgb('#c7bda6')
 
 
 def build(B):
@@ -19,7 +19,7 @@ def build(B):
     rooms = [(-17.5, 1), (-12.6, 1), (-7.4, 0), (-2.5, 0), (2.4, 0), (7.3, 0), (12.2, 0), (17.1, 0)]; f = Frame((0, 0, 0), (1, 0, 0), (0, 0, 1)); L = 4.2
     # Below, a dressed face with the openings; above it the raw cliff, then the field on top falling back to the ground.
     P = np.stack([np.broadcast_to(X, (m, k)), face(X, L + (top(X) - L) * T[:, None]), L + (top(X) - L) * T[:, None]], -1); shade = np.where(np.sin(P[..., 2:3] * 2.1 + .4 * np.sin(P[..., 0:1] * .3)) > .55, .86, 1.) * (1 + .08 * np.sin(P[..., 0:1] * 1.7)); B.grid(P, P[..., [0, 2]], 'plaster', np.array(LOESS) * shade, True)
-    D = np.linspace(0, 1, 9); y0 = face(X, top(X)); Q = np.stack([np.broadcast_to(X, (9, k)), y0 + (30 - y0) * D[:, None], top(X) * (1 - D[:, None] ** 2)], -1); B.grid(Q, Q[..., [0, 1]], 'plaster', srgb('#8d8058'), True)
+    D = np.linspace(0, 1, 9); y0 = face(X, top(X)); Q = np.stack([np.broadcast_to(X, (9, k)), y0 + (30 - y0) * D[:, None], top(X) * (1 - D[:, None] ** 2)], -1); B.grid(Q, Q[..., [0, 1]], 'plaster', srgb('#767048'), True)
     for s in (-1, 1):
         x = s * W; zs = np.linspace(0, float(top(np.array(x))), 5); c = [(x, float(face(np.array(x), z)), z) for z in zs]; b = (x, 30., 0.)
         for p, q in zip(c, c[1:]):
@@ -47,7 +47,7 @@ def build(B):
                 top_ = 1.77 + math.sqrt(max(0, 1.5 ** 2 - t * t)); B.box(g, x + t, x + t + .035, 2.27, top_, -.14, -.05, 'wood', WOOD)
         o2 = arch(3.7, 1.75, x, .05, n); i2 = arch(3.1, 1.75, x, .05, n); B.slab(f, [o2[1], *o2[2:], o2[0], i2[0], *i2[:1:-1], i2[1]], 0, .1, 'brick', BRICK)
         B.box(f, x + 1.9, x + 2.3, 3.4, 3.6, 0, .02, 'plaster', DARKER)
-    B.quad((-22, -9, .04), (22, -9, .04), (22, 0, .04), (-22, 0, .04), 'plaster', srgb('#9c8762'))      # the trodden yard and its low wall
+    B.quad((-22, -9, .04), (22, -9, .04), (22, 0, .04), (-22, 0, .04), 'plaster', srgb('#7f6e50'))      # the trodden yard and its low wall
     for a, b in ((-22, -3), (1.5, 22)):
         B.prism([(a, -9.4), (b, -9.4), (b, -9), (a, -9)], 0, 1.3, 'plaster', LOESS)
     heap(B, (-15, -2.6), 7.5, 3.4, 1.6, 160, 77, 'plaster', LOESS, (.2, 1.6))

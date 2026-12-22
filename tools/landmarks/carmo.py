@@ -48,6 +48,8 @@ def front(B):
 
 
 def build(B):
+    # The hill falls fourteen metres from the square before the front to the apse: the floor is level with the square, the walls go down to the slope.
+    B.shift = (0., 0., 6.6); B.foot = 15.
     front(B); ys = [Y0 + BAY * k for k in range(1, 6)]; end = Y0 + BAY * 6
     for s in (-1, 1):      # aisle walls with lancets, buttresses on the south
         a, b = (s * X, Y0 + 1.5), (s * X, end - .65); f, l = wall(a, b) if s > 0 else wall(b, a); mid = Y0 + 1.5 + l / 2; holes = [tip(1.5, 8.2, 3.6, .7, B.round(12, 6), (Y0 + BAY * (k + .5) - mid) * s) for k in range(6)]
@@ -84,7 +86,7 @@ def build(B):
         B.face(Frame((0, 0, h - .2), (1, 0, 0), (0, -1, 0)), [(x, -y) for x, y in p[::-1]], (), 0, 'plaster', OLD); c = np.mean(p, 0); up = 2.2 if hole == 1 else 3.6
         for i in range(len(p)):
             a, b = np.array(p[i]), np.array(p[(i + 1) % len(p)]); q = lambda v: np.array([c[0] + (v[0] - c[0]) * (.55 if hole == 1 else .04), c[1] + (v[1] - c[1]) * (.04 if hole == 1 else .45)]); B.quad((*(a + (a - c) * .02), h), (*(b + (b - c) * .02), h), (*q(b), h + up), (*q(a), h + up), 'scales', TILE)
-    B.prism([(-X, Y0), (X, Y0), (X, end), (-X, end)], 0, .1, 'concrete', srgb('#8f8673'))      # gravel of the open nave
+    B.prism([(-X, Y0), (X, Y0), (X, y1), (4.9, y1), (4.9, y2 - 3), (-4.9, y2 - 3), (-4.9, y1), (-X, y1)], 0, .1, 'concrete', srgb('#8f8673'))      # gravel of the open nave
     r = np.random.default_rng(4)
     if B.fine(.3):
         for k in range(34):      # stones of the museum along the walls

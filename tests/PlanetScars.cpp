@@ -66,6 +66,21 @@ int main() {
     }
     // Elsewhere nothing changes.
     { const auto a=bake(land,over(52,37,14)); double most=0; for (const double h:a.h) most=std::max(most,std::fabs(h-100)); check(most==0 && a.c[500].trees==200,"ground without a trace",most); }
+    // Level ground round some buildings: as high as at the building, agreeing between tiles and with a single place.
+    struct Slope final : Surface {
+        double radius() const override { return R; }
+        double height(Vec d,double) const override { return 100+d.y*R*.4; }
+        double sea() const override { return -1e30; }
+        void fill(const Tile& t,int n,double* h,Cover* c) const override { for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { *h++=height(normalize(t.at(double(i-1)/n,double(j-1)/n)),0); if (c) *c++=Cover{}; } }
+    };
+    const Scars hill(std::make_unique<Slope>());
+    for (const auto& y:kYards) for (const auto& w:genesis::town::kLandmarks) if (y.name==w.name) {
+        const Vec up=direction(w.lat,w.lon); const Tile t=over(w.lat,w.lon,18); const auto a=bake(hill,t); const double floor=100+up.y*R*.4; double off=0;
+        check(hill.leans(t,N).size()==1 && hill.leans(over(52,37,18),N).empty(),"the tile a yard leans on",double(hill.leans(t,N).size()));
+        for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const Vec d=normalize(t.at(double(i-1)/N,double(j-1)/N)); const double h=a.h[std::size_t(j*W+i)]; off=std::max(off,std::fabs(h-hill.height(d,t.side(R)/N)));
+            if (length(d-up)*R<y.metres-std::hypot(y.x,y.y)-1) check(std::fabs(h-floor)<1e-6,"a yard is not level",h-floor); }
+        check(off<1e-3,"a yard on a tile and at a place",off);
+    }
     // No forest where a building with a model stands.
     for (const auto& w:genesis::town::kLandmarks) {
         const Tile t=over(w.lat,w.lon,17); const auto a=bake(land,t); const Vec up=direction(w.lat,w.lon); int grown=0;
