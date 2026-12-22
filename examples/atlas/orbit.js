@@ -180,7 +180,7 @@ void main(){
       // Stones: more of them on bare rock, none under ice; their size is the octave's.
       if((k>=12&&k<=22)){ float keep=(k<15?.05+.30*mt:.10+.26*mt)*(1.-.92*sand)*(1.-ice)*mix(1.,.30,clamp(life.g*1.2,0.,1.))*(uAirless>0.?1.5:1.+.5*smoothstep(.5,.7,arid));
         float cl=smoothstep(-.15,.45,nz.x+.25*mt); vec3 o=domes(uCell[k],x,normalize(r*n),s+13u,keep*cl,.10,.30,.85);
-        if(o.x>0.){ add+=o.x*lam*w*.9; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
+        if(o.x>0.){ float a=o.x*lam*w*.9*(uSeaOn>0.&&k<15?smoothstep(-1.,4.,h):1.); add+=a; rockM=max(rockM,w*smoothstep(0.,.05,o.x)); tint=o.y; } }
       /*@height.octave*/
       gb=ga; ga=g; if(lam>20.) steep=length(g);
       if(lam>100.) coarse+=add; else fine+=add;
@@ -195,6 +195,7 @@ void main(){
     for(int j=6;j>=2;j-=2){ int q=max(k-j,0); float lam=L0/exp2(float(q)), a=j==6?.55:j==4?.50:.38, w=smoothstep(2.,4.5,lam/uTexel); if(w>0.) grove+=a*w*noised(uCell[q],uFrac[q]+rot(q)*(P+warp)/lam,77u+uint(j)).x; lost+=a*(1.-w)*.35; }
     float river=uSeaOn>0.?exp(-pow((coarse-h*.55)/(10.+.06*h),2.))*smoothstep(12.,60.,h):0., moist=clamp(-cav*.45,-.12,.30)+.28*river;
     float e=.16+lost; keep=smoothstep(-e,e,grove+(life.r-.42)*1.25+moist)*mix(.5,1.,life.r)*(1.-smoothstep(.55,1.0,steep))+.03*life.r; if(uSeaOn>0.) keep*=smoothstep(3.,8.,coarse+fine); }
+  /*SEA:height*/                                                  // sea.js bakes the bed from these same lines
   /*@height.end*/
   oH=vec4(coarse,fine,keep,0);
   oA=vec4(life.rgb,sand);
@@ -213,7 +214,7 @@ float oct(int k,vec3 P,uint s){ float lam=${L0}./exp2(float(k)); if(lam<uTexel*2
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); vec2 t=(gl_FragCoord.xy-.5-${EDGE}.)/${INNER}.;
   vec2 c=hAt(p); float h=c.x+c.y;
-  bool water=uSeaOn>0.&&h<=0.;
+  bool water=uSeaOn>0.&&h<=0./*SEA:wet*/;
   // Slopes: the long waves over a stencil wide enough for float heights, the short ones pixel by pixel.
   int s=int(clamp(.4/uTexel,1.,48.));
   ivec2 xa=max(p-ivec2(s,0),ivec2(0)), xb=min(p+ivec2(s,0),ivec2(${TEX - 1})), ya=max(p-ivec2(0,s),ivec2(0)), yb=min(p+ivec2(0,s),ivec2(${TEX - 1}));
@@ -233,7 +234,7 @@ void main(){
   vec3 col; float mat=.5, grown=0., keep=0.;                                 // what stands here: 1 a tree, .67 and .33 thick and thin grass
   float hbase=C.w;
   float temp=mix(uTemp.x,uTemp.y,C.x)-uLapse*max(h-max(hbase,0.),-3000.)/1000.;
-  if(water){
+  /*SEA:color*/if(water){
     float dep=-h; vec3 k=vec3(.34,.055,.022)*1.0;                                     // clear water absorbs red first
     vec3 bed=mix(uSand,uSoil,.35)*.8; col=uSea+(bed-uSea)*exp(-k*2.*dep)*exp(-dep*.03);
     mat=0.; float ice=A.b*uSeaIce;
@@ -560,6 +561,9 @@ function distanceText(m) {
 
 let fluff = null;                                     // the clouds' noise: a quarter of a second to make, the same for every view
 
+let seaAsked = null;
+const sea3d = () => seaAsked = seaAsked || (window.GenesisSea ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = HERE + "sea.js"; s.onload = ok; s.onerror = () => { seaAsked = null; no(new Error("sea.js")); }; document.head.append(s); }));
+
 /* ---------- the view -------------------------------------------------------------------------------- */
 class View {
   constructor(canvas, o) {
@@ -742,7 +746,7 @@ class View {
 
   /* ----- a planet ----- */
   async show(maps) {
-    const token = this.token = {}; maps = maps.replace(/\/?$/, "/");
+    const token = this.token = {}; maps = this.from = maps.replace(/\/?$/, "/");
     const get = async (n, how) => { const r = await fetch(maps + n); if (!r.ok) throw new Error(maps + n + ": " + r.status); return r[how](); };
     const image = async n => createImageBitmap(await get(n, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     const [g, bin, life, ground, clouds] = await Promise.all([get("globe.json", "json"), get("height.bin", "blob"), image("life.jpg"), image("ground.jpg"), image("clouds.jpg")]); const seen = g.color === "measured" ? await image("color.jpg") : null;
@@ -752,12 +756,12 @@ class View {
     const w = g.width, h = w / 2, n = w * h, z = new Float32Array(n);
     for (let y = 0, i = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++, i++) { const q = raw[i] | raw[n + i] << 8; a = a + ((q >> 1) ^ -(q & 1)) << 16 >> 16; z[i] = a > 0 ? a * 2 : a * 8; } }
     const gl = this.gl, img = (b, mips) => { const t = this.texture(b.width, b.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, b, { wrap: true, mips }); return t; };
-    if (this.maps) this.maps.forEach(t => gl.deleteTexture(t));
+    this.pics = { ground, life }; if (this.maps) this.maps.forEach(t => gl.deleteTexture(t));
     this.hTex = this.texture(w, h, gl.R32F, gl.RED, gl.FLOAT, z, { nearest: true, wrap: true }); this.lTex = img(life); this.gTex = img(ground); this.cTex = img(clouds, 6); this.sTex = seen ? img(seen, 8) : this.gTex; this.seen = seen ? seen.width : 0; this.maps = [this.hTex, this.lTex, this.gTex, this.cTex, ...(seen ? [this.sTex] : [])];
     this.g = g; this.wet = g.sea !== "none" && g.shares.ocean > 0; this.z = z; this.R = g.radiusKm * 1000; this.grow(); this.drop(); this.physics(); this.caption = this.describe();
     this.each("show", g); this.slots = {}; this.home(); this.still = false; this.wake(); if (this.o.onShow) this.o.onShow(this); return this;
   }
-  drop() { const gl = this.gl; if (this.roots) this.roots.forEach(function f(t) { if (t.tex) t.tex.forEach(x => gl.deleteTexture(x)); if (t.kids) t.kids.forEach(f); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
+  drop() { if (this.sea) this.sea.dropped(); const gl = this.gl; if (this.roots) this.roots.forEach(function f(t) { if (t.tex) t.tex.forEach(x => gl.deleteTexture(x)); if (t.kids) t.kids.forEach(f); }); this.live = 0; this.roots = FACES.map((_, f) => this.tile(f, 0, 0, 0, null)); this.probes = new Map(); }
   physics() {
     const g = this.g, a = g.air, k = a.rayleighPermille / 1000, over = g.overcast, sc = this.sky = {};
     sc.Hr = a.rayleighHeightM; sc.Hm = a.mieHeightM; const mie = a.miePermille / 1000 * 4.4e-6;
@@ -788,6 +792,7 @@ class View {
 
   /* ----- camera: a point on the ground, a distance to it, a tilt and a heading ----- */
   home() {
+    if (this.sea) this.sea.leave();
     const g = this.g, s = this.sunDir; this.spinning = true;
     const at = this.o.start && this.o.start[g.name] || (g.name === "Earth" ? { lat: 14, lon: 12 } : g.name === "Mars" && g.relief === "measured" ? { lat: 4, lon: -78 } : null);
     let dir; if (at) { dir = dirOf(at.lat, at.lon); this.sunDir = g.locked ? this.sun0 : unit(add(add(mulS(unit(dir), .74), unit(cross([0, 1, 0], dir)), -.62), [0, 1, 0], .10)); }
@@ -795,19 +800,20 @@ class View {
     this.cam = { dir, dist: this.R * 3.2, tilt: 0, head: 0 }; this.ground = 0; this.orbit = true; this.goal = null;
   }
   go(o) {
+    if (this.sea) this.sea.leave(); if (o.depth !== undefined) { this.dive(o); return this; }
     this.slots = {};
     const c = this.cam; if (o.lat !== undefined || o.lon !== undefined) { c.dir = dirOf(o.lat !== undefined ? o.lat : latOf(c.dir), o.lon !== undefined ? o.lon : lonOf(c.dir)); this.orbit = false; }
     if (o.distance) { c.dist = o.distance; this.orbit = false; } if (o.tilt !== undefined) c.tilt = o.tilt * TAU / 360; if (o.heading !== undefined) c.head = o.heading * TAU / 360;
     if (o.hour !== undefined) { const lon = lonOf(c.dir) + (12 - o.hour) * 15; this.sunDir = dirOf(o.sunLat || 0, lon); } if (o.sun) this.sunDir = unit(o.sun);
     this.spinning = false; this.still = false; this.wake(); return this;
   }
-  state() { const c = this.cam; return { lat: latOf(c.dir), lon: lonOf(c.dir), distance: c.dist, tilt: c.tilt * 360 / TAU, heading: c.head * 360 / TAU, altitude: this.altitude, ground: this.ground, text: distanceText(c.dist), tiles: this.live, orbit: this.orbit }; }
+  state() { const c = this.cam; return { lat: latOf(c.dir), lon: lonOf(c.dir), distance: c.dist, tilt: c.tilt * 360 / TAU, heading: c.head * 360 / TAU, altitude: this.altitude, ground: this.ground, text: distanceText(c.dist), tiles: this.live, orbit: this.orbit, ...(this.sea && this.sea.on ? this.sea.reading() : {}) }; }
   layout(a) { Object.assign(this.anchor, a); this.still = false; this.wake(); }
   // Height of the finished ground at a direction: the same shader, one pixel.
   // `follow` is for every frame: it answers from the last known height and asks again without waiting for the GPU.
   follow(slot, dir, fine) {
     const s = this.slots[slot] = this.slots[slot] || { v: null, goal: 0, busy: false }; if (this.instant || this.o.manual || s.v === null) { s.busy = false; return s.v = s.goal = this.height(dir, fine); }
-    if (!s.busy) { s.busy = true; const g = this.g; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.goal = this.wet ? Math.max(h[0] + h[1], 0) : h[0] + h[1]; s.busy = false; } }); }
+    if (!s.busy) { s.busy = true; const g = this.g, dry = this.dry; this.probe(dir, fine); this.later(h => { if (this.g === g) { s.goal = this.wet && !dry ? Math.max(h[0] + h[1], 0) : h[0] + h[1]; s.busy = false; } }); }
     s.v = mix(s.v, s.goal, .35); if (Math.abs(s.v - s.goal) > this.cam.dist * 1e-4) this.fading = true; return s.v;
   }
   // One pixel of the bound target, delivered some frames later.
@@ -817,7 +823,7 @@ class View {
   height(dir, fine) {
     const key = dir.map(v => Math.round(v * this.R * (fine > 1 ? 2 / fine : 20))).join() + "|" + Math.round(Math.log2(fine)); if (this.probes.has(key)) return this.probes.get(key);
     const gl = this.gl; this.probe(dir, fine); const px = new Float32Array(4); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
-    const h = this.wet ? Math.max(px[0] + px[1], 0) : px[0] + px[1]; if (this.probes.size > 400) this.probes.clear(); this.probes.set(key, h); return h;
+    const h = this.wet && !this.dry ? Math.max(px[0] + px[1], 0) : px[0] + px[1]; if (this.probes.size > 400) this.probes.clear(); this.probes.set(key, h); return h;
   }
   probeTile(dir) { let f = 0, best = -9; FACES.forEach((F, i) => { const d = dot(F[0], dir); if (d > best) { best = d; f = i; } }); const F = FACES[f], q = mulS(dir, 1 / best); return { q0: q, U: F[1], V: F[2], span: 1e-7 }; }
 
@@ -835,7 +841,7 @@ class View {
   where(t) { this.v3("uQ0", t.q0); this.v3("uU", t.U); this.v3("uV", t.V); this.f("uSpan", t.span); this.f("uR", this.R); this.v3("uN0", t.n0); }
   lattice(t) { const gl = this.gl, u = this.cur.u; if (u.uCell) gl.uniform3iv(u.uCell, t.cell); if (u.uFrac) gl.uniform3fv(u.uFrac, t.frac); gl.uniform1ui(u.uSeed, (this.g.seed % 100003) >>> 0); }
   heightPass(t, texel) {
-    const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
+    const gl = this.gl, g = this.g, u = this.use(this.dry ? "heightDry" : "height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
     this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.each("bind", "height", t);
   }
@@ -845,7 +851,7 @@ class View {
     const texel = t.texel = this.R * t.span / INNER * .82; gl.bindFramebuffer(gl.FRAMEBUFFER, this.scratchF); this.heightPass(t, texel); gl.drawArrays(gl.TRIANGLES, 0, 3);
     t.tex = this.free.pop() || [this.texture(TEX, TEX, gl.R32F, 0, 0, null, { nearest: true }), this.texture(TEX, TEX, gl.RGB10_A2, 0, 0, null, {}), this.texture(TEX, TEX, gl.RGBA8, 0, 0, null, {}), this.texture(TEX, TEX, gl.R8, 0, 0, null, { nearest: true })];
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakeF); t.tex.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x, 0)); gl.drawBuffers(t.tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-    this.use("color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
+    this.use(this.dry ? "colorDry" : "color"); this.where(t); this.lattice(t); this.tex("uH", this.scratch[0]); this.tex("uA", this.scratch[1]); this.tex("uB", this.scratch[2]); this.tex("uC", this.scratch[3]); this.tex("uSeen", this.sTex); this.f("uMeasured", this.seen ? 1 : 0); this.wide(t);
     if (this.seen) { const s = this.seen / g.width, u = (t.bh[0] + t.fh[0] + .5) * s - .5, v = (t.bh[1] + t.fh[1] + .5) * s - .5, a = Math.floor(u), b = Math.floor(v), c = this.cur.u; gl.uniform2i(c.uBaseC, a, b); this.f("uFracC", u - a, v - b); }
     const c = g.plants.canopy, gr = g.plants.ground || c; this.f("uTexel", texel); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uSeaIce", g.shares.ice > 0 ? 1 : 0); this.f("uSnow", g.rainMm > 20 ? 1 : 0); this.f("uPlants", gr ? 1 : 0); this.f("uTreeM", c ? clamp(c.crownM, 2, 20) : 8); this.f("uBare", gr ? 0 : 1); this.f("uFar", this.farLevel > 90 || t.level < this.farLevel ? 1 : t.level === this.farLevel ? .45 : 0); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0);
     this.v3("uSoil", g.ground.soil); this.v3("uRock", g.ground.rock); this.v3("uSand", g.ground.sand); this.v3("uLeaf", c ? c.leafColor : [0, 0, 0]); this.v3("uHerb", gr ? gr.leafColor : [0, 0, 0]); this.v3("uSea", [.0025, .011, .024]); this.each("bind", "color", t); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -859,8 +865,8 @@ class View {
   release(t) { if (t.kids) t.kids.forEach(k => this.release(k)); t.kids = null; if (t.tex) { this.free.push(t.tex); t.tex = null; this.live--; } }
   // The tiles to draw and the tiles still missing. With `ahead` the same question for a camera that is closer and turned aside.
   select(ahead = 1) {
-    const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = this.g.heightM[1] * 1.15 + 400, rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200, horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
-    const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
+    const cam = this.eye, R = this.R, out = [], want = [], rc = len(cam), low = Math.min(this.g.heightM[0], 0), top = Math.max(this.g.heightM[1] * 1.15 + 400, this.dry ? -low * 1.15 : 0), rl = R + Math.min(0, low) * (this.wet ? 0 : 1) - 200; let horizon = Math.sqrt(Math.max(rc * rc - rl * rl, 0)) + Math.sqrt(Math.max((R + top) ** 2 - rl * rl, 0));
+    if (this.dry) horizon = this.sight; const fr = this.planes, k = this.focal / this.sharp / this.ease * ahead, wide = ahead > 1 ? .22 : 0; this.tick = (this.tick || 0) + 1;
     const visit = t => {
       const rel = add(mulS(t.c, R + (t.h0 === undefined ? 0 : t.h0)), cam, -1), d = len(rel), rad = t.rad + (t.h0 === undefined ? top : Math.min(top, t.hr)); t.d = Math.max(d - t.rad * .75, this.close); t.used = this.tick;
       if (d - rad > horizon) return true; for (const p of fr) if (dot(p, rel) + p[3] < -rad - wide * d) { t.out = true; return true; }
@@ -889,12 +895,21 @@ class View {
     this.baked = baked; return sel[0];
   }
 
+  /* ----- under water: sea.js, asked for above a sea ----- */
+  dip() { if (!this.dipping) this.dipping = sea3d().then(() => { if (!this.dead) { this.sea = new window.GenesisSea.Sea(this); this.still = false; this.wake(); } }).catch(e => console.warn("orbit.js: no way under water:", e.message)); return false; }
+  sink(to) { if (this.sea && this.sea.on) this.sea.sink(to); }                                   // the page's own slider of depth: 0 the surface, 1 the bed
+  // Down to a depth in metres: view.dive({depth: 30}) at this place; go({lat, lon, depth, heading, look}) at another.
+  async dive(o = {}) { if (o.lat !== undefined) this.go({ ...o, depth: undefined, distance: 40, tilt: 60 }); this.dip(); await this.dipping; if (this.sea) await this.sea.enter(o); return this; }
+
   /* ----- a frame ----- */
-  setup() {
+  fit() { // the canvas and its targets follow the page
     const c = this.canvas, full = Math.min(window.devicePixelRatio || 1, this.mobile ? 1.6 : 2), dpr = Math.min(full, Math.sqrt((this.mobile ? 1.1e6 : 4.2e6) / Math.max(1, c.clientWidth * c.clientHeight))) * this.scale, w = Math.max(2, Math.round(c.clientWidth * dpr)), h = Math.max(2, Math.round(c.clientHeight * dpr)), gl = this.gl;
     if (this.o.size) [this.w, this.h] = this.o.size; else { this.w = w; this.h = h; }
     if (c.width !== this.w || c.height !== this.h || !this.sceneF) { c.width = this.w; c.height = this.h; if (this.sceneF) { gl.deleteFramebuffer(this.sceneF); gl.deleteTexture(this.sceneC); gl.deleteTexture(this.sceneD); gl.deleteFramebuffer(this.lastF); gl.deleteTexture(this.lastC); }
       this.sceneC = this.texture(this.w, this.h, gl.RGBA16F, 0, 0, null, {}); this.sceneD = this.texture(this.w, this.h, gl.DEPTH_COMPONENT32F, 0, 0, null, { nearest: true }); this.sceneF = this.target([this.sceneC], this.sceneD); this.lastC = this.texture(this.w, this.h, gl.RGBA8, 0, 0, null, {}); this.lastF = this.target([this.lastC]); }
+  }
+  setup() {
+    this.fit();
     // In orbit the planet sits where the page wants it; coming down, the target moves to the middle.
     const cam = this.cam, R = this.R, a = this.anchor, asp = this.w / this.h, fov = .62, th = Math.tan(fov / 2); let ox = 0, oy = 0;
     const far = clamp(Math.log(cam.dist / (R * .35)) / Math.log(3.2 / .35), 0, 1);
@@ -938,6 +953,7 @@ class View {
     const open = !this.orbit && this.g.rocky ? smooth(4e5, 6e4, c.dist) : 0, w = open > 0 ? mix(1e3, clamp(c.dist * .9, 14000, 9e4), open) : 0, p = this.base; this.f("uClear", p[0], p[1], p[2], w);
   }
   frame(budget) {
+    if (this.sea ? this.sea.frame(budget) : this.wet && this.g.sea === "water" && this.altitude < 2e5 && this.dip()) return;   // under water sea.js draws
     const gl = this.gl, g = this.g; this.fading = false; this.collect(); this.setup(); const list = g.rocky && !(g.overcast && len(this.eye) > this.R + this.sky.deckAlt) ? this.refresh(budget) : (this.pending = 0, []);
     if (this.altitude < 9e4) this.plants(); this.stand(list); this.shadows(list); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneF); gl.viewport(0, 0, this.w, this.h); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const up = unit(this.eye), mu = dot(up, this.sunDir);
@@ -985,18 +1001,18 @@ class View {
   }
   leave() { if (this.orbit) { this.orbit = false; this.shift = 1; } this.spinning = false; this.still = false; this.wake(); }
   zoom(f, px, py) {
-    if (!this.g) return; const c = this.cam, min = this.g.rocky ? .02 : this.sky.deckAlt * .6, far = this.far || this.R * 5, max = Math.max(this.R * 5, far, this.reach || 0), was = c.dist; const p = px !== undefined && f < 1 ? this.pick(px, py) : null; this.leave(); const d = clamp(c.dist * f, min, max), k = 1 - d / c.dist; c.dist = d;
+    if (!this.g || this.sea && this.sea.zoom(f, px, py)) return; const c = this.cam, min = this.g.rocky ? .02 : this.sky.deckAlt * .6, far = this.far || this.R * 5, max = Math.max(this.R * 5, far, this.reach || 0), was = c.dist; const p = px !== undefined && f < 1 ? this.pick(px, py) : null; this.leave(); const d = clamp(c.dist * f, min, max), k = 1 - d / c.dist; c.dist = d;
     if (p && k > 0) { const u = unit(p); c.dir = unit(add(mulS(c.dir, 1 - k), u, k)); } if (c.dist > this.R * 1.5) c.tilt *= .9; this.still = false; this.wake(); if (f > 1 && c.dist > far * .68 && was < far) {   // `reach` lets a page go on outwards, past the overview
       const dir = c.dir; this.orbit = true; this.shift = 0; this.spinning = true; c.dir = dir; c.tilt = 0; c.head = 0; }
   }
-  pan(dx, dy) { const c = this.cam, a = this.axes; this.spinning = false; const k = (this.orbit ? this.altitude : c.dist) / (this.canvas.clientHeight / 2) * a.th / this.R, up = c.dir, s = 1 / Math.max(Math.cos(c.tilt), .35); const fwd = unit(add(a.y, up, -dot(a.y, up))), fw = len(fwd) > .5 ? fwd : a.y; const t = add(mulS(a.x, -dx * k), fw, dy * k * s), l = len(t); if (l > 0) { const ax = cross(up, mulS(t, 1 / l)), n = unit(rotate(up, ax, Math.min(l, .5))); // carry the heading along
+  pan(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam, a = this.axes; this.spinning = false; const k = (this.orbit ? this.altitude : c.dist) / (this.canvas.clientHeight / 2) * a.th / this.R, up = c.dir, s = 1 / Math.max(Math.cos(c.tilt), .35); const fwd = unit(add(a.y, up, -dot(a.y, up))), fw = len(fwd) > .5 ? fwd : a.y; const t = add(mulS(a.x, -dx * k), fw, dy * k * s), l = len(t); if (l > 0) { const ax = cross(up, mulS(t, 1 / l)), n = unit(rotate(up, ax, Math.min(l, .5))); // carry the heading along
       const e = Math.abs(n[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], n)), no = cross(n, e), f = rotate(this.forward(), ax, Math.min(l, .5)); c.dir = n; if (!this.orbit) c.head = Math.atan2(dot(f, e), dot(f, no)); } this.still = false; this.wake(); }
   forward() { const c = this.cam, u = c.dir, e = Math.abs(u[1]) > .9999 ? [0, 0, 1] : unit(cross([0, 1, 0], u)), n = cross(u, e); return unit(add(mulS(n, Math.cos(c.head)), e, Math.sin(c.head))); }
-  turn(dx, dy) { const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
+  turn(dx, dy) { if (this.sea && this.sea.look(dx, dy)) return; const c = this.cam; this.leave(); c.head += dx * .005; c.tilt = clamp(c.tilt - dy * .005, 0, c.dist > this.R ? .6 : 1.56); }
   // The way down waits a little for the ground it leads to.
   glide(dt) { const c = this.cam; if (!this.speed || Math.abs(this.speed) < 1e-3) { this.speed = 0; return false; } const m = 6 * dt * clamp(1.3 - (this.pending || 0) / 90, .3, 1), f = Math.exp(clamp(this.speed * Math.min(1, dt * 9), -m, 6 * dt)); this.speed -= this.speed * Math.min(1, dt * 9); this.zoom(f, ...(this.at || [])); return true; }
   coast(dt) { const f = this.flick; if (!f || !f.free) return false; const k = Math.exp(-dt * 3.2); if (Math.hypot(f.x, f.y) < 12 || !this.g) { this.flick = null; return false; } this.pan(f.x * dt, f.y * dt); f.x *= k; f.y *= k; return true; }   // the planet keeps turning after the hand lets go
-  keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
+  keysMove(dt) { const k = this.keys; if (!k || !k.size || !this.g) return false; if (this.sea && this.sea.on) return this.sea.swim(k, dt); const fast = k.has("shift") ? 5 : 1, s = 520 * dt * fast; let on = false; const go = (a, b) => { this.leave(); this.pan(a, b); on = true; };
     if (k.has("KeyW")) go(0, s); if (k.has("KeyS")) go(0, -s); if (k.has("KeyA")) go(s, 0); if (k.has("KeyD")) go(-s, 0); if (k.has("Equal") || k.has("NumpadAdd")) { this.zoom(Math.exp(-1.4 * dt * fast)); on = true; } if (k.has("Minus") || k.has("NumpadSubtract")) { this.zoom(Math.exp(1.4 * dt * fast)); on = true; }
     for (const [q, a] of [["KeyJ", 1], ["KeyL", -1]]) if (k.has(q) && !this.g.locked) { this.sunDir = unit(rotate(this.sunDir, [0, 1, 0], a * dt * .5)); on = true; } return on; }
   // Hands on or off. Off, the planet only turns: wheel, swipes and clicks belong to the page.
@@ -1014,8 +1030,10 @@ class View {
     on("keydown", e => { if (e.metaKey || !this.g) return; if (e.key === "Shift") this.keys.add("shift"); else if (e.code === "Home" || e.code === "KeyO") { this.home(); this.wake(); } else if (e.code === "KeyH") { this.leave(); this.cam.tilt = this.cam.tilt > 1.3 ? .3 : 1.45; } else if (/^(Key[WASDJL]|Equal|Minus|Numpad(Add|Subtract))$/.test(e.code)) this.keys.add(e.code); else return; e.preventDefault(); this.still = false; this.wake(); });
     on("keyup", e => { this.keys.delete(e.key === "Shift" ? "shift" : e.code); }); on("blur", () => this.keys.clear());
   }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); this.canvas.removeEventListener("webglcontextlost", this.onLost); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
+  dispose() { if (this.sea) this.sea.dispose(); this.dead = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.resize.disconnect(); document.removeEventListener("visibilitychange", this.onVis); (this.off || []).forEach(f => f()); this.canvas.removeEventListener("webglcontextlost", this.onLost); const x = this.gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
 }
-const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText };
+// What sea.js builds on: the shaders of the ground and the small tools.
+const parts = { HEAD, NOISE, LIGHT, SHADE, QUAD_VS, HEIGHT_FS, COLOR_FS, MESH_VS, L0, OCT, INNER, EDGE, TEX, HERE, dot, add, cross, len, unit, mulS, clamp, mix, smooth, dirOf, latOf, lonOf, rotate, mul, invert, word, weave };
+const api = { mount(canvas, o = {}) { const v = new View(canvas, o); return o.maps ? v.show(o.maps) : v; }, distanceText, parts };
 if (typeof window !== "undefined") window.GenesisOrbit = api; if (typeof module !== "undefined") module.exports = api;
 })();
