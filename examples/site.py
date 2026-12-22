@@ -400,6 +400,10 @@ def publish(a):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
     if not (a.out / "site.js").exists():
         raise SystemExit(f"{a.out} is not a built site")
+    broken = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*.js")) if "three" not in f.parts and (re.search(rb"^(<<<<<<< |>>>>>>> )", f.read_bytes(), re.M)
+              or f.parent.name == "lang" and subprocess.run(["node", "--check", str(f)], capture_output=True).returncode)]
+    if broken:                                     # a merge left half done takes a language or the whole page away
+        raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
     tree = Path(tempfile.mkdtemp(prefix="genesis-pages-"))
     git("fetch", "--depth", "1", "origin", "gh-pages")
