@@ -217,7 +217,7 @@ async function bring(w){
   try{
     if(!scene){still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('galaxy.js')]);
       const made=await window.GenesisScene(live,{herds:S.herds,worlds:()=>worlds,start:w.id,anchor:anchor(),onFrame:height,onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||{}).title,
-        onPick:async n=>{const x=n.craft?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(x)choose(x);else go(n.id);}});
+        onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
       scene=made;still.hidden=true;sky.classList.add('on');if(me!==mine)return;lay();}
     if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=w.caption||'';if(place)scene.go({...place,hour:11,fly:false});height(scene);

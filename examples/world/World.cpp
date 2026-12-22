@@ -550,7 +550,9 @@ smooth(.9f);
     void thin(double k) { if (sea) sea->thin(k); dirty=true; }
     std::vector<float> placeMarks() const {
         std::vector<float> o; const int b=wrecks ? wrecks->body() : -1;
-        if (b>=0 && aged<0 && home_==b && !submerged) for (const auto& m:wrecks->marks(views[std::size_t(b)].frame)) o.insert(o.end(),{float(m.place),m.x,m.y,float(m.distance)});
+        // Under water only what a swimmer may look for; right beside it the name would stand over the wreck itself.
+        if (b>=0 && aged<0 && home_==b) for (const auto& m:wrecks->marks(views[std::size_t(b)].frame))
+            if (!submerged || (m.distance>90 && m.distance<8000)) o.insert(o.end(),{float(m.place),m.x,m.y,float(m.distance)});
         return o;
     }
     void wheel(double f, bool fingers) {
