@@ -258,6 +258,7 @@ void main(){
       col=mix(seen,mix(seen,col*dot(seen,Y)/max(dot(col,Y),.01),.3*near)*clamp(k,.45,1.7),mix(.12,.8,near)); }
     // Life: herbs between the stones, crowns above them.
     float dry=smoothstep(.85,.15,A.g+mott*.45+tone*.3);
+    dry=max(dry,.85*smoothstep(12.,21.,temp+mott*3.)*smoothstep(.34,.04,A.r+mott*.10));                // hot open country is straw most of the year
     float herb=clamp(A.g*1.2+(mott*.62+tone*.3)*(1.-A.g*.5),0.,1.)*smoothstep(.46,.20,steep)*(1.-B.y*.95)*uPlants;
     vec3 grass=mix(mix(uHerb,uSoil,.24)+.006,mix(uHerb,uSoil,.70)*1.15,dry)*(1.+n3*.28+n4*.34+tone*.25);
     col=mix(col,grass,herb*.93);
@@ -773,9 +774,9 @@ class View {
   air() { const s = this.sky; this.f("uRg", this.R); this.f("uRt", s.Rt); this.f("uHr", s.Hr); this.f("uHm", s.Hm); this.v3("uBr", s.Br); this.v3("uBms", s.Bms); this.v3("uBme", s.Bme); this.v3("uBo", s.Bo); this.v3("uSunE", this.sunE); this.tex("uTrans", this.trans); this.tex("uMulti", this.multi); }
   describe() {
     const g = this.g, m = [], c = []; if (g.caption) return g.caption;
-    m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(word("растения и их цвет"));
+    m.push(word("размер"), word("воздух"), word("свет звезды")); if (g.sea !== "none") m.push(g.sea === "ice" ? word("лёд") : word("доля моря и льда")); if (g.shares.cloud > .01) m.push(word("облачность")); m.push(word("климат")); if (g.color !== "measured") m.push(word("цвет грунта")); if (g.plants.ground || g.plants.canopy) m.push(g.cover === "measured" ? word("вид и цвет растений") : word("растения и их цвет"));
     if (g.relief !== "measured") c.push(g.rocky ? word("расположение материков и гор") : word("рисунок облаков"));  if (g.rocky) c.push(word("детали мельче 20 км")); if (g.shares.cloud > .01 && g.rocky) c.push(word("рисунок облаков"));
-    const seen = g.relief !== "measured" ? "" : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
+    const seen = g.relief !== "measured" ? "" : g.cover === "measured" ? word("По измерениям: рельеф (NASA), леса, травы и льды (ESA WorldCover 2021), цвет пустынь (Copernicus Sentinel).") + " " : g.color === "measured" ? word("По измерениям: рельеф (MOLA) и цвет поверхности (Viking).") + " " : g.name === "Venus" ? word("По измерениям: рельеф под облаками (Magellan).") + " " : word("По измерениям: рельеф (NASA).") + " ";
     return seen + word("Из модели:") + " " + m.join(", ") + word(". Условно:") + " " + c.join(", ") + ".";
   }
 

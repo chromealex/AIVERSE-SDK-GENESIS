@@ -51,7 +51,7 @@ const LAND = `
   { float beds=uFormBeds*(1.-formSand)*arid*(1.-ice)*smoothstep(-.12,.22,noised(uCell[0],uFrac[0]+rot(0)*P/L0,911u).x+.35*mt)*(uSeaOn>0.?smoothstep(20.,90.,h):1.);
     if(beds>0.&&deep<1.){ float T=mix(38.,95.,smoothstep(-.3,.3,noised(uCell[1],uFrac[1]+rot(1)*P/(L0/2.),912u).x))/max(uG,.4);
       float y=(coarse-dug+18.*noised(uCell[7],uFrac[7]+rot(7)*P/(L0/128.),913u).x)/T, f=fract(y), wide=max(steep,.004)*max(22.,uTexel*2.5)/T, e=clamp(wide,.012,.34), t0=clamp(1.-e*3.6,.0,1.);
-      float up=f<t0?.10*f/max(t0,1e-3):f<1.-e?mix(.10,.46,(f-t0)/max(1.-e-t0,1e-3)):mix(.46,1.,(f-1.+e)/e);
+      float low=.10*min(t0*5.,1.), up=f<t0?low*f/max(t0,1e-3):f<1.-e?mix(low,.46,(f-t0)/max(1.-e-t0,1e-3)):mix(.46,1.,(f-1.+e)/e);
       float hard=smoothstep(.42,.62,h1(hsh(ivec3(int(floor(y)),17,3),915u))); up=mix(f,up,hard);      // some beds are hard, most are not
       coarse+=(up-f)*T*beds; e*=max(hard,.02); float wall=smoothstep(1.-e*1.3,1.-e*.8,f)*beds; rockM=max(rockM,wall*.9); cav-=.35*beds*smoothstep(t0,1.-e,f)*(1.-wall); } }`;
 
