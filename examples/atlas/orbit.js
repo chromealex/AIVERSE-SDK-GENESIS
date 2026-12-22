@@ -888,6 +888,7 @@ class View {
 
   /* ----- under water: sea.js, asked for above a sea ----- */
   dip() { if (!this.dipping) this.dipping = sea3d().then(() => { if (!this.dead) { this.sea = new window.GenesisSea.Sea(this); this.still = false; this.wake(); } }).catch(e => console.warn("orbit.js: no way under water:", e.message)); return false; }
+  sink(to) { if (this.sea && this.sea.on) this.sea.sink(to); }                                   // the page's own slider of depth: 0 the surface, 1 the bed
   // Down to a depth in metres: view.dive({depth: 30}) at this place; go({lat, lon, depth, heading, look}) at another.
   async dive(o = {}) { if (o.lat !== undefined) this.go({ ...o, depth: undefined, distance: 40, tilt: 60 }); this.dip(); await this.dipping; if (this.sea) await this.sea.enter(o); return this; }
 
