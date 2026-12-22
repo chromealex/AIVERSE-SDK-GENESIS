@@ -1,0 +1,182 @@
+{
+ "body": "earth",
+ "module": null,
+ "craft": [
+  {
+   "id": "vanguard-1",
+   "name": {
+    "ru": "«Авангард-1»",
+    "en": "Vanguard 1"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "1958-03-17",
+   "arrival": "1958-03-17",
+   "end": "1964-05",
+   "worked": "шесть лет",
+   "state": "silent",
+   "fate": "Замолчал в мае 1964 года, но до сих пор на орбите: это самая старая вещь человека в космосе. Продержится ещё около двух веков.",
+   "found": "Первый спутник на солнечных батареях. По его пути узнали, что Земля слегка похожа на грушу, а воздух наверху плотнее, чем думали.",
+   "at": null,
+   "orbit": {
+    "periKm": 650,
+    "apoKm": 3850,
+    "inc": 34.2
+   },
+   "live": "vanguard-1",
+   "model": "vanguard_1",
+   "sizeM": 0.91,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Vanguard_1",
+    "https://www.nrl.navy.mil/Media/News/Article/2507198/nrl-celebrates-60-years-in-space-with-vanguard/"
+   ],
+   "viewM": 0.55
+  },
+  {
+   "id": "hubble",
+   "name": {
+    "ru": "«Хаббл»",
+    "en": "Hubble"
+   },
+   "country": "США и Европа",
+   "kind": "orbiter",
+   "launch": "1990-04-24",
+   "arrival": "1990-04-25",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работает на одном гироскопе. Его пять раз чинили астронавты.",
+   "found": "Помог измерить возраст Вселенной и увидеть первые галактики.",
+   "at": null,
+   "orbit": {
+    "periKm": 466,
+    "apoKm": 469,
+    "inc": 28.5
+   },
+   "live": "hubble",
+   "model": null,
+   "sizeM": 13.2,
+   "sources": [
+    "https://science.nasa.gov/mission/hubble/"
+   ]
+  },
+  {
+   "id": "iss",
+   "name": {
+    "ru": "Международная космическая станция",
+    "en": "International Space Station"
+   },
+   "country": "США, Россия, Европа, Япония и Канада",
+   "kind": "orbiter",
+   "launch": "1998-11-20",
+   "arrival": "1998-11-20",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Люди живут на ней без перерыва с ноября 2000 года.",
+   "found": "Показала, как тело человека переносит долгую невесомость, и готовит к дальним полётам.",
+   "at": null,
+   "orbit": {
+    "periKm": 412,
+    "apoKm": 422,
+    "inc": 51.6
+   },
+   "live": "iss",
+   "model": null,
+   "sizeM": 109,
+   "sources": [
+    "https://www.nasa.gov/international-space-station/"
+   ]
+  },
+  {
+   "id": "chandra",
+   "name": {
+    "ru": "«Чандра»",
+    "en": "Chandra"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "1999-07-23",
+   "arrival": "1999-07-23",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работает с 1999 года, хотя был рассчитан на пять лет. Уходит от Земли на треть пути до Луны, чтобы пояса радиации не мешали.",
+   "found": "Видит рентгеновские лучи: остатки взорвавшихся звёзд, вспышки у чёрной дыры в центре Галактики, горячий газ между галактиками.",
+   "at": null,
+   "orbit": {
+    "periKm": 13400,
+    "apoKm": 135400,
+    "inc": 58.8
+   },
+   "live": "chandra",
+   "model": "chandra",
+   "sizeM": 19.5,
+   "sources": [
+    "https://www.chandra.si.edu/about/specs.html",
+    "https://en.wikipedia.org/wiki/Chandra_X-ray_Observatory"
+   ],
+   "modelNote": "Цвета плёнок и мелкие детали условные."
+  },
+  {
+   "id": "xmm-newton",
+   "name": {
+    "ru": "XMM-Newton",
+    "en": "XMM-Newton"
+   },
+   "country": "Европа",
+   "kind": "orbiter",
+   "launch": "1999-12-10",
+   "arrival": "1999-12-16",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Работает больше 26 лет. Топлива, по оценке, хватит примерно до 2030 года.",
+   "found": "Три рентгеновских телескопа рядом. Измерил, как быстро вращается сверхмассивная чёрная дыра, и увидел выброс вещества у чужой звезды.",
+   "at": null,
+   "orbit": {
+    "periKm": 29500,
+    "apoKm": 91600,
+    "inc": 63.5
+   },
+   "live": "xmm-newton",
+   "model": "xmm_newton",
+   "sizeM": 16.2,
+   "sources": [
+    "https://www.esa.int/Science_Exploration/Space_Science/XMM-Newton_factsheet",
+    "https://en.wikipedia.org/wiki/XMM-Newton"
+   ],
+   "modelNote": "Цвета плёнок и мелкие детали условные."
+  },
+  {
+   "id": "tiangong",
+   "name": {
+    "ru": "«Тяньгун»",
+    "en": "Tiangong"
+   },
+   "country": "Китай",
+   "kind": "orbiter",
+   "launch": "2021-04-29",
+   "arrival": "2021-04-29",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "На борту люди. 25 ноября 2026 года пришёл «Шэньчжоу-24», на нём прилетел и первый гость из Пакистана.",
+   "found": "На станции впервые вырастили рис от зерна до зерна в невесомости и охладили атомы почти до абсолютного нуля.",
+   "at": null,
+   "orbit": {
+    "periKm": 386,
+    "apoKm": 393,
+    "inc": 41.5
+   },
+   "live": "tiangong",
+   "model": "tiangong",
+   "sizeM": 55,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Tiangong_space_station",
+    "https://en.wikipedia.org/wiki/Shenzhou_24"
+   ],
+   "modelNote": "Показана с кораблём «Шэньчжоу» впереди и грузовым «Тяньчжоу» сзади. Мелкие детали условные."
+  }
+ ]
+}
