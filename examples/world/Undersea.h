@@ -42,7 +42,7 @@ public:
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
     /// It is dark enough for the lamp to burn.
-    bool lit() const { return lamp_>1; }
+    bool lit() const { return lamp_>4; }
     SeaLife& life() { return life_; }
     const Silt& silt() const { return silt_; }
     /// The body with the sea: what lives there is said by life().earth(), life().computed(text) or life().none().
@@ -265,13 +265,13 @@ private:
         const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
         dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
         bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
-        // The eye opens as far as it can, and calls white the light it lives in.
-        const double open=1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
+        // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m (.2 % of the light) the picture has a fifth of its brightness, from 1000 m on none.
+        const double open=std::exp(-std::pow(z/140,1.2))*1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
         const Vec want{open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),open,open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
         const double k=instant_ ? 1 : 1-std::exp(-f.dt/.45);
         if (planet::length(white_)<=0) white_=instant_ ? want : Vec{1,1,1};
         white_=white_+(want-white_)*k;
-        const double lit=std::max(dark_,.4*life::smooth(90,210,z));
+        const double lit=std::max(dark_,.8*life::smooth(90,280,z));
         // The camera is set for what it looks at: so much light and so much more red as makes grey steel grey there. Nearer things turn warm,
         // farther ones blue and dark. A lamp has its limits: past ten metres it can do no more.
         const Vec look=lens.z*-1; const double to=stage.ahead ? stage.ahead(f) : 1e9;
@@ -358,7 +358,7 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00030,.00042,.00140)*min(1.,.62*length(lLamp.xyz))*min(1.,26./lLamp.w))
+#define GLOWING (vec3(.00030,.00042,.00140)*min(1.,.4*dot(lLamp.xyz,lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
@@ -424,7 +424,7 @@ void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(
     l*=mix(.45,.8,smoothstep(1.,16.,r2))/(1.+3.6*pale)*mix(1.,.38,ruddy); float g=dot(l,vec3(.35,.45,.2)); l=mix(l,vec3(g)*vec3(1.25,.92,.85),ruddy*.22); }
   if(lForm.w>0.&&vK==5.){ float e=1.-abs(dot(N,V)); lit(a,-N,vP,1.,0.,d2,l2); d=d*.55+d2*.65; l=l*.55+l2*.65; al=mix(.42,.95,smoothstep(.2,.95,e))*mix(1.,lForm.w,.5); al=clamp(al+max(a.r-a.g,0.)*1.6,0.,1.); }
   if(vK==4.) l+=a*.22*lAim.w*(.55+.45*sin(lUnit.z*1.7+vP.x));                                      // light organs
-  float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; l*=1.3/(1.+max(l.r*.6,l.g)*1.3); vec3 S=seen(vP,d,l); if(lLamp.w>0.){ float t=length(vP); S+=textureLod(LAMP_GLOW,gl_FragCoord.xy/uSize.xy,0.).rgb*GLOWING*(t*t/(t*t+7.)); } o=vec4(rtsEncodeScene(S)*al,al); }
+  float near=smoothstep(.12,.4,length(vP)); al*=lForm.w>0.?near:1.; l*=1.2/(1.+max(l.r*.6,l.g)*2.2); vec3 S=seen(vP,d,l); if(lLamp.w>0.){ float t=length(vP); S+=textureLod(LAMP_GLOW,gl_FragCoord.xy/uSize.xy,0.).rgb*GLOWING*(t*t/(t*t+7.)); } o=vec4(rtsEncodeScene(S)*al,al); }
 )";
     // How open a place is to the water round it, read from the depth of the picture: for the light that comes from all sides, never for the lamp itself.
     static constexpr const char* kCorners=R"(
