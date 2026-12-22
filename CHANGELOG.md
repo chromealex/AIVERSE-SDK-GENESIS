@@ -7,6 +7,12 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - [Sound on the site](docs/sound.md) (`examples/site/sound.js`): a button, off by default, plays what the chosen world sounds like and says what it is: a recording (Mars), data turned into sound (the radio of the Earth, Jupiter and Saturn, the tones of the Sun) or a calculation (wind, sea, falling through a giant, the star of an exoplanet). Where there is no air it stays silent. CTest `site_sound`.
+- The arc beside a world holds all that has a name in its scene ([docs/solar.md](docs/solar.md)): moons, craft that fly there now, the rest in a group that unfolds; near the ground and under water satellites no longer answer the pointer.
+- Site: below a kilometre the height scale speaks metres and centimetres; a tile with the distance from the Earth now, nearest and farthest, and the time of light.
+- Site: two tabs beside the logo ([docs/site.md](docs/site.md#вкладки-планеты-и-атлас)). «Planets» is the 3D alone, without scrolling; in
+  «Atlas» the planet moves aside and an article about it scrolls next to it: story, numbers, places, spacecraft, evolution, animals, tree of
+  life. Stories about 33 worlds in eight languages; old links open the right article. The atlas is a module now (`examples/atlas/life.js`).
+- [Models of the last spacecraft without one](docs/craft.md): MRO, Mars Express, Trace Gas Orbiter, Hope, Nozomi, MarCO, IMAP, Aditya-L1, SOLAR-1, Gaia, Shin'en and MINERVA; craft that passed Mars show the model of their own set. ACE, Wind, DSCOVR, IMAP, Aditya-L1 and SOLAR-1 get their true place from the daily feed.
 - Site: the time of day is a picture on glass (`examples/atlas/daytime.js`): the sky of every hour, the star on its true way over the horizon, signs for the time to sunset and the length of the day; the words open on hover. [One glass for all panels](docs/site.md#стекло-панелей) (`examples/atlas/glass.js`); the coordinates moved to the lower left corner.
 - `genesis_globe` writes clouds as a layer with a thickness ([docs/globe.md](docs/globe.md#карты)): `cloud-layer.jpg` (amount, cirrus, height of the tops) and `clouds` in `globe.json` (base, tropopause, wind, circulation cells), all from the planet's climate. The flat `clouds.jpg` is unchanged.
 - A box “Artificial satellites”, first on the arc of moons of the site ([docs/solar.md](docs/solar.md)): hides or shows the points, orbits and names of spacecraft round every world; the choice is kept in the browser.
