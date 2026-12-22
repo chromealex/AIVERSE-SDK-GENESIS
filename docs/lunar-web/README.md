@@ -123,7 +123,7 @@ Loose stones are excluded over the entire boot contact area, including transvers
 
 [Stone profile at 2 cm](rock-profile.png) shows the irregular outline and arc-based UVs on a control slope. The original boulder location is unknown.
 
-The web scene reads the same [route catalogue](../lunar-sites.md) as the native viewer. The additional background download contains 34,015 coordinates in 2,132 sections and takes 120 KB. The marks are a visual reconstruction. No individual footfall or tire lug has been surveyed. The [NASA Apollo 11 reference](https://science.nasa.gov/resource/apollo-11-bootprint/) shows the transverse tread, heel and disturbed soil at the margins.
+The web scene reads the same [route catalogue](../lunar-sites.md) as the native viewer. The additional background download contains 34,015 coordinates in 2,132 sections and takes 205 KB. The marks are a visual reconstruction. No individual footfall or tire lug has been surveyed. The [NASA Apollo 11 reference](https://science.nasa.gov/resource/apollo-11-bootprint/) shows the transverse tread, heel and disturbed soil at the margins.
 
 | Visit | Route evidence |
 | --- | --- |
