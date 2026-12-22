@@ -2,9 +2,10 @@
 
 Start your own game here. Copy this folder out of the SDK, put GENESIS next to it as `plugins/genesis`,
 build, and you walk on a planet whose plants and animals GENESIS grew from its physics: skinned and
-animated bodies, herds that graze and flee, hunters that stalk, flocks, schools and swarms.
+animated bodies in the coats that hide them there, herds that graze and flee, hunters that stalk,
+flocks, schools and swarms, a meadow and a forest of its own plants, under the sky its air and star give.
 
-![Earth: grazers with antlers on the shore](../../docs/images/template-earth.jpg)
+![Earth: a herd of grazers in a meadow by the lake](../../docs/images/template-earth.jpg)
 
 | Kepler-452b (catalogue) | Your own keys: 1.7 g, 31 °C |
 |---|---|
@@ -15,21 +16,24 @@ animated bodies, herds that graze and flee, hunters that stalk, flocks, schools 
 ```sh
 cp -r templates/planet-game ~/my-planet && cd ~/my-planet
 git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
-git clone https://github.com/chromealex/AIVERSE.git aiverse
+git clone --filter=blob:none https://github.com/chromealex/AIVERSE.git aiverse        # 1-2 GB; the full history is 3.6 GB
 git -C aiverse checkout "$(grep -oE '[0-9a-f]{40}' plugins/genesis/AGENTS.md | head -1)"   # the engine GENESIS is tested with
 export AIVERSE_ROOT="$PWD/aiverse"
 ./run.sh                                         # Earth
 ./run.sh '{"planet":"kepler-452b"}'              # a real exoplanet from the catalogue
 ./run.sh '{"preset":"earth","gravityMilliG":1700,"temperatureC":31}' 3   # your own planet, seed 3
-./run.sh --capture shot.png --frames 600         # autopilot, save a frame, exit
+./run.sh --capture shot.png                      # autopilot, save frame 240 (--frames N), exit
 ```
 
-The first build compiles the engine runtime (about 7 minutes on 4 cores); later builds take seconds.
+The first build compiles the engine runtime (about 7 minutes on 4 cores); after that a change in
+`Game.cpp` takes about a minute. Each copy of the template has its own build folder.
 Linux needs the X11/EGL/GLES development packages (`libx11-dev libegl-dev libgles-dev`); a headless
-machine renders under `xvfb-run` (run.sh does that for `--capture`). Inside the SDK checkout the
+machine renders under `xvfb-run` (run.sh does that for `--capture`; at 1-3 frames a second in software,
+so `--frames 30` is enough for a look there). Inside the SDK checkout the
 template finds GENESIS two folders up, so `templates/planet-game/run.sh` works there too.
 
-Keys: WASD walk, 1-5 planets, N another seed, C near or far camera.
+Keys: WASD walk, 1-5 planets, N another seed, C near or far camera, H hides the planet window (point at
+a species there to read what it is).
 
 ## Any planet
 
@@ -49,7 +53,7 @@ the game then shows the ground and plants, no animals. That is the model's answe
 
 ## How it works
 
-Everything GENESIS-specific is four calls of [`src/Kit.h`](../../src/Kit.h); the rest of
+Everything GENESIS-specific is five calls of [`src/Kit.h`](../../src/Kit.h); the rest of
 [Game.cpp](Game.cpp) is an ordinary AIVERSE window (Renderer3D, PRISMA, InputFlow, ImGui).
 
 ```cpp
@@ -58,7 +62,7 @@ plugins::call("genesis","world",R"({"planet":"kepler-452b","schema":30})",[&](co
     std::string why;
     if (!kit::read(r.data,planet,&why)) return show(why);           // reply -> C++ plans
     for (const auto& a:planet.animals) {
-        kit::Body b=kit::bakeAnimal(a,planet);                      // GLB bytes + clips, 0.1-1 s
+        kit::Body b=kit::bakeAnimal(a,planet);                      // GLB bytes + clips; safe on a worker thread
         auto model=render::loadModel(a.niche()+std::string(".glb"),[&](const std::string&,std::string& out) { out=b.glb; return true; });
         ...                                                          // uploadModel, kit::library(b, clip names, durations)
     }
@@ -71,18 +75,35 @@ plugins::call("genesis","world",R"({"planet":"kepler-452b","schema":30})",[&](co
 | Step | What you get | Time (Linux, 1 core) |
 |---|---|---|
 | `world` | plans for 5 animal niches and 4 plant layers, the planet's conditions | 2-200 ms |
-| `kit::bakeAnimal` | skinned GLB, one smooth skin of 10-35 k faces with 2 LODs (30 %, 10 %), gait ladder (Walk, Trot, Gallop...), Jump, Climb, Dig, Swim, Flap, Soar, Fear, Threat, Curious | 0.1-1 s |
-| `kit::bakePlant` | static GLB (or `Sway` clip), 2-90 k faces with leafy crowns and 2 LODs | 2-800 ms |
+| `kit::bakeAnimal` | skinned GLB, one smooth skin of 10-35 k faces with 2 LODs (30 %, 10 %), its coat (camouflage, pattern and fur, feather or scale texture for this planet), a face that opens its mouth and frowns, gait ladder (Walk, Trot, Gallop...), Jump, Climb, Dig, Swim, Flap, Soar, Fear, Threat, Curious | 0.3-1.5 s |
+| `kit::bakePlayer` | a human figure with hair, Walk, Run, Idle, Crouch and face clips for this gravity | under 1 s |
+| `kit::bakePlant` | static GLB (or `Sway` clip), 2-90 k faces with leafy crowns and 2 LODs | 5-1200 ms |
 | `living::World::step` | streaming herds and agents around the player, LOD | ~0.1 ms |
+
+The template bakes every body on its own thread and keeps the old planet on screen meanwhile.
+`kit::Look` changes how an animal is built: `coat`, `face`, `smooth`, and `fur` (real hair shells and
+feather cards, about ten times the triangles: for a hero or a close-up). Its `who` picks sex, age and
+genes, so one species can wear several patterns:
+
+```cpp
+kit::Look look;
+look.who.genes[genesis::ecosystem::pattern]=200;     // spots instead of stripes
+look.who.sex=genesis::coat::Sex::male;
+kit::Body b=kit::bakeAnimal(animal,planet,seed,look);
+```
 
 ## Assumptions and limits
 
-- The ground is a sine field with a lake; the living world needs only a height function and a sea
-  level, so swap in your terrain (TerraWeave: `examples/scene/Terra.h`).
+- The ground is a sine field with a lake and hills around it; the living world needs only a height
+  function and a sea level, so swap in your terrain (TerraWeave: `examples/scene/Terra.h`).
 - Bodies come from the blended mesher (`src/MorphBlend.h`): one smooth skin with filleted joins,
-  0.05-1 s per species at load; thin organs (feathers, fin rays, whiskers) stay separate thin shells.
+  about a second per species at load; thin organs (feathers, fin rays, whiskers) stay separate thin shells.
   `kit::bakeAnimal(...,false)` gives the older lofted tubes in milliseconds (parts overlap at joins).
   The SDF mesher's Q1 surfaces take seconds to minutes: run it offline.
+- Grass is drawn as blades of the plan's height, leaf colour and cover; other ground plants (cushions,
+  rosettes) as their own bodies. The forest on the hills beyond the playable 340 m is scenery.
+- The sky and the light are the planet's air and star (`examples/scene/Atmosphere.h`, PRISMA's physical
+  sky): dense air is bright and hazy, a red star makes everything orange. That is the model, not a grade.
 - Plant leaves are true to size; trees and bushes whose leaves leave the crown bare get leaf clumps
   (`src/MorphCrown.h`), so a 24 m tree reads as a tree from a game camera. For photoreal forests, map
   plans to TerraWeave Arbor presets as the demo scene does (`examples/scene/Terra.h`).
