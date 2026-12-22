@@ -96,6 +96,8 @@ class World {
         const World& of;
         explicit Eyes(const World& w) : SpaceWorlds(w.space), of(w) {}
         double ground(int i, Vec d, double) const override { return of.craftAt(i) ? 0 : of.floorAt(i,d); }
+        double height(int i, double distance, double tilt) const override { return distance*std::cos(tilt)-(of.giant ? of.giant->sunk(i,distance) : 0); }
+        double reach(int i, double h, double tilt) const override { return of.giant ? of.giant->reach(i,h,tilt) : 0; }
         // Numbers past the last body are craft the camera has been to: small bodies of their own.
         Anchor anchor(int i) const override {
             const auto* c=of.craftAt(i);
@@ -370,6 +372,8 @@ smooth(.9f);
         return o;
     }
 
+    /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
+    bool aloft() const { return giant && !course.flying() && !dive.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5; }
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
     double altitudeOver(int body, Vec dir, double r) const { return giant && space.bodies[std::size_t(body)].look==Body::Giant ? r-space.bodies[std::size_t(body)].radius-giant->level(body,dir) : 0; }
     /// Animals of the walk in sight: kind, number, metres to it, x and y in shares of the page above its head.
@@ -840,7 +844,7 @@ EMSCRIPTEN_KEEPALIVE void world_sun(int on, double lat, double lon) { app->sunOv
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f) { app->wheel(f,false); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f) { app->wheel(std::log(f),true); }
-EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else app->course.pan(x,y,height); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { if (app->dive.on()) app->dive.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { if (app->dive.on()) app->dive.look(x,y); else app->course.turn(x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() { app->later.on=false; if (app->dive.on()) app->surfaced(); app->course.rise(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->dirty=true; }
@@ -888,6 +892,8 @@ EMSCRIPTEN_KEEPALIVE void world_satellites(int on) { app->satellites=on; app->di
 EMSCRIPTEN_KEEPALIVE void world_dive(int body, double lat, double lon, double depth, double heading, double look) { app->sinkTo(body,planet::direction(lat,lon),depth,heading*kPi/180,look*kPi/180); }
 EMSCRIPTEN_KEEPALIVE void world_sink(double to) { if (app->dive.on()) app->dive.sink(to); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_swim(double ahead, double aside, double metres) { if (app->dive.on()) app->dive.swim(ahead,aside,metres,app->space.bodies[std::size_t(app->dive.body())].radius); app->dirty=true; }
+/// Flight into a giant, where the eyes look, and back out: seconds of flight this frame, below zero backwards; aside: to the right.
+EMSCRIPTEN_KEEPALIVE void world_cruise(double ahead, double aside) { if (!app->dive.on()) app->course.cruise(ahead,aside); app->dirty=true; }
 /// What lives in the seas of a body, lines of SeaKinds.h; measured temperature of its surface, C = value*scale+low.
 EMSCRIPTEN_KEEPALIVE void world_lives(int body, const char* text) { app->lives(body,text); }
 EMSCRIPTEN_KEEPALIVE void world_surface(int body, int w, int h, const std::uint8_t* t, double scale, double low) { app->surface(body,w,h,t,scale,low); }

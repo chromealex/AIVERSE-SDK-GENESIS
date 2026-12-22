@@ -187,6 +187,9 @@ async function mount(canvas, o) {
     /// Under water: a depth in metres at a place; without one, at the place in the picture. look: degrees up from the level.
     dive(q = {}) { const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, depth: 4, heading: s.heading, look: -8 }, q); M._world_dive(names.indexOf(n.body), n.lat, n.lon, n.depth, n.heading, n.look); return this; },
     /// Under water: metres ahead and aside. The depth goes by sink(), above.
+    /// A giant has no ground: ahead flies where the eyes look, into the clouds and out of them. Seconds of flight this frame; the keys do it by themselves.
+    get airy() { return !!(this.giants && this.giants[this.state().body]); },
+    cruise(ahead, aside) { M._world_cruise(ahead, aside); return this; },
     swim(ahead, aside, metres) { M._world_swim(ahead, aside, metres); return this; },
     /// null above the water. level: 0 the surface, 1 the bed.
     get under() { const p = M._world_under() >> 3, s = M.HEAPF64.subarray(p, p + 12); return s[0] ? { depthM: s[1], bedM: -s[2], pressurePa: s[3], temperatureC: s[4], light: s[5], measured: !!s[6], level: s[7], look: s[8], heading: s[9], lat: s[10], lon: s[11] } : null; },
@@ -286,10 +289,10 @@ function gestures(c, view) {
   });
   c.addEventListener('wheel', e => { e.preventDefault(); view.wheel(e.deltaY * (e.deltaMode ? .05 : .0016)); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
-  // Under water the keys swim: W A S D or the arrows, faster with Shift.
+  // Under water the keys swim: W A S D or the arrows, faster with Shift. Over a giant W A S D fly into its clouds and out of them.
   const keys = new Set(), way = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyD: [0, 1], ArrowRight: [0, 1], KeyA: [0, -1], ArrowLeft: [0, -1] }; let last = 0;
-  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); requestAnimationFrame(swim); };
-  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !view.under) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
+  const swim = now => { if (!keys.size) return; const dt = Math.min(.1, (now - last) / 1000); last = now; let a = 0, b = 0; for (const k of keys) { a += way[k][0]; b += way[k][1]; } if (view.under) view.swim(a, b, (swim.fast ? 9 : 2.4) * dt); else if (view.airy) { const k = swim.fast ? 3 * dt : dt; view.cruise(a * k, b * k); } requestAnimationFrame(swim); };
+  addEventListener('keydown', e => { swim.fast = e.shiftKey; if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !(view.under || (view.airy && /^Key/.test(e.code)))) return; e.preventDefault(); if (!keys.size) { last = performance.now(); requestAnimationFrame(swim); } keys.add(e.code); });
   addEventListener('keyup', e => { swim.fast = e.shiftKey; keys.delete(e.code); }); addEventListener('blur', () => keys.clear());
 }
 window.GenesisWorld = { mount };
