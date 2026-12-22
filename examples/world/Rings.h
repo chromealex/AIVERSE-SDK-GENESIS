@@ -121,7 +121,7 @@ public:
     Nearest pick(int body, Vec p, double least=.5) {
         Nearest n; const auto i=rings_.find(body); if (i==rings_.end() || !i->second->set.blocks) return n;
         for (int k=0;k<3;++k) {
-            const double side=kKinds[k].cell*8; const auto x=std::int64_t(std::floor(p.x/side)), z=std::int64_t(std::floor(p.z/side));
+            const double side=kKinds[k].cell*8; const auto x=std::int64_t(std::floor((p.x-shiftX(k))/side)), z=std::int64_t(std::floor((p.z-shiftZ(k))/side));
             for (int c=0;c<9;++c) for (int y=0;y*side<2*kKinds[k].half;++y) { const Chunk& q=chunk(*i->second,k,x+c%3-1,y,z+c/3-1); for (const Stone& b:q.blocks) if (b.a>=least) { const Vec at=q.at+Vec{b.x,b.y,b.z}; const double gap=planet::length(at-p)-b.a; if (gap<n.gap) n={at,double(b.a),gap}; } }
         }
         return n;
@@ -193,6 +193,10 @@ private:
         }
         return v;
     }
+    // Every kind has a lattice of its own place: walls of cells that fall together show as a straight cut through the field,
+    // because no block stands across a wall.
+    static double shiftX(int k) { constexpr double f[kCount]={.37,.83,.13,.59,.29,.67}; return (f[k]+k)*kKinds[k].cell; }
+    static double shiftZ(int k) { constexpr double f[kCount]={.61,.21,.47,.89,.71,.33}; return (f[k]+2*k)*kKinds[k].cell; }
     static double wakes(const RingSet& s, double r) { double k=0; for (const auto& w:s.wakes) k=std::max(k,w.strength*soft(w.from-.004,w.from+.004,r)*(1-soft(w.to-.004,w.to+.004,r))); return k; }
     // Along and across the clumps, in their own lengths: two sizes. As uWakeB, uWakeF and wake() of kRing.
     static constexpr double kWake[2][2]={{60,340},{23,95}}, kPitch=21*planet::kPi/180, kAround=1.2e8;
@@ -242,7 +246,7 @@ private:
         for (int k=0;k<4;++k) at(b.split,k)=float(meshEnd(k,pixel));
         b.last={float(meshEnd(4,pixel)),float(meshEnd(5,pixel)),0,0}; b.more={1.f/quality_.shadow,0,float(kShadow[0]),float(kShadow[1])};
         for (int k=0;k<kMarched;++k) {
-            const double c=kKinds[k].cell, q[3]={f.eye.x/c,(f.eye.y+kKinds[k].half)/c,f.eye.z/c}; float g[3];
+            const double c=kKinds[k].cell, q[3]={(f.eye.x-shiftX(k))/c,(f.eye.y+kKinds[k].half)/c,(f.eye.z-shiftZ(k))/c}; float g[3];
             for (int i=0;i<3;++i) { const double n=std::floor(std::clamp(q[i],-9e15,9e15)); b.cellB[k][i]=std::bit_cast<std::int32_t>(std::uint32_t(std::int64_t(n))); g[i]=float(q[i]-n); }
             b.cellF[k]={g[0],g[1],g[2],0};
         }
@@ -263,7 +267,7 @@ private:
         auto [i,fresh]=r.chunks.try_emplace(key); Chunk& c=i->second; c.used=r.frame;
         if (!fresh) return c;
         const Kind& k=kKinds[kind]; const int high=int(std::lround(2*k.half/k.cell));
-        c.at={double(cx*8)*k.cell,-k.half+cy*8*k.cell,double(cz*8)*k.cell};
+        c.at={double(cx*8)*k.cell+shiftX(kind),-k.half+cy*8*k.cell,double(cz*8)*k.cell+shiftZ(kind)};
         const Vec mid=c.at+Vec{4*k.cell,0,4*k.cell}; const double d=std::hypot(mid.x,mid.z)/r.set.radius, open=held(r,d), wake=wakes(r.set,d);
         if (open>.9995) return c;
         const double most=share(kind,depthOf(open,wake*1.1));
@@ -291,11 +295,11 @@ private:
         const Vec sx{r.block.shadeX.x,r.block.shadeX.y,r.block.shadeX.z}, sy{r.block.shadeY.x,r.block.shadeY.y,r.block.shadeY.z};
         const double wide=l.wide[0]+std::fabs(l.wide[2]*l.wide[0]), tall=l.wide[1]+std::fabs(l.wide[3]*l.wide[1]), kx=std::sqrt(1+wide*wide), ky=std::sqrt(1+tall*tall);
         for (int k=0;k<kCount;++k) {
-            const Kind& kind=kKinds[k]; const double end=std::min(meshEnd(k,pixel),through), side=kind.cell*8, high=2*kind.half, cast=k<3 && fresh_[1] ? kShadow[1] : k<5 && fresh_[0] ? kShadow[0] : 0, reach=std::max(end,k<3 ? cast*1.5 : cast);
-            const std::int64_t x0=std::int64_t(std::floor((f.eye.x-reach)/side)), x1=std::int64_t(std::floor((f.eye.x+reach)/side)), z0=std::int64_t(std::floor((f.eye.z-reach)/side)), z1=std::int64_t(std::floor((f.eye.z+reach)/side));
+            const Kind& kind=kKinds[k]; const double end=std::min(meshEnd(k,pixel),through), side=kind.cell*8, high=2*kind.half, cast=k<3 && fresh_[1] ? kShadow[1] : k<5 && fresh_[0] ? kShadow[0] : 0, reach=std::max(end,k<3 ? cast*1.5 : cast), sx0=shiftX(k), sz0=shiftZ(k);
+            const std::int64_t x0=std::int64_t(std::floor((f.eye.x-sx0-reach)/side)), x1=std::int64_t(std::floor((f.eye.x-sx0+reach)/side)), z0=std::int64_t(std::floor((f.eye.z-sz0-reach)/side)), z1=std::int64_t(std::floor((f.eye.z-sz0+reach)/side));
             const int ny=int(std::ceil(high/side-1e-9)); const double around=side*.867+kind.radius;
             for (std::int64_t z=z0;z<=z1;++z) for (std::int64_t x=x0;x<=x1;++x) for (int y=0;y<ny;++y) {
-                const Vec c=Vec{(double(x)+.5)*side,-kind.half+(y+.5)*side,(double(z)+.5)*side}-f.eye; const double far=planet::length(c);
+                const Vec c=Vec{(double(x)+.5)*side+sx0,-kind.half+(y+.5)*side,(double(z)+.5)*side+sz0}-f.eye; const double far=planet::length(c);
                 const double vx=planet::dot(c,l.x), vy=planet::dot(c,l.y), vz=-planet::dot(c,l.z);
                 const bool seen=far<end+around && vz>-around && std::fabs(vx)-wide*vz<around*kx && std::fabs(vy)-tall*vz<around*ky;
                 const double px=std::fabs(planet::dot(c,sx)), py=std::fabs(planet::dot(c,sy)); const bool casts=cast>0 && std::max(px,py)<cast+around && (k<3 || far<cast+around);
@@ -423,7 +427,7 @@ vec4 ring(float r,float w){                               // colour and how much
   float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.20,0.,1.); c.rgb*=1.+n*f*.10; l*=.5; }
   return vec4(c.rgb,mix(1.,max(1.-(1.-t)*uBand.w,1e-4),keep)); }
 float clump(vec2 q,float foot){                           // q: metres outwards and around from the eye
-  float a=0.; if(uSlab.w<=0.) return 0.; for(int k=0;k<2;k++){ vec2 l=k==0?vec2(60.,340.):vec2(23.,95.); float f=smoothstep(.75*l.x,.2*l.x,foot); if(f<=0.) break; vec2 s=vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/l; a+=f*noisedAt(uWakeB[k].xyz,uWakeF[k].xyz+vec3(s,0.),uint(90+k)).x*(k==0?1.5:.8); } return a*uSlab.w; }
+  float a=0.; if(uSlab.w<=0.) return 0.; q.y*=1.2e8/(uSlab.y*uEye.w); for(int k=0;k<2;k++){ vec2 l=k==0?vec2(60.,340.):vec2(23.,95.); float f=smoothstep(.75*l.x,.2*l.x,foot); if(f<=0.) break; vec2 s=vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/l; a+=f*noisedAt(uWakeB[k].xyz,uWakeF[k].xyz+vec3(s,0.),uint(90+k)).x*(k==0?1.5:.8); } return a*uSlab.w; }
 vec2 around(vec3 p){ return vec2(dot(p.xz,uRadial.xy),dot(p.xz,vec2(-uRadial.y,uRadial.x))); }
 float depthOf(float held,float c,float foot){ return -log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); }
 float partOf(int k,float tau){ float rest=tau, part=0.; for(int j=0;j<=k;j++){ part=min(rest*TAKES[j],KIND[j].w); rest-=part; } return part; }
@@ -477,6 +481,9 @@ float lit(vec3 p,vec3 N,out float seen){
   if(a>0.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex2,vec3(c0.xy/w0*.5+.5+R*P[i]*uMore.x*1.6,.5-(c0.z+.024)/440.)); s+=a*l/6.; }
   if(b>0.&&a<1.){ float l=0.; for(int i=0;i<6;i++) l+=texture(tex3,vec3(c1.xy/w1*.5+.5+R*P[i]*uMore.x*1.3,.5-(c1.z+.1)/440.)); s+=(1.-a)*b*l/6.; }
   seen=max(a,b); return s+1.-seen; }
+uint crystal(vec3 x,uint s,out float gap){                 // the nearest of the crystals around a place and how far the seam with the next one is
+  vec3 b=floor(x-.5); float f1=9., f2=9.; uint id=0u; for(int i=0;i<8;i++){ vec3 c=b+vec3(i&1,i>>1&1,i>>2&1); uint h=hash(ivec3(c),s); vec3 o=c+.5+(vec3(h&255u,h>>8&255u,h>>16&255u)/255.-.5)*.8-x; float l=dot(o,o); if(l<f1){ f2=f1; f1=l; id=h; } else f2=min(f2,l); }
+  gap=sqrt(f2)-sqrt(f1); return id*0x9E3779B1u; }
 void main(){
   vec3 d=normalize(vDir), e=normalize(vAt), slope; float t=length(vAt), foot=t*uGiant.w; vec4 h=hull(d,vId), q=relief(d,vId,vA,foot,slope);
   vec3 N=normalize(h.xyz-(slope-h.xyz*dot(slope,h.xyz))); if(dot(N,e)>.0) N=normalize(N-e*dot(N,e)*1.02);
@@ -485,9 +492,10 @@ void main(){
   cover*=exp(-mix(tau,fine,seen)*deep/max(abs(uSun.y),.12)*.55);
   float cave=clamp(1.+q.y*1.3+q.z*3.2,.45,1.25); vec3 ice=iceOf(g.rgb,vId);
   float dust=noised(d*3.1+vec3(vId&31u),9u).x+.6*noised(d*11.+vec3(vId&15u),8u).x; ice*=mix(vec3(1.),vec3(.80,.72,.62),smoothstep(.12,.55,dust-q.z*4.)*.55); ice=mix(ice,vec3(dot(ice,vec3(.3,.5,.2)))*1.14,smoothstep(.0,.5,-dust+q.z*5.)*.5);
-  // Grains of frost, a few millimetres: seen only from arm's length.
-  float near=1.-smoothstep(.0008,.003,foot); if(near>0.){ vec3 x=d*vA/.0045; vec4 n=noised(x,21u); N=normalize(N+(n.yzw-N*dot(n.yzw,N))*.35*near); ice*=1.+n.x*.35*near; float fine=1.-smoothstep(.0002,.0008,foot); if(fine>0.){ vec4 m=noised(x*4.3,22u); N=normalize(N+(m.yzw-N*dot(m.yzw,N))*.22*fine); ice*=1.+m.x*.2*fine; }
-    vec3 H=normalize(uSun.xyz-e), y3=x*1.3, c3=floor(y3); uint k=hash(ivec3(c3),77u); vec3 off=vec3(k&255u,k>>8&255u,k>>16&255u)/255.*.5+.25; float spot=smoothstep(.24,.24-clamp(foot*300.,.05,.2),length(y3-c3-off)), s=pow(max(dot(normalize(N+grad(k*7u+1u)*.8),H),0.),160.); ice+=s*cover*near*spot*2.6; }
+  // Frost, seen from arm's length: crystals of a few millimetres and finer ones on them, each with its own faces.
+  float near=1.-smoothstep(.0006,.0025,foot); if(near>0.){ vec3 x=d*vA/.0045; vec4 n=noised(x*.6,21u); N=normalize(N+(n.yzw-N*dot(n.yzw,N))*.3*near); ice*=1.+n.x*.25*near; vec3 H=normalize(uSun.xyz-e), M=N;
+    for(int j=0;j<3;j++){ float size=j==0?.0036:j==1?.0012:.0004, w=1.-smoothstep(size*.12,size*.45,foot); if(w<=0.) break; float gap; uint k=crystal(d*vA/size+vec3(vId&63u),uint(77+j),gap);
+      vec3 g=grad(k); N=normalize(N+(g-M*dot(g,M))*(j==0?.42:.34)*w); ice*=1.+((r01(k*31u)-.5)*.22+.06-.27*(1.-smoothstep(0.,.32,gap)))*w; ice+=pow(max(dot(normalize(M+g*.8),H),0.),200.)*cover*w*1.8; } }
   float dark=planetShade(uEye.xyz+vAt/uEye.w,0.)*.985+.015; vec3 L=iceLight(ice,N,e,y,tau,cover,cave); L+=ice*uGiant.rgb*max(dot(N,normalize(-(uEye.xyz+vAt/uEye.w)))*.6+.4,0.);
   // What hangs between the eye and the block.
   float T=exp(-haze(tau,uSlab.x,e,0.,t)); float same=abs(uSlab.x)<8.?.6:step(0.,uSlab.x*uSun.y), ph=max(dot(e,-uSun.xyz),0.);
