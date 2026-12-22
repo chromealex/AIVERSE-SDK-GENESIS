@@ -21,10 +21,10 @@ foreach(o AIVERSE_BUILD_TESTS AIVERSE_BUILD_EDITOR AIVERSE_BUILD_TOOLS AIVERSE_B
 endforeach()
 add_subdirectory("${AIVERSE_ROOT}" engine)
 
-add_executable(genesis_world World.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
+add_executable(genesis_world World.cpp Craft.cpp "${AIVERSE_ROOT}/engine/game/gen/GenNoise.cpp")
 set_target_properties(genesis_world PROPERTIES OUTPUT_NAME engine SUFFIX ".js")
 target_link_libraries(genesis_world PRIVATE aiverse_runtime)
 get_directory_property(AIVERSE_NOTICE_OUTPUT DIRECTORY "${AIVERSE_ROOT}" DEFINITION AIVERSE_NOTICE_OUTPUT)
 aiverse_package_notices(genesis_world)
 target_link_options(genesis_world PRIVATE -g0 -sSTACK_SIZE=4MB -sINITIAL_MEMORY=96MB
-  -sMEMORY_GROWTH_LINEAR_STEP=8MB "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAPF64,UTF8ToString" "-sEXPORTED_FUNCTIONS=_main,_malloc,_free")
+  -sMEMORY_GROWTH_LINEAR_STEP=8MB "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8,HEAP32,HEAPF32,HEAPF64,UTF8ToString" "-sEXPORTED_FUNCTIONS=_main,_malloc,_free")
