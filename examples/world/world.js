@@ -261,7 +261,7 @@ async function mount(canvas, o) {
         sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20], orbit: s[3] > s[20] * .6 }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
-      const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && b.layers[s[4]];
+      const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
       return { pressurePa: s[0] * 1e5, temperatureC: s[1] - 273.15, windMs: s[2], light: s[3], layer: l ? l.name : null, basis: s[5] ? 'measured' : 'computed', altitude: s[6], end: s[7] };
     },
     /// Under water: 0 the surface, 1 the bed. Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
@@ -280,7 +280,7 @@ async function mount(canvas, o) {
       if (Math.hypot(...to) < 1e-3) to = Math.abs(c[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; to = unit(sum(to, 1, c, -dot(to, c)));
       // From inside an eye low light shows the wall; from above half the planet is in the picture, and a spot near the evening line is lost in the night.
       const high = (stand ? 20 : 50) * RAD;
-      if (daylight && side < (stand ? .1 : .35)) { const p = place(sum(c, Math.sin(high), to, Math.cos(high))); M._world_sun_of(i, p.lat, p.lon); }
+      if (daylight && side < (stand ? .2 : .35)) { const p = place(sum(c, Math.sin(high), to, Math.cos(high))); M._world_sun_of(i, p.lat, p.lon); }
       if (!stand) return flight({ ...place(c), distance: Math.max(h.km[0], h.km[1]) * 2200, tilt: 0, heading: 0 });
       const R = b.radius / Math.hypot(c[0], c[1] / k, c[2]), rim = h.eyeKm * 500, tilt = 86, distance = M._world_reach(i, h.standKm * 1000, tilt), foot = rim - Math.min(rim * .6, 4000 * ((h.wallKm || 0) + (h.depthKm || 0))) + distance * Math.sin(tilt * RAD);
       const p = unit(sum(c, R, to, -foot)), east = unit([p[2], 0, -p[0]].map(v => v || 1e-12)), north = [p[1] * east[2], p[2] * east[0] - p[0] * east[2], -p[1] * east[0]], heading = Math.atan2(-dot(to, east), -dot(to, north)) / RAD;

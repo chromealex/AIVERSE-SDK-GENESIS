@@ -20,7 +20,7 @@ for (const [body, id] of [['saturn', 'south-polar-hurricane'], ['saturn', 'north
   const s = await p.evaluate('({...view.state(),depth:view.depth})'); console.log(body, id, 'flight', JSON.stringify(way), 'there', JSON.stringify(there), 'lat', s.lat.toFixed(2), 'alt km', (s.altitude / 1000).toFixed(0), 'sun', JSON.stringify(s.sun));
 }
 await p.evaluate(() => view.hurricane('north-polar-hurricane', 'saturn', { fly: false })); await settle();      // moves the Sun over the pole
-await p.evaluate(() => view.go({ body: 'saturn', lat: 86, lon: 0, distance: 3e7, tilt: 0, heading: 0 })); await settle(); await p.waitForTimeout(1500); await shot('saturn-hexagon');
+await p.evaluate(() => view.go({ body: 'saturn', lat: 88, lon: 0, distance: 7e7, tilt: 0, heading: 0 })); await settle(); await p.waitForTimeout(1500); await shot('saturn-hexagon');
 await p.evaluate(() => view.hurricane('north-polar-cyclone', 'jupiter', { fly: false })); await settle();      // moves the Sun over the pole
 await p.evaluate(() => view.go({ body: 'jupiter', lat: 88, lon: 0, distance: 3e7, tilt: 0, heading: 0 })); await settle(); await p.waitForTimeout(1500); await shot('jupiter-north');
 await b.close(); srv.close();
