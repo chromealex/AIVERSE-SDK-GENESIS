@@ -58,6 +58,8 @@ add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
+# Which file is the SDK and which the noncommercial site and scene (LICENSE, LICENSE.map).
+add_test(NAME licences COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/licences.py")
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -162,9 +164,9 @@ add_custom_command(OUTPUT ${staged_files}
   COMMAND ${CMAKE_COMMAND} -E make_directory "${project_dir}/plugins/genesis"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src" "${project_dir}/plugins/genesis/src"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${project_dir}/plugins/genesis"
-  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${project_dir}/plugins/genesis"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/NOTICE" "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-APACHE.txt" "${project_dir}/plugins/genesis"
   COMMAND pack "${AIVERSE_ROOT}" "${project_dir}" "${stage}"
-  DEPENDS pack ${files} plugin.json NOTICE LICENSE VERBATIM)
+  DEPENDS pack ${files} plugin.json NOTICE LICENSE-APACHE.txt VERBATIM)
 add_custom_target(package_genesis DEPENDS ${staged_files})
 foreach(mode IN ITEMS 0 1)
   add_library(genesis_package${mode} OBJECT ${staged_files})
@@ -591,6 +593,9 @@ add_test(NAME world_traffic COMMAND world_traffic)
 add_executable(world_fall examples/world/fall_check.cpp)
 target_include_directories(world_fall PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fall COMMAND world_fall)
+add_executable(world_dive examples/world/dive_check.cpp)
+target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_dive COMMAND world_dive)
 add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).

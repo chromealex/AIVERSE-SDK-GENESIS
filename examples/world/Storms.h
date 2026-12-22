@@ -51,7 +51,7 @@ struct Storms {
     struct Sky { float4 at[kMost], shape[kMost], tint[kMost], more[kMost], wall[kMost]; };
     static constexpr const char* kDeclare="vec4 uStormAt[20],uStormShape[20],uStormTint[20],uStormMore[20],uStormWall[20];";
     /// U2 of the volume: the one hurricane near by, as kNear.
-    struct Near { float4 at, east, north, wall, more, tint, sun; };
+    struct Near { float4 at, east, north, wall, more, tint, sun; bool within() const { return at.w>0 && wall.w<.5f && std::sqrt(at.x*at.x+at.y*at.y+at.z*at.z)*at.w<1.2f; } };      // within: the eye is walled in by it
 
     static Vec place(double flat, double lat, double lon) { const double k=1-flat, c=std::atan(std::tan(lat*planet::kPi/180)*k*k), a=lon*planet::kPi/180; return {std::cos(c)*std::cos(a),std::sin(c),-std::cos(c)*std::sin(a)}; }
     static Sky sky(const std::vector<Hurricane>& all, double radius, double flat) {
@@ -146,7 +146,7 @@ vec4 storm(inout vec3 p,float h){ if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(
   if(in_>0.){ float t=wNorth.w*in_,C=cos(t)-1.,S=sin(t); vec2 a=x/wAt.w; p+=wEast.xyz*(a.x*C+a.y*S)*wEast.w+wNorth.xyz*(a.y*C-a.x*S); }
   return o; }
 // The wall itself: solid from the haze down to the floor, torn along its sheets. h: over the usual tops there, h0: true height.
-float stormWall(vec4 S,float h,float fine){ if(S.z<=0.) return 0.; float u=(h-aDeck[1].x)/(aDeck[0].x+.45*(aDeck[0].y-aDeck[0].x)-aDeck[1].x); return S.z*smoothstep(0.,.12,u)*(1.-smoothstep(.80,1.05,u+(S.w-.5)*.5))*clamp((S.w-.36)*4.5-fine*1.5+.35,0.,1.)*1.5e-4; }
+float stormWall(vec4 S,float h,float fine){ if(S.z<=0.) return 0.; float u=(h-aDeck[1].x)/(aDeck[0].x+.45*(aDeck[0].y-aDeck[0].x)-aDeck[1].x); return S.z*smoothstep(0.,.12,u)*(1.-smoothstep(.80,1.05,u+(S.w-.5)*.5))*clamp((S.w-.36)*4.5-fine*1.5+.35,.12,1.)*1.5e-4; }
 vec3 stormTone(vec4 S,float h0){ vec3 t=aTint[1].rgb; float low=.5*(aDeck[2].x+aDeck[2].y)-wWall.y, up=smoothstep(0.,1.,(h0-low)/(aDeck[0].x+wWall.x-low)+(S.w-.5)*.9); return mix(aTint[2].rgb*aTint[2].rgb*.8,t*t*t*1.25,up)*(.45+.85*smoothstep(.36,.60,S.w)); }
 // Sunlight in the eye: the wall's shadow falls far across its floor.
 float stormShade(vec3 p,float h){ if(wAt.w<=0.||wWall.w>.5) return 1.; vec2 x=stormXY(p); if(dot(x,x)>1.1) return 1.; return stormSun(x,h-(aDeck[1].x+.6*(aDeck[1].y-aDeck[1].x)),wSun.xy,wSun.z,1./wAt.w,wSun.w,wMore.x,wWall.xy,9e3); }

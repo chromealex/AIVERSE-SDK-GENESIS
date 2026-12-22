@@ -33,7 +33,7 @@ public:
         char corners[256]="", text[1024];
         if (wide>0) std::snprintf(corners,sizeof corners,R"({"type":"ambientOcclusion","intensity":0.9,"radius":%.4f,"power":1.2,"bias":0.05,"maxDistance":%.2f,"maxPixels":96},)",std::clamp(wide,.05,20.),50.);
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[%s
-            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.5,"reconstructionSharpness":0.0,"minQuality":"high"},
+            {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":0.35,"reconstructionSharpness":0.0,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},%s
             {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}%s]})",corners,n.history,grade,
             n.film ? R"(,{"type":"vignette","intensity":0.25},{"type":"grain","intensity":0.045,"size":1.5})" : "");

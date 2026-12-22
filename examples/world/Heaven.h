@@ -113,7 +113,7 @@ void main() {
     // A ray that ends on the ground is the ground's own business.
     vec2 g=hit(aEye.xyz,d,aSize.x-20000.0);
     if(g.x>0.0 && g.x<1e29)s.y=min(s.y,g.x);
-    airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,20,L,T); L+=airFog(T);
+    airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,20,L,T);
     o_color=vec4(rtsEncodeScene(L*aOzone.w),1.0-dot(T,vec3(0.3,0.4,0.3)));
 })";
         gfx::ShaderDesc d; d.uniformSlots=3;

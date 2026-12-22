@@ -159,12 +159,16 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const double wide=std::clamp((std::log2(t.side(R)/N)-9)/3,0.0,1.0); const float relief=float(1+1.2*wide);
     for (int k=0;k<world::kTexels*world::kTexels;++k) { nx[k]*=relief; ny[k]*=relief; const float n=std::hypot(nx[k],ny[k]); if (n>.95f) { nx[k]*=.95f/n; ny[k]*=.95f/n; } }
     most=std::min(most*relief,.95f);
-    const double shore=2*t.side(R)/N; bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
+    const double shore=2*t.side(R)/N; const bool dry=!std::isfinite(sea);
+    bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
+    // Skin of lava: sand and rock both high, which no other ground has. What their sum has over 255 is its share (Macro.h).
+    const auto flow=[](int c, int lava) { return std::uint8_t(c+(255-c)*lava/255); };
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
         const int k=j*world::kTexels+i; const auto& c=cover[at(i,j)];
         const double deep=std::clamp((sea-heights[at(i,j)])/shore,-1.0,1.0);
-        const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(128+std::lround(deep*127))}; std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow}; const std::uint8_t q[4]{c.sand,c.ice,c.rock,c.grass};
+        const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+std::lround(deep*127))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
+        std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
         if (seen) { const double w=(255-c.seen)/255.*c.trees/255.; for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(world::kCrown[m]-l[m])*w)); }
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);

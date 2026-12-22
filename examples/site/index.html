@@ -25,7 +25,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
-    <a href="toi-715b/" data-showcase>TOI-715 b</a><a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+    <a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
   </nav>
   <div class="dial" id="dial">
     <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
@@ -39,14 +39,15 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
     <button type="button" data-zoom="0.45" aria-label="Приблизить">+</button>
     <div class="rod" id="rod"><i></i><span data-km="1e7">орбита</span><span data-km="1e5">100 км</span><span data-km="1e3">1 км</span><span data-km="10">10 м</span></div>
     <button type="button" data-zoom="2.2" aria-label="Отдалить">−</button></div>
-    <output id="high"><b></b><small></small></output>
+    <output id="high"><b></b><small></small><small class="pace"></small></output>
   </div>
   <button type="button" class="spot glass" id="spot" hidden title="Скопировать ссылку на это место"><span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5v-.5a1.5 1.5 0 0 0-1.5-1.5H6A2.5 2.5 0 0 0 3.5 6v8A1.5 1.5 0 0 0 5 15.5h.5"/></svg></button>
   <div class="galaxy" id="galaxy"></div>
   <button type="button" class="here glass" id="here" hidden></button>
   <div class="spots" id="spots" hidden><div class="clock" id="clock" hidden><span></span></div></div>
   <aside class="gauges" id="gauges" aria-label="Показания"></aside>
-  <div class="foot" id="foot"><details id="about"><summary>Что измерено</summary><p><span id="cap"></span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
+  <p class="terms"><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Источники</a> <a href="LICENSE.txt">Условия</a></p>
+  <div class="foot" id="foot"><p class="guess" id="guess" hidden>Облик условный: жизнь здесь не обнаружена</p><details id="about"><summary>Что измерено</summary><p><span id="cap"></span> <span id="how" hidden>Измерены только размер или масса планеты, её орбита и звезда. Воздух, температуру, моря и рельеф посчитала модель. Растения и животные нарисованы по земному образцу.</span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a> · <a href="LICENSE.txt">Условия использования: продавать нельзя</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
@@ -63,8 +64,8 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="satellites.js"></script>
 <script src="arc.js"></script>
 <script src="holes.js"></script>
-<script>/* The scene on AIVERSE is for computers so far: a phone keeps the old viewer until the new one runs well there. ?scene=old, ?scene=new choose by hand. */
-window.GENESIS_SCENE=(q=>/^(old|new)$/.test(q)?q:matchMedia('(pointer:coarse)').matches?'old':'new')(new URLSearchParams(location.search).get('scene'));
+<script>/* The scene on AIVERSE is on trial: ?scene=new opens it, everybody else keeps the old viewer until the new one has passed its checks. */
+window.GENESIS_SCENE=(q=>q==='new'?'new':'old')(new URLSearchParams(location.search).get('scene'));
 document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>');</script>
 <script src="sound.js"></script>
 <script src="wildlife.js"></script>
