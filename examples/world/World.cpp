@@ -614,6 +614,9 @@ public:
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, nod_=0, renewed_=0;
     struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; std::string wreck; int part=0; bool near=false; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
+        // Between places of one water the way is under it, not up to the air and down again.
+        const double R=space.bodies[std::size_t(body)].radius;
+        if (dive.on() && dive.body()==body && !dive.air() && planet::length(planet::normalize(to)-dive.direction())*R<kGlide) { later.on=false; dive.glide(R,to,-depth,heading,look); dirty=true; return; }
         if (dive.on()) surfaced(); stand();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
     }
@@ -623,8 +626,11 @@ public:
         const int b=wrecks->body(); const Vec up=planet::normalize(eye), to=planet::normalize(look-eye);
         const Vec east=planet::normalize(cross({0,1,0},up)), north=cross(up,east);
         sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)));
-        later.wreck=name; later.part=part; later.near=near; return true;
+        later.wreck=name; later.part=part; later.near=near;
+        if (dive.gliding() && !near) later.on=true, later.body=b, later.waited=0;      // nearer still once the hull is there
+        return true;
     }
+    static constexpr double kGlide=2500;       // metres swum from one part of a wreck to another
     static constexpr double kLampReach=9;      // metres: farther off the searchlight shows no plates
     double clear_=0;
     void thin(double k) { clear_=k; if (sea) sea->thin(k); dirty=true; }
@@ -646,6 +652,11 @@ public:
     }
     /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
     void waitForBed(double dt) {
+        if (later.on && dive.on()) {
+            if (!dive.led() || (later.waited+=dt)>60) later.on=false;
+            else if (wrecks && wrecks->ready()>=1) { later.on=false; if (clear_<=.5) { const std::string id=later.wreck; wreck(id.c_str(),later.part,true); } }
+            return;
+        }
         if (!later.on || course.body()!=later.body || course.flying()) return;
         if (!ground.has(later.body) || frames<3) return;
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;

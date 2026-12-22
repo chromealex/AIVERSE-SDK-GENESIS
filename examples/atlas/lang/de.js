@@ -2882,5 +2882,9 @@ GENESIS_LANG({
 "{n} больше, чем на Земле у моря":"{n} so viel wie auf der Erde am Meer",
 "{n} меньше, чем на Земле у моря":"{n} weniger als auf der Erde am Meer",
 "в {n} раза":"{n}-mal",
-"в {n} раз":"{n}-mal"
+"в {n} раз":"{n}-mal",
+"Якорь":"Der Anker",
+"Мостик":"Die Brücke",
+"Окно каюты":"Ein Kabinenfenster",
+"Большая лестница":"Die große Treppe"
 });

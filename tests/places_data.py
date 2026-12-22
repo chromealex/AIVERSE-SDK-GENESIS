@@ -48,6 +48,10 @@ def check(p, seen, said):
         if "model" in q:   # without one a layer of its own draws the place
             bounds(q["model"])
         said.add(q.get("name", ""))
+        for v in q.get("views") or []:      # what is looked at from close by on this part
+            assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
+            assert 1 < math.dist(v["eye"], v["look"]) < 20, (where, v["name"], "in the dark nothing is seen from farther off")
+            said.add(v["name"])
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
     for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
         view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}

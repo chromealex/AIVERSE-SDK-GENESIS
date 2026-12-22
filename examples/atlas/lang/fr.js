@@ -2882,5 +2882,9 @@ GENESIS_LANG({
 "{n} больше, чем на Земле у моря":"{n} celle de la Terre au niveau de la mer",
 "{n} меньше, чем на Земле у моря":"{n} moins que sur Terre au niveau de la mer",
 "в {n} раза":"{n} fois",
-"в {n} раз":"{n} fois"
+"в {n} раз":"{n} fois",
+"Якорь":"L’ancre",
+"Мостик":"La passerelle",
+"Окно каюты":"Fenêtre d’une cabine",
+"Большая лестница":"Le grand escalier"
 });

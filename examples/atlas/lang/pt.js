@@ -2882,5 +2882,9 @@ GENESIS_LANG({
 "{n} больше, чем на Земле у моря":"{n} a da Terra ao nível do mar",
 "{n} меньше, чем на Земле у моря":"{n} menor que na Terra ao nível do mar",
 "в {n} раза":"{n} vezes",
-"в {n} раз":"{n} vezes"
+"в {n} раз":"{n} vezes",
+"Якорь":"A âncora",
+"Мостик":"A ponte de comando",
+"Окно каюты":"Janela de uma cabine",
+"Большая лестница":"A grande escadaria"
 });
