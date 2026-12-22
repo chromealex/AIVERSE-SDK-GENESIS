@@ -108,7 +108,7 @@ uniform sampler2D uHeight,uLife,uGround; uniform ivec2 uBaseH,uBaseL; uniform ve
 uniform ivec3 uCell[${OCT}]; uniform vec3 uFrac[${OCT}]; uniform int uOct; uniform float uTexel; uniform vec2 uTile;
 uniform float uG,uWet,uCrater,uSeaOn,uPlants,uTreeM,uAirless; uniform vec4 uProbe; uniform uint uSeed;
 // Measured ground (heights.js): height and water level on the grid of this tile or of one above it.
-uniform sampler2D uLand; uniform ivec2 uLandB; uniform vec2 uLandF; uniform float uLandOn,uLandK,uLandM,uLandStep,uShore;
+uniform sampler2D uLand; uniform ivec2 uLandB; uniform vec2 uLandF; uniform float uLandOn,uLandK,uLandM,uLandStep,uShore,uLapse; uniform vec2 uTemp;
 vec4 cr(float t){ return vec4(((2.-t)*t-1.)*t,(3.*t-5.)*t*t+2.,((4.-3.*t)*t+1.)*t,(t-1.)*t*t)*.5; }          // through the samples: a summit keeps its height
 vec4 dcr(float t){ return vec4((4.-3.*t)*t-1.,(9.*t-10.)*t,(8.-9.*t)*t+1.,(3.*t-2.)*t)*.5; }
 layout(location=0) out vec4 oH; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB; layout(location=3) out vec4 oC;
@@ -157,6 +157,8 @@ void main(){
     level=texelFetch(uLand,clamp(i+ivec2(step(.5,q)),ivec2(0),e),0).g;
     float m=uLandM/length(uQ0+(uU*t.x+uV*t.y)*uSpan); vec3 A=(uU-n*dot(uU,n))*m, B=(uV-n*dot(uV,n))*m, bn=cross(B,n), na=cross(n,A); g=bn*(sl.x/dot(A,bn))+na*(sl.y/dot(B,na));
     known=mix(uLandStep,max(uLandStep,1850.),smoothstep(0.,40.,level-h)); }
+  // Woods and meadows were placed on the coarse map: a real slope that stands well above it is colder.
+  if(uLandOn>0.){ float up=h-max(hMap,0.), T=mix(uTemp.x,uTemp.y,gr.g)-uLapse*up/1000., k=smoothstep(300.,1200.,up); life.r*=mix(1.,smoothstep(3.,10.,T),k); life.g*=mix(1.,smoothstep(-3.,4.,T),k); }
   float rise=min(h-level,9000.);
   float inland=uSeaOn>0.?smoothstep(-20.,260.,rise):1., deep=uSeaOn>0.?smoothstep(-60.,-900.,rise):0.;
   float mt=max(smoothstep(35.,520./max(uG,.4),sd),.45*smoothstep(500.,2200.,h)*uWet)*inland;       // how mountainous the map is here
@@ -872,7 +874,7 @@ class View {
   heightPass(t, texel) {
     const gl = this.gl, g = this.g, u = this.use("height").u; this.where(t); this.lattice(t); this.tex("uHeight", this.hTex); this.tex("uLife", this.lTex); this.tex("uGround", this.gTex);
     gl.uniform2i(u.uBaseH, ...t.bh); gl.uniform2i(u.uBaseL, ...t.bl); this.f("uFracH", ...t.fh); this.f("uFracL", ...t.fl); this.f("uSize", g.width, g.width / 2); gl.uniform1i(u.uOct, OCT); this.f("uTexel", texel);
-    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.wide(t); this.landUniforms(t); this.each("bind", "height", t);
+    this.f("uG", g.gravityG); this.f("uWet", clamp(g.rainMm / 300, 0, 1)); this.f("uCrater", g.cratered ? clamp(1.15 - g.pressurePa / 1e5, .12, 1) * (g.craters || 1) : 0); this.f("uSeaOn", this.wet ? 1 : 0); this.f("uPlants", g.plants.canopy ? 1 : 0); this.f("uTreeM", g.plants.canopy ? clamp(g.plants.canopy.crownM, 2, 20) : 8); this.f("uAirless", g.pressurePa < 2000 ? 1 : 0); this.f("uProbe", 0, 0, 0, 0); this.f("uTemp", ...g.warmC); this.f("uLapse", this.lapse); this.wide(t); this.landUniforms(t); this.each("bind", "height", t);
   }
   wide(t) { this.f("uWide", t.level < 5 || Math.hypot(t.n0[0], t.n0[2]) < 1e-9 ? 1 : 0); }
   bake(t) {
