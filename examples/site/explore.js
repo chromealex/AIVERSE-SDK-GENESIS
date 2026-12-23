@@ -194,7 +194,9 @@ for(const n of ['keydown','keyup']){addEventListener(n,e=>{if(own(e))Object.defi
 // The engine itself stopped: its frames do not come back without a new page.
 // A lost picture ends the engine too, and then the page is on its way to open anew: the word comes only if it did not.
 const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.classList.contains('on')||!document.querySelector('#halt'))halt(m);},2500);};
-addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));addEventListener('unhandledrejection',e=>stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
+addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));
+// A browser that gives up its own crossfade between pages, or a request called off, is no stop of the engine, though its words say "aborted".
+addEventListener('unhandledrejection',e=>/^(AbortError|InvalidStateError)$/.test(e.reason&&e.reason.name)||stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
