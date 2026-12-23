@@ -76,6 +76,7 @@ public:
 
     /// Drafts are made from few wide tiles, one zoom for several levels of the ground: wants() and at() alike, until it is switched off.
     void draft(bool on) { drafts=on; }
+    bool draft() const { return drafts; }
 
     /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
     std::vector<std::string> wants(const Tile& tile,int n) const {
@@ -174,6 +175,14 @@ public:
     std::uint64_t arrivals() const override { return come; }
     /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
     bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; if (const Water w=pondAt(s.x,s.y); w.any && w.level<-1) return true; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
+    /// The even ground of one zoom under the roads (Graded.h), the same for every mesh; false: its pieces are not here (wideWants()), or it is a place made by hand.
+    bool wide(Vec d,double& h) const { const Spot s=spot(d); double finer=0, made=0; Slope slope{}; return ready && std::fabs(s.lat)<84 && look(kTown,s,h,finer,slope,true) && !town::places::relief(s.lat,s.lon,10,made); }
+    /// Adds what wide() needs round a direction to a list.
+    void wideWants(Vec d,std::vector<std::string>& list) const {
+        const Spot s=spot(d); const double size=std::ldexp(256.,kTown);
+        for (int k=0;k<4;++k) { const auto at=key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256))); const auto i=all.find(at);
+            if (i==all.end()) list.push_back(name(at)); lacks(at,i==all.end() ? nullptr : &i->second,list); }
+    }
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
     bool at(Vec d,double step,Place& o) const override {
         if (spacing(step)<=0) return false;
