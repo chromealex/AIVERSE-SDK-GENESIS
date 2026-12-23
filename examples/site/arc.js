@@ -38,7 +38,7 @@ function make({worlds,T,main,orbits,names={},icons}){
       out=[...out,...group(h,'dwarfs','Карликовые планеты','dwarf',of('dwarf'),q),...group(h,'comets','Кометы','comet',of('comet'),q),...group(h,'asteroids','Астероиды','asteroid',of('asteroid'),q)];}
     else for(const r of rows)add(out,stone(r,h));
     if(h.id!=='sun')out.sort((a,b)=>(b.radiusKm||0)-(a.radiusKm||0));
-    const m=q.focus;if(m&&m.id!==h.id){const i=out.findIndex(x=>x.id===m.id);if(i>=0)out.splice(i+1,0,...crew(m,{...q,rows:q.at===m.id?q.rows:null}));}
+    const m=q.focus;if(m&&m.id!==h.id){const i=out.findIndex(x=>x.id===m.id);if(i>=0)out.splice(i+1,0,...worlds.filter(w=>w.parent===m.id&&w.kind==='moon'&&!has(out,w.id)),...crew(m,{...q,rows:q.at===m.id?q.rows:null}));}
     const near={...q,rows:!q.at||q.at===h.id?q.rows:null};
     for(const x of crew(h,near))add(out,x);
     return out;
