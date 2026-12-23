@@ -14,14 +14,17 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <vector>
 using namespace aiverse::terraweave;
 using V=SprigVec;
 
 int main(int argc, char** argv) {
     if (argc<2) { std::fprintf(stderr,"near OUT [SPECIES...]\n"); return 2; }
     const std::map<std::string,std::string> renamed{{"palm","cocos"}};      // as the site calls it
-    for (const auto& s:arborSpecies()) {
-        const std::string name(s.name); bool want=argc<3; for (int i=2;i<argc;++i) want|=name==argv[i]; if (!want) continue;
+    std::vector<const ArborSpecies*> list; if (argc<3) for (const auto& s:arborSpecies()) list.push_back(&s);
+    for (int i=2;i<argc;++i) { if (const auto* s=findArborSpecies(argv[i])) list.push_back(s); else { std::fprintf(stderr,"no species %s\n",argv[i]); return 2; } }
+    for (const auto* one:list) {
+        const ArborSpecies& s=*one; const std::string name(s.name);
         const float card=cardSprigCm(s,98); std::string out; const auto put=[&](const auto& v) { out.append(reinterpret_cast<const char*>(&v),sizeof v); };
         const auto word=[&](float v) { put(std::int16_t(std::lround(std::clamp(v,-1.99f,1.99f)*16384))); }; const auto place=[&](V p) { word(p.x/card); word(p.y/card); word(p.z/card); };
         const auto byte=[&](float v) { put(std::uint8_t(std::lround(std::clamp(v,0.f,255.f)))); }; const auto way=[&](V d) { d=arbor_detail::normalize(d); for (const float v:{d.x,d.y,d.z}) put(std::int8_t(std::lround(v*127))); };
