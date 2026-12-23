@@ -84,7 +84,7 @@ if(nested){
     for(const p of ps)hostOf.set(p,w);if(ALSO[host])hosts.set(slug(ALSO[host]),w);
   }
   // Neutron stars: one that has planets is here already and gets the numbers of its own list, the others join.
-  for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;}      // one distance for the star and what is with it
+  for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;k.pulsar=s.neutron;}      // one distance for the star and what is with it
       for(const w of s.kids){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});w.parent=have.id;have.kids.push(w);hosts.set(w.id,w);}have.moons=have.kids.length;have.guessed=[];told(have);continue;}
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
   // Hypothetical planets have a hypothetical star each, as in world/systems.json.
