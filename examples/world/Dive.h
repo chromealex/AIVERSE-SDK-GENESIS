@@ -94,7 +94,7 @@ public:
         // Finer ground has come and the bed here lies elsewhere now, in the ocean by hundreds of metres: who swam over it goes with it
         // and is not left in open water with nothing in sight.
         const double was=bed_, above=height_-was; bed_=ground(to_);
-        if (led_ && !air()) height_=std::max(stay_,bed_+kClear);
+        if (led_ && !air()) { const double to=std::max(stay_,bed_+kClear); height_=height_<to || height_-to<.01 ? to : height_+(to-height_)*(1-std::exp(-dt*2)); }      // a coarse bed had lifted it: down without a jump
         else if (known_ && !air() && !lifting_ && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-above)/45,0.,1.),std::max(kLid,height_));
         known_=true; const bool wet=!air();
         // The keys. Near the ground, the bed and the surface it is a walker's speed, far from them it grows with the room there is.
@@ -124,7 +124,8 @@ public:
     }
     /// Metres a second.
     double speed() const { return planet::length(way_); }
-    bool swimming() const { return gliding() || lifting_ || level_ || reach_!=0 || speed()>1e-3; }
+    bool sinking() const { return led_ && !air() && height_>std::max(stay_,bed_+kClear)+.01; }
+    bool swimming() const { return gliding() || sinking() || lifting_ || level_ || reach_!=0 || speed()>1e-3; }
 
     Vec direction() const { return to_; }
     double height() const { return height_; }

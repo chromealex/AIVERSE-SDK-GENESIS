@@ -143,8 +143,7 @@ public:
     static constexpr double kNear=.25, kFar=40, kHalf=.96;     // metres; half the opening of the map, radians: a little more than the cone of light
     bool init(gfx::Device& dev, const std::string& light, int slots, int depthSlot, bool phone) {
         phone_=phone; size_=phone ? 768 : 2048; slots_=slots; depthSlot_=depthSlot;
-        gfx::TextureDesc d; d.width=d.height=size_; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="lamp shadow"; depth_=dev.createTexture(d);
-        bounce.init(dev);
+        map(dev,4); bounce.init(dev);
         return depth_.valid() && glow_.init(dev,"lamp glow",{light+(phone ? "#define GLOW 9\n" : "#define GLOW 20\n")+kGlow,slots,5});
     }
     const std::string& error() const { return glow_.error(); }
@@ -155,8 +154,9 @@ public:
         using aiverse::render::mat4; const double unit=f.unit;
         const auto p=f.toSceneAxis(at*(1/unit)), t=f.toSceneAxis(to), u=f.toSceneAxis(up);
         Frame g=f; g.sunClip=mat4::perspective(float(2*kHalf),1,float(kNear/unit),float(kFar/unit),dev.info().clipDepthZeroToOne)*mat4::lookAt(p,p+t,u);
+        if (side_<size_) map(dev,size_);
         gfx::RenderTargetPassDesc r; r.depth.texture=depth_;
-        if ((good_=dev.beginRenderTargets(r))) { if (stage.cast) stage.cast(dev,g); own(g); dev.endPass(); }
+        if ((good_=depth_.valid() && dev.beginRenderTargets(r))) { if (stage.cast) stage.cast(dev,g); own(g); dev.endPass(); }
         mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}};
         for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=g.sunClip*turn; std::copy(m.m,m.m+16,u_.clip);
@@ -173,6 +173,8 @@ public:
     /// The map on its slot and the block U4.
     void bind(gfx::Device& dev) const { dev.setTexture(depthSlot_,depth_); dev.setUniforms(4,&u_,sizeof(u_)); }
     gfx::TextureHandle sheet() const { return sheet_; }
+    /// The map takes 16 MB, so it is there only after the first dive and until its body is left.
+    void rest(gfx::Device& dev) { if (side_>4) map(dev,4); drop(dev,sheet_); good_=false; u_.map.z=0; }
     void shutdown(gfx::Device& dev) { bounce.shutdown(dev); drop(dev,depth_); drop(dev,sheet_); glow_.shutdown(dev); }
 
     /// Head for every shader in the light of the lamp, before lampOn(): the map and what stands before it.
@@ -182,6 +184,10 @@ public:
 
 private:
     struct Block { float clip[16]; float4 map, more, gi[4]; } u_{};
+    void map(gfx::Device& dev, int side) {
+        drop(dev,depth_); gfx::TextureDesc d; d.width=d.height=side_=side; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="lamp shadow"; depth_=dev.createTexture(d);
+    }
+    int side_=0;
     gfx::TextureHandle depth_, sheet_; Program glow_; int size_=1024, slots_=0, depthSlot_=0, w_=0, h_=0; std::uint32_t frame_=0; bool phone_=false, good_=false;
 
     static constexpr const char* kSeen=R"(

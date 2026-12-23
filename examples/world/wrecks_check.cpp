@@ -1,7 +1,9 @@
 // The wrecks of examples/places without a video card: every model opens, the bed lies at the measured depth under each of them and as before
-// far from them, tiles that meet agree there, the view of a diver looks at the hull, marks stand where the camera looks.
+// far from them, tiles that meet agree there, the view of a diver looks at the hull, marks stand where the camera looks. A dive reaches the
+// depth it was sent to, though the bed is coarse at first.
 //   genesis_wrecks_check PLACES      the folder examples/places
 #include "Wrecks.h"
+#include "Dive.h"
 #include <cstdio>
 #include <fstream>
 
@@ -52,6 +54,11 @@ int main(int argc, char** argv) {
         bool seen=false, hidden=true; for (const auto& m:wrecks.marks(f)) { const auto& o=wrecks.places()[std::size_t(m.place)]; if (o.id==p.id) seen=std::fabs(m.x-.5f)<.01f && std::fabs(m.y-.5f)<.01f; hidden&=gp::dot(o.at,p.at)>.6; }
         check(seen,p.id+": its mark is not in the middle"); check(hidden,p.id+": marks shine through the planet");
     }
+    double rough=-7490; const auto floor=[&](Vec) { return rough; }; gw::Dive dive;
+    const auto swim=[&](double seconds) { for (double t=0;t<seconds;t+=.05) dive.step(.05,R,floor); };
+    dive.start(3,{0,0,1},rough+.4,0,0); dive.lead(-7522); swim(1); check(std::fabs(dive.height()+7490-gw::Dive::kClear)<.01,"a diver stands in the coarse bed");
+    rough=-7533; swim(.05); check(dive.swimming(),"the picture rests before the diver is down"); swim(5); check(std::fabs(dive.height()+7522)<.05 && !dive.swimming(),"a diver stays where the coarse bed has lifted him");
+    rough=-7490; swim(1); dive.stroke(0,1,0,false); dive.stroke(0,0,0,false); rough=-7533; swim(5); check(std::fabs(dive.height()+7533-gw::Dive::kClear)<.05,"after a hand at the controls he stays by the bed, not at that depth");
     std::printf("%zu places, %d hulls and pieces, %d wrong\n",wrecks.places().size(),parts,wrong);
     return wrong ? 1 : 0;
 }

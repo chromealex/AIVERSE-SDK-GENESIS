@@ -14,7 +14,7 @@ void check(bool ok,const char* what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what,value);
 }
 /// A wavy ball of one kind of ground, half of it under the sea if asked.
-struct Ball final : Surface {
+struct Ball : Surface {
     double r, wave; Cover cover; double level;
     Ball(double r,double wave,Cover c,double level=-1e30) : r(r), wave(wave), cover(c), level(level) {}
     double radius() const override { return r; }
@@ -136,6 +136,19 @@ int main() {
         check(gap==0,"tiles meet across drifts",gap);
         check(apart<1e-6,"the height felt is the height drawn",apart);
         check(high>.1 && high<2,"drifts, metres",high);
+    }
+    {   // Titan: rounded cobbles up to a size, hardly a block above it.
+        struct Stream : Ball { using Ball::Ball; double cobbles() const override { return .075; } };
+        constexpr double R=2.5747e6;
+        Cover soil=rock; soil.rock=0;
+        const Drifts titan(std::make_unique<Stream>(R,.2,soil),true);
+        int broken=0, large=0, small=0;
+        for (int l=Scree::first(R);l<=Scree::last(R);++l) for (int k=0;k<20;++k) {
+            Vec middle; const auto at=std::int32_t(std::ldexp(.37,l));
+            for (const auto& s : Scree::scatter(titan,Tile{2,l,at+k,at},middle)) { broken+=s.kind%12<4 || s.kind%12>7; (s.size>.18 ? large : small)++; }
+        }
+        check(broken==0,"every stone of a stream is rounded",broken);
+        check(large*8<small,"blocks among cobbles",double(large)/std::max(small,1));
     }
     if (!failures) std::puts("planet scree: ok");
     return failures ? 1 : 0;

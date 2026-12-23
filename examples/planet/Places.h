@@ -69,6 +69,10 @@ private:
 namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
 #include "places/NotreDame.h"
 #include "places/Tver.h"
+#include "places/WorldTrade.h"
+#include "places/Tokyo.h"
+#include "places/Westermarkt.h"
+#include "places/Lagos.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
@@ -84,8 +88,18 @@ inline constexpr Place kPlaces[]={
     {"seine",48.8582603,2.2945005,places::kSeine,std::size(places::kSeine),GoneHouses,places::seine},
     {"iena",48.8582603,2.2945005,places::kIena,std::size(places::kIena),GoneAll,places::iena},
     {"trocadero",48.8582603,2.2945005,places::kTrocadero,std::size(places::kTrocadero),GoneAll,places::trocadero},
+    {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
     {"tver",56.8621970,35.8998448,places::kTver,std::size(places::kTver),GoneAll,places::tver},
+    {"memorial",40.7129991,-74.0131895,places::kMemorial,std::size(places::kMemorial),GoneAll&~GoneTrees,places::memorial},
+    {"station",40.7129991,-74.0131895,places::kStation,std::size(places::kStation),GoneHouses|GoneAreas|GoneThings,places::station},
+    {"pit",40.7129991,-74.0131895,places::kPit,std::size(places::kPit),GoneAll,places::pit},
+    {"zojoji",35.6577,139.7487,places::kZojoji,std::size(places::kZojoji),GoneAll,places::zojoji},
+    {"tokyotower",35.6585908,139.7454460,places::kTokyoTower,std::size(places::kTokyoTower),GoneAll&~GoneWays,places::tokyoTower},
+    {"westermarkt",52.3745172,4.8839843,places::kWestermarkt,std::size(places::kWestermarkt),GoneAll&~GoneTrees,places::westermarkt},
+    {"lagos",6.4764630,3.3694866,places::kLagos,std::size(places::kLagos),GoneHouses|GoneThings|GoneLamps,places::lagos},
 };
 namespace detail {
 /// Nobody strolls where a place keeps its ground to itself.

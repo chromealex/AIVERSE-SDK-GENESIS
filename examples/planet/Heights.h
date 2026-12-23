@@ -270,10 +270,10 @@ private:
     }
     bool coarse(const Spot& s,double& h) const {
         const int w=polar->width;
-        if (w<8 || polar->height.size()!=std::size_t(w)*std::size_t(w/2)) return false;
+        if (w<8 || std::max(polar->height.size(),polar->packed.size())!=std::size_t(w)*std::size_t(w/2)) return false;
         const double u=s.x*w-.5, v=std::clamp((.5-s.lat/180)*w/2-.5,0.,w/2-1.001);
         const int x=int(std::floor(u)), y=int(v);
-        const auto at=[&](int a,int b) { return double(polar->height[std::size_t(b)*std::size_t(w)+std::size_t((a+w)%w)]); };
+        const auto at=[&](int a,int b) { return polar->high(std::size_t(b)*std::size_t(w)+std::size_t((a+w)%w)); };
         const double fx=u-x, fy=v-y;
         h=(at(x,y)*(1-fx)+at(x+1,y)*fx)*(1-fy)+(at(x,y+1)*(1-fx)+at(x+1,y+1)*fx)*fy;
         return true;

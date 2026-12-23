@@ -3,6 +3,7 @@ R"glsl(// Broken surface between the picture and the grains: slopes of the same 
 #ifndef MC_POPULATIONS
 #define MC_POPULATIONS 3
 #endif
+int macroMost=3; float macroShade=1.;   // a card that is behind: fewer populations, no shadows of grains
 vec3 macroGrit(uint seed,ivec2 block,vec2 p,float first,float px){ vec3 sum=vec3(0); float size=first, much=1.; ivec2 start=block*int(floor(8./first+.5));
   for(int j=0;j<9;j++){ float fade=1.-smoothstep(.18,.5,px/size); if(fade<=0.) break; vec2 q=p/size, c=floor(q), f=q-c, w=f*f*f*(f*(f*6.-15.)+10.), d=30.*f*f*(f*(f-2.)+1.); ivec2 at=ivec2(c)+start; uint h=seed+uint(j)*977u;
     float a=macroHash(h,at,0u), b=macroHash(h,at+ivec2(1,0),0u), e=macroHash(h,at+ivec2(0,1),0u), g=macroHash(h,at+ivec2(1,1),0u), m=a-b-e+g; sum+=vec3((vec2(b-a,e-a)+m*w.yx)*d,(a+(b-a)*w.x+(e-a)*w.y+m*w.x*w.y)*.45)*much*fade; size*=.5; start*=2; much*=.78; }
@@ -23,9 +24,9 @@ void macroSkin(int i,ivec2 block,vec2 p,vec2 dx,vec2 dy,float close,vec3 toward,
   // rounded grains frozen together: light goes through them, so their sides differ little.
   float soft=T.w, blend=0.; bool mixed=(keys.w&255u)==10u;
   if(A.w>0.&&close>0.&&px<uMcG[i].x*1.5){ vec2 q=vec2(px,0); float top=-1.;
-    for(int k=0;k<(mixed?min(three,MC_POPULATIONS):1);k++){ float cells=mixed?floor(A.w/(k==0?1.:soft>0.?(k==1?1.35:.72):(k==1?1.35:.62))+.5):A.w, big=A.w/cells; if(px>uMcG[i].x*big*1.5) continue; uvec4 K=keys; if(k>0) K.x+=uint(k)*7919u; macroPlanes=mixed&&k>0?0u:5u;
+    for(int k=0;k<(mixed?min(min(three,macroMost),MC_POPULATIONS):1);k++){ float cells=mixed?floor(A.w/(k==0?1.:soft>0.?(k==1?1.35:.72):(k==1?1.35:.62))+.5):A.w, big=A.w/cells; if(px>uMcG[i].x*big*1.5) continue; uvec4 K=keys; if(k>0) K.x+=uint(k)*7919u; macroPlanes=mixed&&k>0?0u:5u;
       macroStart=block*int(cells);
-      MacroRayHit one=macroTraceGrains(vec3(p,0),vec3(0,0,1),p,vec3(q,0),vec3(q.yx,0),q,q.yx,vec3(0),true,1e9,mat4(1),metric,K,uMcG[i]*big,vec4(uMcS[i].x,k==1&&soft==0.?.4:uMcS[i].y,1,0),vec4(toward,1),sun,T.x);
+      MacroRayHit one=macroTraceGrains(vec3(p,0),vec3(0,0,1),p,vec3(q,0),vec3(q.yx,0),q,q.yx,vec3(0),true,1e9,mat4(1),metric,K,uMcG[i]*big,vec4(uMcS[i].x,k==1&&soft==0.?.4:uMcS[i].y,1,0),vec4(toward,1),sun,T.x*macroShade);
       if(one.grainHit&&one.rayMetres>top){ top=one.rayMetres; hit=one; blend=smoothstep(2.,7.,uMcG[i].x*big/px); } }
     if(hit.grainHit){ h=vec3(hit.normal.xy+h.xy*(1.-hit.visibility)*hit.normal.z,hit.normal.z); float seen=close*(mixed?smoothstep(.8,3.,uMcG[i].x/px):1.); hit.visibility*=seen; h=mix(vec3(-s,1),h,seen*(1.-soft)); float w=max(1.,hit.localFootprint/px); gx*=w; gy*=w;
       if(mixed){ vec3 r=macroGrit(keys.x+5u,block,p,.0005,px); if(soft<=0.){ h.xy+=r.xy*.3*seen*h.z; alb*=1.+r.z*.3*seen; }   // worn grains are pitted, not polished

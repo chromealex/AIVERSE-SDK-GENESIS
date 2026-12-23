@@ -46,6 +46,12 @@ class Atlas {
     const bed = !!u && this.deep(this.shown); if (this.bed !== bed) { this.bed = bed; if (!bed && !p) this.lit = false; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
     const to = (p || bed) && this.lit ? 1 : 0; if (this.clear !== to) this.view.thin(this.clear = calm ? to : clamp(this.clear + Math.sign(to - this.clear) * .05, 0, 1));
   }
+  // Clear water is lit by the day: a low sun or none would leave the camera at its highest gain. The true sun comes back with the dark.
+  noon(p) {
+    const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
+    if (!this.lit) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
+    if (s && Math.sin(q.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(q.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((q.lon - s.lon) * RAD) < .5) { this.sunny = true; this.view.sunOver(q.lat / 2, q.lon); }
+  }
   // The chosen view of a place on land can lie on the sea floor as well.
   deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
@@ -59,7 +65,10 @@ class Atlas {
   // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
   fly(p, i = 0) {
     const s = p.sights && p.sights[i]; this.sight = s ? i : -1;
-    if (s && s.depth) return this.view.dive({ body: "earth", lat: s.lat, lon: s.lon, depth: s.depth, heading: s.heading, look: s.look });      // a trace on the sea floor
+    if (s && s.depth) {      // a trace on the sea floor: within reach of the searchlight, and in clear water from where the whole of it is seen
+      const back = this.lit ? 45 : 0, h = s.heading * RAD;
+      return this.view.dive({ body: "earth", lat: s.lat - back * Math.cos(h) / 6371e3 / RAD, lon: s.lon - back * Math.sin(h) / 6371e3 / Math.cos(s.lat * RAD) / RAD, depth: s.depth - back / 5, heading: s.heading, look: back ? 2 : s.look });
+    }
     if (s && s.eye) {      // from a point beside a model to a point on it: metres to the port side, up, forward, as `eye` and `look` of the parts
       const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
       return this.scene.go({ lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 });
@@ -71,6 +80,10 @@ class Atlas {
   /* ----- the panel: all places, then one card ----- */
   show(html, keep) { const f = this.fleet; if (f && !f.panel.hidden) f.close(); window.GenesisSheet.put(this.panel, html, keep); this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
   close() { if (this.panel.hidden) return; this.shown = null; this.view.trace?.(""); this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); }
+  refresh() { if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
+  // The place whose card is open. What one moment of the past left in the sky is there only with it.
+  get shown() { return this.shown_ || null; }
+  set shown(p) { this.shown_ = p; this.view?.smoke?.(p ? p.id : ""); }
   browse() { this.shown = null; this.view.trace?.(""); this.catalog(); }
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {

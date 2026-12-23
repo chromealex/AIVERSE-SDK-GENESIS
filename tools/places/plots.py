@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw
 from rasterio.transform import rowcol
 from rasterio.warp import transform
 from rasterio.windows import Window
-from scipy.ndimage import binary_closing, distance_transform_edt, gaussian_filter, label, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, distance_transform_edt, gaussian_filter, label, map_coordinates, minimum_filter, uniform_filter
 
 ROOT = Path(__file__).resolve().parents[2]
 S2, COVER, TERRAIN = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/", "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/", "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"
@@ -42,7 +42,20 @@ SCENES = {
     "banqiao": (480, "49/S/GS/2025/10/S2B_49SGS_20251028_0_L2A"),
     "moynaq": (320, "40/T/FP/2026/8/S2B_40TFP_20260823_0_L2A"),
     "bhopal": (96, "43/Q/GF/2025/12/S2A_43QGF_20251213_0_L2A"),
+    "helens": (1280, "10/T/ES/2022/9/S2B_10TES_20220909_0_L2A"),
+    "krakatoa": (1024, "48/M/WU/2025/8/S2B_48MWU_20250826_0_L2A"),
+    "tambora": (1024, "50/L/PR/2023/7/S2A_50LPR_20230718_0_L2A"),
+    "pelee": (1024, "20/P/PB/2024/3/S2B_20PPB_20240328_0_L2A"),
+    "santorini": (1280, "35/S/LA/2024/6/S2A_35SLA_20240605_0_L2A"),
+    "armero": (896, "18/N/WL/2024/8/S2A_18NWL_20240815_0_L2A"),
+    "nyos": (768, "32/N/PN/2024/12/S2B_32NPN_20241216_0_L2A"),
+    "vredefort": (1024, "35/J/NL/2024/3/S2A_35JNL_20240319_0_L2A"),
+    "tunguska": (1024, "47/V/PH/2024/7/S2A_47VPH_20240707_0_L2A"),
+    "chelyabinsk": (640, "41/U/LA/2023/2/S2A_41ULA_20230208_0_L2A"),
 }
+
+# A later day round the middle: scene and metres. Its ground is younger than the open heights and the cover of 2021, so neither is asked there.
+LATER = {"krakatoa": ("48/M/WU/2026/9/S2B_48MWU_20260920_0_L2A", 1750)}
 
 # Near infrared of a needle and of a broad leaf in the scene, where it is not .2 and .32.
 BROAD = {"lituya": (.18, .28)}
@@ -52,9 +65,9 @@ FLAT = {"lituya": [(.58, .43), (.62, .40), (.69, .38), (.74, .42), (.79, .47), (
 
 
 def table():
-    """Middle and half a side of every plot, from Scars.h."""
-    text = (ROOT / "examples/planet/Scars.h").read_text("utf-8")
-    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)\}', text)}
+    """Middle and half a side of every plot, from Plots.h."""
+    text = (ROOT / "examples/planet/Plots.h").read_text("utf-8")
+    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(r'\{"([a-z0-9-]+)",(-?[\d.]+),(-?[\d.]+),([\d.]+)(?:,true)?\}', text)}
 
 
 def get(url):
@@ -171,6 +184,27 @@ def make(name, cache):
     broad = np.clip(broad / np.maximum(soft(kind == 10), .05), 0, 1)
     steep = smooth(.35, .7, np.hypot(gx, gy))
     rock, sand = bare * (.25 + .75 * steep), bare * (1 - steep) * .7
+    if name in LATER:
+        late, far = LATER[name]
+        r2, g2, b2, n2 = (gaussian_filter(read(S2 + "sentinel-s2-l2a-cogs/" + late + "/" + b + ".tif", lats, lons) * 1e-4, .5) for b in ("B04", "B03", "B02", "B08"))
+        s = (np.arange(n) + .5) * d - half
+        x, y = np.meshgrid(s, -s)
+        near = np.hypot(x, y)
+        w = smooth(far, far - 60, near)
+        wet = n2 < .07
+        parts, _ = label(~wet & (near < far))
+        wet = parts != parts[n // 2, n // 2]                                    # clouds over the water are no land
+        haze = [.6 * (np.median(v[(near < far) & wet]) - c) for v, c in zip((r2, g2, b2), (.012, .022, .03))]
+        now = np.stack([np.clip(v - h, .008, 1) for v, h in zip((r2, g2, b2), haze)], -1)
+        out = out + (now - out) * w[..., None]
+        water = np.where(near < far, wet, water)
+        for m in (trees, grass, snow, broad):
+            m *= 1 - w
+        w = w * soft(~wet, 1)
+        now = np.clip(now.mean(-1, keepdims=True) + (now - now.mean(-1, keepdims=True)) * 1.3, 0, 1)
+        lava = w * smooth(.016, .034, now[..., 0] - now[..., 1])
+        rock, sand = rock * (1 - w) + w * (.25 + .7 * lava), sand * (1 - w) + w * (.7 - .65 * lava)
+        high = np.where(near < far, 1, high)
     # The sea: water that joins into a large sheet at its level. Lakes stay in the picture.
     parts, many = label(binary_closing(water, iterations=1) | water)
     sea = np.zeros(water.shape, bool)
@@ -185,8 +219,20 @@ def make(name, cache):
     sheet = Image.new("L", (n, n))
     if name in FLAT:
         ImageDraw.Draw(sheet).polygon([(x * n, y * n) for x, y in FLAT[name]], fill=1)
-    low = np.where((np.asarray(sheet) > 0) & (kind != 10) & (kind != 20), np.clip(2 + .035 * distance_transform_edt(~sea) * d, 0, 50) / 60, 1)
+    far = distance_transform_edt(~sea) * d
+    low = np.clip(2 + 1.5 * far, 0, 60) / 60      # the open heights set a mountain into the water here and there: no wall at a shore is steeper
+    # That mountain goes on over the first metres of land, as far as the heights there join those in the water
+    # and the land behind lies lower; where a real slope goes on up, the limit above is enough.
+    false = sea & (high > 25)
+    for _ in range(round(130 / d)):
+        weigh = uniform_filter(false.astype(np.float32), 3); near = uniform_filter(np.where(false, high, 0), 3) / np.maximum(weigh, 1e-3)
+        false |= ~sea & (far < 130) & (weigh > .05) & (high > 25) & (np.abs(high - near) < 25)
+    false &= minimum_filter(np.where(sea | false, 1e4, high), 9) < high - 15
+    low = np.where(binary_dilation(false, iterations=1) & ~sea, np.minimum(low, np.clip(2 + .3 * far, 0, 41) / 60), low)
+    low = np.where(low < 1, low * .7, 1)      # what lies between is WebP's noise, not a limit
+    low = np.where((np.asarray(sheet) > 0) & (kind != 10) & (kind != 20), np.minimum(np.clip(2 + .035 * far, 0, 50) / 60 * .7, low), low)
     sea = soft(sea, 1)
+    broad = gaussian_filter(broad, 2)      # sharp edges of one square would leave WebP's noise in the others
     q = lambda *v: (np.clip(np.stack(v, -1), 0, 1) * 255 + .5).astype(np.uint8)
     sheet = np.concatenate([q(*np.moveaxis(np.sqrt(np.clip(out, 0, 1)), -1, 0)), q(trees, grass, rock), q(sand, snow, sea), q(broad, deep, soft(low, 1))])
     if "-v" in sys.argv:

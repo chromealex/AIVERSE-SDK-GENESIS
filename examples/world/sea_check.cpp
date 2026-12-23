@@ -71,18 +71,18 @@ void flight() {
         check(t<16.5 && least>=Dive::kClear-1e-6,"glides over what stands in the way");
         check(dt>.05 || (least>1.5 && leap<90 && turn<1.2),("smoothly: "+std::to_string(least)+" m over it, "+std::to_string(leap)+" m/s2, "+std::to_string(turn)+" rad/s").c_str());
         check(genesis::planet::length(d.direction()-there)*R<.01 && std::fabs(d.height()+96)<.01 && std::fabs(std::remainder(d.heading()+3,2*genesis::planet::kPi))<1e-6 && d.led(),"and comes to the place, the short way round");
-        { Dive e; e.start(3,from,-59,0,0,true,-60); e.lead(-90); e.step(dt,R,[](Vec) { return -60.; }); const double held=e.height(); e.step(dt,R,[](Vec) { return -100.; }); check(held>-60 && std::fabs(e.height()+90)<1e-9,"finer ground comes: down to the height it was sent to, not to the bed"); }
+        { Dive e; e.start(3,from,-59,0,0,true,-60); e.lead(-90); e.step(dt,R,[](Vec) { return -60.; }); const double held=e.height(); e.step(dt,R,[](Vec) { return -100.; }); const double next=e.height(); for (int i=0;i<600;++i) e.step(dt,R,[](Vec) { return -100.; }); check(held>-60 && held-next<30*(1-std::exp(-dt*2))+.1 && std::fabs(e.height()+90)<.02 && !e.swimming(),"finer ground comes: down to the height it was sent to, not to the bed"); }
         d.glide(R,from,-95,0,0,hull); d.step(dt,R,hull); d.stroke(1,0,0,false); check(!d.gliding() && !d.led(),"a key ends the glide");
     }
     // Floating ice: a berg as a ball of forty metres, half under the water, and a floe with its keel at 1.5 m. Neither lets the camera in.
     for (const double dt:{1/60.,.1,.25}) {
         const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from))), middle=from*R+north*70.; double least=1e9;
         const auto berg=[&](Vec p) { const Vec d=p-middle; const double n=genesis::planet::length(d); return n<40.5 ? middle+d*(40.5/n) : p; };
-        Dive d; d.start(3,from,-12,0,0,true); d.stroke(1,0,0,true);
+        Dive d; d.start(3,from,-12,0,0); d.stroke(1,0,0,true);
         for (double t=0;t<20;t+=dt) { d.step(dt,R,[](Vec) { return -900.; },berg); least=std::min(least,genesis::planet::length(d.eye(R)-middle)); }
         check(least>=40.5-1e-3,"no way through a berg");
         const auto floe=[&](Vec p) { const double r=genesis::planet::length(p); return r<R && r-R>-1.85 ? p*((R-1.85)/r) : p; };
-        d.start(3,from,-6,0,.9,true); d.stroke(1,0,0,true); double top=-1e9; for (double t=0;t<10 && d.on();t+=dt) { d.wheel(.05); d.step(dt,R,[&](Vec) { return d.air() ? .4 : -900.; },floe); top=std::max(top,d.height()); }
+        d.start(3,from,-6,0,.9); d.stroke(1,0,0,true); double top=-1e9; for (double t=0;t<10 && d.on();t+=dt) { d.wheel(.05); d.step(dt,R,[&](Vec) { return d.air() ? .4 : -900.; },floe); top=std::max(top,d.height()); }
         check(d.on() && top<=-1.849,"nor up through a floe");
     }
 }

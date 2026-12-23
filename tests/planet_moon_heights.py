@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unpacks the measured heights of the Moon and hands them to the test: planet_moon_heights.py TEST FOLDER"""
+"""Unpacks the measured heights of the Moon or Mars and hands them to the test: planet_moon_heights.py TEST FOLDER [mars]"""
 import json
 import subprocess
 import sys
@@ -17,4 +17,4 @@ with tempfile.TemporaryDirectory() as t:
     with raw.open("wb") as f:
         for a, b in zip(at, at[1:]):
             f.write(zlib.decompress(packed[a:b]))
-    sys.exit(subprocess.call([test, str(folder / "heights.json"), str(raw)]))
+    sys.exit(subprocess.call([test, str(folder / "heights.json"), str(raw), *sys.argv[3:]]))
