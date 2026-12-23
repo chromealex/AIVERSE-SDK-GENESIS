@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
     }
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     gw::Air year; if (const char* y=std::getenv("YEAR")) std::sscanf(y,"%f,%f,%f,%f",&year.block.season.x,&year.block.season.y,&year.block.season.z,&year.block.season.w); forest.light(0,year);      // snow, withered grass, fallen leaves, yellow ones
+    if (const char* l=std::getenv("LIFE")) year.block.life={float(std::atof(l)),1,100,0};      // the light of living things at night, 0..1
     std::printf("models %.1f s, ",clock());
     std::size_t planted=0, tiles=0;
     std::vector<std::uint8_t> bytes; std::vector<gw::Want> wants;
@@ -141,7 +142,7 @@ int main(int argc, char** argv) {
     gfx::PipelineDesc pd; pd.shader=shader; pd.stride=sizeof(Knot); pd.attrCount=3; pd.attrs[0]={0,gfx::VertexFormat::Float3,0}; pd.attrs[1]={1,gfx::VertexFormat::Float3,12}; pd.attrs[2]={2,gfx::VertexFormat::Float4,24}; pd.cull=gfx::CullMode::None;
     const auto pipe=dev->createPipeline(pd); auto cd=pd; cd.depthOnly=true; cd.depthBiasConstant=3; cd.depthBiasSlope=3; const auto cast=dev->createPipeline(cd);
     gw::Program sky, film; if (!pipe.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
-    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; lit.block.season=year.block.season; forest.light(0,lit);
+    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; lit.block.season=year.block.season; lit.block.life=year.block.life; forest.light(0,lit);
     const auto lay=[&](gfx::PipelineHandle p, bool sunward) {
         dev->setPipeline(p); if (!sunward) { light.bind(*dev,0); air.bind(*dev,5); gw::Forest::bindGround(*dev,&forest,0,3); } forest.bindShared(*dev,f,0,sunward); dev->setIndexBuffer(indices);
         for (const auto& q:pieces) { const aiverse::render::float4 u[2]={gw::pack(q.middle-f.eye),{sunward ? 1.f : 0.f,0,0,0}}; dev->setUniforms(0,u,sizeof u); dev->setVertexBuffer(q.knots); dev->drawIndexed(std::uint32_t(index.size())); } };

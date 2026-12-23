@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import film_pandora
+
 ROOT = Path(__file__).resolve().parents[2]
 METRE, AU, SUN = 1476.625, 1.495978707e11, 1.32712440018e20       # GM/c2 of the Sun, m
 
@@ -68,7 +70,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bin", type=Path, required=True)
     tool = p.parse_args().bin / "genesis_globe"
-    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]]
+    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]] + [film_pandora.ask()]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
         f.write("".join(json.dumps(a) + "\n" for a in asks))
         f.flush()
@@ -97,7 +99,7 @@ def main():
             o["surge"] = q["surge"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
-    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers))) + "\n]}\n", encoding="utf-8")
+    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers), film_pandora.row(numbers))) + "\n]}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -976,6 +976,13 @@ layout(location=0) out vec4 o; flat in vec3 vSun; flat in vec3 vSky; in vec3 vHa
 vec3 skyOn(vec3 N,vec3 up,float ao){ return mix(vSky,vec3(dot(vSky,vec3(.3333))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*1.15; }
 vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(vec3(.05,.055,.03)*mix(1.,.4,ao)+vec3(.13,.155,.07)*(.45+.55*ao)); }   // from the ground and from the leaves around
 void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
+// The light the living give at night (docs/film-planets.md). a: the number of the tree, 0..1; some give much, most a little, each breathes in its own time.
+float lifeOf(float a){ return (.30+1.25*smoothstep(.45,.95,fract(a*61.3)))*(.80+.20*sin(aLife.z*(.35+.5*fract(a*7.1))+a*97.)); }
+// Dots of light on a leaf, each at a place and of a size of its own; finer than the pixel they become their mean.
+float lifeDice(vec2 c){ return fract(sin(dot(c,vec2(127.1,311.7)))*43758.5); }
+float lifeDots(vec2 uv,float n,float share){ vec2 q=uv*n, c=floor(q); float h=lifeDice(c), k=.10+.20*lifeDice(c+7.), w=max(fwidth(q.x),fwidth(q.y)), d=length(fract(q)-.5-(vec2(lifeDice(c+3.),lifeDice(c+5.))-.5)*(.9-2.*k)); return mix(step(1.-share,h)*smoothstep(k,k*.25,d),share*.05,smoothstep(.12,.5,w)); }
+// Patches, 0..1: which leaves of a crown are lit.
+float lifePatch(vec2 p){ vec2 c=floor(p), f=p-c; f=f*f*(3.-2.*f); return mix(mix(lifeDice(c),lifeDice(c+vec2(1.,0.)),f.x),mix(lifeDice(c+vec2(0.,1.)),lifeDice(c+1.),f.x),f.y); }
 )";
     // The searchlight: g: where its shadow is read, back: share of its light that comes through a leaf.
     static constexpr const char* kTorch=R"(
@@ -985,13 +992,7 @@ vec3 torched(vec3 g,vec3 N,vec3 G,vec3 alb,float ao,float back){
 #endif
   return vec3(0.); }
 )";
-    // The light the living give at night (docs/film-planets.md). a: the number of the tree, 0..1; some trees give much, most a little, each breathes in its own time.
-    static constexpr const char* kLife=R"(
-float lifeOf(float a){ return (.30+1.25*smoothstep(.45,.95,fract(a*61.3)))*(.80+.20*sin(aLife.z*(.35+.5*fract(a*7.1))+a*97.)); }
-// Dots of light on a leaf, as many as the pixel can hold; finer than it they become their mean.
-float lifeDots(vec2 uv,float n,float share){ vec2 q=uv*n, c=floor(q), f=fract(q)-.5; float h=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5), w=max(fwidth(q.x),fwidth(q.y)), dot_=step(1.-share,h)*smoothstep(.40,.10,length(f)); return mix(dot_,share*.22,smoothstep(.35,1.1,w)); }
-)";
-    static inline const std::string kModelFs=std::string(kLeafLight)+kTorch+kLife+R"(
+    static inline const std::string kModelFs=std::string(kLeafLight)+kTorch+R"(
 void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_view.x:d_view.y, away=length(vP); if(d_view.z>0.) fade(clamp((d_view.z-away)/(d_view.z*.3),.004,1.)); if(near>0.&&away<near) fade(min(-(near-away)/(near*.22),-1e-4)); vec4 c=spray(); if(leafy>.5&&(c.a<.5||fallen(c,w_year.z*d_view.w)||abs(dot(normalize(cross(dFdx(vP),dFdy(vP))),normalize(vP)))<.06+.22*grain())) discard;   // a spray seen from its edge is a streak, not leaves
   vec3 bk=texture(tex3,vQ.xy).rgb, m;
   vec3 up=normalize(vUp), G=normalize(vN), V=normalize(-vP), Y=normalize(vD-G*dot(vD,G)+1e-5), X=cross(Y,G);
@@ -1008,7 +1009,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
   vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*1.7+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
   float dark=lifeDark(mu); if(dark>0.){ float a=-1.-vLamp.x, own=lifeOf(a)*dark; vec3 tone=lifeTone(.12+.55*fract(a*23.7));
     // Leaves: their veins faintly and dots along them; bark: threads in its cracks, most of them near the root. What is lit so lights the leaves around.
-    if(leafy>.5){ float vein=smoothstep(.45,.95,s); L+=own*(tone*(.10*vein+2.6*lifeDots(vQ.xy,34.,.16))+alb*tone*1.1*ao); }
+    if(leafy>.5){ float lit=smoothstep(.38,.85,lifePatch(vQ.xy*9.+vQ.w*37.)), vein=smoothstep(.55,1.15,s); L+=own*(tone*lit*(.05+.75*vein*vein+1.8*lifeDots(vQ.xy,46.,.22))+alb*tone*1.1*ao); }
     else { float low=exp(-max(vLamp.y,0.)*.35), vein=smoothstep(.42,.10,bk.r)*smoothstep(.40,.62,textureLod(tex3,vQ.xy*.21+a,3.).r+.12*low); L+=own*(lifeTone(.80+.2*fract(a*5.3))*vein*(.25+1.9*low)+alb*tone*.9); } }
   put(L+torched(vP,N,G,alb,ao,.35*leafy)); }
 )";
@@ -1043,12 +1044,12 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=fr
   vec4 c=textureGrad(tex1,u,dx,dy); if(c.a<.45) discard; c.rgb/=max(c.a,.05); shape=textureGrad(tex2,u,dx,dy); return c; }
 )";
     static constexpr const char* kCardCastFs="void main(){ vec4 s; card(s); }\n";
-    static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+kLife+R"(
+    static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+R"(
 void main(){ fade(vFade); vec4 m, c=card(m); vec3 alb=c.rgb*c.rgb*vTint, up=normalize(vUp), N=normalize(vM*(m.xyz*2.-1.)+up*.02), V=normalize(-vP); float ao=.2+.8*m.a, mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), d=length(vP); alb=white(alb,N,up,vLimb);
   float sh=sunShade(toScene(vP+w_sun.xyz*w_up.w*.5),toScene(up)/w_turn[0].w), k=max(nl*.72+.18,0.)*mix(.72,1.1,smoothstep(-.4,.4,nl));
   float back=max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85; vec3 through=alb*vec3(1.25,1.2,.45);
   sh*=smoothstep(0.,.3,m.a)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*smoothstep(w_sun.w*.55,w_sun.w,d));   // beyond the shadow map the lower half stands in the shade of the neighbours
-  float dark=lifeDark(mu); vec3 own=vec3(0.); if(dark>0.){ float a=-1.-vLamp.x; vec3 tone=lifeTone(.12+.55*fract(a*23.7)); own=lifeOf(a)*dark*smoothstep(0.,.3,m.a)*(tone*(.03+2.2*lifeDots(vU*vec2(1.,1.3)+a,38.,.20))*smoothstep(.10,.45,c.g)+alb*tone*1.1*ao); }
+  float dark=lifeDark(mu); vec3 own=vec3(0.); if(dark>0.){ float a=-1.-vLamp.x; vec3 tone=lifeTone(.12+.55*fract(a*23.7)); own=lifeOf(a)*dark*smoothstep(0.,.3,m.a)*(tone*smoothstep(.30,.80,lifePatch(vU*vec2(11.,14.)+a*91.))*(.02+.55*smoothstep(.16,.50,c.g)+1.5*lifeDots(vU*vec2(1.,1.3)+a,52.,.25)*smoothstep(.10,.3,c.g))+alb*tone*1.1*ao); }
   put(own+alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*3.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+torched(vP,N,N,alb,ao,.35)*smoothstep(0.,.3,m.a)); }
 )";
     static constexpr const char* kSnapVs=R"(
