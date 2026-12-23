@@ -49,13 +49,14 @@ const MADE={radius:'размер',heat:'температура',mass:'масса
 const ORBITS=[[.387,'Меркурий'],[.723,'Венера'],[1,'Земля'],[1.524,'Марс'],[5.203,'Юпитер']];
 
 const make=({T,fmt,near2})=>{
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const said=n=>typeof n==='string'?T(n):n[T.code]||(T.code==='ru'?n.ru:n.en);
   const large=x=>{const zh=/^(zh|ja)$/.test(T.code);if(zh&&x>=1e4)return x.toLocaleString(T.locale,{notation:'compact',maximumSignificantDigits:2});for(const [k,u] of [[1e12,'трлн'],[1e9,'млрд'],[1e6,'млн']])if(x>=k*.9995)return near2(x/k)+' '+T(u);return x<100?near2(x):fmt(+x.toPrecision(2));};
   const span=d=>d>730?T.n(+(d/365.25).toPrecision(3),'год'):d>=2?T.n(+d.toFixed(d<20?1:0),'день'):d*24>=1?near2(d*24)+' '+T('ч'):near2(d*1440)+' '+T('мин');
   const kindOf=b=>b.odd&&b.odd.kind==='supergiant'?b.radiusSun>450?'красный сверхгигант':'красный гигант':b.massSun<.075?'коричневый карлик':'';
   const made=w=>[...new Set([...w.sun.drawn,...(w.member.drawn||[])])];
   function words(w){
-    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR,CLASS[b.id]),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);w.line=T(TOLD[b.id]||c.line);
+    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR,CLASS[b.id]),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);w.line=T(TOLD[b.id]||c.line)+where(w.sun);
     w.caption=T(b.odd&&b.odd.kind==='dwarf'?'Облака измерены только в среднем, их узор нарисован':b.odd&&(b.odd.pair||b.odd.drop)?'Звёзды и орбита измерены, путь газа рассчитан, его узор нарисован':'Размер, цвет и место измерены, узор поверхности нарисован');
     const own=b.drawn||[],close=w.sun.bodies[1]&&w.sun.bodies[1].days<36525&&!(b.odd&&b.odd.kind==='supergiant'),        // weighed by its orbit; any other mass comes from a model of stars
       tag=k=>own.includes(k)||w.sun.drawn.includes(k)||k==='mass'&&!close?T('оценка'):T('измерено');w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass'),light:''};return w;

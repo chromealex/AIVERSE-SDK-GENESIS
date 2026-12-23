@@ -701,6 +701,8 @@ private:
         t.wide=wide(w,to); t.end=t.wide ? then_->distance : 0; trip_=t; route(w); const double way=trip_.path.length*kRho, easy=clamp(1.6+way*.17,2.2,7.5);
         // Never so fast that the picture jumps: a craft far away takes longer.
         trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 14 : 8) : std::min(easy,std::max(kVoyage,way/7)); trip_.brisk=t.abroad ? 1 : easy/trip_.seconds;
+        // Between two galaxies the eye is far out from the start: nearly all of the way is the slow middle of travel(), as long as 9.4 steps of the scale more. No longer than from a world.
+        if(t.abroad && trip_.seconds>8) trip_.seconds*=std::min(1.,way/(way+9.4)*(1+9.4/60));
         spot_=meeting(w,to,b); overview_=!t.wide; if(t.wide) { spot_=*then_; spot_.direction=course::unit(spot_.direction); then_.reset(); } slack_=0; climb_={}; glide_={}; turning_=toDay_=aimed_=free_=near_=false; aside_={}; speed_=0;
     }
     Vec line_;                  // from the point looked at when it began to the destination
