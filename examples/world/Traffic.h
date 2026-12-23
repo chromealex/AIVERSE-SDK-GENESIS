@@ -157,8 +157,13 @@ public:
     }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !count_.models) return;
+        if (f.body!=body_ || !count_.models || !f.column.moves()) return;
         Block u=block_; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); dev.setPipeline(castPipe_); draw(dev,u,true);
+    }
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_ && count_.models) for (std::size_t i=0;i<lists_.size();++i) for (const auto& q:lists_[i]) {
+            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.moving.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
+        }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(f.body) : nullptr; if (!count_.models || !a || !a->sheets || !renderer_) return;
