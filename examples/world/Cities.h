@@ -198,6 +198,7 @@ public:
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,15,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
         if (lean && !spread_.init(dev,"Cities from afar",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kSpread,11,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=spread_.error(); return false; }
+        if (lean && !thin_.init(dev,"Cities from above the houses",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define THIN\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=thin_.error(); return false; }
         // The kerb is ground too: a low step under the same streets, painted by the same shader. A phone goes without: one more long shader to build.
         if (!lean) { const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         d.glslVertex=low.c_str(); d.glslFragment=stone.c_str(); d.uniformSlots=5; d.textureSlots=15; d.label="Cities kerbs"; kerbShader_=dev.createShader(d); if (!kerbShader_.valid()) return fail("cities: kerbs");
@@ -362,7 +363,7 @@ public:
     void lay(gfx::Device& dev, const Frame& f) {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        (lean && f.altitude>kAfar ? spread_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
+        (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     void sheets(gfx::Device& dev, const Frame& f, const Air& air) {
         bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);
@@ -404,7 +405,7 @@ public:
         for (auto& [k,c]:cells_) { for (auto& p:c.part) free(dev,p); if (c.near) for (auto& p:*c.near) free(dev,p); } cells_.clear(); for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); } blocks_.clear(); for (auto& [k,n]:nets_) free(dev,n.part); nets_.clear();
         fronts(dev);
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
-        light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); spread_.shutdown(dev);
+        light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); spread_.shutdown(dev); thin_.shutdown(dev);
         for (auto* p:{&haloPipe_,&kerbPipe_,&flowPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&wallPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&haloShader_,&kerbShader_,&flowShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* b:{&kerbPoints_,&kerbIndex_,&quads_,&square_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
@@ -444,7 +445,9 @@ private:
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
     gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_, haloShader_; gfx::PipelineHandle kerbPipe_, haloPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
-    Program resolve_, over_, lay_, spread_; Shared shared_{}; Laid laid_{};
+    Program resolve_, over_, lay_, spread_, thin_;     // the last three: the ground of towns from near by, from orbit, and between: no stuff of the streets, for a pixel is wider than a pavement
+    // A phone paid 190 ms of 260 for the first of them at thirty kilometres over the Alps, where there is hardly a town.
+    Shared shared_{}; Laid laid_{};
     double anchorX_=0, anchorY_=0;
 
     /// Six corners of a lamp for every piece of a lane : its number goes into the two lowest bits of `share`.
@@ -774,17 +777,24 @@ void main(){
     for(int l=l0;l<13;l++) if(inside(l,c,uv)){ sheet(l,c,smear,a,m); got=true; lev=l;
       float k=l==l0?fract(want):0.; vec2 e=abs(uv-.5); k=max(k,smoothstep(.40,.485,max(e.x,e.y))); vec2 u2; if(k>0.&&l<12&&inside(l+1,c,u2)){ vec4 a2,m2; sheet(l+1,c,smear,a2,m2); a=mix(a,a2,k); m=mix(m,m2,k); } else if(l==12) a.a*=1.-k; break; }
     if(got){ float fade=smoothstep(130000.,95000.,sMore.z); known=m.b*fade; cover=a.a*fade; } }
+#ifdef THIN
+  if(max(cover,built*1.3*dry)<.004&&(night<=0.||max(shine*shine*.03,m.r)*night<1e-5)) discard;     // bare land, nearly all of the Earth: nothing below is worked out for it
+#endif
   // Built land seen from afar keeps the mean colour of roofs and streets.
   vec3 web=vec3(1.,0.,.5); float close=(1.-smoothstep(30.,120.,foot))*step(known,.995); if(close>0.&&shine+built>.02) web=mix(web,net(c*uGrain.x+uGrain.zw,foot),close);
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
+#ifndef THIN
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
+#endif
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
   // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
   // sheet until it meets the water or the wall where the sheet's water ends. Piers stand in the sheet as islands.
-  vec3 gn=up; float deep=0.; bool stone=false; vec2 low=c; if(wet&&kind>246.&&foot<4.){ deep=uGrain.y*smoothstep(.02,.10,textureLod(tex10,gw,2.).r)*(1.-smoothstep(1.5,4.,foot));
+  vec3 gn=up; float deep=0.; bool stone=false; vec2 low=c; 
+#ifndef THIN
+  if(wet&&kind>246.&&foot<4.){ deep=uGrain.y*smoothstep(.02,.10,textureLod(tex10,gw,2.).r)*(1.-smoothstep(1.5,4.,foot));
     if(deep>.2){ vec2 way=dir*min(deep*sqrt(max(1.-nv*nv,0.))/nv,500.)*uAt.w; float h=bank(lev,c,way,28.);
       if(h<1.5){ stone=true; wet=false; low=c+way*h; vec2 e=vec2(max(.7,foot)*uAt.w,0.), n=vec2(float(river(lev,low+e.xy))-float(river(lev,low-e.xy)),float(river(lev,low+e.yx))-float(river(lev,low-e.yx)))+vec2(float(river(lev,low+e.xx*.7))-float(river(lev,low-e.xx*.7)))*.7+vec2(1.,-1.)*(float(river(lev,low+vec2(e.x,-e.x)*.7))-float(river(lev,low+vec2(-e.x,e.x)*.7)))*.7;
         n=length(n)>.1?normalize(n):-dir; gn=normalize(uEast.xyz)*n.x-normalize(uNorth.xyz)*n.y; vec2 at=low*uGrain.x+uGeo.zw; base=ashlar(vec2(dot(at,vec2(-n.y,n.x)),deep*h),deep*(1.-h),foot); }
@@ -794,6 +804,7 @@ void main(){
     float k=1.+near*(n-.42)*(kind<30.?.35:kind<100.?.55:.4)+(fine-.5)*(1.-smoothstep(.004,.016,foot))*.55; if(kind>70.&&kind<100.) base=mix(base,base*vec3(1.25,1.05,.7),grain(pm*.35,256.)*near*.5);
     if(kind>30.&&kind<60.&&sLook.y<.5){ vec2 j=abs(fract(pm*2.)-.5)*.5; float line=smoothstep(.012+foot,.004,.25-max(j.x,j.y)); k*=1.-line*.35*(1.-smoothstep(.02,.1,foot)); }
     base*=k; }
+#endif
   float rub=1., pool=0., pvSky=1., pvLit=1., pvRough=.9;
 #ifdef KERB
   if(cover<.5) discard; gn=normalize(v_n); float ao=v_k.z<.5?mix(1.,.42,smoothstep(-.28,.01,v_k.y)):v_k.z<1.5?mix(.45,.95,v_k.w):1., gutter=v_k.z<.5?smoothstep(-.30,-.10,v_k.y):0.;
@@ -802,6 +813,7 @@ void main(){
 #else
   const float gutter=0.;
 #endif
+#ifndef THIN
   if(foot<.12&&cover>0.&&!wet&&!stone&&sLook.y>.5){
     // The stuff itself, two metres a tile; asphalt, grass and earth lie twice over each other so that no tile is seen again.
     float layer=kind<30.?26.:kind<46.?27.:kind<60.?28.:kind<110.?29.:30., near=1.-smoothstep(.03,.12,foot); vec2 q=pm*.5, gx=(uX.xy*0.+1.)*0.+vec2(foot/nv*.5,0.), gy=vec2(0.,foot/nv*.5); bool loose=layer!=27.&&layer!=28.;
@@ -829,25 +841,41 @@ void main(){
     if(pv>0&&foot<.004){ vec3 X=normalize(uEast.xyz), Y=-normalize(uNorth.xyz), h=vec3(dot(gn,X),dot(gn,Y),max(dot(gn,up),.05)); vec2 b=floor(pm/8.); paveMacro(pv,pm-b*8.,ivec2(b),foot,vec3(-dot(d,X),-dot(d,Y),-dot(d,up)),vec3(dot(aTo.xyz,X),dot(aTo.xyz,Y),mu),pool,base,h,pvRough,pvSky,pvLit); gn=normalize(X*h.x+Y*h.y+up*h.z); }
 #endif
   }
+#endif
+#ifdef THIN
+  float shade=1., open=1.; vec4 sent=vec4(0.);
+#else
   float shade=sunShade(P/uClip.w,up); vec3 spot=townAt(P), wn=townWay(gn); float near2=townKnown(spot), jit=townNoise(gl_FragCoord.xy), open=mix(1.,.72,smoothstep(3.,.2,foot)*cover); vec4 sent=vec4(0.); shade*=pvLit; open*=pvSky;
-  if(near2>0.&&!wet){ if(mu>0.) shade*=mix(1.,townFree(spot,townWay(aTo.xyz),jit,260.),near2); open=mix(open,townSky(spot,wn,jit),near2); sent=townBounce(spot,wn); } vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
+  if(near2>0.&&!wet){ if(mu>0.) shade*=mix(1.,townFree(spot,townWay(aTo.xyz),jit,260.),near2); open=mix(open,townSky(spot,wn,jit),near2); sent=townBounce(spot,wn); }
+#endif
+  vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*6.;                   // light of the lamps on the ground
+#ifdef THIN
+  const vec3 cars=vec3(0.);
+#else
   vec3 cars=night>0.&&t<220.?carLight(P,normalize(mix(gn,up,.45+.45*smoothstep(4.,25.,t))))*night:vec3(0.);      // far off the grains hide each other's shadows
+#endif
   vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*open+mix(sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade),sent.rgb,sent.a)+e+cars+torchOn(P/uClip.w,gn,up,uClip.w));
 #ifdef PAVE
   // Beads of road paint, worn stone and bitumen shine a little.
   if(pvRough<.89&&mu>0.){ vec3 h=normalize(aTo.xyz-d); float nl=max(dot(gn,aTo.xyz),0.), a2=pow(max(pvRough,.12),4.), nh=max(dot(gn,h),0.), k=nh*nh*(a2-1.)+1., f=.04+.96*pow(1.-max(dot(h,aTo.xyz),0.),5.); r+=sun*shade*nl*min(f*a2/(k*k*4.*max(nl,.1)+1e-5),20.)+sky*open*(.04+.96*pow(1.-nv,5.))*(1.-pvRough); }
 #endif
+#ifndef THIN
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
+#endif
   if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
+#ifndef THIN
     if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
       if(mu>.05){ vec2 to=vec2(dot(aTo.xyz,uEast.xyz)/length(uEast.xyz),-dot(aTo.xyz,uNorth.xyz)/length(uNorth.xyz)); if(bank(lev,low,to*deep/mu*uAt.w,8.)<1.5) shade=0.; } }
+#endif
     float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6; }
 #ifdef KERB
   r*=ao;
 #endif
+#ifndef THIN
   if(pool>0.){ float f=.02+.98*pow(1.-nv,5.); vec3 h=normalize(aTo.xyz-d), re=reflect(d,normalize(up+(gn-up)*.05+uX.xyz*(grain(pm*vec2(5.,5.),1280.)-.5)*.02)); float nh=max(dot(up,h),0.); r=mix(r,r*.55*(1.-f)+f*(mirrored(re,up,sky,sun,mu,night)+e*.10)+sun*shade*f*min(pow(nh,1800.)*200.,60.),pool); }
+#endif
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
   o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard; }
