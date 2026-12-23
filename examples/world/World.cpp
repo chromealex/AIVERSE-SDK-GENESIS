@@ -1651,12 +1651,13 @@ public:
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
         for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
+        if (share>1-1e-6) share=1;      // a sum of shares may end a hair below, and the line of loading would stay for good
     }
     std::string waits() const {
         std::string s; const auto add=[&](std::string t) { s+=(s.empty() ? "" : " ")+t; };
         if (ground.have<ground.wanted || ground.wanted==0) add("ground "+std::to_string(ground.have)+"/"+std::to_string(ground.wanted)+" wishes "+std::to_string(ground.wishes.size()));
         for (std::size_t i=0;i<extra.size() && i<views.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) add("maps of "+space.bodies[i].id);
-        for (const auto& l:layers) if (counts(*l)) if (const double r=l->ready(); r<1) add(std::string(l->name())+" "+std::to_string(r).substr(0,4));
+        for (const auto& l:layers) if (counts(*l)) if (const double r=l->ready(); r<1-1e-6) add(std::string(l->name())+" "+std::to_string(r).substr(0,4));
         return s;
     }
     static render::quat quaternion(float3 x, float3 y, float3 z) {
