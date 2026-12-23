@@ -193,8 +193,10 @@ public:
         using namespace course;
         const double shift=shift_; on_=body; trip_={}; glide_={}; stop(); free_=near_=false; aside_={}; gaze_=0; fresh_=false; overview_=false; margin_=0;
         const Anchor b=w.anchor(body); radius_=b.radius; far_=overview(b); level_=b.level; hand_=false; shift_=shift;
-        const double r=length(eye); const Vec up=eye*(1/r), to=look.z*-1; Vec flat=to-up*dot(to,up); if(length(flat)<1e-6) flat=look.y-up*dot(look.y,up);
-        flat=unit(flat); const double down=std::atan2(dot(to,flat),-dot(to,up)); double g=w.beneath(body,eye,.01), a=down, t=1; Vec n=up;
+        const double r=length(eye); const Vec up=eye*(1/r), to=look.z*-1; Vec flat=to-up*dot(to,up);
+        // Straight down a hair of a lean to the side is no heading: there the upper side of the picture says where ahead is, or the picture would turn at every new hold.
+        flat=flat+(look.y-up*dot(look.y,up))*.05; if(length(flat)<1e-6) flat=look.y-up*dot(look.y,up);
+        flat=unit(flat); const double down=std::max(std::atan2(dot(to,flat),-dot(to,up)),0.); double g=w.beneath(body,eye,.01), a=down, t=1; Vec n=up;
         g=std::min(g,r-b.radius-.005);
         for(int k=0;k<24;++k) {         // where the gaze meets the ground, which is not level
             const double R=b.radius+g; a=std::min(down,std::asin(std::min(1.,std::sin(kLow)*R/r))); const double c=std::cos(a), s=std::sin(a);
@@ -204,7 +206,7 @@ public:
         // Over hills that search may end behind a ridge or beside the ground; the first ground that is seen is the right one.
         if(b.level<=0 && !b.craft && r-b.radius<b.radius*kNear && down<kLow) if(const double seen=meet(w,b,eye,to);seen>0) { t=seen; const Vec p=eye+to*t; const double l=length(p); n=p*(1/l); g=l-b.radius; a=down; }
         ground_=g; spot_.direction=n; spot_.distance=std::max(t,b.closest); const Vec z=up*std::cos(a)-flat*std::sin(a);
-        Vec f=n*dot(n,z)-z; if(length(f)<1e-7) f=flat; f=unit(f-n*dot(f,n)); const Vec e=east(n);
+        Vec f=n*dot(n,z)-z+flat*.05; if(length(f)<1e-7) f=flat; f=unit(f-n*dot(f,n)); const Vec e=east(n);
         spot_.heading=std::atan2(dot(f,e),dot(f,cross(n,e))); spot_.tilt=std::acos(clamp(dot(n,z),-1,1));
         // What is left between the two cameras goes away smoothly.
         const auto [base,own]=stand(b,spot_,ground_); const Axes was{b.axes.out(look.x),b.axes.out(look.y),b.axes.out(look.z)};
@@ -290,6 +292,8 @@ public:
         const double a=std::min(l,.5); const Vec axis=cross(up,t*(1/l)), n=course::unit(course::rotate(up,axis,a)), g=course::rotate(f,axis,a);
         spot_.direction=n; const Vec e=east(n); spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
     }
+    /// The same between two pictures of a pinch: close to the ground the turn is made about the foot where the eye is now, or land() would take it back.
+    void turn(const Worlds& w, double dx, double dy) { const bool near=near_ && !busy(); if(near) land(w); turn(dx,dy); if(near) compose(w,w.anchor(on_),0); }
     void turn(double dx, double dy) {
         if(busy()) return;
         climb_={}; turning_=toDay_=aimed_=false; overview_=false;
@@ -557,6 +561,8 @@ private:
             if(t>0) { point_=eye+d*t; eye_=eye; ray_=d; lift_=nod_=0; keep_=std::max(view_.altitude,.012); from_=t; floor_=under(w); own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; } }
         const double s=length(point_-eye_), r=length(eye_), h=std::max(r-w.anchor(on_).radius-w.beneath(on_,eye_,clamp_(s)),.05);
         const double to=std::max(s+(f-1)*std::min(s,h*30),std::min(s,w.anchor(on_).closest)); eye_=point_-ray_*to;
+        // Fingers move several times a picture: whoever takes hold anew before the next one, or lets go, goes on from here and not from the last picture.
+        view_.eye=view_.eye+w.anchor(on_).axes.out(ray_*(s-to)); view_.altitude=std::max(view_.altitude+length(eye_)-r,.005);
     }
     /// What stays free under the eye t metres from the held point; never more than it had where it took hold, or the first click at a far slope would throw it up and it would not come back to its height.
     double room(double t) const { return std::max(std::min(course::clamp(t*.1,.012,40.),keep_*std::max(1.,t/from_))*margin_,.005); }
