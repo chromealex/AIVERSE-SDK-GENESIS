@@ -53,14 +53,18 @@ class Atlas {
   }
   // The chosen view of a place on land can lie on the sea floor as well.
   deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
-  // To the water over a place in one flight, so that the dive does not begin with a jump; places within a swim of the camera need none.
-  // false: something else was chosen on the way.
+  // To the water over a place in one flight, then just under the surface: from there the camera swims down by itself (Dive.h, glide), with no cut
+  // on the whole way. Places within a swim of the camera need none of it. false: something else was chosen on the way.
+  // The height, the tilt and the heading over the water are those from which a dive begins (World.cpp, sinkTo).
   async over(lat, lon, heading) {
-    const me = this.way = (this.way || 0) + 1, u = this.scene.under, off = (a, b) => Math.hypot(a.lat - lat, (((a.lon - lon + 540) % 360) - 180) * Math.cos(lat * RAD)) * RAD * 6371e3;
-    if (calm || u && off(u) < 2400) return true;
-    this.scene.go({ body: "earth", lat, lon, distance: 60, tilt: 34, heading: ((heading % 360) + 360) % 360, hour: 11 }); const asked = this.view.asked, end = performance.now() + 3e4;
-    for (let still = 0; still < 3 && performance.now() < end;) { await new Promise(ok => setTimeout(ok, 50)); if (me !== this.way || this.view.asked !== asked) return false; still = this.view.state().flying ? 0 : still + 1; }
-    return true;
+    const me = this.way = (this.way || 0) + 1, view = this.view, h = ((heading % 360) + 360) % 360, off = s => Math.hypot(s.lat - lat, (((s.lon - lon + 540) % 360) - 180) * Math.cos(lat * RAD)) * RAD * 6371e3;
+    if (calm || view.under && off(this.scene.under) < 2400) return true;
+    this.scene.go({ body: "earth", lat, lon, distance: 40, tilt: .6 / RAD, heading: h, hour: 11 }); let asked = view.asked;
+    // `flying` is only said of ways between bodies: here the place itself tells that the camera has come.
+    const till = async (done, seconds) => { for (const end = performance.now() + seconds * 1e3; !done();) { await new Promise(ok => setTimeout(ok, 50)); if (me !== this.way || view.asked !== asked) return false; if (performance.now() > end) break; } return true; };
+    if (!await till(() => { const s = view.state(); return !view.under && !s.flying && s.distance < 44 && off(s) < 30; }, 40)) return false;
+    view.dive({ body: "earth", lat, lon, depth: 3, heading: h, look: -14 }); asked = view.asked;
+    return till(() => view.under, 60);
   }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
   async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.closer = v ? k : -1; if (this.shown === p) this.card(p, true); if (!await this.over(q.lat ?? p.at.lat, q.lon ?? p.at.lon, q.heading || 0)) return false; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
