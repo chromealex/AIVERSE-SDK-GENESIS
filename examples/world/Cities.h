@@ -54,6 +54,11 @@ public:
     /// The ground as the frame draws it, for everybody who stands on it: height over the radius along a direction.
     std::function<std::function<bool(Vec, double&, Vec*)>(const Frame&)> floor;
     const town::Drivers& drivers() const { return drivers_; }
+    /// Whether the streets of the cell are there: it is drawn with its own rails and wipes the main lines of the Earth.
+    bool detailed(Vec d) const {
+        const double la=std::atan2(d.y,std::hypot(d.x,d.z)), lo=std::atan2(-d.z,d.x); const auto c=cells_.find(key(int(std::floor((lo/planet::kPi+1)*8192)),int(std::floor((1-std::asinh(std::tan(la))/planet::kPi)*8192))));
+        return c!=cells_.end() && c->second.part[3].there;
+    }
     std::function<void(int z, int x, int y, const std::vector<town::RailLine>&)> onTracks;
     /// For the forest and the stones: a house, a road or water of the map stands at this direction. False where no cell is loaded; `changes` grows when one comes or goes.
     bool taken(Vec direction) const { const auto [x,y]=mercator(direction); const auto i=cells_.find(key(int(std::floor(x)),int(std::floor(y)))); return i!=cells_.end() && i->second.mask.taken(direction); }

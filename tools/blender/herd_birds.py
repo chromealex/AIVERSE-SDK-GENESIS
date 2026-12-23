@@ -25,6 +25,8 @@ C = lambda *x: np.array(x)
 FLYERS = {"planet-of-an-f-star-hypothetical": "a.flyer.endo-endotherm-feathers-1-1.grassland-temperate-n", "super-earth-of-a-k-star-hypothetical": "a.flyer.endo-endotherm-feathers-1-1.grassland-temperate-n",
           "kepler-452b": "a.flyer.endo-endotherm-feathers-1-1.grassland-temperate-n"}
 
+SKIN = "a.flyer.endo-ectotherm-skin-1-1.savanna-tropical-n"
+
 
 def linear(c):
     c = np.asarray(c, float)
@@ -132,6 +134,67 @@ class Bird:
                 "gait": {"stride": self.speed, "period": 1., "phase": {}, "duty": {}, "bob": 0, "sink": 0, "nod": 0}, "facts": {**self.facts, "wide": round(2 * (self.at[1] + self.wing), 3)}}
 
 
+class Leather(Bird):
+    """A flyer the model gives bare skin: no feathers, one sheet of skin from the flank to the tips of three long fingers.
+
+    The skin hangs between the fingers in arcs, thick at the arm and thin behind it; the head is blunt, the tail ends in a small vane.
+    """
+    FINGERS = (.40, .66, .88)                                              # where each leaves the hand's edge, in shares of the wing
+
+    def finger(self, u, t):
+        """How near a point of the wing (along it, from front to back) is to a finger bone: 0 on it."""
+        fan = [np.abs(u - (.34 + (f - .34) * step(0, .9, t))) for f in self.FINGERS]
+        return np.min(fan, axis=0)
+
+    def sheets(self, low):
+        out, W, c = [], self.wing, self.chord
+        nu, nv = (15, 6) if low else (260, 90)
+        u = np.linspace(-.04, 1., nu)
+        lead = self.at + np.stack([self.edge(u) * 1.15, W * u, .10 * W * u + .03 * W * np.sin(np.pi * np.clip(u, 0, 1))], 1)
+        wide = 1.22 * c * np.clip(1 - np.clip(u, 0, 1) ** 2.6, .02, 1) ** .75
+        ends = (-.04, *self.FINGERS, 1.)
+        sag = sum(np.where((u >= a) & (u <= b), np.sin(np.pi * np.clip((u - a) / (b - a), 0, 1)), 0) for a, b in zip(ends, ends[1:]))
+        wide = wide * (1 - .20 * np.clip(sag, 0, 1))
+        back = lead - np.stack([wide, 0 * u, .06 * wide], 1)
+        t = np.linspace(0, 1, nv)[None, :]
+        P = lead[:, None] * (1 - t[..., None]) + back[:, None] * t[..., None]
+        P[..., 2] += .30 * wide[:, None] * t ** .6 * (1 - t)
+        bone = np.exp(-(self.finger(u[:, None], t) * W / .006) ** 2) * step(.32, .40, u)[:, None]
+        arm = np.exp(-(t / .07) ** 2) * (1 - .55 * step(.0, 1., u))[:, None]
+        v, f, uv = sheet(P, .0012 + .010 * arm * (W / .3) + .0032 * bone * (1 - .6 * t) * (W / .3))
+        su, sv = uv[:, 0] * 1.04 - .04, (uv[:, 1] + 1) / 2
+        hard = np.clip(np.exp(-(self.finger(su, sv) * W / .008) ** 2) * step(.32, .40, su) + np.exp(-(sv / .09) ** 2), 0, 1)
+        vein = step(.10, .0, np.abs(fbm(np.c_[su * 26, sv * 9, 0 * su], 12, 4)))
+        skin = _mix(self.c["skin"], self.c["thin"], step(.05, .45, sv) * (1 - hard))
+        skin = _mix(skin, self.c["skin"] * .55, vein * .35 * (1 - hard)) * (1 + .12 * fbm(np.c_[su * 60, sv * 40, 0 * su], 5, 3))[:, None]
+        skin = _mix(skin, self.c["dark"], step(.80, 1., su) * .5 + step(.90, 1., sv) * .4)
+        skin = np.clip(np.where(uv[:, 2:] > 0, skin, skin * 1.12), .003, .9)
+        tie = {b: s for b, s in zip(("wing1", "wing2", "wing3", "chest"), self.share(np.clip((v[:, 1] - self.at[1]) / W, 0, 1)))}
+        for side, (a, b) in (("L", (v, f)), ("R", mirrored(v, f))):
+            out.append((a, b, skin, np.full(len(v), .55), {k + side if k != "chest" else k: s for k, s in tie.items()}))
+        n, z = (7, 5) if low else (60, 30), self.z + .10 * self.D            # the vane at the end of the tail
+        a = np.linspace(0, 1, n[0])
+        half = .30 * self.tail * np.sin(np.pi * a ** .7) + .002
+        mid = np.stack([-.55 * self.L - self.tail * (.45 + .62 * a), 0 * a, np.full(n[0], z)], 1)
+        v, f, uv = self.grid(mid + np.outer(half, [0, -1, 0]), mid + np.outer(half, [0, 1, 0]), *n, .25)
+        out.append((v, f, np.clip(np.tile(_mix(self.c["thin"], self.c["dark"], np.array([.4])), (len(v), 1)) * (1 + .2 * fbm(v * 90, 4, 3))[:, None], .003, .9), np.full(len(v), .55), {"tail1": np.ones(len(v))}))
+        return out
+
+    def parts(self):
+        L, d, w, h, z = self.L, self.D / 2, self.W / 2, self.head, self.z
+        body = [q for q in super().parts() if q.name != "beak"]
+        x, up = self.poll[0], self.poll[2]
+        return [*body, Tube("snout", [[x + .30 * h, 0, up - .01 * h, .20 * h, .20 * h], [x + .60 * h, 0, up - .05 * h, .13 * h, .13 * h], [x + .84 * h, 0, up - .07 * h, .085 * h, .09 * h], [x + .95 * h, 0, up - .08 * h, .05 * h, .055 * h]], "head", .08 * h, step=L / 60),
+                Tube("mouth", [[x + .42 * h, .17 * h, up - .11 * h, .010 * h, .03 * h], [x + .70 * h, .115 * h, up - .125 * h, .010 * h, .03 * h], [x + .97 * h, .03 * h, up - .13 * h, .010 * h, .03 * h]], "head", .012 * h, step=L / 90, cut=True),
+                Tube("rod", [[-.52 * L, 0, z + .10 * d, .26 * d, .28 * w], [-.55 * L - .5 * self.tail, 0, z + .2 * d, .12 * d, .12 * w], [-.55 * L - 1.02 * self.tail, 0, z + .2 * d, .05 * d, .05 * w]], ["tail1"] * 3, .1 * d, step=L / 30)]
+
+    def coat(self, a, v, n):
+        z = (v[:, 2] - self.z) / self.D
+        c = _mix(self.c["skin"], self.c["dark"], step(.15, .6, z + .25 * fbm(v * 45, 8, 3)) * .75)
+        c = _mix(c, self.c["pale"], step(-.05, -.45, z) * .8)
+        return np.clip(c * (1 + .14 * fbm(v * 160, 5, 2))[:, None], .003, .9), np.full(len(v), .6)
+
+
 def feathers(cover, flight, below, tip=None, patch=None):
     """The wing: small feathers in front, long ones behind them, another colour underneath."""
     def wing(u, chord, above, v):
@@ -166,15 +229,24 @@ def flyer(s, sky=1.):
     return Bird(m("lengthMm"), m("widthMm"), m("depthMm"), m("neckMm"), m("headMm"), m("tailMm"), wing, .34 * wing, coat, {"kg": round(s["massMg"] / 1e6, 2), "id": s["id"]}, speed, hook=.6)
 
 
+def leather(s, sky):
+    """A bare-skinned species of the atlas: its two colours, darkened as living skin is."""
+    bird = flyer(s, sky)
+    a, b = linear(s["color"]), linear(s["accent"])
+    a = a * .55 + a.mean() * .25
+    out = Leather(bird.L, bird.W, bird.D, bird.neck, bird.head, bird.tail, bird.wing, bird.chord, {"skin": a * .42, "dark": a * .13 + .004, "thin": a * .55, "pale": b * .30 + a * .2}, bird.facts, bird.speed)
+    return out
+
+
 def birds(atlas):
     out = {"kite": Bird(.235, .098, .10, .045, .070, .25, .69, .195, KITE, {"latin": "Milvus migrans", "kg": .8}, 8.5, fork=.20).entry(),
            "vulture": Bird(.30, .125, .125, .05, .072, .27, .80, .26, VULTURE, {"latin": "Cathartes aura", "kg": 1.5}, 9.5).entry()}
     for slug, who in FLYERS.items() if atlas else ():
         d = json.loads((atlas / slug / "atlas.json").read_text(encoding="utf-8"))
         air = d["environment"]
-        s = next(x for x in d["species"] if x["id"] == who)
-        pull = air["gravityMilliG"] / 1000 * 9.81
-        out[slug + ".flyer"] = flyer(s, pull / (air["pressurePa"] * air["molarMg"] / 1e6 / 8.314 / (air["temperatureC"] + 273.15))).entry()
+        of = {x["id"]: x for x in d["species"]}
+        sky = air["gravityMilliG"] / 1000 * 9.81 / (air["pressurePa"] * air["molarMg"] / 1e6 / 8.314 / (air["temperatureC"] + 273.15))
+        out[slug + ".flyer"], out[slug + ".glider"] = flyer(of[who], sky).entry(), leather(of[SKIN], sky).entry()
     return out
 
 

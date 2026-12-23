@@ -96,5 +96,6 @@ GENESIS_LANG({
 "Гроза рядом":"A thunderstorm near by",
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Thunder comes after the lightning: the sound takes as many seconds to get here as the speed of sound in this air demands.",
 "Смерч рядом":"A tornado near by",
+"Звезды у этой планеты нет, поэтому звучать нечему.":"This planet has no star, so there is nothing to sound.",
 "Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through."
 });
