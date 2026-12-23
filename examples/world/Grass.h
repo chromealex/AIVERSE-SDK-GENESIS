@@ -115,6 +115,10 @@ public:
     }
     /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.03) draw(dev,f,true); }
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { to.push_back(pipe_); to.push_back(closePipe_); }
+    bool dress(gfx::Device& dev, const Frame& f, std::size_t k) override {
+        if (models_.empty() || f.altitude<200) return false; if (f.body!=body_) { clear(); body_=f.body; } dev.setPipeline(k ? closePipe_ : pipe_); sunFrame_(); air_.bind(dev,5); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); return true;
+    }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
     /// Every blade and spikelet beside the eye, where stand() and place() of the shader have it, wind and all.
     double brush(int body, Vec eye, double seconds) const override {
