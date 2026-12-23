@@ -90,7 +90,7 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3]; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 

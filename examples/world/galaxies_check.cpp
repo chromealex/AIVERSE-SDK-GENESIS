@@ -43,7 +43,7 @@ int main(int argc, char** argv) {
     for(int k=0;k<3;++k) { int w=0, h=0, n=0; auto* p=stbi_load(k ? argv[k+1] : (data+"/data/milkyway.jpg").c_str(),&w,&h,&n,4); if(!p) return 1; if(k==2) galaxies.picture(*dev,w,h,p); else sky.picture(*dev,k ? gw::Sky::Galaxy : gw::Sky::MilkyWay,w,h,p); stbi_image_free(p); }
     gw::Space space; const auto add=[&](const std::string& id, Vec at, double radius, B::Look look) { B b; b.id=id; b.look=look; b.radius=radius; b.a=length(at); if(b.a>0) b.p=at*(1/b.a); b.pole[2]=0; b.pole[3]=360; space.bodies.push_back(b); };
     add("Earth",{0,0,0},6.371e6,B::Globe); for(std::size_t i=1;i<galaxies.ids().size();++i) if(const auto& id=galaxies.ids()[i];id=="m31" || id=="m87" || id=="cen-a" || id=="ngc-4258" || id=="perseus-a" || id=="ton-618") add(id,galaxies.at(i).at*gw::course::kKpc,2e13,B::Point);
-    gw::SpaceWorlds worlds(space); worlds.date=2461397; galaxies.hosts(space,[](int) { return 0.; }); const auto find=[&](const std::string& s) { for(std::size_t i=0;i<space.bodies.size();++i) if(space.bodies[i].id==s) return int(i); return 0; };
+    gw::SpaceWorlds worlds(space); worlds.date=2461397; const auto find=[&](const std::string& s) { for(std::size_t i=0;i<space.bodies.size();++i) if(space.bodies[i].id==s) return int(i); return 0; };
     gfx::ShaderDesc sd; sd.glslVertex=kFull; sd.glslFragment=kFilm; sd.textureSlots=1; sd.uniformSlots=0; gfx::PipelineDesc pd; pd.shader=dev->createShader(sd); pd.indexType=gfx::IndexType::None; pd.cull=gfx::CullMode::None; pd.depthTest=pd.depthWrite=false; const auto film=dev->createPipeline(pd);
     const auto target=[&](gfx::PixelFormat f) { gfx::TextureDesc t; t.width=W; t.height=H; t.format=f; t.renderTarget=true; return dev->createTexture(t); };
     const auto color=target(gfx::PixelFormat::RGBA16F), depth=target(gfx::PixelFormat::Depth), shot=target(gfx::PixelFormat::RGBA8); bool all=true;
@@ -51,12 +51,12 @@ int main(int argc, char** argv) {
         const Vec scene[3]={{0,1,0},{0,0,1},{1,0,0}}; aiverse::render::Camera camera; camera.fovY=.62f; camera.zNear=gw::kNear; camera.zFar=gw::kFar; camera.lensShift={float(view.lens[0]),float(view.lens[1])};
         const auto turned=[&](Vec v) { return aiverse::render::float3{float(dot(scene[0],v)),float(dot(scene[1],v)),float(dot(scene[2],v))}; };
         const auto x=turned(view.axes.x), y=turned(view.axes.y), z=turned(view.axes.z); const auto q=gw::course::quat({{x.x,x.y,x.z},{y.x,y.y,y.z},{z.x,z.y,z.z}}); camera.setPose({0,0,0},{float(q.x),float(q.y),float(q.z),float(q.w)});
-        const auto begun=std::chrono::steady_clock::now(); bool saved=false; dev->beginFrame(W,H); sky.look(space,worlds,view,worlds.date,std::max(1.,view.focus*.2)/gw::kNear,scene,H); galaxies.look(space,worlds,view,scene,H);
+        const auto begun=std::chrono::steady_clock::now(); bool saved=false; dev->beginFrame(W,H); sky.look(space,worlds,view,worlds.date,std::max(1.,view.focus*.2)/gw::kNear,scene,H); galaxies.look(space,worlds,view,-1,[](int) { return 0.; },scene,H);
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sky.draw(*dev,camera,W,H); galaxies.draw(*dev,camera,W,H); dev->endPass();
         p={}; p.colorTarget=shot; dev->beginPass(p); dev->setPipeline(film); dev->setTexture(0,color); dev->draw(3); dev->endPass();
         dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> o) { for(std::size_t i=3;i<o.size();i+=4) o[i]=255; saved=w>0 && stbi_write_jpg(name.c_str(),w,h,4,o.data(),92); }); dev->endFrame();
         std::printf("%s: focus %.3g kpc, galaxy %.2f, strength %.2f, host %d, %.0f ms %s\n",name.c_str(),view.focus/gw::course::kKpc,view.galaxy,galaxies.strength(),galaxies.host(),std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begun).count(),std::string(dev->lastError()).c_str());
-        std::vector<gw::Name> names; galaxies.names(view,names,W,H); for(const auto& n:names) std::printf("  %s %.3f %.3f %.2f\n",galaxies.ids()[std::size_t(-2-n.body)].c_str(),n.x,n.y,n.strength); all=all && saved;
+        std::vector<gw::Name> names; galaxies.names(space,view,names,W,H); for(const auto& n:names) std::printf("  %s %.3f %.3f %.2f\n",galaxies.ids()[std::size_t(-2-n.body)].c_str(),n.x,n.y,n.strength); all=all && saved;
     };
     if(mode=="flight") {
         const int from=find(argv[7]), to=find(argv[8]); gw::Course c; c.layout(.5,.5,.37); c.start(worlds,from); c.step(worlds,1/60.); c.fly(worlds,to); double t=0;
