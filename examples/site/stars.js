@@ -138,15 +138,18 @@ function place(){const h=sky.clientHeight,W=sky.clientWidth,size=2*box.radius*h*
 function shot(){if(w)GenesisView.paint(canvas,look(w.cat),{turn,fill:FILL});}
 function frame(t){raf=0;if(canvas.hidden)return;raf=requestAnimationFrame(frame);if(document.hidden||t-last<32)return;const d=last?Math.min(t-last,200):33;last=t;if(!held)turn+=d*4e-5;const a=performance.now();shot();if(d>70&&performance.now()-a>25&&++slow===12&&fine>.4){fine*=.65;slow=0;place();}}
 const wake=()=>{if(calm)shot();else if(!raf)raf=requestAnimationFrame(frame);};
-function set(s){scale=clamp(s,LOW,HIGH);place();if(calm)shot();onFrame(view);}
+function set(s){scale=clamp(s,LOW,HIGH);place();if(calm)shot();if(view.follow)view.follow(scale);onFrame(view);}
+let going=0;const gone=()=>{clearTimeout(going);going=0;canvas.hidden=true;cancelAnimationFrame(raf);raf=0;last=0;w=null;};
 Object.assign(view,{
-  show(x){w=x;scale=1;turn=0;view.caption=w.caption;canvas.hidden=false;place();shot();wake();return view;},hide(){canvas.hidden=true;cancelAnimationFrame(raf);raf=0;last=0;w=null;},
+  // It comes up over the ball of the scene and melts away again before the flight goes on. follow(scale): the ball behind keeps its size.
+  show(x){clearTimeout(going);going=0;const was=view.shown;view.shown=x;w=x;scale=1;if(was!==x)turn=0;view.caption=w.caption;const fresh=canvas.hidden;canvas.hidden=false;place();shot();if(fresh&&!calm){canvas.style.opacity=0;void canvas.offsetWidth;}canvas.style.opacity=1;canvas.style.pointerEvents='';wake();return view;},
+  shown:null,follow:null,leave(){if(!view.shown)return;view.shown=null;canvas.style.opacity=0;canvas.style.pointerEvents='none';clearTimeout(going);going=setTimeout(gone,calm?0:350);},hide(){view.shown=null;gone();},
   layout(a){box=a;if(!canvas.hidden){place();if(calm)shot();}},zoom:f=>set(scale/f),home:()=>set(1),wake,dispose(){view.hide();},go(){},
   state:()=>({orbit:true,altitude:R()*2.2/scale,distance:R()*2.2/scale,lat:NaN,lon:NaN,level:Math.log(scale/LOW)/Math.log(HIGH/LOW)}),sink:k=>set(LOW*Math.pow(HIGH/LOW,k)),capture(){shot();return canvas;}});
 canvas.addEventListener('pointerdown',e=>{held={x:e.clientX,turn};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!held)return;turn=held.turn+(held.x-e.clientX)/canvas.clientWidth*2.6;if(calm)shot();});
 for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>{held=null;});
-sky.addEventListener('wheel',e=>{if(canvas.hidden)return;e.preventDefault();view.zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-120,120)*.0016));},{passive:false});
+sky.addEventListener('wheel',e=>{if(!view.shown)return;e.preventDefault();view.zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-120,120)*.0016));},{passive:false});
 
 // ---- its page ------------------------------------------------------------------------------------------
 const EARTH={id:'earth-like',surface:'rocky',climate:'temperate',radius:1,ground:288,warm:300,night:270,pa:101325,ocean:700,stageNo:4,stage:4,teff:5772};

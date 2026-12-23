@@ -249,19 +249,22 @@ function halt(e){
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
-  if(stars)stars.view.hide();live.hidden=flat(w);sky.classList.toggle('flat',flat(w));
+  const paint=()=>{const v=stars.view;still.hidden=true;v.layout(anchor());v.show(w);sky.classList.add('on','flat');clock();height(v);$('#cap').textContent=w.caption;const far=scene&&landed===w?scene.state().distance:0;v.follow=far?k=>scene.view.go({distance:far/k,fly:false}):null;};
+  if(stars){stars.view.follow=null;stars.view.leave();}sky.classList.remove('flat');
   try{
-    if(flat(w)){still.hidden=true;stars.view.layout(anchor());stars.view.show(w);clock();sky.classList.add('on');height(stars.view);$('#cap').textContent=w.caption;landed=w;return;}   // drawn from its numbers (stars.js), until the scene builds such planets itself
-    if(!scene){still.hidden=!w.still;if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
-      const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.flies?'sun':w.id,anchor:anchor(),onFrame:height,onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
+    // The scene has no ground for such a planet yet, only a ball in its place on its orbit: the camera flies there, and the picture drawn from
+    // its numbers (stars.js) comes up over the ball. Opened by its address, with nothing to fly from, it is drawn at once.
+    if(flat(w)&&!landed)paint();
+    if(!scene){still.hidden=!w.still||flat(w);if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
+      const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)height(v);},onHover:tell,title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
         onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
       scene=made;still.hidden=true;need('world/helm.js').then(()=>{helm=helm||window.GenesisHelm.mount(box,{view:()=>scene&&scene.view,orbit:false});}).catch(e=>console.warn(e));if(me!==mine)return;lay();}sky.classList.add('on');
-    if(!await scene.show(w,!calm&&!!landed&&!flat(landed)&&!place)||me!==mine)return;
-    landed=w;$('#cap').textContent=T(w.caption||'');if(place)scene.go({...place,hour:11,fly:false});height(scene);
+    if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
+    landed=w;if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
-  }catch(e){console.warn(e);if(scene)return;halt(e);$('#lift').hidden=true;$('#about').open=true;}
+  }catch(e){console.warn(e);if(flat(w)){if(me===mine){landed=w;paint();}return;}if(scene)return;halt(e);$('#lift').hidden=true;$('#about').open=true;}
 }
-const active=()=>now&&flat(now)&&stars?stars.view:scene;
+const active=()=>now&&flat(now)&&stars&&stars.view.shown?stars.view:scene;
 // + and −: a press is a step, a held button goes on until it is let go, down through the surface of a sea and up again.
 let going=0,longer=false;
 $('#lift').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-zoom]');longer=false;if(!b||e.button)return;try{b.setPointerCapture(e.pointerId);}catch(_){}const way=+b.dataset.zoom<1?-1:1,t0=performance.now();let last=t0,pace=0;cancelAnimationFrame(going);

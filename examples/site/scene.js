@@ -69,7 +69,8 @@ window.GenesisScene = async (canvas, o) => {
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
-      else if (w.kids || w.flies) { const at = w.kids ? w : o.star(w), q = at.system(); if (q && view.system) await view.system(q); if (me !== trip) return false; if (w.kids) overlook(w, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      // A planet whose orbit nobody knows has no place in its system: to its star.
+      else if (w.kids || w.cat) { const at = w.kids ? w : o.star(w), q = at.system(); if (q && view.system) await view.system(q); if (me !== trip) return false; if (w.kids || !q || !q.planets.some(p => p.id === id)) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
       else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
