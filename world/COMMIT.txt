@@ -1,1 +1,1 @@
-b60abf138db8c2d82568d2adb0a59f21b33a9744 (main): a32f3cdf plus lighter ground shaders for phones (745535e9). Engine ddd399ac. CTest 329/329 on 4a01effb, 64/64 scene and site tests on this commit. Mac not run.
+97a6f961f858b850e5b178823856d4cadaa6ea4c (main): d84cacfc plus memory (beccd055: cities, dives and trees go back after leaving) and the loading line that ends. Engine ddd399ac. 64/64 scene and site tests on b53c58cf, after it only World.cpp. Mac not run.
