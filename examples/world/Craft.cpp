@@ -263,6 +263,26 @@ double Craft::nearest(int index, Vec eye, double jd) {
     return best;
 }
 
+double Craft::huddle(int index, Vec eye, double jd, double within, Vec& middle) {
+    double radius=0;
+    const auto b=bodies_.find(index);
+    if (b==bodies_.end()) return 0;
+    for (auto& it:b->second.items) {
+        const auto s=shapes_.find(it.model);
+        if (s==shapes_.end() || !s->second.model || (it.passes && !(index==aimBody_ && it.id==aim_))) continue;
+        fly(index,b->second,it,jd);
+        Place p; if (!pose(index,b->second,it,&s->second,p)) continue;
+        const Vec at=p.at+p.y*s->second.middle; const double r=s->second.size*.75;     // half the diagonal of a flat box, and some more
+        if (length(p.at-eye)-s->second.size*.55>=within) continue;
+        if (!(radius>0)) { middle=at; radius=r; continue; }
+        const Vec way=at-middle; const double far=length(way);
+        if (far+r<=radius) continue;
+        if (far+radius<=r) { middle=at; radius=r; continue; }
+        const double both=(far+r+radius)*.5; middle=middle+way*((both-radius)/far); radius=both;
+    }
+    return radius;
+}
+
 double Craft::touch(int body, const std::string& id, Vec eye, Vec dir) {
     const Item* it=find(body,id); if (!it) return NAN;
     const auto s=shapes_.find(it->model); if (s==shapes_.end() || !s->second.model || s->second.skin.empty()) return NAN;

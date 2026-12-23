@@ -14,7 +14,7 @@ namespace genesis::world {
 /// sunShade(place in the scene, normal): 1 in the sun. Needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0; bindSun() sets both.
 /// sunShadeOff: with a share of the usual step off the surface. The ground takes almost none: a step of centimetres is inside a wheel that
 /// stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
-/// Without the nested maps it reads the engine's one.
+/// Without the nested maps it reads the engine's one. SHADE_HARD before it leaves the half shadow out: for blades and leaves drawn many times over.
 inline constexpr const char* kShadowGlsl=R"(
 #ifndef SHADE_TAPS
 #define SHADE_TAPS 4
@@ -47,6 +47,27 @@ vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
     if(aTorch.x<=0.0)return vec3(0.0);
     vec3 l=torchLight(p*metre,n); return l.x>0.0?l*torchShade(p,flat_):l;
 }
+#if SHADE_TAPS>1 && !defined(SHADE_HARD)
+#define SHADE_WIDE 14.0
+// The sun is a disc, so an edge widens with the way from what throws it: aTo.w of that way to each side, some three millimetres a metre on Mars.
+// m: place in the sheet in texels, d: depth, texel: its width, deep: from depth 0 to 1, in the same unit. hard: what the plain look has given.
+float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard) {
+    float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),way=0.0,met=0.0,lean=texel/(aTo.w*deep);
+    // Only what stands high enough over this place to reach that far with its half shadow: the slope of the ground itself never does.
+    for(int j=0;j<8;++j) {
+        float r=(float(j)+0.6)*(SHADE_WIDE/8.0),a=turn+float(j)*2.3999632,s=texelFetch(tex0,clamp(ivec2(floor(m+0.5+r*vec2(cos(a),sin(a)))),lo,hi),0).r,h=d-s;
+        if(h>r*lean*0.7){way+=h;met+=1.0;}
+    }
+    if(met<0.5||(met>7.5&&hard<0.01))return hard;
+    float wide=min(way/met/lean,SHADE_WIDE); if(wide<1.5)return hard;
+    float lit=0.0;
+    for(int j=0;j<12;++j) {
+        float r=sqrt((float(j)+0.5)/12.0)*wide,a=turn+float(j)*2.3999632;
+        lit+=sunCompare(m+r*vec2(cos(a),sin(a)),d-r*lean*0.35,lo,hi);
+    }
+    return mix(hard,lit/12.0,smoothstep(1.5,3.0,wide));
+}
+#endif
 float sunShadeOff(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
 #if SHADE_TAPS==1
@@ -75,6 +96,9 @@ float sunShadeOff(vec3 p,vec3 n,float off) {
             if(u_shadow.x>0.5)at.y=-at.y;
             ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0); vec2 m=vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5;
             lit=0.0; for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,lo,lo+side-1)/float(SHADE_TAPS);
+#ifndef SHADE_HARD
+            float texel=2.0/(l.z*float(side.x)); if(c>0&&texel<u_sunFar.z*aTo.w*u_sunFar.w)lit=sunSoft(m,d,texel,u_sunFar.z,lo,lo+side-1,lit);
+#endif
         }
         sum+=w*lit; left-=w; if(left<0.01)break;
     }
@@ -214,7 +238,9 @@ public:
         if (frame_.fence!=dev_->gpuSubmissionFence() || !frame_.size) {
             renderer_.bindCustomSunFrame(&frame_); if (frame_.size<kFar+16) { drawn_=false; return; }
             float l[kLevels][4]{}; for (int i=0;i<count_;++i) { l[i][0]=float(cx_[i]/unit_); l[i][1]=float(cy_[i]/unit_); l[i][2]=float(unit_/half_[i]); }
-            const float more[4]={float(count_),2.f/float(side_)*1.5f,0,0}; auto* to=frame_.bytes.data();
+            // more, z: from depth 0 to 1; w: twenty metres of it.
+            const float more[4]={float(count_),2.f/float(side_)*1.5f,float(2*deep_/unit_),float(20/(2*deep_))};
+            auto* to=frame_.bytes.data();
             const float seen[4]={-1,near_,far_,wide_};
             std::memcpy(to+kLight,base_.m,64); std::memcpy(to+kFarMatrix,l,64); std::memcpy(to+kFar,lamp_ ? seen : more,16);
         }
