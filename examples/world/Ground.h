@@ -114,15 +114,15 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 // wrap: cells after which it repeats, a power of two.
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+// A phone takes its patches from the picture of the ground itself, dark places above zero: an octave of noise is eight hashes of whole numbers a pixel.
+float patches() { const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb; return clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; }
 // How much of a place is white. Thin snow lies in patches, long in hollows and on gentle slopes; deep snow leaves only cliffs. far: from the middle of the planet, metres; near: from the lattice of 64 m.
 float snowOn(float share,vec3 far,vec3 near,float level,float px) {
     if(share<0.004)return 0.0;
     float n=0.0,known=0.0,a;
     if(share<0.985) {
 #ifdef ICE_LEAN
-        // A phone takes the patches from the picture of the ground itself: every octave below is eight hashes of whole numbers a pixel.
-        const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb;
-        n=clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; known=0.6;
+        n=patches(); known=0.6;
 #else
         a=smoothstep(3000.0,900.0,px)*0.35; if(a>0.0)n+=a*yearNoise(far/9000.0,65536); known+=a;
         a=smoothstep(260.0,80.0,px)*0.45; if(a>0.0)n+=a*yearNoise(far/800.0,65536); known+=a;
@@ -175,12 +175,22 @@ void main() {
         crownsFar*=max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));      // from orbit no wood is drawn, the map alone knows of it
 #ifdef NEAR
         raw=yearOn(raw,v_season,clamp(form.z*1.3,0.0,1.0),kind.a);
-#else
+#elif !defined(ICE_LEAN)
         raw=yearOn(raw,v_season,0.0,kind.a);      // its woods below, over the photograph
 #endif
     }
+#if defined(ICE_LEAN)&&!defined(NEAR)
+    // A phone takes the pattern of far woods from the picture of the ground: the three octaves of woodGround were a quarter of a frame at twenty kilometres.
+    if(g_leaf.a>0.0&&form.z>0.004) {
+        float away=length(v_pos)*g_offset.w,far=max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w);
+        raw*=1.0-0.6*smoothstep(g_far.z*0.55,g_far.z*1.15,away)*(1.0-far)*smoothstep(0.0,0.8,form.z);
+        float cover=(1.0-exp(-1.5*form.z/clamp(dot(up,v),0.22,1.0)))*far;
+        raw=mix(raw,g_leaf.rgb*woodTone*(1.0-0.7*patches()),cover); n=normalize(mix(n,normalize(up+n*0.6),cover));
+    }
+#else
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
+#endif
 #endif
 #ifdef NEAR
     vec3 base=raw;       // a satellite has nothing to say here
@@ -262,26 +272,36 @@ void main() {
 #ifdef WET
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
+        if(sea>0.0) {
         float nv0=max(dot(up,v),0.02),f=0.02+0.6*pow(1.0-nv0,5.0);
         vec3 deep=mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-below*0.035));
-        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade+deep*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
+        vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade;
+#ifndef LAMPLESS
+        w+=deep*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
+#endif
         c=mix(c,w,sea*step(lake,0.5));
+        }
     }
     if(lake>0.4) {
         // Still water between hills: small waves, gone from the picture before they are finer than its pixels, then only the light they scatter. Once snow stays on the land it lies on ice.
         float px=length(fwidth(v_pos))*g_offset.w,known=smoothstep(1.2,0.15,px); vec3 wave=up,at=g_place.xyz+v_pos*g_offset.w*g_offset.w*turn;
 #ifndef VOID
+#if !defined(ICE_LEAN)||defined(NEAR)
         if(known>0.0) {
             float t=g_place.w; vec2 s=vec2(yearNoise(at*0.5+vec3(t*0.5,0.0,t*0.25),32),yearNoise(at.zxy*0.5+vec3(0.0,t*0.375,7.0),32))*0.05
                 +vec2(yearNoise(at*2.0-vec3(t*0.75,t*0.5,0.0),128),yearNoise(at.yzx*2.0+vec3(5.0,0.0,t),128))*0.035*smoothstep(0.4,0.05,px);
             wave=normalize(up+(a*s.x+b*s.y)*known);
         }
+#endif
         float held=g_season.x>0.5&&g_season.x<1.5?smoothstep(0.45,0.60,v_season.x)*freezes:0.0;
 #else
         float held=0.0;
 #endif
         float nw=max(dot(wave,v),0.02),fw=0.02+0.98*pow(1.0-nw,5.0)*mix(0.62,0.85,known); vec3 body=vec3(0.006,0.024,0.034);
-        vec3 w=body*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky)*(1.0-fw)+v_sky*fw+glint(wave,v,mix(0.34,0.16,known))*shade+body*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
+        vec3 w=body*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky)*(1.0-fw)+v_sky*fw+glint(wave,v,mix(0.34,0.16,known))*shade;
+#ifndef LAMPLESS
+        w+=body*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
+#endif
         c=mix(c,w,smoothstep(0.46,0.54,lake)*(1.0-held));
     }
 #endif
