@@ -218,10 +218,10 @@ public:
     struct Key { int body, face, level, x, y; bool operator==(const Key&) const=default; };
     struct Hash { std::size_t operator()(const Key& k) const {
         std::size_t h=std::size_t(k.body*6+k.face)*31+std::size_t(k.level); h=h*1000003u+std::size_t(k.x); return h*1000003u+std::size_t(k.y); } };
-    struct Wish { Key key; double weight; };
+    struct Wish { Key key; double weight; bool later=false; };      // later: out of the picture, only a guess
 private:
     struct Ball { Vec centre; double reach=0; };
-    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; };      // deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
+    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool far=false; };      // far: half the knots a side will do, in every pass alike. deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
     std::unordered_map<Key,Node,Hash> nodes;
     struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
     mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
@@ -290,7 +290,11 @@ private:
             for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) for (int b=band(d+reach)+1;b<kBands;++b) { auto& z=line[std::size_t(b)][way(i)]; z=std::max(z,v); }
         }
     } skyline;
-    void mesh(gfx::Device& dev, const Shown& t, bool few=false) const { const int by=few ? stride*2 : stride; const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6/(by*by)); if (t.quarter<0) dev.drawIndexed(few ? roughs : indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter)); }
+    void mesh(gfx::Device& dev, const Shown& t, bool few=false) const {
+        few|=t.far; const int by=few ? stride*2 : stride; const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6/(by*by)); dev.setIndexBuffer(few ? rough : ib);
+        if (t.quarter<0) dev.drawIndexed(few ? roughs : indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter));
+    }
+    static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
     static constexpr int kBlind=2;      // levels guessed ahead
     double over=1e9;            // metres from the eye to the ground
@@ -570,9 +574,9 @@ void main() {
             const planet::Tile t{k.face,k.level,k.x,k.y}; const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
             return !side(at,half*1.05) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
-        const auto want=[&](const Key& k, double weight) {
+        const auto want=[&](const Key& k, double weight, bool later=false) {
             auto& n=nodes[k]; n.seen=now;
-            if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight});
+            if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight,later});
         };
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
         const auto away=[&](const Node& n) {
@@ -644,7 +648,7 @@ void main() {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
-                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || nodes.size()<800) want(q,weight*(stands ? 1 : 1e-3)); }        // for the next turn of the head, while there are few
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || nodes.size()<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
                     else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;
@@ -668,6 +672,8 @@ void main() {
         std::sort(faces.begin(),faces.end());
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.ball.centre-f.eye)-a.ball.reach<planet::length(b.ball.centre-f.eye)-b.ball.reach; });
+        // A phone spends as long on the knots of the ground as on its pixels: behind the nearest tiles every second one is enough.
+        if (stride>1) for (std::size_t i=kFine;i<out.tiles.size();++i) out.tiles[i].far=out.tiles[i].node->tile.level>=4;
     }
     /// For checks: how many of these sights (unit, axes of the body) meet ground that is loaded and not drawn, a hole in the picture.
     /// `where`: the last such place. The first `far` metres count.
@@ -699,6 +705,12 @@ void main() {
         return out;
     }
     void asked(const Key& k) { nodes[k].asked=now; }
+    enum class Way { Here, Wanted, Gone };
+    /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
+    Way still(const Key& k, double patience) {
+        const auto i=nodes.find(k); if (i==nodes.end() || i->second.ready) return Way::Here;
+        if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
+    }
     bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m.
@@ -748,8 +760,7 @@ void main() {
     /// The ground without light for the layers: Frame::groundSheet, groundMarks, groundDepth. normals: instead of the marks, for the eye under water.
     /// few: a mesh of a quarter of the triangles, enough for clouds to end at the ground.
     void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false, bool few=false) const {
-        dev.setPipeline(sheetPipe); dev.setIndexBuffer(few ? rough : ib);
-        if (mud.valid()) dev.setTexture(3,mud);
+        dev.setPipeline(sheetPipe); if (mud.valid()) dev.setTexture(3,mud);
         for (const auto& t:v.tiles) {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb);

@@ -54,18 +54,21 @@ public:
             const Vec turned=axis(w,0), north=axis(w,1); const double x=-planet::dot(to,turned), y=-planet::dot(to,north), z=-planet::dot(to,up); const float* m=o.box; double d;
             if (o.known) { const double dx=std::max(std::fabs(x-m[0])-m[3],0.), dy=std::max(std::fabs(y-m[1])-m[4],0.), dz=std::max(std::fabs(z-m[2])-m[5],0.); d=std::sqrt(dx*dx+dy*dy+dz*dz); } else d=std::max(flat-w.clear,0.);
             const double tall=o.known ? 2*std::max(m[5],m[3]) : 60, seen=tall/std::max(d,1.)/pixel; if (seen<.7) continue;
+            const double need=f.needed(o.known ? at+turned*double(m[0])+north*double(m[1])+up*double(m[2]) : at,o.known ? std::sqrt(double(m[3])*m[3]+double(m[4])*m[4]+double(m[5])*m[5]) : w.clear+400.);
+            if (need>0) o.view=now_; const bool idle=now_-o.view>Frame::kIdle && o.mesh[std::size_t(kDetails-1)].points.valid();       // behind the camera the coarsest one stands
             // Which details this distance needs and how much of each: `a` is the finer one.
-            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
+            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1 && !idle;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
             const int fine=std::max(a,finest), coarse=std::max(a+(mix>0 ? 1 : 0),finest); if (fine==coarse) mix=0;
-            for (const int k:{kDetails-1,coarse,fine}) { auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
+            if (idle) for (int k=0;k<kDetails-1;++k) if (k!=fine && o.mesh[std::size_t(k)].points.valid()) drop(dev,o.mesh[std::size_t(k)]);
+            for (const int k:{kDetails-1,coarse,fine}) { if (need<=0 && k!=kDetails-1 && !o.mesh[std::size_t(k)].points.valid()) continue; auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
             // Until a detail comes the nearest one that is here stands for it.
             const auto stand=[&](int k) { for (int j=k;j<kDetails;++j) if (o.mesh[std::size_t(j)].points.valid()) return j; for (int j=k-1;j>=0;--j) if (o.mesh[std::size_t(j)].points.valid()) return j; return -1; };
             const int p=stand(fine), q=stand(coarse); const float whole=float(std::clamp((seen-.7)/1.6,0.,1.));
             if (p>=0 && o.known) { if (p==q || mix<=0) draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,0,whole,p,int(i)}); else { draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,float(mix),1,p,int(i)}); draw_.push_back({&o,&o.mesh[std::size_t(q)],at,d,0,float(mix),q,int(i)}); } }
-            if (d<3500*near) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
+            if (d<3500*near && !idle) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
         }
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
-        if (wantStuffs) { if (stuffSide_!=side) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
+        if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
             for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,0,i,side/256},25.}); } }
         else if (stuffSide_>1 && now_>usedStuffs_+60) stuffs(dev,1);
         share_=all ? double(have)/double(all) : 1;
@@ -111,7 +114,7 @@ public:
 private:
     static constexpr int kDetails=5; static constexpr double kUpTo[kDetails-1]{55,220,800,3000}, kHigh=130000;      // metres to the box of the model
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; float box[7]{}; double used=0, failed=0; };
-    struct One { bool known=false; double high=0; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
+    struct One { bool known=false; double high=0, view=-1e9; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
     struct Drawn { One* of; Mesh* mesh; Vec at; double distance; float lo, hi; int detail, place; };
     struct Block { float east[4], north[4], up[4], at[4], middle[4], half[4], more[4], clip[16]; };
 
@@ -135,18 +138,19 @@ private:
     void clear(gfx::Device& dev) { for (int i=0;i<2;++i) { if (view_[i].valid()) dev.destroyTextureView(view_[i]); view_[i]={}; if (sheet_[i].valid()) dev.destroyTexture(sheet_[i]); sheet_[i]={}; } has_=0; }
     /// The two arrays of the stuffs, empty. One dot a side: nothing is near.
     bool stuffs(gfx::Device& dev, int n) {
-        clear(dev); stuffSide_=n; int levels=1; while (n>>levels) ++levels;
-        for (int i=0;i<2;++i) { gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=n; t.arrayLayers=kStuffs; t.mipLevels=levels; t.label=i ? "stuffs, form" : "stuffs"; sheet_[i]=dev.createTexture(t); gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=levels; v.arrayLayerCount=kStuffs; view_[i]=dev.createTextureView(sheet_[i],v); if (!view_[i].valid()) return false; }
+        clear(dev); stuffSide_=n; if (n<2) needs_=0; room_=needs_>>kUsual ? kStuffs : kUsual; int levels=1; while (n>>levels) ++levels;
+        for (int i=0;i<2;++i) { gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=n; t.arrayLayers=room_; t.mipLevels=levels; t.label=i ? "stuffs, form" : "stuffs"; sheet_[i]=dev.createTexture(t); gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=levels; v.arrayLayerCount=room_; view_[i]=dev.createTextureView(sheet_[i],v); if (!view_[i].valid()) return false; }
         return true;
     }
     bool stuff(gfx::Device& dev, int layer, int n, const std::uint8_t* b, std::size_t size) {
-        if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
+        if (layer>=room_ && layer<kStuffs) return true; if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
         for (int i=0;i<2;++i) { int level=0; for (int k=n;k;k/=2,++level) { gfx::TextureUploadDesc u; u.mipLevel=level; u.arrayLayer=layer; u.width=u.height=k; u.rowPitchBytes=k*4; u.data=b; if (!dev.updateTextureRegion(sheet_[i],u)) return false; b+=std::size_t(k)*std::size_t(k)*4; } }
         has_|=1u<<layer; return true;
     }
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_; std::string error_; double now_=0, share_=1, close_=1e300, usedStuffs_=0, stuffFailed_=0; std::array<One,town::kLandmarks.size()> one_; std::vector<Drawn> draw_; std::vector<Want> open_;
-    gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle sheet_[2]; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; int stuffSide_=0; std::uint32_t has_=0, needs_=0;
+    gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle sheet_[2]; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; static constexpr int kUsual=17; int stuffSide_=0, room_=kStuffs;       // cities use the first seventeen stuffs, the rest are for places of disasters: eleven megabytes each
+    std::uint32_t has_=0, needs_=0;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 lEast, lNorth, lUp, lAt, lMiddle, lHalf, lMore; mat4 lClip; };
