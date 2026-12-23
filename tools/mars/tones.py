@@ -102,7 +102,7 @@ def country(tone, north, south, west, east):
 def main(out):
     listed = json.loads((out / "heights.json").read_text(encoding="utf-8"))
     listed.pop("tones", None)
-    blob = bytearray((out / "heights.bin").read_bytes()[:listed["at"][-1]])
+    blob = bytearray((out / "heights.bin").read_bytes()[:listed["closer"]["at"][-1]])
     at, levels, corners = [], [], []
 
     def add(v):
@@ -127,8 +127,8 @@ def main(out):
                 add(fine[y:y + SIZE, x:x + SIZE])
                 corners += [(90 - north) * FINE + y, (west + 180) * FINE + x]
     at.append(len(blob))
-    listed["tones"] = {"source": "Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS; THEMIS-IR Day 100 m, NASA/JPL/ASU", "size": SIZE, "unitM": UNIT, "radiusM": listed["radiusM"], "levels": levels,
-                       "places": {"first": first, "perDegree": FINE, "unitM": CLOSE, "nearM": 1600, "corners": corners}, "at": at}
+    listed["tones"] = {"source": "Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS; THEMIS-IR Day 100 m, NASA/JPL/ASU", "size": SIZE, "unitM": UNIT, "radiusM": listed["radiusM"], "nearM": 1600, "levels": levels,
+                       "places": {"first": first, "perDegree": FINE, "unitM": CLOSE, "corners": corners}, "at": at}
     (out / "heights.bin").write_bytes(blob)
     (out / "heights.json").write_text(json.dumps(listed, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"tones: {first} pieces of the planet, {len(at) - 1 - first} of places, {(before - at[0]) / 1e6:.1f} and {(len(blob) - before) / 1e6:.1f} MB; {len(blob) / 1e6:.1f} MB in all")
