@@ -60,6 +60,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <unordered_set>
 #include <emscripten/emscripten.h>
@@ -118,13 +119,14 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { bool mat=false; std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { bool mat=false, bygone=false; std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
     Rings* rings=nullptr;
     Floes* floes=nullptr; Pack* pack=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
+    std::set<int> bygone_;                      // bodies whose animals belong to another age
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
@@ -447,7 +449,7 @@ public:
             e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
             if (q.has("canopy")) {
                 const auto& c=q["canopy"]; auto& p=e.wood.emplace();
-                p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth");
+                p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth",c["agoMa"].toDouble(0)); e.bygone=c.has("agoMa");
                 for (std::size_t i=0;i<3;++i) { p.leaf[i]=float(c["leafColor"][i].toDouble(p.leaf[i])); p.bark[i]=float(c["stemColor"][i].toDouble(p.bark[i])); }
             }
             if (q.has("clouds")) { const auto& c=q["clouds"]; e.clouds.radius=b.radius; e.clouds.baseM=c["baseM"].toDouble(1000); e.clouds.topM=c["topM"].toDouble(11000); e.clouds.windMS=c["windMS"].toDouble(10); e.clouds.cells=int(c["cells"].toDouble(3)); e.clouds.air=e.model; e.cloudy=true; }
@@ -476,6 +478,7 @@ public:
                 if (b.look==Body::Star && star) star->remove(i);
                 if (b.look==Body::Giant && giant) giant->skin(i,{},{});
                 for (auto* t:{&x.skin.map,&x.skin.rings}) if (t->valid()) { dev->destroyTexture(*t); *t={}; }
+                if (bygone_.erase(i)) fauna->kinds(i,0,{});
                 Body none; none.id=b.id; none.gone=true; none.radius=1e-3; none.at={0,0,1e24}; b=none;
                 x.globe=x.airy=x.cloudy=x.sea=x.pictured=x.mapped=false; x.wood.reset(); x.shades.clear(); if (x.sheets && i!=seaOf && std::size_t(i)<views.size()) { views[std::size_t(i)].air.sheets=&vacuum; x.sheets->shutdown(*dev); x.sheets.reset(); } x.asked=~0; continue;
             }
@@ -631,7 +634,7 @@ public:
     int animals(int body, const std::string& table, const std::string& key) {
         if (!fauna) return 0;
         auto k=faunaKinds(planet::Json(table),key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
-        if (n) fauna->kinds(body,seed,std::move(k)); dirty=true; return n;
+        if (n) fauna->kinds(body,seed,std::move(k)); if (n && planet::Json(table).yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); dirty=true; return n;
     }
     void animal(int body, int kind, int beast) { if (fauna && herd && beast>=0) fauna->model(body,kind,beast,herd->stride(beast)); dirty=true; }
     void seek(int body, int kind, Vec from) {
@@ -1017,7 +1020,9 @@ public:
         dirty=true;
     }
     /// Cities, craft, animals and wrecks belong to our days; ice, stone, clouds and gas do not.
+    /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
     bool ours_(const Layer& l) const {
+        if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : &l==forest && extra[std::size_t(home_)].bygone)) return false;
         const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,traces,fallen,herd,fauna,grass,forest,vents,undersea};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
@@ -1436,7 +1441,7 @@ public:
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
-        const bool alive=aged<0 && (!era.on || era.today) && wild(near,dir,dt);        // herds are of our days; round a body that is not there they would be looked for without end
+        const bool alive=aged<0 && (!era.on || era.today || bygone_.contains(near)) && wild(near,dir,dt);        // herds are of our days, or of the age whose ground this is; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool stirs=goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100), waves=busy || stirs;     // the gas of a star boils

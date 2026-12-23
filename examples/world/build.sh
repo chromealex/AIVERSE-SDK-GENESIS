@@ -14,6 +14,7 @@ cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/wo
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
 cp -r "$src/neutrons" "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$src/wreck" "$out/"
 rm -rf "$out/animals"; cp -r "$src/animals" "$out/animals"; cp "$src/fauna.json" "$out/animals/"
+rm -rf "$out/bygone"; cp -r "$src/bygone" "$out/bygone"; cp "$src/bygone.js" "$src/bygone.json" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
 rm -rf "$out/traffic"; cp -r "$src/traffic" "$out/traffic"

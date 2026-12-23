@@ -84,6 +84,8 @@ async function open(story, base, tell, lay, spread, spin) {
     /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
     parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, rgba: tone }, air: [...want.slice(32, 39)], photo: want[22],
       drift: drift && { plates: drift.d.plates, id: drift.id, fine: drift.small, turns: drift.turns(aim), share: drift.fine(aim) } }),
+    /// Where the plates are at this moment, for bygone.js.
+    get plates() { return { id: d.id, nowGyr: d.nowGyr, state: { t: aim }, drift: drift && { plates: drift.d.plates, id: drift.id, turns: drift.turns(aim) } }; },
     begin() { if (live) return; live = true; for (const [k, f] of kept) if (!f() && k === 'sheets' && drift) console.warn('world: the sheets of the plates were refused: continents stand still'); kept.clear(); },
     go(t) {
       const s = story.at(t); want = numbers(s); aim = t; settled = false;

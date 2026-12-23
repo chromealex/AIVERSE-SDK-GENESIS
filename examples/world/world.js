@@ -350,7 +350,7 @@ function pulsar(q, epoch, infos) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', past: HERE + 'bygone/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -714,7 +714,7 @@ async function mount(canvas, o) {
       const p = await (what === 1 ? scene.bodies[body].map || pixels(o.solar + names[body] + '/color.jpg', big) : scene.bodies[body].ringPicture || exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
     },
     /// The engine sees a kind for the first time: its model is fetched.
-    async animal(body, kind) { const w = view.wild, k = w.table.planets[names[body]].kinds[kind]; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
+    async animal(body, kind) { const w = ages.twin && ages.twin.now === body ? ages.twin.wild : view.wild, k = w.table.planets[names[body]].kinds[kind]; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
     // How thin the clouds are over the picture, read behind the frames.
     veiled(gl, w, h) {
       if (veil.sync) return; veil.pack ||= gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, veil.pack); if (veil.w !== w) gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ);
@@ -780,6 +780,10 @@ async function mount(canvas, o) {
     reshape([{ i, gone: true }]); Object.assign(scene.bodies[i], { gone: true, parent: -1, map: null }); names[i] = ''; delete globes[i]; if (open[i] !== undefined) { delete open[i]; tell({ close: i }); } ages.hidden.delete(i);
   }
   const land = (from, i, s) => M._world_swap(from, i, s.lat, s.lon, s.distance, s.tilt, s.heading);
+  // The animals of another age (bygone.js, bygone.json): those whose time it is, where the plates had carried the places of their finds.
+  let bygone = null; const bygones = () => bygone = bygone || Promise.all([json(HERE + 'bygone.json' + PAIR), window.GenesisBygone || script(HERE + 'bygone.js' + PAIR)]).then(r => bygones.list = r[0]).catch(e => { bygone = null; throw e; });
+  const folk_ = a => { if (!bygones.list) { bygones().catch(e => console.warn('world: ' + e.message)); return null; } if (!a.folk || a.folk.t !== a.t) { const table = GenesisBygone.table(bygones.list, a.plates); a.folk = { t: a.t, wild: table && { table, base: o.past } }; } return a.folk.wild; };
+  async function settle_(a, n) { try { await bygones(); if (!ages.twin || ages.twin.now !== n) return; const w = ages.twin.wild = folk_(a); if (w) heapText(JSON.stringify(w.table), p => heapText(a.body, k => M._world_animals(n, p, k))); } catch (e) { console.warn('world: ' + e.message); } }
   /// Back to the body as age.js draws it, or to today's.
   function up_() {
     const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s); bury(w.now);
@@ -795,7 +799,7 @@ async function mount(canvas, o) {
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1;
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1;
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
@@ -1090,21 +1094,28 @@ async function mount(canvas, o) {
     async animals(table, base = '') {
       const t = typeof table === 'string' ? await json(table) : table; this.wild = { table: t, base }; herdsOf(names); return this;
     },
+    /// Who lives on the body in the middle of the picture at the moment shown: {table, base} as animals() takes them, null: nobody that is known.
+    get living() { const id = this.state().body; if (this.aged !== id) return this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
-      const s = { ...this.state(), ...from }, w = this.wild, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
+      if (this.aged) await bygones().catch(() => {});
+      const s = { ...this.state(), ...from }, w = this.living, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
+      if (p.past && !(ages.twin && ages.twin.wild === w)) {      // no ground of that age yet: it is made once the camera has come down over the land where the finds are
+        const k = Math.max(0, p.kinds.findIndex(q => (q.id || q.file) === file)), l = p.kinds[k].lands[0]; await this.go({ lat: (l[0] + l[1]) / 2, lon: (l[2] + l[3]) / 2, distance: 9e5, tilt: 0, heading: 0, fly: true });
+        for (const from = performance.now(); !(ages.twin && ages.twin.wild === w);) { if (this.living !== w || performance.now() - from > 60000) return null; await new Promise(ok => setTimeout(ok, 100)); }
+        s.lat = this.state().lat; s.lon = this.state().lon; }
       for (let i = 0; i < (file ? 1 : n); i++) {
-        const k = file ? p.kinds.findIndex(q => q.file === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
+        const k = file ? p.kinds.findIndex(q => (q.id || q.file) === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
         M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) await new Promise(r => setTimeout(r, 30));
-        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await this.beast(q.file, w.base, q.speed).catch(() => 0); return { body: s.body, lat, lon, distance, tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real }; }
+        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await this.beast(q.file, w.base, q.speed).catch(() => 0); return { body: s.body, lat, lon, distance, tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
       }
       return null;
     },
     /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
     herds() {
-      const p = this.wild && this.wild.table.planets[this.state().body]; if (!p || this.aged === this.state().body) return [];
+      const l = this.living, p = l && l.table.planets[this.state().body]; if (!p || p.past && !(ages.twin && ages.twin.wild === l)) return [];
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
-      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
+      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
     /// The engine's number of an animal, its file fetched once.
     beast(file, base, speed) {
