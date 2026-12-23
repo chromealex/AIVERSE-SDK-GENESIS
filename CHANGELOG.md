@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
 - Cities: the ground of a town is level, without cones and steps from the faults of the height tiles; rivers of the Arctic survey no longer have their bridges in them as walls of earth that came up through the deck; ramps do not go under the ground ([docs](docs/cities.md#мосты-и-развязки)).
 - Cities come sooner: the map and heights of a place are fetched while the camera is on its way, streets and plain houses come before the fine ones, and the town no longer waits in line behind trees and stones ([docs](docs/cities.md)).
 - Site: names in the scene keep their buttons and are written only when they change, numbers beside the picture go four times a second on phones: the panels no longer take most of the frames of a zoom. A tab left open offers the newer build (`examples/site/scene.js`, `explore.js`).
