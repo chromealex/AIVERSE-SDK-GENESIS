@@ -52,6 +52,7 @@ public:
     void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_.set(m.engine()); }
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
+        h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
         h.place=kPlaceGlsl; h.lamp=true; h.airTextures=air_.textures; h.bindAir=air_.bind;
         h.air=[glsl=air_.glsl](int first) { return glsl(first)+
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
@@ -104,6 +105,15 @@ public:
 private:
     static constexpr int kShade=1024;                                         // points of the map of the ice, a side
     static constexpr double kShadeHalf=170, kShadeDeep=700;                   // metres it reaches to the sides, along the light
+    // Ice over a place for the waves of the engine. The map of it knows points kilometres apart, and one on land knows none: a frozen coast would
+    // have a strip of open sea with surf. So a place without ice beside land takes the ice of its neighbours.
+    double iced(Vec d) const {
+        if (!ice_.share) return 0;
+        const double s=ice_.share(d); if (s>.5 || !heights_) return s;
+        const Vec east=planet::normalize(planet::cross(std::fabs(d.y)>.99 ? Vec{1,0,0} : Vec{0,1,0},d)), north=planet::cross(d,east); double most=s; bool land=heights_(d,4000)>model_.level;
+        for (int k=0;k<4;++k) { const Vec q=planet::normalize(d+(k&1 ? east : north)*((k&2 ? 5000 : -5000)/model_.radius)); most=std::max(most,ice_.share(q)); land|=heights_(q,4000)>model_.level; }
+        return land ? most : s;
+    }
     // Among polar ice the water is as clear as in the tropics or clearer, there is little light and food for plankton: a white disc was
     // seen down to 80 m in the Weddell Sea in October 1986. A few percent of ice are enough: bergs drift there. The engine's clearest
     // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light. Floes break the short waves and take the wind off the water.
