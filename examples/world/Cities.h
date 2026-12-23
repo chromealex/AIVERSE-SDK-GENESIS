@@ -329,7 +329,7 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000) return;
         dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); pieces(d,[&](Vec p, double r) { return f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
 
@@ -373,7 +373,7 @@ public:
     void lay(gfx::Device& dev, const Frame& f) {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.12 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
+        (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.05 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     /// What the shaders of the houses read.
     void looks(gfx::Device& dev, const Air& air) {

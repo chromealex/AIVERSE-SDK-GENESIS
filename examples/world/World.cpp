@@ -559,7 +559,7 @@ public:
         renderer.setShadowPrecision(.1f,40,10,1.5f);    // the engine's margin of two units is metres beside a craft: a third of the map would lie beside the picture
         if (!vacuum.init(d)) return false;
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
-        ground.stride=lean ? 2 : 1; if (!ground.init(d) || !heaven.init(d)) return false;
+        ground.stride=lean ? 2 : 1; if (!ground.init(d,lean) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
         const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
@@ -1530,7 +1530,7 @@ public:
         const bool afar=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
         const bool unready=afar && ground.untried(extra[std::size_t(near)].airy); if (unready_ && !unready) { last_=seconds; played_at_=submitted; } unready_=unready;
         parts_.clear(); const bool part=afar && untried(near), rehearse=unready || part; if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
-        pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
+        pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
