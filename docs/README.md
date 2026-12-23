@@ -38,6 +38,7 @@ Labels:
 | Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | Inside an icy moon: the crack, the ice, the ocean and the bed of Enceladus, what is known and what is drawn | `examples/world/Inside.h`, `InsideField.h`, `InsideLayer.h`, `inside.js` | experimental | [inside.md](inside.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
+| Dinosaurs and woods on the Earth of the past, where their bones are found | `examples/world/bygone.js`, `tools/blender/dinos.py` | experimental | [bygone.md](bygone.md) *RU* |
 | The Solar System of the site: planets, rings, moons, belts, artificial satellites | `examples/solar/solar.js` | experimental | [solar.md](solar.md) *RU* |
 | The spacecraft of the site: every craft that reached a body, rover tracks on Mars | `examples/craft/craft.js` | experimental | [craft.md](craft.md) *RU*, [craft-mars.md](craft-mars.md) *RU* |
 | Measured heights of the whole Moon and Mars for the viewer on AIVERSE | `examples/planet/MoonHeights.h` | experimental | [moon-heights.md](moon-heights.md) *RU* |
