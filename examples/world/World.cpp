@@ -746,6 +746,7 @@ public:
             const Vec d=normalize(glades[0].b), e=normalize(cross({0,1,0},d)), n=cross(d,e); glades.push_back({glades[0].a,normalize(gladeAt+(e*g.east+n*g.north)*(1/length(glades[0].a)))*length(glades[0].a),g.spread*1.5+8}); if (forest) forest->glade(gladeOf,glades); } }
         dirty=true;
     }
+    bool strolls_=false;        // the animals of the walk have come
     std::vector<Forest::Glade> glades; int gladeOf=-1; Vec gladeAt;
     /// Open ground for a view of animals: from the camera, `back` metres behind the place, to `ahead` metres past it, r metres to either side. body -1: the trees come back.
     void glade(int body, Vec dir, double heading, double back, double ahead, double r) {
@@ -1642,8 +1643,9 @@ public:
         if (moved || course.moving()) steady=0; else steady+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
-        // Animals come when the ground under the place is there in full.
-        if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
+        // Animals come when the ground under the place is there in full: as fine as they stand on, or, in a small window that never asks for that, all it asks for.
+        if (among && !course.moving() && share>=1 && seconds-grew_>1) strolls_=true; else if (!among) strolls_=false;
+        if (among && (strolls_ || ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2)) stroll.step(*herd,dt);
         tend(dt);
         const bool alive=aged<0 && (!era.on || era.today || bygone_.contains(near)) && wild(near,dir,dt);        // herds are of our days, or of the age whose ground this is; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
