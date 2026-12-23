@@ -48,7 +48,7 @@ NAMED = [
     ("ton-618", 187.10375, 31.477222, 5580, 60, B, "n488", .85, 40, 1, "", ""),
     ("lmc", 80.8938, -69.7561, .0496, 5, R, "n4449", .85, 170, 1, "Большое Магелланово Облако", "Large Magellanic Cloud"),
     ("smc", 13.1867, -72.8286, .0628, 3.5, R, "n4214", .6, 45, 1, "Малое Магелланово Облако", "Small Magellanic Cloud"),
-    ("m33", 23.4621, 30.6599, .85, 8.7, D, "m74", .61, 23, 1, "Треугольник", "Triangulum Galaxy"),
+    ("m33", 23.4621, 30.6599, .85, 8.7, D, "m74", .61, 23, 1, "M33, Треугольник", "M33, Triangulum"),
     ("m81", 148.8882, 69.0653, 3.63, 15.7, D, "n488", .52, 157, 1, "M81, Боде", "M81, Bode’s Galaxy"),
     ("m82", 148.9697, 69.6794, 3.53, 6.6, R, "n4449", .4, 66, 1, "M82, Сигара", "M82, Cigar Galaxy"),
     ("m83", 204.2538, -29.8657, 4.92, 14.1, D, "m61", .89, 45, 1, "M83", "M83"),
@@ -69,6 +69,32 @@ NAMED = [
     ("ngc-383", 16.8540, 32.4126, 68, 30, B, "n488", .9, 30, 1, "Скопление Рыб", "Pisces Cluster"),
 ]
 CLUSTERS = {"m87": (8, 3000, 16.8, 1.1), "ngc-1399": (3.5, 2400, 20, .7), "perseus-a": (2.2, 8500, 77.5, 1.6), "ngc-4889": (2, 9800, 100, 1.8), "ngc-4696": (3, 5600, 42, 1.2), "ngc-3311": (2.2, 5200, 55, 1.1), "eso-137-6": (2.2, 7000, 70, 1.4)}      # degrees, cz up to, Mpc, depth Mpc
+
+
+# Names in the other languages of the site; what is not here is written as in English.
+WORDS = {
+    "milky-way": {"de": "Milchstraße", "es": "Vía Láctea", "fr": "Voie lactée", "ja": "天の川銀河", "pt": "Via Láctea", "zh": "银河系"},
+    "m31": {"de": "Andromedagalaxie", "es": "Galaxia de Andrómeda", "fr": "Galaxie d’Andromède", "ja": "アンドロメダ銀河", "pt": "Galáxia de Andrômeda", "zh": "仙女座星系"},
+    "cen-a": {"es": "Centauro A", "fr": "Centaurus A", "ja": "ケンタウルス座A", "pt": "Centauro A", "zh": "半人马座A"},
+    "lmc": {"de": "Große Magellansche Wolke", "es": "Gran Nube de Magallanes", "fr": "Grand Nuage de Magellan", "ja": "大マゼラン雲", "pt": "Grande Nuvem de Magalhães", "zh": "大麦哲伦云"},
+    "smc": {"de": "Kleine Magellansche Wolke", "es": "Pequeña Nube de Magallanes", "fr": "Petit Nuage de Magellan", "ja": "小マゼラン雲", "pt": "Pequena Nuvem de Magalhães", "zh": "小麦哲伦云"},
+    "m33": {"de": "M33, Dreiecksgalaxie", "es": "M33, galaxia del Triángulo", "fr": "M33, galaxie du Triangle", "ja": "M33、さんかく座銀河", "pt": "M33, galáxia do Triângulo", "zh": "M33，三角座星系"},
+    "m81": {"de": "M81, Bodes Galaxie", "es": "M81, galaxia de Bode", "fr": "M81, galaxie de Bode", "ja": "M81、ボーデの銀河", "pt": "M81, galáxia de Bode", "zh": "M81，波德星系"},
+    "m82": {"de": "M82, Zigarrengalaxie", "es": "M82, galaxia del Cigarro", "fr": "M82, galaxie du Cigare", "ja": "M82、葉巻銀河", "pt": "M82, galáxia do Charuto", "zh": "M82，雪茄星系"},
+    "ngc-253": {"de": "Sculptor-Galaxie", "es": "Galaxia del Escultor", "fr": "Galaxie du Sculpteur", "ja": "ちょうこくしつ座銀河", "pt": "Galáxia do Escultor", "zh": "玉夫座星系"},
+    "m51": {"de": "M51, Whirlpool-Galaxie", "es": "M51, galaxia del Remolino", "fr": "M51, galaxie du Tourbillon", "ja": "M51、子持ち銀河", "pt": "M51, galáxia do Redemoinho", "zh": "M51，涡状星系"},
+    "m101": {"de": "M101, Feuerradgalaxie", "es": "M101, galaxia del Molinete", "fr": "M101, galaxie du Moulinet", "ja": "M101、回転花火銀河", "pt": "M101, galáxia do Cata-vento", "zh": "M101，风车星系"},
+    "m104": {"de": "M104, Sombrerogalaxie", "es": "M104, galaxia del Sombrero", "fr": "M104, galaxie du Sombrero", "ja": "M104、ソンブレロ銀河", "pt": "M104, galáxia do Sombreiro", "zh": "M104，草帽星系"},
+    "m49": {"de": "M49, Virgo-Haufen", "es": "M49, cúmulo de Virgo", "fr": "M49, amas de la Vierge", "ja": "M49、おとめ座銀河団", "pt": "M49, aglomerado de Virgem", "zh": "M49，室女座星系团"},
+    "ngc-1399": {"de": "Fornax-Haufen", "es": "Cúmulo de Fornax", "fr": "Amas du Fourneau", "ja": "ろ座銀河団", "pt": "Aglomerado de Fornax", "zh": "天炉座星系团"},
+    "ngc-4696": {"de": "Centaurus-Haufen", "es": "Cúmulo de Centauro", "fr": "Amas du Centaure", "ja": "ケンタウルス座銀河団", "pt": "Aglomerado de Centauro", "zh": "半人马座星系团"},
+    "ngc-3311": {"de": "Hydra-Haufen", "es": "Cúmulo de Hidra", "fr": "Amas de l’Hydre", "ja": "うみへび座銀河団", "pt": "Aglomerado da Hidra", "zh": "长蛇座星系团"},
+    "eso-137-6": {"de": "Norma-Haufen", "es": "Cúmulo de Norma", "fr": "Amas de la Règle", "ja": "じょうぎ座銀河団", "pt": "Aglomerado de Norma", "zh": "矩尺座星系团"},
+    "ngc-4889": {"de": "Coma-Haufen", "es": "Cúmulo de Coma", "fr": "Amas de la Chevelure", "ja": "かみのけ座銀河団", "pt": "Aglomerado de Coma", "zh": "后发座星系团"},
+    "ngc-6166": {"de": "Haufen Abell 2199", "es": "Cúmulo Abell 2199", "fr": "Amas Abell 2199", "ja": "銀河団 Abell 2199", "pt": "Aglomerado Abell 2199", "zh": "星系团 Abell 2199"},
+    "ngc-383": {"de": "Fische-Haufen", "es": "Cúmulo de Piscis", "fr": "Amas des Poissons", "ja": "うお座銀河団", "pt": "Aglomerado de Peixes", "zh": "双鱼座星系团"},
+}
+ROUND = {"m49", "ngc-1399", "ngc-4696", "ngc-3311", "eso-137-6", "ngc-4889", "ngc-6166", "ngc-383"}       # the name is that of a cluster, its middle galaxy stands for it
 
 
 def chance(*key):
@@ -218,8 +244,22 @@ def make(raw):
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "galaxies.bin").write_bytes(b"GXY1" + struct.pack("<3I", len(rows), len(NAMED), len(w)) + b"".join(rows) + b"".join(q[0].encode().ljust(16, b"\0") for q in NAMED) + w.tobytes())
     flat(raw).save(OUT / "galaxies.webp", quality=84, method=6)
-    (OUT / "galaxies.json").write_text(json.dumps({"source": "tools/world/galaxies.py", "retrieved": "2026-12-23", "galaxies": len(rows), "measured": count + len(near), "names": {q[0]: {"ru": q[10], "en": q[11]} for q in NAMED if q[10]}}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    listed(count + len(near))
     print(len(rows), "galaxies,", count, "of 2MRS,", *(f"{f.name} {f.stat().st_size}" for f in OUT.iterdir()))
+
+
+def listed(measured):
+    """galaxies.json: what the page has to know of the named ones; the number of galaxies around the middle of a cluster is counted in galaxies.bin."""
+    b = (OUT / "galaxies.bin").read_bytes(); n = struct.unpack("<I", b[4:8])[0]; places = []
+    for i in range(n):
+        x, y, z, d = struct.unpack("<3hH", b[16 + i * 12:][:8]); m = .5 * 2 ** (d / 1950) / 1e6; k = m / math.hypot(x, y, z); places.append((x * k, y * k, z * k))
+    names = {}
+    for id, ra, dec, mpc, kpc, kind, tile, q, turn, _, ru, en in NAMED:
+        if not ru: continue
+        g = names[id] = {"ru": ru, "en": en, **WORDS.get(id, {}), "ra": ra, "dec": dec, "mpc": mpc, "kpc": kpc, "kind": ["disc", "ball", "ragged", "home"][kind], "flat": q, "turn": turn}
+        if tile == id: g["own"] = True          # the picture of its disc is its own
+        if id in ROUND: c = [v * mpc for v in way(ra, dec)]; g["round"] = sum(math.dist(c, p) < 3 for p in places)      # within 3 Mpc
+    (OUT / "galaxies.json").write_text(json.dumps({"source": "tools/world/galaxies.py", "retrieved": "2026-12-23", "galaxies": n, "measured": measured, "names": names}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def check():
@@ -249,6 +289,7 @@ def check():
 
 
 if __name__ == "__main__":
+    if "--names" in sys.argv: sys.exit(listed(json.loads((OUT / "galaxies.json").read_text(encoding="utf-8"))["measured"]))      # galaxies.json alone, without the raw tables
     if "--check" in sys.argv: sys.exit(check())
     if "--raw" not in sys.argv: sys.exit(__doc__)
     make(Path(sys.argv[sys.argv.index("--raw") + 1]))

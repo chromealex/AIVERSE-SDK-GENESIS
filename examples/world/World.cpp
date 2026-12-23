@@ -1268,7 +1268,7 @@ public:
     /// Somebody is beyond our Galaxy or goes there: then the page brings the others.
     /// Other galaxies are drawn brighter than they are; at a cluster they would be taken for its stars. .2 at it, 1 far from it.
     double outskirts() const {
-        const auto& v=course.view(); const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0) return 1;
+        const auto& v=course.view(); const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0 || Galaxies::own(b)) return 1;
         return .2+.8*course::smooth(std::log(3.),std::log(40.),std::log(std::max(length(v.eye)/(b.radius*b.fit),1.)));
     }
     bool abroadBound() const {
@@ -1283,7 +1283,7 @@ public:
     }
     /// Whose stars are wanted: the cluster or nebula somebody is at or on the way to; -1: nobody's; -2: all of them, the Galaxy is seen from outside.
     int placeBound() const {
-        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b)) return b;
+        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b) && !Galaxies::own(space.bodies[std::size_t(b)])) return b;
         return !lean && galaxies.ready() ? -2 : -1;
     }
     /// clusters.bin; nothing: given back.
@@ -1731,7 +1731,7 @@ public:
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
         clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,rows,h);
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH); clusters.names(look,labels,allW,allH);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(space,look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;

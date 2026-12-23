@@ -3,7 +3,7 @@
 // beyond the reach of the catalogue a drawn web of them. One for the whole frame, like the sky it stands in:
 //
 //   galaxies.init(dev, quality);  galaxies.data(dev, bytes, size);  galaxies.picture(dev, w, h, rgba);
-//   galaxies.hosts(space);                                        // after a body has come: the hole in the middle of a galaxy shows which one it is
+//   galaxies.hosts(space);                                        // after a body has come: the hole in the middle of a galaxy or a place "galaxy-<name>" shows which one it is
 //   each frame:  galaxies.look(space, worlds, view, scene, h);    // scene: rows, its axes in space
 //   inside the main pass, right after Sky::draw() or Holes::draw():  galaxies.draw(dev, camera, w, h, night);
 //   galaxies.names(view, names, w, h)                             // for the page
@@ -88,9 +88,14 @@ public:
     /// Named ones stand first in the file, in this order.
     const std::vector<std::string>& ids() const { return ids_; }
 
-    /// Which bodies stand in the middle of a galaxy: the names in the file are theirs. till(body): m, from there on something else draws what is around.
+    /// The whole galaxy as a place one flies to; its black hole, where it has one, keeps the plain name.
+    static bool own(const Body& b) { return b.look==Body::Place && b.id.compare(0,7,"galaxy-")==0; }
+    /// Which bodies stand in the middle of a galaxy, one for each: a hole before the place. till(body): m, from there on something else draws what is around.
     template<class Till> void hosts(const Space& space, const Till& till) {
-        hosts_.clear(); for(std::size_t b=0;b<space.bodies.size();++b) for(std::size_t i=0;i<ids_.size();++i) if(space.bodies[b].id==ids_[i]) hosts_.push_back({int(b),int(i),till(int(b))});
+        hosts_.clear(); for(std::size_t i=0;i<ids_.size();++i) {
+            int hole=-1, whole=-1; for(std::size_t b=0;b<space.bodies.size();++b) { const auto& x=space.bodies[b]; if(x.id==ids_[i]) hole=int(b); else if(own(x) && x.id.compare(7,std::string::npos,ids_[i])==0) whole=int(b); }
+            if(hole>=0) hosts_.push_back({hole,int(i),till(hole)}); else if(whole>=0) hosts_.push_back({whole,int(i),0});
+        }
     }
 
     void look(const Space&, const Worlds& worlds, const View& view, const Vec scene[3], int height) {
@@ -138,11 +143,12 @@ public:
     }
 
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
-    void names(const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const double part=strength_*view.between*smooth(.3,.8,view.galaxy); if(part<=.02) return;
-        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=view.focus/kKpc;
+    /// At a galaxy itself its neighbours have names too: a press leads on.
+    void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
+        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double part=strength_*std::max(view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.); if(part<=.02) return;
+        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here ? 1500. : 0.);
         for(std::size_t i=0;i<ids_.size();++i) {
-            const auto& g=all_[i]; if(g.kind==Home) continue; bool taken=false; for(const auto& h:hosts_) taken=taken || h.galaxy==int(i); if(taken) continue;        // the hole there has a name of its own
+            const auto& g=all_[i]; if(g.kind==Home) continue; bool taken=false; for(const auto& h:hosts_) taken=taken || h.galaxy==int(i); if(taken) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
             const double x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0], y=dot(v,view.axes.y)/(z*th)+view.lens[1]; if(std::fabs(x)>1 || std::fabs(y)>1) continue;
             const double px=g.radius/d*height/(2*th), seen=smooth(1.2,2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;

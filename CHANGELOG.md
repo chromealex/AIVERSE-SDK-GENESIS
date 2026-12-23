@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: 26 [other galaxies](docs/galaxies.md#галактика-как-место) and clusters of galaxies in "Other stars" and its search, with a button of their own beside the star clusters. A press on a row or on a name in the scene flies there; a card says what is measured and what is drawn, in eight languages (`examples/site/galaxies.js`, `view.show('galaxy-m33')`).
 - World viewer: [star clusters](docs/star-clusters.md) one flies into. Ten open ones star by star (Gaia DR3; the Pleiades and the Hyades with measured depth) and 167 globular ones by their measured size, density and colours of stars (`Clusters.h`, `tools/world/clusters.py`, `examples/site/clusters.js`); among «Other stars» on the site, with a search and cards in eight languages. Bright stars of open clusters in `stars.bin` stand at the distances of Gaia.
 - World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 - World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
