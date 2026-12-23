@@ -5,16 +5,29 @@
 // same without the bend. Blocks that appear later are found by themselves. Words on it are light: the glass is tinted dark
 // enough to read them over snow. A phone gets an even tint instead: the blur cost a third of its time (16 ms a frame on a Galaxy A05s).
 // Sizes are the block's own: --glass-r is the corner, 22px unless the block sets it.
+// Small buttons and labels, of which there are many, take the same dress without the blur, --pill and --pill-rim: each blur is one more
+// copy of the picture for the card to make.
+// A window with words to read is `glass window`: the same glass, darker, and what is long in it scrolls in a `scrolls` block inside the
+// rim. S lists all that scrolls: one bar, thin, white, within the round corners. Nothing there may set scrollbar-width or
+// scrollbar-color: Safari and Chrome then draw their own bar and forget this one.
 (function(){
 'use strict';
 if(window.GenesisGlass)return;
-const CSS=`.glass{--glass-r:22px;border-radius:var(--glass-r);color:#f6f8fc;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162663;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24,inset 0 0 18px #ffffff12,0 10px 34px #0005,0 1px 4px #0004}
+const S=':is(.scrolls,.gauges.long,.craft-panel,.forge-in,.forge-sheet,.g-in,.g-fall)',CSS=`:root{--window:linear-gradient(160deg,#ffffff24,#ffffff08 42%,#ffffff12),#0f1629a6;--rim:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24;
+--pill:linear-gradient(160deg,#ffffff33,#ffffff0d 45%,#ffffff1f),#101626a3;--pill-rim:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff29,inset 1px 0 1px #ffffff1a,inset -1px 0 1px #ffffff1a}
+.glass{--glass-r:22px;border-radius:var(--glass-r);color:#f6f8fc;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162663;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24,inset 0 0 18px #ffffff12,0 10px 34px #0005,0 1px 4px #0004}
 .glass[style*="--lens"]{backdrop-filter:blur(5px) var(--lens) saturate(1.7)}
+.glass.window{background:var(--window);-webkit-backdrop-filter:blur(26px) saturate(1.6)!important;backdrop-filter:blur(26px) saturate(1.6)!important}
+.scrolls,.craft-panel{overflow:hidden auto;overscroll-behavior:contain}${S}{color-scheme:dark}
+@media(pointer:fine){${S}::-webkit-scrollbar{width:12px;height:12px}${S}::-webkit-scrollbar-track{background:none;margin:var(--glass-r,12px) 0}
+${S}::-webkit-scrollbar-thumb{min-height:44px;border:4px solid transparent;border-radius:6px;background:#ffffffd9 padding-box}${S}::-webkit-scrollbar-thumb:hover{background-color:#fff}
+.craft-panel{overflow-y:scroll;padding-right:4px}.craft-panel .sheet-reel{margin-right:-4px;padding-right:4px}
+@supports not selector(::-webkit-scrollbar){${S}{scrollbar-width:thin;scrollbar-color:#ffffffd9 transparent}}}
 .glass-round{display:grid;place-items:center;border:0;border-radius:50%;color:inherit;background:#ffffff24;box-shadow:inset 0 1px 1px #ffffff70,inset 0 -1px 1px #ffffff20;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 .glass-round:hover:not(:disabled){background:#fffffff0;color:#0a0f1f}.glass-round:active:not(:disabled){transform:scale(.94)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:#0e1424e6}}
-@media(prefers-reduced-transparency:reduce){.glass,.glass[style*="--lens"]{background:#0e1424f5;-webkit-backdrop-filter:none;backdrop-filter:none}}
-@media(pointer:coarse){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.glass,.g-fall,.explore.pilot #home{background-color:#161e34c9}.mano .hand path{filter:none}}`;
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--window:#0e1424f2}.glass{background:#0e1424e6}}
+@media(prefers-reduced-transparency:reduce){:root{--window:#0e1424f7}.glass,.glass[style*="--lens"]{background:#0e1424f5;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(pointer:coarse){:root{--window:linear-gradient(160deg,#ffffff24,#ffffff08 42%,#ffffff12),#131a2ff2}*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.glass:not(.window),.g-fall,.explore.pilot #home{background-color:#161e34c9}.mano .hand path{filter:none}}`;
 const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
 const brands=navigator.userAgentData&&navigator.userAgentData.brands||[],bends=brands.some(b=>/Chromium/.test(b.brand))&&!matchMedia('(prefers-reduced-transparency:reduce)').matches&&!matchMedia('(pointer:coarse)').matches;
 const NS='http://www.w3.org/2000/svg',seen=new WeakMap();let defs=null,n=0;

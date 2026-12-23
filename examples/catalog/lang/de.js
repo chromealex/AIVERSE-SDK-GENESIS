@@ -56,6 +56,7 @@ GENESIS_LANG({
 "×{x} земного":"×{x} der Erde",
 "{n} а. е.":"{n} AE",
 "Зона обитаемости":"Habitable Zone",
+"Обитаемые":"Bewohnt",
 "Возможна жидкая вода":"Flüssiges Wasser möglich",
 "Солнечная система":"Sonnensystem",
 "ближайшие":"die nächsten",

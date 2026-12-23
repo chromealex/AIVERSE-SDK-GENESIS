@@ -1,9 +1,9 @@
 /* «Другие звёзды»: search and filters over the wheel, and the page of a planet of the catalogue (stars.js) */
 .seek{display:none}.stars .seek{display:block;position:absolute;z-index:3;left:var(--edge);top:136px;width:min(calc(34vw - var(--edge)),400px)}
-.seek input{width:100%;height:46px;padding:0 16px;border-radius:14px;border:1px solid #ffffff2e;background:#0b1226d0;color:#fff;font:inherit;font-size:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.seek input::placeholder{color:#a9b4cf}.seek input:focus-visible{outline:2px solid var(--star);outline-offset:1px}
-.seek .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seek .chips button{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid #ffffff2e;background:#0b1226b0;color:#dbe2f2;font-size:14px;transition:background .2s,color .2s}
-.seek .chips button:hover{border-color:#ffffff70}.seek .chips [aria-pressed=true]{background:#fff;border-color:#fff;color:#0a1020}
+.seek input{width:100%;height:46px;padding:0 18px;border:0;font:inherit;font-size:16px}
+.seek input::placeholder{color:#d3dcee}.seek input:focus-visible{outline:2px solid var(--star);outline-offset:1px}
+.seek .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seek .chips button{min-height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--pill);box-shadow:var(--pill-rim);color:#f1f5fc;font-size:14px;transition:background .2s,color .2s}
+.seek .chips button:hover{background-color:#4a5677}.seek .chips [aria-pressed=true]{background:#fff;box-shadow:0 0 14px #ffffff59;color:#0a1020;font-weight:600}
 .seek p{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:#a9b4cf}.seek [data-reset]{color:#fff;font-size:14px;min-height:30px;text-decoration:underline;text-underline-offset:4px}.seek [hidden]{display:none}
 .far-planet{position:absolute;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.far-planet[hidden]{display:none}.explore .sky .far-planet{transition:opacity .35s}.sky.flat>canvas:not(.far-planet){pointer-events:none}.far-planet:active{cursor:grabbing}
 @media(min-width:821px) and (min-height:501px){.stars .name{display:none}.stars .wheel{top:clamp(270px,38svh,330px)}.explore.near .seek{opacity:0;pointer-events:none}}
@@ -15,3 +15,4 @@
 .reading:has(.far-paper) .gauges{display:none}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.seek .chips{gap:5px;margin-top:8px}.seek .chips button{padding:0 9px;font-size:13px;min-height:32px}.seek p{margin-top:6px}.stars .wheel{top:310px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1240px){.explore:not(.slim):has(#sets>:nth-child(3)) .seek{top:178px}.explore.stars:not(.slim):has(#sets>:nth-child(3)) .wheel{top:350px}}      /* the line of sets takes two rows */
+@media(max-height:700px) and (min-width:821px) and (min-height:501px){.seek input{height:40px;padding:0 14px;font-size:14px}.seek .chips{gap:4px;margin-top:7px}.seek .chips button{min-height:28px;padding:0 9px;font-size:12.5px}.seek p{margin-top:4px}}
