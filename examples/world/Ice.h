@@ -24,17 +24,27 @@ inline aiverse::render::float3 iceAt(const Frame& f) {
 }
 
 inline constexpr const char* kIceGlsl=R"(
+// A phone (ICE_LEAN 1) looks at the eight nearest cells instead of twenty-seven and takes fewer scales.
+#ifndef ICE_LEAN
+#define ICE_LEAN 0
+#endif
 const vec3 kIceSea=vec3(.60,.66,.71);
 uint iceHash(ivec3 p,uint s){ uvec3 q=uvec3(p); uint h=s*0x9E3779B1u; h=(h^q.x)*0x85EBCA77u; h^=h>>15; h=(h^q.y)*0xC2B2AE3Du; h^=h>>13; h=(h^q.z)*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^(h>>11); }
 vec3 ice3(uint h){ return vec3(h&1023u,(h>>10)&1023u,(h>>20)&1023u)/1023.; }
 // The two nearest seeds of a lattice with `per` cells a metre. xy: way to them, z: hash of the nearest, w: hash of the pair.
 vec4 iceCells(vec3 q,float per,uint s,out vec3 to){ vec3 x=q*per, i=floor(x), f=x-i; int wrap=int(64.*per)-1; float d1=9., d2=9.; uint a=0u, b=0u; to=vec3(0);
-  for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int k=-1;k<2;k++){ ivec3 o=ivec3(k,y,z); uint h=iceHash((ivec3(i)+o)&wrap,s); vec3 e=vec3(o)+.5+(ice3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; b=a; d1=d; a=h; to=e; } else if(d<d2){ d2=d; b=h; } }
+#if ICE_LEAN
+  ivec3 low=ivec3(floor(f-.5));
+  for(int z=0;z<2;z++) for(int y=0;y<2;y++) for(int k=0;k<2;k++){ ivec3 o=low+ivec3(k,y,z);
+#else
+  for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int k=-1;k<2;k++){ ivec3 o=ivec3(k,y,z);
+#endif
+    uint h=iceHash((ivec3(i)+o)&wrap,s); vec3 e=vec3(o)+.5+(ice3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; b=a; d1=d; a=h; to=e; } else if(d<d2){ d2=d; b=h; } }
   return vec4(sqrt(d1),sqrt(d2),float(a>>12&4095u)/4095.,float((a+b)>>12&4095u)/4095.); }
 // White fractures and bubbles inside clear ice, seen at a depth below the surface. 0 clear, 1 white.
 float iceInside(vec3 q,vec3 up,float pixel){ float w=0.; vec3 to;
-  for(int k=0;k<3;k++){ float per=k==0?.5:k==1?2.:8., on=smoothstep(8.,24.,1./(per*pixel)); if(on<=0.) break; vec4 c=iceCells(q+sin(q.yzx*per*3.1)*.10/per+sin(q.zxy*per*7.3)*.04/per,per,uint(811+k),to); float gap=(c.y-c.x)/per, fine=max(.0012/per,pixel*.8); w=max(w,on*step(.45,c.w)*(exp(-gap*gap/(fine*fine))*(k==0?.35:.85)+exp(-gap*per*22.)*(k==0?.08:.26)*c.w)); }
-  float on=smoothstep(3.,8.,1./(64.*pixel)); if(on>0.){ vec4 c=iceCells(q,64.,817u,to); float s=.10+.16*c.z; w=max(w,on*.8*step(fract(c.z*37.),.20)*smoothstep(s,s*.5,c.x)); }
+  for(int k=ICE_LEAN;k<3;k++){ float per=k==0?.5:k==1?2.:8., on=smoothstep(8.,24.,1./(per*pixel)); if(on<=0.) break; vec4 c=iceCells(q+sin(q.yzx*per*3.1)*.10/per+sin(q.zxy*per*7.3)*.04/per,per,uint(811+k),to); float gap=(c.y-c.x)/per, fine=max(.0012/per,pixel*.8); w=max(w,on*step(.45,c.w)*(exp(-gap*gap/(fine*fine))*(k==0?.35:.85)+exp(-gap*per*22.)*(k==0?.08:.26)*c.w)); }
+  float on=ICE_LEAN==1?0.:smoothstep(3.,8.,1./(64.*pixel)); if(on>0.){ vec4 c=iceCells(q,64.,817u,to); float s=.10+.16*c.z; w=max(w,on*.8*step(fract(c.z*37.),.20)*smoothstep(s,s*.5,c.x)); }
   return w; }
 void iceSurface(vec3 q,vec3 up,float pixel,float height,float snow,float ice,inout vec3 N,inout vec3 albedo,inout float rough){
   float on=clamp(max(snow,ice),0.,1.); if(on<=0.) return; float lean=1.-dot(N,up), wall=smoothstep(.12,.5,lean)*(1.-smoothstep(1e5,2e5,height));
@@ -44,7 +54,7 @@ void iceSurface(vec3 q,vec3 up,float pixel,float height,float snow,float ice,ino
   albedo*=mix(vec3(1),mix(vec3(.42,.66,.74),vec3(1),smoothstep(-.02,.16,height)),wall);                  // wet at the water line
   rough=mix(rough,mix(.85,.12,ice),on);
   // Grains: each scale waits until it is wide enough to be seen.
-  for(int k=0;k<3;k++){ float per=k==0?64.:k==1?256.:1024., w=smoothstep(2.,6.,1./(per*pixel))*mix(1.,.12,ice)*on; if(w<=0.) break; vec3 to; vec4 c=iceCells(q,per,uint(781+k),to); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.6)); albedo*=1.+w*((smoothstep(0.,.25,c.y-c.x)-.8)*.20+(c.z-.5)*.14); } }
+  for(int k=0;k<3-2*ICE_LEAN;k++){ float per=k==0?64.:k==1?256.:1024., w=smoothstep(2.,6.,1./(per*pixel))*mix(1.,.12,ice)*on; if(w<=0.) break; vec3 to; vec4 c=iceCells(q,per,uint(781+k),to); vec3 b=-to+up*dot(to,up); N=normalize(N+b*w*(k==0?.35:.6)); albedo*=1.+w*((smoothstep(0.,.25,c.y-c.x)-.8)*.20+(c.z-.5)*.14); } }
 // Smooth noise with its slope, solid: walls, tops and undersides are all cut from the same block, so nothing is stretched over them.
 vec4 iceNoise(vec3 x,uint s){ const mat3 turn=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); x=turn*x+float(s%7u)*3.7; vec3 i=floor(x), w=x-i, u=w*w*w*(w*(w*6.-15.)+10.), du=30.*w*w*(w*(w-2.)+1.); ivec3 c=ivec3(i); float v[8]; vec3 g[8]; for(int k=0;k<8;k++){ ivec3 o=ivec3(k&1,(k>>1)&1,k>>2); g[k]=ice3(iceHash(c+o,s))*2.-1.; v[k]=dot(g[k],w-vec3(o)); }
   float k1=v[1]-v[0], k2=v[2]-v[0], k3=v[4]-v[0], k4=v[0]-v[1]-v[2]+v[3], k5=v[0]-v[2]-v[4]+v[6], k6=v[0]-v[1]-v[4]+v[5], k7=-v[0]+v[1]+v[2]-v[3]+v[4]-v[5]-v[6]+v[7];
@@ -56,12 +66,12 @@ vec4 iceNoise(vec3 x,uint s){ const mat3 turn=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64
 // with it (frost and ice are about so much brighter than the dust between them).
 void crustParts(vec3 q,float pixel,inout float snow,inout float ice,inout vec3 albedo){
   float s=clamp(snow+ice,0.,1.), free=4.*s*(1.-s), mixed=4.*ice*(1.-ice); if(max(free,mixed)<.02) return;
-  float n=0., a=.30, t, c; for(int k=0;k<6;k++){ float per=k==0?1.3:k==1?4.1:k==2?13.:k==3?41.:k==4?130.:430., on=smoothstep(2.5,6.,1./(per*pixel)); if(on<=0.) break; n+=iceNoise(q*per,uint(877+k)).x*a*on; a*=1.12; }
+  float n=0., a=.30, t, c; for(int k=0;k<6-3*ICE_LEAN;k++){ float per=k==0?1.3:k==1?4.1:k==2?13.:k==3?41.:k==4?130.:430., on=smoothstep(2.5,6.,1./(per*pixel)); if(on<=0.) break; n+=iceNoise(q*per,uint(877+k)).x*a*on; a*=1.12; }
   t=smoothstep(.15,.85,s+n*free*.75); c=smoothstep(.15,.85,ice+n*mixed*.75); const vec3 r=vec3(1.1,1.35,1.6);
   albedo*=(1.+t*r)/(1.+s*r); ice=min(c,t); snow=t-ice; }
 void crustSurface(vec3 q,vec3 up,vec3 V,float pixel,float snow,float ice,inout vec3 N,inout vec3 albedo,inout float rough){
   if(ice>.05){ vec3 T=refract(-V,normalize(mix(up,N,.5)),1./1.31); float l=dot(albedo,vec3(.3,.59,.11)), w=0.;
-    for(int k=0;k<2;k++){ float d=k==0?.003:.035; w=max(w,iceInside(q+T*d,up,pixel)*(k==0?1.:.6)); }
+    for(int k=0;k<2-ICE_LEAN;k++){ float d=k==0?.003:.035; w=max(w,iceInside(q+T*d,up,pixel)*(k==0?1.:.6)); }
     vec4 n=iceNoise(q*2.3+T*.1,873u), m=iceNoise(q*31.+T*.2,874u); float cloud=smoothstep(-.35,.55,n.x+.5*m.x*smoothstep(2.,6.,.03/pixel));
     vec3 c=mix(l*vec3(.58,.76,.88),l*vec3(.92,1.04,1.10),cloud); c=mix(c,vec3(max(l*1.7,.45))*vec3(.94,1.,1.04),w*mix(.12,.6,smoothstep(-.25,.45,m.y+n.y))); albedo=mix(albedo,c,ice); }
   rough=mix(.92,.42,ice); }

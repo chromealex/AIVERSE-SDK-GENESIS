@@ -160,15 +160,16 @@ public:
     /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, and over them frost, clear ice and dust.
     IceAt<F> crust(const V& P, const V& n) const { IceAt<F> o; const F near=lines(P,n,o); coat(P,n,near,o); return o; }
     /// The wide lines alone; how near a ridge is comes back. They want doubles where the mesh is fine: see Ground::freeze.
-    F lines(const V& P, const V& n, IceAt<F>& o) const {
+    /// from, to: the sizes of ridges wanted; the rafts come with the widest.
+    F lines(const V& P, const V& n, IceAt<F>& o, int from=1, int to=12) const {
         const CrustKind& c=kind_.crust; const F unit(1), none(0); F near(0); o.share=unit; if (idle_ || (c.ridges<=0 && c.chaos<=0)) return near;
         const V q=P+folds(P); F calm(1);
-        if (c.chaos>0 && !calm_) if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))*F(c.chaos); any(chaos>none)) for (int k=4;k<9;k+=2) {
+        if (from==1 && c.chaos>0 && !calm_) if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))*F(c.chaos); any(chaos>none)) for (int k=4;k<9;k+=2) {
             const double shown=drawn(k,4,9); if (shown<=0) break;
             const F w=chaos*F(shown); const Piece v=piece(k,q,n,885u+unsigned(k),F(.55),.03,2); const F raft=pick(v.id<F(.55),smooth(.03,.11,v.edge),none);
             o.up+=w*F(wave(k))*(raft*(F(.020)+F(.030)*fract(v.id*F(9)))-F(.012)+(unit-raft)*F(.012)*value(k+2,P,887)); o.light+=w*(raft-F(.55))*F(.35); calm*=unit-w*F(.8); o.salt=most(o.salt,(unit-raft)*w*F(.8));
         }
-        if (c.ridges>0) for (int k=1;k<12;k+=2) {
+        if (c.ridges>0) for (int k=from;k<to;k+=2) {
             const double lam=wave(k), shown=ramp(.35,1.6,lam*kRidge*1.5/step_)*c.ridges; if (shown<=0) break;
             if (away_[k/2]) continue;
             const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*kRidge)*half, x=v.edge*F(1/kRidge)/half;
@@ -177,6 +178,9 @@ public:
         }
         return near;
     }
+    bool idle() const { return idle_; }
+    /// The first size of ridges too narrow to be worked out every `gap` metres and blended between: the narrowest is half as wide as its size.
+    static int narrow(double gap) { int k=1; while (k<12 && wave(k)*kRidge*.5>gap*4) k+=2; return k; }
     /// The tile lies round `middle` (of the planet, metres), no place farther than `reach`: ridges that do not come so far are left out.
     void around(const Vec& middle, double reach) requires std::is_same_v<F,Exact> {
         const V P{F(middle.x),F(middle.y),F(middle.z)}, n=P*F(1/kind_.radius), q=P+folds(P);

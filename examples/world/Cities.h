@@ -13,6 +13,7 @@
 #include "Street.h"
 #include "../planet/Town.h"
 #include "Ground.h"
+#include "Pave.h"
 #include "TownLight.h"
 #include "Volume.h"
 #include <chrono>
@@ -161,10 +162,10 @@ public:
         if (!linePipe_.valid() || !flatPipe_.valid() || !lightPipe_.valid()) return fail("cities: flat pipelines");
         if (!resolve_.init(dev,"Cities resolve",{kResolve,3,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=resolve_.error(); return false; }
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
-        const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+kLay;
+        const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,15,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
         // The kerb is ground too: a low step under the same streets, painted by the same shader. A phone goes without: one more long shader to build.
-        if (!lean) { const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+kLay;
+        if (!lean) { const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         d.glslVertex=low.c_str(); d.glslFragment=stone.c_str(); d.uniformSlots=5; d.textureSlots=15; d.label="Cities kerbs"; kerbShader_=dev.createShader(d); if (!kerbShader_.valid()) return fail("cities: kerbs");
         { gfx::PipelineDesc q; q.shader=kerbShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::UInt16; q.stride=4; q.attrs[0]={0,gfx::VertexFormat::UByte4,0}; q.attrCount=1; q.label="Cities kerbs"; kerbPipe_=dev.createPipeline(q); if (!kerbPipe_.valid()) return fail("cities: kerbs");
           std::uint8_t at[20][4]{}; std::uint16_t order[30]; for (int i=0;i<5;++i) for (int k=0;k<4;++k) at[i*4+k][0]=std::uint8_t(k&1), at[i*4+k][1]=std::uint8_t(i), at[i*4+k][2]=std::uint8_t(k>>1); for (int i=0;i<5;++i) for (int k=0;k<6;++k) order[i*6+k]=std::uint16_t(i*4+std::array<int,6>{0,1,2,2,1,3}[std::size_t(k)]);
@@ -173,7 +174,7 @@ public:
         d.glslVertex=kGlowVertex; d.glslFragment=sky.c_str(); d.uniformSlots=4; d.textureSlots=10; d.label="Cities glow"; skyShader_=dev.createShader(d); if (!skyShader_.valid()) return fail("cities: glow of the sky");
         { gfx::PipelineDesc q; q.shader=skyShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities glow"; skyPipe_=dev.createPipeline(q); if (!skyPipe_.valid()) return fail("cities: glow of the sky"); }
         const std::string block=(lean ? "#define FAR 3500.\n#define PLAIN 1300.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n")+std::string(kHouseBlock);      // where houses rise: as in prepare()
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+TownLight::glsl(TownLight::kHeights,TownLight::kProbes)+kShared+block+kHouse, cast=block+kCast;
+        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+TownLight::glsl(TownLight::kHeights,TownLight::kProbes)+kShared+block+pave(lean)+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities shadow"; castShader_=dev.createShader(d);
@@ -675,7 +676,7 @@ void main(){
     float k=1.+near*(n-.42)*(kind<30.?.35:kind<100.?.55:.4)+(fine-.5)*(1.-smoothstep(.004,.016,foot))*.55; if(kind>70.&&kind<100.) base=mix(base,base*vec3(1.25,1.05,.7),grain(pm*.35,256.)*near*.5);
     if(kind>30.&&kind<60.&&sLook.y<.5){ vec2 j=abs(fract(pm*2.)-.5)*.5; float line=smoothstep(.012+foot,.004,.25-max(j.x,j.y)); k*=1.-line*.35*(1.-smoothstep(.02,.1,foot)); }
     base*=k; }
-  float rub=1., pool=0.;
+  float rub=1., pool=0., pvSky=1., pvLit=1., pvRough=.9;
 #ifdef KERB
   if(cover<.5) discard; gn=normalize(v_n); float ao=v_k.z<.5?mix(1.,.42,smoothstep(-.28,.01,v_k.y)):v_k.z<1.5?mix(.45,.95,v_k.w):1., gutter=v_k.z<.5?smoothstep(-.30,-.10,v_k.y):0.;
   if(v_k.z>.5&&v_k.z<3.5){ kind=30.; base=vec3(.29,.275,.25)*(.72+.5*grain(pm*vec2(1.1)+3.,256.))*mix(.62,1.,v_k.z<1.5?smoothstep(.1,.9,v_k.w):1.); base*=1.-.6*smoothstep(.006+foot,.002,abs(fract(v_k.x+.5)-.5))*(1.-smoothstep(.01,.04,foot)); }
@@ -704,11 +705,20 @@ void main(){
     if(kind<60.){ float low=grain(pm*.0625+3.,16.)*.55+grain(pm*.25+9.,64.)*.33+grain(pm*2.,512.)*.12+gutter*.05; low-=kind<30.?0.:.035; float slant=foot/nv, flat2=1.-smoothstep(.10,.32,slant), damp=smoothstep(.68,.755,low)*(.35+.65*flat2); pool=smoothstep(.755-slant*.03,.766+slant*.12,low)*near*flat2; base*=1.-.50*damp*near; gn=normalize(mix(gn,up,pool)); }
     if(foot<.02&&kind<130.){ float heap=smoothstep(.52,.80,grain(pm*.28+61.,256.)), dirty=(kind>60.?.03:.07+.50*heap)+gutter*(.40+.6*heap), fine=1.-smoothstep(.004,.02,foot); vec4 a=scraps(pm,.25,dirty*.55,foot,false), b=scraps(pm+.41,.125,dirty*.40,foot,true); b.a*=1.-smoothstep(.002,.007,foot); a.a*=fine;
       base*=1.-.35*scraps(pm+vec2(.006,-.005),.25,dirty*.55,foot+.006,false).a*fine; base=mix(base,b.rgb,b.a); base=mix(base,a.rgb,a.a); pool*=1.-max(a.a,b.a); }
-    rub=mix(1.,smoothstep(.0,.55,look.a)*.35+.65,near*(kind>60.&&kind<110.?1.:.4)*(1.-pool)); }
-  float shade=sunShade(P/uClip.w,up); vec3 spot=townAt(P), wn=townWay(gn); float near2=townKnown(spot), jit=townNoise(gl_FragCoord.xy), open=mix(1.,.72,smoothstep(3.,.2,foot)*cover); vec4 sent=vec4(0.);
+    rub=mix(1.,smoothstep(.0,.55,look.a)*.35+.65,near*(kind>60.&&kind<110.?1.:.4)*(1.-pool));
+#ifdef PAVE
+    int pv=kind<16.?1:kind<26.?5:kind<36.?4:kind<46.?3:kind<60.?(look.a<.35?2:4):0;      // between the setts lies sand
+    if(pv>0&&foot<.004){ vec3 X=normalize(uEast.xyz), Y=-normalize(uNorth.xyz), h=vec3(dot(gn,X),dot(gn,Y),max(dot(gn,up),.05)); vec2 b=floor(pm/8.); paveMacro(pv,pm-b*8.,ivec2(b),foot,vec3(-dot(d,X),-dot(d,Y),-dot(d,up)),vec3(dot(aTo.xyz,X),dot(aTo.xyz,Y),mu),pool,base,h,pvRough,pvSky,pvLit); gn=normalize(X*h.x+Y*h.y+up*h.z); }
+#endif
+  }
+  float shade=sunShade(P/uClip.w,up); vec3 spot=townAt(P), wn=townWay(gn); float near2=townKnown(spot), jit=townNoise(gl_FragCoord.xy), open=mix(1.,.72,smoothstep(3.,.2,foot)*cover); vec4 sent=vec4(0.); shade*=pvLit; open*=pvSky;
   if(near2>0.&&!wet){ if(mu>0.) shade*=mix(1.,townFree(spot,townWay(aTo.xyz),jit,260.),near2); open=mix(open,townSky(spot,wn,jit),near2); sent=townBounce(spot,wn); } vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*6.;                   // light of the lamps on the ground
   vec3 r=base*rub*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*open+mix(sun*vec3(1.,.93,.82)*max(mu,0.)*.13*cover*(1.-shade),sent.rgb,sent.a)+e+torchOn(P/uClip.w,gn,up,uClip.w));
+#ifdef PAVE
+  // Beads of road paint, worn stone and bitumen shine a little.
+  if(pvRough<.89&&mu>0.){ vec3 h=normalize(aTo.xyz-d); float nl=max(dot(gn,aTo.xyz),0.), a2=pow(max(pvRough,.12),4.), nh=max(dot(gn,h),0.), k=nh*nh*(a2-1.)+1., f=.04+.96*pow(1.-max(dot(h,aTo.xyz),0.),5.); r+=sun*shade*nl*min(f*a2/(k*k*4.*max(nl,.1)+1e-5),20.)+sky*open*(.04+.96*pow(1.-nv,5.))*(1.-pvRough); }
+#endif
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
   if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
@@ -723,6 +733,8 @@ void main(){
   vec3 glow=far+e*.07*(1.-A);
   o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard; }
 )";
+    // The stuffs of Pave.h below 4 mm a pixel. A phone goes without: it stands on the ground with half the dots and has no room for a longer shader.
+    static std::string pave(bool lean) { return lean ? "" : std::string("#define PAVE\n#define MC_STEPS 3\n")+kGrainGlsl+kPaveGlsl; }
     // ---- shaders: houses
     static constexpr const char* kHouseBlock=R"(
 layout(std140) uniform U0 { vec4 hTurn[3]; vec4 hOffset; vec4 hUp; mat4 hClip; };
@@ -820,9 +832,11 @@ void main(){
         // Behind the glass a room: four walls, a ceiling, curtains to its sides. Panes are never quite plane.
         vec2 bend=vec2(grain(uv*vec2(1.3,1.1)+h*40.,4096.),grain(uv*vec2(1.2,1.4)+h2*40.,4096.))-.5; vec3 pane=normalize(wall+side*bend.x*.035+up*bend.y*.035), re=reflect(-v,pane);
         float facing=clamp(dot(wall,v),0.,1.), fr=.04+.96*pow(1.-facing,5.), f=tower?max(fr,.40):max(fr*1.4,.09);
+        // An empty house: most panes are gone, of some a jagged rest stands in the frame.
+        if(use==10){ float held=smoothstep(.48,.50,grain(uv*vec2(5.,6.)+h*70.,4096.)+(h2-.62)*1.5); f*=mix(held,.42,calm); }
         vec3 inward=vec3(-dot(v,side),-dot(v,up),max(dot(v,wall),.05)); vec3 box=vec3(W*(shop?2.:1.),H,shop?7.:4.), from=vec3(shop?mod(uv.x,2.)*W:fract(uv.x)*W,fract(uv.y)*H,0.); vec3 far=(step(0.,inward)*box-from)/(inward+vec3(1e-4)*sign(inward+1e-6)); float s=min(min(far.x,far.y),far.z); vec3 hit=from+inward*s;
         vec3 paint=mix(vec3(.46,.42,.36),vec3(.34,.38,.40),h); paint=s==far.y?(inward.y>0.?vec3(.62):vec3(.20,.13,.08)):paint; float deep=clamp(hit.z/box.z,0.,1.); paint*=.75+.5*grain(hit.xy*1.7+hit.z*2.1+h*90.,4096.);
-        float part=use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.8; float lit=mix(step(h,part),part,calm);
+        float part=use==10?0.:use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.8; float lit=mix(step(h,part),part,calm);
         vec3 lamp=mix(vec3(1.,.58,.25),tower||use==3||shop?vec3(1.,.92,.78):vec3(1.,.74,.45),h2), day=(v_sky*1.4*sees+v_sun*max(sz,0.)*.10)*mix(.55,.05,sqrt(deep));
         vec4 shown=vec4(0.); float own=fract(seed*23.+hash(vec2(floor((id.x+floor(seed*7.))*.5),seed*3.)));
         if(shop&&foot<.25){ bool back=s==far.z; vec2 on=back?vec2(hit.x+floor(uv.x*.5)*box.x,hit.y):hit.zy; vec3 goods=s==far.y?(inward.y>0.?vec3(.62):mix(vec3(.30,.19,.11),vec3(.36,.35,.33),step(.5,own))*(.85+.15*step(.04,fract(hit.x*4.)))):shelf(on,own,foot*max(hit.z,1.)); paint=goods;
@@ -831,7 +845,7 @@ void main(){
         float inside=shop?.16*dot(v_sky,vec3(.33)):0.; float bulb=shop&&s==far.y&&inward.y>0.?step(length((fract(hit.xz/vec2(1.3,1.5))-.5)*vec2(1.3,1.5)),.11)*(1.-smoothstep(.03,.15,foot)):0.;
         vec3 room=paint*(day+inside*lamp*(1.1-.4*deep))+bulb*lamp*inside*14., warm=paint*lamp*lit*night*(shop?1.15:.10+.75*h2*h2)*(1.1-.5*deep)+bulb*lamp*lit*night*5.;
         room=mix(room,shown.rgb*(v_sky*.62*sees+v_sun*max(sz,0.)*.30*sunShade(v_pos,wall)+inside*lamp*1.7),shown.a); warm=mix(warm,shown.rgb*lamp*lit*night*.85,shown.a);
-        if(!tower&&!shop&&use!=5){ float w=fract(uv.x)-.5, open2=mix(.05,.5,h2*h2), fold=.82+.18*sin(uv.x*140.+h*9.); float veil=smoothstep(open2,open2+.02,abs(w))*step(.25,h); vec3 cloth=mix(vec3(.60,.57,.50),h>.8?vec3(.38,.16,.13):vec3(.62,.58,.48),step(.6,h))*fold; room=mix(room,cloth*(v_sky*.8*sees+v_sun*max(sz,0.)*.16),veil*.92); warm=mix(warm,cloth*lamp*lit*night*.16*(.3+h2),veil*.92); }
+        if(!tower&&!shop&&use!=5&&use!=10){ float w=fract(uv.x)-.5, open2=mix(.05,.5,h2*h2), fold=.82+.18*sin(uv.x*140.+h*9.); float veil=smoothstep(open2,open2+.02,abs(w))*step(.25,h); vec3 cloth=mix(vec3(.60,.57,.50),h>.8?vec3(.38,.16,.13):vec3(.62,.58,.48),step(.6,h))*fold; room=mix(room,cloth*(v_sky*.8*sees+v_sun*max(sz,0.)*.16),veil*.92); warm=mix(warm,cloth*lamp*lit*night*.16*(.3+h2),veil*.92); }
         vec3 low=v_sky*.30+v_sun*max(mu,0.)*.07, seen=mix(low,mix(v_sky,vec3(dot(v_sky,vec3(.3,.5,.2))),.45)*1.15,smoothstep(-.02,.46,dot(re,up)+(grain(vec2(dot(re,side)*6.+seed*9.,seed*50.),4096.)-.5)*.35));
         if(!tower) seen=across(stead,wall0,re,seen,known,jit);
         // A tower mirrors the houses across the street: blocks of unlike height with rows of windows.
@@ -845,6 +859,9 @@ void main(){
         // Close by the name of the shop in the language of the place: one of the eight of its country, half as high as the board.
         if(named>0.){ float n=floor(uv.x/3.), pick=floor(hash(vec2(n,seed*77.))*7.99), lod=log2(max(foot*110.,1.)); vec2 cell=vec2(pick,sLook.w-1.), at=vec2((uv.x/3.-n-.5)*3.*W/1.15+.5,.70-.40*clamp((fract(uv.y)-.765)/.145,0.,1.));
           vec3 board=textureLod(tex8,vec3((cell+vec2(.5,.13))*.125,10.),2.).rgb, name=abs(at.x-.5)<.44?textureLod(tex8,vec3((cell+at)*.125,10.),lod).rgb:board; name*=name; base=mix(base,name*.9,named); glow+=name*named*night*.9*step(.3,fract(seed*41.)); } }
+#ifdef PAVE
+      if(foot<.004&&look.a>.5&&glass<.01&&!wood){ int pv=stuff==2&&(layer<5.5||layer>9.5)?7:stuff==3||stuff==6?2:8; vec2 q=mod(m,256.), b=floor(q/8.); vec3 h=vec3(dot(n,side),dot(n,up),max(dot(n,wall),.05)); float rough=.9, o2=1., l2=1.; paveMacro(pv,q-b*8.,ivec2(b)+ivec2(seed*4096.),foot,vec3(dot(v,side),dot(v,up),dot(v,wall)),vec3(dot(aTo.xyz,side),dot(aTo.xyz,up),dot(aTo.xyz,wall)),0.,base,h,rough,o2,l2); n=normalize(side*h.x+up*h.y+wall*h.z); open*=o2; hidden*=l2; }
+#endif
       relief=true; open*=mix(.90,1.,fract(uv.y)); } else {
     // Rows of courses, panels, plaster: gone before they could shimmer.
     float close=1.-smoothstep(.01,.05,foot);
@@ -861,11 +878,11 @@ void main(){
       float hole=row(v_way.x,fw.x,r.x,r.y)*row(y,fw.y,r.z,r.w), glass=min(hole,row(v_way.x-back.x,fw.x,r.x,r.y)*row(y-back.y,fw.y,r.z,r.w));
       vec2 at=vec2(v_way.x-back.x,y-back.y), id=floor(at); float calm=smoothstep(.35,.9,max(fw.x,fw.y)), h=mix(hash(id+seed*91.),.5,calm), h2=mix(hash(id.yx+seed*57.),.5,calm);
       float bars=stuff==4||shop?0.:one(fract(at.x),fw.x,.48,.52)*(1.-calm)+one(fract(at.y),fw.y,r.w-.17,r.w-.14)*(1.-calm); glass*=1.-clamp(bars,0.,1.)*.9;
-      vec3 re=reflect(-v,n); float fr=.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.), f=stuff==4?max(fr,.28):max(fr,.07);
-      vec3 room=vec3(.022,.024,.026); float drawn=smoothstep(.45,.5,h2)*(1.-calm)+calm*.5; if(stuff!=4&&!shop&&use!=5) room=mix(room,vec3(.30,.28,.25)*(v_sky*.6+v_sun*.12),drawn*.6); else room*=v_sky+v_sun*.3;
+      vec3 re=reflect(-v,n); float fr=.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.), f=stuff==4?max(fr,.28):max(fr,.07); if(use==10) f*=mix(step(.62,h2),.4,calm);
+      vec3 room=vec3(.022,.024,.026); float drawn=smoothstep(.45,.5,h2)*(1.-calm)+calm*.5; if(stuff!=4&&!shop&&use!=5&&use!=10) room=mix(room,vec3(.30,.28,.25)*(v_sky*.6+v_sun*.12),drawn*.6); else room*=v_sky+v_sun*.3;
       vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up))); if(stuff!=4) seen=across(stead,wall0,re,seen,known,jit); float hot=pow(max(dot(re,aTo.xyz),0.),2500.);
       mirror=(seen*f+v_sun*hot*f*30.*sunShade(v_pos,n))*(stuff==4?mix(vec3(1.),base*4.,.4)*(.72+.5*smoothstep(0.,1.,y/max(floors,1.)))*mix(1.,.62+.76*h,.55*(1.-calm)):vec3(1.));
-      float part=use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:use==8?.0:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.75; float lit=mix(step(h,part),part,calm);
+      float part=use==10?0.:use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:use==8?.0:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.75; float lit=mix(step(h,part),part,calm);
       vec3 lamp=mix(vec3(1.,.60,.27),stuff==4||use==3||shop?vec3(1.,.90,.74):vec3(1.,.74,.45),h2); glow=lamp*lit*(shop?.45:.05+.42*h2*h2*mix(1.,.8,calm))*night*glass;
       base*=1.-.45*(hole-glass)*(1.-calm); base=mix(base,room,0.); base*=1.-glass; mirror=mirror*glass+room*glass; }
     if(stuff==6&&!blank){ float iron=(one(y,fw.y,2.,2.32)+one(y,fw.y,5.,5.32))*step(4.5,floors); base=mix(base,vec3(.03),iron*.55*(1.-.5*smoothstep(.02,.2,foot))); }
@@ -895,6 +912,8 @@ void main(){
       if(sLook.w>.5){ vec2 cell=vec2(mod(floor(seed*63.)+cellAt*3.,8.),sLook.w-1.), at=vec2((v_way.x-.5)*.9+.5,.70-.40*fy); name=textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*150.,1.))).rgb; name*=name; }
       name=mix(vec3(.62,.62,.58),name,gap); base=mix(name*.9,vec3(.22),frame); glow=name*night*.85*(1.-frame)*step(.15,hash(vec2(cellAt,seed*13.))); } }
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
+  // Forty years without paint: soot under every ledge, moss where water stands, plates that fell off and left the grey wall.
+  if(use==10&&(kind==0||kind==1)){ vec2 m=kind==0?v_way*vec2(max(v_form.x,.3),3.1):v_way; float a=grain(m*.35+seed*23.,4096.), b=grain(m*1.9+seed*5.,4096.), run=grain(vec2(m.x*1.4,m.y*.09)+seed*41.,4096.); base*=mix(.62,1.05,a)*mix(1.,.55,smoothstep(.5,.85,run)*(kind==0?1.:0.)); vec3 moss=mix(vec3(.050,.062,.026),vec3(.10,.10,.045),b); float wet=kind==1?smoothstep(.42,.62,a*.6+b*.4):smoothstep(3.2,0.,v_tall)*smoothstep(.35,.6,a*.5+b*.5); base=mix(base,moss,wet*.8); }
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 wn=townWay(n), wall=townWay(normalize(v_n)); float sunny=dot(normalize(v_n),aTo.xyz)>0.&&mu>0.?(known>0.?mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known):1.):0.; if(known>0.) shade*=sunny;
   sees*=mix(1.,(.56+.44*dot(n,up))/max(over,.12),relief?.6:1.); vec4 back=townBounce(stead,relief?normalize(wn+wall):wn);      // what hangs over a wall has light from the wall

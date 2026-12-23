@@ -130,9 +130,12 @@ struct Ways {
     /// Share of its rows a ray lies at: 0 the critical one, 1 straight to the centre or infinitely far aside.
     static double row(double b) { const double d=b<kCritical ? 1-b/kCritical : 1-kCritical/b; return std::log1p(d*std::expm1(kDense))/kDense; }
     static double passes(bool leaves, double row) { const double d=std::min(std::expm1(row*kDense)/std::expm1(kDense),1-1e-6); return leaves ? kCritical/(1-d) : kCritical*(1-d); }
-    void make() {
-        texels.assign(std::size_t(kWidth)*kRows*8,0);
-        for (int leaves=0;leaves<2;++leaves) for (int j=0;j<kRows;++j) {
+    void make() { while (!step()) {} }
+    /// One row more, for a scene that has no time for all of them at once; true when the table is whole.
+    bool step() {
+        if (texels.empty()) texels.assign(std::size_t(kWidth)*kRows*8,0);
+        if (made_<kRows*2) {
+            const int leaves=made_/kRows, j=made_%kRows; ++made_;
             const double b=passes(leaves,std::max(double(j),.02)/(kRows-1));
             const auto way=[&](double end, int n, double* to) {        // from infinity: u=0, u'=1/b; ends at the angle or at the horizon
                 double u=0, du=1/b, angle=0; const double h0=end>0 ? end/n : 0; int k=0; if (to) to[k++]=0;
@@ -148,7 +151,10 @@ struct Ways {
             const double whole=leaves ? way(0,0,nullptr) : b<1e-3 ? .5*b : way(0,0,nullptr); std::vector<double> u(kWidth); way(whole,(kWidth-1)*8,u.data());
             for (int i=0;i<kWidth;++i) { auto* x=&texels[((std::size_t(leaves)*kRows+std::size_t(j))*kWidth+std::size_t(i))*4]; x[0]=float(std::max(u[std::size_t(i)],0.)*(leaves ? b : 1)); x[1]=float(whole); }
         }
+        return made_>=kRows*2;
     }
+private:
+    int made_=0;
 };
 
 /// What a gas on a circle, or falling in from the last one, does to the light it sends: its frequency far away over its own. side: b times the

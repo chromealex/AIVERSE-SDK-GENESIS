@@ -2,11 +2,14 @@
 """Writes examples/world/traces.txt: searched areas, strips and finds of the places of examples/places (format: Trace in examples/world/Traces.h).
 
   python3 tools/places/traces.py MAP CAIB
+  python3 tools/places/traces.py              only the accidents on land, the rest stays
 
 MAP   a clone of github.com/lilani-dk/mh370-open-search-map: the sonar coverage of 2014-2017 is of the Governments of Australia, Malaysia and China
       (Geoscience Australia), the one of 2018 is traced from Malaysia's updates, the 7th arc is worked out from the satellite's delays; all CC BY 4.0.
       Its layers of 2025 and later follow ships by AIS under other terms and are not taken.
 CAIB  volume 1 of the Columbia Accident Investigation Board report, PDF: figure 2.7-1, the map of all found debris. Public domain.
+accidents.json: the reserve on the trace of Kyshtym from OpenStreetMap (ODbL); the shore of the Aral Sea in 1960 as the line of 53 m above the sea in the
+      open Terrain Tiles, zoom 8: the sheet within it has 66,600 km2, the sea of 1960 had 68,000.
 Challenger's splashes are the radar tables of appendix O of the Rogers Commission report (encl. 2 and 3), typed in below.
 Needs shapely, numpy, pillow, pdfimages.
 """
@@ -76,7 +79,20 @@ def challenger():
     yield 'challenger dots 5 .95 .95 .95 ' + flat(map(angles, PIECES), 4); yield 'challenger dots 5 .25 .65 1 ' + flat(map(angles, CHUTES), 4); yield 'challenger dots 7 1 .50 .08 ' + flat(map(angles, BOOSTER), 4)
 
 
+def accidents():
+    """Zones round accidents, metres from the place; what they mean is said in the notes of the cards."""
+    def ring(lat, lon, km, n=96): t = np.arange(n) * 2 * np.pi / n; return flat(zip(lon + km / 111.32 / np.cos(np.radians(lat)) * np.sin(t), lat + km / 111.2 * np.cos(t)), 4)
+    data = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'accidents.json')))
+    yield 'chernobyl colour 0 1 .55 .16 .10'; yield 'chernobyl area 0 ' + ring(51.38972, 30.09917, 30)
+    yield 'fukushima colour 0 1 .55 .16 .10'; yield 'fukushima area 0 ' + ring(37.4214, 141.0325, 20)
+    yield 'kyshtym colour 0 1 .55 .16 .20'; yield 'kyshtym area 0 ' + flat(data['kyshtym'], 4)
+    yield 'halifax colour 0 .95 .62 .20 .10'; yield 'halifax colour 1 1 .30 .10 .20'; yield 'halifax area 0 ' + ring(44.6682, -63.5912, 2.6); yield 'halifax area 1 ' + ring(44.6682, -63.5912, .8)
+    yield 'aral colour 0 .20 .60 .95 .14'; yield from ('aral area 0 ' + flat(r) for r in data['aral'])
+
+
 if __name__ == '__main__':
+    if len(sys.argv) == 1:
+        new = [*accidents()]; mine = {l.split()[0] for l in new}; old = [l for l in open(OUT).read().splitlines() if l.split()[0] not in mine]; open(OUT, 'w').write('\n'.join(old + new) + '\n'); sys.exit()
     if len(sys.argv) != 3: sys.exit(__doc__)
-    lines = ['# Written by tools/places/traces.py. Sources and terms: docs/places.md', *mh370(sys.argv[1]), *challenger(), *columbia(sys.argv[2])]
+    lines = ['# Written by tools/places/traces.py. Sources and terms: docs/places.md', *mh370(sys.argv[1]), *challenger(), *columbia(sys.argv[2]), *accidents()]
     open(OUT, 'w').write('\n'.join(lines) + '\n'); print(len(lines), 'lines,', os.path.getsize(OUT), 'bytes')
