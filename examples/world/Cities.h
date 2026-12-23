@@ -269,9 +269,10 @@ public:
                 const auto want=[&](int part, double weight) { auto& s=c.part[part]; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({weight*(1.5-(ready ? 0 : .5)),{part==3 ? Wish::Flat : Wish::Mesh,x,y,part}}); };
                 // The fine houses are for what the camera sees (Frame::needed); behind it the coarse ones stand.
                 const double need=f.needed(middle(x+.5,y+.5),metres*.71+300); if (need>0) c.part[1].view=now_;
-                if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,(need>0 ? 3e4 : 1e4)/(d+300));
+                if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,(need>0 ? 5e4 : 1e4)/(d+300));
                 const bool fine=d<plain && (need>0 || (c.part[1].there && now_-c.part[1].view<Frame::kIdle)); const int part=fine ? 1 : 2; if (part==2 && d>end) continue;
                 want(part,(part==2 ? .3 : need)*4e4/(d+300));
+                if (fine && need>0 && !c.part[1].there) want(2,need*6e4/(d+300));      // a hundredth of the bytes: the town stands while its fine houses are on their way
                 bool full[16]{};
                 if (d<near) for (int q=0;q<16;++q) {
                     const double x0=x+(q&3)*.25, y0=y+(q>>2)*.25, sx=std::max({x0-ex,ex-x0-.25,0.})*metres, sy=std::max({y0-ey,ey-y0-.25,0.})*metres, e=std::hypot(sx,sy,f.altitude); if (e>near) continue;
