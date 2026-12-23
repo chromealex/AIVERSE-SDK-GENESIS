@@ -1602,7 +1602,6 @@ GENESIS_LANG({
 "Модель: NASA, подготовлена в Blender. Место аппарата и свет Солнца настоящие, разворот корпуса упрощён.":"Model: NASA, prepared in Blender. The craft’s position and the sunlight are real; the way the body is turned is simplified.",
 "Солнечные батареи":"Solar panels",
 "Восемь крыльев длиной по 35 м поворачиваются вслед за Солнцем.":"Eight wings, each 35 m long, turn to follow the Sun.",
-"Купол":"Cupola",
 "Семь окон смотрят вниз, на Землю. Отсюда космонавты снимают города и грозы.":"Seven windows look down at the Earth. Astronauts photograph cities and thunderstorms from here.",
 "16 рассветов":"16 sunrises",
 "Станция обходит Землю за полтора часа, поэтому Солнце встаёт над ней 16 раз в сутки.":"The station circles the Earth in an hour and a half, so the Sun rises over it 16 times a day.",
