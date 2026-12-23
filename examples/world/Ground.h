@@ -16,6 +16,8 @@
 #include <array>
 #include <cstring>
 #include <memory>
+#include <set>
+#include <tuple>
 #include <unordered_map>
 
 namespace genesis::world {
@@ -533,7 +535,7 @@ public:
     }
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
-    static constexpr int kBlind=4;      // levels guessed ahead
+    int blind_=4;               // levels guessed ahead
     static constexpr double kSure=.7;   // of the way at which a tile gives way to finer ones: nearer than that it is surely only stepped over
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
@@ -1040,9 +1042,9 @@ public:
                 const double weight=reach(k,n.high)/std::max(d,1e-3);
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
-                    if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
+                    if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,blind_); }
                     else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || (loaded<spare && calm_)) want(q,weight*(stands ? 1 : 1e-3),!stands,!stands); }        // for the next turn of the head, while there are few and once all that is in the picture has come
-                    else seek(seek,q,weight,n.high,kBlind);
+                    else seek(seek,q,weight,n.high,blind_);
                 }
                 ++wanted; have+=all;
             }
@@ -1156,6 +1158,20 @@ public:
             }
         }
         over=was; steep_=steep;
+    }
+    /// The level a place is drawn at from `distance`, for depth() to be held against.
+    int depthFor(double R, double distance) {
+        const double was=std::exchange(over,std::max(distance*.5,1.5)); int level=0; while (level<kFinest && planet::Tile{0,level,0,0}.side(R)/kGrid>.002 && distance<split(level,R,pixel_)) ++level; over=was; return level;
+    }
+    /// The same with the eye sent ahead: `f` is the picture at the end of the flight, and its tiles are asked for before those of the picture now, which are
+    /// only flown over. All levels at once and as drafts first, so that the place stands when the camera comes; what stays is asked for in full behind them.
+    void scout(const Frame& f, double pixel, const float3 (&planes)[4], const View& like) {
+        for (auto& w:wishes) if (w.weight<1e6) w.draft=true;
+        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have); View out; out.layered=like.layered; blind_=12;
+        choose(f,pixel,planes,like.sea,out); blind_=4; std::tie(over,pixel_,steep_,wanted,have)=was;
+        for (auto& w:wishes) if (!w.later) { const bool first=!nodes[w.key].ready; w.weight=(first ? 1e6 : 1e5)+std::min(w.weight,1e4); w.draft=first; }
+        std::set<std::tuple<int,int,int,int>> mine; for (const auto& w:wishes) mine.insert({w.key.face,w.key.level,w.key.x,w.key.y});
+        for (const auto& w:now) if (w.key.body!=f.body || !mine.count({w.key.face,w.key.level,w.key.x,w.key.y})) wishes.push_back(w);
     }
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.

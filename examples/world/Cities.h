@@ -189,6 +189,11 @@ public:
         else if (live) for (int i=0;i<8;++i) add(ix&~63,(iy&~63)|i,0,i);
         std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.first<b.first; }); if (all.size()>4) all.resize(4);
         for (const auto& [d,w]:all) open_.push_back({1e-3/(1+d),w});
+        // The plain houses of the place are built on the way, so that they stand when the camera comes.
+        if (flies) for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            const double d=std::max({std::fabs(ix+i+.5-x),std::fabs(iy+j+.5-y),.5})-.5; const int cx=(ix+i)&(int(kCells)-1), cy=iy+j; if (d>=(lean ? .5 : 1) || cy<0 || cy>=int(kCells) || (!known_.count(key(cx,cy)) && !ahead_.count(key(cx,cy)*2+1))) continue;
+            const auto c=cells_.find(key(cx,cy)); if (c==cells_.end() || (!c->second.part[2].there && !c->second.part[1].there && now_>c->second.part[2].asked)) open_.push_back({1/(1+d),{Wish::Mesh,cx,cy,2}});
+        }
     }
     struct { Vec to; double at=-1e9; } bound;      // where a flight ends, and when that was said last
     /// The page could not bring it; it is asked for again later each time, a piece of a town at first in three seconds: a net that stumbled once is no
