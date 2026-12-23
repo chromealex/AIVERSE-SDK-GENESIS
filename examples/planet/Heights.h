@@ -118,7 +118,7 @@ public:
             if (old->second.used>=clock) break;
             shores.erase(old);
         }
-        shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
+        recent=nullptr; shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
     }
 
     /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
@@ -183,6 +183,7 @@ private:
         std::vector<float> raw, height;              // as downloaded; as it should be, empty until asked for
         double step=30;
         bool rock=false, arctic=false, mixed=false, shore=false;   // coarse sea floor, ArcticDEM, others beside it, a floor measured finely
+        bool rough=false;                            // worked out before the line of its shore had come: to be done again
         std::uint64_t used=0;
     };
     struct Coast { Shore line; std::uint64_t used=0; bool known=false; };
@@ -330,7 +331,7 @@ private:
     static std::uint64_t reference(std::uint64_t k) { const int d=zOf(k)-9; return key(9,xOf(k)>>d,yOf(k)>>d); }
     static double latitudeOf(double y) { return std::atan(std::sinh(kPi*(1-2*y)))*180/kPi; }
     void lacks(std::uint64_t k,Piece* p,std::vector<std::string>& list) const {
-        if (p) { p->used=clock; if (!p->height.empty()) return; }
+        if (p) { p->used=clock; if (!p->height.empty() && !p->rough) return; }
         const auto need=[&](std::uint64_t q) { if (const auto i=all.find(q); i==all.end()) list.push_back(name(q)); else i->second.used=clock; };
         for (const auto q : floors(k)) need(q);
         const int z=zOf(k);
@@ -399,6 +400,8 @@ private:
         }
         Shore::Mask line; bool mapped=false; const double reach=Shore::reach(latitudeOf(((yOf(k)>>std::max(z-Shore::kZoom,0))+.5)/2048));
         if (coastal(k,p)) if (const auto i=shores.find(coastOf(k)); i!=shores.end() && i->second.known) mapped=true, line=i->second.line.mask(z,xOf(k),yOf(k),2*kPi*kRadius*std::cos(latitudeOf((yOf(k)+.5)*256/size)*kPi/180)/size,reach);
+        // Whoever asks for a height meanwhile gets one, but it must not stay: a shore then stood in squares, with and without its line, for good.
+        const bool rough=coastal(k,p) && shores.find(coastOf(k))==shores.end();
         const std::size_t before=lacking ? lacking->size() : 0;
         for (int j=0;j<256;++j) {
             const double y=(yOf(k)*256.+j+.5)/size, lat=latitudeOf(y);
@@ -428,8 +431,8 @@ private:
                 if (code==2 ? v<level+1 && v>level-12 : v<level+15) v=float(level-6);
             }
         }
-        p.height=std::move(h);
-        if (z!=8 && z!=9) { p.raw.clear(); p.raw.shrink_to_fit(); }
+        p.height=std::move(h); p.rough=rough;
+        if (z!=8 && z!=9 && !rough) { p.raw.clear(); p.raw.shrink_to_fit(); }
         return true;
     }
     static void weights(double t,double* w) {        // through the samples: a summit keeps its height
@@ -441,7 +444,8 @@ private:
     const Piece* whole(std::uint64_t k) const {
         if (recent && k==last) return recent;        // most places follow one another
         const auto i=all.find(k);
-        if (i==all.end() || (i->second.height.empty() && !prepare(k,i->second,nullptr))) return nullptr;
+        if (i==all.end()) return nullptr;
+        if (auto& p=i->second; (p.height.empty() || (p.rough && shores.contains(coastOf(k)))) && !prepare(k,p,nullptr)) return nullptr;
         last=k; recent=&i->second;
         return recent;
     }
