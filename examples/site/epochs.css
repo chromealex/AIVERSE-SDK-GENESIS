@@ -25,6 +25,8 @@
 @media(max-width:820px){.epochs,.explore.near .epochs{position:relative;left:0;right:0;bottom:auto;margin:0 20px 18px}}
 @media(min-width:1101px) and (max-width:1360px){.epochs{right:calc(var(--edge) + clamp(330px,27vw,430px) + 112px)}}
 @media(min-width:821px){.explore:has(.epochs:not([hidden])) .detail:not(.alone){top:calc(100% + 3px)}}
+/* The distance to the ground is a long word on the left of its scale: it ends above the panel. */
+@media(min-width:821px){.explore:not(.near):has(.epochs:not([hidden])) .lift{top:auto;bottom:calc(var(--epochs) + 40px);transform:none}.explore:not(.near):has(.epochs:not([hidden])) .rod{height:clamp(90px,calc(100vh - 600px),min(30vh,280px))}}
 /* The map of the Galaxy stands in the gap between the panel and the instruments. */
 @media(min-width:821px){.explore:has(.epochs:not([hidden])):has(.daytime:not([hidden])) .galaxy{right:calc(var(--edge) + clamp(330px,27vw,430px) + 12px);bottom:36px}.explore:has(.epochs:not([hidden])) .galaxy button{width:68px}}
 /* No room for two on a line: the age, and under it how far from today; the name of the scale stays for the readers of screens. */
