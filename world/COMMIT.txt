@@ -1,1 +1,1 @@
-1bb203b9b9528ad6d78205bc6f96183437336fc3 (claude/project-thread-1tdkth): cb1f9490 plus the age of the whole system (view.era, 4fb4527e) and views of all wrecks (867b57d8). Engine sea f86c1c1daa. Not run: full CTest, Mac.
+0f5e1e0d8c02a6c453a4d8cf856dc81211755da1 (claude/project-thread-1tdkth): sea ice as a layer (3a88e676), black shadows by the sea, way inside Enceladus (3e2c2fba), BC7 and page memory (762316f1), belt speed (6362f200), loading line no longer stuck beside another body, site page be545bae, main 4b50e914. Built on engine sea f86c1c1daa. Not run: full CTest, Mac.

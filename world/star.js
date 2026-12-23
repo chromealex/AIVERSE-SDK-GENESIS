@@ -48,7 +48,7 @@ const KINDS=[[(k,r)=>r<.03,'белый карлик','Остывающее яд�
   [(k,r)=>r>=2.6&&k<7e3,'звезда-гигант','Звезда в конце жизни: она уже начала раздуваться.'],[k=>k<2400,'коричневый карлик','Слишком лёгкая для настоящей звезды: светится слабо и медленно остывает.'],[k=>k<3950,'красный карлик','Меньше и холоднее Солнца. Такие звёзды живут дольше всех.'],
   [k=>k<5300,'оранжевый карлик','Немного меньше и холоднее Солнца.'],[k=>k<6e3,'жёлтый карлик','Звезда, похожая на Солнце.'],[k=>k<7500,'жёлто-белая звезда','Горячее и ярче Солнца.'],[k=>k<1e4,'белая звезда','Намного горячее и ярче Солнца. Такие звёзды живут недолго.'],[()=>true,'голубая звезда','Намного горячее и ярче Солнца. Такие звёзды живут недолго.']];
 function klass(k,r,spectrum,dead){
-  if(dead)return {letter:'NS',text:'NS',guess:false,name:'пульсар',line:'Остаток взорвавшейся звезды: он тяжелее Солнца, а размером с город.'};
+  if(dead)return {letter:'NS',text:'NS',guess:false,name:{magnetar:'магнетар',millisecond:'миллисекундный пульсар',quiet:'нейтронная звезда'}[dead]||'пульсар',line:'Остаток взорвавшейся звезды: он тяжелее Солнца, а размером с город.'};
   k=k||SUN;r=r||1;let kind=KINDS.find(x=>x[0](k,r)),s=(spectrum||'').trim().replace(/^m(?=\d)/,'M').replace(/^([OBAFGKMLTY]) (?=[\d.])/,'$1').replace(/^WD$/,'D'),m=/^D|[OBAFGKMLTY]/.exec(s);if(s&&m&&/^(D|[OBAFGKMLTY]|sd)/.test(s))return {letter:m[0],text:s,guess:false,name:kind[1],line:kind[2]};
   if(r<.03)return {letter:'D',text:'D',guess:true,name:kind[1],line:kind[2]};
   const c=CLASS.find(x=>k>=x[1])||CLASS[9],n=Math.min(9,Math.max(0,Math.floor((c[2]-k)/(c[2]-c[1])*10)));return {letter:c[0],text:c[0]+n+(/[LTY]/.test(c[0])?'':r>=2.6&&k<7e3||r>=8?'III':'V'),guess:true,name:kind[1],line:kind[2]};
