@@ -28,8 +28,9 @@ public:
         char mark[4]; std::uint32_t n=0; if (!take(mark,4) || std::memcmp(mark,"GRS1",4) || !take(&n,4) || n>32) return false;
         std::vector<std::uint8_t> vertices; std::vector<std::uint32_t> index;
         for (std::uint32_t k=0;k<n;++k) { Model m; std::uint32_t c[6]; if (!take(&m.kind,4) || !take(&m.top,4) || !take(c,24)) return false;
-            for (int l=0;l<3;++l) { const std::uint32_t base=std::uint32_t(vertices.size()/20); vertices.resize(vertices.size()+c[l*2]*20); if (!take(vertices.data()+base*20,c[l*2]*20)) return false;
-                std::vector<std::uint16_t> ix((c[l*2+1]+1)&~1u); if (!take(ix.data(),ix.size()*2)) return false; m.first[l]=std::uint32_t(index.size()); m.count[l]=c[l*2+1]; for (std::uint32_t i=0;i<c[l*2+1];++i) index.push_back(base+ix[i]); }
+            Mesh own[3]; for (int l=0;l<3;++l) { own[l].corners.resize(std::size_t(c[l*2])*20); own[l].index.resize((c[l*2+1]+1)&~1u); if (!take(own[l].corners.data(),own[l].corners.size()) || !take(own[l].index.data(),own[l].index.size()*2)) return false; own[l].index.resize(c[l*2+1]); }
+            const Mesh all[kLevels]={own[0],own[1],thin(own[1],2),own[2],thin(own[2],2),thin(own[2],4)};
+            for (int l=0;l<kLevels;++l) { const auto base=std::uint32_t(vertices.size()/20); vertices.insert(vertices.end(),all[l].corners.begin(),all[l].corners.end()); m.first[l]=std::uint32_t(index.size()); m.count[l]=std::uint32_t(all[l].index.size()); for (const auto i:all[l].index) index.push_back(base+i); }
             models_.push_back(m); }
         if (!take(mark,4) || std::memcmp(mark,"GRN1",4)) return false;
         std::vector<float> t; const auto s16=[](const std::uint8_t* q) { std::int16_t v; std::memcpy(&v,q,2); return float(v)/40000.f; }; const auto s8=[](std::uint8_t v) { return float(std::int8_t(v))/127.f; };
@@ -42,7 +43,7 @@ public:
             const float x=hi[0]-lo[0], y=hi[1]-lo[1], z=hi[2]-lo[2]; balls_.insert(balls_.end(),{(lo[0]+hi[0])*.5f,(lo[1]+hi[1])*.5f,(lo[2]+hi[2])*.5f,std::sqrt(x*x+y*y+z*z)*(seed ? .85f : .5f)+wide*1.3f}); } }
         t.resize(std::size_t(d.height)*2048); d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=t.data(); d.label="grass pieces"; pieces_=dev.createTexture(d);
         // A piece 0..1 along and -1..1 across: a blade at the eye, a blade at the feet, a spikelet at the eye, one at the feet.
-        for (const auto& [rows,cols]:{std::pair{20,6},{7,2},{5,5},{2,3}}) { std::vector<float> v; std::vector<std::uint16_t> ix; const int w=cols+1; for (int i=0;i<=rows;++i) for (int k=0;k<=cols;++k) { v.push_back(float(i)/float(rows)); v.push_back(float(k)/float(cols)*2-1); }
+        for (const auto& [rows,cols]:{std::pair{12,4},{6,2},{4,4},{2,3}}) { std::vector<float> v; std::vector<std::uint16_t> ix; const int w=cols+1; for (int i=0;i<=rows;++i) for (int k=0;k<=cols;++k) { v.push_back(float(i)/float(rows)); v.push_back(float(k)/float(cols)*2-1); }
             for (int i=0;i<rows;++i) for (int k=0;k<cols;++k) for (const int q:{0,1,w,1,w+1,w}) ix.push_back(std::uint16_t(i*w+k+q));
             Piece g; g.count=std::uint32_t(ix.size()); gfx::BufferDesc e; e.size=v.size()*4; e.data=v.data(); g.vertices=dev.createBuffer(e); e.type=gfx::BufferType::Index; e.size=ix.size()*2; e.data=ix.data(); g.indices=dev.createBuffer(e); grids_.push_back(g); }
         gfx::BufferDesc b; b.size=vertices.size(); b.data=vertices.data(); vb_=dev.createBuffer(b); b={}; b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); ib_=dev.createBuffer(b);
@@ -77,9 +78,10 @@ public:
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
         bodyRadius_=f.radius; missing_.clear(); drawn_=0; now_=f.seconds; beside_.clear(); for (int i=0;i<3;++i) turn_[i]=f.turn[i]; if (f.altitude>200 || models_.empty()) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
-        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*6); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
+        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*(kLevels+3)); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
         mapped_=0; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];c.texel<.03) { mapped_|=1u<<c.level; auto& m=maps_[c.level]; m.lists.resize(models_.size()*2); for (auto& l:m.lists) l.clear(); }
         int left=32; const unsigned changes=town_.changes ? town_.changes() : 0; const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
+        const float crisp=std::max(float(f.height)/(2*th)/1350,.3f);      // blades of afar are as wide as a pixel of this picture
         // The camera's axes in those of the body: a tile is wide, most of its tufts may stand beside the picture. Two metres are left for their shadows.
         const auto axis=[&](int k) { return f.turn[0]*double(view.m[k])+f.turn[1]*double(view.m[k+4])+f.turn[2]*double(view.m[k+8]); }; const Vec ax=axis(0), ay=axis(1), az=axis(2);
         const float px[3]{float(ax.x),float(ax.y),float(ax.z)}, py[3]{float(ay.x),float(ay.y),float(ay.z)}, pz[3]{float(az.x),float(az.y),float(az.z)};
@@ -99,16 +101,16 @@ public:
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
                 if (q.rank>keep(d)*share_*thin_) continue;
                 const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
-                const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
+                const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<15*std::min(crisp,1.f) ? 1 : near<22 ? 2 : near<44*crisp ? 3 : near<88*crisp ? 4 : 5;
                 if (d<1.5f && beside_.size()<120) beside_.push_back({p.middle+Vec{q.at[0],q.at[1],q.at[2]},{q.at[0],q.at[1],q.at[2]},q.size,q.turn,m});
                 // Into each map of the sun only the tufts that stand under it: the finest is a few metres wide.
-                if (l<2 && mapped_) { const Vec at{dx,dy,dz}; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];(mapped_>>c.level&1) && c.meets(at,1.2)) maps_[c.level].lists[std::size_t(m*2+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
-                if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[d<close_*1.02f+.02f ? models_.size()*3+std::size_t(m) : std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
+                if (l<3 && mapped_) { const Vec at{dx,dy,dz}; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];(mapped_>>c.level&1) && c.meets(at,1.2)) maps_[c.level].lists[std::size_t(m*2+(l>0))].push_back(float(p.row*Meadow::kTufts+int(n))); }
+                if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[d<close_*1.02f+.02f ? models_.size()*kLevels+std::size_t(m) : std::size_t(m*kLevels+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
         // Too many at the feet: all of them come from less far.
         std::sort(close.begin(),close.end(),[](const Near& a, const Near& b) { return a.d<b.d; }); here_=close_; if (int(close.size())>tuftsClose_) { here_=close[std::size_t(tuftsClose_)].d; close.resize(std::size_t(tuftsClose_)); }
-        int fine=0; for (const auto& c:close) if (c.d<here_) lists_[models_.size()*4+std::size_t(c.model)*2+(c.d<.6f && ++fine<=4 ? 0 : 1)].push_back(c.id);
-        double triangles=0; for (std::size_t l=0;l<models_.size()*3;++l) triangles+=double(lists_[l].size())*models_[l/3].count[l%3]/3;
+        int fine=0; for (const auto& c:close) if (c.d<here_) lists_[models_.size()*(kLevels+1)+std::size_t(c.model)*2+(c.d<.6f && ++fine<=4 ? 0 : 1)].push_back(c.id);
+        double triangles=0; for (std::size_t l=0;l<models_.size()*kLevels;++l) triangles+=double(lists_[l].size())*models_[l/kLevels].count[l%kLevels]/3;
         thin_=std::clamp(thin_*std::clamp(float(most_/std::max(triangles,1.0)),.9f,1.05f),.05f,1.f);
         std::size_t at=0; const std::size_t most=std::size_t(kRow)*kList*4; for (auto& l:lists_) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); }
         drawn_=at; if (!at) return;
@@ -159,11 +161,11 @@ private:
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=float(kSway); u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         if (const int k=f.column.level; cast && f.column.half<1e299 && !f.column.lamp && (mapped_>>k&1)) {
             std::size_t at=maps_[k].from;
-            for (std::size_t i=0;i<maps_[k].lists.size();++i) { const auto n=maps_[k].lists[i].size(); if (n) { const Model& m=models_[i/2]; const int l=int(i%2)+1; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+            for (std::size_t i=0;i<maps_[k].lists.size();++i) { const auto n=maps_[k].lists[i].size(); if (n) { const Model& m=models_[i/2]; const int l=i%2 ? 3 : 1; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
             return;
         }
-        std::size_t at=0; const std::size_t far=models_.size()*3, whole=models_.size()*4;      // up to far: tufts drawn whole, up to whole: those at the feet, that turn into single blades
-        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%3) : 0; if (i==far && !cast) dev.setPipeline(pipe_); if (n && (!cast || rough<2)) { const Model& m=models_[i<far ? i/3 : i-far]; const int l=cast ? rough+1 : rough; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+        std::size_t at=0; const std::size_t far=models_.size()*kLevels, whole=far+models_.size();      // up to far: tufts drawn whole, up to whole: those at the feet, that turn into single blades
+        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%kLevels) : 0; if (i==far && !cast) dev.setPipeline(pipe_); if (n && (!cast || rough<3)) { const Model& m=models_[i<far ? i/kLevels : i-far]; const int l=cast ? rough ? 3 : 1 : rough; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
         if (cast) return;
         bool set=false;
         for (std::size_t i=whole;i<lists_.size();++i) { const auto n=lists_[i].size(); const std::size_t k=i-whole; const Model& m=models_[k/2]; const bool fine=k%2==0;
@@ -184,12 +186,25 @@ private:
     struct Map { std::vector<std::vector<float>> lists; std::size_t from=0; }; Map maps_[4]; unsigned mapped_=0;       // tufts by map of the sun, model and detail
     static constexpr int kPatches=512, kRow=256, kList=256; static constexpr double kSway=.05;
     struct Beside { Vec at; float in[3], size, turn; int model; };      // a tuft within arm's reach: in the body's axes, and from the middle of its tile
-    struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; int strips=0, seeds=0, stripAt=0, seedAt=0, ballAt=0; };
+    static constexpr int kLevels=6;
+    struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[kLevels]{}, count[kLevels]{}; int strips=0, seeds=0, stripAt=0, seedAt=0, ballAt=0; };
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
     struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
     float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
+    /// Levels between those of the file and beyond them: of a level every step-th ribbon, as much wider. A ribbon is pairs of corners and a tip.
+    struct Mesh { std::vector<std::uint8_t> corners; std::vector<std::uint16_t> index; };
+    static Mesh thin(const Mesh& m, std::size_t step) {
+        Mesh out; std::size_t ribbon=0;
+        for (std::size_t i=0;i<m.index.size();++ribbon) {
+            const std::size_t from=i, base=m.index[i]; std::size_t last=base; do { for (int k=0;k<3;++k) last=std::max(last,std::size_t(m.index[i+std::size_t(k)])); i+=3; } while (i<m.index.size() && m.index[i]<=last);
+            if (ribbon%step) continue; const std::size_t to=out.corners.size()/20; out.corners.insert(out.corners.end(),m.corners.begin()+std::ptrdiff_t(base*20),m.corners.begin()+std::ptrdiff_t((last+1)*20));
+            for (std::size_t k=0;k+1<last+1-base;k+=2) { float at[2][3]; auto* const p=out.corners.data()+(to+k)*20; std::memcpy(at[0],p,12); std::memcpy(at[1],p+20,12); for (int a=0;a<3;++a) { const float mid=(at[0][a]+at[1][a])*.5f, half=(at[1][a]-at[0][a])*.5f*float(step); at[0][a]=mid-half; at[1][a]=mid+half; } std::memcpy(p,at[0],12); std::memcpy(p+20,at[1],12); }
+            for (std::size_t k=from;k<i;++k) out.index.push_back(std::uint16_t(m.index[k]-base+to));
+        }
+        return out;
+    }
     void drop() { auto old=map_.end(); for (auto i=map_.begin();i!=map_.end();++i) if (i->second.row>=0 && i->second.seen<now_-1 && (old==map_.end() || i->second.seen<old->second.seen)) old=i; if (old!=map_.end()) { free_.push_back(old->second.row); map_.erase(old); } }
     void clear() { for (auto& [k,p]:map_) if (p.row>=0) free_.push_back(p.row); map_.clear(); drawn_=0; }
 
