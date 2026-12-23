@@ -153,7 +153,8 @@ class Body:
         a = -np.linspace(0, TAU, sides + 1)
         k = np.ones((len(P), sides + 1)) if shape is None else shape(np.linspace(0, 1, len(P))[:, None], -a[None])
         G = P[:, None] + S[:, None] * (np.cos(a)[None] * r[:, :1] * k)[..., None] + N[:, None] * (np.sin(a)[None] * r[:, 1:] * k)[..., None]
-        self.grid(G, paint, bones, np.ones((len(P), 1)) if weights is None else weights, u, v)
+        w = np.ones((len(P), 1)) if weights is None else np.asarray(weights, float)
+        self.grid(G[:, ::-1], paint, bones, w[:, ::-1] if w.ndim == 3 else w, u, v[::-1])         # round the other way: grid() wants the outside to the right, else the wall behind shows
 
     def turned(self, profile, paint, bones, weights=None, sides=32, at=(0, 0, 0), shape=None, fine=1, u=(0, 1), v=(0, 1), lean=None):
         """A profile (radius, height) from the top down, turned about the vertical; shape(u, angle): multiplies the radius."""
@@ -167,6 +168,12 @@ class Body:
         if lean is not None:
             G = G @ np.asarray(lean).T
         self.grid(G + A(at), paint, bones, np.ones((len(p), 1)) if weights is None else weights, u, v)
+
+    def pad(self, at, out, r, high, paint, bone, toes=3, sides=24, fine=2):
+        """A closed foot round the joint `at`: an instep that swells out of the shank, a flat sole on the ground and toes, the middle one outwards."""
+        a = np.arctan2(out[1], out[0])
+        lobe = lambda u, t: 1 + (.30 * np.cos((t - a) * toes) + .10 * np.cos(t - a)) * smooth(.25, .8, u)
+        self.turned([(.001, high), (r * .36, high * .93), (r * .46, high * .62), (r * .74, high * .30), (r, high * .12), (r * .97, high * .02), (r * .8, 0), (.001, 0)], paint, [bone], sides=sides, fine=fine, at=(*A(at)[:2], 0), u=(.86, 1), shape=lobe)
 
     def clip(self, name, seconds, turns, root=None):
         """turns: bone -> KEYS quaternions."""
@@ -510,13 +517,17 @@ def disc(b):
     for i in range(12):
         a = (i + .5) / 12 * TAU
         d = A([np.cos(a), np.sin(a), 0])
-        H, K, F = d * .56 + (0, 0, .14), d * .78 + (0, 0, .20), d * .86 + (0, 0, .015)
+        H, K, F = d * .56 + (0, 0, .14), d * .78 + (0, 0, .20), d * .86 + (0, 0, .03)
         n = f"femur{i}", f"tibia{i}", f"toe{i}"
         b.bone(n[0], H, "trunk"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
-        p = np.concatenate([curve([H, (H + K) / 2 + (0, 0, .03), K], 7), curve([K + d * .015 - (0, 0, .03), (K + F) / 2 + d * .01, F], 8)])
+        k, e = K + d * .012 + (0, 0, .015), F + (0, 0, .012)                                   # the knee is an arc wider than the leg is thick, else its skin folds inside out
+        q, r = k + unit(H - k) * .055, k + unit(e - k) * .055
+        t = np.linspace(0, 1, 7)[:, None]
+        p = np.concatenate([H + (q - H) * np.linspace(0, 1, 4)[:-1, None], (1 - t) ** 2 * q + 2 * t * (1 - t) * k + t * t * r, r + (e - r) * np.linspace(0, 1, 6)[1:, None]])
         x = np.linspace(0, 1, 15)
         w = np.stack([smooth(.5, .42, x), smooth(.42, .5, x) * smooth(1, .9, x), smooth(.9, 1, x)], 1) + 1e-6
-        b.tube(p, .058 - .025 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8)
+        b.tube(p, .058 - .037 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8)
+        b.pad(F, d, .052, .05, "leg", n[2], sides=12, fine=1)
         legs.append((*n, (i % 2) * .5 + (i // 2 % 3) * .1))
     for y in range(-3, 4):
         a = y * .2
@@ -780,17 +791,22 @@ def mirror(b):
             q = b.bone(f"plate{ring}_{i}", at, "body") if ring in (1, 2) else "body"
             b.turned([(.001, .035), (size * .7, .03), (size, .0), (size * .97, -.02), (size * .5, -.012), (.001, -.01)], "plate", [q], sides=6, fine=2, at=at, lean=lean)
             k += 1
+    for n, r, z in (12, .90, .70), (9, .55, .60):                                       # the small bodies of the colony, seen from below the edge
+        for i in range(n):
+            a = (i + .25) / n * TAU
+            b.turned([(.001, .13), (.06, .11), (.10, .02), (.085, -.06), (.04, -.10), (.001, -.11)], "under", ["body"], sides=9, at=(r * np.cos(a) * (1 + .16 * np.cos(a)), r * np.sin(a), z))
     legs = []
     for i in range(6):
         a = (i + .5) / 6 * TAU
         d = A([np.cos(a) * 1.15, np.sin(a), 0])
-        H, K, F = d * .72 + (0, 0, .85), d * 1.12 + (0, 0, .62), d * 1.08 + (0, 0, .05)
+        H, K, F = d * .72 + (0, 0, .85), d * 1.12 + (0, 0, .62), d * 1.08 + (0, 0, .07)
         n = f"femur{i}", f"tibia{i}", f"toe{i}"
         b.bone(n[0], H, "body"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
-        P = np.concatenate([curve([H, (H + K) / 2 + (0, 0, .06), K], 9), curve([K - (0, 0, .07), (K + F) / 2 + d * .04, F - (0, 0, .05)], 11)])
+        P = np.concatenate([curve([H, (H + K) / 2 + (0, 0, .06), K], 9), curve([K - (0, 0, .07), (K + F) / 2 + d * .04, F + (0, 0, .03)], 11)])
         x = np.linspace(0, 1, 20)
         w = np.stack([smooth(.5, .42, x), smooth(.42, .5, x) * smooth(1, .92, x), smooth(.92, 1, x)], 1) + 1e-6
-        b.tube(P, .13 - .06 * x + .05 * np.exp(-((x - 1) / .10) ** 2), "leg", n, w, sides=10)
+        b.tube(P, .13 - .075 * x + .022 * np.exp(-((x - .47) / .06) ** 2), "leg", n, w, sides=12)
+        b.pad(F, d, .135, .13, "leg", n[2])
         legs.append((*n, (i % 2) * .5))
     lids = {f"plate{r}_{i}": sway(i, .07, TAU / n, (np.sin(i / n * TAU), np.cos(i / n * TAU), 0)) for r, n in ((1, 6), (2, 12)) for i in range(n)}
     b.legs(legs, SPEED["quartz.mirror"], 1.6, .62, .10, .015, lids)
