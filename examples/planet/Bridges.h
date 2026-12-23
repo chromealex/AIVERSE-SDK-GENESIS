@@ -183,6 +183,8 @@ inline std::unordered_map<std::uint64_t,Meeting> meetings(const Cell& c) {
 /// bridge, and over water somewhere, is one from end to end.
 inline void span(Cell& c) {
     using namespace detail; if (c.greats.empty()) return; const Banks banks(c); const auto greats=laid(c,banks); if (greats.empty()) return;
+    // The map has some pylons as houses.
+    for (const auto& g:greats) if (g.g->tall() && g.g->towers) std::erase_if(c.houses,[&](const House_& h) { const auto p=g.at(h.middle.x,h.middle.y); return std::fabs(p.y)<g.g->width*.5+7 && std::any_of(g.g->at.begin(),g.g->at.end(),[&](float a) { return std::fabs((a-.5)*g.g->length-p.x)<13; }); });
     for (const auto& g:greats) { std::vector<Road> all; all.reserve(c.roads.size()+8); const double far=g.g->length*.5, half=g.g->width*.5+.5;
         for (auto& r:c.roads) {
             const auto& l=r.line; if (r.bridge || r.tunnel || r.way==NoWay || r.way==Steps || l.size()<2) { all.push_back(std::move(r)); continue; }

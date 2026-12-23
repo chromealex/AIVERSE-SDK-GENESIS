@@ -19,12 +19,15 @@ WORDS = [('cable-stayed', STAYED), ('extradosed', STAYED), ('suspension', SUSPEN
 STUFF = [('stone', STONE), ('granite', STONE), ('brick', STONE), ('masonry', STONE), ('wood', TIMBER), ('timber', TIMBER), ('steel', STEEL), ('metal', STEEL), ('iron', STEEL), ('concrete', CAST)]
 # Name in the map, about where, then its parts: from and to in metres from its middle along it (northwards or, if it runs west to east, eastwards),
 # scheme, material, its pylons and how high they are (0: not known), None for those of the map.
-KNOWN = [('Крымский мост', 55.734, 37.599, [(-131, 131, SUSPENSION, STEEL, [(-84, 0), (84, 0)])]),        # 47.5 + 168 + 47.5 m
+KNOWN = [('Крымский мост', 55.734, 37.599, [(-131, 131, SUSPENSION, STEEL, [(-84, 29), (84, 29)])]),        # 47.5 + 168 + 47.5 m
          ('Большой Краснохолмский мост', 55.7367, 37.647, [(-84, 84, TIED, STEEL, [])]),                  # one arch of 168 m
          ('Большеохтинский мост', 59.9427, 30.3995, [(-68, 68, TIED, STEEL, [])]),                        # one of its two arches of 136 m; the map has no outline of the other
          ('Erasmusbrug', 51.9092, 4.4866, [(-156, 226, STAYED, STEEL, [(-58, 139)])]),                    # one pylon; the map calls it a suspension bridge
          ('Brooklyn Bridge', 40.7057, -73.9964, [(-526, 526, SUSPENSION, STONE, None)]),
          ('Tower Bridge', 51.5055, -.0753, [(-122, 122, SUSPENSION, STONE, [(-40, 65), (40, 65)])])]      # 82 + 61 + 82 m between its towers, 21 m thick
+
+# Two pylons and no word of the structure: these hang from cables, the others of that kind are taken for cable-stayed.
+HANGING = {'Verrazzano–Narrows Bridge', 'Williamsburg Bridge', 'Robert F. Kennedy Bridge', 'Bidwell Bar Bridge', 'Punalur Suspension Bridge', 'Ingeniero Candioti', 'Kvalsundbrua', '坭洲水道特大桥', '大沙水道特大桥', '花江峡谷大桥'}
 
 
 def rows(r):
@@ -173,7 +176,7 @@ def main(out):
             marks = [(s, k, h) for s, k, h in along if a + 4 < s < b - 4]
             pylons = sorted({round(s / 3) * 3: (s, h) for s, k, h in marks if k == 'pylon'}.values()) if towers is None else towers
             if sch is None and pylons:
-                sch = STAYED
+                sch, mat = SUSPENSION if n in HANGING else STAYED, STEEL if n in HANGING else mat
             high = max([h for s, h in pylons if h] or [0])
             tall = sch in (STAYED, SUSPENSION)
             if tall and not pylons and towers is None:      # `yes` and `pier` of a height far above the others are pylons too
