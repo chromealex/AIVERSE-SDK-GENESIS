@@ -75,7 +75,7 @@ window.GenesisAlien = async o => {
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
   let late = null, last = null;
-  const mark = file => { for (const b of document.querySelectorAll('#spots [data-beast], .kin [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
+  const mark = file => { for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
@@ -99,7 +99,7 @@ window.GenesisAlien = async o => {
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
   const size = m => T('{x} м', { x: T.num(m, m < 10 && m % 1 ? 1 : 0) });
-  const faces = {}, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="kin">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
+  const faces = {}, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
   const face = (f, src) => { faces[f] = src; for (const e of document.querySelectorAll(`[data-face="${f}"]`)) if (!e.firstChild) { const i = new Image(); i.alt = ''; i.src = src; e.append(i); } };
   const unzip = b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
   /// The model as the cards read it: the near body alone, its three pictures put back into the file.
@@ -118,7 +118,7 @@ window.GenesisAlien = async o => {
   /// Once the planet stands in the picture, the cards are in sight (a phone keeps them folded away) and the page has a quiet moment.
   function later(w) {
     clearTimeout(wait); if (eye) eye.disconnect(); eye = null; if (folk(w).every(b => faces[b[0]])) return;
-    wait = setTimeout(() => { const box = document.querySelector('.kin'); if (!box || !at || at.world !== w) return;
+    wait = setTimeout(() => { const box = document.querySelector('.dwellers'); if (!box || !at || at.world !== w) return;
       eye = new IntersectionObserver(e => { if (!e[e.length - 1].isIntersecting) return; eye.disconnect(); (window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2500 }) : setTimeout)(() => shoot(w)); }); eye.observe(box); }, 1200);
   }
   /// The engine of the cards lives for three pictures and is given back.
@@ -131,8 +131,8 @@ window.GenesisAlien = async o => {
     } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, `alien/pictures/${f}.webp${V}`); }      // no engine: a frame of the scene, taken before
     const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world !== w && at.world.living) later(at.world);
   }
-  /// Marks on the ball, three for every kind: from any side somebody is in sight.
-  const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n]) => (homes[f] || []).slice(0, 3).map(q => ({ ...q, title: n, beast: f })));
+  /// Marks on the ball, apart from one another: from any side somebody is in sight.
+  const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n], i) => (homes[f] || []).filter((q, k, all) => all.length < 6 ? k === i : k >> 1 === i).map(q => ({ ...q, title: n, beast: f })));
 
   addEventListener('genesis:kinds', () => { if (!at || !at.world.living) return; buttons(); const box = document.querySelector('.gauge.life'); if (box) box.innerHTML = card(at.world); later(at.world); });      // the scene has made more of them
 
