@@ -21,6 +21,22 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="stylesheet" href="epochs.css">
 <link rel="stylesheet" href="forge/forge.css">
 <script src="atlas/i18n.js"></script>
+<script>/* The scene on AIVERSE is on trial: ?scene=new opens it and the browser remembers that; a copy on the own computer opens it at once. Everybody else keeps the old viewer until the new one has passed its checks. ?scene=old forgets. */
+window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
+return q==='new'||q!=='old'&&(kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
+/* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
+if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
+for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'])add(f,'script');
+for(const f of ['world/engine.wasm','globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v,...(/^#?(earth.*)?$/.test(location.hash)?['atlas/earth/globe/photo.jpg']:[])])add(f,'fetch',true);}
+/* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
+window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
+s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
+window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');if(!box)return;why=String(why&&why.message||why).slice(0,300);
+if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
+if(!d){d=document.createElement('div');d.id='halt';d.className='halt glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
+d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
+if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
+</script>
 </head>
 <body>
 <header class="explore" id="top">
@@ -68,10 +84,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <script src="arc.js"></script>
 <script src="holes.js"></script>
 <script src="neutrons.js"></script>
-<script>/* The scene on AIVERSE is on trial: ?scene=new opens it and the browser remembers that; a copy on the own computer opens it at once. Everybody else keeps the old viewer until the new one has passed its checks. ?scene=old forgets. */
-window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
-return q==='new'||q!=='old'&&(kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
-document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>'+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
+<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script src="sound.js"></script>
 <script src="wildlife.js"></script>
 </body>

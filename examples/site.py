@@ -366,6 +366,8 @@ def build(a):
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    cards = {f"{f.parent.relative_to(a.out).as_posix()}/": json.loads(f.read_text(encoding="utf-8")) for d in ("atlas", "solar") for f in sorted((a.out / d).glob("*/globe/globe.json"))}
+    (a.out / "globes.json").write_text(json.dumps(cards, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")     # one request instead of one for every globe (scene.js)
     (a.out / "ground").mkdir()                      # the ground under the grazers of the gravity block (weight.js)
     for kind in ("earth", "rock"):
         for part in ("colour", "normal", "orm"):

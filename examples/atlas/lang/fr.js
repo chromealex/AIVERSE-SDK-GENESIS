@@ -3530,5 +3530,7 @@ GENESIS_LANG({
 "Москва внутри МКАД":"Moscou dans son périphérique",
 "Нейтронные звёзды":"Étoiles à neutrons",
 "магнетар":"magnétar",
-"миллисекундный пульсар":"pulsar milliseconde"
+"миллисекундный пульсар":"pulsar milliseconde",
+"Живой вид запускается дольше обычного":"La vue en direct met plus de temps que d’habitude à démarrer",
+"Связь медленная или файл не пришёл":"La connexion est lente ou un fichier n’est pas arrivé"
 });
