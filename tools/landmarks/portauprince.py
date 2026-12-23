@@ -11,7 +11,7 @@ CREAM, ROSE, BARE, OLD = srgb('#857d72'), srgb('#86665b'), srgb('#8a857c'), srgb
 
 
 def build(B):
-    B.shift = (0., 0., 3.); B.foot = 10.      # the ground falls eight metres from the apse to the front
+    B.shift = (0., 0., 3.); B.foot = 10.; B.deep = -.2      # the ground falls eight metres from the apse to the front
     n = B.round(18, 6); step = .7 if B.fine(.3) else 2.4; Y = -38.5
     # The front between the stumps of the towers.
     f, w = wall((-7.15, Y), (7.15, Y)); rose = arc(2.6, 0, 2 * math.pi, B.round(28, 8), 0, 12.4)[:-1]; stand(B, f.move(z=-.5), torn(w, [(-w / 2, 13.6), (-4, 16.8), (-1, 18.4), (1.6, 17.6), (4.2, 14.6), (w / 2, 11.8)], 1, step, .3), 1., CREAM, [arch(3.4, 5.2, 0, .05, n), rose], 'plaster')
@@ -30,7 +30,11 @@ def build(B):
             g, l = wall(p[i], p[(i + 1) % 4]); l -= 1.6 * (i % 2); a, b = hs[i], hs[(i + 1) % 4]; hole = [arch(1.9, 2.6, 0, .03 if i in (0, 2) else 1.4, n)] if min(a, b) > 4.6 else []; stand(B, g.move(z=-.4), torn(l, [(-l / 2, a), (0, (a + b) / 2 - .4), (l / 2, b)], 20 + i + s, step, .35), .8, CREAM, hole, 'plaster')
             if B.fine(.3):
                 [B.box(g, x - .45, x + .45, 0, min(a, b) * .8, 0, .28, 'plaster', ROSE) for x in (-l / 2 + .5, l / 2 - .5)]
+        B.prism([(x * .97 + c[0] * .03, y * .97 + c[1] * .03) for x, y in p], 0, .06, 'concrete', OLD)
         heap(B, c, 3.2, 3.2, 1.8, 70, 7 + s, color=OLD, bars=30)
+    for k in range(24):      # steps down to the street, which lies lower than the floor
+        B.prism([(-3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * (k + 1)), (3.4, Y - .7 - .36 * k), (-3.4, Y - .7 - .36 * k)], -9.9, .03 - .3 * k if k else .03, 'concrete', BARE)
+    B.prism([(-3.4, Y - .7), (3.4, Y - .7), (3.4, Y), (-3.4, Y)], -9.9, .04, 'concrete', BARE)
     # Long walls, windows open to the sky; the transept's arms; the round apse.
     way = [((14.2, Y + 7), (14.2, 11), (7.5, 5.2, 8.4, 6.2)), ((14.2, 11), (22.8, 11), (6.2, 7.5, 9.0)), ((22.8, 11), (22.8, 27), (9.0, 14.2, 13.0, 8.2)), ((22.8, 27), (13.2, 27), (8.2, 5.0, 6.0)),
            ((-13.2, 27), (-22.8, 27), (6.2, 4.4, 7.4)), ((-22.8, 27), (-22.8, 11), (7.4, 12.0, 15.2, 9.4)), ((-22.8, 11), (-14.2, 11), (9.4, 6.0, 7.0)), ((-14.2, 11), (-14.2, Y + 7), (7.0, 8.6, 4.2, 7.8))]

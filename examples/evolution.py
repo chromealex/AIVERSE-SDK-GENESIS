@@ -38,8 +38,11 @@ import tempfile
 import zlib
 from pathlib import Path
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")        # the ages already share the cores
 import numpy as np
 from PIL import Image
+
+import drift
 
 HERE = Path(__file__).resolve().parent
 EXE = ".exe" if os.name == "nt" else ""
@@ -52,6 +55,8 @@ STAGES = ["none", "subsurface", "microbial", "plants", "animals"]
 
 # What is known from rocks, craters and other papers. `t`: Gyr after birth; for the past of the Solar
 # System `ago` in Gyr before today. The words live in examples/atlas/time.js under the same id.
+# `moves`: told only where the continents move.
+PLATES = {"cite": "Cao et al. 2024, Geoscience Frontiers 15, 101922", "url": "https://doi.org/10.1016/j.gsf.2024.101922"}
 FACTS = {
     "earth": [
         {"id": "moon", "ago": 4.51, "cite": "Barboni et al. 2017, Science Advances 3, e1602365", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5226643"},
@@ -63,6 +68,11 @@ FACTS = {
         {"id": "snowball2", "ago": 0.6365, "cite": "Hoffman et al. 2017, Science Advances 3, e1600983", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5677351"},
         {"id": "animals", "ago": 0.558, "cite": "Bobrovskiy et al. 2018, Science 361, 1246"},
         {"id": "landplants", "ago": 0.47, "cite": "Rubinstein et al. 2010, New Phytologist 188, 365", "url": "https://ui.adsabs.harvard.edu/abs/2010NewPh.188..365R"},
+        {"id": "columbia", "ago": 1.6, "moves": True, **PLATES},
+        {"id": "rodinia", "ago": 0.9, "moves": True, **PLATES},
+        {"id": "gondwana", "ago": 0.54, "moves": True, **PLATES},
+        {"id": "oldPangaea", "ago": 0.3, "moves": True, **PLATES},
+        {"id": "atlantic", "ago": 0.17, "moves": True, **PLATES},
         {"id": "pangaea", "ago": -0.25, "cite": "Farnsworth et al. 2023, Nature Geoscience 16, 901", "url": "https://www.nature.com/articles/s41561-023-01259-3"},
     ],
     "mars": [{"id": "valleys", "ago": 3.7, "cite": "Fassett & Head 2008, Icarus 195, 61"}],
@@ -230,11 +240,17 @@ def build(bin_dir, folder, req, log):
 
     def draw(t):
         d = now if t is None else m.state(t)
+        level = sea(d)
+        return (d, level, *paint(t, small - level))
+
+    def sea(d):
         share = d["oceanPermille"] / 1000 if d["liquid"] or d["oceanPermille"] >= 500 else 0
-        level = sea_level(small, share) if share else 0.0
+        return sea_level(small, share) if share else 0.0
+
+    def paint(t, relief):
         with tempfile.TemporaryDirectory(prefix="evolution-") as tmp:
             tmp = Path(tmp)
-            write_heights(tmp / "relief.bin", small - level)
+            write_heights(tmp / "relief.bin", relief)
             r = subprocess.run([m.globe, json.dumps(m.request(t)), str(tmp / "g"), "--width", str(W), "--seed", seed, "--relief", str(tmp / "relief.bin")],
                                capture_output=True, text=True, encoding="utf-8")
             if r.returncode:
@@ -243,7 +259,7 @@ def build(bin_dir, folder, req, log):
             pic = lambda n: np.asarray(Image.open(tmp / "g" / n).convert("RGB").resize((W, H), Image.BILINEAR))
             life_map, ground, clouds = pic("life.jpg").copy(), pic("ground.jpg"), pic("clouds.jpg").copy()
         clouds[..., 2] = ground[..., 0]
-        return d, level, g, life_map, clouds
+        return g, life_map, clouds
 
     with cf.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         drawn = dict(zip([None, *ages], pool.map(draw, [None, *ages])))
@@ -381,7 +397,7 @@ def build(bin_dir, folder, req, log):
                 break
     if solar:
         for e in FACTS[name]:
-            say(e["id"], age - e["ago"], "rocks" if e["ago"] > 0 else "papers", **{k: e[k] for k in ("cite", "url") if k in e})
+            say(e["id"], age - e["ago"], "rocks" if e["ago"] > 0 else "papers", **{k: e[k] for k in ("cite", "url", "moves") if k in e})
 
     # ---- the star leaves the main sequence ----
     last, swallowed = frames[-1], False
@@ -432,10 +448,19 @@ def build(bin_dir, folder, req, log):
         f.setdefault("grow", 1)
         for key in ("disc", "melt", "steam", "swallow"):
             f.setdefault(key, 0)
+    # ---- plates that move: Earth's own record (examples/drift.py) ----
+    plates = HERE / "planets" / f"{name}-plates.json"
+    if plates.exists():
+        zero = sea(now)
+        times, numbers = drift.build(plates, dst, age, small - zero, seen, drawn[None][3].astype(np.float32) if seen is None else plain,
+                                     lambda t: sea(m.state(t)) - zero, lambda t, relief: paint(t, relief)[1:], [f["t"] for f in frames if f["from"] == "model"], SNOWBALLS, log)
+        for f in frames:
+            if f["from"] != "papers" and f["sea"] != "none":
+                f["ocean"], f["ice"], f["trees"] = (round(float(np.interp(f["t"], times, [n[i] for n in numbers])), 3) for i in range(3))
     sheet = np.concatenate([cells[i] for i in used], axis=0)
     Image.fromarray(sheet).save(dst / "maps.jpg", quality=80, subsampling=0)
     out = {"schema": 1, "name": today["name"], "id": name, "nowGyr": age, "bornGyr": round(born, 5), "endGyr": stop, "mainSequenceGyr": life, "semiMajorAU": a,
-           "measured": solar, "relief": today["relief"], "cover": today.get("cover", "model"), "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "dayHours": now.get("dayHours"), "periodDays": now.get("periodDays"), "scale": scale, "maps": len(used), "cell": [W, H],
+           "measured": solar, "relief": today["relief"], "cover": today.get("cover", "model"), "radiusKm": today["radiusKm"], "gravityG": today["gravityG"], "dayHours": now.get("dayHours"), "periodDays": now.get("periodDays"), "scale": scale, "drift": {"known": round(age - drift.KNOWN / 1000, 5), "dated": round(age - drift.DATED / 1000, 5)} if plates.exists() else None, "maps": len(used), "cell": [W, H],
            "frames": frames, "events": sorted(events, key=lambda e: e["t"]), "chances": chances, "record": record}
     (dst / "evolution.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"  evolution: {len(frames)} frames, {len(used)} maps, {frames[0]['t']}..{stop:.3g} Gyr, {(dst / 'maps.jpg').stat().st_size // 1024} KB")

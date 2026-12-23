@@ -9,7 +9,7 @@ for(const l of langs)for(const id of new Set([...Object.keys(tales.ru),...Object
 for(const [id,stops] of Object.entries(STOPS)){
   const told=tales.ru[id]||[],body=list.find(b=>b.id===id),places=body&&body.highlights||[];if(stops.length!==told.length)fail.push(`${id}: ${stops.length} places of the camera for ${told.length} stories`);
   stops.forEach((s,i)=>{
-    if(typeof s==='number'){if(!places[s]||places[s].lat==null)fail.push(`${id}, story ${i}: no place ${s} with coordinates`);}
+    if(typeof s==='number'){if(!places[s]||(places[s].lat??places[s].go?.lat)==null)fail.push(`${id}, story ${i}: no place ${s} with coordinates`);}
     else if(s&&!(Math.abs(s[0])<=90&&Math.abs(s[1])<=180&&s[2]>0))fail.push(`${id}, story ${i}: wrong place ${s}`);});
 }
 const dict={};for(const l of langs){dict[l]={};Function('GENESIS_LANG',read(`examples/atlas/lang/${l}.js`))(d=>Object.assign(dict[l],d));}

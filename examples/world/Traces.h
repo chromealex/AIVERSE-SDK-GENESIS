@@ -6,6 +6,7 @@
 // It is a drawing on the map and not a thing: nothing hides it but the round of the Earth, and near the ground it is gone.
 #include "Air.h"
 #include "Layer.h"
+#include "Shade.h"
 #include "engine/render/Shaders.h"
 #include <algorithm>
 #include <array>
@@ -127,7 +128,7 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ && drawn_ ? air_(f.body) : nullptr; if (!a || !a->sheets || !renderer_) return;
         const auto draw=[&](gfx::PipelineHandle p, gfx::TextureHandle one, gfx::TextureHandle two, int index, std::size_t n) {
-            dev.setPipeline(p); renderer_->bindCustomSunFrame(); a->bind(dev,4); dev.setTexture(1,one); if (two.valid()) dev.setTexture(2,two); dev.setVertexBuffer(points_,0); dev.setIndexBuffer(index_); dev.setUniforms(0,&block_,sizeof block_); dev.drawIndexed(std::uint32_t(index),0,0,std::uint32_t(n)); };
+            dev.setPipeline(p); bindSun(*renderer_); a->bind(dev,4); dev.setTexture(1,one); if (two.valid()) dev.setTexture(2,two); dev.setVertexBuffer(points_,0); dev.setIndexBuffer(index_); dev.setUniforms(0,&block_,sizeof block_); dev.drawIndexed(std::uint32_t(index),0,0,std::uint32_t(n)); };
         if (sheet_.valid()) draw(sheetPipe_,where_,sheet_,kGrid*kGrid*6,1);
         if (!finds_.empty()) draw(dotPipe_,dots_,{},6,finds_.size());
     }

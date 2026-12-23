@@ -7,39 +7,82 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const picture = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); };
 const pixels = (image, w, h, y = 0, high = image.height) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, y, image.width, high, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
 
-/// send(numbers), map(which, width, height, bytes): the engine's side.
-async function open(story, base, send, map) {
+const PLATES = 128, decode = b => { const a = b * 2 / 255 - 1.00392; return Math.sign(a) * a * a * 7000; };      // code() of Epoch.h
+const halves = v => { const half = new Uint16Array(v.length), f = new Float32Array(1), n = new Int32Array(f.buffer); for (let i = 0; i < half.length; i++) { f[0] = v[i]; const x = n[0], e = (x >> 23 & 255) - 112; half[i] = e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; } return new Uint8Array(half.buffer); };
+
+// The plates of a planet (docs/planet-time.md): turns of every plate by age, the maps of drift.jpg, whose first half lies in the places of today.
+async function plates(base, z, map, sheets) {
+  const d = await (await fetch(base + 'evolution/drift.json')).json(), [w, h] = d.cell, [sheet, names] = await Promise.all([picture(base + 'evolution/drift.jpg'), picture(base + 'evolution/plates.png')]);
+  const W = names.width, H = names.height, rgba = pixels(names, W, H), id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; map(4, W, H, id);
+  // Sheets of 2 x 2 degrees wherever the plate has any ground; the shader cuts them to the plate.
+  const S = 2, out = [], corner = (i, j, p) => { const a = (90 - j * S) * Math.PI / 180, o = (i * S - 180) * Math.PI / 180, c = Math.cos(a); out.push(c * Math.cos(o), Math.sin(a), -c * Math.sin(o), p); };
+  const list = []; for (let j = 0; j < 180 / S; j++) for (let i = 0; i < 360 / S; i++) {
+    const has = new Set(); for (let y = Math.floor(j * S * H / 180); y < (j + 1) * S * H / 180; y++) for (let x = Math.floor(i * S * W / 360); x < (i + 1) * S * W / 360; x++) { const p = id[y * W + x]; if (p < d.plates) has.add(p); }
+    for (const p of has) list.push([p, i, j]); }
+  list.sort((a, b) => a[0] - b[0]);
+  for (const [p, i, j] of list) for (const [x, y] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]]) corner(x, y, p);
+  if (!sheets(new Uint8Array(new Float32Array(out).buffer), out.length / 4)) throw new Error('drift: too many sheets');
+  // Today's small relief is what the coarse heights of today leave out.
+  const now = d.cells.reduce((a, c, i) => Math.abs(c - d.now) < Math.abs(d.cells[a] - d.now) ? i : a, 0), all = pixels(sheet, w * 3, h, now * h, h), fine = new Float32Array(z.v.length);
+  const code = (x, y) => all[(clamp(y, 0, h - 1) * w * 3 + w * 2 + (x + w) % w) * 4];
+  for (let y = 0, i = 0; y < z.h; y++) { const v = (y + .5) * h / z.h - .5, y0 = Math.floor(v), fy = v - y0; for (let x = 0; x < z.w; x++, i++) { const u = (x + .5) * w / z.w - .5, x0 = Math.floor(u), fx = u - x0;
+    fine[i] = smooth(-900, -50, z.v[i]) * (z.v[i] - decode(lerp(lerp(code(x0, y0), code(x0 + 1, y0), fx), lerp(code(x0, y0 + 1), code(x0 + 1, y0 + 1), fx), fy))); } }      // edges of today's shelf are left out: they were not there
+  map(0, z.w, z.h, halves(fine));
+  const find = (a, t) => { let i = 0; while (i < a.length - 2 && a[i + 1] <= t) i++; return [i, clamp((t - a[i]) / (a[i + 1] - a[i]), 0, 1)]; };
+  return {
+    d, sheet, find,
+    turns(t) {
+      const [i, k] = find(d.ages, t), a = d.turns[i], b = d.turns[i + 1], q = new Float32Array(d.plates * 4);
+      for (let p = 0; p < q.length; p += 4) { const s = a[p] * b[p] + a[p + 1] * b[p + 1] + a[p + 2] * b[p + 2] + a[p + 3] * b[p + 3], sign = s < 0 ? -1 : 1, o = Math.acos(Math.min(1, Math.abs(s))), f = Math.sin(o);
+        const x = f < 1e-4 ? 1 - k : Math.sin((1 - k) * o) / f, y = sign * (f < 1e-4 ? k : Math.sin(k * o) / f); let l = 0; for (let c = 0; c < 4; c++) { q[p + c] = a[p + c] * x + b[p + c] * y; l += q[p + c] ** 2; } l = Math.sqrt(l); for (let c = 0; c < 4; c++) q[p + c] /= l; }
+      return q;
+    },
+    fine: t => lerp(1, .06, smooth(0, .1, Math.abs(t - d.now))),            // hills and valleys of today are young
+    photo: t => 1 - smooth(.005, .06, Math.abs(t - d.now))
+  };
+}
+
+/// send(numbers), map(which, width, height, bytes), sheets(corners as floats, count), turns(quaternions, share of small relief): the engine's side.
+async function open(story, base, send, map, sheets, turns) {
   const d = story.data, [w, h] = d.cell, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
   const [sheet, ground, colour, raw] = await Promise.all([picture(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
-  const z = await GenesisTime.heights(raw), half = new Uint16Array(z.v.length), f = new Float32Array(1), n = new Int32Array(f.buffer);
-  for (let i = 0; i < half.length; i++) { f[0] = z.v[i]; const x = n[0], e = (x >> 23 & 255) - 112; half[i] = e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; }
-  map(0, z.w, z.h, new Uint8Array(half.buffer));
+  const z = await GenesisTime.heights(raw), drift = d.drift && sheets ? await plates(base, z, map, sheets) : null;
+  if (!drift) { if (sheets) sheets(null, 0); map(0, z.w, z.h, halves(z.v)); }
   const W = Math.min(2048, (colour || ground).width), tone = pixels(ground, W, W / 2), rgb = colour ? pixels(colour, W, W / 2) : tone.slice(); for (let i = 0; i < tone.length; i += 4) rgb[i + 3] = tone[i + 2];
   map(3, W, W / 2, rgb);
-  const cells = new Map(), cell = i => { if (!cells.has(i)) { if (cells.size > 5) cells.delete(cells.keys().next().value); cells.set(i, pixels(sheet, w * 2, h, i * h, h)); } return cells.get(i); };
-  const now = new Float32Array(w * h * 8), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4); let want = null, shown = null, goal = null, from = null, settled = true;
+  const cells = new Map(), cell = i => { if (!cells.has(i)) { if (cells.size > 5) cells.delete(cells.keys().next().value); cells.set(i, drift ? pixels(drift.sheet, w * 3, h, i * h, h) : pixels(sheet, w * 2, h, i * h, h)); } return cells.get(i); };
+  const now = new Float32Array(w * h * 8), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4); let want = null, shown = null, goal = null, settled = true, aim = 0, stands = null;
+  // Eight channels of the two maps and where they lie in a cell: panel, colour.
+  const WHERE = drift ? [[0, 0], [0, 1], [0, 2], [2, 0], [1, 0], [1, 1], [1, 2], [2, 1]] : [[0, 0], [0, 1], [0, 2], null, [1, 0], [1, 1], [1, 2], null], wide = drift ? 3 : 2;
   const numbers = s => {
     const o = new Float32Array(40), over = s.over, air = s.air, dead = s.climate === 'giant-star', thick = air[0] / 1000, big = smooth(0, Math.log(8), Math.log(s.starRad / d.radNow));
     const kr = lerp(dead ? 0 : Math.min(thick, 60), .55 / d.gravityG, over), on = ((s.pressurePa ?? 1e5) < 60 ? 0 : 1) * smooth(.97, 1, s.grow) * (1 - s.disc) * (1 - .9 * s.melt) * (1 - smooth(.05, .3, s.starRad));
     const l = s.light, y = l[0] * .25 + l[1] * .65 + l[2] * .1;
-    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, s.level, over, measured ? 1 - s.melt : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
+    o.set([...s.soil, s.grow, ...s.rock, s.melt, ...s.sand, s.steam, ...s.leafC, s.wet, ...s.herbC, s.firn, drift && s.t <= d.nowGyr ? 0 : s.level, over, measured ? (1 - s.melt) * (drift ? drift.photo(s.t) : photo(s)) : 0, clamp(Math.pow(s.flux / d.fluxNow, .45), .7, 1.35),
       s.disc, s.swallow, s.starRad / d.radNow, s.starK, ...l.map(v => Math.pow(v / y, lerp(.55, 1, big))), s.t >= (d.events.find(e => e.id === 'moon') || { t: d.bornGyr }).t ? 1 : 0,
       1000 * kr * on, lerp(air[1], Math.min(air[1], 6500), over), 1000 * lerp(dead ? 0 : Math.min(air[2] / 1000, 5), 1e-5 / 4.4e-6, over) * on, lerp(air[3], 4200, over), ...[4, 5, 6].map((i, q) => 1000 * lerp(air[i] / 1000, [1, .93, .76][q], over)), s.stage === 'animals' ? 1 : 0]);
     return o;
   };
+  // A photograph of today tells nothing of a surface with seas, and the plains of Venus are younger than a billion years.
+  const dry = !story.at(d.nowGyr).wet, photo = s => (dry ? 1 - s.wet : 1) * (d.id === 'venus' ? 1 - smooth(.3, 1, d.nowGyr - s.t) : 1);
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
     base,
     go(t) {
-      const s = story.at(t); want = numbers(s); const p = cell(d.frames[s.i].map), q = cell(d.frames[s.j].map); goal = [p, q, s.k]; settled = false;
+      const s = story.at(t); want = numbers(s); aim = t; settled = false;
+      if (drift) { const [i, k] = drift.find(drift.d.cells, t); goal = [cell(i), cell(i + 1), k]; } else goal = [cell(d.frames[s.i].map), cell(d.frames[s.j].map), s.k];
     },
     /// Once a frame; dt: seconds. False: nothing moves any more.
     step(dt) {
       if (settled) return false;
       const k = calm.matches || !shown ? 1 : 1 - Math.exp(-dt / .22), [p, q, m] = goal; let far = 0;
       if (!shown) shown = want.slice(); else for (let i = 0; i < 40; i++) { const x = STEP.has(i) ? want[i] : LOG.has(i) ? Math.exp(lerp(Math.log(shown[i]), Math.log(want[i]), k)) : lerp(shown[i], want[i], k); far = Math.max(far, Math.abs(x - want[i]) / Math.max(Math.abs(want[i]), .3)); shown[i] = x; }
+      if (drift && stands != null) far = Math.max(far, Math.abs(aim - stands));
       const end = far < .002 && k < 1 ? 1 : k; if (end === 1) shown.set(want);
-      for (let r = 0, i = 0; r < h; r++) for (let c = 0; c < w * 2; c++, i += 4) for (let u = 0, j = ((r * w + c % w) * 4), out = c < w ? a : b, base_ = c < w ? 0 : 4; u < 3; u++) { const x = (now[(j >> 2) * 8 + base_ + u] += (p[i + u] + (q[i + u] - p[i + u]) * m - now[(j >> 2) * 8 + base_ + u]) * end); out[j + u] = x + .5; }
+      // No ground at one of the two ages: between them it is there or not, a mean would be a pool on a seam.
+      WHERE.forEach((at, c) => { if (!at) return; const out = c < 4 ? a : b, [panel, colour] = at;
+        for (let r = 0, j = 0; r < h; r++) for (let x = 0, i = (r * w * wide + panel * w) * 4 + colour; x < w; x++, i += 4, j++) { const o = j * 8 + c, none = drift && c === 3 && (p[i] < 8 || q[i] < 8), v = now[o] += ((none ? m < .5 ? p[i] : q[i] : p[i] + (q[i] - p[i]) * m) - now[o]) * end; out[j * 4 + c % 4] = v + .5; } });
+      if (drift) { stands = stands == null || end === 1 ? aim : lerp(stands, aim, end); turns(new Uint8Array(drift.turns(stands).buffer), drift.d.plates, drift.fine(stands)); }
       send(shown); map(1, w, h, a); map(2, w, h, b); settled = end === 1; return true;
     }
   };

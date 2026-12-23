@@ -8,6 +8,7 @@
 //
 // Everything is worked out in doubles from the direction alone, so tiles meet; `step` only hides what a mesh cannot carry.
 #include "Landmarks.h"
+#include "Plots.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -21,20 +22,6 @@
 #include <vector>
 
 namespace genesis::planet {
-
-/// The picture is <id>.webp, four squares one under another: colour (square root of linear); trees, grass, rock; sand, snow, the sea; broad leaves, the depth near a shore in 60 m, the most the ground may rise there in 60 m, 1: no such limit.
-/// Its rows go from the north to the south, its middle is the place, `half` metres to each side.
-struct Plot { const char* id; double lat, lon, half; };
-
-inline constexpr Plot kPlots[]={
-    {"lituya",58.655,-137.545,8200},
-    {"pointreyes",38.0408,-122.7987,3000},
-    {"gekhasar",40.85,44.18,5000},
-    {"tepehan",36.161,36.221,1500},
-    {"rikuzentakata",39.0035,141.6251,3000},
-    {"cruces",-39.72,-73.25,8000},
-    {"huashan",34.45,109.70,5000},
-};
 
 struct Spot { double lat, lon; };
 struct Rift {
@@ -141,6 +128,7 @@ public:
             read_.remove(&p); read_.push_back(&p); while (read_.size()>kKept) { read_.front()->levels.clear(); read_.pop_front(); }
             p.levels.clear(); Level a; a.n=w; a.dots.resize(std::size_t(w)*std::size_t(w));
             for (std::size_t i=0;i<a.dots.size();++i) for (std::size_t c=0;c<kNumbers;++c) a.dots[i][c]=rgba[(i+c/3*a.dots.size())*4+c%3];
+            std::size_t wet=0; for (const auto& q:a.dots) wet+=q[8]>200; p.dry=wet*1000<a.dots.size();
             p.levels.push_back(std::move(a));
             while (p.levels.back().n>=16) {
                 const Level& f=p.levels.back(); Level b; b.n=f.n/2; b.dots.resize(std::size_t(b.n)*std::size_t(b.n));
@@ -157,7 +145,7 @@ private:
     using Dot=std::array<std::uint8_t,kNumbers>;
     struct Level { int n=0; std::vector<Dot> dots; };
     struct Axes { Vec up, east, north; };
-    struct Square { Plot of; Axes axes; double reach; std::vector<Level> levels; bool broken=false; };
+    struct Square { Plot of; Axes axes; double reach; std::vector<Level> levels; bool broken=false, dry=false; };      // dry: no sea in it. The file is squeezed: a number may be off by a tenth and more, that must not dig pits inland
     struct Line { Rift of; std::vector<Vec> at; Vec middle; double reach, aside, length=0; };
     struct Levelled { Yard of; Vec place, middle; };      // where its height is taken, the middle of the level ground
     struct Near { double along=0, across=1e30; };      // m; across grows to the right of the line
@@ -174,27 +162,31 @@ private:
     double level(const Levelled& y, Vec d, double floor, double h) const { return h+(floor-h)*(1-ramp(y.of.metres,y.of.metres+y.of.fade,length(d-y.middle)*R_)); }
     static Axes frame(double lat, double lon) { Axes a; a.up=direction(lat,lon); a.east=normalize(cross({0,1,0},a.up)); a.north=cross(a.up,a.east); return a; }
 
-    struct Look { double w=0, s[kNumbers]{}; };      // how much of the picture counts there, and its numbers
+    struct Look { double w=0, s[kNumbers]{}; bool coast=false; };      // how much of the picture counts there, and its numbers
     Look look(const Square& p, Vec d, double step) const {
         const Vec q=d-p.axes.up; const double x=dot(q,p.axes.east)*R_/p.of.half, y=dot(q,p.axes.north)*R_/p.of.half, out=std::max(std::fabs(x),std::fabs(y)); Look o;
         if (out>=1 || dot(d,p.axes.up)<.9) return o;
         std::size_t k=0; while (k+1<p.levels.size() && 2*p.of.half/p.levels[k+1].n<step*1.01) ++k;
         const Level& l=p.levels[k]; const double u=std::clamp((x+1)*.5*l.n-.5,0.,l.n-1.001), v=std::clamp((1-y)*.5*l.n-.5,0.,l.n-1.001); const int i=int(u), j=int(v); const double fu=u-i, fv=v-j;
         for (std::size_t m=0;m<kNumbers;++m) { const auto g=[&](int a, int b) { return double(l.dots[std::size_t((j+b)*l.n+i+a)][m]); }; o.s[m]=(g(0,0)*(1-fu)+g(1,0)*fu)*(1-fv)+(g(0,1)*(1-fu)+g(1,1)*fu)*fv; }
-        o.w=ramp(1,.86,out); return o;
+        if (p.dry) o.s[8]=o.s[10]=0;
+        if (!p.of.limited) o.s[11]=255;
+        o.coast=!p.dry || p.of.limited; o.w=ramp(1,.86,out); return o;
     }
     static void paint(const Look& q, Cover& c) {
+        if (q.s[8]>50) c.trees=std::uint8_t(c.trees*(1-q.w*ramp(50,100,q.s[8])));      // no wood of the map of the whole planet in the water
         const double w=q.w*ramp(.7,.3,q.s[8]/255); if (w<=0) return;
         const auto mix=[&](std::uint8_t& to, double v) { to=std::uint8_t(std::clamp(std::lround(to+(v-to)*w),0l,255l)); };
         for (std::size_t m=0;m<3;++m) mix(c.color[m],q.s[m]);
         mix(c.seen,255);
-        mix(c.trees,q.s[3]); mix(c.grass,q.s[4]); mix(c.rock,q.s[5]); mix(c.sand,q.s[6]); mix(c.snow,q.s[7]); mix(c.soil,std::max(0.,255-q.s[5]-q.s[6]-q.s[7]));
+        const auto some=[](double v) { return std::max(0.,v-14)*(255/241.); }; mix(c.trees,some(q.s[3])); mix(c.grass,some(q.s[4]));      // the squeezed file has a few of them everywhere
+        mix(c.rock,q.s[5]); mix(c.sand,q.s[6]); mix(c.snow,q.s[7]); mix(c.soil,std::max(0.,255-q.s[5]-q.s[6]-q.s[7]));
     }
     /// The open heights know a coast to thirty metres and leave steps and islets in narrow bays; the picture knows it to ten.
     double shore(double h, const Look& q) const {
-        if (q.w<=0) return h;
+        if (q.w<=0 || !q.coast) return h;
         const double sea=land_->sea(), t=q.s[8]/255; double a=h-sea;
-        const double low=q.s[11]/255; if (low<.95) a=std::min(a,low*60);
+        const double low=q.s[11]/255; if (low<.72) a=std::min(a,low*(60/.7)*(1+20*ramp(.5,.7,low)));
         const double to=t>=.5 ? std::min(a,(.5-t)*8-q.s[10]/255*60) : t>.2 ? std::min(std::max(a,(.5-t)*5),(.5-t)/(t-.2)*12) : std::max(a,2.);
         return h+(sea+to-h)*q.w;
     }
