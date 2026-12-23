@@ -210,6 +210,8 @@ private:
     struct Ball { Vec centre; double reach=0; };
     struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; };      // deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
     std::unordered_map<Key,Node,Hash> nodes;
+    struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
+    mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
     /// The ground is drawn by many shaders with the same words, each without what cannot be on its tile: one that knows of cracks in ice,
     /// single grains, leaves and shores costs that everywhere, most of all on a phone, and takes the driver many seconds. They are built
     /// one by one behind the picture when a tile first asks; a wider one or the plain ground stands in until then.
@@ -380,7 +382,7 @@ void main() {
 
     /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
     void take(gfx::Device& dev, const Key& key, const Sheet& s, double radius=0) {
-        auto& n=nodes[key];
+        auto& n=nodes[key]; ++epoch;
         if (n.ready && !n.stale) return;
         const bool again=n.ready; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
         n.tile={key.face,key.level,key.x,key.y};
@@ -422,12 +424,12 @@ void main() {
                 old=i;
             }
             if (old==nodes.end()) return;
-            free(dev,old->second); nodes.erase(old);
+            free(dev,old->second); nodes.erase(old); ++epoch;
         }
     }
     /// The body is behind: its coarse ground stays for the way back, the rest comes again when it is asked for.
     void rest(gfx::Device& dev, int body) {
-        for (auto i=nodes.begin();i!=nodes.end();) if (i->first.body==body && i->first.level>2 && i->second.ready) { free(dev,i->second); i=nodes.erase(i); } else ++i;
+        ++epoch; for (auto i=nodes.begin();i!=nodes.end();) if (i->first.body==body && i->first.level>2 && i->second.ready) { free(dev,i->second); i=nodes.erase(i); } else ++i;
     }
     /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
     int depth(int body, Vec dir) const {
@@ -439,13 +441,22 @@ void main() {
     bool height(int body, Vec dir, double radius, double& out) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<=kFinest;++l) {
+        // The layers ask some thousand times a frame, mostly about the same few tiles: the last ones are kept until the tiles change.
+        for (const auto& w:known) if (w.node && w.epoch==epoch && w.key.body==body && w.key.face==face) {
+            const double k=std::ldexp(1.0,w.key.level); if (int(std::clamp(std::floor(a*k),0.0,k-1))==w.key.x && int(std::clamp(std::floor(b*k),0.0,k-1))==w.key.y) { best=w.node; level=w.key.level; break; }
+        }
+        const bool fresh=!best;
+        for (int l=0;l<=kFinest && fresh;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;
             if (i->second.ready) { best=&i->second; level=l; }
         }
         if (!best) return false;
+        if (fresh) {
+            const auto& t=best->tile; bool finer=false; for (int c=0;c<4 && !finer;++c) { const auto i=nodes.find({body,face,level+1,2*t.x+(c&1),2*t.y+(c>>1)}); finer=i!=nodes.end() && i->second.ready; }
+            if (!finer) { known[knownAt]={{body,face,level,t.x,t.y},best,epoch}; knownAt=(knownAt+1)%known.size(); }
+        }
         const double k=std::ldexp(1.0,level), u=std::clamp(a*k-best->tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-best->tile.y,0.0,1.0)*kMesh;
         const int i=std::min(int(u),kMesh-1), j=std::min(int(v),kMesh-1);
         const double x=u-i, y=v-j;
@@ -492,6 +503,8 @@ void main() {
         skyline.on=false; if (f.altitude>0 && f.altitude<R*.002 && within>=1e30) skyline.open(f.eye,R,std::max(150.0,f.altitude*8));
         // Under deep water the bed is not to be seen from the air, only its height counts.
         const bool wet=(sea || out.layered) && within>=1e30;
+        // The water hides what lies behind the horizon as well as ground does; the deep under it made that horizon hundreds of kilometres wide.
+        if (wet) floor=std::max(floor,std::min(-30.0,under-1));
         // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
         // sea around: everything was split down to millimetres, and nothing of it was ever out of sight. What the water hides is left out.
         const auto afloat=[&](const Node& n) { return wet && n.low<-60 && n.high>=-60; };
