@@ -115,7 +115,7 @@ public:
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
-            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*keep)));
+            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*(keep<1 && &c==&near_ && length(eye_)<kPc ? keep*.4 : keep))));      // at home the brightest seventh is all an eye sees in a small picture
         };
         if(!lines && !gone) { cloud(near_,u.more[3]); cloud(giants_,float(out*night*9)); }
         if(!indices_.empty()) {
