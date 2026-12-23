@@ -165,7 +165,9 @@ const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;
-  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{$('#cap').textContent=t;spots.hidden=false;say(t);},3000);},true);
+  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t);},3000);},true);
+// The engine itself stopped: its frames do not come back without a new page.
+addEventListener('error',e=>{const m=String(e.message||'');if(/RuntimeError|Aborted|out of memory|unreachable/i.test(m))halt(m);});addEventListener('unhandledrejection',e=>{const m=String(e.reason&&e.reason.message||e.reason||'');if(/Aborted|out of memory|unreachable/i.test(m))halt(m);});
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
@@ -212,16 +214,20 @@ $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.
 // The place under the camera, and a link that opens the same view
 const degrees=(x,a,b,n)=>T(x<0?b:a,{x:fmt(Math.abs(x),n).replace(/^(\d+)$/,'$1')});let spot='',told=0;
 const tall=m=>m>=1e3?fmt(m/1e3,m>=1e4?0:1)+' '+T('км'):m>=1?fmt(m,m>=10?0:1)+' '+T('м'):fmt(m*100,0)+' '+T('см');
+// The plate is as wide as the longest place needs, digits as zeros: it does not breathe while the camera flies over 9°, 10° and 100°.
+// What follows « · » is the height or the sea: a line of its own where the screen is narrow.
+const lines=(e,t)=>{const k=t.indexOf(' · ');if(e.dataset.t===t)return;e.dataset.t=t;e.textContent=k<0?t:t.slice(0,k);if(k>0){const m=document.createElement('em');m.textContent=t.slice(k);e.append(m);}};
+function plate(t,wide){const e=$('#spot').firstChild;if(e.dataset.wide!==wide){e.dataset.wide=wide;e.replaceChildren(document.createElement('span'),...wide.split('\n').map(x=>{const i=document.createElement('i');i.setAttribute('aria-hidden',true);lines(i,x);return i;}));}lines(e.firstChild,t);}
 function where(s,h){
   const e=$('#spot'),on=!s.orbit&&isFinite(s.lat)&&now.kind!=='belt'&&now.set!=='holes'&&(now.kind!=='craft'||now.tiny);if(e.hidden===on)e.hidden=!on;if(!on||told)return;const n=clamp(Math.ceil(Math.log10(1.1e5/Math.max(s.distance||h,1)))+2,1,6),lon=((s.lon+540)%360)-180;
   // The height of the place, not of the camera (that one stands at the scale). Over the sea there is no height: its depth where the scene knows it. Places below the level of the sea come as 0 too: nothing is said there.
   const whole=m=>T('{x} м',{x:fmt(Math.round(m),0)}),near=now.id==='earth'&&s.ground!=null&&s.distance<2e5,wet=near&&s.sea,deep=s.bed!=null&&s.bed<=-1?-s.bed:0;
   const sea=!near||!wet&&s.ground<.5?'':' · '+(wet?deep?T('море, глубина {h}',{h:whole(deep)}):T('море'):T('высота места {h}',{h:whole(s.ground)}));
-  const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n);if(t+sea!==spot){spot=t+sea;const g=document.createElement('i');g.textContent=sea;e.firstChild.replaceChildren(t,g);}
+  const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n);if(t+sea!==spot){spot=t+sea;const all=[];for(const a of [88,-88])for(const b of [188,-188])all.push((degrees(a,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(b,'{x}° в. д.','{x}° з. д.',n)+sea).replace(/\d/g,'0'));plate(spot,all.join('\n'));}
 }
 const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='?scene=new';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
 $('#spot').addEventListener('click',async()=>{const e=$('#spot'),text=spot+'\n'+link();try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
-  e.firstChild.textContent=T('Ссылка скопирована');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
+  plate(T('Ссылка скопирована'),e.firstChild.dataset.wide||'');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
 let arrive=null;                            // the view a link asks for, taken once its world is there, in the light of the morning
 const rodMarks=[...document.querySelectorAll('#rod span')];
 let stage='';
@@ -241,6 +247,12 @@ let landed=null;                            // the world the scene has come to
 // The place in the Galaxy: a small map beside the planet; a press flies up to the whole Galaxy and back.
 let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.GenesisGalaxy.map($('#galaxy'),glance);if(!now)return;chart.show(now);if(now.set==='far'&&!now.ly){for(const w of worlds)if(w.set==='far')w.ly=window.GenesisGalaxy.where(w).ly;if(now.ly&&goal)gauges({...now},300);}}).catch(e=>console.warn(e));
 function glance(){if(!scene||flat(now))return;if(scene.state().galaxy>.5)scene.home();else scene.view.go({distance:1.2e21,fly:true});}
+// The scene did not start or has stopped: say so and why, never swap the viewer in silence. The reason stays in localStorage, 'genesis-scene-error'.
+function halt(e){
+  const why=String(e&&e.message||e).slice(0,300),gl=!!document.createElement('canvas').getContext('webgl2');let d=$('#halt');try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
+  if(!d){d=document.createElement('div');d.id='halt';d.className='halt glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
+  d.children[0].textContent=T(gl?'Живой вид остановился':'Живой вид не запустился: нужен браузер с WebGL 2.');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');
+}
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
@@ -255,8 +267,7 @@ async function bring(w){
     if(!await scene.show(w,!calm&&!!landed&&!flat(landed)&&!place)||me!==mine)return;
     landed=w;$('#cap').textContent=T(w.caption||'');if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});
-  }catch(e){console.warn(e);if(!scene&&!/[?&]scene=/.test(location.search)){const u=new URL(location.href);u.searchParams.set('scene','old');location.replace(u);return;}      // the scene did not start here: the old viewer may
-    $('#cap').textContent=T('Живой вид не запустился: нужен браузер с WebGL 2.');$('#lift').hidden=true;$('#about').open=true;}
+  }catch(e){console.warn(e);if(scene)return;halt(e);$('#lift').hidden=true;$('#about').open=true;}
 }
 const active=()=>now&&flat(now)&&stars?stars.view:scene;
 // + and −: a press is a step, a held button goes on until it is let go, down through the surface of a sea and up again.
