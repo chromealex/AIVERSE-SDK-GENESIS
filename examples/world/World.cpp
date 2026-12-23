@@ -1643,7 +1643,7 @@ public:
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
     struct Asked { std::string layer; Want want; double at, seen; };     // seen: when the layer last wished for it
     static constexpr double kPatience=.6;       // s: what was not wished for that long is out of the picture
-    std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false;
+    std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false, bare_=false;
     // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
     // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
     std::unordered_set<const Layer*> fed;
@@ -1668,6 +1668,8 @@ public:
             const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
+        // What stands on the ground waits for the ground, so while some of it in the picture is missing two of three places are the ground's.
+        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/3)-int(growing.size()));
         for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
@@ -1686,7 +1688,8 @@ public:
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
-        int room=pageRoom()-(hungry ? 2 : 0);          // the layers wait for the same workers
+        int room=pageRoom(); if (hungry) { const int all=room+int(growing.size()+flying.size()); room=std::min(room,all-std::max(1,all/3)-int(flying.size())); }     // the layers wait for the same workers
+        bare_=std::any_of(w.begin(),w.end(),[](const auto& q) { return !q.later; });
         std::erase_if(flying,[&](const Ground::Key& k) {
             const auto way=ground.still(k,kPatience); if (way==Ground::Way::Gone) pageDrop("",k.body,k.face,k.level,k.x,k.y); return way!=Ground::Way::Wanted; });
         double rank=0;

@@ -190,7 +190,7 @@ const line = [], doing = new Set(), breath = new MessageChannel(), air = []; bre
 const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage(0); });
 function next() {
   while (doing.size < 6 && line.length) { let b = 0; for (let i = 1; i < line.length; i++) if (line[i].rank < line[b].rank) b = i; const m = line.splice(b, 1)[0]; doing.add(m);
-    breathe().then(() => { if (m.off) throw OFF; return work(m); }).catch(x => { if (x !== OFF) console.warn('ground: ' + x); postMessage({ dropped: m.key, failed: x !== OFF }); }).finally(() => { doing.delete(m); next(); }); }
+    breathe().then(() => { if (m.off) throw OFF; return work(m); }).catch(x => { if (x !== OFF) console.warn('ground: ' + x); postMessage({ dropped: m.key, broken: x !== OFF }); }).finally(() => { doing.delete(m); next(); }); }
 }
 function drop(key) {
   const i = line.findIndex(m => m.key === key); if (i >= 0) { line.splice(i, 1); postMessage({ dropped: key }); return; }
