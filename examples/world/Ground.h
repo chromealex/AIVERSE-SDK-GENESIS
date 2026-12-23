@@ -101,6 +101,7 @@ vec3 seen(vec3 base,vec3 up) {
     return mix(base,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,pixel)),known*smoothstep(20.0,200.0,pixel));
 }
 #ifndef VOID
+uniform sampler2D tex12;
 // The year over the picture of a planet in summer: straw, bare and yellow woods. trees: share of the wood, grass: of the grass.
 vec3 yearOn(vec3 c,vec4 y,float trees,float grass) {
     float light=dot(c,vec3(0.3,0.59,0.11)),green=smoothstep(0.06,0.32,(2.0*c.g-c.r-c.b)/max(c.r+c.g+c.b,1e-3));
@@ -158,7 +159,8 @@ void main() {
         vec3 leaf=max(g_leaf.rgb,vec3(0.004));
         woodTone=mix(mix(woodTone,vec3(0.24,0.135,0.028)/leaf,v_season.w*0.85),vec3(0.088,0.075,0.062)/leaf,v_season.z);
         float px=max(length(dFdx(v_pos)),length(dFdy(v_pos)))*g_offset.w;
-        white=snowOn(v_season.x,normalize(up*turn)*g_centre.w,g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,dot(n,up),px);
+        float share=v_season.x; if(g_season.x>1.5&&px>300.0){ vec3 d=normalize(up*turn); share=1.0-textureLod(tex12,vec2(atan(-d.z,d.x)*0.15915494+0.5,0.5-asin(clamp(d.y,-1.0,1.0))*0.31830989),0.0).x; }      // the knots of far tiles stand too wide for the edge of the frost
+        white=snowOn(share,normalize(up*turn)*g_centre.w,g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,dot(n,up),px);
 #ifdef WET
         white*=smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea);      // nor on the wet sand
 #endif
