@@ -20,7 +20,7 @@ inline Vec turned(Vec v, Vec about, double angle) {
 }
 
 struct Body {
-    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron, Place };      // Place: light-years of stars or gas one flies into; radius: its middle, where the wheel ends, fit: how much wider all of it is
+    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron, Place, Station };      // Station: an armoured ball somebody built, Station.h has its forms. Place: light-years of stars or gas one flies into; radius: its middle, where the wheel ends, fit: how much wider all of it is
     std::string id;
     int parent=-1;                          // -1: the middle of the system
     Look look=Point;
@@ -36,6 +36,11 @@ struct Body {
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+    bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
+    bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
+    int mate=-1; bool drop=false;           // the star so close to it that gas goes over; is it drawn out by that one
+    double wide=0;                          // m: how far what belongs to it reaches, a disc or a stream
+    double spin=0, faceTurn=0; Vec face;    // of a star, see StarSpec; s in which the brighter half goes round
     bool gone=false;                        // taken out of the scene: its number stays, for numbers are never given twice
 };
 
@@ -83,8 +88,8 @@ struct Space {
     bool heavy(int i) const { return i>=0 && (bodies[std::size_t(i)].look==Body::Hole || bodies[std::size_t(i)].look==Body::Neutron); }
     /// A cluster of stars or a nebula: nothing to stand on and no ball to draw, a layer of its own draws it (Clusters.h, Nebulae.h).
     bool airy(int i) const { return i>=0 && bodies[std::size_t(i)].look==Body::Place; }
-    /// A star, also a dead one that shines: planets may go round it.
-    static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron; }
+    /// A star, also a dead one that shines, or a black hole whose gas does: planets may go round it.
+    static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron || (b.look==Body::Hole && b.lit); }
     /// The middle of the system: a star or a black hole.
     int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.

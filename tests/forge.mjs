@@ -1,6 +1,6 @@
 // The tab «Собрать свою систему» without a page: examples/site/forge/orbits.js and system.js (docs/own-system.md).
 import { createRequire } from 'module'; import { fileURLToPath } from 'url'; import path from 'path';
-const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js');
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js'), L = need(here + 'moons.js');
 let bad = 0; const is = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } }, near = (a, b, share, what) => is(Math.abs(a / b - 1) <= share, `${what}: ${a}, expected ${b}`);
 
 // Stars, planets, moons against known values
@@ -26,7 +26,16 @@ is(run(of(P(300, 1, { f: 0 }), P(500, 1.25, { f: 2 }), P(300, 1.6, { f: 4 })), 1
 const same = (a, b) => a.planets.length === b.planets.length && a.planets.every((p, i) => ['m', 'r', 'a', 'e', 'water', 'air'].every(k => Math.abs(p[k] - b.planets[i][k]) <= 1e-3 * Math.abs(p[k])) && p.moons.length === b.planets[i].moons.length && p.n === b.planets[i].n);
 for (const k of Object.keys(S.STARTS)) { const q = S.clean({ v: 1, ...S.STARTS[k] }), t = await S.encode(q); is(t.length < 1500 && /^[\w-]+$/.test(t), k + ': link of ' + t.length); is(same(q, await S.decode(t)), k + ': the link brings the same system'); }
 let seed = 1; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-for (let i = 0; i < 300; i++) { const q = S.random(dice); is(JSON.stringify(S.clean(q)) === JSON.stringify(q), 'random system ' + i); is(q.planets.length >= 2 && !/burnt|ring|lost|cross/.test(what(q)), 'random system ' + i + ': ' + what(q)); }
+for (let i = 0; i < 300; i++) { const q = S.random(dice); is(JSON.stringify(S.clean(q)) === JSON.stringify(q), 'random system ' + i); is(q.planets.length >= 2 && !/burnt|ring|lost|cross|moons/.test(what(q)), 'random system ' + i + ': ' + what(q)); }
+// Invented moons (moons.js): what is known comes out, and what comes out holds
+const terra = { m: 1, r: 1, a: 1, e: 0, day: 24 }, jove = { m: 317.8, r: 10.97, a: 5.2, e: 0, day: 10 };
+near(L.tides(terra, { r: 1737, a: 25000 }, 4.5) / 6371, 60.3, .03, 'the Moon where the tides have carried it'); is(L.faces({ m: .055, r: .383, a: .02 }, 1, 4.5) && !L.faces(terra, 1, 4.5), 'which planets show their star one side');
+near(L.kneaded(jove, { r: 1822, a: 421800, e: .0041 }), 1, .02, 'heat of Io'); is(L.kneaded(jove, { r: 1561, a: 671100, e: .009 }) > .02 && L.kneaded(jove, { r: 2410, a: 1882700, e: .007 }) < .001, 'Europa is warmed, Callisto is not');
+const count = { terra: 0, jove: 0, near: 0 }; for (let i = 0; i < 400; i++) for (const [k, p] of Object.entries({ terra, jove, near: { m: 1, r: 1, a: .05, e: 0, day: 24 } })) {
+  const go = () => L.invent({ star: { m: k === 'near' ? .15 : 1, age: 4.5 }, planet: p, dice: L.dice(k + i) }), l = go(), far = O.leash(p, k === 'near' ? .15 : 1); count[k] += l.length;
+  is(JSON.stringify(l) === JSON.stringify(go()), 'the same dice, the same moons'); is(l.every((o, j) => o.a > O.roche(p) && o.a < far && (!j || o.a > l[j - 1].a) && o.r >= 50 && o.r < p.r * 6371 * .45 && Object.values(o.tone).flat().every(v => v > 0 && v <= .85)), k + ' ' + i + ': a moon that cannot be');
+}
+is(count.terra > 300 && count.terra < 700 && count.jove > 800 && count.near === 0, 'how many moons: ' + JSON.stringify(count));
 for (const x of ['', 'z', 'zAAAA', 'j!!', 'q123', 'jW10', 'x'.repeat(3e4)]) is(await S.decode(x).then(() => false, () => true), 'broken link ' + x.slice(0, 8));
 for (const x of [null, 5, {}, { planets: [] }, { v: 99, star: {}, planets: [] }]) { let refused = false; try { S.clean(x); } catch (e) { refused = true; } is(refused, 'not a system: ' + JSON.stringify(x)); }
 const odd = S.clean({ star: { m: 'NaN' }, name: '<img src=x>'.repeat(20), planets: Array(40).fill({ id: 'p1', m: -5, r: 1e9, a: 1e9, e: 7, n: '<b>', moons: Array(30).fill({ id: 'm1', r: 1e9, a: -1 }) }) }), ids = odd.planets.flatMap(p => [p.id, ...p.moons.map(m => m.id)]);
