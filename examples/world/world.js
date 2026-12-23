@@ -1100,15 +1100,17 @@ async function mount(canvas, o) {
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
       if (this.aged) await bygones().catch(() => {});
-      const s = { ...this.state(), ...from }, w = this.living, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
+      const s = { ...this.state(), ...from }; let w = this.living, p = w && w.table.planets[s.body]; if (!p) return null;
       if (p.past && !(ages.twin && ages.twin.wild === w)) {      // no ground of that age yet: it is made once the camera has come down over the land where the finds are
         const k = Math.max(0, p.kinds.findIndex(q => (q.id || q.file) === file)), l = p.kinds[k].lands[0]; await this.go({ lat: (l[0] + l[1]) / 2, lon: (l[2] + l[3]) / 2, distance: 9e5, tilt: 0, heading: 0, fly: true });
-        for (const from = performance.now(); !(ages.twin && ages.twin.wild === w);) { if (this.living !== w || performance.now() - from > 60000) return null; await new Promise(ok => setTimeout(ok, 100)); }
+        for (const from = performance.now(); !(w = this.living, w && ages.twin && ages.twin.wild === w);) { if (this.aged !== s.body || performance.now() - from > 90000) return null; await new Promise(ok => setTimeout(ok, 100)); }      // the list is made anew when finer maps come
+        p = w.table.planets[s.body]; if (!p) return null;
         s.lat = this.state().lat; s.lon = this.state().lon; }
+      const n = p.kinds.length;
       for (let i = 0; i < (file ? 1 : n); i++) {
         const k = file ? p.kinds.findIndex(q => (q.id || q.file) === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
         M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) await new Promise(r => setTimeout(r, 30));
-        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await this.beast(q.file, w.base, q.speed).catch(() => 0); return { body: s.body, lat, lon, distance, tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
+        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await this.beast(q.file, w.base, q.speed).catch(() => 0); return { body: s.body, lat, lon, distance: distance * (p.past ? .8 : 1), tilt: p.past ? Math.min(tilt, 74) : tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
       }
       return null;
     },
