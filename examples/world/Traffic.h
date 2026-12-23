@@ -86,8 +86,8 @@ public:
     /// The same of a train. kind: fast, local, long (distance), freight, metro, tram.
     std::string card(const Train& t) const {
         const Vec up=planet::normalize(t.here); const bool goods=!t.cars.empty() && t.cars.back().stock>=Stock::Van; char b[300];
-        std::snprintf(b,sizeof b,"{\"train\":\"%08x\",\"kind\":\"%s\",\"cars\":%d,\"length\":%.0f,\"speed\":%.1f,\"lat\":%.5f,\"lon\":%.5f}",unsigned(t.seed),goods ? "freight" : t.kind==0 ? "fast" : t.kind==1 ? "local" : t.kind==3 ? "metro" : t.kind==4 ? "tram" : "long",int(t.cars.size()),t.length,t.speed,
-            std::asin(std::clamp(up.y,-1.,1.))*180/planet::kPi,std::atan2(-up.z,up.x)*180/planet::kPi);
+        std::snprintf(b,sizeof b,"{\"train\":\"%08x\",\"kind\":\"%s\",\"cars\":%d,\"length\":%.0f,\"speed\":%.1f,\"lat\":%.5f,\"lon\":%.5f,\"tunnel\":%s}",unsigned(t.seed),goods ? "freight" : t.kind==0 ? "fast" : t.kind==1 ? "local" : t.kind==3 ? "metro" : t.kind==4 ? "tram" : "long",int(t.cars.size()),t.length,t.speed,
+            std::asin(std::clamp(up.y,-1.,1.))*180/planet::kPi,std::atan2(-up.z,up.x)*180/planet::kPi,t.buried(t.head-t.length*.5) ? "true" : "false");
         return where(b,[&](const Pick& q) { return q.flight<0 && q.train==t.seed; });
     }
     const Flight* find(std::uint32_t icao) const {
@@ -105,10 +105,10 @@ public:
         s.at=p.up*(radius+h); s.y=p.up; s.x=planet::normalize(planet::cross(p.up,p.ahead)); s.z=planet::cross(s.x,s.y); s.size=m.length>1 ? m.length : 40; gone_={icao,s}; return true;
     }
     /// The same of a train, its middle car. It is worked out up to the last picture: the way since then is added, or it would tremble before the camera.
-    bool ride(std::uint32_t seed, Stand& s) const {
+    bool ride(std::uint32_t seed, Stand& s) {
         const auto* t=train(seed); if (!t || t->cars.empty()) { if (rode_.first!=seed) return false; s=rode_.second; return true; }
         const double on=t->speed*std::clamp(clock()-last_,0.,1.); const auto& c=t->cars[t->cars.size()/2]; const auto& m=models_[std::size_t(c.stock)];
-        Trains::place(*t,c,m.beam[0]>0 ? m.beam[0] : 14,s.at,s.x,s.y,s.z,on); s.at=s.at+s.y*double(m.mid>0 ? m.mid : 2); s.size=std::min(t->length,60.); rode_={seed,s}; return true;
+        Trains::place(*t,c,m.beam[0]>0 ? m.beam[0] : 14,s.at,s.x,s.y,s.z,on); trains.keep(seed); s.at=s.at+s.y*double(m.mid>0 ? m.mid : 2); s.size=std::min(t->length,60.); rode_={seed,s}; return true;
     }
     struct Drawn { int models=0, signs=0, lights=0, trails=0; };
     const Drawn& drawn() const { return count_; }
@@ -412,7 +412,8 @@ private:
             const double night=dark(planet::normalize(t.here)), px=25/(pixel_*far); static constexpr std::array<std::array<float,3>,8> tone{{{.55f,.03f,.03f},{.03f,.12f,.38f},{.03f,.28f,.13f},{.62f,.24f,.02f},{.32f,.33f,.34f},{.02f,.24f,.36f},{.45f,.36f,.05f},{.20f,.05f,.10f}}};
             const auto& line=tone[t.seed%8];
             for (std::size_t n=0;n<t.cars.size();++n) {
-                const auto& c=t.cars[n]; const auto& m=models_[std::size_t(c.stock)]; Vec p, x, y, z; Trains::place(t,c,m.beam[0],p,x,y,z); const Vec from=p-f.eye; const double d=planet::length(from), own=m.length/(pixel_*d);
+                const auto& c=t.cars[n]; const auto& m=models_[std::size_t(c.stock)]; Vec p, x, y, z; Trains::place(t,c,m.beam[0],p,x,y,z); if (trains.gone(t,c,p)) continue;
+                const Vec from=p-f.eye; const double d=planet::length(from), own=m.length/(pixel_*d);
                 const bool freight=c.stock>=Stock::Van; const auto& paint=freight ? tone[c.seed%8] : line;
                 if (inside(from,m.length)) {
                     if (double u, v; (own>=3 || (sign>.3 && t.length>5*pixel_*d)) && spot(from,u,v)) picks_.push_back({-1,u,v,own,t.seed});
