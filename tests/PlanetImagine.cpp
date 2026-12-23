@@ -1,8 +1,13 @@
-// Planets made from their numbers (examples/planet/Imagine.h): planet_imagine worlds.json. A bare rock, a dry lava world, a planet of ice and land and an
+// Planets made from their numbers (examples/planet/Imagine.h): planet_imagine worlds.json systems.json. A bare rock, a dry lava world, a planet of ice and land and an
 // ocean without shores open as surfaces, are the same world from orbit and near, and come out the same twice.
 #include "../examples/planet/Imagine.h"
 #include "../examples/planet/Ground.h"
+<<<<<<< HEAD
 #include <array>
+=======
+#include <algorithm>
+#include <cmath>
+>>>>>>> origin/main
 #include <fstream>
 #include <iostream>
 
@@ -38,12 +43,28 @@ int main(int argc, char** argv) {
         s->fill(far,n,h.data(),c.data()); double lo=1e9, hi=-1e9; for (int j=0;j<8;++j) for (int i=0;i<8;++i) { const double v=h[std::size_t((j+1)*row+i+1)]; lo=std::min(lo,v); hi=std::max(hi,v); }
         check(low>lo-900 && low<hi+900,id+": one world from orbit and near",low); check(ocean || (flows>0)==lava,id+": skin of lava",flows);      // the deep bed of an ocean has pillows of its own
     }
+<<<<<<< HEAD
     // Moons without air (docs/invented-moons.md): craters and no volcanoes, heights like those of Mimas and our Moon, frozen water is the ground they stand in.
     for (const auto& [km,mg,water]:std::vector<std::array<int,3>>{{100,9,0},{640,55,234},{640,55,1000},{1737,150,0},{2600,220,1000}}) {
         const std::string id="moon of "+std::to_string(km)+" km, water "+std::to_string(water);
         const auto o=imagine("{\"name\":\"Moon\",\"seed\":77,\"radiusKm\":"+std::to_string(km)+",\"cratered\":true,\"ground\":{\"kind\":\"regolith\"},\"make\":{\"env\":["+std::to_string(mg)+",0,0,-60,300,565,"+std::to_string(water)+",0,0,0,0,627,1630,0],\"is\":[1,0,0,0,0],\"ageGyr\":4.5,\"oceans\":1,\"cloud\":-1}}",512);
         const Json g(o.globe); const double tall=(g.number("heightM.1")-g.number("heightM.0"))/(km*1000.0);
         check(tall>.004 && tall<(km<200 ? .10 : km<1000 ? .035 : .016),id+": height of the relief against the radius",tall); check(g.number("shares.ocean")==0 && g.number("shares.ice")==0,id+": no sea and no caps",g.number("shares.ice"));
+=======
+    // Mountains of ten kilometres on a planet with a sea: hollows are filled up there, and rounding must not lay steps along the slope (dark lines on the snow of Lethe).
+    std::ifstream tall(argc>2 ? argv[2] : ""); const std::string all{std::istreambuf_iterator<char>(tall),{}}; const auto from=all.find("{",all.find("\"numbers\"",all.find("\"life-lethe\"")));
+    check(from!=std::string::npos,"the planet with mountains is in the list");
+    if (from!=std::string::npos) {
+        std::size_t to=from; for (int deep=0;to<all.size();++to) { deep+=(all[to]=='{')-(all[to]=='}'); if (!deep) break; }
+        // The page reads the seed as a number of 53 bits, so its planet is that of the rounded one.
+        std::string body=all.substr(from,to-from+1); const auto seed=body.find("4450912626212365782"); check(seed!=std::string::npos,"the seed of Lethe"); if (seed!=std::string::npos) body.replace(seed,19,"4450912626212366000");
+        auto o=imagine(body,1024); const auto s=open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}});
+        double a, b; const int face=faceOf(direction(-29.861016,-12.656779),a,b); const double q=std::ldexp(1.,23); const Tile t{face,24,int((a+1)*q),int((b+1)*q)};
+        s->fill(t,n,h.data(),c.data()); check(h[row+1]>11000,"the mountain is there",h[row+1]);
+        const double step=t.side(s->radius())/n; int steps=0;
+        for (int j=1;j<=n;++j) for (int i=1;i<=n;++i) { const double* p=&h[std::size_t(j*row+i)]; steps+=std::max(std::fabs(p[1]+p[-1]-2*p[0]),std::fabs(p[row]+p[-row]-2*p[0]))>.1*step; }
+        check(steps<20,"no lines of steps on a mountain",steps);
+>>>>>>> origin/main
     }
     check(lines>1000,"planets in the list",lines); check(seen==4,"planets looked at",seen);
     check(imagine("{}",256).globe.empty() && imagine(R"({"radiusKm":6371,"seed":1})",256).globe.empty(),"other numbers are refused");
