@@ -145,7 +145,8 @@ void main(){ vec3 d=rayTo(vUv), e=uEye.xyz, i=1./(abs(d)+1e-6)*sign(d+1e-9), a=(
   // In a body one sees through, what is finer than its slices lies on one sheet: told of every depth, it would draw rays out of the middle.
   vec2 sheet=(e-d*(e.z/(abs(d.z)>.05?d.z:.05))).xy/uHalf.xy*.5+.5;
   for(int k=0;k<STEPS;k++){ float t=s0+L*pow((float(k)+j)/float(STEPS),bend), t1=s0+L*pow(float(k+1)/float(STEPS),bend), dt=t1-was; was=t1;
-    vec3 p=e+d*t, q=p/uHalf.xyz*.5+.5; vec4 v=texture(tex0,q); if(v.r+v.g+v.b+v.a<.004) continue; v*=vec4(vec3(uHalf.w),uMore.x); v*=v;
+    vec3 p=e+d*t, q=p/uHalf.xyz*.5+.5; vec4 v=texture(tex0,q); if(v.r+v.g+v.b+v.a<.004) continue; v*=vec4(vec3(uHalf.w),uMore.x); v*=v; v.a*=mix(.05,1.,smoothstep(.02,.3,t));       // dust thins out around the eye: the way through a dark column is a haze, not a black screen
+   
     vec2 g=uZ.w<0.?sheet:q.xy; vec3 f=textureLod(tex1,vec2(g.x,1.-g.y),0.).rgb*2.; v.rgb*=mix(vec3(1.),f*f,flat_);
     if(t<.9){ float n=(texture(tex2,p*2.3).r-.5)*.8+(texture(tex2,p*6.1+.3).r-.5)*.7; if(t<.4) n+=((texture(tex2,p*17.+.7).r-.5)*.7+(texture(tex2,p*47.+.1).r-.5)*.5)*(1.-smoothstep(.15,.4,t)); v*=exp(n*2.6*(1.-smoothstep(.35,.9,t))); }
     float x=v.a*dt, through=exp(-x), seen=T*(x>1e-3?(1.-through)/x:1.); float l=(v.r+v.g+v.b)*seen*dt; S+=v.rgb*seen*dt; w+=l+T*(1.-through)*.02; wt+=(l+T*(1.-through)*.02)*t; T*=through; if(T<.01){ T=0.; break; } }
