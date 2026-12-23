@@ -244,6 +244,9 @@ def make(raw):
         s = types[i]; digits = "".join(c for c in s[:3] if c in "-0123456789"); t = int(digits) if digits.lstrip("-") else 98; bar = "B" in s or "X" in s; key = f"{p[i][0]:.5f}{p[i][1]:.5f}"
         f = {"names": [], "t": None if t >= 11 or t < -9 else facts.TYPES.get(max(t, -5)), "v": int(a["v"][i]), "k": float(a["k"][i]) / 1000, "q": float(ratio[i]), "how": "c" if group[i] >= 0 else "v"}
         r = ngc[mine[n]] if n in mine else None
+        if r:
+            wide = [facts.number(r[c]) for c in ("MajAx", "MinAx")]           # the infrared survey sees the bar where blue light has the whole disc
+            if all(wide): ratio[i] = f["q"] = min(wide[1] / wide[0], 1)
         if r: facts.add(f, r)
         h = r["Hubble"] if r else ""
         if (t >= 11 or t < -9) and h and "?" not in h: t = -4 if h[:1] == "E" else -1 if h[:2] == "S0" else 9 if h[:1] == "I" or h.endswith("m") else {"a": 1, "b": 3, "c": 5, "d": 6}.get(h[-1:], t); bar = h[:2] in ("SA", "SB") and "B" in h
@@ -265,6 +268,15 @@ def make(raw):
         kpc = min(size / 2 / 3438 * d * 1000, 90); m = (f.get("b") or 15) - 5 * math.log10(d) - 25; f.update(ra=r["ra"], dec=r["dec"], d=d, r=kpc, i=facts.tilt(q, .2) if kind == D else None, kd=kind, pa=facts.number(r["PosAng"]))
         if f.get("k"): f["s"] = .4 * (3.28 - (f["k"] - 5 * math.log10(d) - 25)) + math.log10(.6)
         rest.append((m, row(ngc_at[n], d, kpc, kind, 3 if m < -20.5 else 2 if m < -18.5 else 1 if m < -16.5 else 0, tile, q, float(r["PosAng"]) if r["PosAng"] else chance("angle", key) * 180, 1 if chance("side", key) < .5 else -1), f, -1)); more += 1
+    # Known by their pictures and in neither list: name, others, right ascension, declination, speed, B, type, half of the long axis in minutes, axis ratio, place angle.
+    for names, ra, dec, v, blue, t, half, q, turn in (
+            (["Cartwheel Galaxy", "ESO 350-40", "PGC 2248"], 9.4213, -33.7163, 9050, 15.2, "S-R", .55, .80, 165), (["Hoag's Object", "PGC 54559"], 229.3115, 21.5854, 12740, 16.2, "RSA0", .28, .96, 0),
+            (["NGC 3310", "UGC 5786", "Arp 217", "PGC 31650"], 159.6911, 53.5034, 991, 11.28, "SABb", .95, .96, 10), (["ESO 137-1"], 243.3640, -60.7640, 4680, 14.2, "SBc", .6, .45, 9)):
+        x = np.array(way(ra, dec)); d = 18. if v < 1000 else v / 73; kpc = half / 3438 * d * 1000; m = blue - 5 * math.log10(d) - 25
+        f = dict(names=names, ra=ra, dec=dec, d=d, r=kpc, v=v, b=blue, t=t, q=q, how="v", kd=D, pa=turn, a=2 * half, i=facts.tilt(q, .2))
+        rest.append((m, row(x, d, kpc, D, 3 if m < -20.5 else 2 if m < -18.5 else 1, spiral((4, False), names[0]), q, turn, 1), f, -1)); more += 1
+    for q in rest:
+        if "NGC 4039" in q[2]["names"] and "NGC 4038" not in q[2]["names"]: q[2]["names"].insert(1, "NGC 4038")
     # The brightest first: a phone takes the beginning.
     rest.sort(key=lambda q: q[0]); w = web(); rows += [q[1] for q in rest]; lead, many = {}, {}
     for n, q in enumerate(rest):

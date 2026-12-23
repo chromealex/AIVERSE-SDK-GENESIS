@@ -200,4 +200,4 @@ def write(folder, rows, people):
             if not re.match(r"(2MASX|IRAS|MCG)", n):
                 find.setdefault(plain(n), i)
     names = sorted(find)
-    (folder / "find.json").write_text(json.dumps({"names": names, "rows": [find[n] for n in names], "told": [i for i, r in enumerate(rows) if r.get("m") or r["names"] and not re.search(r"\d", r["names"][0]) and (r.get("b") or 99) < 13.5]}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    (folder / "find.json").write_text(json.dumps({"names": names, "rows": [find[n] for n in names], "told": [i for i, r in enumerate(rows) if r.get("m") or r["names"] and not re.search(r"\d", r["names"][0]) and ((r.get("b") or 99) < 13.5 or r["names"][0] in ("Cartwheel Galaxy", "Hoag's Object"))]}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

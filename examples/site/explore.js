@@ -468,6 +468,7 @@ const draw={
     g.textAlign='left';g.textBaseline='middle';const n=L.length,row=Math.min(34,(H-4)/n),lx=x+R+16;L.forEach((l,i)=>{const yy=H/2+(i-(n-1)/2)*row;g.fillStyle=col[i][1];g.beginPath();g.arc(lx,yy,4,0,7);g.fill();g.fillStyle='#e4e9f5';const lines=[''];for(const word of T(l.name).match(/[^ \u3040-\u9fff：]*[ \u3040-\u9fff：]|[^ \u3040-\u9fff：]+/g)){const at=lines.length-1;if(lines[at]&&g.measureText(lines[at]+word).width>W-lx-10)lines.push(word);else lines[at]+=word;}if(lines.length*13>row+4){lines.length=Math.max(1,Math.floor((row+4)/13));lines[lines.length-1]=lines[lines.length-1].trim()+'…';}lines.forEach((s,k)=>g.fillText(s.trim(),lx+10,yy+(k-(lines.length-1)/2)*13));});g.textBaseline='alphabetic';}
 };
 for(const k of ['edge','mate'])draw[k]=(w,t)=>{if(w.set!=='holes'||k==='mate'&&!w.mate&&!w.of)return;const p=pen('i-'+k);if(p)pits.draw[k](p.g,w,p.w,p.h,null,calm?.6:t);};
+if(isles)isles.again=()=>paint();
 for(const d of [crowds,isles])for(const k in d?d.draw:{})draw[k]=w=>{if(w.deep!==d)return;const p=pen('i-'+k);if(p)d.draw[k](p.g,w,p.w,p.h);};
 for(const k in pulsars.draw)draw[k]=(w,t)=>{if(!w.neutron&&!w.beside)return;const p=pen('i-'+k);if(p)pulsars.draw[k](p.g,w,p.w,p.h,calm?.6:t);};
 const LAYER=[[/лёд|лед/,'#cfe6f5','#8fb6d0'],[/океан/,'#3f8fd0','#1f5a98'],[/водород|гелий/,'#e9c79a','#a9794f'],[/синтез/,'#fffbe8','#ffd98a'],[/лучистого/,'#ffc766','#f08a34'],[/конвекции/,'#f08a34','#c9471c'],[/ядро/,'#ffd9a0','#c8743a'],[/мантия/,'#c2603a','#7d3521'],[/камень/,'#a8937d','#6d5c4d'],[/кора/,'#8b8175','#5d564f']];
@@ -532,7 +533,7 @@ function write(w){                         // the words and numbers; only what c
   for(const c of cells(w)){const q=parts[c.id];if(!q)continue;letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}}
 function gauges(w,ms=900){
   goal={...w,hot:(w.maxC??w.meanC)>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;went=0;span=calm||!from?0:ms;
-  const list=cells(goal),box=panel,keep=new Set(list.map(c=>c.id));let at=0;
+  const list=cells(goal),box=panel,keep=new Set(list.map(c=>c.id));let at=0;if(box.classList.toggle('long',list.length>10)&&from&&from.id!==w.id)box.scrollTop=0;
   for(const id in parts)if(id!=='life'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
   for(const c of list){let q=parts[c.id];if(!q){const e=document.createElement('div');e.className='gauge fresh '+c.id+(c.wide?' wide':'')+(draw[c.id]?'':' plain');e.innerHTML=`<h2></h2><b></b><canvas id="i-${c.id}" role="img"></canvas><small></small>`;const [h,b,i,s]=e.children;q=parts[c.id]={e,h,b,i,s};}
     q.i.setAttribute('aria-label',c.h+': '+c.b);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}

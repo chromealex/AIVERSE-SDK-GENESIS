@@ -1,8 +1,8 @@
 {
  "source": "tools/world/galaxies.py",
  "retrieved": "2026-12-23",
- "galaxies": 46167,
- "measured": 46154,
+ "galaxies": 46171,
+ "measured": 46158,
  "rows": [
   "milky-way",
   "m31",

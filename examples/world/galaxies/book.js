@@ -3,6 +3,8 @@
 //   const book=GenesisGalaxyBook('world/galaxies/');
 //   await book.named()      galaxies.json: those with a name in every language, in the order of the first rows
 //   await book.row(i)       {row, id, key, ra, dec, mpc, kpc, kind, flat, turn, facts, ru, en, ...}; facts: a row of facts/N.json, see tools/world/galaxy_facts.py
+//                          photo: {file, by, free: the licence, page, wide: width over height} for some two hundred, photos.json
+//                          disc: a picture of its disc laid flat, for the famous ones, own/
 //   await book.id(id)       the same by its address: 'galaxy-m33', 'galaxy-ngc-4565', 'galaxy-j188.123n25.987' for one that has no name; null: none
 //   await book.find(text,n) rows whose name begins so, the best first;  await book.told()  rows people know by name
 // Nothing is asked for before it is needed: a part of 512 rows is 40 KB, the names 440 KB.
@@ -17,9 +19,10 @@ const make=(base,open)=>{
   const keys=()=>once('galaxies.json').then(s=>s.rows);
   const call=f=>{const n=f.n.find(x=>/^(NGC|IC) \d/.test(x))||f.n.find(x=>/^(M|UGC|ESO|DDO|PGC) \d/.test(x))||f.n[0];return n?n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''):`j${f.ra.toFixed(3)}${f.dec<0?'s':'n'}${Math.abs(f.dec).toFixed(3)}`;};
   async function row(i){
-    if(!(i>=0))return null;const [part,first,list]=await Promise.all([once(`facts/${Math.floor(i/PART)}.json`),keys(),named()]),r=part.r[i%PART];if(!r)return null;
-    const f={};part.k.forEach((k,j)=>{if(r[j]||r[j]===0&&(k==='kd'||k==='v'&&0))f[k]=r[j];});f.n=f.n||[];f.kd=f.kd||0;const own=first[i]&&list.find(q=>q.key===first[i]),key=first[i]||call(f);
-    return {row:i,key,id:'galaxy-'+key,en:f.n[0]||'',ra:f.ra,dec:f.dec,mpc:f.d,kpc:f.r,kind:KIND[f.kd],flat:f.q||1,turn:f.pa||0,...own,facts:f};}
+    if(!(i>=0))return null;const [part,first,list,shots,people,discs]=await Promise.all([once(`facts/${Math.floor(i/PART)}.json`),keys(),named(),once('photos.json').catch(()=>({})),once('facts/people.json').catch(()=>[]),once('own/list.json').catch(()=>[])]),r=part.r[i%PART];if(!r)return null;
+    const f={};part.k.forEach((k,j)=>{if(r[j]||r[j]===0&&(k==='kd'||k==='v'&&0))f[k]=r[j];});f.n=f.n||[];f.kd=f.kd||0;const own=first[i]&&list.find(q=>q.key===first[i]),key=first[i]||call(f),shot=shots[key];
+    if(f.by)f.by=people[f.by-1]||null;if(f.sn)f.sn=f.sn.split(';').map(x=>{const w=x.split(' '),d=/^\d{4}(-|$)/.test(w.at(-1))?w.pop():'';return {name:w[0],type:w[1]||'',day:d};});
+    return {row:i,key,id:'galaxy-'+key,en:f.n[0]||'',ra:f.ra,dec:f.dec,mpc:f.d,kpc:f.r,kind:KIND[f.kd],flat:f.q||1,turn:f.pa||0,...own,facts:f,disc:discs.includes(key)?base+'own/'+key+'.webp':null,photo:shot?{file:base+'photos/'+shot[0],by:shot[1],free:shot[2],page:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(shot[3].replace(/ /g,'_')),wide:shot[4]}:null};}
   const spot=(names,q)=>{let a=0,b=names.length;while(a<b){const m=(a+b)>>1;names[m]<q?a=m+1:b=m;}return a;};
   async function id(s){
     const key=String(s).replace(/^galaxy-/,''),first=await keys(),n=first.indexOf(key);if(n>=0)return row(n);

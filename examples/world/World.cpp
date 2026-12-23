@@ -2126,6 +2126,9 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
+/// The disc of one of them from a photograph of its own (no bytes: given back); the galaxy the flight goes to or the camera is at, -1: none.
+EMSCRIPTEN_KEEPALIVE void world_galaxy_own(int row, int w, int h, const std::uint8_t* rgba) { app->galaxies.own(*app->device(),row,w,h,rgba); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE int world_galaxy_goal() { return app->galaxies.wanted(); }
 /// The galaxy at a point of the page, slack in pixels; the one the camera is in. -1: none. Its row: kpc from the Sun, ICRF, radius, kpc, kind.
 EMSCRIPTEN_KEEPALIVE int world_galaxy_at(double x, double y, double slack) { return app->galaxies.pick(x,y,app->device()->framebufferWidth(),app->device()->framebufferHeight(),slack); }
 EMSCRIPTEN_KEEPALIVE int world_galaxy_in() { return app->galaxies.inside(); }
