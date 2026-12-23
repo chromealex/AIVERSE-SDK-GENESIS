@@ -118,10 +118,17 @@ async function mapTile(theme, z, x, y, only) {      // only: the directories, no
 const siteFile = async name => { const r = await fetch(CITIES + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
 const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true));
   for (let i = 0, p = 16 + 4 * n + 2 * d.getUint32(8, true), m = d.getUint32(12, true); i < m; i++) squares.add(b[p + 2 * i] + '-' + b[p + 2 * i + 1]); })().catch(e => { site = null; throw e; });
+// Large bridges as they are built (Great.h): a table, then a block for every square of zoom 6. Without them a bridge is a deck on plain piers.
+const spans = new Map(); let table = null;
+function bridges(x, y) {
+  const all = new Set(); for (const i of [-4, 4]) for (const j of [-4, 4]) { const k = (y + j >> 8) * 64 + (x + i >> 8); if (k >= 0 && k < 4096) all.add(k); }
+  table = table || part('town/bridges.bin', 0, 16392).then(b => new DataView(b.buffer, b.byteOffset, 16392)).catch(e => { table = null; throw e; });
+  return Promise.race([new Promise(ok => setTimeout(ok, 4000)), Promise.allSettled([...all].map(k => { let t = spans.get(k); if (!t) { t = table.then(async d => { const at = d.getUint32(4 + 4 * k, true), n = d.getUint32(8 + 4 * k, true) - at; if (!n) return; const raw = await inflate(await part('town/bridges.bin', 16392 + at, n)); held([raw], p => ground._world_bridges(k, p, raw.length)); }); spans.set(k, t); t.catch(() => spans.delete(k)); } return t; }))]);      // a town does not wait for them longer than this
+}
 async function town(body, x, y) {
-  const g = ground, name = x + '-' + y; await sites(); if (g._world_town_known(x, y)) return;
+  const g = ground, name = x + '-' + y, over = bridges(x, y); await sites(); if (g._world_town_known(x, y)) return;
   const list = onSite.has(name) ? [await unzip(await (await siteFile(`cells/${name}.bin`)).blob(), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y), mapTile('transportation', 14, x, y), mapTile('base', 13, x >> 1, y >> 1)])];
-  if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
+  await over; if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
 }
 const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
 // The order of `module()` in Cities.h, then the ground of streets.

@@ -1,4 +1,5 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
 #include "../planet/Imagine.h"
@@ -94,6 +95,7 @@ double builtAt(Vec d) {
     return o;
 }
 constexpr double kStreets=10;
+std::map<int,std::vector<town::Great>> spanned;     // large bridges by squares of zoom 6, y*64+x
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
@@ -295,6 +297,8 @@ EMSCRIPTEN_KEEPALIVE int world_town_known(int x, int y) {
     for (auto i=towns.begin();i!=towns.end();++i) if (int(i->x)==x && int(i->y)==y) { towns.splice(towns.begin(),towns,i); return 1; }
     return 0;
 }
+/// Large bridges of a square of zoom 6 (town/bridges.bin); a town takes those that touch it, so the square comes first.
+EMSCRIPTEN_KEEPALIVE void world_bridges(int square, const std::uint8_t* bytes, int size) { genesis::world::bridgesFromEngine(); spanned[square]=town::readGreat({bytes,std::size_t(size)}); }
 /// A cell of the site (tools/cities), or with no `ready` three tiles of Overture Maps; each may be empty.
 EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int size, const std::uint8_t* houses, int h, const std::uint8_t* roads, int r, const std::uint8_t* land, int l) {
     if (world_town_known(x,y)) return 1;
@@ -304,6 +308,7 @@ EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int
     // A cell of Paris is seven megabytes once worked out, and a heap never shrinks: few cells, no spare room in their lists, and the last ones
     // go before the new one is worked out.
     while (towns.size()>5) towns.pop_back();
+    for (const auto& [square,all]:spanned) if (std::abs((square&63)*256+128-x)<=132 && std::abs((square>>6)*256+128-y)<=132) for (const auto& g:all) if (town::detail::Laid(c,g).near()) c.greats.push_back(g);
     town::finish(c); c.lanes.shrink_to_fit(); c.cars.shrink_to_fit(); c.tracks.shrink_to_fit(); towns.push_front(std::move(c)); return 1;
 }
 /// Streets and bridges follow the ground as it is drawn close up: from heights thirty metres apart a road went under every bank the finer ones know.

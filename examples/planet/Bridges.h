@@ -32,6 +32,40 @@ private:
     std::unordered_map<std::uint32_t,std::vector<Piece>> at_;
 };
 
+/// A great bridge (Great.h) as one cell sees it.
+class Laid {
+public:
+    Laid(const Cell& c, const Great& of) : g(&of), unit_(c.metres/kUnit) { const double n=std::ldexp(1.,c.z); x_=((of.lon+180)/360*n-c.x)*kUnit; y_=((.5-std::asinh(std::tan(of.lat*planet::kPi/180))/(2*planet::kPi))*n-c.y)*kUnit; sin_=std::sin(of.turn); cos_=std::cos(of.turn); }
+    /// Metres along it from its middle, and to the right of it.
+    P2 at(double x, double y) const { x=(x-x_)*unit_; y=(y-y_)*unit_; return {x*sin_-y*cos_,x*cos_+y*sin_}; }
+    P2 point(double s, double o) const { return {x_+(s*sin_+o*cos_)/unit_,y_+(-s*cos_+o*sin_)/unit_}; }
+    bool holds(double x, double y, double more=1.5) const { const auto p=at(x,y); return std::fabs(p.x)<=g->length*.5 && std::fabs(p.y)<=g->width*.5+more; }
+    /// Its middle lies in this cell, and this one builds it, whole.
+    bool ours() const { return x_>=0 && y_>=0 && x_<kUnit && y_<kUnit; }
+    bool near() const { const double far=(g->length*.5+g->width)/unit_; return x_>-far && y_>-far && x_<kUnit+far && y_<kUnit+far; }
+    /// Over water, as far as this cell can see it.
+    bool wet(const Cell& c, const Banks& b) const { int n=0; for (int i=0;i<=40;++i) { const auto p=point((i/40.-.5)*g->length,0); n+=blue(c,b,p.x,p.y); } return n>=4 || g->tall(); }
+    static bool blue(const Cell& c, const Banks& b, double x, double y) { return x>=0 && y>=0 && x<kUnit && y<kUnit && (b.wet(x,y) || (!c.sea.empty() && within(c.sea,x,y))); }
+    P2 way() const { return {sin_,-cos_}; }
+    const Great* g;
+private:
+    double unit_, x_, y_, sin_, cos_;
+};
+/// Those of a cell that somebody builds.
+inline std::vector<Laid> laid(const Cell& c, const Banks& banks) {
+    std::vector<Laid> o; if (!greatWorks || c.z<14) return o;
+    for (const auto& g:c.greats) if (const Laid l(c,g); l.near() && std::none_of(std::begin(kSpans),std::end(kSpans),[&](const Span_& s) { return std::hypot(s.lat-g.lat,s.lon-g.lon)<.012; }) && l.wet(c,banks)) o.push_back(l);
+    return o;
+}
+/// Where its spans begin and end, metres from its middle. Of piers the map does not know, none on land stands in a street.
+inline std::vector<double> footings(const Cell& c, const Laid& l, const Banks& banks) {
+    std::vector<double> o; const double L=l.g->length, unit=c.metres/kUnit; const auto at=spansOf(*l.g); const bool guess=l.g->at.empty() || at.size()!=l.g->at.size()+2;
+    const auto busy=[&](double s) { const auto p=l.point(s,0); const double half=l.g->width*.5; for (const auto& r:c.roads) { if (r.bridge || r.tunnel || r.way==NoWay || (r.way>Pedestrian && r.way<Rail)) continue; for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const double e=(half+r.wide+4)/unit; if (std::min(a.x,b.x)-e>p.x || std::max(a.x,b.x)+e<p.x || std::min(a.y,b.y)-e>p.y || std::max(a.y,b.y)+e<p.y) continue;
+                const auto u=l.at(a.x,a.y), v=l.at(b.x,b.y); for (int k=0;k<=8;++k) { const double t=k/8.; if (std::fabs(std::lerp(u.x,v.x,t)-s)<r.wide*.5+2.4 && std::fabs(std::lerp(u.y,v.y,t))<half+1) return true; } } } return false; };
+    for (std::size_t i=0;i<at.size();++i) { double s=(at[i]-.5)*L; if (guess && i && i+1<at.size()) { const auto p=l.point(s,0); if (p.x>=0 && p.y>=0 && p.x<kUnit && p.y<kUnit && !Laid::blue(c,banks,p.x,p.y)) for (const double by:{0.,4.,-4.,8.,-8.,12.,-12.}) if (!busy(s+by)) { s+=by; break; } } o.push_back(s); }
+    std::sort(o.begin(),o.end()); return o;
+}
+
 /// Roads that hang together, point by point, and how high each point is.
 class Web {
 public:
@@ -45,6 +79,7 @@ public:
             for (std::size_t i=0;i<r.line.size();++i) { const Point p=r.line[i]; const auto [at,fresh]=id_.try_emplace(place(p),int(knots.size())); if (fresh) { Knot n{}; n.x=p.x; n.y=p.y; knots.push_back(std::move(n)); } const int me=at->second; knots[std::size_t(me)].known|=r.known;
                 double d=0; if (i) { d=std::max(std::hypot(p.x-r.line[i-1].x,p.y-r.line[i-1].y)*unit_,.05); const int was=s.knots.back(); if (was==me) continue; knots[std::size_t(was)].next.push_back({double(me),d,double(k)}); knots[std::size_t(me)].next.push_back({double(was),d,double(k)}); }
                 s.knots.push_back(me); s.s.push_back(s.s.empty() ? 0 : s.s.back()+d); } }
+        for (const auto& g:c.greats) if (const Laid l(c,g); greatWorks && g.lift(0)>0 && l.near()) tall_.push_back(l);
         beside();
     }
     const Span* span(std::int32_t road) const { const auto i=of_.find(road); return i==of_.end() ? nullptr : &spans[std::size_t(i->second)]; }
@@ -56,7 +91,7 @@ public:
     /// Heights. `ground` in metres at a point; `still` and `rim` of the knots are set by now.
     void solve(const std::function<double(double,double)>& ground, const Banks* water, bool real=true) {
         const auto& R=c_.roads; std::vector<double> bound(knots.size(),-1e18);
-        const auto lies=[&](const Knot& n) { return n.known && real ? surveyed(c_,n.x,n.y) : ground(n.x,n.y); };       // the height of a known bridge is told, not found
+        const auto lies=[&](const Knot& n) { if (n.known && real) return surveyed(c_,n.x,n.y); const double h=ground(n.x,n.y); return n.rim ? afloat(h) : h<0 && h>-300 && sea(n) ? 0 : h; };       // the height of a known bridge is told, not found
         for (auto& n:knots) { if (n.known) n.still=true, n.rim=false; n.ground=lies(n); }
         for (const auto& s:spans) { const auto& r=R[std::size_t(s.road)]; const double w=(r.wide*.5+(r.way>=Primary && r.way<=Living && !r.link ? 2 : .2))/unit_;       // the ground must not come through at an edge either
             for (std::size_t i=0;i<s.knots.size();++i) { auto& n=knots[std::size_t(s.knots[i])]; const auto [ux,uy]=way(s,i); if (n.known) { bound[std::size_t(s.knots[i])]=n.ground; continue; } auto& b=bound[std::size_t(s.knots[i])]; b=std::max({b,n.ground,ground(n.x-uy*w,n.y+ux*w),ground(n.x+uy*w,n.y-ux*w)}); } }
@@ -67,7 +102,7 @@ public:
         struct Pair { std::int32_t a, b; std::uint32_t i, j; double x, y; }; std::vector<Pair> pairs;
         for (auto& n:knots) n.need=n.rim ? rimLift(int(&n-knots.data())) : 0;
         for (const auto& s:spans) { const auto& r=R[std::size_t(s.road)]; const bool high=r.way<=Trunk || r.link || r.way>=Rail; if (r.ramp || !raised(r)) continue;
-            for (std::size_t i=0;i<s.knots.size();++i) { auto& n=knots[std::size_t(s.knots[i])]; const bool wet=water && water->wet(n.x,n.y); n.open|=wet; n.need=std::max(n.need,wet ? std::min(4.5,n.cap*.36) : high ? std::min(5.2,n.cap*.5) : std::min(1.4,n.cap*.2)); }
+            for (std::size_t i=0;i<s.knots.size();++i) { auto& n=knots[std::size_t(s.knots[i])]; const bool wet=(water && water->wet(n.x,n.y)) || (n.ground==0 && sea(n)); n.open|=wet; n.need=std::max(n.need,wet ? std::min(4.5,n.cap*.36) : high ? std::min(5.2,n.cap*.5) : std::min(1.4,n.cap*.2)); if (!tall_.empty()) n.need=std::max(n.need,std::min(sail(n),n.cap*.8)); }
             for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; all_.each(std::min(a.x,b.x),std::min(a.y,b.y),std::max(a.x,b.x),std::max(a.y,b.y),[&](const Near::Piece& p) { if (p.road==s.road) return; const auto& o=R[std::size_t(p.road)]; const Point u=o.line[p.i-1], v=o.line[p.i]; if (u==a || u==b || v==a || v==b) return;
                 const double dx=b.x-a.x, dy=b.y-a.y, ex=v.x-u.x, ey=v.y-u.y, det=dx*ey-dy*ex; if (std::fabs(det)<1e-6) return; const double t=((u.x-a.x)*ey-(u.y-a.y)*ex)/det, h=((u.x-a.x)*dy-(u.y-a.y)*dx)/det; if (t<0 || t>1 || h<0 || h>1) return;
                 const double x=a.x+dx*t, y=a.y+dy*t, along=std::hypot(x-a.x,y-a.y)*unit_; if (in_[std::size_t(p.road)]) { if (p.road<s.road || o.ramp || !raised(o)) pairs.push_back({s.road,p.road,std::uint32_t(i),p.i,x,y}); return; }
@@ -86,12 +121,17 @@ public:
     /// The way of a span at a knot, y southwards.
     std::pair<double,double> way(const Span& s, std::size_t i) const { const auto &a=knots[std::size_t(s.knots[i ? i-1 : 0])], &b=knots[std::size_t(s.knots[std::min(i+1,s.knots.size()-1)])]; const double x=b.x-a.x, y=b.y-a.y, l=std::max(std::hypot(x,y),1e-9); return {x/l,y/l}; }
 private:
-    const Cell& c_; const std::vector<char>& in_; double unit_; Near all_, up_; std::unordered_map<std::int32_t,int> of_; std::unordered_map<std::uint64_t,int> id_;
+    const Cell& c_; const std::vector<char>& in_; double unit_; Near all_, up_; std::vector<Laid> tall_; std::unordered_map<std::int32_t,int> of_; std::unordered_map<std::uint64_t,int> id_;
 
     /// What a bridge must leave free over such a road, its own thickness in it.
     static double clearance(const Road& o) { return o.way>=Rail ? 7.2 : o.way<=Service ? (o.way==Service && o.wide<4 ? 4.6 : 5.7) : o.way==Pedestrian ? 4.2 : 3.6; }
+    /// A ship must pass under a long hanging bridge.
+    double sail(const Knot& n) const { double o=0; for (const auto& l:tall_) if (l.holds(n.x,n.y)) o=std::max(o,l.g->lift(l.at(n.x,n.y).x)); return o; }
+    /// A bridge cut by the border over the sea does not begin at its bed; below 300 m under the sea lie lakes and no straits.
+    static double afloat(double h) { return h<-8 && h>-300 ? 0 : h; }
+    bool sea(const Knot& n) const { return !c_.sea.empty() && within(c_.sea,n.x,n.y); }
     /// Both sides of the border of a cell must come to the same height without knowing of each other.
-    double rimLift(int k) const { double o=0; for (const auto& e:knots[std::size_t(k)].next) if (e[2]>=0) { const auto& r=c_.roads[std::size_t(e[2])]; o=std::max(o,r.way>=Rail ? 6. : r.way>=Pedestrian ? 4.2 : r.way<=Primary ? 5.5 : 5.); } return o; }
+    double rimLift(int k) const { double o=0; for (const auto& e:knots[std::size_t(k)].next) if (e[2]>=0) { const auto& r=c_.roads[std::size_t(e[2])]; o=std::max(o,r.way>=Rail ? 6. : r.way>=Pedestrian ? 4.2 : r.way<=Primary ? 5.5 : 5.); } return std::max(o,sail(knots[std::size_t(k)])); }
     void over(const Span& s, std::size_t i, double along, double height, double half) { if (i>=s.knots.size()) return; const double at=s.s[i-1]+along; for (std::size_t k=0;k<s.knots.size();++k) if (k==i || k+1==i || std::fabs(s.s[k]-at)<half) { auto& n=knots[std::size_t(s.knots[k])]; n.need=std::max(n.need,height-n.base); n.open=true; } }
     /// The two carriageways of one bridge, and the path along it, are one bridge.
     void beside() {
@@ -139,6 +179,22 @@ inline std::unordered_map<std::uint64_t,Meeting> meetings(const Cell& c) {
 }
 }
 
+/// A tile that cuts a road no longer says which stretch of it is a bridge, and the longest ones lay on the water. What runs along a large
+/// bridge, and over water somewhere, is one from end to end.
+inline void span(Cell& c) {
+    using namespace detail; if (c.greats.empty()) return; const Banks banks(c); const auto greats=laid(c,banks); if (greats.empty()) return;
+    for (const auto& g:greats) { std::vector<Road> all; all.reserve(c.roads.size()+8); const double far=g.g->length*.5, half=g.g->width*.5+.5;
+        for (auto& r:c.roads) {
+            const auto& l=r.line; if (r.bridge || r.tunnel || r.way==NoWay || r.way==Steps || l.size()<2) { all.push_back(std::move(r)); continue; }
+            // The part of every piece that lies on the bridge.
+            std::vector<std::array<double,2>> on(l.size(),{0,0}); bool wet=false; for (std::size_t i=1;i<l.size();++i) { const auto a=g.at(l[i-1].x,l[i-1].y), b=g.at(l[i].x,l[i].y); const double x=b.x-a.x, y=b.y-a.y, d=std::hypot(x,y); if (d<.05 || std::fabs(x)<.93*d) continue; const double u=(-far-a.x)/x, v=(far-a.x)/x, t0=std::max(std::min(u,v),0.), t1=std::min(std::max(u,v),1.); if ((t1-t0)*d<1 || std::fabs(a.y+y*t0)>half || std::fabs(a.y+y*t1)>half) continue;
+                on[i]={t0*d<3 ? 0 : t0,(1-t1)*d<3 ? 1 : t1}; const int n=1+int((t1-t0)*d/12); for (int k=0;k<=n && !wet;++k) { const auto p=g.point(a.x+x*std::lerp(t0,t1,double(k)/n),a.y+y*std::lerp(t0,t1,double(k)/n)); wet=Laid::blue(c,banks,p.x,p.y); } }
+            if (!wet) { all.push_back(std::move(r)); continue; }
+            Road part=r; part.line={l[0]}; const auto lay=[&](Point q, bool bridge) { if (q==part.line.back()) return; if (part.line.size()>1 && part.bridge!=bridge) { all.push_back(part); part.line={part.line.back()}; } part.bridge=bridge; part.line.push_back(q); };
+            for (std::size_t i=1;i<l.size();++i) { const auto [t0,t1]=on[i]; const auto at=[&](double t) { return t<=0 ? l[i-1] : t>=1 ? l[i] : Point{std::int32_t(std::lround(l[i-1].x+(l[i].x-double(l[i-1].x))*t)),std::int32_t(std::lround(l[i-1].y+(l[i].y-double(l[i-1].y))*t))}; }; if (t1>t0) { lay(at(t0),false); lay(at(t1),true); } lay(l[i],false); }
+            if (part.line.size()>1) all.push_back(std::move(part)); }
+        c.roads=std::move(all); }
+}
 /// The stretches of plain road on which a bridge comes down to the ground become part of it.
 inline void approaches(Cell& c) {
     using namespace detail; if (c.z<14) return; const double unit=c.metres/kUnit; const std::size_t n=c.roads.size(); bool any=false; for (const auto& r:c.roads) any|=raised(r); if (!any) return;
