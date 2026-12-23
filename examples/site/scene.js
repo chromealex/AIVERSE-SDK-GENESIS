@@ -15,7 +15,7 @@ const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestA
 window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities } : {}), globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
