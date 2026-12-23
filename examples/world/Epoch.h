@@ -32,7 +32,7 @@ public:
     explicit Epoch(std::function<void(gfx::Device&, int)> air, std::function<void()> sun) : air_(std::move(air)), sun_(std::move(sun)) {}
     const char* name() const override { return "epoch"; }
     /// The nearest the camera comes, in radii over the ground: the maps know no more.
-    static constexpr double kLow=.14;
+    static constexpr double kLow=.03;
 
     bool init(gfx::Device& dev) override {
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+airGlsl(6)+kBlock;
@@ -170,12 +170,24 @@ float clouds(vec3 n,out float thin){
 // Two sheets that overlap are cut into different flat corners; the depth of the true ball keeps the later one on top everywhere.
 void lift(vec3 n){ vec4 c=u_viewProj*vec4(place(e_centre.xyz+mat3(e_turn[0].xyz,e_turn[1].xyz,e_turn[2].xyz)*n*uGrow*(1.0008+v_plate*1e-5)),1.); gl_FragDepth=clamp(c.z/c.w*.5+.5,0.,1.); }
 #endif
+#ifdef PLATE
+// The map of the plates knows them to a cell, 20 km: its edges would be stairs. All plates are torn by the same noise of today's places, up to a cell and a
+// half (the sheets are two cells wider, age.js), and a place belongs to the plate that has the largest share of the four cells round it.
+vec2 torn(vec3 p,vec2 u,float k){
+  vec2 a=vec2(ns(p*60.),ns(p*60.+31.))-.5,b=vec2(ns(p*170.),ns(p*170.+31.))-.5,c=vec2(ns(p*420.),ns(p*420.+31.))-.5;
+  return u+k*(1.6*a+.9*b+.5*c)/vec2(textureSize(tex5,0)); }
+bool mine(vec2 u){
+  ivec2 grid=textureSize(tex5,0); vec2 q=u*vec2(grid)-.5,f=fract(q); ivec2 i=ivec2(floor(q)); vec4 id,w=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
+  for(int k=0;k<4;k++){ ivec2 c=i+ivec2(k&1,k>>1); id[k]=floor(texelFetch(tex5,ivec2((c.x+grid.x)%grid.x,clamp(c.y,0,grid.y-1)),0).r*255.+.5); }
+  float own=dot(w,vec4(equal(id,vec4(floor(v_plate+.5))))); if(own<=0.)return false;
+  for(int k=0;k<4;k++)if(dot(w,vec4(equal(id,vec4(id[k]))))>own)return false; return true; }
+#endif
 float code(float a){ a=a*2.-1.00392; return sign(a)*a*a*7000.; }
 void main(){
   vec3 n=normalize(v_dir),rd=normalize(n*uGrow-e_eye.xyz),S0=e_sun.xyz; float R=e_eye.w,wrap=clamp(sin(aTo.w),0.,1.)*.9,mu=dot(n,S0);
   vec2 du=vec2(1./2048.,1./1024.),u=uv(n);
 #ifdef PLATE
-  vec3 p=normalize(v_today); vec2 w0=uv(p); ivec2 grid=textureSize(tex5,0); if(abs(texelFetch(tex5,min(ivec2(w0*vec2(grid)),grid-1),0).r*255.-v_plate)>.5)discard;
+  vec3 p=normalize(v_today); vec2 w0=torn(p,uv(p),1.-e_clock.z); if(!mine(w0))discard;
 #define HIGH(q) (at(tex0,q).r*e_clock.z+code(at(tex1,q).a))
 #else
   vec3 p=n; vec2 w0=u;

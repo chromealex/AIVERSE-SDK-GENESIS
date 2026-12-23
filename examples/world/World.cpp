@@ -1131,6 +1131,12 @@ public:
         dirty=true;
     }
 
+    /// Another body takes the place of one, on the same spot and of the same size: the picture and the wheel go on as they were.
+    void swap(int from, int to, const Spot& at) {
+        if (from<0 || pose_.body!=from || course.body()!=from || course.flying()) { go(to,at,false); return; }
+        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; landing.body=-1; cut_=seconds; dirty=true;
+    }
+
     render::Camera camera;
 
     /// The page shows the picture from now on.
@@ -1319,7 +1325,8 @@ public:
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
         const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
-        altitude=length(to[std::size_t(near)])-R-solid; footing=solid;
+        // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
+        altitude=length(to[std::size_t(near)])-R-(near==aged ? 0 : solid); footing=near==aged ? 0 : solid;
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
         if (fall.on()) altitude=std::max(look.altitude,fall.metres()*.01);       // there is no ground at the horizon
@@ -1839,6 +1846,10 @@ EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, dou
 /// distance 0: the overview; degrees and metres
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
+}
+/// The same view, now of the body that stands in the place of another (the ground of another age).
+EMSCRIPTEN_KEEPALIVE void world_swap(int from, int to, double lat, double lon, double distance, double tilt, double heading) {
+    app->swap(from,to,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180});
 }
 /// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
 EMSCRIPTEN_KEEPALIVE void world_shown() { app->shown(); }
