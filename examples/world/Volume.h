@@ -265,6 +265,8 @@ layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
 #define uJit uMore.y
 in vec2 vUv;
 )";
+public:
+    /// Distances in two half floats and the way light goes through a cloud: volumeMany(depth, cosine).
     static constexpr const char* kShared=R"(
 // A distance in two half floats: whole and broken part of its logarithm. Below 0: nothing there.
 vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-3,1e30)); return vec2(floor(l),fract(l)); }
@@ -275,6 +277,7 @@ float volumePhase(float c){ const float g=.80, h=-.22; float a=1.+g*g-2.*g*c, b=
 // under a thick layer falls as in diffusion, not as an exponent.
 float volumeMany(float od,float c){ return exp(-od)*volumePhase(c)*1.5+exp(-od*.32)*(.085+.35*volumePhase(c*.5))+.062/(1.+.075*od); }
 )";
+private:
     static constexpr const char* kMarch=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
 void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
@@ -282,8 +285,8 @@ void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec
   for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)*(.5+fract(jit+i*.61803399))); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=volumeMatter(p,foot);
     if(m.a>0.){ if(last<=0.&&was>0.){ float f=volumeStep(p,t,foot,m.a); if(was>f*1.6){ walk=t; t-=min(was,f*9.)-f*jit; was=0.; last=1e-9; continue; } }   // met it in a long stride: go back, not further than nine steps, and walk up to this place
-      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); owed+=T*a; if(owed>.02){ L=volumeLight(p,d,m,foot); owed=0.; } S+=T*a*(L*m.rgb+volumeGlow(p,m));   // light is worked out anew only when it has been spent
-      wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.006){ T=0.; break; } }
+      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); owed+=T*a; if(owed>.035){ L=volumeLight(p,d,m,foot); owed=0.; } S+=T*a*(L*m.rgb+volumeGlow(p,m));   // light is worked out anew only when it has been spent
+      wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.02){ S/=1.-T; T=0.; break; } }
     last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.xy=farPut(wt/w); }
 )";

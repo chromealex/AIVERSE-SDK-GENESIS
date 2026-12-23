@@ -174,8 +174,10 @@ struct Earth {
     static double land(double lat,double lon) { return 900+20*lat+12*(lon-30)+150*std::sin(lat*90)*std::sin(lon*90); }
     static double sea(double lat) { return -3000-10*lat; }
     int asked=0;
+    std::vector<std::uint8_t> coast;                 // the map tile with the line of the sea; empty: the map has none
     bool give(Heights& to,const std::string& name) {
         int z=0, x=0, y=0;
+        if (std::sscanf(name.c_str(),"shore/%d/%d/%d",&z,&x,&y)==3) return to.shore(z,x,y,coast);
         if (std::sscanf(name.c_str(),"terrarium/%d/%d/%d",&z,&x,&y)!=3) return false;
         ++asked;
         std::vector<std::uint8_t> p(65536*3);
@@ -270,6 +272,45 @@ void heights(Ground& g) {
     g.measure(nullptr);
     check(earth.asked<400,"tiles asked for",earth.asked);
 }
+// A tile of the open map: the sea west of a line, `cut` of 4096 from its left side. One thing of one layer, as Mapbox packs it.
+std::vector<std::uint8_t> seaMap(int cut) {
+    std::vector<std::uint8_t> line;
+    const auto number=[](std::vector<std::uint8_t>& to,unsigned v) { for (;v>127;v>>=7) to.push_back(std::uint8_t(v|128)); to.push_back(std::uint8_t(v)); };
+    const auto part=[&](std::vector<std::uint8_t>& to,int k,const auto& b) { number(to,unsigned(k)<<3|2); number(to,unsigned(b.size())); to.insert(to.end(),b.begin(),b.end()); };
+    const auto step=[&](int v) { number(line,unsigned(v<0 ? -2*v-1 : 2*v)); };
+    number(line,9); step(-64); step(-64); number(line,3<<3|2); step(cut+64); step(0); step(0); step(4224); step(-cut-64); step(0); number(line,15);
+    std::vector<std::uint8_t> thing, value, layer, tile;
+    part(thing,2,std::string("\0\0",2)); number(thing,3<<3); number(thing,3); part(thing,4,line);
+    part(value,1,std::string("ocean")); part(layer,1,std::string("water")); part(layer,2,thing); part(layer,3,std::string("subtype")); part(layer,4,value); number(layer,5<<3); number(layer,4096);
+    part(tile,3,layer); return tile;
+}
+// The survey leaves the sea at +3 m and the beach at -2: the line of the map decides, and both sides meet it at the water.
+void coast() {
+    Heights h; const std::vector<std::uint8_t> none, geoid(360*41*2);
+    check(h.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"no corrections",0);
+    constexpr int X=1100, Y=1000; const double lat=std::atan(std::sinh(kPi*(1-2*(Y+.5)/2048)))*180/kPi, line=(X+.5)/2048*360-180, metre=360/(2*kPi*6371000*std::cos(lat*kPi/180));
+    for (const bool map : {true,false}) for (const double step : {4.,10.,30.}) {
+        double a=0, b=0; const int level=int(std::lround(std::log2(6371000*kPi/2/n/step))), face=faceOf(direction(lat,line),a,b); const double q=std::ldexp(1.,level-1);
+        if (step==4 && !map) check(h.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"again",0);
+        for (int j=-1;j<2;++j) for (int i=-1;i<2;++i) for (int round=0;;++round) {
+            const auto list=h.wants({face,level,std::int32_t((a+1)*q)+i,std::int32_t((b+1)*q)+j},n); if (list.empty()) break;
+            check(round<4,"a shore gets all it wants",level); if (round>3) return;
+            for (const auto& name : list) {
+                int z=0, x=0, y=0;
+                if (std::sscanf(name.c_str(),"shore/%d/%d/%d",&z,&x,&y)==3) { h.shore(z,x,y,map ? seaMap(x<X ? 4160 : x>X ? -64 : 2048) : none); continue; }
+                std::sscanf(name.c_str(),"terrarium/%d/%d/%d",&z,&x,&y); std::vector<std::uint8_t> p(65536*3); const double size=std::ldexp(256.,z);
+                for (int k=0;k<65536;++k) { const bool wet=(x*256.+k%256+.5)/size*360-180<line; const int v=int(((z<9 ? wet ? -40 : 30 : wet ? 3 : -2)+32768)*256); p[std::size_t(k*3)]=std::uint8_t(v>>16); p[std::size_t(k*3+1)]=std::uint8_t(v>>8); p[std::size_t(k*3+2)]=std::uint8_t(v); }
+                h.terrain(z,x,y,p,"srtm/N.tif");
+            }
+        }
+        const auto high=[&](double east) { Survey::Place p; check(h.at(direction(lat,line+east*metre),step,p),"an answer at the shore",east); return p.height; };
+        if (!map) { check(high(-300)>2,"without the map the survey is taken as it is",high(-300)); continue; }
+        check(high(-300)<-10,"the open sea is the sea",high(-300));
+        for (const double east : {-3*step,-2*step}) check(high(east)<0,"water before the line",high(east));
+        for (const double east : {3*step,2*step,300.}) check(high(east)>0,"land behind the line",high(east));
+        double last=high(-90); for (double e=-90;e<90;e+=1) { const double v=high(e); check(std::fabs(v-last)<5,"no cliff at the shore",v-last); last=v; }
+    }
+}
 // The files of genesis_globe as the page hands them over.
 void files() {
     constexpr int w=16;
@@ -303,7 +344,7 @@ int main() {
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); heights(living);
+    survey(living); heights(living); coast();
     pillars();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");

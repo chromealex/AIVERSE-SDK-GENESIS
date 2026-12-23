@@ -100,7 +100,7 @@ class Atlas {
   refresh() { if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
   // The place whose card is open. What one moment of the past left in the sky is there only with it.
   get shown() { return this.shown_ || null; }
-  set shown(p) { this.shown_ = p; this.v?.smoke?.(p ? p.id : ""); }
+  set shown(p) { this.shown_ = p; this.view?.smoke?.(p ? p.id : ""); }
   browse() { this.shown = null; this.view.trace?.(""); this.catalog(); }
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {

@@ -196,7 +196,7 @@ bool Craft::settle(int index, const Body& body, Item& it, double reach) {
 }
 
 bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Place& p) {
-    p.size=shape ? shape->size : it.size; p.middle=shape ? shape->middle : 0; p.stands=it.onGround;
+    p.size=shape ? shape->size : it.size; p.middle=shape ? shape->middle : 0; p.stands=it.onGround; p.hangs=!it.hasWay && it.altitude>0;
     if (it.hasWay) {
         const Way& w=it.way;
         p.at=onWay(w,w.anomaly);
@@ -279,6 +279,9 @@ double Craft::touch(int body, const std::string& id, Vec eye, Vec dir) {
 
 void Craft::aim(int body, const std::string& id) { aimBody_=body; aim_=id; }
 
+/// The card has the picture now: its pixels in the heap, a hundred megabytes of a rover, are of no more use.
+static void spare(render::Image& image) { if (image.tex.valid()) { std::vector<std::uint8_t>().swap(image.rgba); image.sharedRgba.reset(); } }
+
 bool Craft::finishes(gfx::Device& device) {
     if (dressed_) return true;
     bool here=true;
@@ -290,7 +293,7 @@ bool Craft::finishes(gfx::Device& device) {
         const bool good=read_(file(i),bytes) && render::decodeImage(bytes,image);
         if (good) means_.push_back(mean(image,i%kFinishMaps==0)); else means_.push_back({.5f,.5f,.5f});
         if (!good || !render::uploadStandaloneImage(device,image)) image={};
-        finish_.push_back(std::move(image));
+        spare(image); finish_.push_back(std::move(image));
     }
     return dressed_=true;
 }
@@ -474,6 +477,7 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     std::unique_ptr<render::Model> m;
     if (read_(file,bytes)) m=render::loadModel(file,read_);
     if (!m || !dress(*m,bytes,s,mark==std::string::npos ? 0 : std::atof(model.c_str()+mark+1)) || !render::uploadModel(device,*m)) { s.failed=true; --waiting_; return nullptr; }
+    for (auto& image:m->images) spare(image);
     s.model=std::move(m); --waiting_;
     return &s;
 }

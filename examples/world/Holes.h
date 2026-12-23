@@ -10,6 +10,7 @@
 // What is measured and what is drawn: docs/black-holes.md.
 #include "Hole.h"
 #include "Sky.h"
+#include <chrono>
 #include <cstring>
 #include <map>
 
@@ -40,7 +41,36 @@ public:
         static Quality phone() { Quality q; q.steps=9; q.rim=5; q.points=100e3; q.clear=180e3; q.crowd=4000; q.fine=false; return q; }
     };
     bool init(gfx::Device& dev) { return init(dev,Quality{}); }
-    bool init(gfx::Device& dev, const Quality& quality) {
+    bool init(gfx::Device& dev, const Quality& quality) { while (!prepare(dev,quality,1e9)) {} return ok_; }
+    /// The same behind a scene that goes on: call it every frame, it takes about `ms` of each. True when all is there or has failed (ok()).
+    /// The driver builds the programs meanwhile; init() in the middle of it does the rest at once.
+    bool prepare(gfx::Device& dev, const Quality& quality, double ms) {
+        if (stage_==kReady) return true;
+        const auto begun=std::chrono::steady_clock::now(); const auto late=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begun).count()>=ms; };
+        const bool behind=ms<1e6;
+        if (!stage_) {
+            if (behind) dev.setDeferredShaderBuild(true);
+            ok_=programs(dev,quality); if (behind) dev.setDeferredShaderBuild(false);
+            stage_=ok_ ? 1 : kReady; return !ok_;
+        }
+        for (;stage_==1;) { if (rows_.step()) stage_=2; else if (late()) return false; }
+        for (;stage_==2;) { if (smoke_.valid()) stage_=3; else if (puffs_>=512) { ok_=false; stage_=kReady; return true; } else { smoke(dev); if (late()) return false; } }
+        if (stage_==3) {
+            ways_=table(dev,hole::Ways::kWidth,hole::Ways::kRows*2,rows_.texels.data()); rays_=table(dev,hole::Rays::kWidth,2,nullptr); images_=table(dev,hole::Images::kWidth,1,nullptr);
+            rows_={}; ok_=ways_.valid() && rays_.valid() && images_.valid(); stage_=ok_ ? 4 : kReady; if (behind) return !ok_;
+        }
+        if (behind) {
+            using S=gfx::Device::PipelineColorWarmStatus; bool waits=false; dev.setDeferredShaderBuild(true);
+            for (const auto p:{lensPipe_,starPipe_,sheetPipe_,smallPipe_}) waits=waits || (p.valid() && dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA16F)==S::Pending);
+            dev.setDeferredShaderBuild(false); if (waits) return false;
+        }
+        stage_=kReady; return true;
+    }
+    bool ok() const { return ok_; }
+private:
+    static constexpr int kReady=5;
+    int stage_=0, puffs_=0; bool ok_=false; hole::Ways rows_; std::vector<std::uint8_t> puff_;
+    bool programs(gfx::Device& dev, const Quality& quality) {
         quality_=quality;
         const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(quality.steps)+"\n#define RIM "+std::to_string(quality.rim)+"\n"+(quality.fine ? "#define FINE\n#define LAYERS 3\n#define JITTER .2\n" : "#define LAYERS 1\n#define JITTER 0.\n")+kGasGlsl+kLensF, star=rays+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV;       // every star has a second image on the other side of the hole, mostly too faint to see: a phone leaves it out
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* name) {
@@ -58,11 +88,9 @@ public:
         }
         p.shader=starShader_; p.indexType=gfx::IndexType::UInt16; p.label="Hole stars"; starPipe_=dev.createPipeline(p);
         const std::uint16_t quad[6]{0,1,2,2,1,3}; gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=sizeof quad; b.data=quad; b.label="Hole"; quad_=dev.createBuffer(b);
-        hole::Ways ways; ways.make();
-        smoke_=smoke(dev);
-        ways_=table(dev,hole::Ways::kWidth,hole::Ways::kRows*2,ways.texels.data()); rays_=table(dev,hole::Rays::kWidth,2,nullptr); images_=table(dev,hole::Images::kWidth,1,nullptr);
-        return lensPipe_.valid() && starPipe_.valid() && quad_.valid() && ways_.valid() && rays_.valid() && images_.valid() && smoke_.valid();
+        return lensPipe_.valid() && starPipe_.valid() && quad_.valid();
     }
+public:
     const std::string& error() const { return error_; }
     void add(int body, const HoleSpec& s) { specs_[body]=s; }
     const HoleSpec* spec(int body) const { const auto i=specs_.find(body); return i==specs_.end() ? nullptr : &i->second; }
@@ -180,18 +208,20 @@ private:
     double eyes() const { const double dark=now_->gas==HoleSpec::None ? 1+2.4*(1-course::smooth(std::log(2e3),std::log(kFar),std::log(std::max(from_,1.)))) : 1;
         const double g=1/std::max(base_+slope_*std::cos((shadow_.edge+hole::kPi)/2),1e-3); return dark/std::max(1.,std::pow(warm(5500*g)/warm(5500),.45)); }
     /// Smoke that repeats: r soft clouds, g sharp threads.
-    static gfx::TextureHandle smoke(gfx::Device& dev) {
-        constexpr int N=512; std::vector<std::uint8_t> all(N*N*4);
+    /// Eight rows more of the picture of gas; the last ones make the texture.
+    void smoke(gfx::Device& dev) {
+        constexpr int N=512; auto& all=puff_; all.resize(N*N*4);
         const auto noise=[](double x, double y, int cells, std::uint32_t seed) {
             const int i=int(x), j=int(y); const double u=x-i, v=y-j, a=u*u*u*(u*(u*6-15)+10), b=v*v*v*(v*(v*6-15)+10);
             const auto g=[&](int p, int q, double dx, double dy) { std::uint32_t h=std::uint32_t(p%cells)*374761393u+std::uint32_t(q%cells)*668265263u+seed*2246822519u; h=(h^h>>13)*1274126177u; h^=h>>16; const double w=h*(2*hole::kPi/4294967296.); return std::cos(w)*dx+std::sin(w)*dy; };
             return std::lerp(std::lerp(g(i,j,u,v),g(i+1,j,u-1,v),a),std::lerp(g(i,j+1,u,v-1),g(i+1,j+1,u-1,v-1),a),b);
         };
-        for (int y=0;y<N;++y) for (int x=0;x<N;++x) {
+        for (int y=puffs_;y<puffs_+8;++y) for (int x=0;x<N;++x) {
             double soft=0, sharp=0, k=.5; for (int o=0,c=4;o<5;++o,c*=2,k*=.55) { const double n=noise(double(x)/N*c,double(y)/N*c,c,std::uint32_t(o+1)), m=noise(double(x)/N*c,double(y)/N*c,c,std::uint32_t(o+31)); soft+=n*k; sharp+=(1-std::min(std::fabs(m)*2.6,1.))*k; }
             all[std::size_t(y*N+x)*4]=std::uint8_t(std::clamp(.5+soft*.95,0.,1.)*255); all[std::size_t(y*N+x)*4+1]=std::uint8_t(std::clamp(sharp*.95,0.,1.)*255);
         }
-        gfx::TextureDesc t; t.width=t.height=N; t.data=all.data(); t.mipmaps=true; t.repeat=true; t.label="Hole smoke"; return dev.createTexture(t);
+        if ((puffs_+=8)<N) return;
+        gfx::TextureDesc t; t.width=t.height=N; t.data=all.data(); t.mipmaps=true; t.repeat=true; t.label="Hole smoke"; smoke_=dev.createTexture(t); if (!smoke_.valid()) error_="Hole smoke"; std::vector<std::uint8_t>().swap(all);
     }
     static gfx::TextureHandle table(gfx::Device& dev, int w, int h, const float* data) {
         gfx::TextureDesc t; t.width=w; t.height=h; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.data=data; t.label="Hole"; return dev.createTexture(t);

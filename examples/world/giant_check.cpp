@@ -2,9 +2,10 @@
 //   genesis_giant_check SOLAR BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT]
 // SOLAR: examples/solar. HEIGHT: from the level of 1 bar, negative: below it. PITCH: degrees above the horizon, -90 looks down.
 // HEADING: from north eastwards; the Sun stands 50 degrees to the right of the look, SUN_ELEVATION over that place. FOV: another
-// angle than 49 degrees. FALL: metres a frame, sixteen frames of a descent end at the picture. SECONDS: the clock, lightning hangs on it. UNIT: metres in a unit of the scene, 1 among the blocks of rings.
+// angle than 49 degrees. LAPS: how many marches to time. FALL: metres a frame, sixteen frames of a descent end at the picture. SECONDS: the clock, lightning hangs on it. UNIT: metres in a unit of the scene, 1 among the blocks of rings.
 #include "Giant.h"
 #include <EGL/egl.h>
+#include <GLES3/gl3.h>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -71,7 +72,7 @@ int main(int argc, char** argv) {
     gw::Program film; if (!film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) return 1;
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
     gfx::TextureDesc zd; zd.width=f.width; zd.height=f.height; zd.format=gfx::PixelFormat::Depth; zd.filter=gfx::Filter::Nearest; zd.renderTarget=true; const auto z=dev->createTexture(zd);
-    dev->endFrame(); dev->beginFrame(f.width,f.height); const auto t0=std::chrono::steady_clock::now(); giant.prepare(*dev,f); if (const char* fall=std::getenv("FALL")) { giant.instant(false); for (int i=0;i<16;++i) { f.eye=f.eye-up*std::atof(fall); f.altitude-=std::atof(fall); f.seconds+=1/60.; giant.prepare(*dev,f); } } if (around) rings.prepare(*dev,f); f.seconds+=.03;
+    dev->endFrame(); dev->beginFrame(f.width,f.height); const auto t0=std::chrono::steady_clock::now(); giant.prepare(*dev,f); if (const char* laps=std::getenv("LAPS")) { giant.instant(false); glFinish(); const auto t=std::chrono::steady_clock::now(); const int n=std::max(1,std::atoi(laps)); for (int i=0;i<n;++i) giant.prepare(*dev,f); glFinish(); std::printf("a march takes %.0f ms, ",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/n); } if (const char* fall=std::getenv("FALL")) { giant.instant(false); for (int i=0;i<16;++i) { f.eye=f.eye-up*std::atof(fall); f.altitude-=std::atof(fall); f.seconds+=1/60.; giant.prepare(*dev,f); } } if (around) rings.prepare(*dev,f); f.seconds+=.03;
     gfx::PassDesc s; s.colorTarget=color; s.depthTarget=z; s.clearColor[0]=s.clearColor[1]=s.clearColor[2]=0; dev->beginPass(s); { const auto l=gw::Lens::of(f); const Vec to=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double z=-genesis::planet::dot(to,l.z); const float u[4]={float(genesis::planet::dot(to,l.x)/z/l.wide[0]*.5+.5),float(genesis::planet::dot(to,l.y)/z/l.wide[1]*.5+.5),float(f.width)/f.height,float(z>0 ? .006 : 0)}; disc.use(*dev); dev->setUniforms(0,u,sizeof u); dev->draw(3); } giant.opaque(*dev,f); if (around) { rings.opaque(*dev,f); rings.blend(*dev,f); } giant.blend(*dev,f); dev->endPass();
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false; double mean=0;
