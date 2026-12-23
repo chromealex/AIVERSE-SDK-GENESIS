@@ -3218,6 +3218,12 @@ GENESIS_LANG({
 
 "Эверест":"Everest",
 "Внутрь":"Entrar",
+"Погрузиться внутрь":"Sumergirse",
+"Вода в скважине":"Agua en el pozo",
+"Скважина условная: путь в океан ещё не нашли.":"El pozo es imaginario: aún no se ha hallado un camino al océano.",
+"лёд толщиной 29 ± 10 км там, где прошла Juno, и отклик солёного океана на магнитное поле Юпитера (Galileo).":"hielo de 29 ± 10 km de grosor donde pasó Juno, y la respuesta de un océano salado al campo magnético de Júpiter (Galileo).",
+"глубина океана, давление, уровень воды в скважине. Дно, скорее всего, спокойное, без горячих источников.":"la profundidad del océano, la presión, el nivel del agua en el pozo. El fondo es, muy probablemente, tranquilo, sin fuentes calientes.",
+"сама скважина: за настоящим зондом узкий ход сразу замёрзнет. Низ льда, скалы на дне, прозрачность воды. Внутри никто не был.":"el propio pozo: tras una sonda real, el estrecho conducto se helaría enseguida. La cara inferior del hielo, las rocas del fondo, la transparencia del agua. Nadie ha estado dentro.",
 "Внутрь спутника":"Dentro de la luna",
 "Вода в трещине":"Agua en la grieta",
 "Дно":"Fondo",
