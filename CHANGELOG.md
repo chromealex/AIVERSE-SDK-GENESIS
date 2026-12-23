@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: invented planets have [moons](docs/invented-moons.md): 34 of them in "Unearthly life", one at each hypothetical planet of the atlas, and random systems and new planets of "Build your own system" get theirs too. How many, how large and how far follows from the planet, its star and its age; each has a ground of its own, made on the page. `genesis_globe` gives small airless bodies craters instead of volcanoes taller than they could carry.
+- Site: one glass for all windows, menus, the search, its filters and the buttons over the scene, with a thin white scroll bar inside the rim; the chance of life is told on the slide itself, without a window; filter «Обитаемые» (the Earth and the invented worlds with life).
 - World viewer and site: 31 stars unlike the Sun in 19 real systems: red supergiants with a few huge cells (Betelgeuse, Antares), flattened stars (Achernar, Vega), white and brown dwarfs (Sirius B, Luhman 16), close pairs with gas flowing between them (Algol, SS Cygni), with cards in eight languages ([docs](docs/odd-stars.md)).
 - World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
 - World viewer: [gas giants of other stars](docs/giants.md#рисунок-у-каждой-свой) each have a drawing of their own, worked out on the page from the planet's seed and numbers: how many bands and how wide, winds, storms and their places, colours, haze. Before, all of them had the same eddies at the same places and a dotted ripple. The map takes half the memory it did.
