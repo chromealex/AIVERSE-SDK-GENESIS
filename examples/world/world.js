@@ -301,7 +301,7 @@ function ahead(gl) {
   own('uniform1i', (l, v) => { if (!l || !l.late) { use(); raw.uniform1i(l, v); return; } const q = open(l.late); if (q) q.units.set(l.name, v); else { use(); raw.uniform1i(raw.getUniformLocation(l.late, l.name), v); } });
   own('getUniformBlockIndex', (p, n) => { const q = open(p); if (!q) return raw.getUniformBlockIndex(p, n); q.blocks.push([n, null]); return 1e6 + q.blocks.length - 1; });
   own('uniformBlockBinding', (p, i, v) => { const q = made.get(p); if (i < 1e6) raw.uniformBlockBinding(p, i, v); else if (q && !q.done) q.blocks[i - 1e6][1] = v; });
-  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (later && q.parts.some(s => FIRST.test((texts.get(s) || '').slice(-400)))) send(p, q); });
+  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (gl.eager) { if (later) send(p, q); else settle(p, q); gl.eager.push(p); } else if (later && q.parts.some(s => FIRST.test((texts.get(s) || '').slice(-400)))) send(p, q); });
   own('detachShader', (p, s) => { const w = open(p) && waits.get(s); if (w) w.off = true; else raw.detachShader(p, s); }); own('deleteShader', s => { const w = waits.get(s); if (w) w.gone = true; else raw.deleteShader(s); });
   own('useProgram', p => { want = p; });
   own('deleteProgram', p => { const q = open(p); if (q) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.gone) raw.deleteShader(s); } made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });
@@ -1162,16 +1162,16 @@ async function mount(canvas, o) {
     /// cosmos(false) gives everything back, and the scene goes on where it was.
     async cosmos(on = true) {
       if (!on) { this.webbed = this.cosmic = null; M._world_cosmos(0); return true; } if (this.cosmic) return true; const mine = this.cosmic = {};
-      const past = [HERE + 'cosmos/web.bin', o.galaxies + 'galaxies.bin'].map(u => fetched(u)); for (const p of past) p.catch(() => {});
-      let relic, disc; try { [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); } catch (e) { if (this.cosmic === mine) this.cosmic = null; throw e; }
-      if (this.cosmic !== mine) return false; if (!M._world_cosmos(1)) { this.cosmic = null; throw new Error('history of the Universe'); }
-      for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height));
+      const past = [HERE + 'cosmos/web.bin', o.galaxies + 'galaxies.bin'].map(u => fetched(u)), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); for (const p of past) p.catch(() => {});
+      // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
+      const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
+      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
+      catch (e) { if (this.cosmic === mine) this.cosmos(false); throw e; }
       this.webbed = Promise.all(past).then(async ([web, near]) => {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), g = new Uint8Array(near); if (this.cosmic !== mine) return false;
         if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(3, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
-      }); this.webbed.catch(e => console.warn('world: ' + e.message)); 
-      // The programs of the galaxy are built now, behind the page's veil: in the middle of the film they would hold a picture.
-      this.moment({ years: 9e9, a: .7, kelvin: 4, growth: .7, fog: 0, relic: 0, web: 0, galaxy: 1, cloud: .05, measured: 0, early: 0, far: 1, farGalaxy: 40 }, 0); for (let i = 0; i < 2; i++) await new Promise(ok => { const t = setTimeout(ok, 500); requestAnimationFrame(() => { clearTimeout(t); ok(); }); }); return this.cosmic === mine;
+      }); this.webbed.catch(e => console.warn('world: ' + e.message));
+      for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); return this.cosmic === mine;
     },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin]), p => M._world_cosmos_set(p)); return this; },
@@ -1235,7 +1235,7 @@ async function mount(canvas, o) {
   view.first.then(async () => { const n = names.indexOf(o.start); await refine(); if (facePhoto.endsWith('.webp') && o.start === 'earth') await photo(n, HERE + 'earth-half.jpg', true); }).catch(e => console.warn('world: ' + e.message));
   // What the first picture does without comes after it, or as soon as somebody goes down to the ground: four megabytes, and the work on them.
   const stood = new Promise(ok => { const t = performance.now(), look = setInterval(() => { const q = view.state(); if (q.share > .98 && q.frames > 20 || q.altitude < 1e6 && !q.flying && q.frames > 20 || performance.now() - t > 15000) { clearInterval(look); ok(); } }, 200); });
-  stood.then(() => setTimeout(starts, 30000, false)); stood.then(() => { const next = () => { if (!building) return; const left = building(document.hidden ? 0 : 3); setTimeout(next, left ? 100 : 400); }; next(); });      // things made on the way down bring programs of their own: it never ends
+  stood.then(() => setTimeout(starts, 30000, false)); stood.then(() => { const next = () => { if (!building) return; const left = building(document.hidden || view.cosmic ? 0 : 3); setTimeout(next, left ? 100 : 400); }; next(); });      // things made on the way down bring programs of their own: it never ends
   (async () => {      // the sky behind everything
     await stood; try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
