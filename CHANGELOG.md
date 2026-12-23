@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: no tree stands in the sea, a lake or a river. Town trees were planted where the map says land although the measured ground lies under water there, and parks were planted over their own ponds; now both the outline of the water and its level count, for the forest too (`Surface::water`, `town::streets`).
 - Site: a crossfade between pages that the browser called off no longer shows the card "The live view has stopped".
 - Engine pin raised to AIVERSE `aba3bbed`: branch 5.2.0, which holds release 5.1.0, the sea, grown trees and sun shadows that came after it, and the surf without teeth (PR 673). The browser is no longer asked for WebGL errors every frame (PR 665).
 - World viewer: [15 nebulae](docs/nebulae.md) one flies through: Orion, the Pillars of Creation, the Crab around its pulsar, the Ring and others as volumes of gas and dust at their measured places and size. The view from Earth is the photograph, the depth is drawn and said to be so; colours as on photographs or as the eye would see them (`Nebulae.h`, `tools/world/nebulae.py`, `examples/site/nebulae.js`).
