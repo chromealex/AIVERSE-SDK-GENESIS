@@ -217,6 +217,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:var(--line);--room:calc(100% - var(--from) - var(--foot) - var(--globe) - 104px);transform:none;top:calc(var(--from) + 16px);height:max(80px,var(--room))}
 .explore.near:not(.slim):not(.within) .thermo.both:not(.alone){height:max(80px,calc(var(--room) - 122px))}.explore.near:not(.slim):not(.within) .thermo.mute:not(.alone){height:0;top:calc(var(--from) - 26px)}
 }
+/* Beside an open card the hint of the keys keeps to what is left of the picture, clear of the globe and of the scale. */
+@media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 112px);bottom:calc(var(--foot) + 60px);justify-content:center}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm :is(.keys,.tale){left:50%;bottom:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:center}}
 /* Fingers near the ground on a tablet: the sticks take both lower corners. */
 @media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:178px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
