@@ -113,7 +113,7 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: f => view.find(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }
