@@ -123,7 +123,7 @@ class World {
     double expected=0; int goal=-1;             // how long a flight has waited for its destination
     static constexpr double kStarFrom=40;       // pixels of the radius from which the star layer draws the disc instead of the sky
     bool atOnce=false;          // for stills: no eye that slowly gets used to the light
-    double exposure=1, elapsed=0, wall_=0, still=0, lastFloor=0;
+    double exposure=1, elapsed=0, wall_=0, still=0, steady=0, lastFloor=0;
     Axes lastAxes; int lastBody=-1; double lastUnit=0, lastLens[2]{}, lastSink[2]{0,1}; Vec lastEye;
 
     std::vector<std::unique_ptr<Layer>> layers, asleep;
@@ -1286,6 +1286,9 @@ public:
         if (share!=grown_) { grown_=share; grew_=seconds; }
         const bool growing=share<1 && seconds-grew_<4;
         if (moved || dirty || growing || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
+        // How long the eye itself has stood. What arrives meanwhile (a tile, a sheet of clouds) must not begin the smoothing anew or change the number of
+        // pixels: each new beginning is a jump of every shore in the picture.
+        if (moved || course.moving()) steady=0; else steady+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
@@ -1304,12 +1307,12 @@ public:
         dt+=held; held=0;
         // A picture drawn anew because an airliner has crept on by a part of a pixel is still one at rest: were it taken for a moving one, it alone would
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
-        tempo.rest(still>.35 && !stirs);
+        tempo.rest(steady>.35 && !stirs);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
-        const bool calm=still>.05 && !stirs;
+        const bool calm=steady>.05 && !stirs;
         finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=calm ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
