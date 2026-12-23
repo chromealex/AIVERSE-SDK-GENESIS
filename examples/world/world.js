@@ -220,7 +220,7 @@ async function mount(canvas, o) {
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(2048, h); c.width = c.height = S;
+    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(512, h); c.width = c.height = S;
     for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); await new Promise(f => setTimeout(f, 0)); }
     im.close(); c.width = c.height = 1;
   };
