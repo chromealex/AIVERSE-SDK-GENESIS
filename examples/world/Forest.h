@@ -175,8 +175,9 @@ public:
             l->share=std::min(l->share,.5*l->shoot.part()); l->shown.clear(); block(*l,f,cards); ground(*l,f,cards); return;
         }
         settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); corners(dev,*l); if (q_.sift) sift(dev,*l,f,cards); l->drawn=true;
-        if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
-            if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
+        const double late=now_-(l->patches.size()>700 ? 4 : 20);
+        for (auto i=l->patches.begin();i!=l->patches.end();) {
+            if (i->second.seen<late && (i->second.planted || i->second.seen<now_-60)) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
         }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
@@ -262,7 +263,7 @@ private:
     struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3], thin; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; };
     struct Form { const Species* species; int variant; float4 size; float low() const { return float(species->variants[std::size_t(variant)].low); } };
-    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
+    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false; };
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
@@ -280,7 +281,7 @@ private:
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green; }; std::vector<RindRun> rinds; float leaves=0, rind=0;      // Closeup.h: metres to which it comes in this frame
-        Air air; gfx::TextureHandle skin, shape, trees; int room=0;
+        Air air; gfx::TextureHandle skin, shape, trees; int room=0; std::vector<std::uint8_t> sent;
         Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool drawn=false; Patch street;
         std::array<int,kPlanted> park=[] { std::array<int,kPlanted> a; a.fill(-1); return a; }(), parked{}; unsigned wanted=0; double since=-1; bool asks=false, waits=false; Vec streetEye;      // forms of the planted trees, how many of each, which are needed
         std::size_t shot=0; int cols=2, rows=kRises; Shoot shoot;           // forms on the sheets `skin` and `shape`, and how they lie there; planted trees that came later wait for the next ones
@@ -499,7 +500,10 @@ private:
             const auto child=[&](int i, int n) { const int k=1<<n; return planet::Tile{t.face,t.level+n,t.x*k+i%k,t.y*k+i/k}; };
             if (t.level<far) { for (int i=0;i<4;++i) self(self,child(i,1)); return; }
             const int deep=near-far, n=1<<(2*deep);
-            if (d<=all) {                                                   // all of its small tiles, or the large one until they are there
+            Patch& big=l.patches[key(t)]; big.seen=now_; if (f.needed(t.at(.5,.5)*foot,t.side(f.radius)*.8+w.heightM)>0) big.view=now_;
+            const bool idle=now_-big.view>Frame::kIdle;                     // behind the camera the large one is enough
+            if (d<=all && !(idle && big.planted)) {                         // all of its small tiles, or the large one until they are there
+                if (idle) patch(t,d);
                 std::vector<std::pair<Patch*,double>> set; bool whole=true;
                 for (int i=0;i<n;++i) { const auto c=child(i,deep); const double e=away(c); Patch* p=patch(c,e); whole&=p!=nullptr; set.push_back({p,e}); }
                 if (whole) { for (const auto& [p,e]:set) show(p,e); return; }
@@ -629,8 +633,12 @@ private:
             for (std::size_t k=0;k<kinds;++k) if (!from[k].empty()) { runs.push_back({int(k/3),int(k%3),std::uint32_t(all.size()),std::uint32_t(from[k].size())}); all.insert(all.end(),from[k].begin(),from[k].end()); } };
         lay(look,l.runs); lay(cast,l.castRuns); for (int k=0;k<f.mapCount;++k) if (!maps[std::size_t(k)].empty()) lay(maps[std::size_t(k)],l.mapRuns[f.maps[k].level]);
         const int rows=int((all.size()+kInRow-1)/kInRow);
-        if (rows>l.room) { world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
-        if (rows) { all.resize(std::size_t(rows)*kInRow); dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); }
+        if (rows>l.room) { l.sent.clear(); world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
+        if (rows) {      // while the camera stands nothing goes to the card
+            all.resize(std::size_t(rows)*kInRow); const auto size=all.size()*sizeof(Inst);
+            const auto* bytes=reinterpret_cast<const std::uint8_t*>(all.data());
+            if (l.sent.size()<size || std::memcmp(l.sent.data(),bytes,size)) { dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); l.sent.assign(bytes,bytes+size); }
+        }
         for (const auto& s:l.shown) if (auto* p=const_cast<Patch*>(s.patch); p->fresh && !p->grove.trees.empty()) {
             const int n=int((p->grove.trees.size()+kInRow-1)/kInRow); auto trees=p->grove.trees; trees.resize(std::size_t(n)*kInRow);
             world::drop(dev,p->sheet); p->sheet=data(dev,n,trees.data()); p->fresh=false;

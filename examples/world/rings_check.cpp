@@ -4,6 +4,7 @@
 // azimuth of the star is counted the same way. PITCH: degrees, -90 looks down. FOV: 49 degrees; environment FOV sets another.
 // STONE=metres: the eye goes to that distance from the surface of the nearest block of half a metre or more and looks at it.
 // BODY=uranus, neptune, jupiter: another planet, Saturn without it.
+// SECONDS=600: the rings have moved for so long; TEMPO=20: seconds of the ring in a second of a film of FRAMES pictures, 25 a second, OUT.jpg.0001.jpg and so on.
 // EXPOSE=5: of the picture. DENSE=1: to the densest place within 800 km.
 // CLEAR=metres: the eye climbs along the look until no block is nearer.
 #include "Rings.h"
@@ -85,16 +86,27 @@ int main(int argc, char** argv) {
         const auto c=f.camera.rotation.rotate({0,0,-1}); f.eye=b.at-(f.turn[0]*double(c.x)+f.turn[1]*double(c.y)+f.turn[2]*double(c.z))*(b.radius*1.2+stone); f.unit=1; place();
         std::printf("block of %.2f m, others at %.2f m\n",b.radius,rings.closest(0,f.eye).gap);
     } else if (clear>0) for (int i=0;i<400;++i) { if (i%20==0) rings.prepare(*dev,f); if (rings.closest(0,f.eye).gap>clear) break; f.eye=f.eye-f.turn[2]*.1; place(); }
+    // Time goes by as in the scene: the eye flies with the ring, the star and the sky stay behind.
+    const double spin=(who=="uranus" ? -501.1600928 : who=="neptune" ? 541.1397757 : who=="jupiter" ? 870.536 : 810.7939024)*rad/86400, tempo=std::getenv("TEMPO") ? std::atof(std::getenv("TEMPO")) : 0;
+    Vec star=genesis::planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
+    const auto pass=[&](double seconds) {
+        const auto about=[](Vec q, double a) { const double c=std::cos(a), n=std::sin(a); return Vec{q.x*c-q.z*n,q.y,q.x*n+q.z*c}; };
+        const double a=rings.run(0,seconds,spin,rings.ride(0,f.eye)); f.eye=about(f.eye,a); for (auto& t:f.turn) t=about(t,a); star=about(star,spin*seconds);
+        f.sun={float(genesis::planet::dot(star,f.turn[0])),float(genesis::planet::dot(star,f.turn[1])),float(genesis::planet::dot(star,f.turn[2]))};
+        const auto l=gw::Lens::of(f); v.x=gw::pack(l.x); v.y=gw::pack(l.y); v.z=gw::pack(l.z); v.to=gw::pack(star,set.radius); place();
+    };
+    if (const char* q=std::getenv("SECONDS")) { rings.prepare(*dev,f); pass(std::atof(q)); }
+    const auto save=[&](const std::string& to, double& mean) { bool ok=false; dev->captureTexture(shot,[&](int w,int hh,std::vector<std::uint8_t> px) { for (std::size_t i=0;i<px.size();i+=4) mean+=px[i+1]; mean/=std::max<std::size_t>(px.size()/4,1); ok=w>0 && stbi_write_jpg(to.c_str(),w,hh,4,px.data(),93); }); return ok; };
+    const auto show=[&] { gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={std::getenv("EXPOSE") ? float(std::atof(std::getenv("EXPOSE"))) : 1.2f,0,0,0}; dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass(); };
     const int frames=std::getenv("FRAMES") ? std::atoi(std::getenv("FRAMES")) : 1; double cpu=0; const auto t0=std::chrono::steady_clock::now();
     for (int i=0;i<frames;++i) {
-        if (i) { dev->endFrame(); dev->beginFrame(f.width,f.height); }
+        if (i) { dev->endFrame(); dev->beginFrame(f.width,f.height); if (tempo>0) pass(tempo/25); }
         const auto c0=std::chrono::steady_clock::now(); rings.prepare(*dev,f); cpu=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-c0).count();
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p);
         rings.opaque(*dev,f); dev->setPipeline(pipe); rings.bindShade(*dev,f,1,1); dev->setTexture(0,planet); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3); rings.blend(*dev,f); dev->endPass();
+        if (tempo>0) { char name[16]; std::snprintf(name,sizeof(name),".%04d.jpg",i); double m=0; show(); save(std::string(argv[2])+name,m); }
     }
-    gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={std::getenv("EXPOSE") ? float(std::atof(std::getenv("EXPOSE"))) : 1.2f,0,0,0}; dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
-    bool saved=false; double mean=0;
-    dev->captureTexture(shot,[&](int w,int hh,std::vector<std::uint8_t> px) { for (std::size_t i=0;i<px.size();i+=4) mean+=px[i+1]; mean/=std::max<std::size_t>(px.size()/4,1); saved=w>0 && stbi_write_jpg(argv[2],w,hh,4,px.data(),93); }); dev->endFrame();
+    double mean=0; show(); const bool saved=save(argv[2],mean); dev->endFrame();
     std::printf("%s blocks %d casting %d, gather %.1f, prepare %.1f ms, mean %.1f, %.1f s%s%s\n",argv[2],rings.drawn(),rings.casting(),rings.gatherMs(),cpu,mean,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     rings.shutdown(*dev); return saved ? 0 : 1;
 }
