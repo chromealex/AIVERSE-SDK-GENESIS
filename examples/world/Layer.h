@@ -58,6 +58,17 @@ struct Frame {
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
 
+    /// How much a ball (metres from the body's centre) is needed now: 1 in the picture or a fifth of its width beside it, .35 out of it but so near
+    /// that a turn of the head shows it, 0 not at all. Fine details load where it is above 0 and go once it has been 0 for kIdle seconds and
+    /// something coarser stands in their place, so a look aside and back loads nothing anew. The coarse ones never go for this reason.
+    double needed(Vec at, double r) const {
+        const auto c=toScene(at); const auto v=camera.view(); const double s=r/unit, x=std::fabs(v.at(0,0)*c.x+v.at(0,1)*c.y+v.at(0,2)*c.z), y=std::fabs(v.at(1,0)*c.x+v.at(1,1)*c.y+v.at(1,2)*c.z), z=-(v.at(2,0)*c.x+v.at(2,1)*c.y+v.at(2,2)*c.z);
+        const double t=std::tan(camera.fovY*.5)*1.2, tx=t*width/height*(1+std::fabs(camera.lensShift.x)), ty=t*(1+std::fabs(camera.lensShift.y));
+        if (z>-s && x<z*tx+s*std::sqrt(1+tx*tx) && y<z*ty+s*std::sqrt(1+ty*ty)) return 1;
+        return planet::length(at-eye)-r<150 ? .35 : 0;
+    }
+    static constexpr double kIdle=12;
+
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
         return {float(planet::dot(turn[0],d)/unit),float(planet::dot(turn[1],d)/unit),float(planet::dot(turn[2],d)/unit)};
@@ -105,6 +116,8 @@ public:
     /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
     /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
     virtual void wants(std::vector<Want>&) {}
+    /// A tile that was asked for will not come: nobody needed it any more. Only a layer that remembers what it asked for has to do something.
+    virtual void lost(int, const planet::Tile&) {}
     virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
