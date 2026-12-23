@@ -63,6 +63,8 @@ public:
     void light(aiverse::render::Renderer3D&, const Frame&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
+    /// The ball round the models nearer than `within` metres to the eye: its middle, axes of the body, and its radius. Zero: none is there.
+    double huddle(int body, Vec eye, double julianDay, double within, Vec& middle);
     /// Where a look meets the model of a craft: metres from `eye` along `dir`, axes of the model. Below zero: past it, NaN: no model yet.
     double touch(int body, const std::string& id, Vec eye, Vec dir);
     bool roams(int body) const override { return bodies_.contains(body); }
