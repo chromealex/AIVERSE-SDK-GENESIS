@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: no more sand in cells over shallow seas after a flight up to orbit. The light shaders of the ground did not know that the sea layer draws the water and drew the bed as well.
 - Licence: the papers, their figures and data (`paper/`) are under CC BY 4.0; the scripts beside them stay under Apache-2.0. What was published before keeps Apache-2.0 too.
 - Engine pin raised to AIVERSE `581b650d`, the head of PR 668, not merged into 5.1.0 yet. In the world viewer the horizon of the sea is a clean line: the water stopped in steps where the deep behind it shows no ground, and islands under the horizon shone through it.

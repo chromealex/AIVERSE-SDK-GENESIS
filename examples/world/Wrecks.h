@@ -20,7 +20,9 @@
 #include "../../tools/macro/EngineGlsl.h"
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
+#include "CloudAir.h"
 #include "Lamp.h"
+#include "Mud.h"
 #include "Volume.h"
 #include "Sea.h"
 #include <cstring>
@@ -192,7 +194,7 @@ public:
     void lost(const std::string& name, bool whole) { (whole ? whole_ : hulls_)[name].state=Hull::Lost; if (!whole) ask(name,true); }
 
     bool init(gfx::Device& dev) override {
-        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet, cast=std::string(kNoiseGlsl)+kCast;
+        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, mud="#define WRECK_MUD 1\n"+(CloudAir::lean ? "uniform sampler2D tex2;\n#define MUD_SHEET tex2\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl)), bed=CloudAir::lean ? std::string() : mud, sheet=skins(0,1,false), close=skins(0,1,true), rest=look+kSheet, cast=std::string(kNoiseGlsl)+kCast;
         const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind, bool grown=false) {
             const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+(grown ? "#define WRECK_GROWN\nuniform highp sampler2D tex"+std::to_string(textures-1)+";\n#define PLACES tex"+std::to_string(textures-1)+"\n" : std::string())+vs;      // the sun's map is flat: no place() there
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
@@ -203,8 +205,10 @@ public:
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
-        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
-        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
+        const int own=CloudAir::lean ? 3 : 2;       // the marks of the bed: painted on a phone (Mud.h)
+        if (CloudAir::lean) { const auto paint=paintMud(); gfx::TextureDesc t; t.width=t.height=kMudSide; t.repeat=t.mipmaps=true; t.data=paint.data(); t.label="mud at the wrecks"; mud_=dev.createTexture(t); }
+        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet+mud+rest,own,2,"wrecks sheet",1); near_=make(close+mud+rest,own,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
+        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet+bed+rest,3,2,"rusticles sheet",1,true); grownNear_=make(close+bed+rest,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
         sheets(dev,1); gfx::TextureDesc d; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
         return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid() && grownLit_.valid() && grownBare_.valid() && grownNear_.valid() && grownCast_.valid();
     }
@@ -336,7 +340,7 @@ private:
             h.coarse.push_back({a[0],a[1],a[2],fin==31 ? 5u : fin>=30 ? 4u : fin==20 || lies ? 3u : fin==12 || fin==13 ? 2u : fin==19 || fin==21 ? 1u : 0u});
         }
     }
-    struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
+    struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3], place; };
 
     struct alignas(16) Skin { float4 form[8], mean[8], a[8], b[8], g[8], s[8], t[8]; std::uint32_t k[8][4]; float4 l[72]; };
     /// The program with the grains of the engine is long: only for a hull one could touch.
@@ -439,7 +443,7 @@ private:
     void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, int kind) const {      // -1 a shadow, 0 the sheet, 1 with light
         if (shown_.empty() || !pipe.valid()) return;
         const auto on=[&](gfx::PipelineHandle h) { dev.setPipeline(h); if (kind<0) return; if (kind>0 && h_.bind) h_.bind(dev,f);
-            const int t=kind>0 ? h_.textures : 0; dev.setTexture(t,form_); dev.setTexture(t+1,look_); dev.setUniforms(kind>0 ? 3 : 1,&skin_,sizeof(skin_)); };
+            const int t=kind>0 ? h_.textures : 0; dev.setTexture(t,form_); dev.setTexture(t+1,look_); if (!kind && mud_.valid()) dev.setTexture(2,mud_); dev.setUniforms(kind>0 ? 3 : 1,&skin_,sizeof(skin_)); };
         on(pipe);
         const auto rise=[](double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); };
         const auto place=[&](const Shown& s, float first) {
@@ -448,8 +452,9 @@ private:
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,(normals_ ? 1 : -1)*(1+s.part->rust)); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
             const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float((1-rise(60,420,z))*s.part->growth),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
-            const double far=rise(80,900,z), red=rise(4300,5300,z), shell[3]={.33,.28,.20}, mud[3]={.34,.30,.235}, clay[3]={.25,.155,.10};      // what has settled is the bed around it (Seabed.h)
+            const double far=rise(80,900,z), red=rise(4800,5900,z), shell[3]={.33,.28,.20}, mud[3]={.265,.215,.155}, clay[3]={.235,.165,.115};      // what has settled is the bed around it (Seabed.h)
             for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c],shell[c]+(mud[c]+(clay[c]-mud[c])*red-shell[c])*far);
+            { const auto p=iceAt(f); u.place={p.x,p.y,p.z,0}; }
             dev.setUniforms(0,&u,sizeof(u)); };
         for (const auto& s:shown_) {
             if (!kind) on(closeBy(s,f.eye) ? near_ : bare_);
@@ -513,11 +518,11 @@ private:
 
     Hooks h_; int body_=-1; double bed_=6371000, sight_=900; bool normals_=false;
     std::vector<Place> places_; std::map<std::string,Hull> hulls_, whole_; std::map<std::string,double> seen_; std::string chosen_; std::vector<Shown> shown_; int wanted_=0, waiting_=0;      // hulls_: the light ones
-    gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_; Skin skin_{}; gfx::PipelineHandle grownLit_, grownBare_, grownNear_, grownCast_; gfx::TextureHandle grownAt_; gfx::BufferHandle shapePoints_, shapeIndex_;
+    gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_, mud_; Skin skin_{}; gfx::PipelineHandle grownLit_, grownBare_, grownNear_, grownCast_; gfx::TextureHandle grownAt_; gfx::BufferHandle shapePoints_, shapeIndex_;
     std::vector<Level> levels_; std::vector<Heap> heaps_; std::vector<float> rows_; std::size_t sortedAll_=~std::size_t(0); Vec sortedEye_{}, sortedLook_{}; double fine_=1; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
-    // x.w: metres in a unit; y.w: a pixel at one metre; z.w: the sheet takes normals, turned by wTurn into the axes of the body; at.w: height of the bed over the sea; how: mud, growth, share of the daylight that water sends from all sides
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 wClip; vec4 wX,wY,wZ,wAt,wHow,wTurn[3]; };\n";
+    // x.w: metres in a unit; y.w: a pixel at one metre; z.w: the sheet takes normals, turned by wTurn into the axes of the body; at.w: height of the bed over the sea; how: mud, growth, share of the daylight that water sends from all sides; wPlace: the eye on the lattice of seaMud()
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 wClip; vec4 wX,wY,wZ,wAt,wHow,wTurn[3],wPlace; };\n";
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec4 aAt; layout(location=1) in vec4 aNormal; out vec3 vAt,vNormal,vPos; out vec4 vTint; out float vRise,vWorn;
 #ifdef WRECK_GROWN
@@ -594,6 +599,14 @@ void limeSurface(int fin,float foot,vec3 px,vec3 py,inout vec3 alb,inout vec3 n)
   int g=m>.5?B:A; if(skForm[g].w>.5){ vec3 v=-normalize(vPos); grains(g,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
 #endif
   alb=max(alb,vec3(.002)); }
+// Where the mud that a hull has thrown up runs out into the bed around it: what lies on it thins out in patches, and under it is the bed itself,
+// of its colour and with its marks, so that no line shows where the one cuts the other.
+void toBed(vec3 p,vec3 G,vec3 px,vec3 py,float mid,float fine,inout vec3 alb,inout vec3 n){
+  float own=smoothstep(.10,.75,p.y+.40*mid+.16*fine); if(own>=1.) return; vec3 c=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*(1.+.10*mid+.05*fine), g=normalize(mix(vec3(0.,1.,0.),G,.35+.65*own));
+#ifdef WRECK_MUD
+  { mat3 T=mat3(wTurn[0].xyz,wTurn[1].xyz,wTurn[2].xyz)*mat3(wX.xyz,wY.xyz,wZ.xyz); vec3 b=T*g; seaMud(wPlace.xyz+mat3(wTurn[0].xyz,wTurn[1].xyz,wTurn[2].xyz)*vPos,T*G,max(length(px),length(py)),-(wAt.w+p.y),0.,c,b); g=normalize(b*T); }
+#endif
+  alb=mix(c,alb,own); n=normalize(mix(g,n,own)); }
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21, pale=fin==23; if(fresh||pale) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
   if(fin>=30){ limeSurface(fin,foot,px,py,alb,n); return; }
@@ -628,6 +641,7 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
 #endif
   if(!(fin==20)){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
+  if(fin==20) toBed(p,G,px,py,mid,fine,alb,n);
   alb=max(alb,vec3(.002)); }
 )";
     // Light falls through what is eaten away: the same edge as in wreckSurface(), without its finest teeth.
