@@ -1644,7 +1644,7 @@ public:
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full: as fine as they stand on, or, in a small window that never asks for that, all it asks for.
-        if (among && !course.moving() && share>=1 && seconds-grew_>1) strolls_=true; else if (!among) strolls_=false;
+        if (among && !course.moving() && ground.wanted>0 && ground.have>=ground.wanted && seconds-cut_>2) strolls_=true; else if (!among) strolls_=false;
         if (among && (strolls_ || ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2)) stroll.step(*herd,dt);
         tend(dt);
         const bool alive=aged<0 && (!era.on || era.today || bygone_.contains(near)) && wild(near,dir,dt);        // herds are of our days, or of the age whose ground this is; round a body that is not there they would be looked for without end
