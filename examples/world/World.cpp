@@ -970,7 +970,8 @@ public:
         light.radius=std::min(today.star*double(s->star),.97*length(space.from(body,sun,jd)));
         if (star) { StarSpec q=specOf(light); q.kelvin=s->kelvin; q.gravity*=std::pow(today.star/light.radius,2); q.spots=false; star->change(sun,q); }
     }
-    bool shows(const Layer& l, int body) const { return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
+    bool shows(const Layer& l, int body) const { if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false;      // no grass there: it would wait for ground that never comes
+        return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
