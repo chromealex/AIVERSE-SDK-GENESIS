@@ -146,13 +146,13 @@ private:
     struct Kind {
         std::unique_ptr<aiverse::render::Model> model;
         gfx::BufferHandle vb, ib; gfx::TextureHandle tex[3];
-        Level levels[kCopies]; std::vector<Leg> legs; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1;
+        Level levels[kCopies]; std::vector<Leg> legs; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
         std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return tex[0].valid() && tex[1].valid() && tex[2].valid(); }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
         double speed=1, stride=1, top=1, length=1, reach=1; float bend=0;
     };
-    struct Place { Vec dir; double height=0, slope=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
+    struct Place { Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[3]; };
 
     bool prepare(gfx::Device& dev, Kind& k, double speed) {
@@ -169,7 +169,7 @@ private:
             for (int p=m.nodes[std::size_t(i)].parent;p>=0;p=m.nodes[std::size_t(p)].parent) { up.push_back(p); const auto& q=m.nodes[std::size_t(p)].name; if (starts(q,"humerus") || starts(q,"femur") || starts(q,"mfemur")) break; }
             if (up.size()<3) continue; const auto e=up.size(); l.a=up[e-1]; l.b=up[e-2]; l.c=up[e-3]; l.at=at(i); k.legs.push_back(l);
         }
-        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; }
+        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; }
         k.speed=speed; k.stride=k.walk>=0 ? std::max(.05,speed*double(m.clips[std::size_t(k.walk)].duration)) : 1;
 
         // Palettes of the parts become bones of the skin, so that one row of the texture serves all of them.
@@ -210,7 +210,7 @@ private:
     }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; const int clip=d==Deed::Walk ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : -1;
+        const auto& m=*k.model; p=k.rest; const int clip=d==Deed::Walk ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=d==Deed::Walk ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
@@ -230,8 +230,11 @@ private:
         if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
         const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
         double front=0, back=0; const bool a=height_(f.body,normalize(b.dir+way*(half/f.radius)),front), c=height_(f.body,normalize(b.dir-way*(half/f.radius)),back);
-        const double h=(front+back)/2, s=std::clamp((front-back)/(2*half),-.6,.6), k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
-        if (a && c) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; }
+        // What stands on one foot is asked about on all four sides, or it hangs over a slope that falls to its side.
+        const Vec flank=cross(b.dir,way); double left=front, right=back; if (b.rooted) { height_(f.body,normalize(b.dir+flank*(half/f.radius)),left); height_(f.body,normalize(b.dir-flank*(half/f.radius)),right); }
+        const auto fall=[&](double x, double y) { return b.rooted && !b.low ? 0 : std::clamp((x-y)/(2*half),-.6,.6); };
+        const double h=b.rooted && !b.low ? std::min({front,back,left,right}) : (front+back)/2, s=fall(front,back), l=b.low ? fall(left,right) : 0, k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
+        if (a && c) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; p.lean+=(l-p.lean)*k; }
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
@@ -249,7 +252,7 @@ private:
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
         const Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading);
         // The trunk lies along the slope, the legs stand on what is under each of them.
-        const Vec fore=normalize(way+b.dir*p.slope), up=normalize(b.dir-way*p.slope), side=cross(up,fore); const double size=b.size; const Vec root=b.dir*(f.radius+p.height+b.lift);
+        const Vec fore=normalize(way+b.dir*p.slope), up=normalize(b.dir-way*p.slope-cross(b.dir,way)*p.lean), side=cross(up,fore); const double size=b.size; const Vec root=b.dir*(f.radius+p.height+b.lift);
         const bool ground=b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide;
         if (ground && level<2) for (const Leg& l:k.legs) {
             const auto& w=world_[std::size_t(l.foot)]; const Vec foot=root+(side*double(w.at(0,3))+fore*double(w.at(2,3)))*size; double h=0; if (!height_(f.body,normalize(foot),h)) continue;

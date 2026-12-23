@@ -151,8 +151,9 @@ published with the site are a derived database under the same licence. Built-up 
 WorldCover, as above. Night lights: Black Marble, NASA Earth Observatory.
 
 examples/catalog/archive.csv: NASA Exoplanet Archive, operated by the California Institute
-of Technology under contract with NASA. Contents of examples/atlas/climate.js: modified
-Copernicus Climate Change Service information (ERA5, through WeatherBench 2), CC BY 4.0;
+of Technology under contract with NASA. Contents of examples/atlas/climate.js (through
+WeatherBench 2) and of examples/world/seasons/earth.bin (through ARCO-ERA5): modified
+Copernicus Climate Change Service information (ERA5), CC BY 4.0;
 neither the European Commission nor ECMWF is responsible for any use of it. Sea temperature
 in examples/atlas/sea/surface.json: NOAA OISST v2.1.
 

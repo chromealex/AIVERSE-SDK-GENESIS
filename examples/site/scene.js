@@ -16,7 +16,7 @@ window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   const cards = await fetch('globes.json' + (window.GENESIS_V || '')).then(r => r.json()).catch(e => { console.warn(e); return {}; });      // every globe.json in one file
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), models: window.SITE && window.SITE.models || null, globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
@@ -113,7 +113,7 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: f => view.find(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

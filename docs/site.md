@@ -357,3 +357,31 @@ await view.show("earth/globe/"); view.layout(anchor); view.caption; view.dispose
 
 Пока этих файлов нет, видна только кайма атмосферы. Её толщина и цвет — упрощённая схема по давлению, тяжести,
 сухости и температуре звезды из модели, не расчёт рассеяния; поверхность не показана.
+
+## Первый вход
+
+До первой живой картины телефон должен скачать как можно меньше. `lighten()` в `examples/site.py` делает для этого лёгкие файлы:
+
+| файл | что это | где нужен |
+|---|---|---|
+| `height.bin` | те же высоты, упакованы плотнее | везде |
+| `world/engine.wasm.br`, `world/ground.wasm.br` | модули в brotli: на четверть меньше, чем gzip сервера | Safari с 18.4, Firefox с 147; остальные берут `.wasm` |
+| `first-height.bin`, `first-life.jpg`, `first-ground.jpg` | карты вдвое мельче | только первая картина |
+| `cloud-light.jpg`, `earth-small.webp` | облака и снимок Земли для экрана телефона | телефоны и планшеты |
+
+- О лёгких файлах страница узнаёт по `GENESIS_PACKED` и по `first` в `globes.json`. Без них (сцена из `examples/world/build.sh`) всё грузится как раньше.
+- Когда первая картина готова (`view.first`), `refine()` в `world.js` берёт целые карты. Потоки меняют их у себя, а плитки, сделанные по мелким, обновляются на месте.
+- `ground.wasm` собирается один раз на странице, потоки получают готовый модуль.
+- Адреса предзагрузки в `examples/site/index.html` должны совпадать с теми, что просит `world.js`, иначе файл скачается дважды. Мегабайты начинают грузиться после неподвижной картинки, самое позднее через полторы секунды.
+- Очередь в HTTP/2 идёт по срочности. Предзагрузка срочнее обычных скриптов в теле страницы, а запросы потоков последние. Поэтому у скриптов страницы стоит `fetchpriority="high"`, а `ground-worker.js`, `ground.js` и списки высот страница берёт заранее, чтобы потоки нашли их в кэше. Без этого на линии 2 Мбит/с скрипты ждали 20 секунд. Стенд по HTTP/1.1 этого не показывает.
+
+## Room on GitHub Pages
+
+GitHub Pages holds a gigabyte. What a visitor asks for only close up lies in the branch `cities`: cells of the cities, heights of the Moon and Mars, famous
+buildings, and under `models/` the spacecraft and the whole wrecks (`heavy()` in `examples/site.py`). The site asks for the models at the address of one
+commit of that branch, so a build never gets the models of another. When a model changes, the build stops and says so:
+
+    python3 examples/site.py --out site --push-models     # adds the new ones to the branch, nothing is taken away there
+    python3 examples/site.py --atlas ... --out site       # then build again
+
+`--publish` prints the size of the whole site and refuses more than 950 MB (`--room`). `--keep-models` leaves the copies in the site as well.

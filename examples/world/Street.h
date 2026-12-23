@@ -283,6 +283,7 @@ void main(){
     if(made>10.5&&made<11.5&&dot(n,v)<0.){ color=vec3(.30); glow=vec3(0.); }
     if(dot(n,v)<0.) n=-n;
   }
+  if(aSeason.x>0.&&lamp<=0.&&!pass){ float lies=clamp(aSeason.x*(shell?.75:1.3)*smoothstep(.55,.9,dot(n,up)),0.,1.); color=snowed(color,n,up,shell?.55:1.); coat*=1.-lies; metal*=1.-lies; rough=mix(rough,.9,lies); }
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n)*v_town.x, high=clamp(v_at.z,0.,3.), nu=dot(n,up);
   float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30; open*=v_town.y;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10; low=mix(low,v_back.rgb,v_back.a); vec3 day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);
