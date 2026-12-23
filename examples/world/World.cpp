@@ -1186,7 +1186,7 @@ public:
         if (!ready || !dev->framebufferWidth() || !dev->framebufferHeight()) return;
         elapsed=std::min(.1,elapsed+dt);
         const double tick=emscripten_get_now();
-        if (!lean && tempo.early(tick)) return;                         // a screen of 240 Hz does not need 240 pictures a second
+        if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (tempo.draw(tick,lean ? 0 : pageIdle())) dirty=true;
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
