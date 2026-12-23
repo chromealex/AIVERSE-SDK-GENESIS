@@ -403,7 +403,7 @@ private:
             const Kind& kind=kKinds[k]; const auto& w=h.row[k]; const double y=(h.at.y+kind.half)/kind.cell, z=cellsAlong(h,k,w.band), v=w.v*kind.many; const auto whole=[](double x) { return std::bit_cast<std::int32_t>(std::uint32_t(std::int64_t(std::floor(std::clamp(x,-9e15,9e15))))); };
             b.cellB[k][0]=whole(double(w.band)*kind.many); b.cellB[k][1]=whole(y); b.cellB[k][2]=whole(z); b.cellB[k][3]=whole(v); b.cellF[k]={float(w.in/kind.cell),float(y-std::floor(y)),float(z-std::floor(z)),float(v-std::floor(v))};
         }
-        { const double a=(r.arcs-std::atan2(h.at.s,h.at.c))/(2*planet::kPi); b.turn={float(h.row[0].w),float(h.day),float(a-std::floor(a)),0}; }
+        { const double a=(r.arcs-std::atan2(h.at.s,h.at.c))/(2*planet::kPi); b.turn={float(h.row[0].w),float(h.day),float(a-std::floor(a)),s.profileHeight>1 ? 1.f : 0.f}; }
         b.matter={float(s.rocks/s.drawn),float(s.dustHalf),float(s.rocksFrom*s.drawn),s.waves ? 1.f : 0.f}; b.takes[0]={float(s.takes[0]),float(s.takes[1]),float(s.takes[2]),float(s.takes[3])}; b.takes[1]={float(s.takes[4]),float(s.takes[5]),float(s.halo.high),float(s.afar)}; b.halo={float(s.halo.from),float(s.halo.to),float(s.halo.depth),0};
         double w[2][2]; wakeAt(h.at.r-R,h.at.turn*kAround,w);
         for (int i=0;i<2;++i) { const double x=std::floor(w[i][0]), y=std::floor(w[i][1]); b.wakeB[i][0]=std::int32_t(x); b.wakeB[i][1]=std::int32_t(y); b.wakeB[i][2]=0; b.wakeF[i]={float(w[i][0]-x),float(w[i][1]-y),0,0}; }
@@ -594,13 +594,15 @@ layout(std140) uniform U0 {
   vec4 aTorch,aTorchAt,aTorchTo;     // the searchlight, see Layer.h
   vec4 uMatter;    // blocks per unit of the drawn depth; half the height of the dust, m; drawn depth from which there are blocks; waves of the moons
   vec4 uTakes[2]; vec4 uHalo;    // shares of the six sizes, the last two: height of the cloud in radii; its edges and depth
-  vec4 uTurn;      // how that grows from band to band; share of the day gone; how far the profile has turned
+  vec4 uTurn;      // how that grows from band to band; share of the day gone; how far the profile has turned; has it rows
 };
 )";
 public:
     /// hash(), r01(), grad(), noised(): the noise on whole cells, for other layers too.
     static constexpr const char* kNoise=R"(
-uint hash(ivec3 p,uint s){ uint h=s*0x9E3779B1u; h=(h^uint(p.x))*0x85EBCA77u; h^=h>>15; h=(h^uint(p.y))*0xC2B2AE3Du; h^=h>>13; h=(h^uint(p.z))*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^h>>11; }
+uint rowOf(int x,int y,uint s){ uint h=s*0x9E3779B1u; h=(h^uint(x))*0x85EBCA77u; h^=h>>15; h=(h^uint(y))*0xC2B2AE3Du; return h^h>>13; }   // the part of hash() that a run of cells along z shares
+uint cellOf(uint h,int z){ h=(h^uint(z))*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^h>>11; }
+uint hash(ivec3 p,uint s){ return cellOf(rowOf(p.x,p.y,s),p.z); }
 float r01(uint h){ return float(h&0xffffffu)/16777215.; }
 vec3 grad(uint h){ float z=float(h&0xffffu)/32767.5-1., a=float(h>>16)*9.58738e-5, r=sqrt(max(0.,1.-z*z)); return vec3(r*cos(a),r*sin(a),z); }
 vec4 noisedAt(ivec3 b,vec3 x,uint s){                      // gradient noise and its slope; the cell may be named in whole numbers
@@ -625,7 +627,7 @@ const vec3 WAVE[14]=vec3[14](vec3(1.597001,1377.,1.),vec3(2.050468,429.,.6),vec3
 vec3 lin(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 vec4 ring(vec3 p,float r,float w){                               // colour and how much light passes straight down, over a width w (radii)
   float u=(r-uBand.x)/(uBand.y-uBand.x); if(u<0.||u>1.) return vec4(0,0,0,1);
-  vec4 c=textureLod(tex1,vec2(u,.5+uTurn.z+atan(-p.z,p.x)/6.2831853),max(log2(w*1.2/uBand.z),0.)); c.rgb=lin(c.rgb); float t=c.a, keep=smoothstep(.004,.03,u)*smoothstep(1.,.985,u);
+  vec4 c=textureLod(tex1,vec2(u,uTurn.w>0.?.5+uTurn.z+atan(-p.z,p.x)/6.2831853:.5),max(log2(w*1.2/uBand.z),0.)); c.rgb=lin(c.rgb); float t=c.a, keep=smoothstep(.004,.03,u)*smoothstep(1.,.985,u);
   float amp=smoothstep(0.,.15,1.-t)*smoothstep(0.,.25,t+.12), own=uMatter.y>0.?.3:1., l=uBand.z*3.; for(int k=0;k<9;k++){ float f=smoothstep(1.2*w,3.*w,l); if(f<=0.) break; float n=noised(vec3(r/l,3.3,7.7),uint(40+k)).x; t=clamp(t+n*f*amp*.24,0.,1.); c.rgb*=1.+n*f*.34*own; l*=.5; }
   if(uMatter.w>0.&&uEye.w*w<8e3) for(int k=0;k<14;k++){ float x=(r-WAVE[k].x)*uEye.w*1e-3; if(x<=0.||x>320.) continue; float len=WAVE[k].y/max(x,4.), f=smoothstep(2.*uEye.w*w*1e-3,5.*uEye.w*w*1e-3,len)*exp(-x*x/(1.6e4*(.5+WAVE[k].z)))*smoothstep(0.,14.,x)*WAVE[k].z, v=cos(3.14159*x*x/WAVE[k].y); v=v*.6+v*abs(v)*.4; t=clamp(t-v*f*.16*amp*2.,0.,1.); c.rgb*=1.+v*f*.30; }
   c.rgb*=mix(1.,mix(1.,.5,smoothstep(.62,.82,c.a)),smoothstep(.1,.3,c.r));      // C and Cassini's division: blocks about half as bright as in A and B
@@ -644,8 +646,8 @@ float grain(vec3 p,float foot){
 // The same crowd looked at along the plane, where a pattern lying in it would be drawn out into flat stripes: lumps of a few pixels at the depth where the look
 // ends, on shells round the eye that double in size, at rest among the blocks.
 float lumps(vec3 d,float t){
-  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.25,.75,n-b), a=0.; int size=int(floor(log2(uGiant.w*3.6)));
-  for(int i=0;i<2;i++) for(int j=0;j<2;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16., q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z); a+=noisedAt(e,f,uint(120+l)).x*(i==0?1.-w:w)*(j==0?.95:.75); }
+  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), a=0.; int size=int(floor(log2(uGiant.w*3.6)));
+  for(int i=0;i<2;i++) if((i==0?1.-w:w)>.01) for(int j=0;j<2;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16., q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z); a+=noisedAt(e,f,uint(120+l)).x*(i==0?1.-w:w)*(j==0?.95:.75); }
   return clamp(1.+a,.3,1.7); }
 // What the crowd looks like where no block is drawn: t: way to the plane, deep: where the look ends in the crowd.
 float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=(1.-steep)*smoothstep(5e4,8e3,deep); return w>0.?a*mix(1.,lumps(d,deep),w):a; }
@@ -736,13 +738,13 @@ void main(){
     // The sheet, and blocks of a few pixels in it.
     static constexpr const char* kFar=R"(
 // Measured transparency at a place, coarse as held() of Rings: a block is there or not by its own radius, not by where the ray meets the plane.
-float heldAt(vec3 q){ vec3 p=uEye.xyz+q/uEye.w; float u=(uSlab.y+around(q).x/uEye.w-uBand.x)/(uBand.y-uBand.x); return u<0.||u>1.?1.:1.-(1.-textureLod(tex1,vec2(u,.5+uTurn.z+atan(-p.z,p.x)/6.2831853),0.).a)*uBand.w; }
+float heldAt(vec3 q){ vec3 p=uEye.xyz+q/uEye.w; float u=(uSlab.y+around(q).x/uEye.w-uBand.x)/(uBand.y-uBand.x); return u<0.||u>1.?1.:1.-(1.-textureLod(tex1,vec2(u,uTurn.w>0.?.5+uTurn.z+atan(-p.z,p.x)/6.2831853:.5),0.).a)*uBand.w; }
 vec4 held01;                                               // the same at both ends of the way through the crowd, and where these are
 bool strike(int k,vec3 d,float t0,float t1,out float tHit,out vec3 N,out uint id,out float gone){      // walks the cells of one kind; gone: metres left out
-  const int STEPS=64; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), in_=i.x-n*m, z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, p=share(k,depthOf(min(held01.x,held01.y),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
-  for(int j=0;j<STEPS;j++){ int yy=i.y+uCellB[k].y; if(yy>=0&&yy<ny){ uint h=hash(ivec3(i.x+uCellB[k].x,yy,i.z+z),uint(200+k)); float u=r01(h); if(u<p){ uint q=h*0x9E3779B1u; q^=q>>15; float A; vec3 cell=(vec3(i)+.5-F)*c, to=cell+stoneOf(k,q,A); float D=length(to);
-      if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w){ if(uSlab.w>0.||held01.x!=held01.y){ R*=grown(u,share(k,depthOf(mix(held01.x,held01.y,clamp((D-held01.z)/held01.w,0.,1.)),clump(around(cell),0.),0.))); g=R*R-dot(x,x); } if(g>0.){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; float turn=spinOf(q,A); N=turned(hull(turned(normalize(d*tHit-to),q,-turn),q).xyz,q,turn); return true; } } } } } }
-    t=min(tn.x,min(tn.y,tn.z)); if(t>L) return false; if(t==tn.x){ tn.x+=di.x; i.x+=int(s.x); in_+=int(s.x); if(in_<0||in_>=m){ n+=int(s.x); in_-=int(s.x)*m; z=lane(k,n,F.z); f.z=F.z+d.z*(t0+t)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=t+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(t==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
+  int most=t0<25.&&min(held01.x,held01.y)<.6?64:48; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), in_=i.x-n*m, z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; uint row=0u; bool fresh=true; float t=0., L=t1-t0, p=share(k,depthOf(min(held01.x,held01.y),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
+  for(int j=0;j<most;j++){ int yy=i.y+uCellB[k].y; if(yy>=0&&yy<ny){ if(fresh){ row=rowOf(i.x+uCellB[k].x,yy,uint(200+k)); fresh=false; } uint h=cellOf(row,i.z+z); float u=r01(h); if(u<p){ uint q=h*0x9E3779B1u; q^=q>>15; float A; vec3 cell=(vec3(i)+.5-F)*c, to=cell+stoneOf(k,q,A); float D=length(to);
+      if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w){ if(uSlab.w>0.||abs(held01.x-held01.y)>.004){ R*=grown(u,share(k,depthOf(mix(held01.x,held01.y,clamp((D-held01.z)/held01.w,0.,1.)),clump(around(cell),0.),0.))); g=R*R-dot(x,x); } if(g>0.){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; float turn=spinOf(q,A); N=turned(hull(turned(normalize(d*tHit-to),q,-turn),q).xyz,q,turn); return true; } } } } } }
+    t=min(tn.x,min(tn.y,tn.z)); if(t>L) return false; if(t==tn.x){ fresh=true; tn.x+=di.x; i.x+=int(s.x); in_+=int(s.x); if(in_<0||in_>=m){ n+=int(s.x); in_-=int(s.x)*m; z=lane(k,n,F.z); f.z=F.z+d.z*(t0+t)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=t+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(t==tn.y){ fresh=true; tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
   gone=max(L-t,0.); return false; }
 float shaded(int k,vec3 p,float tau){                      // does a block of this kind stand between a place and the star
   vec4 K=KIND[k]; float c=K.x; vec3 d=uSun.xyz, F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+p/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), in_=i.x-n*m, z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float q0=share(k,tau), high=(uCellF[k].y+float(uCellB[k].y))*c+p.y; int ny=int(2.*K.z/c+.5); float gone=0.;
@@ -759,7 +761,7 @@ void main(){
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
     float tm=clamp(tr>0.?tr:t0,t0,min(t1,t0+3e3)), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; vec3 sheet=g.rgb; bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0; held01=vec4(heldAt(d*t0),heldAt(d*t1),t0,max(t1-t0,1e-3));
     for(int k=0;k<5;k++){ vec4 K=KIND[k]; float s0=k<4?uSplit[k]:uLast.x; vec2 z=vec2(-K.z-y,K.z-y)*inv; float a0=max(max(min(z.x,z.y),0.),s0-K.y), a1=min(min(max(z.x,z.y),best),reach(k)); if(a1<=a0) continue; float th, gone; vec3 n; uint i2; if(strike(k,d,a0,a1,th,n,i2,gone)&&th<best){ best=th; hit=true; N=n; id=i2; kind=k; } late+=partOf(k,tau)*gone/(2.*K.z)*drawn(k,a1); }
-    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); if(T<.97) sheet*=crowd(d,tm,clamp(min(tz,max(t0,30.)+60./max(tau,.02)),t0,tz),foot); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
+    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); if(T<.95) sheet*=mix(1.,crowd(d,tm,clamp(min(tz,max(t0,30.)+60./max(tau,.02)),t0,tz),foot),smoothstep(.95,.88,T)); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
     if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
     c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
   if(dusty){                                               // the dust before what was found, or behind an empty place

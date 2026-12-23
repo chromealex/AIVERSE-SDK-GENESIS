@@ -42,7 +42,7 @@ const ICON={numbers:'<circle cx="32" cy="32" r="19" fill="none" stroke="#ffffff3
 const flat=w=>w.solar||w.set==='solar'?w.id==='earth'?['earth.webp']:w.id==='mars'?['atlas/mars/globe/color.jpg']:[`solar/${w.id}/globe/color.jpg`,`solar/${w.id}/color.jpg`]:[];
 const picture=u=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=u+V;});
 // A long text says its first thought at once, the rest is folded.
-const fold=t=>{const l=t.split(/(?<=[.!?])\s+|(?<=[。！？])/);let n=1;const wide=/[\u3040-\u9fff]/.test(t),least=wide?34:80;while(n<l.length&&l.slice(0,n).join(' ').length<least)n++;const j=x=>x.join(wide?'':' ');
+const fold=t=>{const l=t.replace(/([.!?])\s+|([。！？])(?!$)/g,(m,a,b)=>(a||b)+'\n').split('\n');let n=1;const wide=/[\u3040-\u9fff]/.test(t),least=wide?34:80;while(n<l.length&&l.slice(0,n).join(' ').length<least)n++;const j=x=>x.join(wide?'':' ');
   return l.length-n<1?`<p>${esc(t)}</p>`:`<p>${esc(j(l.slice(0,n)))}</p><details><summary>${esc(T('Подробнее'))}</summary><p>${esc(j(l.slice(n)))}</p></details>`;};
 window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,open,onpick,age}){
   const box=el.parentNode,home=gauges.parentNode,after=gauges.nextSibling;let now=null,turn=0,life=null,time=null,watch=[],aged=false;
