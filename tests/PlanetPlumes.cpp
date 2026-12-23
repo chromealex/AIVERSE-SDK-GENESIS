@@ -70,7 +70,14 @@ int main() {
     check(suspected==3,"candidates on Europa",suspected);
     for (const auto& p:kPlumes) if (std::string(p.id)=="loki") { const auto a=lakeOf(p,1821600); for (const double y:{-98e3,-75e3,-45e3,20e3}) io.push_back(normalize(a.up+a.north*(y/1821600))); }      // over shore, melt and island of Loki
     ground("Io",1821600,io); ground("Triton",1353400,triton);
-    check(dynamic_cast<const Vented*>(Vented::over(std::make_unique<Swell>(1560800),"Europa").get())==nullptr,"no mouth is dug on Europa");
+    // Europa: its cracks are drawn. Every jet stands on the floor of the crack, and beside it the ground is as it was.
+    { const auto e=Vented::over(std::make_unique<Swell>(1560800),"Europa"); check(dynamic_cast<const Vented*>(e.get())!=nullptr,"Europa has its cracks"); const Swell bare(1560800); int n=0;
+      for (std::size_t i=0;i<std::size(kPlumes);++i) if (kPlumes[i].kind==Plume::Vapour) { const auto& c=Cleft::of(i); check(c.jets.size()==14,"jets of a crack",double(c.jets.size()));
+        for (const auto& j:c.jets) { const double low=e->height(j.at,1), rim=e->height(normalize(j.at+c.over*(330/1560800.)),1); check(rim-low>60 && rim-low<220,"a jet of Europa stands in its crack",rim-low); ++n; }
+        const Vec far=normalize(c.axes.up+c.over*(3000/1560800.)); check(std::fabs(e->height(far,1)-bare.height(far,1))<1,"3 km aside the ground is untouched"); }
+      check(n==42,"jets of Europa",n); }
+    // Enceladus: a jet stands on the line where the crack is dug, not beside it.
+    for (const auto& j:jetsOfEnceladus()) if (j.crack>=0) { const auto q=Stripes::get().nearest(j.at,2000); check(q.crack==j.crack && std::fabs(q.away-Stripes::sway(q.along,q.crack))<4,"a geyser stands in its crack",q.away-Stripes::sway(q.along,q.crack)); }
     if (!failures) std::printf("plumes: %zu geysers, %zu on the stripes\n",jets.size(),on);
     return failures ? 1 : 0;
 }

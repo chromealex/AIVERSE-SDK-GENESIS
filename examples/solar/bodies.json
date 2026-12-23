@@ -2665,12 +2665,12 @@
      "go": {
       "lat": -5,
       "lon": 115,
-      "distance": 1500000,
-      "tilt": 82,
-      "heading": 90,
+      "distance": 45000,
+      "tilt": 80,
+      "heading": 100,
       "sun": [
-       3,
-       180
+       -2,
+       198
       ]
      }
     },

@@ -24,6 +24,7 @@ public:
     /// The body with a sea that is loaded; -1: none.
     void set(gfx::Device& dev, int body) { if (body==body_) return; for (auto& [k,b]:beds_) free(dev,b); beds_.clear(); draw_.clear(); wish_.clear(); body_=body; }
     const std::string& error() const { return error_; }
+    double coarse=1;        // how many times wider the steps of the mesh may be: two takes a quarter of the points
     int parts() const { return int(draw_.size()); }
 
     bool init(gfx::Device& dev) override {
@@ -48,7 +49,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); wish_.clear(); wanted_=have_=0; if (f.pixels<6) return;
-        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height,kFine);
+        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height*coarse,kFine);
         for (int face=0;face<6;++face) walk(f,lens,{face,0,0,0});
         if (beds_.size()>900) for (auto i=beds_.begin();i!=beds_.end();) { if (now_-i->second.seen<5) { ++i; continue; } free(dev,i->second); i=beds_.erase(i); }
     }

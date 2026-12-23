@@ -41,7 +41,8 @@ window.GenesisScene = async (canvas, o) => {
       if (fresh) b.word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (b.word) { busy.push(at); words++; }
       b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''), aside = off ? off.toFixed(slow ? 0 : 1) + 'px' : '';
       if (put(b, 'gone', false)) b.hidden = false; if (put(b, 'look', look)) b.className = look; if (put(b, 'text', text)) b.lastChild.textContent = text; if (put(b, 'aside', aside)) b.lastChild.style.translate = aside;
-      const faint = n.id === hot ? 1 : +clamp(n.strength, .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
+      // a place under a passing cloud goes out and comes back softly, not at a quarter of its light
+      const faint = n.id === hot ? 1 : +clamp(n.strength, n.place ? .05 : .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
     }
     for (const [id, b] of tags) if (b.pass !== names.pass) { if (put(b, 'gone', true)) b.hidden = true; if (tags.size > 160 && names.pass - b.pass > 600) { b.remove(); tags.delete(id); } }
     // From where the whole system is seen its star is a point: the glow keeps it the brightest thing there, in its own colour.
