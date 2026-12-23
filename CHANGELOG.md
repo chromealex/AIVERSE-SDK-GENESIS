@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [the ice of Europa, Ganymede, Callisto and Enceladus](docs/globe.md) drawn after Galileo's and Cassini's pictures. Europa: pairs of ridges that run almost straight for tens of kilometres and cross each other, plains made of ridges alone, brown margins, bands, rafts that drifted in a lower matrix. Ganymede: lanes of parallel grooves. Callisto: bright peaks in dark dust. Where each line lies is computed. No more squares of another colour on the way down: a tile now has the colour of its parts (before, up to a third brighter in blue between two levels).
 - World viewer on AIVERSE: Mars and the Moon keep the colours that were measured: no made-up dark spots tens of kilometres wide over the map, so that Olympus Mons is seen as on photographs; swarms of rubble come up on the way down instead of lying on the land as spots.
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
