@@ -1972,6 +1972,7 @@ GENESIS_LANG({
 "Местное время в середине вида":"Local time in the middle of the view",
 "Каталог":"Catalogue",
 "Каталог всех известных экзопланет":"Catalogue of all known exoplanets",
+"до поверхности. Карты того времени ещё загружаются, пока видна сегодняшняя":"to the surface. The maps of that time are still loading, today’s is shown meanwhile",
 "до поверхности, она ещё готовится":"to the surface, it is still being made",
 "до поверхности. Она расплавлена, ниже не спуститься":"to the surface. It is molten, there is no way lower",
 "до поверхности. Её закрывает горячий пар, ниже не спуститься":"to the surface. Hot steam hides it, there is no way lower",

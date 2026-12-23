@@ -2068,6 +2068,7 @@ GENESIS_LANG({
 "Местное время в середине вида":"Hora local no centro da vista",
 "Каталог":"Catálogo",
 "Каталог всех известных экзопланет":"Catálogo de todos os exoplanetas conhecidos",
+"до поверхности. Карты того времени ещё загружаются, пока видна сегодняшняя":"até a superfície. Os mapas dessa época ainda estão carregando, por enquanto vê-se a de hoje",
 "до поверхности, она ещё готовится":"até a superfície, ainda em preparação",
 "до поверхности. Она расплавлена, ниже не спуститься":"até a superfície. Está derretida, não dá para descer mais",
 "до поверхности. Её закрывает горячий пар, ниже не спуститься":"até a superfície. O vapor quente a esconde, não dá para descer mais",
