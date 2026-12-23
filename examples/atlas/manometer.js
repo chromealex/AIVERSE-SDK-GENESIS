@@ -13,7 +13,7 @@
 'use strict';
 const T=window.T||Object.assign((t,v)=>t.replace(/\{(\w+)\}/g,(m,k)=>v&&k in v?v[k]:m),{locale:'ru-RU'}),ATM=101325,VOID=.1,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',mean:'измерено, среднее',column:'расчёт по измеренному у поверхности',depth:'расчёт по глубине',model:'расчёт модели',weight:'оценка по силе тяжести'};
-const KIND={air:'',near:'',water:'',gas:'',out:'выше атмосферы',none:'воздуха здесь нет'};
+const KIND={air:'',near:'',water:'',gas:'',out:'выше атмосферы',none:'атмосферы здесь нет'};
 const HAS_GROUND=/^(planet|moon|dwarf|asteroid|comet)$/,MOLAR={'H₂':2.016,He:4.003,'CH₄':16.04,'H₂O':18.02,Ne:20.18,'N₂':28.01,CO:28.01,'O₂':32,Ar:39.95,'CO₂':44.01,'SO₂':64.07};
 
 // Temperature against kilometres above the mean ground, where thermometer.js has none or starts too high; molar mass, g/mol.
@@ -43,8 +43,9 @@ function sky(w,g,s){
   const warm=(w.meanC??-20)+K+shift,far=w.atlas||then?'model':0;return {p0,heat:()=>warm,m,g:gravity,R,basis:far||'column',base:far||'mean'};
 }
 function read(v,w){
-  if(!v)return null;const s=v.state(),own=s.pressure;if(own&&isFinite(own.pa))return own;w=w||{};
-  if(s.rings||s.craft||v.live&&v.live===v.probe||w.kind&&!HAS_GROUND.test(w.kind))return null;
+  if(!v)return null;const q=v.state(),s=q.craft&&isFinite(q.height)?{...q,altitude:q.height}:q,own=s.pressure;      // beside a craft `altitude` is the way to the craft
+  if(own&&isFinite(own.pa))return own;w=w||{};
+  if(s.rings||s.craft&&!isFinite(s.height)||v.live&&v.live===v.probe||w.kind&&!HAS_GROUND.test(w.kind))return null;
   const g=w.id&&!w.atlas?null:v.stage&&v.stage.g||v.g||w.g||null;if(!g&&!w.id)return null;const a=sky(w,g,s),d=s.dive;
   if(d&&isFinite(d.pressurePa))return d.depthM!=null?{pa:d.pressurePa,kind:'water',basis:'depth',ground:a.p0||0}:{pa:d.pressurePa,kind:'gas',basis:/^measured/.test(d.basis)?'probe':'model',ground:0};
   if(a.p0==null)return w.then?null:a.g<1.5*9.80665*.1||!(w.radiusKm>1500)?{pa:0,kind:'none',basis:'weight',ground:0}:null;       // too light to hold air: nobody measured, and nobody needs to
