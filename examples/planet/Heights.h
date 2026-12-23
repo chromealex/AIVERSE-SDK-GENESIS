@@ -32,7 +32,7 @@ public:
         const Json j(json);
         sheetStep=j.number("ice.step"); sheetSize=int(j.number("ice.size"));
         if (sheetStep<=0 || sheetSize<2 || sheetSize>4096 || blocks.size()!=names.size()/2*65536 || geoid.size()!=360*41*2) return false;
-        recent=nullptr; shores.clear(); masks.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
+        recent=nullptr; shores.clear(); masks.clear(); ponds.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
         for (int i=0;j.has("ice.chunks."+std::to_string(i));++i) { int k=0; if (sheetOf(j.word("ice.chunks."+std::to_string(i)),k)) sheets[k]; }
         for (int i=0;j.has("levels."+std::to_string(i));++i) levels.push_back(j.number("levels."+std::to_string(i),dry));
         for (int i=0;j.has("points."+std::to_string(i)+".5");++i) {
@@ -44,6 +44,28 @@ public:
         ready=levels.size()>=2;
         return ready;
     }
+    /// lakes.bin without its first four bytes: the names of the blocks and, out of zlib, the blocks (tools/globe/earth_lakes.py). After open().
+    bool lakes(std::span<const std::uint8_t> names,std::span<const std::uint8_t> blocks) {
+        ponds.clear(); std::size_t at=0;
+        for (std::size_t i=0;i*2+1<names.size();++i) {
+            if (at+15*4+256>blocks.size()) { ponds.clear(); return false; }
+            Pond p; std::memcpy(p.level.data(),&blocks[at],15*4); at+=15*4; const std::size_t counts=at; at+=256;
+            std::uint32_t all=0; for (std::size_t j=0;j<256;++j) { p.row[j]=all; all+=blocks[counts+j]; } p.row[256]=all;
+            if (at+all*2>blocks.size()) { ponds.clear(); return false; }
+            p.runs.assign(blocks.begin()+std::ptrdiff_t(at),blocks.begin()+std::ptrdiff_t(at+all*2)); at+=all*2;
+            ponds[names[i*2]*256+names[i*2+1]]=std::move(p);
+        }
+        all.clear(); recent=nullptr;                     // tiles worked out before knew of no lakes
+        return at==blocks.size();
+    }
+    /// Whether a lake covers a place whose ground stands at `height`, and the level of its water. open: it seldom freezes.
+    bool lake(Vec d,double height,double& level,bool* open=nullptr) const {
+        const Spot s=spot(d); if (std::fabs(s.lat)>kEdge) return false;
+        const Water w=pondAt(s.x,s.y); level=w.level;
+        if (!w.any) if (const int code=codeAt(s.x,s.y); code>1 && code<int(levels.size())) { level=levels[std::size_t(code)]; if (open) *open=true; return height<level; }      // the Caspian, which no list of lakes has
+        if (open) *open=w.open;
+        return w.any && height<w.level+(w.inner ? 8 : 0);
+    }
     /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
     void around(const Fields& map) { polar=&map; }
     /// How much of the land is built over, 0..1, as Ground::level() has it: there the ground is as smooth as the survey is coarse. The fine tiles are that
@@ -54,16 +76,25 @@ public:
 
     /// Drafts are made from few wide tiles, one zoom for several levels of the ground: wants() and at() alike, until it is switched off.
     void draft(bool on) { drafts=on; }
+    bool draft() const { return drafts; }
 
     /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
     std::vector<std::string> wants(const Tile& tile,int n) const {
+        std::vector<Vec> places;
+        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) places.push_back(tile.at(i/16.,j/16.));
+        const double step=tile.side(kRadius)/n; std::vector<Vec> towns; if (built_ && !drafts && step<90) for (int j=0;j<=24;++j) for (int i=0;i<=24;++i) towns.push_back(tile.at(i/24.,j/24.));
+        return wants(places,step,towns);
+    }
+    /// The same for at() at single places with a mesh of `step` metres.
+    std::vector<std::string> wants(std::span<const Vec> places,double step) const { return wants(places,step,places); }
+    /// towns: where to look for something built.
+    std::vector<std::string> wants(std::span<const Vec> places,double step,std::span<const Vec> towns) const {
         std::vector<std::string> list;
-        const double step=tile.side(kRadius)/n;
         if (!ready || spacing(step)<=0) return list;
         ++clock;
         std::vector<std::uint64_t> need;
-        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) {
-            const Spot s=spot(tile.at(i/16.,j/16.));
+        for (const Vec& place : places) {
+            const Spot s=spot(place);
             const Zoom z=zoom(s,step);
             if (s.lat<-kEdge || s.lat>kEdge) { double h, share; ice(s.lat,s.lon,h,share,&list); continue; }
             const double most=known(s); const bool deep=z.b>=kTold && !drafts, strip=deep && most!=std::floor(most);      // between two sources the samples may step over a zoom
@@ -75,7 +106,7 @@ public:
             if (deep) ask(kTold);
         }
         // Only where something is built: the samples stand closer than the pixels of that map.
-        if (built_ && !drafts && step<90 && spot(tile.at(.5,.5)).lat>-60) for (int j=0;j<=24;++j) for (int i=0;i<=24;++i) { const Vec d=tile.at(i/24.,j/24.); if (town(built_(normalize(d)))<=0) continue; const Spot s=spot(d); const double size=std::ldexp(256.,kTown); for (int k=0;k<4;++k) need.push_back(key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256)))); }
+        if (built_ && !drafts && step<90) for (const Vec& d : towns) { if (town(built_(normalize(d)))<=0) continue; const Spot s=spot(d); if (s.lat<=-60) continue; const double size=std::ldexp(256.,kTown); for (int k=0;k<4;++k) need.push_back(key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256)))); }
         std::sort(need.begin(),need.end());
         need.erase(std::unique(need.begin(),need.end()),need.end());
         for (const auto k : need) {
@@ -106,7 +137,7 @@ public:
             p.mixed|=!s.starts_with("pgdc") && !s.starts_with("gmted") && !s.starts_with("etopo");
         }
         if (z==kTold && named) p.most=std::clamp(int(std::ceil(std::log2(2*kPi*6378137*std::cos(latitudeOf((y+.5)/std::ldexp(1.,z))*kPi/180)/256/p.step)-.35)),kTold,kFinest);
-        p.used=clock; recent=nullptr;
+        p.used=clock; recent=nullptr; ++come;
         all[key(z,x,y)]=std::move(p);
         while (all.size()>keep) {                    // the longest unused goes, never one of the tile asked for last
             auto old=all.begin();
@@ -134,17 +165,31 @@ public:
             if (old->second.used>=clock) break;
             shores.erase(old);
         }
-        recent=nullptr; shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
+        const auto k=key(z,x,y); shores.insert_or_assign(k,Coast{Shore(tile),clock,!tile.empty()});
+        // Somebody may have asked for a height between the piece and its line of the sea: that height would stay in this worker alone.
+        recent=nullptr; ++come;
+        return true;
     }
 
+    std::uint64_t guesses() const override { return guessed; }
+    std::uint64_t arrivals() const override { return come; }
     /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
-    bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
+    bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; if (const Water w=pondAt(s.x,s.y); w.any && w.level<-1) return true; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
+    /// The even ground of one zoom under the roads (Graded.h), the same for every mesh; false: its pieces are not here (wideWants()), or it is a place made by hand.
+    bool wide(Vec d,double& h) const { const Spot s=spot(d); double finer=0, made=0; Slope slope{}; return ready && std::fabs(s.lat)<84 && look(kTown,s,h,finer,slope,true) && !town::places::relief(s.lat,s.lon,10,made); }
+    /// Adds what wide() needs round a direction to a list.
+    void wideWants(Vec d,std::vector<std::string>& list) const {
+        const Spot s=spot(d); const double size=std::ldexp(256.,kTown);
+        for (int k=0;k<4;++k) { const auto at=key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256))); const auto i=all.find(at);
+            if (i==all.end()) list.push_back(name(at)); lacks(at,i==all.end() ? nullptr : &i->second,list); }
+    }
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
     bool at(Vec d,double step,Place& o) const override {
         if (spacing(step)<=0) return false;
         const Spot s=spot(d);
         const int code=s.lat<-60 ? 0 : codeAt(s.x,s.y);
         o.water=code<int(levels.size()) ? levels[std::size_t(code)] : 0;
+        if (!ponds.empty() && std::fabs(s.lat)<kEdge) if (const Water w=pondAt(s.x,s.y); w.any) o.water=w.level;
         o.east=o.north=std::numeric_limits<double>::quiet_NaN();
         double finer=0;
         if (s.lat>kEdge) {
@@ -152,7 +197,7 @@ public:
             finer=2*kPi*kRadius/polar->width;
         } else if (s.lat<-kEdge) {
             double share=0;
-            if (!ice(s.lat,s.lon,o.height,share,nullptr)) return false;
+            if (!ice(s.lat,s.lon,o.height,share,nullptr)) { ++guessed; return false; }
             finer=kSheet;
         } else {
             const Zoom z=zoom(s,step);
@@ -165,7 +210,7 @@ public:
                     Slope flat{}; double h=0, coarse=0; if (look(kTown,s,h,coarse,flat,true)) { w*=smooth(1,3,h); o.height+=(h-o.height)*w; o.east+=(flat.east-o.east)*w; o.north+=(flat.north-o.north)*w; }
                 }
             } else {                                 // not what this mesh needs, but a camera may ask for any: the nearest there is
-                bool found=false;
+                bool found=false; ++guessed;
                 for (int k=1;k<6 && !found;++k) found=(z.b>=k && look(z.b-k,s,o.height,finer,one)) || (z.b+k<=kFinest && look(z.b+k,s,o.height,finer,one));
                 if (!found) return false;
             }
@@ -227,7 +272,8 @@ private:
     std::vector<std::int16_t> undulation;            // of the geoid over the ellipsoid, decimetres, 90 to 50 N
     std::map<int,std::vector<std::int16_t>> sheets;  // empty: exists, not downloaded
     mutable std::unordered_map<std::uint64_t,Piece> all;
-    mutable std::uint64_t clock=1, last=0;
+    mutable std::uint64_t clock=1, last=0, guessed=0;
+    std::uint64_t come=0;
     mutable const Piece* recent=nullptr;
 
     static double smooth(double a,double b,double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
@@ -302,6 +348,17 @@ private:
         if (drafts) { const int q=b>=12 ? 12 : b>=10 ? 10 : b>=8 ? 8 : b>=6 ? 6 : std::min(b,3); return {q,q,1}; }
         const double mix=std::min((want-whole)/.15,1.);
         return mix>=1 ? Zoom{b,b,1} : Zoom{a,b,mix};
+    }
+    struct Pond { std::array<float,15> level{}; std::array<std::uint32_t,257> row{}; std::vector<std::uint8_t> runs; };
+    struct Water { bool any=false, inner=false, bed=false, open=false; double level=0; };      // inner: well inside the outline; bed: the heights there are not those of the water
+    std::unordered_map<int,Pond> ponds;
+    Water pondAt(double x,double y) const {
+        const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
+        const auto m=ponds.find((a>>8)*256+(b>>8)); if (m==ponds.end()) return {};
+        const Pond& p=m->second; int code=0; for (auto i=p.row[std::size_t(b&255)];i<p.row[std::size_t(b&255)+1] && p.runs[i*2]<=(a&255);++i) code=p.runs[i*2+1];
+        if (!(code&15)) return {};
+        double l=p.level[std::size_t((code&15)-1)]; const bool open=l>19000; if (open) l-=2e4; const bool bed=l>9000; if (bed) l-=1e4;
+        return {true,code>15,bed,open,l};
     }
     int codeAt(double x,double y) const {
         const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
@@ -463,6 +520,10 @@ private:
                     return false;
                 }
                 if (icy && (lat<0 || z<11 || (p.rock && !p.arctic))) { v=float(frozen); continue; }
+                // A lake was measured as its surface: some water over the ground there. Close to the outline, which is a kilometre off, only what lies as low as the lake is taken.
+                if (const Water w=pondAt(x,y); w.any && v<w.level+(w.bed ? 1. : w.inner ? 6. : 1.5) && (w.bed || v>w.level-12)) {
+                    v=float(w.level-(w.inner || w.bed ? 4 : std::clamp((w.level+1.5-v)*2.5,.3,4.))); continue;
+                }
                 const int code=lat<-60 ? 0 : codeAt(x,y);
                 if (mapped && code==0) {
                     const std::size_t at=std::size_t(j*256+i); const double far=-reach, sea=line.sea.empty() ? far : line.sea[at], inland=line.inland.empty() ? far : line.inland[at];
