@@ -36,3 +36,9 @@
 @media(min-width:821px) and (max-width:1100px){.explore:has(.epochs:not([hidden])) .galaxy button{width:40px}}
 /* Things of our days: their places, animals and verdicts have no meaning in another age. */
 .explore.epoch :is(.spots,.gauge.life,.name p,.herds){visibility:hidden}
+/* A low window keeps the scale itself: the words of the chapter wait for more room, else the panel lies on the planet and on its buttons. */
+@media(min-width:821px) and (max-height:760px){.epochs .say{display:none}.explore:has(.epochs:not([hidden])){--epochs:152px}}
+@media(min-width:821px) and (max-width:1100px){.explore:not(.near):has(.epochs:not([hidden])) .spots{padding-right:0}.spots .craft-button{white-space:nowrap}}
+/* Above the scale the names of places lie on the planet itself: on ice and clouds plain words are lost. */
+@media(min-width:821px){.explore:not(.near):has(.epochs:not([hidden])) .spots div>button:not(.craft-button){background:#0a0f1fa8;border-radius:99px;padding:0 12px;text-decoration:none;border:0}}
+@media(min-width:821px) and (max-width:1100px){.explore:not(.near):has(.epochs:not([hidden])) .spots div>button:not(.craft-button){display:none}.explore .g-in.far{right:calc(var(--edge) + 390px)!important}}
