@@ -63,6 +63,9 @@ function bring(body, name, task) {
     if (name.startsWith('shore/')) {      // where the sea ends, by the map the towns come from (planet/Shore.h)
       const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y, false, own.turn); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
     }
+    if (name.startsWith('road/')) {      // the ground under a road is graded (planet/Graded.h)
+      const [, x, y] = name.split('/').map(Number), b = await mapTile('transportation', 14, x, y, false, own.turn); held([b], p => ground._world_road(bodies[body], x, y, p, b.length)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });

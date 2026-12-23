@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
@@ -95,6 +96,18 @@ double builtAt(Vec d) {
     return o;
 }
 constexpr double kStreets=10;
+/// Roads lie on graded ground (planet/Graded.h): what a direction still waits for, "road/x/y" of a cell of zoom 14 and the heights under it.
+struct Road14 { int x, y; town::Cell c; }; std::list<Road14> roads;      // read, but not laid yet: their heights are on the way
+void gradeWants(int body, Vec d, std::vector<std::string>& list) {
+    auto* g=std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] ? planet::gradedOf(bodies[std::size_t(body)].get()) : nullptr; if (!g) return; const auto& h=*heightsOf[std::size_t(body)]; if (h.draft()) return;
+    planet::Graded::cells(d,[&](int x, int y, double, double) {
+        if (y<0 || y>=16384 || g->has(x,y)) return; const auto i=std::find_if(roads.begin(),roads.end(),[&](const Road14& r) { return r.x==x && r.y==y; });
+        const auto from=list.size(); if (i==roads.end()) list.push_back("road/"+std::to_string(x)+"/"+std::to_string(y)); const bool here=i!=roads.end();
+        town::Cell at; at.z=14; at.x=std::uint32_t(x); at.y=std::uint32_t(y); at.place(); if (!here || !i->c.roads.empty()) for (int k=0;k<9;++k) h.wideWants(at.direction(town::kUnit*(k%3)*.5,town::kUnit*(k/3)*.5),list);
+        if (list.size()>from) return;
+        g->lay(i->c,[&](Vec v, double& o) { if (!h.wide(v,o)) return false; if (o<1.2) { if (o<-.5 && !h.sunken(v)) return false; if (!h.sunken(v)) o=1.2; } return true; }); roads.erase(i);
+    });
+}
 std::map<int,std::vector<town::Great>> spanned;     // large bridges by squares of zoom 6, y*64+x
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
@@ -190,6 +203,10 @@ EMSCRIPTEN_KEEPALIVE void world_draft(int body, int on) { if (std::size_t(body)<
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
+    if (const planet::Tile t{face,level,x,y}; t.side(bodies[std::size_t(body)]->radius())/N<=planet::Graded::kFinest) {
+        std::vector<std::string> list; for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) gradeWants(body,planet::normalize(t.at(i/4.,j/4.)),list);
+        for (const auto& w:list) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
+    }
     if (builtOf==body && level>=7) {         // squares of the built-up land under the tile
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
@@ -203,6 +220,11 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
     return words.c_str();
 }
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
+/// The roads of a cell of zoom 14 for the ground under them, a tile of Overture Maps; no bytes: there are none.
+EMSCRIPTEN_KEEPALIVE void world_road(int, int x, int y, const std::uint8_t* tile, int size) {
+    Road14 r{x,y,{}}; if (!size || !town::readTiles(std::uint32_t(x),std::uint32_t(y),{},{tile,std::size_t(size)},{},r.c)) { r.c=town::Cell{}; r.c.z=14; r.c.x=std::uint32_t(x); r.c.y=std::uint32_t(y); r.c.place(); }
+    while (roads.size()>=60) roads.pop_back(); roads.push_front(std::move(r));
+}
 /// The picture of a piece of land (planet/Scars.h), RGBA; no size: it did not come and is not asked for again.
 EMSCRIPTEN_KEEPALIVE int world_plot(int body, const char* id, const std::uint8_t* rgba, int w, int h) { auto* s=planet::scarsOf(bodies[std::size_t(body)].get()); return s && s->plot(id,w,h,rgba); }
 /// A map tile with the line of the sea, shore/z/x/y.
@@ -294,6 +316,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y, int cl
     }
     std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/(close ? kStreets : 30.))))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
     if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
+    { std::vector<std::string> list; for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) { const double lon=(x+i*.25)/16384*360-180, lat=std::atan(std::sinh(planet::kPi*(1-2*(y+j*.25)/16384)))*180/planet::kPi; gradeWants(body,planet::direction(lat,lon),list); }
+      for (auto& w:list) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
     for (const auto& w:all) { words+=w; words+='\n'; }
     return words.c_str();
 }

@@ -71,7 +71,7 @@ private:
         for (int j=std::max(int(std::min(ay,ay+dy)-w),0);j<=std::min(int(std::max(ay,ay+dy)+w),N-1);++j) for (int i=std::max(int(std::min(ax,ax+dx)-w),0);i<=std::min(int(std::max(ax,ax+dx)+w),N-1);++i) { const double t=std::clamp(((i+.5-ax)*dx+(j+.5-ay)*dy)/l,0.,1.); if (std::hypot(ax+dx*t-i-.5,ay+dy*t-j-.5)<=w) what_[std::size_t(j)*N+std::size_t(i)]|=Drive; }
     }
 };
-inline bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.earth && !r.tunnel && !r.strip; }
+inline bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.earth && !r.tunnel && !r.strip && !r.open; }
 
 /// The map tells the class of a street, not how wide it is. Between houses that stand close the carriageway gives way to the pavements.
 inline void fit(Cell& c) {
