@@ -37,7 +37,7 @@ GIANT = {"id": "film-yavin", "name": "Yavin", "radiusEarth": 15.56, "au": .75, "
 GIANT_MASS = 600                        # Earths
 MOONS = [
     {"id": "film-yavin-4", "name": "Yavin 4", "radiusKm": 5100, "km": 1500000, "phase": .9, "mass": .5, "light": 1.0, "color": [.05, .09, .04], "bright": .2, "rain": 2400, "air": {"pressurePa": 125000, "oxygenPpm": 200000, "carbonDioxidePpm": 700, "oceanPermille": 620}},
-    {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 230, "color": [.2, .2, .2]},
+    {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 104, "color": [.2, .2, .2]},
 ]
 
 
