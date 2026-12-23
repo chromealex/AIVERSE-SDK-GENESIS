@@ -175,9 +175,11 @@ const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still){delete still.dataset.square;still.src=now.still;lay();still.hidden=false;}
-  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t);},3000);},true);
+  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t.replace(/^[^:：]*[:：]\s*/,'').replace(/^./,c=>c.toUpperCase()));},2400);},true);
 // The engine itself stopped: its frames do not come back without a new page.
-addEventListener('error',e=>{const m=String(e.message||'');if(/RuntimeError|Aborted|out of memory|unreachable/i.test(m))halt(m);});addEventListener('unhandledrejection',e=>{const m=String(e.reason&&e.reason.message||e.reason||'');if(/Aborted|out of memory|unreachable/i.test(m))halt(m);});
+// A lost picture ends the engine too, and then the page is on its way to open anew: the word comes only if it did not.
+const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.classList.contains('on')||!document.querySelector('#halt'))halt(m);},2500);};
+addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));addEventListener('unhandledrejection',e=>stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
