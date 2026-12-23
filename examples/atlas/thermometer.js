@@ -18,8 +18,8 @@
 'use strict';
 const T=window.T||Object.assign(t=>t,{locale:'ru-RU'}),RAD=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const HERE=(typeof document!=='undefined'&&document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
-const KIND={air:'воздух на этой высоте',near:'воздух у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'видимая поверхность'};
-const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',extremes:'расчёт по измеренным крайним',mean:'измерено, среднее',model:'расчёт модели',distance:'оценка по расстоянию до Солнца'};
+const KIND={air:'воздух на этой высоте',near:'воздух у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'поверхность звезды'};
+const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',extremes:'расчёт по измеренным крайним',mean:'измерено, среднее',model:'расчёт модели',distance:'оценка по расстоянию до Солнца',light:'по свету звезды'};
 const latOf=d=>Math.asin(clamp(d[1]/Math.hypot(...d),-1,1))/RAD,lonOf=d=>Math.atan2(-d[2],d[0])/RAD;
 const line=(P,x)=>{let i=0;while(i<P.length-2&&x>P[i+1][0])i++;const [a,b]=[P[i],P[i+1]];return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1));};
 
@@ -81,7 +81,7 @@ function read(v,w,moon){
   w=w||{};const st=moon||part(v,s),g=v.stage&&v.stage.g||v.g||w.g||null;const id=w.id||(g&&/^(Earth|Venus|Mars|Titan)$/.test(g.name)?g.name.toLowerCase():'');
   if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft)return null;
   if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:s.dive.temperatureC,kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
-  if(w.kind==='star')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'mean',range:[0,6000]};
+  if(w.kind==='star'||w.kind==='companion')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'light',range:[0,[6000,12000,20000,40000].find(x=>x>w.meanC*1.05)||100000]};
   const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas;if(giant)return w.meanC==null?null:{c:w.meanC,kind:'cloud',basis:'mean',range:[-250,50]};
   const d=st&&st.cam.dir,sun=st&&(st.sunDir||st.sun),lat=isFinite(s.lat)?s.lat:d?latOf(d):0,lon=isFinite(s.lon)?s.lon:d?lonOf(d):0,dec=sun?latOf(sun):0;
   let hour=12;if(sun){const back=window.GenesisDaytime&&id?window.GenesisDaytime.sense(w.id?w:{id}):1;hour=((12+back*(((lon-lonOf(sun)+540)%360+360)%360-180)/15)%24+24)%24;}
@@ -112,7 +112,7 @@ const step=d=>[10,20,50,100,200,500,1000,2000,5000].find(q=>d/q<=6)||10000;
 function widen(r,c){let [a,b]=r;if(c>b)b=[100,200,500,1000,2000,6000,20000,50000].find(x=>x>=c)||c;if(c<a)a=Math.max(-273,Math.floor(c/50)*50);return [a,b];}
 function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x+=q)out.push(x+0);return out;}
 // Blue below freezing, white near it, warm above: the same colour for the same warmth on every world.
-const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]]];
+const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]],[5500,[255,240,214]],[10000,[206,222,255]],[30000,[160,190,255]]];
 const colour=c=>`rgb(${[0,1,2].map(i=>Math.round(line(HUE.map(h=>[h[0],h[1][i]]),c))).join()})`;
 
 const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142px);top:50%;transform:translateY(-56%);height:min(36vh,330px);width:20px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c,0 0 9px #000c}
