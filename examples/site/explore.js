@@ -400,7 +400,7 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
 async function wonders(w){
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
   if(ground(now)===w){places(w);if(landed===w)pins(w);}
 }
 function places(w){
@@ -416,6 +416,8 @@ function tell(o){                          // what the pointer is on: a moon, an
 }
 // A place that belongs to another day sets the clock of the scene; the next world brings today back.
 let then=null;const back2=()=>{if(then&&scene)scene.view.time(then[0]);then=null;},soon=f=>requestAnimationFrame(()=>requestAnimationFrame(f));
+// A place of an invented planet is seen in fair weather: asked for once the eye is there, the button of the weather shows it and gives the true one back.
+const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky('clear');else setTimeout(look,400);})();};
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
@@ -423,7 +425,7 @@ spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-ki
   say(story=T(h.text));
   if(h.jd&&scene&&v===scene){then??=[scene.view.jd,now.id];scene.view.time(h.jd);}else back2();      // another moment: a comet beside the Sun
   if(h.aside)soon(()=>{const s=scene.state().sun;v.go({lat:12,lon:s?s.lon+100:0,distance:h.go.distance});});      // from the side, so that the tail lies across the picture
-  else if(h.dive&&v.dive)v.dive();else if(h.go)v.go(h.go);else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
+  else if(h.dive&&v.dive)v.dive();else if(h.go){v.go(h.go);if(h.fair)fair(h);}else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   if(!h.go)polar(v);
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 

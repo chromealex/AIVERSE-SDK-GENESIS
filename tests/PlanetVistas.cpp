@@ -50,6 +50,8 @@ int main(int argc, char** argv) {
                     if (const auto& e=paint[std::size_t((j+1)*row+i+2)];c.lake>127 && e.lake>127) tilted=std::max(tilted,std::fabs(one.at(i,j)-one.at(i+1,j))/step);
                 }
                 check(off==0,name+": neighbours meet, level "+std::to_string(level),off); check(wall<std::max(.6*step,.05),name+": one height by both ways, level "+std::to_string(level),wall/step);
+                double drowned=0; for (int j=0;j<n;j+=8) for (int i=0;i<n;i+=8) if (paint[std::size_t((j+1)*row+i+1)].lake>127) drowned=std::max(drowned,std::fabs(all->water(t.at(double(i)/n,double(j)/n),step)-one.at(i,j)));
+                check(drowned<.05+.05*step,name+": a lake tells its level, level "+std::to_string(level),drowned);
                 check(sum<=258,name+": shares of the cover, level "+std::to_string(level),sum); check(tilted<.12,name+": water is level, level "+std::to_string(level),tilted);
                 // Coming closer: the four children stand on the parent's ground, but for the walls that a coarse mesh cannot hold.
                 if (level<17) { const Baked child=bake(*s,{face,level+1,t.x*2,t.y*2}); int far=0; for (int j=0;j<=n;j+=2) for (int i=0;i<=n;i+=2) far+=std::fabs(child.at(i,j)-one.at(i/2,j/2))>2.2*step; check(far<65*65/30,name+": a child stands on its parent, level "+std::to_string(level),far); }

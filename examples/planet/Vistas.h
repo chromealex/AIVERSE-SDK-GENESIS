@@ -58,6 +58,13 @@ public:
     double radius() const override { return R_; }
     double warmth(Vec d) const override { return land_->warmth(d); }
     double sea() const override { return land_->sea(); }
+    double water(Vec direction, double step) const override {
+        const Vec d=normalize(direction); const double deep=land_->water(d,step); if (step>1500) return deep;
+        const Vista* v=near(d); double x, y;
+        if (!v || !local(*v,d,x,y)) return deep;
+        Form f; f.h=land_->height(d,step); shape(*v,x,y,step,f);
+        return f.own>0 ? std::max(deep,f.water) : deep;          // no tree in a lake or a river
+    }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction); const double h=land_->height(d,step);
         return lifted(d,step,h);
@@ -138,7 +145,7 @@ public:
 private:
     struct Form {
         double h=0, lift=0, own=0;                               // height; metres over the land that was; how much of the place is here, 0..1
-        double water=-1e30;                                      // the level of a lake or a river over this point
+        double water=-std::numeric_limits<double>::infinity();   // the level of a lake or a river over this point
         double bare=0, strata=0, tone=0;                         // naked rock whatever the slope; how much its beds show; brightness
         double wood=-1, meadow=-1;                               // plants asked for, below 0: as the land has them
         double bloom=0, foam=0;                                  // flowers; falling water
@@ -355,7 +362,7 @@ private:
             const double tx=e.tx-e.x, ty=e.ty-e.y, l=std::hypot(tx,ty)+1, a=((x-e.x)*tx+(y-e.y)*ty)/l, b=std::fabs((y-e.y)*tx-(x-e.x)*ty)/l, open=ramp(-60,-25,a)*ramp(1000-e.up*8,500-e.up*4,a)*ramp(1.25,.85,b/(34+std::max(a,0.)*.52));
             f.wood*=1-open; f.meadow=std::max(f.meadow,open); f.bloom=std::max(f.bloom,open*.8*ramp(-.2,.4,wave(x,y,90,v.seed+2)));
         }
-        f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-1e30;
+        f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
         if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
     }
 
