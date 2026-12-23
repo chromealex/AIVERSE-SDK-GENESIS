@@ -485,7 +485,7 @@ public:
         m.rayleighPermille=a["rayleighPermille"].toDouble(); m.miePermille=a["miePermille"].toDouble(); m.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); m.mieHeightM=a["mieHeightM"].toDouble(1200);
         if (m.rayleighPermille<=.01 && m.miePermille<=.01) return;
         for (int i=0;i<3;++i) m.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000);
-        m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble();
+        m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble(); m.dust=a["dust"].toDouble(0);
         for (int i=0;i<3;++i) m.groundPermille[i]=a["ground"][std::size_t(i)].toDouble(0);
         e.airy=true;
     }
@@ -1441,7 +1441,7 @@ public:
             const auto& own=sheets.block();
             sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
-            a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),0};
+            a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),own.sun.w};
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
             const float3 high=toScene(to[i]);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
