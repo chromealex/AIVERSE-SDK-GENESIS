@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE, another age: when its ground is ready the camera goes straight on down with the look it had, it no longer climbs or turns to a point hundreds of kilometres aside; the chosen hour and season stay; the old picture fades into the new one; the line of loading does not blink.
 - World viewer: the ground no longer falls apart into squares at different heights, seen on the bed of the sea near Arica. Heights kept from a draft tile were used for whole tiles after it, and fine drafts stood beside whole tiles; edges of neighbours are now the same to the bit in any order of loading, and fine drafts give way to whole tiles all at once ([docs](docs/world-viewer.md#what-is-loaded-and-in-what-order), test `world_ground`).
 - World viewer: loose stones on the bed of a sunlit sea are drawn. Only their shadows were, and one close to the camera was a pale window with a sharp edge through which the bed was seen without water.
 - World viewer: the bank of a road along the shore no longer lifts the bed of the sea out of the water: near Arica a strip of green "bed" lay dry between the surf and the cliff.
