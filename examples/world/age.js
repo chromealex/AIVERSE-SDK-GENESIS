@@ -30,7 +30,7 @@ async function plates(base, z, map, sheets) {
   map(0, z.w, z.h, halves(fine));
   const find = (a, t) => { let i = 0; while (i < a.length - 2 && a[i + 1] <= t) i++; return [i, clamp((t - a[i]) / (a[i + 1] - a[i]), 0, 1)]; };
   return {
-    d, sheet, find,
+    d, sheet, find, id: { w: W, h: H, at: id }, small: fine,
     turns(t) {
       const [i, k] = find(d.ages, t), a = d.turns[i], b = d.turns[i + 1], q = new Float32Array(d.plates * 4);
       for (let p = 0; p < q.length; p += 4) { const s = a[p] * b[p] + a[p + 1] * b[p + 1] + a[p + 2] * b[p + 2] + a[p + 3] * b[p + 3], sign = s < 0 ? -1 : 1, o = Math.acos(Math.min(1, Math.abs(s))), f = Math.sin(o);
@@ -73,6 +73,12 @@ async function open(story, base, tell, lay, spread, spin) {
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
     base,
+    /// May one go down to the ground of this moment? Not while it melts, grows, or lies under a deck of sulphur clouds; age.js draws those from afar.
+    get solid() { return !!want && want[3] > .995 && want[7] < .02 && want[11] < .02 && want[21] < .01 && want[24] < .01 && want[25] < .01; },
+    get settled() { return settled; }, get t() { return aim; },
+    /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
+    parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, rgba: tone }, air: [...want.slice(32, 39)], photo: want[22],
+      drift: drift && { plates: drift.d.plates, id: drift.id, fine: drift.small, turns: drift.turns(aim), share: drift.fine(aim) } }),
     begin() { if (live) return; live = true; for (const f of kept.values()) f(); kept.clear(); },
     go(t) {
       const s = story.at(t); want = numbers(s); aim = t; settled = false;
