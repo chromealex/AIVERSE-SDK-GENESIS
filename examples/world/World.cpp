@@ -1489,8 +1489,8 @@ public:
         const double tick=emscripten_get_now();
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (tempo.draw(tick,lean ? 0 : pageIdle())) dirty=true;
-        pulse.begin(altitude); if (pulse.left()) dirty=true;
+        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); const double idle=lean ? 0 : pageIdle(), stood=tempo.stood(tick); pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",idle); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
+        if (tempo.draw(tick,idle)) dirty=true;
         if (cosmos.on()) { frameCosmos(dt); return; }
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
         // builds its programs in the open, so it waits until it is asked.

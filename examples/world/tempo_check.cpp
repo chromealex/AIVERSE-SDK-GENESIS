@@ -45,6 +45,9 @@ int main() {
         std::printf("40 ms in Safari: scale %.3f, %.1f a second\n",t.scale(),s.frames/3.); check(t.scale()<=.625 && s.frames/3.>50,"Safari holds the ticks back: the picture gets smaller all the same"); }
     {   Tempo t; double now=1000; run(t,now,2,60,[](double) { return 270.; },1,[](int) { return 5.; },true); check(t.scale()==Tempo::kSteps.back(),"four pictures a second in Safari: helped within two seconds"); }
     {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 3.; },1,[](int) { return 40.; },true); check(t.scale()==1,"a page that works does not cost pixels in Safari either"); }
+    {   Tempo t; double now=1000; run(t,now,4,60,[](double) { return 32.; },1,[](int) { return 12.; },true); const auto s=run(t,now,4,60,[](double) { return 32.; },1,[](int) { return 12.; },true);
+        std::printf("33 ms in Safari, the page works 12 of them: scale %.3f, %.1f a second\n",t.scale(),s.frames/4.); check(t.scale()<=.75 && s.frames/4.>50,"a forest in Safari: the page is busy half the time, the card still holds the picture"); }
+    {   Tempo t; double now=1000; run(t,now,20,60,[](double) { return 3.; },1,[](int) { return 19.; },true); check(t.scale()==1,"a page a little too slow for the screen keeps its pixels"); }
     for (double hz:{60.,90.,120.}) for (double cost:{3.,20.,26.,36.,60.,90.}) {
         Tempo t; t.aim(38,3); double now=1000; run(t,now,30,hz,[&](double) { return cost; }); const auto s=run(t,now,60,hz,[&](double) { return cost; });
         std::printf("phone %.0f Hz, %.0f ms: scale %.3f, %.1f a second, %d of %d uneven\n",hz,cost,t.scale(),s.frames/60.,s.rough,s.frames);
