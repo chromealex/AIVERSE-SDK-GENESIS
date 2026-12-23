@@ -347,7 +347,11 @@
 - Вблизи (`Closeup.h`): до 2,6 м карточки листвы заменяются настоящими листьями Terra, до 3,4 м кора становится рельефом без картинок:
   рубцы, волокна, трещины, чечевички, лишайник, у каждой породы свои. Смена идёт точками, на своём расстоянии у каждой точки. Данные листьев
   пишет `tools/plants/near.cpp`, `pack.py --near` кладёт их в конец `ПОРОДА.bin`; старый `forest.js` этот хвост не читает.
-- Пределы: `ForestQuality::leaves, rind, twigs, faces`, 0 в `leaves` выключает слой.
+- Модели Terra не рисуют древесину тоньше 5 см, поэтому ветки с листьями висели отдельно от сучьев. Недостающие сучья и побеги до каждой карточки
+  строит `tools/plants/wood.cpp` (`ПОРОДА.wood`, `pack.py --near` кладёт их за листьями). Сучья толще 1,4 см входят в ближнюю модель, тонкие побеги
+  (`ForestQuality::shoots`, 7 м, на телефоне 3) рисуются только у ближайших крон и создаются, когда к дереву подошли. Проверка: `ctest -R plant_twigs`.
+  Дуб и куст сделаны из более раннего генератора, их скелет берётся из AIVERSE cf0fc7d1f (`-DOLD`).
+- Пределы: `ForestQuality::leaves, rind, twigs, faces`, для побегов `round, bits`; 0 в `leaves` выключает слой.
 - Ближняя плоскость стоит на пятой части пути до ближайшего: до земли или до того, что назвал `Layer::brush()`. Его считают трава, листья и кора
   (вместе с ветром) и камни; без него лист в 5 см от камеры на высоте 28 см был срезан. Новый слой с мелкими телами у камеры должен
   отвечать на `brush()`: можно назвать чуть меньше, больше нельзя. Проверка: `plant_check` с `NEAR=.7` и `NEAR=-1` даёт одинаковые кадры, `CUT=1` показывает срез.
@@ -661,6 +665,8 @@ view.herds();                                       // стада на карт�
 - **Над холмами** ближе 0,03 радиуса колесо не опирается на землю под серединой экрана: её бугры раскачивали бы камеру (`hover()` в `Course.h`). Глаз идёт
   по прямой к точке под указателем, оси стоят. Где на пути склон, глаз поднимается над ним заранее, пружиной без качания, и на столько же опускает взгляд.
   После колеса камера возвращается к точке земли той же картинкой (`land()`). Свободный полёт (`Dive.h`) тоже видит склон за полсекунды.
+  Щелчок колеса мыши расходуется пружиной без перелёта (`Course::pull_`): скорость нарастает и спадает за 0,3 с. Раньше она прыгала на
+  каждом щелчке, и глаз толкало на 1,7 высоты в секунду; теперь меньше 0,5. Проверка: «clicks of the wheel» в `world_course`.
   Вниз колесо идёт до 1 см над грунтом. Камень на луче указателя (`Layer::solidHit`, модель камня) становится точкой, к которой идёт камера: внутрь она не попадает.
 - **Скорость поворота** (`Course::grasp`): земля идёт за рукой, но не быстрее 60° на половину высоты картинки (`kTurn`). Целая система, пояс, аппарат и
   дыра поворачиваются на один и тот же угол с любого расстояния, на любой широте и при любой раскладке страницы. Делить расстояние на радиус без
@@ -677,3 +683,9 @@ view.herds();                                       // стада на карт�
 ## What did not come
 
 A file that fails is named in the log (`world: photo of earth: ...`) and asked for again after 2, 4, 8 seconds and so on up to a minute; `view.missed` lists what is being asked for. `view.loading.lost` is true only while something has failed twice and is still awaited. A file the server does not have (404) and one that has failed eight times are given up.
+
+Measured heights come through the page (`archive` in `world.js`): each tile of the archive is fetched once and handed to every ground worker that asks, at most six at a time. Workers used to fetch for themselves, and the Alps from 2 km asked for 148 tiles 544 times. `view.fetched` counts them.
+
+## The sea on phones
+
+`slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.
