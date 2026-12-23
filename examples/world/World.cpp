@@ -79,6 +79,7 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
+EM_JS(int, pageWipe, (int x, int y, int size), { if (!GLctx.wipe) return 0; GLctx.wipe(x,y,size); return 1; });
 EM_JS(void, pageWreckless, (), { Module['world'].wreckless(); });
 EM_JS(void, pageFelled, (), { Module['world'].felled(); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
@@ -488,11 +489,14 @@ public:
         e.airy=true;
     }
 
+    Blow blow_;                                 // a phone's smaller picture over the whole screen
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
         dev=&d; lean=CloudAir::lean=pageLean();
-        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
+        shade.wipe=[](int x, int y, int size) { return pageWipe(x,y,size)!=0; };
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean) || (lean && !blow_.init(d))) return false;
+        if (lean) tempo.aim(38,3);
         if (!beam.init(d,lean)) pageFail(beam.error().c_str());
         finish.set(prisma,{.lean=lean});
         prisma.setQuality(render::PrismaQuality::High);
@@ -535,7 +539,7 @@ public:
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         // The ice on it lies over its waves.
-        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; }});
+        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; },[this] { return undersea && undersea->black(); }});
         if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
         if (sea) sea->ice({[this](Vec dir) { return pack ? pack->share(dir) : 0; },
@@ -1184,13 +1188,14 @@ public:
         const double tick=emscripten_get_now();
         if (!lean && tempo.early(tick)) return;                         // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (!lean && tempo.draw(tick,pageIdle())) dirty=true;
+        dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (tempo.draw(tick,lean ? 0 : pageIdle())) dirty=true;
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
         // builds its programs in the open, so it waits until it is asked.
         if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
-        const int outW=dev->framebufferWidth(), outH=dev->framebufferHeight(); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
+        const int allW=dev->framebufferWidth(), allH=dev->framebufferHeight(); const double less=lean ? tempo.scale() : 1;       // PRISMA gives a computer its pixels back, a phone only stretches
+        const int outW=std::max(1,int(std::lround(allW*less))), outH=std::max(1,int(std::lround(allH*less))); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
         worlds.date=jd;
         {   // A flight waits far from a world whose ground is not there yet.
             const int to=hostOf(course.wanted()); const bool globe=extra[std::size_t(to)].globe;
@@ -1207,7 +1212,7 @@ public:
         if (dive.on()) soar(dt);
         if (raft.on()) float_(dt);
         inwards(dt);
-        if (InsideLayer::whole(way)) { frameInside(dt,outW,outH); return; }
+        if (InsideLayer::whole(way)) { frameInside(dt,allW,allH); return; }
         View look=way.on() ? inView() : course.view();
         if (dive.on()) {
             const Axes a=space.axes(dive.body(),jd); const auto t=dive.axes(); const View before=look;
@@ -1471,6 +1476,7 @@ public:
         renderer.lighting.sunDir=front.frame.sun; renderer.lighting.sunIntensity=std::max({front.frame.sunColor.x,front.frame.sunColor.y,front.frame.sunColor.z});
         // At the height of a man the shadows of animals forty metres away are in the picture too.
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
+        ground.lamp(torch.on() && !submerged);
         const bool searched=!submerged && !front.tiles.empty() && torch.on() && !beside && front.frame.sun.y<=-.02f;
         const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f);
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
@@ -1509,7 +1515,7 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),outW,outH);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
@@ -1519,7 +1525,7 @@ public:
         if (space.bodies[std::size_t(near)].look==Body::Globe && altitude<3e4)
             std::erase_if(labels,[&](const Name& l) { return l.body>=0 && l.body!=near && behindHill(near,to[std::size_t(near)],space.from(near,l.body,jd)); });
         if (era.on) std::erase_if(labels,[&](const Name& l) { return era.gone(l.body); });
-        signs(look,e.body,e.at,unit,outW,outH); point(front.frame,outW,outH);
+        signs(look,e.body,e.at,unit,allW,allH); point(front.frame,outW,outH);
         if (era.on && !era.today) marks_.clear();
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
@@ -1584,10 +1590,12 @@ public:
             if (roomToo) deep->draw(d);
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
-        const bool wet=lens_.wet(), hot=!wet && vents && seaOf>=0 && vents->hazy(); if (wet) pass.colorTarget=lens_.target(*dev,outW,outH); else if (hot) pass.colorTarget=vents->hazeTarget(*dev,outW,outH);
+        const bool wet=lens_.wet(), hot=!wet && vents && seaOf>=0 && vents->hazy(); if (wet) pass.colorTarget=lens_.target(*dev,outW,outH); else if (hot) pass.colorTarget=vents->hazeTarget(*dev,outW,outH); else if (outW!=allW || outH!=allH) pass.colorTarget=blow_.target(*dev,outW,outH);
+        const bool blown=!wet && !hot && pass.colorTarget.valid();
         renderer.render(pass,&prisma);
         renderer.resolvePrisma();
         dev->endPass();
+        if (blown) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); blow_.draw(*dev); dev->endPass(); }
         if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,outW,outH); dev->endPass(); } else lens_.forget(*dev);
         if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,pass.colorTarget); dev->endPass(); } else if (vents) vents->hazeOff(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
