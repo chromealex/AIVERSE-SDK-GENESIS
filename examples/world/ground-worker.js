@@ -2,7 +2,9 @@
 'use strict';
 importScripts('ground.js');
 let ground = null; const bodies = {}, deeps = {};      // deeps: depths that came before the maps they belong to
-const ready = GenesisGround().then(m => { ground = m; });
+// The page compiles the module once for all workers and sends it; null: this one fetches its own.
+let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : {})).then(m => { ground = m; });
+const lighter = new Set(); let halt = false;      // lighter: bodies that stand on the maps of the first picture
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
@@ -191,7 +193,7 @@ const spare = [], sheet = (p, n) => { const s = new Uint8Array(spare.length ? sp
 const line = [], doing = new Set(), breath = new MessageChannel(), air = []; breath.port1.onmessage = () => { const f = air.shift(); if (f) f(); };
 const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage(0); });
 function next() {
-  while (doing.size < 6 && line.length) { let b = 0; for (let i = 1; i < line.length; i++) if (line[i].rank < line[b].rank) b = i; const m = line.splice(b, 1)[0]; doing.add(m);
+  while (!halt && doing.size < 6 && line.length) { let b = 0; for (let i = 1; i < line.length; i++) if (line[i].rank < line[b].rank) b = i; const m = line.splice(b, 1)[0]; doing.add(m);
     breathe().then(() => { if (m.off) throw OFF; return work(m); }).catch(x => { if (x !== OFF) console.warn('ground: ' + x); postMessage({ dropped: m.key, broken: x !== OFF }); }).finally(() => { doing.delete(m); next(); }); }
 }
 function drop(key) {
@@ -199,6 +201,7 @@ function drop(key) {
   for (const m of doing) if (m.key === key) { m.off = true; for (const all of users.values()) if (all.delete(m) && !all.size) all.stop.abort(); }
 }
 onmessage = async e => {
+  if ('wasm' in e.data) return boot(e.data.wasm);
   if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   if (e.data.drop) return drop(e.data.drop); if (e.data.keep) { for (const m of line) if (m.key === e.data.keep) m.rank = e.data.rank; return; }
   await ready; const m = e.data, g = ground;
@@ -217,6 +220,8 @@ onmessage = async e => {
   const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
   if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
   if (m.open !== undefined) {
+    // Whole maps in place of the lighter ones: what is in hand is finished on the old ground, what waits is made on the new.
+    const old = m.again ? bodies[m.open] : undefined; if (m.again) { if (old === undefined) return postMessage({ refined: m.open }); halt = true; while (doing.size) await new Promise(ok => setTimeout(ok, 4)); g._world_close(old); delete bodies[m.open]; }      // the old one goes first: a heap never gets smaller
     try {
       if (m.cities) CITIES = m.cities;
       // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
@@ -224,7 +229,7 @@ onmessage = async e => {
       const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
       try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
       const text = new TextEncoder().encode(m.json); if (m.rock) n = held([text], t => g._world_open_rock(t, text.length, maps)); else { const w = JSON.parse(m.json).width; n = held([text], t => g._world_open(t, text.length, w, w / 2, maps)); }
-      if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rock) { postMessage({ opened: m.open }); return; }
+      if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rough) lighter.add(m.open); else lighter.delete(m.open); if (m.rock) { postMessage({ opened: m.open }); return; }
       if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
         const [j, d, geo] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
@@ -234,8 +239,9 @@ onmessage = async e => {
       } catch (x) { console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
-      postMessage({ opened: m.open });
-    } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
+      postMessage(m.again ? { refined: m.open } : { opened: m.open });
+    } catch (x) { postMessage(m.again ? { refined: m.open, why: String(x) } : { failed: m.open, why: String(x) }); }
+    if (m.again) { halt = false; next(); }
     return;
   }
   if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
@@ -261,5 +267,5 @@ async function work(m) {
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = sheet(p, g._world_sheet_size());
-  postMessage({ ...m, whole, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
+  postMessage({ ...m, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };
