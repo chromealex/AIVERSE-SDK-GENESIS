@@ -3,6 +3,7 @@
 
   nebulae.py --raw DIR [--only ID] [--look DIR]   builds the bodies of gas from the photographs in DIR (<file of SHOTS>.webp or .jpg)
   nebulae.py --list                                writes nebulae.json alone
+  nebulae.py --rows                                 the places for nebulae_check.cpp
   nebulae.py --check                               the list is the one written here and every file fits it (ctest world_nebulae_data)
 
 What is measured: the place, the distance, the size on the sky, the photograph with its scale and its turn. Seen from the Sun a nebula of the
@@ -16,7 +17,7 @@ A body, all in units of half the longer side of the photograph, x to its right, 
   <id>-gas.webp    light, 8 x 8 slices from the far side to the near, square roots of shares of the densest
   <id>-dust.webp   dust the same way, grey; the four bodies without dust have a black one
   <id>.webp        what the photograph has finer than the slices: the share of light, (2 v)^2
-  <id>.bin         'GNB2', u16 columns, rows, slices, 0, stars, 0; f32 half width, half height, half depth, densest light, densest dust, 0;
+  <id>.bin         'GNB2', u16 columns, rows, slices, 0, stars, 1 for bodies seen through; f32 half width, half height, half depth, densest light, densest dust, 0;
                    stars: i16 x, y, z (1/16384), u8 r, g, b, light
 """
 import argparse, json, pathlib, struct, sys
@@ -60,17 +61,17 @@ NEBULAE = [
          name={'ru': 'Туманность Розетка', 'en': 'Rosette Nebula'}, also=['NGC 2237', 'NGC 2244', 'Caldwell 49'], depth='cavity', myr=2, sources=[VILLA, T('Mužić et al.: stars of the Rosette (2022)', 'https://arxiv.org/abs/2209.13302')]),
     dict(id='tarantula', shot='heic1206a', kind='birth', pc=49590, deep=.7, mid=[-.42, .28, 0], bright=19.5,
          name={'ru': 'Туманность Тарантул', 'en': 'Tarantula Nebula'}, also=['30 Doradus', 'NGC 2070', 'LMC'], depth='cloud', myr=2, sources=[T('Pietrzyński et al.: distance of the Large Magellanic Cloud (2019)', 'https://arxiv.org/abs/1903.08096')]),
-    dict(id='merope-nebula', shot='noao-m45', kind='mirror', pc=135.8, deep=.45, mid=[0, 0, 0], bright=22.5,
-         name={'ru': 'Туманность Плеяд', 'en': 'Pleiades Nebula'}, also=['NGC 1435', 'NGC 1432', 'M45'], depth='veil', myr=None, sources=[T('Gaia Collaboration: distance of the Pleiades (2018)', 'https://arxiv.org/abs/1804.09378')]),
+    dict(id='merope-nebula', shot='noao-m45', kind='mirror', pc=135.8, deep=.45, mid=[-.25, .06, 0], bright=22.5,
+         name={'ru': 'Туманность Меропы', 'en': 'Merope Nebula'}, also=['NGC 1435', 'NGC 1432', 'M45'], depth='veil', myr=None, sources=[T('Gaia Collaboration: distance of the Pleiades (2018)', 'https://arxiv.org/abs/1804.09378')]),
     dict(id='ring-nebula', shot='heic1310a', kind='death', pc=790, deep=.95, mid=[.0115, -.0052, 0], bright=17.9,
          name={'ru': 'Туманность Кольцо', 'en': 'Ring Nebula'}, also=['M57', 'NGC 6720'], depth='barrel', kyr=4, sources=[T('Wesson et al.: distance and shape, Webb (2024)', 'https://arxiv.org/abs/2308.09027')]),
     dict(id='cats-eye', shot='heic0414a', kind='death', pc=1310, deep=.95, mid=[.004, -.014, 0], bright=15.5,
          name={'ru': 'Туманность Кошачий Глаз', 'en': "Cat's Eye Nebula"}, also=['NGC 6543', 'Caldwell 6'], depth='shells', kyr=1, sources=[T('Clairmont, Steffen, Koning: its shape in depth (2022)', 'https://arxiv.org/abs/2209.01313')]),
     dict(id='butterfly', shot='heic0910h', kind='death', pc=1170, deep=.5, mid=[.055, .092, 0], bright=17.5,
          name={'ru': 'Туманность Бабочка', 'en': 'Butterfly Nebula'}, also=['NGC 6302', 'Bug Nebula', 'Caldwell 69'], depth='wings', kyr=2.2, sources=[T('Meaburn et al.: distance and age (2008)', 'https://arxiv.org/abs/0711.4359')]),
-    dict(id='crab-nebula', shot='heic0515a', kind='blast', pc=1900, deep=.95, mid=None, star='crab', bright=20.5,
+    dict(id='crab-nebula', shot='heic0515a', kind='blast', pc=1900, deep=.95, mid=[.06, -.03, 0], star='crab', calm=.35, bright=20.5,
          name={'ru': 'Крабовидная туманность', 'en': 'Crab Nebula'}, also=['M1', 'NGC 1952', 'SN 1054'], depth='threads', born=1054, sources=[T('Lin et al.: distance (2023)', 'https://arxiv.org/abs/2306.01617'), T('Martin, Milisavljevic, Drissen: the nebula in 3D (2021)', 'https://arxiv.org/abs/2101.02709')]),
-    dict(id='cas-a-remnant', shot='heic0609a', kind='blast', pc=3330, deep=.72, mid=None, star='cas-a', bright=23.5,
+    dict(id='cas-a-remnant', shot='heic0609a', kind='blast', pc=3330, deep=.72, mid=[-.02, -.03, 0], star='cas-a', calm=.3, bright=23.5,
          name={'ru': 'Остаток взрыва Кассиопея A', 'en': 'Cassiopeia A'}, also=['Cas A', 'SN 1680'], depth='ball', born=1680, sources=[T('Milisavljevic, Fesen: bubbles inside Cassiopeia A (2015)', 'https://arxiv.org/abs/1501.07283')]),
     dict(id='veil-nebula', shot='noao1209a', kind='blast', pc=725, deep=1.0, mid=[.0, .06, 0], bright=23,
          name={'ru': 'Туманность Вуаль', 'en': 'Veil Nebula'}, also=['Cygnus Loop', 'Петля Лебедя', 'NGC 6960', 'NGC 6992'], depth='ball', kyr=20, sources=[T('Fesen et al.: distance from Gaia EDR3 (2021)', 'https://arxiv.org/abs/2109.05368')]),
@@ -192,17 +193,17 @@ def build(raw, only, look):
             M, Z0 = pillar_masks(img, X, Y, np, cv2, nd, G, ramp); inside = nd.distance_transform_edt(M > .5) / big_; R = nd.maximum_filter(inside, 61); R = G(R, 14); H = np.sqrt(np.maximum(inside * (2 * np.maximum(R, inside) - inside), 0)) * (M > .5); H = G(H, 2.); H = H + .025 * small_up(N2(3, 2.4), w, h, cv2) * (M > .5) * ramp(0, .04, inside) + .05 * (G(L, 3) / np.maximum(G(L, 24), 1e-3) - 1).clip(-.6, .8) * ramp(0, .05, inside)
             m = small(M)[..., None]; h1 = np.maximum(small(H), .012)[..., None]; c = small(G(Z0, 5))[..., None]; q = (z - c) / h1; body = m * ramp(1.12, .86, np.abs(q)); front = m * bell((z - c - h1) / .024); rear = m * bell((z - c + h1) / .024)
             back = fill(lin, (G(M, 5) > .10).astype(np.uint8) * 255); rim = (1 - m) * small(ramp(.10, 0, nd.distance_transform_edt(M < .5) / big_))[..., None] * bell((z - c) / (.05 + .5 * np.maximum(small(G(H, 9)), .02)[..., None])); sharp = lin * M[..., None] + np.maximum(lin - back, 0) * (1 - M[..., None]); back = np.minimum(back, lin * (1 - M[..., None]) + back * M[..., None])
-            prior = front + rear + rim * .6 + 1e-3; dust = 150 * body; haze = np.exp(.8 * N(7)) * bell((z + .42) / .42) * (1 - body); fade = ramp(0, .34, np.minimum(ax - np.abs(X), ay - np.abs(Y)) + .04 * small_up(N2(11, 3.), w, h, cv2)) * ramp(1.32, .8, np.hypot(X, Y)); fade = np.maximum(fade, 0)
+            prior = front + rear + rim * .6 + 1e-3; dust = 150 * body; haze = np.exp(.8 * N(7)) * bell((z + .42) / .42) * (1 - body); fade = ramp(0, .46, np.minimum(ax - np.abs(X), ay - np.abs(Y)) + .09 * small_up(N2(11, 3.2), w, h, cv2) * ramp(0, .15, np.minimum(ax - np.abs(X), ay - np.abs(Y)))) * ramp(1.22, .62, np.hypot(X, Y)); fade = np.maximum(fade, 0)
         elif kind == 'horse':        # a cloud of dust before a far curtain of glowing hydrogen
             m0 = np.zeros((h, w), np.uint8); cv2.fillPoly(m0, [np.round(np.array([(105, 290), (110, 235), (150, 205), (215, 180), (235, 140), (265, 88), (290, 90), (330, 108), (385, 130), (440, 138), (485, 165), (500, 210), (524, 260), (528, 330), (520, 400), (500, 480), (450, 560), (440, 660), (-20, 660), (-20, 565), (60, 535), (150, 510), (230, 470), (275, 420), (282, 340), (280, 262), (230, 290), (160, 322), (112, 312)]) * w / 622).astype(np.int32)], 255); M = G((m0 > 0).astype(np.float32), 5); M = np.clip(M * 1.6 - .3, 0, 1); M = M * (.35 + .65 * ramp(.75, .45, G(lin, 3)[..., 0] ** .45))
             inside = nd.distance_transform_edt(m0 > 0) / big_; H = np.sqrt(np.maximum(inside * (.62 - inside), 0)) * .9; H = G(H, 4) + .02 * small_up(N2(3, 2.4), w, h, cv2) * ramp(0, .06, inside) + .05 * (G(L, 3) / np.maximum(G(L, 24), 1e-3) - 1).clip(-.6, .8) * ramp(0, .06, inside); m = small(M)[..., None]; h1 = np.maximum(small(H), .015)[..., None]; lean = (.035 * N2(5, 3.6) + .25 * ramp(-.1, -.9, y))[..., None]; q = (z - lean) / h1
             body = m * ramp(.98, .55, np.abs(q) + .10 * N(6, 2.4)); back = fill(lin, (G(M, 4) > .06).astype(np.uint8) * 255); sharp = lin * G(M, 2)[..., None] + np.maximum(lin - back, 0) * (1 - M[..., None]); back = np.minimum(back, lin * (1 - M[..., None]) + back * M[..., None]); back = G(back, 6)
             prior = m * (bell((z - lean - h1) / .03) + .6 * bell((z - lean + h1) / .03)) + (1 - m) * small(ramp(.08, 0, nd.distance_transform_edt(m0 == 0) / big_))[..., None] * bell((z - lean) / .10) + 1e-3; dust = 34 * body; haze = np.exp(.6 * N(7)) * bell((z + .62 - .08 * N2(8)[..., None]) / .16) * (1 - body)
-            fade = ramp(0, .34, np.minimum(ax - np.abs(X), ay - np.abs(Y)) + .04 * small_up(N2(11, 3.), w, h, cv2)) * ramp(1.32, .8, np.hypot(X, Y)); fade = np.maximum(fade, 0)
+            fade = ramp(0, .46, np.minimum(ax - np.abs(X), ay - np.abs(Y)) + .09 * small_up(N2(11, 3.2), w, h, cv2) * ramp(0, .15, np.minimum(ax - np.abs(X), ay - np.abs(Y)))) * ramp(1.22, .62, np.hypot(X, Y)); fade = np.maximum(fade, 0)
         elif kind == 'globe':        # a ball of glowing gas, cut by lanes of dust, before a cloud that only throws light back
             cx, cy, R = -.06, -.27, .62; sides = .6; r = np.hypot(X - cx, Y - cy); sr = small(r)[..., None]; r3 = np.sqrt(sr ** 2 + z * z) / R + .06 * N(3) + .05 * N(9, 2.6); sharp, back = split(9, .8); ball = ramp(1.08, .9, r3); far = small(ramp(.85, 1.15, r / R))[..., None]
             prior = ball * (.35 + ramp(.35, .8, r3)) * np.exp(.7 * N(5, 2.8)) + far * bell((z + .25 - .10 * N2(6)[..., None]) / .14) * np.exp(.8 * N(7)); haze = ball + far * bell((z + .25) / .2); dark = small(ramp(.80, .40, G(L, 1.5) / np.maximum(G(L, 26), 1e-3)))[..., None]; front = np.sqrt(np.maximum(.55 ** 2 - sr ** 2, .0)) * .75
-            dust = 34 * dark * bell((z - front - .04 * N2(8)[..., None]) / .05) + .8 * prior; fade = ramp(1.12, .62, np.hypot(X / ax, Y / ay))
+            dust = 16 * dark * bell((z - front - .04 * N2(8)[..., None]) / .05) + .8 * prior; fade = ramp(1.12, .62, np.hypot(X / ax, Y / ay))
         elif kind == 'veil':
             sharp, back = split(20, .8); S = small(G(L, 25)); S = S / S.max(); z0 = .10 * N2(3, 3.4); prior = bell((z - z0[..., None] - .03 * N(4)) / .05); haze = bell((z - .6 * z0[..., None] - .05 * N(6)) / (.06 + .12 * S[..., None])); dust = .5 * prior * S[..., None]; fade = ramp(1.0, .5, np.hypot(X / ax, Y / ay))
         if back is None: back = np.zeros_like(lin)
@@ -227,6 +228,7 @@ def build(raw, only, look):
                 V *= np.clip((side[:, None] + eps) / (V.sum(1, keepdims=True) * dx + eps), .3, 2.5) ** sides; V *= np.clip((top_[None] + eps) / (V.sum(0, keepdims=True) * dy + eps), .3, 2.5) ** (sides * .7)
             if round_ and step < 13: V = soft(V, .8) * hold
             if round_ and step == 16: V *= np.exp((.35 if kind == 'shells' else .7) * N(20, 2.7))[..., None]
+            if round_ and step >= 17: V = np.minimum(V, 3 * soft(V, 2.5) + eps)           # no rods along the line of sight
             V *= np.clip((plain[:, :, None] + eps) / ((V * T).sum(2, keepdims=True) * dz + eps), .3, 3.3) ** (T if not round_ else 1.)
         shadow = np.stack([cv2.resize(((V * T).sum(2) * dz)[..., c].astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR) for c in range(3)], -1); lit = shown * fade[..., None]
         detail = np.clip((lit + .012) / (shadow + .012), 0, 4); top = [float(max(np.percentile(V.max(-1), 99.98), 1e-3)), float(max(np.percentile(dust, 99.9), 1e-3))]
@@ -241,7 +243,7 @@ def build(raw, only, look):
             px, py = (sx + .5 - w / 2) / big_, (h / 2 - sy - .5) / big_; c = linear(np.clip(colour, 0, 1)); c = c / max(c.max(), 1e-3); c = np.sqrt(c * .75 + .25)
             i, j = min(int((px + ax) / (2 * ax) * nx), nx - 1), min(int((ay - py) / (2 * ay) * ny), ny - 1); free = clear[j, i]; choice = [pz for pz in r.uniform(-1, 1, 24) if free[int((pz + 1) / 2 * (nz - 1))] > .4]; pz = (choice[0] if choice else .97) * deep; pz *= 1.15 if r.random() < .5 else .8       # where the dust would hide it, it stands before the dust
             points.append(struct.pack('<hhhBBBB', *[int(np.clip(q * 16384, -32767, 32767)) for q in (px, py, pz)], *[int(q * 255) for q in c], int(np.clip(rad * 10 * float(colour.max()), 6, 255))))
-        (OUT / f'{ident}.bin').write_bytes(b'GNB2' + struct.pack('<6H6f', nx, ny, nz, 0, len(points), 0, ax, ay, deep, *top, 0) + b''.join(points))
+        (OUT / f'{ident}.bin').write_bytes(b'GNB2' + struct.pack('<6H6f', nx, ny, nz, 0, len(points), int(round_), ax, ay, deep, *top, 0) + b''.join(points))
         print(ident, nx, ny, nz, 'densest', [round(t, 2) for t in top], len(points), 'stars', sum((OUT / f'{ident}{e}').stat().st_size for e in ('.webp', '-gas.webp', '-dust.webp', '.bin')) // 1024, 'KB', flush=True)
         if look: cv2.imwrite(str(look / f'{ident}.jpg'), np.hstack([img * 255, coded(np.clip(sharp, 0, 1)) * 255, coded(np.clip(back, 0, 1)) * 255, coded(np.clip(shadow * detail, 0, 1)) * 255])[..., ::-1].astype(np.uint8))
 
@@ -303,16 +305,24 @@ def entry(n):
     s = framed(n['shot']); unit = n['pc'] * math.tan(math.radians(max(s['wide']) / 120)); a, ra, dec = (math.radians(v) for v in (s['north'], s['ra'], s['dec']))
     to = [math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec)]; north = [-math.sin(dec) * math.cos(ra), -math.sin(dec) * math.sin(ra), math.cos(dec)]; east = [-math.sin(ra), math.cos(ra), 0]
     up = [math.cos(a) * p - math.sin(a) * q for p, q in zip(north, east)]; right = [-math.sin(a) * p - math.cos(a) * q for p, q in zip(north, east)]
-    mid = n['mid'] or [0, 0, 0]                                # with a neutron star inside, the way leads to the star: neutrons.json knows where it stands
+    mid = n['mid']                                # with a neutron star inside, a little aside: the star is a body of its own
     at = [n['pc'] * t + unit * (mid[0] * r + mid[1] * u - mid[2] * t) for t, r, u in zip(to, right, up)]; far = math.sqrt(sum(v * v for v in at))
     out = dict(id=n['id'], name=n['name'], also=n['also'], kind=n['kind'], ra=round(math.degrees(math.atan2(at[1], at[0])) % 360, 6), dec=round(math.degrees(math.asin(at[2] / far)), 6), pc=round(far, 5),
                middle=dict(ra=s['ra'], dec=s['dec'], north=s['north'], pc=n['pc']), half=round(unit, 5), wide=s['wide'], bright=n['bright'], depth=n['depth'])
+    out['frame'] = dict(at=[round(n['pc'] * t, 6) for t in to], right=[round(v, 7) for v in right], up=[round(v, 7) for v in up])
+    if 'star' in n:             # near it the layer of neutron stars has the sky: how near, parsecs
+        q = next(q for q in json.loads((LIST.parent / 'neutrons.json').read_text(encoding='utf-8'))['neutrons'] if q['id'] == n['star']); a, d = math.radians(q['ra']), math.radians(q['dec'])
+        out |= dict(calm=n['calm'], heart=[round(q['pc'] * v, 6) for v in (math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d))])
     for k in ('star', 'myr', 'kyr', 'born'):
         if n.get(k) is not None: out[k] = n[k]
     return out | dict(photo=dict(page=s['page'].format(n['shot']), credit=s['credit'], bands=s['bands'], licence='CC BY 4.0'), sources=n['sources'])
 
 
 def text(): return json.dumps({'nebulae': [entry(n) for n in NEBULAE]}, ensure_ascii=False, indent=1) + '\n'
+
+
+def rows():
+    for q in json.loads(text())['nebulae']: f = q['frame']; print(q['id'], *f['at'], q['half'], *f['right'], q['bright'], *f['up'], q.get('calm', 0), *q.get('heart', [0, 0, 0]), 0)
 
 
 def check():
@@ -331,8 +341,9 @@ def check():
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--raw', type=pathlib.Path); a.add_argument('--only'); a.add_argument('--look', type=pathlib.Path); a.add_argument('--list', action='store_true'); a.add_argument('--check', action='store_true'); o = a.parse_args()
+    a.add_argument('--raw', type=pathlib.Path); a.add_argument('--only'); a.add_argument('--look', type=pathlib.Path); a.add_argument('--list', action='store_true'); a.add_argument('--rows', action='store_true'); a.add_argument('--check', action='store_true'); o = a.parse_args()
     if o.check: return check()
+    if o.rows: rows(); return 0
     if not o.raw and not o.list: a.error('nothing to do: --raw, --list or --check')
     if o.raw: build(o.raw, o.only, o.look)
     LIST.write_text(text(), encoding='utf-8'); print('nebulae.json', len(NEBULAE)); return 0

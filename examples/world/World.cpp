@@ -23,6 +23,7 @@
 #include "Foot.h"
 #include "Clusters.h"
 #include "Galaxies.h"
+#include "Nebulae.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
 #include "Holes.h"
@@ -241,6 +242,7 @@ public:
     Neutrons* neutrons=nullptr; bool unseen=true;       // unseen: beams and fields of neutron stars, which no eye would see, are drawn
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
     Clusters clusters;                          // only while somebody is at one or on the way there
+    Nebulae nebulae;                            // the list always, the body of one only while somebody is at it or on the way there
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
     Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
@@ -1281,6 +1283,17 @@ public:
         for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b)) return b;
         return !lean && galaxies.ready() ? -2 : -1;
     }
+    /// Number of the nebula whose files are wanted, in the order of the list; -1: none.
+    int nebulaBound() const {
+        const int to=space.root(hostOf(course.wanted())); const auto& v=course.view(); const Vec eye=(worlds.place(v.body)+v.eye)*(1/Nebulae::kPc);
+        return nebulae.wanted(eye,to>=0 ? space.place(to,jd)*(1/Nebulae::kPc) : eye);
+    }
+    /// A nebula: its file and three pictures (8 x 8 slices of gas and of dust, 1024 wide; the fine one); no bytes: given back.
+    void nebula(int which, const std::uint8_t* p, int size, const std::uint8_t* gas, const std::uint8_t* dust, const std::uint8_t* fine, int w, int h) {
+        dirty=true; if (!p) { nebulae.shutdown(*dev); return; }
+        if (!nebulae.made()) { dev->setDeferredShaderBuild(true); const bool ok=nebulae.init(*dev,lean ? NebulaeQuality::phone() : NebulaeQuality{}); dev->setDeferredShaderBuild(false); if (!ok) { pageFail(("nebulae: "+nebulae.error()).c_str()); nebulae.shutdown(*dev); return; } }
+        if (!nebulae.data(*dev,which,p,std::size_t(size),gas,dust,fine,w,h)) { pageFail("nebulae: files do not fit"); nebulae.shutdown(*dev); }
+    }
     /// clusters.bin; nothing: given back.
     void crowds(const std::uint8_t* p, int size) {
         clusters.shutdown(*dev); dirty=true; if (!p) return;
@@ -1725,6 +1738,8 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
+        nebulae.look(*dev,(worlds.place(look.body)+look.eye)*(1/Nebulae::kPc),rows,camera,w,h); if (!nebulae.settled()) dirty=true;       // a picture that is still gathering must not fall asleep
+        if (neutrons) { Vec at; int of=-1; if (nebulae.share()>0 && nebulae.star(at)) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Neutron && space.bodies[i].parent<0 && length(space.place(int(i),jd)*(1/Nebulae::kPc)-at)<.05) of=int(i); neutrons->covered(of,nebulae.share()); }
         clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,rows,h);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
@@ -1789,6 +1804,7 @@ public:
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
             if (!submerged) galaxies.draw(d,jittered.camera,w,h,dark);
+            if (!submerged) nebulae.draw(d,jittered.camera,w,h,dark);       // last: its dust hides what is behind
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
             if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-(lean ? 2.1 : 1))/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
@@ -2125,6 +2141,11 @@ EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
 /// Clusters of stars (Clusters.h): the body whose layer is wanted, -1: none, -2: all of them from afar; the file, or nothing to give it back.
 EMSCRIPTEN_KEEPALIVE int world_airy() { return app->placeBound(); }
+/// Nebulae (Nebulae.h): where they stand, rows of sixteen floats; the number of the one that is wanted or -1; its files, or none to give it back; colours as a bare eye has them.
+EMSCRIPTEN_KEEPALIVE void world_nebulae(const float* p, int count) { app->nebulae.list(reinterpret_cast<const Nebulae::Row*>(p),count); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE int world_nebula_wanted() { return app->nebulaBound(); }
+EMSCRIPTEN_KEEPALIVE void world_nebula(int which, const std::uint8_t* p, int size, const std::uint8_t* gas, const std::uint8_t* dust, const std::uint8_t* fine, int w, int h) { app->nebula(which,p,size,gas,dust,fine,w,h); }
+EMSCRIPTEN_KEEPALIVE void world_nebula_eyes(int on) { app->nebulae.eyes(on!=0); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_clusters(const std::uint8_t* p, int size) { app->crowds(p,size); }
 /// Name of a star of a cluster, by the number world_names() gives.
 EMSCRIPTEN_KEEPALIVE const char* world_star_name(int body) { return app->clusters.named(body).c_str(); }
