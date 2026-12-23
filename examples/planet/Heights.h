@@ -175,6 +175,7 @@ public:
             const Vec e=normalize({d.z+1e-9,0,-d.x}), down=a*(-4*add*kRadius/(m.reach*m.reach));
             o.east+=dot(down,e); o.north+=dot(down,cross(d,e));
         }
+        ladoga(s,o.height);
         carve(d,step,o.height,o.east,o.north);
         const double deep=o.water>dry ? smooth(0,40,o.water-o.height) : 0;      // the floor of the sea was measured far more coarsely
         o.spacing=finer+(std::max(finer,kSea)-finer)*deep;
@@ -187,6 +188,12 @@ private:
     static constexpr int kFinest=15, kTown=12, kSeam=16;       // pixels on both sides of a border over which the spacing of one tile turns into the other's
     static constexpr int kNone=-32768;
     struct Spot { double lat, lon, x, y, narrow; };  // degrees; the place on the square map of the tiles, 0..1; cosine of the latitude
+    /// Lake Ladoga stands five metres over the sea and was measured as its surface, so it would be land: brown and flat once its ice is gone.
+    /// Here it gets its bed, shallow in the south and deep in the north, and the water of the sea stands in it.
+    static void ladoga(const Spot& s,double& height) {
+        const double in=smooth(59.88,59.95,s.lat)*smooth(61.85,61.75,s.lat)*smooth(29.75,29.95,s.lon)*smooth(33.1,32.95,s.lon)*smooth(30.75,30.95,s.lon+std::max(s.lat-60.4,0.)*1.5);
+        if (in>0 && height<6.5) height-=in*smooth(6.5,5.2,height)*(18+90*smooth(60.3,61.3,s.lat));
+    }
     struct Slope { double east, north; };            // metres a metre
     struct Zoom { int a, b; double mix; };
     struct Mark { Vec at; double add, reach; };
