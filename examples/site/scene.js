@@ -8,7 +8,7 @@
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180;
 const said = n => typeof n === 'string' ? T(n) : n[T.code] || n.en || n.ru;
-const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets', 'oort-cloud': 'oort', 'zodiacal-light': 'dust' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const way = m => m < 1000 ? T('{x} м', { x: T.num(Math.round(m)) }) : T('{x} км', { x: T.num(m / 1000, m < 1e4 ? 1 : 0) });
 const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 
@@ -35,11 +35,11 @@ window.GenesisScene = async (canvas, o) => {
     const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => !!(b.id && b.id === hot) - !!(a.id && a.id === hot) || a.rank - b.rank);
     if (!names.at || now - names.at > (slow ? 2000 : 700)) { names.at = now; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#where,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
-      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.galaxy ? said(n.galaxy.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
-      const key = n.galaxy ? 'galaxy:' + n.galaxy.id : n.id; let b = tag(key || ''); for (let i = 2; b.pass === names.pass; i++) b = tag(key + ' ' + i); const wide = text.length * 7.6 + 22, r = n.radius > 6 ? n.radius : 0, fresh = sort || b.pass !== names.pass - 1; if (fresh) b.left = x + r + wide > W;
+      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.star ? o.called(n.star) : n.galaxy ? said(n.galaxy.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
+      const key = n.star ? 'star:' + n.star : n.galaxy ? 'galaxy:' + n.galaxy.id : n.id; let b = tag(key || ''); for (let i = 2; b.pass === names.pass; i++) b = tag(key + ' ' + i); const wide = text.length * 7.6 + 22, r = n.radius > 6 ? n.radius : 0, fresh = sort || b.pass !== names.pass - 1; if (fresh) b.left = x + r + wide > W;
       const left = b.left, off = left ? x - r - wide < 0 ? 0 : -r : r, at = [left ? x + off - wide : x + off + 6, y - 11, left ? x + off - 6 : x + off + wide, y + 11];      // a word stands beside a disc, not across it
       if (fresh) b.word = (n.id && n.id === hot) || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (b.word) { busy.push(at); words++; }
-      b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''), aside = off ? off.toFixed(slow ? 0 : 1) + 'px' : '';
+      b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 || view.others[n.id]?.spread ? ' big' : ''), aside = off ? off.toFixed(slow ? 0 : 1) + 'px' : '';
       if (put(b, 'gone', false)) b.hidden = false; if (put(b, 'look', look)) b.className = look; if (put(b, 'text', text)) b.lastChild.textContent = text; if (put(b, 'aside', aside)) b.lastChild.style.translate = aside;
       // a place under a passing cloud goes out and comes back softly, not at a quarter of its light
       const faint = (n.id && n.id === hot) ? 1 : +clamp(n.strength, n.place ? .05 : .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
@@ -77,7 +77,7 @@ window.GenesisScene = async (canvas, o) => {
   let model = null, pics = null, wants = '', shining = 0, going = null, truly = null, facts = null;
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
-    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings' || s.body === 'uranus-rings' || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
+    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
     get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
     async show(w, fly = true, opening = null) {
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
@@ -86,12 +86,12 @@ window.GenesisScene = async (canvas, o) => {
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
-      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside || w.deep; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
       else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; if (opening) { await settled(); view.go({ body: id, lat: opening.lat, lon: opening.lon, distance: view.state().distance, tilt: 0, heading: 0, fly: false }); if (!opening.real) view.sunOver(...opening.sun); } }      // the view of the first picture (opening.js)
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
     go(q) {
-      if (q.ring) { view.show('saturn-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
+      if (q.ring) { const s = view.state(), at = s.body.replace(/-rings$/, ''); view.show((at === 'sun' ? 'saturn' : at) + '-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
       const { hour, sun, ...at } = q; this.polar = false; let low = null;
       if (sun) this.shine(...sun);      // the light of the place itself: a plume is seen against the dark
       else if (hour != null && at.lat != null) low = this.light(at.lat, at.lon);
