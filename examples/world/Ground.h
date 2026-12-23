@@ -249,7 +249,7 @@ private:
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
-    double now=0;
+    double now=0, swept=-1e9;
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
@@ -467,6 +467,8 @@ void main() {
     /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
     /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
     void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
+        // seek() looks two levels ahead and leaves an entry for every place it asked about. Counted as tiles they had every real one thrown away soon after it left the picture.
+        if (now-swept>1 || now<swept) { swept=now; if (std::erase_if(nodes,[&](const auto& i) { const Node& n=i.second; return !n.ready && i.first.level>0 && n.seen<now-15 && n.asked<now-120; })) ++epoch; }
         for (int few=4;nodes.size()>most || (nodes.size()>calm && few>0);--few) {
             const bool hard=nodes.size()>most; auto old=nodes.end();
             for (auto i=nodes.begin();i!=nodes.end();++i) {
