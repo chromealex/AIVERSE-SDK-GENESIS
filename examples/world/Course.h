@@ -178,7 +178,7 @@ public:
     void start(const Worlds& w, int body, std::optional<Spot> at={}) {
         on_=body; trip_={}; glide_={}; stop(); free_=near_=false; aside_={}; gaze_=0; gap_=margin_=1; keep_=1e30; shift_=-1; ground_=0; fresh_=true;
         const Anchor b=w.anchor(body); far_=overview(b);
-        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=atOverview(); }
+        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=atOverview(); placed_=true; }
         else { spot_=meeting(w,body,b); overview_=true; }
         if(overview_) { spot_.tilt=0; spot_.heading=0; }
     }
@@ -206,8 +206,14 @@ public:
         gapTurn_=quat({own.in(was.x),own.in(was.y),own.in(was.z)}); gapWay_=b.axes.in(b.axes.out(eye)-base-own.z*spot_.distance);
         const double turn=2*std::acos(std::min(1.,std::fabs(gapTurn_.w))); gap_=0; gapTime_=std::max(.6,turn/.6); compose(w,b,0);
     }
-    /// The same camera over a body that takes the place of another: a wheel that still turns goes on.
-    void pass(const Worlds& w, int body, Vec eye, const Axes& look) { const double v=speed_, s=still_; take(w,body,eye,look); speed_=v; still_=s; }
+    /// The same camera over a body that takes the place of another: a wheel that still turns goes on, and so does a flight to a place. A camera that hung
+    /// on the floor of the old body, higher than it had been sent, goes down to its place by itself; one the hand had pressed to that floor goes on along its look.
+    void pass(const Worlds& w, int body, Vec eye, const Axes& look) {
+        const bool way=glide_.on, placed=way || placed_, foot=!free_ && !overview_; const double v=speed_, s=still_, r=length(eye); Spot to=way ? glide_.to : spot_;
+        const double high=r-w.anchor(body).radius-w.ground(body,eye*(1/r),.01), asked=to.distance*std::cos(to.tilt);
+        take(w,body,eye,look); speed_=v; still_=s;
+        if(way || (foot && asked<high*(placed ? .5 : .1))) { if(!placed) { const double d=std::max(to.distance,spot_.distance*.05); to=spot_; to.distance=d; } glide(w,to); }
+    }
     /// Farther is a place of its own: whole belts are looked at from there.
     bool atOverview() const { return std::fabs(spot_.distance/far_-1)<.02; }
     /// To another body, or to a place on it. The way starts from wherever the camera is, also in the middle of another flight.
@@ -243,7 +249,7 @@ public:
     /// Another distance at once, without the smoothing of wheel(): fingers on a screen.
     void zoom(const Worlds& w, double f) {
         if(busy() && !climb_.on) return;
-        if(near_) { close(w,f); return; }
+        if(near_) { placed_=false; close(w,f); return; }
         const Anchor b=w.anchor(on_);
         if(open_ && f<1) {
             if(b.bare && grip_!=Beside) beside(b);      // without a pointer too: the buttons and the slider
@@ -253,7 +259,7 @@ public:
                 return;
             }
         }
-        const double was=spot_.distance;
+        const double was=spot_.distance; placed_=false;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,kReach,was}));
         if(free_ && f<1 && aimed_ && grip_==Beside) aside_=aside_*f;       // the pointer is beside the craft: on to its middle
         // Out again without a point to hold: the body comes back to the middle as it gets small.
@@ -385,6 +391,7 @@ private:
     Spot spot_;
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true;
+    bool placed_=false;         // it stands where it was sent, the wheel has not moved it since
     double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     static constexpr double kAir=1.42, kPole=1.48;   // kPole: the overview may be dragged so near a pole
     // What the pointer holds while the wheel turns. Ground: a point of the body, which turns under the camera until the point is under the pointer again.
@@ -622,7 +629,7 @@ private:
         Glide g; g.on=true; g.from=spot_; g.to=to; const Vec c=cross(spot_.direction,to.direction); const double sn=length(c);
         g.arc=std::atan2(sn,dot(spot_.direction,to.direction)); g.axis=sn>1e-12 ? c*(1/sn) : east(spot_.direction);
         g.path=Path(spot_.distance,to.distance,g.arc*radius_,false); g.seconds=clamp(1+g.path.length*kRho*.22,1.2,6);
-        glide_=g; overview_=false; slack_=0;
+        glide_=g; placed_=true; overview_=false; slack_=0;
     }
     void slide(double dt) {
         using namespace course;

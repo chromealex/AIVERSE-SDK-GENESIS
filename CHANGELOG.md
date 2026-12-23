@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE, another age: a camera sent to the ground goes on to its place by itself when the ground of that age is ready; it used to hang 191 km up until asked again, and the point it looked at moved up to hundreds of kilometres aside (`Course::pass`).
 - Cities: roads lie on graded ground, level lengthways and across, with a verge beside them, instead of running over humps that the ground thinks up; roads in open country have two lanes and a bare verge, no pavements, kerbs, parked cars or made-up lamps ([docs](docs/cities.md#ровные-дороги-и-дороги-за-городом)).
 - World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 - World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
