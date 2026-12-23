@@ -1333,7 +1333,7 @@ inline Net net(const Cell& c) {
 }
 
 /// What a mesh weighs little enough to send: centre, reach, low, high, counts, points, index. Layer Cities.h takes it as it is.
-struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0, trees=0, mask=0, stands=0, part[19]{}, lanes=0, tracks=0; };       // lanes: in kind 2 pieces of Flow; tracks: bytes of them; rails: bytes of railway lines; trees: single ones of the map, one Vec each; mask: points a side of Mask, one bit each; all at the end
+struct Parcel { std::uint32_t kind=0, z=0, x=0, y=0, detail=0, points=0, index=0, lights=0; double centre[3]{}; float reach=0, low=0, high=0, metres=0; std::uint32_t first[Flat::Layers+1]{}; std::uint32_t rails=0, trees=0, mask=0, stands=0, part[19]{}, lanes=0, tracks=0; float ball[16][4]{}; };       // lanes: in kind 2 pieces of Flow; tracks: bytes of them; rails: bytes of railway lines; trees: single ones of the map, one Vec each; mask: points a side of Mask, one bit each; all at the end; ball: of each square of `part`, its middle from the centre and its radius
 inline std::vector<std::uint8_t> packed(const std::vector<Run>& tracks) {
     std::vector<std::uint8_t> o; const auto put=[&](const void* p, std::size_t n) { const auto* b=static_cast<const std::uint8_t*>(p); o.insert(o.end(),b,b+n); };
     for (const auto& t:tracks) { const std::uint8_t a[8]{t.way,t.kit,t.flags,t.phase,std::uint8_t(t.rank),std::uint8_t(t.next.size()),std::uint8_t(std::min<std::size_t>(t.cross.size(),255)),std::uint8_t(t.keep.size())}; put(&t.id,4); put(&t.length,4); put(&t.speed,4); put(a,8); put(t.next.data(),t.next.size()*4); put(t.cross.data(),std::size_t(a[6])*4); put(t.keep.data(),t.keep.size()*4); }
@@ -1346,6 +1346,8 @@ inline std::vector<Run> trackList(const std::uint8_t* p, std::size_t size) {
 }
 inline std::vector<std::uint8_t> parcel(const Cell& c, const Mesh& m, int detail, int sub=0) {
     Parcel h; h.kind=1; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.detail=std::uint32_t(detail); h.points=std::uint32_t(m.points.size()); h.index=std::uint32_t(m.index.size()); std::copy(m.centre,m.centre+3,h.centre); h.reach=m.reach; h.low=m.low; h.high=m.high; h.metres=float(c.metres); h.stands=std::uint32_t(m.stands.size()); h.lanes=std::uint32_t(m.lanes.size()); const auto tracks=packed(m.tracks); h.tracks=std::uint32_t(tracks.size()); std::copy(m.part,m.part+19,h.part); if (!detail) h.z+=2, h.x=h.x*4+std::uint32_t(sub&3), h.y=h.y*4+std::uint32_t(sub>>2);
+    if (detail==1) for (int q=0;q<16;++q) if (m.part[q+1]>m.part[q]) { float a[3]{1e9f,1e9f,1e9f}, b[3]{-1e9f,-1e9f,-1e9f}; for (auto i=m.part[q];i<m.part[q+1];++i) for (int k=0;k<3;++k) { const float x=m.points[m.index[i]].at[k]; a[k]=std::min(a[k],x); b[k]=std::max(b[k],x); }
+        for (int k=0;k<3;++k) h.ball[q][k]=(a[k]+b[k])*.5f; h.ball[q][3]=.5f*std::sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])+(b[2]-a[2])*(b[2]-a[2])); }
     std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4+m.stands.size()*sizeof(Stand)+m.lanes.size()*sizeof(Lane)+tracks.size()); std::memcpy(o.data(),&h,sizeof h);
     if (h.points) std::memcpy(o.data()+sizeof h,m.points.data(),m.points.size()*sizeof(Vertex));
     if (h.index) std::memcpy(o.data()+sizeof h+m.points.size()*sizeof(Vertex),m.index.data(),m.index.size()*4);
@@ -1423,8 +1425,23 @@ private:
     void paint(double ax, double ay, double bx, double by, double cx, double cy) { paint(ax,ay,bx,by,cx,cy,side_,0,0); }
     /// more: a point counts so many steps outside of the triangle as well.
     void paint(double ax, double ay, double bx, double by, double cx, double cy, int side, std::size_t from, double more) {
-        const int x0=std::max(0,int(std::min({ax,bx,cx})-.5-more)), x1=std::min(side-1,int(std::max({ax,bx,cx})+.5+more)), y0=std::max(0,int(std::min({ay,by,cy})-.5-more)), y1=std::min(side-1,int(std::max({ay,by,cy})+.5+more)); const double la=more*std::hypot(bx-ax,by-ay), lb=more*std::hypot(cx-bx,cy-by), lc=more*std::hypot(ax-cx,ay-cy);
-        for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { const double x=i+.5, y=j+.5, a=(bx-ax)*(y-ay)-(by-ay)*(x-ax), b=(cx-bx)*(y-by)-(cy-by)*(x-bx), c=(ax-cx)*(y-cy)-(ay-cy)*(x-cx); if ((a>=-la && b>=-lb && c>=-lc) || (a<=la && b<=lb && c<=lc)) bits_[from+((std::size_t(j)*std::size_t(side)+std::size_t(i))>>3)]|=std::uint8_t(1<<(i&7)); }
+        const int x0=std::max(0,int(std::min({ax,bx,cx})-.5-more)), x1=std::min(side-1,int(std::max({ax,bx,cx})+.5+more)), y0=std::max(0,int(std::min({ay,by,cy})-.5-more)), y1=std::min(side-1,int(std::max({ay,by,cy})+.5+more)); const double la=more>0 ? more*std::hypot(bx-ax,by-ay) : 0, lb=more>0 ? more*std::hypot(cx-bx,cy-by) : 0, lc=more>0 ? more*std::hypot(ax-cx,ay-cy) : 0;
+        const double area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax), loose=la+lb+lc+1e-6*(1+std::fabs(area));      // the three sides of a point add up to it: turned the other way none can hold
+        // Row by row: where each side cuts it, a point to spare, and the points at both ends asked one by one. Point by point it was a third of the streets.
+        const struct { double ax, ay, dx, dy, spare; } sides[3]={{ax,ay,bx-ax,by-ay,la},{bx,by,cx-bx,cy-by,lb},{cx,cy,ax-cx,ay-cy,lc}};
+        for (int j=y0;j<=y1;++j) for (const double turn:{1.,-1.}) {
+            if (area*turn<-loose) continue;
+            const double y=j+.5; double lo=x0, hi=x1; bool none=false;
+            for (const auto& s:sides) {      // turn*(dx*(y-ay)-dy*(x-ax))>=-spare
+                const double k=turn*s.dy, m=turn*s.dx*(y-s.ay)+s.spare; if (std::fabs(k)<1e-9) { if (m<-1e-3) none=true; continue; }
+                const double x=s.ax+m/k-.5; if (k>0) hi=std::min(hi,x+1); else lo=std::max(lo,x-1);
+            }
+            if (none || lo>hi) continue;
+            const auto in=[&](int i) { const double x=i+.5; for (const auto& s:sides) { const double v=s.dx*(y-s.ay)-s.dy*(x-s.ax); if (turn>0 ? v<-s.spare : v>s.spare) return false; } return true; };
+            int a=int(std::ceil(lo)), b=int(std::floor(hi)); while (a<=b && !in(a)) ++a; while (b>a && !in(b)) --b; if (a>b) continue;
+            auto* row=bits_.data()+from; std::size_t p=std::size_t(j)*std::size_t(side)+std::size_t(a), e=std::size_t(j)*std::size_t(side)+std::size_t(b)+1;
+            for (;p<e && p&7;++p) row[p>>3]|=std::uint8_t(1<<(p&7)); for (;p+8<=e;p+=8) row[p>>3]=255; for (;p<e;++p) row[p>>3]|=std::uint8_t(1<<(p&7));
+        }
     }
     double x_=0, y_=0, n_=1; int side_=0; bool packed_=false; std::vector<std::uint8_t> bits_; std::vector<std::uint16_t> where_; std::size_t start_[3]{};
 };
