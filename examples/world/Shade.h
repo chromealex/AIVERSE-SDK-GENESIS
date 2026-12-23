@@ -131,7 +131,9 @@ float sunMaps(vec3 p,vec3 n,float off) {
         if(own>0.999)return feet;
     }
     // [1].w: the nested maps hold the engine's models beside the virtual ones.
-    float kept=from>0?pageShade(p,n):-1.0; if(kept>=0.0)kept=mix(kept,feet,own); bool models=kept>=0.0&&u_sunFarViewProj[1].w>0.5; if(kept>=0.0&&!models)return kept; if(models)from=0;
+    // Towards the end of their reach they pass into the nested maps that are wider.
+    float beyond=smoothstep(0.8,1.0,length(p)*sunShadowPages.right.w/SHADE_REACH);
+    float kept=from>0&&beyond<1.0?pageShade(p,n):-1.0; if(kept>=0.0)kept=mix(kept,feet,own); bool models=kept>=0.0&&u_sunFarViewProj[1].w>0.5; if(kept>=0.0&&!models&&beyond<=0.0)return kept; if(models)from=0;
 #endif
 #if SHADE_TAPS==1
     // A phone looks into one map, the finest that holds the place, and does not blend it with the next.
@@ -167,7 +169,7 @@ float sunMaps(vec3 p,vec3 n,float off) {
     }
     sum+=left;
 #ifdef SHADE_PAGES
-    if(models)return min(kept,sum);
+    if(kept>=0.0)return mix(models?min(kept,sum):kept,sum,beyond);
 #endif
     return sum;
 #endif
@@ -180,7 +182,8 @@ float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 /// the wider nested maps there. A phone has none.
 inline constexpr int kSunAtlas=14, kSunTable=15, kSunPages=6, kSunTextures=16, kSunUniforms=7;
 inline bool sunPaged=false;      // set by SunShade::init(), before the shaders are written: without the maps nobody pays for them
-inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n#define SHADE_ATLAS tex"+std::to_string(kSunAtlas)+"\n#define SHADE_TABLE tex"+std::to_string(kSunTable)+"\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
+inline constexpr int kPagedReach=3000;      // metres from the eye up to which the picture reads the virtual maps
+inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n#define SHADE_REACH "+std::to_string(kPagedReach)+".0\n#define SHADE_ATLAS tex"+std::to_string(kSunAtlas)+"\n#define SHADE_TABLE tex"+std::to_string(kSunTable)+"\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
 
 class SunShade {
 public:
@@ -194,7 +197,8 @@ public:
     /// pages: tiles of the virtual maps, 0: none.
     bool init(gfx::Device& dev, bool lean, int pages) {
         if (pages) {
-            aiverse::render::SunVirtualShadowsConfig c; c.pages=pages; c.pagesPerFrame=96; c.sunStepDegrees=.2f; c.reach=kReach; c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p); return d>50.0 ? p*(unplace(d)/d) : p; }\n";
+            aiverse::render::SunVirtualShadowsConfig c; c.pages=pages; c.pagesPerFrame=96; c.sunStepDegrees=.2f; c.reach=kReach; // What lies farther asks for no pieces: every hill up to the horizon would take the coarsest ones, more of them than there is room for. eye.x: metres in a unit.
+            c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p),far=unplace(d); return far*eye.x>"+std::to_string(kPagedReach)+".0 ? vec3(1e20) : d>50.0 ? p*(far/d) : p; }\n";
             auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) { pages_=std::move(v); pagesMost_=pages; } else v->releaseAfterIdle();
         }
         sunPaged=pages_!=nullptr;
