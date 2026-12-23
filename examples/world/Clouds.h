@@ -40,7 +40,7 @@ struct CloudQuality {
     bool cirrus=true;           // the thin clouds over the others
     int square=1024;            // texels of a side of the two squares of weather around the eye
     int strips=32, parts=1;     // pictures over which a sheet of the whole planet and the two squares are drawn
-    int roof=256, roofs=2, roofSteps=20;        // of the light under them: texels of a square, how many of them, looks along a ray; 0: no shade of clouds
+    int roof=256, roofs=2, roofSteps=24;        // of the light under them: texels of a square, how many of them, looks along a ray; 0: no shade of clouds
     int rays=300;               // lines of the picture of the shafts of light, 0: none
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
@@ -62,14 +62,7 @@ public:
         // The air before a cloud is thin: on a phone two steps through it instead of four.
         std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
         if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        if (ok_ && quality_.roof>0) ok_=roof_.init(dev,"light under the clouds",{std::string("#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uNoise tex0\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3;\n")+kHit+kBlock+kSky+kSheets+kBody+"#define LOOKS "+std::to_string(quality_.roofSteps)+"\n"+kRoof,4,2});
-        if (ok_ && quality_.roof>0 && quality_.rays>0) {
-            const std::vector<gfx::PixelFormat> three(3,gfx::PixelFormat::RGBA16F); const std::string eye=std::string(kPlaceGlsl)+kView+kLensGlsl;
-            ok_=rays_.init(dev,"shafts of light",{eye+VolumePass::kShared+sky+CloudAir::glsl(4)+kGround+kRays,7,3,three}) &&
-                calm_.init(dev,"shafts of light, smoothed",{eye+kCalm,4,1,three}) &&
-                shine_.init(dev,"shafts of light in the picture",{eye+kShine,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        }
-        if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error()+roof_.error()+rays_.error()+calm_.error()+shine_.error();
+        if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
 
@@ -184,7 +177,7 @@ public:
         const double high=planet::length(f.eye)-(p ? p->sky.radius : 0), far=p ? p->sky.radius*.05 : 0;        // from orbit a shadow lies under its own cloud
         const bool wanted=p && through_ && quality_.roof>0 && high<far*1.1 && planet::dot(up,sun)>-.12;
         if (p) p->light=nullptr;
-        if (wanted && noise_.ready() && p->painted && air.roofed(dev,quality_.roof,quality_.roofs)) {
+        if (wanted && noise_.ready() && p->painted && lit(dev) && air.roofed(dev,quality_.roof,quality_.roofs)) {
             const int S=quality_.roof; const double want=std::max(high*4,quality_.roofs>1 ? 12e3 : 16e3), half=std::exp2(std::ceil(std::log2(want)-.25));
             const auto lay=[&] {
                 const int rows=instant_ || !p->covered ? S : std::max(1,S/8); auto& c=p->laid;
@@ -247,7 +240,7 @@ private:
 in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),e)), y=cross(e,x); weatherFrom(e); vec2 w=weatherAt(e,300.), g=(vUv-.5)*1.2e5/cGale.w; o=vec4(texture(tex0,vUv).a,(w.x+1.)/3.,w.y,pourOf(weatherAt(normalize(e+x*g.x+y*g.y),1500.))); }
 )";
-    Program veil_; gfx::TextureHandle thin_; int wait_=0; bool through_=true;
+    Program veil_; gfx::TextureHandle thin_; int wait_=0; bool through_=true, built_=false;
     Program roof_, rays_, calm_, shine_; std::array<gfx::TextureHandle,6> shafts_; int across_=0, lines_=0;      // three slabs as marched, the same smoothed
     // As kBlock.
     static constexpr int kStorms=10;
@@ -269,8 +262,25 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
 
     static constexpr double kWider=8;
     // Light in the air under the clouds: a march at a part of the resolution, three slabs at once, smoothed over the four by four points its uneven steps repeat in.
+    // The programs of the light are asked for when somebody first comes under the clouds, and built behind the picture.
+    bool lit(gfx::Device& dev) {
+        if (!built_) {
+            built_=true;
+            const auto of=[](Program::Desc d) { d.behind=true; return d; }; const std::string eye=std::string(kPlaceGlsl)+kView+kLensGlsl, sky=std::string(kBlock)+kSky;
+            roof_.init(dev,"light under the clouds",of({"#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uNoise tex0\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3;\n"+std::string(kHit)+sky+kSheets+kBody+"#define LOOKS "+std::to_string(quality_.roofSteps)+"\n"+kRoof,4,2}));
+            if (quality_.rays>0) {
+                const std::vector<gfx::PixelFormat> three(3,gfx::PixelFormat::RGBA16F);
+                rays_.init(dev,"shafts of light",of({eye+VolumePass::kShared+sky+CloudAir::glsl(4)+kGround+kRays,7,3,three}));
+                calm_.init(dev,"shafts of light, smoothed",of({eye+kCalm,4,1,three}));
+                shine_.init(dev,"shafts of light in the picture",of({eye+kShine,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}));
+            }
+        }
+        const bool on=roof_.ready(dev); if (const auto e=roof_.error()+rays_.error()+calm_.error()+shine_.error(); !e.empty() && error_.empty()) std::fprintf(stderr,"%s\n",(error_=e).c_str());
+        return on;
+    }
     void shafts(gfx::Device& dev, Planet& p, const Frame& f) {
-        if (!rays_.valid() || !p.light || !p.light->roofed() || !p.drawn) return;
+        if (quality_.rays<=0 || !p.light || !p.light->roofed() || !p.drawn) return;
+        const bool a=rays_.ready(dev), b=calm_.ready(dev), c=shine_.ready(dev); if (!a || !b || !c) return;
         const int h=std::min(quality_.rays,std::max(2,f.height/2)), w=std::max(2,h*f.width/std::max(f.height,1));
         if (w!=across_ || h!=lines_) { for (auto& t:shafts_) { drop(dev,t); t=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"shafts of light"); if (!t.valid()) return; } across_=w; lines_=h; }
         const double k=std::max(1.,planet::length(f.eye)-p.sky.radius>0 ? (planet::length(f.eye)-p.sky.radius)/2500 : 1); p.slab[0]=0; p.slab[1]=float(1500*k); p.slab[2]=float(9000*k);
@@ -563,9 +573,10 @@ vec3 volumeGlow(vec3 p,vec4 m){ if(cFlash.w<=0.) return vec3(0.); float q=length
 layout(std140) uniform U0 { vec4 mX,mY,mS,mHow; };
 in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec3 S=mS.xyz, q=mX.xyz*(vUv.x*2.-1.)+mY.xyz*(vUv.y*2.-1.), w=cEye.xyz+q; o=vec4(1.,0.,0.,1.); vec2 low=hit(w,S,cGale.w+cDeck.x), top=hit(w,S,cGale.w+cDeck.y); if(top.y<top.x) return;
-  float a=low.y>low.x?low.y:-dot(w,S), b=min(top.y,a+4e5), dt=(b-a)/float(LOOKS), od=0., m=0., mm=0.; if(dt<=0.) return; weatherFrom(normalize(w+S*(a+b)*.5));
-  for(int i=0;i<LOOKS;i++){ vec3 p=q+S*(a+(float(i)+.5)*dt); float e=body(p,max(mHow.x,dt*.3),false)*dt; if(e>0.){ float h=(high(p)-cDeck.x)/(cDeck.y-cDeck.x); od+=e; m+=e*h; mm+=e*h*h; } }
-  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-.8*od), all=max(1./(1.+.22*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.03); }
+  float a=low.y>low.x?low.y:-dot(w,S), b=min(top.y,a+4e5), od=0., m=0., mm=0.; if(b<=a) return; weatherFrom(normalize(w+S*(a+b)*.5));
+  // Most clouds are shallow and stand at the bottom of the layer: the steps are short there, else small ones threw no shade.
+  for(int i=0;i<LOOKS;i++){ float u=float(i)/float(LOOKS), v=float(i+1)/float(LOOKS); u=u*u*sqrt(u); v=v*v*sqrt(v); float dt=(b-a)*(v-u); vec3 p=q+S*(a+(b-a)*(u+v)*.5); float e=body(p,max(mHow.x*.4,dt*.2),false)*dt; if(e>0.){ float h=(high(p)-cDeck.x)/(cDeck.y-cDeck.x); od+=e; m+=e*h; mm+=e*h*h; } }
+  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-3.5*od), all=max(1./(1.+.9*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.01); }
 )";
     // Shafts of light. The air drawn everywhere else is that of an open sky: here its glow is taken back where a cloud stands before the star. Under
     // clouds the air is moist and drops swell in it: a thin haze up to their lower side, thicker the cloudier the climate, shows the light that
