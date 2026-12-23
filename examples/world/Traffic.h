@@ -6,6 +6,7 @@
 // Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course;
 // from 160 to 490 km up the signs fade away.
 #include "Air.h"
+#include "Bc7.h"
 #include "Flights.h"
 #include "Ground.h"
 #include "Layer.h"
@@ -243,7 +244,7 @@ private:
         std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return false;
         std::vector<std::uint8_t> p=std::move(im.rgba); int w=im.width, h=im.height;
         for (;halves>0 && w>255;--halves) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; }
-        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); side=w; return to.valid();
+        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=w>=2048 ? Bc7::picture(dev,w,h,p.data(),"traffic") : dev.createTexture(t); side=w; return to.valid();
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {

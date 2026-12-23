@@ -1317,6 +1317,7 @@ public:
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
         if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
+        { const double want=1-.5*clampd((paved-.08)/.25,0,1)*clampd((3000-altitude)/1500,0,1); if (std::fabs(want-ground.town)>.03) { ground.town+=clampd(want-ground.town,-dt*.25,dt*.25); dirty=true; } }
         // Near dry land its own shade counts, not that of the whole world: the highlands of the Moon are ten times as bright as its seas.
         // Under a closed sky the light is given as the eye sees it.
         const auto& shades=extra[std::size_t(near)].shades;
