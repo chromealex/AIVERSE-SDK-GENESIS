@@ -1375,6 +1375,13 @@ public:
     /// The page shows the picture from now on.
     void shown() { lately=false; if (clouds) clouds->hurry(false); }
     bool grounded(int body) const { return body>=0 && ground.has(body); }
+    /// The page makes the ground of this body: a flight there goes slowly until become() or -1.
+    int making=-1;
+    void become(int from, int to) {
+        if (from<0 || to<0 || std::size_t(to)>=space.bodies.size()) return;
+        worlds.date=jd; course.become(worlds,from,to); for (int* i:{&landing.body,&later.body,&after_.body,&pose_.body,&goal,&making}) if (*i==from) *i=to; dirty=true;
+    }
+    void lift(bool more) { if (more) { course.lift(true); dirty=true; } else if (ready && !surface()) { later.on=false; fall.leave(); quit(); hold(); course.lift(); dirty=true; } }
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
@@ -1558,7 +1565,7 @@ public:
             const int to=hostOf(course.wanted()); const bool globe=extra[std::size_t(to)].globe;
             if (globe) need(to,4);
             // Nor does it come down to ground whose shader is still being built, but for that it waits three seconds at most; files that never come must not hold it for ever either.
-            const bool has=!globe || ground.has(to), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
+            const bool has=to!=making && (!globe || ground.has(to)), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
             course.ready((has && (built || expected>3)) || expected>15);
         }
         course.step(worlds,dt); waitForBed(dt);
@@ -2204,6 +2211,14 @@ EMSCRIPTEN_KEEPALIVE void world_swap(int from, int to, double lat, double lon, d
 /// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
 EMSCRIPTEN_KEEPALIVE void world_shown() { app->shown(); }
 EMSCRIPTEN_KEEPALIVE int world_has(int body) { return app->grounded(body) ? 1 : 0; }
+/// The share of the way to another world that is behind.
+EMSCRIPTEN_KEEPALIVE double world_progress() { return app->course.progress(); }
+/// The page makes the ground of this body (-1: of none): a flight there goes slowly until it is ready.
+EMSCRIPTEN_KEEPALIVE void world_making(int body) { app->making=body; app->dirty=true; }
+/// The body `to` has taken the place of `from`, which goes; the camera stays or flies on.
+EMSCRIPTEN_KEEPALIVE void world_become(int from, int to) { app->become(from,to); }
+/// Away from here at once: where to is not known yet.
+EMSCRIPTEN_KEEPALIVE void world_lift(int more) { app->lift(more); }
 EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
