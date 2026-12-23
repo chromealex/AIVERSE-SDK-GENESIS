@@ -66,6 +66,8 @@ public:
             if (k.beast<0) continue;
             for (const One& m:h->all) {
                 Beast b; b.id=m.id; b.kind=k.beast; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.rooted=k.rooted(); for (float& t:b.tint) t=m.tint;
+                if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
+                    const double end=k.sight*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(k.sight*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
                 if (k.flies()) { double under=h->base; height(b.dir,under); b.lift=std::max(1.5,h->base+m.lift-under); }     // a level flight over uneven ground
                 out_.push_back(b);
             }
