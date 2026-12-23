@@ -395,6 +395,8 @@ void main() {
     vec3 rock=mix(vec3(0.085,0.077,0.066),v_look.rgb,0.15)*(0.65+0.8*v_x.w),base=mix(rock,vec3(0.034,0.028,0.024)*(0.8+0.5*v_x.w),ore)*clamp(1.0+tone+pits,0.4,1.7);
     float lie=smoothstep(0.62,0.93,dot(N,up)+tone*0.6)*mix(0.85,0.28,ore),foot=1.0-smoothstep(0.0,0.16,v_s.y-v_deep+tone*0.15),bank=smoothstep(0.25,0.60,v_foot+tone*0.2);
     base=mix(base,v_look.rgb*0.92,max(clamp(max(lie,foot*0.85),0.0,0.95),bank));
+    // The lamp hangs at the eye, and what is dusty is as bright at its rim as in its middle, like the full Moon: no black line round a stone.
+    vec3 eye=-normalize(v_pos); N=normalize(mix(N,up,bank*0.55)); N=normalize(N+eye*max(0.0,0.62-dot(N,eye)));
     o_sheet=vec4(base*mix(0.5,1.0,max(clamp(v_s.w,0.0,1.0),bank)),-100.0);
     o_marks=vec4(normalize(vec3(dot(N,s_body[0].xyz),dot(N,s_body[1].xyz),dot(N,s_body[2].xyz)))*0.5+0.5,1.0);
 }
