@@ -94,3 +94,5 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 .explore.slim.pilot .g-in{bottom:calc(var(--low) + var(--stick) + 12px)}
 /* The article keeps the row of tabs at the top; whose data it is stands under «i». */
 .explore.phone.reading .bar{position:fixed;left:0;right:0;top:0;z-index:8;background:linear-gradient(#000c,transparent)}.explore.phone.reading .terms{display:none}
+/* Fingers mean a phone or a tablet: what changes while the camera moves is painted on sheets of its own, and small, so that the panels around it are not painted again. */
+@media(pointer:coarse){.scene-names{contain:strict}.scene-names span{text-shadow:none;background:#05080f80;border-radius:9px;padding:5px 7px}.scene-names .left span{margin-right:0}#rod i,#high b{will-change:transform}#high,.daytime,.thermo .says{contain:layout style}}
