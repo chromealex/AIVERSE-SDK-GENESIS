@@ -1169,7 +1169,9 @@ async function mount(canvas, o) {
       this.webbed = Promise.all(past).then(async ([web, near]) => {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), g = new Uint8Array(near); if (this.cosmic !== mine) return false;
         if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(3, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
-      }); this.webbed.catch(e => console.warn('world: ' + e.message)); return true;
+      }); this.webbed.catch(e => console.warn('world: ' + e.message)); 
+      // The programs of the galaxy are built now, behind the page's veil: in the middle of the film they would hold a picture.
+      this.moment({ years: 9e9, a: .7, kelvin: 4, growth: .7, fog: 0, relic: 0, web: 0, galaxy: 1, cloud: .05, measured: 0, early: 0, far: 1, farGalaxy: 40 }, 0); for (let i = 0; i < 2; i++) await new Promise(ok => { const t = setTimeout(ok, 500); requestAnimationFrame(() => { clearTimeout(t); ok(); }); }); return this.cosmic === mine;
     },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin]), p => M._world_cosmos_set(p)); return this; },

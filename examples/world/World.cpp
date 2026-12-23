@@ -1173,7 +1173,8 @@ public:
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameCosmos(double dt) {
-        const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
+        // Its nine small programs are built at the first picture, behind the veil of the page: put off, they wait after all those of the common scene, and the picture stays black.
+        const Patient patient(false); tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
     /// The history of the Universe comes or goes; what the common scene holds stays as it is.
