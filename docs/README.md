@@ -50,6 +50,7 @@ Labels:
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
+| The site as an application for the Mac, without a network | `tools/desktop` | experimental | [desktop.md](desktop.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
 | Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |
