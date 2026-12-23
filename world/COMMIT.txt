@@ -1,1 +1,1 @@
-6f84d9eb0882e775d3ddab48b2c70ce4cc7facb5 (claude/project-thread-1tdkth): eadbf867 plus programs built at first drawing on phones without the parallel build (443e7de0), needles, twigs and moss as bodies (4b3325e1), no endless search on bodies that are gone (571b7fc7). Engine ddd399ac. Full CTest running, Mac not run.
+606f3bcb7e2cc83eceeacdc8b5acc87424ac9ce7 (claude/project-thread-1tdkth): 6f84d9eb plus a lighter bed in the deep (dd0e1bbc) and phone speed (8ebb319f). Engine ddd399ac. Full CTest 329/329 on 4a01effb, scene tests 45/45 on this one. Mac not run.
