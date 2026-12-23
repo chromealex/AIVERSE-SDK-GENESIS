@@ -403,11 +403,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-<<<<<<< HEAD
-            "cities": a.cities, "peaks": a.peaks, "models": models, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
-=======
-            "cities": a.cities, "peaks": a.peaks, "models": address, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
->>>>>>> dec3ded4 (site.py: the address of the models does not take the name of their list)
+            "cities": a.cities, "peaks": a.peaks, "models": address, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")

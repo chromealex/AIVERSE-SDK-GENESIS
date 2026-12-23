@@ -23,10 +23,11 @@ using aiverse::render::float3; using aiverse::render::mat4;
 
 class Ground {
     struct Uniforms {
-        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4];        // place: the eye on a lattice of 64 m, for grains of ice
+        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
+        // place: the eye on a lattice of 64 m, for grains of ice
     };
     static constexpr const char* block=
-        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n"
+        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n"
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec2 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
@@ -41,10 +42,17 @@ class Ground {
         "    return s;\n}\n";
     static std::string vertex() {
         return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+airGlsl(4)+R"(
-out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea;
+out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea; out vec4 v_season;
+uniform sampler2D tex12;
+// Snow, withered grass, fallen and yellow leaves at a knot (planet/Season.h). A map of eighty kilometres a cell is smooth enough for the mesh.
+vec4 seasonAt(vec3 at,float lift) {
+    if(g_season.x<0.5)return vec4(0.0);
+    vec3 d=normalize(at); vec4 q=textureLod(tex12,vec2(length(d.xz)<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,clamp(0.5-asin(clamp(d.y,-1.0,1.0))*0.31830989,0.002,0.998)),0.0);
+    q.x=g_season.x>1.5?1.0-q.x:clamp((length(at)+lift-g_centre.w-g_season.y-q.x*255.0*g_season.z)/g_season.w+0.5,0.0,1.0); q.y=(q.y*255.0-128.0)/127.0; return q;
+}
 void main() {
     vec3 up,s=knot(up);
-    v_pos=s;v_up=up;v_sea=a_way.y-(g_misc.y<1.5?lifted:0.0);
+    v_pos=s;v_up=up;v_sea=a_way.y-(g_misc.y<1.5?lifted:0.0);v_season=seasonAt(g_centre.xyz+a_pos,lifted);
     int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
@@ -58,9 +66,9 @@ void main() {
     }
     static std::string head() {
         return std::string(AIVERSE_GLSL_FRAME)+airGlsl(4)+
-            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n"+
+            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n"+
             kShadowGlsl+R"(
-in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea;
+in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
 // Sun on water: the slopes of the waves blur its image, more of them the wider the pixel.
 vec3 glint(vec3 n,vec3 v,float rough) {
@@ -92,6 +100,34 @@ vec3 seen(vec3 base,vec3 up) {
     float pattern=clamp(dot(base,w)/max(dot(rough*rough,w),0.004),0.6,1.6);
     return mix(base,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,pixel)),known*smoothstep(20.0,200.0,pixel));
 }
+#ifndef VOID
+uniform sampler2D tex12;
+// The year over the picture of a planet in summer: straw, bare and yellow woods. trees: share of the wood, grass: of the grass.
+vec3 yearOn(vec3 c,vec4 y,float trees,float grass) {
+    float light=dot(c,vec3(0.3,0.59,0.11)),green=smoothstep(0.06,0.32,(2.0*c.g-c.r-c.b)/max(c.r+c.g+c.b,1e-3));
+    c=mix(c,vec3(1.62,1.24,0.72)*light,green*(1.0-trees)*max(y.y,0.0)*0.85);
+    c=mix(c,vec3(2.0,1.15,0.24)*light,green*trees*y.w*(1.0-y.z)*0.8);
+    c=mix(c,vec3(1.30,1.10,0.90)*light,green*trees*y.z*0.8);
+    return mix(c,vec3(0.70,1.12,0.40)*light,(1.0-green)*max(-y.y,0.0)*grass*0.7);
+}
+float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return float(h>>8)/8388607.5-1.0; }
+// wrap: cells after which it repeats, a power of two.
+float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
+    return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+// How much of a place is white. Thin snow lies in patches, long in hollows and on gentle slopes; deep snow leaves only cliffs. far: from the middle of the planet, metres; near: from the lattice of 64 m.
+float snowOn(float share,vec3 far,vec3 near,float level,float px) {
+    if(share<0.004)return 0.0;
+    float n=0.0,known=0.0,a;
+    if(share<0.985) {
+        a=smoothstep(3000.0,900.0,px)*0.35; if(a>0.0)n+=a*yearNoise(far/9000.0,65536); known+=a;
+        a=smoothstep(260.0,80.0,px)*0.45; if(a>0.0)n+=a*yearNoise(far/800.0,65536); known+=a;
+        a=smoothstep(5.0,1.5,px)*0.4; if(a>0.0)n+=a*yearNoise(near/16.0,4); known+=a;
+        a=smoothstep(0.6,0.15,px)*0.3; if(a>0.0)n+=a*yearNoise(near/2.0,32); known+=a;
+    }
+    float soft=0.5-0.38*min(known,1.0),line=0.5-n*0.62+smoothstep(0.02,0.30,1.0-level)*0.35;
+    return smoothstep(line-soft,line+soft,share*(1.0+2.0*soft)-soft)*(1.0-smoothstep(0.30,0.52,1.0-level));
+}
+#endif
 void main() {
     // Where a tile gives way to its parent, its smallest waves fade as the mesh does (knot): no line where two levels meet.
     float fade=g_misc.z>0.3?max(smoothstep(g_along.w*0.72,g_along.w*0.97,length(v_pos)),g_misc.x):0.0;
@@ -118,6 +154,23 @@ void main() {
 #ifndef VOID
     vec3 crowns=normalize(n*turn);
     if(g_misc.w>1.5)woodTone=clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5);      // kCrown of Sheet.h
+    float crownsFar=form.z,white=0.0;
+    if(g_season.x>0.5) {
+        vec3 leaf=max(g_leaf.rgb,vec3(0.004));
+        woodTone=mix(mix(woodTone,vec3(0.24,0.135,0.028)/leaf,v_season.w*0.85),vec3(0.088,0.075,0.062)/leaf,v_season.z);
+        float px=max(length(dFdx(v_pos)),length(dFdy(v_pos)))*g_offset.w;
+        float share=v_season.x; if(g_season.x>1.5&&px>300.0){ vec3 d=normalize(up*turn); share=1.0-textureLod(tex12,vec2(atan(-d.z,d.x)*0.15915494+0.5,0.5-asin(clamp(d.y,-1.0,1.0))*0.31830989),0.0).x; }      // the knots of far tiles stand too wide for the edge of the frost
+        white=snowOn(share,normalize(up*turn)*g_centre.w,g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,dot(n,up),px);
+#ifdef WET
+        white*=smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea);      // nor on the wet sand
+#endif
+        crownsFar*=max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));      // from orbit no wood is drawn, the map alone knows of it
+#ifdef NEAR
+        raw=yearOn(raw,v_season,clamp(form.z*1.3,0.0,1.0),kind.a);
+#else
+        raw=yearOn(raw,v_season,0.0,kind.a);      // its woods below, over the photograph
+#endif
+    }
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
 #endif
@@ -126,6 +179,17 @@ void main() {
 #else
     vec3 base=seen(raw,up);
 #endif
+#ifndef VOID
+    // Crowns stand out of the snow; fir trees stay dark in the deepest winter.
+    const vec3 kSnow=vec3(0.80,0.83,0.87);
+    if(g_season.x>0.5) {
+#ifndef NEAR
+        base=yearOn(base,v_season,clamp(form.z*1.3,0.0,1.0),kind.a);
+#endif
+        base=mix(base,g_season.x>1.5?vec3(0.60,0.565,0.53):kSnow,white*(1.0-0.62*clamp(crownsFar*1.2,0.0,1.0)));
+        n=normalize(mix(n,up,0.35*white));
+    }
+#endif
 #if !defined(AIRY)&&!defined(YOUNG)
     if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age
 #endif
@@ -133,7 +197,10 @@ void main() {
     if(g_turn[1].w>0.5)sky=min(form.w*2.008,1.0);       // no sea: cracks and the feet of slabs see less of the sky
 #ifdef NEAR
     // What lies there, down to single grains.
-    float rough=0.92;
+    float rough=0.92,ever=look.a,deep=form.z;      // ever: the snow that stays all year, that of glaciers
+#ifndef VOID
+    look.a=max(look.a,white); kind.rba*=1.0-white; deep*=1.0-white;
+#endif
 #if defined(FROST)&&!defined(AIRY)
     if(g_misc.z>0.3&&max(kind.g,look.a)>0.004)crustParts(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,length(fwidth(v_pos))*g_offset.w,look.a,kind.g,base);
 #endif
@@ -141,18 +208,18 @@ void main() {
 #if !defined(ICE_LEAN)||defined(MC_GRAINS)
     vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));
 #endif
-    macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
+    macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,deep),base,n,rough,open,grain);
 #ifdef FROST
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
-    float frost=max(kind.g,look.a);
+    float frost=max(kind.g,ever);
 #ifdef AIRY
     const bool crust=false;
 #else
     bool crust=g_misc.z>0.3&&frost>0.02;
-    if(crust){crustSurface(ice,up,v,max(length(dFdx(way)),length(dFdy(way))),look.a,kind.g,n,base,rough);grain=mix(grain,1.0,0.25*look.a);}
+    if(crust){crustSurface(ice,up,v,max(length(dFdx(way)),length(dFdy(way))),ever,kind.g,n,base,rough);grain=mix(grain,1.0,0.25*ever);}
 #endif
 #ifndef VOID
-    if(!crust&&frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,look.a,kind.g,n,base,rough);
+    if(!crust&&frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,ever,kind.g,n,base,rough);
 #endif
 #endif
 #endif
@@ -164,7 +231,7 @@ void main() {
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #if defined(NEAR)&&defined(FROST)
 #ifndef AIRY
-    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,look.a,kind.g,length(way));
+    if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,ever,kind.g,length(way));
 #endif
 #ifndef VOID
     if(!crust&&frost>0.02)c+=iceLight(ice,n,v,aTo.xyz,v_sun*shade*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),v_sky,kind.g,length(way))*smoothstep(0.02,0.3,frost);
@@ -219,12 +286,13 @@ void main() {
         bool snow=false;        // snow or ice at all
         bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
+        bool draft=false;       // made from the few wide tiles of heights: good to step down over, asked for anew once it is to stay in the picture
     };
 public:
     struct Key { int body, face, level, x, y; bool operator==(const Key&) const=default; };
     struct Hash { std::size_t operator()(const Key& k) const {
         std::size_t h=std::size_t(k.body*6+k.face)*31+std::size_t(k.level); h=h*1000003u+std::size_t(k.x); return h*1000003u+std::size_t(k.y); } };
-    struct Wish { Key key; double weight; bool later=false; };      // later: out of the picture, only a guess
+    struct Wish { Key key; double weight; bool later=false, draft=false; };      // later: out of the picture, only a guess
 private:
     struct Ball { Vec centre; double reach=0; };
     struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool far=false; };      // far: half the knots a side will do, in every pass alike. deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
@@ -255,6 +323,7 @@ private:
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
     double now=0, pixel_=2*.3203/1440;      // the angle of a pixel choose() heard last
+    bool calm_=false;               // nothing was missing in the last picture
     double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
@@ -305,7 +374,8 @@ private:
     }
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
-    static constexpr int kBlind=2;      // levels guessed ahead
+    static constexpr int kBlind=4;      // levels guessed ahead
+    static constexpr double kSure=.7;   // of the way at which a tile gives way to finer ones: nearer than that it is surely only stepped over
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
@@ -316,7 +386,7 @@ public:
     double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; float ago=0; };   // layered: the sea layer draws its water
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo, season; float year[4]{}; float ago=0; };   // layered: the sea layer draws its water
     /// The ground as it is drawn in this very frame: the same triangles, turned into their parents' as far as the vertex shader turns them.
     /// Whoever stands on it by height() of the worker's relief sinks into a coarse tile or hangs over it.
     struct Floor {
@@ -336,9 +406,9 @@ public:
     bool init(gfx::Device& dev) {
         const auto v=vertex(), l=head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
-        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=12;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=13;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
-        d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
+        d.glslFragment=w.c_str(); d.textureSlots=13; d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
         d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid() || !darkShader.valid()) return false;
@@ -375,7 +445,7 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         if (!sheetShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
@@ -417,7 +487,7 @@ void main() {
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
                 const auto v=vertex(), f=head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
-                gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
+                gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=13; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
         }
@@ -439,13 +509,13 @@ void main() {
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
-    void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
+    void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=0; }
 
     /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
     void take(gfx::Device& dev, const Key& key, const Sheet& s, double radius=0) {
         auto& n=nodes[key]; ++epoch;
-        if (n.ready && !n.stale) return;
-        const bool again=n.ready; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
+        if (n.ready && !n.stale && !n.draft) return;
+        const bool again=n.ready; n.draft=false; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
         n.tile={key.face,key.level,key.x,key.y};
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         const float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
@@ -460,6 +530,8 @@ void main() {
     }
     /// Made without its measured heights: stands until it comes anew.
     void poor(const Key& k) { if (const auto n=nodes.find(k); n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=now; } }
+    /// Came as a draft: it may be asked for in full as soon as somebody wants that.
+    void draft(const Key& k) { if (const auto n=nodes.find(k); n!=nodes.end() && n->second.ready) { n->second.draft=true; n->second.asked=-1; } }
     /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
     void renew(int body, Vec dir, double R, double metres, double coarsest) {
         const Vec east=std::fabs(dir.y)>.99 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},dir)), north=planet::cross(dir,east);
@@ -505,7 +577,7 @@ void main() {
     /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
     int depth(int body, Vec dir) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
-        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && !i->second.draft) best=l; }
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
@@ -599,9 +671,9 @@ void main() {
             const planet::Tile t{k.face,k.level,k.x,k.y}; const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
             return !side(at,half*1.05) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
-        const auto want=[&](const Key& k, double weight, bool later=false) {
+        const auto want=[&](const Key& k, double weight, bool later=false, bool draft=false) {
             auto& n=nodes[k]; n.seen=now;
-            if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight,later});
+            if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight,later,draft});
         };
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
         const auto away=[&](const Node& n) {
@@ -619,10 +691,12 @@ void main() {
                 if (hidden(n,floor) || aside(n) || behind(n)) return;
                 d=away(n); high=n.high;
             } else {
-                want(k,weight); if (--blind<0) return;
                 const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75; const Vec dir=t.at(.5,.5);
                 double h=0; height(k.body,dir,R,h); const Vec at=dir*(R+h); const double far=planet::length(at-f.eye), low=R+floor;
-                if (!side(at,half) || far-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max((R+h+half*.2)*(R+h+half*.2)-low*low,0.0))) return;
+                const bool sight=side(at,half) && far-half<=std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max((R+h+half*.2)*(R+h+half*.2)-low*low,0.0));
+                // One that is only stepped over on the way down, or stands beside the picture, is made from few heights: what every level of the ground
+                // wants of its own is most of what comes over the net.
+                want(k,weight,false,!sight || (fits(k) && std::max(far-half,0.0)<reach(k,high)*kSure)); if (--blind<0 || !sight) return;
                 d=std::max(far-half,0.0);
             }
             if (d>within || !fits(k) || d>=reach(k,high)) return;
@@ -632,7 +706,7 @@ void main() {
             // Water of the sea layer counts as well: without these words the bed is drawn too and stands through the wide facets of a sea seen from orbit.
             Shown s{&n,{},quarter,ball(n),out.layered && wet && !n.sunk && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && n.low<3 ? kWet : 0)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
-            { const auto q=iceAt(f); put(s.u.place,q,0); }
+            { const auto q=iceAt(f); put(s.u.place,q,0); } std::copy(out.year,out.year+4,s.u.season);
             put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); ages_|=out.ago>0; put(s.u.turn[2],col({0,0,1}),out.ago);
             put(s.u.offset,f.toScene(n.centre),float(f.unit));
             put(s.u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
@@ -662,6 +736,7 @@ void main() {
             const double d=away(n);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
+            if (n.draft && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,split(k.level-1,R,pixel)/std::max(d,1e-3)}); }      // it stays: now in full
             bool all=deeper;
             if (deeper) {
                 for (int c=0;c<4;++c) {
@@ -673,7 +748,7 @@ void main() {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
-                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || loaded<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || (loaded<800 && calm_)) want(q,weight*(stands ? 1 : 1e-3),!stands,!stands); }        // for the next turn of the head, while there are few and once all that is in the picture has come
                     else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;
@@ -738,7 +813,7 @@ void main() {
             const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
             for (int c=0;c<4;++c) {
                 const Key k{body,face,level,2*x+(c&1),2*y+(c>>1)}; auto& n=nodes[k]; n.seen=now;
-                if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e-3/level,true});
+                if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e-3/level,true,distance<split(level,R,pixel_)*kSure});
             }
         }
         over=was;
@@ -746,7 +821,7 @@ void main() {
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
     Way still(const Key& k, double patience) {
-        const auto i=nodes.find(k); if (i==nodes.end() || i->second.ready) return Way::Here;
+        const auto i=nodes.find(k); if (i==nodes.end() || (i->second.ready && !(i->second.draft && i->second.asked>=0))) return Way::Here;
         if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
     }
     bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
@@ -756,7 +831,7 @@ void main() {
         if (v.tiles.empty()) return;
         const Vec at=v.frame.eye; bool close=true; std::uint32_t now_=0;
         const auto bound=[&](bool near) {
-            bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
+            bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); dev.setTexture(12,v.season.valid() ? v.season : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
             if (near) macro.bind(dev,v.frame,9,3);
         };
         for (const auto& t:v.tiles) {
@@ -778,7 +853,7 @@ void main() {
     }
     void drawSea(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (!v.sea) return;
-        dev.setPipeline(waterPipe); bindSun(r); v.air.bind(dev,4); dev.setIndexBuffer(ib);
+        dev.setPipeline(waterPipe); bindSun(r); v.air.bind(dev,4); dev.setTexture(12,blank); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
             if (t.u.misc[1]>0 || t.node->low>=0) continue;
             auto u=t.u; u.misc[1]=2;
