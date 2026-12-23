@@ -183,7 +183,7 @@ public:
     struct Wish { Key key; double weight; };
 private:
     struct Ball { Vec centre; double reach=0; };
-    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; };      // quarter: only that one of the four, where its own tile is not there yet
+    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; };      // deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
     std::unordered_map<Key,Node,Hash> nodes;
     gfx::ShaderHandle nearShader, landShader, waterShader, depthShader, sheetShader;
     gfx::PipelineDesc landDesc; int nearState=0;       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
@@ -511,7 +511,7 @@ void main() {
             ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},reach(k,high)/std::max(d,1e-3),high,blind);
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
-            Shown s{&n,{},quarter,ball(n)};
+            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
             put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),0);
@@ -621,7 +621,7 @@ void main() {
             dev.setPipeline(pipe); bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
             if (pipe.id==nearPipe.id) macro.bind(dev,v.frame,9,3);
             for (;close();++k) {
-                const auto& t=v.tiles[k];
+                const auto& t=v.tiles[k]; if (t.deep) continue;
                 dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
                 mesh(dev,t);
             }
@@ -642,6 +642,7 @@ void main() {
     void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
+            if (t.deep) continue;
             if (const Vec c=t.ball.centre-v.frame.eye; planet::length(c)-t.ball.reach>within || !v.frame.column.meets(c,t.ball.reach)) continue;
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t);
