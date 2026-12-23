@@ -556,6 +556,7 @@ public:
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         // The ice on it lies over its waves.
         auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; },[this] { return undersea && undersea->black(); }});
+        if (lean) q->coarse=2;
         if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
         if (sea) sea->ice({[this](Vec dir) { return pack ? pack->share(dir) : 0; },
