@@ -602,7 +602,7 @@ public:
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
-            [this](Vec dir) { return Bergs::Water{brinkAt(seaOf,dir),pack ? pack->share(dir) : 0}; },{}});
+            [this](Vec dir) { return Bergs::Water{brinkAt(seaOf,dir),pack ? pack->share(dir) : 0,seaOf==earth && !(era.on && !era.today) ? planet::bergHaunt(dir) : planet::Haunt{}}; }});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
