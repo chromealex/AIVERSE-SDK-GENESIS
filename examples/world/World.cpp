@@ -244,6 +244,7 @@ public:
     /// The star that lights a body; of a star, itself.
     int sunOf(int i) const { return std::max(0,space.starOf(hostOf(i))); }
     bool ready=false, dirty=true; int breaths=0; double breath=0, breathe=5;       // seconds
+    double rested() const { return still; }
     int frames=0, tiles=0;
     double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
@@ -1952,7 +1953,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_near() {
 /// Seconds the scene stands still after a journey, for measurements.
 EMSCRIPTEN_KEEPALIVE void world_breath(double seconds) { app->breathe=seconds; app->breaths=0; }
 /// For checks: seconds of rest, negative while it holds its breath; how often it has.
-EMSCRIPTEN_KEEPALIVE double world_rest(int times) { return times ? app->breaths : app->breath>0 ? -app->breath : app->still; }
+EMSCRIPTEN_KEEPALIVE double world_rest(int times) { return times ? app->breaths : app->breath>0 ? -app->breath : app->rested(); }
 EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.hold(fix); app->dirty=true; } return app->tempo.scale(); }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
