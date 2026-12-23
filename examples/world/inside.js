@@ -22,6 +22,7 @@ const CSS = `
 .g-in .do{display:flex;gap:8px;margin-top:12px}.g-in .do button{flex:1 1 auto;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:8px}
 .g-in .into{background:#f6f8fc;color:#10162a}.g-in .into:hover{background:#fff}
 .g-in kbd{display:inline-grid;place-items:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 4px;border-radius:6px;border:1.5px solid currentColor;font:600 11px/1 -apple-system,system-ui,sans-serif;flex:none}
+.g-in.far{width:auto;padding:10px;display:flex;align-items:center;gap:10px}.g-in.far .map .stops,.g-in.far .cut:not(.disc),.g-in.far details{display:none}.g-in .disc{display:none}.g-in.far .disc{display:block;width:44px;height:44px}.g-in.far .do{margin:0}
 .g-in .drawn{margin:10px 0 0;font-size:12px;color:#ffd9a0}
 .g-in details{margin-top:8px;font-size:12px;color:#d2d9e8}.g-in summary{cursor:pointer;font-weight:600;padding:4px 0}.g-in details p{margin:6px 0 0}.g-in details b{color:#f6f8fc}
 @media(pointer:coarse){.g-in kbd{display:none}}
@@ -46,9 +47,11 @@ function mount(parent, o) {
       + STOPS.map(([id], i) => `<path d="M116 ${y({ water: m.level, ice: m.ice, bed: m.bed }[id])}L132 ${[26, 82, down][i]}" stroke="#fff" stroke-opacity=".5"/>`).join('')
       + `<g class="you" style="display:none"><path d="M98 0l-7-5v10z" fill="#ffb35c" stroke="#10162a"/><circle cx="98" r="2.4" fill="#ffb35c"/></g></svg>`;
   }
+  /// Before one goes in: the moon alone, cut through, beside the button.
+  const small = m => { const k = 30 / m.radius; return `<svg class="cut disc" viewBox="0 16 64 64" aria-hidden="true"><circle cx="32" cy="48" r="30" fill="#e9f3fa"/><ellipse cx="32" cy="${48 + (m.mean - m.ice) * k / 2 + .4}" rx="${30 - m.mean * k}" ry="${30 - (m.mean + m.ice) * k / 2}" fill="#2f86b5"/><circle cx="32" cy="48" r="${m.core * k}" fill="#7d6a5a"/></svg>`; };
   function words() {
     const m = moon && MOONS[moon]; if (!m) return; box.setAttribute('aria-label', T('Внутрь спутника'));
-    box.innerHTML = `<div class="map">${picture(m)}<div class="stops">${STOPS.map(([id, name, key], i) => `<button type="button" data-stop="${id}" style="top:${[2, 28.5, 78][i]}%"><kbd>${key}</kbd><span>${T(name)}<small>${metres({ water: m.level, ice: m.ice, bed: m.bed }[id])}</small></span></button>`).join('')}</div></div>`
+    box.innerHTML = `<div class="map">${small(m)}${picture(m)}<div class="stops">${STOPS.map(([id, name, key], i) => `<button type="button" data-stop="${id}" style="top:${[2, 28.5, 78][i]}%"><kbd>${key}</kbd><span>${T(name)}<small>${metres({ water: m.level, ice: m.ice, bed: m.bed }[id])}</small></span></button>`).join('')}</div></div>`
       + `<div class="now"><div><b class="d"></b><span>${T('глубина')}</span></div><div><b class="p"></b><span>${T('атм')}</span></div><div><b class="t"></b><span>${T('температура')}</span></div></div>`
       + `<div class="do"><button type="button" class="into">${T('Внутрь')}<kbd>I</kbd></button><button type="button" class="light" aria-pressed="false">${T('Осветить')}<kbd>V</kbd></button><button type="button" class="out">${T('Наружу')}<kbd>I</kbd></button></div>`
       + `<p class="drawn" hidden>${T('Такого света там нет: он добавлен, чтобы увидеть всё сразу.')}</p>`
@@ -62,7 +65,7 @@ function mount(parent, o) {
     const v = o.view(); let w = null, id = null; if (v && v.state) { w = v.within; const s = v.state(); id = s.craft ? null : s.body; }
     const here = v && v.inside && MOONS[id] ? id : null; if (here !== moon) { moon = here; words(); return; }
     if (box.hidden !== !moon) box.hidden = !moon; if (!moon) return;
-    const m = MOONS[moon], on = !!w && !w.coming; box.classList.toggle('in', on); if (!w && lit) { lit = false; v.insideLit(0); }
+    const m = MOONS[moon], on = !!w && !w.coming; box.classList.toggle('in', on); box.classList.toggle('far', !w); if (!w && lit) { lit = false; v.insideLit(0); }
     $('.now').hidden = $('.light').hidden = !on; $('.out').hidden = !w; $('.into').hidden = !!w; $('.drawn').hidden = !(on && lit); $('.light').setAttribute('aria-pressed', lit);
     for (const b of box.querySelectorAll('[data-stop]')) b.setAttribute('aria-pressed', on && (w.goal || w.stop) === b.dataset.stop && (w.goal !== null || Math.abs(w.depthM - { water: m.level, ice: m.ice, bed: m.bed }[b.dataset.stop]) < 250));
     const you = $('.you'); you.style.display = on ? '' : 'none'; if (!on) return;
