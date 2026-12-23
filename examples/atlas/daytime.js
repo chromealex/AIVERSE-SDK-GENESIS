@@ -198,7 +198,7 @@ function mount(parent,opt){
   knob.addEventListener('keydown',e=>{const k={ArrowRight:.25,ArrowUp:.25,ArrowLeft:-.25,ArrowDown:-.25,PageUp:2,PageDown:-2}[e.key];if(!k)return;e.preventDefault();e.stopPropagation();play(false);turn(day24(+knob.value+k));draw();});
   sunny.onclick=toStar;knob.addEventListener('click',e=>{const p=pic.star,r=pic.getBoundingClientRect();if(p&&e.detail&&Math.hypot(e.clientX-r.left-p[0],e.clientY-r.top-p[1])<16&&Math.abs(+knob.value-from_)<.6)toStar();});
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
-  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},220);
+  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},matchMedia('(pointer:coarse)').matches?400:220);
   return {box,hour:turn,play,words,toStar,
     show(world){play(false);w=world&&!/^(star|belt|ring|craft|hole|companion)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
