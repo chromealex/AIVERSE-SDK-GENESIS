@@ -73,6 +73,10 @@ public:
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
         std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*5); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
         int left=32; const unsigned changes=town_.changes ? town_.changes() : 0; const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
+        // The camera's axes in those of the body: a tile is wide, most of its tufts may stand beside the picture. Two metres are left for their shadows.
+        const auto axis=[&](int k) { return f.turn[0]*double(view.m[k])+f.turn[1]*double(view.m[k+4])+f.turn[2]*double(view.m[k+8]); }; const Vec ax=axis(0), ay=axis(1), az=axis(2);
+        const float px[3]{float(ax.x),float(ax.y),float(ax.z)}, py[3]{float(ay.x),float(ay.y),float(ay.z)}, pz[3]{float(az.x),float(az.y),float(az.z)};
+        const float wx=wide*(1.03f+std::fabs(f.camera.lensShift.x)), wy=th*(1.03f+std::fabs(f.camera.lensShift.y)), mx=2*std::sqrt(1+wx*wx), my=2*std::sqrt(1+wy*wy);
         for (int j=-reach;j<=reach;++j) for (int i=-reach;i<=reach;++i) {
             planet::Tile t{face,level,cx+i,cy+j}; const Vec there=t.at(.5,.5); const double way=std::max(0.,length(there-up)*f.radius-side*.7); if (way>far_) continue;
             if (t.x<0 || t.y<0 || t.x>=int(k) || t.y>=int(k)) { double p, q; const int g=planet::faceOf(there,p,q); t={g,level,std::clamp(int((p+1)/2*k),0,int(k)-1),std::clamp(int((q+1)/2*k),0,int(k)-1)}; }
@@ -87,6 +91,7 @@ public:
             const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
                 if (q.rank>keep(d)*share_*thin_) continue;
+                const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
                 const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
                 if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
@@ -258,7 +263,7 @@ void main(){ if(grain()>=v_metre.y) discard;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     Paving town_; std::vector<Vec> lampsAt_; double bodyRadius_=0;
-    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1, thin_=1; double most_=1e9;
+    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
 };

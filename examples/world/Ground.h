@@ -97,8 +97,12 @@ void main() {
     float fade=g_misc.z>0.3?max(smoothstep(g_along.w*0.72,g_along.w*0.97,length(v_pos)),g_misc.x):0.0;
     vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0;
     float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
+#ifdef ICE_LEAN
+    mediump vec4 form=textureLod(tex1,v_uv,lod),look=textureLod(tex2,v_uv,lod),kind=textureLod(tex3,v_uv,lod);
+#else
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
     if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
+#endif
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
@@ -117,8 +121,12 @@ void main() {
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
 #endif
+#ifdef NEAR
+    vec3 base=raw;       // a satellite has nothing to say here
+#else
     vec3 base=seen(raw,up);
-#ifndef AIRY
+#endif
+#if !defined(AIRY)&&!defined(YOUNG)
     if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age
 #endif
     float grain=1.0,open=1.0,sky=1.0;
@@ -129,7 +137,10 @@ void main() {
 #if defined(FROST)&&!defined(AIRY)
     if(g_misc.z>0.3&&max(kind.g,look.a)>0.004)crustParts(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,length(fwidth(v_pos))*g_offset.w,look.a,kind.g,base);
 #endif
-    mcSea=v_sea; vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));
+    mcSea=v_sea; mcSpread=clamp((form.x+form.y-1.0)*3.0,-1.0,1.0);
+#if !defined(ICE_LEAN)||defined(MC_GRAINS)
+    vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));
+#endif
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
 #ifdef FROST
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
@@ -168,7 +179,9 @@ void main() {
 #endif
     if(shine>0.0&&v_sea<0.0)c+=shine*open*(glint(n,v,max(rough,0.25))*shade+v_sky*(0.03+0.6*pow(1.0-max(dot(n,v),0.0),5.0)));
 #endif
+#ifndef LAMPLESS
     if(aTorch.x>0.0)c+=base*torchOn(v_pos,n,up,g_offset.w)*open;
+#endif
 #ifdef WET
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
@@ -217,7 +230,8 @@ private:
     /// one by one behind the picture when a tile first asks; a wider one or the plain ground stands in until then.
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
     struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
-    bool lean_=false; std::array<Kin,kKinds> kin; mutable std::uint32_t asks=0; int building=-1; bool broken=false;
+    bool lean_=false, aged_=false, ages_=false, lit_=false, lamp_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
+    mutable std::uint32_t asks=0; int building=-1; bool broken=false;
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
     /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
@@ -231,7 +245,7 @@ private:
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader, darkShader;
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
-    gfx::BufferHandle ib, rough; gfx::TextureHandle blank; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
+    gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
     double now=0;
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
@@ -348,8 +362,8 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "#define MUD_FINE 4\n" : "")+kMudGlsl+bareF;
-        d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
+        d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         if (!sheetShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,12}; p.attrCount=2;
@@ -361,6 +375,7 @@ void main() {
         q=p; q.shader=darkShader; darkPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
+        if (stride>1) { const auto paint=paintMud(); t={}; t.width=t.height=kMudSide; t.repeat=t.mipmaps=true; t.data=paint.data(); t.label="mud"; mud=dev.createTexture(t); }
         const auto lattice=[&](int by, gfx::BufferHandle& to, std::uint32_t& count) {
             std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1;
             const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e
@@ -378,13 +393,17 @@ void main() {
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
         lean_=lean; bool done=false; dev.setDeferredShaderBuild(true);
+        // What has never been asked for is not in the shaders: the seas of a young Moon, and on a phone the searchlight.
+        if (((ages_ && !aged_) || (lamp_ && !lit_)) && building<0) {
+            const bool all=lamp_ && !lit_ && lean, young=ages_ && !aged_; aged_|=ages_; lit_|=lamp_; for (int i=0;i<kKinds;++i) if ((all || (young && (i&kVoid))) && i!=kWet && kin[std::size_t(i)].state>1) { auto& n=kin[std::size_t(i)]; if (n.pipe.valid()) dev.destroyPipeline(n.pipe); if (n.shader.valid()) dev.destroyShader(n.shader); n={}; }
+        }
         if (building<0) {
             for (const int k:{int(kNear),kNear|kVoid}) for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0 && !(i&kGrains) && (i&(kNear|kVoid))==k) building=i;      // what covers most of the picture first
             for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0) building=i;
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=vertex(), f=head()+words(k)+(lean ? "#define ICE_LEAN 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? mariaGlsl() : std::string())+land;
+                const auto v=vertex(), f=head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
@@ -397,6 +416,7 @@ void main() {
         dev.setDeferredShaderBuild(false);
         return done;
     }
+    void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -581,7 +601,7 @@ void main() {
             Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|(sea && n.low<3 ? kWet : 0)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
-            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),out.ago);
+            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); ages_|=out.ago>0; put(s.u.turn[2],col({0,0,1}),out.ago);
             put(s.u.offset,f.toScene(n.centre),float(f.unit));
             put(s.u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
             put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
@@ -726,6 +746,7 @@ void main() {
     /// few: a mesh of a quarter of the triangles, enough for clouds to end at the ground.
     void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false, bool few=false) const {
         dev.setPipeline(sheetPipe); dev.setIndexBuffer(few ? rough : ib);
+        if (mud.valid()) dev.setTexture(3,mud);
         for (const auto& t:v.tiles) {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb);
