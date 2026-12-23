@@ -6,7 +6,9 @@
 #include "Herd.h"
 #include "Meadow.h"
 #include "Paving.h"
+#include <algorithm>
 #include <map>
+#include <numeric>
 
 namespace genesis::world {
 
@@ -98,7 +100,8 @@ public:
             const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); if (p.depth<fine && (p.depth=depth_(f.body,normalize(p.middle)))<fine) continue;
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=0;
             const Vec from=f.eye-p.middle;
-            for (std::size_t n=0;n<p.tufts.size();++n) { const Tuft& q=p.tufts[n]; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
+            const float most=keep(float(std::max(0.,length(from)-p.reach)))*share_*thin_;
+            for (const auto n:p.order) { const Tuft& q=p.tufts[n]; if (q.rank>most) break; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
                 if (q.rank>keep(d)*share_*thin_) continue;
                 const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
                 const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<15*std::min(crisp,1.f) ? 1 : near<22 ? 2 : near<44*crisp ? 3 : near<88*crisp ? 4 : 5;
@@ -149,6 +152,8 @@ private:
                 const Vec at=d*(bodyRadius_+high)-p.middle; Tuft o; o.at[0]=float(at.x); o.at[1]=float(at.y); o.at[2]=float(at.z); o.size=-float(.95+.5*Meadow::part(g,1)); o.turn=float(Meadow::part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.); o.dry=float(.10+.16*Meadow::part(g,3)); o.color=float(80*65536+101*256+50); low.push_back(o); }
             if (any || !fresh) { for (std::size_t k=0;k<p.wild.size();++k) { const auto& q=p.wild[k]; const auto what=town_.what(body_,normalize(p.middle+Vec{q.at[0],q.at[1],q.at[2]})); if (what==Paving::Hard || what==Paving::Lawn) continue; (int(k)<p.wildLow ? low : tall).push_back(q); }
                 p.low=int(low.size()); low.insert(low.end(),tall.begin(),tall.end()); if (low.size()>std::size_t(Meadow::kTufts)) low.resize(Meadow::kTufts); p.low=std::min(p.low,int(low.size())); p.tufts=std::move(low); } }
+        p.order.resize(p.tufts.size()); std::iota(p.order.begin(),p.order.end(),std::uint16_t(0)); std::sort(p.order.begin(),p.order.end(),[&](std::uint16_t a, std::uint16_t b) { return p.tufts[a].rank<p.tufts[b].rank; });
+        p.reach=0; for (const auto& q:p.tufts) p.reach=std::max(p.reach,length(Vec{q.at[0],q.at[1],q.at[2]}));
         p.town=now; if (p.tufts.empty()) return true;
         if (p.row<0) { if (free_.empty()) drop(); if (free_.empty()) return false; p.row=free_.back(); free_.pop_back(); }
         auto up=p.tufts; if (now && !up.empty()) { lampsAt_.clear(); town_.lamps(body_,p.middle,Paving::kReach+8,lampsAt_); if (!lampsAt_.empty() || town_.what(body_,normalize(p.middle))!=Paving::Wild) for (auto& q:up) q.dry=std::clamp(q.dry<-1 ? q.dry+2 : q.dry,0.f,.999f)+2*float(Paving::code(Paving::light(p.middle+Vec{q.at[0],q.at[1],q.at[2]},lampsAt_))); }
@@ -189,7 +194,7 @@ private:
     static constexpr int kLevels=6;
     struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[kLevels]{}, count[kLevels]{}; int strips=0, seeds=0, stripAt=0, seedAt=0, ballAt=0; };
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
-    struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part
+    struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; std::vector<std::uint16_t> order; double reach=0; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part; order: of tufts by rank, those that stay longest first; reach: of them from the middle
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
     float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
