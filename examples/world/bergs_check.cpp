@@ -5,6 +5,7 @@
 // HEIGHT: of the eye over the still sea, below zero under it. PITCH: degrees above the horizon. SUN_AZIMUTH: from the way looked at.
 #include "Air.h"
 #include "Bergs.h"
+#include "Dive.h"
 #include "Floes.h"
 #include "Sea.h"
 #include <EGL/egl.h>
@@ -43,14 +44,14 @@ int main(int argc, char** argv) {
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     const auto arg=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
-    const double rad=gp::kPi/180, alt=arg(4,10), pitch=arg(5,0)*rad, heading=arg(6,0)*rad, high=arg(7,30)*rad, to=heading+arg(10,50)*rad;
+    const double rad=gp::kPi/180, alt=arg(4,10), pitch=arg(5,0)*rad, high=arg(7,30)*rad; double heading=arg(6,0)*rad, to=heading+arg(10,50)*rad;
     gw::SeaModel model; gw::Frame f; f.body=3; f.width=int(arg(8,960)); f.height=int(arg(9,540)); f.radius=model.radius; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::max(1.,std::fabs(alt)/50); f.seconds=20;
     Vec up=gp::direction(arg(2,-62),arg(3,0)), sun;
     const auto stand=[&] {
         const Vec east=gp::normalize(gp::cross({0,1,0},up)), north=gp::cross(up,east); f.eye=up*(f.radius+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
         sun=up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high); f.sun=f.toSceneAxis(sun); };
     f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar; f.camera.fovY=.8f; stand();
-    f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
+    const auto gaze=[&] { f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); }; gaze();
 
     gw::CloudAir air; gw::AirModel am; am.ozone=true; gw::CloudAir::Block scene{};
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[](Vec, double) { return -4000.0; }); sea.instant(true); sea.set(3,model);
@@ -62,13 +63,22 @@ int main(int argc, char** argv) {
     for (std::size_t i=2;i<maps.life.size();i+=3) maps.life[i]=std::uint8_t(std::clamp(share,0.0,1.0)*255);
     const gp::Ground ground(look,std::move(maps),128);
     gw::Floes floes({gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); }});
+    sea.ice({[](Vec) { return .3; },[&](const gw::Frame& g, double reach) { return bergs.around(g,reach) || floes.parts()>0; },[&](gfx::Device& d, const gw::Frame& g) { bergs.cast(d,g,500); floes.cast(d,g); }});
     dev->beginFrame(f.width,f.height);
     if (!floes.init(*dev)) { std::fprintf(stderr,"%s\n",floes.error().c_str()); return 1; }
     if (share>0) floes.set(*dev,3);
     if (!sea.init(*dev) || !bergs.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),bergs.error().c_str()); return 1; }
     if (const char* at=std::getenv("AT")) {
         double least=100, away=300; std::sscanf(at,"%lf %lf",&least,&away); gw::Frame g=f; g.altitude=1000; g.eye=up*(f.radius+1000); g.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({1,0,0},1.5f)); bergs.prepare(*dev,g); const auto b=bergs.closest(least);
-        if (b.length>0) { const Vec u=gp::normalize(b.at), e=gp::normalize(gp::cross({0,1,0},u)), n=gp::cross(u,e); up=gp::normalize(b.at-(e*std::sin(heading)+n*std::cos(heading))*away); stand(); std::printf("berg of %.0f m, ",b.length); }
+        if (b.length>0) { const Vec u=gp::normalize(b.at), e=gp::normalize(gp::cross({0,1,0},u)), n=gp::cross(u,e); up=gp::normalize(b.at-(e*std::sin(heading)+n*std::cos(heading))*away); stand(); std::printf("berg of %.0f m, ",b.length);
+            // WALL=METRES: so far from its wall at the height asked for, straight before it. The way there is that of the camera of the viewer.
+            if (const char* wall=std::getenv("WALL")) { const double room=std::atof(wall); Vec p=up*(f.radius+alt); const Vec go=e*std::sin(heading)+n*std::cos(heading);
+                for (int i=0;i<4000;++i) { const Vec q=bergs.push(p,room); if (gp::length(q-p)>1e-3) break; p=gp::normalize(p+go*.1)*(f.radius+alt); }
+                // SWIM=1: a diver at full speed against it for a minute; how close it comes and whether it ever is inside.
+                if (std::getenv("SWIM")) { gw::Dive d; d.start(0,p*(1/gp::length(p)),alt,heading,0,false); d.stroke(1,0,true); double worst=0, along=0; const Vec from=p;
+                    for (int k=0;k<3600;++k) { d.step(1/60.,f.radius,[](Vec) { return -900.; },[&](Vec q) { return bergs.push(q,.5); }); const Vec q=d.eye(f.radius); worst=std::max(worst,gp::length(bergs.push(q,.5)-q)); along=gp::length(q-from); }
+                    std::printf("swam %.0f m, at most %.3f m into the half metre before the ice, ",along,worst); }
+                const Vec way=b.at-u*gp::dot(b.at-p,u)-p; const auto up_=gp::normalize(p); heading=std::atan2(gp::dot(way,e),gp::dot(way,n)); to=heading+arg(10,50)*rad; up=up_; f.altitude=gp::length(p)-f.radius; std::printf("eye %.2f m high, ",f.altitude); stand(); f.eye=p; gaze(); } }
     }
     air.init(*dev); air.set(am,f.radius);
     gw::Program back, film;

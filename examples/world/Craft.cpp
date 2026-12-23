@@ -263,6 +263,20 @@ double Craft::nearest(int index, Vec eye, double jd) {
     return best;
 }
 
+double Craft::touch(int body, const std::string& id, Vec eye, Vec dir) {
+    const Item* it=find(body,id); if (!it) return NAN;
+    const auto s=shapes_.find(it->model); if (s==shapes_.end() || !s->second.model || s->second.skin.empty()) return NAN;
+    double best=-1;
+    const auto wide=[](float3 v) { return Vec{v.x,v.y,v.z}; };
+    for (const auto& t:s->second.skin) {
+        const Vec a=wide(t.a), u=wide(t.b)-a, v=wide(t.c)-a, p=cross(dir,v); const double det=dot(u,p); if (std::fabs(det)<1e-12) continue;
+        const Vec o=eye-a; const double x=dot(o,p)/det; if (x<0 || x>1) continue;
+        const Vec q=cross(o,u); const double y=dot(dir,q)/det; if (y<0 || x+y>1) continue;
+        const double z=dot(v,q)/det; if (z>1e-3 && (best<0 || z<best)) best=z;
+    }
+    return best;
+}
+
 void Craft::aim(int body, const std::string& id) { aimBody_=body; aim_=id; }
 
 bool Craft::finishes(gfx::Device& device) {
@@ -525,8 +539,8 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         // The engine has one lamp for its models: in the dark the searchlight takes the place of the star, shadows and all.
         const auto lamp=[&] {
             if (!f.torch.on() || body.star) return false;
-            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=render::dot(render::normalize(c),f.torch.to);
-            const float edge=std::clamp((way-f.torch.rim)/std::max(f.torch.full-f.torch.rim,1e-4f),0.f,1.f);
+            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=-render::dot(render::normalize(v),f.torch.to);
+            const float edge=std::clamp((way-f.torch.rim)/std::max((1-f.torch.rim)*.3f,1e-4f),0.f,1.f);       // the model is lit as a whole
             light.sunDir=render::normalize(v); light.sunIntensity=1.9f*f.torch.colour.x*edge*edge*(3-2*edge)*std::min(f.torch.reach*f.torch.reach/std::max(d*d,1e-6f),2.2f);
             light.skyColor={.05f,.055f,.065f}; light.groundColor={.04f,.04f,.04f};
             return true;

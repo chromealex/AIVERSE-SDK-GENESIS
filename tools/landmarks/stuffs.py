@@ -1,4 +1,4 @@
-"""What the famous buildings are made of: sixteen seamless squares of 1024 dots, drawn here from nothing, no photograph in them.
+"""What the famous buildings are made of: nineteen seamless squares of 1024 dots, drawn here from nothing, no photograph in them.
 
     python stuffs.py OUT_FOLDER [name ...]
 
@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 from kit import STUFFS
 
 N = 1024
-SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4)
+SIZE = dict(brick=2.24, plaster=3., ashlar=2.88, paint=2., seam=2.4, scales=1.44, gold=1., lead=2.4, glass=1.2, iron=1.6, flowers=1., rubble=3.2, wood=1.6, copper=2., concrete=3.6, cast=2.4, lime=2.24, panel=3.72, incertum=2.4, basalt=4.8, tiles=2.4)
 X, Y = np.meshgrid((np.arange(N) + .5) / N, (np.arange(N) + .5) / N)
 
 
@@ -80,6 +80,18 @@ def rubble(f): masonry(f, 'rubble', 7, (4, 6), 37, .018, .028, 1.6, .14, '#8d877
 def plaster(f):
     fine, mid, big = fog(41, 80, 500, .3), fog(42, 6, 80, 1.1), fog(43, 1, 8, 1.); flake = step(1.35, 1.6, fog(44, 5, 70, .9) + .25 * big); crack = 1 - step(.0, .035, np.abs(fog(45, 2, 34, 1.2))); crack *= step(.5, 1.2, fog(46, 1, 6, 1.)); h = .5 + fine * .05 + mid * .13 + big * .06 - flake * .5 - crack * .5; rain = np.maximum(streaks(47, 60, 2.), 0)
     v = .5 * np.exp(mid * .035 + fine * .02 - rain * .055 - np.maximum(big, 0) * .05 - crack * .35); c = flat(v) * (1 - flake[..., None]) + rgb('#b9a68c') * flat(np.exp(fine * .1)) * flake[..., None]; c = c * (1 - (rain * .02)[..., None] * np.array([0, .5, 1.5])); out(f, 'plaster', c, h, .006, .82 + mid * .03, 1 - flake * .85)
+
+
+def lime(f):
+    """Fresh whitewash over brickwork: the courses just show, no stains, no bare spots."""
+    _, ex, ey, _ = cells(28, 8, 11, .010, 1.); worn = fog(181, 5, 60, 1.); edge = np.minimum(ex, ey) * SIZE['lime'] + worn * .0014; body = step(.001, .013, edge); fine, mid, big = fog(182, 80, 500, .3), fog(183, 6, 80, 1.1), fog(184, 1, 6, 1.); rain = np.maximum(streaks(185, 60, 2.), 0)
+    brush = fog(186, 20, 260, .8); v = .5 * np.exp(mid * .014 + fine * .008 + brush * .008 - (1 - body) * .055 - rain * .022 - np.maximum(big, 0) * .015); out(f, 'lime', flat(v), body * .5 + fine * .04 + mid * .1 + brush * .05, .004, .86 + mid * .02, 1.)
+
+
+def panel(f):
+    """Limestone sawn into large even plates with thin joints, as the towers of the thirties wear it."""
+    ident, ex, ey, n = cells(4, 3, 29, .006); tone = np.random.default_rng(30).normal(0, .035, n)[ident]; edge = np.minimum(ex, ey) * SIZE['panel']; body = step(.001, .009, edge); fine, mid, big = fog(191, 90, 500, .3), fog(192, 6, 90, 1.), fog(193, 1, 6, 1.); rain = np.maximum(streaks(194, 50, 2.5), 0); pits = step(1.9, 2.6, fog(195, 90, 400, .4))
+    v = .5 * np.exp(mid * .022 + fine * .02 + tone - (1 - body) * .30 - rain * .04 - np.maximum(big, 0) * .03 - pits * .12); out(f, 'panel', flat(v) * (1 + big[..., None] * np.array([.012, 0, -.02])), body * .5 + fine * .05 + mid * .08 - pits * .2, .005, .80 + mid * .02, 1.)
 
 
 def cast(f):
@@ -168,6 +180,40 @@ def flowers(f):
     im = im.resize((N, N), Image.LANCZOS); c = np.asarray(im, np.float32) / 255; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); fine, mid = fog(161, 80, 500, .3), fog(162, 4, 60, 1.); lost = step(1.3, 1.9, mid + fine * .3)[..., None] * .7; c = (c * (1 - lost) + rgb('#d9cfbb') * lost) * flat(np.exp(mid * .05 + fine * .03)); out(f, 'flowers', c, .5 + mid * .1 + fine * .05, .004, .84, 0.)
 
 
+def stones(seed, count, stretch=1.):
+    """Seamless irregular stones: the number of the stone at each dot and how far its edge is, in shares of the square."""
+    from scipy.spatial import cKDTree
+    r = np.random.default_rng(seed); k = int(round(count ** .5)); g = np.stack(np.meshgrid(np.arange(k), np.arange(k)), -1).reshape(-1, 2); p = (g + .5 + r.uniform(-.42, .42, g.shape)) / k; n = len(p)
+    around = np.array([(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)]); every = np.concatenate([p + d for d in around]) * (1, stretch); bend = np.stack([fog(seed + 1, 3, 60, 1.2), fog(seed + 2, 3, 60, 1.2)], -1) * .0035
+    q = np.stack([X, Y], -1) + bend; tree = cKDTree(every); d, i = tree.query((q * (1, stretch)).reshape(-1, 2), k=3); a, b, c = (every[i[:, j]] for j in range(3)); at = (q * (1, stretch)).reshape(-1, 2)
+    edge = lambda u, v: (((u + v) / 2 - at) * (v - u)).sum(1) / np.linalg.norm(v - u, axis=1)
+    return (i[:, 0] % n).reshape(N, N), np.minimum(edge(a, b), edge(a, c)).reshape(N, N), n
+
+
+def incertum(f):
+    """Opus incertum: fist-sized lava, limestone of the Sarno and red cruma in grey lime mortar, worn by nineteen centuries and by restorers."""
+    ident, e, n = stones(171, 19 * 19, 1.18); r = np.random.default_rng(172); size = SIZE['incertum']; fine, mid, big = fog(173, 80, 500, .35), fog(174, 6, 90, 1.), fog(175, 1, 7, 1.); e = e * size + mid * .002
+    body = step(.008, .017, e); dome = np.sqrt(np.clip(e / .05, 0, 1)); pits = step(1.3, 2.1, fog(176, 50, 300, .5)); kind = r.choice(4, n, p=(.58, .22, .09, .11))[ident]; tone = r.normal(0, .2, n)[ident]
+    kinds = np.array([rgb(c) for c in ('#5c5853', '#938870', '#6a4c41', '#7f725c')])[kind]; stone = kinds * flat(np.exp(tone + mid * .09 + fine * .07 - pits * .5)); mortar = rgb('#8f8571') * flat(np.exp(fine * .1 + mid * .1)); c = stone * body[..., None] + mortar * (1 - body[..., None])
+    lichen = step(1.2, 1.9, fog(177, 6, 120, .8) + .5 * big)[..., None] * .55; c = c * (1 - lichen) + rgb('#b9b39c') * lichen; c = c * flat(np.exp(-.10 * np.maximum(streaks(178), 0) - .10 * np.maximum(big, 0)))
+    h = body * (.45 + .5 * dome) + r.normal(0, .08, n)[ident] * body + mid * .03 + fine * .03 - pits * .2 * body; out(f, 'incertum', c, h, .022, np.clip(.88 + mid * .03, 0, 1), .22)
+
+
+def basalt(f):
+    """The streets: slabs of lava, many-cornered, fitted, polished by feet."""
+    ident, e, n = stones(181, 7 * 7); r = np.random.default_rng(182); size = SIZE['basalt']; fine, mid, big = fog(183, 90, 500, .35), fog(184, 6, 90, 1.), fog(185, 1, 8, 1.); e = e * size + mid * .004
+    body = step(.008, .022, e); dome = 1 - (1 - np.clip(e / .13, 0, 1)) ** 2.2; pits = step(1.7, 2.5, fog(186, 60, 400, .5)); tone = r.normal(0, .13, n)[ident]; tint = r.normal(0, 1, n)[ident][..., None] * np.array([.035, .0, -.03])
+    c = rgb('#7b7873') * flat(np.exp(tone + mid * .08 + fine * .06 - pits * .3 - .06 * big)) * (1 + tint); dirt = rgb('#8a7c66') * flat(np.exp(fine * .12 + mid * .12)); c = c * body[..., None] + dirt * (1 - body[..., None])
+    h = body * (.25 + .7 * dome) + (r.normal(0, .05, n)[ident] + r.normal(0, 1, n)[ident] * (X - .5) * .05) * body + mid * .025 + fine * .012 - pits * .08; out(f, 'basalt', c, h, .034, np.clip(.78 - .1 * dome + pits * .15 + mid * .03, 0, 1), .25)
+
+
+def tiles(f):
+    """Roman roofs of today's shelters: flat tegulae with raised rims, imbrices over the joints; ridge upwards."""
+    size = SIZE['tiles']; cols, rows = 5, 6; u = X * cols; k = np.floor(u).astype(int) % cols; fx = np.abs(u - np.floor(u) - .5) * size / cols; v = (1 - Y) * rows; j = np.floor(v).astype(int) % rows; fy = v - np.floor(v); r = np.random.default_rng(191); wide = .075 + .012 * (1 - fy)
+    cover = fx < wide; arch = np.sqrt(np.clip(1 - (fx / wide) ** 2, 0, 1)) * cover; shelf = (1 - fy) * .16; h = np.where(cover, .35 + .55 * arch, .14) + shelf; ident = (j * cols + k) * 2 + cover; fine, mid, big = fog(192, 70, 500, .4), fog(193, 5, 80, 1.), fog(194, 1, 7, 1.); tone = r.normal(0, .17, cols * rows * 2)[ident]; tint = r.normal(0, 1, cols * rows * 2)[ident][..., None] * np.array([.09, 0, -.08]); gap = step(.05, .0, fy) * .5 + step(.012, .0, np.abs(fx - wide)) * .5
+    c = rgb('#8f6c5a') * flat(np.exp(tone + mid * .12 + fine * .07 - gap * .9 - .1 * np.maximum(big, 0))) * (1 + tint); moss = step(1., 2., mid + .7 * big)[..., None] * .55; c = c * (1 - moss) + rgb('#6f6a55') * moss; out(f, 'tiles', c, h + fine * .008 + mid * .01, .085, .86, .3)
+
+
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
     for n in sys.argv[2:] or STUFFS:
@@ -175,4 +221,4 @@ if __name__ == '__main__':
     # What a stuff is from afar, for Stuffs.h.
     if len(sys.argv) == 2:
         rows = [np.asarray(Image.open(f'{sys.argv[1]}/{n}.webp').convert('RGB'), np.float64).reshape(3, -1, 3) / 255 for n in STUFFS]; row = lambda v: ','.join(f'{x:.3f}' for x in v); m = [(np.sqrt((r[0] ** 2).mean(0)), r[1].mean(0), r[2].mean(0)) for r in rows]
-        print('const vec4 stuffLook[16]=vec4[16](' + ','.join(f'vec4({row((*l, k[0]))})' for l, f, k in m) + ');\nconst vec2 stuffMore[16]=vec2[16](' + ','.join(f'vec2({row((f[2], k[2]))})' for l, f, k in m) + ');\nconst float stuffSize[16]=float[16](' + ','.join(f'{SIZE[n]:.3f}' for n in STUFFS) + ');')
+        print(f'const vec4 stuffLook[{len(m)}]=vec4[{len(m)}](' + ','.join(f'vec4({row((*l, k[0]))})' for l, f, k in m) + ');\nconst vec2 stuffMore[%d]=vec2[%d](' % (len(m), len(m)) + ','.join(f'vec2({row((f[2], k[2]))})' for l, f, k in m) + ');\nconst float stuffSize[%d]=float[%d](' % (len(m), len(m)) + ','.join(f'{SIZE[n]:.3f}' for n in STUFFS) + ');')

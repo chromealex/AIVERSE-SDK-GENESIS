@@ -139,12 +139,16 @@ public:
             lot(i,l,n);
         }
     }
+    /// The pictures go, lacks() asks for them again; the models are small.
+    void rest(gfx::Device& dev) {
+        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        if (sampler_.valid()) { dev.destroySampler(sampler_); sampler_={}; } has_=0;
+    }
     void shutdown(gfx::Device& dev) {
         for (auto* b:{&points_,&index_,&quad_,&quadIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         for (auto* p:{&pipe_,&clearPipe_,&castPipe_,&underPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&shader_,&castShader_,&underShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
-        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
-        kinds_.clear(); heap_.clear(); has_=0;
+        rest(dev); kinds_.clear(); heap_.clear();
     }
 private:
     static float speed(town::Way w) { static constexpr float k[]{0,28,22,13.5f,12.5f,11.5f,8,9,5}; return k[std::min<int>(w,8)]; }
@@ -253,7 +257,7 @@ void main(){
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n)*v_town.x, high=clamp(v_at.z,0.,3.), nu=dot(n,up);
   float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30; open*=v_town.y;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10; low=mix(low,v_back.rgb,v_back.a); vec3 day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);
-  day+=vec3(1.,.68,.38)*night*(.10+.26*max(nu,0.)+.12*max(dot(n,normalize(v_y*sign(v_at.y+.001)+up*.8)),0.))*mix(open,1.,.4)*(1.-v_back.a);       // the lamps of the street stand over it and at its sides
+  day+=vec3(1.,.68,.38)*night*(.10+.26*max(nu,0.)+.12*max(dot(n,normalize(v_y*sign(v_at.y+.001)+up*.8)),0.))*mix(open,1.,.4)*(1.-v_back.a)+torchOn(v_pos,n,n,cMore.x);       // the lamps of the street stand over it and at its sides
   float nv=max(dot(n,v),0.02); vec3 re=reflect(-v,n), h2=normalize(v+aTo.xyz); float nh=max(dot(n,h2),0.), fd=pow(1.-max(dot(h2,v),0.),5.), fe=pow(1.-nv,5.);
   float r=clamp(rough,.03,1.), a2=pow(max(r,.045),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.1))*nl*shade*step(0.,mu);
   vec3 f0=mix(vec3(.04),color,metal), env=around(re,up,v_sky,low,mu,r*.6)*mix(1.,.35,r)*open;

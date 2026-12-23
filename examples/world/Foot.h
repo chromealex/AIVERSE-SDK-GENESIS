@@ -37,6 +37,7 @@ public:
     void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5,1.5); }
     /// Where the walker wants to go: ahead and aside, -1..1. Holds until the next call.
     void push(double ahead, double aside, bool fast) { const double l=std::max(1.,std::hypot(ahead,aside)); ahead_=ahead/l; aside_=aside/l; fast_=fast; }
+    double pushed() const { return ahead_; }
     void jump() { if (on_ && lift_<=0 && rise_<=0) rise_=leap_; }
 
     template<class Height, class Free> void step(double dt, double radius, const Height& height, const Free& free) {

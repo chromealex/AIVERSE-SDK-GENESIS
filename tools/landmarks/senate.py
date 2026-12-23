@@ -6,6 +6,7 @@ import numpy as np
 
 from facade import PANE, hipped, many, opening
 from gothic import shaft
+from russian import fresh
 from kit import Frame, arc, grow, rect, ring, srgb, wall
 
 WALL, WHITE, STONE, ROOF, DOME, TIN = srgb('#c79a45'), srgb('#e6e1d3'), srgb('#b3ab9b'), srgb('#4d5a55'), srgb('#3f4d47'), srgb('#6e7a74')
@@ -108,5 +109,6 @@ def arsenal(B):
 
 
 def build(B):
+    fresh(B)
     B.shift = (-AT[0], -AT[1], 0.); B.foot = 6.
     palace(B); arsenal(B)

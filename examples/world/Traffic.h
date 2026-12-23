@@ -116,11 +116,10 @@ public:
         for (auto& l:lists_) l.clear();
         marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
         const double now=clock(), dt=std::clamp(now-last_,0.,1.); const bool pause=now-last_>20; last_=now;
-        if (f.pixels<40) return;
-        if (!load(dev)) return;
+        if (f.pixels<40 || f.altitude>kLow || !load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
-        if (planes && f.altitude<5e5) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
+        if (planes) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
         if (railways && f.altitude<kTrainTop) run(dt,pause); else ran_=false; lastEye_=f.eye;
         // Largest first: their own pictures are worth most.
         dress(dev);
@@ -155,6 +154,13 @@ public:
         return planet::length(eye-lastEye_)<2000 ? std::max({nearest_-planet::length(eye-lastEye_),nearest_*.2,.5}) : 1e300;
     }
     double ready() const override { return wants_ ? double(has_)/wants_ : 1; }
+    void rest(gfx::Device& dev, int body) override {
+        if (body!=body_) return;
+        for (auto& l:lists_) l.clear();
+        for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        for (auto* t:{&farColor_,&farFinish_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        drawn_=false;
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* t:{&farColor_,&farFinish_,&bodies_.sheet,&quads_.sheet,&ribbons_.sheet}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
@@ -166,6 +172,7 @@ public:
 
 private:
     static constexpr int kModels=24, kLevels=4, kRow=256, kSteps=16;
+    static constexpr double kLow=5e5;              // the eye higher than this: nothing at all
     static constexpr double kTrainTop=90000;        // the eye higher than this: no trains
     struct Point { float at[4], uv[2]; std::uint8_t normal[4]; };       // metres; material + openness
     struct Model {
@@ -194,12 +201,12 @@ private:
 
     // ---- files
     bool load(gfx::Device& dev) {
-        if (loaded_) return true;
+        if (loaded_ && farColor_.valid()) return true;
         if (broken_) return false;
         bool all=true; for (const char* n:{"models.bin","far_c.jpg","far_f.jpg"}) { const int k=wanted_(n); all&=k==1; if (k<0) { error_=std::string("traffic: no ")+n; broken_=true; } }
         if (!all) return false;
         std::string b; int w=0; broken_=true;
-        if (!read_("models.bin",b) || !models(dev,b)) { error_="traffic: models.bin is broken"; return false; }
+        if (!loaded_ && (!read_("models.bin",b) || !models(dev,b))) { error_="traffic: models.bin is broken"; return false; }
         if (!picture(dev,"far_c.jpg",0,farColor_,w) || !picture(dev,"far_f.jpg",0,farFinish_,w)) { error_="traffic: no far pictures"; return false; }
         loaded_=true; broken_=false; return true;
     }
@@ -420,6 +427,7 @@ void main() {
     float open=mix(0.3,1.0,clamp(v_open,0.0,1.0));
     vec3 around=mix(ground,v_sky,0.5+0.5*dot(N,up));
     vec3 c=base*(1.0-metal)*(v_sun*nl*shade*mix(1.0,open,0.3)+around*open)+F*spec*v_sun*nl*shade+Fe*env*open*(1.0-0.6*rough);
+    c+=(base*(1.0-metal)+f0*0.5)*torchOn(v_pos,N,N,t_sun.w)+torchShine(v_pos*t_sun.w,N,mix(200.0,12.0,rough));
     c+=f.g*v_look.w*vec3(1.0,0.80,0.52)*1.1+base*v_look.w*vec3(0.012,0.014,0.020)*(1.0+0.6*dot(N,up));      // lit windows, light of the stars
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
