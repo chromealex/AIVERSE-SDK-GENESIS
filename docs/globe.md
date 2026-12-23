@@ -347,8 +347,12 @@ library: only the standard library, so it builds for wasm as it is.
 - Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
   small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
   shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
-  slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
-  opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
+  slope. A tile takes 18-46 ms, a mesh opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume
+  within 3 %, tiles meet.
+- Six bodies hang over themselves or stand steep: comet 67P, Arrokoth, Itokawa, Toutatis, Eros, Ida. One height in a direction
+  cannot tell their necks and hollows, so `tools/solar/fold.py` lays their skin out on a ball without a fold, and a tile is a
+  piece of that skin (`Surface::folded()`, `lay()`, `spots()`). Whoever asks what lies in a direction or along a look is answered
+  by a ray through the loaded tiles (`Ground::cast()`, `nearest()`, `height()` with the place of the asker).
 
 ### Ice
 

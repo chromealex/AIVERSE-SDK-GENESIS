@@ -95,5 +95,6 @@ GENESIS_LANG({
 "Дождь и ветер":"Regen und Wind",
 "Гроза рядом":"Ein Gewitter in der Nähe",
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Der Donner kommt nach dem Blitz: Der Schall braucht so viele Sekunden, wie es die Schallgeschwindigkeit in dieser Luft verlangt.",
-"Смерч рядом":"Ein Tornado in der Nähe"
+"Смерч рядом":"Ein Tornado in der Nähe",
+"Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium."
 });

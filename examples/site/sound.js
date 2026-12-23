@@ -191,6 +191,7 @@ function pick(w,s,choice){
     if(choices.length&&choice!==ring)return {...file(rec[0],{title:T(rec[2]),text:T(rec[3])}),layers:[{file:rec[0],gain:AFAR}],choices};
     return {key:ring,choices,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
       layers:[{make:'hole',with:q.with,gain:AFAR*(q.hz*k>9e3?0:1)*(f?1-clamp(f.dark||0,0,1):1),rate:clamp(k,.05,30)}]};}
+  if(w.deep)return none(T('Здесь тихо'),T('Между звёздами пустота, звуку не в чем идти.'));
   if(w.kind==='companion')return none(T('Здесь тихо'),T('Звенит сама чёрная дыра рядом: перейдите к ней.'));
   const dead=w.neutron||w.beside||w.pulsar;
   if(w.dead&&!dead)return none(T('Здесь тихо'),T('Как вращается эта звезда, никто пока не увидел, поэтому переводить в звук нечего.'));
