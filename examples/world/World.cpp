@@ -778,6 +778,33 @@ public:
         if (length(eye)>R*60 || (!any && !b.stands && RingEye::ahead(bandOf(host),R,eye,d)>1e29)) return false;
         const Axes& a=pose_.look; course.take(worlds,host,eye,a); raft.start(host,eye,{a.x,a.y,a.z}); pose_={host,eye,a}; later.on=false; return dirty=true;
     }
+    // ---- what a link has to say where there is no latitude; angles in degrees
+    /// 1: round a craft, in its own axes: latitude, longitude, distance (m), tilt, heading. 2: over the rings: km from the axis, m over their plane, longitude,
+    /// heading from the way outwards (so it stays while the ring carries the camera on), pitch, over 90 with the head down. 0: a latitude tells it all.
+    int placing(double* o) const {
+        if (raft.on()) {
+            const Vec e=raft.eye(); const double lon=std::atan2(e.z,e.x);
+            const auto t=raft.axes(); const double up=std::asin(clampd(-t.back.y,-1,1)); const bool down=t.up.y<0;
+            o[0]=std::hypot(e.x,e.z)/1000; o[1]=e.y; o[2]=lon*180/kPi; o[3]=std::remainder(raft.heading()+lon+(down ? kPi : 0),2*kPi)*180/kPi; o[4]=(down ? kPi-up : up)*180/kPi; return 2;
+        }
+        if (!craftAt(course.body()) || course.flying()) return 0;
+        const Spot at=course.spot(); const Vec d=normalize(at.direction);
+        o[0]=planet::latitude(d); o[1]=planet::longitude(d); o[2]=at.distance; o[3]=at.tilt*180/kPi; o[4]=at.heading*180/kPi; return 1;
+    }
+    /// The camera stands there at once. False: it is not beside that craft yet, or these rings are not ready.
+    bool place(int kind, const double* q) {
+        for (int i=0;i<5;++i) if (!std::isfinite(q[i])) return false;
+        if (kind==1) {
+            if (!craftAt(course.body()) || course.flying() || q[2]<=0) return false;
+            go(course.body(),{planet::direction(q[0],q[1]),q[2],q[4]*kPi/180,clampd(q[3],0,180)*kPi/180},false); return true;
+        }
+        const int host=course.body()>=0 && space.bodies[std::size_t(course.body())].stands ? space.bodies[std::size_t(course.body())].parent : course.body();
+        if (kind!=2 || !rings || host<0 || !rings->has(host) || course.flying()) return false;
+        const double R=space.bodies[std::size_t(host)].radius, r=q[0]*1000, lon=q[2]*kPi/180, h=q[3]*kPi/180-lon, p=q[4]*kPi/180; const Vec eye{r*std::cos(lon),q[1],r*std::sin(lon)};
+        if (length(eye)<R*1.02 || length(eye)>R*60) return false;
+        const Vec f{std::sin(h)*std::cos(p),std::sin(p),std::cos(h)*std::cos(p)}, x{-std::cos(h),0,std::sin(h)}; const Axes look{x,cross(x,f),f*-1};
+        hold(); course.take(worlds,host,eye,look); raft.start(host,eye,{look.x,look.y,look.z}); pose_={host,eye,look}; later.on=false; landing.body=-1; cut_=seconds; return dirty=true;
+    }
     // Seconds of the ring in a second here. True time shows next to nothing: two blocks ten metres apart part by four millimetres a second. Close to one block
     // the time is true, else crumbs would whirl under the lens; so high that no motion is seen it stands, and the machine rests.
     double flow=20, flowing=0, ride_=0, lent_=0, berth_=0;           // wanted, as it is now, where the camera rides, days that went by faster than for the page, seconds at a place among the blocks
@@ -2003,6 +2030,9 @@ EMSCRIPTEN_KEEPALIVE const double* world_ring() {
     static double s[6]; const auto& r=app->raft; s[0]=r.on(); if (!r.on()) return s;
     const auto p=r.eye(); s[1]=r.room(app->bandOf(r.body())); s[2]=std::hypot(p.x,p.z); s[3]=p.y; s[4]=app->ringOpen(r.body(),p); s[5]=app->flowing; return s;
 }
+/// For links (examples/site/address.js): what is told, 0 nothing, 1 round a craft, 2 over the rings, and its five numbers (App::placing).
+EMSCRIPTEN_KEEPALIVE const double* world_placing() { static double s[6]; s[0]=app->placing(s+1); return s; }
+EMSCRIPTEN_KEEPALIVE int world_place(int kind, double a, double b, double c, double d, double e) { const double q[5]{a,b,c,d,e}; return app->place(kind,q); }
 /// Seconds of the rings in a second here, 0..3600; 1: true time.
 EMSCRIPTEN_KEEPALIVE void world_flow(double rate) { app->flow=std::isfinite(rate) ? clampd(rate,0,3600) : 1; app->dirty=true; }
 /// Into a black hole from where the camera stands. what: 0 let go, 1 hang on the engine, 2 the head goes by itself again. 0: not possible here.
