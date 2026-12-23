@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
@@ -114,6 +115,16 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,m->relief.data(),std::move(m->pictures[0]),std::move(m->pictures[1]),{},std::move(m->pictures[2])}));
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// A rocky planet from its numbers alone (planet/Imagine.h, worlds.json): a globe.json and the files that would lie beside it. Seconds of work.
+/// `which`: 0 globe.json, 1 the relief as height.bin unpacked, 2 life and 3 ground, half as wide, 4 the clouds; three bytes a pixel. 0: not such numbers.
+EMSCRIPTEN_KEEPALIVE planet::Imagined* world_imagine(const char* json, int length, int width) {
+    auto o=std::make_unique<planet::Imagined>(planet::imagine({json,std::size_t(length)},width)); return o->globe.empty() ? nullptr : o.release();
+}
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* o, int which) {
+    return which==0 ? reinterpret_cast<const std::uint8_t*>(o->globe.data()) : which==1 ? o->relief.data() : which==2 ? o->life.data() : which==3 ? o->ground.data() : o->clouds.data();
+}
+EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
+EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
 /// Its maps are not needed any more; the number stays taken.
 EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
