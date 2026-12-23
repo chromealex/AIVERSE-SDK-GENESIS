@@ -91,5 +91,6 @@ GENESIS_LANG({
 "он нарастает, когда к нам поворачивается её горячая сторона.":"crece cuando su lado caliente gira hacia nosotros.",
 "удар на каждом обороте, когда её луч проходит мимо нас.":"un golpe en cada vuelta, cuando su haz pasa ante nosotros.",
 "На экране вращение замедлено, звук не замедлен.":"En la pantalla el giro está ralentizado, el sonido no.",
-"Период измерен, сила и форма ударов рассчитаны примерно.":"El periodo está medido; la fuerza y la forma de los golpes son un cálculo aproximado."
+"Период измерен, сила и форма ударов рассчитаны примерно.":"El periodo está medido; la fuerza y la forma de los golpes son un cálculo aproximado.",
+"Между звёздами пустота, звуку не в чем идти.":"Entre las estrellas hay vacío: el sonido no tiene por dónde viajar."
 });

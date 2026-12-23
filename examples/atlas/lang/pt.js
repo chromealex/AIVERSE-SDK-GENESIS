@@ -3704,6 +3704,5 @@ GENESIS_LANG({
 "Место каждой звезды измерено":"O lugar de cada estrela está medido",
 "Число и плотность звёзд измерены":"Número e densidade de estrelas medidos",
 "Места звёзд на небе измерены":"Posições das estrelas no céu medidas",
-"Яркость показана как на снимке с выдержкой.":"O brilho é mostrado como numa foto de longa exposição.",
-"Между звёздами пустота, звуку не в чем идти.":"Entre as estrelas há vazio: o som não tem por onde viajar."
+"Яркость показана как на снимке с выдержкой.":"O brilho é mostrado como numa foto de longa exposição."
 });
