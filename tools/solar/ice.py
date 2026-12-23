@@ -91,7 +91,7 @@ def neptune(disc, lat, rng):
 # name, half axis, km; width at the near and the far end of the orbit; optical depth there; eccentricity; where the near end lies. French et al. 1991; Karkoschka 2001
 URANUS = (("6", 41837, 1.6, 2.2, .25, .18, .0010, 20), ("5", 42234, 1.9, 4.9, .48, .18, .0019, 140), ("4", 42570, 2.4, 4.4, .30, .16, .0011, 250), ("alpha", 44718, 4.8, 10, .7, .3, .0008, 80), ("beta", 45661, 6.1, 11.4, .35, .20, .0004, 200),
           ("eta", 47175, 1.9, 2.7, .25, .16, 0, 0), ("eta c", 47196, 40, 40, .02, .02, 0, 0), ("gamma", 47627, 3.6, 4.7, .9, .7, .0011, 310), ("delta c", 48293, 11, 11, .03, .03, 0, 0), ("delta", 48300, 4.1, 6.1, .6, .3, 0, 0), ("lambda", 50023, 2, 2, .1, .1, 0, 0), ("epsilon", 51149, 19.7, 96.4, 2.5, .5, .0079, 170))
-NEPTUNE = (("Le Verrier", 53200, 113, .0062), ("Lassell", 55200, 4000, 1e-4), ("Arago", 57200, 100, .003), ("Adams", 62932, 32, .011))
+NEPTUNE = (("Galle", 42000, 2000, 1e-4), ("Le Verrier", 53200, 113, .0062), ("Lassell", 55200, 4000, 1e-4), ("Arago", 57200, 100, .003), ("Adams", 62932, 32, .011))
 ARCS = ((247, 257, .09), (261, 264, .07), (265, 266, .07), (276, 280, .06), (284.5, 285.5, .04))        # Porco 1991, Voyager 2: Fraternite, Egalite 2 and 1, Liberte, Courage
 
 
@@ -106,6 +106,7 @@ def rings(key, lo, hi, n=4096):
         for name, a, w, t in NEPTUNE: tau = np.maximum(tau, part(a, w) * t * NEPTUNE_BOOST)
         for a, b, t in ARCS:
             on = step(a - .6, a + .4, f) * (1 - step(b - .4, b + .6, f)) * (.8 + .2 * np.cos(np.radians(f * 41))); tau = np.maximum(tau, on[:, None] * part(62932, 15 * 2) * t * NEPTUNE_BOOST)
+        tau = np.where(tau > 0, np.maximum(tau, 1 / 255), 0)           # Galle and Lassell are fainter than one step of the picture: they get that one
         colour = (.40, .35, .32)
     out = np.empty((m, n, 4)); out[..., :3] = colour; out[..., 3] = np.exp(-tau); return Image.fromarray((out * 255 + .5).astype(np.uint8))
 

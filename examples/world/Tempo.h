@@ -53,6 +53,8 @@ public:
     void rest(bool on) { if (on || rest_) { count_=late_=row_=0; sum_=long_=0; } rest_=on; }
     /// For measurements: this scale and no other; 0 lets go.
     void hold(double scale) { held_=scale>0 ? std::clamp(scale,.5,1.0) : 0; }
+    /// How much of the finest detail a moving picture may leave out: 0 nothing, 1 some, 2 all that is not missed in motion.
+    int thrift() const { const double s=scale(); return s<.7 ? 2 : s<.95 ? 1 : 0; }
     /// Share of the work of marches through clouds, once fewer pixels are not enough.
     double effort() const { return spare_; }
 

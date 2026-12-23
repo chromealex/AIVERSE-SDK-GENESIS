@@ -52,6 +52,18 @@ public:
         if (!p.shape.valid() || !p.place.valid()) return false;
         epoch_=epoch; pieces_.push_back(p); return true;
     }
+    /// The orbits take 50 MB, so the page brings them only when they are to be seen.
+    /// all: how many asteroids there will be; have(), want(): so many are here, so many the picture needs.
+    void expect(double all) { all_=all; }
+    double have() const { double n=0; for (const auto& p:pieces_) n+=p.count; return n; }
+    double want() const { return want_; }
+    /// Every frame, before dust(), with the seconds of the world: half a minute out of sight, and they go.
+    void rest(gfx::Device& dev, double seconds) {
+        if (want_>0 || seconds<seen_) seen_=seconds;
+        want_=0; if (seconds-seen_<30 || all_<=0) return;
+        for (auto& p:pieces_) { dev.destroyTexture(p.shape); dev.destroyTexture(p.place); }
+        pieces_.clear();
+    }
 
     /// How thick the belts are at a place, 0..1; metres from the Sun, axes of space.
     double thick(Vec sun) const {
@@ -104,8 +116,9 @@ public:
     }
     /// After the sky, over it. strength: 0 hides it.
     void dust(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float strength=1) {
-        if (pieces_.empty() || strength<=0) return;
-        double all=0; for (const auto& p:pieces_) all+=p.count;
+        if (strength<=0) return;
+        const double all=all_>0 ? all_ : have(), soon=strength*1.3+.05; want_=all*std::min(1.,.04+4*soon*soon);
+        if (pieces_.empty()) return;
         const double clear=strength; strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
         Dust u{}; put(u.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view());
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
@@ -171,6 +184,7 @@ private:
     bool ok_=false; std::string error_;
     gfx::ShaderHandle stoneShader_, dustShader_; gfx::PipelineHandle stonePipe_, dustPipe_; gfx::BufferHandle index_, dirs_;
     blocks::Range mesh_[kLods]{};
+    double all_=0, want_=0, seen_=0;
     std::vector<Piece> pieces_; std::array<std::vector<Stone>,kLods> lists_; std::vector<float> data_; std::array<Cells,kKinds> cells_;
     gfx::TextureHandle table_[3]; int high_[3]{}, at_=0, count_=0;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;

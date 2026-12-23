@@ -38,7 +38,7 @@ public:
     void normals(bool on) { normals_=on; }
     /// What stands on the bed beside the animals: it throws shadows and light in the lamp.
     Stage stage;
-    /// Beside a wreck the lamps are those of a survey vessel: on an arm to the side of the eye, so that things have shadows one can see.
+    /// Beside a wreck the camera keeps the red of rust and the lamp has a wider face, as on a survey vessel.
     void survey(bool on) { survey_=on; }
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
@@ -209,6 +209,7 @@ public:
         const double cold=std::min(s,sst_.empty() ? std::clamp(coldC_*.2+1,-1.5,std::max(1.5,middleC_-12)) : 1.4), warm=z<50 ? 1 : .72*std::exp(-(z-50)/230)+.28*std::exp(-(z-50)/1050);
         return {z,bedM_,m.pressurePa+g*(1025*z+.0023*(g/9.80665)*z*z),cold+(s-cold)*warm+std::max(0.,z-4000)*1.5e-4*g/9.80665,std::exp(-sea_.lossDown().z*z),!sst_.empty()};
     }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) lantern_.rest(dev); }
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
         models_.clear(); lantern_.shutdown(dev); siltPass_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
@@ -225,7 +226,7 @@ private:
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, out_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_;
@@ -287,15 +288,8 @@ private:
         const auto reach=[&](Vec d) { d=planet::normalize(d); for (double t=.3;t<60;t*=1.25) { const Vec q=f.eye+d*t; if (planet::length(q)-f.radius-sea_.model().level<bedHeight(planet::normalize(q))) return t; } return 60.; };
         const double bed=std::sqrt(reach(look)*reach(look-lens.y*.44)), seen=std::min(to,bed), want2=seen>40 ? 5 : std::max(seen,.8);      // nothing in sight: open water does not call for more light
         ahead_=instant_ ? want2 : ahead_+(want2-ahead_)*(1-std::exp(-f.dt/.6));
-        const double set=std::min(ahead_,10.), arm=std::min(ahead_,5.);
-        const Vec held=survey_ ? lens.x*(-.42*arm)+lens.y*(.02*arm)+lens.z*(-.42*arm) : lens.x*.55+lens.y*.35+lens.z*.1;      // over the right shoulder of a diver; a vessel holds it out on an arm, near the thing itself
-        // Inside a hull or under a deck the arm is drawn in until no plate stands between the lamp and the eye, nor between it and what is in the middle of the picture.
-        double out=1;
-        if (stage.clear && to<30) {
-            const Vec mark=f.eye+look*(12*stage.clear(f.eye,f.eye+look*12)*.92);
-            for (const double k:{1.,.7,.45,.25,.1}) { out=k; const Vec p=f.eye+held*k; if (stage.clear(f.eye,f.eye+held*(k+.12))>=1 && stage.clear(p,mark)>=1) break; }
-        }
-        out_+=(out-out_)*(instant_ ? 1. : 1-std::exp(-f.dt/(out<out_ ? .15 : .6))); const Vec at=held*out_;
+        // A torch in the hand of whoever looks: it shines where the eye looks. The hand is a little off the eye, else no shadow would ever be seen.
+        const double set=std::min(ahead_,10.); const Vec at=(lens.x*.18-lens.y*.12)*std::min(ahead_,1.);
         const double from=planet::length(lens.z*-set-at), way=set+from, red=std::min(way,2*kRedReach);
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
          // The photographs of divers and small vessels were taken from some metres; close by their lamp is as white as any.
@@ -307,7 +301,7 @@ private:
         u.unit={float(f.unit),1,float(std::fmod(f.seconds,4096)),survey_ ? 1.f : 0.f};
         const Vec east=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), north=planet::cross(up,east);
         u.flow=pack(planet::normalize(east+north*.4),1.2*std::exp(-z/18)+.25);
-        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(lens.y*(survey_ ? -.22*arm : 0)+lens.z*(survey_ ? -std::max(ahead_,2.5) : -std::clamp(ahead_*1.5,1.,7.))-at),dark_);
+        u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(look*std::max(ahead_,3.)-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={2*lens.wide[1]/float(f.height),float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
         const Vec q=f.eye*(1/kFlakes); u.second={float(q.x-std::floor(q.x)),float(q.y-std::floor(q.y)),float(q.z-std::floor(q.z)),float(f.width)/float(f.height)};
@@ -473,13 +467,13 @@ out vec2 vQ; flat out vec4 vAt; flat out vec4 vHow;
 void main(){ int id=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); uint h=hsh(ivec3(id,3,5),19u); vec3 r=h3(h); float a=float(h>>8&0xffffu)/65535., time=lUnit.z;
   vec3 up=normalize(lFlow.xyz), p=(fract(r-lSecond.xyz+vec3(sin(time*.2+a*40.),cos(time*.23+a*17.),cos(time*.17+a*31.))*.01)-.5)*10.; float d=length(p), big=.0006+.0022*a*a*a, blur=smoothstep(1.2,.25,d);
   vec4 g=lClip*vec4(p/lUnit.x,1.); vec2 px=vec2(length(vec3(lClip[0][0],lClip[1][0],lClip[2][0])),length(vec3(lClip[0][1],lClip[1][1],lClip[2][1])));
-  float s=max(big*(1.+blur*5.),d*.0011); vQ=q; vAt=vec4(p,min(1.,big*big/(s*s)*(1.+blur*2.))); vHow=vec4(a,blur,fract(a*77.7),0.); g.xy+=q*px*s/lUnit.x; gl_Position=g; }
+  float s=max(big*(1.6+blur*5.),d*.0022); vQ=q; vAt=vec4(p,min(1.,big*big/(s*s)*(1.+blur*2.))); vHow=vec4(a,blur,fract(a*77.7),0.); g.xy+=q*px*s/lUnit.x; gl_Position=g; }
 )";
     static constexpr const char* kFlake=R"(
 in vec2 vQ; flat in vec4 vAt; flat in vec4 vHow;
 void main(){ float r=length(vQ), d=length(vAt.xyz); if(r>1.) discard; if(dot(vAt.xyz,uUp.xyz)>uKd.w) discard; vec3 l, I=lampOn(vAt.xyz,l)*exp(-uLost.rgb*d); I=min(I,vec3(1.,1.1,1.25)*max(I.g,1e-6)); vec3 c=dayAt(vAt.xyz)*lGain.rgb*.75*.3183*.6*exp(-uLost.rgb*d)+I*lampSees(vAt.xyz)*.75*.3183;
-  c*=vAt.w*2.2*smoothstep(5.,3.2,d)*smoothstep(.12,.4,d); if(lAim.w>0.&&vHow.z>.965) c+=vec3(.05,.42,1.)*pow(max(0.,sin(lUnit.z*(.35+vHow.x)+vHow.x*90.)),14.)*lAim.w*.4;       // living light
-  o=vec4(rtsEncodeScene(c*smoothstep(1.,mix(.35,.75,vHow.y),r)),1.); }
+  c*=vAt.w*2.2*smoothstep(4.,1.4,d)*smoothstep(.3,1.1,d); c*=.22/(.22+max(c.r,max(c.g,c.b)));     /* far ones would look like stars, those before the glass like fog */ if(lAim.w>0.&&vHow.z>.965) c+=vec3(.05,.42,1.)*pow(max(0.,sin(lUnit.z*(.35+vHow.x)+vHow.x*90.)),14.)*lAim.w*.4*smoothstep(.5,1.4,d);       // living light
+  o=vec4(rtsEncodeScene(c*(1.-r*r)*(1.-r*r)),1.); }
 )";
     // Air that the diver takes along through the surface: a cloud of small bubbles, none like another, thrown down, slowed by the water at once
     // and gone up again, the large first. A bubble in water is a hole in it: its middle shows what is behind, its rim throws all light back.

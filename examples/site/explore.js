@@ -286,6 +286,8 @@ let story='',kind=0;
 const sorts=document.createElement('div');sorts.className='kinds';
 function kinds(){const v=active(),on=!!now&&ground(now).id==='earth'&&crafts.on;if(!on)kind=0;sorts.hidden=!on;if(on){spots.append(sorts);spots.hidden=false;sorts.innerHTML=CRAFT.map((c,i)=>`<button type="button" data-kind="${i}" aria-pressed="${i===kind}">${esc(T(c[1]))}</button>`).join('');}if(v&&v.filter)v.filter(CRAFT[kind][0]);}
 addEventListener('genesis:satellites',kinds);
+// The same places stand in the picture; those of the Earth have marks of their own.
+const pins=w=>{if(scene&&scene.places)scene.places(w.id,w.id==='earth'||w.swarm?[]:(w.highlights||[]).map((h,at)=>({at,title:h.title,lat:h.mark?h.mark[0]:h.lat,lon:h.mark?h.mark[1]:h.lon})).filter(h=>h.lat!=null));};
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids?w.line:'';spots.hidden=!list.length&&!story;
   spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();
@@ -297,9 +299,10 @@ function tell(o){                          // what the pointer is on: a moon, an
     o.radiusKm&&o.periodDays?T('{name}: радиус {r} км, оборот за {t}',{name:o.name,r:near2(o.radiusKm),t:T.n(+o.periodDays.toFixed(o.periodDays<20?1:0),'день')}):o.name||'');
 }
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
-  for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
+  const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
-  const h=now.highlights[+b.dataset.i];say(story=T(h.text));
+  const h=now.highlights[+b.dataset.i];if(v.maybe)v.maybe(!!h.maybe&&!was);if(h.maybe&&was){b.setAttribute('aria-pressed','false');say(story='');return;}      // what is not confirmed is drawn only while it is chosen
+  say(story=T(h.text));
   if(h.dive&&v.dive)v.dive();else if(h.go)v.go(h.go);else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 

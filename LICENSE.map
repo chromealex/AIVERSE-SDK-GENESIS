@@ -23,6 +23,7 @@ examples/atlas.py              PolyForm-Noncommercial-1.0.0
 examples/catalog.py            PolyForm-Noncommercial-1.0.0
 examples/coats.py              PolyForm-Noncommercial-1.0.0
 examples/evolution.py          PolyForm-Noncommercial-1.0.0
+examples/drift.py              PolyForm-Noncommercial-1.0.0
 examples/herds.py              PolyForm-Noncommercial-1.0.0
 examples/showcase.py           PolyForm-Noncommercial-1.0.0
 examples/site.py               PolyForm-Noncommercial-1.0.0
@@ -32,6 +33,7 @@ tools/craft/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/globe/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/landmarks/               PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/macro/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/mars/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/moon/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/places/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
 tools/plants/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
