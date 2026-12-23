@@ -7,8 +7,8 @@ namespace genesis::world {
 
 class Twister {
 public:
-    /// Where the foot stands: metres from the eye in the axes of the scene, y up. ceiling: from the foot to the clouds. grown 0..1: how far the funnel has come down.
-    struct Pose { Vec foot; double ceiling=900, grown=0, time=0, radius=55; bool sea=false; };
+    /// Where the foot stands: metres from the eye in the axes of the scene, y up. ceiling: from the foot to the clouds. grown 0..1: how far the funnel has come down. sense: 1 against the clock on a map, -1 with it.
+    struct Pose { Vec foot; double ceiling=900, grown=0, time=0, radius=55; bool sea=false; int sense=1; };
 
     void draw(gfx::Device& dev, const Frame& f, const Lens& lens, const Pose& p, const Clouds& clouds, const std::function<void(gfx::Device&, const Frame&)>& air, int steps) {
         const auto& noise=clouds.noise(); if (p.grown<.01 || !noise.ready()) return;
@@ -17,7 +17,7 @@ public:
         struct { float lens[4]; float4 x,y,z; float clip[4]; float4 more, foot, how, lean; } v{}; std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip);
         const auto axis=[&](Vec a) { const auto s=f.toSceneAxis(a); return float4{s.x,s.y,s.z,0}; }; v.x=axis(lens.x); v.y=axis(lens.y); v.z=axis(lens.z); v.more.x=2*lens.wide[1]/float(f.height);
         // Everything that repeats is folded here, in double precision: the shader sees small numbers even after hours.
-        const double t=p.time, spin=1.05*t*55/p.radius; const auto lap=[](double a, double by) { return float(a-by*std::floor(a/by)); };
+        const double t=p.time, spin=1.05*t*55/p.radius*p.sense; const auto lap=[](double a, double by) { return float(a-by*std::floor(a/by)); };
         v.foot=pack(p.foot,p.ceiling); v.how={float(p.radius),float(p.grown),p.sea ? 1.f : 0.f,lap(spin,2*planet::kPi)};
         v.lean={float(std::sin(t*.021)*.45+.25),float(std::cos(t*.016)*.40),lap(t*.31,2*planet::kPi),lap(t*22/kBox,1)};
         program_.use(dev); air(dev,f); dev.setTexture(3,noise.body()); dev.setTexture(4,noise.soft()); dev.setTexture(5,f.groundDepth); dev.setUniforms(0,&v,sizeof v); dev.draw(3);

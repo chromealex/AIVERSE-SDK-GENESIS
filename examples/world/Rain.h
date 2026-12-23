@@ -5,6 +5,7 @@
 #include "Air.h"
 #include "Clouds.h"
 #include "Twister.h"
+#include "Vortex.h"
 #include "../planet/Weather.h"
 #include <functional>
 
@@ -36,7 +37,7 @@ public:
     /// The last strike of lightning: metres to it, seconds since it; below 0: none yet.
     double strikeAway() const { return strike_.away; }
     /// Metres to a tornado, below 0: there is none.
-    double twisterAway() const { return grown_>.02 ? twisterAway_ : -1; }
+    double twisterAway() const { return vortex_.grown()>.02 ? twisterAway_ : -1; }
     double strikeAge() const { return strike_.away>0 ? strike_.age : -1; }
 
     /// The cloud over the eye as the page read it back: amount and height of the top as in the sheets, and how hard it rains anywhere within sixty kilometres.
@@ -46,7 +47,7 @@ public:
 
     /// Once a frame, before the air of the body is made ready. True: the picture must go on.
     bool step(const Place& p, const planet::Clime& c, double dt) {
-        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; grown_=0; amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
+        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
         clime=c; place_=p; time_+=dt; if ((known_+=dt)>4) { amount_=-9; about_=0; }
         const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
         auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls);
@@ -54,9 +55,10 @@ public:
         const double low=1-planet::WeatherRules::ramp(sky ? base_ : 2e4,sky ? base_+1500 : 3e4,p.high), near_=1-planet::WeatherRules::ramp(4e3,9e3,p.ground);
         w.fall*=c.kind==planet::Clime::Acid ? planet::WeatherRules::ramp(3.1e4,3.8e4,p.high)*low : low; w.fog*=1; w.storm*=near_;
         if (p.out) w=planet::Weather{};
-        // A chosen tornado comes down once its cloud is there and draws up again; it goes round the place at a distance one can look at.
-        double eye=0; const double off=hooks_.clouds ? hooks_.clouds->gyre(p.body,p.dir,eye) : -1; if (off>=0 && near_>0) w.wind=std::max(w.wind,planet::WeatherRules::gale(off,eye)*near_);
-        const bool twists=wish==planet::Wish::Tornado && now.cover>.7 && !p.out; grown_=std::clamp(grown_+(twists ? dt/14 : -dt/6),0.,1.); if (grown_>0) { spun_+=dt; w.wind=std::max(w.wind,planet::WeatherRules::twister(std::max(twisterAway_,1.),70)*grown_*near_+w.wind*.5); }
+        // The wind of a hurricane and of a tornado is that of PHYSIS (Vortex.h). A chosen tornado comes once its cloud is there; when water has killed it, another one follows.
+        double eye=0; const double off=hooks_.clouds ? hooks_.clouds->gyre(p.body,p.dir,eye) : -1; if (off>=0 && near_>0) w.wind=std::max(w.wind,vortex::hurricane(off,0,eye,p.dir.y>=0).speed()*near_);
+        twists_=wish==planet::Wish::Tornado && now.cover>.7 && !p.out; if (!twists_) vortex_.end(); pause_=std::max(0.,pause_-dt);
+        if (vortex_.on()) { if (!vortex_.step(dt)) pause_=5; else w.wind=std::max(w.wind,vortex_.wind(eyeEast_,2,eyeSouth_).speed()*near_); }
         const double k=1-std::exp(-dt/1.4), far=c.mars ? planet::WeatherRules::marsHaze(p.ls)/planet::WeatherRules::marsHaze(90) : 1;
         const auto go=[&](double& a, double b) { a+=(b-a)*k; if (std::fabs(a-b)<.0015) a=b; };
         const double was=now.fall+now.fog+now.dust;
@@ -64,10 +66,10 @@ public:
         haze+=((c.mars ? std::lerp(far,planet::WeatherRules::kMarsStorm/planet::WeatherRules::marsHaze(90),w.dust) : 1)-haze)*(1-std::exp(-dt/2.5));
         const bool drying=c.kind==planet::Clime::Acid ? false : soaked.step(now,dt);
         thunder(dt);
-        return drying || now.fall>0 || strike_.age<.8 || now.dust>0 || devils() || grown_>0 || std::fabs(was-now.fall-now.fog-now.dust)>1e-4 || now.storm>.05;
+        return drying || now.fall>0 || strike_.age<.8 || now.dust>0 || devils() || vortex_.on() || twists_ || std::fabs(was-now.fall-now.fog-now.dust)>1e-4 || now.storm>.05;
     }
     /// Quiet enough for the frames before to count in full.
-    bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && grown_<=0; }
+    bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && !vortex_.on(); }
 
     /// The eye does not make up for all of it: under a storm it is darker than before.
     double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*std::max(now.fall,now.storm)-.12*now.dust; }
@@ -86,7 +88,7 @@ public:
         return {t.x,t.y,t.z,float(flash_)};
     }
 
-    void rest(gfx::Device&, int body) override { if (body==body_) { now={}; soaked={}; grown_=0; wish=planet::Wish::Real; } }
+    void rest(gfx::Device&, int body) override { if (body==body_) { now={}; soaked={}; vortex_.clear(); wish=planet::Wish::Real; } }
 
     void blend(gfx::Device& dev, const Frame& f) override {
         glow(f); if (f.body!=body_ || f.altitude>3e4 || place_.out) { last_=f.eye; return; }
@@ -97,34 +99,43 @@ public:
     const std::string& error() const { return error_; }
     void shutdown(gfx::Device& dev) override {
         far_.shutdown(dev); devil_.shutdown(dev); twister_.shutdown(dev);
-        for (auto* p:{&drop_,&bolt_}) { if (p->pipe.valid()) dev.destroyPipeline(p->pipe); if (p->shader.valid()) dev.destroyShader(p->shader); *p={}; }
+        for (auto* p:{&drop_,&bolt_,&bits_}) { if (p->pipe.valid()) dev.destroyPipeline(p->pipe); if (p->shader.valid()) dev.destroyShader(p->shader); *p={}; }
     }
 
     /// For stills: a strike now, so many metres away in a direction of the scene (0: ahead, -z).
     void strike(double metres, double heading, bool along=false) { hit(metres,heading,along ? 2 : 1); strike_.age=.03; flash_=light(); }
     double hurry=0;             // for stills: seconds the weather has gone on already
-    void grow(double metres) { grown_=1; spun_=40; set_=true; still_=metres; }      // for stills: a tornado that far ahead
+    void grow(double metres) { still_=metres; twists_=true; }      // for stills: a tornado that far ahead
 
 
 private:
-    // ---- a tornado
-    Twister twister_; double grown_=0, spun_=0, twisterAway_=1e9, still_=0; Vec stand_{0,1,0}, standE_, standN_; bool set_=false, sea_=false; double round_=0;
+    struct Made { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; bool tried=false; };
+    // ---- a tornado: PHYSIS knows where it goes and what it does, here it gets its place on the body and its picture
+    Vortex vortex_; Twister twister_; Made bits_; bool twists_=false; double twisterAway_=1e9, still_=0, pause_=0, eyeEast_=0, eyeSouth_=0; Vec stand_{0,1,0}, standE_, standS_; std::uint64_t born_=0;
+    Vec onBody(double east, double south) const { return planet::normalize(stand_*place_.radius+standE_*east+standS_*south); }
     void twist(gfx::Device& dev, const Frame& f, const Lens& lens) {
-        if (grown_<=0) { set_=false; return; } if (base_>1e8 || !hooks_.clouds) return;
-        if (!set_ || still_>0) {        // it comes down ahead of the one who looks
-            stand_=planet::normalize(f.eye); standE_=f.turn[0]; standN_=f.turn[2]*-1.0; const auto ahead=f.toSceneAxis(lens.z*-1.0); round_=std::atan2(double(ahead.x),-double(ahead.z)); set_=true;
+        if (base_>1e8 || !hooks_.clouds) return;
+        if (!vortex_.on()) {        // it comes down ahead of the one who looks
+            if (!twists_ || pause_>0) return; stand_=planet::normalize(f.eye); standE_=f.turn[0]; standS_=f.turn[2]; const auto ahead=f.toSceneAxis(lens.z*-1.0); const double turn=std::atan2(double(ahead.x),double(ahead.z)), away=still_>0 ? still_ : 1500;
+            const double e=std::sin(turn)*away, s=std::cos(turn)*away; const auto wet=[this](double x, double z) { return hooks_.floor && hooks_.floor(body_,onBody(x,z))<=0; }; const double low=std::max(hooks_.floor ? hooks_.floor(body_,onBody(e,s)) : 0,0.);
+            tall_=std::max(base_+140-low,350.); core_=std::min(wet(e,s) ? 26. : 72.,tall_*.07); vortex_.begin(e,s,core_,tall_,stand_.y>=0,0x7077+977*++born_,wet); if (still_>0) for (int i=0;i<300;++i) vortex_.step(.05);
         }
-        const double a=round_+(still_>0 ? 0 : .30*std::sin(spun_*.011)), away=still_>0 ? still_ : 1500+350*std::sin(spun_*.017); const Vec d=planet::normalize(stand_*f.radius+standE_*(std::sin(a)*away)+standN_*(std::cos(a)*away));
-        const double low=hooks_.floor ? hooks_.floor(f.body,d) : 0; sea_=low<=0; const auto s=f.toSceneAxis(d*(f.radius+std::max(low,0.))-f.eye); Twister::Pose p; p.foot={double(s.x),double(s.y),double(s.z)}; twisterAway_=std::hypot(p.foot.x,p.foot.z); if (twisterAway_>2.5e4) return;
-        p.ceiling=std::max(base_+140-std::max(low,0.),350.); p.grown=grown_*grown_*(3-2*grown_); p.time=spun_; p.sea=sea_; p.radius=std::min(sea_ ? 26. : 72.,p.ceiling*.07); twister_.draw(dev,f,lens,p,*hooks_.clouds,hooks_.bind,quality_.funnel); if (!twister_.error().empty()) error_=twister_.error();
+        const auto place=[&](double e, double s, double up) { const Vec d=onBody(e,s); const auto q=f.toSceneAxis(d*(f.radius+up)-f.eye); return Vec{double(q.x),double(q.y),double(q.z)}; }; const auto level=[&](double e, double s) { return std::max(hooks_.floor ? hooks_.floor(body_,onBody(e,s)) : 0,0.); };
+        eyeEast_=dot(f.eye,standE_); eyeSouth_=dot(f.eye,standS_); const double e=vortex_.east(), s=vortex_.south(), low=level(e,s); Twister::Pose p; p.foot=place(e,s,low); twisterAway_=std::hypot(p.foot.x,p.foot.z); if (twisterAway_>2.5e4) { vortex_.clear(); return; }
+        p.ceiling=std::max(base_+140-low,350.); p.grown=vortex_.grown(); p.time=time_; p.sea=vortex_.waterspout(); p.radius=core_; p.sense=stand_.y>=0 ? 1 : -1; twister_.draw(dev,f,lens,p,*hooks_.clouds,hooks_.bind,quality_.funnel); if (!twister_.error().empty()) error_=twister_.error();
+        // What it tore off the ground, dark against the sky; a waterspout carries water only.
+        const auto bits=p.sea ? std::vector<Vortex::Piece>{} : vortex_.pieces(); if (bits.empty() || !make(dev,bits_,"torn up",std::string(kPlaceGlsl)+airGlsl(0)+kBitVs,kBitFs,3,3)) return;
+        struct { float clip[16]; float4 more, at[Vortex::kPieces]; } u; const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); std::memcpy(u.clip,clip.m,sizeof u.clip);
+        u.more={float(1.05*std::tan(f.camera.fovY*.5)/f.height),float(1/f.unit),float(time_-std::floor(time_/512)*512),0}; for (std::size_t i=0;i<std::size(u.at);++i) u.at[i]=i<bits.size() ? pack(place(bits[i].east,bits[i].south,low+bits[i].up),bits[i].size) : float4{0,0,0,0};
+        dev.setPipeline(bits_.pipe); hooks_.bind(dev,f); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(bits.size()*6));
     }
+    double tall_=900, core_=70;
     // Lightning lights its cloud from within, also for one who looks from above.
     void glow(const Frame& f) const {
         if (!hooks_.clouds || f.body!=body_) return; double strong=0; Vec at;
         if (strike_.away>0 && strike_.age<1 && base_<1e8) { const double a=strike_.heading; at=f.turn[0]*(std::sin(a)*strike_.away)+f.turn[2]*(-std::cos(a)*strike_.away)+f.turn[1]*(base_+strike_.deep-place_.high); strong=pulses()*strike_.power; }
         hooks_.clouds->flash(f.body,at,strong);
     }
-    struct Made { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; bool tried=false; };
     static constexpr int kPoints=72;
     struct Strike { double away=-1, age=1e9, heading=0, deep=2500, power=1; bool seen=false, along=false; std::array<float4,kPoints> points{}; int count=0; double unit=1; };
 
@@ -230,6 +241,19 @@ private:
     Vec last_, off_[2]; Strike strike_; Vec devilFrom_; double devilN_[3]={-1,-1,-1};
     Program far_, devil_; bool farTried_=false, devilTried_=false; Made drop_, bolt_;
 
+    static constexpr const char* kBitVs=R"(
+layout(std140) uniform U0 { mat4 b_clip; vec4 b_more; vec4 b_at[48]; };      // b_more: half a pixel at a metre, units in a metre, time. b_at: from the eye, m; size, m
+out vec4 v_way; out vec4 v_light;
+void main(){ int id=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.); vec4 at=b_at[id]; vec3 p=at.xyz; float d=length(p), i=float(id), t=b_more.z*(3.+fract(i*.37)*5.)+i*2.1;
+  vec3 e=p/max(d,.01), x=normalize(cross(vec3(0.,1.,.01),e)), y=cross(e,x); float hw=max(at.w*.5,d*b_more.x), a=min(at.w*.5/hw,1.)*smoothstep(1.,4.,d);
+  vec2 q=c*vec2(1.,.35+.5*abs(sin(t*.7))); q=mat2(cos(t),sin(t),-sin(t),cos(t))*q; float mu=dot(normalize(aEye.xyz),aTo.xyz);      // a board or a branch that tumbles
+  vec3 L=(airSky(mu)*.5+airSunAt(length(aEye.xyz),mu)*.15*aMist.w)*.3183*vec3(.13,.10,.07), hL, hT; airThrough(e,d,hL,hT); v_way=vec4(c,0.,0.); v_light=vec4(L*hT+hL,a);
+  gl_Position=b_clip*vec4(place((p+(x*q.x+y*q.y)*hw)*b_more.y),1.); if(at.w<=0.||a<=.01) gl_Position=vec4(2.,2.,2.,1.); }
+)";
+    static constexpr const char* kBitFs=R"(
+in vec4 v_way; in vec4 v_light; layout(location=0) out vec4 o;
+void main(){ vec2 c=abs(v_way.xy); float a=v_light.a*(1.-smoothstep(.75,1.,max(c.x,c.y))); if(a<=.01) discard; o=vec4(rtsEncodeScene(v_light.rgb)*a,a); }
+)";
     static constexpr const char* kDropVs=R"(
 layout(std140) uniform U0 { mat4 r_clip; vec4 r_box; vec4 r_off[2]; vec4 r_fall; vec4 r_size; vec4 r_more; vec4 r_slope; };
 // r_box: sides of the two boxes, m; how many drops in the first, in both. r_off: how far each box has gone, in shares of it. r_fall: speed past the eye, m/s, and how long

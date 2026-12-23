@@ -359,6 +359,13 @@ foreach(mode IN ITEMS 0 1)
     # What falls from the sky of a planet, how fast and out of what cloud (examples/planet/Weather.h, docs/weather.md).
     add_executable(planet_weather tests/PlanetWeather.cpp)
     add_test(NAME planet_weather COMMAND planet_weather)
+    # Tornadoes and hurricanes on PHYSIS of the engine, in both numeric modes (examples/world/Vortex.h).
+    foreach(mode IN ITEMS 0 1)
+      add_executable(planet_vortex${mode} tests/PlanetVortex.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+      target_include_directories(planet_vortex${mode} PRIVATE examples)
+      target_link_libraries(planet_vortex${mode} PRIVATE host${mode})
+      add_test(NAME planet_vortex${mode} COMMAND planet_vortex${mode})
+    endforeach()
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)

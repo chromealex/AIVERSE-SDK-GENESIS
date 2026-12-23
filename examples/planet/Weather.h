@@ -102,9 +102,8 @@ struct WeatherRules {
     }
 
     /// Wind of a hurricane, m/s, at a distance from its middle: calm in the eye, fiercest under the wall, dying away as the root and a little of it (Holland 1980,
-    /// with the shape of a common strong one). Wind round a tornado: a turning core and free air round it (Rankine).
+    /// with the shape of a common strong one).
     static double gale(double metres, double eye) { const double r=metres/eye; return r<1.25 ? 3+57*std::pow(r/1.25,3) : 3+57*std::pow(r/1.25,-.62)*(1-ramp(18,28,r)); }
-    static double twister(double metres, double core) { const double r=metres/core; return 75*(r<1 ? r : 1/r); }
 
     /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls.
     static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls) {

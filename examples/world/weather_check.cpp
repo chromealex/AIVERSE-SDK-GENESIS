@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
     dev->captureTexture(world,[&](int w,int h,std::vector<std::uint8_t> out) { double all=0; for (int y=0;y<h;++y) for (int x=0;x<w;++x) { const auto* q=&out[std::size_t(y*w+x)*4]; const double a=std::cos((.5-(y+.5)/h)*3.14159265); all+=a; if (q[2]>12) share+=a; amount=q[0]/85.-1; top=q[1]/255.; } share/=all; });
     dev->endFrame(); dev->beginFrame(f.width,f.height);
     // As in World.cpp: the numbers of the weather go into the air of the body, and the layer draws the rest.
-    gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return 0.; },&clouds},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
+    gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return std::getenv("SEA") ? 0. : .5; },&clouds},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
     const auto clime=genesis::planet::Clime::of("earth",101325,9.80665,990,-19,36,15); gw::Rain::Place at; at.body=0; at.dir=up; at.high=at.ground=alt; at.groundC=groundC; at.radius=sky.radius;
     rain.step(at,clime,0); rain.wish=wish; for (int i=0;i<40*30;++i) { rain.above(amount,top,share>0 ? 1 : 0); rain.step(at,clime,1/30.); }
     if (const char* q=std::getenv("STRIKE")) rain.strike(std::atof(q),.12,std::getenv("ALONG")!=nullptr);

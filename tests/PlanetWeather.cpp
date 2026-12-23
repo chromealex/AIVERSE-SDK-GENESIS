@@ -28,9 +28,8 @@ int main() {
     // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
     check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-9),"sight in fog"); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
     check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
-    // The hurricane: calm in the eye, the fiercest wind under its wall, nothing of it far away. The tornado: fiercest at its wall.
+    // The hurricane: calm in the eye, the fiercest wind under its wall, nothing of it far away.
     check(R::gale(0,22000)<5 && near(R::gale(27500,22000),60,1e-6),"eye and wall",R::gale(27500,22000)); check(R::gale(1e5,22000)<R::gale(4e4,22000) && R::gale(1e5,22000)>18 && R::gale(7e5,22000)<=3.01,"gale far off",R::gale(1e5,22000));
-    check(near(R::twister(70,70),75,1e-9) && R::twister(10,70)<12 && R::twister(1500,70)<4,"tornado",R::twister(1500,70));
     // Fog: on some nights in some places, never at noon, never in a desert.
     int foggy=0, noon=0, desert=0; auto dry=earth; dry.rainMm=60;
     for (int d=0;d<4000;++d) { const Vec at=direction(-60+d%120,(d*37)%360-180); foggy+=R::fog(earth,at,2461000+d,-.05,true,0,8)>0; noon+=R::fog(earth,at,2461000+d,.8,true,0,8)>0; desert+=R::fog(dry,at,2461000+d,-.05,true,0,8)>0; }
