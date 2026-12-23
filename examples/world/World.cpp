@@ -1727,7 +1727,7 @@ public:
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
         ground.lamp(torch.on() && !submerged);
         const bool searched=!submerged && !front.tiles.empty() && torch.on() && !beside && front.frame.sun.y<=-.02f;
-        const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<(lean ? 60000 : 150000) && front.frame.sun.y>-.02f);      // on a phone a pixel is wider than the shade of a mountain above that
+        const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<(lean ? 25000 : 150000) && front.frame.sun.y>-.02f);      // on a phone a pixel is wider than the shade of a mountain above that
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
         // Both maps of the shadows and the sheets of the streets get their memory while a phone stands high above a planet, one in two and a half seconds; in a flight the first of each held it for half a second.

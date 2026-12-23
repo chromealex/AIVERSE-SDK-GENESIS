@@ -37,7 +37,7 @@ struct CloudQuality {
     int strips=32, parts=1;     // pictures over which a sheet of the whole planet and the two squares are drawn
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
-    static CloudQuality phone() { return {.25,16,64,2048,3e4,false,512,64,16,900}; }
+    static CloudQuality phone() { return {.25,16,64,2048,1.5e4,false,512,64,16,900}; }
 };
 
 class Clouds final : public Layer {
