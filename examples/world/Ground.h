@@ -626,10 +626,10 @@ void main() {
     void rest(gfx::Device& dev, int body) {
         ++epoch; for (auto i=nodes.begin();i!=nodes.end();) if (i->first.body==body && i->first.level>2 && i->second.ready) { free(dev,i->second); i=nodes.erase(i); } else ++i;
     }
-    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
-    int depth(int body, Vec dir) const {
+    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it. drafts: those count as well.
+    int depth(int body, Vec dir, bool drafts=false) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
-        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && !i->second.draft) best=l; }
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && (drafts || !i->second.draft)) best=l; }
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
