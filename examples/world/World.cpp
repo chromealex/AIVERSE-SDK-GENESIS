@@ -123,7 +123,7 @@ class World {
     double expected=0; int goal=-1;             // how long a flight has waited for its destination
     static constexpr double kStarFrom=40;       // pixels of the radius from which the star layer draws the disc instead of the sky
     bool atOnce=false;          // for stills: no eye that slowly gets used to the light
-    double exposure=1, elapsed=0, wall_=0, still=0, lastFloor=0;
+    double exposure=1, elapsed=0, wall_=0, still=0, steady=0, lastFloor=0;
     Axes lastAxes; int lastBody=-1; double lastUnit=0, lastLens[2]{}, lastSink[2]{0,1}; Vec lastEye;
 
     std::vector<std::unique_ptr<Layer>> layers, asleep;
@@ -485,7 +485,7 @@ public:
         m.rayleighPermille=a["rayleighPermille"].toDouble(); m.miePermille=a["miePermille"].toDouble(); m.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); m.mieHeightM=a["mieHeightM"].toDouble(1200);
         if (m.rayleighPermille<=.01 && m.miePermille<=.01) return;
         for (int i=0;i<3;++i) m.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000);
-        m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble();
+        m.ozone=a["ozone"].boolean(); e.mieFar=a["mieFarPermille"].toDouble(); m.dust=a["dust"].toDouble(0);
         for (int i=0;i<3;++i) m.groundPermille[i]=a["ground"][std::size_t(i)].toDouble(0);
         e.airy=true;
     }
@@ -1289,6 +1289,9 @@ public:
         if (share!=grown_) { grown_=share; grew_=seconds; }
         const bool growing=share<1 && seconds-grew_<4;
         if (moved || dirty || growing || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
+        // How long the eye itself has stood. What arrives meanwhile (a tile, a sheet of clouds) must not begin the smoothing anew or change the number of
+        // pixels: each new beginning is a jump of every shore in the picture.
+        if (moved || course.moving()) steady=0; else steady+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
@@ -1307,13 +1310,15 @@ public:
         dt+=held; held=0;
         // A picture drawn anew because an airliner has crept on by a part of a pixel is still one at rest: were it taken for a moving one, it alone would
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
-        tempo.rest(still>.35 && !stirs);
+        tempo.rest(steady>.35 && !stirs);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
-        const bool calm=still>.05 && !stirs;
-        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=calm ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        const bool calm=steady>.05 && !stirs;
+        // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
+        const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
+        finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
         if (clouds) clouds->effort(tempo.effort());
@@ -1441,7 +1446,7 @@ public:
             const auto& own=sheets.block();
             sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
-            a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),0};
+            a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),own.sun.w};
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
             const float3 high=toScene(to[i]);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
@@ -1539,10 +1544,13 @@ public:
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         const bool roomToo=deep && (way.on() || veil_>0);
-        if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=prisma.jitteredCamera(camera,w,h); f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
-        renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
-        for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
-        Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
+        // Asked for once a picture: every call moves on to the next shift, and the last one is what PRISMA takes back. Bodies and layers with shifts of
+        // their own trembled by a third of a pixel at rest, and shores jumped, for the sea was not shifted as the land was.
+        const render::Camera shaken=prisma.jitteredCamera(camera,w,h);
+        if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
+        renderer.beginScene(shaken,w,h);
+        for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
+        Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
