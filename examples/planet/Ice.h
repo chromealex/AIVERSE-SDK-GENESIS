@@ -227,7 +227,7 @@ public:
             const Piece v=piece(k,P+near_,n,971u+unsigned(k),unit,.03); const F floor=smooth(0,.34,v.edge);
             o.up-=floor*some*F(lam*.055*w)*(F(.6)+F(.8)*v.id); o.light+=(F(.45)-floor)*some*F(.35*w); low-=floor*some*F(.12*w);
         }
-        const double seen=drawn(10,2,14);               // fields of clear ice and of dust have edges once the mesh can carry them
+        const double seen=.8*std::clamp(std::log2(wave(10)/step_/2)/6,0.,1.);     // fields of clear ice and of dust get their edges little by little, over six levels: at once they stood in the land as squares
         const auto part=[&](const F& v, double share) { return share<=0 ? none : mix(F(share),smooth(-.32,.32,v+F((share-.5)*1.9)),F(seen)); };
         o.dust=part(lag,c.dust); F bare=part(film-near*F(.1),c.clear);
         V lump{none,none,none}; for (int k=12;k<21;k+=3) { const double w=drawn(k,2,5); if (w<=0) break; lump=lump+slope(k,P,937u+unsigned(k))*F(wave(k)*.11*w); }     // no straight edges
