@@ -117,16 +117,21 @@ struct Casts {
 /// for what it throws depends on how far it is.
 class CastLog {
 public:
-    bool tell(std::uint64_t key, Vec eye, double step=1e300) {
-        auto [i,fresh]=told_.try_emplace(key,Told{eye,turn_}); auto& t=i->second; t.turn=turn_;
-        if (!fresh && planet::length(eye-t.eye)<=step) return false;
-        t.eye=eye; return true;
+    /// ball: where it stands, if sweep() is to say where something has gone.
+    bool tell(std::uint64_t key, Vec eye, double step=1e300, Casts::Ball ball={}) {
+        auto [i,fresh]=told_.try_emplace(key,Told{eye,ball,turn_,false}); auto& t=i->second; t.turn=turn_;
+        if (!fresh && !t.again && planet::length(eye-t.eye)<=step) return false;
+        t.eye=eye; t.ball=ball; t.again=false; return true;
     }
-    void again(std::uint64_t key) { told_.erase(key); }
-    /// After all of a frame.
-    void sweep() { std::erase_if(told_,[&](const auto& t) { return t.second.turn!=turn_; }); ++turn_; }
+    void again(std::uint64_t key) { if (const auto i=told_.find(key); i!=told_.end()) i->second.again=true; }
+    /// After all of a frame. gone: gets the balls of what has not told of itself this time: a coarse tile stood higher than the fine ones that
+    /// came in its place, so its shadow lay where theirs never do.
+    void sweep(std::vector<Casts::Ball>* gone=nullptr) {
+        for (auto i=told_.begin();i!=told_.end();) { if (i->second.turn==turn_) { ++i; continue; } if (gone && i->second.ball.radius>0) gone->push_back(i->second.ball); i=told_.erase(i); }
+        ++turn_;
+    }
 private:
-    struct Told { Vec eye; unsigned turn; };
+    struct Told { Vec eye; Casts::Ball ball; unsigned turn; bool again; };
     std::unordered_map<std::uint64_t,Told> told_; unsigned turn_=0;
 };
 

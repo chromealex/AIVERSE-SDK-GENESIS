@@ -1636,7 +1636,7 @@ public:
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
-        if (forest) forest->shadowReach(lit_ ? shade.within() : shade.paged() ? std::clamp(altitude*4,800.,SunShade::kReach) : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
+        if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.paged() ? std::clamp(altitude*4,800.,SunShade::kReach) : 0.,std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.))) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
@@ -1689,8 +1689,8 @@ public:
             // The virtual maps keep their pieces, so they are told what came or changed since the last frame.
             if (shade.paged()) {
                 told.changed.clear(); told.moving.clear(); ground.casters(v.frame,pixel,SunShade::kReach*1.6,stands);
-                for (const auto& t:stands) if (const auto k=Ground::number(t); groundTold.tell(k,v.frame.eye) || t.u.misc[0]>0) { told.changed.push_back({t.ball.centre,t.ball.reach}); if (t.u.misc[0]>0) groundTold.again(k); }
-                groundTold.sweep(); for (const auto& l:layers) if (shows(*l,near)) l->casts(v.frame,told);
+                for (const auto& t:stands) if (const auto k=Ground::number(t); groundTold.tell(k,v.frame.eye,1e300,{t.ball.centre,t.ball.reach}) || t.u.misc[0]>0) { told.changed.push_back({t.ball.centre,t.ball.reach}); if (t.u.misc[0]>0) groundTold.again(k); }
+                groundTold.sweep(&told.changed); for (const auto& l:layers) if (shows(*l,near)) l->casts(v.frame,told);
                 shade.keep(d,v.frame,told,[&](Frame& f) { if (f.column.still()) ground.cast(d,f,stands,f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); return !stands.empty(); });
                 renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); });
             }

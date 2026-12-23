@@ -71,6 +71,44 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
     return mix(hard,lit/12.0,smoothstep(1.5,3.0,wide));
 }
 #endif
+#ifdef SHADE_PAGES
+// The engine's sunVirtualShadow() for shaders whose pixels lie many times over one another: the same pages and levels (SunVsmSampleU), three by three
+// texels instead of four by four, two by two with SHADE_HARD, and one look into the table where all of them lie in one page. -1: no page is there.
+int pageSlot(ivec2 page,int level) {
+    vec2 at=vec2(page)-sunShadowPages.windows[level].xy; if(any(lessThan(at,vec2(0.0)))||any(greaterThanEqual(at,vec2(128.0))))return -1;
+    ivec4 e=ivec4(texelFetch(SHADE_TABLE,ivec3(page&127,level+int(sunShadowPages.towardsSun.w)),0)*255.0+0.5);
+    return e.w<128||e.z!=0?-1:e.x+256*e.y;
+}
+float pageShade(vec3 p,vec3 n) {
+    if(sunShadowPages.depthRange.w<0.5)return -1.0;
+    p*=sunShadowPages.right.w; vec3 w=p+sunShadowEye.xyz,r=sunShadowPages.right.xyz,up=sunShadowPages.up.xyz,s=sunShadowPages.towardsSun.xyz; n=normalize(n);
+    float range=sunShadowPages.depthRange.y-sunShadowPages.depthRange.x,nz=dot(n,s),lean=0.35+1.0-clamp(nz,0.0,1.0);
+    vec2 g=abs(nz)<1e-4?vec2(0.0):vec2(dot(n,r),dot(n,up))/nz; float steep=length(g); if(steep>2.0)g*=2.0/steep;
+    int columns=int(sunShadowPages.layoutInfo.x),rows=int(sunShadowPages.layoutInfo.y); bool down=sunShadowPages.layoutInfo.w>0.5;
+    int level=int(clamp(floor(log2(max(length(p)*sunShadowEye.w/sunShadowPages.windows[0].w,1.0))+1e-3),0.0,7.0));
+    for(;level<8;++level) {
+        float texel=sunShadowPages.windows[level].w; vec3 o=w+n*(texel*sunShadowPages.depthRange.z*lean);
+        vec2 at=vec2(dot(o,r),dot(o,up))/texel;
+        float d=(sunShadowPages.depthRange.y-dot(o,s)-0.25*texel)/range;
+#ifdef SHADE_HARD
+        const int SIDE=2; at-=0.5; ivec2 a=ivec2(floor(at)); vec2 f=fract(at); vec3 wx=vec3(1.0-f.x,f.x,0.0),wy=vec3(1.0-f.y,f.y,0.0);
+#else
+        const int SIDE=3; ivec2 a=ivec2(floor(at)); vec2 f=fract(at); a-=1; at-=0.5; vec3 wx=vec3(1.0-f.x,1.0,f.x)*0.5,wy=vec3(1.0-f.y,1.0,f.y)*0.5;
+#endif
+        ivec2 A=a>>7,B=(a+SIDE-1)>>7; ivec4 slot=ivec4(pageSlot(A,level));
+        if(A!=B) { if(A.x!=B.x)slot.y=pageSlot(ivec2(B.x,A.y),level); if(A.y!=B.y)slot.z=pageSlot(ivec2(A.x,B.y),level); slot.w=A.x==B.x?slot.z:A.y==B.y?slot.y:pageSlot(B,level); }
+        if(any(lessThan(slot,ivec4(0))))continue;
+        float lit=0.0; vec2 slope=g*texel/range;
+        for(int y=0;y<SIDE;++y)for(int x=0;x<SIDE;++x) {
+            ivec2 t=a+ivec2(x,y),q=t>>7,l=t&127; int k=q.y==A.y?(q.x==A.x?slot.x:slot.y):(q.x==A.x?slot.z:slot.w),row=k/columns;
+            float z=texelFetch(SHADE_ATLAS,ivec2((k-row*columns)*128+l.x,down?row*128+127-l.y:(rows-1-row)*128+l.y),0).r;
+            lit+=step(d+dot(slope,vec2(t)-at),z)*(x==0?wx.x:x==1?wx.y:wx.z)*(y==0?wy.x:y==1?wy.y:wy.z);
+        }
+        return lit;
+    }
+    return -1.0;
+}
+#endif
 float sunShadeOff(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
     int from=u_sunFar.x>0.5?int(u_sunFarViewProj[0].w+0.5):0;     // the first nested map that holds everything
@@ -91,7 +129,7 @@ float sunShadeOff(vec3 p,vec3 n,float off) {
         if(own>0.999)return feet;
     }
     // [1].w: the nested maps hold the engine's models beside the virtual ones.
-    float kept=from>0?sunVirtualShadow(p,n,-1.0):-1.0; if(kept>=0.0)kept=mix(kept,feet,own); bool models=kept>=0.0&&u_sunFarViewProj[1].w>0.5; if(kept>=0.0&&!models)return kept; if(models)from=0;
+    float kept=from>0?pageShade(p,n):-1.0; if(kept>=0.0)kept=mix(kept,feet,own); bool models=kept>=0.0&&u_sunFarViewProj[1].w>0.5; if(kept>=0.0&&!models)return kept; if(models)from=0;
 #endif
 #if SHADE_TAPS==1
     // A phone looks into one map, the finest that holds the place, and does not blend it with the next.
@@ -139,7 +177,7 @@ float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 /// the wider nested maps there. A phone has none.
 inline constexpr int kSunAtlas=14, kSunTable=15, kSunPages=6, kSunTextures=16, kSunUniforms=7;
 inline bool sunPaged=false;      // set by SunShade::init(), before the shaders are written: without the maps nobody pays for them
-inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
+inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n#define SHADE_ATLAS tex"+std::to_string(kSunAtlas)+"\n#define SHADE_TABLE tex"+std::to_string(kSunTable)+"\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
 
 class SunShade {
 public:
