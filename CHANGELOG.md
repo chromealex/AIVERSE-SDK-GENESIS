@@ -6,6 +6,13 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
+
+- Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
+- World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
+- Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
 - Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
 - Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
 
@@ -16,6 +23,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - Site: a tab "Unearthly life" with [six invented systems](docs/alien-systems.md), each with one trait taken to the edge and three creatures of its own (`examples/site/alien`). GENESIS computes the climate, the creatures are invented and labelled so. World viewer: rooted groves, creatures that lie along the slope, ground cover without blades.
 - The engine of the site, its modules and the workers are asked for by the mark of their build (`GENESIS_PAIR`): an old `engine.js` from the cache beside a new `engine.wasm` stopped the scene. A page that still gets a mixed pair takes a fresh one by itself, once, and so does "Try again".
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
+- World viewer: thin clouds seen from below are smooth. A slanting net lay on them, for the uneven steps of neighbouring points did not even out, and the edges of small clouds were cut off in squares.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
 - World viewer: land below the level of the sea (Death Valley, the shores of the Dead Sea, polders) is land: no water, no sea bed on it, and one walks there.
