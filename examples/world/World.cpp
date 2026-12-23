@@ -418,7 +418,7 @@ public:
         if (next_.layer->dress(d,f,next_.k)) { d.setVertexBuffer(nothing_[0]); d.setIndexBuffer(nothing_[1]); d.drawIndexed(3); played_.insert(next_.id); last_=seconds; played_at_=d.gpuSubmissionFence(); } else undressed_.insert(next_.id);
         next_={}; bindSun(renderer);
     }
-    struct Next { Layer* layer=nullptr; std::size_t k=0; std::uint32_t id=0; } next_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; bool bare_=false; std::uint64_t played_at_=0;
+    struct Next { Layer* layer=nullptr; std::size_t k=0; std::uint32_t id=0; } next_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; bool unready_=false; std::uint64_t played_at_=0;
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
@@ -1437,8 +1437,8 @@ public:
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested);
         // On a computer the same for the first drawing, which holds the picture however the shader was built: while the planet is looked at from afar and nothing moves.
         const bool afar=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
-        const bool bare=afar && ground.untried(extra[std::size_t(near)].airy); if (bare_ && !bare) { last_=seconds; played_at_=submitted; } bare_=bare;
-        const bool rehearse=afar && (bare || untried(near)); if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
+        const bool unready=afar && ground.untried(extra[std::size_t(near)].airy); if (unready_ && !unready) { last_=seconds; played_at_=submitted; } unready_=unready;
+        const bool rehearse=afar && (unready || untried(near)); if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
         pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
