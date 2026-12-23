@@ -157,8 +157,8 @@ void main() {
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
 #ifdef WET
-    // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share.
-    float lake=min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
+    // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share. A body without a sea has no lakes: there it is frost.
+    float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
     vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
@@ -329,7 +329,7 @@ uniform sampler2D tex12;
 void main() {
     vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0; float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0);
     mediump vec4 form=textureLod(tex1,v_uv,lod),look=textureLod(tex2,v_uv,lod),kind=textureLod(tex3,v_uv,lod);
-    mediump float lake=min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
+    mediump float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
     float x=length(dFdx(v_pos)),y=length(dFdy(v_pos)),px=max(x,y)*g_offset.w,away=length(v_pos)*g_offset.w;
 #ifdef WET
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&away>3e4))discard;      // as in `land`
@@ -412,6 +412,7 @@ void main() {
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         bool lake=false;        // drawn as water by the ground itself
+        bool coast=false;       // the sea may stand somewhere in it: low enough, and not a basin that no sea reaches
         bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
         bool folded=false;      // of a body that hangs over itself: a place of the ball is no direction from its middle, what lies in a direction is found by a ray
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
@@ -574,7 +575,7 @@ uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump 
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
-    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
+    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
     float high=abs(fine)<0.9*SHORE?fine:fine<0.0?min(v_high,fine):max(v_high,fine);
@@ -694,7 +695,8 @@ void main() {
         n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
-        n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.kind[i*4+1]==255 && s.kind[i*4+3]==255; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
+        n.coast=s.coast>0;
+        n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]==255 && s.kind[i*4+3]==255; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=born_=now; n.seen=now;
     }
     /// Made without its measured heights: stands until it comes anew.
@@ -839,11 +841,11 @@ private:
     /// No point of the body lies farther from its middle.
     double wide(int body) const { double o=0; for (int f=0;f<6;++f) if (const auto i=nodes.find({body,f,0,0,0}); i!=nodes.end() && i->second.ready) o=std::max(o,planet::length(i->second.centre)+i->second.reach*1.1); return o; }
 public:
-    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
-    int depth(int body, Vec dir) const {
+    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it. drafts: those count as well.
+    int depth(int body, Vec dir, bool drafts=false) const {
         if (folds(body)) { Hit hit; double r; return under(body,dir,0,hit,r) ? hit.level : -1; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
-        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && !i->second.draft) best=l; }
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && (drafts || !i->second.draft)) best=l; }
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
@@ -1119,7 +1121,7 @@ public:
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (&t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); } else if (chart!=was) macro.bind(dev,v.frame,9,3,stands,chart);

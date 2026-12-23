@@ -28,9 +28,9 @@ namespace genesis::world {
 using aiverse::render::mat4; using aiverse::render::float3;
 
 /// How the wood is lit. `shade`: GLSL with float sunShade(vec3 scene, vec3 normal), scene axes and units, may use tex0, U1 and airGlsl().
-/// `clouds`: GLSL with float cloudShade(vec3 fromCentre, vec3 sun, float foot), body axes, may use tex8, tex9 and U3. bind() sets them.
+/// The shade of the clouds comes with it. bind() sets them.
 struct ForestLight {
-    std::string shade="float sunShade(vec3 p,vec3 n){ return 1.; }\n", clouds="float cloudShade(vec3 p,vec3 s,float foot){ return 1.; }\n";
+    std::string shade="float sunShade(vec3 p,vec3 n){ return 1.; }\n";
     std::function<void(gfx::Device&, int body)> bind;
 };
 /// A species as tools/plants/pack.py wrote it: KIND.bin after inflate and the names of its picture()s.
@@ -70,7 +70,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         clipZero_=dev.info().clipDepthZeroToOne;
-        const std::string wood=std::string(kPlaceGlsl)+kWood, lit=wood+airGlsl(5)+light_.shade+light_.clouds;
+        const std::string wood=std::string(kPlaceGlsl)+kWood, lit=wood+airGlsl(5)+light_.shade;
         gfx::PipelineDesc p; p.stride=sizeof(Vertex); p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=4;
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,24}; p.attrs[3]={3,gfx::VertexFormat::UByte4N,28};
         auto cast=p; cast.depthOnly=true; cast.depthBiasConstant=2; cast.depthBiasSlope=2.5f;
@@ -286,7 +286,7 @@ private:
     /// Wood the meshes leave out, from tools/plants/wood.cpp: strands of points, 5 mm, radius 0.1 mm. Limbs join the finest mesh, shoots are a mesh of their own.
     struct Wooden { std::vector<std::uint8_t> strands; std::vector<std::array<std::int16_t,4>> points; std::size_t limbs=0; };
     struct Lump { std::size_t first, count; bool thin; };                   // of faces, to pass by the far ones
-    struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); };      // the faces from `stalks` on are leaf stalks and nuts of a palm
+    struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); };      // the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; bool sheds=false; };      // sheds: bare in winter
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
@@ -385,7 +385,7 @@ private:
                 if (v<wood.size()) { w.wood=std::move(wood[v]); auto more=to; auto wide=std::vector<std::uint32_t>(index.begin(),index.end()); tubes(w,0,w.wood.limbs,more,wide,nullptr); if (more.size()<65536) { to=std::move(more); index.assign(wide.begin(),wide.end()); } }
                 close(to,index,w); lump(w,0);
             }
-            if (l==1) w.half=halved(dev,to,index);
+            if (l==1) w.half=halved(dev,to,index,w.palm);
             Mesh& mesh=w.level[l]; mesh.count=std::uint32_t(index.size());
             gfx::BufferDesc d; d.label="tree"; d.size=to.size()*sizeof(Vertex); d.data=to.data(); mesh.vertices=dev.createBuffer(d);
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
@@ -394,13 +394,16 @@ private:
         return true;
     }
     /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.
-    static Mesh halved(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index) {
+    static Mesh halved(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, bool& palm) {
         std::vector<int> root(v.size()); std::iota(root.begin(),root.end(),0);
         const auto top=[&](int i) { while (root[std::size_t(i)]!=i) i=root[std::size_t(i)]=root[std::size_t(root[std::size_t(i)])]; return i; };
         for (std::size_t i=0;i+2<index.size();i+=3) for (int k=1;k<3;++k) root[std::size_t(top(index[i+std::size_t(k)]))]=top(index[i]);
         struct Part { float middle[3]{}; int count=0; bool gone=false; }; std::map<int,Part> parts;
         for (std::size_t i=0;i<v.size();++i) if (v[i].at[3]>1.5f) { auto& p=parts[top(int(i))]; ++p.count; for (int a=0;a<3;++a) p.middle[a]+=v[i].at[a]; }
-        // Neighbours in the file grow side by side: one of each two goes. Only true cards; the fronds of a palm are one long piece.
+        // More than half of a palm are the round stalks of its fronds, thinner than a pixel from afar. Its third mesh has every leaf and
+        // plain stalks: a third of the triangles and a fuller crown than half of the leaves would give.
+        int stalks=0; for (const auto& [k,p]:parts) stalks+=p.count>6; if ((palm=stalks>8)) return {};
+        // Neighbours in the file grow side by side: one of each two goes. Only true cards.
         int n=0; for (auto& [k,p]:parts) if (p.count==4 || p.count==6) p.gone=n++&1;
         if (n<40) return {};
         constexpr float kWider=1.36f; std::vector<Vertex> out; std::vector<std::uint16_t> ix, as(v.size(),65535);
@@ -790,7 +793,7 @@ private:
                 for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) if (const float d=away(o.faces[f]);d<most) (l.thin ? thin : faces).push_back({d,int(k),int(f*3)}); }
         }
         // Too many of them: they come from less far, all of them.
-        const auto limit=[](std::vector<Found>& v, int count, double reach) { std::sort(v.begin(),v.end(),[](const Found& a, const Found& b) { return a.d<b.d; }); if (int(v.size())>count) { reach=std::max(double(v[std::size_t(count)].d),.05); v.resize(std::size_t(count)); } return float(reach); };
+        const auto limit=[](std::vector<Found>& v, int count, double reach) { if (int(v.size())>count) { std::nth_element(v.begin(),v.begin()+count,v.end(),[](const Found& a, const Found& b) { return a.d<b.d; }); reach=std::max(double(v[std::size_t(count)].d),.05); v.resize(std::size_t(count)); } return float(reach); };
         l.leaves=limit(twigs,q_.twigs,q_.leaves); l.rind=limit(faces,q_.faces,q_.rind); l.round=limit(thin,q_.bits,q_.round); faces.insert(faces.end(),thin.begin(),thin.end());
         const auto at=[](Vec p, float w) { return pack(p,w); };
         struct Group { const Closeup::Leaves* leaves; int cell; bool fine; std::vector<Closeup::Card> cards; }; std::vector<Group> groups;
@@ -893,7 +896,7 @@ private:
         if (!runs.empty()) {
             dev.setPipeline(models.pipe); light(); dev.setTexture(4,l.trees); const Species* last=nullptr; bool thin=false;
             for (const auto& r:runs) {
-                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : cast || r.level<2 || q_.sift ? v.level[r.level] : v.half.count ? v.half : v.level[1]; if (shoots!=thin) { thin=shoots; dev.setPipeline(thin ? shoots_ : models.pipe); light(); dev.setTexture(4,l.trees); last=nullptr; }
+                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : cast || r.level<2 || q_.sift || v.palm ? v.level[r.level] : v.half.count ? v.half : v.level[1]; if (shoots!=thin) { thin=shoots; dev.setPipeline(thin ? shoots_ : models.pipe); light(); dev.setTexture(4,l.trees); last=nullptr; }
                 if (form.species!=last) { last=form.species; for (int s=0;s<3;++s) dev.setTexture(1+s,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() || bald(form,l) ? 0.f : l.leaves,cast ? 0.f : shoots ? l.round : l.rind,shoots ? float(q_.shoots) : 0.f,form.species->sheds ? 1.f : 0.f},{float(r.first),0,0,0}};
                 dev.setUniforms(0,u,sizeof u); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);
@@ -950,7 +953,7 @@ vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_y
     // Light is the same for a whole tree: worked out at its foot.
     static constexpr const char* kAirOn=R"(
 flat out vec3 vSun; flat out vec3 vSky; out vec3 vHaze; out vec3 vLeft;
-void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu)*cloudShade(b+w_eye.xyz,w_sun.xyz,length(b)*w_more.w); vSky=airSky(mu);
+void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu); vSky=airSky(mu);
   float t=length(p); airWalk(w_eye.xyz,p/max(t,1e-3),w_sun.xyz,0.,t,3,vHaze,vLeft); vHaze*=aOzone.w; }
 #define LIGHT(p,up) woodLight(b,p,up)
 )";

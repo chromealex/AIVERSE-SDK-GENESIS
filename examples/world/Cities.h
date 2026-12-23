@@ -338,13 +338,17 @@ public:
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
 
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { to.push_back(wallPipe_); to.push_back(housePipe_); }
+    bool dress(gfx::Device& dev, const Frame&, std::size_t k) override {
+        const Air* air=air_(body_); if (!air || !air->sheets) return false; dev.setPipeline(k ? housePipe_ : wallPipe_); looks(dev,*air); return true;
+    }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         lay(dev,f); kerbs(dev,f);
         if (!draw_.empty()) {
             dev.setPipeline(wallPipe_.valid() ? wallPipe_ : housePipe_);
-            bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
+            looks(dev,*air);
             // Houses are closed: half of their triangles look away. Bridges and railways, at the end of the middle detail, are seen from both sides.
             std::vector<Shown> both; for (const auto& d:draw_) if (inView(f,*d.part)) {
                 Shown walls=d; if (const auto end=d.part->squares[16]; end && d.from+d.count>end) { Shown rest=d; rest.from=std::max(d.from,end); rest.count=d.from+d.count-rest.from; both.push_back(rest); walls.count=end>d.from ? end-d.from : 0; }
@@ -375,6 +379,10 @@ public:
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.05 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
+    }
+    /// What the shaders of the houses read.
+    void looks(gfx::Device& dev, const Air& air) {
+        bindSun(renderer_); air.bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
     }
     void sheets(gfx::Device& dev, const Frame& f, const Air& air) {
         bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);
