@@ -228,8 +228,9 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     s.fill(t,N,heights,cover);
     const double R=s.radius(), sea=s.sea();
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
-    static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && t.side(R)/N<12000 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
-    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k],level,&open[k]))) heights[k]=level; }
+    static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
+    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) points[j*W+i]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[j*W+i]);
     auto& o=sheet;
     const auto at=[](int i, int j) { return (j+1)*W+i+1; };
