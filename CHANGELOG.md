@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
 - Site: at another star the words no longer speak of the Sun. The scale of depth says that the star's light does not reach this far and calls the first zone lit, the panel of local time tells when the star sets and rises, the thermometer gives the distance to the star, in all eight languages. In the Solar System they stay as they were.
 - Site: weather on planets ([docs/weather.md](docs/weather.md)). Rain, snow, thunderstorms and fog on the Earth come only out of a cloud that is overhead; a tornado and a hurricane with its eye, wall and spiral bands stand there as bodies of cloud, from the ground to orbit, and go by PHYSIS of the engine (`examples/world/Vortex.h`); Mars has its haze by the season, dust devils and storms, Titan rain of methane, Venus a drizzle that never lands. A button by the picture tells the sky of the place and changes it. Rain and thunder are heard, thunder after the time its sound needs.
 - Site: a crossfade between pages that the browser called off no longer shows the card "The live view has stopped".
