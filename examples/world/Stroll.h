@@ -13,6 +13,8 @@ public:
 
     void open(int body, Vec place, double radius) { body_=body; place_=place; radius_=radius; all_.clear(); }
     void close(Herd& herd) { all_.clear(); seen_.clear(); body_=-1; herd.show(-1,{}); }
+    /// Its kinds, to be kept while the walk is open and its ground still comes.
+    template<class Keep> void keeps(const Keep& keep) const { for (const auto& o:all_) keep(o.kind); }
     bool on() const { return body_>=0 && !all_.empty(); }
     int body() const { return body_; }
     /// The animals as they stood last, for labels.

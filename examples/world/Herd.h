@@ -5,12 +5,17 @@
 //   tools/world/herd.mjs makes the files: meshes near, middle, far and mark, the last one for animals of a few pixels.
 // Nobody appears before the eye: an animal grows out of less than a pixel in the distance, or waits until nobody looks at its place.
 // Copies change by a mask of noise over a third of a second.
+// Memory: pictures are packed as BC7 where the card knows it, a few squares a frame, and a model nobody has been near for kIdle seconds
+// gives back its pictures and meshes; its number stays, alive() is false, and the page fetches the file again when it is needed.
+#include "Bc7.h"
 #include "Beast.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
 #include "engine/render/Shaders.h"
 #include <algorithm>
+#include <chrono>
+#include <deque>
 #include <functional>
 #include <unordered_map>
 
@@ -30,14 +35,36 @@ public:
         try {
             auto k=std::make_unique<Kind>(); std::vector<std::string> warnings;
             k->model=aiverse::render::loadGltf(name+".glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
-            if (!prepare(dev,*k,speed)) { error_=name+": "+std::string(dev.lastError()); return -1; }
-            kinds_.push_back(std::move(k)); return int(kinds_.size())-1;
-        } catch (const std::exception& e) { error_=e.what(); return -1; }
+            if (prepare(dev,*k,speed)) { kinds_.push_back(std::move(k)); return int(kinds_.size())-1; }
+            error_=name+": "+std::string(dev.lastError()); release(dev,*k);
+        } catch (const std::exception& e) { error_=e.what(); }
+        std::erase_if(jobs_,[&](const Job& j) { return j.kind>=int(kinds_.size()); }); return -1;
     }
     /// A picture of a model that came without them: 0 colour, 1 normals, 2 roughness.
     bool picture(gfx::Device& dev, int kind, int which, int w, int h, const std::uint8_t* rgba) {
-        if (kind<0 || kind>=int(kinds_.size()) || which<0 || which>2) return false; auto& t=kinds_[std::size_t(kind)]->tex[which]; if (t.valid()) return true;
+        if (!alive(kind) || which<0 || which>2) return false; auto& t=kinds_[std::size_t(kind)]->tex[which]; if (t.valid()) return true;
+        if (packs(dev,w,h)) { pack(kind,which,w,h,rgba); return true; }
         gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.repeat=false; d.data=rgba; t=dev.createTexture(d); return t.valid();
+    }
+    bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
+    /// Somebody of it is near or on the way: the model stays.
+    void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->idle=0; }
+    /// Pictures are still being packed: the page has to go on drawing.
+    bool busy() const { return !jobs_.empty(); }
+    /// Once a frame, whoever is shown. Returns the models that have just been given back.
+    std::vector<int> tend(gfx::Device& dev, double dt) {
+        const auto start=std::chrono::steady_clock::now(); const auto spent=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(); };
+        while (!jobs_.empty() && spent()<kPackMs) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
+            for (int y=0;y<h;++y) std::memcpy(square_.data()+std::size_t(y)*w*4,j.rgba.data()+(std::size_t(j.y+y)*j.w+j.x)*4,std::size_t(w)*4);
+            j.to.add(j.x,j.y,w,h,square_.data()); if ((j.x+=kSquare)>=j.w) { j.x=0; j.y+=kSquare; } if (j.y<j.h) continue;
+            auto& t=kinds_[std::size_t(j.kind)]->tex[j.which]; t=j.to.texture(dev,"herd"); 
+            if (!t.valid()) { gfx::TextureDesc d; d.width=j.w; d.height=j.h; d.mipmaps=true; d.repeat=false; d.data=j.rgba.data(); t=dev.createTexture(d); }
+            jobs_.pop_front(); }
+        std::vector<int> left;
+        for (std::size_t i=0;i<kinds_.size();++i) { Kind& k=*kinds_[i]; if (k.gone || (k.idle+=std::min(dt,.5))<kIdle) continue; release(dev,k); left.push_back(int(i)); }
+        if (!left.empty()) { std::erase_if(jobs_,[&](const Job& j) { return kinds_[std::size_t(j.kind)]->gone; }); std::erase_if(all_,[&](const Beast& b) { return kinds_[std::size_t(b.kind)]->gone; });
+            std::erase_if(places_,[&](const auto& p) { return kinds_[std::size_t(p.second.kind)]->gone; }); }      // who comes back comes as a newcomer, not before the eye
+        return left;
     }
     /// The camera was put here at once and the ground itself is still coming: animals may come with it.
     void settling(bool on) { settling_=on; }
@@ -45,7 +72,7 @@ public:
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
     /// The animals of one body for the next frame; up to kMost of them, nearest first.
-    void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); }
+    void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
     int body() const { return body_; }
     const std::string& error() const { return error_; }
@@ -125,8 +152,8 @@ public:
     }
     double ready() const override { return 1; }
     void shutdown(gfx::Device& dev) override {
-        for (auto& k:kinds_) { for (auto* b:{&k->vb,&k->ib}) if (b->valid()) dev.destroyBuffer(*b); for (auto& t:k->tex) if (t.valid()) dev.destroyTexture(t); }
-        kinds_.clear(); for (auto* t:{&bones_,&light_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        for (auto& k:kinds_) release(dev,*k);
+        kinds_.clear(); jobs_.clear(); for (auto* t:{&bones_,&light_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* p:{&skinPipe_,&hairPipe_,&castPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&skinShader_,&castShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
         lightDraw_.shutdown(dev);
@@ -134,6 +161,7 @@ public:
 private:
     using Pose=aiverse::render::Pose; using quat=aiverse::render::quat;
     static constexpr int kMost=768, kCopies=4, kBeats=16, kJoints=64, kHead=2, kWide=kHead+kJoints*3;
+    static constexpr double kIdle=30, kPackMs=3; static constexpr int kSquare=128;
     static constexpr float kTiny=2.5f, kFaint=.8f;        // pixels of half the body: nobody notices it come; it is gone
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -147,11 +175,19 @@ private:
         std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return tex[0].valid() && tex[1].valid() && tex[2].valid(); }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
-        double speed=1, stride=1, top=1, length=1, reach=1; float bend=0;
+        double speed=1, stride=1, top=1, length=1, reach=1, idle=0; float bend=0; bool gone=false;
     };
-    struct Place { Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
+    struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
+    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[3]; };
 
+    static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
+    void pack(int kind, int which, int w, int h, const std::uint8_t* rgba) { jobs_.push_back({kind,which,w,h,{rgba,rgba+std::size_t(w)*h*4},Bc7(w,h)}); }
+    static void release(gfx::Device& dev, Kind& k) {
+        for (auto* b:{&k.vb,&k.ib}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
+        for (auto& t:k.tex) if (t.valid()) { dev.destroyTexture(t); t={}; }
+        k.gone=true; k.model.reset(); k.rest={}; k.own={}; k.legs={}; for (auto& l:k.levels) l={}; for (auto& deed:k.beats) for (auto& b:deed) b={};
+    }
     bool prepare(gfx::Device& dev, Kind& k, double speed) {
         auto& m=*k.model; if (m.skins.empty() || m.skins[0].joints.size()>std::size_t(kJoints)) { error_="needs one skin of up to 64 bones"; return false; }
         aiverse::render::bindPose(m,k.rest); std::vector<mat4> world; aiverse::render::worldMatrices(m,k.rest,world);
@@ -191,6 +227,7 @@ private:
         b={}; b.type=gfx::BufferType::Index; b.size=m.indices.size()*4; b.data=m.indices.data(); k.ib=dev.createBuffer(b);
         for (const auto& mat:m.materials) if (mat.name=="skin") { const int of[3]={mat.baseTex,mat.normalTex,mat.mrTex};
             for (int i=0;i<3;++i) if (of[i]>=0) { const auto& im=m.images[std::size_t(of[i])]; const auto* px=im.sharedRgba ? im.sharedRgba->data() : im.rgba.data();
+                if (packs(dev,im.width,im.height)) { pack(int(kinds_.size()),i,im.width,im.height,px); continue; }      // the number this model is about to get
                 gfx::TextureDesc t; t.width=im.width; t.height=im.height; t.mipmaps=true; t.repeat=false; t.data=px; k.tex[i]=dev.createTexture(t); if (!k.tex[i].valid()) return false; } }
         m.images.clear(); m.vertices={}; m.indices={};
         return k.vb.valid() && k.ib.valid();
@@ -222,7 +259,7 @@ private:
     Vec east(Vec dir) const { Vec e=cross({0,1,0},dir); return length(e)>1e-9 ? normalize(e) : Vec{1,0,0}; }
     /// The ground under an animal; asked again only while it moves or finer tiles may have come.
     Place& place(const Beast& b, const Frame& f) {
-        auto& p=places_[b.id]; p.seen=f.seconds;
+        auto& p=places_[b.id]; p.seen=f.seconds; p.kind=b.kind;
         const bool tiny=p.on && p.level==kCopies-1; const double most=tiny ? .5 : .01;       // far away a step is less than a pixel
         if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
         const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
@@ -333,6 +370,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_;
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
+    std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
     gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_;
 };
 
