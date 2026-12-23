@@ -956,6 +956,8 @@ async function mount(canvas, o) {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
       return { pressurePa: s[0] * 1e5, temperatureC: s[1] - 273.15, windMs: s[2], light: s[3], layer: l ? l.name : null, basis: s[5] ? 'measured' : 'computed', altitude: s[6], end: s[7] };
     },
+    /// Of a giant: its profile, clouds and what lies below them, an entry of giants.json or, for a planet nobody has seen, of gas.js; null: no giant. With its radius, m.
+    strata(id = this.state().body) { const a = airs(id), b = scene.bodies[names.indexOf(id)]; if (a && b && !a.radius) a.radius = b.radius; return a || null; },
     /// Under water: 0 the surface, 1 the bed. Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
     sink(to, look = 82, fly = true) { if (this.under) { M._world_sink(to); return this; } const s = this.state(); return this.go({ distance: M._world_reach(names.indexOf(s.body), to, look), tilt: look, fly }); },
     /// The great storms of a body (docs/hurricanes.md): {id, name {ru, en}, kind, lat, lon, km, year, gone: true when it is no more, seen: 'eye' | 'infrared' | 'radio', basis}.

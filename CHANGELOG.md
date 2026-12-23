@@ -7,6 +7,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
+- World viewer: [gas giants of other stars](docs/giants.md#рисунок-у-каждой-свой) each have a drawing of their own, worked out on the page from the planet's seed and numbers: how many bands and how wide, winds, storms and their places, colours, haze. Before, all of them had the same eddies at the same places and a dotted ripple. The map takes half the memory it did.
+- Site: the scale of layers on the way down into a giant now stands for every gas planet, computed and invented ones too, and reaches the middle: clouds, hot gas, liquid and metallic hydrogen, core, with the depth of each. Giants of other stars have insides (a model) and can be entered down to the core.
 - World viewer on AIVERSE, another age: the ground of that age is worked out while the camera is still on its way down, so that it no longer waits 191 km up.
 - Site: Hubble, the ISS, Webb and LRO have pictures of their models on the cards like all other spacecraft; before, a stand-in icon was shown.
 - World viewer: [virtual sun shadows](docs/world-viewer.md#виртуальные-тени-солнца) of the engine on computers, for now only with `?pages=1`.
