@@ -586,7 +586,7 @@ async function mount(canvas, o) {
   const planetOf = async id => { const all = (await systems()).filter(q => q.planets.some(p => p.id === id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, q.planets.find(p => p.id === id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   async function sow(id) {
     if (tried.has(id)) return null; tried.add(id); const [q, p] = await planetOf(id); if (!p || p.globe || p.gas) return null;      // a moon of a page's own system has no row of planets: once is enough, or join() asks for ever
-    const numbers = (await worlds())[id]; if (!numbers) return null;
+    const numbers = p.numbers || (await worlds())[id]; if (!numbers) return null;      // an invented planet brings its own
     try { const { info, relief, pictures, clouds } = await imagine(numbers); made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); return null; }
     const [now, planet] = await planetOf(id); if (!planet) return null; planet.globe = made[id]; const known = view.others[id]; if (known) known.drawn = [...(known.drawn || []).filter(d => d !== 'ground'), 'ground']; return now;
   }
@@ -893,8 +893,8 @@ async function mount(canvas, o) {
       const t = typeof table === 'string' ? await json(table) : table; this.wild = { table: t, base }; herdsOf(names); return this;
     },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
-    async find(file) {
-      const s = this.state(), w = this.wild, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
+    async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
+      const s = { ...this.state(), ...from }, w = this.wild, p = w && w.table.planets[s.body]; if (!p) return null; const n = p.kinds.length;
       for (let i = 0; i < (file ? 1 : n); i++) {
         const k = file ? p.kinds.findIndex(q => q.file === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
         M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) await new Promise(r => setTimeout(r, 30));

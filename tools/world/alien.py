@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""The invented systems with life for the site (examples/site/alien, docs/alien-systems.md): stars, orbits, planets as numbers.
+
+    python3 tools/world/alien.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/alien/systems.json
+
+Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. What it says of plants is
+taken away, for the life of these planets is drawn, not computed: only the colour of their ground cover stays, given here.
+"""
+import argparse
+import json
+import math
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SUN, EARTH = 1.32712440018e20, 1.495978707e11
+
+
+def star(id, name, kelvin, mass, radius, light, age, ra, dec, pc):
+    return {"id": id, "name": name, "kelvin": kelvin, "massSun": mass, "radiusSun": radius, "light": light, "age": age, "ra": ra, "dec": dec, "pc": pc}
+
+
+def alive(id, name, au, mass, radius, day, tilt, cover, soil, sand, colour, **air):
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "day": day, "tilt": tilt, "cover": cover, "soil": soil, "sand": sand, "color": colour, "air": air}
+
+
+def rock(id, name, au, mass, radius, colour, **air):
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
+
+
+def gas(id, name, au, mass, radius, colour):
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "gas": True}
+
+
+SYSTEMS = [
+    (star("life-aera-star", "Aera's star", 4900, .78, .81, .34, 6, 262, 31, 410), [
+        rock("life-aera-b", "Aera b", .21, .4, .77, "#9a7058"),
+        alive("life-aera", "Aera", .63, .3, .72, 31, 18, (.115, .050, .105), (.30, .19, .15), (.46, .34, .25), "#b58fa6", pressurePa=220000, oxygenPpm=220000, carbonDioxidePpm=1500, oceanPermille=450),
+        gas("life-aera-d", "Aera d", 1.9, 60, 8.6, "#d8b48c"), gas("life-aera-e", "Aera e", 4.6, 14, 3.9, "#86a9c4")]),
+    (star("life-nox-star", "Nox's star", 3100, .16, .19, None, 9, 118, -44, 92), [
+        rock("life-nox-b", "Nox b", .028, .8, .94, "#8a5a46"),
+        alive("life-nox", "Nox", .055, 1.3, 1.08, None, 0, (.017, .011, .020), (.27, .13, .085), (.42, .25, .16), "#6e4a44", oxygenPpm=180000, pressurePa=130000, carbonDioxidePpm=2000, oceanPermille=500),
+        rock("life-nox-d", "Nox d", .098, 2.1, 1.24, "#b9b2ac")]),
+    (star("life-grava-star", "Grava's star", 5400, .93, .9, .68, 6, 35, 12, 650), [
+        gas("life-grava-b", "Grava b", .11, 9, 2.9, "#a9b7c8"),
+        alive("life-grava", "Grava", .87, 7.5, 1.68, 15, 26, (.170, .095, .020), (.23, .16, .13), (.40, .30, .21), "#a48a56", pressurePa=300000, oxygenPpm=120000, carbonDioxidePpm=700, oceanPermille=600),
+        rock("life-grava-d", "Grava d", 1.7, .2, .62, "#a08c7c"), gas("life-grava-e", "Grava e", 5.8, 420, 12.4, "#d9c09c")]),
+    (star("life-lethe-star", "Lethe's star", 5200, .88, .85, .55, 4, 201, 63, 530), [
+        rock("life-lethe-b", "Lethe b", .34, .9, .97, "#c0a070"),
+        alive("life-lethe", "Lethe", .8, .12, .6, 40, 12, (.020, .120, .105), (.33, .29, .25), (.55, .50, .42), "#7fa9a4", pressurePa=90000, oxygenPpm=350000, carbonDioxidePpm=1000, oceanPermille=500),
+        gas("life-lethe-d", "Lethe d", 2.6, 95, 9.4, "#cfb79a")]),
+    (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
+        alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.36, .17, .085), (.62, .37, .19), "#c58a58", pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
+        rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
+    (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
+        gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
+        alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.50, .45, .42), (.74, .70, .64), "#d8c4b4", oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
+        rock("life-quartz-d", "Quartz d", 3.6, 1.8, 1.17, "#c9cdd2")]),
+]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--bin", type=Path, required=True)
+    tool = p.parse_args().bin / "genesis_globe"
+    asks = []
+    for s, planets in SYSTEMS:
+        for q in planets:
+            if q.get("gas"):
+                continue
+            x = {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "semiMajorAU": q["au"], "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}
+            x.update({"starLuminositySun": s["light"]} if s["light"] else {"starRadiusSun": s["radiusSun"]})
+            asks.append({"id": q["id"], "exoplanet": x})
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
+        f.write("".join(json.dumps(a) + "\n" for a in asks))
+        f.flush()
+        run = subprocess.run([str(tool), "--numbers", f.name], capture_output=True, text=True, encoding="utf-8")
+    if run.stderr:
+        raise SystemExit(run.stderr)
+    numbers = json.loads("{" + ",".join(run.stdout.split("\n")[:-1]) + "}")
+    # The seed needs all its digits; json keeps whole numbers of any length.
+    out = []
+    for s, planets in SYSTEMS:
+        light = s["light"] or s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
+        row = {"star": {k: s[k] for k in ("id", "name", "kelvin", "radiusSun", "massSun")}, "ra": s["ra"], "dec": s["dec"], "pc": s["pc"], "drawn": ["place", "orbit", "planet"], "planets": []}
+        for i, q in enumerate(planets):
+            days = 2 * math.pi * math.sqrt((q["au"] * EARTH) ** 3 / (SUN * s["massSun"])) / 86400
+            o = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": q["au"], "days": round(days, 4), "e": 0, "phase": round((.13 + i * .37) % 1, 3), "color": q["color"]}
+            flux = light / q["au"] ** 2
+            if q.get("gas"):
+                near = days < 12
+                o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radius"] ** 2, 3), "fluxEarth": round(flux, 4), "teqK": round(278.6 * flux ** .25, 1), "locked": near, "hours": round(days * 24, 1) if near else 11}
+            else:
+                n = numbers[q["id"]]
+                n["name"], n["plants"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}
+                if "cover" in q:
+                    if n["climate"] != "temperate" or n["sea"] != "water":
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")
+                    if q["day"]:
+                        n["dayHours"], n["tiltDeg"] = q["day"], q["tilt"]
+                        n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
+                    n["ground"].update(soil=q["soil"], sand=q["sand"])
+                    n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
+                o["numbers"] = n
+            row["planets"].append(o)
+        out.append(row)
+    lines = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out)
+    (ROOT / "examples/site/alien/systems.json").write_text('{"systems":[\n' + lines + "\n]}\n", encoding="utf-8")
+    for r in out:
+        for q in r["planets"]:
+            if n := q.get("numbers"):
+                print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {q['days']} days")
+
+
+if __name__ == "__main__":
+    main()
