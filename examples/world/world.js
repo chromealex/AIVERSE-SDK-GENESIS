@@ -428,7 +428,7 @@ async function mount(canvas, o) {
   let sown = null; const worlds = () => sown = sown || json(o.worlds).catch(e => { sown = null; console.warn('world: ' + e.message); return {}; }), made = {}, tried = new Set();
   const planetOf = async id => { const all = (await systems()).filter(q => q.planets.some(p => p.id === id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, q.planets.find(p => p.id === id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   async function sow(id) {
-    const [q, p] = await planetOf(id); if (!p || p.globe || p.gas || tried.has(id)) return null; tried.add(id);
+    if (tried.has(id)) return null; tried.add(id); const [q, p] = await planetOf(id); if (!p || p.globe || p.gas) return null;      // a moon of a page's own system has no row of planets: once is enough, or join() asks for ever
     const numbers = (await worlds())[id]; if (!numbers) return null;
     try { const { info, relief, pictures, clouds } = await imagine(numbers); made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); return null; }
     const [now, planet] = await planetOf(id); if (!planet) return null; planet.globe = made[id]; const known = view.others[id]; if (known) known.drawn = [...(known.drawn || []).filter(d => d !== 'ground'), 'ground']; return now;
