@@ -578,7 +578,8 @@ void main() {
             ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},reach(k,high)/std::max(d,1e-3),high,blind);
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
-            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|(sea && n.low<3 ? kWet : 0)};
+            // Water of the sea layer counts as well: without these words the bed is drawn too and stands through the wide facets of a sea seen from orbit.
+            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && n.low<3 ? kWet : 0)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
             put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),out.ago);
