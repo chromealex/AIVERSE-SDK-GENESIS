@@ -52,7 +52,7 @@ struct ForestTown {
     double lamps=1;                                                                                         // brightness of the streets at night
 };
 struct ForestQuality {
-    double models[3]={2.5,22,22};               // to here a level is drawn, in crowns; the third keeps its crown worse than a card, it only casts shadows
+    double models[3]={2.5,9,22};                // to here a level is drawn, in crowns: every spray, a finer mesh's sprays, half of them and larger (thin()). The files' third mesh keeps its crown worse than a card, it only casts shadows
     double all=80, cards=420;                   // to here every tree has its card; to here half of them
     int cell=128, variants=3;                   // pixels of a card's picture; trees of one kind, two where they would not fit
     double town=4500;                           // metres to which the trees of streets and yards stand
@@ -176,7 +176,8 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn || (f.column.half<1e299 && f.column.half>shadowReach_*1.3)) return;     // the widest map: the ground has its own shade there
         Block b=l->block; std::memcpy(b.clip,f.sunClip.m,sizeof b.clip); b.face=f.column.lamp ? pack(f.column.to*-1) : b.sun; b.face.w=1;
-        draw(dev,f,*l,b,l->castRuns,modelCast_,cardCast_,true);
+        const int k=f.column.level; const bool own=f.column.half<1e299 && !f.column.lamp && k<4 && (l->sorted>>k&1);
+        draw(dev,f,*l,b,own ? l->mapRuns[k] : l->castRuns,modelCast_,cardCast_,true);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
@@ -225,7 +226,7 @@ private:
         if (species_.empty() && pictures_.empty()) return;
         for (auto& [n,t]:pictures_) world::drop(dev,t);
         for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
-        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto& m:v.level) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
+        for (auto& [n,s]:species_) for (auto& v:s.variants) for (const auto& m:{v.level[0],v.level[1],v.level[2],v.thin}) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
         species_.clear(); pictures_.clear(); if (felled) felled();
     }
     static constexpr std::size_t kForms=64;
@@ -251,7 +252,7 @@ private:
     /// What Closeup.h stands on: corners of the cards (below left and right, above left and right) and of the bark, shares of height and crown.
     struct Twig { float at[4][3], hang[3], bow[3][3]; float phase, sway[2], open; int cell; bool turned; };
     struct Skin { float at[3], normal[3], open, radius, turn[2], along; };
-    struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3]; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
+    struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3], thin; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; };
     struct Form { const Species* species; int variant; float4 size; float low() const { return float(species->variants[std::size_t(variant)].low); } };
     struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
@@ -261,7 +262,7 @@ private:
     struct Shown { const Patch* patch; double d; bool seen; std::uint32_t first=0, count=0, castFirst=0, casts=0; };      // of `picked_`: the corners of its trees in sight and of those that may cast
     struct Land {
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
-        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
+        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green; }; std::vector<RindRun> rinds; float leaves=0, rind=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0;
         Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool baked=false, drawn=false; Patch street;
@@ -317,6 +318,7 @@ private:
             }
             if (l==1 && !leaves.empty()) { const auto tenth=leaves.begin()+std::ptrdiff_t(leaves.size()/14); std::nth_element(leaves.begin(),tenth,leaves.end()); w.low=std::clamp(double(*tenth),0.,.7); }
             if (l==0) close(to,index,w);
+            if (l==1) w.thin=thin(dev,to,index);
             Mesh& mesh=w.level[l]; mesh.count=ni;
             gfx::BufferDesc d; d.label="tree"; d.size=to.size()*sizeof(Vertex); d.data=to.data(); mesh.vertices=dev.createBuffer(d);
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
@@ -325,6 +327,25 @@ private:
         for (const auto& v:out.variants) for (const auto& l:v.level) if (!l.count) return false;
         if (at<size) Closeup::load(dev,b+at,size-at,out.leaves);
         return true;
+    }
+    /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.
+    static Mesh thin(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index) {
+        std::vector<int> root(v.size()); std::iota(root.begin(),root.end(),0);
+        const auto top=[&](int i) { while (root[std::size_t(i)]!=i) i=root[std::size_t(i)]=root[std::size_t(root[std::size_t(i)])]; return i; };
+        for (std::size_t i=0;i+2<index.size();i+=3) for (int k=1;k<3;++k) root[std::size_t(top(index[i+std::size_t(k)]))]=top(index[i]);
+        struct Part { float middle[3]{}; int count=0; bool gone=false; }; std::map<int,Part> parts;
+        for (std::size_t i=0;i<v.size();++i) if (v[i].at[3]>1.5f) { auto& p=parts[top(int(i))]; ++p.count; for (int a=0;a<3;++a) p.middle[a]+=v[i].at[a]; }
+        // Neighbours in the file grow side by side: one of each two goes. Only true cards; the fronds of a palm are one long piece.
+        int n=0; for (auto& [k,p]:parts) if (p.count==4 || p.count==6) p.gone=n++&1;
+        if (n<40) return {};
+        constexpr float kWider=1.36f; std::vector<Vertex> out; std::vector<std::uint16_t> ix, as(v.size(),65535);
+        for (const auto i:index) {
+            const auto part=v[i].at[3]>1.5f ? parts.find(top(int(i))) : parts.end(); if (part!=parts.end() && part->second.gone) continue;
+            if (as[i]==65535) { as[i]=std::uint16_t(out.size()); auto q=v[i]; if (part!=parts.end() && (part->second.count==4 || part->second.count==6)) for (int a=0;a<3;++a) { const float m=part->second.middle[a]/float(part->second.count); q.at[a]=m+(q.at[a]-m)*kWider; } out.push_back(q); }
+            ix.push_back(as[i]);
+        }
+        Mesh m; m.count=std::uint32_t(ix.size()); if (ix.size()&1) ix.push_back(0); gfx::BufferDesc d; d.label="tree, thin"; d.size=out.size()*sizeof(Vertex); d.data=out.data(); m.vertices=dev.createBuffer(d);
+        d.type=gfx::BufferType::Index; d.size=ix.size()*2; d.data=ix.data(); m.indices=dev.createBuffer(d); return m;
     }
     /// The cards and the bark of the finest mesh as pieces.
     static void close(std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, Variant& w) {
@@ -545,7 +566,8 @@ private:
     void fill(gfx::Device& dev, Land& l, const Frame& f) {
         const float crown=float(l.plan.wood.crownM*l.zoom), lim[3]={float(q_.models[0])*crown,float(q_.models[1])*crown,float(q_.models[2])*crown};
         const auto view=f.camera.view(), proj=f.camera.proj(float(f.width)/float(f.height),false);
-        const std::size_t kinds=l.forms.size()*3; std::vector<std::vector<Inst>> look(kinds), cast(kinds);
+        const std::size_t kinds=l.forms.size()*3; std::vector<std::vector<Inst>> look(kinds), cast(kinds); std::array<std::vector<std::vector<Inst>>,4> maps; l.sorted=0;
+        for (int k=0;k<f.mapCount;++k) { l.mapRuns[f.maps[k].level].clear(); if (f.maps[k].half<=shadowReach_*1.3) { l.sorted|=1u<<f.maps[k].level; maps[std::size_t(k)].resize(kinds); } }
         const double tall=l.plan.wood.heightM*1.3; drawnModels_=0;
         for (const auto& s:l.shown) {
             if (s.d>lim[2]*1.25+tall) break;
@@ -559,7 +581,12 @@ private:
                 const float H=(street ? t.keep-kStreet : form.size.x*own.high)*grown, W=(street ? t.age*10 : form.size.y*own.wide)*grown;
                 Inst i{{x,y,z,2},{H,W,t.a,(.80f+.4f*part(t.a*17.3f))*form.size.z+4*(street ? 16.f : std::round(own.open*15))+128*std::round(part(t.model)*10)}};
                 int level=e<lim[0] ? 0 : e<lim[1] ? 1 : 2; const std::size_t m=std::size_t(t.model)*3;
-                if (d<shadowReach_) cast[m+std::size_t(e<lim[0]*2 ? 1 : 2)].push_back(i);
+                if (d<shadowReach_) {
+                    cast[m+std::size_t(e<lim[0]*2 ? 1 : 2)].push_back(i);
+                    // Every map takes only what stands in its column: the finest is some metres wide, and all of the wood was drawn into it.
+                    const Vec middle=Vec{x,y,z}+planet::normalize(f.eye)*(H*.5);
+                    for (int k=0;k<f.mapCount;++k) if (!maps[std::size_t(k)].empty() && f.maps[k].meets(middle,H*.6+W*1.3)) maps[std::size_t(k)][m+std::size_t(e<lim[0]*2 && f.maps[k].texel<.08 ? 1 : 2)].push_back(i);
+                }
                 const auto p=f.toScene(f.eye+Vec{x,y,z}+planet::normalize(f.eye)*(H*.5)); const auto v=view*float4{p.x,p.y,p.z,1}; const float r=float((H*.5+W)/f.unit);
                 bool in=v.z<r; for (int a=0;a<2 && in;++a) for (float g:{-1.f,1.f}) in&=-v.z+g*((a ? v.y : v.x)*proj.at(a,a)+v.z*proj.at(a,2))>-r*std::hypot(proj.at(a,a),proj.at(a,2)*g+1.f);
                 if (!in) continue;
@@ -573,7 +600,7 @@ private:
         std::vector<Inst> all;
         const auto lay=[&](std::vector<std::vector<Inst>>& from, std::vector<Run>& runs) {
             for (std::size_t k=0;k<kinds;++k) if (!from[k].empty()) { runs.push_back({int(k/3),int(k%3),std::uint32_t(all.size()),std::uint32_t(from[k].size())}); all.insert(all.end(),from[k].begin(),from[k].end()); } };
-        lay(look,l.runs); lay(cast,l.castRuns);
+        lay(look,l.runs); lay(cast,l.castRuns); for (int k=0;k<f.mapCount;++k) if (!maps[std::size_t(k)].empty()) lay(maps[std::size_t(k)],l.mapRuns[f.maps[k].level]);
         const int rows=int((all.size()+kInRow-1)/kInRow);
         if (rows>l.room) { world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
         if (rows) { all.resize(std::size_t(rows)*kInRow); dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); }
@@ -716,7 +743,7 @@ private:
         if (!runs.empty()) {
             dev.setPipeline(models.pipe); light(); dev.setTexture(4,l.trees); const Species* last=nullptr;
             for (const auto& r:runs) {
-                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const Mesh& m=v.level[r.level];
+                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const Mesh& m=cast || r.level<2 || q_.sift ? v.level[r.level] : v.thin.count ? v.thin : v.level[1];
                 if (form.species!=last) { last=form.species; for (int s=0;s<3;++s) dev.setTexture(1+s,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() ? 0.f : l.leaves,cast ? 0.f : l.rind,0,0},{float(r.first),0,0,0}};
                 dev.setUniforms(0,u,sizeof u); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);

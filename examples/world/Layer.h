@@ -57,6 +57,8 @@ struct Frame {
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
+    /// The nested maps that will be drawn this frame, known before prepare(): a layer with many bodies sorts them by map there.
+    Column maps[4]; int mapCount=0;
 
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
