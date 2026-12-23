@@ -781,6 +781,10 @@ def mirror(b):
             q = b.bone(f"plate{ring}_{i}", at, "body") if ring in (1, 2) else "body"
             b.turned([(.001, .035), (size * .7, .03), (size, .0), (size * .97, -.02), (size * .5, -.012), (.001, -.01)], "plate", [q], sides=6, fine=2, at=at, lean=lean)
             k += 1
+    for n, r, z in (12, .90, .70), (9, .55, .60):                                       # the small bodies of the colony, seen from below the edge
+        for i in range(n):
+            a = (i + .25) / n * TAU
+            b.turned([(.001, .13), (.06, .11), (.10, .02), (.085, -.06), (.04, -.10), (.001, -.11)], "under", ["body"], sides=9, at=(r * np.cos(a) * (1 + .16 * np.cos(a)), r * np.sin(a), z))
     legs = []
     for i in range(6):
         a = (i + .5) / 6 * TAU
