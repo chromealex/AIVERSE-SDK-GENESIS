@@ -94,10 +94,43 @@ const LAYER_FILES = { traces: 'traces.txt', grass: 'plants/grass.bin', star: 'su
 function quiet(gl) {
   if (!gl || gl.quiet) return; gl.quiet = true;
   const kept = {}; for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES, gl.UNPACK_ALIGNMENT, gl.PACK_ALIGNMENT, gl.PACK_ROW_LENGTH]) kept[k] = gl.getParameter(k);
+  for (const k of [gl.MAX_COLOR_ATTACHMENTS, gl.MAX_DRAW_BUFFERS, gl.MAX_SAMPLES, gl.MAX_TEXTURE_SIZE, gl.MAX_TEXTURE_IMAGE_UNITS]) kept[k] = gl.getParameter(k);
   const store = gl.pixelStorei, ask = gl.getParameter;
   gl.pixelStorei = (k, v) => { if (k in kept) { if (kept[k] === v) return; kept[k] = v; } store.call(gl, k, v); };
   gl.getParameter = k => k in kept ? kept[k] : ask.call(gl, k);
-  gl.getError = () => gl.isContextLost() ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => gl.isContextLost() ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
+  let lost = gl.isContextLost(); gl.canvas.addEventListener('webglcontextlost', () => { lost = true; }); gl.canvas.addEventListener('webglcontextrestored', () => { lost = false; });
+  gl.getError = () => lost ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => lost ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
+  thrift(gl);
+}
+
+// The engine tells the card the same thing many times over: of four thousand calls in a frame half change nothing, and on a phone each costs as much
+// as a small draw. Here what is already so is not said again. A unit of textures is chosen only when something is done to it.
+function thrift(gl) {
+  const raw = {}, own = (k, f) => { raw[k] = gl[k].bind(gl); gl[k] = f; };
+  let wanted = gl.getParameter(gl.ACTIVE_TEXTURE) - gl.TEXTURE0, unit = wanted; const units = Array.from({ length: 32 }, () => new Map()), samplers = new Array(32).fill(undefined);
+  own('activeTexture', u => { wanted = u - gl.TEXTURE0; }); const choose = () => { if (unit !== wanted) { raw.activeTexture(gl.TEXTURE0 + wanted); unit = wanted; } };
+  own('bindTexture', (t, x) => { const m = units[wanted]; if (!m) { choose(); raw.bindTexture(t, x); return; } if (m.get(t) === x) return; choose(); raw.bindTexture(t, x); m.set(t, x); });
+  for (const k of ['texImage2D', 'texImage3D', 'texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'texParameteri', 'texParameterf', 'getTexParameter', 'generateMipmap'])
+    own(k, (...a) => { choose(); return raw[k](...a); });
+  own('deleteTexture', x => { for (const m of units) for (const [t, y] of m) if (y === x) m.set(t, null); raw.deleteTexture(x); });
+  own('bindSampler', (u, x) => { if (samplers[u] === x) return; samplers[u] = x; raw.bindSampler(u, x); });
+  own('deleteSampler', x => { samplers.forEach((y, u) => { if (y === x) samplers[u] = null; }); raw.deleteSampler(x); });
+  let into = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), out = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+  own('bindFramebuffer', (t, x) => { if (x === undefined) x = null; const d = t !== gl.READ_FRAMEBUFFER, r = t !== gl.DRAW_FRAMEBUFFER; if ((!d || into === x) && (!r || out === x)) return; if (d) into = x; if (r) out = x; raw.bindFramebuffer(t, x); });
+  own('deleteFramebuffer', x => { if (into === x) into = null; if (out === x) out = null; raw.deleteFramebuffer(x); });
+  const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
+  own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
+  // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
+  const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
+  own('bindBufferRange', (t, i, x, from, size) => { bound.set(t, x); raw.bindBufferRange(t, i, x, from, size); }); own('bindBufferBase', (t, i, x) => { bound.set(t, x); raw.bindBufferBase(t, i, x); });
+  own('bindTransformFeedback', (t, x) => { bound.clear(); raw.bindTransformFeedback(t, x); }); own('deleteBuffer', x => { for (const [t, y] of bound) if (y === x) bound.set(t, null); raw.deleteBuffer(x); });
+  // One value or a few, the same until told otherwise.
+  for (const k of ['colorMask', 'depthMask', 'depthFunc', 'cullFace', 'frontFace', 'viewport', 'scissor', 'polygonOffset', 'lineWidth', 'stencilMask']) { let a, b, c, d; own(k, (x, y, z, w) => { if (a === x && b === y && c === z && d === w) return; a = x; b = y; c = z; d = w; raw[k](x, y, z, w); }); }
+  // Two ways to say one thing: either forgets what the other knew.
+  for (const pair of [['blendFunc', 'blendFuncSeparate'], ['blendEquation', 'blendEquationSeparate']]) { let last = ''; for (const k of pair) own(k, (...a) => { const s = k + a; if (last === s) return; last = s; raw[k](...a); }); }
+  // Which arrays are on belongs to the vertex array object.
+  let arrays = {}; const all = new WeakMap(), none = arrays; own('bindVertexArray', x => { if (x && !all.has(x)) all.set(x, {}); arrays = x ? all.get(x) : none; raw.bindVertexArray(x); });
+  own('enableVertexAttribArray', i => { if (arrays[i] !== true) { arrays[i] = true; raw.enableVertexAttribArray(i); } }); own('disableVertexAttribArray', i => { if (arrays[i] !== false) { arrays[i] = false; raw.disableVertexAttribArray(i); } });
 }
 
 // The engine builds a program and at once asks whether it went well: over a hundred programs one after another, ten seconds of a still page.
