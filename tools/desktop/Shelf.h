@@ -1,7 +1,8 @@
 #pragma once
 // What the application has of the Earth, read tile by tile out of two files (docs/desktop.md): heights (Relief.h) and towns (Towns.h).
 //
-//   "RLF1", number of tiles (u32), keys (u32: zoom, x, y as 4, 14, 14 bits, ascending), ends of the tiles from the first one on (u64), a byte each, tiles
+//   the pieces of the packers one after another, each tile behind its head of 17 bytes; then for all tiles in the order of their keys: the keys
+//   (u32: zoom, x, y as 4, 14, 14 bits), where they begin (u64), sizes (u32), a byte each; then the number of tiles (u32) and "RLF2". relief.py joins them
 #include "Relief.h"
 #include "Towns.h"
 #include <cstring>
@@ -25,20 +26,20 @@ public:
     bool open(const char* path) {
         const int f=::open(path,O_RDONLY); struct stat s{}; if (f<0 || fstat(f,&s) || s.st_size<8) { if (f>=0) ::close(f); return false; }
         void* p=mmap(nullptr,std::size_t(s.st_size),PROT_READ,MAP_PRIVATE,f,0); ::close(f); if (p==MAP_FAILED) return false; data=static_cast<const std::uint8_t*>(p); size=std::size_t(s.st_size);
-        std::memcpy(&count,data+4,4); const auto n=std::size_t(count); ends=8+4*n; marks=ends+8*n; tiles=marks+n; if (!std::memcmp(data,"RLF1",4) && tiles<=size) return true; count=0; return false;
+        std::memcpy(&count,data+size-8,4); const auto n=std::size_t(count); if (std::memcmp(data+size-4,"RLF2",4) || n*17+8>size) { count=0; return false; }
+        keys=size-8-17*n; places=keys+4*n; sizes=places+8*n; marks=sizes+4*n; return true;
     }
     static std::uint32_t key(int z,int x,int y) { return std::uint32_t(z)<<28|std::uint32_t(x)<<14|std::uint32_t(y); }
     Piece find(int z,int x,int y) const {
         if (z>14) return {}; const auto k=key(z,x,y); long a=0, b=long(count)-1;
         while (a<=b) {
-            const long m=(a+b)/2; std::uint32_t q; std::memcpy(&q,data+8+4*std::size_t(m),4); if (q<k) { a=m+1; continue; } if (q>k) { b=m-1; continue; }
-            const auto from=tiles+end(m-1), to=tiles+end(m); return to<=size && from<=to ? Piece{data+from,to-from,data[marks+std::size_t(m)]} : Piece{};
+            const long m=(a+b)/2; std::uint32_t q; std::memcpy(&q,data+keys+4*std::size_t(m),4); if (q<k) { a=m+1; continue; } if (q>k) { b=m-1; continue; }
+            std::uint64_t from; std::uint32_t much; std::memcpy(&from,data+places+8*std::size_t(m),8); std::memcpy(&much,data+sizes+4*std::size_t(m),4); return from+much<=keys ? Piece{data+from,much,data[marks+std::size_t(m)]} : Piece{};
         }
         return {};
     }
 private:
-    std::uint64_t end(long i) const { std::uint64_t q=0; if (i>=0) std::memcpy(&q,data+ends+8*std::size_t(i),8); return q; }
-    const std::uint8_t* data=nullptr; std::size_t size=0, ends=0, marks=0, tiles=0; std::uint32_t count=0;
+    const std::uint8_t* data=nullptr; std::size_t size=0, keys=0, places=0, sizes=0, marks=0; std::uint32_t count=0;
 };
 
 namespace relief {

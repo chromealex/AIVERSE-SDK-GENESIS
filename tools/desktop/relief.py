@@ -40,29 +40,46 @@ def around(sites, z):
     return sorted({(z, (x + i) % n, y + j) for x, y in (tile(*q, z) for q in sites) for i in (-1, 0, 1) for j in (-1, 0, 1) if 0 <= y + j < n})
 
 
-def join(parts, out):
-    """The pieces relief.cpp leaves, ordered by zoom, x, y: what Shelf.h reads."""
-    keys, places, size = [], [], 0
-    for n, f in enumerate(parts):
-        b, at = f.read_bytes(), 0
-        while at < len(b):
-            z, x, y, m = np.frombuffer(b, "<u4", 4, at).tolist()
-            keys.append(z << 28 | x << 14 | y)
-            places.append((n, at + 17, m, b[at + 16]))
-            at += 17 + m
-    order = np.argsort(np.array(keys, dtype=np.uint32), kind="stable")
-    key = np.array(keys, dtype=np.uint32)[order]
-    if (key[1:] == key[:-1]).any():
-        raise SystemExit("a tile twice")
-    p = np.array(places, dtype=np.int64)[order]
-    with open(out.with_suffix(".part"), "wb") as f:
-        f.write(b"RLF1" + np.uint32(len(key)).tobytes() + key.tobytes() + np.cumsum(p[:, 2]).astype("<u8").tobytes() + p[:, 3].astype(np.uint8).tobytes())
-        files = [np.memmap(q, mode="r") if q.stat().st_size else None for q in parts]
-        for n, at, m, _ in p.tolist():
-            f.write(files[n][at:at + m])
-            size += m
-    out.with_suffix(".part").rename(out)
-    print(len(key), "tiles,", round(size / 1e6), "MB")
+def join(parts, out, take=False):
+    """Puts the pieces relief.cpp and towns.cpp leave behind what is in `out` already, and writes the list of all tiles anew: what Shelf.h reads.
+    take: every piece leaves the disk once it is in, where there is no room for two."""
+    kinds = ("<u4", "<u8", "<u4", "u1")            # key, place, size, a byte
+    held, end = [[np.zeros(0, k)] for k in kinds], 0
+    with open(out, "r+b" if out.exists() else "w+b") as f:
+        size = f.seek(0, 2)
+        if size:
+            f.seek(size - 8)
+            tail = f.read()
+            n = int(np.frombuffer(tail, "<u4", 1)[0])
+            if tail[4:] != b"RLF2":
+                raise SystemExit(f"{out}: it was not finished, begin anew")
+            end = size - 8 - 17 * n
+            f.seek(end)
+            for h, k in zip(held, kinds):
+                h.append(np.frombuffer(f.read(n * np.dtype(k).itemsize), k))
+            f.truncate(end)
+            f.seek(end)
+        for p in parts:
+            b, at, rows = p.read_bytes(), 0, []
+            while at < len(b):
+                z, x, y, m = np.frombuffer(b, "<u4", 4, at).tolist()
+                rows.append((z << 28 | x << 14 | y, end + at + 17, m, b[at + 16]))
+                at += 17 + m
+            f.write(b)
+            end += len(b)
+            for h, k, c in zip(held, kinds, zip(*rows)):
+                h.append(np.array(c, k))
+            if take:
+                f.flush()
+                p.unlink()
+        columns = [np.concatenate(h) for h in held]
+        order = np.argsort(columns[0], kind="stable")
+        if (np.diff(columns[0][order].astype(np.int64)) == 0).any():
+            raise SystemExit("a tile twice")
+        for c in columns:
+            f.write(c[order].tobytes())
+        f.write(np.uint32(len(order)).tobytes() + b"RLF2")
+        print(out.name, len(order), "tiles,", round(f.tell() / 1e6), "MB")
 
 
 def main():
@@ -86,14 +103,14 @@ def main():
         for j in cf.as_completed(jobs):
             j.result()
     a.out.mkdir(parents=True, exist_ok=True)
-    have, near, file = sorted(parts.glob("*.bin")), [], a.out / "relief.bin"
-    join(have, file)
+    file = a.out / "relief.bin"
+    file.unlink(missing_ok=True)
+    join(sorted(parts.glob("*.bin")), file)
     for z in range(a.last + 1, 15):              # every zoom stands on the ones before it
         want = a.work / "near.txt"
         want.write_text("".join("%d %d %d\n" % t for t in around(places(a.site, a.shelf), z)), encoding="utf-8")
         subprocess.run([tool, "near", a.work / "cache", a.work / "near", file, want], check=True)
-        near.append(a.work / "near" / f"near{z}.bin")
-        join(have + near, file)
+        join([a.work / "near" / f"near{z}.bin"], file)
 
 
 if __name__ == "__main__":

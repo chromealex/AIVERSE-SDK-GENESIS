@@ -204,6 +204,7 @@ def finish(parts, habits, work, out):
         for k in range(4):
             f.write(struct.pack("<4IB", 0, k, 0, n, 0) + b[k * n:k * n + n])
     out.mkdir(parents=True, exist_ok=True)
+    (out / "towns.bin").unlink(missing_ok=True)
     join([work / "habits.bin", *parts], out / "towns.bin")
 
 
