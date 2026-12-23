@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [one shoreline](docs/globe.md#линия-берега) for the ground, the sea, the surf and the towns (`examples/planet/Shore.h`): it comes from the open map, not from radar heights that leave the sea between -5 and +5 m. No more dark flats between a town and its sea; the bed slopes down from the line (the slope is drawn).
 - World viewer on AIVERSE: on the time slider [the continents of the Earth move](docs/planet-time.md#материки-земли): Columbia, Rodinia, Pangaea, the opening Atlantic and an assumed future supercontinent, 120 plates by Cao et al. 2024 with heights by Scotese & Wright 2018 (`examples/drift.py`).
 - World viewer on AIVERSE: [what rises over the land](docs/volcanoes.md#на-суше-и-в-небе) (`examples/world/Smokes.h`): the jet of gas and water of Lake Nyos, steam over Anak Krakatau, and the double trail of the Chelyabinsk meteor, there while its card is open.
 - [Sound on the site](docs/sound.md): the pressure waves of the Perseus cluster (NASA, Chandra) and the first merger of black holes, GW150914 (LIGO), labelled as data turned into sound.
