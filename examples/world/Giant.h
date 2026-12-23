@@ -278,9 +278,9 @@ private:
         const auto lit=air.read(0,free), up=air.read(1,free), hot=[&] { auto a=air.read(2,z); const auto b=air.read(2,z-7e4), c=air.read(2,z-1.6e5); for (int i=0;i<3;++i) a[std::size_t(i)]+=.5*b[std::size_t(i)]+.12*c[std::size_t(i)]; return a; }(); const double bright=std::max(shade(lit)*.75+shade(up)*.35+shade(hot),1e-12), glow=shade(hot)/bright, x=bright/std::lerp(.85,.42,glow);
         // A young giant outshines what its star sends: there the eye closes a little already over the clouds.
         // The eye gets used to the dark, and to the colour of the light, though not entirely.
-        const double sun=planet::dot(g.up,Vec{p.body.sun.x,p.body.sun.y,p.body.sun.z}), low=p.look.ice.base>0 ? 1 : std::lerp(1.,1.05*std::pow(std::clamp(sun,.05,1.),-.30),1-smooth(1.5e5,1.2e6,z)), expose=low*(free>decks[0].high ? 1 : std::min(std::pow(x,x<1 ? -.84 : -1.),2e4))*(p.look.ice.base>0 ? std::lerp(.72,1.,smooth(decks[1].low,decks[1].high+2e4,z)) : 1)*[&] { const double g=std::sqrt(shade(air.read(2,decks[1].low))*shade(air.read(2,decks[last].low))); return g>.3 && free>decks[1].low ? 1/(.7+g) : 1.; }(); Body& o=p.body; double q[3], c[3]; for (int i=0;i<3;++i) q[i]=lit[std::size_t(i)]*.75+up[std::size_t(i)]*.35+1e-14;
-        const double y=.2126*q[0]+.7152*q[1]+.0722*q[2], hotly=glow*smooth(decks[last].high,decks[last].low-2e4,z), k=(1-hotly)*(p.look.ice.base>0 ? .35 : .5)*smooth(decks[0].high,decks[1].low,z)*(1-glow)*smooth(-6,-4,std::log10(lit[1]+1e-12)); for (int i=0;i<3;++i) c[i]=std::pow(std::clamp(y/q[i],.3,4.),k);
-        o.white={float(c[0]),float(c[1]),float(c[2]),float(hotly)}; o.veil=veil(p,z); o.tone={float(expose),float(smooth(std::log(4),std::log(400),std::log(expose))*(1-glow)*.7),float(smooth(.02,.4,glow)),z<0 ? 1.f : 0.f};
+        const double sun=planet::dot(g.up,Vec{p.body.sun.x,p.body.sun.y,p.body.sun.z}), low=p.look.ice.base>0 ? 1 : std::lerp(1.,1.05*std::pow(std::clamp(sun,.05,1.),-.30),1-smooth(1.5e5,1.2e6,z)), expose=low*(free>decks[0].high ? 1 : std::min(std::pow(x,x<1 ? -.84 : -1.),2e4))*(p.look.ice.base>0 ? std::lerp(.72,1.,smooth(decks[1].low,decks[1].high+2e4,z)) : 1)*[&] { const double g=std::sqrt(shade(air.read(2,decks[1].low))*shade(air.read(2,decks[last].low))); return g>.3 && free>decks[1].low ? 1/(.7+g) : 1.; }(); Body& o=p.body; double q[3], c[3]; for (int i=0;i<3;++i) q[i]=lit[std::size_t(i)]*.75+up[std::size_t(i)]*.35+1e-14; if (p.look.seed>0) { const double m=.25*q[0]+.6*q[1]+.15*q[2]; for (double& v:q) v=std::lerp(v,m,.72); }      // as uMade in volumeLight
+        const double y=.2126*q[0]+.7152*q[1]+.0722*q[2], hotly=glow*smooth(decks[last].high,decks[last].low-2e4,z), k=(1-hotly)*(p.look.ice.base>0 ? .35 : p.look.seed>0 ? .85 : .5)*(p.look.seed>0 ? smooth(decks[0].high+2e5,decks[0].low,z) : smooth(decks[0].high,decks[1].low,z))*(1-glow)*smooth(-6,-4,std::log10(lit[1]+1e-12)); for (int i=0;i<3;++i) c[i]=std::pow(std::clamp(y/q[i],.3,4.),k);
+        o.white={float(c[0]),float(c[1]),float(c[2]),float(hotly)}; o.veil=veil(p,z); o.tone={float(expose),float(smooth(std::log(4),std::log(400),std::log(expose))*(1-glow)*(p.look.seed>0 ? .3 : .7)),float(smooth(.02,.4,glow)),z<0 ? 1.f : 0.f};
         b.up=pack(g.up,z); b.east=pack(g.east,n/R); b.north=pack(g.north,n*n*n/flat/flat/R); b.star=pack({p.body.sun.x,p.body.sun.y,p.body.sun.z},smooth(decks[1].low,decks[last].high,z));
         b.hub=pack(e,1-smooth(decks[0].high-1e4,decks[0].high+9e4,z)); b.lid={float(air.top()),float(air.end()),float(std::lerp(9e6,3e8,1-smooth(-5,-3,std::log10(lit[1]+1e-12)))),float(decks.size())};
         b.band={float(p.look.inner),float(p.look.outer),float(1/R),float(p.look.ringGain)}; const bool ice=p.look.ice.base>0; b.share={ice ? .62f : 1.28f,ice ? .62f : .40f,ice ? .24f : .20f,float(p.look.ice.base)};
@@ -294,7 +294,7 @@ private:
         }
         // What is wide is asked in the planet's own axes too, never in those of the eye.
         b.wide[0]=place(turn[3],eye,{1,3.3,1},kWide[0]); b.wide[1]=place(turn[3],eye,{1,5.8,1},kWide[1]); b.wide[2]=place(turn[3],eye,{1,1.5,1},kWide[2]); b.wide[3]=place(turn[0],eye,{1,1,1},kWide[3]); b.wide[4]=place(turn[2],eye,{1,1,1},kWide[4]);
-        { const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); b.sharp={float(2*p.lens.wide[1]/std::max(2.,std::ceil(f.height*k))),0,0,0}; }
+        { const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); b.sharp={float(2*p.lens.wide[1]/std::max(2.,std::ceil(f.height*k))),p.look.seed>0 ? 1.f : 0.f,0,0}; }
         for (std::size_t i=0;i<decks.size();++i) { const auto& l=decks[i]; b.deck[i]={float(l.low),float(l.high),float(l.tau/(l.high-l.low)/.55),float(l.cover)}; b.tint[i]={float(l.tint[0]),float(l.tint[1]),float(l.tint[2]),float(l.kind)}; }
     }
     // The water clouds flash every few seconds; where the Sun does not reach only this shows them. Never more than three times a second.
@@ -450,7 +450,15 @@ void main(){
     static constexpr const char* kSheet=R"(
 layout(location=0) out vec4 o;
 void main(){ vec2 v=vUv*2.-1.; vec3 s=sAt.xyz+(sEast.xyz*v.x+sNorth.xyz*v.y)*sUp.w, e=vec3(s.x,s.y/uFlat,s.z), g=vec3(sUp.x,sUp.y/uFlat,sUp.z); float a=dot(g,g), b=dot(e,g), c=dot(e,e)-1., q=max(b*b-a*c,0.); vec3 p=s+sUp.xyz*((-b+sqrt(q))/a), n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl;
-  vec4 k=eddies(p,n,sUp.w/(SHEET*.5),sl); o=vec4(k.rgb*(1.+uDetail.y*k.w)*uDetail.w,k.w); }
+  vec4 k=eddies(p,n,sUp.w/(SHEET*.5),sl); vec3 dye=k.rgb*(1.+uDetail.y*k.w);
+  // Among the clouds the eye has no other band beside it to compare with: how this place differs from the planet's mean is told louder there. A zone is where gas rises, a belt where it sinks:
+  // the clouds stand higher and closer in the one, lower and with gaps in the other.
+  // Both come from the plain map, equally coarse for every square: asked of the folded colour, a cloud would change when another square takes its place.
+  if(uIce.x<=0.){ vec3 at=normalize(p),w3=vec3(.25,.6,.15),mean=max(lin(textureLod(uMap,vec2(.5),12.).rgb),vec3(.004)); float lat=atan(at.y/max(length(at.xz),1e-5)/(uFlat*uFlat));
+    vec3 here=max(lin(textureLod(uMap,vec2(atan(-at.z,at.x)/6.2831853+.5,.5-lat/3.14159265),log2(float(textureSize(uMap,0).x)/256.)).rgb),vec3(.002));
+    float lum=dot(here,w3),b=dot(mean,w3),band=log2(lum/b); bool made=uTones[0].w>0.;
+    dye*=pow(clamp(here/lum/(mean/b),vec3(.2),vec3(5.)),vec3(made?1.8:.25))*exp2(clamp(made?.6*tanh(band*3.):.2*tanh(band*3.),-1.,1.))*(made?clamp(pow(.34/b,.7),1.,3.):1.); k.w=clamp(k.w*(made?.8:1.)+(made?.7:.2)*tanh(band*(made?3.:1.5)),-1.,1.); }
+  o=vec4(dye*uDetail.w,k.w); }
 )";
     // Into the picture: the volume, as the eye sees it that has got used to the dark, and from afar the air over the rim.
     static constexpr const char* kPut=R"(
@@ -481,6 +489,7 @@ layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,a
 #define uVeil aHub.w
 #define uLid aLid.xy
 #define uNL int(aLid.w)
+#define uMade aSharp.y      // 1: a planet of another star, whose drawing is ours
 #define uSharp aSharp.x      // a pixel at one metre with all the pixels there are: the shapes of the clouds must not hang on how many are drawn just now
 float high(vec3 p){ float x=dot(p,uEast),y=dot(p,uNorth); return uAlt+dot(p,uUp)+.5*(uBow.x*x*x+uBow.y*y*y); }
 // The way up at p, and the place on the level of 1 bar under it: what is asked there is the same from top to bottom and from wherever one looks.
@@ -526,10 +535,10 @@ vec4 volumeMatter(vec3 p,float foot){
   bool any=false; if(about) for(int i=0;i<uNL;i++) if(aTint[i].w>.5&&hh>aDeck[i].x&&hh<aDeck[i].y) any=true;
   float fine=0.; if(any||haze>1e-6||wet>0.){ float a=textureLod(tex0,TC*p/21e3+aNo[2].xyz,S.z>0.?max(log2(foot/160.),0.):0.).g; fine=(1.-a)*.34; if(any||S.z>0.){ fine+=.20*(1.-MG)+.12*(1.-MB)+.07*(1.-MB);      // what is too small to be seen still eats as much of the cloud as it does near by, else clouds would shrink as one comes nearer
       if(foot<900.) fine+=(MG-textureLod(tex0,TA*p/6100.+aNo[3].xyz,0.).g)*.20*smoothstep(900.,300.,foot); if(foot<260.) fine+=(MB-textureLod(tex0,TB*p/1750.+aNo[4].xyz,0.).b)*.12*smoothstep(260.,80.,foot); if(foot<75.) fine+=(MB-textureLod(tex0,TC*p/500.+aNo[5].xyz,0.).b)*.07*smoothstep(75.,25.,foot); } }
-  haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); haze*=(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z); gas*=1.-.92*max(S.y,S.z); float s=haze+gas; vec3 hue=P.rgb/max(max(P.r,P.g),max(P.b,.05)); vec3 c=P.rgb*(aShare.w>0.?vec3(1.):pow(hue,vec3(mix(.45,2.2,smoothstep(.08,.40,min(hue.g,hue.b))))))*haze+mix(P.rgb,vec3(.56,.72,1.),aShare.w>0.?.75:.5)*gas*.9;
-  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,hh,P,big,mid,fine,well(p0,i,mix(mid,big,.4))-.55*S.z+stormDry*(i<1?1.1:i<2?.62:i<3?.20:.05)+(i==1?lift.y*.62:0.)-stormFull*.30)*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*(aShare.w>0.?mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,.25):mix(vec3(.9),P.rgb*1.25,i<=1?.85:.45)); own=stormDark(own,p0,i); c+=own*d*(i<2?iceDeck(P.g):1.); s+=d; } }
+  haze*=(1.1-fine*.7+(mid-.5)*.3)*(uVeil>0.?mix(1.,sheets(p,h,mid),uVeil):1.); haze=max(mix(haze,haze/(1.+haze*5e4),uVeil),0.); haze*=(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z); gas*=1.-.92*max(S.y,S.z); float s=haze+gas; vec3 hue=P.rgb/max(max(P.r,P.g),max(P.b,.05)); vec3 c=P.rgb*(aShare.w>0.?vec3(1.):pow(hue,vec3(mix(.45,2.2,smoothstep(.08,.40,min(hue.g,hue.b))))))*haze+mix(P.rgb,vec3(.56,.72,1.),aShare.w>0.?.75:.5-.4*uMade)*gas*.9;
+  if(any) for(int i=0;i<uNL;i++) if(aTint[i].w>.5){ float d=lay(i,hh,P,big,mid,fine,well(p0,i,mix(mid,big,.4))-.55*S.z+stormDry*(i<1?1.1:i<2?.62:i<3?.20:.05)+(i==1?lift.y*.62:0.)-stormFull*.30)*aDeck[i].z; if(d>0.){ vec3 own=aTint[i].rgb*(aShare.w>0.?mix(vec3(.9),P.rgb/max(dot(P.rgb,vec3(.333)),.05)*.62,.25):mix(vec3(.9),P.rgb*1.25,i<=1?.85:.75)); own=stormDark(own,p0,i); c+=own*d*(i<2?iceDeck(P.g):1.); s+=d; } }
   float ice=stormIce(h0,iceHere,big,mid,fine); if(ice>0.){ c+=vec3(.90,.95,.97)*ice; s+=ice; }
-  if(wet>0.){ wet*=1.2-fine; c+=vec3(.62,.70,.80)*wet; s+=wet; }
+  if(wet>0.){ wet*=1.2-fine; c+=mix(vec3(.62,.70,.80),P.rgb*1.3,aShare.w>0.?0.:.6+.3*uMade)*wet; s+=wet; }
   if(S.z>0.){ float w=stormWall(S,h,fine); c+=vec3(.62)*w; s+=w; vec3 a=c/max(s,1e-12); c=mix(c,dot(a,vec3(.3,.55,.15))*stormTone(S,h0)*s,S.z*.92); }   // a wall shows the browner layers under the white ones
   return vec4(c/max(s,1e-12),s); }
 float coarse(vec3 p){ vec3 p0=p; float h=high(p); if(h>uLid.x+wWall.x) return 0.; vec4 S=storm(p,h); h-=S.x; float s=airAt(h,2.).a*(1.-.985*S.y)*mix(1.,.25+2.6*smoothstep(.40,.62,S.w),S.z)+stormWall(S,h,.17); if(h>aDeck[1].y+aWell.z*1.4||h<aDeck[uNL-1].x-aWell.z*.5) return s; float big=textureLod(tex0,TA*p/260e3+aNo[0].xyz,0.).r,mid=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).r,hh=h; stormGrain(big,mid,300.); s+=stormIce(h+S.x,iceHere,big,mid,.17); vec4 P=hereP; vec2 lift=heave(p,P,hereW,big,mid)*(1.-max(max(S.y,S.z),stormCalm)); hh-=lift.x;
@@ -544,7 +553,8 @@ float ringShade(vec3 p){ if(aBand.y<=0.||abs(uStar.y)<.002) return 1.; vec3 w=aH
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ foot=max(length(p)*uSharp,1e-3);
   vec3 n=normalize(uUp+uEast*dot(p,uEast)*uBow.x+uNorth*dot(p,uNorth)*uBow.y); vec3 ps=p; float mu=dot(n,uStar),h0=high(p),h=h0-storm(ps,h0).x*(wWall.w>3.5?0.:1.),up=max(mu,.16),reach=0.,od=0.,ds=max(max(700.,aWell.z*.035),foot*3.); int n4=m.a>2.2e-5?4:2; if(n4==2) ds*=2.6; float turn=smoothstep(2.,7.,airAt(h,0.).a); vec3 to=normalize(mix(uStar,n,turn)); up=mix(up,1.,turn);
   for(int k=0;k<n4;k++){ float s=ds*(.5+1.2*float(k)*float(k)*.55+float(k)*.6),w=ds*(k==0?1.:k==1?1.7:k==2?2.9:4.4); reach=s; od+=coarse(p+to*s)*w; }
-  vec4 a=airAt(h,0.),b=airAt(h,1.); if(a.b<a.r) a.g=min(a.g,mix(a.b,a.r,.73)); float over=airAt(h+reach*up,0.).a,beam=min(exp(-over*.17/(aShare.w>0.?up:max(up,.36))),a.g*2.5),c=dot(d,uStar),day=smoothstep(-.10,.16,mu);
+  vec4 a=airAt(h,0.),b=airAt(h,1.); if(uMade>0.){ a.rgb=mix(a.rgb,vec3(dot(a.rgb,vec3(.25,.6,.15))),.72); b.rgb=mix(b.rgb,vec3(dot(b.rgb,vec3(.25,.6,.15))),.72); }      // what is seen from orbit already went through this air: its colour is in the drawing, twice would drown every band in one blue
+  if(a.b<a.r) a.g=min(a.g,mix(a.b,a.r,.73)); float over=airAt(h+reach*up,0.).a,beam=min(exp(-over*.17/(aShare.w>0.?up:max(up,.36))),a.g*2.5),c=dot(d,uStar),day=smoothstep(-.10,.16,mu);
   vec3 star=aShare.w>0.?vec3(1.)*day*ringShade(p)*pow(max(mu,.02),.35):pow(clamp(a.rgb/max(max(a.r,a.g),1e-9),.02,1.),vec3(clamp(.45/up,.45,2.6)))*day*ringShade(p)*pow(max(mu,.02),.35); float open=exp(-od*mix(aShare.w>0.?.16:.30,.24,uDeep));
   float wall=stormShade(p,h0); vec3 L=star*(beam*wall*min(volumeMany(od,c),4.)*aShare.x+a.rgb*mix(mix(aShare.w>0.?.34:.20,.07,uDeep),mix(1.15,1.75,uDeep),open)*aShare.y*mix(.6,1.,wall)+b.rgb*aShare.z*mix(.5,1.,wall));
   if(aBolt.w>0.){ float r=length(p-aBolt.xyz); L+=vec3(.62,.72,1.)*aBolt.w*exp(-r/1.6e4)*(aLid.z/(r*r+aLid.z)+.02); }

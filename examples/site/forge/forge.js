@@ -61,10 +61,12 @@ const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;
 const waters = () => { const s = O.star(sys.star), k = Math.sqrt(s.light); return zone ? zone.map(v => v * k / zoneLight) : [.75 * k, .95 * k, 1.67 * k, 1.77 * k]; };
 
 const paints = new Map(), looked = new Map();
+// A planet without a ground in the words of world/gas.js: the scene and the picture in the list are painted from the same map.
+function cloudy(q, p, r) { const locked = !!value(r, 'locked'); return { massEarth: p.m, gravityG: p.m / p.r ** 2, fluxEarth: O.star(q.star).light / p.a ** 2, teqK: value(r, 'equilibriumK'), locked, hours: locked ? S.days(q, p) * 24 : p.day || 10, seed: p.seed }; }
 function look(p, m) {      // the picture on the wheel and the colour from afar, from the model's numbers
   const r = known(p, m), b = m || p, own = m ? { mass: O.moonMass(m.r), radius: m.r / O.RE } : { mass: p.m, radius: p.r }, gas = !m && O.made(p.m, p.r) === 'gas';
   const q = { id: 'my-' + b.id + b.seed, radius: own.radius, surface: r ? r.verdict.surface : gas ? 'envelope' : 'rocky', climate: r && r.verdict.climate, ground: r && value(r, 'surfaceK'), teq: r && value(r, 'equilibriumK'), warm: r && value(r, 'warmestK'), night: null, pa: value(r, 'pressurePa'), ocean: value(r, 'oceanPermille'), stage: r ? STAGES.indexOf(r.verdict.stage) : 0, teff: O.star(sys.star).kelvin, locked: !!value(r, 'locked'), melt: !!value(r, 'magmaOcean') };
-  const key = JSON.stringify(q) + !!p.ring; if (looked.get(b.id) !== key || !paints.has(b.id)) { const v = GenesisView.look(q), c = document.createElement('canvas'); c.width = c.height = 192; GenesisView.paint(c, v, { fill: .9 }); looked.set(b.id, key); paints.set(b.id, { url: c.toDataURL('image/webp', .9), colour: (v.kind ? v.land[0] > .5 ? v.c3 : v.c1 : v.c2).map(x => clamp(x * .7, .01, .9)) }); }
+  const airy = !m && r && !solid(r) && window.GenesisGas, key = JSON.stringify(q) + !!p.ring + (airy ? p.m : ''); if (looked.get(b.id) !== key || !paints.has(b.id)) { const v = GenesisView.look(q), c = airy ? GenesisGas.face({ id: q.id.slice(0, q.id.length - String(b.seed).length), radiusEarth: p.r, gas: cloudy(sys, p, r) }, O.star(sys.star), 192, .9) : document.createElement('canvas'); if (!airy) { c.width = c.height = 192; GenesisView.paint(c, v, { fill: .9 }); } looked.set(b.id, key); paints.set(b.id, { url: c.toDataURL('image/webp', .9), colour: (v.kind ? v.land[0] > .5 ? v.c3 : v.c1 : v.c2).map(x => clamp(x * .7, .01, .9)) }); }
   return paints.get(b.id);
 }
 let sunFace = {}; function sunPicture(k) { if (sunFace.k !== k) { const c = document.createElement('canvas'); c.width = c.height = 192; GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); sunFace = { k, url: c.toDataURL('image/webp', .9) }; } return sunFace.url; }
@@ -103,7 +105,7 @@ function system(q = sys, still = true) {
     planets: q.planets.flatMap((p, i) => {
       if (!alive(i)) return []; const r = of(p), locked = !!value(r, 'locked'), torn = still && p.moons.find((m, k) => (fault(i, k) || {}).what === 'ring'), day = value(r, 'dayHours') || p.day || 24;
       return [{ id: 'my-' + p.id, name: p.n, au: p.a, e: p.e, days: O.period(p.a, s.mass), phase: p.f, apsis: p.w, tiltDeg: locked ? 0 : p.tilt, dayHours: locked ? 0 : day, radiusEarth: p.r, color: (paints.get(p.id) || {}).colour,
-        ...(r && !solid(r) ? { gas: { massEarth: p.m, gravityG: p.m / p.r ** 2, fluxEarth: s.light / p.a ** 2, teqK: value(r, 'equilibriumK'), locked, hours: locked ? S.days(q, p) * 24 : p.day || 10 } } : globe(p)),
+        ...(r && !solid(r) ? { gas: cloudy(q, p, r) } : globe(p)),
         ...(torn ? { rings: ring(p, torn.seed, true) } : p.ring ? { rings: ring(p, p.seed) } : {}),
         moons: p.moons.flatMap((m, k) => alive(i, k) ? [{ id: 'my-' + m.id, name: m.n, radiusKm: m.r, km: m.a, days: S.moonDays(p, m), e: 0, phase: m.f, color: (paints.get(m.id) || {}).colour, ...globe(p, m) }] : []) }];
     }) };
