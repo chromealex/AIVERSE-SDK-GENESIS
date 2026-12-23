@@ -19,7 +19,7 @@ for(const [id,k] of jobs){const name=id+(k==null?'':'-'+k);if(fs.existsSync(`${O
   v.show(id,false);await wait(2500);let s=v.state(),lat=s.lat,lon=s.lon,sun=[s.sun.lat,s.sun.lon];
   if(k!=null){lon=k*15-180;sun=[-23.435,lon-48.7];}
   v.go({body:id,lat,lon,distance:s.distance,tilt:0,heading:0,fly:false});v.sunOver(...sun);const t=performance.now();
-  for(;performance.now()-t<2e5;){await wait(700);s=v.state();if(s.share>=.985&&performance.now()-t>6000)break;}await wait(1500);
+  for(;performance.now()-t<6e5;){await wait(700);s=v.state();if(s.share>=.985&&performance.now()-t>6000)break;}await wait(1500);
   s=v.state();return {body:s.body,lat:+s.lat.toFixed(3),lon:+s.lon.toFixed(3),sun:[+s.sun.lat.toFixed(3),+s.sun.lon.toFixed(3)],share:s.share,orbit:s.orbit,d:s.distance/s.radius,asked:[lat,lon]};},[id,k]);
  await p.screenshot({path:`${OUT}/${name}.png`,timeout:90000});fs.writeFileSync(`${OUT}/${name}.json`,JSON.stringify(info));console.log(name,JSON.stringify(info));
  }catch(e){console.log(name,'FAIL',e.message.slice(0,150));if(p)await p.close().catch(()=>{});p=null;}
