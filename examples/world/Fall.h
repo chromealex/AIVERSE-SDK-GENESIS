@@ -55,6 +55,7 @@ public:
     static constexpr double kFast=600;                  // so many times faster goes the Earth where the picture stops coming nearer: Hole.h ends there
     static constexpr double kNear=200;                  // from here down the place is kept as the logarithm
     static constexpr double kYear=31557600, kRest=10*kYear, kDeepest=100*kYear;     // where the button lets it down to and where the hand may
+    static constexpr double kHold=17;                   // s of the page it stands there before it falls by itself
     static constexpr double kShut=13;                   // s of the page for the sky to close inside
     static constexpr double kClosest=2/(1-1/(kFast*kFast)), kEnd=.01;   // where it still can hang; where the picture ends if nothing broke before
     static constexpr double kPower=16, kInside=2;       // of the engine outside and inside, c2/M
@@ -65,20 +66,25 @@ public:
 
     void start(int body, double radius, Vec eye, Axes axes, const double lens[2], bool hang) {
         const bool known=known_; *this=Fall{}; known_=known; on_=true; body_=body; unit_=radius/2/fall::kLight; up_=course::unit(eye);
-        r_=std::max(length(eye)/metres(),kClosest); n_=fall::still(r_); hang_=true; sink_=hang; q_=course::quat(axes); lens_[0]=lens[0]; lens_[1]=lens[1];
+        r_=std::max(length(eye)/metres(),kClosest); n_=fall::still(r_); hang_=true; sink_=hang; q_=course::quat(axes); lens_[0]=lens[0]; lens_[1]=lens[1]; sight_=n_*(known_ ? 1 : course::smooth(2.4,9,r_));
         tempo_=want(); if(!hang) release();
     }
+    /// The whole way: down to the edge, there kHold seconds while centuries pass on the Earth, then in. hang() stays for good, a push too.
+    void tour(int body, double radius, Vec eye, Axes axes, const double lens[2]) { start(body,radius,eye,axes,lens,true); tour_=true; }
+    bool touring() const { return tour_; }
+    /// s until it falls by itself; -1: it will not, or is still on the way.
+    double wait() const { return tour_ && hang_ && !sink_ ? std::max(kHold-held_,0.) : -1; }
     void leave() { on_=false; }
     /// True: the calculated view inside the horizon in place of the drawn one.
     void known(bool yes) { known_=yes; }
     /// The engine is off; from afar it first brings the camera to the speed of a fall from infinity.
-    void release() { if(!hang_) return; hang_=sink_=false; join_=r_>6;
+    void release() { if(!hang_) return; hang_=sink_=tour_=false; join_=r_>6;
         // Lower than the picture shows the horizon is passed at once, and from rest E=0: as far inside as it was outside.
-        if(x_>std::log(kFast)) { r_=4-kClosest; n_=std::atanh(std::sqrt(r_/2)); own_+=4/kFast; } else n_=fall::still(r_);
+        if(x_>std::log(kFast)) { r_=4-kClosest; n_=std::atanh(std::sqrt(r_/2)); own_+=4/kFast; if(!known_) close(); } else n_=fall::still(r_);
         x_=0;
     }
     /// The engine brakes until the camera hangs, then lets it down to the edge, where the clocks part most; a push stops that. False: too late.
-    bool hang() { if(!hang_ && r_<=kClosest) return false; if(!hang_) brake_=true; sink_=true; hand_=false; return true; }
+    bool hang() { if(!hang_ && r_<=kClosest) return false; if(!hang_) brake_=true; sink_=true; hand_=tour_=false; return true; }
     /// -1..1, a key or a stick held this frame: down or up. Hanging it moves, falling it brakes, inside it only changes how long is left, up to pi GM/c3 from the horizon.
     void push(double ahead) { push_=course::clamp(push_+ahead,-1,1); }
     void look(double dx, double dy) { if(shut()) return; hand_=true; turn({0,1,0},-dx*.0032); turn({1,0,0},dy*.0032); }
@@ -97,8 +103,10 @@ public:
     double r() const { return r_; }
     double v() const { return std::tanh(n_); }
     /// The same for the eye of the picture: inside it stays at the horizon while the sky closes.
+    /// For one who hangs the sky shrinks to a spot before the horizon, and nothing would be left to close. So the picture is that of one who
+    /// falls past the same place, open sky over the black; known(true) shows the hanging one's own, through a lens.
     double seenR() const { return shut() ? rim_ : r_; }
-    double seenV() const { return shut() ? std::tanh(from_+std::max(0.,7.25-from_)*std::pow(std::min(shut_/(kShut*.92),1.),1.5)) : v(); }
+    double seenV() const { return shut() ? std::tanh(from_+std::max(0.,7.25-from_)*shutting()) : std::tanh(sight_); }
     bool shut() const { return shut_>0; }
     /// Seconds of the gas in one of the page. At the edge it would be a blur of years, so there it goes no faster than at kFast.
     double gas() const { return std::min(tempo_*rate(),kFast*base()); }
@@ -108,7 +116,7 @@ public:
     /// 0..1: the sky inside is wider than the lens over the ground.
     double wide() const { return course::smooth(6,1.6,seenR()); }
     double fov() const { return (.62+.30*wide())/zoom_; }                       // rad, the height of the picture
-    /// At the edge the whole sky shrinks to a spot of half a degree: the lens draws it nearer, to two fifths of the picture. A drag puts it back.
+    /// With known(true) the whole sky at the edge is a spot of half a degree: the lens draws it nearer, to fill the picture. A drag puts it back.
     /// Nearer to the edge the spot looks the same and only gets smaller, by as much as the Earth goes faster.
     double zoom() const { return zoom_*(zoom_>1.5 ? std::max(1.,std::exp(x_)/kFast) : 1); }
     double dark() const { return dark_; }
@@ -136,9 +144,9 @@ public:
     double craft() const { return fall::breaks(fall::kCraft,unit_); }
 
 private:
-    bool on_=false, hang_=false, brake_=false, sink_=false, join_=false, hand_=false, known_=false, run_=false;
+    bool on_=false, hang_=false, brake_=false, sink_=false, join_=false, hand_=false, known_=false, run_=false, tour_=false;
     int body_=-1;
-    double unit_=1, r_=10, n_=0, own_=0, far_=0, earth_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, zoom_=1, x_=0, shut_=0, rim_=2, from_=0, lens_[2]{0,0};
+    double unit_=1, r_=10, n_=0, own_=0, far_=0, earth_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, zoom_=1, x_=0, held_=0, sight_=0, shut_=0, rim_=2, from_=0, lens_[2]{0,0};
     Vec up_{0,0,1};
     course::Quat q_;
 
@@ -152,12 +160,18 @@ private:
         const double out=std::max(r_/3.1,1.);
         return base()*(hang_ ? out*(1+(sink_ ? 45 : 12)*std::fabs(stroke_)) : out*std::sqrt(out)*(1+29*course::smooth(3.1,4.6,r_)));
     }
+    /// The drawn end begins, from the sky as it is seen now.
+    void close() { shut_=1e-9; rim_=kClosest; from_=sight_; hand_=false; }
+    double shutting() const { return std::pow(std::min(shut_/(kShut*.92),1.),1.5); }
+    /// Of the lens, so that the whole sky, that far from its middle to its rim, is one and a half pictures high.
+    double lens(double sky) const { return std::max(1.,(.62+.30*wide())*.75/std::max(sky,1e-4)); }
     bool part(double dt, double hand) {
         using namespace fall;
         for(double& l:lens_) l*=std::exp(-2*dt);
         if(dark_>=1) { rest_+=dt; return rest_<2 || (on_=false); }
         if(brake_ && r_<=kClosest) brake_=false;
-        if(hand!=0) sink_=false;
+        if(hand!=0) sink_=tour_=false;
+        if(tour_ && !sink_ && (held_+=dt)>=kHold) release();
         if(sink_ && std::exp(x_)>=kRest*.999) { sink_=false; stroke_=0; }
         if(sink_ && hang_) hand=1;
         stroke_+=(hand-stroke_)*(1-std::exp(-5*dt)); if(std::fabs(stroke_)<1e-3) stroke_=0;
@@ -180,11 +194,12 @@ private:
         }
         if(r_<=2) {
             if(!run_) run_=true;
-            if(!known_) { if(!shut()) { rim_=kClosest; from_=n_; hand_=false; } shut_+=dt; dark_=std::max(dark_,course::smooth(kShut*.9,kShut,shut_)); }
+            if(!known_) { if(!shut()) close(); shut_+=dt; dark_=std::max(dark_,course::smooth(kShut*.9,kShut,shut_)); }
         } else {
             run_=std::fabs(tempo_/(hang_ ? 1 : base())-1)<.02 && !(hang_ && x_==0 && stroke_!=0) && !join_; if(!run_) own_=far_=earth_=0;
         }
         if(known_ && r_<end()*5) dark_=r_<=end()*1.0001 ? 1 : std::max(dark_,1-(r_/end()-1)/4);
+        const double seen=known_ || !hang_ ? n_ : n_*course::smooth(2.4,9,r_); sight_=known_ ? n_ : sight_+(seen-sight_)*(1-std::exp(-4*dt));
         steer(dt); return true;
     }
     void roll(double h, double a) {
@@ -218,7 +233,7 @@ private:
         const Axes x=course::axes(q_); const Vec k=x.out(axis); pose({course::rotate(x.x,k,a),course::rotate(x.y,k,a),course::rotate(x.z,k,a)});
     }
     void steer(double dt) {
-        const double edge=hole::Eye(seenR(),seenV()).edge(), full=.62+.30*wide(), nearer=hang_ && !hand_ ? std::max(1.,full/(5*std::max(planet::kPi-edge,1e-4))) : 1;
+        const double edge=hole::Eye(seenR(),seenV()).edge(), nearer=known_ && hang_ && !hand_ ? lens(planet::kPi-edge) : 1;
         zoom_*=std::exp(std::log(nearer/zoom_)*(1-std::exp(-3*dt)));
         if(hand_) { spin_=0; return; }
         // Degrees from the hole up: its middle while it is small, then its rim low in the picture, the sky's own light last.

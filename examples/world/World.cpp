@@ -2336,18 +2336,18 @@ EMSCRIPTEN_KEEPALIVE const double* world_within() {
 }
 EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
     auto& f=app->fall; app->dirty=true;
-    if (what>2) { f.known(what==4); return 1; }
+    if (what==3 || what==4) { f.known(what==4); return 1; }
     if (!f.on()) {
-        if (what>1 || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
-        const auto& v=app->course.view(); if (v.body!=body) return 0; f.start(body,app->space.bodies[std::size_t(body)].radius,v.eye,v.axes,v.lens,what==1); return 1;
+        if ((what>1 && what!=5) || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
     }
-    if (what==0) f.release(); else if (what==1) return f.hang(); else f.gaze();
+    if (what==0 || what==5) f.release(); else if (what==1) return f.hang(); else f.gaze();
     return 1;
 }
 /// Fall.h in numbers, the first one: 0 not falling, 1 falling, 2 hanging, 3 braking.
 EMSCRIPTEN_KEEPALIVE const double* world_falling() {
-    static double s[20]; const auto& f=app->fall; s[0]=!f.on() ? 0 : f.hanging() ? 2 : f.braking() ? 3 : 1; if (!f.on()) return s;
-    s[1]=f.r(); s[2]=f.v(); s[3]=f.own(); s[4]=f.far(); s[5]=f.rate(); s[6]=f.tempo(); s[7]=f.felt(); s[8]=f.tide(); s[9]=f.left(); s[10]=f.dark(); s[11]=f.person(); s[12]=f.craft(); s[13]=f.metres(); s[14]=f.earth(); s[15]=f.pace(); s[16]=f.sinking(); s[17]=f.zoom(); s[18]=f.running(); s[19]=f.height();
+    static double s[22]; const auto& f=app->fall; s[0]=!f.on() ? 0 : f.hanging() ? 2 : f.braking() ? 3 : 1; if (!f.on()) return s;
+    s[1]=f.r(); s[2]=f.v(); s[3]=f.own(); s[4]=f.far(); s[5]=f.rate(); s[6]=f.tempo(); s[7]=f.felt(); s[8]=f.tide(); s[9]=f.left(); s[10]=f.dark(); s[11]=f.person(); s[12]=f.craft(); s[13]=f.metres(); s[14]=f.earth(); s[15]=f.pace(); s[16]=f.sinking(); s[17]=f.zoom(); s[18]=f.running(); s[19]=f.height(); s[20]=f.wait(); s[21]=f.touring();
     return s;
 }
 /// On foot over any solid ground: a step (false: nobody can walk here), a jump, back to the camera.

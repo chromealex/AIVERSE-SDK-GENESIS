@@ -21,9 +21,9 @@ const CSS = `
 .g-fall .more{margin-top:8px;color:#d2d9e8;font-size:12px}.g-fall .more summary{cursor:pointer;font-weight:600;padding:4px 0}.g-fall .more p{margin:4px 0 0}
 .g-fall dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0}.g-fall dd{margin:0;text-align:right;color:#f6f8fc;font-weight:600;white-space:nowrap}
 .g-fall .do{display:flex;gap:8px;margin-top:12px}
-.g-fall button{flex:1 1 auto;min-height:44px;padding:0 8px;border:0;border-radius:22px;font:inherit;font-weight:600;color:inherit;background:#ffffff24;cursor:pointer}
-.g-fall button:hover{background:#ffffff38}.g-fall button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.g-fall button[aria-pressed=true]{background:#f6f8fc;color:#10162a}
+.g-fall button{flex:1 1 auto;min-width:0;min-height:44px;padding:0 6px;border:0;border-radius:22px;font:inherit;font-weight:600;color:inherit;background:#ffffff24;cursor:pointer}
+.g-fall button:hover{background:#ffffff38}.g-fall .fall:hover{background:#fff}.g-fall button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.g-fall .fall{background:#f6f8fc;color:#10162a}
 .g-fall-dark{position:absolute;inset:0;z-index:5;background:#000;pointer-events:none;opacity:0}
 @media (max-width:640px){.g-fall{right:50%;transform:translateX(50%);bottom:12px;width:min(336px,calc(100% - 24px));padding:12px}}
 @media (max-height:480px){.g-fall{right:12px;transform:none;bottom:12px;width:300px;padding:10px 12px}.g-fall .faces>div{padding:5px 4px}.g-fall .faces b{font-size:20px}.g-fall .say,.g-fall .do{margin-top:8px}.g-fall .more{margin-top:2px}}
@@ -55,9 +55,9 @@ function mount(parent, o) {
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
     const clock = (k, name) => `<div class="${k}"><span>${T(name)}</span><b></b><em></em></div>`, row = (k, name) => `<dt class="${k}">${T(name)}</dt><dd class="${k}"></dd>`;
-    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Чем ближе к горизонту вы держитесь, тем быстрее стареет Земля. В свободном падении вы проскакиваете это место за секунды, поэтому на Земле проходят минуты.')}</p><dl>${row('pace', 'За вашу секунду на Земле')}${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
-      + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Зависнуть')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
-    $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.out').onclick = () => o.view().home(); was = '';
+    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Висеть у края можно только на двигателе, и чем ближе к горизонту, тем быстрее стареет Земля. В свободном падении там не остановиться: это место пролетают за доли секунды, и на Земле проходят минуты.')}</p><dl>${row('pace', 'За вашу секунду на Земле')}${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Небо показано таким, каким его видит падающий рядом с вами. Для того, кто висит, оно сжалось бы в пятнышко уже здесь.')}</p><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
+      + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Висеть дальше')}</button><button type="button" class="plunge">${T('Без остановки')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
+    $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.plunge').onclick = () => o.view().plunge(); $('.out').onclick = () => o.view().home(); was = '';
     keep('.say', [[T(COMING), T(WAIT)], [T(NEVER), T(DRAWN)], [T('Аппарат уже разорван притяжением'), quick(1e6)], [T('Двигатель держит'), quick(1e6)], [T('Падение, вы невесомы'), quick(1e6)]]);
   }
   // Lines of a place: a text, or a text and a small line under it. The first child is what is said, the unseen ones keep the room.
@@ -69,18 +69,20 @@ function mount(parent, o) {
   /// The one thing worth saying now, and a line under it.
   function say(f) {
     if (f.inside) return [T(NEVER), T(DRAWN)]; if (!f.running) return [T(COMING), T(WAIT)];
-    return [f.r <= f.craft ? T('Аппарат уже разорван притяжением') : f.mode === 'brake' ? T('Торможение') : f.mode === 'fall' ? T('Падение, вы невесомы') : f.sinking ? T('Спуск к самому краю') : T('Двигатель держит'), quick(f.tempo)];
+    return [f.r <= f.craft ? T('Аппарат уже разорван притяжением') : f.mode === 'brake' ? T('Торможение') : f.mode === 'fall' ? T('Падение, вы невесомы') : f.sinking ? T('Спуск к самому краю') : T('Двигатель держит'), f.wait !== null ? T('падение через') + ' ' + num(Math.ceil(f.wait)) + ' ' + T('с') : quick(f.tempo)];
   }
   function more(f) {
     const put = (k, t) => { for (const e of box.querySelectorAll('dl .' + k)) e.hidden = !t; if (t) $('dd.' + k).textContent = t; };
-    put('pace', f.inside ? '' : span(f.pace)); put('high', f.inside ? '' : far(f.height)); put('felt', f.inside || f.felt < 1 ? '' : large(f.felt / 9.80665) + ' g'); put('zoom', f.zoom > 1.5 ? '×' + times(f.zoom) : ''); put('seen', f.inside ? '' : '×' + times(f.rate));
+    put('pace', f.inside ? '' : span(f.pace)); put('high', f.inside ? '' : far(f.height)); put('felt', f.inside || f.felt < 1 ? '' : large(f.felt / 9.80665) + ' g'); put('zoom', f.zoom > 1.5 && !f.inside ? '×' + times(f.zoom) : ''); put('seen', f.inside ? '' : '×' + times(f.rate));
   }
   function draw(now) {
     if (!live) return; requestAnimationFrame(draw); const v = o.view(); if (!v || !v.state) return;
     const f = v.falling, dt = Math.min(.1, (now - last) / 1000); last = now;
     lit = f ? Math.max(f.dark, lit - dt) : Math.max(0, lit - dt * .8); dark.style.opacity = lit;
     const h = f || hole(v) && !v.state().flying; if (box.hidden !== !h) box.hidden = !h; if (!h) return;
-    $('.run').hidden = $('.out').hidden = !f; $('.fall').setAttribute('aria-pressed', !!f && f.mode === 'fall'); $('.hang').setAttribute('aria-pressed', !!f && f.mode !== 'fall'); $('.hang').hidden = !!f && f.inside; if (!f) return;
+    // Out of it: the whole way, or without a stop. On the way: let go, stay, or home.
+    $('.run').hidden = $('.out').hidden = !f; $('.plunge').hidden = !!f; $('.fall').hidden = !!f && (f.inside || f.mode === 'fall'); $('.hang').hidden = !f || f.inside || f.mode === 'brake' || f.mode === 'hang' && !f.tour;
+    const name = (k, t) => { if ($(k).textContent !== t) $(k).textContent = t; }; name('.fall', f ? T('Упасть') : T('Падать')); name('.hang', f && f.mode === 'fall' ? T('Зависнуть') : T('Висеть дальше')); if (!f) return;
     if (f.dark < 1) { show('.own', face(f.own), !f.running); show('.far', f.inside ? ['∞', T('вечность')] : face(f.earth), !f.running); }
     if ($('.more').open) more(f); const said = say(f), all = said.join('|'); if (all !== was) { was = all; line($('.say').firstChild, said); }
   }
