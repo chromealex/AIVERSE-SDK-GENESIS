@@ -764,6 +764,7 @@ public:
             a.closest=b.radius*.5; a.gas=b.radius*a.fit; a.side=b.fit<5 ? course::rotate(a.axes.in(course::kGalaxyCentre)*-1,{0,1,0},.1) : course::unit(Vec{.55,.2,.8});
         }
         if(b.look==world::Body::Neutron) { a.closest=3; a.side=course::unit(Vec{.8,.42,.45}); }      // a little above the equator: both beams and the arches of the field are in the picture
+        if(b.look==world::Body::Star && b.fit>1.5) a.side=course::unit(Vec{.60,.40,.69});      // a close pair whole, a little from above: the stream and the disc are open
         int star=i; while(star>=0 && !world::Space::shines(space.bodies[std::size_t(star)])) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
         return a;

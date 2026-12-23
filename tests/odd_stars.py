@@ -1,4 +1,5 @@
 """The stars unlike the Sun on the page (examples/site/suns.js): every word in every language, every number of every panel finite."""
+import json
 import re
 import shutil
 import subprocess
@@ -34,6 +35,9 @@ def main():
         book = "".join((ROOT / f"examples/{f}/lang/{code}.js").read_text(encoding="utf-8") for f in ("atlas", "catalog"))
         lost = sorted(k for k in keys - {"день", "год"} if f'"{k}":' not in book)
         assert not lost, (code, lost)
+    names = json.loads((ROOT / "examples/world/galaxies/galaxies.json").read_text(encoding="utf-8"))["names"]
+    for q in json.loads((ROOT / "examples/world/suns.json").read_text(encoding="utf-8"))["suns"]:
+        assert ("galaxy" in q) == (q["pc"] > 3e4) and q.get("galaxy", "m31") in names, q["id"]
     node = shutil.which("node")
     if not node:
         print("words checked; the rest needs node")

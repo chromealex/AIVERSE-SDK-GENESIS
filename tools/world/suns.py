@@ -53,12 +53,17 @@ def done(q):
     q['drawn'] = sorted(q['drawn']); return q
 
 
+def whole(q):
+    """The first look at a close pair shows both stars."""
+    a, b = q['bodies'][:2]; a['fit'] = round(1.3 * b['au'] * AU / (a['radiusSun'] * SUN), 2); return q
+
+
 def pair(q, disc=0, **more):
     """The first star of q gains the gas of the second. disc: outer radius, Suns."""
     a, b = q['bodies'][:2]; apart = b['au'] * AU; feed = {k: v for k, v in more.items()}
     if disc: feed['disc'] = round(disc * SUN); q['drawn'].add('disc')
     a['odd'] = {**a.get('odd', {}), 'mate': 1, 'wide': round(apart * 1.15), 'pair': feed}
-    b['odd'] = {**b.get('odd', {}), 'mate': 0, 'drop': True}; b['faces'] = True; return q
+    b['odd'] = {**b.get('odd', {}), 'mate': 0, 'drop': True}; b['faces'] = True; return whole(q)
 
 
 def suns():
@@ -84,7 +89,7 @@ def suns():
     ra, dec = hms(18, 36, 56.33635), dms(1, 38, 47, 1.2802)
     add(system(star('vega', said('Вега', 'Vega'), 2.15, 2.62, 9600, polarSun=2.418, equatorSun=2.726, poleK=10070, equatorK=8910, turnHours=17.04, odd=dict(spin=17.04 * 3600)), ra, dec, 7.68, 'blue', [
         ('Monnier et al.: size, heat, turning (2012)', 'https://arxiv.org/abs/1211.6055')], up=pole(axis(ra, dec, 6.2, 302))))
-    add(system(star('r136a1', said('R136a1, самая массивная', 'R136a1, the most massive'), 291, 42.7, 46000), hms(5, 38, 42.39), dms(-1, 69, 6, 2.9), 49970, 'blue', [wiki('R136a1')]))
+    add(system(star('r136a1', said('R136a1, самая массивная', 'R136a1, the most massive'), 291, 42.7, 46000), hms(5, 38, 42.39), dms(-1, 69, 6, 2.9), 49970, 'blue', [wiki('R136a1')])); out[-1]['galaxy'] = 'lmc'      # key of galaxies.json: a star beyond ours
     # White dwarfs.
     q = system(star('sirius', said('Сириус', 'Sirius'), 2.063, 1.7144, 9845), hms(6, 45, 8.917), dms(-1, 16, 42, 58.02), 2.639, 'white', [('Bond et al.: orbit and masses with Hubble (2017)', 'https://arxiv.org/abs/1703.10625')])
     add(mate(q, star('sirius-b', said('Сириус B', 'Sirius B'), 1.018, .008098, 25369), days=50.1284 * 365.25, e=.59142, tilt=136.336, node=45.4, low=149.161, peri=year(1994.5715)))
@@ -108,7 +113,7 @@ def suns():
              disc=30.5, high=.213, hot=26000, cool=10500, spot=16000, gas=12000, stream=.05))
     q = system(star('w-uma', said('W Большой Медведицы', 'W Ursae Majoris'), 1.139, 1.092, 6450), hms(9, 43, 45.4705), dms(1, 55, 57, 9.067), 51.87, 'pair', [wiki('W Ursae Majoris')])
     mate(q, star('w-uma-b', said('W Большой Медведицы B', 'W Ursae Majoris B'), .551, .792, 6170), days=.3336352, tilt=88.4); w = q['bodies']; w[1]['faces'] = True
-    w[0]['odd'], w[1]['odd'] = dict(mate=1, drop=True), dict(mate=0, drop=True); w[0]['turns'] = 1; add(q)
+    w[0]['odd'], w[1]['odd'] = dict(mate=1, drop=True), dict(mate=0, drop=True); w[0]['turns'] = 1; add(whole(q))
     q = system(star('ss-cygni', said('SS Лебедя', 'SS Cygni'), .94, .0085, 35000, drawn=['heat']), hms(21, 42, 42.8034), dms(1, 43, 35, 9.864), 114, 'pair', [('Hill et al.: both stars weighed (2017)', 'https://arxiv.org/abs/1709.01349')], made=['turn'])
     add(pair(mate(q, star('ss-cygni-b', said('SS Лебедя B', 'SS Cygni B'), .59, .696, 4750), days=.27512973, tilt=45, low=270, peri=2456190.6277), disc=.62, high=.045, hot=22000, cool=3900, spot=11000, gas=4700))
     q = system(star('t-crb', said('T Северной Короны', 'T Coronae Borealis'), 1.37, .0033, 60000, drawn=['radius', 'heat']), hms(15, 59, 30.16), dms(1, 25, 55, 12.6), 887, 'pair', [('Hinkle et al.: orbit and masses (2025)', 'https://arxiv.org/abs/2502.20664')], made=['turn'])

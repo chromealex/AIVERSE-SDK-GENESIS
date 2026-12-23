@@ -60,7 +60,7 @@ const make=({T,fmt,near2})=>{
     const own=b.drawn||[],close=w.sun.bodies[1]&&w.sun.bodies[1].days<36525&&!(b.odd&&b.odd.kind==='supergiant'),        // weighed by its orbit; any other mass comes from a model of stars
       tag=k=>own.includes(k)||w.sun.drawn.includes(k)||k==='mass'&&!close?T('оценка'):T('измерено');w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass'),light:''};return w;
   }
-  const one=(q,b)=>words({id:b.id,set:'far',kind:'star',parent:b.parent<0?null:q.id,sun:q,member:b,kids:[],moons:0,starK:b.kelvin,starR:b.radiusSun,radiusKm:b.radiusSun*SUN,massSun:b.massSun,starM:b.massSun,starL:b.radiusSun**2*(b.kelvin/5772)**4,meanC:b.kelvin-273.15,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],au:b.au,system:()=>null,links:q.sources.map(s=>s.url)});
+  const one=(q,b)=>words({id:b.id,set:'far',kind:'star',parent:b.parent<0?null:q.id,sun:q,member:b,kids:[],moons:0,starK:b.kelvin,starR:b.radiusSun,radiusKm:b.radiusSun*SUN,massSun:b.massSun,starM:b.massSun,starL:b.radiusSun**2*(b.kelvin/5772)**4,meanC:b.kelvin-273.15,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],au:b.au,galaxy:q.galaxy||null,system:()=>null,links:q.sources.map(s=>s.url)});
   const stars=s=>s.suns.map((q,i)=>{const [first,...rest]=q.bodies.map(b=>one(q,b));first.kids=rest;first.moons=rest.length;first.order=i;return first;});
 
   // How many times faster than in nature the gas runs here, as the layers count it.
