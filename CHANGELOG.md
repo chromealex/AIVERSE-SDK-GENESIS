@@ -6,11 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-<<<<<<< HEAD
 - World viewer: the rings of the giants go round. Streams of blocks slip past each other by Kepler's law, every block drifts and spins, large ones shove the small aside, and the camera flies with them while the planet, the stars and the light turn. Twenty times faster than true, which the page says; `view.flow(1)` is true time ([docs](docs/rings.md#движение)). Looked at along the plane the crowd goes on to the horizon instead of flat stripes.
-=======
+- World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
->>>>>>> origin/claude/project-thread-1tdkth
 - World viewer: the horizon of clouds is clean. No steps and torn strips where the clouds meet the sky, no line across them where the edge of the ground lies behind, no hard edge of the thin clouds against the sky.
 - World viewer: far slopes of Mars are seen again. The dust had the measured amount but was pressed into 7 km instead of 11.5, and gave back too little green and blue: a brown fog. Now its height and colour are measured ones too ([docs](docs/world-viewer.md)).
 - World viewer on AIVERSE: Olympus Mons and the other volcanoes of Mars keep [their measured shape](docs/moon-heights.md): an even slope is no longer taken for a mountain range, ridges and craters that the altimeter would have seen are not drawn, smooth young lava has few craters.
