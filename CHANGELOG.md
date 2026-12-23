@@ -7,6 +7,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 
+- Site: everybody gets the scene on AIVERSE at the plain address; `?scene=old` opens the viewer before it for one visit.
+- Site: near a world its name stands at the top of the picture, under water and inside too, with the craft or the place that is shown.
 - Site: the tabs and the logo answer clicks again on a wide screen; the box of the wheel had lain over them.
 - Site: 285 MB of models asked for only close up (spacecraft, whole wrecks) lie in the branch `cities` under `models/`, and a build asks for them at the address of one commit (`site.py --push-models`). `--publish` refuses a site larger than 950 MB.
 - Site: a tab "Unearthly life" with [six invented systems](docs/alien-systems.md), each with one trait taken to the edge and three creatures of its own (`examples/site/alien`). GENESIS computes the climate, the creatures are invented and labelled so. World viewer: rooted groves, creatures that lie along the slope, ground cover without blades.

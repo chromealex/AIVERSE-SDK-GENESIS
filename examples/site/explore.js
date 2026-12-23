@@ -222,12 +222,12 @@ function height(v){
   for(const e of rodMarks)hide(e,s.level!=null),drop(e,100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1));
   where(s,h);
   const off=now.atlas&&now.set==='far';hide($('#how'),!off||/hypothetical/.test(now.id));hide($('#guess'),!(off&&!s.orbit&&h>-200&&h<3e3&&/plants|animals/.test(now.atlas.stage)));      // nobody has seen life there
-  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within))||!s.orbit&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);box.classList.toggle('near',near);box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));hide($('#home'),!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within)));locate(s,near);called(s,near);
+  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within))||!s.orbit&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);box.classList.toggle('near',near);box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));hide($('#home'),!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within)));locate(s,near);sign(s,near);
 }
 // Down there the picture alone does not tell which world it is: its name stands at the top all the way, under water and inside too. A craft or a chosen place
 // goes by its own name, with the world under it.
 const plaque=$('#where');let calling='';
-function called(s,near){
+function sign(s,near){
   hide(plaque,!near);if(!near)return;
   const w=ground(now),p=w.id==='earth'&&window.GenesisPlaces&&GenesisPlaces.atlas&&GenesisPlaces.atlas.shown,by=p&&p.at&&isFinite(s.lat)&&Math.hypot(p.at.lat-s.lat,(((p.at.lon-s.lon+540)%360)-180)*Math.cos(s.lat*Math.PI/180))<3?p:null,home=now.kind==='craft'?ground(up(now)||host):w;
   const a=by?T(by.name):now.title,b=by||now!==home?home.title:w.sub||'',key=a+'|'+b+'|'+home.id;
@@ -260,7 +260,7 @@ function where(s,h){
   const sea=!near||!wet&&s.ground<.5?'':' · '+(wet?deep?T('море, глубина {h}',{h:whole(deep)}):T('море'):T('высота места {h}',{h:whole(s.ground)}));
   const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n);if(t+sea!==spot){spot=t+sea;const all=[];for(const a of [88,-88])for(const b of [188,-188])all.push((degrees(a,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(b,'{x}° в. д.','{x}° з. д.',n)+sea).replace(/\d/g,'0'));plate(spot,all.join('\n'));}
 }
-const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='?scene=new';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
+const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
 $('#spot').addEventListener('click',async()=>{const e=$('#spot'),text=spot+'\n'+link();try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
   plate(T('Ссылка скопирована'),e.firstChild.dataset.wide||'');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
 let arrive=null;                            // the view a link asks for, taken once its world is there, in the light of the morning
