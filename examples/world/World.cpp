@@ -173,6 +173,8 @@ class World {
         const World& of;
         explicit Eyes(const World& w) : SpaceWorlds(w.space), of(w) {}
         double ground(int i, Vec d, double) const override { return of.craftAt(i) ? 0 : of.floorAt(i,d); }
+        double beneath(int i, Vec at, double) const override { const double r=length(at); return of.craftAt(i) ? 0 : of.floorAt(i,at*(1/r),r); }
+        double see(int i, Vec eye, Vec d) const override { Ground::Hit hit; return of.craftAt(i) || !of.ground.folds(i) ? NAN : of.ground.cast(i,eye,d,1e30,hit) ? hit.way : -1; }
         bool water(int i, Vec d) const override { return !of.craftAt(i) && of.undersea && of.extra[std::size_t(i)].sea && of.brinkAt(i,d)<0; }
         double skin(int i, Vec d, double k) const override {
             if (of.craftAt(i)) return 0;
@@ -327,10 +329,12 @@ public:
     /// A hill between the eye and a mark: the way there passes under the loaded ground. The last twentieth is the mark's own place.
     bool behindHill(int body, Vec eye, Vec at) const {
         if (altitude>3e4) return false;
+        if (ground.folds(body)) { const Axes own=space.axes(body,jd); const Vec v=own.in(at-eye); const double d=length(v); Ground::Hit hit; return ground.cast(body,own.in(eye),v*(1/d),d*.95,hit); }
         const auto& b=space.bodies[std::size_t(body)]; const Axes own=space.axes(body,jd); const Vec v=at-eye; const double d=length(v), end=std::min(d*.95,2e5); double h=0;
         for (double s=std::max(3.0,altitude*.5);s<end;s*=1.35) { const Vec p=own.in(eye+v*(s/d)); const double r=length(p); if (ground.height(body,p*(1/r),b.radius,h) && r<b.radius+h-std::max(.3,s*.002)) return true; }
         return false;
     }
+    Vec touched;                                // the nearest ground of a body that hangs over itself, its axes
     double open_=1;                             // what the clouds around the camera leave of the sky: 0 deep in a giant or under the cover of a Venus
     /// Named places of the body the camera is at: x, y in shares of the page, strength, metres from the eye; strength 0: not in sight.
     struct Placed { Vec dir; float x=0, y=0, strength=0, metres=0; };
@@ -615,6 +619,7 @@ public:
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         if (cities && stones) stones->town(paving());
+        if (stones) { stones->folded=[this](int i) { return ground.folds(i); }; stones->middle=[this](int i, const planet::Tile& t) { return ground.middle(i,t); }; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
@@ -765,7 +770,7 @@ public:
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
-        if (!ground.height(body,dir,R,h)) h=dive.bed();
+        if (!ground.height(body,dir,R,h,nullptr,R+dive.height()+.2)) h=dive.bed();
         if (sea && !sunken(body,dir)) h=undersea ? Dive::shore(h) : std::max(h,0.0);
         if (sea && !dive.air()) return h;
         return std::max(h,iceTop(body,dir));
@@ -776,7 +781,7 @@ public:
         if (dive.on()) return true;
         const int i=pose_.body; if (i<0 || course.flying() || later.on || fall.on() || aged>=0 || !extra[std::size_t(i)].globe) return false;
         const double R=space.bodies[std::size_t(i)].radius, r=length(pose_.eye); const Vec up=pose_.eye*(1/r), to=pose_.look.z*-1; double bed=0;
-        if (r-R>ceiling(i)*1.5 || !ground.height(i,up,R,bed)) return false;
+        if (r-R>ceiling(i)*1.5 || !ground.height(i,up,R,bed,nullptr,r)) return false;
         const Vec east=std::fabs(up.y)>.999999 ? Vec{0,0,1} : normalize(cross(Vec{0,1,0},up)), north=cross(up,east), level=cross(up,pose_.look.x);
         later.on=false; after_={}; if (foot.on()) { renew(true); foot.leave(); }
         const bool wet=extra[std::size_t(i)].sea && !sunken(i,up);
@@ -930,7 +935,7 @@ public:
     bool land() {
         const int i=pose_.body; if (i<0 || course.flying() || fall.on() || aged>=0 || !extra[std::size_t(i)].globe || !ground.has(i)) return false;
         const auto& x=extra[std::size_t(i)]; const double R=space.bodies[std::size_t(i)].radius, r=length(pose_.eye); const Vec up=pose_.eye*(1/r), level=cross(up,pose_.look.x);
-        double h=0; if (!ground.height(i,up,R,h) || (x.sea && h<-.3 && !sunken(i,up))) return false;
+        double h=0; if (!ground.height(i,up,R,h,nullptr,r) || (x.sea && h<-.3 && !sunken(i,up))) return false;
         const Vec east=std::fabs(up.y)>.9999 ? Vec{0,0,1} : normalize(cross(Vec{0,1,0},up)), north=cross(up,east);
         dive.leave(); after_={}; foot.start(i,up,std::atan2(dot(level,east),dot(level,north)),std::asin(clampd(-dot(pose_.look.z,up),-1,1)),x.g,!x.airy,h); drop_=r-R-h-Foot::kEye; steps_.clear();
         return dirty=true;
@@ -939,7 +944,7 @@ public:
     void stand() { if (foot.on()) hold(); }
     void stride(double dt) {
         const int b=foot.body(); const double R=space.bodies[std::size_t(b)].radius; if (elapsed>footUntil_) foot.push(0,0,false);
-        const auto height=[&](Vec d) { double h=0; ground.height(b,d,R,h); return h; };
+        const auto height=[&](Vec d) { double h=0; ground.height(b,d,R,h,nullptr,R+foot.height()); return h; };
         const auto away=[&](Vec d) { return craft ? craft->nearest(b,d*(R+height(d)+1),jd) : 1e9; };
         // Out of a craft's way; who already stands too near may still go away from it.
         const double now=away(foot.direction());
@@ -1102,13 +1107,14 @@ public:
         return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
-    double floorAt(int body, Vec dir) const {
+    /// `from`: metres from the middle of whoever asks for the ground under him; 0: the outermost (Ground::height).
+    double floorAt(int body, Vec dir, double from=0) const {
         double h=0; if (era.gone(body)) return 0;          // not there at this age: its hills must not be measured from the point it shrank to
         const auto& x=extra[std::size_t(body)]; if (body==aged) return space.bodies[std::size_t(body)].radius*Epoch::kLow;
         if (star && space.bodies[std::size_t(body)].look==Body::Star) return 2e4+star->swell(body,dir);      // a clear gas: nothing to stand on
         // A giant has no ground: the closer the camera wants to be, the deeper its foot goes.
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
-        if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
+        if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,nullptr,from);
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
         h=std::max(h,iceTop(body,dir));
         // Over the waves, not in them.
@@ -1426,12 +1432,17 @@ public:
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
-        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir) : 0;
+        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
         // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
         altitude=length(to[std::size_t(near)])-R-(near==aged ? 0 : solid); footing=near==aged ? 0 : solid;
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
         if (fall.on()) altitude=std::max(look.altitude,fall.metres()*.01);       // there is no ground at the horizon
+        // Beside a wall or under a ledge the nearest ground is not the one below. Who comes into the rock is put out of it the short way.
+        if (const Vec at=own.in(to[std::size_t(near)]); ground.folds(near) && length(at)<R*4) if (Ground::Hit hit; ground.nearest(near,at,hit,&touched)) {
+            const Vec away=at-touched; Ground::Hit out; const bool in=ground.cast(near,at,dir,1e30,out) && dot(out.normal,dir)>0; altitude=in ? -hit.way : hit.way;
+            if (altitude<least) { const Vec lift=own.out(in || hit.way<1e-6 ? hit.normal*(least-altitude) : away*(least/hit.way-1)); e.at=e.at+lift; for (auto& v:to) v=v+lift; altitude=least; }
+        }
         if (altitude<least) { const Vec lift=own.out(dir)*(least-altitude); e.at=e.at+lift; for (auto& v:to) v=v+lift; altitude=least; }
         const int sun=sunOf(near);
         // The body the view is about; `near` may be a small moon that happens to fly by before it.

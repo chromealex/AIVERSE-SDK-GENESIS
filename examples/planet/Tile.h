@@ -119,6 +119,15 @@ public:
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
+    /// A body that hangs over itself, met by one line from its middle more than once (the neck of comet 67P). The places on the unit ball that
+    /// tiles cover are then not directions from its middle but the skin of the body laid out on a ball, and tile.at()*(radius+height) is not a
+    /// point of it: lay() and spots() tell the points. height() still answers along a line from the middle, the outermost ground there;
+    /// fill() gives how far a point lies from the middle.
+    virtual bool folded() const { return false; }
+    /// As fill(): the points themselves, from the middle of the body, and the uprights of its large shape there, without relief.
+    virtual void lay(const Tile&, int /*n*/, Vec* /*points*/, Vec* /*ups*/, Cover*) const {}
+    /// The same at eight places of the ball.
+    virtual void spots(const std::array<Vec,8>& /*places*/, double /*step*/, std::array<Vec,8>& /*points*/, std::array<Vec,8>& /*ups*/) const {}
     /// The ground this one is laid over (Volcanoes, Seabed, Drifts, Tracks); null for a ground of its own. What it does not change it takes from there.
     virtual const Surface* under() const { return nullptr; }
     /// Broken into slabs: its loose stones are flat pieces of them, and the ground has the small ones itself (Slabs.h).

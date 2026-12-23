@@ -14,6 +14,7 @@ sky each vertex sees. Writes examples/solar/<id>/shape.bin and color.jpg, and ro
 
 shape.bin, little endian: uint32 vertices, uint32 triangles; uint16 x, y, z per vertex, 0..65535 for -1..1
 in units of the largest radius; uint8 sky per vertex; padding to 2 bytes; uint16 indices.
+tools/solar/fold.py then appends places on a ball for bodies that hang over themselves; run it after this one.
 Frame: x to longitude 0 on the equator, y to the north pole, z to longitude 90 west, as in the globes.
 """
 import argparse, base64, math, pathlib, re, struct
