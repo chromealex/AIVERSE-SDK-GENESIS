@@ -735,6 +735,7 @@ public:
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
+        if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),[this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); });
@@ -1931,7 +1932,8 @@ public:
             if (z>0 && strong>.01) { oortSign[0]=float(.5+.5*(dot(v,look.axes.x)/(z*Course::kLens*w/h)+look.lens[0])); oortSign[1]=float(.5-.5*(dot(v,look.axes.y)/(z*Course::kLens)+look.lens[1])); oortSign[2]=float(strong); }
         }
         if (pits) {
-            if (fall.on()) holes.watch(fall.seenR(),fall.seenV()); else holes.rest();
+            // A hole that turns is drawn from the true place; for one at rest seenR() is the same thing.
+            const auto* pitted=pit>=0 ? holes.spec(pit) : nullptr; if (fall.on()) holes.watch(pitted && pitted->spin>0 ? fall.shut() ? fall.rim()*(1+3e-6) : fall.r() : fall.seenR(),fall.seenV()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
             swirl+=fall.on() ? fell*fall.gas() : dt*holes.pace(pit);
