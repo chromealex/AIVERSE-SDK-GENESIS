@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Engine pin raised to AIVERSE `ddd399ac`: 5.1.0 with PRs 661 and 662 and the head of PR 668, not merged there yet. In the world viewer waves grow with the water the wind has run over: ponds and closed lagoons only ripple, surf breaks where the open sea arrives; surf does not run in rings round holes of the bed. From orbit the far sea has no cloth of repeated waves.
 - World viewer on AIVERSE: [grains keep their shape on hillsides](docs/macro-materials.md#песчинки-как-тела) and pass into clumps with the distance instead of a smooth band; icy bodies without air are covered with faceted frost.
 - World viewer on AIVERSE: [one shoreline](docs/globe.md#линия-берега) for the ground, the sea, the surf and the towns (`examples/planet/Shore.h`): it comes from the open map, not from radar heights that leave the sea between -5 and +5 m. No more dark flats between a town and its sea; the bed slopes down from the line (the slope is drawn).
 - World viewer on AIVERSE: [streets close up](docs/macro-materials.md#материалы-улиц) (`examples/world/Pave.h`): asphalt of single stones in bitumen, granite, concrete, slabs, road paint, brick and plaster down to a fraction of a millimetre, not on phones.
