@@ -240,7 +240,7 @@ def card(entry, data, src):
 # The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
 OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "climate", "time", "words", "life")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "weather", "touch", "detail", "thermometer", "climate", "time", "words", "life")
 
 
 def replaced(text, old, new):
