@@ -58,9 +58,9 @@ public:
             {Blur,std::string(b)+kFull,b+kBlurF,1,gfx::BlendMode::Opaque,false,"cosmos blur"},
             {Film,std::string(b)+kFull,b+kFilmF,2,gfx::BlendMode::Opaque,false,"cosmos film"}};
         for(const auto& m:all) {
-            gfx::ShaderDesc s; s.glslVertex=m.v.c_str(); s.glslFragment=m.f.c_str(); s.textureSlots=m.textures; s.uniformSlots=1; s.label=m.name; shaders_[m.part]=dev.createShader(s);
+            gfx::ShaderDesc s; s.glslVertex=m.v.c_str(); s.glslFragment=m.f.c_str(); s.textureSlots=m.textures; s.uniformSlots=1; s.label=m.name; s.linearTarget=m.part!=Film; shaders_[m.part]=dev.createShader(s);      // made for the targets of 16 bits at once, else the engine builds a second program at the first draw
             if(!shaders_[m.part].valid()) { error_=std::string(m.name)+": "+std::string(dev.lastError()); return false; }
-            gfx::PipelineDesc p; p.shader=shaders_[m.part]; p.indexType=m.indexed ? gfx::IndexType::UInt16 : gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=m.blend; p.depthTest=p.depthWrite=false; p.label=m.name;
+            gfx::PipelineDesc p; p.shader=shaders_[m.part]; p.indexType=m.indexed ? gfx::IndexType::UInt16 : gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=m.blend; p.depthTest=p.depthWrite=false; p.label=m.name; if(m.part!=Film) p.colorFormat=gfx::PixelFormat::RGBA16F;
             pipes_[m.part]=dev.createPipeline(p); if(!pipes_[m.part].valid()) { error_=m.name; return false; }
         }
         const std::uint16_t quad[6]{0,1,2,2,1,3}; gfx::BufferDesc i; i.type=gfx::BufferType::Index; i.size=sizeof quad; i.data=quad; i.label="cosmos"; quad_=dev.createBuffer(i);
