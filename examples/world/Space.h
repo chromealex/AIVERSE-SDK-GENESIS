@@ -36,6 +36,7 @@ struct Body {
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+    bool gone=false;                        // taken out of the scene: its number stays, for numbers are never given twice
 };
 
 struct Space {
