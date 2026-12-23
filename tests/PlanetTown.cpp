@@ -183,6 +183,25 @@ int main() {
         const auto o=town::streets(q,R,flatland); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); check(head.kind==2 && head.lanes==flow.size() && o.size()==sizeof head+head.points*sizeof(town::FlatVertex)+head.index*4+head.lights*sizeof(town::LightVertex)+head.rails+head.trees*sizeof(town::Tree)+town::Mask::bytes(int(head.mask))+head.lanes*sizeof(town::Flow),"parcel of the streets",double(o.size()));
     }
 
+    {   // A large bridge of the generator: its record is read, its piers stand where the map has them, never in a street; the plain piers go and the deck stays.
+        town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double unit=q.metres/town::kUnit; const auto at=[&](double x, double y) { return town::Point{std::int32_t(std::lround(16384+x/unit)),std::int32_t(std::lround(16384+y/unit))}; };
+        const auto road=[&](town::Way w, float wide, bool bridge, town::Ring l) { town::Road r; r.way=w; r.wide=wide; r.bridge=bridge; r.line=std::move(l); q.roads.push_back(std::move(r)); };
+        road(town::Primary,14,false,{at(-600,0),at(-200,0)}); road(town::Primary,14,true,{at(-200,0),at(0,0),at(200,0)}); road(town::Primary,14,false,{at(200,0),at(600,0)}); road(town::Secondary,9,false,{at(-133,-300),at(-133,300)});
+        town::Patch river; river.kind=town::Water; river.flows=true; river.rings={{at(-110,-900),at(110,-900),at(110,900),at(-110,900)}}; q.patches.push_back(river);
+        Bytes rec; const auto num=[&](std::int64_t v, int n) { for (int i=0;i<n;++i) rec.push_back(std::uint8_t(std::uint64_t(v)>>8*i)); }; const Vec mid=q.direction(16384,16384);
+        const auto record=[&](int scheme, int length, std::initializer_list<int> piers) { rec.clear(); num(std::llround(planet::longitude(mid)*1e7),4); num(std::llround(planet::latitude(mid)*1e7),4); num(16384,2); num(length*10,2); num(200,2); num(scheme,1); num(0,1); num(piers.size() ? 3 : 1,1); num(0,1); num(std::int64_t(piers.size()),1); for (const int a:piers) num(a*65535LL/100,2); return town::readGreat(rec); };
+        check(record(town::Suspended,400,{20,80}).size()==1 && town::readGreat({rec.data(),rec.size()-1}).empty(),"a bridge cut short is read",double(rec.size()));
+        int calls=0; std::vector<double> ends; double bed=0; town::greatWorks=[&](const town::Great& g, const std::vector<double>& e, double b, double, int) { ++calls; ends=e; bed=b; town::Bearers w; for (const double s:e) for (int k=0;k<3;++k) { w.index[2].push_back(std::uint32_t(w.points.size())); w.points.push_back({float(s),float(-1-k),float((k-1)*g.width*.5),1,0,0}); } return w; };
+        const auto dip=[&](Vec v) { const double x=(planet::longitude(v)-planet::longitude(mid))*111195*std::cos(planet::latitude(mid)*planet::kPi/180); return std::fabs(x)<110 ? -4. : 0.; };
+        q.greats=record(town::Suspended,400,{20,80}); town::Cell plain=q; plain.greats.clear(); town::Cell haunched=q; haunched.greats=record(town::Haunched,400,{});
+        town::finish(q); town::finish(plain); town::finish(haunched); const auto a1=town::mesh(q,1,6371000,dip), b1=town::mesh(plain,1,6371000,dip); check(calls==1 && ends.size()==4 && std::fabs(ends[1]-80)<.1 && std::fabs(ends[2]-320)<.1,"pylons where the map has them",ends.size()>1 ? ends[1] : -1); check(bed>8 && bed<30,"from the road to the bed",bed);
+        int steel=0; for (const auto& v:a1.points) steel+=v.deep==1 && v.form[2]==80 && v.tint[3]==40 && (v.normal[3]&15)==3; check(steel==12 && a1.points.size()<b1.points.size(),"the generator's parts instead of plain piers",steel);
+        town::mesh(q,2,6371000,dip); check(calls==2,"a large bridge from afar",calls);
+        const town::Banks banks(haunched); const auto w=town::detail::laid(haunched,banks); check(w.size()==1,"a large bridge over the river",double(w.size())); double least=1e9; if (w.size()==1) for (const double s:town::detail::footings(haunched,w[0],banks)) least=std::min(least,std::fabs(s+133)); check(least>6.8,"no pier in the street",least);
+        // A long hanging bridge lets ships pass, on both sides of a border alike.
+        town::greatWorks=nullptr; check(town::detail::laid(haunched,banks).empty(),"no generator, no large bridges",0); check(town::Great{0,0,0,1000,20,0,town::Suspended}.lift(0)>20 && town::Great{0,0,0,1000,20,0,town::Haunched}.lift(0)==0,"room for ships",town::Great{0,0,0,1000,20,0,town::Suspended}.lift(0));
+    }
+
     // Broken bytes: cut short and spoiled, the reader stays inside them.
     std::uint32_t seed=7; for (int k=0;k<4000;++k) {
         Bytes u=k%3==0 ? b : k%3==1 ? t : g; seed=seed*1664525u+1013904223u; if (k&1) u.resize(seed%u.size()); else for (int i=0;i<4;++i) { seed=seed*1664525u+1013904223u; u[(seed>>8)%u.size()]=std::uint8_t(seed>>24); }
