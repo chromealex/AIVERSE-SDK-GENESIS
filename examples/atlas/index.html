@@ -52,6 +52,7 @@ h1{font-size:clamp(38px,5.4vw,88px);font-weight:var(--w);transition:font-weight 
   <div class="pair" id="pair" role="group" aria-label="Вариант планеты" hidden></div>
   <p class="computed" id="computed" hidden>Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.</p>
   <div class="figs" id="figs"></div>
+  <div id="dive" style="margin-top:24px"></div>
   <p class="orbit-cap" id="orbitcap" hidden></p>
   </div>
 </div></header>
@@ -60,6 +61,12 @@ h1{font-size:clamp(38px,5.4vw,88px);font-weight:var(--w);transition:font-weight 
 <p class="note wrap" style="padding:0 16px 30px">Сделано GENESIS SDK: метод <code>atlas</code> (данные, дерево, обоснования) и <code>examples/atlas.py</code> (меши GLB и картинки). Всё выведено моделями плагина из параметров планеты; это гипотезы модели, а не наблюдения.</p>
 <script>T.page();{const n=document.querySelector('nav.site');if(n)n.append(T.menu());}</script>
 <script src="planets.js"></script>
+<script src="glass.js"></script><script src="slide.js"></script>
+<script src="daytime.js"></script>
+<script src="lamp.js"></script>
+<script src="detail.js"></script>
+<script src="manometer.js"></script>
+<script src="thermometer.js"></script>
 <script src="star.js"></script>
 <script src="space.js"></script>
 <script src="time.js"></script>
@@ -74,7 +81,7 @@ const {fmt,NAME,LIQ}=window.GENESIS_WORDS,planets=window.PLANETS||[];
 let P=null,A=null,sel=null;const base=()=>P.slug+'/';
 function link(){try{history.replaceState(null,'','#'+P.slug+(sel?'/'+sel:''));}catch(e){}}
 const life=GenesisLife.mount($('#life'),{stage:'stage/',onpick(id){sel=id;link();}});
-const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap')});
+const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap'),dive:$('#dive')});
 const time=GenesisTime.mount($('#timeline'));   // hides itself on a planet without evolution/
 // Two readings of one planet share its entry; a switch under the title picks the reading.
 const PAIRS={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без воздуха','с атмосферой']};
@@ -90,7 +97,8 @@ function renderHeader(){
   const ex=A.exoplanet||{},d=ex.derived&&!Array.isArray(ex.derived)?ex.derived:{};
   $('#title').innerHTML=T('Атлас жизни: ')+esc(NAME(pair?planets.find(p=>p.slug===pair[1][0]).name:A.name)).split(' ').map(w=>`<span style="white-space:nowrap">${w}</span>`).join(' ');
   $('#verdict').textContent=life.verdict();
-  space.show({base:base(),globe:!!P.globe,disc:P.disc,environment:A.environment,starK:d.starTemperatureK&&d.starTemperatureK.value});
+  space.show({base:base(),globe:!!P.globe,disc:P.disc,environment:A.environment,starK:d.starTemperatureK&&d.starTemperatureK.value,
+    clock:{id:P.slug,set:/^(earth|mars|venus)$/.test(P.slug)?'solar':'far',pressurePa:A.environment.pressurePa,dayHours:d.dayHours?d.dayHours.value:A.environment.dayHours,locked:!!(d.locked&&d.locked.value),periodDays:d.periodDays&&d.periodDays.value}});
   if(P.evolution)time.show({base:base()});else $('#timeline').hidden=true;
   const e=A.environment;const v=(k,f)=>d[k]?f(d[k].value):null;
   const figs=[[T('Поверхность'),v('surfaceK',x=>fmt(x-273.15)+' °C')||fmt(e.temperatureC,0)+' °C'],[T('Давление'),fmt(e.pressurePa/101325,2)+T(' атм')],[T('Тяжесть'),fmt(e.gravityMilliG/1000,2)+' g'],[T('Кислород'),fmt(e.oxygenPermille/10)+' %'],[T('Свет звезды'),fmt(e.lightPermille/1000,2)+T(' × Земли')],[T('Красного в свете'),fmt(e.redPermille/10,0)+' %'],[T('Океан'),fmt(e.oceanPermille/10,0)+' %']];

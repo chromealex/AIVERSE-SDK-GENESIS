@@ -1,5 +1,6 @@
 // Volcanoes of the sea floor (examples/planet/Volcanoes.h under Seabed.h): summits at their measured depth, tiles that meet, one bed for
-// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed.
+// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed,
+// the warm springs of the Lost City at the tips of its towers.
 #include "../examples/planet/VentPlaces.h"
 #include <cstdio>
 #include <set>
@@ -65,7 +66,8 @@ int main() {
         // Closer only adds detail: what a coarse mesh shows stays within its own step.
         for (const double step:{8.,64.}) { const Vec d=all.at(i,v.wide*.3,v.wide*.2); const double off=std::fabs(bed.height(d,step)-bed.height(d,step/2)); check(off<step*.8,id+": a finer mesh moves the ground, in steps",off/step); }
         // Every mouth and spring is found by exactly the tile it lies in, and stands on the bed.
-        const int want=(v.fire!=Volcano::None)+(v.smoke!=Volcano::Clear);
+        const bool still=v.fire==Volcano::None && v.smoke==Volcano::Clear && v.bed==Volcano::Ashes;       // boulders with life on them, nothing burns
+        const int want=(v.fire!=Volcano::None)+(v.smoke!=Volcano::Clear)+still;
         int found=0;
         std::set<std::pair<int,int>> seen;
         for (const auto& e:{std::pair{v.fireEast,v.fireNorth},std::pair{v.smokeEast,v.smokeNorth}}) {
@@ -84,7 +86,8 @@ int main() {
                     VentThing q; std::memcpy(&q,out.data()+p,sizeof q); p+=sizeof q;
                     const Vec w=mid+Vec{q.at[0],q.at[1],q.at[2]};
                     const double off=length(w)-bed.radius()-bed.height(normalize(w),.05);
-                    check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
+                    if (own && v.smoke==Volcano::Carbonate && q.kind==VentThing::Seep) check(off>15 && off<61,id+": a mouth at the tip of a tower, m over the bed",off);       // the towers are models of Wrecks.h; its animals sit on the bed
+                    else check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
                     check(q.size>0 && q.size<=60,id+": size",q.size);
                 }
             }

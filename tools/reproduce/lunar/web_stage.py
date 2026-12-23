@@ -220,6 +220,7 @@ def main():
     (output / "index.html").write_text(html)
     (output / ".nojekyll").touch()
     for source, name in [(SDK / "NOTICE", "NOTICE.txt"), (SDK / "LICENSE", "LICENSE.txt"),
+                         *((SDK / n, n) for n in ("LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-CC-BY.txt", "LICENSE-APACHE.txt")),
                          (ENGINE / "LICENSE", "AIVERSE.txt"),
                          (args.build / "THIRD_PARTY_NOTICES.txt", "THIRD_PARTY_NOTICES.txt")]:
         inspect(source.read_bytes())

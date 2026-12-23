@@ -7,13 +7,14 @@ set -eu
 src=$(cd "$(dirname "$0")" && pwd); out=${1:?Where to put the page}; mkdir -p "$out"
 emcmake cmake -S "$src" -B "$BUILD_ROOT/world" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" > /dev/null
 cmake --build "$BUILD_ROOT/world" --target genesis_world genesis_pictures --parallel "${JOBS:-8}" &
-em++ -std=c++20 -O3 -msimd128 -fno-exceptions "$src/Worker.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
-  -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
+em++ -std=c++20 -O3 -msimd128 -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
+  -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sMEMORY_GROWTH_LINEAR_STEP=8MB -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
 wait %1
-cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/fall.js" "$src/gas.js" "$src/holes.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$out/"
+cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/then.js" "$src/era.js" "$src/fall.js" "$src/helm.js" "$src/inside.js" "$src/gas.js" "$src/holes.json" "$src/neutrons.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$src/worlds.json" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
-cp -r "$src/plants" "$src/town" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$out/"
+cp -r "$src/neutrons" "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$src/wreck" "$out/"
+rm -rf "$out/animals"; cp -r "$src/animals" "$out/animals"; cp "$src/fauna.json" "$out/animals/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
 rm -rf "$out/traffic"; cp -r "$src/traffic" "$out/traffic"
-cp "$src/../solar/dive.json" "$out/giants.json"
+cp "$src/../solar/dive.json" "$out/giants.json"; cp "$src/traces.txt" "$out/"; cp "$src/../planets/earth-photo-half.jpg" "$out/earth-half.jpg"

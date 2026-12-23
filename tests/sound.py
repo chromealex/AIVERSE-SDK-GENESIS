@@ -24,13 +24,35 @@ about(same.tones.filter(t => t[1] === 0).sort((a, b) => Math.abs(a[0] - 3090) - 
 const is = (w, s, kind, key) => { const p = S.pick(w, s); ok(p.kind === kind && (!key || p.key === key), `${w.id} ${JSON.stringify(s)}: ${p.kind} ${p.key}, not ${kind} ${key || ""}`); ok(p.title && p.text && S.KINDS[p.kind], w.id + " has no words"); ok(!/[{}]|NaN|undefined|Infinity/.test(p.text), p.text);
   ok((kind === "none") === !p.layers.length, w.id + ": silence plays nothing"); for (const l of p.layers) { ok(l.gain > 0 && l.gain < 1.7, w.id + " gain " + l.gain); if (l.file) ok(p.credit && p.link, w.id + " without a source"); } return p; };
 const up = { orbit: true, altitude: 1e8 }, low = { altitude: 2, sea: false };
-is(world("sun"), up, "data", "star"); is(world("earth"), up, "data", "earth"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
+is(world("sun"), up, "data", "star"); is(world("earth"), up, "none"); is(world("jupiter"), up, "data", "jupiter"); is(world("io"), up, "data", "jupiter"); is(world("titan"), up, "data", "saturn");
 is(world("mars"), up, "none"); is(world("mars"), low, "record", "mars-wind"); ok(S.pick(world("mars"), low, "mars-rover").key === "mars-rover", "the choice on Mars");
 is(world("venus"), low, "model", "wind"); is(world("titan"), low, "model", "wind"); is(world("earth"), low, "model", "wind"); is(world("earth"), { altitude: 2, sea: true }, "model", "sea"); is(world("earth"), { altitude: -40, dive: { depthM: 40, pressurePa: 5e5 } }, "model", "deep");
+// The Earth's radio only beside a satellite, fainter with every step away; other worlds quietly.
+const iss = { id: "iss", kind: "craft", parent: "earth", set: "solar" }, loud = d => { const p = S.pick(world("earth"), { orbit: false, altitude: 4.2e5, craft: d }); return p.layers.length ? p.layers[0].gain : 0; };
+is(iss, { orbit: true, altitude: 480, distance: 480 }, "data", "earth"); is(world("earth"), { orbit: false, altitude: 4.2e5, craft: 60 }, "data", "earth"); is(world("earth"), { orbit: false, altitude: 4.2e5 }, "none");
+let was = loud(10); ok(was === loud(900) && was < .5, "beside a satellite " + was); for (const d of [2e3, 1e4, 4e4, 7e4]) { const k = loud(d); ok(k < was && k > 0, "fades at " + d); was = k; } ok(was < .05 && loud(1.2e5) === 0, "gone far off: " + was);
+for (const id of ["sun", "jupiter", "saturn", "io", "titan"]) ok(S.pick(world(id), up).layers[0].gain < .5, id + " is a quiet background");
+// The same from both viewers: the common scene gives the distance to a craft as the altitude, the older one has craft as guests.
+const scene = (craft, distance, altitude) => S.place({ engine: true, state: () => ({ craft, distance, altitude: craft ? distance : altitude, orbit: false }), view: { state: () => ({ craft, distance, altitude }) } });
+ok(S.pick(world("earth"), scene("hubble", 40, 5.4e5)).key === "earth", "scene: beside Hubble"); ok(S.pick(world("earth"), scene(null, 5e5, 5e5)).kind === "none", "scene: empty orbit"); ok(S.pick(world("earth"), scene("flight-4ca7b5", 90, 1.1e4)).key === "wind", "scene: beside an airliner");
+ok(S.pick(world("mars"), scene("odyssey", 12, 4e5)).kind === "none", "scene: beside an orbiter of Mars"); ok(S.pick(world("mars"), scene("curiosity", 8, 2)).kind === "record", "scene: beside a rover");
+const guest = (held, dist) => { const v = { state: () => ({ orbit: false, altitude: 5e5 }) }; v.live = { cam: { dist }, guest: { held, unit: 1 } }; return S.pick(world("earth"), S.place(v)); };
+ok(guest({ group: "orbit" }, 30).key === "earth" && guest({ group: "orbit" }, 4e5).kind === "none" && guest(null, 30).kind === "none", "the older viewer: a guest in orbit");
 is(world("moon"), up, "none"); is(world("moon"), low, "none"); is(world("io"), low, "none"); is(world("triton"), low, "none"); is(world("jupiter"), { altitude: -5e4, dive: { pressurePa: 3e5, temperatureC: -40, windMs: 100 } }, "model", "dive");
 is(far, up, "model"); is(far, { altitude: 2, sea: true }, "model", "sea"); is(dwarf, up, "model"); is(dwarf, low, "none"); for (const b of bodies) is(world(b.id), up, S.pick(world(b.id), up).kind);
+// Black holes: one at rest rings at 12.07 kHz over its mass, all of the list land where people hear; one who falls hears it lower, half at the horizon.
+const list = require("fs").existsSync(process.argv[3]) ? JSON.parse(require("fs").readFileSync(process.argv[3])).holes : [["sgr-a", 4.297e6], ["m87", 6.5e9], ["cen-a", 5.5e7], ["m31", 1.4e8], ["ton-618", 4.07e10], ["cyg-x-1", 21.2], ["gaia-bh13", 6.03], ["gaia-bh15", 37.4]].map(([id, massSun]) => ({ id, massSun, gas: "hot" }));
+const holes = list.map(h => ({ id: h.id, kind: "hole", set: "holes", massSun: h.massSun, gas: h.gas })), space = { orbit: true, altitude: 1e9 };
+about(S.hole({ massSun: 62 }).hz, 194.7, .01, "ring of 62 suns"); for (const h of holes) { const q = S.hole(h); ok(q.hz > 80 && q.hz < 3000, h.id + " rings at " + q.hz); is(h, space, ...(h.id === "perseus-a" ? ["data", "perseus"] : h.id === "gw150914" ? ["data", "gw150914"] : ["model", "hole:" + h.id])); }
+// Two of them were heard: the recording first, the calculated ring by choice and on the way down.
+for (const [id, massSun, name] of [["perseus-a", 8e8, "perseus"], ["gw150914", 63, "gw150914"]]) { const h = { id, kind: "hole", set: "holes", massSun, gas: "none" }; ok(is(h, space, "data", name).choices.length === 2, id + " has two sounds");
+  ok(S.pick(h, space, "hole:" + id).kind === "model", id + " rings by choice"); is(h, { ...space, fall: { mode: "fall", r: 3, v: 0, dark: 0 } }, "model", "hole:" + id); const hz = S.hole(h).hz; ok(hz > 80 && hz < 3000, id + " rings at " + hz); }
+about(S.caught({ r: 2, v: 0 }), .5, 1e-9, "falling through the horizon"); about(S.caught({ r: 4, v: Math.sqrt(.5) }), Math.SQRT2, 1e-9, "hanging"); ok(S.caught({ r: .1, v: 0 }) < .2, "inside it goes on down");
+const drop = f => is(holes[0], { ...space, fall: f }, "model").layers[0]; ok(drop({ mode: "fall", r: 3, v: 0, dark: 0 }).rate < 1 && drop({ mode: "fall", r: 1, v: 0, dark: .1, inside: true }).rate < .5, "the fall"); ok(S.pick(holes[0], { ...space, fall: { mode: "fall", r: .05, v: 0, dark: 1, inside: true } }).layers[0].gain === 0, "silence at the centre"); ok(S.pick(holes[0], { ...space, fall: { mode: "hang", r: 2.00001, v: Math.sqrt(2 / 2.00001), dark: 0 } }).layers[0].gain === 0, "over the edge it is out of hearing");
+is({ id: "mate", kind: "companion", set: "holes" }, space, "none");
+{ const x = S.make.hole({ m: 9.6, busy: false }); let top = 0, sum = 0; for (const v of x) { top = Math.max(top, Math.abs(v)); sum += v * v; } ok(Math.abs(top - .8) < 1e-3 && sum > 0 && isFinite(sum), "knocks of a quiet hole"); }
 // The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.
-for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)]]) {
+for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["star", S.star(world("sun"))], ["star", S.star(dwarf)], ["hole", { m: 21.2, busy: true }], ["hole", { m: 40.7, busy: true }]]) {
   const x = S.make[n](w); let sum = 0, top = 0, jump = 0; for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; top = Math.max(top, Math.abs(x[i])); if (i) jump = Math.max(jump, Math.abs(x[i] - x[i - 1])); }
   const rms = Math.sqrt(sum / x.length); ok(rms > .02 && rms < .11 && top <= .951, `${n}: rms ${rms}, top ${top}`); ok(Math.abs(x[0] - x[x.length - 1]) <= jump, n + ": a click where the loop closes");
 }
@@ -56,7 +78,7 @@ def main():
     if not node:
         print("words and files checked; the rest needs node")
         return 77
-    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json")], check=True)
+    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json"), str(ROOT / "examples/world/holes.json")], check=True)
     print("words in every language, every sound under its label")
     return 0
 

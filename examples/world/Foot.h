@@ -26,9 +26,10 @@ public:
     bool on() const { return on_; }
     bool airless() const { return suit_; }
     int body() const { return body_; }
-    /// Heading from north eastwards, look up from the level, radians. gravity in m/s^2. suit: no air to breathe.
-    void start(int body, Vec direction, double heading, double look, double gravity, bool suit) {
-        *this={}; on_=true; body_=body; to_=planet::normalize(direction); heading_=heading; look_=std::clamp(look,-1.5,1.5);
+    /// Heading from north eastwards, look up from the level, radians. gravity in m/s^2. suit: no air to breathe. ground: its height there, so that
+    /// height() is right before the first step.
+    void start(int body, Vec direction, double heading, double look, double gravity, bool suit, double ground=NAN) {
+        *this={}; if (std::isfinite(ground)) { ground_=eye_=ground; known_=true; } on_=true; body_=body; to_=planet::normalize(direction); heading_=heading; look_=std::clamp(look,-1.5,1.5);
         g_=std::max(gravity,.02); suit_=suit; leap_=suit ? 1.17 : 2.6; walk_=std::sqrt(.5*g_*kLeg); lope_=std::sqrt(1.6*g_*kLeg);
         // Next to no weight: a push would throw the walker off, so nobody moves faster than the ground can hold.
         lope_=std::max(lope_,.12); walk_=std::max(walk_,.06);
@@ -37,6 +38,7 @@ public:
     void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5,1.5); }
     /// Where the walker wants to go: ahead and aside, -1..1. Holds until the next call.
     void push(double ahead, double aside, bool fast) { const double l=std::max(1.,std::hypot(ahead,aside)); ahead_=ahead/l; aside_=aside/l; fast_=fast; }
+    double pushed() const { return ahead_; }
     void jump() { if (on_ && lift_<=0 && rise_<=0) rise_=leap_; }
 
     template<class Height, class Free> void step(double dt, double radius, const Height& height, const Free& free) {

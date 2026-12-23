@@ -60,4 +60,4 @@ void experiment() {
 
 ## 限制与许可
 
-已在 Linux、macOS 和 Windows 上测试。身体带有行走、奔跑、游泳和飞行动画。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 代码采用 Apache-2.0 许可证（[LICENSE](LICENSE)）。Virtual Earth 科研方向已从 SDK 中拆分并冻结。
+已在 Linux、macOS 和 Windows 上测试。身体带有行走、奔跑、游泳和飞行动画。写实度取决于源模型和照明。30 个源模型遵循 CC0。SDK 采用 Apache-2.0 许可证，用它制作的游戏可以出售。网站及其场景、模型和图片仅限非商业用途（PolyForm Noncommercial 1.0.0、CC BY-NC 4.0）。[paper/](paper) 中的论文及其数据采用 CC BY 4.0。各文件夹的归属见 [LICENSE](LICENSE)；如需商业许可，请提交 [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues)。第三方的地图、数据和模型保留各自的条款（[NOTICE](NOTICE)）。许可证不包括 GENESIS 和 AIVERSE 的名称与标志。Virtual Earth 科研方向已从 SDK 中拆分并冻结。

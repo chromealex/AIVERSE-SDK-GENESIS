@@ -1,11 +1,13 @@
 #pragma once
 // Tiles of a planet's surface, shared by whoever computes the ground (examples/planet) and whoever draws it (examples/world).
 // No renderer here. Metres and doubles; body axes: +Y is the north pole, +X longitude 0, longitude grows towards -Z.
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace genesis::planet {
 
@@ -66,10 +68,27 @@ struct Tile {
 /// What lies at a point, shares 0..255. What is left of 255 after sand, soil, rock and snow is bare regolith.
 /// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}; };
+/// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
+/// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0; };
+
+/// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
+/// the file had. Even sides.
+struct Tones {
+    int width=0, height=0;
+    std::vector<std::uint8_t> tone, hue;    // hue: Cb and Cr in turns
+    bool whole() const { return width>1 && height>1 && !(width&1) && !(height&1) && tone.size()==std::size_t(width)*std::size_t(height) && hue.size()==tone.size()/2; }
+    /// 0..255 each.
+    Vec at(int x, int y) const {
+        const auto w=std::size_t(width), k=(std::size_t(y/2)*(w/2)+std::size_t(x/2))*2;
+        const double t=tone[std::size_t(y)*w+std::size_t(x)], b=hue[k]-128., r=hue[k+1]-128.; const auto in=[](double v) { return v<0 ? 0 : v>255 ? 255 : v; };
+        return {in(t+1.402*r),in(t-.344136*b-.714136*r),in(t+1.772*b)};
+    }
+};
 
 /// Files of genesis_globe as the page unpacks them. Pictures are equirectangular, row 0 at the north pole, column 0 at 180 W.
-struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; };
+/// `rgb`: the same without alpha, given away: a map of 4096 x 2048 is not copied on the way. `tones`: so too, for color only.
+struct Picture { int width=0, height=0; const std::uint8_t* rgba=nullptr; std::vector<std::uint8_t> rgb{}; Tones tones{}; };
 struct Maps {
     std::string_view globe;                 // globe.json, whole
     int width=0, height=0;                  // of `relief`
@@ -82,6 +101,7 @@ struct Wood;
 struct Climate {
     double warmC=15;            // of the warm half of the year, at the ground's own height
     double trees=1;             // share of the land under trees for tens of kilometres round it; small in savannas and steppes
+    double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
 };
 
 /// The ground of one body. fill() is called from several workers at once, each with its own Surface.
@@ -91,29 +111,39 @@ public:
     virtual double radius() const=0;
     /// Height above the radius at a direction for a mesh of `step` metres: camera height, places of things.
     virtual double height(Vec direction, double step) const=0;
+    /// The same at eight unit directions at once, for the price of one where the ground is worked out in lanes.
+    virtual void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const { for (std::size_t i=0;i<8;++i) h[i]=height(d[i],step); }
     /// Mean temperature of the year at a direction, degrees Celsius; rocks do not know theirs.
     virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
-    /// The ground this one is laid over (Volcanoes, Seabed, Tracks); null for a ground of its own. What it does not change it takes from there.
+    /// The ground this one is laid over (Volcanoes, Seabed, Drifts, Tracks); null for a ground of its own. What it does not change it takes from there.
     virtual const Surface* under() const { return nullptr; }
+    /// Broken into slabs: its loose stones are flat pieces of them, and the ground has the small ones itself (Slabs.h).
+    virtual bool slabby() const { return under() && under()->slabby(); }
+    /// Share of the ground under loose stones at n directions, 0..1; false where nothing tells swarms of them from bare ground (Drifts.h).
+    virtual bool litter(const Vec* d, int n, double* share) const { return under() && under()->litter(d,n,share); }
+    /// The air is thick enough to carry sand and dust: stones differ from the dust round them.
+    /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
+    virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
+    virtual bool windy() const { return under() && under()->windy(); }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.
     virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }
 };
 /// The maps may go away after the call.
-std::unique_ptr<Surface> open(const Maps&);
+std::unique_ptr<Surface> open(Maps);
 
 /// Files of a small body, examples/solar/<body>. The mesh may go away after the call.
 struct Shape {
     std::string_view body;                  // its entry of bodies.json, whole
-    const std::uint8_t* mesh=nullptr;       // shape.bin
+    const std::uint8_t* mesh=nullptr;       // shape.bin; null: worked out from `view.axes` (Moonlet.h)
     std::size_t size=0;
     Picture color;                          // color.jpg, may be absent
 };
 /// The ground of a body that is not round: Rock.h. Null when the mesh is broken.
-std::unique_ptr<Surface> openRock(const Shape&);
+std::unique_ptr<Surface> openRock(Shape);
 
 } // namespace genesis::planet

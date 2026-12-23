@@ -3,7 +3,8 @@
 // The glass is the page's, not the viewer's: it blurs and bends whatever is drawn behind it, a WebGL canvas, a WebGPU
 // one or a frame. The bent rim needs an SVG filter over the backdrop, which only Chromium draws; elsewhere the glass is the
 // same without the bend. Blocks that appear later are found by themselves. Words on it are light: the glass is tinted dark
-// enough to read them over snow. Sizes are the block's own: --glass-r is the corner, 22px unless the block sets it.
+// enough to read them over snow. A phone gets an even tint instead: the blur cost a third of its time (16 ms a frame on a Galaxy A05s).
+// Sizes are the block's own: --glass-r is the corner, 22px unless the block sets it.
 (function(){
 'use strict';
 if(window.GenesisGlass)return;
@@ -12,13 +13,14 @@ const CSS=`.glass{--glass-r:22px;border-radius:var(--glass-r);color:#f6f8fc;back
 .glass-round{display:grid;place-items:center;border:0;border-radius:50%;color:inherit;background:#ffffff24;box-shadow:inset 0 1px 1px #ffffff70,inset 0 -1px 1px #ffffff20;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 .glass-round:hover:not(:disabled){background:#fffffff0;color:#0a0f1f}.glass-round:active:not(:disabled){transform:scale(.94)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:#0e1424e6}}
-@media(prefers-reduced-transparency:reduce){.glass,.glass[style*="--lens"]{background:#0e1424f5;-webkit-backdrop-filter:none;backdrop-filter:none}}`;
+@media(prefers-reduced-transparency:reduce){.glass,.glass[style*="--lens"]{background:#0e1424f5;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(pointer:coarse){*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.glass,.g-fall,.explore.pilot #home{background-color:#161e34c9}.mano .hand path{filter:none}}`;
 const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
-const brands=navigator.userAgentData&&navigator.userAgentData.brands||[],bends=brands.some(b=>/Chromium/.test(b.brand))&&!matchMedia('(prefers-reduced-transparency:reduce)').matches;
+const brands=navigator.userAgentData&&navigator.userAgentData.brands||[],bends=brands.some(b=>/Chromium/.test(b.brand))&&!matchMedia('(prefers-reduced-transparency:reduce)').matches&&!matchMedia('(pointer:coarse)').matches;
 const NS='http://www.w3.org/2000/svg',seen=new WeakMap();let defs=null,n=0;
 // Where each point of the block looks from: nowhere else in the middle, towards the middle near the rim, like the edge of a lens.
 function chart(w,h,r){
-  const c=document.createElement('canvas'),W=c.width=Math.ceil(w/2),H=c.height=Math.ceil(h/2),g=c.getContext('2d'),im=g.createImageData(W,H),rim=Math.min(20,w/3,h/3);r=Math.min(r,w/2,h/2);
+  const c=document.createElement('canvas'),W=c.width=Math.ceil(w/2),H=c.height=Math.ceil(h/2),g=c.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),rim=Math.min(20,w/3,h/3);r=Math.min(r,w/2,h/2);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const px=(x+.5)/W*w-w/2,py=(y+.5)/H*h-h/2,qx=Math.abs(px)-w/2+r,qy=Math.abs(py)-h/2+r,out=qx>0&&qy>0,l=out?Math.hypot(qx,qy):Math.max(qx,qy);
     const k=Math.pow(Math.min(1,Math.max(0,1-(r-l)/rim)),2.2),nx=out?qx/l:+(qx>qy),ny=out?qy/l:+(qx<=qy),i=(y*W+x)*4;

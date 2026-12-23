@@ -1,4 +1,4 @@
-// How sharp the picture is: a small line at the side while the view is still being made finer.
+// How sharp the picture is: a small plate at the top while the view is still being made finer.
 //
 //   const d = GenesisDetail.mount(parent, {view: () => view, idle: () => false}); d.words(); d.dispose();
 //
@@ -7,7 +7,7 @@
 // the view asked for have come. Files are counted at fetch(), so a new layer of the viewer needs nothing for it.
 // Any other source, the AIVERSE engine above all, answers `loading` itself: {share: 0..1, lost} while the picture is not
 // final, null when it is. Then nothing else is asked of it; examples/site/moon.js does so for the lunar demo.
-// On the main screen it mounts itself under the scale of height (on a phone beside it); space.js mounts it for the way down from the atlas.
+// On the main screen it mounts itself at the top, under the clock of the place (on a phone beside it); space.js mounts it for the way down from the atlas.
 (function(){
 'use strict';
 const T=window.T||Object.assign(t=>t,{locale:'ru-RU'}),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -46,7 +46,8 @@ const CSS=`.detail{position:absolute;right:0;top:calc(100% + 12px);width:max-con
 .detail i{display:block;height:3px;margin-top:6px;border-radius:3px;background:#ffffff40;overflow:hidden;box-shadow:0 0 6px #0008}
 .detail i::before{content:"";display:block;height:100%;width:100%;border-radius:3px;background:var(--star,#fff6e0);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .25s}
 .detail.wait i{animation:detail 1.4s ease-in-out infinite}@keyframes detail{50%{background:#ffffff80}}
-.explore>.detail{z-index:4;top:96px;right:66px}   /* a phone: beside the scale, over the picture, clear of the buttons */
+.explore>.detail{z-index:6;right:auto;bottom:auto;top:76px;left:50%;transform:translateX(-50%);padding:8px 18px 10px;border-radius:16px;background:#0a0f1fcc;box-shadow:0 0 0 1px #ffffff2e,0 6px 20px #0008;font-size:15px;text-align:center;white-space:nowrap}
+.explore.slim>.detail{padding:6px 12px 7px;border-radius:13px;font-size:12px}.explore.slim>.detail i{margin-top:4px}
 .detail.alone{position:fixed;z-index:61;right:20px;top:50%}
 @media(prefers-reduced-motion:reduce){.detail.wait i{animation:none}.detail,.detail i::before{transition:none}}`;
 let styled=false;
@@ -55,7 +56,7 @@ function mount(parent,o){
   const box=document.createElement('div');box.className='detail'+(o.alone?' alone':'');box.setAttribute('role','progressbar');box.setAttribute('aria-hidden','true');
   box.innerHTML='<span></span> <b></b><i></i>';parent.append(box);const [say,num]=box.children;
   let since=0,last=0,on=false,drawn='',memo={},was=null,view=null;
-  const put=(text,share)=>{const n=share==null?'':new Intl.NumberFormat(T.locale,{style:'percent'}).format(share),k=text+n;if(k===drawn)return;drawn=k;say.textContent=text;num.textContent=n;num.hidden=!n;
+  const shares={},put=(text,share)=>{const n=share==null?'':(shares[T.locale]=shares[T.locale]||new Intl.NumberFormat(T.locale,{style:'percent'})).format(share),k=text+n;if(k===drawn)return;drawn=k;say.textContent=text;num.textContent=n;num.hidden=!n;
     box.setAttribute('aria-label',text);box.setAttribute('aria-valuenow',Math.round((share??1)*100));box.style.setProperty('--share',share??1);};
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
   function look(){
@@ -73,7 +74,14 @@ const api=window.GenesisDetail={mount,watch,arriving,read};
 if(typeof module!=='undefined')module.exports=api;else watch(window);
 const top=typeof document!=='undefined'&&document.querySelector('.explore#top');
 if(top){const E=()=>window.GENESIS_EXPLORE,sky=top.querySelector('#sky');
-  const line=api.site=mount(top.querySelector('#lift'),{view:()=>E()&&E().view,idle:()=>!E()||!sky.classList.contains('on')||!!(E().flight&&E().flight.flying)});
-  const slim=matchMedia('(max-width:820px)'),put=()=>(slim.matches?top:top.querySelector('#lift')).append(line.box);put();slim.addEventListener('change',put);
+  // Its place: under the clock, in the middle of the picture; on a phone in the row of the clock, between it and the button of the facts.
+  const rect=q=>{const e=top.querySelector(q),r=e&&e.getBoundingClientRect();return r&&r.width&&getComputedStyle(e).visibility!=='hidden'?r:null;};
+  const put=()=>{const t=top.getBoundingClientRect(),own=line.box.getBoundingClientRect(),day=rect('.daytime'),bar=rect('.bar'),slim=top.classList.contains('slim'),wide=day&&day.width>t.width*.6;let x=t.left+t.width/2,y=(bar?bar.bottom:t.top+48)+8;
+    if(slim){const about=rect('.to-facts'),heat=rect('.thermo'),pull=rect('.lift .pull'),low=day&&!wide?day.right:t.left,end=[about,heat,pull].filter(r=>r&&r.top<y+own.height&&r.bottom>y).reduce((m,r)=>Math.min(m,r.left),t.right);if(wide)y=day.bottom+6;else if(end-low>own.width+8)x=(low+end)/2;else y=Math.max(day?day.bottom:y,(rect('.epochs')||{bottom:y}).bottom)+6;}
+    else{const v=E()&&E().view,a=v&&v.anchor;if(day){x=day.left+day.width/2;y=day.bottom+10;}else if(a&&isFinite(a.x))x=t.left+a.x*t.width;const g=rect('.galaxy');if(g&&g.top<y+own.height&&g.bottom>y&&g.left<x+own.width/2+8&&g.right>x-own.width/2-8)y=g.bottom+8;}
+    x=clamp(x,t.left+own.width/2+8,t.right-own.width/2-8);line.box.style.left=Math.round(x-t.left)+'px';line.box.style.top=Math.round(y-t.top)+'px';};
+  const line=api.site=mount(top,{view:()=>E()&&E().view,idle:()=>!E()||!sky.classList.contains('on')||!!(E().flight&&E().flight.flying)});
+  new MutationObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(line.box,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(line.box.classList.contains('on')&&!document.hidden)put();},500);addEventListener('resize',put);
+  addEventListener('load',()=>{const day=top.querySelector('.daytime');if(day&&window.ResizeObserver)new ResizeObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(day);});   // the clock unfolds under the mouse
   if(T.onchange)T.onchange(()=>line.words());}
 })();

@@ -1,13 +1,14 @@
 """The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
     python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
-    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page]
+    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page] [--model MODEL]
     python3 examples/site.py --out site --publish                    # push it to the gh-pages branch
 
 * --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
 * --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --world is a build of examples/world (docs/world-viewer.md): the scene of all planets; --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
+* --model is a build of examples/site/forge (docs/own-system.md): the model of GENESIS for systems people put together.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -52,7 +53,7 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../catalog/">Каталог</a><a href="../toi-715b/">TOI-715 b</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
@@ -231,8 +232,10 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
+# The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
+OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "time", "words", "life")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "climate", "time", "words", "life")
 
 
 def replaced(text, old, new):
@@ -252,7 +255,29 @@ def dressed(folder, nav):
     return replaced(page, "<header>", "<header>" + nav)
 
 
+def viewer(world):
+    """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
+    world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    if lost:
+        raise SystemExit(f"{world}: no {', '.join(lost)}")
+    if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
+        raise SystemExit(f"{world}/world.js is not examples/world/world.js: build the viewer of these sources")
+    if not (world / "COMMIT.txt").exists():
+        raise SystemExit(f"{world}/COMMIT.txt is missing: the commit the engine was built from")
+    commit = (world / "COMMIT.txt").read_text(encoding="utf-8").split()[0]
+    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp"]
+    changed = subprocess.run(["git", "diff", "--name-only", commit, "--", *code], cwd=ROOT, capture_output=True, text=True)
+    changed = [f for f in changed.stdout.split() if "_check" not in f] if not changed.returncode else [changed.stderr.strip()]
+    if changed:
+        raise SystemExit(f"the engine of {commit[:7]} is older than the sources: {', '.join(changed[:5])}")
+    if not list((HERE / "places" / "models").glob("*.glb")):
+        raise SystemExit("examples/places/models has no wrecks")
+    return commit[:7]
+
+
 def build(a):
+    a.engine = viewer(a.world)
     if a.out.exists():
         if any(a.out.iterdir()) and not (a.out / "site.js").exists():
             raise SystemExit(f"{a.out} is not empty and is not a built site")
@@ -293,61 +318,96 @@ def build(a):
         for src, dst in models:
             shutil.copy(src, dst)
     shutil.copy(a.atlas / "planets.js", atlas)
-    for js in PARTS:
-        shutil.copy(HERE / "atlas" / f"{js}.js", atlas)
+    for js in (HERE / "atlas").glob("*.js"):
+        if js.stem in PARTS or OLD_VIEWER.exists():
+            shutil.copy(js, atlas)
+    if OLD_VIEWER.exists():
+        shutil.copy(HERE / "atlas" / "milkyway.jpg", atlas)
+        for kit in ("plants", "sea", "ground", "heights", "macro", "fauna"):      # what orbit.js loads near the ground and under water
+            shutil.copytree(HERE / "atlas" / kit, atlas / kit)
+        for kit, reader in (("plants", "forest.js"), ("sea", "sea-life.js"), ("sea", "sea.js")):      # the same files lie in world/
+            same = all((a.world / kit / f.relative_to(atlas / kit)).exists() for f in (atlas / kit).rglob("*") if f.is_file()) if (atlas / kit).exists() else True
+            if same:
+                shutil.rmtree(atlas / kit, ignore_errors=True)
+                code = (atlas / reader).read_text(encoding="utf-8")
+                (atlas / reader).write_text(replaced(code, f'HERE + "{kit}/', f'HERE + "../world/{kit}/'), encoding="utf-8")
     shutil.copytree(HERE / "atlas" / "lang", atlas / "lang")
-    nav = NAV if a.showcase else NAV.replace('<a href="../toi-715b/">TOI-715 b</a>', "")
+    nav = NAV
     page = ATLAS_MOVED                             # the atlas is a tab of the main screen; links given out before go on to the article
     (atlas / "index.html").write_text(page, encoding="utf-8")
     home = (HERE / "site" / "index.html").read_text(encoding="utf-8")
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
-        shutil.copytree(solar, a.out / "solar", ignore=shutil.ignore_patterns("*.js"))     # the data; world/ draws it
+        shutil.copytree(solar, a.out / "solar", ignore=None if OLD_VIEWER.exists() else shutil.ignore_patterns("*.js"))     # the data; world/ draws it
+        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 87 MB: read from --peaks, else only for a viewer that reads them
+            if a.peaks or heights not in (a.world / "world.js").read_text(encoding="utf-8"):
+                shutil.rmtree(a.out / "solar" / heights, ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
         shutil.copytree(craft, a.out / "craft")
-        for model in (a.out / "craft/models").glob("*.glb"):    # packed under the same name: craft.js and world.js see it by the first bytes
-            model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
+    if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
+        shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
+        for part in ("model-core", "surface-core"):
+            for kind in (".js", ".wasm"):
+                shutil.copy(a.model / (part + kind), a.out / "forge")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
         built.write_text(dressed(built.parent, nav), encoding="utf-8")
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
+    # The first picture needs one answer of the server: the looks and what puts the picture in its place are in the page itself.
+    opening = HERE / "site" / "open" / "open.json"
+    home = re.sub(r'<link rel="stylesheet" href="([\w/]+\.css)">\n?', lambda m: "<style>" + (HERE / "site" / m[1]).read_text(encoding="utf-8") + "</style>\n", home)
+    home = home.replace('<script src="opening.js"></script>', "<script>window.GENESIS_OPEN=" + (opening.read_text(encoding="utf-8").strip() if opening.exists() else "{}") + ";\n" + (HERE / "site" / "opening.js").read_text(encoding="utf-8") + "</script>")
+    if opening.exists():
+        shutil.copytree(opening.parent, a.out / "open", ignore=shutil.ignore_patterns("*.json"))
     (a.out / "index.html").write_text(home, encoding="utf-8")
     shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
+    if (HERE / "site" / "film").exists():
+        shutil.copytree(HERE / "site" / "film", a.out / "film")     # what is seen from the places of the atlas (tools/site/film.js)
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    globes = {f"{f.parent.relative_to(a.out).as_posix()}/": json.loads(f.read_text(encoding="utf-8")) for d in ("atlas", "solar") for f in sorted((a.out / d).glob("*/globe/globe.json"))}
+    (a.out / "globes.json").write_text(json.dumps(globes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")     # one request instead of one for every globe (scene.js)
+    (a.out / "ground").mkdir()                      # the ground under the grazers of the gravity block (weight.js)
+    for kind in ("earth", "rock"):
+        for part in ("colour", "normal", "orm"):
+            shutil.copy(a.kit / f"{kind}_{part}.jpg", a.out / "ground")
     shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
     shutil.copytree(a.world, a.out / "world")
-    if a.animals:
-        shutil.copy(HERE / "world" / "fauna.json", a.out / "world")
-        shutil.copytree(a.animals, a.out / "world" / "animals")
+    if a.cities.startswith("http"):                 # 130 MB of famous buildings lie beside the cells of the cities (ground-worker.js reads them there)
+        for f in (a.out / "world" / "landmarks").glob("*.bin"):
+            f.unlink()
+    for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
+        model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
+    for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-CC-BY.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
+        shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-             "places": (places / "places.js").exists(),
-             "herds": bool(a.animals),
+            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+             "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
-    stamp(a.out)
+    stamp(a.out, a.engine)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
 
 
-def stamp(out):
+def stamp(out, engine):
     """Every page asks for its scripts and styles by the version of this build: a browser that keeps old files
     for ten minutes (GitHub Pages allows that) must not mix them with the new page."""
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
@@ -356,7 +416,7 @@ def stamp(out):
     # Which build a screenshot shows: the commit and the time, small in the corner of every page.
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
-    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head}</small>\n'
+    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head} · {engine}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
         text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
@@ -369,6 +429,10 @@ def publish(a):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
     if not (a.out / "site.js").exists():
         raise SystemExit(f"{a.out} is not a built site")
+    broken = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*.js")) if "three" not in f.parts and (re.search(rb"^(<<<<<<< |>>>>>>> )", f.read_bytes(), re.M)
+              or f.parent.name == "lang" and subprocess.run(["node", "--check", str(f)], capture_output=True).returncode)]
+    if broken:                                     # a merge left half done takes a language or the whole page away
+        raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
     tree = Path(tempfile.mkdtemp(prefix="genesis-pages-"))
     git("fetch", "--depth", "1", "origin", "gh-pages")
@@ -408,11 +472,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--atlas", type=Path, help="folder written by examples/atlas.py")
     ap.add_argument("--out", type=Path, default=Path("site"))
+    ap.add_argument("--kit", type=Path, default=HERE / "scene" / "kit", help="folder with the soil and rock maps")
     ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--peaks", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/peaks/", help="address of <body>/heights/ with the measured heights of the Moon and Mars, in the same branch; empty: they are put into the site")
+    ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
-    ap.add_argument("--animals", type=Path, help="models of the herds for the viewer on AIVERSE (tools/world/herd.mjs)")
+    ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()

@@ -11,7 +11,7 @@ namespace genesis::world {
 /// A tile of about nine metres on the Earth holds up to kTufts.
 struct Tuft {
     float at[3], size;              // from the middle of the tile in the body's axes, metres
-    float turn, rank, dry, color;   // radians; 0..1: the last to stay when tufts thin out with distance; color: 24 bits, square root of the linear reflectance
+    float turn, rank, dry, color;   // radians; 0..1: the last to stay when tufts thin out with distance; dry 0..1, less 2 on wet ground, where sedge grows; color: 24 bits, square root of the linear reflectance
 };
 struct Meadow {
     static constexpr int kSide=24, kTufts=kSide*kSide;
@@ -41,6 +41,7 @@ struct Meadow {
             if (part(h,2)>=share) continue;
             const double r=c.color[0]*c.color[0], gr=std::max(1.0,double(c.color[1])*c.color[1]); Tuft o; const planet::Vec d=t.at(u,v)*(R+ground)-middle;
             o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.0); o.dry=float(std::clamp((r/gr-.5)*2.1+(part(g,3)-.5)*.35,0.,1.));
+            if (c.wet>150 && o.dry<.5f && part(mix(h,91,3),0)<(c.wet-150)/70.) o.dry-=2;
             o.color=float(c.color[0]*65536+c.color[1]*256+c.color[2]);
             const bool bush=part(h,3)<std::clamp((cloud(X*.037,Y*.037,3)-.47)*1.8,.02,.6); o.size=float((bush ? .5 : 1.0)+.8*part(g,1)*(.5+.5*share)); (bush ? tall : low).push_back(o);
         }

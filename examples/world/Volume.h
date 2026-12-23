@@ -47,6 +47,7 @@ public:
         gfx::BlendMode blend=gfx::BlendMode::Opaque;
         bool depthTest=false, depthWrite=false;
         bool behind=false;          // built behind the picture: use() only after ready()
+        bool alone=false;           // use(dev,true) lays it over the picture instead of blending
     };
     bool init(gfx::Device& dev, const char* label, Desc d) {
         text_=std::move(d.fragment);
@@ -61,8 +62,9 @@ public:
         p.colorFormat=d.colors[0]; p.colorAttachmentCount=int(d.colors.size());
         for (std::size_t i=1;i<d.colors.size();++i) p.additionalColorFormats[i-1]=d.colors[i];
         pipeline_=dev.createPipeline(p);
+        if (d.alone) { p.blend=gfx::BlendMode::Opaque; alone_=dev.createPipeline(p); }
         if (d.behind) dev.setDeferredShaderBuild(false);
-        if (!pipeline_.valid()) error_=std::string(label)+": "+dev.lastError();
+        if (!pipeline_.valid() || (d.alone && !alone_.valid())) error_=std::string(label)+": "+dev.lastError();
         return pipeline_.valid();
     }
     /// One that is built behind the picture: may it be used now. Ask once a frame; broken() when it never will.
@@ -73,17 +75,19 @@ public:
         waits_=false; if (s==S::Failed) { error_=dev.lastError(); broken_=true; } return !broken_;
     }
     bool broken() const { return broken_; }
-    void use(gfx::Device& dev) const { dev.setPipeline(pipeline_); }
+    void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
+        if (alone_.valid()) dev.destroyPipeline(alone_);
         if (shader_.valid()) dev.destroyShader(shader_);
-        pipeline_={}; shader_={};
+        pipeline_={}; alone_={}; shader_={};
     }
     bool valid() const { return pipeline_.valid(); }
     const std::string& error() const { return error_; }
 private:
     std::string text_, error_;
     gfx::ShaderHandle shader_;
+    gfx::PipelineHandle alone_;
     gfx::PipelineHandle pipeline_;
     gfx::PixelFormat first_=gfx::PixelFormat::RGBA16F; bool waits_=false, broken_=false;
 };
@@ -227,9 +231,11 @@ public:
     /// For the shader that puts the body into the picture: volumeAt(color, far, uv, end, t).
     static constexpr const char* kAtGlsl=R"(
 float farGet(vec2 q){ return q.x<-900.?-1.:exp2(q.x+q.y); }
+// A thick cloud in front of an edge hides it: there the edge must not show in how the cloud is smoothed.
+float volumeHides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoothstep(.85,.97,t/max(end,1e-3))):0.; }
 // Light and transmittance at a full pixel; end: how far that pixel looks. Neighbours that look past an edge do not count.
 vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2 z=vec2(textureSize(color,0)), q=uv*z-.5, b=floor(q); q-=b; vec4 s=vec4(0.); float w=0., wt=0.; t=-1.; end=min(end,1e30);
-  for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float a=m.x*m.y*exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
+  for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float same=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)), a=m.x*m.y*mix(same,1.,volumeHides(g.a,f.x,min(f.y,end)))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
   if(t<=0.&&s.a<w) for(int y=-2;y<3;y++) for(int x=-2;x<3;x++) t=max(t,farGet(texelFetch(far,clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1),0).xy));   // the gathering has spread it a little
   return s/w; }
 )";
@@ -265,6 +271,8 @@ layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
 #define uJit uMore.y
 in vec2 vUv;
 )";
+public:
+    /// Distances in two half floats and the way light goes through a cloud: volumeMany(depth, cosine).
     static constexpr const char* kShared=R"(
 // A distance in two half floats: whole and broken part of its logarithm. Below 0: nothing there.
 vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-3,1e30)); return vec2(floor(l),fract(l)); }
@@ -275,14 +283,16 @@ float volumePhase(float c){ const float g=.80, h=-.22; float a=1.+g*g-2.*g*c, b=
 // under a thick layer falls as in diffusion, not as an exponent.
 float volumeMany(float od,float c){ return exp(-od)*volumePhase(c)*1.5+exp(-od*.32)*(.085+.35*volumePhase(c*.5))+.062/(1.+.075*od); }
 )";
+private:
     static constexpr const char* kMarch=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
 void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0.; vec3 S=vec3(0.); bool first=true;
-  for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0., owed=1.; vec3 S=vec3(0.), L=vec3(0.); bool first=true;
+  for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)*(.5+fract(jit+i*.61803399))); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=volumeMatter(p,foot);
     if(m.a>0.){ if(last<=0.&&was>0.){ float f=volumeStep(p,t,foot,m.a); if(was>f*1.6){ walk=t; t-=min(was,f*9.)-f*jit; was=0.; last=1e-9; continue; } }   // met it in a long stride: go back, not further than nine steps, and walk up to this place
-      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); S+=T*a*(volumeLight(p,d,m,foot)*m.rgb+volumeGlow(p,m)); wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.006){ T=0.; break; } }
+      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); owed+=T*a; if(owed>.035){ L=volumeLight(p,d,m,foot); owed=0.; } S+=T*a*(L*m.rgb+volumeGlow(p,m));   // light is worked out anew only when it has been spent
+      wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.02){ S/=1.-T; T=0.; break; } }
     last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.xy=farPut(wt/w); }
 )";
@@ -290,8 +300,9 @@ void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec
     static constexpr const char* kGather=R"(
 layout(std140) uniform U1 { vec4 oLens,oX,oY,oZ,oClip,oMore,uMove; };
 uniform sampler2D tex0,tex1,tex2; layout(location=0) out vec4 o;
+float hides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoothstep(.85,.97,t/max(end,1e-3))):0.; }   // see volumeHides
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(tex0,0)-1; vec4 c=texelFetch(tex0,i,0), g=texelFetch(tex1,i,0), a=vec4(0.), b=vec4(0.), m=vec4(0.); float n=0., t=farGet(g.xy), e=farGet(g.zw), soft=uMore.w;
-  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(tex0,j,0), r=texelFetch(tex1,j,0); a+=q; b+=q*q; if(t<=0.) t=farGet(r.xy); if(soft>0.&&abs(log2(max(farGet(r.zw),1e-3)/max(e,1e-3)))<.1){ float k=x==0&&y==0?1.:soft; m+=q*k; n+=k; } }
+  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(tex0,j,0), r=texelFetch(tex1,j,0); a+=q; b+=q*q; if(t<=0.) t=farGet(r.xy); if(soft>0.){ float w=farGet(r.zw), k=(x==0&&y==0?1.:soft)*(abs(log2(max(w,1e-3)/max(e,1e-3)))<.1?1.:hides(q.a,farGet(r.xy),min(w,e))); m+=q*k; n+=k; } }
   if(n>0.) c=m/n;   // the grain of the uneven steps evens out over three by three pixels that look equally far
   o=c; if(uMove.w<=0.) return; a/=9.; vec4 v=sqrt(max(b/9.-a*a,0.))*1.5+.004; if(t<=0.) t=min(e,1e12);
   vec3 p=lensRay(vUv)*min(t,1e12)+uMove.xyz; float k=-dot(p,oZ.xyz); if(k<=0.) return; vec2 u=(vec2(dot(p,oX.xyz),dot(p,oY.xyz))/k/oLens.xy+oLens.zw)*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return;

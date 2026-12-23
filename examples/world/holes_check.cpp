@@ -44,10 +44,10 @@ int main(int argc, char** argv) {
     { std::ifstream in(data+"/stars.bin",std::ios::binary); const std::string b{std::istreambuf_iterator<char>(in),{}}; sky.stars(*dev,reinterpret_cast<const std::uint8_t*>(b.data()),b.size()); }
     { int w=0, h=0, n=0; auto* p=stbi_load((data+"/milkyway.jpg").c_str(),&w,&h,&n,4); if (!p) return 1; sky.picture(*dev,gw::Sky::MilkyWay,w,h,p); stbi_image_free(p); }
     gw::HoleSpec s; s.crowd=argc>11 ? std::atof(argv[11]) : 0;
-    if (gas=="thin") { s.gas=gw::HoleSpec::Thin; s.metre=31.3e3; s.watts=2e30; s.outer=1e5; }
+    if (gas=="thin") { s.gas=gw::HoleSpec::Thin; s.metre=31.3e3; s.watts=2e30; s.outer=3e4; }
     if (gas=="quasar") { s.gas=gw::HoleSpec::Thin; s.metre=6e13; s.watts=4e40; s.outer=2000; }
     if (gas=="hot") { s.gas=gw::HoleSpec::Hot; s.metre=6.35e9; s.inner=2; s.outer=22; }
-    gw::Holes holes; if (!holes.init(*dev)) { std::fprintf(stderr,"%s\n",holes.error().c_str()); return 1; }
+    gw::Holes holes; if (!holes.init(*dev,std::getenv("PHONE") ? gw::Holes::Quality::phone() : gw::Holes::Quality{})) { std::fprintf(stderr,"%s\n",holes.error().c_str()); return 1; }
     holes.add(0,s); if (speed!="rest") holes.watch(r,std::atof(argv[5]));
     const double el=std::atof(argv[6])*rad, pitch=std::atof(argv[7])*rad, yaw=std::atof(argv[8])*rad;
     const Vec out{std::cos(el),std::sin(el),0}, up=gw::course::unit(Vec{0,1,0}-out*out.y), side=cross(up,out);
@@ -59,8 +59,9 @@ int main(int argc, char** argv) {
     const auto color=target(gfx::PixelFormat::RGBA16F), depth=target(gfx::PixelFormat::Depth), shot=target(gfx::PixelFormat::RGBA8); bool saved=false;
     for (int i=0;i<2;++i) {
         const auto t0=std::chrono::steady_clock::now(); dev->beginFrame(W,H);
-        std::vector<gw::HoleLamp> lamps; if (const char* e=std::getenv("LAMP")) { double x=0, y=0, z=0, a=0; std::sscanf(e,"%lf,%lf,%lf,%lf",&x,&y,&z,&a); lamps.push_back({Vec{x,y,z}*(s.metre*1e6),s.metre*1e6*std::sin(a*rad),{1,.95f,.88f}}); }
+        std::vector<gw::HoleLamp> lamps; if (const char* e=std::getenv("LAMP")) { double x=0, y=0, z=0, a=0; std::sscanf(e,"%lf,%lf,%lf,%lf",&x,&y,&z,&a); lamps.push_back({Vec{x,y,z}*(s.metre*1e6),s.metre*1e6*std::sin(a*rad),{.73f,.99f,1.7f}}); }
         holes.look(*dev,0,out*(r*s.metre),turn,lamps,1000);
+        holes.prepare(*dev,camera,W,H,sky,gw::Axes{},{});
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); if (holes.on()) holes.draw(*dev,camera,W,H,sky,gw::Axes{},{}); dev->endPass();
         p={}; p.colorTarget=shot; dev->beginPass(p); dev->setPipeline(film); dev->setTexture(0,color); dev->draw(3); dev->endPass();
         dev->captureTexture(shot,[&](int w, int h, std::vector<std::uint8_t> o) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,o.data(),92); }); dev->endFrame();

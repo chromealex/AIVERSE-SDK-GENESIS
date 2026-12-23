@@ -4,18 +4,23 @@
 #include "../planet/Tile.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
+#include <cmath>
 
 namespace genesis::world {
 using planet::Vec;
 
-/// The searchlight that hangs beside the eye. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
 /// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
 struct Torch {
     aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
-    float rim=1, full=1, reach=1;                                   // cosines: where the beam ends and where its full light does; metres it is set for
+    float rim=1, full=1, reach=1;                                   // cosines at the lamp: where the beam ends and where its edge does; metres it is set for
     bool on() const { return colour.x>0; }
+    static constexpr double kNear=6000, kHalf=600, kCone=.25;       // metres: offered from here down, the light is some 60 % there; tangent of half the cone
+    /// How bright the spot is for an eye that opens in the dark, so many metres away: paler with the height, nothing from twice kNear.
+    static double pale(double r) { const double k=std::clamp(2-r/kNear,0.,1.); return std::pow(1+r*r/(kHalf*kHalf),-.75)*k*k*(3-2*k); }
     /// The three vectors aTorch, aTorchAt, aTorchTo of a shader. axis: turns a direction of the scene into the axes of that shader.
     template<class Out, class Axis> void pack(Out out[3], const Axis& axis) const {
         const auto a=axis(at), t=axis(to);
@@ -51,6 +56,7 @@ struct Frame {
     /// Which of the nested maps shadow() draws into (Shade.h): a square column along the sun's rays, metres from the eye. By default it holds everything.
     struct Column {
         int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
+        bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
         /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
         /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
         bool pages=false, moving=false;
@@ -58,6 +64,19 @@ struct Frame {
         bool moves() const { return moving || !pages; }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
+    /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
+    bool kept=false;
+
+    /// How much a ball (metres from the body's centre) is needed now: 1 in the picture or a fifth of its width beside it, .35 out of it but so near
+    /// that a turn of the head shows it, 0 not at all. Fine details load where it is above 0 and go once it has been 0 for kIdle seconds and
+    /// something coarser stands in their place, so a look aside and back loads nothing anew. The coarse ones never go for this reason.
+    double needed(Vec at, double r) const {
+        const auto c=toScene(at); const auto v=camera.view(); const double s=r/unit, x=std::fabs(v.at(0,0)*c.x+v.at(0,1)*c.y+v.at(0,2)*c.z), y=std::fabs(v.at(1,0)*c.x+v.at(1,1)*c.y+v.at(1,2)*c.z), z=-(v.at(2,0)*c.x+v.at(2,1)*c.y+v.at(2,2)*c.z);
+        const double t=std::tan(camera.fovY*.5)*1.2, tx=t*width/height*(1+std::fabs(camera.lensShift.x)), ty=t*(1+std::fabs(camera.lensShift.y));
+        if (z>-s && x<z*tx+s*std::sqrt(1+tx*tx) && y<z*ty+s*std::sqrt(1+ty*ty)) return 1;
+        return planet::length(at-eye)-r<150 ? .35 : 0;
+    }
+    static constexpr double kIdle=12;
 
     aiverse::render::float3 toScene(Vec body) const {
         const Vec d=body-eye;
@@ -80,7 +99,9 @@ inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,a
 // The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
 // torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
 inline constexpr const char* kTorchGlsl=R"(
-float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return smoothstep(aTorchTo.w,aTorch.w,dot(normalize(p),aTorchTo.xyz))*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-12),2.2); }
+// The middle is brighter than the rim. Shadows: torchShade() of Shade.h, for shaders that have it.
+float torchCone(vec3 v){ float c=-dot(normalize(v),aTorchTo.xyz); return smoothstep(aTorchTo.w,aTorch.w,c)*mix(.5,1.,smoothstep(aTorchTo.w,1.,c)); }
+float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return torchCone(v)*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-12),2.2); }
 vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)):vec3(0.); }
 vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
 )";
@@ -118,12 +139,16 @@ public:
     virtual bool init(aiverse::gfx::Device&) { return true; }
     /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
     virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
+    /// The body is far behind: whatever only a near look needs, and can be brought again, goes. Not called while the body is in view.
+    virtual void rest(aiverse::gfx::Device&, int /*body*/) {}
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
     /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
     virtual void light(aiverse::render::Renderer3D&, const Frame&) {}
     /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
     /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
     virtual void wants(std::vector<Want>&) {}
+    /// A tile that was asked for will not come: nobody needed it any more. Only a layer that remembers what it asked for has to do something.
+    virtual void lost(int, const planet::Tile&) {}
     virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
@@ -132,14 +157,21 @@ public:
     /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
     virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
-    /// After prepare(), only while the shadows are kept (Frame::Column::pages): what changed since the last frame and what moves.
+    /// After prepare(), only with Frame::kept: what changed since the last frame and what moves.
     virtual void casts(const Frame&, Casts&) {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
+    /// Metres from the eye, in the body's axes, to the nearest leaf, blade or stone, from where they stood in the last picture; a little less is
+    /// allowed, more is not: whatever is nearer than a fifth of it the near plane cuts. Asked before prepare() for the body under the eye.
+    virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
+    /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
+    virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
     virtual bool roams(int /*body*/) const { return false; }
+    /// The one body this layer belongs to, -1: any. Out of its sight the layer still holds the numbers of the last time, and nobody asks for them.
+    virtual int host() const { return -1; }
     /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
     virtual double ready() const { return 1; }
     virtual void shutdown(aiverse::gfx::Device&) {}

@@ -24,7 +24,7 @@ struct RockLook {
     float color[3]{.2f,.19f,.18f};                   // linear, where there is no picture
 };
 // Equirectangular like every map here, sRGB, three bytes a pixel; may be empty.
-struct RockSkin { int width=0, height=0; std::vector<std::uint8_t> rgb; };
+struct RockSkin { int width=0, height=0; std::vector<std::uint8_t> rgb; Tones tones{}; };      // tones: instead of rgb
 
 class Rock final : public Surface, private Craters {
 public:
@@ -64,6 +64,12 @@ public:
         Relief<Exact> o;
         climb(o,all,Origins{},Vec{},step);
         return o.base[0]+double(o.up[0])-R;
+    }
+    void heights(const std::array<Vec,8>& d,double step,std::array<double,8>& h) const override {
+        static_assert(kLanes==8);
+        Relief<Exact> o;
+        climb(o,d,Origins{},Vec{},step);
+        for (int l=0;l<kLanes;++l) h[std::size_t(l)]=o.base[std::size_t(l)]+double(o.up[l])-R;
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         const double step=tile.side(R)/n;
@@ -280,15 +286,16 @@ private:
         }
     }
     void colour(Vec d,double (&c)[3]) const {
-        if (skin.rgb.empty()) { for (int k=0;k<3;++k) c[k]=look.color[k]; return; }
+        if (skin.rgb.empty() && skin.tones.tone.empty()) { for (int k=0;k<3;++k) c[k]=look.color[k]; return; }
         const double x=(longitude(d)+180)/360*skin.width-.5, y=std::clamp((90-latitude(d))/180*skin.height-.5,0.,skin.height-1.001);
         const double fx=std::floor(x), fy=std::floor(y);
         for (int k=0;k<3;++k) c[k]=0;
         for (int j=0;j<2;++j) for (int i=0;i<2;++i) {
             const int X=((int(fx)+i)%skin.width+skin.width)%skin.width, Y=std::min(int(fy)+j,skin.height-1);
             const double w=(i ? x-fx : 1-x+fx)*(j ? y-fy : 1-y+fy);
-            const auto* p=&skin.rgb[(std::size_t(Y)*std::size_t(skin.width)+std::size_t(X))*3];
-            for (int k=0;k<3;++k) { const double v=p[k]/255.; c[k]+=w*(v<=.04045 ? v/12.92 : std::pow((v+.055)/1.055,2.4)); }
+            Vec p; if (skin.rgb.empty()) p=skin.tones.at(X,Y); else { const auto* b=&skin.rgb[(std::size_t(Y)*std::size_t(skin.width)+std::size_t(X))*3]; p={double(b[0]),double(b[1]),double(b[2])}; }
+            const double at[3]{p.x,p.y,p.z};
+            for (int k=0;k<3;++k) { const double v=at[k]/255.; c[k]+=w*(v<=.04045 ? v/12.92 : std::pow((v+.055)/1.055,2.4)); }
         }
     }
 };

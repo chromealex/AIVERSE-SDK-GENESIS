@@ -1,50 +1,130 @@
 #pragma once
 // Live shadows of the sun for everything the world viewer draws with shaders of its own: nested maps in one sheet, each some four times
 // wider than the last. The finest has a texel of about a pixel at the place looked at, the widest reaches as far as shadows are to be seen.
-// Low over the ground of a computer the engine's virtual shadow maps take over: a texel as fine as the pixel everywhere in sight, drawn once and
-// kept until something in it changes. The nested maps then hold only what stands beyond them and the engine's models.
+// In the dark the same sheet holds what the searchlight sees: one map from the lamp, torchShade().
+// Low over the ground of a computer the engine's virtual shadow maps can take over: a texel as fine as the pixel everywhere in sight, drawn once
+// and kept until something in it changes. The nested maps then hold only what stands beyond them and the engine's models.
 // The engine's one map stays for its own models: they come over from it, and it gets the ground and the layers when a model stands near.
 #include "Layer.h"
 #include "Volume.h"
 #include "engine/render/SunVirtualShadows.h"
+#include <functional>
 #include <cstring>
 #include <memory>
 
 namespace genesis::world {
 
 /// sunShade(place in the scene, normal): 1 in the sun. Needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0; bindSun() sets both.
-/// Without the nested maps it reads the engine's one.
-inline constexpr int kSunAtlas=13, kSunTable=14, kSunPages=6, kSunTextures=15, kSunUniforms=7;     // slots of the virtual maps and the slots a shader with kShadowGlsl needs in all
-inline const std::string kShadowGlsl=aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+R"(
+/// sunShadeOff: with a share of the usual step off the surface. The ground takes almost none: a step of centimetres is inside a wheel that
+/// stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
+/// Without the nested maps it reads the engine's one. SHADE_HARD before it leaves the half shadow out: for blades and leaves drawn many times over.
+inline constexpr const char* kShadowGlsl=R"(
+#ifndef SHADE_TAPS
+#define SHADE_TAPS 4
+#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)
+#endif
 uniform highp sampler2D tex0;
 float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     vec2 f=fract(p); ivec2 a=ivec2(floor(p));
-    vec4 s;
-    for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),lo,hi),0).r);
+    vec4 s=vec4(texelFetch(tex0,clamp(a+ivec2(0),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(1,0),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(0,1),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(1),lo,hi),0).r);      // no array by index: a phone keeps those in slow memory
+    s=step(vec4(d),s);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
-float sunShade(vec3 p,vec3 n) {
-    if(u_quality.y<0.5)return 1.0;
-    // u_sunFar.z: 1 when the nested maps hold the engine's models beside the virtual ones; .w: the first nested map that holds everything.
-    float kept=sunVirtualShadow(p,n,-1.0); if(kept>=0.0&&u_sunFar.z<0.5)return kept;
+#define TORCH_SHADE
+// The same for the searchlight: 1 where it is seen from. u_sunFar: below zero, near and far ends of its map, width of a texel at one unit.
+float torchShade(vec3 p,vec3 n) {
+    if(u_sunFar.x>-0.5)return 1.0;
+    float w=dot(vec4(u_lightViewProj[0].w,u_lightViewProj[1].w,u_lightViewProj[2].w,u_lightViewProj[3].w),vec4(p,1.0));
+    vec4 q=u_lightViewProj*vec4(p+n*w*u_sunFar.w*1.6,1.0);
+    if(q.w<=u_sunFar.y)return 1.0;
+    vec2 at=q.xy/q.w; if(max(abs(at.x),abs(at.y))>=0.995)return 1.0;
+    if(u_shadow.x>0.5)at.y=-at.y;
+    ivec2 side=textureSize(tex0,0);
+    float d=q.z/q.w*u_shadow.y+u_shadow.z-u_sunFar.y*u_sunFar.z/(u_sunFar.z-u_sunFar.y)*u_sunFar.w*1.5/q.w,lit=0.0;
+    vec2 m=(at*0.5+0.5)*vec2(side)-0.5;
+    for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,ivec2(0),side-1)/float(SHADE_TAPS);
+    return lit;
+}
+// Light of the searchlight on a white wall with its shadows. p: place in the scene, metre: metres in its unit, flat_: the surface without its relief.
+vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
+    if(aTorch.x<=0.0)return vec3(0.0);
+    vec3 l=torchLight(p*metre,n); return l.x>0.0?l*torchShade(p,flat_):l;
+}
+#if SHADE_TAPS>1 && !defined(SHADE_HARD)
+#define SHADE_WIDE 14.0
+// The sun is a disc, so an edge widens with the way from what throws it: aTo.w of that way to each side, some three millimetres a metre on Mars.
+// m: place in the sheet in texels, d: depth, texel: its width, deep: from depth 0 to 1, in the same unit. hard: what the plain look has given.
+float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard) {
+    float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),way=0.0,met=0.0,lean=texel/(aTo.w*deep);
+    // Only what stands high enough over this place to reach that far with its half shadow: the slope of the ground itself never does.
+    for(int j=0;j<8;++j) {
+        float r=(float(j)+0.6)*(SHADE_WIDE/8.0),a=turn+float(j)*2.3999632,s=texelFetch(tex0,clamp(ivec2(floor(m+0.5+r*vec2(cos(a),sin(a)))),lo,hi),0).r,h=d-s;
+        if(h>r*lean*0.7){way+=h;met+=1.0;}
+    }
+    if(met<0.5||(met>7.5&&hard<0.01))return hard;
+    float wide=min(way/met/lean,SHADE_WIDE); if(wide<1.5)return hard;
+    float lit=0.0;
+    for(int j=0;j<12;++j) {
+        float r=sqrt((float(j)+0.5)/12.0)*wide,a=turn+float(j)*2.3999632;
+        lit+=sunCompare(m+r*vec2(cos(a),sin(a)),d-r*lean*0.35,lo,hi);
+    }
+    return mix(hard,lit/12.0,smoothstep(1.5,3.0,wide));
+}
+#endif
+float sunShadeOff(vec3 p,vec3 n,float off) {
+    if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
+    int from=u_sunFar.x>0.5?int(u_sunFarViewProj[0].w+0.5):0;     // the first nested map that holds everything
+#ifdef SHADE_PAGES
+    // [1].w: the nested maps hold the engine's models beside the virtual ones.
+    float kept=from>0?sunVirtualShadow(p,n,-1.0):-1.0; bool models=kept>=0.0&&u_sunFarViewProj[1].w>0.5; if(kept>=0.0&&!models)return kept; if(models)from=0;
+#endif
+#if SHADE_TAPS==1
+    // A phone looks into one map, the finest that holds the place, and does not blend it with the next.
+    float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)); int c=int(u_sunFar.x+0.5);
+    for(int i=0;i<max(c,1);++i) {
+        vec4 l=c>0?u_sunFarViewProj[i]:vec4(0.0,0.0,1.0,0.0),q=u_lightViewProj*vec4(p+n*off*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
+        vec2 at=(q.xy-l.xy)*l.z; float e=max(abs(at.x),abs(at.y)),d=q.z*u_shadow.y+u_shadow.z;
+        if(e>=0.95)continue;
+        if(d>=1.0)return 1.0;
+        if(u_shadow.x>0.5)at.y=-at.y;
+        ivec2 side=textureSize(tex0,0); if(c>0)side/=2; ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0);
+        return mix(sunCompare(vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5,d,lo,lo+side-1),1.0,i+1<c?0.0:smoothstep(0.84,0.95,e));
+    }
+    return 1.0;
+#else
     float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)),sum=0.0,left=1.0;
     int c=int(u_sunFar.x+0.5); ivec2 side=textureSize(tex0,0); if(c>0)side/=2;
-    for(int i=c>0&&u_sunFar.z<0.5?int(u_sunFar.w+0.5):0;i<max(c,1);++i) {
+    for(int i=from;i<max(c,1);++i) {
         vec4 l=c>0?u_sunFarViewProj[i]:vec4(0.0,0.0,1.0,0.0);
-        vec4 q=u_lightViewProj*vec4(p+n*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
+        vec4 q=u_lightViewProj*vec4(p+n*off*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
         vec2 at=(q.xy-l.xy)*l.z; float e=max(abs(at.x),abs(at.y)),d=q.z*u_shadow.y+u_shadow.z;
         if(e>=0.97)continue;
         float w=left*(1.0-smoothstep(0.84,0.96,e)),lit=1.0;
         if(d<1.0) {
             if(u_shadow.x>0.5)at.y=-at.y;
             ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0); vec2 m=vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5;
-            lit=0.0; for(int j=0;j<4;++j)lit+=0.25*sunCompare(m+(vec2(float(j&1),float(j>>1))-0.5)*1.5,d,lo,lo+side-1);
+            lit=0.0; for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,lo,lo+side-1)/float(SHADE_TAPS);
+#ifndef SHADE_HARD
+            float texel=2.0/(l.z*float(side.x)); if(c>0&&texel<u_sunFar.z*aTo.w*u_sunFar.w)lit=sunSoft(m,d,texel,u_sunFar.z,lo,lo+side-1,lit);
+#endif
         }
         sum+=w*lit; left-=w; if(left<0.01)break;
     }
-    sum+=left; return kept>=0.0?min(kept,sum):sum;
+    sum+=left;
+#ifdef SHADE_PAGES
+    if(models)return min(kept,sum);
+#endif
+    return sum;
+#endif
 }
+float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
+
+/// The same with the virtual maps, for what lies near the eye: `before` is put in front. Such a shader has kSunTextures and kSunUniforms slots; others see
+/// the wider nested maps there. A phone has none.
+inline constexpr int kSunAtlas=14, kSunTable=15, kSunPages=6, kSunTextures=16, kSunUniforms=7;
+inline bool sunPaged=false;      // set by SunShade::init(), before the shaders are written: without the maps nobody pays for them
+inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
 
 class SunShade {
 public:
@@ -61,27 +141,40 @@ public:
             aiverse::render::SunVirtualShadowsConfig c; c.pages=pages; c.reach=kReach; c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p); return d>50.0 ? p*(unplace(d)/d) : p; }\n";
             auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) pages_=std::move(v); else v->releaseAfterIdle();
         }
-        dev_=&dev; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
-        gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
-        sheet_=dev.createTexture(t);
+        sunPaged=pages_!=nullptr;
+        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
         text_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_o,c_x,c_y,c_z,c_how; }; in vec2 vUv;\n"
               "void main(){ vec2 a=vUv*2.-1.; vec3 q=c_o.xyz+c_x.xyz*a.x+c_y.xyz*a.y; vec2 u=q.xy*.5+.5; if(c_how.x>.5) u.y=1.-u.y; if(any(greaterThan(abs(u-.5),vec2(.499)))) discard;\n"
               "  float d=texture(tex0,u).r; if(d>=1.) discard; gl_FragDepth=clamp((d*c_how.y+c_how.z-q.z)/c_z.z,0.,1.); }\n";
         gfx::ShaderDesc s; s.glslVertex=kFullScreen; s.glslFragment=text_.c_str(); s.textureSlots=1; s.uniformSlots=1; s.label="models into the nested shadows"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.depthOnly=true; p.label=s.label; pipe_=dev.createPipeline(p);
-        return sheet_.valid() && shader_.valid() && pipe_.valid();
+        return shader_.valid() && pipe_.valid();
     }
+    /// Empties a square of the depth target that is bound, corner and size in texels, the first line below. Without it all maps are drawn anew every frame.
+    std::function<bool(int,int,int)> wipe;
     void shutdown(gfx::Device& dev) {
         if (pages_) { dev.waitIdle(); pages_->releaseAfterIdle(); pages_.reset(); }
         if (sheet_.valid()) dev.destroyTexture(sheet_); if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); sheet_={}; pipe_={}; shader_={}; live_=false;
     }
 
-    /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here.
-    void look(const Frame& f, float3 way, bool on) {
-        live_=drawn_=kept_=whole_=false; on_=on && sheet_.valid(); if (!on_) return;
-        kept_=pages_ && use && f.altitude<(was_ ? kTop : kTop*.9); if (kept_!=was_) whole_=settled_=false; was_=kept_;
+    /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here. near: false where the
+    /// virtual maps would not do, as in the streets of a city, whose shaders have no room for them.
+    void look(const Frame& f, float3 way, bool on, bool near=true) {
+        paged_=on && near && pages_ && use && f.altitude>-1 && f.altitude<(was_ ? kTop : kTop*.9); if (!paged_ || !was_) whole_=settled_=false; was_=paged_;
+        const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
+        const bool whole=!lean_ && wipe && live_ && drawn_ && !lamp_ && body_==f.body;      // the maps of the frame before are all there
+        const Vec went=f.eye-eye_; eye_=f.eye; body_=f.body;
+        live_=drawn_=lamp_=kept_=false; due_=~0u; on_=on && open(); if (!on_) return;
+        if (stood) {        // a phone draws the maps of one frame for the next ones too: only the eye has moved in them
+            for (int i=0;i<count_;++i) { cx_[i]-=planet::dot(x_,went); cy_[i]-=planet::dot(y_,went); }
+            mid_-=planet::dot(z_,went); place(f); kept_=true; return;
+        }
+        age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
-        x_=planet::normalize(planet::cross(pole,sun)); y_=planet::cross(sun,x_); z_=sun;
+        const bool still=whole && planet::length(sun-z_)<2e-6; Vec X=x_, Y=y_;
+        if (!still) { X=planet::normalize(planet::cross(pole,sun)); Y=planet::cross(sun,X); z_=sun; } x_=X; y_=Y;
+        double was[kLevels], ox[kLevels], oy[kLevels]; for (int i=0;i<count_;++i) { was[i]=half_[i]; ox[i]=cx_[i]-planet::dot(x_,went); oy[i]=cy_[i]-planet::dot(y_,went); }
+        const double mid0=mid_-planet::dot(z_,went), deep0=deep_;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
         const double first=std::min(far,alt*2.2), slant=std::hypot(alt,first);
         // Sizes go in steps, and every map moves over the ground by whole texels: a shadow does not crawl when the eye moves.
@@ -95,24 +188,32 @@ public:
             cx_[i]=at(x_); cy_[i]=at(y_);
         }
         // Towards the sun as far as hills and trees that may throw a shadow here.
-        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75)); unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
+        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75));
+        // A computer draws the finest map every frame and of the others one in turn: they stay where they were till then, or till the eye has left their middle.
+        bool same=still && std::fabs(mid0-mid_)<deep_*.05; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
+        if (same) {
+            mid_=mid0; deep_=deep0; due_=1u|1u<<(1+turn_++%(count_-1));
+            for (int i=1;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*.1) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
+        }
+        place(f);
+    }
+private:
+    void place(const Frame& f) {
+        unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
         sx_=f.toSceneAxis(x_); sy_=f.toSceneAxis(y_); sz_=f.toSceneAxis(z_);
         base_=mat4{}; row(0,sx_,0); row(1,sy_,0);
         const float w=float(unit_/deep_)*(zero_ ? .5f : 1.f); row(2,sz_*-w,float(mid_/unit_)*w+(zero_ ? .5f : 0.f)); row(3,{0,0,0},1);
         live_=true;
     }
-    bool live() const { return live_; }
+public:
     bool use=true;              // the virtual maps; false: to compare with the nested ones
     /// Are the virtual maps in use this frame? Decided by look().
-    bool kept() const { return kept_; }
-    const aiverse::render::SunVirtualShadowsStats* stats() const { return kept_ ? &pages_->stats() : nullptr; }
+    bool paged() const { return paged_ && live_; }
+    const aiverse::render::SunVirtualShadowsStats* stats() const { return paged_ ? &pages_->stats() : nullptr; }
     static constexpr double kReach=2500, kTop=1200;     // metres from the eye that the virtual maps reach, and the height over the ground up to which they serve
-    double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
-    double widest() const { return half_[count_-1]; }
-
     /// The virtual maps, before draw() and in the same callback. cast(frame) as there, for the pieces that are missing; false: the ground is not there yet.
     template<class Cast> void keep(gfx::Device& dev, Frame& f, const Casts& told, const Cast& cast) {
-        whole_=false; if (!kept_ || !live_) return;
+        whole_=false; if (!paged()) return;
         dev.endPass();
         using namespace aiverse::render; const auto world=[](Vec v) { return float3{float(v.x),float(v.y),float(v.z)}; }; const auto point=[](Vec v) { return SunVirtualShadowPoint{v.x,v.y,v.z}; };
         SunVirtualShadowsFrame s; s.eye=point(f.eye); s.x=world(f.turn[0]); s.y=world(f.turn[1]); s.z=world(f.turn[2]); s.sun=world(planet::normalize(f.toBodyAxis(f.sun)));
@@ -130,19 +231,45 @@ public:
         whole_=good && settled_;
     }
     /// Which pieces the picture needs: after the scene, with its depth.
-    void ask(gfx::Device& dev, gfx::TextureHandle depth, const mat4& viewProj) { if (kept_ && live_) pages_->request(dev,depth,viewProj); }
+    void ask(gfx::Device& dev, gfx::TextureHandle depth, const mat4& viewProj) { if (paged()) pages_->request(dev,depth,viewProj); }
+
+    /// Instead of it, in the dark: the map of the searchlight, as fine as the whole sheet. `within`: metres at which things still throw shadows.
+    bool lamp(const Frame& f, double within) {
+        using aiverse::render::length; live_=drawn_=lamp_=paged_=whole_=false; if (!f.torch.on() || !open()) return false;
+        const auto& t=f.torch; unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
+        const double tan=Torch::kCone*1.04; within_=std::max(within,double(t.reach)*1.5); near_=float(std::max(double(length(t.at))*.6,double(t.reach)*.01)/unit_); far_=float(within_/unit_); wide_=float(2*tan/(side_*2));
+        const float3 at=t.at*float(1/unit_), up=std::fabs(t.to.y)>.9f ? float3{0,0,-1} : float3{0,1,0};
+        base_=mat4::perspective(float(2*std::atan(tan)),1,near_,far_,zero_)*mat4::lookAt(at,at+t.to,up);
+        z_=f.toBodyAxis(t.to); x_=planet::normalize(planet::cross(std::fabs(z_.z)>.9 ? Vec{1,0,0} : Vec{0,0,1},z_)); y_=planet::cross(z_,x_);
+        const Vec o=f.toBodyAxis(t.at); cx_[0]=planet::dot(x_,o); cy_[0]=planet::dot(y_,o); half_[0]=tan*1.42*within_;
+        return live_=lamp_=true;
+    }
+    /// After look() and lamp(): the sheet, up to 67 megabytes, goes when nothing has thrown a shadow for ten seconds.
+    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    double within() const { return within_; }
+    bool live() const { return live_; }
+    double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
+    double widest() const { return half_[count_-1]; }
 
     /// Inside the callback of drawCustomShadow(), the engine's models are in its map by then. models: they stand near.
     /// cast(frame): draws everything that throws a shadow with frame.sunClip, what frame.column does not meet may be left out.
     template<class Cast> void draw(gfx::Device& dev, Frame& f, bool models, const Cast& cast) {
         if (!live_) { f.column={}; f.sunClip=renderer_.lightViewProj(); cast(f); return; }
+        if (kept_) { drawn_=true; return; }
+        // What the virtual maps do not reach: the maps that are wider than they. A narrow one that is wanted again holds nothing yet.
+        int first=0; if (whole_ && !lamp_) while (first<count_-1 && half_[first]*1.7<kReach) ++first;
+        if (first<first_ || models!=models_) due_=~0u;
+        first_=first; models_=models;
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
-        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev.beginPass(p);
+        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=lamp_ || due_==~0u; dev.beginPass(p);
+        if (!p.clearDepthEnabled) for (int i=0;i<count_;++i) if (due_>>i&1) wipe((i&1)*side_,(i>>1)*side_,side_);
+        if (lamp_) {
+            dev.setViewport({0,0,side_*2,side_*2});
+            f.sunClip=base_; f.column={0,half_[0],within_*wide_*.3,cx_[0],cy_[0],x_,y_,true,z_}; cast(f); f.column={}; drawn_=true; return;
+        }
         const bool flip=dev.info().renderTargetFlipY; const mat4 m=renderer_.lightViewProj();
-        // What the virtual maps do not reach: the maps that are wider than they.
-        int first=0; if (whole_) while (first<count_ && half_[first]*1.7<kReach) ++first; first_=first; models_=models;
-        for (int i=0;i<count_;++i) {
+        for (int i=0;i<count_;++i) if ((due_>>i&1) && (i>=first || models)) {
             const int line=flip ? i>>1 : 1-(i>>1); dev.setViewport({(i&1)*side_,line*side_,side_,side_});
             if (models) {
                 const float h=float(half_[i]/unit_), a=float(cx_[i]/unit_), b=float(cy_[i]/unit_), c=float((mid_+deep_)/unit_), d=float(-2*deep_/unit_);
@@ -152,7 +279,7 @@ public:
             }
             f.sunClip=clip(i); f.column={i,half_[i],2*half_[i]/side_,cx_[i],cy_[i],x_,y_}; if (i>=first) cast(f);
         }
-        if (models && engine.shadow.valid()) {
+        if (models && !lean_ && engine.shadow.valid()) {     // a phone's models get no shade of hills
             dev.endPass(); p.depthTarget=engine.shadow; p.clearDepthEnabled=false; dev.beginPass(p);
             f.sunClip=m; f.column={}; cast(f);
         }
@@ -160,17 +287,30 @@ public:
     }
     /// Block U1 and texture 0 for kShadowGlsl.
     void bind() {
-        if (pages_) pages_->bind(*dev_,kSunAtlas,kSunTable,kSunPages); else { static const aiverse::render::SunVirtualShadowsUniforms none{}; dev_->setUniforms(kSunPages,&none,sizeof none); }
+        if (pages_) {
+            if (whole_) pages_->bind(*dev_,kSunAtlas,kSunTable,kSunPages);
+            else { static const aiverse::render::SunVirtualShadowsUniforms none{}; dev_->setTexture(kSunAtlas,pages_->atlas()); dev_->setTexture(kSunTable,pages_->table()); dev_->setUniforms(kSunPages,&none,sizeof none); }
+        }
         if (!drawn_) { renderer_.bindCustomSunFrame(); return; }
         if (frame_.fence!=dev_->gpuSubmissionFence() || !frame_.size) {
             renderer_.bindCustomSunFrame(&frame_); if (frame_.size<kFar+16) { drawn_=false; return; }
             float l[kLevels][4]{}; for (int i=0;i<count_;++i) { l[i][0]=float(cx_[i]/unit_); l[i][1]=float(cy_[i]/unit_); l[i][2]=float(unit_/half_[i]); }
-            const float more[4]={float(count_),2.f/float(side_)*1.5f,whole_ && models_ ? 1.f : 0.f,float(first_)}; auto* to=frame_.bytes.data();
-            std::memcpy(to+kLight,base_.m,64); std::memcpy(to+kFarMatrix,l,64); std::memcpy(to+kFar,more,16);
+            l[0][3]=float(first_); l[1][3]=whole_ && models_ ? 1.f : 0.f;
+            // more, z: from depth 0 to 1; w: twenty metres of it.
+            const float more[4]={float(count_),2.f/float(side_)*1.5f,float(2*deep_/unit_),float(20/(2*deep_))};
+            auto* to=frame_.bytes.data();
+            const float seen[4]={-1,near_,far_,wide_};
+            std::memcpy(to+kLight,base_.m,64); std::memcpy(to+kFarMatrix,l,64); std::memcpy(to+kFar,lamp_ ? seen : more,16);
         }
         dev_->setUniforms(1,frame_.bytes.data(),frame_.size); dev_->setTexture(0,sheet_);
     }
 private:
+    bool open() {
+        if (sheet_.valid()) return true;
+        gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
+        sheet_=dev_->createTexture(t); return sheet_.valid();
+    }
+    double used_=0;
     static constexpr std::size_t kLight=64, kFarMatrix=384, kFar=448;     // u_lightViewProj, u_sunFarViewProj, u_sunFar in AIVERSE_GLSL_FRAME; the engine's far map is not used here
     static std::vector<SunShade*>& all() { static std::vector<SunShade*> v; return v; }
     void row(int r, float3 v, float w) { base_.at(r,0)=v.x; base_.at(r,1)=v.y; base_.at(r,2)=v.z; base_.at(r,3)=w; }
@@ -181,8 +321,11 @@ private:
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
     using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; std::vector<aiverse::render::SunVirtualShadowMover> movers_;
-    bool kept_=false, was_=false, whole_=false, settled_=false, models_=false; int first_=0;
-    int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false;
+    bool paged_=false, was_=false, whole_=false, settled_=false, models_=false; int first_=0;     // whole_: they hold all that is near in this frame
+    static constexpr int kKeep=3;        // frames a phone lives on the same maps
+    unsigned due_=~0u; int turn_=0;       // which maps are drawn this frame
+    bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
+    int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };
 

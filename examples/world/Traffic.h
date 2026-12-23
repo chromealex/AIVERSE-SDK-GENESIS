@@ -3,8 +3,10 @@
 // the course), the rails are measured too, the trains on them are worked out (Trains.h): the page has to say so. Models: tools/traffic/models.py.
 // docs/world-viewer.md, "Поезда и самолёты".
 //
-// Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course.
+// Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course;
+// from 160 to 490 km up the signs fade away.
 #include "Air.h"
+#include "Bc7.h"
 #include "Flights.h"
 #include "Ground.h"
 #include "Layer.h"
@@ -49,7 +51,7 @@ public:
     std::function<double()> clock=[] { return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count(); };
 
     /// aircraft.bin, again and again. False: broken, the old one stays.
-    bool snapshot(const std::uint8_t* b, std::size_t n) { if (!flights.read(b,n,clock(),radius_)) return false; state_.assign(flights.all.size(),State{}); picks_.clear(); return true; }
+    bool snapshot(const std::uint8_t* b, std::size_t n) { if (!flights.read(b,n,clock(),radius_)) return false; state_.assign(flights.all.size(),State{}); rest_.clear(); picks_.clear(); return true; }
     bool file(gfx::Device&, const std::uint8_t* b, std::size_t n) override { return snapshot(b,n); }
     /// What Cities::onTracks tells: zoom 14 near the eye with true heights, zoom 8 on the sphere, none: the cell is gone.
     template<class Line> void rails(int z, int x, int y, const std::vector<Line>& lines) {
@@ -94,7 +96,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string air=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4);
-        const auto shader=[&](gfx::ShaderHandle& s, const std::string& v, const std::string& f, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label=label; s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s.valid(); };
+        const auto shader=[&](gfx::ShaderHandle& s, const std::string& v, const std::string& f, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=3; d.textureSlots=7; d.label=label; s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s.valid(); };
         if (!shader(shader_,air+kPlaceGlsl+kModel+kVertex,air+kShadowGlsl+kFragment,"traffic") || !shader(cast_,std::string(kBlock)+kModel+"void main() { vec3 n; vec3 p=body(n); gl_Position=t_clip*vec4(p,1.0); }\n","void main() {}\n","traffic, shadow")
             || !shader(signs_,air+kPlaceGlsl+kSignVertex,air+kSignFragment,"traffic, signs") || !shader(trails_,air+kPlaceGlsl+kTrailVertex,air+kTrailFragment,"traffic, trails")) return false;
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="traffic";
@@ -115,11 +117,13 @@ public:
         for (auto& l:lists_) l.clear();
         marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
         const double now=clock(), dt=std::clamp(now-last_,0.,1.); const bool pause=now-last_>20; last_=now;
-        if (f.pixels<40) return;
-        if (!load(dev)) return;
+        if (f.pixels<40 || f.altitude>kLow || f.altitude<-20) { if (farColor_.valid() && now-low_>30) rest(dev,body_); return; }
+        low_=now; if (!load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
-        if (planes) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
+        // Of ten thousand planes most are behind the planet, and stay there for the next second unless the eye jumps.
+        if (rest_.size()!=flights.all.size() || planet::length(f.eye-restEye_)>2000+f.altitude*.02 || pause) { rest_.assign(flights.all.size(),0); restEye_=f.eye; }
+        if (planes) for (std::size_t i=0;i<flights.all.size();++i) if (now>=rest_[i]) plane(i,now);
         if (railways && f.altitude<kTrainTop) run(dt,pause); else ran_=false; lastEye_=f.eye;
         // Largest first: their own pictures are worth most.
         dress(dev);
@@ -158,7 +162,15 @@ public:
         // The camera may fly with an airliner, a hundred metres a frame on a slow machine, and be no nearer to it.
         return planet::length(eye-lastEye_)<2000 ? std::max({nearest_-planet::length(eye-lastEye_),nearest_*.2,.5}) : 1e300;
     }
+    int host() const override { return body_; }
     double ready() const override { return wants_ ? double(has_)/wants_ : 1; }
+    void rest(gfx::Device& dev, int body) override {
+        if (body!=body_) return;
+        for (auto& l:lists_) l.clear();
+        for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        for (auto* t:{&farColor_,&farFinish_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        drawn_=false;
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* t:{&farColor_,&farFinish_,&bodies_.sheet,&quads_.sheet,&ribbons_.sheet}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
@@ -170,6 +182,8 @@ public:
 
 private:
     static constexpr int kModels=24, kLevels=4, kRow=256, kSteps=16;
+    double low_=0;                                 // when the eye was last where planes are seen
+    static constexpr double kLow=5e5;              // the eye higher than this: nothing at all
     static constexpr double kTrainTop=90000;        // the eye higher than this: no trains
     struct Point { float at[4], uv[2]; std::uint8_t normal[4]; };       // metres; material + openness
     struct Model {
@@ -185,7 +199,7 @@ private:
 
     int body_; Wanted wanted_; Read read_; Height height_; std::function<const Air*(int)> air_; TrafficQuality quality_;
     std::array<Model,kModels> models_; std::array<std::vector<Instance>,std::size_t(kModels*kLevels)> lists_; std::array<int,std::size_t(kModels*kLevels)> first_{};
-    std::vector<Instance> marks_, lamps_, tails_; std::vector<State> state_; std::vector<Pick> picks_;
+    std::vector<Instance> marks_, lamps_, tails_; std::vector<State> state_; std::vector<double> rest_; Vec restEye_; std::vector<Pick> picks_;
     gfx::ShaderHandle shader_, cast_, signs_, trails_; gfx::PipelineHandle pipe_, castPipe_, signPipe_, trailPipe_;
     gfx::BufferHandle points_, index_, ribbon_, ribbonIndex_; gfx::TextureHandle farColor_, farFinish_; Table bodies_, quads_, ribbons_;
     aiverse::render::Renderer3D* renderer_=nullptr; const Frame* frame_=nullptr; Lens lens_; Block block_{}; Drawn count_; std::string error_;
@@ -198,12 +212,12 @@ private:
 
     // ---- files
     bool load(gfx::Device& dev) {
-        if (loaded_) return true;
+        if (loaded_ && farColor_.valid()) return true;
         if (broken_) return false;
         bool all=true; for (const char* n:{"models.bin","far_c.jpg","far_f.jpg"}) { const int k=wanted_(n); all&=k==1; if (k<0) { error_=std::string("traffic: no ")+n; broken_=true; } }
         if (!all) return false;
         std::string b; int w=0; broken_=true;
-        if (!read_("models.bin",b) || !models(dev,b)) { error_="traffic: models.bin is broken"; return false; }
+        if (!loaded_ && (!read_("models.bin",b) || !models(dev,b))) { error_="traffic: models.bin is broken"; return false; }
         if (!picture(dev,"far_c.jpg",0,farColor_,w) || !picture(dev,"far_f.jpg",0,farFinish_,w)) { error_="traffic: no far pictures"; return false; }
         loaded_=true; broken_=false; return true;
     }
@@ -235,7 +249,7 @@ private:
         std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return false;
         std::vector<std::uint8_t> p=std::move(im.rgba); int w=im.width, h=im.height;
         for (;halves>0 && w>255;--halves) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; }
-        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); side=w; return to.valid();
+        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=w>=2048 ? Bc7::picture(dev,w,h,p.data(),"traffic") : dev.createTexture(t); side=w; return to.valid();
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {
@@ -278,17 +292,18 @@ private:
         double d=planet::length(s.at-f.eye); const double wait=d<40000 ? 0 : d<400000 ? .8 : 5+double(n%64)*.05;
         if (now-s.stamp>wait) {
             s.is=Flights::place(w,now,radius_); const auto& o=s.is;
-            if (o.sure<=0) { s.at={}; s.speed={}; s.stamp=now; return; }
+            if (o.sure<=0) { s.at={}; s.speed={}; s.stamp=now; rest_[n]=now+1; return; }
             s.at=o.up*(radius_+o.altitude); s.speed=o.ahead*o.speed+o.up*o.climb; s.stamp=now;
         } else if (s.is.sure<=0) return;
         const auto& o=s.is; Vec at=s.at+s.speed*(now-s.stamp), from=at-f.eye; d=planet::length(from);
         if (o.ground && (d>40000 || f.altitude>12000)) return;
+        if (d>60000 && beyond(from)) { rest_[n]=now+1+double(n%64)/64; return; }
         if (!inside(from,d<60000 ? 14000 : m.length) || beyond(from)) return;
         double low=0; if (d<40000) { if (now-s.asked>1) { const double h=height_(body_,o.up); s.ground=std::isfinite(h) ? h : 0; s.asked=now; } low=s.ground; }
         if (o.ground) { at=o.up*(radius_+low+m.mid); from=at-f.eye; d=planet::length(from); }
         else if (o.altitude<low+150) return;       // it is about to land and nobody has told where
         // True size near the ground, a sign from high above.
-        const double true_=m.length/(pixel_*d), high=std::log10(std::max(f.altitude,1.)), sign=smooth(3.5,4.5,high)*std::lerp(8.5,2.8,smooth(6,7.2,high))*std::min(1.,f.height/700.+.35), px=std::max(true_,sign), night=dark(o.up);
+        const double true_=m.length/(pixel_*d), high=std::log10(std::max(f.altitude,1.)), sign=smooth(3.5,4.5,high)*std::lerp(8.5,2.8,smooth(6,7.2,high))*std::min(1.,f.height/700.+.35), px=std::max(true_,sign), risen=1-smooth(5.2,5.69,high), night=dark(o.up);      // from orbit thousands of signs are white grit and say nothing
         moves(o.speed,d);
         const Vec z=planet::normalize(o.ahead*std::max(o.speed,1.)+o.up*o.climb), side=planet::cross(o.up,z), left=planet::normalize(side), up0=planet::cross(z,left), y=up0*std::cos(o.bank)-left*std::sin(o.bank), x=planet::cross(y,z);     // bank > 0 to the right
         const float white[3]{.8f,.81f,.82f}, warm[3]{1.f,.74f,.42f}; const auto paint=operatorColor(w);
@@ -299,7 +314,7 @@ private:
                 if (d<f.altitude+3000) nearest_=std::min(nearest_,std::max(d-m.length*.6,1.));
             }
         } else if (inside(from,m.length)) {
-            const double k=std::max(px,1.6)/std::max(true_,1e-6), shown=std::max(std::min(1.,px/1.6),.0), alpha=o.sure*shown*(true_<sign ? 1 : smooth(.25,1.6,true_));
+            const double k=std::max(px,1.6)/std::max(true_,1e-6), shown=std::max(std::min(1.,px/1.6),.0), alpha=o.sure*shown*risen*(true_<sign ? 1 : smooth(.25,1.6,true_));
             if (alpha>.02) marks_.push_back(quad(at,left*(m.width*.5*k),z*(m.length*.5*k),0,alpha,night>.5 ? warm : white,night));
         }
         if (o.ground && d>4000) return;
@@ -316,7 +331,7 @@ private:
             const double fade=o.sure*smooth(8500,9300,o.altitude)*(1-smooth(160000,260000,d)); const float pale[3]{.92f,.94f,.97f};
             Instance i=quad(at-z*(m.length*.5),z*(6000+double(mix(w.icao)%9000)),y,0,fade,pale,m.hub[0]>0 ? m.hub[0] : m.width*.17); i.look[3]=float(mix(w.icao)%1000); tails_.push_back(i);
         }
-        if (px>2) {
+        if (px>2 && risen>.3) {
             const double c=-planet::dot(from,lens_.z); if (c>0) { const double sx=planet::dot(from,lens_.x)/(c*lens_.wide[0])+lens_.wide[2], sy=planet::dot(from,lens_.y)/(c*lens_.wide[1])+lens_.wide[3]; if (std::fabs(sx)<1 && std::fabs(sy)<1) picks_.push_back({int(n),sx*.5+.5,.5-sy*.5,px}); }
         }
     }
@@ -424,6 +439,7 @@ void main() {
     float open=mix(0.3,1.0,clamp(v_open,0.0,1.0));
     vec3 around=mix(ground,v_sky,0.5+0.5*dot(N,up));
     vec3 c=base*(1.0-metal)*(v_sun*nl*shade*mix(1.0,open,0.3)+around*open)+F*spec*v_sun*nl*shade+Fe*env*open*(1.0-0.6*rough);
+    c+=(base*(1.0-metal)+f0*0.5)*torchOn(v_pos,N,N,t_sun.w)+torchShine(v_pos*t_sun.w,N,mix(200.0,12.0,rough));
     c+=f.g*v_look.w*vec3(1.0,0.80,0.52)*1.1+base*v_look.w*vec3(0.012,0.014,0.020)*(1.0+0.6*dot(N,up));      // lit windows, light of the stars
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
