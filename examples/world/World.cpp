@@ -51,6 +51,7 @@
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -68,8 +69,11 @@ namespace platform=aiverse::platform;
 namespace render=aiverse::render;
 using aiverse::Json;
 
-EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['world'].wish(body,face,level,x,y); });
-EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y); });
+// rank: the smaller goes first in every worker.
+EM_JS(void, pageWish, (int body, int face, int level, int x, int y, double rank), { Module['world'].wish(body,face,level,x,y,rank); });
+EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y, double rank), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y,rank); });
+// Nobody waits for it any more; an empty layer: a tile of the ground.
+EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
@@ -98,7 +102,7 @@ EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToStr
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
 
 namespace {
-struct Patient { Patient() { pagePatient(1); } ~Patient() { pagePatient(0); } };
+struct Patient { explicit Patient(bool on=true) { pagePatient(on); } ~Patient() { pagePatient(0); } };
 double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); }
 
 class World {
@@ -141,6 +145,7 @@ class World {
         }
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=groundSheet; p.colors[0].clearColor[3]=60000; p.colors[1].texture=groundMarks; p.depth.texture=groundDepth;
         if (!dev->beginRenderTargets(p)) return;
+        const Patient patient(frames>20);      // drawn anew in every picture: a program that is not built yet is missing for a moment instead of holding it
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
         // Only water, clouds and what grows out of them read it: where there are none in the picture it stays clear.
         const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy) && extra[k].seen && views[k].frame.pixels>6; });
@@ -250,6 +255,8 @@ public:
     double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
+    struct Sounded { float x=0, y=0, z=0, high=0; std::uint64_t key=0; std::uint32_t at=0; int body=-1; };
+    std::vector<Sounded> sounded; std::uint32_t soundings=0;      // shoal()
     /// The body a craft belongs to; a body is its own.
     int hostOf(int i) const { const auto* c=craftAt(i); return c ? c->body : i; }
     const std::string& craftName() const { static const std::string none; const auto* c=craftAt(course.body()); return c ? c->id : none; }
@@ -517,7 +524,7 @@ public:
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { known->side=512; known->finest=1; known->near=.5; }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
-        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
+        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) forest->felled=[] { pageFelled(); };
@@ -538,7 +545,7 @@ public:
         if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; wrecks->gone=[] { pageWreckless(); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
-            [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
+            [this](Vec dir, double) { return lean ? shoal(dir) : soundOf(dir); },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         // The ice on it lies over its waves.
         auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; },[this] { return undersea && undersea->black(); }});
@@ -589,7 +596,7 @@ public:
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
-        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
+        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },std::string("#define SHADE_HARD\n")+kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (cities && grass) grass->town(paving());
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);
@@ -1039,7 +1046,7 @@ public:
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
         }
-        if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y)) taped_=seconds; }
+        if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y,0)) taped_=seconds; }
         drawn_=emscripten_get_now();
         if (!way.on()) { if (veil_>0) { veil_=std::max(0.,veil_-dt*1.4); dirty=true; } return; }
         way.step(std::min(dt,.1)); dirty=true;
@@ -1082,6 +1089,16 @@ public:
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
+    double soundOf(Vec dir) const { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; }
+    /// The same for a phone. The sea asks for some fifteen hundred cells of its bed a frame again and again, for tiles may have come since: a cell
+    /// that has an answer keeps it until its tiles change, and even then only every fifth is worked out anew, so that a shore follows within seconds.
+    double shoal(Vec dir) {
+        if (sounded.empty()) sounded.resize(std::size_t(1)<<17);
+        std::uint64_t k=(std::bit_cast<std::uint64_t>(dir.x)*0x9E3779B97F4A7C15ull^std::bit_cast<std::uint64_t>(dir.z))*0xD6E8FEB86659FD93ull; auto& s=sounded[std::size_t(k>>47)];
+        const float x=float(dir.x), y=float(dir.y), z=float(dir.z); const std::uint32_t now=ground.version(); ++soundings;
+        if (s.body==seaOf && s.key==k && s.x==x && s.y==y && s.z==z && (s.at==now || soundings%5)) return s.high;
+        s={x,y,z,float(soundOf(dir)),k,now,seaOf}; return s.high;
+    }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     /// What only a near look needs goes when the body is far behind; need() brings it again.
     void leave(int i) {
@@ -1497,13 +1514,17 @@ public:
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
         renderer.setShadowQuality(shadows || kept ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        shade.look(front.frame,cz*-1.f,shadows && !searched);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
             const float3 f=cz*-1.f; if (f.y<-.05f || among || alive) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among || alive ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
             const float s=float(reach/unit);
-            renderer.setShadowBounds(mid-float3{s,s*.35f,s},mid+float3{s,s*.35f,s});
+            float3 half{s,s*.35f,s};
+            // The engine's map is for its own models. With the nested maps it lies close round them, else a texel of it, centimetres wide, is seen in their shadows.
+            Vec middle{}; const double ball=craft && shade.live() ? craft->huddle(near,front.frame.eye,jd,reach*1.5,middle) : 0;
+            if (ball>0 && ball<reach) { mid=front.frame.toScene(middle); half=float3{1,1,1}*float(ball/unit); }
+            renderer.setShadowBounds(mid-half,mid+half);
         }
-        shade.look(front.frame,cz*-1.f,shadows && !searched);
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
@@ -1554,6 +1575,7 @@ public:
         Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
+            const Patient patient(frames>20);
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
             shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) l->shadow(d,f); });
         });
@@ -1620,7 +1642,7 @@ public:
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
         renderer.collectRetiredTargets();
-        ground.trim(*dev,lean ? 360 : 1000,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{});
+        ground.trim(*dev,lean ? 130 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{});
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1);
     }
@@ -1632,8 +1654,9 @@ public:
         return b;
     }
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
-    struct Asked { std::string layer; Want want; double at; };
-    std::vector<Asked> growing; bool hungry=false;
+    struct Asked { std::string layer; Want want; double at, seen; };     // seen: when the layer last wished for it
+    static constexpr double kPatience=.6;       // s: what was not wished for that long is out of the picture
+    std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false, bare_=false;
     // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
     // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
     std::unordered_set<const Layer*> fed;
@@ -1650,14 +1673,20 @@ public:
         for (const auto& l:layers) {
             if (!counts(*l)) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
+            for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : 1),l.get(),some[i]});
         }
+        std::erase_if(growing,[&](const Asked& a) {
+            if (seconds-a.seen<=kPatience) return false;
+            const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
+        // What stands on the ground waits for the ground, so while some of it in the picture is missing two of three places are the ground's.
+        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/3)-int(growing.size()));
         for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
-            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y)) { growing.push_back({l->name(),w,seconds}); --room; }
+            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y,at)) { growing.push_back({l->name(),w,seconds,seconds}); --room; }
         }
         if ((hungry=!all.empty())) dirty=true;
     }
@@ -1672,8 +1701,16 @@ public:
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
-        int room=pageRoom()-(hungry ? 2 : 0);          // the layers wait for the same workers
-        for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
+        int room=pageRoom(); if (hungry) { const int all=room+int(growing.size()+flying.size()); room=std::min(room,all-std::max(1,all/3)-int(flying.size())); }     // the layers wait for the same workers
+        bare_=std::any_of(w.begin(),w.end(),[](const auto& q) { return !q.later; });
+        std::erase_if(flying,[&](const Ground::Key& k) {
+            const auto way=ground.still(k,kPatience); if (way==Ground::Way::Gone) pageDrop("",k.body,k.face,k.level,k.x,k.y); return way!=Ground::Way::Wanted; });
+        double rank=0;
+        for (const auto& q:w) {
+            if (room--<=0) break;
+            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : 0)+rank++);
+            if (std::find(flying.begin(),flying.end(),q.key)==flying.end()) flying.push_back(q.key);
+        }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
         for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last

@@ -672,3 +672,7 @@ view.herds();                                       // стада на карт�
   `HOT` в `helm.js`. Пока мышь захвачена, на экране стоит «Esc отпустить мышь», а прожектор светит в середину.
 - `helm.js` рисует клавиши текущего режима и кнопки «К поверхности» и «На орбиту» (`GenesisHelm.mount(parent, {view, orbit})`).
 - Проверки: CTest `world_course` (передача, полюса, указатель) и `world_sea` (плавание, колесо, подъём), в настоящем Chrome `tools/world/steer.mjs`.
+
+## What did not come
+
+A file that fails is named in the log (`world: photo of earth: ...`) and asked for again after 2, 4, 8 seconds and so on up to a minute; `view.missed` lists what is being asked for. `view.loading.lost` is true only while something has failed twice and is still awaited. A file the server does not have (404) and one that has failed eight times are given up.
