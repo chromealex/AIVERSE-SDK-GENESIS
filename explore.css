@@ -185,12 +185,14 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore:not(.slim):has(#sets>:nth-child(4)) .name{top:172px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .seek{top:178px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .wheel{top:350px}}
 @media(max-width:820px){.sets:has(:nth-child(4)){top:-6px;left:16px;right:16px;justify-content:center;gap:0 28px}.explore:not(.slim):has(#sets>:nth-child(4)) .dial{height:290px}.explore:not(.slim):has(#sets>:nth-child(4)) .dial.two{height:460px}.explore:not(.slim):has(#sets>:nth-child(4)) .wheel{top:78px}.explore:not(.slim):has(#sets>:nth-child(4)) #moons{top:290px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .dial{height:480px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .seek{top:86px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .wheel{top:268px}}
 /* The scene has stopped (explore.js, halt). */
-.halt{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.halt small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.halt button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}
+.stopped{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.stopped small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.stopped button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px) and (max-height:700px){.stars .spots p{display:none}}
 
 @media(max-width:820px){.explore:has(.scene-credit:not([hidden])) .galaxy{top:calc(58svh - 98px)}.explore.near #high .pace{display:none}}
 /* The keys keep their words apart; the way inside a moon stands where the coordinates are. */
 .explore>.helm .keys{width:max-content}.explore>.helm .key{flex:none}
+/* What the stones of the rings are stands over the row of places, where the keys do when they are open. */
+.explore.near>.helm .tale{left:-150px;bottom:calc(100% + 108px)}.explore.slim>.helm .tale{left:50%;bottom:calc(100% + 8px)}
 @media(min-width:821px) and (min-height:501px){.explore:has(>.g-in:not([hidden])) :is(#spot,.spot){display:none}}
 /* One line beside the tabs (line() in explore.js): what stood under two rows moves up. */
 @media(min-width:821px) and (min-height:501px){.explore .bar{pointer-events:none}.explore .bar>*{pointer-events:auto}

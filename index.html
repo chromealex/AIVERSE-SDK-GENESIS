@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=6b69cedd74'</script>
+<head><script>window.GENESIS_V='?v=3c2d8f510e'</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -237,12 +237,14 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore:not(.slim):has(#sets>:nth-child(4)) .name{top:172px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .seek{top:178px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .wheel{top:350px}}
 @media(max-width:820px){.sets:has(:nth-child(4)){top:-6px;left:16px;right:16px;justify-content:center;gap:0 28px}.explore:not(.slim):has(#sets>:nth-child(4)) .dial{height:290px}.explore:not(.slim):has(#sets>:nth-child(4)) .dial.two{height:460px}.explore:not(.slim):has(#sets>:nth-child(4)) .wheel{top:78px}.explore:not(.slim):has(#sets>:nth-child(4)) #moons{top:290px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .dial{height:480px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .seek{top:86px}.explore.stars:not(.slim):has(#sets>:nth-child(4)) .wheel{top:268px}}
 /* The scene has stopped (explore.js, halt). */
-.halt{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.halt small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.halt button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}
+.stopped{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.stopped small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.stopped button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px) and (max-height:700px){.stars .spots p{display:none}}
 
 @media(max-width:820px){.explore:has(.scene-credit:not([hidden])) .galaxy{top:calc(58svh - 98px)}.explore.near #high .pace{display:none}}
 /* The keys keep their words apart; the way inside a moon stands where the coordinates are. */
 .explore>.helm .keys{width:max-content}.explore>.helm .key{flex:none}
+/* What the stones of the rings are stands over the row of places, where the keys do when they are open. */
+.explore.near>.helm .tale{left:-150px;bottom:calc(100% + 108px)}.explore.slim>.helm .tale{left:50%;bottom:calc(100% + 8px)}
 @media(min-width:821px) and (min-height:501px){.explore:has(>.g-in:not([hidden])) :is(#spot,.spot){display:none}}
 /* One line beside the tabs (line() in explore.js): what stood under two rows moves up. */
 @media(min-width:821px) and (min-height:501px){.explore .bar{pointer-events:none}.explore .bar>*{pointer-events:auto}
@@ -629,7 +631,7 @@ window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.cr
 s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
 window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');if(!box)return;why=String(why&&why.message||why).slice(0,300);
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
-if(!d){d=document.createElement('div');d.id='halt';d.className='halt glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
 d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
 if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
@@ -637,7 +639,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <body>
 <header class="explore" id="top">
   <div class="sky" id="sky"><img id="still" alt="" hidden></div>
-<script>window.GENESIS_OPEN={"ceres":{"lat":8.41,"lon":32.778,"sun":[-4.16,-15.924]},"deimos":{"lat":27.015,"lon":30.422,"sun":[15.712,-18.279]},"earth":{"lat":-10.962,"east":48.7},"mars":{"lat":27.015,"lon":-48.477,"sun":[15.712,-97.179]},"mercury":{"lat":12.384,"lon":142.334,"sun":[-0.024,93.632]},"moon":{"lat":12.416,"lon":57.582,"sun":[0.009,8.881]},"phobos":{"lat":27.017,"lon":-158.724,"sun":[15.714,152.575]},"trappist-1e":{"lat":12.407,"lon":48.701,"sun":[0,0]},"venus":{"lat":10.04,"lon":28.922,"sun":[-2.472,-19.779]}};
+<script>window.GENESIS_OPEN={"amalthea":{"lat":12.379,"lon":-82.688,"sun":[-0.03,-131.389]},"bennu":{"lat":17.907,"lon":-27.401,"sun":[5.823,-76.102]},"ceres":{"lat":8.41,"lon":32.778,"sun":[-4.16,-15.924]},"churyumov-gerasimenko":{"lat":17.063,"lon":174.557,"sun":[4.922,125.855]},"deimos":{"lat":27.015,"lon":30.422,"sun":[15.712,-18.279]},"didymos":{"lat":6.084,"lon":-121.968,"sun":[-6.552,-170.67]},"earth":{"lat":-10.962,"east":48.7},"hygiea":{"lat":15.072,"lon":-2.895,"sun":[2.807,-51.597]},"juno":{"lat":9.729,"lon":179.613,"sun":[-2.794,130.912]},"jupiter":{"lat":12.379,"lon":-123.489,"sun":[-0.03,-172.191]},"lutetia":{"lat":14.812,"lon":39.597,"sun":[2.532,-9.105]},"mars":{"lat":27.015,"lon":-48.477,"sun":[15.712,-97.179]},"mathilde":{"lat":5.9,"lon":96.883,"sun":[-6.741,48.182]},"mercury":{"lat":12.384,"lon":142.334,"sun":[-0.024,93.632]},"moon":{"lat":12.416,"lon":57.582,"sun":[0.009,8.881]},"pallas":{"lat":32.524,"lon":-40.697,"sun":[21.834,-89.398]},"phobos":{"lat":27.017,"lon":-158.724,"sun":[15.714,152.575]},"psyche":{"lat":12.35,"lon":-94.742,"sun":[-0.06,-143.443]},"ryugu":{"lat":7.845,"lon":111.394,"sun":[-4.743,62.693]},"trappist-1e":{"lat":12.407,"lon":48.701,"sun":[0,0]},"venus":{"lat":10.04,"lon":28.922,"sun":[-2.472,-19.779]},"vesta":{"lat":18.618,"lon":44.034,"sun":[6.585,-4.668]}};
 // The first thing on the screen: a picture of the world as the scene will draw it, in the same place, turned the same way, in the same light.
 // examples/site.py writes this file into the page itself, so it runs before any other script is asked for. The scene takes over when it is sharp
 // (clear() in explore.js) and opens on the view of the picture, so nothing moves then. Pictures: site/open/, made by tools/site/opening.js.
@@ -662,11 +664,12 @@ const w = innerWidth, h = innerHeight; let x, y, r;
 if (phone && low) { const l = Math.max(w * .46, 330); r = Math.max(50, Math.min((h - 114) / 2 - 4, (w - 70 - l) / 2)); x = w - 64 - r; y = (h - 34) / 2; }
 else if (phone) { r = Math.max(60, Math.min((h - 312) / 2 - 4, w / 2 - 50)); x = w / 2; y = (h - 216) / 2; }
 else { const edge = Math.max(20, w * .026), room = w * .67 - (w > 1100 ? clamp(w * .27, 330, 430) : 300) - edge - 70, top = w > 1360 && h > 830 ? 200 : 142; r = Math.max(60, Math.min(.37 * h, room * .52, (h - top - 228) / 2)); x = w * .33 + room / 2; y = clamp(top + r, h * .5, h * .6); }
+still.onerror = () => { still.onerror = null; still.hidden = true; window.GENESIS_OPENING = null; };      // no such picture: the scene comes out of the dark
 still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.hidden = false;
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script src="atlas/i18n.js?v=6b69cedd74"></script>
+<script src="atlas/i18n.js?v=3c2d8f510e"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -696,23 +699,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=6b69cedd74"></script>
-<script src="atlas/star.js?v=6b69cedd74"></script>
-<script src="atlas/glass.js?v=6b69cedd74"></script><script src="atlas/slide.js?v=6b69cedd74"></script>
-<script src="atlas/daytime.js?v=6b69cedd74"></script>
-<script src="atlas/lamp.js?v=6b69cedd74"></script>
-<script src="atlas/touch.js?v=6b69cedd74"></script>
-<script src="atlas/detail.js?v=6b69cedd74"></script>
-<script src="atlas/manometer.js?v=6b69cedd74"></script>
-<script src="atlas/thermometer.js?v=6b69cedd74"></script>
-<script src="article.js?v=6b69cedd74"></script>
-<script src="satellites.js?v=6b69cedd74"></script>
-<script src="arc.js?v=6b69cedd74"></script>
-<script src="holes.js?v=6b69cedd74"></script>
-<script src="neutrons.js?v=6b69cedd74"></script>
+<script src="site.js?v=3c2d8f510e"></script>
+<script src="atlas/star.js?v=3c2d8f510e"></script>
+<script src="atlas/glass.js?v=3c2d8f510e"></script><script src="atlas/slide.js?v=3c2d8f510e"></script>
+<script src="atlas/daytime.js?v=3c2d8f510e"></script>
+<script src="atlas/lamp.js?v=3c2d8f510e"></script>
+<script src="atlas/touch.js?v=3c2d8f510e"></script>
+<script src="atlas/detail.js?v=3c2d8f510e"></script>
+<script src="atlas/manometer.js?v=3c2d8f510e"></script>
+<script src="atlas/thermometer.js?v=3c2d8f510e"></script>
+<script src="article.js?v=3c2d8f510e"></script>
+<script src="satellites.js?v=3c2d8f510e"></script>
+<script src="arc.js?v=3c2d8f510e"></script>
+<script src="holes.js?v=3c2d8f510e"></script>
+<script src="neutrons.js?v=3c2d8f510e"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=6b69cedd74"></script>
-<script src="wildlife.js?v=6b69cedd74"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 10:12 · 598b933 · 359b362</small>
+<script src="sound.js?v=3c2d8f510e"></script>
+<script src="wildlife.js?v=3c2d8f510e"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 10:32 · daf80b1 · b1d4e33</small>
 </body>
 </html>
