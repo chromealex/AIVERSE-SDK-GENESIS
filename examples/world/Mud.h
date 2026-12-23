@@ -7,6 +7,9 @@
 // water, hard the share of bare rock. alb and n are changed in place.
 namespace genesis::world {
 inline constexpr const char* kMudGlsl=R"glsl(
+#ifndef MUD_FINE
+#define MUD_FINE 8        /* sizes of ripples, each half the one before; a phone takes 4 and leaves out the finest tracks */
+#endif
 uint mudHash(ivec3 c,uint s){ uvec3 q=uvec3(c)*uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uint h=q.x^q.y^q.z^(s*0x27D4EB2Fu); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^(h>>15); }
 // Smooth noise of -1..1 on cells of l metres and its slope to a metre.
 vec4 mudNoise(vec3 m,float l,uint s){
@@ -37,13 +40,16 @@ void mudWorks(vec3 m,vec3 up,float l,uint s,float px,float much,inout vec3 slope
 void seaMud(vec3 m,vec3 up,float px,float deep,float hard,inout vec3 alb,inout vec3 n){
   if(px>.12||deep<=0.) return; float soft=1.-hard,quiet=smoothstep(40.,260.,deep)*soft; vec3 slope=vec3(0.); float tone=0.,dark=0.;
   vec4 wide=mudNoise(m,4.,3u); float l=.5,rich=.55+.45*wide.x;
-  for(int i=0;i<8;i++){ float w=smoothstep(1.6,4.5,l/px); if(w<=0.) break; vec4 q=mudNoise(m+float(i)*5.31,l,20u+uint(i)); float A=l*w*mix(i<3?.035:.055,.17,hard);
+  for(int i=0;i<MUD_FINE;i++){ float w=smoothstep(1.6,4.5,l/px); if(w<=0.) break; vec4 q=mudNoise(m+float(i)*5.31,l,20u+uint(i)); float A=l*w*mix(i<3?.035:.055,.17,hard);
     slope+=q.yzw*A; tone+=q.x*w*mix(.045,.11,hard); l*=.5; }
   if(quiet>0.){
     float n1=mudNoise(m,1.,5u).x,n2=mudNoise(m,.125,6u).x; tone+=wide.x*.10+n1*.08*quiet;
     alb=mix(alb,alb*vec3(.62,.66,.52),quiet*smoothstep(.25,.75,n1*.6+n2*.5+wide.x*.25)*.65);          // what sank from above lies in flakes, greenish and brown
-    mudTrail(m,up,2.,31u,.038,quiet*smoothstep(1.5,4.,.038/px),slope,tone); mudTrail(m,up,1.,41u,.012,quiet*smoothstep(1.5,4.,.012/px),slope,tone);
-    mudWorks(m,up,1.,51u,px,quiet*rich,slope,tone,dark); mudWorks(m,up,.25,61u,px,quiet*rich*.9,slope,tone,dark); }
+    mudTrail(m,up,2.,31u,.038,quiet*smoothstep(1.5,4.,.038/px),slope,tone);
+#if MUD_FINE>5
+    mudTrail(m,up,1.,41u,.012,quiet*smoothstep(1.5,4.,.012/px),slope,tone); mudWorks(m,up,.25,61u,px,quiet*rich*.9,slope,tone,dark);
+#endif
+    mudWorks(m,up,1.,51u,px,quiet*rich,slope,tone,dark); }
   slope-=up*dot(slope,up); n=normalize(n-slope*max(dot(n,up),.2)); alb*=clamp(1.+tone,.35,1.6)*(1.-.82*dark); }
 )glsl";
 } // namespace genesis::world

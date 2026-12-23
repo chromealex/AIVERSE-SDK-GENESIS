@@ -236,24 +236,30 @@ private:
         if (carries) {
             if (f.altitude<reach) ++wanted_;
             const bool here=b && b->ready;
-            if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; place(v,f,lens,pixel,reach,*b,t); } }
+            if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; if (inside(lens,c-f.eye,half,cell*3)) place(v,f,lens,pixel,reach,*b,t); } }
             else { wants_.push_back({f.body,t,cell/std::max(d-half,cell)}); return; }
         }
         if (t.level<last) for (int k=0;k<4;++k) walk(v,f,lens,pixel,foot,first,last,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
+    }
+    /// Whether anything of a ball may be in the picture or throw a shadow into it from `more` metres beside.
+    static bool inside(const Lens& lens, Vec p, double half, double more) {
+        const double z=half-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x))-half, y=std::fabs(planet::dot(p,lens.y))-half, far=std::max(z,0.);
+        return z>-more && x<=far*lens.wide[0]*(1+std::fabs(lens.wide[2]))+more && y<=far*lens.wide[1]*(1+std::fabs(lens.wide[3]))+more;
     }
     void place(View& v, const Frame& f, const Lens& lens, double pixel, double reach, const Bed& b, const planet::Tile& t) {
         const Vec from=b.middle-f.eye;
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
+        const double farther=reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
         for (const auto& s : b.stones) {
             if (int(room(v))>=quality_.most) return;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
-            const double d=planet::length(p), far=reach*s.size/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide));
-            if (d>far) continue;
+            const double dd=planet::dot(p,p), far=farther*s.size;
+            if (dd>far*far) continue;
             // Beside the picture only what may throw a shadow into it.
             const double z=-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x)), y=std::fabs(planet::dot(p,lens.y)), more=s.size*9;
-            if (z<-more || x>std::max(z,0.)*lens.wide[0]*(1+std::fabs(lens.wide[2]))+more || y>std::max(z,0.)*lens.wide[1]*(1+std::fabs(lens.wide[3]))+more) continue;
-            const double grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
+            if (z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more) continue;
+            const double d=std::sqrt(dd), grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
             if (grow<=.02) continue;
             const double r=s.size*grow, px=r/std::max(d,r)/pixel;
             const int level=px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
