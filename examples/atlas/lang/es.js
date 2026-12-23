@@ -4275,7 +4275,7 @@ GENESIS_LANG({
 "Форма до удара: команда DART, 2023. Кратер сделан нами: ширина по первым снимкам «Геры», глубина угадана. Мелкие кратеры, грунт и валуны вблизи дорисованы.":"Forma antes del impacto: equipo de DART, 2023. El cráter es nuestro: el ancho sigue las primeras imágenes de Hera, la profundidad es una suposición. Los cráteres pequeños, el suelo y las rocas de cerca son dibujados.",
 "Звёздные войны":"Star Wars",
 "Звезда Явина":"La estrella de Yavin",
-"дом «Звезды смерти»":"hogar de la Estrella de la Muerte",
+"система Явина":"el sistema de Yavin",
 "Звезда, у которой повстанцы взорвали «Звезду смерти»":"La estrella junto a la que los rebeldes volaron la Estrella de la Muerte",
 "Вокруг неё ходит красный гигант Явин. На его четвёртой луне прячется база повстанцев, и боевая станция империи летит туда, чтобы уничтожить луну одним выстрелом.":"A su alrededor gira el gigante rojo Yavin. En su cuarta luna se esconde una base rebelde, y la estación de combate del Imperio vuela hacia allí para destruir la luna de un solo disparo.",
 "О самой звезде фильм ничего не говорит. Её размер, яркость и расстояния до планеты выбраны нами.":"La película no dice nada de la estrella. Su tamaño, su brillo y la distancia al planeta los elegimos nosotros.",

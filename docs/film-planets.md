@@ -74,7 +74,7 @@
 |---|---|
 | `tools/world/films.py` | места, прогон модели → `examples/site/films/systems.json` |
 | `examples/site/films/films.js`, `films.css` | вкладка, числа на панели, кнопки, страница в «Атласе» |
-| `examples/site/films/pictures/` | кадры той же сцены |
+| `examples/site/films/pictures/` | кадры той же сцены; `*-face.webp`: квадрат 176 точек с телом во весь круг, для колеса и ячеек |
 
 ```
 python3 tools/world/films.py --bin BUILD        # BUILD с собранным genesis_globe

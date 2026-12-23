@@ -25,6 +25,9 @@ def main():
                 assert q["au"] * (1 - q["e"]) * 1.495978707e11 / (1476.625 * s["star"]["massSun"]) > 1.5 * s["star"]["hole"]["outer"], q["id"]
     for i in ids:
         assert 1000 < (FILMS / "pictures" / f"{i}.webp").stat().st_size < 60000, i
+    # The small square pictures of the wheel: every body has one but a star, which the page paints itself.
+    for i in set(ids) - {s["star"]["id"] for s in systems if "hole" not in s["star"]}:
+        assert 1000 < (FILMS / "pictures" / f"{i}-face.webp").stat().st_size < 20000, i
     # What the film gives: waves of 4,000 feet every hour over a sea without land, 130 % and 80 % of the Earth's gravity, 67 hours of day and of night.
     miller, mann, edmunds = (planets[f"film-{k}"] for k in ("miller", "mann", "edmunds"))
     assert miller["surge"]["heightM"] == 1200 and miller["surge"]["hours"] == 1 and miller["numbers"]["sea"] == "water" and miller["dayHours"] == 0
