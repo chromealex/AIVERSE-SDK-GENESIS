@@ -1264,7 +1264,7 @@ public:
         const int sun=sunOf(near);
         // The body the view is about; `near` may be a small moon that happens to fly by before it.
         const int home=hostOf(look.body); const Vec high_=to[std::size_t(home)]; const double homeR=space.bodies[std::size_t(home)].radius;
-        if (starOf>=0 && starOf!=skyOf(home) && starOf!=skyOf(course.wanted())) starOf=-1;      // stays for a flight on its way there
+        if (starOf>=0 && starOf!=skyOf(home) && starOf!=skyOf(hostOf(course.wanted()))) starOf=-1;      // stays for a flight on its way there
         home_=home; { const Axes turn=space.axes(home,jd); const Vec e_=turn.in(high_); eyeOver=normalize(e_); pose_={course.flying() ? -1 : home,e_,{turn.in(e.turn.x),turn.in(e.turn.y),turn.in(e.turn.z)}}; }
         if (const int lamp=sunOf(home); home!=lamp) { const Vec s=starward(home,lamp); const double along=dot(high_,s); shaded=craftAt(look.body) && along<0 && length(high_-s*along)<homeR; } else shaded=false;
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
