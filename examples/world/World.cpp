@@ -390,7 +390,7 @@ public:
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
-    int blunt_=0; double moved_=-100;      // pageBlunt(); when the eye last moved
+    int blunt_=0; double moved_=-100, stood_=0;      // pageBlunt(); when the eye last moved
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -1396,8 +1396,10 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } if (course.moving() || dive.on()) moved_=seconds;
-        const bool rested=blunt_<0 || seconds-moved_>.5 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested);
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
+        const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
+        const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested);
         pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early) && ground.warm(*dev,lean); pageDemand(0); if (early) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);

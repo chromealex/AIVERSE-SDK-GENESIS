@@ -429,6 +429,7 @@ void main() {
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
+    double above=1e9;       // of the eye over the ground, m. Beside a mountain a wide tile seems to hold the eye: at two kilometres over a valley the Alps asked for single grains
     bool blunt=false;       // the driver holds the page for every shader: fewer of them, each for more tiles (a landing on the Earth took nine)
     /// The shader of a ground seen from near will be needed here soon: true while it is still to be built.
     bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
@@ -758,7 +759,7 @@ void main() {
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
             if (&t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|(away<(blunt ? std::min(grains,4.0) : grains) ? kGrains : 0) : 0));
+            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); }
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
             mesh(dev,t);
