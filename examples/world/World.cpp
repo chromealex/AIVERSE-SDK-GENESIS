@@ -419,6 +419,35 @@ public:
         }
         dirty=true;
     }
+    /// Bodies that are there already move and grow where they stand: [{"i": number, "gone": true}] or the numbers of load(). What a body looks
+    /// like stays; for another look the page takes it out and puts a new one in.
+    void reshape(const std::string& text) {
+        const Json j=Json::parse(text);
+        const auto vec=[](const Json& v) { return Vec{v[std::size_t(0)].toDouble(),v[std::size_t(1)].toDouble(),v[std::size_t(2)].toDouble()}; };
+        for (const auto& q:j.items()) {
+            const int i=int(q["i"].toDouble(-1)); if (i<0 || i>=int(space.bodies.size())) continue;
+            Body& b=space.bodies[std::size_t(i)]; Extra& x=extra[std::size_t(i)];
+            if (q["gone"].boolean()) {
+                if (std::size_t(i)<views.size()) leave(i);
+                if (b.look==Body::Star && star) star->remove(i);
+                if (b.look==Body::Giant && giant) giant->skin(i,{},{});
+                for (auto* t:{&x.skin.map,&x.skin.rings}) if (t->valid()) { dev->destroyTexture(*t); *t={}; }
+                Body none; none.id=b.id; none.gone=true; none.radius=1e-3; none.at={0,0,1e24}; b=none;
+                x.globe=x.airy=x.cloudy=x.sea=x.pictured=x.mapped=false; x.wood.reset(); x.shades.clear(); if (x.sheets && i!=seaOf && std::size_t(i)<views.size()) { views[std::size_t(i)].air.sheets=&vacuum; x.sheets->shutdown(*dev); x.sheets.reset(); } x.asked=~0; continue;
+            }
+            if (q.has("host")) b.parent=int(q["host"].toDouble());
+            b.radius=q["radius"].toDouble(b.radius); b.flat=q["flat"].toDouble(b.flat);
+            b.a=q["a"].toDouble(b.a); b.e=q["e"].toDouble(b.e); b.m0=q["m"].toDouble(b.m0); b.n=q["n"].toDouble(b.n); if (q.has("p")) { b.p=vec(q["p"]); b.q=vec(q["q"]); }
+            if (q.has("pole")) for (int k=0;k<4;++k) b.pole[k]=q["pole"][std::size_t(k)].toDouble(); if (q.has("faces")) b.faces=q["faces"].boolean();
+            if (q.has("color")) { const auto c=vec(q["color"]); b.color[0]=float(c.x); b.color[1]=float(c.y); b.color[2]=float(c.z); }
+            if (q.has("rings")) for (int k=0;k<2;++k) b.rings[k]=q["rings"][std::size_t(k)].toDouble();
+            if (b.look==Body::Star) {
+                if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
+                b.starK=q["kelvin"].toDouble(b.starK); b.starG=q["gravity"].toDouble(b.starG); if (star) star->change(i,specOf(b));
+            }
+        }
+        dirty=true;
+    }
     static StarSpec specOf(const Body& b) {
         StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=q.gilded=b.id=="sun"; if (!q.spots) for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c); std::copy_n(b.light,3,q.tint);
         for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c);
@@ -438,7 +467,7 @@ public:
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
-        dev=&d; lean=pageLean();
+        dev=&d; lean=CloudAir::lean=pageLean();
         if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
         if (!beam.init(d,lean)) pageFail(beam.error().c_str());
         finish.set(prisma,{.lean=lean});
@@ -447,7 +476,7 @@ public:
         renderer.setShadowPrecision(.1f,40,10,1.5f);    // the engine's margin of two units is metres beside a craft: a third of the map would lie beside the picture
         if (!vacuum.init(d)) return false;
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
-        if (!ground.init(d) || !heaven.init(d)) return false;
+        ground.stride=lean ? 2 : 1; if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
         const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
@@ -958,7 +987,7 @@ public:
     /// what: 1 the body's colour, 2 its rings, 4 its clouds (need(): its ground), 16 what lies on it; body -1: 0 the Milky Way, 1 the Galaxy
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
         if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
-        auto& x=extra[std::size_t(i)];
+        auto& x=extra[std::size_t(i)]; if (space.bodies[std::size_t(i)].gone) return;
         if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
         if (what==2 && rings) {
             const auto& b=space.bodies[std::size_t(i)]; RingSet s=ringsOf(b.id); s.radius=b.radius; s.flattening=b.flat; s.inner=b.rings[0]/b.radius; s.outer=b.rings[1]/b.radius; if (b.id!="saturn") s.gain=x.skin.gain;
@@ -1025,6 +1054,9 @@ public:
         if (!lean && tempo.early(tick)) return;                         // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (!lean && tempo.draw(tick,pageIdle())) dirty=true;
+        // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
+        // builds its programs in the open, so it waits until it is asked.
+        if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
         const int outW=dev->framebufferWidth(), outH=dev->framebufferHeight(); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
@@ -1130,7 +1162,7 @@ public:
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
         if (clouds) clouds->effort(tempo.effort());
-        macro.thrift(lean ? 0 : tempo.thrift());
+        macro.thrift(lean ? (scale_>1 ? 3 : 2) : tempo.thrift());
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
@@ -1479,6 +1511,10 @@ EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { a
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
+/// Bodies change in place or leave, see World::reshape(); the page passes a list.
+EMSCRIPTEN_KEEPALIVE void world_reshape(const char* json) { app->reshape(json); }
+/// Where water can be liquid around a star: four distances, m; zeros put it out.
+EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, double d) { const double at[4]{a,b,c,d}; app->stars.zone(star,at); app->dirty=true; }
 /// distance 0: the overview; degrees and metres
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);

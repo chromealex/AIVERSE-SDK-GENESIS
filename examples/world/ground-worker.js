@@ -176,6 +176,14 @@ async function strips(blob, most, tones) {
 async function pour(blob, to) { const r = blob.stream().getReader(); for (;;) { const { done, value } = await r.read(); if (done) return; ground.HEAPU8.set(value, to); to += value.length; } }
 onmessage = async e => {
   await ready; const m = e.data, g = ground;
+  // A planet from its numbers (planet/Imagine.h): what `pack` gives for one with files, its globe.json and its clouds. The asker lets this worker go
+  // afterwards, for a heap never gets smaller.
+  if (m.imagine) {
+    const text = new TextEncoder().encode(JSON.stringify(m.imagine)), width = m.width || 1024, o = held([text], p => g._world_imagine(p, text.length, width));
+    if (!o) { postMessage({ why: 'not the numbers of a planet' }); return; }
+    const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
+    const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
+  }
   if (m.pack !== undefined) {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
     catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;

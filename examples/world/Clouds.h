@@ -31,7 +31,9 @@ struct CloudSky {
 struct CloudQuality {
     double scale=.5;            // of the picture's sides
     int steps=64, noise=128, world=4096;
-    static CloudQuality phone() { return {.3,22,64,2048}; }
+    double sheet=0;             // from so many metres up the clouds are one lit sheet, 0: never. A march there costs a phone more than all the rest
+    bool cirrus=true;           // the thin clouds over the others
+    static CloudQuality phone() { return {.25,16,64,2048,3e4,false}; }
 };
 
 class Clouds final : public Layer {
@@ -45,8 +47,9 @@ public:
         const std::string sky=std::string(kBlock)+kSky;
         ok_=noise_.init(dev,quality_.noise) &&
             weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
-            place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        if (!ok_) error_=noise_.error()+weather_.error()+place_.error();
+            place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+sky+kSheets+CloudAir::glsl(5)+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
 
@@ -88,6 +91,8 @@ public:
         block(*p,f);
         weather(dev,*p,f);
         block(*p,f);
+        p->afar=quality_.sheet>0 && f.altitude>quality_.sheet*(p->afar ? .9 : 1.1);
+        if (p->afar) { p->lens=lens; p->eye=f.eye; p->seen=p->drawn=true; return; }
         VolumePass::Shot s;
         s.lens=lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>std::max(f.altitude,50.0)*.6;
         if (p->seen) s.move=s.move-blown*(1/(1+f.altitude/1e6));     // the past is looked up where the wind has taken it from; from orbit it blows many ways at once
@@ -113,8 +118,8 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         Planet* p=find(f);
         if (!p || !p->drawn) return;
-        place_.use(dev);
-        dev.setTexture(0,p->pass.color()); dev.setTexture(1,p->pass.far()); dev.setTexture(2,f.groundDepth); dev.setTexture(3,p->map); dev.setTexture(4,noise_.soft());
+        (p->afar ? flat_ : place_).use(dev);
+        dev.setTexture(0,p->afar ? (p->near.valid() ? p->near : p->world) : p->pass.color()); dev.setTexture(1,p->afar ? p->world : p->pass.far()); dev.setTexture(2,f.groundDepth); dev.setTexture(3,p->map); dev.setTexture(4,noise_.soft());
         p->air.bind(dev,5);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
         std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
@@ -148,7 +153,7 @@ public:
     }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) p->shutdown(dev);
-        planets_.clear(); noise_.shutdown(dev); veil_.shutdown(dev); drop(dev,thin_); weather_.shutdown(dev); place_.shutdown(dev); ok_=false;
+        planets_.clear(); noise_.shutdown(dev); veil_.shutdown(dev); drop(dev,thin_); weather_.shutdown(dev); place_.shutdown(dev); flat_.shutdown(dev); ok_=false;
     }
 
 private:
@@ -166,7 +171,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         Vec eye, way, rise, mid, midX, midY;            // way, rise: how far the wind has carried the shapes
         double pace=1, age=4e5, worldAge=0, midAge=0, two[4]={0,0,1,0}, nextAge=0, nextTwo[4]={0,0,1,0}, wide[2]={150e3,1200e3};
         int row=-1;                                     // of the next sheet of the whole planet, below 0: none is being drawn
-        bool seen=false, drawn=false, painted=false, middle=false, high=false;
+        bool afar=false, seen=false, drawn=false, painted=false, middle=false, high=false;
         void shutdown(gfx::Device& dev) { drop(dev,map); drop(dev,world); drop(dev,spare); drop(dev,near); air.shutdown(dev); pass.shutdown(dev); }
     };
     static constexpr int kSheet=1024;
@@ -285,7 +290,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
     mutable bool asked_=false;
     std::string error_;
     Noise noise_;
-    Program weather_, place_;
+    Program weather_, place_, flat_;
     std::map<int,std::unique_ptr<Planet>> planets_;
 
     static constexpr const char* kView=R"(
@@ -403,18 +408,35 @@ vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xy
   L+=top*sun*day*volumeMany(od,dot(d,S)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
 vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 )";
+    // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise
+    // towards it they are bright, behind a higher neighbour they lie in its shade.
+    static constexpr const char* kFlatNames="uniform sampler2D tex0,tex1,tex2;\n#define uNear tex0\n#define uWorld tex1\n";
+    static constexpr const char* kFlat=R"(
+layout(location=0) out vec4 o;
+void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, R=cGale.w+mix(cDeck.x,cDeck.y,.4); vec2 h=hit(eye,d,R); float t=rc>R?h.x:h.y; if(t<=0.||t>1e29||groundEnd(back,d)<t*.97-3e4) discard;
+  vec3 p=eye+d*t, n=p/R; weatherFrom(n); float foot=t*uMore.x, mu=dot(n,S), c=max(abs(dot(d,n)),.12); vec2 w=weatherAt(n,foot); float od=cloudDepth(w); if(od<.02) discard;
+  vec2 v=weatherAt(n+(S-n*mu)*max(foot*1.5,9e3)/R,foot); float rise=cloudTop(w)-cloudTop(v), T=exp(-od*.13/c), day=smoothstep(-.13,-.02,mu), a=1.-T;
+  vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(R,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62);
+  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
+  L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
+)";
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
     static constexpr const char* kPlace=R"(
 uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
   float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
+#ifndef BARE
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
     for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[j]*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=m[j]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
     ci=smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; if(a>0.) t=t<=0.?tt:rc>R?mix(t,tt,a):t; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
+#endif
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
   vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
   // Of a planet in a thick white air only faint streaks tell that its sky moves: drawn, leaning back from the equator like those of Venus.
+#ifdef BARE
+  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R);
+#endif
   if(cMore.w>0.&&h.x>0.&&h.x<1e29){ vec3 n=normalize(eye+d*h.x); float v=0.; for(int k=0;k<2;k++){ vec3 q=belt(n,cBlow[k]); float a=sign(cGale.x)*1.4*abs(n.y), c=cos(a), s=sin(a); q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s); v+=(textureLod(tex4,q*vec3(.22,.75,.22)+float(k)*.37,0.).g-.5+(textureLod(tex4,q*vec3(.6,2.4,.6)+float(k)*.21,1.).g-.5)*.4)*cBlow[2+k]; }
     hazeL*=1.-cMore.w*vec3(.10,.16,.30)*smoothstep(-.10,.30,v)*smoothstep(0.,2e5,rc-R); }
   L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
