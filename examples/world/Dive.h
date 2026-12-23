@@ -106,6 +106,14 @@ public:
         const double ahead=way_.x*dt+part*by_.z, aside=way_.y*dt+part*by_.x, up=way_.z*dt+part*by_.y*std::cos(look_), level=part*-by_.y*std::sin(look_), metres=std::sqrt(ahead*ahead+aside*aside+up*up);
         if (metres>1e-6) {
             const int n=std::clamp(int(std::ceil(metres/.5)),1,48); const double lid=std::max(kLid,height_);
+            // A slope is seen before it is there: the eye rises over it in the time that is left, so hills do not knock the camera about.
+            const auto [east0,north0]=axesAt(); const Vec along=north0*std::cos(heading_)+east0*std::sin(heading_), side=planet::cross(along,to_);
+            const double c=std::cos(look_), q=std::sin(look_); double climb=0;
+            for (const double t:{.08,.16,.26,.38,.52}) {
+                const double left=reach_*(1-std::exp(-7*t)), a=(way_.x*t+left*by_.z), flat=a*c-left*by_.y*q, across=way_.y*t+left*by_.x, rise=a*q+way_.z*t+left*by_.y*c;
+                climb=std::max(climb,(ground(planet::normalize(to_+along*(flat/(radius+height_))+side*(across/(radius+height_))))+kClear-height_-rise)/t);
+            }
+            climb_+=(climb-climb_)*(1-std::exp(-dt*14)); if (climb_>1e-3) { height_+=climb_*dt; if (wet && height_>lid) height_=lid; }
             for (int i=0;i<n;++i) {
                 height_+=(ahead*std::sin(look_)+up)/n;
                 if (wet && part!=0 && !pushed()) height_=std::min(height_,lid);
@@ -114,7 +122,7 @@ public:
                 keep(next); height_=std::max(height_,ground(to_)+kClear); clear();
             }
             bed_=ground(to_);
-        }
+        } else climb_=0;
         if (lifting_) {
             ramp_=std::min(1.,ramp_+dt/.8); const double to=std::max(goal_,bed_+kClear), left=to-height_, most=(std::fabs(left)*2.2+.7)*ramp_*dt;
             height_+=std::clamp(left,-most,most); if (std::fabs(to-height_)<1e-3) { lifting_=false; arrived_=true; }
@@ -156,7 +164,7 @@ private:
     void free() { glide_.time=0; led_=false; }
     bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0};            // way_: ahead, aside, up, metres a second
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0;            // way_: ahead, aside, up, metres a second
     double height_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     double room() const { const double over=height_-bed_; return !sea_ ? over : height_>=0 ? std::min(height_,over) : std::min(-height_,over); }
     struct Flat { Vec east, north; };
