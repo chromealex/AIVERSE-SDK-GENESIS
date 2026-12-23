@@ -3668,6 +3668,7 @@ GENESIS_LANG({
 "Жизни здесь нет":"Hier gibt es kein Leben",
 "Система «{n}»":"System „{n}“",
 "Система придумана.":"Dieses System ist erfunden.",
+"Кто здесь живёт":"Wer hier lebt",
 "здесь живут":"hier lebt etwas",
 "Мир придуман. Климат посчитан моделью, существа нарисованы под него.":"Diese Welt ist erfunden. Ein Modell hat das Klima berechnet, die Wesen sind dafür gezeichnet.",
 "Мир придуман, климат посчитан моделью.":"Diese Welt ist erfunden, ihr Klima mit einem Modell berechnet.",
