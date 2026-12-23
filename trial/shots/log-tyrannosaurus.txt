@@ -1,0 +1,7 @@
+67:triceratops found none 0 s
+["load",{"body":"earth","craft":null,"lat":-10.957846106298614,"lon":-15.07833051809403,"distance":21261246.773358632,"ground":0,"tilt":0,"heading":0,"altitude":21261246.773358632,"share":0,"flying":false,"frames":8,"tiles":0,"between":0,"galaxy":0,"sun":{"lat":-23.431390949346582,"lon":-63.779743104214006,"real":true},"shadow":false,"eye":{"lat":-10.957846106298614,"lon":-15.078330518094022},"radius":6371000,"cloudPace":5400,"orbit":true,"sea":false,"bed":null,"near":false}]
+67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":72.8106360513392,"tilt":80,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 6 s
+  far {"fps":11,"p95":135,"max":222} height 59.3 ground 35 [["tyrannosaurus",2,291],["edmontosaurus",13,1242],["edmontosaurus",6,1834]]
+  herd {"fps":9,"p95":124,"max":315} height 12.6 ground 34 [["tyrannosaurus",2,73],["edmontosaurus",13,1029]]
+  near {"fps":8,"p95":166,"max":622} height 3.2 ground 29 [["tyrannosaurus",1,26],["triceratops",4,898],["tyrannosaurus",1,1205],["triceratops",1,1799]]
+  memory of wasm MB {"engine":176226304,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":19.71900000000001,"breaths":0,"hired":0,"packs":0,"quiet":29,"high":0,"held":["earth-now","earth"]}

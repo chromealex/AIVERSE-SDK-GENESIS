@@ -6,3 +6,19 @@
   near {"fps":7,"p95":157,"max":423} height 3.1 ground 34 [["triceratops",3,26],["tyrannosaurus",1,1296],["edmontosaurus",9,1829]]
   memory of wasm MB {"engine":162725888,"workers":[0,0,0],"fresh":[0,0,0],"jobs":[0,0,0],"rest":16.89999999999997,"breaths":0,"hired":0,"packs":0,"quiet":25,"high":0,"held":["earth-now","earth"]}
 67:edmontosaurus found {"body":"earth","lat":53.67658735840273,"lon":-66.70512674923289,"distance":107.03790226440098,"tilt":80,"heading":0,"file":"edmontosaurus","name":"Эдмонтозавр","latin":"Edmontosaurus annectens","real":true,"past":true,"known":"целые мумии с кожей, гребень на шее, шипы вдоль хвоста, копыта; ходил стадами","guess":"окраска, складки кожи и поведение","as":null} 1 s
+  far {"fps":14,"p95":80,"max":87} height 18.5 ground 36 [["edmontosaurus",8,419],["triceratops",3,1673],["triceratops",3,1813],["triceratops",1,2127]]
+  herd {"fps":12,"p95":93,"max":98} height 18.7 ground 36 [["edmontosaurus",8,107],["triceratops",3,1406],["triceratops",3,1611],["triceratops",1,2015]]
+  near {"fps":9,"p95":120,"max":389} height 5.8 ground 36 [["edmontosaurus",8,48],["triceratops",3,1359],["triceratops",3,1578],["triceratops",1,1999]]
+  memory of wasm MB {"engine":175243264,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":21.624000000000034,"breaths":0,"hired":0,"packs":0,"quiet":48,"high":0,"held":["earth-now","earth"]}
+152:stegosaurus found {"body":"earth","lat":38.43947414133095,"lon":-33.41401801935511,"distance":59.3666,"tilt":80,"heading":0,"file":"stegosaurus","name":"Стегозавр","latin":"Stegosaurus stenops","real":true,"past":true,"known":"полные скелеты, 17 пластин в два ряда, четыре шипа на хвосте","guess":"окраска, складки кожи и поведение","as":null} 7 s
+  far {"fps":15,"p95":75,"max":82} height 49.3 ground 86 [["stegosaurus",4,237],["stegosaurus",1,1301],["stegosaurus",2,1896],["stegosaurus",4,2003]]
+  herd {"fps":11,"p95":99,"max":105} height 10.2 ground 86 [["stegosaurus",4,59],["stegosaurus",1,1175],["stegosaurus",2,1725],["stegosaurus",4,1875]]
+  near {"fps":11,"p95":93,"max":102} height 3.2 ground 86 [["stegosaurus",4,27],["stegosaurus",1,1154],["stegosaurus",2,1694],["stegosaurus",4,1852]]
+  memory of wasm MB {"engine":175243264,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":19.836999999999954,"breaths":0,"hired":0,"packs":0,"quiet":22,"high":0,"held":["earth-now","earth"]}
+152:allosaurus not in this build
+152:diplodocus not in this build
+152:brachiosaurus not in this build
+67:ankylosaurus not in this build
+124:iguanodon not in this build
+210:plateosaurus not in this build
+210:coelophysis not in this build
