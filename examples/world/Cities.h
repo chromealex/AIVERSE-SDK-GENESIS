@@ -320,6 +320,7 @@ public:
         send();
     }
     bool sLookReady() const { return shared_.look.y>.5f; }
+    int host() const override { return body_; }
     double ready() const override { return shown_ ? share_ : 1; }
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }

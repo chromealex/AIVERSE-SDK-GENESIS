@@ -78,6 +78,8 @@ void main(){ vWay=uFrom.xyz+aPlace.xyz; vec3 up=normalize(uUp.xyz+vWay/uUp.w); i
   gl_Position=uView*vec4(place(vec3(dot(uX.xyz,vWay),dot(uY.xyz,vWay),dot(uZ.xyz,vWay))/uMore.y),1.); }
 )";
 const char* kFragment=R"(
+// Here the floes are in the ground's mesh: the wall that runs from one to the bed is left out.
+bool iceCut(float height,float ice,vec3 way,vec3 up){ vec3 n=cross(dFdx(way),dFdy(way)); return ice>.001&&height<-.6&&abs(dot(n,up))<.6*length(n); }
 in vec3 vWay, vNormal; in float vHeight; in vec4 vColor; layout(location=0) out vec4 o;
 vec3 skyAt(vec3 d,vec3 up){ float h=max(dot(d,up),0.), s=max(dot(d,uSun.xyz),0.); return mix(vec3(.55,.64,.75),vec3(.13,.27,.55),pow(h,.45))+vec3(.9,.6,.35)*pow(s,24.)*.35; }
 const vec3 kFade=vec3(.30,.050,.034), kDeep=vec3(.006,.034,.062);

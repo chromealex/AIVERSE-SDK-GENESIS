@@ -117,16 +117,16 @@ public:
     /// After the sky, over it. strength: 0 hides it.
     void dust(gfx::Device& dev, const aiverse::render::Camera& c, int w, int h, float strength=1) {
         if (strength<=0) return;
-        const double all=all_>0 ? all_ : have(), soon=strength*1.3+.05; want_=all*std::min(1.,.04+4*soon*soon);
+        const double all=all_>0 ? all_ : have(), soon=strength*1.3+.05, room=pixels(); want_=std::min(room,all*std::min(1.,.04+4*soon*soon));
         if (pieces_.empty()) return;
-        const double clear=strength; strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
+        const double clear=strength, full=std::min(have(),all*std::min(1.,.04+4*clear*clear)); double left=std::min(full,room);
+        strength*=float(std::clamp(std::pow(full/std::max(left,1.),.7),1.,4.5)); strength*=float(std::clamp(std::pow(1.6e6/all,.7),1.,4.5));     // a phone draws a part of them, the haze stays as bright
         Dust u{}; put(u.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view());
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
         const Vec e{planet::dot(eye_,ecliptic_[0])/kAu,planet::dot(eye_,ecliptic_[1])/kAu,planet::dot(eye_,ecliptic_[2])/kAu};
         u.eye={float(e.x),float(e.y),float(e.z),float(kAu/unit_)}; u.more={float(date_-epoch_),float(w)/float(h),2.f/float(h)*std::max(1.f,float(h)/1080.f),strength};
         dev.setPipeline(dustPipe_); dev.setUniforms(0,&u,sizeof u);
         // The brightest come first. Where the dust is a breath in a dark sky, the rest of it can not be told apart.
-        double left=all*std::min(1.,.04+4*clear*clear);
         for (const auto& p:pieces_) { if (left<1) break; dev.setTexture(0,p.shape); dev.setTexture(1,p.place); dev.draw(std::uint32_t(std::min(left,double(p.count)))*3); left-=p.count; }
     }
     void shutdown(gfx::Device& dev) {
@@ -139,6 +139,12 @@ public:
     }
 
 private:
+    /// As many points as the belt has pixels in the picture. Seen from the way to another star all of them, a million, fell into a few
+    /// pixels, one over another, and the flight stood at six pictures a second there.
+    double pixels() const {
+        const double d=planet::length(eye_)/kAu, r=3.4; if (d<r*1.5 || pixel_<=0) return 1e12;
+        const double wide=r/d/pixel_; return std::max(3000.,1.6*wide*wide);
+    }
     // Ten sizes, each half the one before: from 24 km across the radius down to 50 m. A cell is kApart largest radii wide.
     static constexpr int kKinds=10, kLods=7, kWide=256, kDustWide=1024;
     static constexpr double kLargest=24000, kApart=40, kCells=12;

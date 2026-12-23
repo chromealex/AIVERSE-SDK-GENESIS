@@ -119,6 +119,8 @@ public:
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
     virtual bool roams(int /*body*/) const { return false; }
+    /// The one body this layer belongs to, -1: any. Out of its sight the layer still holds the numbers of the last time, and nobody asks for them.
+    virtual int host() const { return -1; }
     /// Share of the detail this view needs that is ready, 0..1; the page's indicator shows the least of all layers.
     virtual double ready() const { return 1; }
     virtual void shutdown(aiverse::gfx::Device&) {}

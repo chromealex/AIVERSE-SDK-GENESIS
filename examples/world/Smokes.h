@@ -92,6 +92,7 @@ public:
         struct { float lens[4]; float4 x, y, z; float clip[4]; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=turned(l.x); v.y=turned(l.y); v.z=turned(l.z);
         place_.use(dev); dev.setTexture(0,march_.color()); dev.setTexture(1,march_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setUniforms(0,&v,sizeof v); dev.draw(3);
     }
+    int host() const override { return body_; }
     double ready() const override { return at_ && !drawn_ ? .9*noise_.share() : 1; }
     void shutdown(gfx::Device& dev) override { noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); ok_=drawn_=false; at_=nullptr; }
 

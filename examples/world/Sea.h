@@ -102,11 +102,11 @@ private:
     static constexpr double kShadeHalf=170, kShadeDeep=700;                   // metres it reaches to the sides, along the light
     // Among polar ice the water is as clear as in the tropics or clearer, there is little light and food for plankton: a white disc was
     // seen down to 80 m in the Weddell Sea in October 1986. A few percent of ice are enough: bergs drift there. The engine's clearest
-    // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light.
+    // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light. Floes break the short waves and take the wind off the water.
     void clear(const Frame& f) {
         const double t=ice_.share ? std::clamp(ice_.share(planet::normalize(f.eye))/.05,0.0,1.0) : 0, now=t*t*(3-2*t);
         if (frozen_<0 || instant_) frozen_=now; else frozen_+=(now-frozen_)*std::min(1.0,f.dt*.7);
-        if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) m.clarity=1; sea_.set(m); }
+        if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) { m.clarity=1; m.windMS*=.55; } sea_.set(m); }
         sea_.thin(std::max(thin_,.35*frozen_));
     }
     // What hangs in the water, seen from where the light comes: a map of depths across the bent rays.

@@ -50,6 +50,22 @@ static std::string inflated(const std::string& in) {
 }
 static const std::uint8_t* bytes(const std::string& s) { return reinterpret_cast<const std::uint8_t*>(s.data()); }
 
+// The maps as the page packs them. p: width, height and pixels (RGBA) of life, ground, clouds and color.
+static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
+    const int which[3]={0,1,3}; const auto side=[&](int k, int e) { return int(p[3*which[k]+e]); };
+    auto* m=world_maps(int(relief.size()),side(0,0),side(0,1),side(1,0),side(1,1),side(2,0),side(2,1)); std::memcpy(world_maps_at(m,0),relief.data(),relief.size());
+    for (int k=0;k<3;++k) {
+        const auto* c=reinterpret_cast<const std::uint8_t*>(p[3*which[k]+2]); if (!c) continue;
+        const int w=side(k,0), h=side(k,1); auto* to=world_maps_at(m,k+1); const bool tones=k==2 && !m->pictures[2].tones.tone.empty();
+        for (std::size_t i=0;i<std::size_t(w)*std::size_t(h);++i) { const auto* a=c+i*4; if (tones) to[i]=std::uint8_t(.299*a[0]+.587*a[1]+.114*a[2]+.5); else for (int e=0;e<3;++e) to[i*3+e]=a[e]; }
+        if (tones) for (int y=0, n=0;y<h;y+=2) for (int x=0;x<w;x+=2, n+=2) {
+            double s[3]{}; for (int q=0;q<4;++q) { const auto* a=c+(std::size_t(y+q/2)*std::size_t(w)+std::size_t(x+q%2))*4; for (int e=0;e<3;++e) s[e]+=a[e]*.25; }
+            auto* hue=world_maps_at(m,4); hue[n]=std::uint8_t(std::min(255.,-.168736*s[0]-.331264*s[1]+.5*s[2]+128.5)); hue[n+1]=std::uint8_t(std::min(255.,.5*s[0]-.418688*s[1]-.081312*s[2]+128.5));
+        }
+    }
+    return m;
+}
+
 // main() is the platform's, it calls this.
 int aiverseMain(int argc, char** argv) {
     if (argc<9) { std::fprintf(stderr,"genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]\n"); return 2; }
@@ -61,13 +77,13 @@ int aiverseMain(int argc, char** argv) {
     if (std::filesystem::exists(body/"shape.bin")) {
         const auto all=aiverse::Json::parse(file(body.parent_path()/"bodies.json"));
         std::string json="{}"; for (const auto& b : all["bodies"].items()) if (b["id"].str()==body.filename().string()) json=b.dump();
-        const auto mesh=file(body/"shape.bin"); picture("color.jpg",p);
-        at=world_open_rock(json.data(),int(json.size()),bytes(mesh),int(mesh.size()),int(p[0]),int(p[1]),reinterpret_cast<const std::uint8_t*>(p[2]));
+        const auto mesh=file(body/"shape.bin"); picture("color.jpg",p+9);
+        at=world_open_rock(json.data(),int(json.size()),packed(mesh,p));
     } else {
         const auto json=file(body/"globe.json"), relief=inflated(file(body/"height.bin"));
         const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) picture(names[i],p+3*i);
         const int w=int(aiverse::Json::parse(json)["width"].toDouble());
-        at=world_open(json.data(),int(json.size()),w,w/2,bytes(relief),p);
+        at=world_open(json.data(),int(json.size()),w,w/2,packed(relief,p));
     }
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
     const auto& surface=*bodies[std::size_t(at)];
@@ -77,7 +93,7 @@ int aiverseMain(int argc, char** argv) {
 
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
-    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Macro macro; gw::Stones stones; gw::CloudAir sheets;
+    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Stones stones; gw::CloudAir sheets;
     gw::Ground::View v; auto& f=v.frame;
     f.width=argc>10 ? std::atoi(argv[9]) : 960; f.height=argc>10 ? std::atoi(argv[10]) : 540;
     dev->beginFrame(f.width,f.height);
