@@ -86,6 +86,8 @@ EM_JS(void, pageBefore, (), { Module['world'].before(); });
 EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 /// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
+/// Between these a question whether a program is ready is answered in truth, on phones by building it at once.
+EM_JS(void, pageDemand, (int on), { GLctx.demand=on; });
 /// How many things were left out since the last question.
 EM_JS(int, pageLate, (), { const n=GLctx.late|0; GLctx.late=0; return n; });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -952,7 +954,8 @@ public:
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
-        double h=0; const auto& x=extra[std::size_t(body)]; if (body==aged) return space.bodies[std::size_t(body)].radius*Epoch::kLow;
+        double h=0; if (era.gone(body)) return 0;          // not there at this age: its hills must not be measured from the point it shrank to
+        const auto& x=extra[std::size_t(body)]; if (body==aged) return space.bodies[std::size_t(body)].radius*Epoch::kLow;
         if (star && space.bodies[std::size_t(body)].look==Body::Star) return 2e4+star->swell(body,dir);      // a clear gas: nothing to stand on
         // A giant has no ground: the closer the camera wants to be, the deeper its foot goes.
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
@@ -1213,7 +1216,7 @@ public:
         // The body whose surface is nearest gives the vertical and the near plane.
         std::vector<Vec> to(n); int near=e.body; double best=1e300;
         for (std::size_t i=0;i<n;++i) {
-            to[i]=e.at-space.from(e.body,int(i),jd); if (raft.on() && space.bodies[i].stands) continue;       // one block among others
+            to[i]=e.at-space.from(e.body,int(i),jd); if ((raft.on() && space.bodies[i].stands) || (era.gone(int(i)) && int(i)!=e.body)) continue;       // one block among others; a body of another age
             const double r=length(to[i])-space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
         }
         const Axes own=space.axes(near,jd);
@@ -1263,7 +1266,7 @@ public:
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
-        const bool alive=aged<0 && wild(near,dir,dt);
+        const bool alive=aged<0 && (!era.on || era.today) && wild(near,dir,dt);        // herds are of our days; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool waves=busy || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
@@ -1285,7 +1288,8 @@ public:
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
-        if (frames>20 && altitude<2e5 && ground.warm(*dev,lean)) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
+        pageDemand(1); const bool more=frames>20 && altitude<2e5 && ground.warm(*dev,lean); pageDemand(0);
+        if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
         views.resize(n);

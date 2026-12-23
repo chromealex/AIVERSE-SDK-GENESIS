@@ -110,7 +110,7 @@ function system(q = sys, still = true) {
 }
 let quickAt = 0, wanted = 0; const view = () => { const s = o.scene(); return s && s.view; };
 const there = () => { const v = view(); return v && v.others && v.others[STAR]; };
-function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return; if (!quick) { v.system(system(q)).catch(e => console.warn(e)); return; } wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
+function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return; if (!quick) return v.system(system(q)).catch(e => console.warn(e)); wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
 
 // ---- after each change ------------------------------------------------------------------------------------------------------------
 let settling = 0, turn = 0, open = false, busy = 0; const made = new Map();
@@ -128,6 +128,8 @@ async function settled() {
 }
 const near = r => { if (zoneOf === starId() || !r.zone) return; const z = r.zone; zone = [z.optimistic.innerAU, z.conservative.innerAU, z.conservative.outerAU, z.optimistic.outerAU]; zoneLight = Math.sqrt(O.star(sys.star).light); zoneOf = starId(); };
 let list = []; function refresh() { list = worlds(); o.changed(list); draw(); }
+// Somebody pressed «Подлететь» before the ground was drawn: the camera goes when it is.
+let wish = null; const awaited = id => { const { p, m } = body(id); if (!p || made.has((m || p).id)) return false; const r = climate(p, m); return !r || !!m || solid(r) && !(grounds.get(JSON.stringify(request(p, m)) + (m || p).seed) || {}).failed; };
 // The ground of the chosen world first, then of the others: nobody waits for it when they fly there.
 async function paintGrounds() {
   if (busy || !open) return; const all = sys.planets.flatMap((p, i) => fault(i) ? [] : [[p, null], ...p.moons.flatMap((m, k) => fault(i, k) ? [] : [[p, m]])]), sel = o.now() && o.now().id, at = all.findIndex(([p, m]) => 'my-' + (m || p).id === sel); if (at > 0) all.unshift(...all.splice(at, 1));
@@ -140,7 +142,7 @@ async function paintGrounds() {
       catch (e) { console.warn('forge: ' + e.message); busy = 0; draw(); grounds.set(key, g = { key, failed: true }); }
       busy = 0;
     }
-    if (g.failed) continue; if (JSON.stringify(request(p, m)) + b.seed === key) { made.set(b.id, g); send(false); refresh(); } draw(); setTimeout(paintGrounds, 30); return;
+    if (g.failed) continue; if (JSON.stringify(request(p, m)) + b.seed === key) { made.set(b.id, g); const put = send(false); refresh(); if (wish === 'my-' + b.id) Promise.resolve(put).then(() => { const now = o.now(); if (now && now.id === wish) ACTS.fly(); else wish = null; }); }      // after the new ground is in the scene: a body put in anew stops the camera draw(); setTimeout(paintGrounds, 30); return;
   }
 }
 /// Every change goes through here. quick: a hand still holds the slider.
@@ -233,7 +235,7 @@ const ACTS = {
   ring() { const { p } = body(o.now().id); edit(() => { p.ring = p.ring ? 0 : 1; }); panel(); },
   twin() { const { p, m } = body(o.now().id), id = free(m ? 'm' : 'p'); if (m ? p.moons.length >= S.MOONS : sys.planets.length >= S.MOST) return; edit(() => { if (m) p.moons.push({ ...m, id, a: Math.round(m.a * 1.5), seed: m.seed + 1 }); else { const q = copy(p); Object.assign(q, { id, a: +place().toPrecision(3), seed: p.seed + 1, moons: [] }); sys.planets.push(q); } tidy(); }); refresh(); o.choose('my-' + id); },
   drop() { const { p, m } = body(o.now().id); edit(() => { if (m) p.moons.splice(p.moons.indexOf(m), 1); else sys.planets.splice(sys.planets.indexOf(p), 1); }); refresh(); o.choose(m ? 'my-' + p.id : STAR); say(T('Убрано. Вернуть можно стрелкой назад')); },
-  fly() { const s = o.scene(), w = o.now(); if (s && w) { const g = (made.get(w.id.replace('my-', '')) || {}).spot; if (g) s.go({ ...g, distance: 5000, tilt: 74, hour: 10 }); else s.go({ distance: s.view.state().distance * .3 }); } },
+  fly() { const s = o.scene(), w = o.now(); wish = null; if (!w) return; const g = (made.get(w.id.replace('my-', '')) || {}).spot; if (!g && awaited(w.id)) { wish = w.id; return; } if (!s) return; if (g) s.go({ ...g, distance: 5000, tilt: 74, hour: 10 }); else s.go({ distance: s.view.state().distance * .3 }); },
   start(k) { replace(start(k)); }, save() { shelve(); panel(); }, shelf() { shelfSheet(); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(sys, null, 1)], { type: 'application/json' })); a.download = (sys.name.replace(/[\\/:*?"|]+/g, ' ').trim() || 'genesis') + '.genesis.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); },
   load() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 1e6) throw new Error('size'); replace(S.clean(JSON.parse(await f.text()))); dirty = true; sheet.hidden = true; } catch (e) { say(T('В этом файле нет системы GENESIS')); } }; i.click(); },
   async link() { rebase(); const u = new URL(location.href); u.hash = 'mine=' + await S.encode(sys); if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: sys.name, url: u.href }); return; } catch (e) { if (e.name === 'AbortError') return; } }
