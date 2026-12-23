@@ -37,15 +37,16 @@ T.page=(root=document.documentElement)=>{
 // Running text with numbers from the model. The key is a run of text with its <a> and <b>, every number a {1}, {2}, ...
 // in order, so new numbers need no new translation: "от {1} до {2} <b>океанов</b>". T.missing lists what has no entry.
 T.missing=[];
-const NUM=/(?<![A-Za-z]-?|\d)\d+(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?(?![\da-f]*[a-f]\d)|\b(?=\w*\d)[\da-f]{7}\b/g;
+// The last part is what is no number: digits behind a letter, as in H2. (Looking back in a pattern stops the whole file in Safari before 16.4.)
+const NUM=/\d+(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?(?![\da-f]*[a-f]\d)|\b(?=\w*\d)[\da-f]{7}\b|([A-Za-z]-?\d+|\d+)/g,numbers=(t,f)=>t.replace(NUM,(m,no)=>no?m:f(m));
 const local=t=>/^(en|zh|ja)$/.test(code)?t.replace(/(\d)[ \u00a0\u202f](?=\d{3})/g,'$1,').replace(/^(\d+),(\d+)$/,(m,a,b)=>b.length===3&&/\s/.test(t)?m:a+'.'+b):t;
 T.prose=(root=document.body)=>{
   if(code==='ru')return;
   const inline=n=>n.nodeType===3||(n.nodeType===1&&/^(A|B)$/.test(n.nodeName)&&!n.className),keep=/^(SCRIPT|STYLE|SELECT)$/;
   const run=ns=>{const box=document.createElement('div'),links=[],nums=[];for(const n of ns)box.append(n.cloneNode(true));
     for(const a of box.querySelectorAll('a')){links.push(a);a.replaceWith(Object.assign(document.createElement('a'),{textContent:a.textContent}));}
-    const text=box.innerHTML.replace(/\s+/g,' '),key=text.trim().replace(NUM,m=>'{'+nums.push(m)+'}');
-    if(!/[а-яё]/i.test(key)){if(ns.length===1&&ns[0].nodeType===3)ns[0].nodeValue=ns[0].nodeValue.replace(NUM,local);return;}
+    const text=box.innerHTML.replace(/\s+/g,' '),key=numbers(text.trim(),m=>'{'+nums.push(m)+'}');
+    if(!/[а-яё]/i.test(key)){if(ns.length===1&&ns[0].nodeType===3)ns[0].nodeValue=numbers(ns[0].nodeValue,local);return;}
     const w=words[key];if(w==null){if(words[text.trim()]==null)T.missing.push(key);return;}
     const out=w.replace(/\{(\d+)\}/g,(m,i)=>local(nums[i-1]??m)),parent=ns[0].parentNode,lead=/^\s/.test(text)?' ':'',tail=/\s$/.test(text)?' ':'';
     if(ns.length===1&&ns[0].nodeType===3){ns[0].nodeValue=lead+out+tail;return;}
@@ -55,7 +56,7 @@ T.prose=(root=document.body)=>{
     for(const n of [...el.childNodes])if(inline(n))ns.push(n);else{flush();if(n.nodeType===1&&!keep.test(n.nodeName))visit(n);}flush();};
   visit(root);
   for(const e of root.querySelectorAll('[aria-label],[alt]'))for(const a of ['aria-label','alt']){const t=e.getAttribute(a),nums=[];if(!t||!/[а-яё]/i.test(t))continue;
-    const key=t.replace(NUM,m=>'{'+nums.push(m)+'}');if(words[key]!=null)e.setAttribute(a,words[key].replace(/\{(\d+)\}/g,(m,i)=>local(nums[i-1]??m)));else T.missing.push(key);}
+    const key=numbers(t,m=>'{'+nums.push(m)+'}');if(words[key]!=null)e.setAttribute(a,words[key].replace(/\{(\d+)\}/g,(m,i)=>local(nums[i-1]??m)));else T.missing.push(key);}
 };
 // ---- another language --------------------------------------------------------------
 const hears=[],load=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.head.append(e);});

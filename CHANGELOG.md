@@ -8,6 +8,13 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 - World viewer: the clouds of Jupiter and Saturn stand out from 9000 km down, at the places where the volume draws them below 1450 km; before, a flat map was all one saw up there. The Great Red Spot has a closed cover of clouds and its haze is no redder than the Spot ([docs](docs/giants.md)).
 - World viewer: the clouds of the giant planets stay what they are when the camera moves. Their large shapes had been asked for in the axes of the eye, so towers and ridges slid and jumped with every step; now they belong to the planet, and a nearer eye only sees more of them ([docs](docs/giants.md), `giant_steady_check.cpp`).
+- World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
+
+- Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
+- World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
+- Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
 - Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
 - Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
 
