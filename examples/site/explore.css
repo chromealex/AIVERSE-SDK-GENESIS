@@ -205,6 +205,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The engine covers the whole page when the driver takes the picture away for good; the site says it itself, in the place of the picture (#halt). */
 #aiverse-context-lost{display:none!important}
 .renew{position:absolute;z-index:7;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100% - 32px);min-height:44px;padding:8px 20px;border-radius:99px;background:#fff;color:#04060a;font-weight:500;font-size:15px;box-shadow:0 6px 24px #000a}
+/* What flies or runs under the pointer (planes.js) */
+.plane-ring{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 6px #000a,inset 0 0 6px #0006;pointer-events:none;will-change:transform}.plane-ring[hidden]{display:none}
 /* Two lines for everything that stands over the picture on a wide screen: --line, where the panels begin, and --foot, where they end. A card, the scale of height with the globe under it, the thermometer and the clock begin at the first one; the card, the globe, the coordinates and the ages end at the second. */
 @media(min-width:821px) and (min-height:501px){
 .explore{--line:76px;--foot:30px;--globe:clamp(96px,15svh,136px)}

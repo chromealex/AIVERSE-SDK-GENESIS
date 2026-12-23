@@ -955,13 +955,14 @@ async function mount(canvas, o) {
     trace(id = '') { const b = new TextEncoder().encode(id + '\0'); return !!heap(b, p => M._world_trace(p)); },
     /// Airliners and trains (Traffic.h): what to draw; true, false or nothing: as it was.
     traffic(q = {}) { Object.assign(moving, q); M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0); return this; },
-    /// The airliner under a point, shares of the page, or null: {icao, call, type, lat, lon, altitude, speed (m/s), course, climb, ground, age, taken}. age: seconds
-    /// since a receiver heard it; the place of now is worked out from its course. The page has to say so, and view.sources with it.
-    plane(x, y) { return this.aged === 'earth' ? null : flightOf(M._world_flight(x, y, 0)); },
-    /// The same of one that is known by its address.
-    flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16))); },
-    /// To an airliner and on beside it. False when it is not in the last snapshot.
-    follow(icao, fly = true) { return !!this.flight(icao) && !!heapText('flight-' + icao, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
+    /// The airliner or the train under a point, shares of the page, within `px` pixels, or null. An airliner: {icao, call, type, lat, lon, altitude, speed (m/s),
+    /// course, climb, ground, age, taken}; age: seconds since a receiver heard it, the place of now is worked out from its course. A train: {train, kind, cars, length,
+    /// speed, lat, lon}, all of it worked out. Both with x, y, size while they are in the picture. The page has to say so, and view.sources with it.
+    plane(x, y, px = 16) { return this.aged === 'earth' || this.past ? null : flightOf(M._world_flight(x, y, 0, px / canvas.clientHeight)); },
+    /// The same of one that is known by its address, of a train by its number.
+    flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16), 0)); }, train(number) { return flightOf(M._world_train(parseInt(number, 16))); },
+    /// To an airliner (its address) or a train ('train-' and its number) and on beside it. False when there is none.
+    follow(id, fly = true) { const t = id.startsWith('train-'); return !!(t ? this.train(id.slice(6)) : this.flight(id)) && !!heapText(t ? id : 'flight-' + id, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
     sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors', ice: 'Вид льда вблизи расчётный: снимков с такого расстояния нет' },
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },

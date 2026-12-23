@@ -223,11 +223,12 @@ public:
     Cities* cities=nullptr;
     Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
-    /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits.
-    static bool flies(const std::string& id) { return id.starts_with("flight-"); }
+    /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
+    static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
     bool placed(const Visit& v, double day, Craft::Place& p) const {
         if (!flies(v.id)) return craft && craft->place(v.body,v.id,day,p);
-        Traffic::Stand s; if (!traffic || !traffic->stand(std::uint32_t(std::strtoul(v.id.c_str()+7,nullptr,16)),space.bodies[std::size_t(v.body)].radius,s)) return false;
+        Traffic::Stand s; const bool train=v.id[0]=='t'; if (!traffic) return false;
+        const auto number=std::uint32_t(std::strtoul(v.id.c_str()+(train ? 6 : 7),nullptr,16)); if (!(train ? traffic->ride(number,s) : traffic->stand(number,space.bodies[std::size_t(v.body)].radius,s))) return false;
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
@@ -1935,9 +1936,14 @@ EMSCRIPTEN_KEEPALIVE int world_visit(int body, const char* id, int fly) { return
 EMSCRIPTEN_KEEPALIVE int world_trace(const char* id) { app->dirty=true; return app->traces && app->traces->choose(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void world_traffic(int planes, int trains) { if (app->traffic) { app->traffic->planes=planes; app->traffic->railways=trains; } app->dirty=true; }
 /// Data of the airliner under a point of the page, or (x<0) of the one with this address; empty: none.
-EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao) {
-    static std::string s; const auto* t=app->traffic; const auto* f=t ? x<0 ? t->find(icao) : t->pick(x,y) : nullptr; s=f ? t->card(*f) : ""; return s.c_str();
+EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao, double most) {
+    static std::string s; s.clear(); const auto* t=app->traffic; if (!t) return s.c_str();
+    if (x<0) { if (const auto* f=t->find(icao)) s=t->card(*f); }
+    else if (const auto h=t->hit(x,y,most); h.flight) s=t->card(*h.flight); else if (h.train) s=t->card(*h.train);
+    return s.c_str();
 }
+/// A train by its number; empty: it runs no more.
+EMSCRIPTEN_KEEPALIVE const char* world_train(unsigned number) { static std::string s; const auto* t=app->traffic; const auto* r=t ? t->train(number) : nullptr; s=r ? t->card(*r) : ""; return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const char* world_craft() { return app->craftName().c_str(); }
 /// The nearest moment from now on with the Sun well above this place; the best one of the local day where it never is.
 EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
