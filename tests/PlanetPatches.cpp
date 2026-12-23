@@ -1,6 +1,7 @@
 // The patches of the Earth's ground (examples/planet/Patches.h): they change their own place only, without a step at its edge, tiles and single heights
 // agree, and the city leaves the ruins alone.
 #include "../examples/planet/EarthPatches.h"
+#include "../examples/planet/Seabed.h"
 #include "../examples/planet/Town.h"
 #include <cstdio>
 
@@ -43,6 +44,10 @@ int main() {
     // The Great Blue Hole: as wide and as deep as measured, a reef under the water round it, no land left and no step where the lagoon ends.
     { const auto hole=[&](double x, double y) { return land.height(from(17.31528,-87.53444,x,y),1); }; check(std::fabs(hole(0,0)+124)<4,"depth of the Great Blue Hole",hole(0,0)); double wide=0;
       for (double a=0;a<6.28;a+=.05) { double last=1e9; for (double s=0;s<2400;s+=1) { const double h=hole(s*std::cos(a),s*std::sin(a)); if (h<-20) wide=std::max(wide,s); if (s<1500) check(h<-.3,"land in the lagoon",h); if (s>260 && last<1e8) check(std::fabs(h-last)<1.2,"a step round the Great Blue Hole",h-last); last=h; } } check(std::fabs(wide-159)<9,"radius of the Great Blue Hole",wide); }
+    // The hills the sea bed grows by itself leave the measured floor of the hole alone; one height and a tile agree on it.
+    { Seabed::Model m; m.reefY=.5; Seabed bed(std::make_unique<Patches>(std::make_unique<Plain>(),earthPatches()),m); bed.stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}});
+      const Vec d=from(17.31528,-87.53444,0,0); check(std::fabs(bed.height(d,1)+124)<4,"depth of the hole under the sea bed",bed.height(d,1));
+      const Tile t=above(d,16); std::vector<double> h(19*19); bed.fill(t,16,h.data(),nullptr); double low=0; for (double v:h) low=std::min(low,v); check(low<-119 && low>-129,"depth of the hole in a tile",low); }
 
     // A tile has the heights that are asked one by one, and the ruins are bare of trees.
     const auto& r=town::kRuins[0]; const Vec mid=direction(r.lat,r.lon); Tile t{}; bool found=false; for (int f=0;f<6 && !found;++f) { const int n=1<<14; for (int s=0;s<2 && !found;++s) { int x=n/2, y=n/2, span=n/2; t={f,14,0,0}; for (int q=0;q<30;++q) { double best=9; int bx=x, by=y; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { const int u=std::clamp(x+i*span,0,n-1), v=std::clamp(y+j*span,0,n-1); const double e=length(normalize(Tile{f,14,u,v}.at(.5,.5))-mid); if (e<best) { best=e; bx=u; by=v; } } x=bx; y=by; span=std::max(span/2,1); } t={f,14,x,y}; found=length(normalize(t.at(.5,.5))-mid)*6371000<900; } }

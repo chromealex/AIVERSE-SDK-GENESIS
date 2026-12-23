@@ -47,6 +47,9 @@ public:
     /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
+    /// A bed whose lie is laid by hand (Patches.h) and measured: no hills are added within `inner` metres, all of them from `outer` on. Its depth is left alone.
+    struct Still { Vec at; double inner=0, outer=0; };
+    void stills(std::vector<Still> s) { stills_=std::move(s); }
     /// The heights the ground under this bed was measured with, to be told of when Ground::measure() is.
     void measure(const Survey* s) { survey_=s; broken_.clear(); }
     /// Places whose measured heights a tile leans on besides its own, by the mesh they are asked with. How broken the country round a tile is
@@ -87,6 +90,7 @@ public:
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
         bool sounded=false;
         for (const auto& d:deeps_) sounded|=length(tile.at(.5,.5)-d.at)*R_<kSounded+tile.side(R_);
+        for (const auto& q:stills_) sounded|=length(tile.at(.5,.5)-q.at)*R_<q.outer+tile.side(R_);
         calm_.clear();          // empty: no measured depth near this tile
         if (sounded) {
             calm_.resize(std::size_t(row*row));
@@ -150,6 +154,7 @@ private:
     std::function<bool(Vec)> dry_;
     mutable std::vector<std::uint8_t> dryAt_;
     std::vector<Deep> deeps_;
+    std::vector<Still> stills_;
     static constexpr double kSounded=12000;
     mutable std::vector<float> calm_;
     template<class F> struct Shape { F add{0}, reef{0}, rocky{0}, stone{0}, tint{0}, hollow{0}; };
@@ -167,6 +172,7 @@ private:
             const double w=ramp(kSounded,1500,a)*lerp(ramp(.25,.9,(sea_-h)/q.metres),1.,ramp(2500,1500,a));
             h=lerp(h,sea_-q.metres,w); calm=std::max(calm,ramp(2600,900,a));
         }
+        for (const auto& q:stills_) if (const double a=length(d-q.at)*R_; a<q.outer) calm=std::max(calm,ramp(q.outer,q.inner,a));
         return calm;
     }
     double look(const std::vector<std::uint8_t>& map, Vec d) const {

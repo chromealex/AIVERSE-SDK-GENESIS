@@ -108,7 +108,9 @@ std::unique_ptr<Surface> open(Maps m) {
     if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
-    return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
+    auto bed=std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
+    if (earth) bed->stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}});
+    return bed;
 }
 
 std::unique_ptr<Surface> openRock(Shape m) {
