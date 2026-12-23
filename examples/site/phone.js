@@ -5,8 +5,7 @@
 //   slim   on the main screen: a phone, upright or on its side (low), outside the article and the workshop of systems
 (() => {
 'use strict';
-const T = window.T, V = window.GENESIS_V || '', box = document.querySelector('#top'), $ = s => box.querySelector(s);
-const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'phone.css' + V; document.head.append(css);
+const T = window.T, box = document.querySelector('#top'), $ = s => box.querySelector(s);
 const small = matchMedia('(max-width:820px),(max-height:500px)'), low = matchMedia('(max-height:500px)');
 const button = (name, d) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tool glass ' + name; b.setAttribute('aria-expanded', false); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; box.append(b); return b; };
 const facts = button('to-facts', '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.400v.100"/>'), find = button('to-seek', '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20 20"/>');

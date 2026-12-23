@@ -65,7 +65,7 @@ window.GenesisScene = async (canvas, o) => {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings' || s.body === 'uranus-rings' || !!view.ring, altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
     get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
-    async show(w, fly = true) {
+    async show(w, fly = true, opening = null) {
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
@@ -73,7 +73,7 @@ window.GenesisScene = async (canvas, o) => {
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
       else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
-      else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; if (opening) { view.go({ body: id, lat: opening.lat, lon: opening.lon, distance: 0, tilt: 0, heading: 0, fly: false }); if (!opening.real) view.sunOver(...opening.sun); } }      // the view of the first picture (opening.js)
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
     go(q) {

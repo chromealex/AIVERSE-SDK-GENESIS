@@ -170,7 +170,7 @@ const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in 
 const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
-sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still)still.hidden=false;
+sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still){delete still.dataset.square;still.src=now.still;lay();still.hidden=false;}
   const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t);},3000);},true);
 // The engine itself stopped: its frames do not come back without a new page.
 addEventListener('error',e=>{const m=String(e.message||'');if(/RuntimeError|Aborted|out of memory|unreachable/i.test(m))halt(m);});addEventListener('unhandledrejection',e=>{const m=String(e.reason&&e.reason.message||e.reason||'');if(/Aborted|out of memory|unreachable/i.test(m))halt(m);});
@@ -184,7 +184,7 @@ function middle(){
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
 }
-function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=ph*16/9;
+function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=still.dataset.square?ph:ph*16/9;
   Object.assign(still.style,{height:ph+'px',width:pw+'px',left:a.x*w-pw/2+'px',top:a.y*h-ph/2+'px'});for(const v of [scene,stars&&stars.view])if(v)v.layout(a);}
 // Over the arcs a mouse wheel turns only them, between the names and past the last one too: the page must not move there.
 box.addEventListener('wheel',e=>{
@@ -266,9 +266,9 @@ function halt(e){
 }
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 // The first picture is a photograph of the world in its place: it stays until the scene behind it has most of its detail, or a hand or another choice wants the scene itself.
-let first=false,waiting=0;
+let first=false,waiting=0,pictured=null;      // pictured: the picture made from the scene itself (opening.js), which then opens on the same view
 async function clear(w){const me=waiting=mine,t=performance.now();let touched=false;const hand=()=>{touched=true;};box.addEventListener('pointerdown',hand,{capture:true,once:true});
-  while(waiting===me&&mine===me&&!touched&&performance.now()-t<12e3){const s=scene.state();if(s.body===w.id&&s.share>=.5)break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;box.removeEventListener('pointerdown',hand,true);}
+  while(waiting===me&&mine===me&&!touched&&performance.now()-t<(pictured?25e3:12e3)){const s=scene.state();if(s.body===w.id&&s.share>=(pictured?.95:.5))break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;box.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
@@ -279,12 +279,12 @@ async function bring(w){
     // The scene makes the ground of a rocky planet itself, from its numbers. The few it cannot build are only balls in their places: the camera
     // flies there, and the picture drawn from the numbers (stars.js) comes up over the ball. Opened by its address, with nothing to fly from, it is drawn at once.
     if(flat(w)&&!landed)paint();
-    if(raising)await raising;if(!scene){raising=(async()=>{still.hidden=!w.still||flat(w);if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
+    if(raising)await raising;if(!scene){raising=(async()=>{pictured=!place&&window.GENESIS_OPENING&&GENESIS_OPENING.id===w.id?GENESIS_OPENING:null;if(!pictured){delete still.dataset.square;still.hidden=!w.still||flat(w);if(w.still)still.src=w.still;}lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
       const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>w.set==='mine'?forge:stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat||w.set==='mine'?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)hear(v);},onHover:tell,onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();},title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
         onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
-      scene=made;need('world/helm.js').then(()=>{helm=helm||window.GenesisHelm.mount(box,{view:()=>scene&&scene.view,orbit:false});}).catch(e=>console.warn(e));lay();})();try{await raising;}finally{raising=null;}first=!still.hidden&&!place;}if(me!==mine)return;if(first&&w.still&&!flat(w)){first=false;clear(w).then(()=>{sky.classList.add('on');still.hidden=true;});}else if(!waiting||me!==waiting){waiting=0;sky.classList.add('on');still.hidden=true;}
+      scene=made;need('world/helm.js').then(()=>{helm=helm||window.GenesisHelm.mount(box,{view:()=>scene&&scene.view,orbit:false});}).catch(e=>console.warn(e));lay();})();try{await raising;}finally{raising=null;}first=!still.hidden&&!place;}if(me!==mine)return;if(first&&(pictured||w.still)&&!flat(w)){first=false;clear(w).then(()=>{sky.classList.add('on');still.hidden=true;});}else if(!waiting||me!==waiting){waiting=0;sky.classList.add('on');still.hidden=true;}
     if(w.sown)$('#cap').textContent=T('Рисую поверхность…');
-    if(!await scene.show(w,!calm&&!!landed&&!place)||me!==mine)return;
+    if(!await scene.show(w,!calm&&!!landed&&!place,!landed&&pictured)||me!==mine)return;
     if(w.sown&&!((scene.view.others||{})[w.id]||{drawn:[]}).drawn?.includes('ground'))w.flies=w.sown=false;
     landed=w;pins(w);if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place)scene.go({...place,hour:11,fly:false});height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js',w.id==='enceladus'&&'world/inside.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(w.id==='enceladus'&&window.GenesisInside&&!inner)inner=window.GenesisInside.mount(box,{view:()=>scene&&scene.view});if(me===mine)tellAll('genesis:land',{world:w,view:scene,sky,spots});

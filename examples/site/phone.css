@@ -59,7 +59,7 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 .explore.slim.stars.seeking :is(#wheel,.arc,#moons){visibility:hidden}
 /* Panels of a black hole and of the way inside a moon */
 .explore.slim .g-fall:not([hidden]){left:var(--l);right:64px;top:auto;bottom:calc(var(--panel) + 44px);width:auto}
-.explore.slim .arcs{top:auto;bottom:calc(var(--panel) + 44px);min-height:36px;font-size:13px}
+.explore.slim .arcs{display:none!important}
 /* Near the ground nothing of the choice is left: the sticks have the lower corners (atlas/touch.js). */
 .explore.slim.pilot .bar{height:var(--row);padding:var(--t) var(--r) 0 var(--l)}
 .explore.slim.pilot{--stick:clamp(92px,13vmax,112px)}.explore.slim.pilot .sticks{--stick:clamp(92px,13vmax,112px)}
