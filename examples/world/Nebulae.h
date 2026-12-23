@@ -154,6 +154,7 @@ void main(){ vec3 d=rayTo(vUv), e=uEye.xyz, i=1./(abs(d)+1e-6)*sign(d+1e-9), a=(
   if(w>0.) oF=vec4(wt/w);
   // The eye meets light too faint for colour; what it can tell apart is greenish grey.
   if(uMore.y>.5){ float l=dot(S,vec3(.25,.60,.15)); S=mix(S,vec3(.72,1.,.86)*l,.88)*uMore.z*1.2; }
+  if(uZ.w<0.) S*=mix(.45,1.,smoothstep(.5,2.,length(e)));       // inside such a body light comes from everywhere: the picture is exposed for it
   o=vec4(S,T); }
 )";
     // Frames are gathered where the gas was seen before; what the neighbours do not confirm is let go.
