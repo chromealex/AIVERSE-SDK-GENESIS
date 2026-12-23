@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=2cd67157f6'</script>
+<head><script>window.GENESIS_V='?v=b2b6f50aea';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -647,7 +647,13 @@ return q==='new'||q!=='old'&&(touch||kept==='new'||/^(localhost|127\.0\.0\.1)$/.
 /* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
 if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
 for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'])add(f,'script');
-for(const f of ['world/engine.wasm','globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v,...(/^#?(earth.*)?$/.test(location.hash)?['world/earth-half.jpg']:[])])add(f,'fetch',true);}
+/* A built site has lighter files for a first visit (lighten() of examples/site.py): the names are chosen as world.js does. */
+const light=window.GENESIS_PACKED,g='atlas/earth/globe/'+(light?'first-':'');let br='';if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}
+const lean=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
+for(const f of ['globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v])add(f,'fetch',true);
+/* The megabytes wait for the still picture (opening.js), half a second at most: it is what a visitor sees first. */
+let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;for(const f of ['world/engine.wasm'+br,'world/ground.wasm'+br,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
+setTimeout(heavy,500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
 /* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
 window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
 s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
@@ -691,7 +697,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script src="atlas/i18n.js?v=2cd67157f6"></script>
+<script src="atlas/i18n.js?v=b2b6f50aea"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -721,23 +727,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=2cd67157f6"></script>
-<script src="atlas/star.js?v=2cd67157f6"></script>
-<script src="atlas/glass.js?v=2cd67157f6"></script><script src="atlas/slide.js?v=2cd67157f6"></script>
-<script src="atlas/daytime.js?v=2cd67157f6"></script>
-<script src="atlas/lamp.js?v=2cd67157f6"></script>
-<script src="atlas/touch.js?v=2cd67157f6"></script>
-<script src="atlas/detail.js?v=2cd67157f6"></script>
-<script src="atlas/manometer.js?v=2cd67157f6"></script>
-<script src="atlas/thermometer.js?v=2cd67157f6"></script>
-<script src="article.js?v=2cd67157f6"></script>
-<script src="satellites.js?v=2cd67157f6"></script>
-<script src="arc.js?v=2cd67157f6"></script>
-<script src="holes.js?v=2cd67157f6"></script>
-<script src="neutrons.js?v=2cd67157f6"></script>
+<script src="site.js?v=b2b6f50aea"></script>
+<script src="atlas/star.js?v=b2b6f50aea"></script>
+<script src="atlas/glass.js?v=b2b6f50aea"></script><script src="atlas/slide.js?v=b2b6f50aea"></script>
+<script src="atlas/daytime.js?v=b2b6f50aea"></script>
+<script src="atlas/lamp.js?v=b2b6f50aea"></script>
+<script src="atlas/touch.js?v=b2b6f50aea"></script>
+<script src="atlas/detail.js?v=b2b6f50aea"></script>
+<script src="atlas/manometer.js?v=b2b6f50aea"></script>
+<script src="atlas/thermometer.js?v=b2b6f50aea"></script>
+<script src="article.js?v=b2b6f50aea"></script>
+<script src="satellites.js?v=b2b6f50aea"></script>
+<script src="arc.js?v=b2b6f50aea"></script>
+<script src="holes.js?v=b2b6f50aea"></script>
+<script src="neutrons.js?v=b2b6f50aea"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=2cd67157f6"></script>
-<script src="wildlife.js?v=2cd67157f6"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 15:04 · bc54aff · 01f950e</small>
+<script src="sound.js?v=b2b6f50aea"></script>
+<script src="wildlife.js?v=b2b6f50aea"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 15:23 · bd0dce6 · 01f950e</small>
 </body>
 </html>
