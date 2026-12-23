@@ -62,6 +62,9 @@ for (const q of JSON.parse(require("fs").readFileSync(process.argv[4])).neutrons
   if (!q.ms) { is(w, up, "none"); continue; } const l = is(w, up, "model", "pulsar:" + q.id).layers[0], x = S.make.pulsar(l.with), turns = x.length / S.RATE / (q.ms / 1e3); about(turns, Math.round(turns), 1e-4, q.id + " turns whole"); about(l.with.turn, q.ms / 1e3, 1e-9, q.id + " keeps its time");
   let sum = 0, top = 0; for (const v of x) { sum += v * v; top = Math.max(top, Math.abs(v)); } sum = Math.sqrt(sum / x.length); ok(sum > .02 && sum < .11 && top <= .951, `${q.id}: rms ${sum}, top ${top}`);
   if (q.mate) is({ id: q.mate.id, set: "far", kind: "star", beside: q, mate: q.mate, radiusKm: 9000 }, up, "model", "pulsar:" + (q.mate.ms ? q.mate.id : q.id)); for (const p of q.planets || []) is({ id: p.id, set: "far", kind: "planet", pulsar: q, starK: q.kelvin, radiusKm: 3000 }, up, "model", "pulsar:" + q.id); }
+// Stars unlike the Sun: those that boil are heard, the dwarfs say why they are silent.
+for (const q of JSON.parse(require("fs").readFileSync(process.argv[5])).suns) for (const b of q.bodies) { const small = b.radiusSun < .05 || b.massSun < .075, w = { id: b.id, set: "far", kind: "star", sun: q, member: b, starK: b.kelvin, starR: b.radiusSun, starL: b.radiusSun ** 2 * (b.kelvin / 5772) ** 4, starM: b.massSun, radiusKm: b.radiusSun * 695700 };
+  is(w, up, small ? "none" : "model"); if (!small) { const v = S.star(w), hz = v.peak * 1e-6 * v.faster; ok(hz > 70 && hz < 9000, `${b.id} trembles at ${hz} Hz`); } }
 // The sums: finite, never clipped hard, as loud as each other, and the loop closes without a step.
 for (const [n, w] of [["wind", { cut: 2900, u: 5 }], ["wind", { cut: 60, u: .35 }], ["wind", { cut: 6000, u: 90 }], ["waves", { period: 3.7, foam: 900 }], ["deep", {}], ["rain", { heavy: 1, low: 1 }], ["rain", { heavy: 64, low: 2.2 }], ["star", S.star(world("sun"))], ["star", S.star(dwarf)], ["hole", { m: 21.2, busy: true }], ["hole", { m: 40.7, busy: true }]]) {
   const x = S.make[n](w); let sum = 0, top = 0, jump = 0; for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; top = Math.max(top, Math.abs(x[i])); if (i) jump = Math.max(jump, Math.abs(x[i] - x[i - 1])); }
@@ -89,7 +92,7 @@ def main():
     if not node:
         print("words and files checked; the rest needs node")
         return 77
-    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json"), str(ROOT / "examples/world/holes.json"), str(ROOT / "examples/world/neutrons.json")], check=True)
+    subprocess.run([node, "-e", LOGIC, str(SITE / "sound.js"), str(ROOT / "examples/solar/bodies.json"), str(ROOT / "examples/world/holes.json"), str(ROOT / "examples/world/neutrons.json"), str(ROOT / "examples/world/suns.json")], check=True)
     print("words in every language, every sound under its label")
     return 0
 

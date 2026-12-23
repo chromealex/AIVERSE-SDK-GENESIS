@@ -24,6 +24,9 @@ struct StarSpec {
     bool spots=true;                        // the measured map of spots; it belongs to the Sun
     bool gilded=true;                       // golden as pictures of the Sun are; false: the star's own colour, for stars are told apart by it
     std::uint32_t seed=1;                   // of the prominences
+    double spin=0;                          // s, one turn: a star that spins fast is flattened by it, its poles are hotter; 0: too slow to show
+    Vec face{0,0,0};                        // the middle of the brighter half of a star of two faces, own axes; how much brighter is its length
+    double faceTurn=0;                      // s in which it goes round; 0: it stands in the star's axes
     float tint[3]{1,1,1};                   // light beside the Sun's, linear: GenesisStar.linear() of star.js, luminance 1
     /// Distance between granules, m: 1300 km on the Sun.
     double granule() const { return 1300e3*(kelvin/5772)*(274/gravity); }
@@ -87,15 +90,16 @@ public:
         if (!ok_) error_="star: "+dev.lastError()+noise_.error()+around_.error();
         return ok_;
     }
-    void add(int body, const StarSpec& s) { Sun& q=suns_[body]; q=Sun{}; q.spec=s; plant(q); }
+    void add(int body, const StarSpec& s) { Sun& q=suns_[body]; q=Sun{}; q.spec=s; q.shape=Drop::spinning(s); plant(q); }
     /// Another size or heat of the same star; its gas goes on.
-    void change(int body, const StarSpec& s) { const auto i=suns_.find(body); if (i==suns_.end()) { add(body,s); return; } i->second.spec=s; plant(i->second); }
+    void change(int body, const StarSpec& s) { const auto i=suns_.find(body); if (i==suns_.end()) { add(body,s); return; } i->second.spec=s; if (s.spin>0) i->second.shape=Drop::spinning(s); plant(i->second); }
     void remove(int body) { suns_.erase(body); }
     /// A heavy neighbour: `to` metres from the star's centre in its own axes, gm: G times its mass, m3/s2. A close one draws the
     /// star out into a drop and gathers its wind; a far one changes nothing. Call it when it moves, before prepare().
     void partner(int body, Vec to, double gm) {
         const auto i=suns_.find(body); if (i==suns_.end()) return; Sun& s=i->second; const double far=length(to), own=s.spec.gravity*s.spec.radius*s.spec.radius;
         s.toward=to*(1/std::max(far,1.0)); const double q=gm/std::max(own,1.0);
+        if (s.shape.spun) s.shape=Drop{};
         if (std::fabs(far/std::max(s.shape.apart,1.0)-1)<.002 && std::fabs(q/std::max(s.shape.q,1e-12)-1)<.002 && s.shape.radius==s.spec.radius) return;
         s.shape=Drop::of(q,far,s.spec.radius);
     }
@@ -174,22 +178,26 @@ public:
 private:
     static constexpr int kLoops=5, kMarks=8;
     struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };
-    struct Block { float4 eye, low, size, tint, heat, spot, time, at[5], loop[kLoops], arch[kLoops], kind, pull, form, mark[kMarks], flash; };     // as kBlock
+    struct Block { float4 eye, low, size, tint, heat, spot, time, at[5], loop[kLoops], arch[kLoops], kind, pull, form, mark[kMarks], flash, face; };     // as kBlock
     struct Loop { Vec up; double turn=0, half=0, high=0, thick=0, kind=0; };
     // The shape of a star beside a heavy neighbour: a surface of equal potential of both and of their turning (Roche). Lengths
     // in distances between the two, potential in G times the star's mass over that distance.
     struct Drop {
-        bool on=false; double q=0, apart=0, radius=0, level=0, top=0, pull=1;
+        bool on=false, spun=false; double q=0, apart=0, radius=0, level=0, top=0, pull=1;
         double psi(Vec p, Vec to) const { return 1/length(p)+q*(1/length(p-to)-dot(p,to))+.5*(1+q)*(dot(p,p)-p.y*p.y); }
         double reach(Vec d, Vec to) const { double lo=.02, hi=top; for (int i=0;i<40;++i) { const double m=(lo+hi)/2; (psi(d*m,to)>level ? lo : hi)=m; } return (lo+hi)/2; }
         double size() const { double v=0; constexpr int n=16; for (int i=0;i<n;++i) for (int j=0;j<2*n;++j) { const double y=(i+.5)*2/n-1, a=(j+.5)*std::numbers::pi/n, c=std::sqrt(1-y*y); v+=std::pow(reach({c*std::cos(a),y,c*std::sin(a)},{1,0,0}),3); } return std::cbrt(v/(2*n*n)); }
         static Drop of(double q, double apart, double radius) {
-            Drop d; d.q=q; d.apart=apart; d.radius=radius; const double r=radius/std::max(apart,1.0); if (q*r*r*r<.004) return d;
+            Drop d; d.q=q; d.apart=apart; d.radius=radius; const double r=radius/std::max(apart,1.0); if ((q>0 ? q : 1)*r*r*r<.004) return d;
             // The neck between the two: beyond it gas falls to the neighbour, so the star cannot be larger.
             const Vec to{1,0,0}; double lo=.01, hi=.99; for (int i=0;i<50;++i) { const double x=(lo+hi)/2, g=-1/(x*x)+q*(1/((1-x)*(1-x))-1)+(1+q)*x; (g<0 ? lo : hi)=x; }
             d.on=true; d.top=lo; const double neck=d.psi({lo,0,0},to); double a=neck*1.0005, b=neck*4+4/r;
             for (int i=0;i<36;++i) { d.level=(a+b)/2; (d.size()>r ? a : b)=d.level; }
             const double far=d.reach({0,1,0},to); d.pull=1/(far*far); d.top=std::min(d.top,d.reach(to,to)*1.002); return d;
+        }
+        /// Turning alone, no neighbour: lengths in the radius at which a stone would circle the star in one turn of it.
+        static Drop spinning(const StarSpec& s) {
+            if (!(s.spin>0)) return {}; const double w=2*std::numbers::pi/s.spin; Drop d=of(0,std::cbrt(s.gravity*s.radius*s.radius/(w*w)),s.radius); d.spun=true; return d;
         }
     };
     struct Sun { StarSpec spec; Block block{}; std::array<Loop,kLoops> loops; std::array<Loop,kMarks> marks; Drop shape; Vec toward{1,0,0}; double age=0; bool ready=false; };
@@ -235,6 +243,8 @@ private:
         const double beat=t/2600, k=beat-std::floor(beat); const auto n=std::uint32_t(std::fmod(std::floor(beat),1e6))*2654435761u; const auto& m=s.marks[(n>>13)%5];
         const double blaze=q.flares() ? std::min(k/.03,1.)*std::exp(-k*7)*(.25+double(n>>22)/1024) : 0;
         b.flash={float(q.spotHeat()),float((n>>13)%5),float(blaze<.004 ? 0 : blaze),float(s.shape.on ? s.shape.pull : 1)};
+        const double two=length(q.face), way=q.faceTurn>0 ? std::fmod(f.julianDay*86400,q.faceTurn)/q.faceTurn*2*std::numbers::pi : 0, fc=std::cos(way), fs=std::sin(way);
+        b.face=pack(two>0 ? Vec{q.face.x*fc+q.face.z*fs,q.face.y,q.face.z*fc-q.face.x*fs}*(1/two) : Vec{1,0,0},two);
     }
     void bind(gfx::Device& dev, const Sun& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{};
@@ -285,6 +295,7 @@ layout(std140) uniform U3 {     // U1 is the engine's
   vec4 sForm;     // mass of the neighbour against the star's, metres between them, potential of the surface, its farthest point
   vec4 sMark[8];  // spots of other stars: place, radius in radians
   vec4 sFlash;    // heat of spots against the star's; a flare: beside which spot, how bright; gravity at the poles
+  vec4 sFace;     // the middle of the brighter half of a star of two faces, how much brighter
 };
 )";
     static constexpr const char* kShared=R"(
@@ -378,8 +389,8 @@ void main(){
   vec3 east=normalize(vec3(n.z,0.,-n.x)+vec3(1e-6,0.,0.)), north=cross(n,east);
   vec2 uv=vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265);
   float px=6.2831853*R/max(sSpot.z,1.), lodS=clamp(log2(foot/px),0.,8.); vec3 spot=spotAt(uv,lodS); if(spot.x>-3.&&foot<px*.25) spot=spotAt(uv,-1.);
-  float s=.982, low_=boils&&!pulled?1.-smoothstep(1.8e6,9e6,sEye.w/big):0.; if(boils){
-  float texel=sSize.y/256., broad=smoothstep(60.,500.,big), lod=max(broad*3.4,log2(foot/texel)+low_*1.3), see=1.-smoothstep(.45,1.3,foot/sLow.w);
+  float s=.982, broad=smoothstep(60.,500.,big), low_=boils&&!pulled?1.-smoothstep(1.8e6,9e6,sEye.w/big):0.; if(boils){
+  float texel=sSize.y/256., lod=max(broad*3.4,log2(foot/texel)+low_*1.3), see=1.-smoothstep(.45,1.3,foot/sLow.w);
   // The visible surface is not smooth: granules swell by tens of kilometres, a spot lies half a thousand deeper.
   vec3 g=vec3(.5,.54,1.); float deepS=clamp((spot.x+1.)*.12,0.,1.)*.4+clamp((spot.y+1.)*.25,0.,1.)*.6;
   // From near by the gas is a fog that thins out upwards within some tens of kilometres: it is gathered along the ray, so granules
@@ -449,7 +460,13 @@ void main(){
   if(sKind.w>0.){ vec3 p=n*1.7; float a=fract(sTime.w/21600.), w=abs(2.*a-1.); vec3 drift=vec3(0.,.12,.05); vec2 x=textureLod(uWide,p+drift*a,0.).rg, y=textureLod(uWide,p.yzx+.4+drift*fract(a+.5),0.).rg; vec3 p2=n*4.3; float f=mix(textureLod(uGas,p2-drift*a,0.).a,textureLod(uGas,p2.zxy+.2-drift*fract(a+.5),0.).a,w);
     s+=(mix(x.g+x.r*.5,y.g+y.r*.5,w)-.72+(f-.5)*.5)*.13*sKind.w; }
   // Where gravity is weaker the gas is cooler: the drawn out side of a hot star is dimmer (von Zeipel), of a cool one hardly.
-  if(pulled) s*=pow(clamp(weight,.05,1.5),mix(.08,.25,sKind.y));
+  // Gas that does not boil is even; a faint slow shimmer is drawn so that the ball is not a flat disc.
+  if(!boils){ vec3 w=vec3(textureLod(uGas,n*.7+.2,0.).ga,textureLod(uGas,n.zxy*.7+.6,0.).g)-.5; float a=textureLod(uWide,n*.55+w*.35+sTime.w*3e-6,0.).g+textureLod(uGas,n*1.7+w*.6-sTime.w*5e-6,0.).a*.6-.8; s*=1.+a*.10*(1.-.5*sKind.y*step(sHeat.w,1.)); }
+  if(sFace.w>0.) s*=1.+sFace.w*(smoothstep(-.16,.16,dot(n,sFace.xyz)+(textureLod(uGas,n*1.1+.3,0.).a-.5)*.5)-.5);
+  if(pulled){ s*=pow(clamp(weight,.05,1.5),mix(.08,.25,sKind.y));
+    if(sForm.x>0.&&sKind.y<.5&&broad<.5){ // A star kept turning as fast as its pair is covered with fields: large dark and bright clouds, and the side towards the hot neighbour is warmed by it.
+      vec3 v=n*vec3(1.,1.3,1.), k=(vec3(textureLod(uGas,v*1.9+.2,0.).ga,textureLod(uGas,v.zxy*1.9+.6,0.).g)-.5)*.35; float a=textureLod(uWide,v*1.3+k,0.).g-.5, f=textureLod(uGas,v*3.1+k*.8+sTime.w*2e-7,0.).a-.5, h=textureLod(uGas,v.yzx*7.3+k*2.-sTime.w*4e-7,0.).g-.5, i=textureLod(uGas,v.zxy*21.+k*3.,0.).g-.5;
+      s+=a*.055+f*.036+h*.030+i*.026; s*=1.+.04*smoothstep(-.1,.8,dot(n,sPull.xyz)); } }
   // Spots of other stars: none has been seen in place, only their share of the disc is known.
   float blaze=0.;
   for(int i=0;i<8;i++){ float a=sMark[i].w; if(a<=0.) break; vec3 c=sMark[i].xyz; float near_=dot(n,c); if(near_<cos(min(a*1.9,1.5))) continue;
@@ -462,7 +479,8 @@ void main(){
   if(low_>0.){ float m0=clamp(-dot(d,n0),0.,1.), e=low_*(1.-smoothstep(.004,.045,m0)); s=mix(s,.985,e); mu=mix(mu,m0,e); }
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mix(mu,.30+.70*mu,low_));
   I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.8*uMore.z)*uMore.w)*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.05+.45*sKind.y),uMore.z);     // uMore.z: its own colour, not gold
-  I*=exp(-tuft*vec3(.72,1.9,3.)); I*=1.+vec3(.75,.42,.03)*low_;
+  if(pulled&&sForm.x>0.&&sKind.y<.5&&broad<.5){ vec3 k=pow(sTint.rgb,vec3(.9)); I*=k/dot(k,vec3(.2126,.7152,.0722)); }      // beside blue gas its own colour is seen the better
+  I*=exp(-tuft*vec3(.72,1.9,3.)); I*=1.+mix(vec3(.75,.42,.03),vec3(.25),uMore.z)*low_*min(1.,sKind.x*1.6);
   I+=arches(d,t,uMore.x);
   I+=vec3(.86,.95,1.1)*blaze*3.;
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
@@ -477,6 +495,12 @@ void main(){
   vec3 e=sEye.xyz+sLow.xyz; float len=length(e), b=-dot(e,d), over=sEye.w*(sEye.w+2.*R), r, high; vec3 q;
   if(b>0.){ high=(over-b*b)/(sqrt(max(R*R+over-b*b,1.))+R); r=R+high; q=d*b; } else { high=sEye.w; r=len; q=vec3(0.); }
   high=max(high,0.); vec3 n=(e+q)/r, c=vec3(0.); float solid=0.; float x=r/R;
+  // A star flattened by its turning: heights are counted from its own edge.
+  if(pulled&&sForm.x<=0.){ float c2=dot(n.xz,n.xz), k=1./sForm.z; for(int i=0;i<8;i++) k=1./(sForm.z-.5*k*k*c2); x=max(r/(k*sForm.y),1.); }
+  // A drop: how far the ray passes its surface, there the gas glows too, in threads that stand on the star.
+  if(pulled&&sForm.x>0.){ vec3 E=e/sForm.y; float ball=sForm.w*1.3, m=dot(E,d), h=m*m-dot(E,E)+ball*ball; if(h>0.&&-m+sqrt(h)>0.){ h=min(sqrt(h),sForm.w*.45); float lo=max(-m-h,0.), hi=max(-m+h,0.); for(int i=0;i<12;i++){ float u=(lo+hi)*.5; if(dot(slopeOf(E+d*u),d)>0.) lo=u; else hi=u; }
+      vec3 p=E+d*lo, g=slopeOf(p), k=normalize(p); float gap=max(sForm.z-psi(p),0.)/max(length(g),.2)*sForm.y/R, th=textureLod(uGas,k*2.1+sTime.w*2e-7,0.).a-.5+.6*(textureLod(uGas,k*6.3+.4,0.).a-.5);
+      c+=(.030*exp(-gap*30.)+.0045*exp(-gap*(9.-8.*th))*(1.+1.2*th)*smoothstep(.42,.12,gap))*smoothstep(ball,ball*.8,length(p))*smoothstep(.82,.40,dot(p,sPull.xyz)/max(sForm.w,.01)); } }
   // The corona: electrons scatter the light of the disc; its brightness falls as in an eclipse, compressed to fit a picture.
   float edge=sqrt(max(over,1.));
   if(x<9.&&sKind.z>0.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2+sMark[0].xyz*.6,0.).g, f=textureLod(uGas,n*1.35+sMark[1].xyz*.6+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
@@ -484,12 +508,12 @@ void main(){
     float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.02,1.,smoothstep(3e4,6e5,edge*uMore.x))*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*sKind.z; c+=vec3(1.,.93,.84)*k; }
   // The wind of a hot bright star: its light drives off so much gas that the gas itself glows with scattered light, about a
   // hundredth of the disc at the edge. It comes in clumps, and a heavy neighbour gathers it into a stream towards itself.
-  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH), sum=0.;
-    for(int k=0;k<MARCH;k++){ vec3 p=(e+d*(a+dt*(float(k)+.5)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
+  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH/2), sum=0.;
+    for(int k=0;k<MARCH/2;k++){ vec3 p=(e+d*(a+dt*(float(k)+.5)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
       float lump=textureLod(uGas,m*1.9+vec3(0.,0.,l*.22-sTime.w*4e-6),0.).a*.6+textureLod(uWide,m*2.3-l*.13+sTime.w*2e-6,0.).g*.6, den=exp((lump-.55)*3.4)/(l*l*v);
       if(pulled){ float side=length(p-sPull.xyz*dot(p,sPull.xyz)), far=sForm.y/R; den+=to>0.?14.*exp(-side*side/(.055+.05*max(far-l,0.)*max(far-l,0.)))*smoothstep(far*1.02,far*.9,l)*(.4+lump)/max(l,.6):0.; }
       sum+=den*(1.-sqrt(max(1.-1./max(l*l,1.),0.))); }
-    c+=sKind.w*sum*dt/R*.024; }
+    c+=sKind.w*sum*dt/R*(pulled?.024:.015)*smoothstep(14.,3.,x); }
   if(sKind.y>.3) c+=.05*pow(max(x,1.),-14.)*sKind.y;
   // Spicules: jets of gas three hundred kilometres wide that rise to five or ten thousand and fall back within minutes. They stand
   // in bushes that lean apart, thin and clear, no two of one height, and only the lowest few thousand kilometres are closed.

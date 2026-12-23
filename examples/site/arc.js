@@ -19,7 +19,7 @@ function make({worlds,T,main,orbits,names={},icons}){
     return {...base,id:r[0],title:names[r[0]]||r[1],sub:T(sun?{dwarf:'карликовая планета',comet:'комета'}[r[13]]||'астероид':'спутник'),kind:sun?r[13]:'moon',parent:h.id,thumb:sun&&r[13]!=='dwarf'?icons.rock:`solar/moons/${r[0]}.webp`,radiusKm:r[12]||null,
       ...(sun?{au:r[2]*695700/1.495979e8,ecc:r[3]}:{orbitKm:r[2]*h.radiusKm,awayKm:h.awayKm,nearKm:h.nearKm,farKm:h.farKm}),periodDays:360/r[5],line:sun?'':T('Маленький спутник. Отсюда виден только точкой на своей орбите.')};});
   const craft=(c,b)=>{const w=byId(c.live||c.id);if(w&&w.kind==='craft')return w;
-    return once(b.id+'/'+c.id,()=>({...base,id:c.id,live:c.live,card:c.id,landed:!!c.at,title:T.code==='ru'?c.name.ru:c.name.en,sub:T('космический аппарат'),kind:'craft',parent:b.id,thumb:c.model?`craft/models/${c.model}.webp`:icons.craft,line:T(c.found||'')}));};
+    return once(b.id+'/'+c.id,()=>({...base,id:c.id,live:c.live,card:c.id,landed:!!c.at,title:T.code==='ru'?c.name.ru:c.name.en,sub:T('космический аппарат'),kind:'craft',parent:b.id,thumb:c.model||c.live?`craft/models/${c.model||c.live}.webp`:icons.craft,line:T(c.found||'')}));};
   const has=(l,id)=>l.some(x=>x.id===id||x.live===id);
   function group(b,key,title,kind,all,q){
     if(!all.length)return [];if(all.length<=FEW)return all;const id=`${b.id}-${key}`,open=q.open&&(q.open===true||q.open.has(id))||q.chosen&&has(all,q.chosen);

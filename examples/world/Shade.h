@@ -174,7 +174,13 @@ float sunMaps(vec3 p,vec3 n,float off) {
     return sum;
 #endif
 }
-float sunShadeOff(vec3 p,vec3 n,float off) { return cloudLit(p,sunMaps(p,n,off)); }
+float sunShadeOff(vec3 p,vec3 n,float off) {
+#ifdef AIR_ROOF
+    return cloudLit(p,sunMaps(p,n,off));
+#else
+    return sunMaps(p,n,off);       // no air before it: such a shader takes the clouds elsewhere, as Herd.h does
+#endif
+}
 float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
 
