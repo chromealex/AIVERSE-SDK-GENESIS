@@ -147,6 +147,9 @@ public:
         if (!drawn) return;
         p->eye=f.eye; p->seen=true; p->share=1-smooth(7e5,kTop,z);
     }
+    /// The ball and its air, drawn first on the way to a giant: they take a sixth to a quarter of a second each.
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { if (ok_) { to.push_back(ball_.pipeline()); to.push_back(place_.pipeline()); } }
+    bool dress(gfx::Device& dev, const Frame&, std::size_t k) override { (k ? place_ : ball_).use(dev); dev.setTexture(0,none_); dev.setTexture(1,none_); return true; }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Planet* p=find(f.body); if (!p || !draws(f) || p->share>=1) return;
         ball_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,p->rings.valid() ? p->rings : none_); if (noisy_) dev.setTexture(2,noise_.body()); put(dev,*p,f,true); dev.draw(3);
@@ -344,6 +347,7 @@ vec3 hurricanes(vec3 u,vec3 q,inout vec4 dye,inout float h,out float calm){
     float hole=B.z>0.?1.-smoothstep(B.z*.92,B.z*1.04,r):0.,ring=B.z>0.?smoothstep(B.z*.98,B.z*1.05,r)*(1.-smoothstep(B.z*1.05,B.z*1.7,r)):0.; float arm=sin(atan(a.y,a.x)*2.+(B.y<0.?-1.:1.)*7.*log(max(r,.02)))*in_*smoothstep(B.z*1.1,B.z*1.6+.1,r)*step(.01,B.z);
     h+=ring*.75-hole*.9+arm*.35; dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*max(hole,(B.z>0.?.35:1.)*(1.-smoothstep(.55,1.05,r)))); }
   return q; }
+vec3 eddyFrom=vec3(0.);      // where the large eddies took the gas of the place from, before the fine folds
 vec4 eddies(vec3 p,vec3 n,float w,out vec3 slope){
   vec3 q=p,u=normalize(p); float h=0.,a=1.,al=abs(n.y),storm=uStorm.x,calm=0.,curl=0.,w0=w,rough=mix(.12,1.,smoothstep(.34,.66,al)); slope=vec3(0.); vec4 dye=vec4(0.);
   stormHex(u,q,dye,curl,uStorm.z); if(uStorm.w>0.) q=stormTurn(u,q,dye,curl,calm);
@@ -354,7 +358,7 @@ vec4 eddies(vec3 p,vec3 n,float w,out vec3 slope){
     // Young small eddies, not yet drawn out by the large ones: they tear the smooth bands of the curls.
     float torn=smoothstep(-.25,.35,noised(u*26.,95u).x)*mix(.25,1.,rough)*storm*(1.-calm*.8); vec3 v=u; float m=.030; for(int k=0;k<CURLS-1;k++){ float f=smoothstep(2.*w0,5.*w0,m)*torn; if(f<=0.) break; vec4 e=noised(v/m,uint(350+k)); vec3 go=cross(n,e.yzw)*m*.34*f; v+=go; q+=go*.55; curl+=(.25-abs(e.x))*f*.62*pow(.86,float(k)); m*=.5; }
     w*=min(wide,9.); }
-  float l=uDetail.x; vec3 st=vec3(1.,mix(uDetail.z,1.,rough*storm),1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x), push=mix(.17,.17+.20*rough+.14*rough*busy,storm)*(uIce.x>0.?.4:1.); if(storm>0.) l*=mix(1.,3.4,storm);
+  eddyFrom=normalize(q); float l=uDetail.x; vec3 st=vec3(1.,mix(uDetail.z,1.,rough*storm),1.); float busy=.45+1.1*smoothstep(-.25,.45,noised(p*vec3(1.,2.6,1.)/(l*9.),77u).x), push=mix(.17,.17+.20*rough+.14*rough*busy,storm)*(uIce.x>0.?.4:1.); if(storm>0.) l*=mix(1.,3.4,storm);
   for(int k=0;k<FOLDS;k++){ float f=smoothstep(1.4*w,3.5*w,l)*busy; if(f<=0.) break; vec4 e=noised(q*st/l,uint(k+11)); vec3 g=e.yzw*st; q+=cross(n,g)*l*push*f; float ridge=(.32-abs(e.x))*1.6; h+=mix(e.x,ridge,storm*.55)*a*f; slope+=(g-n*dot(g,n))*a*f*(1.-storm*.55*(e.x>0.?1.:0.)*2.); l*=.53; a*=mix(.74,.80,storm); }
   q=normalize(q); float lat=asin(clamp(q.y,-1.,1.)); lat=atan(tan(lat)/(uFlat*uFlat)); vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,.5-lat/3.14159265);
   vec3 c=lin(textureLod(uMap,uv,max(log2(max(w,w0)*.16*float(textureSize(uMap,0).x)),0.)).rgb);
@@ -383,7 +387,13 @@ void main(){
   vec3 d=lensRay(vUv), e=vec3(bEye.x,bEye.y/uFlat,bEye.z), g=vec3(d.x,d.y/uFlat,d.z); float a=dot(g,g), b=dot(e,g), q=b*b-a*bSun.w; if(q<0.||b>0.||bSun.w<=0.) discard; float t=bSun.w/(-b+sqrt(q));
   vec3 p=bEye.xyz+d*t, n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl; float mu=max(-dot(n,d),0.), m0=dot(n,bSun.xyz), w=uPix*t/max(sqrt(mu),.12);
   vec4 k=eddies(p,n,w,sl); vec3 c=k.rgb*(1.+uDetail.y*k.w); if(uIce.x>0.) c*=mix(iceShade(n,bSun.xyz,m0,w),1.,stormOwn); 
-  if(bMore.z>0.&&uIce.x<=0.){ float W=w*bLight.w,far=t*bLight.w/max(sqrt(mu),.12),on=(1.-smoothstep(1.6e6,9.0e6,far))*mix(.45,1.,uStorm.y); if(on>0.){ float calm; vec3 q=stormCarry(p,calm)*bLight.w+n*bRings.w,to=bSun.xyz-n*m0; float a=clamp(k.w,-1.,1.),l=max(length(to),.02),step_=max(1.4e4,W*2.5); vec2 h0=topAt(q,a,W,calm),h1=topAt(q+to/l*step_,a,W,calm),h2=topAt(q+to/l*step_*3.,a,W,calm);
+  // High up the eddies themselves stand out, softly: billows drawn out along them, lit from the side. Lower down the single clouds come.
+  vec3 px=dFdx(p),py=dFdy(p),qx=dFdx(eddyFrom),qy=dFdy(eddyFrom);
+  if(bMore.z>0.&&uIce.x<=0.){ float along=t*bLight.w/max(sqrt(mu),.12),soft=(1.-smoothstep(5e6,2.2e7,along))*mix(.45,1.,uStorm.y);
+    float lod=log2(max(max(length(qx),length(qy))*bLight.w/2.6e6*float(textureSize(tex2,0).x),1.))+1.6; vec3 from=eddyFrom*bLight.w/2.6e6; float rise=(textureLod(tex2,from,max(lod,1.)).a-.5)*2.6+(textureLod(tex2,from*2.7+.31,max(lod+1.4,1.)).a-.5)*1.1;
+    float hx=dFdx(rise),hy=dFdy(rise); vec3 cx=cross(py,n),cy=cross(n,px); float area=dot(px,cx); vec3 up_=(cx*hx+cy*hy)/(abs(area)>1e-20?area:1e-20);      // how it rises along the ground, per radius
+    float side=dot(up_,bSun.xyz-n*m0)/max(length(bSun.xyz-n*m0),.05)*7e4/bLight.w; c*=1.-.20*tanh(side*1.5)*soft; }
+  if(bMore.z>0.&&uIce.x<=0.){ float W=w*bLight.w,far=t*bLight.w/max(sqrt(mu),.12),on=(1.-smoothstep(1.1e6,2.6e6,far))*mix(.45,1.,uStorm.y); if(on>0.){ float calm; vec3 q=stormCarry(p,calm)*bLight.w+n*bRings.w,to=bSun.xyz-n*m0; float a=clamp(k.w,-1.,1.),l=max(length(to),.02),step_=max(1.4e4,W*2.5); vec2 h0=topAt(q,a,W,calm),h1=topAt(q+to/l*step_,a,W,calm),h2=topAt(q+to/l*step_*3.,a,W,calm);
       float rise=(h0.x-h1.x)/step_,dusk=max(h2.x-h0.x,0.)/(step_*3.)-max(m0,.05)/l; c*=mix(1.,mix(.66,1.06,h0.y)*(1.+.30*tanh(rise*1.4))*(1.-.22*smoothstep(-.3,.4,dusk)),on); } }
   float relief=dot(sl,bSun.xyz-n*m0)*uDetail.y*.55, lit=max(m0+relief*smoothstep(0.,.3,m0),0.), day=pow(lit,.92)*pow(max(mu,.04),-.06)*smoothstep(-.02,.10,m0); if(uStorm.w>0.) day*=stormLight(normalize(p),n,bSun.xyz);
   if(bRings.y>0.&&abs(bSun.y)>.002){ float ts=-p.y/bSun.y; if(ts>0.){ float r=length(p.xz+bSun.xz*ts), u=(r-bRings.x)/(bRings.y-bRings.x); if(u>0.&&u<1.){ float T=1.-(1.-textureLod(uRing,vec2(u,.5),max(log2(max(max(w,fwidth(r)),ts*.0011)/(bRings.y-bRings.x)*float(textureSize(uRing,0).x)),0.)).a)*bRings.z; day*=mix(1.,pow(max(T,1e-4),1./max(abs(bSun.y),.08)),.96); } } }

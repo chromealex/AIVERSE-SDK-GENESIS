@@ -27,6 +27,7 @@ public:
     void set(gfx::Device& dev, int body) { if (body==body_) return; for (auto& [k,b]:beds_) free(dev,b); beds_.clear(); draw_.clear(); wish_.clear(); body_=body; }
     const std::string& error() const { return error_; }
     double coarse=1;        // how many times wider the steps of the mesh may be: two takes a quarter of the points
+    bool lean=false;        // a phone, before init(): from orbit a short shader, and wider steps where leads are not seen any more. The whole of it took 27 of 77 ms at 20 000 km
     int parts() const { return int(draw_.size()); }
 
     bool init(gfx::Device& dev) override {
@@ -41,17 +42,18 @@ public:
             const auto h=dev.createPipeline(d); if (!h.valid()) error_=std::string(label)+": "+dev.lastError(); return h; };
         const auto slot=[&](int k) { return "tex"+std::to_string(h_.textures+k); }; const std::string ground="uniform highp sampler2D "+slot(0)+";\nuniform highp sampler2D "+slot(1)+";\n#define GROUND "+slot(0)+"\n#define SHEET "+slot(1)+"\n";
         over_=make(v,"#define OVER\n"+f+ground+kLit,h_.textures+2,3,"ice on the sea",0); lit_=make(v,f+kLit,h_.textures,3,"ledges of floes",1);
+        if (lean) far_=make(v,"#define OVER\n#define FAR\n"+f+ground+kLit,h_.textures+2,3,"ice from orbit",0);
         bare_=make(std::string(kPlaceGlsl)+kBlock+kVertexBare,std::string(kBlock)+kSheet,0,1,"ledges of floes, sheet",2);
         std::vector<std::uint16_t> k; constexpr int N=Rafts::kSide, S=N+1;
         for (int j=0;j<N;++j) for (int i=0;i<N;++i) for (int q:{j*S+i,j*S+i+1,(j+1)*S+i+1,j*S+i,(j+1)*S+i+1,(j+1)*S+i}) k.push_back(std::uint16_t(q));
         gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); b.label="pack"; index_=dev.createBuffer(b); count_=std::uint32_t(k.size());
-        return over_.valid() && lit_.valid() && bare_.valid() && index_.valid();
+        return over_.valid() && lit_.valid() && bare_.valid() && (!lean || far_.valid()) && index_.valid();
     }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); wish_.clear(); wanted_=have_=0; if (f.pixels<6) return;
-        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height*coarse,kFine);
+        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height*coarse*(orbit() ? std::clamp(high_/5e6,1.0,2.0) : 1),kFine);
         for (int face=0;face<6;++face) walk(f,lens,{face,0,0,0});
         if (beds_.size()>900) for (auto i=beds_.begin();i!=beds_.end();) { if (now_-i->second.seen<5) { ++i; continue; } free(dev,i->second); i=beds_.erase(i); }
     }
@@ -61,7 +63,7 @@ public:
         Bed& b=beds_[key(t)]; if (b.ready) return;
         b.ready=true; b.seen=now_; if (size!=24+sizeof(Raft)*Rafts::kCount) return;
         std::memcpy(&b.middle,bytes,24); b.high.resize(Rafts::kCount); b.share.resize(Rafts::kCount);
-        for (std::size_t i=0;i<b.high.size();++i) { Raft r; std::memcpy(&r,bytes+24+i*sizeof r,sizeof r); b.high[i]=std::int16_t(std::clamp(r.up*100.f,-32000.f,32000.f)); b.share[i]=r.color[3]; }
+        for (std::size_t i=0;i<b.high.size();++i) { Raft r; std::memcpy(&r,bytes+24+i*sizeof r,sizeof r); b.high[i]=std::int16_t(std::clamp(r.up*100.f,-32000.f,32000.f)); b.share[i]=r.color[3]; b.iced|=r.color[3]>0; }
         gfx::BufferDesc d; d.size=size-24; d.data=bytes+24; d.label="pack"; b.points=dev.createBuffer(d);
     }
     /// Share of the sea under ice round a place, from tiles so coarse that floes are a share and not a shape; 0 where nothing is loaded.
@@ -74,11 +76,11 @@ public:
 
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,bare_,clip,1); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,lit_,view(dev,f),1); }
-    void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !sunk()) all(dev,f,over_,view(dev,f),0); }
+    void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !sunk()) all(dev,f,orbit() ? far_ : over_,view(dev,f),0); }
     int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
-        set(dev,-1); for (auto* p:{&over_,&lit_,&bare_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        set(dev,-1); for (auto* p:{&over_,&lit_,&bare_,&far_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
         shaders_.clear(); if (index_.valid()) dev.destroyBuffer(index_); index_={};
     }
@@ -86,9 +88,10 @@ public:
 private:
     // Pixels of a step of the mesh; the finest step, metres; the smallest pixel at one metre that is served.
     static constexpr double kPixels=5, kFinest=.05, kFine=.0009;
-    struct Bed { std::vector<std::int16_t> high; std::vector<std::uint8_t> share; Vec middle; gfx::BufferHandle points; bool ready=false; double seen=0; };
+    struct Bed { std::vector<std::int16_t> high; std::vector<std::uint8_t> share; Vec middle; gfx::BufferHandle points; bool ready=false, iced=false; double seen=0; };      // iced: some floe in it
     struct Uniforms { float clip[16]; float4 x, y, z, at, near_, more; };     // columns: the body's axes in the scene; w: step, a pixel at one metre, metres in a scene unit. near_: iceAt(); w: how far the ice is drawn towards the eye. more: size of the picture, its depth as Lens::clip has it.
     struct Shown { const Bed* bed; double step; };
+    bool orbit() const { return lean && high_>2e5; }
     bool sunk() const { return h_.sunk && h_.sunk(); }
     static int level(double radius, double step) { return std::max(0,int(std::ceil(std::log2(Rafts::step(0,radius)/step)))); }
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<59|std::uint64_t(t.level)<<54|std::uint64_t(t.x)<<27|std::uint64_t(t.y); }
@@ -139,6 +142,7 @@ private:
         const float pull=what ? 1.f : float(1-std::clamp(.4/high_,.0004,.12)); u.near_={grain.x,grain.y,grain.z,pull};
         const Lens lens=Lens::of(f); u.more={float(f.width),float(f.height),lens.clip[0],lens.clip[1]};
         for (const auto& s:draw_) {
+            if (what==0 && !s.bed->iced && s.step>=.5) continue;      // open sea: every pixel of it would be thrown away
             const auto at=f.toScene(s.bed->middle); u.x=axis({1,0,0},s.step); u.at={at.x,at.y,at.z,0};
             dev.setUniforms(0,&u,sizeof(u)); dev.setVertexBuffer(s.bed->points); dev.drawIndexed(count_);
         }
@@ -146,7 +150,7 @@ private:
 
     Hooks h_; int body_=-1; double now_=0, high_=1, radius_=6371000, pixel_=.001; int wanted_=0, have_=0;
     std::unordered_map<std::uint64_t,Bed> beds_; std::vector<Shown> draw_; std::vector<Want> wish_;
-    gfx::PipelineHandle over_, lit_, bare_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    gfx::PipelineHandle over_, lit_, bare_, far_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 fClip; vec4 fX,fY,fZ,fAt,fNear,fMore; };\n#define F_STEP fX.w\n#define F_PIXEL fY.w\n#define F_UNIT fZ.w\n";
     static constexpr const char* kVertexBare=R"(
@@ -178,13 +182,17 @@ void main(){ mat3 m=mat3(fX.xyz,fY.xyz,fZ.xyz); vec3 G=normalize(vNormal), up=no
 #else
   if(vThere<.5) discard;
 #endif
+#ifdef FAR
+  float day=smoothstep(-.02,.05,dot(up,S)), nl=max(dot(dot(G,up)>.05?G:up,S),0.); vec3 c=vColor*vColor*(vSun*day*nl+vSky*airOn(1.,vSun,vSky,dot(up,S)));
+#else
   vec3 q=fNear.xyz+vWay, N=G, albedo=vColor*vColor; float rough=.8, bare=vBare; if(!(dot(N,up)>.05)) N=normalize(N+up*(.05-dot(N,up)));
   iceSurface(q,up,pixel,vUp,1.-bare,bare,N,albedo,rough);
 #ifdef OVER
   if(wet>0.){ bare*=1.-wet; N=normalize(mix(N,up,wet)); albedo*=mix(vec3(1.),through,wet); }
 #endif
-  float day=smoothstep(-.02,.05,dot(up,S)); vec3 E=vSun*day, c=albedo*(E*max(dot(N,S),0.)+vSky*airOn(dot(N,up),vSun,vSky,dot(up,S)))+iceLight(q,N,V,S,E,vSky,bare,dist);
+  float day=smoothstep(-.02,.05,dot(up,S)); vec3 E=vSun*day*cloudLit(vPos*fNear.w,1.), c=albedo*(E*max(dot(N,S),0.)+vSky*airOn(dot(N,up),vSun,vSky,dot(up,S)))+iceLight(q,N,V,S,E,vSky,bare,dist);
   if(aTorch.x>0.) c+=albedo*torchLight(vPos*F_UNIT,m*N);
+#endif
   o=vec4(rtsEncodeScene(c*vLeft+vHaze)*a,a); }
 )";
 };

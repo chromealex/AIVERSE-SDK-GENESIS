@@ -14,6 +14,7 @@ namespace genesis::world {
 /// sunShade(place in the scene, normal): 1 in the sun. Needs AIVERSE_GLSL_FRAME and airGlsl() before it, takes tex0; bindSun() sets both.
 /// sunShadeOff: with a share of the usual step off the surface. The ground takes almost none: a step of centimetres is inside a wheel that
 /// stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
+/// What the maps leave goes through the clouds overhead at the very end (cloudLit() of CloudAir.h); sunMaps() is the look into the maps alone.
 /// Without the nested maps it reads the engine's one. SHADE_HARD before it leaves the half shadow out: for blades and leaves drawn many times over.
 inline constexpr const char* kShadowGlsl=R"(
 #ifndef SHADE_TAPS
@@ -68,7 +69,7 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
     return mix(hard,lit/12.0,smoothstep(1.5,3.0,wide));
 }
 #endif
-float sunShadeOff(vec3 p,vec3 n,float off) {
+float sunMaps(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
 #if SHADE_TAPS==1
     // A phone looks into one map, the finest that holds the place, and does not blend it with the next.
@@ -105,6 +106,7 @@ float sunShadeOff(vec3 p,vec3 n,float off) {
     return sum+left;
 #endif
 }
+float sunShadeOff(vec3 p,vec3 n,float off) { return cloudLit(p,sunMaps(p,n,off)); }
 float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
 
@@ -196,7 +198,12 @@ public:
         return live_=lamp_=true;
     }
     /// After look() and lamp(): the sheet, up to 67 megabytes, goes when nothing has thrown a shadow for ten seconds.
-    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && !held_ && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    /// A phone's card takes a quarter of a second to give a new sheet its memory, at the first clearing: done while the eye rests high above, the sheet then stays.
+    void warm() {
+        if (!lean_ || sheet_.valid() || !open()) return; held_=true;
+        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev_->beginPass(p); dev_->endPass();
+    }
     double within() const { return within_; }
     bool live() const { return live_; }
     double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
@@ -252,7 +259,7 @@ private:
         gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
         sheet_=dev_->createTexture(t); return sheet_.valid();
     }
-    double used_=0;
+    double used_=0; bool held_=false;
     static constexpr std::size_t kLight=64, kFarMatrix=384, kFar=448;     // u_lightViewProj, u_sunFarViewProj, u_sunFar in AIVERSE_GLSL_FRAME; the engine's far map is not used here
     static std::vector<SunShade*>& all() { static std::vector<SunShade*> v; return v; }
     void row(int r, float3 v, float w) { base_.at(r,0)=v.x; base_.at(r,1)=v.y; base_.at(r,2)=v.z; base_.at(r,3)=w; }

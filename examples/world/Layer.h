@@ -6,6 +6,7 @@
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace genesis::world {
 using planet::Vec;
@@ -89,7 +90,7 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3]; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
@@ -134,6 +135,10 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
+    /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
+    virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
+    virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
     /// Metres from the eye, in the body's axes, to the nearest leaf, blade or stone, from where they stood in the last picture; a little less is

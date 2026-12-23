@@ -3,6 +3,8 @@
 //   vec3 airSun(float r, float mu)      light of the star at r metres from the centre, on a surface that faces it
 //   vec3 airSky(float mu)               light of the sky on level ground, mu: height of the star
 //   void airHaze(vec3 d, float t, out vec3 L, out vec3 T)   the air between the eye and t metres along d
+//   vec2 cloudOpen(vec3 p)              p: metres from the eye. x: share of the star's rays that pass the clouds over p, y: share that comes scattered from all their underside
+//   float cloudLit(vec3 p, float lit)   the same for a surface at p of the scene, lit: what other shadows leave of the rays
 // Rayleigh, haze and ozone; light scattered many times after Hillaire (2020).
 #include "Volume.h"
 
@@ -19,11 +21,18 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season, roofX, roofY, roof, roofMap, pixel[3]; };
+    /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
+    /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
+    struct Roof {
+        Vec x, y;                               // across the rays, body axes
+        double ox=0, oy=0;                      // the eye in the finest square, metres from its middle
+        double half=1, ratio=8, base=0, thick=1, strength=0;
+    };
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
-        sky_=target(dev,128,1,gfx::PixelFormat::RGBA16F,false,"air sky light");
+        sky_=target(dev,128,kSkyRows,gfx::PixelFormat::RGBA16F,false,"air sky light");
         const std::string head=glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o;\n";
         return trans_.valid() && multi_.valid() && sky_.valid() && draws(dev,head);
     }
@@ -58,11 +67,36 @@ public:
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
             if (!openTargets(dev,{to},false,true)) { fresh_=false; return; }
-            p.use(dev); dev.setTexture(0,to==trans_ ? gfx::TextureHandle{} : trans_); dev.setTexture(1,to==sky_ ? multi_ : gfx::TextureHandle{}); dev.setTexture(2,{});
+            if (side_ && to!=trans_ && to!=multi_) dev.setViewport({0,roofLine(dev,0,kSkyRows),side_*levels_,kSkyRows});
+            p.use(dev); dev.setTexture(0,to==trans_ ? gfx::TextureHandle{} : trans_); dev.setTexture(1,to==sky_ || to==next_ ? multi_ : gfx::TextureHandle{}); dev.setTexture(2,{});
             dev.setUniforms(2,&at_,sizeof(at_)); dev.draw(3); dev.endPass(); };
-        run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_);
+        run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_); if (next_.valid()) run(drawSky_,next_);
     }
     const Block& block() const { return at_; }
+    /// Room for the squares of the clouds in the sheet of the sky, two of them: one is read while the other is drawn. 0: they go.
+    static constexpr int kSkyRows=4;
+    bool roofed(gfx::Device& dev, int side, int levels) {
+        if (side==side_ && levels==levels_) return true;
+        drop(dev,sky_); drop(dev,next_); side_=side; levels_=levels; fresh_=false; at_.roof=at_.roofMap={};
+        const int w=side ? side*levels : 128, h=kSkyRows+side;
+        sky_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light"); if (side) next_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light, the other");
+        return sky_.valid() && (!side || next_.valid());
+    }
+    /// Rows of that sheet for setViewport() and setScissor(), which count from the top where a shader counts from below.
+    int roofLine(const gfx::Device& dev, int row, int rows) const { return dev.info().renderTargetFlipY ? row : kSkyRows+side_-row-rows; }
+    int roofSide() const { return side_; }
+    bool roofed() const { return at_.roofMap.x>0; }
+    void roof(const Roof& r, const Lens& lens, int width, int height) { roof(at_,r,1,lens,width,height,[](Vec v) { return v; }); }
+    gfx::TextureHandle roofNext() const { return next_; }
+    void roofSwap() { std::swap(sky_,next_); }
+    /// Where the squares lie for the eye of this frame; in the axes of the block that is written.
+    template<class Axis> void roof(Block& b, const Roof& r, double unit, const Lens& lens, int width, int height, const Axis& axis) const {
+        if (r.strength<=0 || !side_) { b.roof=b.roofMap={}; return; }
+        b.roofX=pack4(axis(r.x),1/r.half,r.ox/r.half); b.roofY=pack4(axis(r.y),1/r.half,r.oy/r.half);
+        b.roof={float(1/r.ratio),float(r.base),float(1/r.thick),float(unit)}; b.roofMap={float(r.strength),float(side_),float(levels_),0};
+        const Vec o=(lens.x*(-(1+double(lens.wide[2]))*lens.wide[0]))+(lens.y*(-(1+double(lens.wide[3]))*lens.wide[1]))-lens.z;
+        b.pixel[0]=pack4(axis(lens.x),2.*lens.wide[0]/width,0); b.pixel[1]=pack4(axis(lens.y),2.*lens.wide[1]/height,0); b.pixel[2]=pack4(axis(o),1,0);
+    }
     void bind(gfx::Device& dev, int first) const { bind(dev,first,at_); }
     void bind(gfx::Device& dev, int first, const Block& b) const {
         dev.setTexture(first,trans_); dev.setTexture(first+1,multi_); dev.setTexture(first+2,sky_); dev.setUniforms(2,&b,sizeof(b));
@@ -75,12 +109,14 @@ public:
         return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+kAirBlock+kTorchGlsl+kAir;
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
-    void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); }
+    void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drop(dev,next_); }
 private:
     Block at_{};
     bool fresh_=false;
     float drawn_=0;
-    gfx::TextureHandle trans_, multi_, sky_;
+    int side_=0, levels_=0;                     // of the squares of the clouds, 0: none
+    gfx::TextureHandle trans_, multi_, sky_, next_;
+    template<class V> static float4 pack4(const V& v, double k, double w) { return {float(double(v.x)*k),float(double(v.y)*k),float(double(v.z)*k),float(w)}; }
     /// The three shaders are the same for every body: built once, kept for all that come. Anew for each world they held the page for a fifth of a second.
     static bool draws(gfx::Device& dev, const std::string& head) {
         static gfx::Device* made=nullptr; if (made==&dev && drawSky_.valid()) return true;
@@ -100,7 +136,12 @@ float airPhM(float c){ const float g=.78; float k=1.+g*g-2.*g*c; return .0795775
 // over Mie's sums for 680, 550 and 440 nm (refraction 1.5, absorption after the share of light a grain gives back).
 vec3 airPhD(float c){ const vec3 g=vec3(.926,.941,.953), w=vec3(.535,.622,.739); const float h=.6; vec3 k=1.+g*g-2.*g*c; float m=1.+h*h-2.*h*c; return .0795775*(w*(1.-g*g)/(k*sqrt(k))+(1.-w)*(1.-h*h)/(m*sqrt(m))); }
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
-vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb; }
+vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,0.),0.).rgb; }      // its lowest rows; over them lie the squares of the clouds
+vec2 cloudOpen(vec3 p){ if(aRoofMap.x<=0.) return vec2(1.,0.); vec2 g=vec2(dot(p,aRoofX.xyz)+aRoofX.w,dot(p,aRoofY.xyz)+aRoofY.w); float e=max(abs(g.x),abs(g.y)), k=0.; if(aRoofMap.z>1.5&&e>.96){ g*=aRoof.x; e*=aRoof.x; k=1.; } if(e>=.98) return vec2(1.,0.);
+  vec4 m=textureLod(AIR_SKY,vec2((g.x*.5+.5+k)/aRoofMap.z,(4.+(g.y*.5+.5)*aRoofMap.y)/(4.+aRoofMap.y)),0.); float h=(length(p+aEye.xyz)-aSize.x-aRoof.y)*aRoof.z;      // over the cloud that shades this ray there is no shade
+  return mix(vec2(1.,0.),m.rg,(1.-smoothstep(m.b-m.a,m.b+m.a,h))*aRoofMap.x*(1.-smoothstep(.80,.96,e*(k>0.||aRoofMap.z<1.5?1.:0.)))); }
+// What comes scattered from the clouds has no direction: it reaches into the shadow of a tree too, half of it past what stands around.
+float cloudLit(vec3 p,float lit){ if(aRoofMap.x<=0.) return lit; vec2 o=cloudOpen(p*aRoof.w); return lit*o.x+o.y*(.5+.5*lit); }
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
   vec3 pm=aSun.w>0.?airPhD(c):vec3(airPhM(c)); float pr=airPhR(c);
   // Short steps where the air is thick: at the far end of a way down, at the near end of a way up; evenly along the edge of a planet.

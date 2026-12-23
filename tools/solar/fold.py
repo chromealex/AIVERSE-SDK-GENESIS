@@ -2,7 +2,7 @@
 """Lays the skin of a body that hangs over itself out on a ball.
 
     pip install numpy scipy bpy
-    python3 tools/solar/fold.py --celestia CONTENT [--out examples/solar] [id ...]
+    python3 tools/solar/fold.py --celestia CONTENT --pds OBJ [--out examples/solar] [id ...]
 
 The viewer covers a body with square tiles of a cube. On most bodies the place of a tile is a direction from the middle, with one
 height in it. The neck of comet 67P, the seam of Arrokoth and the hollows of Itokawa are met two or three times by one line from the
@@ -20,7 +20,8 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 
-BODIES = {"churyumov-gerasimenko": 104200, "itokawa": 49152, "arrokoth": 120000, "toutatis": 39996, "eros": 49152, "ida": 32040}      # triangles
+BODIES = {"churyumov-gerasimenko": 104200, "itokawa": 49152, "arrokoth": 120000, "toutatis": 39996, "eros": 49152, "ida": 32040,
+          "halley": 52000, "borrelly": 52000, "wild-2": 52000, "hartley-2": 52000, "selam": 31616, "donaldjohanson": 52000, "torifune": 49928}      # triangles
 
 
 def laplacian(p, f, stiff=1.):
@@ -146,13 +147,13 @@ def one(v, f, voxel=.014):
 
 
 def main():
-    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument("--celestia", type=pathlib.Path, required=True); a.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); a.add_argument("ids", nargs="*"); a = a.parse_args()
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument("--celestia", type=pathlib.Path, required=True); a.add_argument("--pds", type=pathlib.Path); a.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); a.add_argument("ids", nargs="*"); a = a.parse_args()
     sys.path.insert(0, str(pathlib.Path(__file__).parent)); import bpy, rocks
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for i in a.ids or BODIES:
-        print(i, flush=True); v, f = rocks.cmod(a.celestia / "models" / (rocks.BODIES[i]["shape"] + ".cmod"))
+        print(i, flush=True); (v, f), _ = rocks.model(i, a)
         if i == "arrokoth": v, f, _ = rocks.clean(v, f, 200000); v, f = one(v, f)
-        v, f, sky = rocks.clean(v, f, BODIES[i]); b = rocks.pack(v, f, sky); n, t = struct.unpack("<2I", b[:8]); v = np.frombuffer(b, "<u2", n * 3, 8).reshape(-1, 3) / 32767.5 - 1; f = np.frombuffer(b, "<u2", t * 3, 8 + n * 7 + n % 2).reshape(-1, 3).astype(np.int64)
+        v, f, sky = rocks.clean(v, f, BODIES[i], rocks.last(i), rocks.BODIES[i].get("voxel", 0)); b = rocks.pack(v, f, sky); n, t = struct.unpack("<2I", b[:8]); v = np.frombuffer(b, "<u2", n * 3, 8).reshape(-1, 3) / 32767.5 - 1; f = np.frombuffer(b, "<u2", t * 3, 8 + n * 7 + n % 2).reshape(-1, 3).astype(np.int64)
         p = lay(v, f); q = np.round((p + 1) * 32767.5).astype("<u2"); told(v, f, q / 32767.5 - 1); (a.out / i / "shape.bin").write_bytes(b + q.tobytes()); print("  points", n, "triangles", t, flush=True)
 
 

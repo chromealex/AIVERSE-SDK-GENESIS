@@ -154,7 +154,7 @@ void main(){ if(vThere<.5) discard; o=vec4(.30,.50,.56,vLow); oMarks=vec4(0.); }
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec4 aKeel; layout(location=1) in vec4 aNormal; out vec3 vAt,vNormal,vPos,vSun,vSky; out float vLow,vThere;
 void main(){ vAt=fNear.xyz+aKeel.xyz; vNormal=aNormal.xyz*(255./127.)-1.; vLow=aKeel.w; vThere=aNormal.w; vPos=fAt.xyz+(fX.xyz*aKeel.x+fY.xyz*aKeel.y+fZ.xyz*aKeel.z)/F_UNIT; gl_Position=fClip*vec4(place(vPos),1.);
-  float mu=normalize(vPos*F_UNIT+aEye.xyz).y*aTo.y+dot(normalize(vPos*F_UNIT+aEye.xyz).xz,aTo.xz); vSun=airSunAt(aSize.x+1.,mu)*max(mu,0.); vSky=airSky(mu); }
+  float mu=normalize(vPos*F_UNIT+aEye.xyz).y*aTo.y+dot(normalize(vPos*F_UNIT+aEye.xyz).xz,aTo.xz); vSun=airSunAt(aSize.x+1.,mu)*max(mu,0.)*cloudLit(vPos,1.); vSky=airSky(mu); }
 )";
     // Daylight comes through the ice: thin ledges glow, keels are dark, and the water itself lights them from below and the side.
     static constexpr const char* kLit=R"(

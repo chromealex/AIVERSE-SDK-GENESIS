@@ -57,10 +57,13 @@ window.GenesisScene = async (canvas, o) => {
 
   // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); if (f) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
+    if (!q && view.galaxyAt && view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 9) >= 0) { round = 'galaxy'; canvas.style.cursor = 'pointer'; return; }
     if (name !== round || canvas.style.cursor === 'pointer') { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
   canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
+  // Any galaxy of the picture can be flown to, not only those with a name on it.
+  const isle = async e => { const r = canvas.getBoundingClientRect(), i = view.galaxyAt ? view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.pointerType === 'touch' ? 18 : 9) : -1; return i < 0 || !o.onGalaxy ? null : view.galaxy(i).catch(() => null); };
   let down = null, fingers = 0; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; });
   canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
   canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
@@ -68,7 +71,7 @@ window.GenesisScene = async (canvas, o) => {
     // An airliner or a train gives way to a mark that is nearer to the finger.
     const f = planes_ && planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, down[2] === 'touch'), off = q => Math.hypot((q.x - (e.clientX - r.left) / r.width) * r.width, (q.y - (e.clientY - r.top) / r.height) * r.height), mark = n && (n.spot || n.craft || n.place || n.id !== s.body);
     if (f && (!mark || Math.max(0, off(f) - (f.size || 0) * r.height / 2) <= off(n))) { planes_.open(f); return; }
-    if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); } };      // a point of the swarm that is a moon
+    if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); else if (!q) isle(e).then(q => { if (q) o.onGalaxy(q); }); } else if (/^galaxy-/.test(s.body)) isle(e).then(q => { if (q) o.onGalaxy(q); }); };      // a point of the swarm that is a moon
 
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
@@ -116,14 +119,14 @@ window.GenesisScene = async (canvas, o) => {
     craft(id) { return view.craft(id); }, home() { const s = view.state(); if (s.craft) view.show(s.body, !still); else if (whole && whole.id === s.body) overlook(whole, !still); else view.home(); }, rise() { if (whole && whole.id === view.state().body) overlook(whole, !still); else view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     drive(x, y, dt) { view.drive(x, y, dt); }, gaze(x, y, dt) { view.gaze(x, y, dt); }, get steers() { return view.steers; },      // the glass sticks (atlas/touch.js)
     sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
-      else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
+      else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, bare(on) { if (view.bare) view.bare(on); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; if (planes_) planes_.dispose(); layer.remove(); credit.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
-  if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
+  if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

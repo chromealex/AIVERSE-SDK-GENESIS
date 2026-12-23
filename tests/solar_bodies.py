@@ -25,7 +25,7 @@ for k, b in bodies.items():
     elif v["type"] == "rock":                            # a closed shape that turns no side inside out, with the picture it asks for
         raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; end = at + t * 6; check(len(raw) in (end, end + n * 6) and n < 65536, f"{k}: broken shape")
         # Bodies that hang over themselves: places of the points on a ball after the triangles (tools/solar/fold.py).
-        folded = k in ("churyumov-gerasimenko", "arrokoth", "itokawa", "toutatis", "eros", "ida"); check((len(raw) > end) == folded, f"{k}: laid out on a ball or not")
+        folded = k in ("churyumov-gerasimenko", "arrokoth", "itokawa", "toutatis", "eros", "ida", "halley", "borrelly", "wild-2", "hartley-2", "selam", "donaldjohanson", "torifune"); check((len(raw) > end) == folded, f"{k}: laid out on a ball or not")
         if folded: q = struct.unpack_from(f"<{n * 3}H", raw, end); check(all(abs(sum((q[i + j] / 32767.5 - 1) ** 2 for j in range(3)) - 1) < 1e-3 for i in range(0, len(q), 3)), f"{k}: places off the ball")
         p = [x / 32767.5 - 1 for x in struct.unpack_from(f"<{n * 3}H", raw, 8)]; ix = struct.unpack_from(f"<{t * 3}H", raw, at); edges = {}; volume = 0
         for i in range(0, t * 3, 3):
@@ -54,7 +54,7 @@ AU = 149597870.7 / 695700
 for host, names in d["hosts"].items():                                                              # Kepler's third law within one family
     k = [r[5] ** 2 * r[2] ** 3 for r in names if r[13] in ("major", "planet")]; check(not k or max(k) / min(k) < 1.03, f"{host}: periods and distances disagree")
 for k, b in bodies.items():
-    if k in rows and "distanceKm" in b["facts"]: R = 695700 if not b["parent"] else bodies[b["parent"]]["view"].get("radiusKm", {"earth": 6378.137, "mars": 3396.19, "pluto": 1188.3}.get(b["parent"], 0)); check(abs(rows[k][2] * R / b["facts"]["distanceKm"] - 1) < .015, f"{k}: distance {rows[k][2] * R:.0f} in the orbit, {b['facts']['distanceKm']} in the facts")
+    if k in rows and "distanceKm" in b["facts"]: R = 695700 if not b["parent"] else bodies[b["parent"]]["view"].get("radiusKm", {"earth": 6378.137, "mars": 3396.19, "pluto": 1188.3}.get(b["parent"], bodies[b["parent"]]["facts"]["radiusKm"])); check(abs(rows[k][2] * R / b["facts"]["distanceKm"] - 1) < .015, f"{k}: distance {rows[k][2] * R:.0f} in the orbit, {b['facts']['distanceKm']} in the facts")
 def cloud(name): raw = (ROOT / name).read_bytes(); check(len(raw) % 16 == 0, name); return list(struct.iter_unpack("<f5H2B", raw))
 main, kuiper, sats = cloud("main.bin"), cloud("kuiper.bin"), cloud("satellites.bin"); names = (ROOT / "satellites.txt").read_text(encoding="utf8").split("\n")
 belt = [r[0] / AU for r in main if r[6] == 0]; near = lambda a: sum(abs(x - a) < .012 for x in belt); check(near(2.50) < .35 * (near(2.44) + near(2.56)) / 2 and near(2.825) < .5 * (near(2.77) + near(2.88)) / 2, "Kirkwood gaps are missing"); check(sum(38 < r[0] / AU < 49 for r in kuiper) > .5 * len(kuiper), "the Kuiper belt is not where it should be")

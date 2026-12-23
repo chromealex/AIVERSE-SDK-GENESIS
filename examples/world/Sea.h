@@ -47,6 +47,7 @@ public:
     const char* name() const override { return "sea"; }
     void ice(SeaIce i) { ice_=std::move(i); }
     bool dry=false;                     // no ground in sight comes down to the water: far from every shore the waves are not worked out
+    void rests(bool on) { rests_=on; }  // all that belongs in the picture is there and the eye stands still
     void instant(bool on) { instant_=on; sea_.instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
     void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_.set(m.engine()); }
@@ -59,6 +60,9 @@ public:
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
             "vec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
+            // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
+            "\n#ifdef SEA_FRAGMENT\nfloat seaOpen_(){ if(aRoofMap.x<=0.) return 1.; vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } vec2 o=cloudOpen(p); return o.x+o.y; }\n"
+            "vec3 seaStar_(float r,float mu){ return airSun(r,mu)*seaOpen_(); }\n#define airSun seaStar_\n#endif\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (!sea_.init(dev,std::move(h),phone_)) return false;
@@ -69,9 +73,10 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=f.body==body_ && f.pixels>=1.5 && !dry;
         if (!shown_) return;
-        // The waves are on their way before the eye is where they show.
-        far_=phone_ && !instant_ && thin_<=0 && f.altitude>(sea_.ready() && f.altitude<kFar*1.5 ? kFar : kFar*.3);
-        if (far_ && f.altitude>kFar*1.5) return;
+        // The shaders of the waves and their first tables hold a phone for half a second: they are made while the eye rests, at any height. One that comes
+        // down before that sees the plain water until it rests or is among the waves.
+        const bool ready=sea_.ready(); far_=phone_ && !instant_ && thin_<=0 && (f.altitude>kFar || (!ready && !rests_ && f.altitude>kNear));
+        if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
         clear(f);
         sea_.setWaveInterval(unseen_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
         sea_.prepare(dev,look(f)); if (unseen_) u_={}; else shade(dev,f);
@@ -158,7 +163,7 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz, E=daylight(uA.w,uSun.w); float t=m
 )";
     // From orbit a pixel is wider than any wave: of the water only its colour, the mean mirror of the sky and the glitter of the sun are left, as in the
     // engine's surface at such a distance. A phone paid 20 to 35 ms of a picture for the whole of it, and for a sea of waves nobody saw.
-    static constexpr double kFar=130000;
+    static constexpr double kFar=40000, kNear=8000;
     void distant(gfx::Device& dev, const Frame& f) {
         const Lens l=Lens::of(f); struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
         v.more={float(model_.radius+model_.level),float(.003+.00512*(model_.pressurePa<600 ? 0 : model_.windMS)),0,0};
@@ -192,7 +197,7 @@ void main(){
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; nereid::NereidSea sea_;
 };
 

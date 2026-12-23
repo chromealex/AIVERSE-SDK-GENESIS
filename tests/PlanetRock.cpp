@@ -160,7 +160,7 @@ int main(int argc,char** argv) {
     }
     if (argc>2) { check(bodies==argc-2,"bodies found",bodies); return failures ? 1 : 0; }
     check(bodies>=36,"bodies found",bodies);
-    check(folds==6,"bodies laid out on a ball",folds);
+    check(folds==13,"bodies laid out on a ball",folds);
     // moons nobody has seen close: the shape is worked out from the axes (Moonlet.h), and the name alone tells one from another
     for (const auto& [name,view] : {std::pair<std::string,std::string>{"himalia",R"("axes":[1,0.69,0.66],"craters":0.95)"},{"pandia",R"("axes":[1,0.9,0.8],"craters":0.6)"},
             {"kiviuq",R"("axes":[1,0.92,0.86],"craters":0.8,"lobe":0.9)"},{"aegaeon",R"("axes":[1,0.36,0.26],"craters":0,"smooth":1)"}}) {
