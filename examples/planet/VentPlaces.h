@@ -24,12 +24,7 @@ struct VentThing {
 
 /// The measured ground under the sea bed and the volcanoes, for whoever hands it heights.
 inline Ground* groundOf(Surface* s) {
-    for (;s;) {
-        if (auto* g=dynamic_cast<Ground*>(s)) return g;
-        if (auto* b=dynamic_cast<Seabed*>(s)) s=const_cast<Surface*>(&b->land());
-        else if (auto* v=dynamic_cast<Volcanoes*>(s)) s=const_cast<Surface*>(&v->land());
-        else s=const_cast<Surface*>(s->under());
-    }
+    for (;s;s=const_cast<Surface*>(s->under())) if (auto* g=dynamic_cast<Ground*>(s)) return g;
     return nullptr;
 }
 

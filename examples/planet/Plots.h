@@ -27,6 +27,14 @@ inline constexpr Plot kPlots[]={
     {"vredefort",-26.9500,27.3500,30000},
     {"tunguska",60.8860,101.8940,14000},
     {"chelyabinsk",54.9600,60.3200,5000},
+    // Accidents, docs/places.md.
+    {"chernobyl",51.398,30.078,3600},       // the station, its pond and Pripyat
+    {"fukushima",37.4214,141.0325,1600},
+    {"beirut",33.9010,35.5185,1600},
+    {"vajont",46.2660,12.3400,3000},        // the dam, the slide behind it, Longarone
+    {"banqiao",32.984,113.621,2400},
+    {"moynaq",43.7890,59.0360,1500},
+    {"bhopal",23.2808,77.4100,450},
 };
 
 /// Inside the square of a picture, `rim` metres and more from its edge.

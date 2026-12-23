@@ -48,6 +48,9 @@ function bring(body, name) {
       try { if (got) a = await pixels(new Blob([got[0]], { type: 'image/webp' })); } catch (x) { console.warn('plot ' + id + ': ' + x.message); }
       held([id, a ? new Uint8Array(a.data.buffer) : new Uint8Array(4)], (n, p) => ground._world_plot(bodies[body], n, p, a ? a.width : 0, a ? a.height : 0)); return;
     }
+    if (name.startsWith('shore/')) {      // where the sea ends, by the map the towns come from (planet/Shore.h)
+      const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));

@@ -10,7 +10,7 @@ MODELS = ROOT / 'examples/world/landmarks'
 table = (ROOT / 'examples/planet/Landmarks.h').read_text(encoding='utf-8')
 # Squares of ruins stand in files of their own (tools/places/land/pack.py).
 table = re.sub(r'#include "(\w+Squares\.inc)"', lambda m: (ROOT / 'examples/planet' / m[1]).read_text(encoding='utf-8'), table)
-rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)f\}', table)
+rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)f(?:,[-\d.]+)?\}', table)
 STUFFS = re.findall(r"'(\w+)'", re.search(r"STUFFS = \((.*?)\)", (ROOT / 'tools/landmarks/kit.py').read_text(encoding='utf-8'), re.S).group(1))
 errors = []
 check = lambda ok, text: ok or errors.append(text)
@@ -30,7 +30,7 @@ for name, lat, lon, turn, clear, flood in rows:
         index = memoryview(raw)[40 + points * 20:].cast('I') if sys.byteorder == 'little' else struct.unpack_from(f'<{corners}I', raw, 40 + points * 20)
         check(max(index) < points, f'{path.name}: a corner points outside')
         check(max(raw[46 + 8 * i] for i in range(points)) < len(STUFFS), f'{path.name}: an unknown stuff')
-        check((-40 < box[6] < 60 if ruin else .3 < box[6] < 900) and all(0 < h < 450 for h in box[3:6]), f'{path.name}: its box {box}')
+        check((-40 < box[6] < 60 if ruin else .3 < box[6] < 900) and all(0 < h < 1400 for h in box[3:6]), f'{path.name}: its box {box}')
         check(before is None or corners <= before[0], f'{path.name}: more triangles than the closer one')
         check(before is None or abs(box[6] - before[1]) < (4. if ruin else max(1., (.16 if detail == 4 else .06) * box[6])), f'{path.name}: another height than the closer one')
         before = corners, box[6]

@@ -39,6 +39,8 @@ public:
     void possible(bool on) { possible_=on; }
     bool possible() const { return possible_; }
     void instant(bool on) { instant_=on; }
+    /// 0..1: how much of the vapour round the eye is left. Who goes down into the crack (Inside.h) would see nothing but white in it.
+    void part(double k) { left_=k; }
     /// 0..1: how thick the dust round the eye is, for the sound and the words of the page.
     double inside() const { return inside_; }
     int drawn() const { return count_; }
@@ -112,6 +114,7 @@ private:
     GasTape tape_; int gasFor_=-1;
     gfx::PipelineHandle dust_, gas_, lava_, grain_, ring_;
     Block u_{}; All all_{};
+    double left_=1; double leftAt(double away) const { const double t=std::clamp((away-300)/1500,0.,1.); return left_+(1-left_)*t*t*(3-2*t); }
     double inside_=0; int count_=0;
     std::string error_;
 
@@ -158,7 +161,7 @@ private:
             double best=0; Vec blow{0,-1,0};
             for (std::size_t i=0;i<jets.size();++i) {
                 const auto& j=jets[i]; const Vec p=j.at*(R+level(m,f,-1,int(i),j.at))-f.eye;
-                const double breath=.85+.15*std::sin(t*.13+double(i)*2.4)*std::sin(t*.047+double(i)), much=j.strength*breath;
+                const double breath=.85+.15*std::sin(t*.13+double(i)*2.4)*std::sin(t*.047+double(i)), much=j.strength*breath*leftAt(planet::length(p));
                 const double wide=9+4*planet::Stripes::wave(double(i)*3.1,5), grows=.050+.022*planet::Stripes::wave(double(i)*2.3,9);
                 if (sees(p,2e5)) put(m.items,Jet,p,j.axis,1,wide,grows,much,double(i)*.618,ice,0);
                 const Vec q=p*-1; const double s=planet::dot(q,j.axis); if (s<-20 || s>9000) continue;
@@ -174,7 +177,7 @@ private:
                 const Vec base=p*(R+level(m,f,c*32+depth,int(a),p))-f.eye, end=q*(R+level(m,f,c*32+depth,int(b),q))-f.eye;
                 if (!sees(base+(end-base)*.5,25000)) return;
                 const double whole=s.length_(c); // its strength at a place of the crack: neighbours meet at one value, the ends of the crack thin out to nothing
-                const auto much=[&](double x) { return std::clamp(.55+.75*planet::Stripes::wave(x/9000,std::uint32_t(c)+61),.05,1.3)*std::clamp(std::min(x,whole-x)/6000,0.,1.); }; const Vec way=end-base; const float along[3]{float(way.x),float(way.y),float(way.z)};
+                const auto much=[&](double x) { return std::clamp(.55+.75*planet::Stripes::wave(x/9000,std::uint32_t(c)+61),.05,1.3)*std::clamp(std::min(x,whole-x)/6000,0.,1.)*leftAt(planet::length(s.mouth(c,x)*R-f.eye)); }; const Vec way=end-base; const float along[3]{float(way.x),float(way.y),float(way.z)};
                 std::vector<Item> one; const Vec up=planet::normalize(p+q), on=planet::normalize(way-up*planet::dot(way,up)), over=planet::cross(up,on);
                 const auto bend=[&](double x) { const Vec t=s.mouth(c,std::min(x+1500,s.length_(c)))-s.mouth(c,std::max(x-1500,0.)); return std::clamp(planet::dot(t,over)/std::max(planet::dot(t,on),1e-9),-1.5,1.5); };
                 put(one,Curtain,base,up,bend(b),3.2,much(b),much(a),c+a*1e-4,along,bend(a)); more.push_back({away,one[0]}); };
