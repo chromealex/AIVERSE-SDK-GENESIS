@@ -27,7 +27,7 @@ const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
 /* ---------- the places of one planet ---------------------------------------------------------------------- */
 class Atlas {
   constructor(d, data) {
-    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
+    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = this.bright = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
     const make = (tag, c, to) => { const e = document.createElement(tag); e.className = c; if (to) to.append(e); if (tag === "button") e.type = "button"; return e; };
     this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e);
     this.button = make("button", "craft-button place-button"); this.button.onclick = () => this.panel.hidden ? this.browse() : this.close();
@@ -51,14 +51,32 @@ class Atlas {
   }
   // Clear water is lit by the day: a low sun or none would leave the camera at its highest gain. The true sun comes back with the dark.
   noon(p, on) {
-    const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
     if (!on) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
+    const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
     if (s && Math.sin(q.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(q.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((q.lon - s.lon) * RAD) < .5) { this.sunny = true; this.view.sunOver(q.lat / 2, q.lon); }
+  }
+  // Clear water and from as far off as it takes to see all of it, then back to the look one came from.
+  light(p) {
+    this.lit = !this.lit; const q = this.near === p && p.parts && p.parts[this.part]; this.card(p, true);
+    if (q && q.whole) this.lit ? this.down(p, { ...q, ...q.whole }) : this.dive(p.id, this.part, this.closer); else if (this.deep(p)) this.fly(p, this.sight);
   }
   // The chosen view of a place on land can lie on the sea floor as well.
   deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
+  // To the water over a place in one flight, then just under the surface: from there the camera swims down by itself (Dive.h, glide), with no cut
+  // on the whole way. Places within a swim of the camera need none of it. false: something else was chosen on the way.
+  // The height, the tilt and the heading over the water are those from which a dive begins (World.cpp, sinkTo).
+  async over(lat, lon, heading) {
+    const me = this.way = (this.way || 0) + 1, view = this.view, h = ((heading % 360) + 360) % 360, off = s => Math.hypot(s.lat - lat, (((s.lon - lon + 540) % 360) - 180) * Math.cos(lat * RAD)) * RAD * 6371e3;
+    if (calm || view.under && off(this.scene.under) < 2400) return true;
+    this.scene.go({ body: "earth", lat, lon, distance: 40, tilt: .6 / RAD, heading: h, hour: 11 }); let asked = view.asked;
+    // `flying` is only said of ways between bodies: here the place itself tells that the camera has come.
+    const till = async (done, seconds) => { for (const end = performance.now() + seconds * 1e3; !done();) { await new Promise(ok => setTimeout(ok, 50)); if (me !== this.way || view.asked !== asked) return false; if (performance.now() > end) break; } return true; };
+    if (!await till(() => { const s = view.state(); return !view.under && !s.flying && s.distance < 44 && off(s) < 30; }, 40)) return false;
+    view.dive({ body: "earth", lat, lon, depth: 3, heading: h, look: -14 }); asked = view.asked;
+    return till(() => view.under, 60);
+  }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
-  async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.going = p; this.closer = v ? k : -1; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
+  async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.going = p; this.closer = v ? k : -1; if (this.shown === p) this.card(p, true); if (!await this.over(q.lat ?? p.at.lat, q.lon ?? p.at.lon, q.heading || 0)) return false; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
   // What another layer draws, a volcano or a vent, has no hull: the eye of its record becomes a place in the water.
   down(p, q) {
     const h = q.heading * RAD, c = Math.cos(h), s = Math.sin(h), [x, y, z] = q.eye, d = q.look.map((v, i) => v - q.eye[i]), north = (a, b) => a * s + b * c, east = (a, b) => b * s - a * c, lat = q.lat ?? p.at.lat, lon = q.lon ?? p.at.lon;
@@ -67,10 +85,11 @@ class Atlas {
   // Over the place: close by day, from where the land round it is seen; over a wreck just above the water.
   // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
   fly(p, i = 0) {
+    this.way = (this.way || 0) + 1;
     const s = p.sights && p.sights[i]; this.sight = s ? i : -1;
     if (s && s.depth) {      // a trace on the sea floor: within reach of the searchlight, and in clear water from where the whole of it is seen
       const back = this.lit ? 45 : 0, h = s.heading * RAD;
-      return this.view.dive({ body: "earth", lat: s.lat - back * Math.cos(h) / 6371e3 / RAD, lon: s.lon - back * Math.sin(h) / 6371e3 / Math.cos(s.lat * RAD) / RAD, depth: s.depth - back / 5, heading: s.heading, look: back ? 2 : s.look });
+      return this.over(s.lat, s.lon, s.heading).then(on => on && this.view.dive({ body: "earth", lat: s.lat - back * Math.cos(h) / 6371e3 / RAD, lon: s.lon - back * Math.sin(h) / 6371e3 / Math.cos(s.lat * RAD) / RAD, depth: s.depth - back / 5, heading: s.heading, look: back ? 2 : s.look }));
     }
     if (s && s.eye) {      // from a point beside a model to a point on it: metres to the port side, up, forward, as `eye` and `look` of the parts
       const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
@@ -124,7 +143,7 @@ class Atlas {
   click(e) {
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown;
     if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part, d.view ? +d.view : -1); else if (d.sight) { this.fly(p, +d.sight); this.card(p, true); }
-    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
+    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => this.light(p), up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
   }
 }
 

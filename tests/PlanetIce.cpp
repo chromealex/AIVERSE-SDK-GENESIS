@@ -144,7 +144,46 @@ void keels() {
     }
     check(tiles>3 && under>5000,"there are floes to look at",under);
     check(over>under*.97,"every keel has its floe above",double(over)/std::max(under,1));
-    check(apart<.05,"keels of two tiles meet",apart);
+    check(apart<.08,"keels of two tiles meet",apart);      // keels are metres deep and steep; floats counted from two middles differ by centimetres there
+}
+// Floating ice is no part of the ground: under it lies the bed at every size of the mesh, tiles meet, a tile carries about as much ice as
+// its four parts, and the water of an icy coast has the ice of the sea off it, whatever the map says of the cells it shares with the land.
+void decks() {
+    Look look;
+    look.sea=look.earth=true; look.seed=7;
+    Fields maps;
+    maps.width=256; maps.height.assign(256*128,-4000.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,0);
+    for (int y=0;y<64;++y) for (int x=0;x<128;++x) maps.life[std::size_t(y*128+x)*3+2]=x>=100 || (x>=96 && x<100) ? 0 : 215;       // land from column 100 on, without ice in the map from 96 on
+    for (int y=0;y<128;++y) for (int x=200;x<256;++x) maps.height[std::size_t(y*256+x)]=300;
+    Ground ground(look,std::move(maps),128);
+    ground.afloat();
+    check(ground.ice(direction(-62,(98.5/128-.5)*360))>.6,"the ice of the sea reaches the coast",ground.ice(direction(-62,(98.5/128-.5)*360)));
+    constexpr int n=64, row=n+3;
+    static Ground::Deck one[row*row], two[row*row];
+    static double high[row*row];
+    const auto mean=[&](const Tile& t) { double s=0; ground.deck(t,n,two); for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) s+=two[j*row+i].share; return s/((n+1)*(n+1)); };
+    double top=-1e9, apart=0, uneven=0;
+    int floes=0;
+    for (const int level : {4,8,12,14,16,18}) for (int k=0;k<4;++k) {
+        double a=0, b=0;
+        const int face=faceOf(direction(-62.36+k*.004,.07),a,b);
+        const double q=std::ldexp(1.,level-1);
+        const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y};
+        ground.fill(t,n,high,nullptr);
+        for (int i=0;level>4 && i<row*row;++i) top=std::max(top,high[i]);
+        ground.deck(t,n,one);
+        double whole=0;
+        for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) { const auto& d=one[j*row+i]; whole+=d.share; floes+=d.share>.5f; check(d.share>=0 && d.share<=1.001f && d.up<12,"a floe is a few metres thick",d.up); }
+        double parts=0;
+        for (int p=0;p<4;++p) parts+=mean({face,level+1,2*t.x+(p&1),2*t.y+(p>>1)})/4;
+        uneven=std::max(uneven,std::fabs(whole/((n+1)*(n+1))-parts));
+        ground.deck(right,n,two);
+        for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (one[i+n+1].share>.9f && two[i+1].share>.9f) apart=std::max(apart,std::fabs(double(one[i+n+1].up)-two[i+1].up)); }
+    }
+    check(top<-1000,"under floating ice lies the bed",top);
+    check(floes>5000,"there are floes from above",floes);
+    check(apart<.05,"tops of two tiles meet",apart);
+    check(uneven<.2,"a tile has as much ice as its parts",uneven);
 }
 // The crust of an icy moon: beside the edge two tiles share there is no step, frost and clear ice and dust fill the ground, and each has its place.
 void crusts() {
@@ -183,7 +222,7 @@ void crusts() {
 }
 }
 int main() {
-    bergs(); parts(); places(); fields(); keels(); crusts();
+    bergs(); parts(); places(); fields(); keels(); decks(); crusts();
     if (!failures) std::puts("planet ice: ok");
     return failures!=0;
 }

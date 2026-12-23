@@ -48,8 +48,8 @@ template<class F> struct IceAt {
 };
 
 /// Waves melt a floe at the water line, so under it stands a ledge, wider than the floe. The ground's mesh carries its upper side
-/// down to kIceLedge metres; the wall of the mesh from there to the bed is to be left out (iceCut in examples/world/Ice.h), and
-/// the underside is a mesh of its own (under()).
+/// down to kIceLedge metres; Ground::afloat() leaves the floes out of the ground, for a viewer that draws them apart,
+/// and the underside is a mesh of its own (under()).
 inline constexpr double kIceLedge=.5;
 
 template<class F> class IceField : protected Lattice {
@@ -66,9 +66,9 @@ public:
     IceAt<F> sea(const V& P, const V& n, const F& closeness) const {
         IceAt<F> o; const F unit(1), none(0); if (!any(closeness>F(.004))) return o;
         // How closely the ice is packed: the map, torn by currents.
-        V torn=P; for (int k=0;k<5;++k) { const double w=drawn(k,2,4); if (w<=0) break; torn=torn+slope(k,torn,881u+unsigned(k))*F(wave(k)*.09*w); }
-        const F edge=F(4)*closeness*(unit-closeness), tear=value(0,torn,891)+F(.75)*value(1,torn,892)+F(.6)*value(2,torn,893)+F(.45)*value(3,torn,894)+F(.32)*value(4,torn,895)+F(.2)*value(5,torn,896);
-        const F c=pick(closeness>F(.004),closeness*F(1.16)+tear*(F(.17)+F(.52)*edge)-F(.07),F(-1)); o.pack=smooth(0,.12,c);
+        V torn=P; for (int q=-2;q<5;++q) { const int k=q<0 ? sizes+2+q : q; const double w=drawn(k,2,4); if (w<=0) break; torn=torn+slope(k,torn,881u+unsigned(k))*F(wave(k)*(q<0 ? .05 : .09)*w); }
+        const F edge=F(4)*closeness*(unit-closeness), tear=F(1.1)*value(sizes,torn,888)+F(1.1)*value(sizes+1,torn,889)+value(0,torn,891)+F(.75)*value(1,torn,892)+F(.6)*value(2,torn,893)+F(.52)*value(3,torn,894)+F(.45)*value(4,torn,895)+F(.36)*value(5,torn,896)+F(.26)*value(6,torn,898);
+        const F c=pick(closeness>F(.004),closeness*F(1.16)+tear*(F(.13)+F(.30)*edge)-F(.07)-leads(torn,n)*F(.92),F(-1)); o.pack=smooth(0,.12,c);
         if (!any(c>F(.01)) && !any(closeness>F(.02))) return o;
         const V bent=bend(P), q=P+bent;
         // Sizes from 10 km to 2.5 m, large to small; each fills what the larger ones left. A size the mesh cannot carry enters as its mean share.
@@ -120,6 +120,7 @@ public:
             }
             o.up*=floe; o.bare*=floe; o.light*=floe; o.pond*=floe;
         }
+        if (step_>20) o.light+=(clamp(tear,F(-1),F(1))*F(.26)+F(.08))*F(ramp(20,200,step_));       // fields of old and of new ice
         if (any(floe<unit)) {               // young grey ice in the leads: sheets with sharp edges, cracked again
             const F cold=smooth(.70,1,c+F(.40)*value(3,P,846)+F(.30)*value(5,P,847))*(unit-floe);
             if (any(cold>none)) {
@@ -274,6 +275,16 @@ protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
     static GENESIS_LANES F bell(const F& x) { return exp2(x*F(-1.4426950409)); }
     static GENESIS_LANES V unitary(const V& a) { return a*(F(1)/root(dot(a,a))); }
     /// 0 for waves the mesh cannot carry, 1 for those it draws in full.
+    /// Long cracks through the pack, 0..1, kilometres wide where the plates of 82 km part. A mesh too coarse for them has them wider and paler.
+    F leads(const V& P, const V& n) const {
+        F o(0);
+        for (int q=0;q<3;++q) {
+            const int k=q ? 2*q-1 : sizes+1; const double lam=wave(k), wide=lam*(q ? .010 : .016), shown=std::max(wide,step_*1.3), pale=wide/shown; if (pale<.06) continue;
+            const Piece v=piece(k,P,n,861u+unsigned(q),F(1),.02); const F half=most(F(wide)*(F(.35)+F(.9)*fract(v.border*F(17.3)))*clamp(F(.9)+F(1.7)*value(3,P,865)+F(1.2)*value(5,P,866)+F(.7)*value(7,P,867),F(.12),F(2)),F(step_*1.3));      // no two banks run alike
+            o=most(o,pick(v.border>F(.40),(F(1)-smooth(half*F(.5),half,v.edge*F(lam)))*smooth(0,.3,v.fork)*F(std::sqrt(pale)),F(0)));
+        }
+        return o;
+    }
     double drawn(int k, double a, double b) const { return ramp(a,b,wave(k)/step_); }
     /// A thing narrower than a step fades out of the ground.
     F seen(const F& size) const { return smooth(.35,1.6,size*F(1/step_)); }

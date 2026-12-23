@@ -18,16 +18,16 @@ namespace genesis::world {
 
 class Era {
 public:
-    static constexpr int kHead=12;          // on, size, K, light x3, dust, hole AU, today, rings, mass, spare
+    static constexpr int kHead=12;          // on, size, K, light x3, dust, hole AU, today, rings, mass, Gyr before now
     struct Row { double body, size, orbit; };
     bool on=false, today=true, rings=true;
     int sun=-1;                             // the star it belongs to
-    double size=1, kelvin=5772, mass=1, dust_=0, hole=.05; float light[3]{1,1,1};
+    double size=1, kelvin=5772, mass=1, dust_=0, hole=.05, ago=0; float light[3]{1,1,1};
 
     /// p: the head, then rows of three: body, size against today's (0: it is not there), orbit against today's.
     void set(Space& space, int star, const double* p, int count) {
         clear(space); if (star<0 || count<kHead || p[0]<.5) return;
-        on=true; sun=star; size=p[1]; kelvin=p[2]; for (int i=0;i<3;++i) light[i]=float(p[3+i]); dust_=p[6]; hole=p[7]; today=p[8]>.5; rings=p[9]>.5; mass=p[10];
+        on=true; sun=star; size=p[1]; kelvin=p[2]; for (int i=0;i<3;++i) light[i]=float(p[3+i]); dust_=p[6]; hole=p[7]; today=p[8]>.5; rings=p[9]>.5; mass=p[10]; ago=p[11];
         auto keep=[&](int i) -> Body& { auto& b=space.bodies[std::size_t(i)]; kept_.push_back({i,b.radius,b.a,b.starK,b.starG,{b.light[0],b.light[1],b.light[2]}}); return b; };
         auto& s=keep(sun); s.radius*=size; s.starK=kelvin; s.starG*=mass/(size*size); std::copy_n(light,3,s.light);
         for (int k=kHead;k+2<count;k+=3) {
@@ -37,7 +37,7 @@ public:
     }
     void clear(Space& space) {
         for (auto k=kept_.rbegin();k!=kept_.rend();++k) { auto& b=space.bodies[std::size_t(k->body)]; b.radius=k->radius; b.a=k->a; b.starK=k->kelvin; b.starG=k->gravity; std::copy_n(k->light,3,b.light); }
-        kept_.clear(); gone_.clear(); on=false; today=rings=true; dust_=0; sun=-1;
+        kept_.clear(); gone_.clear(); on=false; today=rings=true; dust_=0; ago=0; sun=-1;
     }
     bool gone(int i) const { return i>=0 && std::size_t(i)<gone_.size() && gone_[std::size_t(i)]; }
 

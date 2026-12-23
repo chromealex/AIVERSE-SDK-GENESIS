@@ -32,6 +32,7 @@
 #include "Sky.h"
 #include "Star.h"
 #include "Bergs.h"
+#include "Pack.h"
 #include "Epoch.h"
 #include "Era.h"
 #include "Stones.h"
@@ -58,6 +59,7 @@
 #include <map>
 #include <optional>
 #include <tuple>
+#include <unordered_set>
 #include <emscripten/emscripten.h>
 
 using namespace genesis;
@@ -106,7 +108,7 @@ class World {
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
     Rings* rings=nullptr;
-    Floes* floes=nullptr;
+    Floes* floes=nullptr; Pack* pack=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
@@ -236,6 +238,7 @@ public:
     int sunOf(int i) const { return std::max(0,space.starOf(hostOf(i))); }
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
+    double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     /// The body a craft belongs to; a body is its own.
@@ -512,7 +515,7 @@ public:
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
-            [this](Vec dir) { double h=0; if (!ground.bed(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
+            [this](Vec dir) { return Bergs::Water{bedAt(seaOf,dir),pack ? pack->share(dir) : 0}; },{}});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
@@ -522,8 +525,11 @@ public:
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
+        // The ice on it lies over its waves.
+        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; }});
+        if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
-        if (sea) sea->ice({[this](Vec dir) { return ground.ice(seaOf,dir); },
+        if (sea) sea->ice({[this](Vec dir) { return pack ? pack->share(dir) : 0; },
             [this](const Frame& f, double reach) { return (bergs && bergs->around(f,reach)) || (floes && floes->parts()>0); },
             [this](gfx::Device& g, const Frame& f) { if (bergs) bergs->cast(g,f,700); if (floes) floes->cast(g,f); }});
         if (sea) {
@@ -643,10 +649,11 @@ public:
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
+    /// The top of the floe or the berg over a place, -1e9 where the water is open.
+    double iceTop(int body, Vec dir) const { double h=-1e9; if (body!=seaOf) return h; if (pack && !pack->top(dir,h)) h=-1e9; return bergs ? std::max(h,bergs->top(dir)) : h; }
     /// For the free camera: floes and bergs from above are ground, under the water it is the bed.
     double under(int body, Vec dir) const {
-        if (dive.air()) return std::max(bedAt(body,dir),bergs && body==seaOf ? bergs->top(dir) : -1e9);
-        double h=0; return ground.bed(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0;
+        const double bed=bedAt(body,dir); return dive.air() ? std::max(bed,iceTop(body,dir)) : bed;
     }
     /// No way through floating ice: off the walls of a berg, and down from the lower side of a floe.
     Vec outOfIce(int body, Vec place) const {
@@ -678,10 +685,10 @@ public:
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
-        if (sea && !dive.air()) return ground.bed(body,dir,R,h) ? h : dive.bed();
         if (!ground.height(body,dir,R,h)) h=dive.bed();
+        if (sea && !dive.air()) return h;
         if (sea && !undersea) h=std::max(h,0.0);
-        return bergs && body==seaOf ? std::max(h,bergs->top(dir)) : h;
+        return std::max(h,iceTop(body,dir));
     }
     /// Lets the free camera go from where the eye is. False: no ground known there, a flight, another age.
     /// Not while it is on its way down to a named place: a key pressed there would leave it over the water for good.
@@ -920,6 +927,7 @@ public:
     }
 
     // ---- another age of a body
+    int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
     int aged=-1;                    // the body that stands at another age; -1: all are today's
     struct Today { AirModel model; bool airy=false, sea=false; double star=1; } today;
     /// Null: back to today.
@@ -950,7 +958,7 @@ public:
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
-        if (bergs && body==seaOf) h=std::max(h,bergs->top(dir));
+        h=std::max(h,iceTop(body,dir));
         // Over the waves, not in them.
         if (!sea || body!=seaOf || !waved || h>25) return std::max(h,0.0);
         const double wave=sea->heightAt(dir*space.bodies[std::size_t(body)].radius);
@@ -1001,7 +1009,7 @@ public:
             if (deep && deep->ready(*dev) && (share>.9 || entry.waited>6)) {
                 const auto& m=*inside::moon(space.bodies[std::size_t(entry.body)].id); const Door d=door(m); const Vec over_=pose_.eye-d.up*(space.bodies[std::size_t(entry.body)].radius+brim(entry.body,d)), to=pose_.look.z*-1;
                 if (planet::length(over_)>400) { if (course.moving()) entry.waited=0; else if (entry.waited>20) entry.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
-                if (!warm_) { warm_=true; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
+                if (!warm_) { warm_=true; moonOf=entry.body; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
                 moonOf=entry.body;
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
@@ -1015,7 +1023,7 @@ public:
     double wider() const { return way.on() ? .62+.33*planet_smooth((46-way.eye().y)/44) : .62; }
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
     /// Daylight on snow at the mouth.
-    float3 dayAtMouth() const { const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
+    float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameInside(double dt, int outW, int outH) {
@@ -1043,6 +1051,7 @@ public:
 
     render::Camera camera;
 
+    bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
@@ -1245,7 +1254,11 @@ public:
         const bool sinks=fall.on() && (std::fabs(fall.r()-lastSink[0])>1e-10 || std::fabs(fall.fov()/lastSink[1]-1)>1e-5); lastSink[0]=fall.on() ? fall.r() : 0; lastSink[1]=fall.on() ? fall.fov() : 1;
         const bool moved=way.on() || (dive.on() && (submerged || dive.swimming())) || (raft.on() && raft.moving()) || sinks || base!=lastBody || std::fabs(look.lens[0]-lastLens[0])+std::fabs(look.lens[1]-lastLens[1])>pixel*.1 || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
         lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit; lastLens[0]=look.lens[0]; lastLens[1]=look.lens[1];
-        if (moved || dirty || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
+        // Clouds, forests and the like are made ready a piece a frame, so a scene that fell asleep over them never had them. It stays awake
+        // while the share grows; what does not come at all lets it sleep after some seconds.
+        if (share!=grown_) { grown_=share; grew_=seconds; }
+        const bool growing=share<1 && seconds-grew_<4;
+        if (moved || dirty || growing || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
@@ -1274,6 +1287,7 @@ public:
         ground.begin(seconds);
         if (frames>20 && altitude<2e5 && ground.warm(*dev,lean)) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
+        if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
         views.resize(n);
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
@@ -1372,7 +1386,7 @@ public:
             if (int(i)==beacon) continue;
             if (((!in || px<.02) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 
@@ -1406,7 +1420,7 @@ public:
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
-            v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
+            v.photo=x.photo; v.ago=era.on && b.id=="moon" ? float(std::max(era.ago,0.0)) : 0.f; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
             if (px>30 && x.globe && int(i)!=aged) {
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
@@ -1446,7 +1460,8 @@ public:
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
             groundPass(w,h,order);
-            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) l->prepare(*dev,views[std::size_t(i.body)].frame);
+            fed.clear();
+            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) { l->prepare(*dev,views[std::size_t(i.body)].frame); if (l->host()<0 || l->host()==i.body) fed.insert(l.get()); }
             grow();
         }
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->light(renderer,views[i].frame);
@@ -1561,12 +1576,21 @@ public:
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
     struct Asked { std::string layer; Want want; double at; };
     std::vector<Asked> growing; bool hungry=false;
+    // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
+    // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
+    std::unordered_set<const Layer*> fed;
+    bool counts(const Layer& l) const {
+        if (fed.contains(&l) || l.host()>=0) return fed.contains(&l);
+        for (std::size_t i=0;i<space.bodies.size();++i) if (l.roams(int(i))) return true;
+        return false;
+    }
     void grow() {
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns.
         struct Turn { double at; const Layer* first; Want second; };
         std::vector<Turn> all; std::vector<Want> some;
         for (const auto& l:layers) {
+            if (!counts(*l)) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : 1),l.get(),some[i]});
         }
@@ -1594,7 +1618,14 @@ public:
         for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
-        for (const auto& l:layers) if (l.get()!=cities || hostOf(course.body())==earth) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
+        for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
+    }
+    std::string waits() const {
+        std::string s; const auto add=[&](std::string t) { s+=(s.empty() ? "" : " ")+t; };
+        if (ground.have<ground.wanted || ground.wanted==0) add("ground "+std::to_string(ground.have)+"/"+std::to_string(ground.wanted)+" wishes "+std::to_string(ground.wishes.size()));
+        for (std::size_t i=0;i<extra.size() && i<views.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) add("maps of "+space.bodies[i].id);
+        for (const auto& l:layers) if (counts(*l)) if (const double r=l->ready(); r<1) add(std::string(l->name())+" "+std::to_string(r).substr(0,4));
+        return s;
     }
     static render::quat quaternion(float3 x, float3 y, float3 z) {
         const float t=x.x+y.y+z.z; render::quat q;
@@ -1617,6 +1648,8 @@ EMSCRIPTEN_KEEPALIVE void world_unseen(int on) { app->unseen=on; app->dirty=true
 EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
 /// How many sights of 960 fall through the ground; the place of the last one, degrees.
 EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
+/// What the line of loading waits for: "ground 12/18 Pack 0.4 ...", the unready ones only.
+EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->waits(); return s.c_str(); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 /// The whole system at another age, numbers of Era::set. Null: today.
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
@@ -1637,6 +1670,8 @@ EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, dou
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
 }
+/// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
+EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
 /// An animal of the walk; speed: metres a second of its clip. Returns its number, -1 when the file is broken.

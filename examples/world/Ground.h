@@ -1,5 +1,6 @@
 #pragma once
 // The ground of the bodies: a tree of tiles over six faces of a cube. Workers of the page compute the sheets, see Worker.cpp.
+#include "Maria.h"
 #include "Air.h"
 #include "Forest.h"
 #include "Ice.h"
@@ -98,8 +99,6 @@ void main() {
     float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
     if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
-    // The mesh hangs a wall from a floe to its water; the ice has an edge there and the sea goes on under it.
-    if(iceCut(-v_sea,kind.g,v_pos*g_offset.w,normalize(v_up)))discard;
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
@@ -115,6 +114,7 @@ void main() {
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);
     vec3 base=seen(raw,up);
+    if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age
     float grain=1.0,open=1.0,sky=1.0;
     if(g_turn[1].w>0.5)sky=min(form.w*2.008,1.0);       // no sea: cracks and the feet of slabs see less of the sky
 #ifdef NEAR
@@ -173,7 +173,6 @@ void main() {
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
-        std::array<std::uint8_t,81> ice{};       // share of ice, 9 x 9 places of the tile
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
     };
 public:
@@ -182,7 +181,8 @@ public:
         std::size_t h=std::size_t(k.body*6+k.face)*31+std::size_t(k.level); h=h*1000003u+std::size_t(k.x); return h*1000003u+std::size_t(k.y); } };
     struct Wish { Key key; double weight; };
 private:
-    struct Shown { const Node* node; Uniforms u; int quarter=-1; };      // quarter: only that one of the four, where its own tile is not there yet
+    struct Ball { Vec centre; double reach=0; };
+    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; };      // quarter: only that one of the four, where its own tile is not there yet
     std::unordered_map<Key,Node,Hash> nodes;
     gfx::ShaderHandle nearShader, landShader, waterShader, depthShader, sheetShader;
     gfx::PipelineDesc landDesc; int nearState=0;       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
@@ -244,10 +244,10 @@ public:
     int stride=1;                   // of the mesh: 2 draws every second knot, a quarter of the triangles. Set before init()
     double fine=.9;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; };   // layered: the sea layer draws its water
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; float ago=0; };   // layered: the sea layer draws its water
 
     bool init(gfx::Device& dev) {
-        const auto v=vertex(), l=head()+kIceGlsl+Forest::groundGlsl(4)+land, w=head()+water;
+        const auto v=vertex(), l=head()+kIceGlsl+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=12;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
@@ -315,7 +315,7 @@ void main() {
         if (nearState>1) return false;
         dev.setDeferredShaderBuild(true);
         if (!nearState) {
-            const auto v=vertex(), f=head()+(lean ? "#define NEAR 1\n#define ICE_LEAN 1\n" : "#define NEAR 1\n")+kIceGlsl+Macro::glsl(9,3,lean)+Forest::groundGlsl(4)+land;
+            const auto v=vertex(), f=head()+(lean ? "#define NEAR 1\n#define ICE_LEAN 1\n" : "#define NEAR 1\n")+kIceGlsl+Macro::glsl(9,3,lean)+Forest::groundGlsl(4)+mariaGlsl()+land;
             gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label="World ground, close"; nearShader=dev.createShader(d);
             auto p=landDesc; p.shader=nearShader; nearPipe=dev.createPipeline(p); nearState=nearShader.valid() && nearPipe.valid() ? 1 : 3;
         } else {
@@ -342,7 +342,6 @@ void main() {
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
-        for (int j=0;j<9;++j) for (int i=0;i<9;++i) n.ice[std::size_t(j*9+i)]=s.kind[(j*(kGrid/8)*kTexels+i*(kGrid/8))*4+1];
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=now; n.seen=now;
     }
     /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
@@ -386,27 +385,11 @@ void main() {
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
         return best;
     }
-    /// Share of the sea under ice, from tiles so coarse that floes are a share and not a shape; 0 where nothing is loaded.
-    double ice(int body, Vec dir) const {
-        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; double out=0;
-        for (int l=0;l<6;++l) {
-            const double k=std::ldexp(1.0,l); const int x=int(std::clamp(std::floor(a*k),0.0,k-1)), y=int(std::clamp(std::floor(b*k),0.0,k-1)); const auto i=nodes.find({body,face,l,x,y});
-            if (i==nodes.end()) break;
-            if (i->second.ready) out=i->second.ice[std::size_t(std::lround(std::clamp(b*k-y,0.0,1.0)*8)*9+std::lround(std::clamp(a*k-x,0.0,1.0)*8))]/255.0;
-        }
-        return out;
-    }
-    /// The bed of the sea: a floe is a body of the ground on fine tiles, and its top is no bed. From tiles so coarse that floes are a share there.
-    bool bed(int body, Vec dir, double radius, double& out) const {
-        if (!height(body,dir,radius,out)) return false;
-        if (double deep=0; out>-3 && out<5 && ice(body,dir)>.01 && height(body,dir,radius,deep,6) && deep<-30) out=deep;
-        return true;
-    }
-    /// Height over the radius of the mesh that is loaded there, not finer than a level; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out, int finest=kFinest) const {
+    /// Height over the radius of the mesh that is loaded there; false when there is none.
+    bool height(int body, Vec dir, double radius, double& out) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<=finest;++l) {
+        for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;
@@ -457,7 +440,17 @@ void main() {
         }
         // Hidden ground still throws shadows, so what is near stays. Meshes turn into their parents', hence the margin of a tenth.
         skyline.on=false; if (f.altitude>0 && f.altitude<R*.002 && within>=1e30) skyline.open(f.eye,R,std::max(150.0,f.altitude*8));
-        const auto behind=[&](const Node& n) { return skyline.hides(n.centre-f.eye,n.reach,n.high+(n.high-n.low)*.1+1); };
+        // Under deep water the bed is not to be seen from the air, only its height counts.
+        const bool wet=(sea || out.layered) && within>=1e30;
+        // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
+        // sea around: everything was split down to millimetres, and nothing of it was ever out of sight. What the water hides is left out.
+        const auto afloat=[&](const Node& n) { return wet && n.low<-60 && n.high>=-60; };
+        const auto ball=[&](const Node& n) {
+            if (!afloat(n)) return Ball{n.centre,n.reach};
+            const double half=n.tile.side(R)*.75, thick=(n.high+60)*.5; return Ball{planet::normalize(n.centre)*(R+n.high-thick),std::min(n.reach,std::hypot(half,thick+half*half/(2*R)))};
+        };
+        const auto aside=[&](const Node& n) { const auto b=ball(n); return !side(b.centre,b.reach*1.05); };
+        const auto behind=[&](const Node& n) { const auto b=ball(n); return skyline.hides(b.centre-f.eye,b.reach,n.high+(n.high-n.low)*.1+1); };
         // Children from near to far.
         const auto order=[&](const Key& k) {
             std::array<std::pair<double,int>,4> o;
@@ -474,14 +467,10 @@ void main() {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight});
         };
-        // Under deep water the bed is not to be seen from the air, only its height counts.
-        const bool wet=(sea || out.layered) && within>=1e30;
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
-        // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
-        // sea around: everything was split down to millimetres. What is under water that hides it does not come near.
         const auto away=[&](const Node& n) {
             const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
-            if (!wet || n.low>-60 || n.high<-60) return d;
+            if (!afloat(n)) return d;
             const Vec up=planet::normalize(n.centre); const double z=planet::dot(f.eye,up), beside=planet::length(f.eye-up*z)-n.tile.side(R)*.75;
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
         };
@@ -491,7 +480,7 @@ void main() {
         const auto seek=[&](auto&& self, const Key& k, double weight, double high, int blind) -> void {
             auto& n=nodes[k]; n.seen=now; double d;
             if (n.ready) {
-                if (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n)) return;
+                if (hidden(n,floor) || aside(n) || behind(n)) return;
                 d=away(n); high=n.high;
             } else {
                 want(k,weight); if (--blind<0) return;
@@ -504,16 +493,16 @@ void main() {
             ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},reach(k,high)/std::max(d,1e-3),high,blind);
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
-            Shown s{&n,{},quarter};
+            Shown s{&n,{},quarter,ball(n)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
-            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),0);
+            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),out.ago);
             put(s.u.offset,f.toScene(n.centre),float(f.unit));
             put(s.u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
             put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
-            s.u.turn[1][3]=sea ? 0.f : 1.f;
+            s.u.turn[1][3]=sea || out.layered ? 0.f : 1.f;      // with a sea the fourth number of a texel is the water, zero on land: read as open sky it made every shadow there black
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
@@ -532,7 +521,7 @@ void main() {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready) return;
             if (n.stale && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e7});
-            if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n))) return;
+            if (k.level>0 && (hidden(n,floor) || aside(n) || behind(n))) return;
             const double d=away(n);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
@@ -570,7 +559,7 @@ void main() {
         for (int k=0;k<6;++k) { want({f.body,k,0,0,0},1e9); faces[std::size_t(k)]={planet::length(planet::Tile{k,0,0,0}.at(.5,.5)*eye-f.eye),k}; }
         std::sort(faces.begin(),faces.end());
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
-        std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.node->centre-f.eye)-a.node->reach<planet::length(b.node->centre-f.eye)-b.node->reach; });
+        std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.ball.centre-f.eye)-a.ball.reach<planet::length(b.ball.centre-f.eye)-b.ball.reach; });
     }
     /// For checks: how many of these sights (unit, axes of the body) meet ground that is loaded and not drawn, a hole in the picture.
     /// `where`: the last such place. The first `far` metres count.
@@ -590,7 +579,8 @@ void main() {
             double t=0, was=0; bool met=false;
             for (int n=0;n<400 && t<far;++n) {
                 const Vec p=v.frame.eye+s*t; const double r=planet::length(p); double h=0; if (!height(v.frame.body,p*(1/r),R,h)) break;
-                const double over=r-R-h; if (over<=0) { met=n>0; break; }
+                const double over=r-R-h; if (v.layered && r<R-60 && planet::length(v.frame.eye)>R) break;      // under water that hides what lies there
+                if (over<=0) { met=n>0; break; }
                 if (r-R>3e4 && planet::dot(s,p)>0) break;
                 was=t; t+=std::max(over*.5,t*.002+.01);
             }
@@ -608,7 +598,7 @@ void main() {
         if (v.tiles.empty()) return;
         std::size_t k=0; const Vec at=v.frame.eye;
         const auto part=[&](gfx::PipelineHandle pipe, double to) {
-            const auto close=[&] { return k<v.tiles.size() && planet::length(v.tiles[k].node->centre-at)-v.tiles[k].node->reach<to; };
+            const auto close=[&] { return k<v.tiles.size() && planet::length(v.tiles[k].ball.centre-at)-v.tiles[k].ball.reach<to; };
             if (!close()) return;
             dev.setPipeline(pipe); bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); Forest::bindGround(dev,forest,v.frame.body,4); dev.setIndexBuffer(ib);
             if (pipe.id==nearPipe.id) macro.bind(dev,v.frame,9,3);
@@ -634,7 +624,7 @@ void main() {
     void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
-            if (const Vec c=t.node->centre-v.frame.eye; planet::length(c)-t.node->reach>within || !v.frame.column.meets(c,t.node->reach)) continue;
+            if (const Vec c=t.ball.centre-v.frame.eye; planet::length(c)-t.ball.reach>within || !v.frame.column.meets(c,t.ball.reach)) continue;
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t);
         }

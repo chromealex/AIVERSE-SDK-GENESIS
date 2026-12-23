@@ -97,6 +97,7 @@ public:
         for (const auto& d:draw_) if (inView(f,d)) put(dev,f,d,{});
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }
+    int host() const override { return body_; }
     double ready() const override { return share_; }
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;
