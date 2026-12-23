@@ -594,17 +594,17 @@ async function mount(canvas, o) {
   const bare = id => { const b = scene.bodies[names.indexOf(id)], v = view.others[id]; return !!b && b.look === 'point' && !!v && !!v.star && v.star !== id && !v.gas && !tried.has(id); };
   // The ground of another age (then.js): a body of its own that stands where the real one does, which is hidden meanwhile. REACH: how low the camera
   // goes before it is made, radii; from higher up age.js draws all.
-  const REACH = .5, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
+  const REACH = 1.2, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
   const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return; const s = view.state(); if (!s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius) ground_(a); };
   const again_ = () => { if (ages.era) view.era(...ages.era); };
   function bury(i) {
     if (view.state().flying) { setTimeout(() => bury(i), 500); return; }
     reshape([{ i, gone: true }]); Object.assign(scene.bodies[i], { gone: true, parent: -1, map: null }); names[i] = ''; delete globes[i]; if (open[i] !== undefined) { delete open[i]; tell({ close: i }); } ages.hidden.delete(i);
   }
-  const land = (i, s) => M._world_go(i, s.lat, s.lon, s.distance, s.tilt, s.heading, 0);
+  const land = (from, i, s) => M._world_swap(from, i, s.lat, s.lon, s.distance, s.tilt, s.heading);
   /// Back to the body as age.js draws it, or to today's.
   function up_() {
-    const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.old, s); bury(w.now);
+    const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s); bury(w.now);
   }
   async function ground_(a) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
@@ -617,8 +617,8 @@ async function mount(canvas, o) {
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; ages.now = null; M._world_age(old, 0); again_(); land(n, s); if (last) bury(last.now); n = -1;
-    } catch (e) { a.failed = true; console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1;
+    } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
   /// A system that is there already changes in place: bodies that look the same move and grow, others are taken out and put in anew under numbers of their own.
@@ -855,6 +855,8 @@ async function mount(canvas, o) {
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
     /// The body that stands at another age, or null. Its craft, airliners, herds and satellites are of today and are not told of then; a page hides its own marks of it too.
+    /// Why there is no way down to the ground of the age shown: 'soon' (it is being made), 'melt', 'steam', 'cloud', 'grow'; null: there is one, or it is today.
+    get barred() { const a = ages.now; return !a || this.state().body !== a.body ? null : a.solid ? a.faults > 4 ? null : 'soon' : a.why; },
     get aged() { return ages.twin ? ages.twin.id : ages.now ? ages.now.body : null; },
     /// body: which one, the one the camera is at by default. Before the camera comes: ready(story, t, base, body) opens the maps and waits.
     async age(story, t, base, body = this.state().body) {
@@ -1087,7 +1089,7 @@ function gestures(c, view) {
       if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.inside('out'); }
       return;
     }
-    if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || !c.offsetWidth) return;
+    if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;
     if (e.code === 'Space') { if (m === 'walk') { e.preventDefault(); if (!e.repeat) view.jump(); return; } if (!free(m) || (!view.captured && /BUTTON|SUMMARY|^A$/.test(e.target.tagName))) return; }
     if (e.code.startsWith('Arrow') && !free(m) && m !== 'fall') return;
     if (m === 'travel') return;

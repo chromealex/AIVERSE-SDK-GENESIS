@@ -203,6 +203,8 @@ public:
         gapTurn_=quat({own.in(was.x),own.in(was.y),own.in(was.z)}); gapWay_=b.axes.in(b.axes.out(eye)-base-own.z*spot_.distance);
         const double turn=2*std::acos(std::min(1.,std::fabs(gapTurn_.w))); gap_=0; gapTime_=std::max(.6,turn/.6); compose(w,b,0);
     }
+    /// The same camera over a body that takes the place of another: a wheel that still turns goes on.
+    void pass(const Worlds& w, int body, Vec eye, const Axes& look) { const double v=speed_, s=still_; take(w,body,eye,look); speed_=v; still_=s; }
     /// Farther is a place of its own: whole belts are looked at from there.
     bool atOverview() const { return std::fabs(spot_.distance/far_-1)<.02; }
     /// To another body, or to a place on it. The way starts from wherever the camera is, also in the middle of another flight.

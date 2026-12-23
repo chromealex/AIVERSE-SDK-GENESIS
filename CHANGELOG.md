@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE, another age: the way down is open at once and its height is true (a hidden floor stood 890 km over the Earth until the ground of that age was ready), the ground takes over without a jump of the camera (`world_swap`), `view.barred` tells why there is no ground (melt, steam, cloud). Keys fly the camera also while a slider has the focus. Edges of plates are no longer stairs.
 - Site: names in the scene keep their buttons and are written only when they change, numbers beside the picture go four times a second on phones: the panels no longer take most of the frames of a zoom. A tab left open offers the newer build (`examples/site/scene.js`, `explore.js`).
 - World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `993e0a6e`: 5.1.0 with PRs 669 and 670, not merged there yet.
 - Site: the line about loading of details stands at the top, under the panel of the time of day; on a phone in the row of the clock, also near the ground (`examples/atlas/detail.js`).
