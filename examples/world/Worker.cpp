@@ -107,6 +107,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
     return words.c_str();
 }
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
+/// A map tile with the line of the sea, shore/z/x/y.
+EMSCRIPTEN_KEEPALIVE int world_shore(int body, int z, int x, int y, const std::uint8_t* tile, int size) { return heightsOf[std::size_t(body)]->shore(z,x,y,{tile,std::size_t(size)}); }
 EMSCRIPTEN_KEEPALIVE int world_ice(int body, const char* name, const std::uint8_t* raw, int size) { return heightsOf[std::size_t(body)]->sheet(name,{raw,std::size_t(size)}); }
 /// Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
