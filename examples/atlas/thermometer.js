@@ -82,7 +82,7 @@ function read(v,w,moon){
   if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft)return null;
   const k=w.then&&w.then.times||1,warmer=c=>(c+273.15)*k-273.15;      // another age of a body that has only its share of sunlight to go by (world/era.js)
   if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:sea?s.dive.temperatureC:warmer(s.dive.temperatureC),kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':k===1&&/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
-  if(w.kind==='star'||w.kind==='companion')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'light',range:[0,[6000,12000,20000,40000].find(x=>x>w.meanC*1.05)||100000]};
+  if(w.kind==='star'||w.kind==='companion')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'light',range:[0,roomy(w.meanC*1.05)]};
   const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas;if(giant)return w.meanC==null?null:{c:warmer(w.meanC),kind:'cloud',basis:k===1?'mean':'model',range:[-250,50]};
   const d=st&&st.cam.dir,sun=st&&(st.sunDir||st.sun),lat=isFinite(s.lat)?s.lat:d?latOf(d):0,lon=isFinite(s.lon)?s.lon:d?lonOf(d):0,dec=sun?latOf(sun):0;
   let hour=12;if(sun){const back=window.GenesisDaytime&&id?window.GenesisDaytime.sense(w.id?w:{id}):1;hour=((12+back*(((lon-lonOf(sun)+540)%360+360)%360-180)/15)%24+24)%24;}
@@ -109,8 +109,9 @@ function read(v,w,moon){
   return null;
 }
 const around=(a,b)=>{const q=step(b-a);return [Math.max(-273,Math.floor(a/q)*q),Math.ceil(b/q)*q];};
-const step=d=>[10,20,50,100,200,500,1000,2000,5000].find(q=>d/q<=6)||10000;
-function widen(r,c){let [a,b]=r;if(c>b)b=[100,200,500,1000,2000,6000,20000,50000].find(x=>x>=c)||c;if(c<a)a=Math.max(-273,Math.floor(c/50)*50);return [a,b];}
+const step=d=>{for(let p=10;;p*=10)for(const k of [1,2,5])if(d/(k*p)<=6)return k*p;};      // four to seven marks, however hot
+const roomy=c=>{const q=step(c*1.2);return Math.ceil(c/q)*q;};
+function widen(r,c){let [a,b]=r;if(c>b)b=[100,200,500,1000,2000,6000,20000,50000].find(x=>x>=c)||roomy(c);if(c<a)a=Math.max(-273,Math.floor(c/50)*50);return [a,b];}
 function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x+=q)out.push(x+0);return out;}
 // Blue below freezing, white near it, warm above: the same colour for the same warmth on every world.
 const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]],[5500,[255,240,214]],[10000,[206,222,255]],[30000,[160,190,255]]];
@@ -123,7 +124,7 @@ const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142
 .thermo .bulb{position:absolute;left:-2px;bottom:-4px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:1.5px solid #ffffffb0;background:radial-gradient(circle at 35% 32%,#fff9 0 12%,transparent 34%),var(--heat);transition:background-color .4s}
 .thermo .tube i{position:absolute;left:1.5px;right:1.5px;bottom:-2px;height:calc(var(--at)*100% + 2px);background:var(--heat);border-radius:3px 3px 0 0;transition:height .35s,background-color .4s}
 .thermo .marks{position:absolute;left:19px;top:0;bottom:22px}.thermo .marks span{position:absolute;left:0;transform:translateY(50%);padding-left:12px;font-size:12px;line-height:1;color:#dbe3f3;white-space:nowrap;font-variant-numeric:tabular-nums}
-.thermo .marks span::before{content:"";position:absolute;left:0;top:50%;width:5px;height:1px;background:#ffffffd0;box-shadow:0 0 2px #000}.thermo .marks .ice{color:#fff;font-weight:600}.thermo .marks .ice::before{width:6px;height:2px;margin-top:-1px}
+.thermo .marks span::before{content:"";position:absolute;left:0;top:50%;width:5px;height:1px;background:#ffffffd0;box-shadow:0 0 2px #000}.thermo.long .marks span{font-size:10.5px;padding-left:9px}.thermo .marks .ice{color:#fff;font-weight:600}.thermo .marks .ice::before{width:6px;height:2px;margin-top:-1px}
 .thermo .says{position:absolute;right:42px;bottom:calc(22px + (100% - 22px)*var(--at));transform:translateY(50%);width:max-content;max-width:150px;text-align:right;transition:bottom .35s}
 .thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;height:1.1em;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
 .thermo.alone{position:fixed;z-index:61;right:62px;top:auto;bottom:calc(50% + 8px);transform:none;height:min(30vh,260px)}
@@ -146,7 +147,7 @@ function mount(parent,o){
     if(mano)mano.show(p);box.classList.toggle('mute',!r);box.classList.toggle('both',!!(p&&r));
     if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
     const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|'),rule=R.join();
-    if(rule!==ruled){ruled=rule;scale.replaceChildren(...marks(R).map(x=>{const e=document.createElement('span');e.textContent=x.toLocaleString(T.locale).replace('-','\u2212');e.style.bottom=100*(x-R[0])/(R[1]-R[0])+'%';if(!x)e.className='ice';return e;}));drawn='';}
+    if(rule!==ruled){ruled=rule;box.classList.toggle('long',R[1]>=1e5);scale.replaceChildren(...marks(R).map(x=>{const e=document.createElement('span');e.textContent=x.toLocaleString(T.locale).replace('-','\u2212');e.style.bottom=100*(x-R[0])/(R[1]-R[0])+'%';if(!x)e.className='ice';return e;}));drawn='';}
     if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--heat',colour(r.c));heat=T('Температура')+': '+text+', '+kind+', '+basis;}
     const at=clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(3);if(at!==stood)box.style.setProperty('--at',stood=at);      // between two degrees too, or it goes by jumps
     name();show(true);
