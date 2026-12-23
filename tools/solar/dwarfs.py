@@ -5,7 +5,7 @@ Where on its orbit a moon stands today is only roughly known: the periods of twe
 
 Counted are the moons the IAU recognises: Quaoar's second one, seen once in June 2025, waits for a second sight.
 Sources, read on 2026-12-23 by way of Wikipedia's pages of each body: Brown & Schaller 2007 and Holler et al. 2021 (Eris, Dysnomia); Proudfoot et al. 2024 and
-Ortiz et al. 2017 (Haumea, Hi'iaka, Namaka); Braga-Ribas et al. 2025 (Quaoar, Weywot); Brown & Butler 2018, 2023 (Orcus, Vanth); Kiss et al. 2019 (Gonggong,
+Ortiz et al. 2017 (Haumea, Hi'iaka, Namaka, the ring); Pereira et al. 2023 (rings of Quaoar); Morgado et al. 2021 (Chariklo and its rings); Braga-Ribas et al. 2025 (Quaoar, Weywot); Ortiz et al. 2023 (Chiron), Lellouch et al. 2013 (Varuna), Souami et al. 2020 (Varda), Levine et al. 2021 (Ixion), Rommel et al. 2023 (Mani); Brown & Butler 2018, 2023 (Orcus, Vanth); Kiss et al. 2019 (Gonggong,
 Xiangliu); Parker et al. 2016 (Makemake's moon); Pal et al. 2012 (Sedna); Daly et al. 2023, Richardson et al. 2024 (Dimorphos); Belton et al. 1996 (Dactyl).
 """
 import math
@@ -14,7 +14,8 @@ import orbits as sky
 
 SEEN = {
     "world": "Размер, блеск и цвет измерены с Земли и с орбиты. Вблизи там никто не был: рельеф и грунт рассчитаны.",
-    "ringed": "Размер, блеск и цвет измерены с Земли и с орбиты. Вблизи там никто не был: рельеф и грунт рассчитаны. Тёмные тонкие кольца пока не нарисованы.",
+    "ringed": "Размер, блеск и цвет измерены с Земли и с орбиты. Вблизи там никто не был: рельеф и грунт рассчитаны. Кольца нашли по затмениям звёзд: их радиус, ширина и плотность измерены, цвет и глыбы рассчитаны.",
+    "faintly": "Размер, блеск и цвет измерены с Земли и с орбиты. Вблизи там никто не был: рельеф и грунт рассчитаны. Кольца нашли по затмениям звёзд: их радиус, ширина и плотность измерены, цвет и глыбы рассчитаны. Слабые части колец показаны вдесятеро плотнее, чем они есть.",
     "moon": "Размер и орбита измерены, место на орбите сегодня приблизительное. Форма в деталях, цвет, кратеры и грунт рассчитаны: вблизи этот спутник никто не снимал.",
     "faint": "Измерены блеск и период обращения. Размер оценён по блеску, наклон орбиты и место на ней условные, остальное рассчитано: вблизи этот спутник никто не снимал.",
     "dart": "Размеры и орбита измерены после удара аппарата DART. Форма в деталях, валуны и грунт рассчитаны, кратера от удара здесь нет.",
@@ -29,7 +30,7 @@ WORLDS = {
               "Двойник Плутона наоборот: тоже делает два оборота вокруг Солнца, пока Нептун делает три, но всегда оказывается на другой стороне. Его спутник Вант вдвое меньше его самого."),
     "haumea": (None, 262, (2122, 1688, 1036), 3.952e21, 3.9153, 103410, 6450, .64, .33, .66, [-241, -232, -223], .3, "ringed",
                "Крутится так быстро, один оборот за 3,9 часа, что вытянулась в яйцо. Покрыта чистым водяным льдом, у неё два спутника и кольцо."),
-    "quaoar": (None, 263, (1166.6, 1110.6, 1020), 1.212e21, 17.6788, 105495, 6535, .94, .64, .124, [-239, -229, -220], .55, "ringed",
+    "quaoar": (None, 263, (1166.6, 1110.6, 1020), 1.212e21, 17.6788, 105495, 6535, .94, .64, .124, [-239, -229, -220], .55, "faintly",
                "Красноватый мир за Плутоном. Его кольца лежат там, где по расчётам давно должны были слипнуться в спутник."),
     "makemake": (None, 264, (1434, 1434, 1420), 2.69e21, 22.83, 111845, 6796, .868, .449, .82, [-243, -237, -233], .2, "world",
                  "Яркий мир, покрытый метановым льдом, рыжеватый от солнечного света. Спутник нашли в 2015 году: он в 1300 раз тусклее."),
@@ -39,6 +40,27 @@ WORLDS = {
              "Чуть меньше Плутона, но тяжелее его. Из-за её открытия в 2005 году Плутон перестали считать планетой. Белая, как свежий снег: это замёрзшая атмосфера."),
     "sedna": (None, 267, (995,), None, 10.27, 4160000, 75700, 1.24, .78, .32, [-261, -250, -240], .5, "world",
               "Уходит от Солнца в 900 раз дальше Земли и возвращается через 11 с лишним тысяч лет. Спутников у неё не нашли."),
+    "chariklo": (None, 268, (287.6, 270.4, 198.2), 6.3e18, 7.004, 22827, 2355, .80, .48, .037, [-213, -199, -183], .7, "ringed",
+                 "Первый малый мир, у которого нашли кольца: в 2013 году он закрыл собой звезду, и та погасла не один раз, а пять. Летит между Сатурном и Ураном."),
+    "chiron": (None, 269, (252, 218, 136), None, 5.918, 18523, 2049, .704, .36, .16, [-213, -198, -173], .6, "world",
+               "То ли астероид, то ли комета: летит между Сатурном и Ураном и временами окутывается газом и пылью. Вокруг него, похоже, есть кольца, но они ещё меняются, поэтому здесь их нет."),
+    "salacia": (None, 270, (838,), 4.5e20, 131.857, 100073, 6311, .66, .40, .041, [-233, -228, -223], .6, "world",
+                "Тёмная, как асфальт, и очень большая для своей известности. Они со спутником Актеей всегда смотрят друг на друга одной стороной."),
+    "varuna": (None, 271, (954, 668, 467), None, 6.343572, 101981, 6391, .88, .62, .127, [-233, -228, -223], .55, "world",
+               "Оборачивается за шесть с небольшим часов и от этого вытянулась. Легче воды: внутри, похоже, много пустот."),
+    "varda": (None, 272, (778, 706, 496), 2.35e20, 138.0198, 112870, 6838, .886, .55, .099, [-233, -228, -223], .55, "world",
+              "Названа в честь королевы звёзд у Толкина, а её спутник Ильмарэ в честь её служанки. Кружат друг около друга за шесть дней без малого."),
+    "ixion": (None, 273, (726.8, 697, 668), None, 12.4, 90604, 5909, 1.06, .61, .106, [-218, -213, -208], .55, "world",
+              "Делает два оборота вокруг Солнца, пока Нептун делает три, как Плутон. Заметно красноватый."),
+    "mani": (None, 274, (824, 796, 770), None, 14.251, 98429, 6244, .69, .38, .10, [-218, -213, -208], .6, "world",
+             "Когда он закрывал звёзды, на краю заметили впадину: 320 км в ширину и 45 в глубину. Назван в честь бога Луны у скандинавов."),
+}
+KIND = dict.fromkeys(("chariklo", "chiron", "salacia", "varuna", "varda", "ixion", "mani"), "asteroid")       # the others are dwarf planets
+# Rings: edges of rings.png (small_rings.py), km; the place in them on the lit side; its words
+RINGS = {
+    "haumea": (2230, 2345, [2287, 40, -5], "Кольцо", "Ширина 70 км. Частица обходит Хаумеа один раз, пока та трижды обернётся вокруг себя."),
+    "quaoar": (2480, 4160, [4057.2, 0, -5], "Два кольца", "Внешнее в одном месте сгущается в дугу. Оба лежат дальше предела, за которым обломки обычно слипаются в спутник."),
+    "chariklo": (379, 402, [385.9, 40, 5], "Два кольца", "Внутреннее шириной около 7 км, внешнее не шире километра, между ними 14 км пустоты."),
 }
 # id: host, names, diameters, a km, e, days, (i, node, frame) or None: over the host's equator, peri, M, date of M, B-V, V-R, albedo, day in hours or None: one side to the host, caption, words
 MOONS = {
@@ -56,13 +78,17 @@ MOONS = {
                  "Назван в честь девятиголового змея, слуги бога воды Гун-гуна. Гораздо менее красный, чем сама планета."),
     "dysnomia": ("eris", name("Дисномия", "Dysnomia", es="Disnomia", pt="Disnomia", fr="Dysnomie", zh="阋卫一", ja="ディスノミア"), (615,), 37273, .0062, 15.785899, (45.49, 126.17, "equator"), 180.83, None, None, .9, .55, .05, None, "moon",
                  "Темнее угля рядом с белоснежной Эридой. Они всегда смотрят друг на друга одной стороной."),
+    "actaea": ("salacia", name("Актея", "Actaea", es="Actea", pt="Acteia", fr="Actée", de="Aktaia", ja="アクタイア"), (393,), 5700, .008, 5.49389, (17.2, 108.9, "ecliptic"), None, None, None, .75, .42, .021, None, "moon",
+               "Почти вдвое меньше Салации и ещё темнее: отражает два процента света. Названа в честь морской нимфы."),
+    "ilmare": ("varda", name("Ильмарэ", "Ilmarë", ja="イルマレ"), (403,), 4815, .016, 5.750824, (77.4, None, "ecliptic"), None, None, None, .85, .52, .068, None, "moon",
+               "Чуть больше половины Варды в поперечнике, поэтому вместе они почти двойной мир."),
     "dimorphos": ("didymos", name("Диморф", "Dimorphos", es="Dimorfo", pt="Dimorfo", zh="孪小星", ja="ディモルフォス"), (.192, .148, .118), 1.152, .0274, 11.3675 / 24, None, 0, None, None, .80, .48, .23, 11.3675, "dart",
                   "Первое небесное тело, орбиту которого изменили люди: 26 сентября 2022 года в него врезался аппарат DART. Осенью 2026 года сюда прилетел европейский аппарат «Гера»."),
     "dactyl": ("ida", name("Дактиль", "Dactyl", es="Dáctilo", zh="艾卫", ja="ダクティル"), (1.6, 1.4, 1.2), 90, 0, 1.17, (8, None, "host"), 0, None, None, .80, .47, .20, None, "dactyl",
                "Первый спутник астероида, который увидели люди: его нашли на снимке «Галилео», сделанном на пролёте мимо Иды в 1993 году."),
 }
 # How the axis of a body stands: right ascension and declination of the pole it turns round. Without a measurement: the plane of its largest moon.
-POLES = {"quaoar": (259.5, 55.0), "didymos": None, "ida": (168.76, -87.12), "sedna": (270, 66.56)}
+POLES = {"quaoar": (259.82, 53.45), "chariklo": (151.03, 41.81), "didymos": None, "ida": (168.76, -87.12), "sedna": (270, 66.56), "chiron": (160.2, 27.8), "varuna": (54, -65), "ixion": (270, 66.56), "mani": (270, 66.56)}   # Sedna, Ixion, Mani: nobody knows
 BELT = {"didymos": .365, "ida": 15.7}                                       # hosts with a measured body: their radius, km
 G = 6.6743e-11
 
@@ -103,12 +129,12 @@ def rows(draw):
 
 def bodies(draw, names, langs):
     out = []; link = lambda page: [f"https://en.wikipedia.org/wiki/{page}"]
-    page = dict(orcus="Orcus_(dwarf_planet)", eris="Eris_(dwarf_planet)", sedna="Sedna_(dwarf_planet)", gonggong="Gonggong_(dwarf_planet)", haumea="Haumea", quaoar="Quaoar", makemake="Makemake", vanth="Vanth_(moon)", hiiaka="Hi%CA%BBiaka_(moon)", namaka="Namaka_(moon)", weywot="Weywot", mk2="Makemake", xiangliu="Xiangliu_(moon)", dysnomia="Dysnomia_(moon)", dimorphos="Dimorphos", dactyl="243_Ida")
+    page = dict(orcus="Orcus_(dwarf_planet)", eris="Eris_(dwarf_planet)", sedna="Sedna_(dwarf_planet)", chariklo="10199_Chariklo", gonggong="Gonggong_(dwarf_planet)", haumea="Haumea", quaoar="Quaoar", makemake="Makemake", vanth="Vanth_(moon)", hiiaka="Hi%CA%BBiaka_(moon)", namaka="Namaka_(moon)", weywot="Weywot", mk2="Makemake", xiangliu="Xiangliu_(moon)", dysnomia="Dysnomia_(moon)", dimorphos="Dimorphos", dactyl="243_Ida", chiron="2060_Chiron", salacia="120347_Salacia", actaea="Actaea_(moon)", varuna="20000_Varuna", varda="174567_Varda", ilmare="174567_Varda", ixion="28978_Ixion", mani="307261_M%C3%A1ni")
     for k, (_, order, size, mass, day, year, far, bv, vr, albedo, warm, craters, said, text) in WORLDS.items():
         R = mean(size); most = max(size); d = size if len(size) == 3 else size * 3; g = G * mass / (R * 1000) ** 2 if mass else 4 / 3 * math.pi * G * 1900 * R * 1000
         facts = {"radiusKm": round(R, 1), **({"massKg": mass, "densityKgM3": round(mass / (4 / 3 * math.pi * (R * 1e3) ** 3)), "escapeKmS": round(math.sqrt(2 * G * mass / (R * 1e3)) / 1000, 2)} if mass else {}), "gravityMs2": float(f"{g:.3g}"), "dayHours": day, "yearDays": year, "distanceKm": far * 10 ** 6, "temperatureC": warm, "moons": sum(m[0] == k for m in MOONS.values())}
-        out.append({"id": k, "name": {"en": k.capitalize(), **{l: names[l][k] for l in langs if k in names.get(l, {})}}, "kind": "dwarf", "parent": "sun", "order": order, "blurb": text, "facts": facts, "highlights": [], "source": {"color": "measured", "relief": "drawn", "links": link(page[k])}, "caption": SEEN[said] + ("" if mass else " Масса не измерена, тяжесть прикинута."),
-            "view": {"type": "rock", "axes": [round(x / most, 3) for x in d], "map": False, "color": tint(bv, vr, albedo), "from": [15, 40], "start": .03, "craters": craters, "spots": .06 if albedo > .5 else .14, "smooth": 1, "grit": .3, "spinHours": day, "pole": [round(x, 2) for x in pole(k, draw)]}, "small": True, "ready": True})
+        out.append({"id": k, "name": {"en": k.capitalize(), **{l: names[l][k] for l in langs if k in names.get(l, {})}}, "kind": KIND.get(k, "dwarf"), "parent": "sun", "order": order, "blurb": text, "facts": facts, "highlights": [{"title": RINGS[k][3], "text": RINGS[k][4], "ring": True}] if k in RINGS else [], "source": {"color": "measured", "relief": "drawn", "links": link(page[k])}, "caption": SEEN[said] + ("" if mass else " Масса не измерена, тяжесть прикинута."),
+            "view": {"type": "rock", "axes": [round(x / most, 3) for x in d], "map": False, "color": tint(bv, vr, albedo), "from": [15, 40], "start": .03, "craters": craters, "spots": .06 if albedo > .5 else .14, "smooth": 1, "grit": .3, "spinHours": day, "pole": [round(x, 2) for x in pole(k, draw)], **({"rings": [round(x / round(R, 1), 6) for x in RINGS[k][:2]], "ringAt": RINGS[k][2]} if k in RINGS else {})}, "small": True, "ready": True})
     warm = {"didymos": [-93, -73, -53], "ida": [-123, -93, -73]}
     for k, (host, called, size, a, e, days, _, _, _, _, bv, vr, albedo, day, said, text) in MOONS.items():
         R = mean(size); dice = draw(k + " shape"); u, w = next(dice), next(dice); rounded = R > 200

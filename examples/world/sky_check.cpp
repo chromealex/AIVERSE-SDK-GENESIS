@@ -1,8 +1,12 @@
 // Stills of the sky alone on a headless GLES 3 context, with the camera of Course.h, without the engine's renderer.
 //   sky_check DATA GALAXY OUT.png toward RA DEC FOV [WxH]  from the Earth, for comparing with a star chart
 //   sky_check DATA GALAXY OUT.png flight FROM TO SHARE      a moment of a flight; names are printed: name x y strength rank
+//   sky_check DATA GALAXY OUT.png sun AU LON LAT FOV [WxH]  the Sun from so many au, for the Oort cloud
+// With the zodiacal light. EXPOSE=8: of that light and of the cloud.
 // DATA: examples/world/data. GALAXY: examples/site/galaxy.webp saved as png or jpg.
+#include "Oort.h"
 #include "Sky.h"
+#include "Zodiac.h"
 #include <EGL/egl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +67,9 @@ int main(int argc, char** argv) {
     if(std::string(argv[4])=="toward") {
         const Vec d=gw::course::sky(std::atof(argv[5]),std::atof(argv[6])); fov=float(std::atof(argv[7])*r); view.body=earth; view.eye=d*3e7; view.focus=3e7;
         view.axes=gw::course::axes(gw::course::looking(d*-1,{0,0,1}));
+    } else if(std::string(argv[4])=="sun") {
+        const Vec d=gw::course::sky(std::atof(argv[6]),std::atof(argv[7])); fov=float((argc>8 ? std::atof(argv[8]) : 49)*r); if(argc>9) std::sscanf(argv[9],"%dx%d",&W,&H); view.body=sun; view.eye=d*(std::atof(argv[5])*au); view.focus=length(view.eye);
+        view.axes=gw::course::axes(gw::course::looking(d,{0,0,1})); to=from=sun;
     } else {
         gw::Course c; from=find(argv[5]); to=find(argv[6]); c.layout(.6,.5,.37); c.start(worlds,from); c.step(worlds,1/60.); c.fly(worlds,to);
         for(int i=0;i<3000 && (c.progress()<std::atof(argv[7]) || !i);++i) c.step(worlds,1/60.);
@@ -79,10 +86,12 @@ int main(int argc, char** argv) {
     const auto color=target(gfx::PixelFormat::RGBA16F), depth=target(gfx::PixelFormat::Depth), shot=target(gfx::PixelFormat::RGBA8); bool saved=false;
     dev->beginFrame(W,H);
     sky.look(space,worlds,view,worlds.date,std::max(1.,view.focus*.2)/gw::kNear,scene,H);
-    gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sky.draw(*dev,camera,W,H); dev->endPass();
+    gw::Zodiac zodiac; gw::Oort oort; const float gain=std::getenv("EXPOSE") ? float(std::atof(std::getenv("EXPOSE"))) : 1; const Vec at=worlds.place(view.body)+view.eye; zodiac.look(at,scene,true); oort.look(at,scene,std::max(1.,view.focus*.2)/gw::kNear);
+    gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sky.draw(*dev,camera,W,H); zodiac.draw(*dev,camera,W,H,gain); oort.draw(*dev,camera,W,H,gain); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); dev->setPipeline(film); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { for(std::size_t i=3;i<out.size();i+=4) out[i]=255; saved=w>0 && stbi_write_png(argv[3],w,h,4,out.data(),w*4); }); dev->endFrame();
     std::printf("%d orbits %s\n",sky.orbits(),std::string(dev->lastError()).c_str());
+    if(!zodiac.error().empty() || !oort.error().empty()) std::printf("%s %s\n",zodiac.error().c_str(),oort.error().c_str());
     if(std::string(argv[4])=="flight") for(const auto& n:sky.names(space,worlds,view,to,from,W,H)) std::printf("name %s|%f|%f|%f|%d\n",n.body<0 ? "Milky Way" : space.bodies[std::size_t(n.body)].id.c_str(),n.x,n.y,n.strength,n.rank);
     return saved ? 0 : 1;
 }
