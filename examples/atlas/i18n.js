@@ -1,5 +1,5 @@
 // Languages of the site. The Russian text in the code is the key; lang/<code>.js holds the rest:
-//   GENESIS_LANG({"Воздух":"Air", "Прыжок при {g} g":"Jump at {g} g", "#день":{one:"day",other:"days"}, ...})
+//   GENESIS_LANG({"Атмосфера":"Air", "Прыжок при {g} g":"Jump at {g} g", "#день":{one:"day",other:"days"}, ...})
 // T(text, {name: value}) translates and fills in, T.n(5,'день') counts, T.num formats a number the local way.
 // Fixed text of the page is translated by T.page(); what has no translation stays as it is written.
 // T.menu() is the switch for the page's navigation. A page that can speak another language at once sets T.live=true and
