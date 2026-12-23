@@ -105,18 +105,40 @@ def neutrons():
     mc = ('McGill Magnetar Catalog (2014)', 'https://doi.org/10.1088/0067-0049/212/1/6'); keV = 11.6045e6
     out.append(star('sgr-1806-20', both('Магнетар SGR 1806−20', 'Magnetar SGR 1806−20'), hms(18, 8, 39.337), dms(-1, 20, 24, 39.85), 8700, 'magnetar', 7547.728, [mc, ('Hurley et al.: the giant flare (2005)', 'https://arxiv.org/abs/astro-ph/0502329')], kelvin=round(.55 * keV, -4), gauss=2e15))
     out.append(star('4u-0142-61', both('Магнетар 4U 0142+61', 'Magnetar 4U 0142+61'), hms(1, 46, 22.407), dms(1, 61, 45, 3.19), 3600, 'magnetar', 8688.329, [mc, ('Taverna et al.: polarised X-rays (2022)', 'https://arxiv.org/abs/2205.08898')], kelvin=round(.41 * keV, -4), gauss=1.3e14))
+    # Those that keep planets, or what is counted as such: hosts of the NASA Exoplanet Archive, ids as on the page. Jupiter: 317.83 Earths, 11.209 radii.
+    J = 317.83; planet = lambda name, m, r, **k: dict(name=both(name, name), massEarth=round(m, 2), radiusEarth=round(r, 2), **k)
+    gas = lambda m, r, flux, warm, hours, locked=False, **k: dict(massEarth=round(m, 1), gravityG=round(m / r ** 2, 2), fluxEarth=flux, teqK=warm, locked=locked, hours=hours, estimated=['radius'], **k)
+    # Its heat comes with the gamma rays: 9e25 W as seen from the planet. The hot side glows, 2000 K, the far one is 900 K; helium and carbon above, no hydrogen to speak of.
+    q = star('psr-j2322-2650', both('PSR J2322−2650', 'PSR J2322−2650'), hms(23, 22, 34.64004), dms(-1, 26, 50, 58.3171), 630, 'planets', 3.46309918, [('Zhang et al.: the planet with Webb (2025)', 'https://arxiv.org/abs/2509.04558'), ('Spiewak et al.: timing (2018)', 'https://arxiv.org/abs/1712.04445')], mass=2.0, gauss=4e7); q['pole'] = None
+    q['planets'] = [round_('psr-j2322-2650-b', q, .3229640004, 0, 31, 0, low=180, peri=2459693.4699957, own=planet('PSR J2322−2650 b', 1.9 * J, 1.1 * 11.209, glow=[.9, .085, .006, .012], tint=[1, .42, .2], gas=gas(1.9 * J, 1.1 * 11.209, 2256., 1900., .3229640004 * 24, True)), made=('planet',))]; out.append(q)
+    # Denser than 23 g/cm3: no gas, what is left of a white dwarf. So is the next one, 11 g/cm3.
+    q = star('psr-j1719-1438', both('PSR J1719−1438', 'PSR J1719−1438'), hms(17, 19, 10.073), dms(-1, 14, 38, .96), 1200, 'planets', 5.7901517, [('Bailes et al.: a star turned into a planet (2011)', 'https://arxiv.org/abs/1108.5201')], gauss=2e8, rough=True); q['pole'] = None
+    q['planets'] = [round_('psr-j1719-1438-b', q, .090706293, 0, None, 0, own=planet('PSR J1719−1438 b', 382.8, 4.4), made=('planet',))]; out.append(q)
+    q = star('m62h', both('PSR J1701−3006H', 'PSR J1701−3006H'), hms(17, 1, 13.8), dms(-1, 30, 6, 24), 6030, 'planets', 3.70, [('Vleeschower et al.: pulsars of the cluster M62 (2024)', 'https://arxiv.org/abs/2403.12137')]); q['pole'] = None
+    q['planets'] = [round_('m62h-b', q, .132935, 0, None, 0, own=planet('PSR J1701−3006H b', 3 * J, 7.8), made=('planet',))]; out.append(q)
+    # An old gas giant in the cluster M4, far around a pulsar and a white dwarf.
+    q = star('psr-b1620-26', both('PSR B1620−26', 'PSR B1620−26'), hms(16, 23, 38.2218), dms(-1, 26, 31, 53.769), 1850, 'planets', 11.0757509, [('Sigurdsson et al.: a young white dwarf companion (2003)', 'https://arxiv.org/abs/astro-ph/0307339'), ('PSR B1620−26', 'https://en.wikipedia.org/wiki/PSR_B1620%E2%88%9226'), ATNF], mass=1.35, gauss=3e9); q['pole'] = None
+    q['mate'] = round_('psr-b1620-26-a', q, 191.44, .025, 55, .34, made=('star',), own=dict(name=both('Белый карлик', 'White dwarf'), kind='dwarf', massSun=.34, radiusSun=.017, kelvin=25200))
+    q['planets'] = [round_('psr-b1620-26-b', q, 365.25 * (23 ** 3 / 1.69) ** .5, 0, 55, .34, au=23., own=planet('PSR B1620−26 b', 2.5 * J, 13.3, gas=gas(2.5 * J, 13.3, 2e-4, 33., 10., ownK=75.)), made=('planet',))]; out.append(q)
+    # One planet that is still argued about.
+    q = star('psr-b0329-54', both('PSR B0329+54', 'PSR B0329+54'), hms(3, 32, 59.368), dms(1, 54, 34, 43.57), 1640, 'planets', 714.5197, [('Starovoit, Rodin: is there a planet (2017)', 'https://arxiv.org/abs/1710.01153'), ('PSR B0329+54', 'https://en.wikipedia.org/wiki/PSR_B0329%2B54'), ATNF], gauss=1.2e12); q['pole'] = None
+    q['planets'] = [round_('psr-b0329-54-b', q, 10140, .236, None, 0, au=10.26, own=planet('PSR B0329+54 b', 1.97, 1.22), made=('planet',))]; out.append(q)
+    # Swallows its companion's gas; the disc of it is not drawn. The third body goes round both.
+    q = star('mxb-1658-298', both('MXB 1658−298', 'MXB 1658−298'), 255.52725, -29.945583, 11000, 'planets', 1e3 / 567, [('Jain et al.: a third body (2017)', 'https://arxiv.org/abs/1703.04433'), ('Iaria et al.: the orbit (2018)', 'https://arxiv.org/abs/1703.05294')], mass=1.48, kelvin=1e6, rough=True, dim=True); q['pole'] = None
+    q['mate'] = round_('mxb-1658-298-a', q, .296504619, 0, 72, .6, made=('star',), own=dict(name=both('Звезда-спутник', 'Companion star'), kind='star', massSun=.6, radiusSun=.7, kelvin=4200))
+    q['planets'] = [round_('mxb-1658-298-b', q, 760, 0, 72, .6, own=planet('MXB 1658−298 b', 23.7 * J, 11.5, gas=gas(23.7 * J, 11.5, .03, 115., 6., ownK=800.)), made=('planet',))]; out.append(q)
     return out
 
 
 def check(all):
     ids = [x['id'] for q in all for x in [q, *q.get('planets', []), *([q['mate']] if q.get('mate') else [])]]
-    assert len(set(ids)) == len(ids) and len(all) == 16
+    assert len(set(ids)) == len(ids) and len(all) == 22
     for q in all:
         assert q['radiusKm'] > 3 * KM * q['massSun'] and q['sources'], q['id']           # wider than its circle of light
         if q['ms']: assert 2 * math.pi * q['radiusKm'] / (q['ms'] / 1e3) < .3 * 299792, q['id']
         for s in [*q.get('planets', []), *([q['mate']] if q.get('mate') else [])]:
             assert abs(dot(s['p'], s['q'])) < 1e-6 and abs(dot(s['p'], s['p']) - 1) < 1e-6, s['id']
-            third = s['au'] ** 3 / (s['days'] / 365.25) ** 2 / (q['massSun'] + s.get('massSun', 0)); assert .9 < third < 1.1, (s['id'], third)
+            third = s['au'] ** 3 / (s['days'] / 365.25) ** 2 / (q['massSun'] + (q.get('mate') or {}).get('massSun', 0)); assert .9 < third < 1.1, (s['id'], third)
     a = next(q for q in all if q['id'] == 'psr-j0740-6620'); assert abs(a['ra'] - 115.19) < .01 and abs(a['dec'] - 66.3426) < .01, (a['ra'], a['dec'])
 
 
@@ -124,10 +146,12 @@ def globes(exe, all):
     """Grounds of the planets of a pulsar, examples/world/neutrons/<id>/: genesis_globe draws bare rock without air. Only the size is known."""
     for q in all:
         for i, p in enumerate(q.get('planets', [])):
-            ask = {'exoplanet': {'massEarth': p['massEarth'], 'radiusEarth': p['radiusEarth'], 'semiMajorAU': p['au'], 'rotationHours': [30, 22, 27][i % 3], 'starTemperatureK': 9000, 'starMassSun': q['massSun'],
+            if 'gas' in p: continue
+            ask = {'exoplanet': {'massEarth': p['massEarth'], 'radiusEarth': min(p['radiusEarth'], 5), 'semiMajorAU': p['au'], 'rotationHours': [30, 22, 27][i % 3], 'starTemperatureK': 9000, 'starMassSun': q['massSun'],
                                  'starLuminositySun': .02, 'ageGyr': 5, 'pressurePa': 0, 'waterOceans': 0, 'oceanPermille': 0}}
-            out = OUT.parent / 'neutrons' / p['id']; subprocess.run([exe, json.dumps(ask), str(out), '--width', '1024', '--seed', str(101 * (i + 1))], check=True)
+            out = OUT.parent / 'neutrons' / p['id']; subprocess.run([exe, json.dumps(ask), str(out), '--width', '1024', '--seed', str(101 * (i + 1) if q['id'] == 'psr-b1257-12' else 1000 + int(1e4 * drawn(p['id'])))], check=True)
             for n in ['clouds.jpg']: (out / n).unlink(missing_ok=True)
+            g = out / 'globe.json'; told = json.loads(g.read_text(encoding='utf-8')); told['radiusKm'] = round(p['radiusEarth'] * 6371, 1); g.write_text(json.dumps(told, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')      # the model knows no larger world without air than five Earths
 
 
 if __name__ == '__main__':
