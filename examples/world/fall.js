@@ -34,7 +34,7 @@ const YEAR = 31557600, years = n => n < 1e4 && n % 10 === 1 && n % 100 !== 11 ? 
 /// A face of a clock, a large line and a small one: 47.3 s, for far out the two part by tenths; 12 min, 5 s; 3 h, 40 min; 120 days, 7 h; 18 years, 84 days.
 function face(s) {
   s *= 1 + 1e-9; const n = (x, u) => num(Math.floor(x)) + ' ' + T(u);
-  if (s < 60) return [num(Math.floor(s * 10) / 10, 1) + ' ' + T('с'), '']; if (s < 3600) return [n(s / 60, 'мин'), n(s % 60, 'с')]; if (s < 86400) return [n(s / 3600, 'ч'), n(s % 3600 / 60, 'мин')];
+  if (s < 1) return [s < .01 ? num(s * 1e3, 2) + ' ' + T('мс') : num(Math.floor(s * 1e3)) + ' ' + T('мс'), '']; if (s < 60) return [num(Math.floor(s * 10) / 10, 1) + ' ' + T('с'), '']; if (s < 3600) return [n(s / 60, 'мин'), n(s % 60, 'с')]; if (s < 86400) return [n(s / 3600, 'ч'), n(s % 3600 / 60, 'мин')];
   if (s < YEAR) return [n(s / 86400, 'сут'), n(s % 86400 / 3600, 'ч')]; const y = Math.floor(s / YEAR); return [large(y) + ' ' + years(y), y < 1e4 ? n(s % YEAR / 86400, 'сут') : ''];
 }
 /// The same in a line, and shorter times: 28 s, 4 min 12 s, 10 years.
@@ -56,7 +56,7 @@ function mount(parent, o) {
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
     const clock = (k, name) => `<div class="${k}"><span>${T(name)}</span><b></b><em></em></div>`, row = (k, name) => `<dt class="${k}">${T(name)}</dt><dd class="${k}"></dd>`;
-    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="pace"><small>${T('За вашу секунду на Земле')}</small><b></b></p><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Висеть у края можно только на двигателе, и чем ближе к горизонту, тем быстрее стареет Земля. В свободном падении там не остановиться: это место пролетают за доли секунды, и на Земле проходят минуты.')}</p><dl>${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Путь к дыре показан ускоренно, в настоящем времени он занял бы много минут или часов. Часы идут с самого начала: ваши секунда в секунду, земные настолько быстрее, насколько это верно для места, где вы находитесь.')}</p><p>${T('Небо показано таким, каким его видит падающий рядом с вами. Для того, кто висит, оно сжалось бы в пятнышко уже здесь.')}</p><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
+    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="pace"><small>${T('За вашу секунду на Земле')}</small><b></b></p><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Висеть у края можно только на двигателе, и чем ближе к горизонту, тем быстрее стареет Земля. В свободном падении там не остановиться: это место пролетают за доли секунды, и на Земле проходят минуты.')}</p><dl>${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Часы считают настоящее время пути в эту дыру: у лёгких это доли секунды, у Стрельца A* минуты, у самых тяжёлых недели и месяцы. Поэтому показ ускорен или замедлен, и ваши часы идут вместе с ним. На зависании секунда равна секунде.')}</p><p>${T('Небо показано таким, каким его видит падающий рядом с вами. Для того, кто висит, оно сжалось бы в пятнышко уже здесь.')}</p><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
       + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Висеть дальше')}</button><button type="button" class="plunge">${T('Без остановки')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
     $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.plunge').onclick = () => o.view().plunge(); $('.out').onclick = () => o.view().home(); was = '';
     keep('.say', [[T(COMING), quick(1e6)], [T(NEVER), T(DRAWN)], [T('Аппарат уже разорван притяжением'), quick(1e6)], [T('Двигатель держит'), quick(1e6)], [T('Падение, вы невесомы'), quick(1e6)]]);
@@ -65,7 +65,7 @@ function mount(parent, o) {
   const line = (e, t) => { const [a, b] = [].concat(t); e.replaceChildren(a); if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } return e; };
   const keep = (q, all) => $(q).replaceChildren(document.createElement('span'), ...all.map(t => { const i = line(document.createElement('i'), t); i.setAttribute('aria-hidden', true); return i; }));
   const COMING = 'Подлёт к чёрной дыре', NEVER = 'Для Земли вы падаете вечно', DRAWN = 'что внутри, не знает никто: это рисунок';
-  const quick = k => k > 1.05 ? T('путь ускорен в') + ' ' + large(k) + ' ' + T('раз') : k < .95 ? T('путь замедлен в') + ' ' + large(1 / k) + ' ' + T('раз') : '';
+  const quick = k => k > 1.05 ? T('показ ускорен в') + ' ' + large(k) + ' ' + T('раз') : k < .95 ? T('показ замедлен в') + ' ' + large(1 / k) + ' ' + T('раз') : '';
   const show = (k, [a, b]) => { const e = $(k), [, big, low] = e.children; big.textContent = a; low.textContent = b; };
   /// The one thing worth saying now, and a line under it.
   function say(f) {
@@ -85,7 +85,7 @@ function mount(parent, o) {
     $('.run').hidden = $('.out').hidden = !f; $('.plunge').hidden = !!f; $('.fall').hidden = !!f && (f.inside || f.mode === 'fall'); $('.hang').hidden = !f || f.inside || f.mode === 'brake' || f.mode === 'hang' && !f.tour;
     const name = (k, t) => { if ($(k).textContent !== t) $(k).textContent = t; }; name('.fall', f ? T('Упасть') : T('Падать')); name('.hang', f && f.mode === 'fall' ? T('Зависнуть') : T('Висеть дальше')); if (!f) return;
     if (f.dark < 1) { show('.own', face(f.own)); show('.far', f.inside ? ['∞', T('вечность')] : face(f.earth)); }
-    $('.pace').style.visibility = f.inside ? 'hidden' : ''; if (!f.inside) $('.pace b').textContent = span(f.pace);
+    $('.pace small').textContent = f.inside ? quick(f.tempo) || '\u00a0' : T('За вашу секунду на Земле'); $('.pace b').hidden = f.inside; $('.pace b').textContent = span(f.pace);
     if ($('.more').open) more(f); const said = say(f), all = said.join('|'); if (all !== was) { was = all; line($('.say').firstChild, said); }
   }
   words(); requestAnimationFrame(draw);

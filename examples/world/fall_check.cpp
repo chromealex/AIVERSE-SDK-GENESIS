@@ -31,13 +31,13 @@ int main() {
     { const Fall s=over(kSgrA,10,true), star=over(10*fall::kSun,1000,true); must(s.person()<2 && s.craft()<2,"Sagittarius A* lets a craft in whole"); must(star.craft()>2 && star.person()>star.craft(),"a hole of ten suns does not"); }
 
     // From far away in free fall, in true time.
-    { Fall f=over(kSgrA,30,false); bool in=false; double wall=0, page=0, own=0, start=0, sky=0, r0=0, own0=0, far0=0, earth0=0, sum=0, last=0, fast=0, stop=0, most=0; View was=f.view(); std::string slow;
+    { Fall f=over(kSgrA,30,false); bool in=false; double wall=0, page=0, own=0, start=0, real=0, sky=0, r0=0, own0=0, far0=0, earth0=0, sum=0, last=0, fast=0, stop=0, most=0; View was=f.view(); std::string slow;
       while(f.step(dt) && page<600) {
           page+=dt; const View v=f.view(); near("the far clock against the light of Hole.h",f.rate(),hole::Eye(f.r(),f.v()).look(kPi).shift,1e-6); must(std::isfinite(length(v.eye)+f.v()+f.rate()+f.felt()+f.left()),"a number"); most=std::max(most,turned(was,v)); was=v;
           if(f.r()>2) { near("the Earth's pace over the horizon",f.pace(),f.rate()+(fall::river(f.r())*std::cosh(std::atanh(f.v()))-std::sinh(std::atanh(f.v())))/(1-2/f.r()),1e-6); must(f.pace()>=1,"the Earth is never behind"); fast=std::max(fast,f.pace()); }
           if(r0 && f.r()>2.01) { near("falling from far away",f.pace(),1/(1-2/f.r()),2e-3); sum+=f.pace()*(f.own()-last); near("time on the Earth",f.earth()-earth0,sum,.02); } last=f.own();
           if(!r0 && f.running() && std::fabs(f.v())<1e-3) { r0=f.r(); own0=f.own(); far0=f.far(); earth0=f.earth(); }
-          if(!f.running()) start=page; if(f.dark()<1) near("a second is a second, from the first",f.own(),page,2e-3);
+          if(!f.running()) start=page; if(f.dark()<1) { real+=dt*f.tempo(); near("the clock counts the way itself",f.own(),real,5e-3); }
           if(in) must(f.earth()==stop && f.pace()==0,"no time of the Earth inside");
           if(!in && f.inside()) { in=true; stop=f.earth(); must(fast>50,"the Earth races at the horizon: "+std::to_string(fast)); must(stop>f.far(),"more has passed than is seen"); wall=page; own=f.own(); sky=f.left(); near("seen from the horizon the far clock goes at half pace",f.rate(),.5,.02); near("tempo",f.tempo(),1,1e-6); must(!f.hang(),"no hanging inside"); }
           if(f.dark()<1 && in) wall+=0;
@@ -79,9 +79,9 @@ int main() {
 
     // The whole way by one button: to the edge, a stand of 17 s, centuries, and in; the traveller's clock never starts anew and the sky fills the picture until then.
     for(double mass:{9.6*fall::kSun,kSgrA,kM87}) { const double m=fall::seconds(mass)*fall::kLight; Fall f; f.tour(3,2*m,Vec{0,0,1}*(30*m),course::axes(course::looking({0,0,1},{0,1,0})),none);
-      double t=0, stood=0, own=0, earth=0, in=0, size=9; bool ran=false; while(f.dark()<1 && t<200) { f.step(dt); t+=dt; if(f.wait()>=0) stood+=dt; if(ran && f.running()) must(f.own()>=own,"the clock goes on"); ran=f.running(); own=f.own();
+      double t=0, stood=0, came=0, own=0, earth=0, in=0, size=9; bool ran=false; while(f.dark()<1 && t<200) { f.step(dt); t+=dt; if(f.wait()>=0) stood+=dt; else if(!f.inside()) came=f.own(); if(ran && f.running()) must(f.own()>=own,"the clock goes on"); ran=f.running(); own=f.own();
         const double sky=kPi-hole::Eye(f.seenR(),f.seenV()).edge(); if(!f.inside()) { earth=f.earth()/Fall::kYear; if(f.wait()>=0) must(sky>2.2 && f.zoom()<1.01,"the sky is open while it stands: "+std::to_string(sky)); } else { in+=dt; must(sky<=size*1.001,"then closes: "+std::to_string(in)+" "+std::to_string(sky/size)); if(in>dt*1.5) must(sky>size*.9,"without a jump: "+std::to_string(sky/size)); } size=sky; }
-      near("stands, s",stood,Fall::kHold,.01); near("closes, s",in,Fall::kShut,.02); must(earth>150,"centuries: "+std::to_string(earth)); must(size<.005,"to a point: "+std::to_string(size)); std::printf("%.3g suns, the whole way %.0f s, %.0f years on the Earth\n",mass/fall::kSun,t,earth); }
+      near("stands, s",stood,Fall::kHold,.01); near("closes, s",in,Fall::kShut,.02); must(earth>150,"centuries: "+std::to_string(earth)); must(size<.005,"to a point: "+std::to_string(size)); std::printf("%.3g suns, the whole way %.0f s, %.4g s by his clock before the stand, %.0f years on the Earth\n",mass/fall::kSun,t,came,earth); }
     { Fall f; const double m=fall::seconds(kSgrA)*fall::kLight; f.tour(3,2*m,Vec{0,0,1}*(8*m),course::axes(course::looking({0,0,1},{0,1,0})),none); while(f.wait()<0) f.step(dt); must(f.hang(),"stay"); for(int i=0;i<3600;++i) f.step(dt); must(f.hanging(),"stays for good"); }
 
     // Inside, as drawn: the circle of the sky only shrinks, without a jump, before the eyes whatever the hand did, down to a point and dark.
