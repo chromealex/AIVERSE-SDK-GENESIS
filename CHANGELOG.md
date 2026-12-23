@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
 - Site: the scale of ages at the foot of the scene is folded to a small plate with the age and opens under the mouse, a finger or Enter (`examples/site/epochs.js`).
 
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; phones take larger tiles, a shorter sight and a simpler mud ([docs/sea.md](docs/sea.md)).

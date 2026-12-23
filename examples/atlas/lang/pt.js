@@ -3538,5 +3538,7 @@ GENESIS_LANG({
 "магнетар":"magnetar",
 "миллисекундный пульсар":"pulsar de milissegundos",
 "Живой вид запускается дольше обычного":"A vista ao vivo está demorando mais que o normal para iniciar",
-"Связь медленная или файл не пришёл":"A conexão está lenta ou um arquivo não chegou"
+"Связь медленная или файл не пришёл":"A conexão está lenta ou um arquivo não chegou",
+"Вернуться в атлас":"Voltar ao atlas",
+"Сейчас здесь полярная ночь, показан летний полдень.":"Aqui agora é noite polar; mostramos um meio-dia de verão."
 });
