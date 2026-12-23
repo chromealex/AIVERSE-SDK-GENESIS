@@ -225,7 +225,7 @@ const ACTS = {
   mode(v, b) { mode = b.dataset.v; panel(); if (mode === 'look') dispatchEvent(new Event('genesis:panel')); }, undo() { travel(past, ahead); }, redo() { travel(ahead, past); },
   add(k) {
     if (sys.planets.length >= S.MOST) { say(T('Больше {n} планет не поместится', { n: S.MOST })); return; } const m = { twin: 1, rock: .6, water: 3, gas: 200 }[k], id = free('p'), r = Math.random;
-    edit(() => { sys.planets.push({ id, n: S.name(r, T.code === 'ru'), m, r: k === 'twin' ? 1 : O.radius(m, k), a: +place(m).toPrecision(3), e: .01, w: r() * TAU, f: r() * TAU, water: { twin: 1, rock: .02, water: 300, gas: 0 }[k], air: 1000, ring: 0, day: 0, tilt: k === 'twin' ? 23 : 10, seed: Math.floor(r() * 1e6), moons: [] }); tidy(); }); refresh(); o.choose('my-' + id);
+    edit(() => { sys.planets.push({ id, n: S.name(r, T.code === 'ru'), m, r: k === 'twin' ? 1 : O.radius(m, k), a: +place(m).toPrecision(3), e: .01, w: r() * TAU, f: r() * TAU, water: { twin: 1, rock: .02, water: 300, gas: 0 }[k], air: 1000, ring: 0, day: 0, tilt: k === 'twin' ? 23 : 10, seed: Math.floor(r() * 1e6), moons: [] }); const p = sys.planets[sys.planets.length - 1]; for (const q of S.moons(sys.star, p, r, T.code === 'ru')) p.moons.push({ id: free('m'), ...q }); tidy(); }); refresh(); o.choose('my-' + id);
   },
   kind(k) { const { p } = body(o.now().id); edit(() => { if (k === 'gas' && p.m < 3) p.m = 10; if (k !== 'gas' && p.m > 30) p.m = 5; p.r = O.radius(p.m, k); if (k === 'water') p.water = Math.max(p.water, 300); else if (k !== 'gas' && p.water > 50) p.water = 1; tidy(); }); panel(); },
   moon() {
