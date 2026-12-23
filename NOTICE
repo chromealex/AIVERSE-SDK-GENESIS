@@ -132,7 +132,11 @@ teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Ca
 NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
 (LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
 The heights in examples/solar/mars/heights: MOLA Mission Experiment Gridded Data Record, 463 m,
-MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain.
+MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain; around Olympus Mons "HRSC and
+MOLA Blended Digital Elevation Model at 200 m v2" (Fergason, Hare and Laura, 2018, USGS
+Astrogeology), stereo pictures of HRSC on Mars Express, ESA/DLR/FU Berlin: CC BY-SA 3.0 IGO,
+resampled, gaps filled from MOLA. heights.bin and heights.json stay under that licence. The tones
+in them: Viking Colorized Global Mosaic 925 m and MDIM2.1 232 m, NASA/JPL/USGS, public domain.
 tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
 made from Copernicus Sentinel data as above.
 
