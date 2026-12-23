@@ -13,7 +13,9 @@ def main():
     life = {planet: re.findall(r"\['(\w+\.\w+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\] \})", text, re.M | re.S)}
     systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
     fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
-    ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems]
+    invented = json.loads((ROOT / "tools/world/invented_moons.json").read_text(encoding="utf-8"))
+    moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
+    ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
     assert len(life) == len(systems) == 6, (len(life), len(systems))
     forms = set()
@@ -37,14 +39,23 @@ def main():
             assert ("numbers" in q) != ("gas" in q), q["id"]
             # Kepler's third law holds for every orbit.
             assert abs((q["days"] / 365.25) ** 2 * s["star"]["massSun"] / q["au"] ** 3 - 1) < .01, q["id"]
-    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"//[^\n]*", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
+    # Moons (docs/invented-moons.md): numbers for the ground of each, its own name, an orbit outside the planet that obeys Kepler, a month as long as its day.
+    kinds = set(re.findall(r"(\w+): '", (ROOT / "examples/site/invented.js").read_text(encoding="utf-8").split("const KIND", 1)[1].split("};", 1)[0]))
+    assert len(moons) > 20 and len({m["name"]["ru"] for *_, m in moons}) == len(moons), "names of moons"
+    for radius, mass, host, m in moons:
+        n, month = m["numbers"], 2 * 3.14159265 * ((m["km"] * 1000) ** 3 / (6.6743e-11 * 5.9722e24 * mass)) ** .5 / 86400
+        assert m["id"].startswith(host + "-m") and m["km"] * (1 - m["e"]) > 1.8 * radius * 6371 and abs(m["days"] / month - 1) < .02, (m["id"], m["days"], month)
+        assert n["radiusKm"] == m["radiusKm"] and abs(n["dayHours"] / 24 / m["days"] - 1) < .01 and len(n["make"]["env"]) == 14 and m["kind"] in kinds, m["id"]
+    assert len(invented) == 2 and all(invented.values()), "moons of the hypothetical planets"
+    page = "\n" + (ROOT / "examples/site/invented.js").read_text(encoding="utf-8")
+    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)^ *//[^\n]*| //[^\n]*", "", text + page)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
     # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
     assert len(said) > 130, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
         assert not said - have, f"{lang.name} has no words for {sorted(said - have)}"
-    print(len(systems), "systems,", len(forms), "bodies,", len(said), "words")
+    print(len(systems), "systems,", len(moons), "moons,", len(forms), "bodies,", len(said), "words")
 
 
 if __name__ == "__main__":

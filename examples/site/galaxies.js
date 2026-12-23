@@ -76,6 +76,7 @@ const NEAR={'NGC 224':'M31','NGC 598':'M33','NGC 3031':'M81','NGC 5194':'M51','N
 const FIRST=['m31','lmc','smc','m33','m51','m104','m82','m101','m49','ngc-4889'];
 
 const make=({T,fmt,near2})=>{
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const self={key:'galaxy',chip:'Галактики'},kind=q=>q.round!=null?'round':q.kind;let book=null;const reads=()=>book=book||root.GenesisGalaxyBook('world/galaxies/');
   // Two digits in the order the language counts in; years and light years alike.
   const large=x=>/^(zh|ja)$/.test(T.code)&&x>=1e4?x.toLocaleString(T.locale,{notation:'compact',maximumSignificantDigits:2}):x>=9.995e8?near2(x/1e9)+' '+T('млрд'):x>=9.995e5?near2(x/1e6)+' '+T('млн'):x>=1e4?near2(x/1e3)+' '+T('тыс.'):fmt(+x.toPrecision(2));
@@ -87,7 +88,7 @@ const make=({T,fmt,near2})=>{
     if(q.ru)return q[T.code]||q.en;if(/^(ton-618|3c-273)$/.test(q.key))return T('Галактика квазара {n}',{n:q.key==='ton-618'?'TON 618':'3C 273'});
     const n=(q.facts||{n:[]}).n,called=n.find(x=>CALLED[x]),number=n.find(x=>/^M \d/.test(x))||n.find(x=>/^(NGC|IC) \d/.test(x)),word=called&&T(CALLED[called]);
     return word?number?number+', '+word:word:number||n[0]||T('Галактика {n}',{n:spot(q)});}
-  function words(w){const q=w.galaxy,k=kind(q),f=q.facts||{n:[]};w.title=title(q);w.type=w.sub=T(KIND[k]);w.line=T(TOLD[q.key]||GROUP[k]);w.about=TOLD[q.key]?T(GROUP[k]):'';
+  function words(w){const q=w.galaxy,k=kind(q),f=q.facts||{n:[]};w.title=title(q);w.type=w.sub=T(KIND[k]);w.line=T(TOLD[q.key]||GROUP[k])+where(q);w.about=TOLD[q.key]?T(GROUP[k]):'';
     w.caption=k==='round'?T('Направления галактик измерены, глубина внутри скопления условная'):T('Место, размер и наклон измерены, звёзды нарисованы');
     w.find=[w.title,q.ru,q.en,q.key,q.key.replace(/-/g,' '),q.key.replace(/-/g,''),...f.n,...f.n.map(n=>n.replace(/[\s-]/g,'')),k==='round'?w.type:''].join(' ').toLowerCase();w.notes={heat:'',size:'',mass:'',light:''};return w;}
   // One galaxy as a drawing: a disc with two arms, a ball or a heap, leaning as it does on the sky.

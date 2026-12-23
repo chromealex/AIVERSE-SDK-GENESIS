@@ -325,7 +325,7 @@ root.addEventListener('click',e=>{
 root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.tile')){sel=e.target.dataset.s;swap();}});
 function verdict(){                        // one sentence on what may live there
   const n=k=>A.species.filter(s=>s.kingdom===k).length,seen=observed(),head=seen?(STAGE_OBS[A.stage]||STAGE[A.stage]||A.stage):(STAGE[A.stage]||A.stage);
-  return head[0].toUpperCase()+head.slice(1)+'. '+(A.stage!=='none'&&!seen?T('Зародилась ли там жизнь, неизвестно; ниже — какой она могла бы быть. '):'')+(A.stage==='animals'?`${T.n(n('animal'),'вид животных')}, ${T.n(n('plant'),'форма растений')}, ${T.n(A.forms.length,'3D-модель')}.`:A.stage==='plants'?`${T.n(n('plant'),'форма растений')}; ${(A.exoplanet&&A.exoplanet.future)?T('животные — позже, когда в воздухе накопится кислород.'):T('для животных не хватает кислорода.')}`:A.stage==='none'?T('Ниже — почему.'):'');
+  return head[0].toUpperCase()+head.slice(1)+'. '+(A.stage!=='none'&&!seen?T('Зародилась ли там жизнь, неизвестно; ниже — какой она могла бы быть. '):'')+(A.stage==='animals'?`${T.n(n('animal'),'вид животных')}, ${T.n(n('plant'),'форма растений')}, ${T.n(A.forms.length,'3D-модель')}.`:A.stage==='plants'?`${T.n(n('plant'),'форма растений')}; ${(A.exoplanet&&A.exoplanet.future)?T('животные — позже, когда в атмосфере накопится кислород.'):T('для животных не хватает кислорода.')}`:A.stage==='none'?T('Ниже — почему.'):'');
 }
 return {
   show(planet,atlas,want){

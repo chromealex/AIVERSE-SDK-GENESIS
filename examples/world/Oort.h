@@ -31,7 +31,7 @@ public:
         const auto m=c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view(); std::copy(m.m,m.m+16,u.clip);
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
         const double k=1e3*kAu; u.eye=pack(Vec{planet::dot(eye_,ecliptic_[0]),planet::dot(eye_,ecliptic_[1]),planet::dot(eye_,ecliptic_[2])}*(1/k),k/unit_);
-        u.more={float(w)/float(h),2.f/float(h)*std::max(1.f,float(h)/1080.f),strength*std::pow(7000.f/float(points),.6f),0}; u.size={float(kInner/k),float(kMiddle/k),float(kOuter/k),0};
+        u.more={float(w)/float(h),float(2*Dot::size(h)/h),strength*std::pow(7000.f/float(points),.6f),0}; u.size={float(kInner/k),float(kMiddle/k),float(kOuter/k),0};
         dev.setPipeline(pipe_); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(points)*3);
     }
     void shutdown(gfx::Device& dev) { if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); *this=Oort{}; }
