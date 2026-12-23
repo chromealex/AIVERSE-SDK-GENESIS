@@ -46,7 +46,7 @@ window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
 if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>{d.lastChild.disabled=true;GENESIS_FRESH();};box.append(d);}
 d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
-if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
+if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(!d&&left===31&&!document.createElement('canvas').getContext('webgl2'))GENESIS_HALT('',T('Живой вид не запустился: нужен браузер с WebGL 2.'));if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
 </head>
 <body>
