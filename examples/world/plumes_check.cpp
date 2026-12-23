@@ -4,7 +4,7 @@
 // PLUME=id of planet/Plumes.h: LAT LON are degrees from the plume and the azimuth of the eye, PITCH and HEADING are counted from it, SUN_LAT
 // is the Sun's height over the plume and SUN_LON its side: 0 behind the plume, 180 behind the eye.
 // In the environment: FOV=36 degrees; LAMP=1 the searchlight; PHONE=1; NONE=1 without the layer; UP=1 the height counts from the
-// radius and not from the ground; MOUTH=n: LAT LON are metres east and north of geyser n of Enceladus; RING=1 the E ring round an unseen Saturn; SHEETS=folder: tiles are kept there and used again.
+// radius and not from the ground; MOUTH=n: LAT LON are metres east and north of geyser n of Enceladus; RING=1 the E ring round an unseen Saturn; SHEETS=folder: tiles are kept there and used again; TIME=n: what the layer costs, mean of n frames.
 #include "CloudAir.h"
 #include "Ground.h"
 #include "Plumes.h"
@@ -12,8 +12,10 @@
 #include "engine/render/Prisma.h"
 #include "Sheet.h"
 #include <EGL/egl.h>
+#include <GLES3/gl3.h>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -30,7 +32,12 @@ namespace pl=genesis::planet;
 namespace render=aiverse::render;
 using gw::Vec;
 // Worker.cpp, built beside this file.
-extern "C" int world_open(const char*, int, int, int, const std::uint8_t*, const std::intptr_t*);
+extern "C" {
+struct Incoming { std::vector<std::uint8_t> relief; pl::Picture pictures[3]; };      // as there
+Incoming* world_maps(int, int, int, int, int, int, int);
+std::uint8_t* world_maps_at(Incoming*, int);
+int world_open(const char*, int, int, int, Incoming*);
+}
 extern "C" const gw::Sheet* world_sheet(int, int, int, int, int);
 
 static bool context() {
@@ -57,6 +64,21 @@ static std::string inflated(const std::string& in) {
 static const std::uint8_t* bytes(const std::string& s) { return reinterpret_cast<const std::uint8_t*>(s.data()); }
 
 // main() is the platform's, it calls this.
+// The maps as the page packs them. p: width, height and pixels (RGBA) of life, ground, clouds and color.
+static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
+    const int which[3]={0,1,3}; const auto side=[&](int k, int e) { return int(p[3*which[k]+e]); };
+    auto* m=world_maps(int(relief.size()),side(0,0),side(0,1),side(1,0),side(1,1),side(2,0),side(2,1)); std::memcpy(world_maps_at(m,0),relief.data(),relief.size());
+    for (int k=0;k<3;++k) {
+        const auto* c=reinterpret_cast<const std::uint8_t*>(p[3*which[k]+2]); if (!c) continue;
+        const int w=side(k,0), h=side(k,1); auto* to=world_maps_at(m,k+1); const bool tones=k==2 && !m->pictures[2].tones.tone.empty();
+        for (std::size_t i=0;i<std::size_t(w)*std::size_t(h);++i) { const auto* a=c+i*4; if (tones) to[i]=std::uint8_t(.299*a[0]+.587*a[1]+.114*a[2]+.5); else for (int e=0;e<3;++e) to[i*3+e]=a[e]; }
+        if (tones) for (int y=0, n=0;y<h;y+=2) for (int x=0;x<w;x+=2, n+=2) {
+            double s[3]{}; for (int q=0;q<4;++q) { const auto* a=c+(std::size_t(y+q/2)*std::size_t(w)+std::size_t(x+q%2))*4; for (int e=0;e<3;++e) s[e]+=a[e]*.25; }
+            auto* hue=world_maps_at(m,4); hue[n]=std::uint8_t(std::min(255.,-.168736*s[0]-.331264*s[1]+.5*s[2]+128.5)); hue[n+1]=std::uint8_t(std::min(255.,.5*s[0]-.418688*s[1]-.081312*s[2]+128.5));
+        }
+    }
+    return m;
+}
 int aiverseMain(int argc, char** argv) {
     if (argc<9) { std::fprintf(stderr,"genesis_plumes_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_LAT SUN_LON [WIDTH HEIGHT SECONDS]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
@@ -65,7 +87,7 @@ int aiverseMain(int argc, char** argv) {
     const auto folder=body/"globe"; const auto json0=file(folder/"globe.json"), relief=inflated(file(folder/"height.bin"));
     const auto load=[&](const char* name, std::intptr_t* q) { int w=0, h=0, n=0; auto* d=stbi_load((folder/name).c_str(),&w,&h,&n,4); q[0]=d ? w : 0; q[1]=d ? h : 0; q[2]=reinterpret_cast<std::intptr_t>(d); };
     const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) load(names[i],p+3*i);
-    const int side=int(aiverse::Json::parse(json0)["width"].toDouble()), at=world_open(json0.data(),int(json0.size()),side,side/2,bytes(relief),p);
+    const int side=int(aiverse::Json::parse(json0)["width"].toDouble()), at=world_open(json0.data(),int(json0.size()),side,side/2,packed(relief,p));
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
     const auto pic=[&](int i) { return pl::Picture{int(p[3*i]),int(p[3*i+1]),reinterpret_cast<const std::uint8_t*>(p[3*i+2])}; };
     const auto own=pl::open({json0,side,side/2,bytes(relief),pic(0),pic(1),pic(2),pic(3)}); const auto& surface=*own;
@@ -86,8 +108,8 @@ int aiverseMain(int argc, char** argv) {
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::CloudAir sheets; gw::Macro macro;
-    gw::Plumes plumes([&](int, Vec d, double& h) { h=surface.height(d,2); return true; },std::getenv("PHONE")!=nullptr,[&] { renderer.bindCustomSunFrame(); });
     gw::Ground::View v; auto& f=v.frame;
+    gw::Plumes plumes([&](int, Vec d, double& h) { return gw::Ground::Floor{&v,v.frame.eye,v.frame.unit,1}.height(d,surface.radius(),h) || (h=surface.height(d,2),true); },std::getenv("PHONE")!=nullptr,[&] { renderer.bindCustomSunFrame(); });
     f.width=argc>11 ? std::atoi(argv[10]) : 960; f.height=argc>11 ? std::atoi(argv[11]) : 540;
     dev->beginFrame(f.width,f.height);
     if (!renderer.init(*dev) || !prisma.init(*dev) || !ground.init(*dev) || !plumes.init(*dev) || !sheets.init(*dev)) { std::fprintf(stderr,"init: %s %s\n",plumes.error().c_str(),std::string(dev->lastError()).c_str()); return 1; }
@@ -141,13 +163,15 @@ int aiverseMain(int argc, char** argv) {
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
     gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
     const auto draw=[&](bool layer) {
+        if (layer) plumes.prepare(*dev,f);
         renderer.beginScene(f.camera,f.width,f.height);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); });
-        if (!ring) renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); });
+        if (!ring) renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,0,nullptr); });
         renderer.drawCustom([&](gfx::Device& d) { renderer.bindCustomSunFrame(); if (layer) plumes.blend(d,f); });
         gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass(); };
     const double t2=clock(); draw(!std::getenv("NONE"));
+    if (const int n=int(env("TIME",0)); n>0) { double t[2]; for (int k=0;k<2;++k) { const double b=clock(); for (int i=0;i<n;++i) { draw(k==1); glFinish(); } t[k]=(clock()-b)/n; } std::printf("%s: without %.0f ms, the layer %.0f ms\n",argv[2],t[0]*1000,(t[1]-t[0])*1000); }
     bool saved=false;
     dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("%s: %d sheets %.1f s; %d bodies of dust, inside %.2f, ready %.2f; frame %.1f s %s\n",argv[2],tiles,t1-t0,plumes.drawn(),plumes.inside(),plumes.ready(),clock()-t2,(std::string(dev->lastError())+plumes.error()).c_str());
