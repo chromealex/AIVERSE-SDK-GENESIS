@@ -120,10 +120,17 @@ async function mapTile(theme, z, x, y, only, turn = 1) {      // only: the direc
 const siteFile = async name => { const r = await fetch(CITIES + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
 const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true));
   for (let i = 0, p = 16 + 4 * n + 2 * d.getUint32(8, true), m = d.getUint32(12, true); i < m; i++) squares.add(b[p + 2 * i] + '-' + b[p + 2 * i + 1]); })().catch(e => { site = null; throw e; });
+// Large bridges as they are built (Great.h): a table, then a block for every square of zoom 6. Without them a bridge is a deck on plain piers.
+const spans = new Map(); let table = null;
+function bridges(x, y) {
+  const all = new Set(); for (const i of [-4, 4]) for (const j of [-4, 4]) { const k = (y + j >> 8) * 64 + (x + i >> 8); if (k >= 0 && k < 4096) all.add(k); }
+  table = table || part('town/bridges.bin', 0, 16392).then(b => new DataView(b.buffer, b.byteOffset, 16392)).catch(e => { table = null; throw e; });
+  return Promise.race([new Promise(ok => setTimeout(ok, 4000)), Promise.allSettled([...all].map(k => { let t = spans.get(k); if (!t) { t = table.then(async d => { const at = d.getUint32(4 + 4 * k, true), n = d.getUint32(8 + 4 * k, true) - at; if (!n) return; const raw = await inflate(await part('town/bridges.bin', 16392 + at, n)); held([raw], p => ground._world_bridges(k, p, raw.length)); }); spans.set(k, t); t.catch(() => spans.delete(k)); } return t; }))]);      // a town does not wait for them longer than this
+}
 async function town(body, x, y) {
-  const g = ground, name = x + '-' + y; await sites(); if (g._world_town_known(x, y)) return;
+  const g = ground, name = x + '-' + y, over = bridges(x, y); await sites(); if (g._world_town_known(x, y)) return;
   const list = onSite.has(name) ? [await unzip(await (await siteFile(`cells/${name}.bin`)).blob(), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y), mapTile('transportation', 14, x, y), mapTile('base', 13, x >> 1, y >> 1)])];
-  if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
+  await over; if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
 }
 const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
 // The order of `module()` in Cities.h, then the ground of streets.
@@ -145,7 +152,7 @@ async function city(body, kind, detail, x, y, task) {
   }
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
-  if (kind === 9 && !detail) { await Promise.allSettled([mapTile('buildings', 14, x, y, 1), mapTile('transportation', 14, x, y, 1), mapTile('base', 13, x >> 1, y >> 1, 1)]); return new Uint8Array(0); }      // the camera may come here (early() in Cities.h)
+  if (kind === 9 && !detail) { await Promise.allSettled([mapTile('buildings', 14, x, y, 1), mapTile('transportation', 14, x, y, 1), mapTile('base', 13, x >> 1, y >> 1, 1), bridges(x, y)]); return new Uint8Array(0); }      // the camera may come here (early() in Cities.h)
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
   // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
   // heights than the ground around it lies in the ground.
@@ -244,15 +251,16 @@ onmessage = async e => {
     try {
       if (m.cities) CITIES = m.cities;
       // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
-      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
+      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => load(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin') throw x; return null; }))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
       const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
       try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
       const text = new TextEncoder().encode(m.json); if (m.rock) n = held([text], t => g._world_open_rock(t, text.length, maps)); else { const w = JSON.parse(m.json).width; n = held([text], t => g._world_open(t, text.length, w, w / 2, maps)); }
       if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rough) lighter.add(m.open); else lighter.delete(m.open); if (m.rock) { postMessage({ opened: m.open }); return; }
       if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
-        const [j, d, geo] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
+        const [j, d, geo, wet] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
+          if (wet) { const k = new DataView(wet.buffer, wet.byteOffset).getUint32(0, true), ponds = await inflate(wet.subarray(4 + k * 2)); if (!held([wet.subarray(4, 4 + k * 2), ponds], (a, b) => g._world_lakes(bodies[m.open], a, k * 2, b, ponds.length))) console.warn('lakes do not open'); }
           measured[m.open] = m.heights; await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }

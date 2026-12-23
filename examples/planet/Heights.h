@@ -32,7 +32,7 @@ public:
         const Json j(json);
         sheetStep=j.number("ice.step"); sheetSize=int(j.number("ice.size"));
         if (sheetStep<=0 || sheetSize<2 || sheetSize>4096 || blocks.size()!=names.size()/2*65536 || geoid.size()!=360*41*2) return false;
-        recent=nullptr; shores.clear(); masks.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
+        recent=nullptr; shores.clear(); masks.clear(); ponds.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
         for (int i=0;j.has("ice.chunks."+std::to_string(i));++i) { int k=0; if (sheetOf(j.word("ice.chunks."+std::to_string(i)),k)) sheets[k]; }
         for (int i=0;j.has("levels."+std::to_string(i));++i) levels.push_back(j.number("levels."+std::to_string(i),dry));
         for (int i=0;j.has("points."+std::to_string(i)+".5");++i) {
@@ -43,6 +43,27 @@ public:
         undulation=differences(geoid,360,41);
         ready=levels.size()>=2;
         return ready;
+    }
+    /// lakes.bin without its first four bytes: the names of the blocks and, out of zlib, the blocks (tools/globe/earth_lakes.py). After open().
+    bool lakes(std::span<const std::uint8_t> names,std::span<const std::uint8_t> blocks) {
+        ponds.clear(); std::size_t at=0;
+        for (std::size_t i=0;i*2+1<names.size();++i) {
+            if (at+15*4+256>blocks.size()) { ponds.clear(); return false; }
+            Pond p; std::memcpy(p.level.data(),&blocks[at],15*4); at+=15*4; const std::size_t counts=at; at+=256;
+            std::uint32_t all=0; for (std::size_t j=0;j<256;++j) { p.row[j]=all; all+=blocks[counts+j]; } p.row[256]=all;
+            if (at+all*2>blocks.size()) { ponds.clear(); return false; }
+            p.runs.assign(blocks.begin()+std::ptrdiff_t(at),blocks.begin()+std::ptrdiff_t(at+all*2)); at+=all*2;
+            ponds[names[i*2]*256+names[i*2+1]]=std::move(p);
+        }
+        all.clear(); recent=nullptr;                     // tiles worked out before knew of no lakes
+        return at==blocks.size();
+    }
+    /// Whether a lake covers a place whose ground stands at `height`, and the level of its water. open: it seldom freezes.
+    bool lake(Vec d,double height,double& level,bool* open=nullptr) const {
+        const Spot s=spot(d); if (std::fabs(s.lat)>kEdge) return false;
+        const Water w=pondAt(s.x,s.y); level=w.level;
+        if (!w.any) if (const int code=codeAt(s.x,s.y); code>1 && code<int(levels.size())) { level=levels[std::size_t(code)]; if (open) *open=true; return height<level; }      // the Caspian, which no list of lakes has if (open) *open=w.open;
+        return w.any && height<w.level+(w.inner ? 8 : 0);
     }
     /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
     void around(const Fields& map) { polar=&map; }
@@ -151,13 +172,14 @@ public:
     std::uint64_t guesses() const override { return guessed; }
     std::uint64_t arrivals() const override { return come; }
     /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
-    bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
+    bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; if (const Water w=pondAt(s.x,s.y); w.any && w.level<-1) return true; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
     bool at(Vec d,double step,Place& o) const override {
         if (spacing(step)<=0) return false;
         const Spot s=spot(d);
         const int code=s.lat<-60 ? 0 : codeAt(s.x,s.y);
         o.water=code<int(levels.size()) ? levels[std::size_t(code)] : 0;
+        if (!ponds.empty() && std::fabs(s.lat)<kEdge) if (const Water w=pondAt(s.x,s.y); w.any) o.water=w.level;
         o.east=o.north=std::numeric_limits<double>::quiet_NaN();
         double finer=0;
         if (s.lat>kEdge) {
@@ -316,6 +338,17 @@ private:
         if (drafts) { const int q=b>=12 ? 12 : b>=10 ? 10 : b>=8 ? 8 : b>=6 ? 6 : std::min(b,3); return {q,q,1}; }
         const double mix=std::min((want-whole)/.15,1.);
         return mix>=1 ? Zoom{b,b,1} : Zoom{a,b,mix};
+    }
+    struct Pond { std::array<float,15> level{}; std::array<std::uint32_t,257> row{}; std::vector<std::uint8_t> runs; };
+    struct Water { bool any=false, inner=false, bed=false, open=false; double level=0; };      // inner: well inside the outline; bed: the heights there are not those of the water
+    std::unordered_map<int,Pond> ponds;
+    Water pondAt(double x,double y) const {
+        const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
+        const auto m=ponds.find((a>>8)*256+(b>>8)); if (m==ponds.end()) return {};
+        const Pond& p=m->second; int code=0; for (auto i=p.row[std::size_t(b&255)];i<p.row[std::size_t(b&255)+1] && p.runs[i*2]<=(a&255);++i) code=p.runs[i*2+1];
+        if (!(code&15)) return {};
+        double l=p.level[std::size_t((code&15)-1)]; const bool open=l>19000; if (open) l-=2e4; const bool bed=l>9000; if (bed) l-=1e4;
+        return {true,code>15,bed,open,l};
     }
     int codeAt(double x,double y) const {
         const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
@@ -477,6 +510,10 @@ private:
                     return false;
                 }
                 if (icy && (lat<0 || z<11 || (p.rock && !p.arctic))) { v=float(frozen); continue; }
+                // A lake was measured as its surface: some water over the ground there. Close to the outline, which is a kilometre off, only what lies as low as the lake is taken.
+                if (const Water w=pondAt(x,y); w.any && v<w.level+(w.bed ? 1. : w.inner ? 6. : 1.5) && (w.bed || v>w.level-12)) {
+                    v=float(w.level-(w.inner || w.bed ? 4 : std::clamp((w.level+1.5-v)*2.5,.3,4.))); continue;
+                }
                 const int code=lat<-60 ? 0 : codeAt(x,y);
                 if (mapped && code==0) {
                     const std::size_t at=std::size_t(j*256+i); const double far=-reach, sea=line.sea.empty() ? far : line.sea[at], inland=line.inland.empty() ? far : line.inland[at];
