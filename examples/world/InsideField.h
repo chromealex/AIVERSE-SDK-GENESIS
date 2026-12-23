@@ -111,12 +111,12 @@ GENESIS_BOTH(Field,kFieldGlsl,
     }
     // Loose stones, most at the foot of the blocks. up: metres over the bed.
     float stones(vec3 p, float up, float cell, int s) {
-        float cx=p.x/cell; float cz=p.z/cell; float i=floor(cx); float k=floor(cz); float l=luck(int(i),s,int(k)); float r=cell*(.10f+.24f*l*l); float herd=flat2(p.x/3.7f,p.z/3.7f,s+1);
+        float cx=p.x/cell; float cz=p.z/cell; float i=floor(cx); float k=floor(cz); float l=luck(int(i),s,int(k)); float r=cell*(.07f+.27f*l*l*l); float herd=flat2(p.x/3.7f,p.z/3.7f,s+1);
         float dx=(cx-i-.5f)*cell-(luck(int(i),s+2,int(k))-.5f)*cell*.36f; float dz=(cz-k-.5f)*cell-(luck(int(i),s+3,int(k))-.5f)*cell*.36f;
         if (luck(int(i),s+4,int(k))>herd*1.7f-.25f) return max(up,cell*.2f);
-        float t=luck(int(i),s+5,int(k))*6.28f; float c=sin(t); float q=sin(t+1.5708f); float ax=(dx*q+dz*c)*.75f; float az=(dz*q-dx*c)*1.15f; float ay=(up-r*.35f)*1.3f;
-        float ball=sqrt(ax*ax+az*az+ay*ay); float box=max(max(abs(ax),abs(az)),abs(ay))*1.25f;
-        return mix(ball,box,.5f)-r;
+        float t=luck(int(i),s+5,int(k))*6.28f; float c=sin(t); float q=sin(t+1.5708f); float w=luck(int(i),s+6,int(k)); float lean=(w-.5f)*1.1f; float ax=(dx*q+dz*c)*(.62f+.4f*w); float az=(dz*q-dx*c)*(1.25f-.3f*w)+(up-r*.2f)*lean; float ay=(up-r*(.05f+.3f*l))*(1.15f+.6f*w)+ax*lean*.6f;
+        float ball=sqrt(ax*ax+az*az+ay*ay); float box=max(max(abs(ax)*.9f+abs(az)*.45f,abs(az)*.95f+ay*.35f),abs(ay)+ax*.3f)*1.15f;      // broken, no two alike
+        return mix(ball,box,.55f)-r*(1.f+.5f*(soft(vec3(p.x*2.3f/cell,up*2.3f/cell+l*9.f,p.z*2.3f/cell))-.5f));
     }
     // One chimney stands in a cell of 8 m, or none: x, z, foot, height; 0 for none.
     float pipeTall(int i, int k) { if (bored()) return 0.f; float x=float(i)*8.f+4.f; float z=float(k)*8.f+4.f; float r2=x*x+z*z; float near=exp(-r2/520.f); return luck(i,31,k)<.18f+.75f*near?1.6f+4.5f*luck(i,32,k)+15.f*near*luck(i,33,k):0.f; }
