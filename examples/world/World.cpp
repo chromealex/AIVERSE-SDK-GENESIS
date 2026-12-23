@@ -651,6 +651,7 @@ public:
     /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
     bool aloft() const { return giant && !course.flying() && !dive.on() && !raft.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5*giant->unit(course.body()); }
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
+    double brushed=1e300;       // metres to the nearest plant or stone the near plane keeps clear of
     double altitudeOver(int body, Vec dir, double r) const { return giant && space.bodies[std::size_t(body)].look==Body::Giant ? r-space.bodies[std::size_t(body)].radius-giant->level(body,dir) : 0; }
     /// Animals of the walk in sight: kind, number, metres to it, x and y in shares of the page above its head.
     std::vector<float> walkersSeen() const {
@@ -1256,6 +1257,8 @@ public:
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
         double nearest=altitude;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
+        // Plants and stones at the lens. In the wind a blade sways to and fro, the unit does not: it takes a step only when it must.
+        if (altitude<60 && altitude>-60) { double touch=1e300; const Vec at=own.in(to[std::size_t(near)]); for (const auto& l:layers) touch=std::min(touch,l->brush(near,at,seconds)); if (touch<brushed || touch>brushed*2.5) brushed=std::max(touch*.7,.004); nearest=std::min(nearest,brushed); } else brushed=1e300;
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
         if (submerged) altitude=dive.height();
