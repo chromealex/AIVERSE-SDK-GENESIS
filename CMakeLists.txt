@@ -670,6 +670,10 @@ add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/so
 # Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
 add_executable(world_hole examples/world/hole_check.cpp)
 add_test(NAME world_hole COMMAND world_hole)
+# How much of a star is left behind a planet, a moon or rings.
+add_executable(world_eclipse examples/world/eclipse_check.cpp)
+target_include_directories(world_eclipse PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_eclipse COMMAND world_eclipse)
 # Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
 add_executable(world_neutron examples/world/neutron_check.cpp)
 add_test(NAME world_neutron COMMAND world_neutron)

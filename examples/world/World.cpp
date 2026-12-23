@@ -42,6 +42,7 @@
 #include "Star.h"
 #include "Bergs.h"
 #include "Pack.h"
+#include "Eclipse.h"
 #include "Epoch.h"
 #include "Era.h"
 #include "Stones.h"
@@ -282,6 +283,15 @@ public:
     int skyOf(int i) const { return i>=0 && space.bodies[std::size_t(i)].stands && space.bodies[std::size_t(i)].parent>=0 ? space.bodies[std::size_t(i)].parent : i; }
     Vec starward(int body, int sun) const { if (lonely(body)) return {-.054876,-.873437,-.483835};      // the middle of the Galaxy: what light there is comes from there
         return starOf>=0 && skyOf(body)==starOf ? space.axes(body,jd).out(starOver) : normalize(space.from(body,sun,jd)); }
+    /// What is left of a star over a body, in the picture that is being made (Eclipse.h); to: from its middle to the eye. An hour somebody chose has no
+    /// eclipse: the star is not where it really is.
+    struct Eclipsed { double share=1, open=1, red=0; };
+    Eclipsed eclipsed(int body, int sun, Vec to) const {
+        const Body& b=space.bodies[std::size_t(body)]; if (body==sun || lonely(body) || era.on || (starOf>=0 && skyOf(body)==starOf) || !Space::shines(space.bodies[std::size_t(sun)]) || (b.look!=Body::Globe && b.look!=Body::Rock)) return {};
+        const double d=length(to), high=std::max(d-b.radius,2.), seen=std::min(std::sqrt(high*(high+2*b.radius)),b.radius);
+        const auto c=eclipse::cover(space,body,sun,d>0 ? to*(std::min(d,b.radius)/d) : to,jd,[this](int k, double r) { return ringOpen(k,{r,0,0}); });
+        const double share=eclipse::share(c,seen); return {share,c.open(),c.red()*(1-share)};
+    }
     void sunOver(int body, Vec over) { starOf=skyOf(body); starOver=over; dirty=true; }
     // The searchlight: strength 0..1 and where it points, shares of the picture.
     double lampPower=0, lampX=.5, lampY=.5; bool low_=false; Beam beam;
@@ -1715,17 +1725,18 @@ public:
             if (paved>0 && body==near) grey=std::lerp(grey,.21,std::min(paved*1.5,1.)*clampd(std::log(std::max(altitude,1.)/15)/std::log(8.),0,1));
             return grey;
         };
+        const double day=eclipsed(near,sun,to[std::size_t(near)]).share;       // of the light of a day without an eclipse
         // A camera opens up for dark ground and a low star, as a photographer on the Moon would; slowly, like an eye.
         {
             const double high=near==sun ? 1 : dot(starward(near,sun),up), k=clampd(altitude/(R*.3),0,1), sunlit=std::lerp(std::max(high,.07),.7,k);
             // Between houses the camera measures the light there is: a street in the shade is not a black one.
-            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=street>0 ? std::lerp(sunlit,std::clamp(street/.66,.02,1.),clampd(2-altitude/300,0,1)) : sunlit;
+            const double street=cities && near==cities->body() && altitude<600 ? cities->light().metered() : 0, lit=(street>0 ? std::lerp(sunlit,std::clamp(street/.66,.02,1.),clampd(2-altitude/300,0,1)) : sunlit)*std::pow(std::max(day,.003),.55);      // the eye opens for an eclipse, but not all the way
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
             // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
             const double calm=raft.on() && near==raft.body() ? std::lerp(.55,1.,clampd((std::log(raft.room(bandOf(near)))-std::log(5e6))/std::log(20.),0,1)) : 1;
-            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),street>0 ? 9 : 5)*(1-.78*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.);      // clouds over a sea are white from orbit
+            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),std::lerp(street>0 ? 9. : 5.,14.,1-day))*(1-.78*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.);      // clouds over a sea are white from orbit
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
@@ -1782,7 +1793,8 @@ public:
             f.sun=int(i)==lamp ? float3{0,1,0} : toScene(starward(int(i),lamp)); f.torch=torch;
             // The engine's tone curve lifts the middle greys, so white in the sun is given a little less than one.
             const float power=lonely(int(i)) ? float(extra[i].dim) : float(clampd(reference*reference/(far*far),.02,30)*exposure)*.85f;
-            f.sunColor={power*shine[0],power*.985f*shine[1],power*.96f*shine[2]};
+            const Eclipsed left=int(i)==near || px>30 ? eclipsed(int(i),lamp,to[i]) : Eclipsed{}; const float open=float(left.share), red=float(left.red);
+            f.sunColor={power*shine[0]*(open+red),power*.985f*shine[1]*(open+red*.25f),power*.96f*shine[2]*(open+red*.08f)};
             if (b.look==Body::Star) {
                 // A hole close by draws the star out: half its radius times the speed of light squared is G times its mass.
                 if (star && b.parent>=0 && space.bodies[std::size_t(b.parent)].look==Body::Hole) star->partner(int(i),ax.in(space.fromHost(int(i),jd)*-1),space.bodies[std::size_t(b.parent)].radius*4.493776e16);
@@ -2010,11 +2022,11 @@ public:
             Air blank; if (pit==near || space.airy(near)) { blank=views[std::size_t(near)].air; }
             // Nothing shines beside a lone hole, and a star close to it is drawn below. In a cluster or a nebula the layer of it has the stars.
             if (space.airy(near) || (pit==near && (beacon>=0 || space.companion(pit)<0 || space.bodies[std::size_t(pit)].look==Body::Neutron))) heaven.space(d,jittered,blank,cx,cy,cz,0); else
-            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,lonely(near) || space.bodies[std::size_t(sun)].look==Body::Hole ? 0.f : near!=sun ? 1.f : float(.35*(this->lit(sun) ? 1-clampd(R/(R+altitude)/pixel/from(space.bodies[std::size_t(sun)])-1,0,1) : 1)),glare_(sun),float(clampd((4700-space.bodies[std::size_t(sun)].starK)/1700,0,1)));
+            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,lonely(near) || space.bodies[std::size_t(sun)].look==Body::Hole ? 0.f : near!=sun ? 1.f : float(.35*(this->lit(sun) ? 1-clampd(R/(R+altitude)/pixel/from(space.bodies[std::size_t(sun)])-1,0,1) : 1)),float(glare_(sun)/std::max(day,.004)),float(clampd((4700-space.bodies[std::size_t(sun)].starK)/1700,0,1)));
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
-            const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
+            const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1)*clampd(std::log(std::max(day,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark);
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
