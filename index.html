@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=b5dac3279e';window.GENESIS_PAIR='?e=bb4688eda9';window.GENESIS_PACKED=true</script>
+<head><script>window.GENESIS_V='?v=c077df7bff';window.GENESIS_PAIR='?e=bb4688eda9';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -653,9 +653,11 @@ for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'
 const light=window.GENESIS_PACKED,g='atlas/earth/globe/'+(light?'first-':'');let br='';if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}
 const lean=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
 for(const f of ['globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v])add(f,'fetch',true);
-/* The megabytes wait for the still picture (opening.js), half a second at most: it is what a visitor sees first. */
-const pair=window.GENESIS_PAIR||'';let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
-setTimeout(heavy,500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
+/* The scripts of the ground workers and their lists of heights: a worker's own requests are the last in the queue and stood behind all the megabytes. They wait for the workers in the browser's cache. */
+const pair=window.GENESIS_PAIR||'';const warm=l=>{for(const f of l)fetch(f).then(r=>r.arrayBuffer()).catch(()=>{});};warm(['world/ground-worker.js'+pair,'world/ground.js'+pair]);
+/* The megabytes wait for the still picture (opening.js), a second and a half at most: it is what a visitor sees first. The scripts of the page say fetchpriority="high": over HTTP/2 the megabytes would go ahead of them, twenty seconds on a slow line. */
+let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
+setTimeout(heavy,1500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
 /* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
 window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
 s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
@@ -703,7 +705,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script src="atlas/i18n.js?v=b5dac3279e"></script>
+<script fetchpriority="high" src="atlas/i18n.js?v=c077df7bff"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -733,23 +735,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=b5dac3279e"></script>
-<script src="atlas/star.js?v=b5dac3279e"></script>
-<script src="atlas/glass.js?v=b5dac3279e"></script><script src="atlas/slide.js?v=b5dac3279e"></script>
-<script src="atlas/daytime.js?v=b5dac3279e"></script>
-<script src="atlas/lamp.js?v=b5dac3279e"></script>
-<script src="atlas/touch.js?v=b5dac3279e"></script>
-<script src="atlas/detail.js?v=b5dac3279e"></script>
-<script src="atlas/manometer.js?v=b5dac3279e"></script>
-<script src="atlas/thermometer.js?v=b5dac3279e"></script>
-<script src="article.js?v=b5dac3279e"></script>
-<script src="satellites.js?v=b5dac3279e"></script>
-<script src="arc.js?v=b5dac3279e"></script>
-<script src="holes.js?v=b5dac3279e"></script>
-<script src="neutrons.js?v=b5dac3279e"></script>
-<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=b5dac3279e"></script>
-<script src="wildlife.js?v=b5dac3279e"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 16:05 · 2688ca5 · 01f950e</small>
+<script fetchpriority="high" src="site.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/star.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/glass.js?v=c077df7bff"></script><script fetchpriority="high" src="atlas/slide.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/daytime.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/lamp.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/touch.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/detail.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/manometer.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/thermometer.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="article.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="satellites.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="arc.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="holes.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="neutrons.js?v=c077df7bff"></script>
+<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
+<script fetchpriority="high" src="sound.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="wildlife.js?v=c077df7bff"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 16:16 · cb1711d · 01f950e</small>
 </body>
 </html>
