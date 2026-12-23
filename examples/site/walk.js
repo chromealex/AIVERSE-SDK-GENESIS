@@ -13,11 +13,11 @@ const CSS=`.walking .scene-names{visibility:hidden}.gwalk{position:relative;heig
 .gwalk canvas,.gwalk .veil{position:absolute;inset:0;width:100%;height:100%;display:block}.gwalk .veil{background:#b9d3ea center/cover;pointer-events:none}
 .gwalk .load{position:absolute;z-index:1;left:clamp(14px,2.4cqw,36px);bottom:16px;display:flex;align-items:center;gap:10px;margin:0;font-size:14px;color:#fff;font-variant-numeric:tabular-nums}.gwalk .load i{width:120px;height:3px;border-radius:2px;background:linear-gradient(#fff 0 0) 0/var(--done,0%) 100% no-repeat #ffffff50}.gwalk [hidden]{display:none}
 .gwalk:has(.fine:not(:empty),.load:not([hidden]))::after{content:"";position:absolute;inset:auto 0 0;height:88px;background:linear-gradient(transparent,#0b1226a8 70%);pointer-events:none}
-.gwalk .told{position:absolute;left:clamp(10px,2.4cqw,36px);top:clamp(10px,2.4cqw,36px);max-width:min(440px,calc(100cqw - 20px));box-sizing:border-box;margin:0;padding:14px 18px 15px;border-radius:16px;background:#ffffffe0}
-.gwalk .told b{display:block;font-size:clamp(20px,2cqw,27px);line-height:1.2;font-weight:600}.gwalk .told p{margin:6px 0 0;max-width:44ch;color:inherit;font-size:16px}
+.gwalk .told{position:absolute;left:clamp(10px,2.4cqw,36px);top:clamp(10px,2.4cqw,36px);max-width:min(440px,calc(100cqw - 20px));box-sizing:border-box;margin:0;padding:14px 18px 15px;color:#f6f8fc}
+.gwalk .told.glass{position:absolute;--glass-r:18px}.gwalk .told b{display:block;font-size:clamp(20px,2cqw,27px);line-height:1.2;font-weight:600}.gwalk .told p{margin:6px 0 0;max-width:44ch;color:inherit;font-size:16px}
 .gwalk .fine{position:absolute;z-index:1;left:clamp(14px,2.4cqw,36px);right:clamp(14px,2.4cqw,36px);bottom:12px;margin:0;max-width:124ch;font-size:13px;line-height:1.4;color:#fff}
-.gwalk .tag{position:absolute;left:0;top:0;padding:6px 13px;border-radius:99px;background:#fffffff0;color:#0b1226;font-size:15px;font-weight:500;line-height:1.3;text-decoration:none;white-space:nowrap;will-change:transform}
-.gwalk a.tag:hover,.gwalk a.tag:focus-visible{background:#0b1226;color:#fff}.gwalk .tag span{font-weight:400;opacity:.75}
+.gwalk .tag{position:absolute;left:0;top:0;padding:6px 13px;border-radius:99px;background:var(--pill,#10162699);box-shadow:var(--pill-rim,none);color:#f6f8fc;font-size:15px;font-weight:500;line-height:1.3;text-decoration:none;white-space:nowrap;will-change:transform}
+.gwalk a.tag:hover,.gwalk a.tag:focus-visible{background:#fffffff0;color:#0a0f1f}.gwalk .tag span{font-weight:400;opacity:.75}
 @container (max-width:640px){.gwalk .told p{font-size:15px}.gwalk .fine{font-size:12px}.gwalk .tag{font-size:14px;padding:5px 11px}}`;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -40,7 +40,7 @@ export async function walk(host,slug){
   if(!p)return null;
   if(!document.getElementById('gwalk-css'))document.head.append(Object.assign(document.createElement('style'),{id:'gwalk-css',textContent:CSS}));
   const box=document.createElement('section'),$=s=>box.querySelector(s);box.className='gwalk';
-  box.innerHTML='<canvas></canvas><div class="veil"></div><div class="tags"></div><div class="told"><b></b><p></p></div><p class="fine"></p><p class="load" hidden><span></span><i></i></p>';host.append(box);
+  box.innerHTML='<canvas></canvas><div class="veil"></div><div class="tags"></div><div class="told glass window"><b></b><p></p></div><p class="fine"></p><p class="load" hidden><span></span><i></i></p>';host.append(box);
   // A frame of the same place from the first moment; the live picture comes in its stead when it is ready, and it stays if that one never comes.
   $('.veil').style.backgroundImage=`url("${HOME}world/walk/${p.live}.jpg")`;
   let scene=null,closed=false;
