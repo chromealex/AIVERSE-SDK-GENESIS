@@ -31,8 +31,11 @@ class Ground {
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec2 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
+        // The upright of a folded body does not follow from the place: 24 bits, packUp() of Sheet.h.
+        "vec3 upright(float q) { float w=floor(q/4096.0); vec2 e=vec2(w,q-w*4096.0)/4095.0*2.0-1.0; vec3 d=vec3(e.x,1.0-abs(e.x)-abs(e.y),e.y); float t=max(-d.y,0.0); d.x+=d.x<0.0?t:-t; d.z+=d.z<0.0?t:-t; return normalize(d); }\n"
         "vec3 knot(out vec3 up) {\n"
-        "    up=normalize(g_centre.xyz+a_pos);\n"
+        "    bool folded=g_turn[1].w>1.5;\n"
+        "    up=folded?upright(a_way.y):normalize(g_centre.xyz+a_pos);\n"
         "    mat3 m=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);\n"
         "    float far=length(g_offset.xyz+m*a_pos),k=max(smoothstep(g_along.w*0.72,g_along.w*0.97,far),g_misc.x);\n"
         "    float lift=a_way.x*k;lifted=lift;\n"
@@ -40,6 +43,11 @@ class Ground {
         "    vec3 s=g_offset.xyz+m*(a_pos+up*lift);\n"
         "    up=normalize(m*up);\n"
         "    return s;\n}\n";
+    /// The axis the normals of a tile hang on, at an upright. On a folded body it is turned with the upright from the tile's middle one, the short way (Worker.cpp).
+    static constexpr const char* kAcross=
+        "vec3 acrossAt(vec3 up) {\n"
+        "    if(g_turn[1].w>1.5){vec3 m=cross(g_across.xyz,g_along.xyz)+up;return normalize(g_across.xyz-m*(dot(g_across.xyz,up)/max(dot(m,up),0.05)));}\n"
+        "    return normalize(g_across.xyz-up*dot(g_across.xyz,up));\n}\n";
     static std::string vertex() {
         return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+airGlsl(4)+R"(
 out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea; out vec4 v_season;
@@ -52,7 +60,7 @@ vec4 seasonAt(vec3 at,float lift) {
 }
 void main() {
     vec3 up,s=knot(up);
-    v_pos=s;v_up=up;v_sea=a_way.y-(g_misc.y<1.5?lifted:0.0);v_season=seasonAt(g_centre.xyz+a_pos,lifted);
+    v_pos=s;v_up=up;v_sea=g_turn[1].w>1.5?-1e6:a_way.y-(g_misc.y<1.5?lifted:0.0);v_season=seasonAt(g_centre.xyz+a_pos,lifted);
     int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
@@ -67,7 +75,7 @@ void main() {
     static std::string head() {
         return std::string(AIVERSE_GLSL_FRAME)+airGlsl(4)+
             "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n"+
-            kShadowGlsl+R"(
+            kShadowGlsl+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
 // Sun on water: the slopes of the waves blur its image, more of them the wider the pixel.
@@ -147,7 +155,7 @@ void main() {
     float lake=min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
-    vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
+    vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
     vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
     vec3 v=-normalize(v_pos),raw=look.rgb*look.rgb;
@@ -305,6 +313,8 @@ void main() {
         bool snow=false;        // snow or ice at all
         bool lake=false;        // drawn as water by the ground itself
         bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
+        bool folded=false;      // of a body that hangs over itself: a place of the ball is no direction from its middle, what lies in a direction is found by a ray
+        mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         bool draft=false;       // made from the few wide tiles of heights: good to step down over, asked for anew once it is to stay in the picture
     };
@@ -355,9 +365,10 @@ private:
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
+    bool steep_=false;      // a folded body: its far ground stands up in front of the eye and is not seen edge on
     double split(int level, double radius, double pixel) const {
         const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine*town;
-        return full*std::clamp(std::sqrt(over/full),.14+rise*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
+        return full*std::clamp(std::sqrt(over/full),steep_ ? .55 : .14+rise*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
     /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
     /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
@@ -429,6 +440,7 @@ public:
         bool height(Vec dir, double radius, double& out, Vec* normal=nullptr) const {
             double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
             const auto in=[&](const Shown& s) { const auto& t=s.node->tile; if (t.face!=face) return false; const double k=std::ldexp(1.0,t.level), x=a*k-t.x, y=b*k-t.y; return x>=0 && y>=0 && x<=1 && y<=1 && (s.quarter<0 || (x>=.5)+2*(y>=.5)==s.quarter); };
+            if (view && !view->tiles.empty() && view->tiles.front().node->folded) return false;      // the ground of a folded body is asked by rays
             if (!last || !in(*last)) { last=nullptr; if (view) for (const auto& s:view->tiles) if (in(s)) { last=&s; break; } if (!last) return false; }
             const auto& n=*last->node; const double k=std::ldexp(1.0,n.tile.level), u=std::clamp(a*k-n.tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-n.tile.y,0.0,1.0)*kMesh; const int i=std::min(int(u)/by*by,kMesh-by), j=std::min(int(v)/by*by,kMesh-by); const double end=double(last->u.along[3])*unit;
             const auto knot=[&](int p, int q) { const auto& t=n.knots[std::size_t(q*(kMesh+1)+p)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double far=planet::length(at-eye), e=std::clamp((far-end*.72)/(end*.25),0.0,1.0); return at+planet::normalize(at)*(t.morph*std::max(e*e*(3-2*e),double(last->u.misc[0]))); };
@@ -453,7 +465,7 @@ void main() {
     int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
-    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=lifted-a_way.y;
+    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;
     gl_Position=g_clip*vec4(place(s),1.0);
 })";
         const char* bareF=R"(
@@ -461,17 +473,18 @@ uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump 
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
-    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); kind.g-=min(kind.g,kind.a);      // a lake is not ice
+    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
     float high=abs(fine)<0.9*SHORE?fine:fine<0.0?min(v_high,fine):max(v_high,fine);
     // On a coarse tile a unit of the texture is hundreds of metres: water at all, and the mesh tells how much. Without this the
     // shelves were bare sand, tile by tile, and blinked as finer ones came.
     if(fine<0.0&&SHORE>800.0)high=clamp(v_high,min(fine,-13.0),-12.0);
+    if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,form.z,look.a,1.0);
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
-        vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
+        vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
         vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
         mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz); n=normalize(n*turn);
@@ -479,7 +492,7 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
@@ -572,12 +585,13 @@ void main() {
         const bool again=n.ready; n.draft=false; if (again) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); n.stale=false; }
         n.tile={key.face,key.level,key.x,key.y};
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
-        const float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
+        float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
+        n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
         n.reach=s.reach; n.low=s.low+shift; n.high=s.high+shift; n.slope=s.slope; n.own=s.seen;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
         n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
-        n.sunk=n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
+        n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.kind[i*4+1]==255 && s.kind[i*4+3]==255; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=born_=now; n.seen=now;
     }
@@ -587,6 +601,7 @@ void main() {
     void draft(const Key& k) { if (const auto n=nodes.find(k); n!=nodes.end() && n->second.ready) { n->second.draft=true; n->second.asked=-1; } }
     /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
     void renew(int body, Vec dir, double R, double metres, double coarsest) {
+        if (folds(body)) return;        // nobody leaves prints there (Worker.cpp)
         const Vec east=std::fabs(dir.y)>.99 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},dir)), north=planet::cross(dir,east);
         for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
             const Vec d=planet::normalize(dir+(east*double(i)+north*double(j))*(metres/R)); double a, b; const int face=planet::faceOf(d,a,b);
@@ -627,15 +642,113 @@ void main() {
     void rest(gfx::Device& dev, int body) {
         ++epoch; for (auto i=nodes.begin();i!=nodes.end();) if (i->first.body==body && i->first.level>2 && i->second.ready) { free(dev,i->second); i=nodes.erase(i); } else ++i;
     }
+    /// The body hangs over itself (planet::Surface::folded). Known once its first face is here.
+    bool folds(int body) const { const auto i=nodes.find({body,0,0,0,0}); return i!=nodes.end() && i->second.ready && i->second.folded; }
+    /// Where a ray meets the loaded ground: the way there, the normal outwards, and the place on the ball of the tiles, u and v in 0..1 of a face.
+    struct Hit { double way=0; Vec normal; int face=0, level=-1; double u=0, v=0; };
+    /// The first ground of a folded body along a ray, `dir` of length one; nearer than hit.way. The finest tile that is here is asked everywhere.
+    bool cast(int body, Vec from, Vec dir, double far, Hit& hit) const {
+        hit.way=far; bool met=false;
+        inspect(body,[&](Vec c, double reach) { const Vec d=c-from; const double t=planet::dot(d,dir); return t>-reach && t-reach<hit.way && planet::dot(d,d)-t*t<=reach*reach; },
+            [&](const Node& n, int i, int j, bool second, Vec a, Vec b, Vec c) {
+                const Vec e=b-a, g=c-a, m=planet::cross(e,g); const double k=planet::dot(m,dir); if (std::fabs(k)<1e-12*planet::length(m)) return;
+                const Vec o=n.centre+a-from; const double t=planet::dot(o,m)/k; if (t<=0 || t>=hit.way) return;
+                const Vec q=dir*t-o; const double mm=planet::dot(m,m), y=planet::dot(planet::cross(q,g),m)/mm, z=planet::dot(planet::cross(e,q),m)/mm; if (y<-1e-9 || z<-1e-9 || y+z>1+1e-9) return;
+                met=true; hit={t,planet::normalize(m),n.tile.face,n.tile.level,0,0}; place(n,i,j,second,y,z,hit);
+            });
+        return met;
+    }
+    /// The nearest ground of a folded body; `from` counts hit.way without a sign.
+    bool nearest(int body, Vec from, Hit& hit, Vec* at=nullptr) const {
+        hit.way=1e30; bool met=false;
+        inspect(body,[&](Vec c, double reach) { return planet::length(c-from)-reach<hit.way; },
+            [&](const Node& n, int i, int j, bool second, Vec a, Vec b, Vec c) {
+                const Vec o=from-n.centre, e=b-a, g=c-a, m=planet::cross(e,g), q=o-a; const double mm=planet::dot(m,m); if (mm<=0) return;
+                double y=planet::dot(planet::cross(q,g),m)/mm, z=planet::dot(planet::cross(e,q),m)/mm;
+                if (y<0 || z<0 || y+z>1) {       // beside it: the nearest of the three sides
+                    double best=1e300; const auto side=[&](Vec p, Vec d, double y0, double z0, double dy, double dz) { const double t=std::clamp(planet::dot(o-p,d)/planet::dot(d,d),0.0,1.0), w=planet::length(o-p-d*t); if (w<best) { best=w; y=y0+dy*t; z=z0+dz*t; } };
+                    side(a,e,0,0,1,0); side(a,g,0,0,0,1); side(b,c-b,1,0,-1,1);
+                }
+                const Vec p=a+e*y+g*z; const double w=planet::length(o-p); if (w>=hit.way) return;
+                met=true; hit={w,planet::normalize(m),n.tile.face,n.tile.level,0,0}; place(n,i,j,second,y,z,hit); if (at) *at=n.centre+p;
+            });
+        return met;
+    }
+private:
+    /// Quads of a mesh are cut along one diagonal, a-e of lattice(): the first triangle turns by i, the second by j.
+    static void place(const Node& n, int i, int j, bool second, double y, double z, Hit& hit) {
+        const double k=std::ldexp(1.0,n.tile.level)*kMesh; const double u=second ? z : y+z, v=second ? y+z : z;      // of a, a+i, a+i+j or a, a+i+j, a+j
+        hit.u=(double(n.tile.x)*kMesh+i+(second ? y : u))/k; hit.v=(double(n.tile.y)*kMesh+j+(second ? v : z))/k;
+    }
+    /// The triangles of the finest loaded tiles of a folded body whose balls `may` be of use; corners count from the tile's centre, outwards by their order.
+    template<class May, class Each> void inspect(int body, const May& may, const Each& each) const {
+        constexpr int B=4, S=kMesh+1, side=kMesh/B;
+        const auto piece=[&](const Node& n, int c) {          // a quarter; below zero the whole
+            const auto at=[&](int i, int j) { const auto& p=n.knots[std::size_t(j*S+i)].at; return Vec{p[0],p[1],p[2]}; };
+            if (n.balls.empty()) {
+                n.balls.resize(std::size_t(side*side*4));
+                for (int q=0;q<side;++q) for (int p=0;p<side;++p) {
+                    Vec m; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) m=m+at(p*B+i,q*B+j)*(1./((B+1)*(B+1)));
+                    double w=0; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) w=std::max(w,planet::length(at(p*B+i,q*B+j)-m));
+                    float* f=&n.balls[std::size_t(q*side+p)*4]; f[0]=float(m.x); f[1]=float(m.y); f[2]=float(m.z); f[3]=float(w*1.0001);
+                }
+            }
+            const int half=side/2, p0=c<0 ? 0 : (c&1)*half, q0=c<0 ? 0 : (c>>1)*half, wide=c<0 ? side : half;
+            for (int q=q0;q<q0+wide;++q) for (int p=p0;p<p0+wide;++p) {
+                const float* f=&n.balls[std::size_t(q*side+p)*4]; if (!may(n.centre+Vec{f[0],f[1],f[2]},double(f[3]))) continue;
+                for (int j=q*B;j<q*B+B;++j) for (int i=p*B;i<p*B+B;++i) { const Vec a=at(i,j), e=at(i+1,j+1); each(n,i,j,false,a,at(i+1,j),e); each(n,i,j,true,a,e,at(i,j+1)); }
+            }
+        };
+        const auto down=[&](auto&& self, const Key& k, const Node& n) -> void {
+            if (!may(n.centre,n.reach*1.06)) return;
+            const Node* child[4]; int here=0; for (int c=0;c<4;++c) { const auto i=nodes.find({k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); child[c]=i!=nodes.end() && i->second.ready ? &i->second : nullptr; here+=child[c]!=nullptr; }
+            if (!here) { piece(n,-1); return; }
+            for (int c=0;c<4;++c) if (child[c]) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},*child[c]); else piece(n,c);
+        };
+        for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; if (const auto i=nodes.find(k); i!=nodes.end() && i->second.ready) down(down,k,i->second); }
+    }
+    /// The point of the loaded mesh of a folded body at a place of the ball: where a tile that is not here yet will lie.
+    Vec guess(const Key& k) const {
+        const Node* n=nullptr; int level=0; for (int l=k.level;l>=0 && !n;--l) if (const auto i=nodes.find({k.body,k.face,l,k.x>>(k.level-l),k.y>>(k.level-l)}); i!=nodes.end() && i->second.ready) n=&i->second, level=l;
+        if (!n) return {}; const double q=std::ldexp(1.0,k.level-level), u=((k.x+.5)/q-n->tile.x)*kMesh, v=((k.y+.5)/q-n->tile.y)*kMesh; const int i=std::clamp(int(u),0,kMesh-1), j=std::clamp(int(v),0,kMesh-1); const double x=u-i, y=v-j;
+        const auto at=[&](int a, int b) { const auto& p=n->knots[std::size_t(b*(kMesh+1)+a)].at; return Vec{p[0],p[1],p[2]}; };
+        return n->centre+at(i,j)*((1-x)*(1-y))+at(i+1,j)*(x*(1-y))+at(i,j+1)*((1-x)*y)+at(i+1,j+1)*(x*y);
+    }
+public:
+    /// Where the middle of a tile of a folded body lies, or will.
+    Vec middle(int body, const planet::Tile& t) const { return guess({body,t.face,t.level,t.x,t.y}); }
+    /// The upright of the large shape where a ray met the ground.
+    Vec upright(int body, const Hit& hit) const {
+        const double k=std::ldexp(1.0,hit.level); const Key key{body,hit.face,hit.level,int(std::clamp(std::floor(hit.u*k),0.0,k-1)),int(std::clamp(std::floor(hit.v*k),0.0,k-1))};
+        const auto i=nodes.find(key); if (i==nodes.end() || i->second.knots.empty()) return hit.normal;
+        const int x=std::clamp(int(std::lround((hit.u*k-key.x)*kMesh)),0,kMesh), y=std::clamp(int(std::lround((hit.v*k-key.y)*kMesh)),0,kMesh); return unpackUp(i->second.knots[std::size_t(y*(kMesh+1)+x)].sea);
+    }
+    /// The ground of a folded body in a direction from its middle: the outermost, or, with `from` metres from the middle, the one that lies under a
+    /// point there, and if that point is inside the rock, the one over it.
+    bool under(int body, Vec dir, double from, Hit& hit, double& out) const {
+        const double top=wide(body);
+        const auto in=[&](double r) { if (!cast(body,dir*r,dir*-1.,r,hit)) return false; out=r-hit.way; return true; };
+        if (from<=0 || from>=top) return in(top);
+        if (in(from) && planet::dot(hit.normal,dir)>=0) return true;
+        Hit up; if (cast(body,dir*from,dir,top,up)) { hit=up; out=from+up.way; return true; }
+        return in(top);
+    }
+private:
+    /// No point of the body lies farther from its middle.
+    double wide(int body) const { double o=0; for (int f=0;f<6;++f) if (const auto i=nodes.find({body,f,0,0,0}); i!=nodes.end() && i->second.ready) o=std::max(o,planet::length(i->second.centre)+i->second.reach*1.1); return o; }
+public:
     /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
     int depth(int body, Vec dir) const {
+        if (folds(body)) { Hit hit; double r; return under(body,dir,0,hit,r) ? hit.level : -1; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && !i->second.draft) best=l; }
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
-    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr) const {
+    /// `from`: of a folded body, how far from its middle somebody asks who wants the ground under him and not the outermost, m.
+    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr, double from=0) const {
+        if (folds(body)) { Hit hit; double r; if (!under(body,dir,from,hit,r)) return false; out=r-radius; if (sea) *sea=-1e6; return true; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
         // The layers ask some thousand times a frame, mostly about the same few tiles: the last ones are kept until the tiles change.
@@ -668,6 +781,7 @@ void main() {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear();
+        const bool fold=steep_=folds(f.body);
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
             const Vec d=c-f.eye;
@@ -675,7 +789,7 @@ void main() {
             return true;
         };
         const auto hidden=[&](const Node& n, double floor) {          // behind the planet's own body
-            const double r=R+floor, h=std::sqrt(std::max(eye*eye-r*r,0.0)), top=planet::length(n.centre)+n.reach*.2;
+            const double r=R+floor, h=std::sqrt(std::max(eye*eye-r*r,0.0)), top=planet::length(n.centre)+n.reach*(fold ? 1.06 : .2);
             return planet::length(n.centre-f.eye)-n.reach>h+std::sqrt(std::max(top*top-r*r,0.0));
         };
         double floor=0;
@@ -683,7 +797,7 @@ void main() {
         const double under=eye-R-std::max(f.altitude,0.0); floor=std::min(floor,under-1);
         // Near the ground its own country hides what is farther, not the lowest place of the whole body: the lowest of the tiles
         // around, at a level whose tiles are wider than the way to that horizon.
-        if (floor<0 && f.altitude<R*.02) {
+        if (floor<0 && f.altitude<R*.02 && !fold) {
             const Vec up=f.eye*(1/eye), a=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), b=planet::cross(up,a); const double lowest=floor;
             for (int l=3;l<11;++l) {
                 const double turn=planet::Tile{0,l,0,0}.side(R)*.7/R; double low=1e30, high=-1e30; bool all=true;
@@ -698,7 +812,7 @@ void main() {
             }
         }
         // Hidden ground still throws shadows, so what is near stays. Meshes turn into their parents', hence the margin of a tenth.
-        skyline.on=false; if (f.altitude>0 && f.altitude<R*.002 && within>=1e30) skyline.open(f.eye,R,std::max(150.0,f.altitude*8));
+        skyline.on=false; if (!fold && f.altitude>0 && f.altitude<R*.002 && within>=1e30) skyline.open(f.eye,R,std::max(150.0,f.altitude*8));
         // Under deep water the bed is not to be seen from the air, only its height counts.
         const bool wet=(sea || out.layered) && within>=1e30;
         // The water hides what lies behind the horizon as well as ground does; the deep under it made that horizon hundreds of kilometres wide.
@@ -715,13 +829,19 @@ void main() {
         // Children from near to far.
         const auto order=[&](const Key& k) {
             std::array<std::pair<double,int>,4> o;
-            for (int c=0;c<4;++c) o[std::size_t(c)]={planet::length(planet::Tile{k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}.at(.5,.5)*eye-f.eye),c};
+            for (int c=0;c<4;++c) o[std::size_t(c)]={fold ? c : planet::length(planet::Tile{k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}.at(.5,.5)*eye-f.eye),c};
             std::sort(o.begin(),o.end()); return o;
         };
         // A tile that is not there yet, by the heights of the one it lies in: surely out of sight? Its finer ground may stand higher and
         // lie lower than those; a mistake here is a hole in the ground, for the tile above is then not drawn either.
+        const auto quarter=[&](const Node& n, int c) {
+            constexpr int H=kMesh/2, S=kMesh+1; const int i0=(c&1)*H, j0=(c>>1)*H; const auto at=[&](int i, int j) { const auto& a=n.knots[std::size_t((j0+j)*S+i0+i)].at; return n.centre+Vec{a[0],a[1],a[2]}; };
+            Ball b{at(H/2,H/2)}; for (int j=0;j<=H;j+=4) for (int i=0;i<=H;i+=4) b.reach=std::max(b.reach,planet::length(at(i,j)-b.centre)); return b;
+        };
         const auto outside=[&](const Key& k, const Node& in) {
-            const planet::Tile t{k.face,k.level,k.x,k.y}; const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
+            const planet::Tile t{k.face,k.level,k.x,k.y};
+            if (fold) { const auto b=quarter(in,(k.x&1)+2*(k.y&1)); const double half=b.reach*1.25+t.side(R)*.04+1, r=R+floor, top=planet::length(b.centre)+half; return !side(b.centre,half) || planet::length(b.centre-f.eye)-half>std::sqrt(std::max(eye*eye-r*r,0.0))+std::sqrt(std::max(top*top-r*r,0.0)); }
+            const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
             return !side(at,half*1.05) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const auto want=[&](const Key& k, double weight, bool later=false, bool draft=false) {
@@ -744,8 +864,8 @@ void main() {
                 if (hidden(n,floor) || aside(n) || behind(n)) return;
                 d=away(n); high=n.high;
             } else {
-                const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75; const Vec dir=t.at(.5,.5);
-                double h=0; height(k.body,dir,R,h); const Vec at=dir*(R+h); const double far=planet::length(at-f.eye), low=R+floor;
+                const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*(fold ? 1.1 : .75); Vec at; double h=0;
+                if (fold) { at=guess(k); h=planet::length(at)-R; } else { const Vec dir=t.at(.5,.5); height(k.body,dir,R,h); at=dir*(R+h); } const double far=planet::length(at-f.eye), low=R+floor;
                 const bool sight=side(at,half) && far-half<=std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max((R+h+half*.2)*(R+h+half*.2)-low*low,0.0));
                 // One that is only stepped over on the way down, or stands beside the picture, is made from few heights: what every level of the ground
                 // wants of its own is most of what comes over the net.
@@ -766,7 +886,7 @@ void main() {
             put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
-            s.u.turn[1][3]=sea || out.layered ? 0.f : 1.f;      // with a sea the fourth number of a texel is the water, zero on land: read as open sky it made every shadow there black
+            s.u.turn[1][3]=sea || out.layered ? 0.f : fold ? 2.f : 1.f;      // with a sea the fourth number of a texel is the water, zero on land: read as open sky it made every shadow there black
             s.few=stride==1 && coarse>0 && step*(kGrid/kMesh)<coarse*pixel*away(n);
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
@@ -822,7 +942,7 @@ void main() {
         };
         out.sea=false;
         std::array<std::pair<double,int>,6> faces;
-        for (int k=0;k<6;++k) { want({f.body,k,0,0,0},1e9); faces[std::size_t(k)]={planet::length(planet::Tile{k,0,0,0}.at(.5,.5)*eye-f.eye),k}; }
+        for (int k=0;k<6;++k) { want({f.body,k,0,0,0},1e9); faces[std::size_t(k)]={fold ? k : planet::length(planet::Tile{k,0,0,0}.at(.5,.5)*eye-f.eye),k}; }
         std::sort(faces.begin(),faces.end());
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.ball.centre-f.eye)-a.ball.reach<planet::length(b.ball.centre-f.eye)-b.ball.reach; });
@@ -833,8 +953,7 @@ void main() {
     /// `where`: the last such place. The first `far` metres count.
     int bare(const View& v, const std::vector<Vec>& sights, double far, Vec* where=nullptr) const {
         const double R=v.frame.radius; int out=0;
-        const auto drawn=[&](Vec d) {
-            double a, b; const int face=planet::faceOf(d,a,b); a=(a+1)/2; b=(b+1)/2;
+        const auto drawnAt=[&](int face, double a, double b) {
             for (const auto& t:v.tiles) {
                 const auto& q=t.node->tile; if (q.face!=face) continue; const double k=std::ldexp(1.0,q.level), x=a*k-q.x, y=b*k-q.y, e=.02;
                 if (x<-e || y<-e || x>1+e || y>1+e) continue;
@@ -843,7 +962,10 @@ void main() {
             }
             return false;
         };
+        const auto drawn=[&](Vec d) { double a, b; const int face=planet::faceOf(d,a,b); return drawnAt(face,(a+1)/2,(b+1)/2); };
+        const bool fold=folds(v.frame.body);
         for (const Vec& s:sights) {
+            if (fold) { Hit hit; if (cast(v.frame.body,v.frame.eye,s,far,hit) && !drawnAt(hit.face,hit.u,hit.v)) { ++out; if (where) *where=planet::normalize(v.frame.eye+s*hit.way); } continue; }
             double t=0, was=0; bool met=false;
             for (int n=0;n<400 && t<far;++n) {
                 const Vec p=v.frame.eye+s*t; const double r=planet::length(p); double h=0; if (!height(v.frame.body,p*(1/r),R,h)) break;
@@ -862,7 +984,8 @@ void main() {
     /// The eye is on its way to a place and will see it from `distance`: the ground there is asked for already, level by level, behind all that is in the
     /// picture now. Only the tiles the place lies in and their sisters; what lies around is chosen once it is seen.
     void foresee(int body, Vec dir, double R, double distance) {
-        double u, v; const int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5));
+        double u, v; int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5)); const bool steep=std::exchange(steep_,folds(body));
+        if (steep_) { Hit hit; double r; if (!under(body,dir,0,hit,r)) { over=was; steep_=steep; return; } face=hit.face; u=hit.u; v=hit.v; }
         for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>.002 && distance<split(level-1,R,pixel_);++level) {
             const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
             for (int c=0;c<4;++c) {
@@ -870,7 +993,7 @@ void main() {
                 if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e-3/level,true,distance<split(level,R,pixel_)*kSure});
             }
         }
-        over=was;
+        over=was; steep_=steep;
     }
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
@@ -883,10 +1006,11 @@ void main() {
     /// within: how far the materials of the ground show, grains: how far single ones may, m.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest) const {
         if (v.tiles.empty()) return;
-        const Vec at=v.frame.eye; bool close=true; std::uint32_t now_=0;
+        const Vec at=v.frame.eye; bool close=true; std::uint32_t now_=0; int chart=-1; const bool fold=v.tiles.front().node->folded; Vec stands=planet::normalize(at);
+        if (fold) { Hit hit; if (nearest(v.frame.body,at,hit)) stands=upright(v.frame.body,hit); }
         const auto bound=[&](bool near) {
             bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); dev.setTexture(12,v.season.valid() ? v.season : blank); Forest::bindGround(dev,forest,v.frame.body,4);
-            if (near) macro.bind(dev,v.frame,9,3);
+            if (near) macro.bind(dev,v.frame,9,3,stands,chart);
         };
         for (const auto& t:v.tiles) {
             if (t.deep) continue;
@@ -895,7 +1019,8 @@ void main() {
             // Before they are needed, for the driver takes its time.
             if (&t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
-            if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); }
+            const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
+            if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); } else if (chart!=was) macro.bind(dev,v.frame,9,3,stands,chart);
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
             mesh(dev,t,t.few);
         }

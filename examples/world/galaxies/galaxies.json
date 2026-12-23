@@ -2,7 +2,7 @@
  "source": "tools/world/galaxies.py",
  "retrieved": "2026-12-23",
  "galaxies": 44220,
- "measured": 44208,
+ "measured": 44207,
  "names": {
   "milky-way": {
    "ru": "Млечный Путь",

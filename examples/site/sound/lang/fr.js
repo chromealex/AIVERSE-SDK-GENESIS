@@ -91,5 +91,7 @@ GENESIS_LANG({
 "он нарастает, когда к нам поворачивается её горячая сторона.":"il enfle quand sa face chaude se tourne vers nous.",
 "удар на каждом обороте, когда её луч проходит мимо нас.":"un battement à chaque tour, quand son faisceau passe devant nous.",
 "На экране вращение замедлено, звук не замедлен.":"À l’écran, la rotation est ralentie ; le son ne l’est pas.",
-"Период измерен, сила и форма ударов рассчитаны примерно.":"La période est mesurée ; la force et la forme des battements sont un calcul approximatif."
+"Период измерен, сила и форма ударов рассчитаны примерно.":"La période est mesurée ; la force et la forme des battements sont un calcul approximatif.",
+"Звезды у этой планеты нет, поэтому звучать нечему.":"Cette planète n'a pas d'étoile, il n'y a donc rien à entendre.",
+"Между звёздами пустота, звуку не в чем идти.":"Entre les étoiles c’est le vide : le son n’a rien pour se propager."
 });
