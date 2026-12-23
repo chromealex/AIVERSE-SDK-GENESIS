@@ -62,7 +62,8 @@ public:
     bool lake(Vec d,double height,double& level,bool* open=nullptr) const {
         const Spot s=spot(d); if (std::fabs(s.lat)>kEdge) return false;
         const Water w=pondAt(s.x,s.y); level=w.level;
-        if (!w.any) if (const int code=codeAt(s.x,s.y); code>1 && code<int(levels.size())) { level=levels[std::size_t(code)]; if (open) *open=true; return height<level; }      // the Caspian, which no list of lakes has if (open) *open=w.open;
+        if (!w.any) if (const int code=codeAt(s.x,s.y); code>1 && code<int(levels.size())) { level=levels[std::size_t(code)]; if (open) *open=true; return height<level; }      // the Caspian, which no list of lakes has
+        if (open) *open=w.open;
         return w.any && height<w.level+(w.inner ? 8 : 0);
     }
     /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
