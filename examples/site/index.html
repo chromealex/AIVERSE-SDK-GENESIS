@@ -21,10 +21,10 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="stylesheet" href="epochs.css">
 <link rel="stylesheet" href="forge/forge.css"><link rel="stylesheet" href="alien/alien.css">
 <link rel="stylesheet" href="phone.css">
-<script>/* Phones and tablets open the scene on AIVERSE at the plain address (the owner's choice of Dec 23 2026); a computer keeps the old viewer until the new one has passed its checks there: ?scene=new opens it and the browser remembers that, a copy on the own computer opens it at once. ?scene=old: the old one, also on a phone, for this visit. An iPad with a keyboard calls itself a Mac with a fine pointer. */
+<script>/* Phones and tablets open the scene on AIVERSE at the plain address (the owner's choice of Dec 23 2026); a computer keeps the old viewer until the new one has passed its checks there: ?scene=new opens it and the browser remembers that, a copy on the own computer opens it at once. ?scene=old: the old one, also on a phone, for this visit. A link to a place (#mars@…, address.js) opens the scene everywhere: only it knows them. An iPad with a keyboard calls itself a Mac with a fine pointer. */
 window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
 const touch=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
-return q==='new'||q!=='old'&&(touch||kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
+return q==='new'||q!=='old'&&(touch||kept==='new'||/@/.test(location.hash)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
 /* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
 if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
 for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'+(window.GENESIS_PAIR||'')])add(f,'script');
@@ -99,6 +99,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <script fetchpriority="high" src="arc.js"></script>
 <script fetchpriority="high" src="holes.js"></script>
 <script fetchpriority="high" src="neutrons.js"></script>
+<script fetchpriority="high" src="address.js"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script fetchpriority="high" src="sound.js"></script>
 <script fetchpriority="high" src="wildlife.js"></script>
