@@ -29,12 +29,13 @@ const KIND={open:'рассеянное скопление',globular:'шаров�
 const MADE={below:'самые слабые звёзды',depth:'глубина звёзд внутри скопления',stars:'места отдельных звёзд'};
 
 const make=({T,fmt,near2})=>{
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const large=x=>{if(/^(zh|ja)$/.test(T.code)&&x>=1e4)return x.toLocaleString(T.locale,{notation:'compact',maximumSignificantDigits:2});return x>=9.995e5?near2(x/1e6)+' '+T('млн'):fmt(+x.toPrecision(2));};
   const years=m=>m>=1e3?T('{n} млрд лет',{n:near2(m/1e3),e:fmt(m/100)}):T('{n} млн лет',{n:fmt(m),w:fmt(m*100)});
   // Between neighbours in the crowd of the middle, light years: 0.55 n^(-1/3), half a mass of the Sun a star.
   const apart=q=>.554*Math.cbrt(.5/q.dense)*LY;
   const self={key:'crowd',chip:'Звёздные скопления'};
-  function words(w){const q=w.cluster;w.title=NAME[q.id]?T(NAME[q.id]):q.name;w.type=w.sub=T(KIND[q.kind]);w.line=T(TOLD[q.id]||GROUP[q.kind]);w.about=TOLD[q.id]?T(GROUP[q.kind]):'';
+  function words(w){const q=w.cluster;w.title=NAME[q.id]?T(NAME[q.id]):q.name;w.type=w.sub=T(KIND[q.kind]);w.line=T(TOLD[q.id]||GROUP[q.kind])+where(q);w.about=TOLD[q.id]?T(GROUP[q.kind]):'';
     w.caption=q.kind==='open'?T('Звёзды стоят там, где их измерил телескоп Gaia'):q.placed?T('Самые яркие звёзды измерены, остальные нарисованы по плотности скопления'):T('Место и плотность измерены, отдельные звёзды нарисованы');
     w.find=[w.title,q.name,q.also,q.also.replace(' ',''),q.id,q.id.replace(/^(m|ngc)-/,'$1')].join(' ').toLowerCase();w.notes={heat:'',size:'',mass:'',light:''};return w;}
   // Its face on the wheel: a crowd of dots, the same for the same cluster.

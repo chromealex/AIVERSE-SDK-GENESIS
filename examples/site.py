@@ -263,7 +263,7 @@ def dressed(folder, nav):
 def viewer(world):
     """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
     world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
-    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "suns.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
     if lost:
         raise SystemExit(f"{world}: no {', '.join(lost)}")
     if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
@@ -271,7 +271,7 @@ def viewer(world):
     if not (world / "COMMIT.txt").exists():
         raise SystemExit(f"{world}/COMMIT.txt is missing: the commit the engine was built from")
     commit = (world / "COMMIT.txt").read_text(encoding="utf-8").split()[0]
-    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp"]
+    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp", "src/Globe.h", "src/GlobeFiles.h"]
     changed = subprocess.run(["git", "diff", "--name-only", commit, "--", *code], cwd=ROOT, capture_output=True, text=True)
     changed = [f for f in changed.stdout.split() if "_check" not in f] if not changed.returncode else [changed.stderr.strip()]
     if changed:
