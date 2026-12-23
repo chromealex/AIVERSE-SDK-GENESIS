@@ -854,6 +854,14 @@ async function mount(canvas, o) {
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
     dispose() { unhand(); clearInterval(dust); removeEventListener('genesis:satellites', box); for (const w of [...pool, ...hired]) w.terminate(); }
   };
+  // Apple's cards keep the corners of all triangles of a pass until its end, and Safari holds that room: up to three gigabytes over Paris.
+  // A pass cut into slices needs a quarter of it, draws the same picture and is no slower.
+  const slices = (g, most) => {
+    let sum = 0; const add = n => { if ((sum += n / 3) >= most) { sum = 0; g.flush(); } }, bind = g.bindFramebuffer, one = g.drawElements, many = g.drawElementsInstanced, plain = g.drawArrays, rows = g.drawArraysInstanced;
+    g.bindFramebuffer = function (t, f) { sum = 0; bind.call(g, t, f); };
+    g.drawElements = function (m, n, t, at) { one.call(g, m, n, t, at); add(n); }; g.drawElementsInstanced = function (m, n, t, at, k) { many.call(g, m, n, t, at, k); add(n * k); };
+    g.drawArrays = function (m, at, n) { plain.call(g, m, at, n); add(n); }; g.drawArraysInstanced = function (m, at, n, k) { rows.call(g, m, at, n, k); add(n * k); };
+  };
   await new Promise((ok, no) => {
     page.ok = ok; page.no = no; canvas.id = 'canvas';
     // `flat` takes the first corner of a triangle, as Metal does. For the last one, the rule of WebGL, Safari writes every list of triangles anew
@@ -861,6 +869,7 @@ async function mount(canvas, o) {
     const get = canvas.getContext.bind(canvas); canvas.getContext = (...a) => {
       const g = get(...a); if (!g || a[0] !== 'webgl2') return g;
       const first = g.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
+      if (o.slice !== 0 && /Mac|iPhone|iPad/.test(navigator.platform)) slices(g, o.slice || 5e5);
       if (!o.check && !building) building = ahead(g); return g;
     };
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
