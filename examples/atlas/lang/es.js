@@ -3653,6 +3653,8 @@ GENESIS_LANG({
 "узлы выброса":"los nudos del chorro",
 "Светит ярче Солнца":"Brilla más que el Sol",
 "Это свет газа, который падает в дыру. Он в сотни раз ярче всех звёзд Млечного Пути вместе":"Es la luz del gas que cae en el agujero. Es cientos de veces más brillante que todas las estrellas de la Vía Láctea juntas",
+"Струя со стороны":"El chorro de lado",
+"Сбоку видно всю струю, она почти в десять раз длиннее, чем кажется с Земли. Длина посчитана по наклону, яркость и толщина узлов нарисованы.":"De lado se ve todo el chorro, casi diez veces más largo de lo que parece desde la Tierra. La longitud se calcula por su inclinación; el brillo y el grosor de los nudos están dibujados.",
 "Длина выброса":"Longitud del chorro",
 "Столько видно с Земли. Он летит почти на нас, поэтому на деле ещё длиннее":"Lo que se ve desde la Tierra. Viene casi hacia nosotros, así que en realidad es aún más largo",
 "Молодая планета, которая не ходит вокруг звезды. Ей около 23 миллионов лет, она ещё не остыла и светится тусклым красным.":"Un planeta joven que no gira alrededor de ninguna estrella. Tiene unos 23 millones de años, aún no se ha enfriado y brilla con un rojo apagado.",

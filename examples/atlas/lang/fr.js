@@ -3653,6 +3653,8 @@ GENESIS_LANG({
 "узлы выброса":"les nœuds du jet",
 "Светит ярче Солнца":"Plus brillant que le Soleil",
 "Это свет газа, который падает в дыру. Он в сотни раз ярче всех звёзд Млечного Пути вместе":"C'est la lumière du gaz qui tombe dans le trou. Elle est des centaines de fois plus vive que toutes les étoiles de la Voie lactée réunies",
+"Струя со стороны":"Le jet vu de côté",
+"Сбоку видно всю струю, она почти в десять раз длиннее, чем кажется с Земли. Длина посчитана по наклону, яркость и толщина узлов нарисованы.":"De côté, on voit tout le jet, presque dix fois plus long qu’il ne paraît depuis la Terre. Sa longueur est calculée d’après son inclinaison ; l’éclat et l’épaisseur des nœuds sont dessinés.",
 "Длина выброса":"Longueur du jet",
 "Столько видно с Земли. Он летит почти на нас, поэтому на деле ещё длиннее":"Vue depuis la Terre. Il vient presque droit sur nous, il est donc en réalité encore plus long",
 "Молодая планета, которая не ходит вокруг звезды. Ей около 23 миллионов лет, она ещё не остыла и светится тусклым красным.":"Une jeune planète qui ne tourne autour d'aucune étoile. Elle a environ 23 millions d'années, n'a pas encore refroidi et luit d'un rouge sombre.",

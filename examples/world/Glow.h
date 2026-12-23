@@ -92,22 +92,22 @@ private:
         const Vec eye=view.from(worlds,body); const double way=std::max(length(eye),1.), metre=space.bodies[std::size_t(body)].radius/2; const Vec at=eye*-1;
         const double shine=against(l.watts,way), mag=-26.74-2.5*std::log10(std::max(shine,1e-30));
         // Where the disc itself can be made out, it is drawn by Holes.h.
-        const double left=course::smooth(std::log(1.5e4),std::log(1.5e5),std::log(way/metre)), seen=course::smooth(7,-3,mag)*left;
+        const double left=course::smooth(std::log(1.5e4),std::log(1.5e5),std::log(way/metre)), seen=course::smooth(7,-16,mag)*left;      // from a megaparsec it is a Venus, from ten thousand parsecs brighter than the full Moon
         if(seen>.003) { Item i{}; store(i.at,at*(1/way),Star); i.how[0]=float(std::max(px_*1.3,.0011)*(1+2.2*seen+5*seen*seen*seen)); i.how[1]=float(.02+.40*seen*seen*seen); store(i.light,Vec{.80,.90,1.}*(.35+7*seen),0); items_.push_back(i); }
         if(l.jetTo<=0 || way>4e5*kKpc) return;
         const Vec d=course::unit(space.place(body,2451545)), east=course::unit(Vec{-d.y,d.x,0}), north=cross(d,east); const double a=l.jetTurn*planet::kPi/180, t=l.jetTilt*planet::kPi/180;
         const Vec j=(north*std::cos(a)+east*std::sin(a))*std::sin(t)-d*std::cos(t);
         // Light of what flies nearly as fast as light goes ahead of it: from the Earth one jet is seen, from beside both are, and pale. The difference is drawn milder than it is.
-        const Vec to=eye*(1/way); const auto beam=[&](double c) { return std::pow((1-.8*std::cos(t))/(1-.8*c),1.); };
+        const Vec to=eye*(1/way); const auto beam=[&](double c) { return std::pow((1-.8*std::cos(t))/(1-.8*c),.45+.9*std::max(-c,0.)); };
         const double whole=1/std::sin(t);
         for(int side=0;side<2;++side) {
             const Vec way_=j*(side ? -1. : 1.); const double end=l.jetTo*whole*kKpc, much=beam(dot(way_,to)); if(end/way<px_*3) return;
             // The stream up to the first knot is faint, and it widens; then the knots, where it runs into the gas between the galaxies.
             const double from=l.jetFrom*whole*kKpc;
-            for(int k=0;k<4;++k) { const double x=from*(k+.5)/4; bell(at+way_*x,way_,from*.16,.35*kKpc+x*.004,Vec{.42,.62,1.}*(.07*much)); }
+            for(int k=0;k<4;++k) { const double x=from*(k+.5)/4; bell(at+way_*x,way_,from*.16,std::max(.35*kKpc+x*.004,way*px_),Vec{.42,.62,1.}*(.07*much)); }
             for(std::size_t k=0;k<l.knots.size();++k) {
                 const double x=l.knots[k]*whole*kKpc, near=k ? x-l.knots[k-1]*whole*kKpc : l.knots.size()>1 ? (l.knots[1]-l.knots[0])*whole*kKpc : kKpc, q=double(k)/std::max<std::size_t>(l.knots.size()-1,1);
-                bell(at+way_*x,way_,near*(.27+.07*std::sin(k*2.4)),(.75+.35*q)*kKpc,Vec{.50+.35*q,.70+.05*q,1-.12*q}*((k ? .62-.22*q : .85)*much));
+                bell(at+way_*x,way_,near*(.27+.07*std::sin(k*2.4)),std::max((.75+.35*q)*kKpc,way*px_*1.2),Vec{.50+.35*q,.70+.05*q,1-.12*q}*((k ? .62-.22*q : .85)*much));
             }
         }
     }

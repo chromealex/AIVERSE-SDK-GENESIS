@@ -3555,6 +3555,8 @@ GENESIS_LANG({
 "узлы выброса":"knots of the jet",
 "Светит ярче Солнца":"Outshines the Sun",
 "Это свет газа, который падает в дыру. Он в сотни раз ярче всех звёзд Млечного Пути вместе":"This is the light of gas falling into the hole. It is hundreds of times brighter than all the stars of the Milky Way together",
+"Струя со стороны":"The jet from the side",
+"Сбоку видно всю струю, она почти в десять раз длиннее, чем кажется с Земли. Длина посчитана по наклону, яркость и толщина узлов нарисованы.":"From the side the whole jet can be seen, almost ten times longer than it looks from Earth. The length is calculated from its tilt, the brightness and width of the knots are drawn.",
 "Длина выброса":"Length of the jet",
 "Столько видно с Земли. Он летит почти на нас, поэтому на деле ещё длиннее":"As seen from Earth. It flies almost at us, so in truth it is longer still",
 "Молодая планета, которая не ходит вокруг звезды. Ей около 23 миллионов лет, она ещё не остыла и светится тусклым красным.":"A young planet that circles no star. It is about 23 million years old, has not cooled yet and glows a dull red.",
