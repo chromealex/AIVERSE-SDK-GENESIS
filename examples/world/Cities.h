@@ -324,7 +324,7 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000) return;
         dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); put(dev,d,h); }
+        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); put(dev,d,h); }
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
 
