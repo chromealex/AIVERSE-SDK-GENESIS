@@ -43,6 +43,19 @@ int main(int argc, char** argv) {
         check(low<-8000 && low>-8300,"Hellas",low); check(high>21000 && high<21400,"Olympus Mons",high);
         line(direction(43.7,30),direction(43.7,40),30,"no step between overlapping pieces"); line(direction(38,41),direction(47,41),30,"no step between overlapping pieces, northwards"); line(direction(34,30),direction(37,30),30,"no step into the country");
         m.at(direction(43.7645,40.9061),3,q); check(q.spacing<470,"the mesa country is measured finely",q.spacing);
+        m.at(direction(18.65,-133.8),100,q); check(q.spacing<240,"Olympus Mons is measured finely",q.spacing);
+        line(direction(18.6,-141.5),direction(18.6,-126.5),30,"no step over Olympus Mons"); line(direction(11,-134),direction(27,-134),30,"no step over Olympus Mons, northwards");
+        // What the cameras saw: the map keeps its brightness, the flanks of Olympus Mons have their flows, nothing jumps from level to level or at a rim.
+        check(m.toned() && m.pieces()>m.heights(),"the pictures are there",m.pieces());
+        const auto seen=[&](double south, double west, double side, double step, double& mean, double& spread) {
+            double a=0, b=0; const int n=240; for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const double t=m.tone(direction(south+side*j/n,west+side*i/n),step); a+=t; b+=t*t; }
+            mean=a/n/n; spread=std::sqrt(std::max(0.,b/n/n-mean*mean));
+        };
+        double mean, spread; for (const auto& [la,lo]:{std::pair{19.5,-136.},{5.,68.},{-14.,-70.},{-45.,-60.}}) for (const double step:{100.,900.,3000.}) { seen(la,lo,3,step,mean,spread); check(std::fabs(mean-1)<.03,"the map keeps its brightness",mean); }
+        seen(19.5,-136,1,200,mean,spread); check(spread>.04 && spread<.2,"flows on the flank of Olympus Mons",spread);
+        double jump=0; for (const auto& [la,lo]:{std::pair{20.31,-135.7},{18.2,-131.},{8.,69.}}) { double before=m.tone(direction(la,lo),60); for (double s=60;s<9200;s*=1.002) { const double t=m.tone(direction(la,lo),s); jump=std::max(jump,std::fabs(t-before)); before=t; } } check(jump<.01,"no jump of the tone from level to level",jump);
+        jump=0; for (const double la:{25.2,13.1}) { double before=1; for (double lo=-142;lo<-126;lo+=1e-4) { const double t=m.tone(direction(la,lo),200); if (lo>-142) jump=std::max(jump,std::fabs(t-before)); before=t; } } check(jump<.03,"no step of the tone",jump);
+        check(m.tone(direction(20,-135),9500)==1,"a coarse mesh has the map alone",0);
         if (!bad) std::printf("mars heights: ok, %d pieces, %.0f to %.0f m\n",m.pieces(),low,high);
         return bad!=0;
     }
