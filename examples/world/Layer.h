@@ -120,6 +120,8 @@ public:
     /// Metres from the eye, in the body's axes, to the nearest leaf, blade or stone, from where they stood in the last picture; a little less is
     /// allowed, more is not: whatever is nearer than a fifth of it the near plane cuts. Asked before prepare() for the body under the eye.
     virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
+    /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
+    virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
     virtual bool roams(int /*body*/) const { return false; }
     /// The one body this layer belongs to, -1: any. Out of its sight the layer still holds the numbers of the last time, and nobody asks for them.

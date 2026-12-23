@@ -25,7 +25,7 @@ struct Anchor {
     double radius=1;
     bool landed=false;          // a craft that stands on the ground
     double fit=1;               // how much wider than the body its overview is: 2.3 with the rings of Saturn
-    double closest=.02;         // from the ground, m
+    double closest=.012;        // from the ground, m
     Vec star;                   // from the body to the star that lights it; zero for a star
     int host=-1;                // planet of a moon or a craft, not the star
     bool craft=false;
@@ -49,6 +49,8 @@ public:
     virtual double skin(int body, Vec dir, double step) const { return ground(body,dir,step); }
     /// How far away a craft is touched by a look from `eye` along `dir`, its own axes; below zero: missed, NaN: not known.
     virtual double touch(int, Vec, Vec) const { return NAN; }
+    /// Metres along `dir` to the first stone that lies on the ground, both in the axes of the body; below zero: none within `far`.
+    virtual double stone(int, Vec, Vec, double /*far*/) const { return -1; }
     /// Where Anchor::level is not zero, the camera's foot sinks as it comes closer. The eye's height over the air's own level at this
     /// distance and tilt, and the distance that brings it to a height.
     virtual double height(int, double distance, double tilt) const { return distance*std::cos(tilt); }
@@ -365,7 +367,7 @@ private:
     // What the pointer holds while the wheel turns. Ground: a point of the body, which turns under the camera until the point is under the pointer again.
     // Loose: a point of something else; then the camera looks at `aside_`, from the centre of the body, and moves without turning.
     enum Grip { None, Nothing, Beside, Ground, Loose } grip_=None;
-    Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30;     // keep_: whoever came lower over the ground than the foot would let it is not pushed up
+    Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
         // the straight way close to the ground
     bool aimed_=false, free_=false, open_=false;       // open_: free among the planets and belts of a star
     double still_=0; Vec point_, aside_;
@@ -487,7 +489,7 @@ private:
             if(std::isnan(other)) other=length(eye+d*t)<(b.craft ? b.radius : b.gas) ? t : -1;
         } else if(b.level<=0 && b.span<=0 && !free_ && !gaze_ && spot_.distance<b.radius*kNear) {
             solid=meet(w,b,eye,d); if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
-            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.02); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
+            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=solid; near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
             for(int k=0;k<12;++k) { solid=ball(eye,d,R); if(solid<=0) break; const double next=b.radius+w.skin(on_,course::unit(eye+d*solid),clamp_(solid)); if(std::fabs(next-R)<1e-3) break; R+=(next-R)*(k<6 ? 1 : .5); }
@@ -517,11 +519,14 @@ private:
     }
     /// Along the line. From low over the ground a far point is come to in steps that fit the height, or a click would be a leap of half a kilometre.
     void close(const Worlds& w, double f) {
+        // A stone on the way is what the eye comes to: it holds that point of it now, on the same line of sight. It may have come only when the eye got near.
+        if(f<1) { const Anchor b=w.anchor(on_); const Vec eye=b.axes.in(view_.eye), d=course::unit(point_-eye); const double t=w.stone(on_,eye,d,length(point_-eye)-.001);
+            if(t>0) { point_=eye+d*t; eye_=eye; ray_=d; lift_=nod_=0; keep_=std::max(view_.altitude,.012); from_=t; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; } }
         const double s=length(point_-eye_), r=length(eye_), h=std::max(r-w.anchor(on_).radius-w.ground(on_,eye_*(1/r),clamp_(s)),.05);
-        const double to=std::max(s+(f-1)*std::min(s,h*30),std::min(s,.25)); eye_=point_-ray_*to;
+        const double to=std::max(s+(f-1)*std::min(s,h*30),std::min(s,w.anchor(on_).closest)); eye_=point_-ray_*to;
     }
-    /// What stays free under the eye t metres from the held point; never more than it has had already, or the first click at a far slope would throw it up.
-    double room(double t) const { return std::max(std::min(course::clamp(t*.1,.02,40.),keep_)*margin_,.005); }
+    /// What stays free under the eye t metres from the held point; never more than it had where it took hold, or the first click at a far slope would throw it up and it would not come back to its height.
+    double room(double t) const { return std::max(std::min(course::clamp(t*.1,.012,40.),keep_*std::max(1.,t/from_))*margin_,.005); }
     void hover(const Worlds& w, const Anchor& b, double dt) {
         const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p), m=room(t); return b.radius+w.ground(on_,p*(1/r),k)+m-r; };
         margin_=std::min(1.,margin_+dt*.6);
@@ -535,7 +540,7 @@ private:
             const auto slope=[&](Vec q) { return std::atan2(dot(q,a.y),-dot(q,a.z)); }; nod_=slope(point_-eye)-slope(ray_); a.y=course::rotate(own_.y,own_.x,nod_); a.z=course::rotate(own_.z,own_.x,nod_);
         }
         View n=view_; n.body=on_; n.eye=b.axes.out(eye); n.axes={b.axes.out(a.x),b.axes.out(a.y),b.axes.out(a.z)}; const double r=length(eye), deep=std::max(dot(point_-eye,a.z)*-1,.01);
-        n.altitude=r-b.radius-w.ground(on_,eye*(1/r),k); keep_=std::max(keep_,n.altitude); n.focus=deep; n.galaxy=0; n.between=0; shift_+=(0-shift_)*(1-std::exp(-7.5*dt)); lens(n); view_=n;
+        n.altitude=r-b.radius-w.ground(on_,eye*(1/r),k); n.focus=deep; n.galaxy=0; n.between=0; shift_+=(0-shift_)*(1-std::exp(-7.5*dt)); lens(n); view_=n;
         // Where that is, for the page and for the detail that is loaded.
         const Vec q=eye-a.z*deep, z=a.z; const Vec on=course::unit(q), e=east(on); Vec f=on*dot(on,z)-z; if(length(f)<1e-7) f=a.y-on*dot(a.y,on); f=course::unit(f);
         spot_.direction=on; spot_.distance=deep; spot_.tilt=std::acos(course::clamp(dot(on,z),-1,1)); spot_.heading=std::atan2(dot(f,e),dot(f,cross(on,e)));
@@ -715,7 +720,7 @@ public:
         const world::Body& b=space.bodies[std::size_t(i)]; Anchor a;
         a.axes=space.axes(i,date); a.radius=b.radius; a.craft=b.look==world::Body::Point;
         a.rings[0]=b.rings[0]; a.rings[1]=b.rings[1]; a.fit=b.fit>0 ? b.fit : b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
-        a.closest=a.craft ? b.radius*.02 : .02; if(world::Space::shines(b)) a.span=1.2e13;
+        a.closest=a.craft ? b.radius*.02 : .012; if(world::Space::shines(b)) a.span=1.2e13;
         if(b.parent>=0 && !world::Space::shines(space.bodies[std::size_t(b.parent)])) a.host=b.parent;
         if(b.look==world::Body::Hole) {
             // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
