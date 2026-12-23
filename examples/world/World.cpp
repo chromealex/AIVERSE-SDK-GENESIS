@@ -1292,7 +1292,7 @@ public:
     /// Somebody is beyond our Galaxy or goes there: then the page brings the others.
     /// Other galaxies are drawn brighter than they are; at a cluster they would be taken for its stars. .2 at it, 1 far from it.
     double outskirts() const {
-        const auto& v=course.view(); const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0) return 1;
+        const auto& v=course.view(); if (craftAt(v.body)) return 1; const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0) return 1;
         return .2+.8*course::smooth(std::log(3.),std::log(40.),std::log(std::max(length(v.eye)/(b.radius*b.fit),1.)));
     }
     bool abroadBound() const {
