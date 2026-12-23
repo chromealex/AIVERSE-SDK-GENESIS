@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the rings of the giants go round. Streams of blocks slip past each other by Kepler's law, every block drifts and spins, large ones shove the small aside, and the camera flies with them while the planet, the stars and the light turn. Twenty times faster than true, which the page says; `view.flow(1)` is true time ([docs](docs/rings.md#движение)). Looked at along the plane the crowd goes on to the horizon instead of flat stripes.
 - World viewer: the horizon of clouds is clean. No steps and torn strips where the clouds meet the sky, no line across them where the edge of the ground lies behind, no hard edge of the thin clouds against the sky.
 - World viewer: far slopes of Mars are seen again. The dust had the measured amount but was pressed into 7 km instead of 11.5, and gave back too little green and blue: a brown fog. Now its height and colour are measured ones too ([docs](docs/world-viewer.md)).
 - World viewer: no more sand in cells over shallow seas after a flight up to orbit. The light shaders of the ground did not know that the sea layer draws the water and drew the bed as well.
