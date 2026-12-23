@@ -92,6 +92,10 @@ GENESIS_LANG({
 "удар на каждом обороте, когда её луч проходит мимо нас.":"one beat for every turn, as its beam sweeps past us.",
 "На экране вращение замедлено, звук не замедлен.":"The turning on the screen is slowed down, the sound is not.",
 "Период измерен, сила и форма ударов рассчитаны примерно.":"The period is measured, the strength and shape of the beats are a rough calculation.",
+"Дождь и ветер":"Rain and wind",
+"Гроза рядом":"A thunderstorm near by",
+"Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Thunder comes after the lightning: the sound takes as many seconds to get here as the speed of sound in this air demands.",
+"Смерч рядом":"A tornado near by",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"This planet has no star, so there is nothing to sound.",
 "Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through.",
 "Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"The gas here is thinner than the best vacuum on Earth. A human would hear nothing."
