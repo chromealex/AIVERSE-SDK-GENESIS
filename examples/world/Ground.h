@@ -231,7 +231,7 @@ private:
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader;
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe;
-    gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
+    gfx::BufferHandle ib, rough; gfx::TextureHandle blank; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
     double now=0;
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
@@ -276,7 +276,7 @@ private:
             for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) for (int b=band(d+reach)+1;b<kBands;++b) { auto& z=line[std::size_t(b)][way(i)]; z=std::max(z,v); }
         }
     } skyline;
-    void mesh(gfx::Device& dev, const Shown& t) const { const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6/(stride*stride)); if (t.quarter<0) dev.drawIndexed(indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter)); }
+    void mesh(gfx::Device& dev, const Shown& t, bool few=false) const { const int by=few ? stride*2 : stride; const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6/(by*by)); if (t.quarter<0) dev.drawIndexed(few ? roughs : indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter)); }
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
     static constexpr int kBlind=2;      // levels guessed ahead
     double over=1e9;            // metres from the eye to the ground
@@ -343,15 +343,18 @@ void main() {
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
-        std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1; const int by=stride;
-        const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e
-        for (int c=0;c<4;++c) for (int j=(c>>1)*M/2;j<((c>>1)+1)*M/2;j+=by) for (int i=(c&1)*M/2;i<((c&1)+1)*M/2;i+=by) quad(j*S+i,j*S+i+by,(j+by)*S+i,(j+by)*S+i+by);     // quarter by quarter
-        for (int e=0;e<4;++e) for (int i=0;i<M;i+=by) {
-            const auto rim=[&](int n) { return e==0 ? n : e==1 ? n*S+M : e==2 ? M*S+M-n : (M-n)*S; };
-            const int f=S*S+e*S;
-            quad(f+i,f+i+by,rim(i),rim(i+by));
-        }
-        gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); ib=dev.createBuffer(b); indices=std::uint32_t(k.size());
+        const auto lattice=[&](int by, gfx::BufferHandle& to, std::uint32_t& count) {
+            std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1;
+            const auto quad=[&](int a, int b, int c, int e) { for (int i:{a,b,e,a,e,c}) k.push_back(std::uint16_t(i)); };     // the diagonal a-e
+            for (int c=0;c<4;++c) for (int j=(c>>1)*M/2;j<((c>>1)+1)*M/2;j+=by) for (int i=(c&1)*M/2;i<((c&1)+1)*M/2;i+=by) quad(j*S+i,j*S+i+by,(j+by)*S+i,(j+by)*S+i+by);     // quarter by quarter
+            for (int e=0;e<4;++e) for (int i=0;i<M;i+=by) {
+                const auto rim=[&](int n) { return e==0 ? n : e==1 ? n*S+M : e==2 ? M*S+M-n : (M-n)*S; };
+                const int f=S*S+e*S;
+                quad(f+i,f+i+by,rim(i),rim(i+by));
+            }
+            gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); to=dev.createBuffer(b); count=std::uint32_t(k.size());
+        };
+        lattice(stride,ib,indices); lattice(stride*2,rough,roughs);
         return ib.valid() && landPipe.valid() && waterPipe.valid() && castPipe.valid() && sheetPipe.valid();
     }
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
@@ -696,13 +699,14 @@ void main() {
         }
     }
     /// The ground without light for the layers: Frame::groundSheet, groundMarks, groundDepth. normals: instead of the marks, for the eye under water.
-    void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false) const {
-        dev.setPipeline(sheetPipe); dev.setIndexBuffer(ib);
+    /// few: a mesh of a quarter of the triangles, enough for clouds to end at the ground.
+    void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false, bool few=false) const {
+        dev.setPipeline(sheetPipe); dev.setIndexBuffer(few ? rough : ib);
         for (const auto& t:v.tiles) {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f;
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb);
             dev.setTexture(0,t.node->form); dev.setTexture(1,t.node->look); dev.setTexture(2,t.node->kind);
-            mesh(dev,t);
+            mesh(dev,t,few);
         }
     }
 };

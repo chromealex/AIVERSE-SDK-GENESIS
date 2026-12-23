@@ -57,7 +57,7 @@ struct ForestQuality {
     double town=4500;                           // metres to which the trees of streets and yards stand
     double leaves=2.6, rind=3.4;                // metres to which cards give way to leaves and bark is a relief; 0: never
     int twigs=150, faces=1100;                 // of those at most, the nearest ones
-    static ForestQuality phone() { ForestQuality q{{1,7,7},45,230,64,2,2200}; q.leaves=1; q.rind=1.6; q.twigs=30; q.faces=260; return q; }
+    static ForestQuality phone() { ForestQuality q{{.8,4,4},36,150,64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=120; return q; }
 };
 
 class Forest final : public Layer {

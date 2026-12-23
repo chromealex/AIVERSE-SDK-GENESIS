@@ -22,7 +22,7 @@ public:
     };
     void set(aiverse::render::Prisma& prisma, const Now& n) {
         if (n.lean) {
-            if (!lean_) prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","intensity":0.12,"threshold":1.6},{"type":"fxaa"}]})"),aiverse::Json());
+            if (!lean_) prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"fxaa"}]})"),aiverse::Json());       // a glow round bright things is nine passes, an eighth of the frame of a Galaxy A05s
             lean_=true; return;
         }
         // The radius follows the view in steps, so a slow approach does not set everything anew each frame.
