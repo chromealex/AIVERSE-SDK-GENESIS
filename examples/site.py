@@ -35,6 +35,7 @@ ROOT = HERE.parent
 LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 SHELF = "cities"                                   # the branch with what does not fit into the site: cities, heights, heavy models
+AHEAD = re.compile(r"\(\?<[=!]|\bstatic\s*\{")
 PAST = "bygone"                                    # world/bygone/ of the viewer: animals of the Earth's past, asked for in their own age
 ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
@@ -548,6 +549,9 @@ def publish(a):
         raise SystemExit(f"{a.out} is not a built site")
     broken = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*.js")) if "three" not in f.parts and (re.search(rb"^(<<<<<<< |>>>>>>> )", f.read_bytes(), re.M)
               or f.parent.name == "lang" and subprocess.run(["node", "--check", str(f)], capture_output=True).returncode)]
+    old = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*")) if f.suffix in (".js", ".html") and MOON not in f.parts and AHEAD.search(f.read_text(encoding="utf-8", errors="replace"))]
+    if old:                                        # one such place and Safari before 16.4 drops the whole file: an iPad showed an empty page
+        raise SystemExit("not published, Safari before 16.4 cannot read (?<= or (?<! or static {} in: " + ", ".join(old))
     if broken:                                     # a merge left half done takes a language or the whole page away
         raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
