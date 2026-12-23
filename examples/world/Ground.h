@@ -461,13 +461,14 @@ uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump 
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
-    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); kind.g-=min(kind.g,kind.a);      // a lake is not ice
+    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
     float high=abs(fine)<0.9*SHORE?fine:fine<0.0?min(v_high,fine):max(v_high,fine);
     // On a coarse tile a unit of the texture is hundreds of metres: water at all, and the mesh tells how much. Without this the
     // shelves were bare sand, tile by tile, and blinked as finer ones came.
     if(fine<0.0&&SHORE>800.0)high=clamp(v_high,min(fine,-13.0),-12.0);
+    if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,form.z,look.a,1.0);
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
