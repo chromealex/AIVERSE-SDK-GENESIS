@@ -130,6 +130,7 @@ int main() {
         }
         if(egg>1.12) fail(what+": the disc is drawn out "+std::to_string(egg)+" times");
         ++flights; longest=std::max(longest,t);
+        if(!low && !at && (a==earth || a==mars || a==moon || a==saturn) && (b==earth || b==mars || b==moon || b==saturn) && t>3.4) fail(what+": takes "+std::to_string(t)+" s");
         if(t>=40 || c.body()!=b || (!at && !c.inOverview())) fail(what+": never comes");
         if(!both) fail(what+": the two are never in one picture");
         if(at && (std::fabs(c.spot().distance/at->distance-1)>1e-6 || std::fabs(c.spot().tilt-at->tilt)>1e-6)) fail(what+": another place");
@@ -317,6 +318,13 @@ int main() {
           if(c.moving() || c.body()!=sun || std::fabs(c.spot().distance/m-1)>1e-6) fail(what+": does not come"); jump=std::max(jump,one.jump); turn=std::max(turn,one.turn); if(one.jump>.35 || one.turn>6) fail(what+": a jump, "+std::to_string(one.jump)+", "+std::to_string(one.turn)+" degrees");
           if(low==0) { c.fly(w,sun); for(int k=0;k<1500;++k) c.step(w,dt); if(!c.inOverview()) fail(what+": no way back to the Sun"); }
       }
+      // From every side of the Earth: from half of its orbit the straight way of a station leads through the planet.
+      { const double date=w.date; double worst=0; for(double m:{1.5e12,1.1e13}) for(int to:{sun,moon,saturn}) for(int k=0;k<24;++k) {
+          if(to!=sun && m>2e12) continue;
+          w.date=date+k*(tau/s.bodies[std::size_t(iss)].n)/24; Course c; c.start(w,iss); for(int j=0;j<5;++j) c.step(w,dt); Watch one; const std::string what="iss, side "+std::to_string(k)+", to "+name(to); one.see(w,c.view(),what);
+          if(to==sun) c.fly(w,sun,belt(m)); else c.fly(w,to); for(int j=0;j<1500 && c.moving();++j) { c.step(w,dt); one.see(w,c.view(),what); }
+          worst=std::max(worst,one.jump); if(c.moving()) fail(what+": does not come"); if(one.jump>.35 || one.turn>6) fail(what+": a jump, "+std::to_string(one.jump)+", "+std::to_string(one.turn)+" degrees");
+        } w.date=date; std::printf("from the station past the Earth: at most %.2f of the distance a frame\n",worst); }
       // The pointer at the belt itself: that part of it stays under the pointer, out again and on to a planet from there.
       for(double x:{-.5,.3,.7}) for(double y:{-.4,.35}) { Course c; c.start(w,sun,belt(1.5e12)); c.step(w,dt); const Course::Aim aim{x,y,Course::kLens*1.6,Course::kLens}; const std::string what="belt, pointer at "+std::to_string(x)+" "+std::to_string(y); Vec p; Watch one; one.see(w,c.view(),what);
           for(int f:{-1,1}) for(int k=0;k<20;++k) { c.wheel(f*.12,aim); for(int q=0;q<5;++q) { c.step(w,dt); one.see(w,c.view(),what); if(!c.held(p)) { fail(what+": lets go"); continue; } const View& v=c.view(); const Vec d=w.anchor(sun).axes.out(p)-v.eye; const double z=-dot(d,v.axes.z), e=std::hypot((dot(d,v.axes.x)/z/aim.wide+v.lens[0]-x)*720,(dot(d,v.axes.y)/z/aim.tall+v.lens[1]-y)*450); if(z<=0 || e>1) fail(what+": leaves the pointer by "+std::to_string(e)+" pixels"); } }

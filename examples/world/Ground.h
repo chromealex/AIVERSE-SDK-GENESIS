@@ -436,11 +436,13 @@ private:
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
     struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; double since=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed; since: when it became so
     bool lean_=false, aged_=false, ages_=false, lit_=false, lamp_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
-    mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true, rehearsal=false;      // tried: has drawn before; calm: the eye rests
+    mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true; mutable int rehearsal=-1;      // tried: has drawn before; calm: the eye rests
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
-    /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
+    /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
+    static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
     static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
+    /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
     gfx::PipelineHandle fit(int kind) const {
         if (blunt) kind=few(kind);
         if (kin[std::size_t(kind)].state==0) asks|=1u<<kind;
@@ -452,8 +454,8 @@ private:
             if (want&kGrains) want&=~kGrains; else break;
         }
         for (int want=kind;;) {
-            for (int k=want;k<kKinds;++k) if ((k&want)==want && ((k^want)&(kVoid|kNear))==0 && kin[std::size_t(k)].state==2) return kin[std::size_t(k)].pipe;
-            if (want&kGrains) want&=~kGrains; else return landPipe;
+            for (int k=want;k<kKinds;++k) if ((k&want)==want && ((k^want)&(kVoid|kNear))==0 && kin[std::size_t(k)].state==2) { tried|=1u<<k; return kin[std::size_t(k)].pipe; }
+            if (want&kGrains) want&=~kGrains; else { tried|=1u<<kWet; return landPipe; }
         }
     }
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader, plainShader, darkShader;
@@ -1128,17 +1130,21 @@ public:
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
             mesh(dev,t,t.few);
         }
-        // One corner of one tile, far away, so that the shader of the near ground has drawn once before anybody comes down.
-        if (rehearsal && !blunt) for (const auto& t:v.tiles) {
-            if (t.deep) continue; const int k=few((t.kind&kVoid)|kNear); if (kin[std::size_t(k)].state!=2 || (tried>>k&1)) break;
-            tried|=1u<<k; dev.setPipeline(kin[std::size_t(k)].pipe); bound(true); dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
-            dev.setIndexBuffer(ib); dev.drawIndexed(3); break;
+        // One corner of nothing, so that a shader has drawn once before anybody comes down, or goes to a body of the other sort. One in a picture.
+        if (rehearsal>=0 && !blunt && !v.tiles.empty()) {
+            const auto& t=v.tiles.front(); const int k=rehearsal; rehearsal=-1; const decltype(t.u) nothing{};
+            tried|=1u<<k; dev.setPipeline(kin[std::size_t(k)].pipe); bound(true); dev.setUniforms(0,&nothing,sizeof nothing); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
+            dev.setIndexBuffer(ib); dev.drawIndexed(3);
         }
     }
-    /// The eye rests; rehearse: and nobody is near the ground, so the shader of the near ground may draw for the first time.
-    void rest(bool on, bool rehearse) { calm=on; rehearsal=rehearse; }
+    /// The shader that draws for the first time in the next picture is named.
+    bool rehearses() const { return rehearsal>=0; }
+    /// The eye rests; rehearse: and nobody is near the ground, so the shader untried() has named may draw for the first time.
+    void rest(bool on, bool rehearse) { calm=on; if (!rehearse) rehearsal=-1; }
+    /// What a body draws with from its orbit and on the way down, with air or without. Asks for what is not built; true while some of it is not.
+    bool unbuilt(bool airy) const { bool some=false; for (const int k:sort(airy)) if (const int s=kin[std::size_t(k)].state; s<2) { if (!s) asks|=1u<<k; some=true; } return some; }
     /// The near ground of such a world has yet to be built or to draw for the first time.
-    bool untried(bool airy) const { const int k=few(kNear|(airy ? 0 : kVoid)), s=kin[std::size_t(k)].state; if (!s) asks|=1u<<k; return s<2 || (s==2 && !(tried>>k&1)); }
+    bool untried(bool airy, bool here=true) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if ((here || !(k&kNear)) && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
     /// Where no light of the day comes: black, and its depth.
     void dark(gfx::Device& dev, const View& v) const {
         dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);
