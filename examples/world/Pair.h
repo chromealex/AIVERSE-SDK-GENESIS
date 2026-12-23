@@ -180,7 +180,7 @@ void main(){
   vec3 c=vec3(0.); float a=0., s=at/float(n-1);
   if(best<2.6){ // Threads run along the stream; the gas quickens and thins out as it falls.
     vec3 q=vec3(s*1.1-pTime.y,side*.42,pTime.w); float th=grainOf(q)+.6*grainOf(q*vec3(1.6,2.6,1.)+vec3(0.,.4,.3)), lump=textureLod(uWide,vec3(s*.8-pTime.y,.3,pTime.w+.3),0.).g-.5;
-    float x=best*(1.+lump*.35), into=(pDisc.y>0.?smoothstep(1.,.86,s):1.)*smoothstep(.08,.30,s), den=(exp(-x*x*2.)*exp(th*2.2)+.12*exp(-x*x*.75))*pMore.z*.9/cut*(1.-.35*s)*into*smoothstep(2.6,1.9,best); a=1.-exp(-den);
+    float x=best*(1.+lump*.35), into=(pDisc.y>0.?smoothstep(1.,.86,s):1.)*smoothstep(.02,.13,s), den=(exp(-x*x*2.)*exp(th*2.2)+.12*exp(-x*x*.75))*pMore.z*.9/cut*(1.-.35*s)*into*smoothstep(2.6,1.9,best); a=1.-exp(-den);
     c=ember(mix(pMore.y,pHeat.z,s*s*s))*(1.15+.8*exp(-x*x*3.)+1.1*th)*a; c=max(c,0.); }
   // Where it strikes the gas is heated and thrown up.
   { vec3 h=pWay[n-1].xyz, g=h-e; float t=max(dot(g,d),0.), W=pWay[n-1].w*(pDisc.y>0.?2.2:1.3), x=length(e+d*t-h)/W, far=max(1.-x*x/9.,0.), k=far*far/pow(1.+2.2*x*x,1.6)*(pDisc.y>0.?.30:.9); if(k>.004){ vec3 hot=ember(pHeat.z)*k*1.6; c+=hot; a=max(a,k*.5); if(best>2.6) tb=t; if(k>.3) tb=max(t-W,0.); } }

@@ -1632,7 +1632,7 @@ public:
                 if (star) star->exposure(float(std::exp(std::log(glare_(int(i)))*(1-clampd(std::log(px/from(b))/std::log(4.),0,1)))));      // in a close pair both show their shape
             }
             if (int(i)==beacon) continue;
-            if (((!in || px<.02) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
+            if (((!in || (px<.02 && !gassy(int(i),d))) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
             if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }

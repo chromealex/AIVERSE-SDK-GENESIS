@@ -455,7 +455,7 @@ void main(){
   // A drop: how far the ray passes its surface, there the gas glows too, in threads that stand on the star.
   if(pulled&&sForm.x>0.){ vec3 E=e/sForm.y; float ball=sForm.w*1.3, m=dot(E,d), h=m*m-dot(E,E)+ball*ball; if(h>0.&&-m+sqrt(h)>0.){ h=min(sqrt(h),sForm.w*.45); float lo=max(-m-h,0.), hi=max(-m+h,0.); for(int i=0;i<12;i++){ float u=(lo+hi)*.5; if(dot(slopeOf(E+d*u),d)>0.) lo=u; else hi=u; }
       vec3 p=E+d*lo, g=slopeOf(p), k=normalize(p); float gap=max(sForm.z-psi(p),0.)/max(length(g),.2)*sForm.y/R, th=textureLod(uGas,k*2.1+sTime.w*2e-7,0.).a-.5+.6*(textureLod(uGas,k*6.3+.4,0.).a-.5);
-      c+=(.030*exp(-gap*30.)+.0045*exp(-gap*(9.-8.*th))*(1.+1.2*th)*smoothstep(.42,.12,gap))*smoothstep(ball,ball*.8,length(p))*smoothstep(.95,.62,dot(p,sPull.xyz)/max(sForm.w,.01)); } }
+      c+=(.030*exp(-gap*30.)+.0045*exp(-gap*(9.-8.*th))*(1.+1.2*th)*smoothstep(.42,.12,gap))*smoothstep(ball,ball*.8,length(p))*smoothstep(.82,.40,dot(p,sPull.xyz)/max(sForm.w,.01)); } }
   // The corona: electrons scatter the light of the disc; its brightness falls as in an eclipse, compressed to fit a picture.
   float edge=sqrt(max(over,1.));
   if(x<9.&&sKind.z>0.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2+sMark[0].xyz*.6,0.).g, f=textureLod(uGas,n*1.35+sMark[1].xyz*.6+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
