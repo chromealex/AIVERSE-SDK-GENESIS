@@ -176,6 +176,10 @@ const live=document.createElement('canvas');sky.append(live);
 // page again, lighter. If that is not enough either, it stays, with a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still){delete still.dataset.square;still.src=now.still;lay();still.hidden=false;}
   const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t.replace(/^[^:：]*[:：]\s*/,'').replace(/^./,c=>c.toUpperCase()));},2400);},true);
+// The engine listens to the keys of the whole window before anybody else and forbids what the browser does with each of them: no letter came into
+// a search field, no Tab moved on, no Cmd+R opened the page anew. These keys are not its own: its ban does not count, those of the page do.
+{const own=e=>{const t=e.target,typing=t.closest&&t.closest('input,textarea,select,[contenteditable]');return typing||e.metaKey||e.ctrlKey||e.altKey||/^(Tab|F\d+)$/.test(e.key)||(e.key==='Enter'||e.key===' '&&!document.pointerLockElement)&&t.closest&&t.closest('button,a,summary');};
+for(const n of ['keydown','keyup']){addEventListener(n,e=>{if(own(e))Object.defineProperty(e,'preventDefault',{value(){},configurable:true});},true);document.addEventListener(n,e=>{delete e.preventDefault;},true);}}
 // The engine itself stopped: its frames do not come back without a new page.
 // A lost picture ends the engine too, and then the page is on its way to open anew: the word comes only if it did not.
 const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.classList.contains('on')||!document.querySelector('#halt'))halt(m);},2500);};
@@ -276,7 +280,9 @@ let first=false,waiting=0,pictured=null;      // pictured: the picture made from
 async function clear(w){const me=waiting=mine,t=performance.now();let touched=false;const hand=()=>{touched=scene.state().share>=.5;};sky.addEventListener('pointerdown',hand,true);
   // view.first: the promise of the viewer that its first picture is whole, ground, clouds and shaders. A viewer without it is asked for its share.
   const sure=scene.view.first;let whole=false;if(sure)sure.then(()=>{whole=true;},()=>{whole=true;});
-  while(waiting===me&&mine===me&&!touched&&performance.now()-t<25e3){const s=scene.state();if(sure?whole:s.body===w.id&&s.share>=.95)break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;sky.removeEventListener('pointerdown',hand,true);}
+  while(waiting===me&&mine===me&&!touched&&performance.now()-t<25e3){const s=scene.state();if(sure?whole:s.body===w.id&&s.share>=.95)break;await new Promise(ok=>setTimeout(ok,120));}
+  // Mars stood as a black ball for its first moments: a little longer for the ground to come up, a hand does not wait.
+  for(const u=performance.now();whole&&waiting===me&&mine===me&&!touched&&performance.now()-u<2000&&(performance.now()-u<400||scene.state().share<.9);)await new Promise(ok=>setTimeout(ok,80));waiting=0;sky.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
