@@ -903,7 +903,7 @@ struct Mesh {
     double centre[3]{};                     // body axes, metres
     float reach=0, low=0, high=0;           // of the points from the centre; heights over the radius
     std::vector<Vertex> points; std::vector<std::uint32_t> index; std::vector<Stand> stands; std::vector<Lane> lanes; std::vector<Run> tracks;       // a track lies in the square where it begins
-    std::uint32_t part[19]{};               // of the index: sixteen squares, bridges, railways
+    std::uint32_t part[19]{};               // of the index: sixteen squares (of the cell, or in detail 0 of its sixteenth), bridges, railways
 };
 
 /// A railway line for whoever drives on it: body axes, metres from the centre, the top of the rail. Ends of pieces that belong
@@ -1014,10 +1014,12 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             for (std::size_t i=0;i<r.size();++i) { const auto a=r[i], b=r[(i+1)%r.size()]; if (a==b) continue; auto& t=beside[same ? edge(a,b) : edge(b,a)]; t=std::max(t,top); } } }
 
     const auto place16=[](Point p) { return std::clamp(p.y*4/kUnit,0,3)*4+std::clamp(p.x*4/kUnit,0,3); };
-    std::vector<const House_*> order; for (int k=0;k<16;++k) if (detail || k==sub) for (const auto& h:c.houses) if (place16(h.middle)==k) order.push_back(&h);
+    // The nearest detail is a sixteenth of a cell and comes in sixteenths again, a hundred metres each: a quarter of a million corners lie in one, and the eye sees few of them.
+    const auto place=[&](Point p) { return detail ? place16(p) : std::clamp(p.y*16/kUnit-(sub>>2)*4,0,3)*4+std::clamp(p.x*16/kUnit-(sub&3)*4,0,3); };
+    std::vector<const House_*> order; for (int k=0;k<16;++k) for (const auto& h:c.houses) if ((detail || place16(h.middle)==sub) && place(h.middle)==k) order.push_back(&h);
     int square=-1;
     for (const House_* one:order) {
-        const House_& h=*one; if (detail==1) while (square<place16(h.middle)) m.part[++square]=std::uint32_t(m.index.size());
+        const House_& h=*one; if (detail<2) while (square<place(h.middle)) m.part[++square]=std::uint32_t(m.index.size());
         if (detail==2 && h.height<28 && h.area<4000) continue;
         if (detail==1 && h.area<30) continue;
         double floor=1e18; for (const auto& p:h.rings[0]) floor=std::min(floor,ground(p.x,p.y));
@@ -1254,7 +1256,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             const auto knot=[&](int i, int j) { auto& h=kept[std::size_t(j*(n+1)+i)]; if (h>1e8) h=height(c.direction((i-in)*step,(j-in)*step)); return h; };
             const auto low=[&](double x, double y) { const double u=x/step+in, v=y/step+in; const int i=int(std::floor(u)), j=int(std::floor(v)); if (i<0 || j<0 || i>=n || j>=n) return height(c.direction(x,y)); const double f=u-i, g=v-j; return (knot(i,j)*(1-f)+knot(i+1,j)*f)*(1-g)+(knot(i,j+1)*(1-f)+knot(i+1,j+1)*f)*g; };
             for (const auto& w:laid(c,banks)) if (w.ours()) { if (!all) all.emplace(c,low,false); great(w,footings(c,w,banks),*all,banks); } } m.low=std::min(m.low,float(base0)); return m; }
-    if (detail==1) while (square<16) m.part[++square]=std::uint32_t(m.index.size());
+    if (detail<2) while (square<16) m.part[++square]=std::uint32_t(m.index.size());
 
     // Bridges: what a road lies on where it leaves the ground (Bridges.h). way: across from the middle, along; deep: half the carriageway.
     form[3]=0; form[2]=100; const Banks banks(c); std::optional<Decks> decks; const auto raise=[&]() -> const Decks& { if (!decks) decks.emplace(c,[&](double x, double y) { return height(c.direction(x,y)); }); return *decks; };
@@ -1374,7 +1376,7 @@ inline std::vector<Run> trackList(const std::uint8_t* p, std::size_t size) {
 }
 inline std::vector<std::uint8_t> parcel(const Cell& c, const Mesh& m, int detail, int sub=0) {
     Parcel h; h.kind=1; h.z=std::uint32_t(c.z); h.x=c.x; h.y=c.y; h.detail=std::uint32_t(detail); h.points=std::uint32_t(m.points.size()); h.index=std::uint32_t(m.index.size()); std::copy(m.centre,m.centre+3,h.centre); h.reach=m.reach; h.low=m.low; h.high=m.high; h.metres=float(c.metres); h.stands=std::uint32_t(m.stands.size()); h.lanes=std::uint32_t(m.lanes.size()); const auto tracks=packed(m.tracks); h.tracks=std::uint32_t(tracks.size()); std::copy(m.part,m.part+19,h.part); if (!detail) h.z+=2, h.x=h.x*4+std::uint32_t(sub&3), h.y=h.y*4+std::uint32_t(sub>>2);
-    if (detail==1) for (int q=0;q<16;++q) if (m.part[q+1]>m.part[q]) { float a[3]{1e9f,1e9f,1e9f}, b[3]{-1e9f,-1e9f,-1e9f}; for (auto i=m.part[q];i<m.part[q+1];++i) for (int k=0;k<3;++k) { const float x=m.points[m.index[i]].at[k]; a[k]=std::min(a[k],x); b[k]=std::max(b[k],x); }
+    if (detail<2) for (int q=0;q<16;++q) if (m.part[q+1]>m.part[q]) { float a[3]{1e9f,1e9f,1e9f}, b[3]{-1e9f,-1e9f,-1e9f}; for (auto i=m.part[q];i<m.part[q+1];++i) for (int k=0;k<3;++k) { const float x=m.points[m.index[i]].at[k]; a[k]=std::min(a[k],x); b[k]=std::max(b[k],x); }
         for (int k=0;k<3;++k) h.ball[q][k]=(a[k]+b[k])*.5f; h.ball[q][3]=.5f*std::sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])+(b[2]-a[2])*(b[2]-a[2])); }
     std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4+m.stands.size()*sizeof(Stand)+m.lanes.size()*sizeof(Lane)+tracks.size()); std::memcpy(o.data(),&h,sizeof h);
     if (h.points) std::memcpy(o.data()+sizeof h,m.points.data(),m.points.size()*sizeof(Vertex));

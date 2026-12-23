@@ -369,7 +369,7 @@ public:
     void lay(gfx::Device& dev, const Frame& f) {
         if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
-        (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.12 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
+        (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.05 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
     void sheets(gfx::Device& dev, const Frame& f, const Air& air) {
         bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);

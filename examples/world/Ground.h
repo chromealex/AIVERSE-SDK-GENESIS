@@ -119,10 +119,16 @@ float snowOn(float share,vec3 far,vec3 near,float level,float px) {
     if(share<0.004)return 0.0;
     float n=0.0,known=0.0,a;
     if(share<0.985) {
+#ifdef ICE_LEAN
+        // A phone takes the patches from the picture of the ground itself: every octave below is eight hashes of whole numbers a pixel.
+        const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb;
+        n=clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; known=0.6;
+#else
         a=smoothstep(3000.0,900.0,px)*0.35; if(a>0.0)n+=a*yearNoise(far/9000.0,65536); known+=a;
         a=smoothstep(260.0,80.0,px)*0.45; if(a>0.0)n+=a*yearNoise(far/800.0,65536); known+=a;
         a=smoothstep(5.0,1.5,px)*0.4; if(a>0.0)n+=a*yearNoise(near/16.0,4); known+=a;
         a=smoothstep(0.6,0.15,px)*0.3; if(a>0.0)n+=a*yearNoise(near/2.0,32); known+=a;
+#endif
     }
     float soft=0.5-0.38*min(known,1.0),line=0.5-n*0.62+smoothstep(0.02,0.30,1.0-level)*0.35;
     return smoothstep(line-soft,line+soft,share*(1.0+2.0*soft)-soft)*(1.0-smoothstep(0.30,0.52,1.0-level));
