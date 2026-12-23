@@ -64,6 +64,9 @@ function bring(body, name, task) {
     if (name.startsWith('shore/')) {      // where the sea ends, by the map the towns come from (planet/Shore.h)
       const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y, false, own.turn); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
     }
+    if (name.startsWith('road/')) {      // the ground under a road is graded (planet/Graded.h)
+      const [, x, y] = name.split('/').map(Number), b = await mapTile('transportation', 14, x, y, false, own.turn); held([b], p => ground._world_road(bodies[body], x, y, p, b.length)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });
@@ -73,7 +76,7 @@ const drafting = (m, call) => { if (!m.draft) return call(); ground._world_draft
 /// Everything the tile needs is at hand (true), or the net is silent and the map alone has to do (false). What a server says it does not have is no loss.
 async function at(body, face, level, x, y, task) {      // task.draft: few wide pieces of the heights will do
   if (!measured[body]) return true;
-  const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
+  const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y, task.grow ? 1 : 0))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
     const still = performance.now() <= quiet, all = lacks(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return !all.length;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n, task)))).filter((r, k) => { if (r.status !== 'rejected' || r.reason === OFF) return false; if (/: 4(?!08|29)\d\d$/.test(r.reason && r.reason.message)) gone.add(body + ' ' + list[k]); return true; }).length; if (task.off) throw OFF; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
@@ -161,7 +164,7 @@ async function city(body, kind, detail, x, y, task) {
   const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 6000, true)) : null;
   for (let i = 0; i < 9; i++) {
     if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y, turnOf(task)).finally(() => towns.delete(key)); towns.set(key, t); } await t; if (task.off) throw OFF; }
-    const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || kind === 9 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean) : [];
+    const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || kind === 9 || detail === 1 ? 1 : late ? 2 : 0)).split('\n').filter(Boolean) : [];
     if (list.length) { const all = Promise.allSettled(list.map(n => bring(body, n, task))), over = await (late ? Promise.race([all, late]) : all) === true; if (task.off) throw OFF; if (over && g._world_town_known(x, y)) break; } else if (g._world_town_known(x, y)) break;
   }
   if (kind === 9) return new Uint8Array(0);

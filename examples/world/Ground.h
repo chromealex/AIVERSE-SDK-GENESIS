@@ -495,9 +495,10 @@ private:
             for (int i=int(std::ceil((at+a)*kTurn)), last=int(std::floor((at+b)*kTurn));i<last;++i) for (int b=band(d+reach)+1;b<kBands;++b) { auto& z=line[std::size_t(b)][way(i)]; z=std::max(z,v); }
         }
     } skyline;
-    void mesh(gfx::Device& dev, const Shown& t, bool few=false) const {
+    /// skirts: the walls under the rim that close the cracks between tiles.
+    void mesh(gfx::Device& dev, const Shown& t, bool few=false, bool skirts=true) const {
         few|=t.far; const int by=few ? stride*2 : stride; const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6/(by*by)); dev.setIndexBuffer(few ? rough : ib);
-        if (t.quarter<0) dev.drawIndexed(few ? roughs : indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter));
+        if (t.quarter<0) dev.drawIndexed(!skirts ? q*4 : few ? roughs : indices); else dev.drawIndexed(q,q*std::uint32_t(t.quarter));
     }
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
@@ -561,13 +562,14 @@ uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump 
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
-    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); kind.g-=min(kind.g,kind.a);      // a lake is not ice
+    vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
     float high=abs(fine)<0.9*SHORE?fine:fine<0.0?min(v_high,fine):max(v_high,fine);
     // On a coarse tile a unit of the texture is hundreds of metres: water at all, and the mesh tells how much. Without this the
     // shelves were bare sand, tile by tile, and blinked as finer ones came.
     if(fine<0.0&&SHORE>800.0)high=clamp(v_high,min(fine,-13.0),-12.0);
+    if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,form.z,look.a,1.0);
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
@@ -1026,6 +1028,8 @@ void main() {
         }
     }
     /// Depth alone, for the engine's sun shadow; bed: of the land under the sea, for a lamp under water.
+    /// Without the skirts: a low sun meets those walls face on, the slope pushes them back less than the ground around, and their upper rim
+    /// threw a thin shadow along every border of a tile.
     void cast(gfx::Device& dev, const View& v, const mat4& clip, double within, bool bed=false) const {
         dev.setPipeline(castPipe); dev.setIndexBuffer(ib);
         for (const auto& t:v.tiles) {
@@ -1034,7 +1038,7 @@ void main() {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[3]=0; if (bed) u.misc[1]=0;
             // As fine as the ground it is compared with, or as the map can tell.
             const bool few=stride==1 && (t.few || (coarse>0 && t.node->tile.side(v.frame.radius)/kMesh<v.frame.column.texel*2));
-            dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t,few);
+            dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t,few,false);
         }
     }
     /// The ground without light for the layers: Frame::groundSheet, groundMarks, groundDepth. normals: instead of the marks, for the eye under water.
