@@ -442,7 +442,7 @@ async function mount(canvas, o) {
   async function join(id) {
     if (names.includes(id) ? !bare(id) : await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
-    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), known = view.others[id], q = list.find(q => known && q.star.id === known.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
+    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), own = view.others[id], q = list.find(q => own && q.star.id === own.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
     if (names.includes(id)) { const q = await sow(id); if (q) await (turns = turns.then(() => change(q)).catch(e => console.warn('world: ' + e.message))); return; }
     if (!coming[q.star.id]) await sow(id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
