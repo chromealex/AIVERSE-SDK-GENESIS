@@ -252,7 +252,7 @@ def cat_coat(big, male):
         c = _mix(c, C(.040, .026, .021), face * step(1.205, 1.211, x + .35 * np.maximum(z - 1.066, 0)) * step(1.020, 1.026, z - .55 * np.maximum(y - .012, 0)) * step(.047, .041, y))
         c = _mix(c, C(.035, .022, .018), face * step(.0085, .0045, np.abs(z - (.936 + .16 * np.clip(x - 1.165, 0, 1)))) * step(1.05, 1.08, x) * .9)
         if male:
-            c = _mix(c, mane_tone(v), np.clip(a["ruff"], 0, 1) * step(.9, .6, face))
+            c = _mix(c, mane_tone(v) * .55, step(.15, .60, a["ruff"]) * step(.9, .6, face))                        # darker than the hair: far away, where no hair is drawn, this is the mane
         c = _mix(c, C(.040, .027, .020), a["tail"] * step(3.5, 3.9, a["at"]))
         c = c * (1 + .14 * fbm(v * [26, 40, 40], 7, 3) + .10 * fbm(v * 5, 9))[:, None]
         return _mix(np.clip(c, .004, .9), C(.05, .036, .028), step(.012, .006, u[:, 2])), np.where(a["nose"] > .6, .4, .85)

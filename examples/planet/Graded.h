@@ -14,6 +14,7 @@ class Graded final : public Surface {
 public:
     static constexpr double kFinest=16, kCoarsest=40;       // metres: a mesh of tiles with a wider step waits for no roads; nothing is graded beyond the second
     static constexpr double kShoulder=3, kReach=48;         // metres beside the road: level; where the ground is its own again
+    static constexpr double kBeach=1.5, kBank=4;            // metres over the sea from which a bank is as wide as anywhere; how wide it is in the water
     explicit Graded(std::unique_ptr<Surface> ground) : ground_(std::move(ground)) {}
     const Surface* under() const override { return ground_.get(); }
     double radius() const override { return ground_->radius(); }
@@ -34,11 +35,16 @@ public:
         for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) f((x+kCells)%kCells,y,u-x,v-y);
     }
 
-    double height(Vec d, double step) const override { const double h=ground_->height(d,step); return step>kCoarsest ? h : graded(d,h); }
-    void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override { ground_->heights(d,step,h); if (step<=kCoarsest) for (std::size_t i=0;i<8;++i) h[i]=graded(normalize(d[i]),h[i]); }
+    double height(Vec d, double step) const override { const double h=ground_->height(d,step); return step>kCoarsest ? h : graded(d,h,step); }
+    void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override { ground_->heights(d,step,h); if (step<=kCoarsest) for (std::size_t i=0;i<8;++i) h[i]=graded(normalize(d[i]),h[i],step); }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover); if (belts_.empty() || tile.side(radius())/n>kFinest) return;
-        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { auto& h=height[std::size_t((j+1)*(n+3)+i+1)]; h=graded(normalize(tile.at(double(i)/n,double(j)/n)),h); }
+        const double step=tile.side(radius())/n;
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
+            const auto at=std::size_t((j+1)*(n+3)+i+1); auto& h=height[at]; const double own=h; h=graded(normalize(tile.at(double(i)/n,double(j)/n)),own,step);
+            // What the ground painted there is a bed seen through water. Out of the water stand the stones of the bank.
+            if (cover && h!=own && own<=sea() && h>sea() && ground_->water(normalize(tile.at(double(i)/n,double(j)/n)),step)>own) { auto& c=cover[at]; c.color[0]=112; c.color[1]=107; c.color[2]=100; c.rock=235; c.sand=20; c.soil=c.grass=c.trees=0; c.wet=std::uint8_t(std::clamp(255*(1-(h-sea())/2.5),0.,255.)); }
+        }
     }
 
 private:
@@ -86,13 +92,16 @@ private:
             if (share<=0) return false; h=sum/share; return true;
         }
     };
-    double graded(Vec d, double own) const {
+    double graded(Vec d, double own, double step) const {
         if (belts_.empty()) return own;
         double sum=0, share=0, near=1e9;
         cells(d,[&](int x, int y, double u, double v) { for (const auto& b:belts_) if (b.x==x && b.y==y) { double h, off; if (b.at(u,v,h,off)) { const double q=std::max(off,0.)+2, w=1/(q*q*q*q); sum+=h*w; share+=w; near=std::min(near,off); } break; } });
         if (share<=0) return own;
         // A bank as steep as one in four, no shorter than a dozen metres and gone where the roads end.
-        const double to=sum/share, wide=std::clamp(std::fabs(to-own)*4,12.,kReach-kShoulder), t=std::clamp((near-kShoulder)/wide,0.,1.); return own+(to-own)*(1-t*t*(3-2*t));
+        const double to=sum/share; double wide=std::clamp(std::fabs(to-own)*4,12.,kReach-kShoulder);
+        // It ends at the shore: the bed of the sea beside a coast road is not lifted out of the water. Where the road itself stands in the sea it has a bank of stones.
+        if (const double high=own-sea(); near>kShoulder && to>own && high<kBeach && ground_->water(d,step)>=sea()) { const double q=std::clamp(high/kBeach,0.,1.); wide=kBank+(wide-kBank)*q*q*(3-2*q); }
+        const double t=std::clamp((near-kShoulder)/wide,0.,1.); return own+(to-own)*(1-t*t*(3-2*t));
     }
     std::unique_ptr<Surface> ground_; mutable std::list<Belt> belts_;
 };
