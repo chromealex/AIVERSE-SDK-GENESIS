@@ -1,12 +1,13 @@
 #pragma once
 // People in the streets of Cities.h: walkers on the pavements and squares, those who sit at a table or wait for a bus. Bodies, clothes and
-// poses are made by tools/street/people.py; the ways come from the workers (`Lane` with 128 in its phase, examples/planet/Street.h). Who is where
-// follows from the clock, so a street is the same for everybody. Light, shadow and haze are the scene's.
+// poses are made by tools/street/people.py, how they walk is captured from people; the ways come from the workers (`Lane` with 128 in its phase,
+// examples/planet/Street.h). Who is where follows from the clock, so a street is the same for everybody. Light, shadow and haze are the scene's.
 //
 //   models(dev, bytes, size)      town/street/people.bin, inflated
-//   begin(share); walk(...), stay(...) for what is loaded; draw(dev, f, cast, shared, size, bind)
+//   begin(share); walk(...), stay(...) for what is loaded; end(f): they make way for each other; draw(dev, f, cast, shared, size, bind)
 #include "TownLight.h"
 #include "Street.h"
+#include <unordered_map>
 
 namespace genesis::world {
 
@@ -27,14 +28,19 @@ public:
         return (pipe_.valid() && castPipe_.valid()) || fail("people: pipelines");
     }
     bool models(gfx::Device& dev, const std::uint8_t* p, std::size_t size) {
-        if (points_.valid()) return true;
-        std::uint32_t n[3]; if (size<16 || std::memcmp(p,"GPP1",4)) return false; std::memcpy(n,p+4,12); const std::size_t head=n[0]*44u, poses=std::size_t(n[0])*n[1]*n[2]*48; if (!n[0] || n[0]>64 || n[1]>64 || n[2]<=kWalk || size<16+head+poses) return false;
-        bones_=int(n[1]); rows_=int(n[2]); const auto* h=p+16; const auto* d=p+16+head+poses; std::vector<std::uint8_t> points, index; kinds_.assign(n[0],{});
-        for (auto& k:kinds_) { std::uint32_t sex; std::memcpy(&k.tall,h,4); std::memcpy(&k.stride,h+4,4); std::memcpy(&sex,h+8,4); k.female=sex; for (int l=0;l<kDetails;++l) { std::uint32_t c[2]; std::memcpy(c,h+12+8*l,8); const std::size_t a=c[0]*std::size_t(20), b=(c[1]*std::size_t(2)+3)&~std::size_t(3); if (std::size_t(p+size-d)<a+b) return false;
-            k.part[l]={std::uint32_t(index.size()/2),c[1],std::int32_t(points.size()/20)}; points.insert(points.end(),d,d+a); index.insert(index.end(),d+a,d+a+b); d+=a+b; } h+=44; }
-        gfx::TextureDesc t; t.width=bones_*3; t.height=int(n[0])*rows_; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.data=p+16+head; t.label="people, poses"; poses_=dev.createTexture(t);
+        if (points_.valid()) return true; std::vector<std::uint8_t> points, index; std::vector<float> turns; if (!read(p,size,points,index,turns)) return false;
+        gfx::TextureDesc t; t.width=kBones*3; t.height=int(kinds_.size())*kRows; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.data=turns.data(); t.label="people, poses"; poses_=dev.createTexture(t);
         gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=points.size(); q.data=points.data(); points_=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.size=index.size(); q.data=index.data(); index_=dev.createBuffer(q);
         return points_.valid() && index_.valid() && poses_.valid();
+    }
+    /// The file without the picture: tools/cities/walk.cpp looks at it too.
+    bool read(const std::uint8_t* p, std::size_t size, std::vector<std::uint8_t>& points, std::vector<std::uint8_t>& index, std::vector<float>& turns) {
+        std::uint32_t n[3]; if (size<16 || std::memcmp(p,"GPP2",4)) return false; std::memcpy(n,p+4,12); if (!n[0] || n[0]>64 || n[1]!=kBones || n[2]!=kRows) return false; const std::size_t head=n[0]*std::size_t(56+kBones*12), row=(3+3*kBones)*2, poses=(n[0]*n[2]*row+3)&~std::size_t(3); if (size<16+head+poses) return false;
+        const auto* h=p+16; const auto* d=p+16+head+poses; kinds_.assign(n[0],{}); turns.resize(n[0]*kRows*std::size_t(kBones*12)); auto* out=turns.data(); const auto* at=p+16+head;
+        for (auto& k:kinds_) { std::uint32_t sex; std::memcpy(&k.tall,h,4); std::memcpy(&sex,h+4,4); k.female=sex; std::memcpy(k.gait,h+8,16); for (int l=0;l<kDetails;++l) { std::uint32_t c[2]; std::memcpy(c,h+24+8*l,8); const std::size_t a=c[0]*std::size_t(20), b=(c[1]*std::size_t(2)+3)&~std::size_t(3); if (std::size_t(p+size-d)<a+b) return false;
+            k.part[l]={std::uint32_t(index.size()/2),c[1],std::int32_t(points.size()/20)}; points.insert(points.end(),d,d+a); index.insert(index.end(),d+a,d+a+b); d+=a+b; }
+            float joint[kBones][3]; std::memcpy(joint,h+56,sizeof joint); h+=56+sizeof joint; for (int r=0;r<kRows;++r, at+=row, out+=kBones*12) posed(joint,at,out); }
+        return true;
     }
 
     /// Where somebody stands on the ground: the dark spot between the shoes and the road is laid by Street.
@@ -42,35 +48,65 @@ public:
     std::function<bool(Vec, double&, Vec*)> floor;        // as in Street
 
     /// share: of the people of a day that are out now.
-    void begin(float share) { share_=share; feet.clear(); heap_.resize(kinds_.size()); cast_.resize(kinds_.size()); for (auto& k:heap_) for (auto& l:k) l.clear(); for (auto& k:cast_) for (auto& l:k) l.clear(); }
+    void begin(float share) { share_=share; feet.clear(); all_.clear(); heap_.resize(kinds_.size()); cast_.resize(kinds_.size()); for (auto& k:heap_) for (auto& l:k) l.clear(); for (auto& k:cast_) for (auto& l:k) l.clear(); }
+    /// Everybody goes up one side of a way and down the other and turns round in a bow, so nobody spins on the spot and those who meet pass.
     void walk(const Frame& f, Vec centre, const std::vector<town::Lane>& lanes) {
-        if (kinds_.empty()) return; const Street::Eye e(f); const Vec c=centre-f.eye;
-        struct Goer { float at, side, phase, turn; std::uint32_t name; }; std::vector<Goer> all; std::uint32_t id=0; bool have=false;
+        if (kinds_.empty()) return; const Vec c=centre-f.eye;
+        struct Goer { float at, side, along, aside, row, size, stride; std::uint32_t name, group; int kind, first; float beside; }; std::vector<Goer> all; std::uint32_t id=0; bool have=false;
         for (const auto& l:lanes) {
             if (!(l.phase&128)) continue; const Vec a=c+Vec{l.at[0],l.at[1],l.at[2]}; if (planet::dot(a,a)>kFar*kFar) continue;
             if (!have || l.id!=id) {
-                have=true; id=l.id; all.clear(); const float L=l.next, most=l.most/8.f; const int n=int(most)+(town::chance(id^0x2f)<most-std::floor(most)); const float spread=l.count[0] ? l.count[0]*.1f : l.way==0 ? 1.7f : .55f;
+                have=true; id=l.id; all.clear(); const double L=l.next; const float most=l.most/8.f, room=l.way==0 ? 1.7f : l.count[0]*.1f; const int n=int(most)+(town::chance(id^0x2f)<most-std::floor(most));
                 for (int i=0;i<n;++i) {
-                    const auto name=town::mix(id+std::uint32_t(i)*7919u); if (town::chance(name^0x99)>share_) continue; const bool two=town::chance(name^0x1d)<.34f; const float pace=.92f+.16f*town::chance(name^0x71), side=(town::chance(name^0x13)*2-1)*spread;
-                    for (int k=0;k<(two ? 2 : 1);++k) { const auto who=k ? town::mix(name^0xabcdu) : name; const auto& m=kinds_[std::size_t(person(who,l.kit))]; const double speed=m.stride/(two ? 1.10 : 1.06/pace), way=two ? kinds_[std::size_t(person(name,l.kit))].stride/1.10 : speed;
-                        const double u=std::fmod(town::chance(name^0x5b)*2.*L+way*seconds,2.*L); const bool back=u>L; const float at=float(back ? 2*L-u : u), rest=back ? at : L-at, start=back ? L-at : at; float turn=back ? 3.14159f : 0; if (rest<.45f) turn+=(.45f-rest)/.45f*1.5708f; if (start<.45f) turn-=(.45f-start)/.45f*1.5708f;
-                        all.push_back({at,side+(k ? (side>0 ? -.62f : .62f) : 0),float(std::fmod((way*seconds)/way*speed/m.stride+town::chance(who),1.)),turn,who}); } }
+                    const auto name=town::mix(id+std::uint32_t(i)*7919u); if (town::chance(name^0x99)>share_) continue; const bool two=room>.55f && town::chance(name^0x1d)<.34f; const std::uint32_t who[2]={name,town::mix(name^0xabcdu)};
+                    int kind[2]; float size[2], stride[2]; double speed=0; for (int k=0;k<(two ? 2 : 1);++k) { const auto& m=kinds_[std::size_t(kind[k]=person(who[k],l.kit))]; size[k]=tall(who[k]); const auto* g=m.gait[who[k]>>9&1]; stride[k]=g[0]*size[k]; speed+=stride[k]/g[1]; }
+                    speed*=two ? .47 : .94+.12*town::chance(name^0x71);          // two who go together agree on one pace, each with steps of their own
+                    const double r=std::min(double(std::max(two ? .55f : .32f,.5f+(room-.5f)*town::chance(name^0x13)-(two ? .2f : 0))),L*.2), way=L-2*r, bow=planet::kPi*r, slow=.7, whole=(2*way+2*bow/slow)/speed, t=seconds+town::chance(name^0x5b)*whole, laps=std::floor(t/whole);
+                    double u=(t-laps*whole)*speed, gone=laps*2*(way+bow), x, y, vx, vy; if (u<way) x=r+u, y=-r, vx=speed, vy=0, gone+=u;
+                    else if (u<way+bow/slow) { const double q=(u-way)*slow/r; x=L-r+r*std::sin(q); y=-r*std::cos(q); vx=speed*slow*std::cos(q); vy=speed*slow*std::sin(q); gone+=way+q*r; }
+                    else if (u<2*way+bow/slow) { u-=way+bow/slow; x=L-r-u; y=r; vx=-speed; vy=0; gone+=way+bow+u; }
+                    else { const double q=(u-2*way-bow/slow)*slow/r; x=r-r*std::sin(q); y=r*std::cos(q); vx=-speed*slow*std::cos(q); vy=-speed*slow*std::sin(q); gone+=2*way+bow+q*r; }
+                    const double v=std::max(std::hypot(vx,vy),1e-6); for (int k=0;k<(two ? 2 : 1);++k) { const double o=two ? (k ? -.40 : .40) : 0; double step=gone/stride[k]+town::chance(who[k]); step-=std::floor(step);
+                        all.push_back({float(x-vy/v*o),float(y+vx/v*o),float(vx),float(vy),float(step*kWalk),size[k],stride[k],who[k],name,kind[k],int(who[k]>>9&1)*kWalk,float(o)}); } }
             }
+            const Vec fore=planet::normalize(Vec{l.ahead[0]/127.,l.ahead[1]/127.,l.ahead[2]/127.}), up=planet::normalize(Vec{l.up[0]/127.,l.up[1]/127.,l.up[2]/127.}), left=planet::cross(up,fore); const double bend=std::min(1.2,l.run*.5);
             for (const auto& g:all) if (g.at>=l.s && g.at<l.s+l.run) {
-                const Vec fore=planet::normalize(Vec{l.ahead[0]/127.,l.ahead[1]/127.,l.ahead[2]/127.}), up=planet::normalize(Vec{l.up[0]/127.,l.up[1]/127.,l.up[2]/127.}), left=planet::cross(up,fore); one(e,a+fore*double(g.at-l.s)+left*double(g.side),fore*std::cos(g.turn)+left*std::sin(g.turn),up,person(g.name,l.kit),g.phase*kWalk,g.name,l.ahead[3]!=0);
+                // Round a corner of the way the whole street turns little by little.
+                const double s=g.at-l.s, e=l.run-s, q=s<bend && l.after!=0 ? l.after*.5*(1-s/bend) : e<bend ? -l.turn*.5*(1-e/bend) : 0; const Vec ahead=fore*std::cos(q)+left*std::sin(q), side=planet::cross(up,ahead);
+                all_.push_back({a+fore*s+side*double(g.side),ahead*double(g.along)+side*double(g.aside),up,g.row,g.size,g.stride,g.name,g.group,g.kind,g.first,kWalk,l.ahead[3]!=0,g.beside});
             }
         }
     }
     /// Those who stay: at tables, on benches, at stops.
     void stay(const Frame& f, Vec centre, const std::vector<town::Stand>& stands) {
-        if (kinds_.empty()) return; const Street::Eye e(f); const Vec c=centre-f.eye;
+        if (kinds_.empty()) return; const Vec c=centre-f.eye; const auto one=[&](Vec at, Vec ahead, Vec up, int kind, int pose, std::uint32_t who) { double row=seconds*(1.7+.6*town::chance(who^0x81))+town::chance(who^0x83)*kIdle; row-=std::floor(row/kIdle)*kIdle; all_.push_back({at,ahead*1e-6,up,float(row),tall(who),1,who,who,kind,2*kWalk+pose*kIdle,kIdle,false,0}); };
         for (const auto& s:stands) {
             const bool chair=s.kind==town::CafeChair, bench=s.kind==town::Bench || s.kind==town::BenchParis, stop=s.kind==town::Shelter; if (!chair && !bench && !stop) continue; const Vec a=c+Vec{s.at[0],s.at[1],s.at[2]}; if (planet::dot(a,a)>kFar*kFar*.5) continue;
             const auto name=town::mix(std::uint32_t(std::int32_t(s.at[0]*8))*31u+std::uint32_t(std::int32_t(s.at[1]*8))*7919u+std::uint32_t(std::int32_t(s.at[2]*8))); const int kit=std::uint8_t(s.ahead[3]); const Vec fore=planet::normalize(Vec{s.ahead[0]/127.,s.ahead[1]/127.,s.ahead[2]/127.}), up=planet::normalize(Vec{s.up[0]/127.,s.up[1]/127.,s.up[2]/127.}), left=planet::cross(up,fore);
-            if (chair) { if (town::chance(name)<.42f*share_) one(e,a+fore*.02,fore,up,seated(person(name,kit)),kWalk+3,name); }
-            else if (bench) { for (int i=0;i<2;++i) { const auto who=town::mix(name+std::uint32_t(i)*77u); if (town::chance(who)<.20f*share_) { const bool paris=s.kind==town::BenchParis; const double way=paris && who&16 ? -1 : 1; one(e,a+fore*(paris ? .16*way : .05)+left*(i ? .45 : -.45),fore*way,up,seated(person(who,kit)),kWalk+3,who); } } }
-            else for (int i=0;i<4;++i) { const auto who=town::mix(name+std::uint32_t(i)*77u); if (town::chance(who)>.55f*share_) continue; const float turn=(town::chance(who^7)-.5f)*2.4f; one(e,a+fore*(.1+.9*town::chance(who^3))+left*(-1.6+1.05*i),fore*std::cos(turn)+left*std::sin(turn),up,person(who,kit),float(kWalk+int(who>>4)%3),who); }
+            if (chair) { if (town::chance(name)<.42f*share_) one(a+fore*.02,fore,up,seated(person(name,kit)),3,name); }
+            else if (bench) { for (int i=0;i<2;++i) { const auto who=town::mix(name+std::uint32_t(i)*77u); if (town::chance(who)<.20f*share_) { const bool paris=s.kind==town::BenchParis; const double way=paris && who&16 ? -1 : 1; one(a+fore*(paris ? .16*way : .05)+left*(i ? .45 : -.45),fore*way,up,seated(person(who,kit)),3,who); } } }
+            else for (int i=0;i<4;++i) { const auto who=town::mix(name+std::uint32_t(i)*77u); if (town::chance(who)>.55f*share_) continue; const float turn=(town::chance(who^7)-.5f)*2.4f; one(a+fore*(.1+.9*town::chance(who^3))+left*(-1.6+1.05*i),fore*std::cos(turn)+left*std::sin(turn),up,person(who,kit),int(who>>4)%3,who); }
         }
+    }
+    /// Near the eye those who would come too close see it two seconds before and make way: both turn a little and one is a little quicker. They
+    /// change their pace no faster than people do, go back to their way afterwards, and their steps follow the metres they really walk.
+    void end(const Frame& f) {
+        const Street::Eye e(f); const double dt=seconds-then_; then_=seconds; if (dt<0 || dt>1) shifts_.clear(); std::vector<std::pair<double,std::size_t>> line; Vec axis{1,0,0};
+        for (std::size_t i=0;i<all_.size();++i) { const auto& a=all_[i]; if (a.beside<0 || planet::dot(a.at,a.at)>kClose*kClose) continue; if (line.empty()) axis=planet::normalize(planet::cross(a.up,std::fabs(a.up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0})); if (a.len==kWalk) { auto& s=shifts_[a.group]; s.push={}; s.seen=seconds; s.pace=planet::length(a.way); } line.push_back({planet::dot(a.at,axis),i}); }
+        std::sort(line.begin(),line.end()); struct Now { Vec at, way; Shift* s; double half; }; std::vector<Now> now; now.reserve(line.size()); for (const auto& [x,i]:line) { const auto& a=all_[i]; const auto s=a.len==kWalk ? shifts_.find(a.group) : shifts_.end(); if (s==shifts_.end()) now.push_back({a.at,{},nullptr,0}); else now.push_back({a.at+s->second.off-(a.beside>0 ? planet::cross(a.up,planet::normalize(a.way))*double(a.beside) : Vec{}),a.way+s->second.way,&s->second,a.beside}); }
+        for (std::size_t p=0;p<now.size();++p) for (std::size_t q=p+1;q<now.size() && line[q].first-line[p].first<kAhead+1.2;++q) {
+            const auto &a=now[p], &b=now[q]; if (a.s==b.s) continue; const Vec up=all_[line[p].second].up, d=b.at-a.at, v=b.way-a.way; const double far=planet::dot(d,d); if (far>kAhead*kAhead) continue;
+            const double vv=planet::dot(v,v), when=vv>1e-4 ? std::clamp(-planet::dot(d,v)/vv,0.,2.) : 0; Vec miss=d+v*when; miss=miss-up*planet::dot(miss,up); const double room=kGap+a.half+b.half;
+            // Who overtakes goes round, not slower and slower behind.
+            if (planet::dot(a.way,b.way)>0) { const Vec on=planet::normalize(a.way+b.way); miss=miss-on*(planet::dot(miss,on)*.7); } double gap=planet::length(miss); if (gap>=room) continue;
+            // Straight at each other: both keep to the right.
+            if (vv>1e-4) { const Vec right=planet::cross(planet::normalize(v),up); const double side=planet::dot(miss,right); miss=miss-right*(side<.04 ? std::max(0.,.12-std::fabs(side)) : 0.); gap=std::max(planet::length(miss),1e-3); } else gap=std::max(gap,1e-3);
+            const Vec push=miss*((room-std::min(gap,room))/gap*(1-.45*when)); if (a.s) a.s->push=a.s->push-push*(b.s ? 1 : 1.6); if (b.s) b.s->push=b.s->push+push*(a.s ? 1 : 1.6);
+        }
+        for (auto k=shifts_.begin();k!=shifts_.end();) { auto& s=k->second; if (s.seen!=seconds) { k=shifts_.erase(k); continue; } const double n=planet::length(s.push), back=n>.02 ? .25 : .7; Vec want=s.push*2.6-s.off*back; if (const double w=planet::length(want);w>.45*s.pace) want=want*(.45*s.pace/w); Vec more=want-s.way; if (const double m=planet::length(more), most=1.9*dt; m>most) more=more*(most/m); s.way=s.way+more; s.off=s.off+s.way*dt; ++k; }
+        for (auto& a:all_) {
+            if (const auto k=a.len==kWalk ? shifts_.find(a.group) : shifts_.end(); k!=shifts_.end()) { auto& s=k->second; const Vec way=a.way+s.way; const double own=planet::length(a.way); if (a.beside>=0) s.walked+=(planet::length(way)-own)*dt; a.at=a.at+s.off; a.way=way; double row=a.row+s.walked/a.stride*kWalk; row-=std::floor(row/kWalk)*kWalk; a.row=float(row); }
+            one(e,a); }
     }
     std::size_t count() const { std::size_t n=0; for (const auto& k:heap_) for (const auto& l:k) n+=l.size(); return n; }
     std::size_t triangles() const { std::size_t n=0; for (std::size_t i=0;i<heap_.size();++i) for (int l=0;l<kDetails;++l) n+=heap_[i][std::size_t(l)].size()*kinds_[i].part[l].count/3; return n; }
@@ -86,13 +122,25 @@ public:
 private:
     /// A coat or a skirt that hangs does not fold over a seat: another one of the same looks, in trousers, sits down instead.
     static int seated(int who) { constexpr int k[]={0,9,0,9,4,4,6,6,8,9,10,11}; return k[who%12]; }
-    static constexpr int kWalk=32; static constexpr double kFar=230;
+    static constexpr int kBones=21, kWalk=32, kIdle=16, kRows=2*kWalk+4*kIdle; static constexpr double kFar=230, kClose=70, kAhead=5.5, kGap=.78;       // rows of two walks, then of standing, waiting, with a telephone, sitting
+    struct Somebody { Vec at, way, up; float row, size, stride; std::uint32_t name, group; int kind, first, len; bool deck; float beside; }; std::vector<Somebody> all_;       // way: metres a second; group: who go together, beside: how far left of their middle
+    struct Shift { Vec off, way, push; double walked=0, seen=-1, pace=1; }; std::unordered_map<std::uint32_t,Shift> shifts_; double then_=0;       // how far a group is off its way by the clock
     struct Part { std::uint32_t first=0, count=0; std::int32_t base=0; };
-    struct Kind { float tall=1.7f, stride=1.3f; bool female=false; Part part[kDetails]; };
+    struct Kind { float tall=1.7f, gait[2][2]{}; bool female=false; Part part[kDetails]; };
+    // gait: metres and seconds of two steps
     struct One { float at[4], ahead[4], up[4], more[4]; };           // paint of the top; size; paint of the bottom; row of poses, share of the next, colours of skin, hair, shoes and bag, seed
     struct Block { float clip[16]; float4 more; One one[kLot]; };
-    std::vector<Kind> kinds_; std::vector<std::array<std::vector<One>,kDetails>> heap_, cast_; int bones_=0, rows_=0; float share_=1;
+    std::vector<Kind> kinds_; std::vector<std::array<std::vector<One>,kDetails>> heap_, cast_; float share_=1;
     gfx::BufferHandle points_, index_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle poses_; std::string error_;
+
+    static float tall(std::uint32_t name) { return .95f+.10f*town::chance(name^0x35); }
+    /// A row of the file: the place of the pelvis and the turns of the bones, into three lines of a matrix a bone.
+    static void posed(const float (&joint)[kBones][3], const std::uint8_t* from, float* out) {
+        static constexpr int kParent[kBones]={-1,0,1,2,3,2,2,5,6,7,8,9,10,0,0,13,14,15,16,17,18}; std::int16_t v[3+3*kBones]; std::memcpy(v,from,sizeof v); double R[kBones][9], T[kBones][3];
+        for (int k=0;k<kBones;++k) { const double x=v[3+3*k]/32767., y=v[4+3*k]/32767., z=v[5+3*k]/32767., w=std::sqrt(std::max(1-x*x-y*y-z*z,0.)), l[9]={1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)}; const int p=kParent[k];
+            for (int i=0;i<3;++i) { for (int j=0;j<3;++j) R[k][3*i+j]=p<0 ? l[3*i+j] : R[p][3*i]*l[j]+R[p][3*i+1]*l[3+j]+R[p][3*i+2]*l[6+j]; T[k][i]=p<0 ? v[i]/8000. : T[p][i]; if (p>=0) for (int j=0;j<3;++j) T[k][i]+=R[p][3*i+j]*(joint[k][j]-joint[p][j]); }
+            for (int i=0;i<3;++i) { double t=T[k][i]; for (int j=0;j<3;++j) out[k*12+i*4+j]=float(R[k][3*i+j]), t-=R[k][3*i+j]*joint[k][j]; out[k*12+i*4+3]=float(t); } }
+    }
 
     /// The order of PEOPLE in tools/street/people.py: who lives where, roughly.
     int person(std::uint32_t s, int kit) const {
@@ -103,13 +151,14 @@ private:
         static constexpr std::uint32_t kCloth[32]={0xe9e7e2,0xe2e0da,0xdcd6c8,0xf0efec,0xcfd3d6,0xb9bec4,0x9aa0a6,0x74797f,0x4a4f55,0x24272c,0x17191d,0x1c2338,0x26365a,0x34507c,0x5f86b4,0x9fbcd6,0xc9d8e4,0xb23a34,0x8c2430,0xd4705e,0xe0a49c,0xc65a86,0xd9a43a,0xe3cf7a,0x2e7a62,0x3fa08c,0x5c7a42,0x8a9a6a,0xb79a72,0x8a6a48,0x6e4a86,0x2f6f94},
             kLegs[16]={0x16181c,0x1c1f26,0x22304a,0x2c3f60,0x3a5278,0x54719a,0x7d98b8,0x33363b,0x5a5e62,0x8a8478,0xb4a688,0xcfc4ac,0xe4e0d6,0x6e6654,0x24344e,0x466288};
         const auto c=top ? kCloth[int(town::chance(s^0x21)*32)] : kLegs[int(town::chance(s^0x45)*16)]; float o=0, m=1; for (int i=2;i>=0;--i) { const float x=float(c>>(8*i)&255)/255, l=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f); o+=m*float(std::lround(std::sqrt(l)*255)); m*=256; } return o; }
-    void one(const Street::Eye& eye, Vec e, Vec ahead, Vec top, int kind, float row, std::uint32_t name, bool deck=false) {
+    void one(const Street::Eye& eye, const Somebody& who) {
+        Vec e=who.at; const Vec ahead=who.way, top=who.up; const int kind=who.kind; const auto name=who.name;
         const auto& f=eye.f; const auto& v=eye.v; const auto& m=kinds_[std::size_t(kind)]; const double far=std::sqrt(planet::dot(e,e)); const float grown=float(1-std::clamp((far-kFar*.85)/(kFar*.15),0.,1.)); if (grown<=0) return;
         const auto o0=f.toSceneAxis(e); const float z=-(v.at(2,0)*o0.x+v.at(2,1)*o0.y+v.at(2,2)*o0.z), x=std::fabs(v.at(0,0)*o0.x+v.at(0,1)*o0.y+v.at(0,2)*o0.z), y=std::fabs(v.at(1,0)*o0.x+v.at(1,1)*o0.y+v.at(1,2)*o0.z); const bool seen=z>-2 && x<z*eye.th*eye.as+3 && y<z*eye.th+3, casts=far<60 && z>-15; if (!seen && !casts) return;
-        if (floor && !deck) { const Vec d=planet::normalize(f.eye+e); double h=0; if (floor(d,h,nullptr)) e=d*(f.radius+h)-f.eye; } const auto o=f.toSceneAxis(e);
-        const auto a=f.toSceneAxis(planet::normalize(ahead)), u=f.toSceneAxis(planet::normalize(top)); const float base=std::floor(row), next=base<kWalk ? (base+1>=kWalk ? 0 : base+1) : base; const int l=far<9*std::max(eye.zoom,.5) ? 0 : far<30*std::max(eye.zoom,.5) ? 1 : far<85*std::max(eye.zoom,.5) ? 2 : 3;
+        if (floor && !who.deck) { const Vec d=planet::normalize(f.eye+e); double h=0; if (floor(d,h,nullptr)) e=d*(f.radius+h)-f.eye; } const auto o=f.toSceneAxis(e);
+        const auto a=f.toSceneAxis(planet::normalize(ahead)), u=f.toSceneAxis(planet::normalize(top)); const float base=std::min(std::floor(who.row),float(who.len-1)), next=base+1>=float(who.len) ? 0 : base+1, first=float(kind*kRows+who.first); const int l=far<9*std::max(eye.zoom,.5) ? 0 : far<30*std::max(eye.zoom,.5) ? 1 : far<85*std::max(eye.zoom,.5) ? 2 : 3;
         const float looks=float(int(town::chance(name^0x61)*4)+4*int(town::chance(name^0x67)*4)+16*int(town::chance(name^0x6d)*4)+64*(kind==4 || kind==5 || kind==11 ? 1 : kind==6 || kind==7 || kind==10 ? 2 : 0)+256*(kind==2 || kind==3 || kind==10 ? 1 : 0));
-        const One q{{o.x*eye.k,o.y*eye.k,o.z*eye.k,dye(name,true)},{a.x,a.y,a.z,grown*(.95f+.10f*town::chance(name^0x35))},{u.x,u.y,u.z,dye(name,false)},{float(kind*rows_)+base+(row-base)*.999f,float(kind*rows_)+next,looks,float(name&255)}};
+        const One q{{o.x*eye.k,o.y*eye.k,o.z*eye.k,dye(name,true)},{a.x,a.y,a.z,grown*who.size},{u.x,u.y,u.z,dye(name,false)},{first+base+std::clamp(who.row-base,0.f,1.f)*.99f,first+next,looks,float(name&255)}};
         if (seen && far<50) feet.push_back({{q.at[0],q.at[1],q.at[2]},{a.x,a.y,a.z},{u.x,u.y,u.z},grown});
         if (seen) heap_[std::size_t(kind)][std::size_t(l)].push_back(q); if (casts) cast_[std::size_t(kind)][std::size_t(std::min(l+1,3))].push_back(q);
     }
