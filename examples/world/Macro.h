@@ -133,13 +133,20 @@ public:
     /// For a moving picture on a card that is behind; a still one gets everything.
     /// 0: all that there is, 1 and 2: less that nobody misses in motion, 3: no single grains at all, only the pictures of the ground.
     void thrift(int level) { thrift_=level; }
-    void bind(gfx::Device& dev, const Frame& f, int texture, int block) {
+    /// Of a body that hangs over itself the ground does not lie across the way to its middle: `stands` is the upright of the ground by the eye, `chart` the
+    /// side of the cube along which the tile in hand lies. There are at most six such charts in a picture, so neighbours of one side join.
+    void bind(gfx::Device& dev, const Frame& f, int texture, int block, Vec stands={}, int chart=-1) {
         static const Uniforms none{};
         const auto i=bodies_.find(f.body);
         if (i==bodies_.end() || !i->second.form.valid()) { dev.setTexture(texture,{}); dev.setTexture(texture+1,{}); dev.setUniforms(block,&none,sizeof none); return; }
         auto& b=i->second; auto& u=b.u;
-        double x, y; const auto& F=planet::kFaces[planet::faceOf(f.eye,x,y)];
-        const Vec axis[3]={F.across,F.along,F.out}, up=planet::normalize(f.eye);
+        double x, y; const int face=chart<0 ? planet::faceOf(f.eye,x,y) : chart; const auto& F=planet::kFaces[face];
+        Vec up=planet::normalize(f.eye);
+        if (chart>=0) {         // the nearest direction to that upright which still belongs to the side
+            const double out=planet::dot(stands,F.out), a=planet::dot(stands,F.across), b=planet::dot(stands,F.along), k=std::max({out,std::fabs(a),std::fabs(b),1e-6});
+            up=out>=k ? stands : planet::normalize(F.out*k+F.across*a+F.along*b); x=std::atan(planet::dot(up,F.across)/planet::dot(up,F.out))*4/planet::kPi; y=std::atan(planet::dot(up,F.along)/planet::dot(up,F.out))*4/planet::kPi;
+        }
+        const Vec axis[3]={F.across,F.along,F.out};
         for (int k=0;k<3;++k) {
             const auto a=f.toSceneAxis(axis[k]); const double at=planet::dot(f.eye,axis[k]), n=std::floor(at/macro::kBlock);
             set(u.axis[k],a.x,a.y,a.z,at-n*macro::kBlock); u.block[k]=std::int32_t(n);
@@ -150,8 +157,8 @@ public:
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);
         set(u.flat[0],s1.x,s1.y,s1.z,planet::dot(t1,F.across)); set(u.flat[1],s2.x,s2.y,s2.z,planet::dot(t1,F.along)); set(u.flat[2],s3.x,s3.y,s3.z,planet::dot(t2,F.along));
         // Grains need a chart without stretch, or they all lie one way: the level plane at the middle of the square of about a kilometre the eye is in.
-        { const double squares=std::max(1.,std::round(f.radius*planet::kPi/2/std::min(1000.,f.radius/60))), i=(std::floor((x+1)*.5*squares)+.5)/squares, j=(std::floor((y+1)*.5*squares)+.5)/squares;
-          const Vec up0=planet::onFace(planet::faceOf(f.eye,x,y),i*2-1,j*2-1), a0=planet::normalize(F.across-up0*planet::dot(up0,F.across)), near_[3]={a0,planet::cross(up0,a0),up0}, away=f.eye-up0*f.radius;
+        { const double squares=chart>=0 ? 5 : std::max(1.,std::round(f.radius*planet::kPi/2/std::min(1000.,f.radius/60))), i=(std::floor((x+1)*.5*squares)+.5)/squares, j=(std::floor((y+1)*.5*squares)+.5)/squares;
+          const Vec up0=planet::onFace(face,std::min(i,1.)*2-1,std::min(j,1.)*2-1), a0=planet::normalize(F.across-up0*planet::dot(up0,F.across)), near_[3]={a0,planet::cross(up0,a0),up0}, away=f.eye-up0*f.radius;
           for (int k=0;k<3;++k) { const auto a=f.toSceneAxis(near_[k]); const double at=planet::dot(away,near_[k]), n=std::floor(at/macro::kBlock); set(u.near_[k],a.x,a.y,a.z,at-n*macro::kBlock); u.nearBlock[k]=std::int32_t(n); } u.nearBlock[3]=0; }
         set(u.more,f.unit,f.sun.x,f.sun.y,f.sun.z);
         dev.setTexture(texture,b.form); dev.setTexture(texture+1,b.look); dev.setUniforms(block,&u,sizeof u);
