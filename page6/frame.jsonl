@@ -19,3 +19,10 @@
 {"kind":"webkit","place":"high700","mode":"pages(1)","whole":27,"whole10":24,"gpu":null,"gpu10":null,"cpu":25,"n":240}
 {"kind":"webkit","place":"high700","codeInShaders":4,"codeDiffs":[3,2,4,4,2,4],"virtualMinusNested":0,"virtualDiffs":[1,0,-1,6,-2,-2],"cpuVirtualMinusNested":-1,"cpuDiffs":[0,-1,-1,7,-2,-2],"util":45,"load":24}
 {"kind":"webkit","place":"high700","standing":240,"median":{"wanted":234,"there":240,"missing":0,"drawn":0,"calls":1,"moving":1,"coarser":0,"mb":145,"tell":0.07,"draw":0.18,"tiles":380,"changed":0},"max":{"wanted":240,"there":240,"missing":0,"drawn":0,"calls":1,"moving":1,"coarser":0,"mb":145,"tell":0.18,"draw":0.33,"tiles":380,"changed":0},"drawnZeroShare":1,"drawnZeroByRound":[1,1,1,1,1,1],"coarserByRound":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]}
+{"kind":"webkit","place":"mara","page":"plain","share":1,"alt":0.5}
+{"kind":"webkit","place":"mara","page":"pages=1","share":1,"alt":0.5}
+{"kind":"webkit","place":"mara","mode":"plain","whole":57,"whole10":50,"gpu":null,"gpu10":null,"cpu":48,"n":240}
+{"kind":"webkit","place":"mara","mode":"pages(0)","whole":64,"whole10":57,"gpu":null,"gpu10":null,"cpu":54,"n":240}
+{"kind":"webkit","place":"mara","mode":"pages(1)","whole":72,"whole10":62,"gpu":null,"gpu10":null,"cpu":60,"n":240}
+{"kind":"webkit","place":"mara","codeInShaders":7,"codeDiffs":[11,7,3,10,5,7],"virtualMinusNested":9,"virtualDiffs":[3,11,7,1,9,13],"cpuVirtualMinusNested":7,"cpuDiffs":[4,6,4,7,8,10],"util":95,"load":84}
+{"kind":"webkit","place":"mara","standing":240,"median":{"wanted":731,"there":767,"missing":0,"drawn":0,"calls":0,"moving":0,"coarser":0.39,"mb":145,"tell":0.1,"draw":0.62,"tiles":572,"changed":0},"max":{"wanted":737,"there":767,"missing":1,"drawn":1,"calls":1,"moving":0,"coarser":0.39,"mb":145,"tell":0.21,"draw":0.83,"tiles":572,"changed":0},"drawnZeroShare":0.996,"drawnZeroByRound":[0.97,1,1,1,1,1],"coarserByRound":[[0.39,0.39],[0.39,0.39],[0.39,0.39],[0.39,0.39],[0.39,0.39],[0.39,0.39]]}
