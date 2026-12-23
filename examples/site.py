@@ -339,7 +339,7 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar", ignore=None if OLD_VIEWER.exists() else shutil.ignore_patterns("*.js"))     # the data; world/ draws it
-        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 54 MB: read from --peaks, else only for a viewer that reads them
+        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 87 MB: read from --peaks, else only for a viewer that reads them
             if a.peaks or heights not in (a.world / "world.js").read_text(encoding="utf-8"):
                 shutil.rmtree(a.out / "solar" / heights, ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
