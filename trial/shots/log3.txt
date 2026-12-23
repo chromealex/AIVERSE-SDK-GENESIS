@@ -1,0 +1,62 @@
+== build 2827917e: animals given back
+21:03  up 8 days, 2 mins, 2 users, load averages: 29.01 19.85 18.33
+21:03:29   frames of before 67:tyrannosaurus {"frames":0,"longest":[]}
+21:03:36 67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 7 s
+21:03:38   arrived 11 m
+21:03:50   frames of flight and landing tyrannosaurus herd {"frames":420,"longest":[999,676,481,471,444,428]}
+21:03:58   herd {"fps":23,"p95":71,"max":76} height 15.7 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1003],["triceratops",1,2394]]
+21:04:00   arrived 0 m
+21:04:03   frames of flight and landing tyrannosaurus near {"frames":268,"longest":[105,100,100,96,88,88]}
+21:04:19   near {"fps":12,"p95":88,"max":96} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
+21:04:19   beasts after 67:tyrannosaurus {"all":4,"fine":1,"engine":266534912,"rest":18.200000000000006}
+21:04:19   memory of wasm MB {"engine":266534912,"workers":[86835200,86835200,86835200],"fresh":[86835200,86835200,86835200],"jobs":[0,0,0],"rest":18.200000000000006,"breaths":0,"hired":0,"packs":0,"quiet":20,"high":0,"held":["earth-now","earth"]}
+21:04:19   frames of before 152:diplodocus {"frames":183,"longest":[185,115,96,94,91,89]}
+21:04:32 152:diplodocus found {"body":"earth","lat":36.64421634863242,"lon":-34.50470104536221,"distance":151.41375812290002,"tilt":74,"heading":0,"file":"diplodocus","name":"Диплодок","latin":"Diplodocus carnegii","real":true,"past":true,"known":"полные скелеты, ряд роговых шипов вдоль спины","guess":"окраска, складки кожи и поведение","as":null} 13 s
+21:04:34   arrived 2 m
+21:04:45   frames of flight and landing diplodocus herd {"frames":281,"longest":[731,662,642,466,410,403]}
+21:04:54   herd {"fps":20,"p95":91,"max":97} height 41.5 ground 121 [["diplodocus",5,151],["allosaurus",2,1043],["stegosaurus",2,1678]]
+21:04:56   arrived 0 m
+21:05:00   frames of flight and landing diplodocus near {"frames":253,"longest":[119,118,117,117,114,114]}
+21:05:20   near {"fps":9,"p95":117,"max":127} height 13.8 ground 120 [["diplodocus",5,76],["allosaurus",2,972],["stegosaurus",2,1623]]
+21:05:20   beasts after 152:diplodocus {"all":4,"fine":1,"engine":329711616,"rest":20.516000000000037}
+21:05:20   memory of wasm MB {"engine":329711616,"workers":[95223808,95223808,95223808],"fresh":[95223808,95223808,95223808],"jobs":[0,0,0],"rest":20.516000000000037,"breaths":0,"hired":0,"packs":0,"quiet":41,"high":0,"held":["earth-now","earth"]}
+21:05:20   frames of before 210:coelophysis {"frames":183,"longest":[232,158,127,126,124,124]}
+21:05:32 210:coelophysis found {"body":"earth","lat":8.553983790152145,"lon":-36.378177326225966,"distance":22.171481477834483,"tilt":74,"heading":0,"file":"coelophysis","name":"Целофиз","latin":"Coelophysis bauri","real":true,"past":true,"known":"сотни скелетов в одном месте, на ранчо Гост","guess":"окраска, складки кожи и поведение","as":null} 12 s
+21:05:34   arrived 3 m
+21:05:44   frames of flight and landing coelophysis herd {"frames":351,"longest":[841,555,436,408,401,347]}
+21:05:48   herd {"fps":49,"p95":22,"max":31} height 6.8 ground 346 [["coelophysis",7,22],["coelophysis",10,1255],["coelophysis",10,1698],["coelophysis",4,2141]]
+21:05:50   arrived 0 m
+21:05:53   frames of flight and landing coelophysis near {"frames":316,"longest":[64,64,61,57,57,52]}
+21:06:02   near {"fps":21,"p95":51,"max":52} height 2.8 ground 346 [["coelophysis",7,11],["coelophysis",10,1245],["coelophysis",10,1689],["coelophysis",4,2130]]
+21:06:02   beasts after 210:coelophysis {"all":1,"fine":1,"engine":329711616,"rest":11.572999999999984}
+21:06:02   memory of wasm MB {"engine":329711616,"workers":[95223808,95223808,95223808],"fresh":[95223808,95223808,95223808],"jobs":[0,0,0],"rest":11.715999999999985,"breaths":0,"hired":0,"packs":0,"quiet":13,"high":0,"held":["earth-now","earth"]}
+21:06:02   frames of before now:deer {"frames":186,"longest":[112,67,52,51,51,51]}
+21:06:50 now:deer found {"body":"earth","lat":48.56721948060378,"lon":16.136971429617105,"distance":23.3979,"tilt":80,"heading":0,"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","real":true} 48 s
+21:06:57   arrived 14 m
+21:07:12 ? detail did not come: false
+21:07:15   frames of flight and landing deer herd {"frames":1019,"longest":[271,251,222,167,166,158]}
+21:07:25   herd {"fps":18,"p95":61,"max":86} height 2.8 ground 312 [["deer",4,23],["kite",8,23]]
+21:07:28   arrived 0 m
+21:07:43 ? detail did not come: false
+21:07:46   frames of flight and landing deer near {"frames":555,"longest":[145,124,86,73,73,71]}
+21:07:53 > Failed to load resource: The network connection was lost.
+21:07:56   near {"fps":19,"p95":63,"max":66} height 1.4 ground 311 [["deer",4,12]]
+21:07:56   beasts after now:deer {"all":3,"fine":1,"engine":329711616,"rest":0}
+21:07:56   memory of wasm MB {"engine":329711616,"workers":[103612416,103612416,95223808,86835200,86835200,95223808],"fresh":[95223808,95223808,95223808,61669376,61669376,61669376],"jobs":[8,8,8,7,6,10],"rest":0,"breaths":0,"hired":0,"packs":0,"quiet":0,"high":0,"held":["earth"]}
+21:07:56   frames of before 67:tyrannosaurus {"frames":182,"longest":[151,67,66,66,65,64]}
+21:08:06 67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 10 s
+21:08:07   arrived 9 m
+21:08:20   frames of flight and landing tyrannosaurus herd {"frames":349,"longest":[902,763,702,487,432,285]}
+21:08:27   herd {"fps":27,"p95":45,"max":70} height 15.7 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1003],["triceratops",1,2394]]
+21:08:28   arrived 0 m
+21:08:32   frames of flight and landing tyrannosaurus near {"frames":256,"longest":[116,102,102,98,98,97]}
+21:08:49   near {"fps":11,"p95":99,"max":103} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
+21:08:49   beasts after 67:tyrannosaurus {"all":4,"fine":1,"engine":351731712,"rest":5.863000000000011}
+21:08:49   memory of wasm MB {"engine":351731712,"workers":[120389632,120389632,0],"fresh":[61669376,61669376,0],"jobs":[0,0,0],"rest":5.863000000000011,"breaths":0,"hired":0,"packs":0,"quiet":30,"high":0,"held":["earth-now","earth"]}
+21:08:50   beasts in orbit 0 s {"all":4,"fine":1,"engine":351731712,"rest":0}
+21:09:05   beasts in orbit 15 s {"all":4,"fine":1,"engine":351731712,"rest":-1.5840000000000032}
+21:09:20   beasts in orbit 30 s {"all":4,"fine":0,"engine":351731712,"rest":21.583000000000027}
+21:09:35   beasts in orbit 45 s {"all":0,"fine":0,"engine":351731712,"rest":36.58300000000003}
+21:09:51   beasts in orbit 60 s {"all":0,"fine":0,"engine":351731712,"rest":51.666000000000054}
+rc=done
+21:09  up 8 days, 8 mins, 2 users, load averages: 14.83 17.97 18.20
