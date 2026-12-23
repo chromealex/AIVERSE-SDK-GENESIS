@@ -9,7 +9,9 @@
 if (window.GenesisInside) return;
 const T = window.T || Object.assign(t => t, { locale: 'ru-RU' });
 /// Metres. ice, ocean: under the south pole; mean: the ice on average.
-const MOONS = { enceladus: { radius: 252e3, core: 200e3, ice: 5e3, mean: 26e3, bed: 52e3, level: 534 } };
+const MOONS = { enceladus: { radius: 252e3, core: 200e3, ice: 5e3, mean: 26e3, bed: 52e3, level: 534 },
+  // No way in is known there: a shaft nobody has bored, and the panel says so before one goes in.
+  europa: { radius: 1560.8e3, core: 1440e3, ice: 24.8e3, mean: 24.8e3, bed: 120.8e3, level: 2862, bored: true } };
 const CSS = `
 .g-in{--glass-r:26px;position:absolute;right:24px;bottom:24px;z-index:7;width:292px;padding:16px;font:500 13px/1.35 -apple-system,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;box-sizing:border-box;max-height:calc(100vh - 24px);overflow:auto}
 .g-in[hidden],.g-in [hidden]{display:none!important}
@@ -23,7 +25,7 @@ const CSS = `
 .g-in .into{background:#f6f8fc;color:#10162a}.g-in .into:hover{background:#fff}
 .g-in kbd{display:inline-grid;place-items:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 4px;border-radius:6px;border:1.5px solid currentColor;font:600 11px/1 -apple-system,system-ui,sans-serif;flex:none}
 .g-in.far{width:auto;padding:10px;display:flex;align-items:center;gap:10px}.g-in.far .map .stops,.g-in.far .cut:not(.disc),.g-in.far details{display:none}.g-in .disc{display:none}.g-in.far .disc{display:block;width:44px;height:44px}.g-in.far .do{margin:0}
-.g-in .drawn{margin:10px 0 0;font-size:12px;color:#ffd9a0}
+.g-in .drawn,.g-in .bore{margin:10px 0 0;font-size:12px;color:#ffd9a0}.g-in.far{flex-wrap:wrap;max-width:270px}.g-in.far .bore{margin:0;flex-basis:100%}
 .g-in details{margin-top:8px;font-size:12px;color:#d2d9e8}.g-in summary{cursor:pointer;font-weight:600;padding:4px 0}.g-in details p{margin:6px 0 0}.g-in details b{color:#f6f8fc}
 @media(pointer:coarse){.g-in kbd{display:none}}
 @media(max-width:640px){.g-in{right:12px;left:12px;bottom:12px;width:auto;padding:12px}.g-in.in .map{display:none}}
@@ -31,6 +33,9 @@ const CSS = `
 const num = (x, d = 0) => x.toLocaleString(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 const metres = m => m < 1e3 ? num(Math.max(0, m)) + ' ' + T('м') : num(m / 1e3, m < 1e4 ? 1 : 0) + ' ' + T('км');
 const STOPS = [['water', 'Вода в трещине', '1'], ['ice', 'Под льдом', '2'], ['bed', 'Дно', '3']];
+const KNOWN = {
+  enceladus: ['струи из трещин, соль и крупинки кремнезёма в них, океан подо льдом по качанию спутника (Cassini).', 'толщина льда, глубина, давление, уровень воды в трещине, горячая вода из дна.', 'форма трещины, низ льда, дно и его трубы, прозрачность воды. Внутри никто не был.'],
+  europa: ['лёд толщиной 29 ± 10 км там, где прошла Juno, и отклик солёного океана на магнитное поле Юпитера (Galileo).', 'глубина океана, давление, уровень воды в скважине. Дно, скорее всего, спокойное, без горячих источников.', 'сама скважина: за настоящим зондом узкий ход сразу замёрзнет. Низ льда, скалы на дне, прозрачность воды. Внутри никто не был.'] };
 
 function mount(parent, o) {
   if (!document.getElementById('g-in-css')) { const s = document.createElement('style'); s.id = 'g-in-css'; s.textContent = CSS; document.head.append(s); }
@@ -51,11 +56,12 @@ function mount(parent, o) {
   const small = m => { const k = 30 / m.radius; return `<svg class="cut disc" viewBox="0 16 64 64" aria-hidden="true"><circle cx="32" cy="48" r="30" fill="#e9f3fa"/><ellipse cx="32" cy="${48 + (m.mean - m.ice) * k / 2 + .4}" rx="${30 - m.mean * k}" ry="${30 - (m.mean + m.ice) * k / 2}" fill="#2f86b5"/><circle cx="32" cy="48" r="${m.core * k}" fill="#7d6a5a"/></svg>`; };
   function words() {
     const m = moon && MOONS[moon]; if (!m) return; box.setAttribute('aria-label', T('Внутрь спутника'));
-    box.innerHTML = `<div class="map">${small(m)}${picture(m)}<div class="stops">${STOPS.map(([id, name, key], i) => `<button type="button" data-stop="${id}" style="top:${[2, 28.5, 78][i]}%"><kbd>${key}</kbd><span>${T(name)}<small>${metres({ water: m.level, ice: m.ice, bed: m.bed }[id])}</small></span></button>`).join('')}</div></div>`
+    box.innerHTML = `<div class="map">${small(m)}${picture(m)}<div class="stops">${STOPS.map(([id, name, key], i) => `<button type="button" data-stop="${id}" style="top:${[2, 28.5, 78][i]}%"><kbd>${key}</kbd><span>${T(m.bored && !i ? 'Вода в скважине' : name)}<small>${metres({ water: m.level, ice: m.ice, bed: m.bed }[id])}</small></span></button>`).join('')}</div></div>`
       + `<div class="now"><div><b class="d"></b><span>${T('глубина')}</span></div><div><b class="p"></b><span>${T('атм')}</span></div><div><b class="t"></b><span>${T('температура')}</span></div></div>`
-      + `<div class="do"><button type="button" class="into">${T('Внутрь')}<kbd>I</kbd></button><button type="button" class="light" aria-pressed="false">${T('Осветить')}<kbd>V</kbd></button><button type="button" class="out">${T('Наружу')}<kbd>I</kbd></button></div>`
+      + `<div class="do"><button type="button" class="into">${T('Погрузиться внутрь')}<kbd>I</kbd></button><button type="button" class="light" aria-pressed="false">${T('Осветить')}<kbd>V</kbd></button><button type="button" class="out">${T('Наружу')}<kbd>I</kbd></button></div>`
       + `<p class="drawn" hidden>${T('Такого света там нет: он добавлен, чтобы увидеть всё сразу.')}</p>`
-      + `<details><summary>${T('Что здесь известно')}</summary><p><b>${T('Измерено')}:</b> ${T('струи из трещин, соль и крупинки кремнезёма в них, океан подо льдом по качанию спутника (Cassini).')}</p><p><b>${T('Рассчитано')}:</b> ${T('толщина льда, глубина, давление, уровень воды в трещине, горячая вода из дна.')}</p><p><b>${T('Нарисовано')}:</b> ${T('форма трещины, низ льда, дно и его трубы, прозрачность воды. Внутри никто не был.')}</p></details>`;
+      + (m.bored ? `<p class="bore">${T('Скважина условная: путь в океан ещё не нашли.')}</p>` : '')
+      + `<details><summary>${T('Что здесь известно')}</summary><p><b>${T('Измерено')}:</b> ${T(KNOWN[moon][0])}</p><p><b>${T('Рассчитано')}:</b> ${T(KNOWN[moon][1])}</p><p><b>${T('Нарисовано')}:</b> ${T(KNOWN[moon][2])}</p></details>`;
     for (const b of box.querySelectorAll('[data-stop]')) b.onclick = () => go(b.dataset.stop);
     $('.into').onclick = () => go('bed'); $('.out').onclick = () => go('out'); $('.light').onclick = light; draw();
   }
@@ -72,7 +78,9 @@ function mount(parent, o) {
     you.setAttribute('transform', `translate(0 ${TOP + Math.max(0, Math.min(1, w.depthM / m.bed)) * H})`);
     const put = (q, s) => { const e = $(q); if (e.textContent !== s) e.textContent = s; }; put('.d', metres(w.depthM)); const atm = w.pressurePa / 101325; put('.p', atm < .05 ? '0' : num(atm, atm < 10 ? 1 : 0)); put('.t', num(Math.round(w.temperatureC) || 0) + ' °C');
   }
-  const beat = now => { if (!live) return; requestAnimationFrame(beat); if (now - last > 90) { last = now; draw(); } };
+  /// The depth goes with every picture, as the number beside the scale does; the rest is not looked at so often.
+  const deep = () => { const w = !box.hidden && box.classList.contains('in') && o.view().within, e = w && !w.coming && $('.d'); if (e) { const s = metres(w.depthM); if (e.textContent !== s) e.textContent = s; } };
+  const beat = now => { if (!live) return; requestAnimationFrame(beat); if (now - last > 90) { last = now; draw(); } else deep(); };
   const press = e => {
     if (box.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable || /TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && !/range|checkbox|radio|button/.test(e.target.type))) return;
     const w = o.view().within, n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);

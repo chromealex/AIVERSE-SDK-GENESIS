@@ -19,7 +19,7 @@ public:
         phone_=phone;
         const std::string head=std::string(kPlaceGlsl)+kBlock, field=inside::kFieldGlsl;
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
-        const std::string walk=n("STEPS",phone ? 70 : 130)+n("SHADE",phone ? 12 : 26)+n("GLOW",phone ? 8 : 14)+n("PUFF",phone ? 6 : 12)+n("TIPS",kTips);
+        const std::string walk=n("STEPS",phone ? 70 : 130)+n("SHADE",phone ? 14 : 40)+n("GLOW",phone ? 8 : 14)+n("PUFF",phone ? 6 : 12)+n("TIPS",kTips);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const std::string gas="uniform highp sampler3D tex0;\n"+GasTape::glsl("tex0");
         if (!room_.init(dev,"inside a moon",{head+walk+gas+field+"\n"+kOptics+kRoom,1,1,scene,gfx::BlendMode::Premultiplied,false,false,behind})) { error_=room_.error(); return false; }
@@ -49,7 +49,7 @@ public:
         g.turn[0]={1,0,0}; g.turn[1]={0,1,0}; g.turn[2]={0,0,1}; g.eye=w.eye();
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_;
         u.x=pack(l.x); u.y=pack(l.y); u.z=pack(l.z); std::copy(l.wide,l.wide+4,&u.lens.x);
-        const auto& m=w.at(); const int hall=w.hall(); const double base=w.floorOf(hall); Vec e=w.eye(); e.y-=base; u.eye=pack(e,hall); u.cave=inside4(inside::Way::fieldOf(m).iCave);
+        const auto& m=w.at(); const int hall=w.hall(); const double base=w.floorOf(hall); Vec e=w.eye(); e.y-=base; u.eye=pack(e,hall==1); u.cave=inside4(inside::Way::fieldOf(m,hall).iCave);
         const double k=instant_ ? 1 : 1-std::exp(-f.dt*1.6); clear_+=(clearWant_-clear_)*k;
         const bool wet=w.wet(); const double rush=w.rush();
         // The lamp hangs over the right shoulder, on a longer arm where there is room: shadows show the shape of what is lit.
@@ -92,8 +92,8 @@ private:
     }
     void tips(const inside::Way& w, int hall) {
         for (auto& t:u_.tip) t={0,-1e4f,0,0};
-        if (!hall) return;
-        inside::Field f=inside::Way::fieldOf(w.at()); struct Tip { float4 at; double far; }; std::vector<Tip> all; const Vec e=w.eye();
+        if (hall!=1 || w.at().bored()) return;
+        inside::Field f=inside::Way::fieldOf(w.at(),hall); struct Tip { float4 at; double far; }; std::vector<Tip> all; const Vec e=w.eye();
         for (int i=-5;i<5;++i) for (int k=-5;k<5;++k) {
             const float tall=f.pipeTall(i,k); if (tall<3.2f || f.luck(i,37,k)<.25f) continue; const float x=f.pipeX(i,k), z=f.pipeZ(i,k), s=f.luck(i,36,k)*50.f;
             const float4 at{x+.5f*std::sin(tall*.33f+s),f.bedAt(x,z)+tall-.1f,z+.5f*std::sin(tall*.27f+s*1.7f),.07f+.011f*tall}; all.push_back({at,std::hypot(at.x-e.x,at.z-e.z)});
@@ -114,8 +114,9 @@ float lampAt(vec3 p){ vec3 v=p-iLamp.xyz; float d2=dot(v,v); return iLamp.w*beam
 float roughTo(vec3 p,float foot){ float h=0.; if(foot<.35) h+=(soft(p*2.7)-.5)*.10; if(foot<.12) h+=(soft(p*8.1)-.5)*.034; if(foot<.04) h+=(soft(p*26.)-.5)*.010; if(foot<.012) h+=(soft(p*83.)-.5)*.0032; if(foot<.004) h+=(soft(p*260.)-.5)*.0011; return h; }
 )";
     static constexpr const char* kRoom=R"(
-float shade(vec3 p,vec3 n){ vec3 v=iLamp.xyz+iEye.xyz-p; float far=length(v), t=.03+.01*far, s=1.; v/=far; p+=n*(.012+.002*far);
-  for(int i=0;i<SHADE;i++){ if(t>far-.05) break; float d=room(p+v*t); s=min(s,14.*d/t+.02); if(s<.01) return 0.; t+=clamp(d,.02+.012*t,2.5); } return clamp(s,0.,1.); }
+float shade(vec3 p,vec3 n,float jit){ vec3 v=iLamp.xyz+iEye.xyz-p; float far=length(v), t=.03+.01*far, s=1.; v/=far; p+=n*(.012+.002*far);
+  t*=.6+.8*jit; float full=iEye.w>.5?34.:18.;      // the field tells less than the distance: the edge of a shadow is as soft either way
+  for(int i=0;i<SHADE;i++){ if(t>far-.05) break; float d=room(p+v*t); s=min(s,full*d/t+.02); if(s<.01) return 0.; t+=clamp(d*(iEye.w>.5?1.7:1.),.015+.012*t,2.5); } return clamp(s,0.,1.); }
 struct Stuff { vec3 color; float bright; float clear; float bumps; };     // bright: how sharp its glint is; clear: how much light goes on inside it
 // Cloudy noise, 0..1 with its middle at .5; what is finer than a pixel is not asked for.
 float cloudy(vec3 p,float foot){ float s=.5*soft(p)+.25*soft(p*2.13+7.)+.125*soft(p*4.51+3.); s+=foot<.12?.0625*soft(p*9.7+11.):.03125; s+=foot<.05?.0425*soft(p*21.+5.):.02125; return clamp((s-.49)*1.5+.5,0.,1.); }
@@ -130,9 +131,11 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
     m.color=mix(blue,vec3(.86,.90,.93)*(.88+.18*b),frost); m.bright=mix(.75,.12,frost); m.clear=mix(.85,.5,frost); m.bumps=mix(.34+.4*veil,.75+.5*b,frost);
     if(p.y<iCave.x&&p.y>iCave.x-1.5) m.color=mix(m.color,vec3(.9),.4*b);
   } else {
-    float lime=smoothstep(.9,-.05,pipes(p)-.35*b), g=1., foam=smoothstep(26.,9.,length(p.xz))*.55; lime=max(lime,foam*smoothstep(.35,.6,a+.2*b));
-    float stony=smoothstep(.36,.62,flat2(p.x/38.,p.z/38.,24)+.10*exp(-dot(p.xz,p.xz)/900.));
-    vec3 rock=mix(vec3(.105,.108,.10),vec3(.21,.205,.18),b)*(.75+.5*c), clay=mix(vec3(.30,.29,.245),vec3(.40,.385,.33),a)*(.9+.2*c);
+    float lime=smoothstep(.9,-.05,pipes(p)-.35*b), g=1., foam=bored()?0.:smoothstep(26.,9.,length(p.xz))*.55; lime=max(lime,foam*smoothstep(.35,.6,a+.2*b));
+    float over=rockAt(p.x,p.z)-siltAt(p.x,p.z), stony=smoothstep(-.12,.30,over+.25*(a-.5)); if(foot<.3&&p.y-bedAt(p.x,p.z)>.012) stony=max(stony,.85);
+    float grain=foot<.012?soft(p*61.):.5, seam=smoothstep(.10,.0,abs(cloudy(vec3(p.x*.5+p.y*.4,p.y*1.6,p.z*.5)+71.,foot)-.5))*smoothstep(.45,.6,a), top=smoothstep(.2,1.2,over);
+    vec3 rock=mix(vec3(.052,.056,.055),vec3(.150,.145,.125),b)*(.65+.5*c+.4*grain); rock=mix(rock,vec3(.085,.125,.105),.7*smoothstep(.5,.7,cloudy(p*.45+13.,foot))); rock=mix(rock,vec3(.42,.40,.36),seam*.55); rock=mix(rock,vec3(.27,.26,.215),.45*smoothstep(.45,.65,a)*(1.-top*.5));
+    vec3 clay=mix(vec3(.30,.29,.245),vec3(.40,.385,.33),a)*(.9+.2*c);
     vec3 pale=mix(vec3(.60,.565,.49),vec3(.80,.785,.74),b)*(.85+.3*c); pale=mix(pale,vec3(.42,.27,.13),.75*smoothstep(.55,.75,cloudy(p*vec3(1.1,.45,1.1)+31.,foot))); pale=mix(pale,vec3(.15,.145,.14),.7*smoothstep(.56,.74,cloudy(p*vec3(.7,.3,.7)+57.,foot)));
     m.color=mix(mix(clay,rock,stony),pale,lime); m.bright=.10+.10*stony; m.clear=lime*.25; m.bumps=mix(mix(.35,1.2,stony),1.5,lime);
   }
@@ -144,7 +147,7 @@ float walk(vec3 p,vec3 d,float t,float far){ float was=0.; for(int i=0;i<STEPS;i
 // Light that leaves the wall towards the eye. way: metres of light through water from the wall to the eye.
 vec3 lit(vec3 p,vec3 d,float t){
   float foot=t*iSize.x; Stuff m=stuffAt(p,foot); vec3 n=facing(p,max(.0025,foot*1.1),foot,m.bumps); if(dot(n,d)>.0) n=normalize(n-d*(dot(n,d)+.02));
-  vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), s=shade(p,n), power=lampAt(p-iEye.xyz);
+  vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), s=shade(p,n,dots(gl_FragCoord.xy+iSize.w*5.588)), power=lampAt(p-iEye.xyz);
   bool wet=wetAt(p); vec3 lost=wet?iWater.rgb+iWater.w:vec3(.004); vec3 way=exp(-lost*far)*iTint.rgb;
   float open=clamp(.35+.65*min(room(p+n*.35)/.22,1.),0.,1.)*clamp(.45+.55*min(room(p+n*1.4)/.9,1.),0.,1.);
   // Ice hands light on inside itself: edges and thin places glow, shadows are blue and not black.
@@ -154,7 +157,7 @@ vec3 lit(vec3 p,vec3 d,float t){
   // Hoar sparkles: here and there a crystal lies just so.
   if(!wet&&foot<.006){ vec3 q=p*190.; vec3 i=floor(q); float g=luck(int(i.x),int(i.y),int(i.z)); body+=power*s*step(.985,g)*pow(max(dot(normalize(vec3(fract(g*71.),fract(g*913.),fract(g*3571.))-.5),h),0.),14.)*5.; }
   body*=way;
-  float down=iEye.w<.5?exp(min(p.y,0.)/17.):0.; body+=m.color*iDay.rgb*down*(.25+.75*clamp(n.y*.5+.5,0.,1.))*open*.8;
+  float down=iEye.w<.5?exp(min(p.y-iCave.w,0.)/17.):0.; body+=m.color*iDay.rgb*down*(.25+.75*clamp(n.y*.5+.5,0.,1.))*open*.8;
   // The whole room lit, for the button of the page.
   if(iState.w>.001) body+=m.color*iState.w*(.16+.30*max(dot(n,normalize(vec3(.35,.75,.4))),0.)+.22*max(dot(n,normalize(iEye.xyz-p)),0.))*open*vec3(.72,.94,1.);
   return body; }

@@ -41,6 +41,14 @@ const face=h=>{const m=Math.floor(day24(h)*60+1e-6)%1440;return String(m/60|0).p
 
 // How high the star stands at an hour of the day, degrees.
 const height=(lat,dec,hour)=>Math.asin(clamp(Math.sin(lat*RAD)*Math.sin(dec*RAD)+Math.cos(lat*RAD)*Math.cos(dec*RAD)*Math.cos((hour-12)*15*RAD),-1,1))/RAD;
+// Light for a place somebody flies to: where the star has to stand to be over 30 degrees high there. null: it is already. Else it is
+// moved round the planet to 11 o'clock of the place, and, where even noon is low, on to the summer, no farther than the axis leans.
+// night: the star does not rise there now. high: how high it stands then; at a pole of an upright world that is still low.
+function daylight(lat,lon,sun,top,s=1){
+  const at=(la,lo)=>90-Math.acos(clamp(dirOf(lat,lon).reduce((a,x,i)=>a+x*dirOf(la,lo)[i],0),-1,1))/RAD;if(at(sun.lat,sun.lon)>=30)return null;
+  const noon=90-Math.abs(lat-sun.lat),dec=noon>=36?sun.lat:clamp(clamp(sun.lat,lat-54,lat+54),-Math.max(top,Math.abs(sun.lat)),Math.max(top,Math.abs(sun.lat))),to=sunAt(lon,11,s);
+  return {lat:dec,lon:to,night:noon<=0,high:at(dec,to)};
+}
 const icon=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const DISC='<path d="M3 18.5h18M7.5 18.5a4.5 4.5 0 0 1 9 0M4 12.5l1.2 1M20 12.5l-1.2 1"/>';
 const ICON={set:icon(DISC+'<path d="M12 3v6.5M9 7l3 3 3-3"/>'),rise:icon(DISC+'<path d="M12 10V3.5M9 6l3-3 3 3"/>'),turn:icon('<circle cx="12" cy="12" r="4.2"/><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.6 2.8v4h-4"/>'),
@@ -177,7 +185,7 @@ function mount(parent,opt){
     signs.hidden=!D;if(D){                       // the same two facts as signs: how long until the star sets or rises, how long a day is
       next_.classList.toggle('gone',!even);if(even){const k=day(h)?'set':'rise';if(k!==arrow){arrow=k;next_.firstElementChild.outerHTML=ICON[k];}put(left_,left(h));}put(whole_.lastElementChild,(own?'':'≈ ')+span(D));}
     put(long,first(h,high));put(more,then_(h,high));
-    const place=[w.id,D,la.toFixed(1),dec.toFixed(1)].join();if(place!==old.get(box)){old.set(box,place);const all=HOURS.map(x=>[x,height(la,dec,x)]);room(left_,HOURS.map(left));room(long,all.map(q=>first(...q)));room(more,all.map(q=>then_(...q)));}
+    const place=[w.id,D,Math.round(la/5),Math.round(dec)].join();if(place!==old.get(box)){old.set(box,place);const all=HOURS.map(x=>[x,height(la,dec,x)]);room(left_,HOURS.map(left));room(long,all.map(q=>first(...q)));room(more,all.map(q=>then_(...q)));}
   }
   // The star of the page, as #rrggbb.
   function colour(){const c=getComputedStyle(box).getPropertyValue('--star').trim();return /^#[\da-f]{6}$/i.test(c)?c:'#fff6e0';}
@@ -190,13 +198,13 @@ function mount(parent,opt){
   knob.addEventListener('keydown',e=>{const k={ArrowRight:.25,ArrowUp:.25,ArrowLeft:-.25,ArrowDown:-.25,PageUp:2,PageDown:-2}[e.key];if(!k)return;e.preventDefault();e.stopPropagation();play(false);turn(day24(+knob.value+k));draw();});
   sunny.onclick=toStar;knob.addEventListener('click',e=>{const p=pic.star,r=pic.getBoundingClientRect();if(p&&e.detail&&Math.hypot(e.clientX-r.left-p[0],e.clientY-r.top-p[1])<16&&Math.abs(+knob.value-from_)<.6)toStar();});
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
-  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},150);
+  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},220);
   return {box,hour:turn,play,words,toStar,
     show(world){play(false);w=world&&!/^(star|belt|ring|craft|hole|companion)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
     dispose(){play(false);clearInterval(beat);box.remove();}};
 }
-const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,height,lunar:m=>lunar(m)};
+const api={mount,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,height,daylight,lean,lunar:m=>lunar(m)};
 if(typeof module!=='undefined')module.exports=api;
 window.GenesisDaytime=api;
 // The lunar demo inside the main screen (examples/site/moon.js) keeps a clock of its own, for one meridian, and turns it
@@ -215,7 +223,7 @@ const engines=new WeakMap();
 function engine(v){
   if(engines.has(v))return engines.get(v);const at=()=>v.state();let to=null;const cam=(k,f=1)=>({get:()=>to&&k in to?to[k]/f:at()[k]/f,set:x=>{(to=to||{})[k]=x*f;}});
   const s={spinning:false,get orbit(){return !!at().orbit;},cam:Object.defineProperties({get dir(){const p={...at(),...to};return dirOf(p.lat,p.lon);},set dir(d){to={...to,lat:latOf(d),lon:lonOf(d)};}},{head:cam('heading',1/RAD),tilt:cam('tilt',1/RAD),dist:cam('distance')}),get eye(){const e=at().eye;return e&&dirOf(e.lat,e.lon);},get altitude(){return at().altitude;},get R(){return at().radius;},leave(){},get sunDir(){const p=at().sun||{lat:0,lon:0};return dirOf(p.lat,p.lon);},set sunDir(d){v.sunOver(latOf(d),lonOf(d));}};
-  const e={stage:s,wake(){const q=to;to=null;if(q)v.go(q);},go:o=>v.go(o),get real(){return at().sun&&at().sun.real!==undefined?true:undefined;},get sunny(){return !!(at().sun&&at().sun.real);},set sunny(on){if(on)v.sunOver(null);}};engines.set(v,e);return e;
+  const e={stage:s,get bodies(){return v.bodies;},wake(){const q=to;to=null;if(q)v.go(q);},go:o=>v.go(o),get real(){return at().sun&&at().sun.real!==undefined?true:undefined;},get sunny(){return !!(at().sun&&at().sun.real);},set sunny(on){if(on)v.sunOver(null);}};engines.set(v,e);return e;
 }
 const top=document.querySelector('.explore#top');
 if(top){let view=null,moon=null;const at=()=>{const m=view&&window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;if(!m||!m.canvas||!m.canvas.dataset||!m.canvas.dataset.solarMinutes)return view;if(!moon||moon.m!==m)moon=lunar(m);return moon.has()?moon:view;};

@@ -296,12 +296,15 @@ EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int
     town::Cell c; const auto span=[](const std::uint8_t* p, int n) { return std::span<const std::uint8_t>(p,std::size_t(n)); };
     if (size ? !town::read(ready,std::size_t(size),c) : !town::readTiles(std::uint32_t(x),std::uint32_t(y),span(houses,h),span(roads,r),span(land,l),c)) return 0;
     if (int(c.x)!=x || int(c.y)!=y || c.z!=14) return 0;
-    town::finish(c); towns.push_front(std::move(c)); while (towns.size()>10) towns.pop_back(); return 1;
+    // A cell of Paris is seven megabytes once worked out, and a heap never shrinks: few cells, no spare room in their lists, and the last ones
+    // go before the new one is worked out.
+    while (towns.size()>5) towns.pop_back();
+    town::finish(c); c.lanes.shrink_to_fit(); c.cars.shrink_to_fit(); c.tracks.shrink_to_fit(); towns.push_front(std::move(c)); return 1;
 }
 /// Streets and bridges follow the ground as it is drawn close up: from heights thirty metres apart a road went under every bank the finer ones know.
 /// kind as Cities::Wish: 3 main roads of a cell of zoom 8 (its file), 4 streets, 5 houses. Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, int y, const std::uint8_t* net, int size) {
-    grown.clear(); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius();
+    std::vector<std::uint8_t>().swap(grown); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius();
     if (kind==3) { town::Cell c; if (!town::read(net,std::size_t(size),c)) return 0; town::finish(c); grown=town::parcel(c,town::net(c),town::tracks(c,R,{})); return int(grown.size()); }
     const int sub=kind==5 && detail==0 ? (y&3)*4+(x&3) : 0; if (kind==5 && detail==0) x>>=2, y>>=2;       // the nearest houses go by sixteenths
     if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&,step=kind==4 || detail==1 ? kStreets : 30.](Vec v) { return s.height(v,step); };
