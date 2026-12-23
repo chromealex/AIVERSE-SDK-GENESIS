@@ -157,6 +157,7 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
+    if (auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get())) bed->drained([of=h.get()](Vec d) { return of->sunken(d); });
     ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
 /// The next place of a walk; `begins`: after a jump or a new one.
