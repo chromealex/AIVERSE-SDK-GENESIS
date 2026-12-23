@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: weather on planets ([docs/weather.md](docs/weather.md)). Rain, snow, thunderstorms and fog on the Earth come only out of a cloud that is overhead; a tornado and a hurricane with its eye, wall and spiral bands stand there as bodies of cloud, from the ground to orbit, and go by PHYSIS of the engine (`examples/world/Vortex.h`); Mars has its haze by the season, dust devils and storms, Titan rain of methane, Venus a drizzle that never lands. A button by the picture tells the sky of the place and changes it. Rain and thunder are heard, thunder after the time its sound needs.
 - Site: a crossfade between pages that the browser called off no longer shows the card "The live view has stopped".
 - Engine pin raised to AIVERSE `aba3bbed`: branch 5.2.0, which holds release 5.1.0, the sea, grown trees and sun shadows that came after it, and the surf without teeth (PR 673). The browser is no longer asked for WebGL errors every frame (PR 665).
 - World viewer: [15 nebulae](docs/nebulae.md) one flies through: Orion, the Pillars of Creation, the Crab around its pulsar, the Ring and others as volumes of gas and dust at their measured places and size. The view from Earth is the photograph, the depth is drawn and said to be so; colours as on photographs or as the eye would see them (`Nebulae.h`, `tools/world/nebulae.py`, `examples/site/nebulae.js`).
