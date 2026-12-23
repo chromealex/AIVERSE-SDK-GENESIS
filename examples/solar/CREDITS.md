@@ -12,6 +12,7 @@
 | Что | Откуда и кто | Условия |
 | --- | --- | --- |
 | Меркурий, Луна, Ио, Европа, Ганимед, Каллисто, Мимас, Энцелад, Тефия, Диона, Рея, Титан, Япет, Тритон, Плутон, Харон, Церера: мозаики и высоты | USGS Astrogeology, NASA, JPL, APL, SwRI, DLR | общественное достояние |
+| Цвет Плутона | «Новые горизонты», MVIC, снимок [в естественных цветах](https://planetary.s3.amazonaws.com/web/assets/pictures/20200113_933_BIG_P_COLOR_2_TRUE_COLOR1_1980.jpg): NASA / JHUAPL / SwRI / Alex Parker | снимки NASA, с указанием авторов |
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech и карте Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/rings.png` | прозрачность: покрытие Беты Центавра кольцами 18.08.2008, Cassini UVIS, NASA PDS, Ring-Moon Systems Node, [COUVIS_8001](https://pds-rings.seti.org/cassini/uvis/) (Colwell et al., 2010, Astron. J. 140, 1569); оттенок: мозаика [PIA08389](https://science.nasa.gov/photojournal/expanse-of-ice/), NASA / JPL / Space Science Institute, ослаблен; яркость задана нами по плотности кольца | свободно, с указанием источника |
