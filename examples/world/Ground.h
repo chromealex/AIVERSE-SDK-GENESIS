@@ -247,6 +247,7 @@ private:
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
     double now=0;
+    double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
@@ -420,9 +421,11 @@ void main() {
         dev.setDeferredShaderBuild(false);
         return done;
     }
+    std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
+    std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
@@ -459,18 +462,25 @@ void main() {
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; auto& n=nodes[k]; n.seen=now; if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e9}); }
     }
     void free(gfx::Device& dev, Node& n) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
-    /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
-    /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
+    /// Drops what nobody has looked at for the longest time. What is in the picture stays, and so does what has left it less than Frame::kIdle ago:
+    /// a look aside and back must not load a city's ground twice. Behind that, tiles go one by one, the oldest first, while there are over `calm` of
+    /// them; not the ones around the eye, for the camera and all that stands ask them for heights. With more than `most` out of the
+    /// picture patience is short. A tile takes a third of a megabyte. What was asked for and never came holds nothing and is not counted; it is forgotten once nobody waits for it.
     void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
-        for (int few=4;nodes.size()>most || (nodes.size()>calm && few>0);--few) {
-            const bool hard=nodes.size()>most; auto old=nodes.end();
-            for (auto i=nodes.begin();i!=nodes.end();++i) {
-                const Node& n=i->second; if (!n.ready || i->first.level<1 || n.seen>=now-(hard ? 2 : 30) || (old!=nodes.end() && n.seen>=old->second.seen)) continue;
-                if (!hard && (i->first.level<4 || (i->first.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
-                old=i;
+        // The list is long, so it is gone through once in a while, not in every frame, and what may go is let go a few at a time.
+        if (now<swept || now-swept>.25) {
+            swept=now; loaded=0; idle_.clear();
+            for (auto i=nodes.begin();i!=nodes.end();) {
+                const Node& n=i->second; if (!n.ready) { if (now-n.seen>Frame::kIdle && i->first.level>0) { i=nodes.erase(i); ++epoch; } else ++i; continue; }
+                ++loaded; if (i->first.level>0 && now-n.seen>2) idle_.push_back({n.seen,i->first}); ++i;
             }
-            if (old==nodes.end()) return;
-            free(dev,old->second); nodes.erase(old); ++epoch;
+            std::sort(idle_.begin(),idle_.end(),[](const auto& a, const auto& b) { return a.first>b.first; });       // the oldest last
+        }
+        for (int few=4;!idle_.empty() && (idle_.size()>most || (loaded>calm && few>0));--few) {
+            const bool hard=idle_.size()>most; const auto [seen,k]=idle_.back(); if (!hard && now-seen<Frame::kIdle) return; idle_.pop_back();
+            const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready || i->second.seen>seen) continue;
+            if (!hard && (k.level<4 || (k.body==body && planet::length(i->second.centre-eye)<i->second.reach*3))) continue;
+            free(dev,i->second); nodes.erase(i); ++epoch; --loaded;
         }
     }
     /// The body is behind: its coarse ground stays for the way back, the rest comes again when it is asked for.
@@ -646,7 +656,7 @@ void main() {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
-                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || nodes.size()<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || loaded<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
                     else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;

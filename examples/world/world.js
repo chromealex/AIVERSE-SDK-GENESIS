@@ -125,9 +125,15 @@ const SLIM = {
   n: { 'float seaNoise(': `float seaNoise(vec2 q,int i,float wx,float wy,float t,uint s){ vec3 p=vec3(wAt[i].xy+q/vec2(wx,wy),t), f=floor(p), u=p-f; u*=u*(3.-2.*u); f=mod(f+vec3(vec2(wCell[i].xy&1023),float(s&127u)),289.);
   vec4 x=vec4(f.x,f.x+1.,f.x,f.x+1.); x=mod((x*34.+1.)*x,289.)+vec4(f.yy,f.yy+1.); x=mod((x*34.+1.)*x,289.)+f.z; vec4 y=x+1.; x=mod((x*34.+1.)*x,289.); y=mod((y*34.+1.)*y,289.);
   x=mix(fract(x*.0243902439),fract(y*.0243902439),u.z); x.xy=mix(x.xy,x.zw,u.y); return mix(x.x,x.y,u.x)*1.5-.75; }` },
-  b: { 'vec3 bedSoft(': 'vec3 bedSoft(vec2 q,float level){ float e=exp2(2.*floor(level)); float a=bedAt(q+vec2(-e,-e),level), b=bedAt(q+vec2(e,-e),level), c=bedAt(q+vec2(0.,e),level); return vec3((a+b+2.*c)*.25,(b-a)/(2.*e),(c-.5*(a+b))/(2.*e)); }',
+  b: { 'vec3 bedSoft(': 'vec3 bedSoft(vec2 q,float level){ int l=min(int(floor(level+.17)),5); float c=2.*exp2(float(2*l)); vec2 u=q/c+uBed[l].xy, f=floor(u); ivec2 i=ivec2(f)+ivec2(uBed[l].zw)+128, o=ivec2(l*128,0); u-=f; float a=texelFetch(tex2,(i&127)+o,0).r, b=texelFetch(tex2,((i+ivec2(1,0))&127)+o,0).r, d=texelFetch(tex2,((i+ivec2(0,1))&127)+o,0).r, e=texelFetch(tex2,((i+ivec2(1,1))&127)+o,0).r; return vec3(mix(mix(a,b,u.x),mix(d,e,u.x),u.y),mix(b-a,e-d,u.y)/c,mix(d-a,e-b,u.x)/c); }',
     'float bedAt(': 'float bedAt(vec2 q,float level){ return bedLevel(q,int(floor(level+.17))); }' },
   s: { 'float shoreAt(': 'float shoreAt(vec2 uv){ return clamp(textureLod(tex6,uv,0.).a,-60.,60.); }' },
+  // w: slopes of the five sheets, their mean only where it is needed, foam from two of them; one gust. o: the way of the sea from one level of the bed. f: the far shore from one texel.
+  w: { 'vec4 seaSlope(': 'vec4 seaSlope(vec2 q,float d,float pix,float open,out float foam){ vec2 s=vec2(0.), v=vec2(wState.y); foam=0.; float g=seaGust(q,pix), a, m; vec2 u; vec4 t;' + [0, 1, 2, 3, 4].map(i => `
+    a=seaShoal(${i},d,open)${i > 2 ? '*g' : ''}; u=seaUv(q,${i}); t=texture(SEA_SLOPE,vec3(u,${i}.)); m=smoothstep(24.,64.,pix*wTurn[${i}].z); if(m>0.) t=mix(t,vec4(0.,0.,textureLod(SEA_SLOPE,vec3(.5,.5,${i}.),16.).zw),m); s+=t.xy*a; v+=max(t.zw-t.xy*t.xy,0.)*a*a;${i === 1 || i === 2 ? ` foam+=texture(SEA_MOVE,vec3(u,${i}.)).w*a*a*g*1.5;` : ''}`).join('') + ' return vec4(s*wState.x,v*wState.x+2e-5); }',
+    'float seaGust(': 'float seaGust(vec2 q,float pix){ float b=smoothstep(130.,40.,pix); return b>0.?clamp(1.+.5*b*seaNoise(q,1,560.,330.,wEast.w*.010,402u),.5,1.5):1.; }' },
+  o: { 'vec2 seaOpen(': 'vec2 seaOpen(vec2 q,float level,vec2 rise){ vec4 o=openLevel(q,min(int(floor(level+.17)),5)); return vec2(o.y,smoothstep(.35,.8,o.y)*smoothstep(-.7,.5,-dot(rise,o.zw)/(length(rise)+.004))); }' },
+  f: { 'vec4 sheetFar(': 'vec4 sheetFar(vec2 uv,vec3 d,float dist,out float shore){ ivec2 z=textureSize(tex6,0); vec4 s=texelFetch(tex6,clamp(ivec2(uv*vec2(z)),ivec2(0),z-1),0); bool on=farPoint(uv,s.a,d,dist); shore=on?clamp(s.a,-60.,60.):-61.; return on?s:vec4(0.,0.,0.,6e4); }' },
   c: { 'float seaCaustic(': 'float seaCaustic(vec2 q,float dw,float foot){ return 1.; }' },
 };
 function slim(text, which) {
@@ -961,7 +967,7 @@ async function mount(canvas, o) {
       const g = get(...a); if (!g || a[0] !== 'webgl2') return g;
       const first = g.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
       if (o.slice !== 0 && /Mac|iPhone|iPad/.test(navigator.platform)) slices(g, o.slice || 5e5);
-      if (o.lean) g.slim = (/[?&]slim=(\w*)/.exec(location.search) || [0, 'nbsc'])[1]; if (!o.check && !building) building = ahead(g); return g;
+      if (o.lean) g.slim = (/[?&]slim=(\w*)/.exec(location.search) || [0, 'nbscwo'])[1]; if (!o.check && !building) building = ahead(g); return g;
     };
     starts(true);
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
