@@ -77,9 +77,11 @@ async function at(body, face, level, x, y, task) {
 // tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
 let CITIES = 'cities/'; const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), squares = new Set(), towns = new Map(); let release = null, site = null;
 const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
-async function piece(url, from, size) {
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
-  try { const r = await fetch(url, { signal: stop.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status !== 206) throw new Error(url + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); } finally { clearTimeout(t); }
+async function piece(url, from, size) {      // a server that keeps silent is asked anew, each time with more patience
+  for (let i = 0; ; i++) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), [5000, 10000, 20000][i]);
+    try { const r = await fetch(url, { signal: stop.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status !== 206) throw new Error(url + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); } catch (e) { if (i > 1 || /: 4\d\d$/.test(e.message)) throw e; } finally { clearTimeout(t); }
+  }
 }
 const newest = () => release = release || (async () => {
   const names = [...(await (await fetch(STORE + '?list-type=2&prefix=tiles/&delimiter=/')).text()).matchAll(/<Prefix>tiles\/([\d.-]+)\/<\/Prefix>/g)].map(m => m[1]).sort(); if (!names.length) throw new Error('no release of Overture Maps'); return names.at(-1);
@@ -143,10 +145,12 @@ async function city(body, kind, detail, x, y, task) {
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
   // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
   // heights than the ground around it lies in the ground.
+  // Plain houses wait six seconds for their heights and no longer: finer ones take their place.
+  const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 6000, true)) : null;
   for (let i = 0; i < 9; i++) {
     if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; if (task.off) throw OFF; }
     const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || kind === 9 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean) : [];
-    if (list.length) { await Promise.allSettled(list.map(n => bring(body, n, task))); if (task.off) throw OFF; } else if (g._world_town_known(x, y)) break;
+    if (list.length) { const all = Promise.allSettled(list.map(n => bring(body, n, task))), over = await (late ? Promise.race([all, late]) : all) === true; if (task.off) throw OFF; if (over && g._world_town_known(x, y)) break; } else if (g._world_town_known(x, y)) break;
   }
   if (kind === 9) return new Uint8Array(0);
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));

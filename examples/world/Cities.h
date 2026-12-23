@@ -176,8 +176,9 @@ public:
         for (const auto& [d,w]:all) open_.push_back({1e-3/(1+d),w});
     }
     struct { Vec to; double at=-1e9; } bound;      // where a flight ends, and when that was said last
-    /// The page could not bring it; it is not asked for again soon.
-    void failed(const Wish& w) { if (w.kind==Wish::Ahead) return; if (w.kind==Wish::Front) frontAsked_=now_+60; else if (w.kind==Wish::Cars) carsAsked_=now_+60; else if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind==Wish::World || w.kind==Wish::Built) worldAsked_[w.kind==Wish::Built ? 8+w.a : w.b*4+w.a]=now_+60; else part(w).asked=now_+120; }
+    /// The page could not bring it; it is asked for again later each time, a piece of a town at first in three seconds: a net that stumbled once is no
+    /// reason to look at a bare field for two minutes.
+    void failed(const Wish& w) { if (w.kind==Wish::Ahead) return; if (w.kind==Wish::Front) frontAsked_=now_+60; else if (w.kind==Wish::Cars) carsAsked_=now_+60; else if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind==Wish::World || w.kind==Wish::Built) worldAsked_[w.kind==Wish::Built ? 8+w.a : w.b*4+w.a]=now_+60; else { auto& s=part(w); s.asked=now_+std::min(120.,3.*double(1<<std::min(s.failed++,6))); } }
 
     bool init(gfx::Device& dev) override {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
@@ -260,7 +261,7 @@ public:
         if (f.altitude<9500 && !polar) {
             const double foot=planet::length(f.eye)-f.altitude;     // of the middle of a square on the ground
             const auto middle=[&](double x, double y) { const double lo=(x/kCells*2-1)*planet::kPi, la=std::atan(std::sinh(planet::kPi*(1-2*y/kCells))); return Vec{std::cos(la)*std::cos(lo),std::sin(la),-std::cos(la)*std::sin(lo)}*foot; };
-            const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 3000, near=lean ? 260 : kNear, far=end/metres; const int n=int(std::ceil(far));
+            const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 2200, near=lean ? 260 : kNear, far=end/metres; const int n=int(std::ceil(far));
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
                 const double dx=std::max({x-ex,ex-x-1,0.})*metres, dy=std::max({y-ey,ey-y-1,0.})*metres, side=std::hypot(dx,dy), d=std::hypot(side,f.altitude);
@@ -271,7 +272,7 @@ public:
                 const double need=f.needed(middle(x+.5,y+.5),metres*.71+300); if (need>0) c.part[1].view=now_;
                 if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,(need>0 ? 5e4 : 1e4)/(d+300));
                 const bool fine=d<plain && (need>0 || (c.part[1].there && now_-c.part[1].view<Frame::kIdle)); const int part=fine ? 1 : 2; if (part==2 && d>end) continue;
-                want(part,(part==2 ? .3 : need)*4e4/(d+300));
+                want(part,part==2 ? 2.5e4/(d+300) : need*1.2e4/(d+300));
                 if (fine && need>0 && !c.part[1].there) want(2,need*6e4/(d+300));      // a hundredth of the bytes: the town stands while its fine houses are on their way
                 bool full[16]{};
                 if (d<near) for (int q=0;q<16;++q) {
@@ -287,8 +288,8 @@ public:
                 draw(from,d<1300 ? s.count : s.squares[17]);
             }
         }
-        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({25.,{Wish::Front,i,side/256,0}});
-        if (f.altitude<2000 && !draw_.empty() && now_>=carsAsked_) { if (!street_.ready()) wishes.push_back({27.,{Wish::Cars,0,0,0}}); for (int i=0;i<Street::kPictures;++i) if (street_.lacks(i)) wishes.push_back({26.,{Wish::Cars,i+1,street_.side/256,0}}); if (!people_.ready()) wishes.push_back({25.5,{Wish::Cars,Street::kPictures+1,0,0}}); }
+        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({12.,{Wish::Front,i,side/256,0}});
+        if (f.altitude<1300 && !draw_.empty() && now_>=carsAsked_) { if (!street_.ready()) wishes.push_back({11.5,{Wish::Cars,0,0,0}}); for (int i=0;i<Street::kPictures;++i) if (street_.lacks(i)) wishes.push_back({11.,{Wish::Cars,i+1,street_.side/256,0}}); if (!people_.ready()) wishes.push_back({10.5,{Wish::Cars,Street::kPictures+1,0,0}}); }
         std::sort(draw_.begin(),draw_.end(),[](const auto& a, const auto& b) { return a.distance<b.distance; });
         std::sort(wishes.begin(),wishes.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
         missing_=wishes.size(); if (!ask) open_.insert(open_.end(),wishes.begin(),wishes.begin()+std::min<std::ptrdiff_t>(std::ptrdiff_t(wishes.size()),24)); int room=instant ? 100000 : 6; for (const auto& [w,q]:wishes) { if (!ask || room--<=0) break; if (q.kind==Wish::Over) blocks_[key(q.a,q.b)].asked=now_+30; else if (q.kind==Wish::Net) nets_[key(q.a,q.b)].part.asked=now_+30; else if (q.kind==Wish::Front) frontAsked_=now_+1; else if (q.kind==Wish::Cars) carsAsked_=now_+3; else part(q).asked=now_+30; ask(q); }
@@ -418,7 +419,7 @@ private:
     static std::int64_t key(int x, int y) { return std::int64_t(y)<<20|std::int64_t(x&16383); }
     static std::pair<double,double> mercator(Vec d) { return {(planet::longitude(d)/360+.5)*kCells,(1-std::asinh(d.y/std::max(std::hypot(d.x,d.z),1e-9))/planet::kPi)*.5*kCells}; }
 
-    struct Part { std::int64_t light=-1; std::uint32_t squares[19]{}; std::vector<town::Stand> stands; std::vector<town::Lane> lanes; std::vector<town::Run> tracks; bool there=false, told=false; double asked=-1, used=0, born=0, view=-1e9; std::size_t bytes=0; std::uint32_t count=0, lightCount=0, flowCount=0, first[town::Flat::Layers+1]{}; Vec centre; float reach=0; gfx::BufferHandle points, index, lights, flow; };
+    struct Part { std::int64_t light=-1; std::uint32_t squares[19]{}; std::vector<town::Stand> stands; std::vector<town::Lane> lanes; std::vector<town::Run> tracks; bool there=false, told=false; int failed=0; double asked=-1, used=0, born=0, view=-1e9; std::size_t bytes=0; std::uint32_t count=0, lightCount=0, flowCount=0, first[town::Flat::Layers+1]{}; Vec centre; float reach=0; gfx::BufferHandle points, index, lights, flow; };
     struct Cell { int x=0, y=0; float metres=1; double seen=0; Part part[4]; std::unique_ptr<std::array<Part,16>> near; std::vector<town::Tree> trees; town::Mask mask; };       // three details of the houses and the flat sheet
     struct Level { double x=-1e9, y=0, half=1; bool stale=true, drawn=false, live=false; bool touches(int cx, int cy) const { return cx+1>x-half && cx<x+half && cy+1>y-half && cy<y+half; } };
     struct Sheet6 { std::vector<std::uint8_t> share[3]; double used=0; bool asked=false, missing=false; };
