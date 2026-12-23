@@ -79,7 +79,7 @@ function bring(body, name, task) {
   const own = new Set([task]), stop = own.stop = new AbortController(); own.turn = turnOf(task);
   t = (async () => {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
-      const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
+      const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440, own.turn) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
     if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), url = measured[body] + 'heights.bin', whole = e => { if (!/: 200$/.test(e && e.message)) throw e; return part(url, from, size); };      // a server that knows no ranges
       const raw = await inflate(/^https:/.test(url) ? await archive(url, stop, own.turn, from, size, 45000).then(r => r[0], whole) : await part(url, from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
@@ -164,7 +164,7 @@ async function town(body, x, y, turn = 1) {
   const list = onSite.has(name) ? [await unzip(await siteFile(`cells/${name}.bin`, turn), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y, false, turn), mapTile('transportation', 14, x, y, false, turn), mapTile('base', 13, x >> 1, y >> 1, false, turn)])];
   await over; if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
 }
-const single = async (name, w, h) => { const p = await pixels(new Blob([await siteFile(name)])); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
+const single = async (name, w, h, turn) => { const p = await pixels(new Blob([await siteFile(name, turn)])); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
 // The order of `module()` in Cities.h, then the ground of streets.
 const FRONTS = 'paris_a paris_b plaster_a plaster_b panel_a panel_b block_a block_b terrace_a terrace_b office_a tower_a south_a south_b east_a east_b church_a works_a works_b house_a shop_a shop_b ground_a ground_b entry_a closed_a asphalt slabs setts lawn earth paris_c plaster_c shop_c shop_d shop_e gate_a ground_c'.split(' ');
 async function city(body, kind, detail, x, y, task) {
