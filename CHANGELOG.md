@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: one flies [into the Death Star](docs/film-planets.md#внутри-станции): a hangar behind an opening in the great trench, a corridor, a bridge over a shaft, a tunnel and the hall of the reactor, all of it formulas without models or textures (`view.deck()`, `view.aboard`, test `world_deck`).
 - Site and world viewer: the [Death Star](docs/film-planets.md) looks as in the film of 1977: tall panels between bright parallels, a deep dish with a flat rim, black shadows, a night side with thousands of lamps, guns along the narrow trench. The page says that it is an unofficial work of fans; one line of `films.js` (`AWAY`) takes a place off the site.
 - World viewer: the bank of a road along the shore no longer lifts the bed of the sea out of the water: near Arica a strip of green "bed" lay dry between the surf and the cliff.
 - World viewer: waves roll out on the beach and back, with foam at the edge and wet sand after them; half as many rows of surf in the shallows. Low coasts of the Earth come down to the water as sand of seven in a hundred instead of a step of metres. Engine pin `d9b1ccf8`, a branch on 5.2.0.
