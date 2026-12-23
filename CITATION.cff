@@ -17,7 +17,7 @@ authors:
     family-names: Silaev
   - name: "The AIVERSE GENESIS SDK authors"
 repository-code: "https://github.com/chromealex/aiverse-sdk-genesis"
-license: Apache-2.0  # the SDK; LICENSE names the noncommercial folders of the repository
+license: Apache-2.0  # the SDK; the papers are CC-BY-4.0; LICENSE names the noncommercial folders of the repository
 version: 0.1.0
 date-released: "2026-12-14"
 keywords:

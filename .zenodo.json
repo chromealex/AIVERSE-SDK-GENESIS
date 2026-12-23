@@ -11,6 +11,6 @@
     {"identifier": "https://github.com/chromealex/AIVERSE", "relation": "requires", "resource_type": "software"},
     {"identifier": "https://github.com/chromealex/aiverse-sdk-genesis", "relation": "isSupplementTo", "resource_type": "software"}
   ],
-  "notes": "Apache-2.0 covers the SDK. The site, the common scene and their models in the same repository are for noncommercial use only: see LICENSE.",
+  "notes": "Apache-2.0 covers the SDK, CC BY 4.0 the papers and their data. The site, the common scene and their models in the same repository are for noncommercial use only: see LICENSE.",
   "access_right": "open"
 }
