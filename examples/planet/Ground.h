@@ -28,8 +28,10 @@ struct Color { float r=0, g=0, b=0; };               // linear
 
 // What globe.json says.
 struct Look {
+    double starK=5772, starRad=0;                    // heat of the star and its radius in the sky: hot rock shows its own glow beside such light
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
+    bool flows=false;                                // all of its rock is the skin of set lava
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
@@ -953,12 +955,18 @@ private:
         const Real white=mix(pick(s.iced<zero,s.rime,snow),pick(above>zero,unit-s.glaze,zero),frozen);
         const Real herb=grass*(unit-sandy)*(unit-frozen), dryLand=unit-under, open=dryLand*(unit-snow)*(unit-frozen);
         const auto byte=[](float v) { return std::uint8_t(std::clamp(v,0.f,1.f)*255+.5f); };
+        // Rock above 700 C glows. Its light is counted as a share of the star's, by Planck's law at 610, 550 and 465 nm, so that it stands in the colour.
+        // A melt lies under a skin some hundreds of degrees cooler, torn open between its plates. At night it is lost with the starlight: the colour is all that a tile carries.
+        if (look.starRad>0 && look.hotC>700) { const Real skin=smooth(.02,.22,root(mott*mott+Real(1e-4)))*Real(.7)+smooth(.02,.3,root(finest*finest+Real(1e-4)))*Real(.3); for (int l=0;l<kLanes;++l) {
+            const double k=std::max(300.,double(temp[l])+423-(temp[l]>1100 ? 650*double(skin[l]) : 150)), a=1/k-1/look.starK, w=1/(look.starRad*look.starRad);
+            col.x[l]+=float(std::min(.9,std::exp(-23586*a)*w)); col.y[l]+=float(std::min(.9,std::exp(-26160*a)*w)); col.z[l]+=float(std::min(.9,std::exp(-30942*a)*w));
+        } }
         const Three<Real> shown{root(most(col.x,Real(.002))),root(most(col.y,Real(.002))),root(most(col.z,Real(.002)))};
         const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), woods=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
         const Real damp=look.sea ? most(under,smooth(2.5,.3,above)*(unit-frozen)) : zero;
         for (int l=0;l<kLanes;++l) {
             Cover& c=out[l];
-            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]);
+            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]); if (look.flows) c.lava=c.rock=byte(1-sands[l]*.35f), c.soil=0, c.sand=byte(sands[l]*.35f);
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
