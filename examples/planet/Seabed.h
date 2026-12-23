@@ -413,8 +413,11 @@ private:
                 const int i=g*kLanes+l;
                 if (i>=row || !(z[l]>0)) continue;
                 Cover& c=cover[j*row+i];
+                // The beach goes on under the water: its wet sand turns into the sand of the bed over the first metre, not along a line.
+                const Cover beach=c; const float in=std::clamp(z[l],0.f,1.f), deep=std::max(in*in*(3-2*in),std::max(float(bare[l]),float(s.reef[l])));
                 c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f)); c.lava=byte(bare[l]*std::max(young[l],.7f*far[l])*(1-crust[l]));
                 c.color[0]=byte(std::sqrt(std::max(col.x[l],.002f))); c.color[1]=byte(std::sqrt(std::max(col.y[l],.002f))); c.color[2]=byte(std::sqrt(std::max(col.z[l],.002f)));
+                for (int k=0;k<3;++k) c.color[k]=std::uint8_t(beach.color[k]+(c.color[k]-beach.color[k])*deep+.5f);
             }
         }
     }
