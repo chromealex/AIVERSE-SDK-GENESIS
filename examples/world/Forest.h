@@ -77,13 +77,16 @@ public:
         auto cardCast=card; cardCast.depthOnly=true; cardCast.depthBiasConstant=2; cardCast.depthBiasSlope=2.5f;
         auto snap=p; snap.colorAttachmentCount=2; snap.additionalColorFormats[0]=gfx::PixelFormat::RGBA8;
         const std::vector<gfx::PixelFormat> two{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8};
-        return model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+kModelIn+kSpray+kDither+kModelFs,p,error_) &&
+        // Those that take the cards are built behind the picture: bake() asks when they are ready.
+        dev.setDeferredShaderBuild(true);
+        const bool snaps=snap_.init(dev,"forest pictures",wood+kModelHead+kSnapVs,wood+kModelIn+kSpray+kSnapFs,snap,error_) &&
+               full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two});
+        dev.setDeferredShaderBuild(false);
+        return snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+kModelIn+kSpray+kDither+kModelFs,p,error_) &&
                modelCast_.init(dev,"forest model shadows",wood+kAirOff+kModelHead+kModelVs,wood+kModelIn+kSpray+kDither+kModelCastFs,cast,error_) &&
                card_.init(dev,"forest cards",lit+kAirOn+kCardVs,lit+kCardIn+kDither+kCardFs,card,error_) &&
                cardCast_.init(dev,"forest card shadows",wood+kAirOff+kCardVs,wood+kCardIn+kDither+kCardCastFs,cardCast,error_) &&
-               snap_.init(dev,"forest pictures",wood+kModelHead+kSnapVs,wood+kModelIn+kSpray+kSnapFs,snap,error_) &&
-               (q_.leaves<=0 || close_.init(dev,lit+kAirOn,lit+kLeafLight+kDither,error_)) &&
-               full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two});
+               (q_.leaves<=0 || close_.init(dev,lit+kAirOn,lit+kLeafLight+kDither,error_));
     }
 
     void picture(gfx::Device& dev, const std::string& name, const planet::Picture& p, bool repeat) {
@@ -161,14 +164,17 @@ public:
         const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
         wide_=fixed_<=0 && own<among; shadowReach_=fixed_>0 ? fixed_ : std::max(own,among);
         l->zoom=std::clamp(wide*f.height/2300.0,.5,2.5);                    // a long lens and a large picture bring trees nearer
-        const double cards=reach*std::min(l->zoom,1.5);
+        const double cards=reach*std::min(l->zoom,1.5), early=cards*1.6;    // the cards are taken on the way down, a form a frame, to be there when they are needed
         std::fill(l->ground,l->ground+2,float4{-2,-1,0,0});
-        if (f.altitude>cards || f.altitude<-20) {        // the cards are 180 MB: they go when the eye has been far from trees, or under the sea, for a while
-            if (l->baked && now_-l->near>30) { world::drop(dev,l->skin); world::drop(dev,l->shape); l->baked=false; }
-            block(*l,f,cards); ground(*l,f,0); return;
+        const bool under=f.altitude<-20;
+        if (f.altitude<early && !under) { l->near=now_; bake(dev,*l); }
+        else if (now_-l->near>30) l->forget(dev);        // the cards are 180 MB: they go when the eye has been far from trees, or under the sea, for a while
+        if (f.altitude>cards || under) { block(*l,f,cards); ground(*l,f,0); return; }
+        choose(*l,f,cards);
+        if (!l->shot) {        // the ground keeps the colour of the wood until there are cards; the tiles are on their way meanwhile
+            l->share=std::min(l->share,.5*l->shoot.part()); l->shown.clear(); block(*l,f,cards); ground(*l,f,cards); return;
         }
-        l->near=now_; if (!l->baked) { world::drop(dev,l->skin); world::drop(dev,l->shape); bake(dev,*l); l->baked=true; }
-        choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); corners(dev,*l); if (q_.sift) sift(dev,*l,f,cards); l->drawn=true;
+        settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); corners(dev,*l); if (q_.sift) sift(dev,*l,f,cards); l->drawn=true;
         if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
             if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
         }
@@ -183,7 +189,7 @@ public:
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
         Block b=l->block; clip(b,f); draw(dev,f,*l,b,l->runs,model_,card_,false);          // the camera trembles between prepare() and here
     }
-    double ready() const override { double s=1; for (const auto& [i,l]:lands_) if (l->at==now_) s=std::min(s,l->share); return s; }
+    double ready() const override { double s=1; for (const auto& [i,l]:lands_) if (l->at==now_) s=std::min(s,l->shoot.on && l->shot ? std::min(l->share,.98+.019*l->shoot.part()) : l->share); return s; }     // a still picture goes on being drawn while the share grows
     /// Among trees the sun's map covers the nearest ones, however low the eye is.
     void light(aiverse::render::Renderer3D& r, const Frame& f) override {
         const Land* l=find(f); if (!l || !l->drawn || !wide_) return;
@@ -260,16 +266,26 @@ private:
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
     struct Shown { const Patch* patch; double d; bool seen; std::uint32_t first=0, count=0, castFirst=0, casts=0; };      // of `picked_`: the corners of its trees in sight and of those that may cast
+    static constexpr int kMips=5;
+    /// Cards being taken: the two sheets to come and, of the size of one form's pictures, what they pass through.
+    struct Shoot {
+        bool on=false; std::size_t next=0, forms=0; int cols=2, rows=kRises; double since=0;
+        gfx::TextureHandle skin, shape, colour, bend, depth, fine[2][kMips];
+        double part() const { return on && forms ? double(next)/double(forms) : 0; }
+        void clear(gfx::Device& dev) { for (auto* t:{&colour,&bend,&depth}) world::drop(dev,*t); for (auto& f:fine) for (auto& t:f) world::drop(dev,t); on=false; next=forms=0; }
+        void stop(gfx::Device& dev) { world::drop(dev,skin); world::drop(dev,shape); clear(dev); }
+    };
     struct Land {
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green; }; std::vector<RindRun> rinds; float leaves=0, rind=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0;
-        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool baked=false, drawn=false; Patch street;
+        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool drawn=false; Patch street;
         std::array<int,kPlanted> park=[] { std::array<int,kPlanted> a; a.fill(-1); return a; }(), parked{}; unsigned wanted=0; double since=-1; bool asks=false, waits=false; Vec streetEye;      // forms of the planted trees, how many of each, which are needed
-        int cols() const { return forms.size()>10 ? 4 : 2; }                // of forms on the sheet of cards
-        int rows() const { return kRises*((int(forms.size())+cols()-1)/cols()); }
-        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,street.sheet); world::drop(dev,skin); world::drop(dev,shape); world::drop(dev,trees); }
+        std::size_t shot=0; int cols=2, rows=kRises; Shoot shoot;           // forms on the sheets `skin` and `shape`, and how they lie there; planted trees that came later wait for the next ones
+        bool posed(std::size_t park_) const { return park[park_]>=0 && std::size_t(park[park_]+parked[park_])<=shot; }
+        void forget(gfx::Device& dev) { shoot.stop(dev); world::drop(dev,skin); world::drop(dev,shape); shot=0; }
+        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,street.sheet); forget(dev); world::drop(dev,trees); }
     };
     struct Shader {
         gfx::ShaderHandle shader; gfx::PipelineHandle pipe; std::string v, f;
@@ -406,41 +422,52 @@ private:
     }
 
     // ---- pictures for the cards ------------------------------------------------------------------------------------------
+    /// All forms in one picture stopped the scene for 100 to 700 ms on a Mac, so one form a frame. The sheets before stay in use until the new ones are whole.
     void bake(gfx::Device& dev, Land& l) {
-        const int cols=l.cols(), rows=l.rows(), W=cols*kSides*q_.cell, H=rows*q_.cell; constexpr int mips=5;
-        const auto sheet=[&](int w, int h, const char* label) { return target(dev,w,h,gfx::PixelFormat::RGBA8,false,label); };
-        gfx::TextureDesc d; d.width=W; d.height=H; d.renderTarget=true; d.mipLevels=mips; d.label="forest cards";
-        gfx::TextureDesc z; z.width=W; z.height=H; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; auto depth=dev.createTexture(z);
-        gfx::TextureHandle a=sheet(W,H,"forest snap"), b=sheet(W,H,"forest snap");
-        gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=a; p.colors[1].texture=b; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=depth; p.requireLinkedPrograms=true;
-        Block w{}; w.leaf=color(l.plan.leaf,1); w.bark=color(l.plan.bark,.5f); w.more={float(cols*kSides),float(rows),float(q_.cell),0};
+        Shoot& s=l.shoot; if (!s.on && l.shot==l.forms.size()) return;
+        if (!s.on) { s.on=true; s.since=now_; s.next=0; s.forms=l.forms.size(); s.cols=s.forms>10 ? 4 : 2; s.rows=kRises*((int(s.forms)+s.cols-1)/s.cols); }
+        if (!s.skin.valid()) {
+            if (!instant_ && now_-s.since<5) {                               // these passes wait for their programs, and so would the picture
+                using S=gfx::Device::PipelineColorWarmStatus; bool waits=false; dev.setDeferredShaderBuild(true);
+                for (const auto p:{snap_.pipe,hollow_.pipeline(),half_.pipeline()}) waits|=dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA8)==S::Pending;
+                dev.setDeferredShaderBuild(false); if (waits) return;
+            }
+            const int w=kSides*q_.cell, h=kRises*q_.cell; const auto sheet=[&](int k) { return target(dev,w>>k,h>>k,gfx::PixelFormat::RGBA8,false,"forest snap"); };
+            gfx::TextureDesc d; d.width=s.cols*w; d.height=s.rows*q_.cell; d.renderTarget=true; d.mipLevels=kMips; d.label="forest cards"; s.skin=dev.createTexture(d); s.shape=dev.createTexture(d);
+            gfx::TextureDesc z; z.width=w; z.height=h; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; s.depth=dev.createTexture(z);
+            s.colour=sheet(0); s.bend=sheet(0); for (auto& f:s.fine) for (int k=0;k<kMips;++k) f[k]=sheet(k);
+            if (!instant_) return;
+        }
+        do snap(dev,l,s.next++); while (instant_ && s.next<s.forms);
+        if (s.next<s.forms) return;
+        world::drop(dev,l.skin); world::drop(dev,l.shape); l.skin=std::exchange(s.skin,{}); l.shape=std::exchange(s.shape,{}); l.shot=s.forms; l.cols=s.cols; l.rows=s.rows; s.clear(dev);
+        l.street.town=0; for (auto& [k,q]:l.patches) q.town=0;               // planted trees whose cards are there now take their places
+    }
+    /// One form from all sides, through its own small sheets into its place on the large ones.
+    void snap(gfx::Device& dev, Land& l, std::size_t i) {
+        const Shoot& s=l.shoot; const Form& f=l.forms[i]; const Variant& v=f.species->variants[std::size_t(f.variant)]; const int w=kSides*q_.cell, h=kRises*q_.cell;
+        gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=s.colour; p.colors[1].texture=s.bend; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=s.depth; p.requireLinkedPrograms=true;
+        Block b{}; b.leaf=color(l.plan.leaf,1); b.bark=color(l.plan.bark,.5f); b.more={float(kSides),float(kRises),float(q_.cell),0};
         if (dev.beginRenderTargets(p)) {
-            dev.setPipeline(snap_.pipe); dev.setUniforms(4,&w,sizeof w);
-            for (std::size_t i=0;i<l.forms.size();++i) {
-                const Form& f=l.forms[i]; const Variant& v=f.species->variants[std::size_t(f.variant)];
-                for (int s=0;s<3;++s) dev.setTexture(1+s,f.species->skin[s]);
-                dev.setVertexBuffer(v.level[1].vertices); dev.setIndexBuffer(v.level[1].indices);
-                for (int r=0;r<kRises;++r) for (int s=0;s<kSides;++s) {
-                    const double e=kRise[r]*planet::kPi/180, t=2*planet::kPi*s/kSides;
-                    const float4 u[3]={{float(v.height),float(v.crown),f.size.w,0},{float(std::cos(e)*std::cos(t)),float(std::sin(e)),float(std::cos(e)*std::sin(t)),0},{float(s+kSides*(int(i)%cols)),float(int(i)/cols*kRises+r),0,0}};
-                    dev.setUniforms(0,u,sizeof u); dev.drawIndexed(v.level[1].count);
-                }
+            dev.setPipeline(snap_.pipe); dev.setUniforms(4,&b,sizeof b);
+            for (int k=0;k<3;++k) dev.setTexture(1+k,f.species->skin[k]);
+            dev.setVertexBuffer(v.level[1].vertices); dev.setIndexBuffer(v.level[1].indices);
+            for (int r=0;r<kRises;++r) for (int a=0;a<kSides;++a) {
+                const double e=kRise[r]*planet::kPi/180, t=2*planet::kPi*a/kSides;
+                const float4 u[3]={{float(v.height),float(v.crown),f.size.w,0},{float(std::cos(e)*std::cos(t)),float(std::sin(e)),float(std::cos(e)*std::sin(t)),0},{float(a),float(r),0,0}};
+                dev.setUniforms(0,u,sizeof u); dev.drawIndexed(v.level[1].count);
             }
             dev.endPass();
         }
+        const int left=int(i)%s.cols*w, low=int(i)/s.cols*h;                // from below, as gl_FragCoord counts; a viewport is told from above
+        const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int step, int mip=-1) {
+            if (!openTargets(dev,{to,to2},false,true,std::max(mip,0))) return;
+            float u[4]={float(step),0,0,0};
+            if (mip>=0) { const int H=(s.rows*q_.cell)>>mip; dev.setViewport({left>>mip,H-((low+h)>>mip),w>>mip,h>>mip}); u[1]=float(left>>mip); u[2]=float(low>>mip); }
+            g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,s.depth); dev.setUniforms(0,u,sizeof u); dev.draw(3); dev.endPass(); };
         // The gaps between the sprays go dark, then every coarser level is the mean of the finer one.
-        gfx::TextureHandle c=sheet(W,H,"forest snap"), e=sheet(W,H,"forest snap"); const float cells[4]={float(q_.cell),0,0,0}; const float one[4]={1,0,0,0}, two[4]={2,0,0,0};
-        const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int mip, const float* u) {
-            if (!openTargets(dev,{to,to2},false,true,mip)) return;
-            g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,depth); dev.setUniforms(0,u,16); dev.draw(3); dev.endPass(); };
-        // Seven sheets of 50 to 70 MB at once are a peak that some browsers never give back: these three go before the two that stay come.
-        pass(hollow_,a,b,c,e,0,cells); for (auto* t:{&a,&b,&depth}) world::drop(dev,*t);
-        l.skin=dev.createTexture(d); l.shape=dev.createTexture(d); pass(half_,c,e,l.skin,l.shape,0,one);
-        for (int k=1;k<mips;++k) {
-            auto x=sheet(W>>k,H>>k,"forest snap"), y=sheet(W>>k,H>>k,"forest snap");
-            pass(half_,c,e,x,y,0,two); pass(half_,x,y,l.skin,l.shape,k,one); world::drop(dev,c); world::drop(dev,e); c=x; e=y;
-        }
-        for (auto* t:{&c,&e}) world::drop(dev,*t);
+        pass(hollow_,s.colour,s.bend,s.fine[0][0],s.fine[1][0],q_.cell);
+        for (int k=0;k<kMips;++k) { if (k) pass(half_,s.fine[0][k-1],s.fine[1][k-1],s.fine[0][k],s.fine[1][k],2); pass(half_,s.fine[0][k],s.fine[1][k],s.skin,s.shape,1,k); }
     }
     static float4 color(const float* c, float k) { return {c[0]*k,c[1]*k,c[2]*k,1}; }
 
@@ -485,13 +512,12 @@ private:
     static constexpr float kStreet=10;                                      // Tree::keep of a town's tree begins here
     static float part(float x) { return x-std::floor(x); }
 
-    /// Forms for the planted trees whose models are there; the cards are photographed anew.
+    /// Forms for the planted trees whose models are there; bake() takes the cards anew, and only then these trees are planted.
     void parks(Land& l) {
         for (std::size_t i=0;i<kPark.size();++i) {
             const auto s=species_.find(std::string(kPark[i].model)); if (l.park[i]>=0 || s==species_.end()) continue;
             const Park& p=kPark[i]; const int n=std::min(int(s->second.variants.size()),int(kForms-l.forms.size())); if (n<1) continue;
             l.park[i]=int(l.forms.size()); l.parked[i]=n; for (int v=0;v<n;++v) l.forms.push_back({&s->second,v,{p.high,p.wide,p.tint,p.hue}});
-            l.baked=false; l.street.town=0; for (auto& [k,q]:l.patches) q.town=0;
         }
     }
 
@@ -517,7 +543,7 @@ private:
                     const int c=int(part(t.a*613.f)*float(broad)); int kind=-1; for (int i=0, sum=0;i<kPlanted && kind<0;++i) if (c<(sum+=shares[std::size_t(i)])) kind=i;
                     if (far>=6 && kind>=0) {
                         const auto i=std::size_t(kind); const Park& tree=kPark[i]; if (!(l.wanted>>kind&1)) { l.wanted|=1u<<kind; l.asks=true; }
-                        if (l.park[i]>=0) { const float grow=std::clamp(t.age,0.f,1.f); planted=true; t.model=float(l.park[i]+int(part(t.a*977.f)*float(l.parked[i])))+part(t.model); t.keep=kStreet+tree.high*(.5f+.6f*grow)*(.9f+.2f*part(t.a*43.3f)); t.age=tree.wide*(.6f+.5f*grow)*.1f; }
+                        if (l.posed(i)) { const float grow=std::clamp(t.age,0.f,1.f); planted=true; t.model=float(l.park[i]+int(part(t.a*977.f)*float(l.parked[i])))+part(t.model); t.keep=kStreet+tree.high*(.5f+.6f*grow)*(.9f+.2f*part(t.a*43.3f)); t.age=tree.wide*(.6f+.5f*grow)*.1f; }
                     }
                 }
                 same&=t.model==was; free.push_back(t);
@@ -544,7 +570,7 @@ private:
                 const float grow=std::clamp(t.age,0.f,1.f);
                 if (p>=0) {
                     l.wanted|=1u<<p; const auto i=std::size_t(p); const Park& tree=kPark[i];
-                    if (l.park[i]>=0) {
+                    if (l.posed(i)) {
                         q.grove.trees.push_back({float(d.x),float(d.y),float(d.z),a,tree.wide*(.5f+.7f*grow)*(.9f+.2f*part(a*71.9f))*.1f,float(k),kStreet+tree.high*(.58f+.42f*grow)*(.92f+.16f*part(a*43.3f)),float(l.park[i]+int(part(a*977.f)*float(l.parked[i])))+.9f});
                         return;
                     }
@@ -685,7 +711,7 @@ private:
         b.eye=pack(f.eye,1); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
         b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f);
         b.reach={float(q_.models[2]*l.plan.wood.crownM*l.zoom),float(cards),float(all_),float(q_.town)};
-        b.more={float(l.cols()*kSides),float(l.rows()),float(q_.cell),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
+        b.more={float(l.cols*kSides),float(l.rows),float(q_.cell),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
         for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); }
     }
     void ground(Land& l, const Frame& f, double cards) {
@@ -918,9 +944,10 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy), c=ivec2(uCell.x), lo=p/c*c, hi=lo+c
   for(int i=0;i<40;i++){ float r=1.+13.*sqrt((float(i)+.5)/40.), a=float(i)*2.39996; ivec2 q=p+ivec2(round(vec2(cos(a),sin(a))*r)); if(any(lessThan(q,lo))||any(greaterThan(q,hi))) continue; float e=(d-texelFetch(tex2,q,0).r)*uCell.x; n+=1.; s+=clamp(e/r*2.2,0.,1.)*step(e,40.); }
   oN=vec4(m.rgb,m.a*pow(1.-s/max(n,1.),1.1)); }
 )";
+    // uStep: texels a side, and in yz where the picture lies on its sheet.
     static constexpr const char* kHalfFs=R"(
 layout(std140) uniform U0 { vec4 uStep; }; uniform sampler2D tex0,tex1; layout(location=0) out vec4 oS; layout(location=1) out vec4 oN;
-void main(){ int n=int(uStep.x); ivec2 p=ivec2(gl_FragCoord.xy)*n; oS=oN=vec4(0.); for(int i=0;i<n*n;i++){ ivec2 q=p+ivec2(i%n,i/n); oS+=texelFetch(tex0,q,0); oN+=texelFetch(tex1,q,0); } oS/=float(n*n); oN/=float(n*n); }
+void main(){ int n=int(uStep.x); ivec2 p=(ivec2(gl_FragCoord.xy)-ivec2(uStep.yz))*n; oS=oN=vec4(0.); for(int i=0;i<n*n;i++){ ivec2 q=p+ivec2(i%n,i/n); oS+=texelFetch(tex0,q,0); oN+=texelFetch(tex1,q,0); } oS/=float(n*n); oN/=float(n*n); }
 )";
     static constexpr const char* kGround=R"( { vec4 g_leaf,g_bark,g_far,g_cell[3],g_part[3]; };
 vec3 woodTone=vec3(1.);      // the caller's: how the crowns there differ from the common ones, where a satellite has seen them
