@@ -37,11 +37,18 @@ const limit=(p,m)=>p.lim.includes(m+'<')?'< ':p.lim.includes(m+'>')?'> ':'',how=
 const looks=new Map(),look=p=>{let l=looks.get(p);if(!l)looks.set(p,l=GenesisView.look(p));return l;};
 const paint=(p,size,fill,opt)=>{const c=document.createElement('canvas');c.width=c.height=size;GenesisView.paint(c,look(p),{fill,...opt});return c;};
 function say(p){
+  if(p.told)return T(p.told);
   if(p.type==='none')return T('Ни размер, ни масса этой планеты ещё не измерены, поэтому её вид неизвестен.');
   if(!p.solid)return T(!p.t?'Твёрдой поверхности, скорее всего, нет. Температура неизвестна, поэтому цвет условный.':p.t>1400?'Твёрдой поверхности нет. Так горячо, что облака состоят из каменной пыли, а сама планета светится.':p.radius<5&&p.t>220&&p.t<1100?'Твёрдой поверхности нет. Высокая дымка прячет облака и делает цвет бледным.':p.t>800?'Твёрдой поверхности нет. Горячий тёмный газ почти не отражает свет.':p.t>300?'Твёрдой поверхности нет. Для водяных облаков здесь слишком тепло, и чистый газ выглядит синим.':p.t>150?'Твёрдой поверхности нет. Небо закрывают белые облака из воды.':'Твёрдой поверхности нет. Холодный мир под облаками из аммиака и метана.');
   if(p.melt||p.ground>1350)return T('Так жарко, что камень на поверхности плавится.');
   return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты воздух, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотный воздух держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
 }
+
+// Planets of pulsars: the archive knows no light of their stars, so a heat counted from it means nothing; size and kind are those of the scene.
+for(const s of dead?dead.stars:[])for(const q of s.neutron.planets||[]){const p=all.find(p=>p.id===q.id);if(!p||p.mass<50)continue;
+  Object.assign(p,{radius:q.radiusEarth,t:q.glow?q.gas.teqK:null,teq:q.glow?q.gas.teqK:null,ground:null,model:null,lum:null,rstar:s.neutron.radiusKm/695700,locked:q.days<5});p.est=p.est.replace?p.est.replace('t',''):p.est.filter(k=>k!=='t');
+  if(q.glow)p.told='Твёрдой поверхности нет. Планету раскаляют гамма-лучи пульсара, поэтому она светится сама.';
+  else if(!q.gas)Object.assign(p,{solid:true,type:'rock',surface:'rock',climate:null,told:'Твёрдое тело во много раз тяжелее Земли. Его температура неизвестна, поэтому вид нарисован.'});}
 
 // ---- worlds for the wheel and the instruments: numbers nobody knows stay empty --------------------
 const C0=273.15,worlds=[],byId=new Map(),own=new Map();       // own: a planet of the atlas and its line in the archive
@@ -77,7 +84,8 @@ if(nested){
     for(const p of ps)hostOf.set(p,w);if(ALSO[host])hosts.set(slug(ALSO[host]),w);
   }
   // Neutron stars: one that has planets is here already and gets the numbers of its own list, the others join.
-  for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids)k.flies=true;have.guessed=[];told(have);continue;}
+  for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;}      // one distance for the star and what is with it
+      for(const w of s.kids){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});w.parent=have.id;have.kids.push(w);hosts.set(w.id,w);}have.moons=have.kids.length;have.guessed=[];told(have);continue;}
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
   // Hypothetical planets have a hypothetical star each, as in world/systems.json.
   for(const p of atlas)if(!p.parent&&p.starK)add({id:'star-of-'+p.id,kids:[p],set:'far',kind:'star',parent:null,starK:p.starK,starL:p.starL||1,starR:Math.sqrt(p.starL||1)*(5772/p.starK)**2,massSun:p.starM||1,starM:p.starM,guessed:[],star:null});
@@ -114,7 +122,7 @@ let found=0;
 function chosen(){
   const near=(a,b)=>(a.ly??1e9)-(b.ly??1e9)||usual(a.title,b.title),at=w=>{const i=FIRST.indexOf(w.id);return i<0?FIRST.length:i;},rank=new Map();found=0;
   for(const p of all)if(fits(p)){const w=hostOf.get(p);if(classes.size&&!classes.has(w.badge))continue;found++;const k=want.q?whole(p):0;rank.set(w,Math.min(k,rank.get(w)??9));}
-  if(!want.on.size)for(const w of suns)if(!classes.size||classes.has(w.badge))if(!w.host&&(!want.q||(w.title+' '+w.kids[0].title).toLowerCase().includes(want.q)))rank.set(w,free()?3:1);else if(want.q&&!rank.has(w)&&(w.title+' '+w.kids.map(k=>k.title).join(' ')).toLowerCase().includes(want.q))rank.set(w,0);
+  if(!want.on.size)for(const w of suns)if(!classes.size||classes.has(w.badge))if(!w.host&&(!want.q||(w.title+' '+(w.kids[0]||w).title).toLowerCase().includes(want.q)))rank.set(w,free()?3:1);else if(want.q&&!rank.has(w)&&(w.title+' '+w.kids.map(k=>k.title).join(' ')).toLowerCase().includes(want.q))rank.set(w,0);
   if(!want.on.size||want.on.size===1&&want.on.has('dead'))for(const w of suns)if(w.neutron&&(!classes.size||classes.has(w.badge))&&(!want.q||[w.title,w.id,w.neutron.name.en,w.neutron.name.ru].join(' ').toLowerCase().includes(want.q)))rank.set(w,Math.min(0,rank.get(w)??9));
   return list=[...rank.keys()].sort((a,b)=>rank.get(a)-rank.get(b)||(free()?at(a)-at(b):0)||near(a,b));
 }

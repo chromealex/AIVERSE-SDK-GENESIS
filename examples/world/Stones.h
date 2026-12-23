@@ -42,6 +42,7 @@ public:
             if (v>65535 || n>200000 || end>size) return false;
             parts_[i]={std::uint32_t(index.size()),std::uint32_t(n),std::uint32_t(points.size())};
             for (std::size_t k=0;k<v;++k) points.push_back(point(b+at+k*12));
+            if (i%kLevels==kLevels-1) { Shape& m=shapes_[i/kLevels]; m.at.clear(); for (std::size_t k=points.size()-v;k<points.size();++k) m.at.push_back({points[k].at[0],points[k].at[1],points[k].at[2]}); m.index.resize(n); if (n) std::memcpy(m.index.data(),b+at+v*12,n*2); }
             const auto from=index.size();
             index.resize(from+n);
             if (n) std::memcpy(&index[from],b+at+v*12,n*2);
@@ -150,6 +151,28 @@ public:
         u.view[0]=float(pixel); u.view[1]=float(f.radius);
     }
     double brush(int body, Vec eye, double) const override { const auto i=views_.find(body); return i==views_.end() || !i->second.drawn ? 1e300 : std::max(i->second.close-planet::length(eye-i->second.eye),0.); }
+    /// By the very model that is drawn, turned and flattened as the shader does it.
+    double solidHit(int body, Vec eye, Vec dir, double far) const override {
+        double best=far; bool any=false;
+        for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) {
+            const Bed& b=i->second; if (!b.ready || b.seen<now_-1) continue;
+            for (std::size_t k=0;k<b.stones.size();++k) {
+                const auto& s=b.stones[k]; if (k<b.lamp.size() && b.lamp[k]==255) continue;
+                const Vec o=eye-(b.middle+Vec{s.at[0],s.at[1],s.at[2]}); const double m=planet::dot(o,dir), out=s.size*1.8; if (-m<-out || -m>best+out || planet::dot(o,o)-m*m>out*out) continue;
+                const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.}, tall=(.72+.55*s.chance[1]/256)*(s.kind>=planet::Scree::kFlat ? .38 : 1);
+                const Vec x{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, y{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])}, z=planet::cross(x,y);
+                const auto in=[&](Vec v) { return Vec{planet::dot(v,x)/s.size,planet::dot(v,y)/(s.size*tall),planet::dot(v,z)/s.size}; };
+                const Vec p=in(o), d=in(dir); const Shape& q=shapes_[s.kind%kModels];
+                for (std::size_t j=0;j+2<q.index.size();j+=3) {
+                    const Vec a=q.at[q.index[j]], e=q.at[q.index[j+1]]-a, f=q.at[q.index[j+2]]-a, c=planet::cross(d,f); const double det=planet::dot(e,c); if (std::fabs(det)<1e-12) continue;
+                    const Vec g=p-a; const double u=planet::dot(g,c)/det; if (u<0 || u>1) continue;
+                    const Vec h=planet::cross(g,e); const double v=planet::dot(d,h)/det; if (v<0 || u+v>1) continue;
+                    const double t=planet::dot(f,h)/det; if (t>1e-4 && t<best) { best=t; any=true; }
+                }
+            }
+        }
+        return any ? best : -1;
+    }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     /// The eye is so many metres over the bed of the sea, below zero: it is not under water. There the stones are part of the ground's
     /// sheet, and the layer of the deep lights them with its lamp.
@@ -213,6 +236,7 @@ private:
     };
     StonesQuality quality_;
     Part parts_[kModels*kLevels];
+    struct Shape { std::vector<Vec> at; std::vector<std::uint16_t> index; } shapes_[kModels];        // the finest models, for solidHit()
     gfx::BufferHandle points_, index_, square_, squares_;
     gfx::ShaderHandle shader_, depth_, dark_, bed_; gfx::PipelineHandle pipe_, cast_, under_, sheet_;
     aiverse::render::Renderer3D* renderer_=nullptr;

@@ -26,6 +26,8 @@ int main() {
     near("fades",n::fades(R),.8092,1e-3); near("cylinder of the Crab, km",n::cylinder(.0337)/1e3,1608,2); near("fastest equator",n::equator(12e3,.00139595482),.18,.002);
     near("beam of the first pulsar",n::beam(1.3373)*180/n::kPi,3,1e-9); near("beam at 0.25 s",n::beam(.25)*180/n::kPi,4.9,1e-9);
     near("slow star far away",n::slower(8.7,1e7,12e3),1,0); near("Crab far away",n::slower(.0337,1e7,12e3),207.7,.1);
+    if (!std::isinf(n::slower(8.7,.36,12e3)) || !std::isinf(n::slower(.0337,450,12e3))) { std::puts("the star turns under an eye that stands on it"); ++bad; }
+    for (double h=501;h<1e6;h*=1.02) { const double k=n::slower(8.7,h,12e3)/n::slower(8.7,h*1.02,12e3); if (k<1-1e-12) { std::printf("the turn does not calm down evenly at %.0f m\n",h); ++bad; break; } }
     near("pull",n::pull(1.4,12e3)/9.80665,1.626e11,2e9);
     if (!bad) std::puts("neutron star: all right"); return bad!=0;
 }

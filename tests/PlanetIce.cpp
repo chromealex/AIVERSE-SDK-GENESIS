@@ -180,6 +180,17 @@ void decks() {
         ground.deck(right,n,two);
         for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (one[i+n+1].share>.9f && two[i+1].share>.9f) apart=std::max(apart,std::fabs(double(one[i+n+1].up)-two[i+1].up)); }
     }
+    // On the line of the sea: what bears no ice lies under the water, else it is drawn as a floe without a colour, black, over the beach.
+    int bare=0, iced=0; double lifted=-9;
+    for (int k=0;k<8;++k) {
+        double west=(98./128-.5)*360, east=(103./128-.5)*360; const double lat=-62.3+k*.05;
+        for (int i=0;i<60;++i) { const double m=(west+east)/2; (ground.height(direction(lat,m),.3)<0 ? west : east)=m; }
+        double a=0, b=0; const int face=faceOf(direction(lat,west),a,b), level=19; const double q=std::ldexp(1.,level-1);
+        ground.deck({face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)},n,one);
+        for (const auto& d:one) { iced+=d.share>.5f; if (d.there<=0) { ++bare; lifted=std::max(lifted,double(d.up)); } }
+    }
+    check(bare>200 && iced>200,"the coast has ice and beach",std::min(bare,iced));
+    check(lifted<-1,"no floe where there is no ice",lifted);
     check(top<-1000,"under floating ice lies the bed",top);
     check(floes>5000,"there are floes from above",floes);
     check(apart<.05,"tops of two tiles meet",apart);
