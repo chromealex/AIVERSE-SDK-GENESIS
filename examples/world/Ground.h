@@ -222,7 +222,7 @@ public:
 private:
     struct Ball { Vec centre; double reach=0; };
     struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool few=false; };      // few: every second knot will do; deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
-    std::unordered_map<Key,Node,Hash> nodes; std::vector<std::pair<double,Key>> gone_;      // of trim()
+    std::unordered_map<Key,Node,Hash> nodes; std::vector<std::pair<double,Key>> gone_; std::size_t whole_=0; double swept_=0, born_=-1;      // gone_: of trim(); whole_: tiles that are there, born_: when the last one came
     struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
     mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
     /// The ground is drawn by many shaders with the same words, each without what cannot be on its tile: one that knows of cracks in ice,
@@ -252,7 +252,7 @@ private:
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
     double split(int level, double radius, double pixel) const {
         const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine*town;
-        return full*std::clamp(std::sqrt(over/full),.14+.41*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
+        return full*std::clamp(std::sqrt(over/full),.14+rise*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
     /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
     /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
@@ -303,6 +303,9 @@ public:
     /// Pixels a square of the mesh must be wide on the screen, or every second knot is left out. The card works on blocks of two by two
     /// pixels: triangles of four pixels cost the long shader of the ground two or three times over. Light and grain come from the textures. 0: never.
     double coarse=5;
+    /// Metres: whoever is lower than this gets the ground of this height. An eye at one centimetre sees all but its own feet edge on, at
+    /// the Moon 111 tiles do instead of the 142 of an eye taken for 1.5 m high. `rise`: how much sooner far ground is split, for mountains stand up.
+    double stand=.5, rise=.41;
     double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
     int wanted=0, have=0;
@@ -439,7 +442,7 @@ void main() {
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.snow=false; for (int i=0;i<kTexels*kTexels && !n.snow;++i) n.snow=s.kind[i*4+1]>0 || s.look[i*4+3]>1;
-        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=now; n.seen=now;
+        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); whole_+=std::size_t(n.ready)-std::size_t(again); if (!again) n.born=born_=now; n.seen=now;
     }
     /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
     void renew(int body, Vec dir, double R, double metres, double coarsest) {
@@ -457,21 +460,24 @@ void main() {
     void expect(int body) {
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; auto& n=nodes[k]; n.seen=now; if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e9}); }
     }
-    void free(gfx::Device& dev, Node& n) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
+    void free(gfx::Device& dev, Node& n) { if (n.ready) --whole_; dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
     /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
     /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
-    /// All that is over `most` goes too, but a part in every frame: two seconds after a take-off some hundred tiles are free to go at once, and looking
-    /// through all of them for each one held the picture for up to a second.
+    /// All over `most` goes after two seconds, a part in every frame: some hundred at once hold the picture.
     void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
-        if (nodes.size()<=calm) return;
-        const bool hard=nodes.size()>most; const std::size_t few=hard ? nodes.size()-most<256 ? 16 : 48 : 4;
-        gone_.clear();
-        for (auto i=nodes.begin();i!=nodes.end();++i) {
-            const Node& n=i->second; if (!n.ready || i->first.level<1 || n.seen>=now-(hard ? 2 : 30)) continue;
-            if (!hard && (i->first.level<4 || (i->first.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
-            gone_.push_back({n.seen,i->first});
+        // Places that seek() has looked at and nobody has sent. They were never dropped and counted as tiles: after a few descents there were more of
+        // them than `most`, every tile went two seconds after it had left the picture, and for each one all of them were gone through.
+        if (now-swept_>1 || now<swept_) {
+            swept_=now; const auto was=nodes.size(); std::erase_if(nodes,[&](const auto& i) { const Node& n=i.second; return !n.ready && n.seen<now-15 && n.asked<now-15; }); if (nodes.size()!=was) ++epoch;
         }
-        const std::size_t count=std::min({few,gone_.size(),nodes.size()-(hard ? most : calm)}); if (!count) return;
+        if (whole_<=calm) return;
+        const bool hard=whole_>most; gone_.clear();
+        for (const auto& [k,n]:nodes) {
+            if (!n.ready || k.level<1 || n.seen>=now-(hard ? 2 : 30)) continue;
+            if (!hard && (k.level<4 || (k.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
+            gone_.push_back({n.seen,k});
+        }
+        const std::size_t few=!hard ? 4 : whole_-most<256 ? 16 : 48, count=std::min({few,gone_.size(),whole_-(hard ? most : calm)}); if (!count) return;
         std::partial_sort(gone_.begin(),gone_.begin()+std::ptrdiff_t(count),gone_.end(),[](const auto& a, const auto& b) { return a.first<b.first; });
         for (std::size_t k=0;k<count;++k) { const auto i=nodes.find(gone_[k].second); free(dev,i->second); nodes.erase(i); }
         ++epoch;
@@ -517,7 +523,7 @@ void main() {
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
-        over=std::max(std::fabs(f.altitude),1.5);
+        over=std::max(std::fabs(f.altitude),stand);
         out.tiles.clear();
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
@@ -705,7 +711,7 @@ void main() {
         return out;
     }
     void asked(const Key& k) { nodes[k].asked=now; }
-    bool fading() const { for (const auto& [k,n]:nodes) if (n.ready && now-n.born<.5) return true; return false; }
+    bool fading() const { return whole_ && now-born_<.5; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest) const {
