@@ -279,6 +279,7 @@ public:
     int frames=0, tiles=0;
     double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
+    int dozing=0;                             // nobody has touched the page for a while: 1 the picture stops once all of it has come, 2 at once
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     struct Sounded { float x=0, y=0, z=0, high=0; std::uint64_t key=0; std::uint32_t at=0; int body=-1; };
     std::vector<Sounded> sounded;      // shoal()
@@ -1516,7 +1517,9 @@ public:
         if (course.moving() || dive.on()) breaths=0;
         if (breaths<2 && still>(breaths ? 45 : 5) && share>=1 && !stirs && !dive.on() && altitude>3e5) { if ((breath+=dt)<breathe) { pageFrame(0); return; } ++breaths; breath=0; } else breath=0;
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
-        if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
+        // A page that nobody touches stops its picture (world.js, `nap`): Safari then gives back what the card works with, almost a gigabyte. A flight and a fall end first.
+        const bool dozes=dozing && !course.moving() && !fall.on() && (share>=1 || dozing>1);
+        if (away || dozes || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
         if (still>1.2 && !waves && held+dt<(lean ? .062 : .031)) { held+=dt; pageFrame(0); return; }
         dt+=held; held=0;
@@ -2035,6 +2038,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_found() {
 }
 EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::vector<float> o; o=app->walkersSeen(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
+EMSCRIPTEN_KEEPALIVE void world_doze(int how) { if (app->dozing && !how) app->dirty=true; app->dozing=how; }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }

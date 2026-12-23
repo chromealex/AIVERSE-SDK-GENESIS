@@ -1313,6 +1313,24 @@ async function mount(canvas, o) {
     stood.then(look); setInterval(look, 300e3); document.addEventListener('visibilitychange', look);
   }
   if (o.animals) stood.then(() => view.animals(o.animals + 'fauna.json', o.animals)).catch(e => console.warn('world: animals ' + e.message));
+  // Nobody has moved the mouse, touched the glass or pressed a key for `nap` seconds: the picture stops, and goes on at the first touch. What the
+  // page itself sets going, a flight or the ages played one after another, counts as a touch. `nap: 0`, `?nap=0` or view.nap(0) for
+  // whoever measures or films; a page driven by a program never dozes by itself.
+  let nap = 1000 * (o.nap ?? +(/[?&]nap=([\d.]+)/.exec(location.search) || [0, navigator.webdriver ? 0 : 60])[1]);
+  if (!o.check) {
+    let touched = performance.now(), how = 0, spot = '';
+    const wake = e => { if (e && e.type === 'pointermove') { const s = e.screenX + ' ' + e.screenY; if (s === spot) return; spot = s; } touched = performance.now(); if (how) M._world_doze(how = 0); };
+    const signs = ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'touchstart', 'touchmove', 'scroll', 'focus', 'resize'], calls = { passive: true, capture: true };
+    for (const n of signs) addEventListener(n, wake, calls); document.addEventListener('visibilitychange', wake);
+    for (const n of ['age', 'era', 'time', 'go', 'show', 'craft', 'follow', 'rings', 'belt', 'place', 'walk', 'dive', 'sink', 'surface', 'fall', 'inside', 'home', 'jump', 'keys', 'drive', 'gaze', 'step', 'stroke', 'cruise', 'wheel', 'zoom', 'sunOver', 'season', 'searchlight', 'satellites', 'traffic', 'layer', 'system']) {
+      const f = view[n]; if (typeof f !== 'function') continue; const idle = ['keys', 'drive', 'gaze'].includes(n);
+      view[n] = function (...a) { if (!idle || a[0] || a[1] || n === 'keys' && a[2]) wake(); return f.apply(this, a); };
+    }
+    // What still loads is waited for, three times as long at most.
+    const doze = setInterval(() => { const t = performance.now() - touched, to = !nap ? 0 : t > nap * 3 ? 2 : t > nap ? 1 : 0; if (to !== how) M._world_doze(how = to); }, 1000);
+    view.nap = seconds => { nap = seconds * 1000; wake(); return view; };
+    const over = view.dispose; view.dispose = function () { clearInterval(doze); for (const n of signs) removeEventListener(n, wake, calls); document.removeEventListener('visibilitychange', wake); return over.call(this); };
+  }
   if (o.gestures !== false) unhand = gestures(canvas, view); if (window.GENESIS_SATELLITES) box(); addEventListener('genesis:satellites', box); view.fleet = stood.then(fleet).catch(e => console.warn('world: ' + e.message)); if (!o.check) quiet(canvas.getContext('webgl2')); return window.GenesisWorld.view = view;
 }
 
