@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer on AIVERSE: no black squares on beaches beside sea ice (a place without ice counted as a floe without a colour); a tile whose measured heights did not come waits under the coarser one instead of standing metres above its neighbours, and is asked for again.
+- World viewer: no pale fill at the entry into deep water. Within a few metres of the surface the horizon is nearer than a bed kilometres down, and the scene took the sea for absent. A swimmer raises the bed [only behind the eyes](docs/sea.md#песок-и-ил-со-дна), and its clouds no longer stand as pillars.
 - World viewer on AIVERSE: Mars and the Moon keep the colours that were measured: no made-up dark spots tens of kilometres wide over the map, so that Olympus Mons is seen as on photographs; swarms of rubble come up on the way down instead of lying on the land as spots.
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
