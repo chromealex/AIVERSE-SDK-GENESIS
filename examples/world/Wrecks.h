@@ -229,6 +229,7 @@ public:
         return best<1e299 ? std::max(std::sqrt(best)*.7,.05) : best;
     }
     bool roams(int body) const override { return body==body_ && !shown_.empty(); }
+    int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(wanted_-waiting_)/wanted_ : 1; }
     /// The surfaces: skin.json of examples/world/wreck once, then both pictures of each, 1024 x 2048 RGBA8 straight alpha as they are in the files.
     std::vector<std::string> skins(const std::string& text) {

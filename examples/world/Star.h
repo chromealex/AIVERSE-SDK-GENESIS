@@ -101,11 +101,16 @@ public:
     /// Height of the drawn surface over the sphere of the star's radius along a unit vector of its own axes, m.
     double swell(int body, Vec dir) const { const auto i=suns_.find(body); if (i==suns_.end() || !i->second.shape.on) return 0; const auto& s=i->second; return s.shape.reach(dir,s.toward)*s.shape.apart-s.spec.radius; }
 
-    /// spots.bin (tools/solar/spots.py).
-    bool file(gfx::Device& dev, const std::uint8_t* b, std::size_t size) override {
-        std::uint32_t h[6]; if (size<28 || std::memcmp(b,"SPT1",4)) return false;
+    /// spots.bin (tools/solar/spots.py). Kept as it came, half a megabyte; the picture of 22 is made when the disc is large enough to show spots.
+    bool file(gfx::Device& dev, const std::uint8_t* b, std::size_t size) override { packed_.assign(b,b+size); if (spots_.valid()) drop(dev,spots_); return spread(dev,true); }
+    void rest(gfx::Device& dev, int body) override { if (suns_.count(body)) drop(dev,spots_); }
+    /// check: only whether the file is whole.
+    bool spread(gfx::Device& dev, bool check) {
+        const std::uint8_t* b=packed_.data(); const std::size_t size=packed_.size();
+        std::uint32_t h[6]; if (size<28 || std::memcmp(b,"SPT1",4)) { packed_.clear(); return false; }
         std::memcpy(h,b+4,24); const std::size_t side=h[4], piece=4+side*side*3;
-        if (!side || side>256 || h[0]>16384 || h[3]>8192 || (size-28)/piece<h[5]) return false;
+        if (!side || side>256 || h[0]>16384 || h[3]>8192 || (size-28)/piece<h[5]) { packed_.clear(); return false; }
+        if (check) return true;
         gfx::TextureDesc d; d.width=int(h[0]); d.height=int(h[3]); d.repeat=true; d.mipmaps=true; d.label="spots of the Sun";
         std::vector<std::uint8_t> all(std::size_t(h[0])*h[3]*4); const std::uint8_t* p=b+28;
         for (std::uint32_t i=0;i<h[5];++i,p+=piece) {
@@ -130,6 +135,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         Sun* s=find(f); if (!s) return;
         asked_=true;
+        if (s->spec.spots && !spots_.valid() && !packed_.empty() && f.pixels>30 && !spread(dev,false)) packed_.clear();
         const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
         const double dt=std::min(double(f.dt),.1)*s->spec.pace+std::exchange(ahead_,0); s->age+=dt;
         // Cells of a planet-sized disc are far below a pixel: they boil only where they are seen.
@@ -247,6 +253,7 @@ private:
     Program around_;
     gfx::ShaderHandle surface_;
     gfx::PipelineHandle pipe_;
+    std::vector<std::uint8_t> packed_;
     gfx::TextureHandle map_, spots_, none_;
     std::map<int,Sun> suns_;
 

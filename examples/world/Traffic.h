@@ -153,6 +153,7 @@ public:
         // The camera may fly with an airliner, a hundred metres a frame on a slow machine, and be no nearer to it.
         return planet::length(eye-lastEye_)<2000 ? std::max({nearest_-planet::length(eye-lastEye_),nearest_*.2,.5}) : 1e300;
     }
+    int host() const override { return body_; }
     double ready() const override { return wants_ ? double(has_)/wants_ : 1; }
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;

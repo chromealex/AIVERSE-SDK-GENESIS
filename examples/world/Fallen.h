@@ -67,6 +67,7 @@ public:
     }
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.5) draw(dev,f,true); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
+    int host() const override { return body_; }
     double ready() const override { double w=0; for (const auto& m:missing_) w+=m.weight; return missing_.empty() ? 1 : std::clamp(1-w/std::max(w+double(map_.size())*.1,1e-6),0.,.99); }
     void shutdown(gfx::Device& dev) override {
         for (auto* t:{&logs_,&patches_,&list_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
