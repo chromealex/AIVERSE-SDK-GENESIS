@@ -262,3 +262,4 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6px;background:#0a0f1fa6;opacity:1!important}
 .explore.near.phone .bar>.logo::before{inset:-1px -52px -2px -4px;border-radius:14px}.explore.near.phone .lift{z-index:4}
 @media(max-width:820px){.explore.near .thermo:not(.alone) .pane{display:block;left:-6px;right:-40px;top:-10px;bottom:-10px;--glass-r:16px}}
+.explore.near.slim:not(.low) .lift output{width:max-content;margin:0 -10px 0 -999px}
