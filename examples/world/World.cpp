@@ -79,6 +79,7 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
+EM_JS(void, pageWreckless, (), { Module['world'].wreckless(); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
 EM_JS(void, pageBefore, (), { Module['world'].before(); });
@@ -520,7 +521,7 @@ public:
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
-        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; if (lean) wrecks->fineness(.45); }
+        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; wrecks->gone=[] { pageWreckless(); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
@@ -1426,6 +1427,7 @@ public:
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
                 const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
                 ground.choose(f,lamp ? pixel*2.6 : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),30.,260.) : under ? 260 : 1e30);
+                if (sea && seaOf==int(i)) sea->dry=!under && !v.tiles.empty() && std::none_of(v.tiles.begin(),v.tiles.end(),[](const auto& t) { return t.node->low<3; });
             }
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
@@ -1510,7 +1512,7 @@ public:
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
-                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,forest);      // the layer of the deep lays its own bed over this one
+                if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,submerged ? 0 : macro.far(v.frame.body,pixel,lean),forest);      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron) continue;
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);

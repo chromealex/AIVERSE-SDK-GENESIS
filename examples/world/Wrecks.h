@@ -45,7 +45,7 @@ public:
     struct Place { std::string id, name, kind; Vec at; double depth=0; int rank=0; std::vector<Part> parts; };
 
     explicit Wrecks(Hooks h) : h_(std::move(h)) {}
-    std::function<void(const std::string&, bool)> askModel;
+    std::function<void(const std::string&, bool)> askModel; std::function<void()> gone;       // gone: hulls and surfaces are given back, the page has to bring them anew
     const char* name() const override { return "wrecks"; }
     const std::string& error() const { return error_; }
     /// The host wants the normal of the ground in groundMarks while under water (Undersea::normals).
@@ -144,7 +144,7 @@ public:
             gfx::BufferDesc b; b.size=points.size()*sizeof(Point); b.data=points.data(); b.label="wreck"; h.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); h.index=dev.createBuffer(b); h.count=std::uint32_t(index.size());
         }
-        shown_.clear(); free(dev,all[name]); auto& to=all[name]; to=std::move(h);
+        held_=std::max(now_,1e-3); shown_.clear(); free(dev,all[name]); auto& to=all[name]; to=std::move(h);
         if (to.state!=Hull::Ready && !whole) ask(name,true);          // no twin: the whole one at once
         return to.state==Hull::Ready;
     }
@@ -270,6 +270,8 @@ public:
         return o;
     }
     static constexpr int kSkins=8, kSide=1024;      // the last three are those of the Lost City
+    /// Hulls, their surfaces: a hundred and fifty megabytes nobody sees from elsewhere.
+    void rest(gfx::Device& dev, int body) override { if (body==body_ && held_>0) release(dev); }
     int hulls() const { return int(shown_.size()); }
     void shutdown(gfx::Device& dev) override {
         for (auto* all:{&hulls_,&whole_}) { for (auto& [n,h]:*all) free(dev,h); all->clear(); }
@@ -287,9 +289,13 @@ private:
         for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
         gfx::TextureDesc d; d.width=d.height=side; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=side>1 ? 11 : 1; d.mipmaps=side>1;
         d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
-        side_=side; return form_.valid() && look_.valid();
+        side_=side; if (side>1) held_=std::max(now_,1e-3); return form_.valid() && look_.valid();
     }
-    int side_=0;
+    int side_=0; double now_=0, held_=0;        // held_: when a place was last within reach or something came, 0 when nothing is held
+    void release(gfx::Device& dev) {
+        shown_.clear(); held_=0; seen_.clear(); for (auto* all:{&hulls_,&whole_}) { for (auto& [n,h]:*all) free(dev,h); all->clear(); }
+        if (side_>1) sheets(dev,1); for (auto& s:skin_.form) s.w=0; if (gone) gone();
+    }
     static constexpr double kAsk=2e4, kDrawn=2500, kWhole=260;      // metres: a model is asked for, a hull is drawn at all, the whole one is worth its megabytes
     struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
@@ -365,6 +371,7 @@ private:
             if (std::any_of(p.parts.data(),&a,[&](const Part& b) { return b.model==a.model && planet::length(b.up-a.up)==0; })) continue;        // one more look at the same thing
             const Vec at=a.up*(bed_-p.depth); const double d=planet::length(at-f.eye); if (d<=kAsk) all.push_back({d,&p,&a,at});
         }
+        if (!all.empty()) held_=f.seconds;
         std::sort(all.begin(),all.end(),[&](const Near& a, const Near& b) { return (a.part->model==chosen_)!=(b.part->model==chosen_) ? a.part->model==chosen_ : a.d<b.d; });      // the one a diver goes to first
         int coming=0; for (const auto& [n,h]:whole_) coming+=h.state==Hull::Asked;
         for (const auto& n:all) {
@@ -388,6 +395,7 @@ private:
     }
     /// Whole models the eye left half a minute ago are given back, all of them when the body itself is behind.
     void forget(gfx::Device& dev, double now) {
+        now_=now; if (held_>0 && now-held_>30) release(dev);
         for (auto h=whole_.begin();h!=whole_.end();) if (h->second.state==Hull::Ready && now-seen_[h->first]>30) { shown_.clear(); free(dev,h->second); h=whole_.erase(h); } else ++h;
     }
     /// Sorts what grows near the eye by shape and by how finely it is drawn, and sends the places to the card. Only when the eye has moved.

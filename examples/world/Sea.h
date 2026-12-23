@@ -46,6 +46,7 @@ public:
     Sea(SeaAir air, Heights heights, bool phone=false) : air_(std::move(air)), heights_(std::move(heights)), phone_(phone) {}
     const char* name() const override { return "sea"; }
     void ice(SeaIce i) { ice_=std::move(i); }
+    bool dry=false;                     // no ground in sight comes down to the water: far from every shore the waves are not worked out
     void instant(bool on) { instant_=on; sea_.instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
     void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_.set(m.engine()); }
@@ -65,7 +66,7 @@ public:
         return shaded_.init(dev,"sea under ice",{optics()+map+kShaded,textures()+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Multiply});
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
-        shown_=f.body==body_ && f.pixels>=1.5;
+        shown_=f.body==body_ && f.pixels>=1.5 && !dry;
         if (!shown_) return;
         clear(f); sea_.prepare(dev,look(f)); shade(dev,f);
     }
