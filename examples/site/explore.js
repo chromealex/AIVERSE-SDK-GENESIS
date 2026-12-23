@@ -606,7 +606,7 @@ async function go(id){
   if(/^(mine=|my-)/.test(id)){const f=await workshop();if(!f)return false;if(id[4]==='=')try{await f.load(id.slice(5));}catch(e){console.warn(e);}const w=worlds.find(x=>x.id===id)||worlds.find(x=>x.id==='my-star');if(now===w)forge.show(w);else open(w);return true;}
   if(id==='satellites'){crafts.set(true);id='earth';}
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
-  if(landed&&!arrive&&scene&&scene.lift&&!inSight(id)&&!worlds.some(x=>x.id===id))scene.lift();
+  if(landed&&!arrive&&scene&&scene.lift&&!inSight(id)&&(q=>!q||q.set==='far'&&!stars)(worlds.find(x=>x.id===id)))scene.lift();      // it has to be fetched first: the camera sets out all the same
   if(/^life-/.test(id)&&S.alien&&!await strange())return false;
   let w=inSight(id)||worlds.find(x=>x.id===id);if(w&&w.set==='far'&&!stars)await heavens();      // a planet of another star stands on the wheel inside its star
   w=w||S.solar&&await seek(id)||(await heavens()||{find(){}}).find(id);if(!w&&isles&&stars&&/^galaxy-/.test(id)){w=await isles.open(id).catch(e=>{console.warn(e);return null;});if(w)w=stars.take(w);}if(!w){standing=arrive=null;return false;}
