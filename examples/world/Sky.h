@@ -8,6 +8,7 @@
 //   sky.names(worlds, view, to, from, w, h)                                   // for the page, any time after look()
 //
 // Data and their sources: tools/world/sky.py. Stars keep their places in parsecs: on the way to another star they pass by.
+#include "Bc7.h"
 #include "Course.h"
 #include "Layer.h"
 #include <cstring>
@@ -64,7 +65,7 @@ public:
     }
     void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) {
         if(maps_[what].valid()) dev.destroyTexture(maps_[what]);
-        gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true; t.repeat=what==MilkyWay; t.label=what==MilkyWay ? "Milky Way" : "Galaxy"; maps_[what]=dev.createTexture(t); have_[what]=true;
+        maps_[what]=Bc7::picture(dev,w,h,rgba,what==MilkyWay ? "Milky Way" : "Galaxy",what==MilkyWay); have_[what]=true;
         if(what==Galaxy) giants(dev,w,h,rgba);
     }
     bool ready() const { return near_.count && have_[0] && have_[1]; }

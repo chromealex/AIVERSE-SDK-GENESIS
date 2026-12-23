@@ -359,14 +359,24 @@ void main() {
     void expect(int body) {
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; auto& n=nodes[k]; n.seen=now; if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e9}); }
     }
-    /// Drops what nobody has looked at for the longest time.
-    void trim(gfx::Device& dev, std::size_t most) {
-        while (nodes.size()>most) {
-            auto old=nodes.end();
-            for (auto i=nodes.begin();i!=nodes.end();++i) if (i->second.ready && i->first.level>0 && i->second.seen<now-2 && (old==nodes.end() || i->second.seen<old->second.seen)) old=i;
+    void free(gfx::Device& dev, Node& n) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
+    /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
+    /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
+    void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
+        for (int few=4;nodes.size()>most || (nodes.size()>calm && few>0);--few) {
+            const bool hard=nodes.size()>most; auto old=nodes.end();
+            for (auto i=nodes.begin();i!=nodes.end();++i) {
+                const Node& n=i->second; if (!n.ready || i->first.level<1 || n.seen>=now-(hard ? 2 : 30) || (old!=nodes.end() && n.seen>=old->second.seen)) continue;
+                if (!hard && (i->first.level<4 || (i->first.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
+                old=i;
+            }
             if (old==nodes.end()) return;
-            dev.destroyBuffer(old->second.vb); dev.destroyTexture(old->second.form); dev.destroyTexture(old->second.look); dev.destroyTexture(old->second.kind); nodes.erase(old);
+            free(dev,old->second); nodes.erase(old);
         }
+    }
+    /// The body is behind: its coarse ground stays for the way back, the rest comes again when it is asked for.
+    void rest(gfx::Device& dev, int body) {
+        for (auto i=nodes.begin();i!=nodes.end();) if (i->first.body==body && i->first.level>2 && i->second.ready) { free(dev,i->second); i=nodes.erase(i); } else ++i;
     }
     /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
     int depth(int body, Vec dir) const {
