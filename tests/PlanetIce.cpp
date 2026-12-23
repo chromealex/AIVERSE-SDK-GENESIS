@@ -204,6 +204,20 @@ void decks() {
         ground.deck(right,n,two);
         for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (one[i+n+1].share>.9f && two[i+1].share>.9f) apart=std::max(apart,std::fabs(double(one[i+n+1].up)-two[i+1].up)); }
     }
+    // The great bergs of the Earth stand in open water, the pack beyond it is whole.
+    {
+        const double R=6371000; std::vector<BergLane> all; double a=0, b=0; const int face=faceOf(direction(-72,-40),a,b);
+        for (int l=0;l<9 && all.size()<4;++l) { const double q=std::ldexp(1.,6); bergLanes({face,7,std::int32_t((a+1)*q)+l%3,std::int32_t((b+1)*q)+l/3},R,[](const Vec&) { return -4000.; },all); }
+        check(!all.empty(),"great bergs round Antarctica",0);
+        double inside=0, beyond=0; int seen=0;
+        for (const auto& w : all) {
+            const auto share=[&](double along,double side) {
+                double x=0, y=0; const Vec v=normalize(w.at+w.along*along+w.side*side); const int f=faceOf(v,x,y), level=16; const double q=std::ldexp(1.,level-1);
+                ground.deck({f,level,std::int32_t((x+1)*q),std::int32_t((y+1)*q)},n,two); double s=0; for (const auto& d:two) s+=d.share; return s/(row*row); };
+            inside=std::max(inside,share(w.half+w.wide*.5,0)); beyond+=share(-w.half-w.wide*2.5,0); ++seen;
+        }
+        check(inside<.2,"open water behind a berg",inside); check(beyond/std::max(seen,1)>.5,"and ice before it",beyond/std::max(seen,1));
+    }
     // On the line of the sea: what bears no ice lies under the water, else it is drawn as a floe without a colour, black, over the beach.
     int bare=0, iced=0; double lifted=-9;
     for (int k=0;k<8;++k) {

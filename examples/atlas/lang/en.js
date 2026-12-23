@@ -2865,6 +2865,7 @@ GENESIS_LANG({
 "Столовые айсберги откалываются от шельфовых ледников целыми полями: плоский верх, отвесные стены в десятки метров, а под водой в несколько раз больше, чем над ней.":"Tabular icebergs break off the ice shelves as whole fields: a flat top, sheer walls tens of metres high, and several times more under the water than above it.",
 "В 2000 году от шельфового ледника Росса откололся B-15, самый большой из измеренных айсбергов: около 11 тысяч квадратных километров, больше Ямайки. Здесь показаны айсберги поменьше.":"In 2000 B-15 broke off the Ross Ice Shelf, the largest iceberg ever measured: about 11 thousand square kilometres, more than Jamaica. The icebergs shown here are smaller.",
 "Сюда течение выносит гигантов из моря Уэдделла. Здесь они садятся на мель и тают, как A-68 в 2020 и 2021 годах и A23a в 2025 году.":"The current carries giants here from the Weddell Sea. They run aground and melt, as A-68 did in 2020 and 2021 and A23a in 2025.",
+"Айсберг-глыба":"Blocky iceberg",
 "Острые вершины":"Sharp peaks",
 "Арка":"Arch",
 "Издали":"From afar",

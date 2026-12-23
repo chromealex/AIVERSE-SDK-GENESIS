@@ -366,7 +366,7 @@ Where each of them lies is computed. The colour of a tile is that of its four pa
 measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
-`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
+`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
 eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.

@@ -95,7 +95,7 @@ class Atlas {
       const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
       return this.scene.go({ lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 });
     }
-    if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11 });
+    if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11, sun: s.sun });      // `sun`: the light the shape is best seen in, where winter has none
     else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 });
   }
 

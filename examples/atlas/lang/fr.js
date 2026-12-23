@@ -2963,6 +2963,7 @@ GENESIS_LANG({
 "Столовые айсберги откалываются от шельфовых ледников целыми полями: плоский верх, отвесные стены в десятки метров, а под водой в несколько раз больше, чем над ней.":"Les icebergs tabulaires se détachent des plateformes de glace par champs entiers : dessus plat, parois à pic de plusieurs dizaines de mètres, et plusieurs fois plus de glace sous l’eau qu’au-dessus.",
 "В 2000 году от шельфового ледника Росса откололся B-15, самый большой из измеренных айсбергов: около 11 тысяч квадратных километров, больше Ямайки. Здесь показаны айсберги поменьше.":"En 2000, B-15 s’est détaché de la barrière de Ross : le plus grand iceberg jamais mesuré, environ 11 mille kilomètres carrés, plus que la Jamaïque. Ceux montrés ici sont plus petits.",
 "Сюда течение выносит гигантов из моря Уэдделла. Здесь они садятся на мель и тают, как A-68 в 2020 и 2021 годах и A23a в 2025 году.":"Le courant porte ici des géants de la mer de Weddell. Ils s’échouent et fondent, comme A-68 en 2020 et 2021 et A23a en 2025.",
+"Айсберг-глыба":"Iceberg en bloc",
 "Острые вершины":"Pics aigus",
 "Арка":"Arche",
 "Издали":"De loin",

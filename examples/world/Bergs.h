@@ -30,7 +30,7 @@ public:
     explicit Bergs(Hooks h) : h_(std::move(h)) {}
     const char* name() const override { return "bergs"; }
     void instant(bool on) { instant_=on; }
-    void set(int body, double sea=0, std::uint32_t seed=11) { if (body==body_ && sea==sea_) return; body_=body; sea_=sea; seed_=seed; drop_=true; }
+    void set(int body, double sea=0, std::uint32_t seed=planet::kBergsOfEarth) { if (body==body_ && sea==sea_) return; body_=body; sea_=sea; seed_=seed; drop_=true; }
     int bergs() const { return int(shown_.size()); }
     int parts() const { return int(draw_.size()); }
     /// The nearest berg at least so long: where it floats, from the planet's centre, and its length. length 0: none around.
@@ -151,7 +151,6 @@ private:
         const double high=std::max(f.altitude,0.0); if (std::fabs(now_-stale_)<.5 && planet::length(f.eye-from_)<std::max(20.0,high*.1)) return;
         stale_=now_; from_=f.eye; near_.clear(); const Vec up=planet::normalize(f.eye); const double R=f.radius+sea_, horizon=std::sqrt(2*R*high+high*high)+30000; std::vector<const Body*> large;
         for (const int s:{3,0,1,2}) {        // the great ones first: the others keep clear of them
-           
             const auto& c=planet::kBergCells[s]; const int level=planet::bergLevel(c,R); const double side=planet::Tile{0,level,0,0}.side(R), far=std::min({c.most/(pixel*kLeast),side*(s ? 14 : 20),horizon}); if (high>far) continue;
             const int r=int(std::ceil(far/side))+1; const double across=2*std::ldexp(1.0,-level); double a, b; const int face=planet::faceOf(up,a,b); const int n=1<<level; const std::size_t first=large.size();
             const auto one=[&](int fc, int x, int y) {
@@ -160,14 +159,13 @@ private:
                 if (k.place.chance>=c.share) return;
                 k.at=k.place.up*R; const double d=planet::length(k.at-f.eye), length=k.place.seed.length; if (d-length>far || length/std::max(d-length,1.0)<pixel*kLeast) return;
                 if (now_-k.checked>2) { const Water w=h_.water(k.place.up); k.checked=now_; const double ice=std::clamp((w.ice-.01)/.14,0.0,1.0);
-                    const double deep=s==3 ? std::min(length*.45,k.place.seed.kind==planet::Berg::Tabular ? planet::kBergTable : planet::kBergTall) : length*(s ? .6 : .45);
+                    const double deep=s==3 ? planet::bergDraught(k.place.seed) : length*(s ? .6 : .45);
                     k.here=k.place.chance<c.share*(s==3 ? std::max(ice*.3,w.haunt.great) : std::max(ice,w.haunt.many)) && w.bed<-deep-3;
                     for (const Body* o:large) if (k.here && planet::length(o->at-k.at)<(o->place.seed.length+length)*.62) k.here=false;
                     const Vec east=planet::normalize(planet::cross({0,1,0},k.place.up)), north=planet::cross(k.place.up,east); k.y=k.place.up; k.x=east*std::cos(k.place.turn)+north*std::sin(k.place.turn); k.z=planet::cross(k.x,k.y); k.half=planet::bergHalf(length); }
                 if (k.here) { near_.push_back(&k); large.push_back(&k); }
             };
-            (void)first;
-            // Cells around the eye; past the edge of its face a cell is found again on the neighbour.
+                        // Cells around the eye; past the edge of its face a cell is found again on the neighbour.
             const int x0=int(std::floor((a+1)/across)), y0=int(std::floor((b+1)/across));
             for (int y=y0-r;y<=y0+r;++y) for (int x=x0-r;x<=x0+r;++x) {
                 if (x>=0 && y>=0 && x<n && y<n) { one(face,x,y); continue; }
