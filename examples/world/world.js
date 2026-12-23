@@ -74,23 +74,28 @@ const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
 function other(q, infos, epoch = 0) {
   const late = q.jd ? q.jd - epoch : 0, since = (phase, days) => (phase - 2 * Math.PI / days * late) % (2 * Math.PI);
-  const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), drawn((q.star.name || q.star.id) + ' turn') * 2 * Math.PI), aside = cross(n, to);
-  const S = window.GenesisStar, k = q.star.kelvin, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2];
+  const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), (q.turn ?? drawn((q.star.name || q.star.id) + ' turn')) * 2 * Math.PI), aside = cross(n, to);
+  const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2];
   const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: light.map(v => v / full) }];
+  // The middle may be a black hole whose gas shines on the planets (docs/film-planets.md): hole {outer: of the gas, in GM/c2, kelvin: of its hottest ring, even: 0..1, how much is taken off the difference between the side that comes nearer and the one that goes away, leans: degrees from the gas to the orbits}.
+  if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0 }); delete out[0].gravity; }
+  const aslant = pit && pit.leans ? v => { const t = pit.leans * RAD; return [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)]; } : null;
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
+    if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.surge) b.surge = p.surge;
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture; }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, drawn(p.id + ' season') * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
     if (p.gas && window.GenesisGas) {
       const { dayHours, map, ...look } = GenesisGas.of(p, q.star); Object.assign(b, look, { look: 'giant', sunlight: p.gas.fluxEarth, map: map && { width: map.width, height: map.height, data: map.rgba } });
+      if (p.tint && b.map) { const from = b.map.data, to = b.map.data = new Uint8ClampedArray(from.length); for (let i = 0; i < from.length; i += 4) { const v = .3 * from[i] + .6 * from[i + 1] + .1 * from[i + 2]; for (let k = 0; k < 3; k++) to[i + k] = v * p.tint[k]; to[i + 3] = from[i + 3]; } }      // the colour a film gave it
       if (dayHours && !p.gas.locked && p.dayHours == null) b.pole[3] = 360 / (dayHours / 24) + days;
     }
     const host = out.push(b) - 1; b.sign = [b.look, p.gas && JSON.stringify(p.gas), g && (p.key || g.seed), g && p.radiusEarth, b.rings && p.rings.key].join();
     for (const m of p.moons || []) {
-      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: m.radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i };
+      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: m.radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
   }
@@ -102,7 +107,7 @@ function other(q, infos, epoch = 0) {
 // Its colour is the share of light a grain gives back at 680, 550 and 440 nm, .96 .83 .69 (Schneegans 2024, CGF 43), over .95 of the air's formula.
 // Without the dust shadows there are black. From space it stays as it was: the map was taken through this dust already.
 const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], dust: 1 };
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; b.canopy = g.plants && g.plants.canopy || undefined; b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; b.canopy = g.plants && g.plants.canopy || undefined; b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
@@ -387,7 +392,7 @@ function island(q) {
 
 async function mount(canvas, o) {
   o = Object.assign({ past: HERE + 'bygone/' }, o);
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, relief: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -450,25 +455,39 @@ async function mount(canvas, o) {
     const SERVERS = ['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/'];      // two doors of one store: its twin in Europe answers 403 to all since Dec 2026 at the latest
     const all = new Map(), queue = [], most = o.lean ? 6e6 : 24e6; let server = 0, going = 0, broad = 0, kept = 0;
     const load = async (url, t) => { const end = setTimeout(() => t.stop.abort(), t.wait); try { const r = await fetch(url, t.far ? { signal: t.stop.signal, ...(t.from === null ? {} : { headers: { Range: `bytes=${t.from}-${t.from + t.size - 1}` } }) } : { signal: t.stop.signal, cache: 'force-cache' }); if (!r.ok || (t.far && t.from !== null && r.status !== 206)) throw new Error(url + ': ' + r.status); return [await r.arrayBuffer(), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(end); } };
+    // The packed heights of the land up to zoom `top` (Relief.cpp, tools/globe/earth_relief.py): 2 KB a tile and not 85. Until their index is here, or when
+    // their server is silent, the archive answers for them.
+    let press = null, top = -1, tired = 0; const pressing = new Map(), small = name => { const m = /^terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(name); return m && +m[1] <= top && performance.now() > tired ? m.slice(1).map(Number) : null; };
+    const flatten = () => { press.terminate(); press = null; top = -1; for (const q of pressing.values()) q[1](new Error('relief')); pressing.clear(); };
+    const pressed = (tile, turn) => new Promise((ok, no) => { const id = ++pressed.n; pressing.set(id, [ok, no]); press.postMessage({ tile, turn, id }); }); pressed.n = 0;
+    let open = !o.relief; const opening = new Promise(ok => {
+      if (!o.relief) return ok(); press = digger(); press.onerror = () => { flatten(); ok(); }; setTimeout(ok, 3000);
+      press.onmessage = ({ data: m }) => { if (m.top !== undefined) { top = m.top; if (top < 0) { console.warn('world: ' + m.why); flatten(); } return ok(); } const q = pressing.get(m.relief); pressing.delete(m.relief); if (m.bytes) q[0]([m.bytes, m.by]); else { tired = performance.now() + 20000; q[1](new Error(m.why)); } };
+      press.postMessage({ press: new URL(o.relief, location.href).href, stay: o.lean ? 90 : 300 });
+    });
+    opening.then(() => { open = true; });
     const tell = (t, w, id) => { if (!w.dead) w.postMessage(t.got ? { came: id, bytes: t.got[0], by: t.got[1] } : { came: id, why: t.why }); };
     // The measured heights of the Moon and Mars lie with a server that answers many questions over one line, so more of them go at a time.
-    const may = t => t.many ? broad < 10 : going < 6;
+    // While the simple ground of a place is on its way, towns and forests take no more than two lines: the ground stands first.
+    const may = t => t.tile || (t.many ? broad < 10 : going < (t.turn && pressing.size ? 2 : 6));
     const next = () => { for (;;) { let b = -1; for (let i = 0; i < queue.length; i++) if (may(queue[i]) && (b < 0 || (queue[i].turn - queue[b].turn || queue[i].zoom - queue[b].zoom) < 0)) b = i; if (b < 0) return; run(queue.splice(b, 1)[0]); } };      // what is in the picture before trees and stones, the coarse before the fine: a tile is drawn only once those above it stand
     const run = async t => {
-      if (t.many) broad++; else going++; const first = server; t.runs = true;
-      try { if (t.far) t.got = await load(t.url, t); else try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
+      if (t.tile) ; else if (t.many) broad++; else going++; const first = server; t.runs = true;
+      try { if (t.tile) try { t.got = await pressed(t.tile, t.turn); } catch (e) { t.tile = null; t.runs = false; if (t.asks.size) queue.push(t); return next(); } else if (t.far) t.got = await load(t.url, t); else try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
         // A refusal counts as "there is no such tile" only when both doors refuse.
         t.got = await load(SERVERS[1 - first] + t.name, t).catch(x => { throw /: 4\d\d$/.test(e.message) ? x : e; }); server = 1 - first;
       } if (all.get(t.name) === t) kept += t.got[0].byteLength; }
       catch (e) { t.why = String(e && e.message || e); if (all.get(t.name) === t) all.delete(t.name); }
-      if (t.many) broad--; else going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
+      if (t.tile) t.tile = null; else if (t.many) broad--; else going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
       for (const [n, x] of all) { if (kept <= most) break; if (x.got) { all.delete(n); kept -= x.got[0].byteLength; } } next();
     };
     return {
+      opening, get top() { return top; },
       /// `from`: a piece of a file by its whole address (the map of Overture for shores and towns), null: all of that file; undefined: a tile of the archive.
       ask(w, id, name, turn = 0, from, size, wait = 15000) {
-        const url = name, far = /^https:/.test(url); if (far) name = `${url} ${from} ${size}`; let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
-        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, many: far && url.endsWith('/heights.bin'), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
+        if (!open && /^terrarium\/\d\//.test(name)) return void opening.then(() => this.ask(w, id, name, turn, from, size, wait));
+        const url = name, far = /^https?:/.test(url); if (far) name = `${url} ${from} ${size}`; let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
+        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, tile: far ? null : small(name), many: far && url.endsWith('/heights.bin'), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
       },
       hurry(w, id, turn) { for (const t of queue) for (const a of t.asks) if (a.w === w && a.id === id) t.turn = Math.min(t.turn, turn); },
       leave(w, id) { for (const [n, t] of all) for (const a of t.asks) if (a.w === w && (!id || a.id === id)) { t.asks.delete(a); if (!t.asks.size) { all.delete(n); if (t.runs) t.stop.abort(); else queue.splice(queue.indexOf(t), 1); } if (id) return; } },
@@ -491,6 +510,7 @@ async function mount(canvas, o) {
       if (hired.delete(w)) { tired = performance.now() + 30000; return; }
       const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
     };
+    if (light) w.postMessage({ light });
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; return; }
@@ -504,6 +524,7 @@ async function mount(canvas, o) {
     };
     return w;
   };
+  let light = 0; archive.opening.then(() => { light = Math.max(archive.top, 0); for (const w of [...pool, ...hired]) w.postMessage({ light }); });
   while (pool.length < few) pool.push(hire());
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
   const veil = {}, rest = { free: 0 }, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
@@ -952,6 +973,8 @@ async function mount(canvas, o) {
     /// A check: sights of 960 that fall through the ground in the last frame. There must be none, whatever is loading.
     /// What the line of loading waits for, in words of the scene; empty when all is there. For a look from the console.
     waits() { return M.UTF8ToString(M._world_waits()); },
+    /// For checks: [level of the ground that lies there, level that belongs to it from this distance].
+    laid(body, lat, lon, distance) { const p = M._world_laid(names.indexOf(body), lat, lon, distance) >> 3; return [...M.HEAPF64.subarray(p, p + 2)]; },
     /// Whether the picture of the ground at a place is drawn: no spacecraft saw it from near (`made` of globe.json, 4 degrees a cell).
     built(lat, lon) {
       const b = scene.bodies[names.indexOf(view.state().body)], m = b && b.info && b.info.made; if (!m) return false;
@@ -1102,6 +1125,8 @@ async function mount(canvas, o) {
     look(x, y) { M._world_look(x, y); return this; }, get captured() { return document.pointerLockElement === canvas; },
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
     /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
+    /// Where a wave as high as a mountain comes next to a planet that has them (Surge.h): the place so many metres before it, in so many seconds, for go(). Null: none here.
+    surge(id, metres = 5000, seconds = 0) { const p = M._world_surge(names.indexOf(id), metres, seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2], speed: M.HEAPF64[p + 3] } : null; },
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
     /// How far a part of a place is: { step: 'lost' | 'coming' | 'light' | 'whole', share }. again: once more after a failure.

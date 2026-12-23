@@ -173,34 +173,43 @@ def paw(name, x, y, bone, r):
     return out
 
 
+def skull(p, male, back=False):
+    """The head of a lioness is large for her thin neck: it grows from the bridge of the nose backwards."""
+    k, at = 1. if male else 1.14, C(1.10, 0, 1.05)
+    return at + (np.asarray(p, float) - at) * (1 / k if back else k)
+
+
 def cat(male):
     def parts():
         thick = 1.08 if male else .98
-        t = [Tube("trunk", [[-.66, 0, .885, .09, .065], [-.58, 0, .875, .155, .12], [-.42, 0, .855, .188, .145], [-.20, 0, .842, .200, .150], [.02, 0, .826, .218, .165], [.24, 0, .81, .235, .172], [.42, 0, .825, .235, .155], [.56, 0, .85, .185, .125], [.64, 0, .87, .12, .085]],
+        t = [Tube("trunk", [[-.66, 0, .885, .10, .075], [-.58, 0, .870, .170, .130], [-.42, 0, .845, .205, .155], [-.20, 0, .820, .218, .160], [.02, 0, .800, .242, .178], [.24, 0, .785, .262, .190], [.42, 0, .805, .262, .175], [.56, 0, .84, .215, .150], [.64, 0, .87, .15, .110]],
                   ["pelvis", "pelvis", "pelvis", "spine", "spine", "chest", "chest", "chest", "chest"], .05, egg=.08),
-             ball("withers", [.30, 0, 1.010], [.24, .055, .050], "chest", .11, -3), ball("croup", [-.46, 0, .985], [.20, .060, .080], "pelvis", .10, 5),
-             Tube("neck", [[.42, 0, .90, .195, .118], [.55, 0, .955, .160, .108], [.67, 0, 1.01, .138, .102], [.76, 0, 1.05, .125, .098], [.83, 0, 1.075, .115, .095]], ["chest", "neck1", "neck2", "neck3", "head"], .06),
-             Tube("head", [[.82, 0, 1.085, .100, .095], [.90, 0, 1.100, .106, .116], [.98, 0, 1.085, .097, .108], [1.06, 0, 1.057, .080, .080], [1.14, 0, 1.030, .068, .065], [1.200, 0, 1.012, .058, .058], [1.230, 0, 1.006, .042, .048]], "head", .025, step=.012),
-             Tube("jaw", [[.90, 0, .995, .065, .084], [1.02, 0, .956, .052, .066], [1.13, 0, .930, .043, .052], [1.190, 0, .926, .034, .040]], "head", .022, step=.012),
-             ball("cheek", [.945, .072, 1.035], [.075, .066, .036], "head", .035, -24), ball("cheekbone", [1.005, .080, 1.062], [.055, .018, .016], "head", .025, -18),
-             ball("brow", [1.035, .054, 1.134], [.045, .015, .022], "head", .022, -24), ball("bridge", [1.14, 0, 1.083], [.105, .016, .032], "head", .03, -20),
-             ball("lip", [1.180, .038, .984], [.056, .045, .036], "head", .022, -14), ball("nose", [1.246, 0, 1.040], [.020, .018, .032], "head", .012, -58),
-             ball("nose hole", [1.260, .017, 1.032], [.011, .006, .008], "head", .006, -48, cut=True), ball("socket", [1.062, .068, 1.104], [.022, .014, .016], "head", .014, -28, cut=True),
-             Tube("mouth", [[1.055, .085, .945, .004, .02], [1.12, .072, .945, .004, .02], [1.19, .058, .949, .004, .02], [1.245, .014, .956, .004, .02]], "head", .007, step=.01, cut=True),
-             Tube("shoulder", [[.33, .075, 1.00, .07, .040], [.42, .110, .90, .115, .060], [.485, .125, .78, .098, .070], [.42, .130, .68, .098, .066], [.375, .130, .60, .078, .056]], ["scapula", "scapula", "humerus", "humerus", "radius"], .07),
-             Tube("forearm", [[.378, .130, .62, .080, .056], [.395, .130, .50, .064, .052], [.415, .128, .36, .050, .045], [.425, .127, .25, .045, .043], [.425, .127, .19, .046, .045], [.432, .127, .125, .042, .045], [.440, .127, .080, .044, .048]],
+             ball("withers", [.30, 0, 1.005], [.26, .070, .055], "chest", .12, -3), ball("croup", [-.46, 0, .985], [.22, .075, .075], "pelvis", .10, 5),
+             Tube("neck", [[.42, 0, .885, .215, .145], [.55, 0, .940, .188, .135], [.67, 0, .99, .168, .130], [.76, 0, 1.03, .155, .128], [.83, 0, 1.055, .142, .126]], ["chest", "neck1", "neck2", "neck3", "head"], .06),
+             Tube("head", [[.80, 0, 1.070, .115, .118], [.90, 0, 1.085, .122, .140], [.98, 0, 1.076, .111, .132], [1.055, 0, 1.058, .094, .104], [1.115, 0, 1.038, .082, .080], [1.160, 0, 1.026, .070, .066], [1.176, 0, 1.024, .056, .052]], "head", .025, step=.012),
+             Tube("jaw", [[.88, 0, .985, .085, .108], [1.00, 0, .945, .070, .090], [1.10, 0, .914, .056, .068], [1.142, 0, .910, .050, .054]], "head", .022, step=.012),
+             ball("cheek", [.945, .088, 1.015], [.085, .085, .042], "head", .035, -20), ball("cheekbone", [1.000, .100, 1.062], [.060, .022, .020], "head", .028, -18),
+             ball("brow", [1.030, .062, 1.136], [.048, .020, .021], "head", .024, -20), ball("bridge", [1.120, 0, 1.098], [.110, .032, .022], "head", .026, -15),
+             ball("lip", [1.152, .040, .984], [.060, .048, .044], "head", .016, -6), ball("nose", [1.214, 0, 1.060], [.026, .020, .038], "head", .010, -66),
+             ball("nose hole", [1.232, .022, 1.047], [.013, .006, .010], "head", .006, -48, cut=True), ball("socket", [1.062, .082, 1.106], [.022, .015, .015], "head", .014, -24, cut=True),
+             Tube("mouth", [[1.040, .105, .938, .004, .02], [1.10, .090, .934, .004, .02], [1.165, .072, .936, .005, .03], [1.228, .014, .946, .005, .03]], "head", .007, step=.01, cut=True),
+             Tube("shoulder", [[.33, .085, .99, .085, .050], [.42, .120, .89, .130, .072], [.485, .138, .77, .115, .084], [.42, .140, .67, .112, .080], [.375, .138, .59, .092, .070]], ["scapula", "scapula", "humerus", "humerus", "radius"], .07),
+             Tube("forearm", [[.378, .138, .62, .094, .070], [.395, .136, .50, .079, .066], [.415, .132, .36, .064, .058], [.425, .130, .25, .057, .055], [.425, .130, .19, .058, .057], [.432, .130, .125, .056, .060], [.440, .130, .080, .058, .064]],
                   ["humerus", "radius", "radius", "radius", "cannon", "cannon", "hoof"], .035),
-             ball("elbow", [.335, .130, .60], [.045, .028, .030], "radius", .04, 40),
-             Tube("thigh", [[-.50, .085, .90, .150, .080], [-.465, .120, .78, .155, .080], [-.40, .130, .67, .118, .068], [-.355, .132, .58, .080, .056]], ["femur", "femur", "femur", "tibia"], .07),
-             ball("buttock", [-.575, .070, .80], [.13, .062, .060], "femur", .06, 78),
-             Tube("gaskin", [[-.358, .132, .60, .080, .055], [-.430, .128, .50, .064, .047], [-.530, .124, .385, .044, .036], [-.592, .122, .305, .042, .035], [-.592, .122, .22, .034, .034], [-.577, .122, .135, .034, .037], [-.555, .122, .080, .040, .045]],
+             ball("elbow", [.330, .136, .60], [.050, .034, .036], "radius", .04, 40),
+             Tube("thigh", [[-.50, .090, .90, .160, .088], [-.460, .124, .77, .172, .092], [-.40, .134, .66, .140, .082], [-.360, .134, .57, .100, .070]], ["femur", "femur", "femur", "tibia"], .07),
+             ball("buttock", [-.580, .074, .79], [.14, .070, .066], "femur", .06, 78),
+             Tube("gaskin", [[-.365, .134, .60, .098, .068], [-.435, .130, .50, .082, .060], [-.525, .126, .385, .060, .048], [-.582, .124, .305, .054, .045], [-.585, .124, .22, .045, .045], [-.572, .124, .135, .046, .050], [-.555, .124, .080, .053, .060]],
                   ["tibia", "tibia", "tibia", "metatarsus", "metatarsus", "metatarsus", "toe"], .035),
-             ball("hock point", [-.622, .122, .318], [.034, .015, .018], "metatarsus", .025, 68), *paw("fore paw", .455, .127, "hoof", 1.0), *paw("hind paw", -.540, .122, "toe", .92),
-             Tube("tail", [[-.63, 0, .985, .044, .044], [-.745, 0, .92, .030, .030], [-.845, 0, .72, .022, .022], [-.895, 0, .50, .018, .018], [-.965, 0, .33, .016, .016]], ["pelvis", "tail1", "tail1", "tail2", "tail2"], .04)]
-        if male:
-            t.append(Tube("ruff", [[.50, 0, .93, .235, .165], [.64, 0, .985, .225, .175], [.78, 0, 1.04, .185, .165], [.86, 0, 1.08, .135, .130]], ["chest", "neck1", "neck3", "head"], .07))
+             ball("hock point", [-.622, .124, .318], [.034, .020, .022], "metatarsus", .030, 68), *paw("fore paw", .452, .130, "hoof", 1.28), *paw("hind paw", -.542, .124, "toe", 1.14),
+             Tube("tail", [[-.63, 0, .975, .050, .050], [-.745, 0, .91, .034, .034], [-.845, 0, .72, .025, .025], [-.895, 0, .50, .021, .021], [-.965, 0, .33, .019, .019]], ["pelvis", "tail1", "tail1", "tail2", "tail2"], .04)]
+        if male:                                                           # the body of the mane: what is left of it far away, where no hair is drawn
+            t.append(Tube("ruff", [[.40, 0, .87, .235, .185], [.50, 0, .875, .315, .235], [.62, 0, .925, .325, .250], [.74, 0, .985, .285, .240], [.84, 0, 1.030, .225, .205], [.90, 0, 1.050, .165, .165]], ["chest", "chest", "neck1", "neck3", "head", "head"], .06))
         big = 1.12 if male else 1.
         for q in t:
+            if q.name in CAT_HEAD:
+                q.s[:, :3] = skull(q.s[:, :3], male)
+                q.s[:, 3:] *= 1. if male else 1.14
             if q.name in ("forearm", "gaskin", "neck", "jaw", "lip") or "paw" in q.name and q.name.count(" ") == 1:
                 q.s[:, 3:] *= thick
             q.s, q.k = q.s * big, q.k * big
@@ -217,6 +226,12 @@ def cat_paint(B, v, n, rng):
     return {"face": get(CAT_HEAD), "nose": get({"nose", "nose hole"}), "ruff": get({"ruff"}), "tail": near["tail"][0], "at": near["tail"][1]}
 
 
+def mane_tone(p):
+    """Tawny round the face, dark over the shoulders and the chest."""
+    back = step(.88, .58, p[:, 0] / 1.12)
+    return _mix(C(.27, .140, .058), C(.060, .034, .020), np.clip(back * .85 + .35 * fbm(p * 9, 4), 0, 1))
+
+
 def cat_coat(big, male):
     def f(a, v, n):
         u = v / big
@@ -226,27 +241,28 @@ def cat_coat(big, male):
         c = _mix(c, pale, np.maximum(step(-.25, -.8, n[:, 2]) * step(.50, .62, z), step(.10, .06, y) * step(.58, .40, z) * .6) * .9)
         c = _mix(c, C(.30, .165, .070), step(.24, .55, fbm(u * 34, 12, 2)) * step(.66, .30, z) * (0 if male else .35))                   # faint spots a lioness keeps on her legs
         face = a["face"]
-        eye = np.linalg.norm((np.c_[x, y, z] - [1.062, .064, 1.105]) * [.9, 1, 1.25], axis=1)
-        c = _mix(c, pale * 1.12, face * np.maximum(step(.985, .955, z) * step(.94, 1.04, x), step(.050, .030, eye) * step(1.110, 1.095, z)) * .85)
-        c = _mix(c, C(.052, .032, .022), face * step(.0245, .0185, eye))
-        c = _mix(c, C(.052, .032, .022), face * step(.007, .003, np.abs((x - 1.090) * .75 + (y - .046))) * step(1.097, 1.085, z) * step(1.040, 1.055, z) * step(1.060, 1.075, x) * .6)       # the tear line
+        x, y, z = skull(np.c_[x, y, z], male, True).T
+        eye = np.linalg.norm((np.c_[x, y, z] - [1.060, .078, 1.106]) * [.9, 1, 1.25], axis=1)
+        c = _mix(c, pale, face * np.maximum(step(.955, .925, z) * step(1.02, 1.12, x) * .85, step(.060, .036, eye) * step(1.110, 1.095, z)) * .85)
+        c = _mix(c, C(.052, .032, .022), face * step(.030, .022, eye))
+        c = _mix(c, C(.052, .032, .022), face * step(.007, .003, np.abs((x - 1.088) * .75 + (y - .058))) * step(1.097, 1.085, z) * step(1.040, 1.055, z) * step(1.060, 1.075, x) * .6)       # the tear line
         for i in range(4):                                                 # rows of whiskers
-            row = np.abs(z - (1.004 - .013 * i + .10 * (1.185 - x)))
-            c = _mix(c, C(.05, .032, .024), face * step(.0028, .0012, row) * step(.2, .7, np.sin((x + .004 * i) * 2 * np.pi / .017)) * step(1.145, 1.155, x) * step(1.215, 1.205, x) * step(.03, .04, y) * .8)
-        c = _mix(c, C(.040, .026, .021), step(.25, .45, a["nose"]) * step(1.232, 1.240, x) * step(1.066, 1.056, z))
-        c = _mix(c, C(.035, .022, .018), face * step(.0055, .0025, np.abs(z - (.945 + .055 * np.clip(x - 1.12, 0, 1)))) * step(1.06, 1.08, x) * .8)
+            row = np.abs(z - (1.004 - .012 * i + .10 * (1.170 - x)))
+            c = _mix(c, C(.05, .032, .024), face * step(.0028, .0012, row) * step(.2, .7, np.sin((x + .004 * i) * 2 * np.pi / .017)) * step(1.115, 1.130, x) * step(1.190, 1.180, x) * step(.04, .05, y) * .8)
+        c = _mix(c, C(.040, .026, .021), face * step(1.205, 1.211, x + .35 * np.maximum(z - 1.066, 0)) * step(1.020, 1.026, z - .55 * np.maximum(y - .012, 0)) * step(.047, .041, y))
+        c = _mix(c, C(.035, .022, .018), face * step(.0085, .0045, np.abs(z - (.936 + .16 * np.clip(x - 1.165, 0, 1)))) * step(1.05, 1.08, x) * .9)
         if male:
-            c = _mix(c, C(.105, .058, .030), np.clip(a["ruff"], 0, 1) * step(.9, .7, face))
+            c = _mix(c, mane_tone(v) * .55, step(.15, .60, a["ruff"]) * step(.9, .6, face))                        # darker than the hair: far away, where no hair is drawn, this is the mane
         c = _mix(c, C(.040, .027, .020), a["tail"] * step(3.5, 3.9, a["at"]))
         c = c * (1 + .14 * fbm(v * [26, 40, 40], 7, 3) + .10 * fbm(v * 5, 9))[:, None]
-        return _mix(np.clip(c, .004, .9), C(.05, .036, .028), step(.012, .006, z)), np.where(a["nose"] > .6, .4, .85)
+        return _mix(np.clip(c, .004, .9), C(.05, .036, .028), step(.012, .006, u[:, 2])), np.where(a["nose"] > .6, .4, .85)
     return f
 
 
-def cat_sheets(big):
+def cat_sheets(big, male):
     def sheets(low):
         nu, nv = (9, 7) if low else (70, 60)
-        v, f, uv = ear(C(.900, .078, 1.172) * big, [.02, .52, .85], [.90, .35, .05], .112 * big, .060 * big, cup=1.5, nu=nu, nv=nv, tip=.58)
+        v, f, uv = ear(skull(C(.900, .098, 1.148), male) * big, [-.10, .62, .70], [.90, .40, .05], .088 * big, .062 * big, cup=1.15, nu=nu, nv=nv, tip=1.0)
         inside = uv[:, 2] > 0
         c = np.where(inside[:, None], C(.50, .39, .27), C(.36, .21, .10))
         c = _mix(c, C(.045, .030, .022), ~inside * step(.25, .5, uv[:, 0]) * step(.98, .86, uv[:, 0]) * .9)                             # the black mark behind the ear
@@ -261,13 +277,12 @@ def lion_hairs(rng):
     b = 1.12
     at = lambda p: p / b
     back = lambda p: step(.90, .60, at(p)[:, 0])
-    tone = lambda p: _mix(C(.30, .165, .072), C(.062, .034, .020), np.clip(back(p) * .9 + .35 * fbm(p * 9, 4), 0, 1))
-    long = lambda p: (.12 + .15 * back(p) * step(.36, .55, at(p)[:, 0]) + .06 * step(.95, .75, at(p)[:, 2])) * b
+    long = lambda p: (.09 + .10 * back(p) + .05 * step(.95, .75, at(p)[:, 2])) * b
     lie = lambda p: np.stack([-.85 + .35 * step(.95, .75, at(p)[:, 2]), .15 * np.sign(p[:, 1]), -.75 - .5 * step(1.1, .85, at(p)[:, 2])], 1)
-    ring = lambda p: (at(p)[:, 0] < .935 - .45 * np.clip(at(p)[:, 2] - 1.12, 0, 1)) & (at(p)[:, 0] > .36 + .35 * step(.95, .70, at(p)[:, 2]))
-    mane = fur(body, rng, 3000, (.36 * b, -.3, .66 * b), (.96 * b, .3, 1.24 * b), long, .019, tone, lie, keep=ring, spread=.20, droop=.35, off=.55)
-    crown = fur(body, rng, 420, (.80 * b, -.16, 1.12 * b), (.925 * b, .16, 1.24 * b), .11 * b, .014, C(.24, .125, .055), (-.8, 0, .25), spread=.25, droop=.5, off=.9)
-    chin = fur(body, rng, 300, (.92 * b, -.09, .86 * b), (1.185 * b, .09, .925 * b), .042 * b, .010, C(.40, .29, .17), (-.7, 0, -.8), spread=.18, droop=.2)
+    ring = lambda p: (at(p)[:, 0] < .945 - .35 * np.clip(at(p)[:, 2] - 1.12, 0, 1)) & (at(p)[:, 0] > .33 + .12 * step(.95, .70, at(p)[:, 2]))
+    mane = fur(body, rng, 3300, (.33 * b, -.36, .52 * b), (.96 * b, .36, 1.30 * b), long, .021, mane_tone, lie, keep=ring, spread=.20, droop=.35, off=.55)
+    crown = fur(body, rng, 420, (.80 * b, -.12, 1.12 * b), (.915 * b, .12, 1.28 * b), .09 * b, .015, C(.27, .145, .065), (-.8, 0, .10), spread=.25, droop=.5, off=.6)
+    chin = fur(body, rng, 300, (.92 * b, -.09, .86 * b), (1.165 * b, .09, .915 * b), .036 * b, .010, C(.40, .29, .17), (-.7, 0, -.8), spread=.18, droop=.2)
     belly = fur(body, rng, 260, (.0, -.06, .54 * b), (.42 * b, .06, .64 * b), .07 * b, .012, C(.13, .075, .040), (-.7, 0, -.8), spread=.2)
     return [mane, crown, chin, belly, tuft(rng, C(-.93, 0, .42) * b, C(-.965, 0, .32) * b, 260, .13, (.030, .020, .015), .012)]
 
@@ -278,13 +293,13 @@ def lioness_hairs(rng):
 
 def cat_entry(male):
     b = 1.12 if male else 1.
-    J = {"pelvis": (-.48, 0, .93), "spine": (-.10, 0, .92), "chest": (.24, 0, .93), "neck1": (.48, 0, .94), "neck2": (.61, 0, .985), "neck3": (.72, 0, 1.03), "head": (.83, 0, 1.08), "ear": (.892, .074, 1.168),
+    J = {"pelvis": (-.48, 0, .93), "spine": (-.10, 0, .92), "chest": (.24, 0, .93), "neck1": (.48, 0, .94), "neck2": (.61, 0, .985), "neck3": (.72, 0, 1.03), "head": (.83, 0, 1.08), "ear": tuple(skull((.895, .096, 1.145), male)),
          "tail1": (-.64, 0, .98), "tail2": (-.86, 0, .68), "scapula": (.33, .085, 1.0), "humerus": (.50, .125, .78), "radius": (.36, .130, .60), "cannon": (.425, .127, .205), "hoof": (.437, .127, .085), "foreTip": (.545, .127, 0),
          "femur": (-.48, .09, .88), "tibia": (-.335, .130, .595), "metatarsus": (-.602, .122, .305), "toe": (-.560, .122, .080), "hindTip": (-.455, .122, 0)}
     g = {"stride": 1.22 * b, "period": 1.16 * b ** .5, "duty": {"fore": .64, "hind": .64}, "phase": {"hind": 0., "fore": .22}, "lift": .070 * b, "roll": 40, "flex": {"fore": 52, "hind": 26}, "blade": 14, "sink": .035 * b, "bob": .009 * b, "nod": 2.0,
          "sway": {"tail1": (3, 9, 1, 0), "tail2": (4, 14, 1, -.9), "earL": (2, 3, 1, 0), "earR": (2, -3, 1, 1.)}}
-    return {"parts": cat(male), "paint": cat_paint, "coat": cat_coat(b, male), "relief": body_relief, "sheets": cat_sheets(b), "hairs": lion_hairs if male else lioness_hairs, "bump": _bump(230 / b, .0024 * b, False),
-            "cell": .0078 * b, "cage": .012 * b, "soft": .028 * b, "eyes": [(tuple(C(1.058, .0570, 1.104) * b), .0165 * b)], "eye": (.21, .10, .020), "joints": {k: tuple(C(*v) * b) for k, v in J.items()}, "gait": g,
+    return {"parts": cat(male), "paint": cat_paint, "coat": cat_coat(b, male), "relief": body_relief, "sheets": cat_sheets(b, male), "hairs": lion_hairs if male else lioness_hairs, "bump": _bump(230 / b, .0024 * b, False),
+            "cell": .0078 * b, "cage": .012 * b, "soft": .028 * b, "eyes": [(tuple(skull(C(1.057, .0760 if male else .0715, 1.107), male) * b), .0190 * b)], "eye": (.21, .10, .020), "joints": {k: tuple(C(*v) * b) for k, v in J.items()}, "gait": g,
             "facts": {"latin": "Panthera leo", "kg": 190 if male else 125}, "seed": 5}
 
 

@@ -61,10 +61,12 @@ const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;
 const waters = () => { const s = O.star(sys.star), k = Math.sqrt(s.light); return zone ? zone.map(v => v * k / zoneLight) : [.75 * k, .95 * k, 1.67 * k, 1.77 * k]; };
 
 const paints = new Map(), looked = new Map();
+// A planet without a ground in the words of world/gas.js: the scene and the picture in the list are painted from the same map.
+function cloudy(q, p, r) { const locked = !!value(r, 'locked'); return { massEarth: p.m, gravityG: p.m / p.r ** 2, fluxEarth: O.star(q.star).light / p.a ** 2, teqK: value(r, 'equilibriumK'), locked, hours: locked ? S.days(q, p) * 24 : p.day || 10, seed: p.seed }; }
 function look(p, m) {      // the picture on the wheel and the colour from afar, from the model's numbers
   const r = known(p, m), b = m || p, own = m ? { mass: O.moonMass(m.r), radius: m.r / O.RE } : { mass: p.m, radius: p.r }, gas = !m && O.made(p.m, p.r) === 'gas';
   const q = { id: 'my-' + b.id + b.seed, radius: own.radius, surface: r ? r.verdict.surface : gas ? 'envelope' : 'rocky', climate: r && r.verdict.climate, ground: r && value(r, 'surfaceK'), teq: r && value(r, 'equilibriumK'), warm: r && value(r, 'warmestK'), night: null, pa: value(r, 'pressurePa'), ocean: value(r, 'oceanPermille'), stage: r ? STAGES.indexOf(r.verdict.stage) : 0, teff: O.star(sys.star).kelvin, locked: !!value(r, 'locked'), melt: !!value(r, 'magmaOcean') };
-  const key = JSON.stringify(q) + !!p.ring; if (looked.get(b.id) !== key || !paints.has(b.id)) { const v = GenesisView.look(q), c = document.createElement('canvas'); c.width = c.height = 192; GenesisView.paint(c, v, { fill: .9 }); looked.set(b.id, key); paints.set(b.id, { url: c.toDataURL('image/webp', .9), colour: (v.kind ? v.land[0] > .5 ? v.c3 : v.c1 : v.c2).map(x => clamp(x * .7, .01, .9)) }); }
+  const airy = !m && r && !solid(r) && window.GenesisGas, key = JSON.stringify(q) + !!p.ring + (airy ? p.m : ''); if (looked.get(b.id) !== key || !paints.has(b.id)) { const v = GenesisView.look(q), c = airy ? GenesisGas.face({ id: q.id.slice(0, q.id.length - String(b.seed).length), radiusEarth: p.r, gas: cloudy(sys, p, r) }, O.star(sys.star), 192, .9) : document.createElement('canvas'); if (!airy) { c.width = c.height = 192; GenesisView.paint(c, v, { fill: .9 }); } looked.set(b.id, key); paints.set(b.id, { url: c.toDataURL('image/webp', .9), colour: (v.kind ? v.land[0] > .5 ? v.c3 : v.c1 : v.c2).map(x => clamp(x * .7, .01, .9)) }); }
   return paints.get(b.id);
 }
 let sunFace = {}; function sunPicture(k) { if (sunFace.k !== k) { const c = document.createElement('canvas'); c.width = c.height = 192; GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); sunFace = { k, url: c.toDataURL('image/webp', .9) }; } return sunFace.url; }
@@ -103,7 +105,7 @@ function system(q = sys, still = true) {
     planets: q.planets.flatMap((p, i) => {
       if (!alive(i)) return []; const r = of(p), locked = !!value(r, 'locked'), torn = still && p.moons.find((m, k) => (fault(i, k) || {}).what === 'ring'), day = value(r, 'dayHours') || p.day || 24;
       return [{ id: 'my-' + p.id, name: p.n, au: p.a, e: p.e, days: O.period(p.a, s.mass), phase: p.f, apsis: p.w, tiltDeg: locked ? 0 : p.tilt, dayHours: locked ? 0 : day, radiusEarth: p.r, color: (paints.get(p.id) || {}).colour,
-        ...(r && !solid(r) ? { gas: { massEarth: p.m, gravityG: p.m / p.r ** 2, fluxEarth: s.light / p.a ** 2, teqK: value(r, 'equilibriumK'), locked, hours: locked ? S.days(q, p) * 24 : p.day || 10 } } : globe(p)),
+        ...(r && !solid(r) ? { gas: cloudy(q, p, r) } : globe(p)),
         ...(torn ? { rings: ring(p, torn.seed, true) } : p.ring ? { rings: ring(p, p.seed) } : {}),
         moons: p.moons.flatMap((m, k) => alive(i, k) ? [{ id: 'my-' + m.id, name: m.n, radiusKm: m.r, km: m.a, days: S.moonDays(p, m), e: 0, phase: m.f, color: (paints.get(m.id) || {}).colour, ...globe(p, m) }] : []) }];
     }) };
@@ -187,7 +189,7 @@ function panel() {
         + dial('r', T('Размер'), { min: 0, max: 1, get: () => { const [a, b] = O.limits(p.m); return Math.log(p.r / a) / Math.log(b / a); }, set: v => { const [a, b] = O.limits(p.m); p.r = a * (b / a) ** v; }, say: () => compare(p.r, T('Земли')) })
         + dial('a', T('Орбита'), { min: .005, max: 80, log: true, get: () => p.a, set: v => { p.a = +v.toPrecision(4); }, say: v => v < .1 ? T('{n} млн км', { n: sig(v * 149.6) }) : T('{n} а. е.', { n: sig(v, 3) }), back: '--track:var(--zone)' })
         + dial('e', T('Вытянутость орбиты'), { min: 0, max: .9, get: () => p.e, set: v => { p.e = +v.toFixed(3); }, say: v => v < .005 ? T('круг') : T.num(v, 2) })
-        + (of === 'gas' ? '' : dial('water', T('Вода'), { min: 0, max: 1000, log: true, get: () => p.water, set: v => { p.water = +v.toPrecision(2); }, say: v => v ? compare(v, T('от земной')) : T('сухо') }) + dial('air', T('Воздух'), { min: 0, max: 1e5, log: true, get: () => p.air, set: v => { p.air = +v.toPrecision(2); }, say: v => v ? compare(v / 1000, T('от земного')) : T('нет') }))
+        + (of === 'gas' ? '' : dial('water', T('Вода'), { min: 0, max: 1000, log: true, get: () => p.water, set: v => { p.water = +v.toPrecision(2); }, say: v => v ? compare(v, T('от земной')) : T('сухо') }) + dial('air', T('Атмосфера'), { min: 0, max: 1e5, log: true, get: () => p.air, set: v => { p.air = +v.toPrecision(2); }, say: v => v ? compare(v / 1000, T('от земной')) : T('нет') }))
         + dial('tilt', T('Наклон оси'), { min: 0, max: 90, get: () => p.tilt, set: v => { p.tilt = Math.round(v); }, say: v => Math.round(v) + '°' })
         + `<h3>${T('Спутники')}</h3><canvas class="forge-moons" role="img" aria-label="${T('Спутники')}"></canvas><div class="chips">${chip('moon', swatch(LOOKS.moon), T('Добавить спутник'))}${chip('ring', 'background:none;border:3px double #e2cfae;border-radius:50%;transform:scaleY(.45)', T('Кольца'), !!p.ring)}</div>`
         + `<div class="forge-keep">${button('fly', 'down', T('Подлететь'), 'main')}${button('twin', 'twin', T('Копия'))}${button('drop', 'bin', T('Убрать'))}</div></div>`;
@@ -196,7 +198,7 @@ function panel() {
       h += `<div class="forge-in">${name(m.n, w.title)}<canvas class="forge-moons" role="img" aria-label="${T('Спутники')}"></canvas>`
         + dial('mr', T('Размер'), { min: 50, max: Math.min(8000, p.r * O.RE * .6), log: true, get: () => m.r, set: v => { m.r = Math.round(v); }, say: v => compare(v / 1737, T('Луны')), marks: [[1737, T('Луна')]] })
         + dial('ma', T('Расстояние'), { min: p.r * O.RE * 1.05, max: Math.max(O.leash(p, s.mass) * 2.2, p.r * O.RE * 8), log: true, get: () => m.a, set: v => { m.a = Math.round(v); }, say: v => T('{n} тыс. км', { n: sig(v / 1000, 3) }), back: '--track:var(--leash)' })
-        + (big ? dial('mwater', T('Вода'), { min: 0, max: 1000, log: true, get: () => m.water, set: v => { m.water = +v.toPrecision(2); }, say: v => v ? compare(v, T('от земной')) : T('сухо') }) + dial('mair', T('Воздух'), { min: 0, max: 1e5, log: true, get: () => m.air, set: v => { m.air = +v.toPrecision(2); }, say: v => v ? compare(v / 1000, T('от земного')) : T('нет') }) : '')
+        + (big ? dial('mwater', T('Вода'), { min: 0, max: 1000, log: true, get: () => m.water, set: v => { m.water = +v.toPrecision(2); }, say: v => v ? compare(v, T('от земной')) : T('сухо') }) + dial('mair', T('Атмосфера'), { min: 0, max: 1e5, log: true, get: () => m.air, set: v => { m.air = +v.toPrecision(2); }, say: v => v ? compare(v / 1000, T('от земной')) : T('нет') }) : '')
         + `<p class="forge-facts">${T('Ближе красной черты планета разорвёт спутник в кольцо, дальше второй он улетит')}</p><div class="forge-keep">${button('fly', 'down', T('Подлететь'), 'main')}${button('twin', 'twin', T('Копия'))}${button('drop', 'bin', T('Убрать'))}</div></div>`;
     }
     h += `<p class="forge-note">${T('Всё здесь расчёт: климат считает модель GENESIS, движение считается по закону тяготения')}</p>`;

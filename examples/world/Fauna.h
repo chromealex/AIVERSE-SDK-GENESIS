@@ -33,7 +33,7 @@ public:
         struct Form {
             double share=1, low=.92, high=1.06;                 // against the other looks; sizes against the grown animal
             float tint[3]{1,1,1};
-            int most=1000;                                      // in one herd
+            int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
             int beast=-1; double speed=1, stride=1;             // of that model
         };
@@ -182,8 +182,9 @@ private:
     static void choose(Flock& h, const Kind& k, One& m, bool young) {
         if (young && std::none_of(k.forms.begin(),k.forms.end(),[](const auto& f) { return f.young; })) young=false;     // a calf looks like the grown ones, only small
         const auto open=[&](std::size_t f) { return k.forms[f].young==young && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].most; };
+        for (std::size_t f=0;f<k.forms.size() && m.form<0;++f) if (open(f) && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].least) m.form=int(f);
         double sum=0; for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) sum+=k.forms[f].share;
-        double q=h.roll()*sum; for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) { m.form=int(f); if ((q-=k.forms[f].share)<=0) break; }
+        double q=h.roll()*sum; if (m.form<0) for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) { m.form=int(f); if ((q-=k.forms[f].share)<=0) break; }
         if (m.form<0) return;
         const auto& f=k.forms[std::size_t(m.form)]; if (m.size>.8f || f.young) m.size=float(f.low+(f.high-f.low)*h.roll());
     }
@@ -272,7 +273,10 @@ private:
             }
             // The pace follows the pose, so no foot slides while the pose changes.
             const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
-            const double way=(f ? f->speed : k.speed)*std::sqrt(double(m.size))*m.beat*going(m)*dt; m.x+=std::sin(m.yaw)*way; m.y+=std::cos(m.yaw)*way; m.phase+=way/((f ? f->stride : k.stride)*m.size);
+            const double way=(f ? f->speed : k.speed)*std::sqrt(double(m.size))*m.beat*going(m)*dt, x=m.x+std::sin(m.yaw)*way, y=m.y+std::cos(m.yaw)*way;
+            // It cannot turn on the spot, so before somebody in its way it halts: never one body in another.
+            if (way>0 && std::any_of(h.all.begin(),h.all.end(),[&](const One& o) { const double l=std::hypot(o.x-x,o.y-y); return &o!=&m && l<between(m,o)*.5 && l<std::hypot(o.x-m.x,o.y-m.y); })) { if (m.act==Deed::Walk) go(m,rest(h),1.5+4*h.roll()); continue; }
+            m.x=x; m.y=y; m.phase+=way/((f ? f->stride : k.stride)*m.size);
         }
     }
     bool path(Flock& h, One& m) const {
@@ -280,7 +284,7 @@ private:
         for (const auto& o:h.all) if (&o!=&m) { const double x=o.x-m.x, y=o.y-m.y; if (std::hypot(x,y)<between(m,o)*1.5 && x*std::sin(m.yaw)+y*std::cos(m.yaw)>std::hypot(x,y)*.5) return false; }
         for (int i=0;i<8;++i) { const double a=h.roll()*2*planet::kPi, r=h.room*std::sqrt(h.roll()), x=h.goalX+r*std::cos(a), y=h.goalY+r*std::sin(a);
             if (i<6 && std::cos(std::atan2(x-m.x,y-m.y)-m.yaw)<-.3) continue;
-            if (std::any_of(h.all.begin(),h.all.end(),[&](const One& o) { return &o!=&m && std::hypot(o.x-x,o.y-y)<between(m,o)*1.15; })) continue;
+            if (std::any_of(h.all.begin(),h.all.end(),[&](const One& o) { return &o!=&m && (std::hypot(o.x-x,o.y-y)<between(m,o)*1.15 || (o.act==Deed::Walk && std::hypot(o.toX-x,o.toY-y)<between(m,o)*1.15)); })) continue;
             m.toX=x; m.toY=y; return true; }
         return false;
     }

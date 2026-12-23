@@ -47,7 +47,7 @@ function say(p){
   if(p.type==='none')return T('Ни размер, ни масса этой планеты ещё не измерены, поэтому её вид неизвестен.');
   if(!p.solid)return T(!p.t?'Твёрдой поверхности, скорее всего, нет. Температура неизвестна, поэтому цвет условный.':p.t>1400?'Твёрдой поверхности нет. Так горячо, что облака состоят из каменной пыли, а сама планета светится.':p.radius<5&&p.t>220&&p.t<1100?'Твёрдой поверхности нет. Высокая дымка прячет облака и делает цвет бледным.':p.t>800?'Твёрдой поверхности нет. Горячий тёмный газ почти не отражает свет.':p.t>300?'Твёрдой поверхности нет. Для водяных облаков здесь слишком тепло, и чистый газ выглядит синим.':p.t>150?'Твёрдой поверхности нет. Небо закрывают белые облака из воды.':'Твёрдой поверхности нет. Холодный мир под облаками из аммиака и метана.');
   if(p.melt||p.ground>1350)return T('Так жарко, что камень на поверхности плавится.');
-  return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты воздух, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотный воздух держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
+  return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты атмосферу, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотная атмосфера держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
 }
 
 // Planets of pulsars: the archive knows no light of their stars, so a heat counted from it means nothing; size and kind are those of the scene.
@@ -68,7 +68,7 @@ for(const p of all){
   const w={id:p.id,cat:p,set:'far',kind:'planet',parent:null,order:99,gassy:!p.solid,gravity:p.solid&&p.g||undefined,radiusKm:p.radius?p.radius*6371:undefined,meanC:p.t?p.t-C0:undefined,
     minC:p.solid&&p.ground&&p.night?p.night-C0:undefined,maxC:p.solid&&p.ground&&p.warm?p.warm-C0:undefined,au:p.au||undefined,periodDays:p.period||undefined,ecc:p.ecc??undefined,guess:p.ecc==null,locked:!!p.locked,
     starK:p.teff||5772,starL:p.teff&&p.lum||null,starM:p.mstar||undefined,ly:p.ly||undefined,star:p.ly?[p.ra,p.dec,p.ly]:null,year:p.year};
-  let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=paint(p,176,.92).toDataURL('image/png'))});
+  let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=(cloudy(w)||paint(p,176,.92)).toDataURL('image/png'))});
   words(w);worlds.push(w);byId.set(w.id,w);
 }
 
@@ -103,6 +103,8 @@ if(nested){
 // Its face on the wheel: its own colour; a star ten times larger is drawn larger by a third, else the small ones would be points.
 function portrait(w){const n=176,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=w.dead?7:n/2*clamp(.6+.22*Math.log10(w.starR),.2,.84);GenesisStar.paint(g,n/2,n/2,r,w.starK,1);
   g.globalCompositeOperation='destination-in';const q=g.createRadialGradient(n/2,n/2,r,n/2,n/2,n/2);q.addColorStop(0,'#000');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,n,n);return c.toDataURL('image/png');}
+// A gas planet the scene can fly to is painted from the same map as there (world/gas.js): the picture in the list and the planet are one.
+function cloudy(w){if(!window.GenesisGas||!w.gassy||!w.flies)return null;const h=hostOf.get(w.cat),q=h&&h.system&&h.system(),me=q&&q.planets.find(k=>k.id===w.id);return me&&me.gas?GenesisGas.face(me,q.star,176):null;}
 // The system for the scene. A radius from the mass: rock, then gas (Chen and Kipping 2017), the same lines as tools/world/systems.py.
 function system(w){
   if(!w.host)return null;const planets=[];
@@ -191,7 +193,7 @@ function rows(p){
   row('Радиус',p.radius&&limit(p,'r')+T('×{x} Земли',{x:two(p.radius)}),how(p,'r'));
   row(p.kind==='msini'?'Масса, не меньше':'Масса',p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)}),!/[rm]/.test(p.est+p.lim)&&p.mass>2*(p.radius/.77)**3.7?'опубликовано, но тяжелее железного шара того же размера':how(p,'m'));
   if(p.ground&&p.solid)row('На поверхности',ground(p.ground),MOD);
-  row(p.solid?'Без учёта воздуха':'Температура',(p.teq||p.model)&&deg(p.teq||p.model),p.teq&&!p.est.includes('t')?'по публикации':'оценка');
+  row(p.solid?'Без учёта атмосферы':'Температура',(p.teq||p.model)&&deg(p.teq||p.model),p.teq&&!p.est.includes('t')?'по публикации':'оценка');
   if(p.g&&p.solid)row('Тяжесть',two(p.g)+' g',MOD);
   row('Год',p.period&&limit(p,'p')+(p.period>800?T.n(+(p.period/365.25).toPrecision(3),'год'):T.n(+p.period.toPrecision(3),'день',2)),how(p,'p'));
   row('До своей звезды',p.au&&limit(p,'a')+T('{n} а. е.',{n:T.num(p.au,p.au<.1?4:p.au<10?2:0)}),how(p,'a'));
@@ -222,7 +224,7 @@ function dress(el){
   el.querySelector('.far-paper').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open);});el.scrollTop=0;
 }
 function paper(el,w){
-  if(w.kids)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящим воздухом вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
+  if(w.kids)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящей атмосферой вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
   el.innerHTML=`<section class="far-paper"><p class="kind">${T(KIND[p.type])}</p><h2>${esc(w.title)}</h2><p>${esc(say(p))}${zone?' '+T(zone):''}</p>${p.stageNo?`<p class="fine">${T(STAGE[p.stageNo])}. ${T('Есть ли там жизнь на самом деле, никто не знает.')}</p>`:''}
 <dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
 <p class="ways">${page?`<a href="${page}">${T('Подробная страница')}</a>`:''}${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>
