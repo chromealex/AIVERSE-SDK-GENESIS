@@ -160,6 +160,7 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
+    if (auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get())) bed->drained([of=h.get()](Vec d) { return of->sunken(d); });
     h->level(builtAt); ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
 /// The next place of a walk; `begins`: after a jump or a new one.
@@ -238,13 +239,17 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int k=0;k<world::kTexels*world::kTexels;++k) { nx[k]*=relief; ny[k]*=relief; const float n=std::hypot(nx[k],ny[k]); if (n>.95f) { nx[k]*=.95f/n; ny[k]*=.95f/n; } }
     most=std::min(most*relief,.95f);
     const double shore=2*t.side(R)/N; const bool dry=!std::isfinite(sea);
+    // Land below the sea that no sea reaches: there the level lies under the ground instead.
+    static bool sunken[W*W]; const planet::Heights* measured=!dry && low<0 && high>-450 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    for (int k=0;k<W*W;++k) sunken[k]=measured && heights[k]<0 && heights[k]>-450 && measured->sunken(planet::normalize(points[k]));
+    const auto brim=[&](int k) { return sunken[k] ? heights[k]-std::max(shore,5.) : sea; };
     bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
     // Skin of lava: sand and rock both high, which no other ground has. What their sum has over 255 is its share (Macro.h).
     const auto flow=[](int c, int lava) { return std::uint8_t(c+(255-c)*lava/255); };
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
         const int k=j*world::kTexels+i; const auto& c=cover[at(i,j)];
-        const double deep=std::clamp((sea-heights[at(i,j)])/shore,-1.0,1.0);
+        const double deep=std::clamp((brim(at(i,j))-heights[at(i,j)])/shore,-1.0,1.0);
         const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+(deep>0 ? std::max(std::lround(deep*127),1l) : std::lround(deep*127)))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
         std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
@@ -258,7 +263,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         Vec q=p;
         const int u=i&1, v=j&1;
         if (u || v) q=(points[at((i-u)*step,(j-v)*step)]+points[at((i+u)*step,(j+v)*step)])*.5;
-        world::Knot k{{float(d.x),float(d.y),float(d.z)},float(planet::dot(q-p,up)),float(std::clamp(sea-heights[at(i*step,j*step)],-1e6,1e6)+down)};
+        world::Knot k{{float(d.x),float(d.y),float(d.z)},float(planet::dot(q-p,up)),float(std::clamp(brim(at(i*step,j*step))-heights[at(i*step,j*step)],-1e6,1e6)+down)};
         reach=std::max(reach,float(planet::length(d)));
         return k;
     };
