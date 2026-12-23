@@ -34,6 +34,14 @@ struct Hills final : SpaceWorlds {
         for(int o=0;o<11 && l>=finest;++o) { h+=a*std::sin(p.x/l*6.28+o*1.7)*std::cos(p.y/l*6.28+o*.9)*std::sin(p.z/l*6.28+1.1*o+.6); a*=.52; l*=.5; } return h;
     }
 };
+/// A train on the ground of a planet: 100 m long, five metres up, going north at 40 m/s.
+struct Rails final : SpaceWorlds {
+    using SpaceWorlds::SpaceWorlds; int train=-1, planet=-1; double lat=48.9, lon=2.36;
+    double ground(int, Vec, double) const override { return 40; }
+    Vec inside(int i) const { return i==train ? SpaceWorlds::anchor(planet).axes.out(genesis::planet::direction(lat,lon)*(space.bodies[std::size_t(planet)].radius+45)) : Vec{}; }
+    Vec apart(int a, int b) const override { const int i=a==train ? planet : a, j=b==train ? planet : b; const Vec v=inside(b)-inside(a); return i==j ? v : SpaceWorlds::apart(i,j)+v; }
+    Anchor anchor(int i) const override { if(i!=train) return SpaceWorlds::anchor(i); Anchor a=SpaceWorlds::anchor(planet); a.radius=50; a.closest=4; a.craft=true; a.host=planet; a.star=a.star-inside(i); return a; }
+};
 int bad=0;
 void fail(const std::string& what) { if(++bad<=30) std::printf("FAIL %s\n",what.c_str()); }
 
@@ -333,6 +341,11 @@ int main() {
       if(one.turn>5 || one.jump>.35) fail("another choice: "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); }
     { Course c; c.start(w,earth); c.fly(w,mars); c.ready(false); for(int k=0;k<1200;++k) c.step(w,dt); const double wait=c.view().focus; if(!c.flying() || wait<1e7) fail("does not wait for the destination");
       c.ready(true); for(int k=0;k<400;++k) c.step(w,dt); if(c.flying()) fail("does not go on after waiting"); }
+    // To a train or an airliner near the eye: low and short, never through the ground, and it is in the picture at the end.
+    for(const double high:{300.,2500.,60e3,260e3}) for(const double off:{0.,.01,.05}) { Rails r{s}; r.date=w.date; r.train=iss; r.planet=earth; Course c; Spot at; at.direction=genesis::planet::direction(48.9+off,2.36-off); at.distance=high; at.tilt=.5; at.heading=1;
+      const std::string what="to a train from "+std::to_string(int(high))+" m, "+std::to_string(off)+" degrees"; const double R=s.bodies[std::size_t(earth)].radius; c.start(r,earth,at); for(int k=0;k<5;++k) c.step(r,dt); c.fly(r,iss); Watch one; double top=0, low=1e30, t=0;
+      do { t+=dt; r.date+=dt/86400; r.lat+=40*dt/111195; c.step(r,dt); const double h=length(c.view().from(r,earth))-R; top=std::max(top,h); low=std::min(low,h); one.see(r,c.view(),what); } while(c.flying() && t<30);
+      if(c.flying() || t>9) fail(what+": "+std::to_string(t)+" s"); if(top>high*1.2+8000) fail(what+": rises to "+std::to_string(top)+" m"); if(low<43) fail(what+": goes down to "+std::to_string(low)+" m"); if(!sees(r,c.view(),iss,1.6)) fail(what+": it is not in the picture"); if(one.turn>6 || one.jump>.3) fail(what+": turns "+std::to_string(one.turn)+" degrees, jumps "+std::to_string(one.jump)); }
     // Ahead into a giant from its overview, a look around in the clouds, back out the same way, in again and out by looking up.
     { Air air{s}; Course c; air.c=&c; air.giant=saturn; air.date=w.date; c.start(air,saturn); const double R=s.bodies[std::size_t(saturn)].radius; double most=0, high=0; Vec was;
       const auto go=[&](double ahead, double seconds) { for(int k=0;k<int(seconds/dt);++k) { if(ahead) c.cruise(ahead*dt,0); c.step(air,dt); const Vec e=c.view().eye; if(!std::isfinite(length(e))) { fail("into a giant: not a number"); return; } high=length(e)-R; if(length(was)>0) most=std::max(most,length(e-was)/(std::fabs(high)+2e4)); was=e; } };
