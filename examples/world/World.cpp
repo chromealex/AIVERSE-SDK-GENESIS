@@ -927,6 +927,7 @@ public:
     }
 
     // ---- another age of a body
+    int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
     int aged=-1;                    // the body that stands at another age; -1: all are today's
     struct Today { AirModel model; bool airy=false, sea=false; double star=1; } today;
     /// Null: back to today.
@@ -1050,6 +1051,7 @@ public:
 
     render::Camera camera;
 
+    bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
@@ -1285,6 +1287,7 @@ public:
         ground.begin(seconds);
         if (frames>20 && altitude<2e5 && ground.warm(*dev,lean)) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
+        if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
         views.resize(n);
         // Distance from the star at which white is white: that of the world at hand; a goal at another star says nothing about this one.
         const int lit=near!=sun ? near : hostOf(course.body());
@@ -1667,6 +1670,8 @@ EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, dou
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
 }
+/// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
+EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
 /// An animal of the walk; speed: metres a second of its clip. Returns its number, -1 when the file is broken.

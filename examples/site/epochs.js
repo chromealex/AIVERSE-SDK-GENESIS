@@ -99,7 +99,7 @@ function words() {
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
   input.value = Math.round(x * 1e4); input.setAttribute('aria-label', $('.age small').textContent); input.setAttribute('aria-valuetext', span(q) + '. ' + $('.when').textContent + '. ' + a);
-  $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null);
+  $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
 function dress() {      // the track: the planet from afar above, the light of its star below
@@ -131,7 +131,7 @@ async function come(w) {
   await Promise.all([script('world/era.js'), script('atlas/time.js')]); const b = where(w), next = b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
   if (t != null && next && w !== world) s.view.ready(next, b, w.id).catch(() => {});
   // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age
-  if (t != null && world && w !== world && s.view.state().flying) { const t0 = performance.now(); while (s.view.state().flying && s.view.state().body !== w.id && performance.now() - t0 < 9000) { await new Promise(ok => setTimeout(ok, 120)); if (me !== turn) return; } }
+  if (t != null && world && w !== world && s.view.state().flying) { const t0 = performance.now(); while (s.view.state().flying && s.view.state().body !== w.id && performance.now() - t0 < 25000) { await new Promise(ok => setTimeout(ok, 120)); if (me !== turn) return; } }
   const same = world && (world.set === 'solar') === (w.set === 'solar') && (w.set === 'solar' || world.id === w.id), left = world; if (!same && t != null) { view.era(null, left.id); t = null; }
   view = s.view; world = w; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
 }
