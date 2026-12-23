@@ -1,6 +1,6 @@
 // The ground while its tiles are on their way, without a renderer: they come in any order, some as drafts whose heights are metres off, and the
 // eye moves and turns over the bed of a sea and over land. No piece of ground in the picture may be missing or drawn twice, and no fine draft
-// may stand beside tiles made in full.
+// may stand beside tiles made in full. Where all is of drafts still, as at the end of a flight, they are to be seen.
 #include "Ground.h"
 #include <cstdio>
 #include <random>
@@ -26,7 +26,7 @@ void bake(const Ground::Key& k, double level, double off, Sheet& o) {
 void travel(aiverse::gfx::Device& dev, const std::string& name, double level, double over, double within) {
     Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, drafts=0, frames=0, coarse=0, seen=0; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -36,10 +36,12 @@ void travel(aiverse::gfx::Device& dev, const std::string& name, double level, do
         float3 planes[4]; const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
         const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th);
         ground.begin(step*.05); ground.choose(f,pixel,planes,false,v,within);
+        if (step<60) ground.scout(f,pixel,planes,v);
         const auto list=ground.wishes;
+        int draft=0, whole=0; for (const auto& t:v.tiles) if (t.node->tile.side(R)/kGrid<=6) ++(t.node->draft ? draft : whole);
+        mixed+=draft && whole; early+=step<60 && draft>3; last=step>890 ? last+draft : 0;
         if (step>40) {
             ++frames;
-            for (const auto& t:v.tiles) { const double texel=t.node->tile.side(R)/kGrid; if (t.node->draft && texel<=6) ++drafts; }
             for (int i=-9;i<=9;++i) for (int j=0;j<14;++j) {
                 const double far=1.5*std::pow(1.42,j), a=heading+i*.055; if (far>std::min(within,2000.)*.8) break;
                 const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)), at=d*(R+land(d,level))-f.eye; const float3 q=f.toSceneAxis(at); bool in=true;
@@ -54,13 +56,14 @@ void travel(aiverse::gfx::Device& dev, const std::string& name, double level, do
             }
         }
         // Coarse ones come soon, the rest in any order; a picture may wait for some for seconds.
-        for (const auto& w:list) if (w.key.level<4 || random()<(rest ? .5 : .06)) {
+        for (const auto& w:list) if (w.key.level<4 || random()<(rest || w.draft ? .5 : .06)) {
             bake(w.key,level,w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<=6 ? 2.4 : 0,*sheet); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
         }
         if (step==899) for (const auto& t:v.tiles) if (const double way=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach,0.); way<over*2) coarse=std::max(coarse,t.node->tile.level);
     }
     check(seen>20000,name+": places looked at",seen); check(holes==0,name+": places without ground",holes); check(twice==0,name+": places drawn twice",twice);
-    check(drafts==0,name+": fine drafts beside whole tiles, in "+std::to_string(frames)+" pictures",drafts); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
+    check(mixed==0,name+": pictures with fine drafts beside whole tiles, of "+std::to_string(frames),mixed);
+    check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
 }
 }
 

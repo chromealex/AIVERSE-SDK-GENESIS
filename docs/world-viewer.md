@@ -804,13 +804,34 @@ Measured heights come through the page (`archive` in `world.js`): each tile of t
 
 The way from orbit down to a place steps over every level of the ground, and most of those tiles stand in the picture for a moment or not at all. Such tiles are **drafts** (`Heights::draft`, `world_draft`): their heights come from a few wide zooms (3, 6, 8, 10 and 12) which neighbours and the next levels share. A draft that stays in the picture is asked for once more in full and replaced (`Ground::take`), so what is seen at rest is the same as without drafts.
 
-Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So a draft with less than six metres between texels never stands in the picture: it only leads to finer tiles, and until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine draft) and `beds()` in `planet_ground`.
+Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than six metres between texels is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`.
 
 Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
 
 The line to the archive is the limit (a tile of heights is about 75 KB), so a new layer should ask for nothing that the picture does not need. Zoom 12 for level ground under towns is asked for only where something is built.
 
 The archive answers with tiles down to zoom 15 everywhere, but most of the land has a measurement every 30 m, and all of them stand in zoom 12: finer tiles are the same numbers drawn larger. `Heights::known` reads the sources named in the tile of zoom 12 and stops there; Norway and Austria (10 m) go on to 13, the Arctic (5 m) to 14, lidar to 15. Finer relief is worked out, as before. At 1280 x 720 and 1.2 MB/s, against the build of 7af21a4e: Musandam from 32 km 17 to 11 s and 15 to 7 MB, the Alps from 2 km 22 to 13 s and 24 to 11 MB, a fjord in Norway from 8 km 30 to 18 s and 36 to 27 MB (cloud, network modelled, drawing off).
+
+**A chosen place comes before everything else.** From the press on, `Ground::scout` asks for the ground the picture will show at the end of the flight (`Course::bound`, `over`), all its levels at once, as drafts; the ground passed on the way comes after it. The houses of a town there are asked for at the same time (`Cities::bound`). A flight over the same body brings the eye to the place in about two seconds (`Course::glide`).
+
+Drafts of the Earth read **packed heights**: all land up to zoom 9, wavelets of the difference to the wider tile, some 2 KB a tile instead of 75 (the codec of the application, `tools/desktop/Relief.h`). They lie in the branch `relief` as `index.bin`, `0.bin` and `1.bin`, 192 MB, made by `tools/globe/earth_relief.py`; the option `relief` of `mount` (`--relief` of `site.py`) names the address. One worker reads them by pieces and unpacks for all (`Relief.cpp`). If the branch does not answer, the archive above serves the drafts as before. Levels that need no more than zoom 9 are whole at once; the others are asked for again in full.
+
+Time from the press until the ground of the place is within two levels of what is due there, 1.2 MB/s, 30 ms to 90 ms an answer, in Chromium without a video card (`view.laid(body, lat, lon, distance)` tells the level there is and the level due):
+
+| Place | before | now |
+| --- | --- | --- |
+| Alps from 10 km | 4.4 s | 0.8 s |
+| Alps from 2 km | 4.3 s | 1.4 s |
+| Paris | 7.6 s | 0.8 s |
+| Labrador | 6.7 s | 1.3 s |
+| Fjord in Norway | 5.9 s | 2.0 s |
+| Tycho, the Moon | 3.7 s | 0.4 s |
+| Gale, Mars | 4.2 s | 0.7 s |
+| Olympus Mons | 8.4 s | 0.5 s |
+
+On the Mac over the real net, 1280 x 720, the processor busy with other builds, two runs each, from the press until the camera is at the place and its ground is there: Alps 4.8 to 2.1 s, Labrador 10.8 to 1.9, the fjord 6.3 to 2.4, Tycho 4.9 to 1.9, Paris 6.5 to 3.7, Gale 11.5 to 5.3; one of the two runs in Paris and at Gale was slow (4.4 and 8.7 s), the other took 2.9 and 1.8.
+
+A draft waits for its packed heights and for nothing else: neither for the squares of built-up land (300 KB each) nor for roads. While packed heights are on their way, files of towns and forests take two lines of the net at most (`archive` in `world.js`). The widest packed zooms, 0 to 4, come soon after the start. The plain houses of a town are built during the flight (`Cities::early`).
 
 ## The sea on phones
 

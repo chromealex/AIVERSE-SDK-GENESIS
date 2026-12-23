@@ -387,6 +387,10 @@ public:
     int wanted() const { return trip_.on ? trip_.to : goal_>=0 ? goal_ : on_; }
     bool flying() const { return trip_.on || goal_>=0; }
     bool inOverview() const { return overview_ && !trip_.on; }
+    /// The place on its body a flight ends at; null: none was named, or the camera is there.
+    const Spot* bound() const { return glide_.on ? &glide_.to : then_ && (trip_.on || goal_>=0) ? &*then_ : nullptr; }
+    /// Where the camera will stand over a place of a body whose ground is `ground` metres above the radius, and its axes, both in the axes of the body.
+    std::pair<Vec,Axes> over(Anchor b, const Spot& s, double ground) const { b.axes={}; auto [base,look]=stand(b,s,ground); return {base+look.z*s.distance,look}; }
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
@@ -651,13 +655,13 @@ private:
         to.distance=std::max(to.distance,b.closest); to.direction=unit(to.direction);
         Glide g; g.on=true; g.from=spot_; g.to=to; const Vec c=cross(spot_.direction,to.direction); const double sn=length(c);
         g.arc=std::atan2(sn,dot(spot_.direction,to.direction)); g.axis=sn>1e-12 ? c*(1/sn) : east(spot_.direction);
-        g.path=Path(spot_.distance,to.distance,g.arc*radius_,false); g.seconds=clamp(1+g.path.length*kRho*.22,1.2,6);
+        g.path=Path(spot_.distance,to.distance,g.arc*radius_,false); g.seconds=clamp(.9+g.path.length*kRho*.13,1.2,1.9);      // two seconds after the choice the place fills the picture; its ground is asked for meanwhile (Ground::scout)
         glide_=g; placed_=true; overview_=false; slack_=0;
     }
     void slide(double dt) {
         using namespace course;
         Glide& g=glide_; const double S=g.path.length; const double h=S*1e-3, swing=g.path.across>0 && h>0 ? g.arc*(g.path.at(std::min(g.s+h,S)).done-g.path.at(std::max(g.s-h,0.)).done)/(g.path.across*2*h) : 0;
-        pace(g.s,g.v,S,std::min(S/g.seconds*1.2,1.4/std::max(swing,1e-9)),g.seconds,dt);       // from high above the body itself must not spin past
+        pace(g.s,g.v,S,std::min(S/g.seconds*1.2,2.4/std::max(swing,1e-9)),g.seconds,dt);       // from high above the body itself must not spin past
         const double k=S>1e-9 ? clamp(g.s/S,0,1) : (g.s=S,1.); const auto p=g.path.at(g.s);
         spot_.direction=unit(rotate(g.from.direction,g.axis,g.arc*(g.path.across>0 ? clamp(p.done/g.path.across,0,1) : k)));
         spot_.distance=p.distance; const double e=smooth(0,1,k), flat=1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(spot_.distance));

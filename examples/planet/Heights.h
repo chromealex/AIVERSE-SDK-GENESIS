@@ -84,6 +84,10 @@ public:
     void draft(bool on) { drafts=on; }
     bool draft() const { return drafts; }
     bool sketch(bool on) const override { return std::exchange(drafts,on); }
+    /// The zooms up to this one come packed, next to nothing each: drafts keep to them and take each level's own. 0: none do.
+    void packed(int zoom) { light=zoom; }
+    /// Whether a draft with this mesh step differs from the tile in full.
+    bool drafty(double step) const { return ready && spacing(step)>0 && std::log2(2*kPi*6378137/256/step)-.7>=light; }
 
     /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
     std::vector<std::string> wants(const Tile& tile,int n) const {
@@ -269,7 +273,7 @@ private:
     mutable std::unordered_map<std::uint64_t,Coast> shores;
     std::size_t keep;
     std::function<double(Vec)> built_;
-    bool ready=false; mutable bool drafts=false;
+    bool ready=false; mutable bool drafts=false; int light=0;
     double sheetStep=0;
     int sheetSize=0;
     const Fields* polar=nullptr;
@@ -352,6 +356,7 @@ private:
         if (want>kTold && !drafts) want=std::min(want,known(s)-1e-9);
         const double whole=std::floor(want);
         const int most=s.lat<-60 ? 8 : kFinest, a=int(std::clamp(whole,0.,double(most))), b=int(std::clamp(whole+1,0.,double(most)));
+        if (drafts && light) { if (b<=light) return (want-whole)/.15>=1 ? Zoom{b,b,1} : Zoom{a,b,std::min((want-whole)/.15,1.)}; return {light,light,1}; }
         if (drafts) { const int q=b>=12 ? 12 : b>=10 ? 10 : b>=8 ? 8 : b>=6 ? 6 : std::min(b,3); return {q,q,1}; }
         const double mix=std::min((want-whole)/.15,1.);
         return mix>=1 ? Zoom{b,b,1} : Zoom{a,b,mix};
