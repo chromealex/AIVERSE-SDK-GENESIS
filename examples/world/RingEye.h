@@ -5,10 +5,11 @@
 //   RingEye eye;  if (RingEye::ahead(band, R, place, ray)<1e30) eye.start(body, place, look);      // the ray meets the rings before the planet
 //   eye.wheel(-.16, ray);          // logarithm of the distance, positive outwards; what lies on the ray stays on it
 //   eye.stroke(ahead,aside,up,fast);  eye.look(dx,dy);
+//   eye.drift(angle);              // the ring has carried it on about the axis: eye and look together, so nothing stirs in the picture but what moves by itself
 //   each frame:  if (eye.on()) eye.step(dt, band, R, field);   if (eye.gone()) ...                  // back to the camera of the planet
 //
 // Metres, the axes of the planet: the rings lie in y=0. `field` knows the blocks (Rings.h): gap(place) to the nearest one, out(place) away from it,
-// meet(place, ray, most) the one on a ray, near(place) one to fly to, aim(place, reach, there) the nearest place in the plane that has blocks at all.
+// keep(block) the same block where it is now, meet(place, ray, most) the one on a ray, near(place) one to fly to, aim(place, reach, there) the nearest place in the plane that has blocks at all.
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,13 @@ public:
     void stroke(double ahead, double aside, double up, bool fast) {
         const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); keys_={ahead/l,aside/l,up/l}; fast_=fast; pushed_=ahead!=0 || aside!=0 || up!=0; if (pushed_) { left_=0; goal_.reset(); aim_.reset(); }
     }
+    /// Rides with the ring: turned about the axis by an angle as atan2(z,x) grows.
+    void drift(double a) {
+        const double c=std::cos(a), s=std::sin(a); const auto t=[&](Vec v) { return Vec{v.x*c-v.z*s,v.y,v.x*s+v.z*c}; };
+        eye_=t(eye_); way_=t(way_); ray_=t(ray_); heading_=std::remainder(heading_-a,2*planet::kPi); if (goal_) goal_->at=t(goal_->at); if (aim_) aim_=t(*aim_);
+    }
+    /// How much of the ring's motion the camera takes on: all of it down among the blocks, none high over them, where the whole ring is seen to turn.
+    double rides() const { const double t=std::clamp(std::log(std::max(std::fabs(eye_.y),1.)/3e5)/std::log(100.),0.,1.); return 1-t*t*(3-2*t); }
     bool moving() const { return left_!=0 || pushed_ || planet::length(way_)>1e-3; }
 
     template<class Field> void step(double dt, Band b, double R, const Field& field) {
@@ -63,7 +71,7 @@ public:
         // Straight ahead to a gap between narrow rings: the hand meant the ring beside it.
         if (keys_.x>.9) if (const double to=ahead(b,R,eye_,f);to<1e29 && to>200) if (Vec q;field.aim(eye_+f*to,to*.15,q)) want=want+aside(q-eye_,f)*(full/to*2.5);
         way_=way_+(want-way_)*(1-std::exp(-dt*5)); if (!pushed_ && planet::length(way_)<1e-3) way_={};
-        Vec go=way_*dt;
+        Vec go=way_*dt; if (goal_ && left_!=0) field.keep(*goal_);
         // The wheel.
         if (std::fabs(left_)>1e-3) {
             const double s=std::clamp(left_*std::min(1.,dt*9),-6*dt,6*dt); left_-=s; go=go+(s<0 ? nearer(-s,b,R,field) : farther(s,R)); roll_*=std::exp(-std::fabs(s)*.6);
@@ -72,8 +80,8 @@ public:
         const double long_=planet::length(go);
         if (long_>0) {
             const int n=over>200 || room_>200 ? 1 : std::clamp(int(std::ceil(long_/std::max(.4*room_,.04))),1,32);
-            for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); if (std::fabs(eye_.y)<40) for (int k=0;k<3;++k) { const auto [away,gap]=field.out(eye_); if (gap>=kClear) break; eye_=eye_+away*(kClear-gap); } }
-        }
+            for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); clear(field); }
+        } else clear(field);          // the blocks move too: one that drifts into the eye shoves it along
         const double low=planet::length(eye_)-R; if (low<R*.02) eye_=eye_*((R*1.02)/planet::length(eye_));
         const double q=std::hypot(eye_.x,eye_.z), band=std::hypot(eye_.y,std::max({b.inner-q,q-b.outer,0.}));
         // The planet's own camera goes on: far from the rings with none in view, high over them on the way out, or when the planet is what the wheel is after.
@@ -100,6 +108,7 @@ private:
     std::optional<Block> goal_;
     std::optional<Vec> aim_;
 
+    template<class Field> void clear(const Field& field) { if (std::fabs(eye_.y)<40) for (int k=0;k<3;++k) { const auto [away,gap]=field.out(eye_); if (gap>=kClear) break; eye_=eye_+away*(kClear-gap); } }
     static Vec aside(Vec to, Vec ray) { return to-ray*planet::dot(to,ray); }
 
     /// Part of the way to what the pointer is on: a block, the rings, or on through them.
