@@ -240,11 +240,10 @@ public:
         outward(was);
         if(spot_.distance>far_*.68 && was<far_ && !(aimed_ && grip_==Loose)) { overview_=true; slack_=std::log(spot_.distance/far_); }
     }
-    /// How far a pixel of the hand turns the body, radians: with the ground, but never faster than a planet in its overview. What has no ground of its own,
-    /// a belt, a craft, a black hole, turns as that planet does.
-    double grasp(double height) const {
-        const double most=1/std::sin(std::atan(std::max(2*have_[2]*kLens,.02)))-1; return (free_ ? most : std::min(spot_.distance/radius_,most))*kLens/(height/2);
-    }
+    /// How far a pixel of the hand turns the body, radians: with the ground close by, and never faster than kTurn for half the height of the picture.
+    /// So a system of planets, a belt, a craft and a black hole turn alike from any distance, whatever the radius of the body in their middle.
+    static constexpr double kTurn=1.05;
+    double grasp(double height) const { return (free_ ? kTurn : std::min(spot_.distance/radius_*kLens,kTurn))/(height/2); }
     /// The ground follows the hand; pixels of a picture `height` tall.
     void pan(double dx, double dy, double height) {
         if(busy()) return;
@@ -252,7 +251,8 @@ public:
         // In the overview the body turns as a globe on its axis does: the hand may bring a pole to the middle, not beyond. Over it north would jump to the other side.
         if((overview_ || ((free_ || spot_.distance>far_) && spot_.tilt<.05)) && std::fabs(course::wrap(spot_.heading))<.2) {
             Vec& d=spot_.direction; const double k=grasp(height), lat=std::asin(course::clamp(d.y,-1,1)), top=std::max(kPole,std::fabs(lat));
-            const double to=course::clamp(lat+course::clamp(dy*k,-.5,.5),-top,top), lon=std::atan2(-d.z,d.x)-course::clamp(dx*k/std::max(std::cos(lat),.6),-.5,.5);
+            const double away=free_ ? 1 : course::smooth(std::log(far_),std::log(far_*2),std::log(std::max(spot_.distance,1e-9)));     // from afar no ground follows the hand: the same angle at any latitude
+            const double to=course::clamp(lat+course::clamp(dy*k,-.5,.5),-top,top), lon=std::atan2(-d.z,d.x)-course::clamp(dx*k*course::mix(1/std::max(std::cos(lat),.6),1.,away),-.5,.5);
             d={std::cos(to)*std::cos(lon),std::sin(to),-std::cos(to)*std::sin(lon)}; return;
         }
         const Vec up=spot_.direction, f=forward(), side=cross(f,up);
