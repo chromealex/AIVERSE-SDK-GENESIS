@@ -1,16 +1,17 @@
-"""Bodies of beasts.py for animals nobody has seen: the scaled walkers GENESIS computed for a planet.
+"""Bodies of beasts.py for animals nobody has seen: the walkers GENESIS computed for a planet, in scales or in fur.
 
 The model gives the plan: mass, lengths of trunk, neck, head, tail, legs and horns, how many legs and whether they
 stand under the body or out to the sides, scales, colour, gravity. What it leaves open (its `drawn` list: face,
 pattern, toes) is filled in here after living reptiles and hoofed animals: grazers have a deep blunt head, a dewlap
-and eyes at the sides, predators a long jaw. Walking speed follows from leg length and gravity (Froude number).
+and eyes at the sides, predators a long jaw; what the model gives fur gets ears, a mane or a ruff, and spots or bars that
+keep to its two colours. Walking speed follows from leg length and gravity (Froude number).
 """
 import json
 
 import numpy as np
 
 from beast_kinds import _both, _bump, _mix
-from beasts import FORE, HIND, MID, Tube, ball, fbm, step, tube_mesh
+from beasts import FORE, HIND, MID, Tube, ball, ear, fbm, field, hair, settle, step, tube_mesh, unit
 
 
 def linear(c):
@@ -25,7 +26,7 @@ class Plan:
         self.s, self.g = s, gravity * 9.81
         self.T, self.W, self.D, self.leg, self.lw = m("lengthMm"), m("widthMm"), m("depthMm"), m("legMm"), m("legWidthMm")
         self.neck, self.head, self.tail, self.horn = m("neckMm"), m("headMm"), m("tailMm"), m("hornMm")
-        self.hunter, self.low, self.six = s["niche"] == "predator", s["sprawl"], s["legPairs"] == 3
+        self.hunter, self.low, self.six, self.fur = s["niche"] == "predator", s["sprawl"], s["legPairs"] == 3, s["cover"] == "fur"
         self.C = 1.02 * self.leg if not self.low else .92 * self.leg + .1 * self.D     # height of the trunk's axis
         self.hind, self.fore = -.33 * self.T, .31 * self.T
         rise = np.radians(16 if self.low else 26 if self.hunter else 44)
@@ -73,7 +74,7 @@ def front(p):
                 ball("brow", p.h(.345, .185, .150), [.105 * H, .036 * H, .045 * H], "head", .05 * H, np.degrees(p.nod) - 6), ball("cheek", p.h(.18, -.07, .175), [.14 * H, .16 * H, .075 * H], "head", .08 * H),
                 ball("nostril", p.h(.89, -.005, .068), [.045 * H, .028 * H, .026 * H], "head", .04 * H), ball("nose hole", p.h(.905, -.008, .098), [.022 * H, .012 * H, .016 * H], "head", .012 * H, cut=True),
                 ball("socket", p.h(.345, .095, .252), [.060 * H, .046 * H, .035 * H], "head", .03 * H, np.degrees(p.nod), cut=True),
-                Tube("dewlap", [[*p.h(.42, -.26), .06 * H, .035 * H], [*p.h(.12, -.36), .15 * H, .040 * H], [*(.62 * np.array(p.h(-.05, -.42)) + .38 * np.array([a[0], 0, a[1] - .55 * d])), .17 * H, .045 * H], [a[0] + .02 * p.T, 0, a[1] - .62 * d, .12 * H, .06 * H]], ["head", "head", "neck2", "neck1"], .08 * H)]
+                *([] if p.fur else [Tube("dewlap", [[*p.h(.42, -.26), .06 * H, .035 * H], [*p.h(.12, -.36), .15 * H, .040 * H], [*(.62 * np.array(p.h(-.05, -.42)) + .38 * np.array([a[0], 0, a[1] - .55 * d])), .17 * H, .045 * H], [a[0] + .02 * p.T, 0, a[1] - .62 * d, .12 * H, .06 * H]], ["head", "head", "neck2", "neck1"], .08 * H)])]
         eye = (p.h(.345, .095, .200), .050 * H)
     if p.horn:
         out.append(ball("horn base", p.h(.24, .235, .115), [.075 * H, .06 * H, .055 * H], "head", .06 * H))
@@ -220,9 +221,94 @@ def coat(p):
     return f
 
 
+def pelt(p):
+    """Fur: bars and a dark back on a hunter, pale spots along the flank of a grazer, a light belly and dark stockings."""
+    base, accent = linear(p.s["color"]), linear(p.s["accent"])
+    grey = base.mean()
+    base = (base * .72 + grey * .28) * .80
+    pale = accent * .45 + np.array([.42, .38, .31]) * .55
+    eye = np.array(p.h(.345, .09, .19))
+
+    def f(a, v, n):
+        q, z = v / p.T, v[:, 2]
+        up = np.clip(.5 + .5 * n[:, 2] + .10 * fbm(q * 6, 3), 0, 1)
+        back = step(.55, .95, up) * (1 - a["leg"])
+        c = _mix(base, base * .45, back * (.75 if p.hunter else .5))
+        if p.hunter:
+            bar = np.sin(q[:, 0] * 2 * np.pi * 11 + 2.2 * fbm(q * 7, 8) + 1.5 * z / p.C)
+            c = _mix(c, base * .14 + .004, step(.25, .60, bar + .3 * fbm(q * 40, 5)) * step(.30, .55, up) * (1 - a["face"]) * .85)
+        else:
+            cell = np.sin(q[:, 0] * 2 * np.pi * 9 + 1.2 * fbm(q * 5, 4)) * np.sin(z / p.T * 2 * np.pi * 9 + 1.2 * fbm(q * 5, 14))
+            c = _mix(c, pale, step(.42, .62, cell) * step(.90, .70, up) * step(.38, .55, up) * (1 - a["leg"]) * (1 - a["face"]) * .8)
+            c = _mix(c, base * .12 + .004, step(.022, .010, np.abs(q[:, 1])) * step(.75, .95, up) * (1 - a["face"]))
+        c = _mix(c, pale, step(.40, .12, up) * (1 - a["leg"]) * .85)
+        c = _mix(c, base * .22 + .004, a["leg"] * step(.42, .20, z / p.C) * .85)
+        c = _mix(c, pale, a["face"] * step(-.02 * p.head, -.14 * p.head, (v - np.array(p.h(.5, 0))) @ np.array([-np.sin(p.nod), 0, np.cos(p.nod)])) * .8)
+        nose = np.linalg.norm(np.c_[v[:, 0], np.abs(v[:, 1]), z] - np.array(p.h(1., -.05 if p.hunter else -.10, .02)), axis=1) / p.head
+        c = _mix(c, np.array([.030, .024, .021]), step(.16, .10, nose))
+        c = _mix(c, np.array([.040, .032, .026]), a["nail"])
+        c = _mix(c, base * .12, step(.12 * p.head, .07 * p.head, np.linalg.norm(np.c_[v[:, 0], np.abs(v[:, 1]), z] - eye, axis=1)) * .8)
+        c = c * (1 + .18 * fbm(q * np.array([40, 90, 90]), 21, 2) + .10 * fbm(q * 9, 23, 3))[:, None]
+        return np.clip(c, .004, .9), np.clip(.84 + .05 * fbm(q * 12, 5, 2), .4, 1)
+    return f
+
+
+def down(p):
+    return lambda a, v, n: p.T * (.0035 * fbm(v * 9 / p.T, 41, 3) + .0022 * fbm(v / p.T * [16, 34, 34], 31, 2)) * (1 - .7 * a["face"])
+
+
+def tufts(p, parts):
+    """The long hair of a furred body: a mane down the neck of a grazer, a ruff round the neck of a hunter, a brush at the end of the tail."""
+    base = linear(p.s["color"]) * .8
+    dark = base * .16 + .005
+
+    def f(rng):
+        body, L, out = parts(), p.T, []
+        a, b = p.root, p.poll
+
+        def grow(count, low, high, length, wide, colour, way, keep):
+            q = np.zeros((0, 3))
+            for _ in range(300):
+                if len(q) >= count:
+                    break
+                t = rng.uniform(low, high, (30000, 3))
+                t = t[np.abs(field(body, t)) < .012 * L]
+                q = np.concatenate([q, t[keep(t)]])
+            q = settle(body, q[:count])
+            d = field(body, q)
+            g = unit(np.stack([field(body, q + np.eye(3)[i] * .003 * L) - d for i in range(3)], 1))
+            c = np.asarray(colour) * rng.uniform(.65, 1.35, (len(q), 1))
+            out.append((*hair(q - g * .004 * L, unit(g * .5 + np.asarray(way)), np.full(len(q), length), wide, c, rng, droop=.35, spread=.2), np.repeat(q, 8, 0)))
+        lo, hi = np.minimum(a, b), np.maximum(a, b)
+        along = lambda q: ((q[:, 0] - a[0]) * (b[0] - a[0]) + (q[:, 2] - a[1]) * (b[1] - a[1])) / np.sum((b - a) ** 2)
+        over = lambda q: ((q[:, 2] - a[1]) * (b[0] - a[0]) - (q[:, 0] - a[0]) * (b[1] - a[1])) / np.linalg.norm(b - a)
+        box = ([lo[0] - .2 * L, -.3 * L, lo[1] - .35 * L], [hi[0] + .1 * L, .3 * L, hi[1] + .35 * L])
+        if p.hunter:
+            grow(900, *box, .085 * L, .010 * L, _mix(base, np.array([.40, .35, .28]), .35), (-.9, 0, -.5), lambda q: (along(q) > -.1) & (along(q) < .85))
+        else:
+            grow(700, *box, .10 * L, .010 * L, dark, (-.5, 0, .35), lambda q: (np.abs(q[:, 1]) < .030 * L) & (over(q) > 0) & (along(q) > -.15) & (along(q) < 1.05))
+        end = np.array(tail(p)[1]["tail4"])
+        r = end + rng.normal(0, .010 * L, (180, 3)) + np.outer(rng.uniform(-.05, .05, 180) * L, [-1, 0, 0])
+        out.append((*hair(r, np.tile([-.9, 0, -.45], (180, 1)), np.full(180, .11 * L), .010 * L, dark * rng.uniform(.6, 1.8, (180, 1)), rng, spread=.2), {"tail4": 1.}))
+        return out
+    return f
+
+
+def ears(p, low):
+    H = p.head
+    nu, nv = (10, 7) if low else (64, 46)
+    root = np.array(p.h(.10, .20, .155))
+    v, f, uv = ear(root, [-.35, .50, .85], [.75, .60, .05], (.30 if p.hunter else .46) * H, .115 * H, nu=nu, nv=nv, tip=.65 if p.hunter else .8)
+    base = linear(p.s["color"]) * .75
+    c = _mix(np.where(uv[:, 2:] > 0, np.array([.36, .26, .21]), base), base * .2, step(.70, .95, uv[:, 0]))
+    return _both(v, f, c, np.full(len(v), .85), {"ear": np.ones(len(v))})
+
+
 def sheets(p):
     def f(low):
         """Horns: curved cones with growth rings."""
+        if p.fur and not p.horn:
+            return ears(p, low)
         if not p.horn:
             return []
         H, L = p.head, p.horn
@@ -239,7 +325,7 @@ def sheets(p):
             v = v + (v - mid) * (.055 * s)[:, None]
         c = _mix(np.array([.13, .095, .065]), np.array([.40, .33, .23]), step(.15, .55, t) * step(1.15, .75, t))
         c = c * (1 + .25 * fbm(v * 60, 4, 2))[:, None]
-        return _both(v, f, c, np.full(len(v), .5), {"head": np.ones(len(v))})
+        return _both(v, f, c, np.full(len(v), .5), {"head": np.ones(len(v))}) + (ears(p, low) if p.fur else [])
     return f
 
 
@@ -254,8 +340,12 @@ def kind(species, gravity, soil):
     joints.update(pelvis=(p.hind, 0, p.C + .1 * p.D), spine=(-.08 * p.T, 0, p.C + .1 * p.D), chest=(.18 * p.T, 0, p.C + .1 * p.D), neck1=(a[0] - .04 * p.T, 0, a[1]),
                   neck2=(a[0] + (b[0] - a[0]) * .40, 0, a[1] + (b[1] - a[1]) * .40), neck3=(a[0] + (b[0] - a[0]) * .75, 0, a[1] + (b[1] - a[1]) * .75), head=(b[0], 0, b[1]))
     scale = p.T
-    k = {"parts": lambda: [trunk(p), *fronts, rump, *limbs], "paint": painter(p), "coat": coat(p), "relief": relief(p), "sheets": sheets(p), "hairs": lambda rng: [], "bump": _bump(150 / scale, .0016 * scale, True),
-         "cell": .0062 * scale, "cage": .0125 * scale, "soft": .022 * scale, "eyes": [eye], "eye": (.030, .012, .003), "joints": joints, "seed": 7, "tone": .5,
+    parts = lambda: [trunk(p), *fronts, rump, *limbs]
+    if p.fur:
+        joints["ear"] = tuple(p.h(.10, .20, .155))
+    k = {"parts": parts, "paint": painter(p), "coat": pelt(p) if p.fur else coat(p), "relief": down(p) if p.fur else relief(p), "sheets": sheets(p), "hairs": tufts(p, parts) if p.fur else lambda rng: [],
+         "bump": _bump(190 / scale, .0022 * scale, False) if p.fur else _bump(150 / scale, .0016 * scale, True),
+         "cell": .0062 * scale, "cage": .0125 * scale, "soft": .022 * scale, "eyes": [eye], "eye": (.030, .012, .003), "joints": joints, "seed": 7, "tone": 1. if p.fur else .5,
          "facts": {"kg": round(species["massMg"] / 1e6, 1), "id": species["id"]}}
     if p.low:
         v = np.sqrt(.075 * p.g * p.C)
@@ -280,8 +370,16 @@ def kind(species, gravity, soil):
 SOIL = {"planet-of-an-f-star-hypothetical": (.20, .12, .07), "kepler-452b": (.17, .15, .09), "super-earth-of-a-k-star-hypothetical": (.16, .12, .08)}
 
 
+# Beside the two largest of a planet: name -> species of its atlas. Every one has a land of its own there, so they stand apart in the scene too.
+MORE = {
+    "kepler-452b": {"horned": "a.grazer.endo-ectotherm-scales-2-0.savanna-tropical-s", "browser": "a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-s", "prowler": "a.predator.endo-endotherm-fur-2-0.broadleaf-forest-temperate-s"},
+    "planet-of-an-f-star-hypothetical": {"browser": "a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-n", "woolly": "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n", "prowler": "a.predator.endo-endotherm-fur-2-0.grassland-temperate-n"},
+    "super-earth-of-a-k-star-hypothetical": {"horned": "a.grazer.endo-ectotherm-scales-2-0.savanna-tropical-s", "browser": "a.grazer.endo-endotherm-fur-2-0.broadleaf-forest-temperate-s", "prowler": "a.predator.endo-endotherm-fur-2-0.grassland-temperate-n"},
+}
+
+
 def kin(atlas):
-    """The largest scaled grazer and predator of the planets of the walk: {planet.niche: kind}."""
+    """The largest scaled grazer and predator of the planets of the walk and the kinds of MORE: {planet.name: kind}."""
     out = {}
     for slug, soil in SOIL.items():
         data = json.loads((atlas / slug / "atlas.json").read_text(encoding="utf-8"))
@@ -290,5 +388,7 @@ def kin(atlas):
             best = [s for s in data["species"] if s["group"] == niche and s["cover"] == "scales" and s["legPairs"] >= 2]
             if best:
                 out[f"{slug}.{niche}"] = kind(max(best, key=lambda s: s["massMg"]), gravity, soil)
+        of = {s["id"]: s for s in data["species"]}
+        out.update({f"{slug}.{name}": kind(of[who], gravity, soil) for name, who in MORE.get(slug, {}).items()})
     return out
 
