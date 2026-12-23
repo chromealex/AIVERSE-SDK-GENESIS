@@ -216,13 +216,16 @@ public:
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+TownLight::glsl(TownLight::kHeights,TownLight::kProbes)+kShared+block+pave(lean)+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
+        // Only the railing of a bridge drops pixels. A program that can drop them makes the tiled cards of Apple shade every wall behind a wall:
+        // the closed houses, nearly all of a city, have one that cannot.
+        if (!lean) { const std::string walls="#define WALLS\n"+f; d.glslFragment=walls.c_str(); d.label="Cities houses, outside"; wallShader_=dev.createShader(d); if (!wallShader_.valid()) return fail("cities: houses, outside"); }
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Cities shadow"; castShader_=dev.createShader(d);
         if (!castShader_.valid()) return fail("cities: shadow");
         gfx::PipelineDesc h; h.shader=houseShader_; h.stride=sizeof(town::Vertex); h.indexType=gfx::IndexType::UInt32; h.cull=gfx::CullMode::None; h.label="Cities houses";
         h.attrs[0]={0,gfx::VertexFormat::Float3,0}; h.attrs[1]={1,gfx::VertexFormat::UByte4,12}; h.attrs[2]={2,gfx::VertexFormat::Float2,16}; h.attrs[3]={3,gfx::VertexFormat::UByte4,24}; h.attrs[4]={4,gfx::VertexFormat::UByte4,28}; h.attrCount=6;
         // `deep` is read as the second half of a pair: there is no single float.
         h.attrs[5]={5,gfx::VertexFormat::Float2,28};
-        housePipe_=dev.createPipeline(h); h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; if (!lean) wallPipe_=dev.createPipeline(h);      // a program of its own for the card: a phone stands still for each, a second and more
+        housePipe_=dev.createPipeline(h); h.shader=wallShader_; h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; if (!lean) wallPipe_=dev.createPipeline(h);      // a program of its own for the card: a phone stands still for each, a second and more
         h.cull=gfx::CullMode::None;
         h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; castPipe_=dev.createPipeline(h);
         if (!housePipe_.valid() || (!lean && !wallPipe_.valid()) || !castPipe_.valid()) return fail("cities: house pipelines");
@@ -408,7 +411,7 @@ public:
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
         light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); spread_.shutdown(dev); thin_.shutdown(dev);
         for (auto* p:{&haloPipe_,&kerbPipe_,&flowPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&wallPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&haloShader_,&kerbShader_,&flowShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* s:{&haloShader_,&kerbShader_,&flowShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&wallShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* b:{&kerbPoints_,&kerbIndex_,&quads_,&square_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
     }
 
@@ -444,7 +447,7 @@ private:
     std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_, haloShader_; gfx::PipelineHandle kerbPipe_, haloPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
     Program resolve_, over_, lay_, spread_, thin_;     // the last three: the ground of towns from near by, from orbit, and between: no stuff of the streets, for a pixel is wider than a pavement
     // A phone paid 190 ms of 260 for the first of them at thirty kilometres over the Alps, where there is hardly a town.
@@ -1064,7 +1067,11 @@ void main(){
     else { float c2=1.-smoothstep(.02,.12,foot); base*=1.-.35*c2*row(v_way.y*3.3,fw.y*3.3,.0,.2)-.12*c2*row(v_way.x*4.,fw.x*4.,.0,.15); base*=.88+.24*mix(hash(floor(v_way*vec2(4.,3.3))),.5,1.-c2); } }
   else if(kind==3){      // bridges (planet/Bridges.h): the road on the deck, its sides, railings; metres across and along
     float code=floor(v_form.x*40.+.5), cw=v_form.w, close=1.-smoothstep(.03,.12,foot); open=1.;
-    if(code>95.5){ float y=v_way.y, k=max(max(row(v_way.x/.125,fw.x/.125,0.,.14)*step(y,1.),row(v_way.x/2.,fw.x/2.,0.,.030)),max(one(y,fw.y,.96,1.04),one(y,fw.y,.07,.11))); if(k<.02+.96*townNoise(gl_FragCoord.xy)) discard; if(dot(n,v)<0.) n=-n; }
+    if(code>95.5){ float y=v_way.y, k=max(max(row(v_way.x/.125,fw.x/.125,0.,.14)*step(y,1.),row(v_way.x/2.,fw.x/2.,0.,.030)),max(one(y,fw.y,.96,1.04),one(y,fw.y,.07,.11))); 
+#ifndef WALLS
+      if(k<.02+.96*townNoise(gl_FragCoord.xy)) discard;
+#endif
+      if(dot(n,v)<0.) n=-n; }
     else if(code>79.5){ bool lid=abs(dot(n,up))>.7; float wear=grain(v_way*.9+seed*40.,4096.), run=grain(v_way*vec2(1.7,.12)+seed*90.,4096.), damp=smoothstep(1.2,.0,v_tall)*(lid?0.:1.); base*=.84+.32*wear;
       if(code>80.5&&!lid){ float r=floor(v_way.y/.42), u=v_way.x/.86+.5*mod(r,2.)+.13*sin(r*7.), c1=floor(u), own=hash(vec2(c1,r+seed*31.)), fine=1.-smoothstep(.04,.16,foot); vec2 f=vec2(fract(u)*.86,fract(v_way.y/.42)*.42), e=min(f,vec2(.86,.42)-f); float seam=smoothstep(.004+foot*.5,.014+foot,min(e.x,e.y)); base*=mix(1.,(.72+.5*own),fine)*mix(1.,mix(.42,1.,seam),fine); base=mix(base,base*vec3(1.08,.98,.84),own*fine); }
       else if(!lid){ float seam=row(v_way.x/3.,fw.x/3.,0.,.008); base*=1.-.45*seam*(1.-smoothstep(.02,.1,foot)); }
