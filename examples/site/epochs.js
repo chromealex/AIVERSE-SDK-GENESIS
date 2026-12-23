@@ -62,6 +62,7 @@ let quiet = true; function gauges(e) {
   if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); }
   if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null, cls: GenesisStar.klass(e.kelvin, world.radiusKm * e.size / 695700) }); }
   if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
+  const w = world.set === 'solar' ? GenesisEra.wide(world.id, e.t) : 1; if (w > 1 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * w, gravity: world.gravity / w ** 2 });
   if (world.id === 'moon' && e.bodies.moon) { d.orbitKm = world.orbitKm * e.bodies.moon[1]; d.periodDays = world.periodDays * e.bodies.moon[1] ** 1.5; d.awayKm = null; }
   dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
 }
@@ -87,6 +88,9 @@ function line() {      // what is told of the moment: [title, text, from]
   if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
   if (own()) { const f = story.facts(q); return [f.title, f.land ? f.text + ' ' + f.land : f.text, f.from]; }
   if (world.id === 'moon' && !late && q < NOW()) return moon(NOW() - q);
+  const own_ = q > .01 && q < NOW() && (q < 3 && GenesisEra.wide(world.id, q) > 1.0055 ? [T('Молодой гигант'), T('Он ещё не остыл после рождения и на {n} % шире, чем сейчас. Облака показаны сегодняшние.', { n: num(100 * (GenesisEra.wide(world.id, q) - 1), 0) })]
+    : world.id === 'mercury' && q > .06 ? q < 1.07 ? [T('Лава заливает Меркурий'), T('Гладкие равнины ещё не застыли, большие извержения закончились около 3,5 млрд лет назад. Поверхность показана сегодняшняя.')] : [T('Меркурий остывает'), T('С тех пор как застыла лава, он сжался на несколько километров и покрылся уступами. Поверхность показана сегодняшняя.')] : null);
+  if (own_) return [...own_, 'papers'];
   const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
   return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
 }

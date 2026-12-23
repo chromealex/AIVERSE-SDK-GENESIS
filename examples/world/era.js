@@ -39,6 +39,10 @@ const BORN = { jupiter: .003, saturn: .004, uranus: .006, neptune: .007, mercury
 const AU = { mercury: .387, venus: .723, earth: 1, mars: 1.524, jupiter: 5.203, saturn: 9.537, uranus: 19.19, neptune: 30.07, pluto: 39.5 };
 // The Moon: Gyr ago, radii of the Earth.
 const MOON = [[0, 60.14], [.268, 58.57], [.62, 58.22], [1.4, 53.27], [2.46, 50.24], [3.2, 46.45], [4.2, 30], [4.45, 12], [4.51, 4.5]];
+// Giants cool and shrink: radius against today's at 0.3 and 1 Gyr, tables 2-4 of Fortney, Marley & Barnes 2007 (ApJ 659, 1661), 9.5 au, for one mass of
+// Jupiter with a core of 10 Earths, 0.24 with 25 and 28 Earths with 25. Before 0.3 Gyr the same line in log t is drawn on: less than they really were.
+const WIDE = { jupiter: [1.105, 1.048], saturn: [1.101, 1.040], uranus: [1.042, 1.021], neptune: [1.042, 1.021] };
+const wide = (id, t) => { const w = WIDE[id]; if (!w || t >= NOW) return 1; if (t >= 1) return 1 + (w[1] - 1) * (1 - Math.log(t) / Math.log(4.5)) * (t < 4.5 ? 1 : 0); return w[1] + (w[0] - w[1]) * Math.log(Math.max(t, .003)) / Math.log(.3); };
 const STORIES = ['venus', 'earth', 'mars'];
 // When the swollen Sun reaches a planet: its orbit widens as the Sun grows lighter, not fast enough for these.
 const EATEN = {}; for (const id of ['mercury', 'venus']) { for (let t = GIANT; t <= TIP; t += .0002) { const s = sun(t); if (s.R * RSUN >= AU[id] / s.M) { EATEN[id] = t; break; } } EATEN[id] ??= TIP; } EATEN.earth = TIP + 1e-6;      // Schroeder & Smith: tides drag the Earth in at the very tip
@@ -48,9 +52,9 @@ function solar(t, ids = Object.keys(AU).concat('moon').map(id => [id, id === 'mo
   const there = id => { const host = parent[id], b = BORN[id] ?? (host && host !== 'sun' ? BORN[host] ?? .005 : .004); if (id === 'moon') return t >= BORN.moon && t < EATEN.earth ? 1 : 0;
     if (STORIES.includes(id)) return t < (EATEN[id] ?? 1e9) ? 1 : 0;        // their stories show the growth
     if (host && host !== 'sun' && !there(host)) return 0; if (id === 'phobos' && t > NOW + .04) return 0; if (id === 'triton' && t > NOW + 3.6) return 0;        // tides bring them down: Black & Mittal 2015; Chyba et al. 1989
-    return t >= (EATEN[id] ?? 1e9) ? 0 : t < b * .4 ? 0 : lerp(.3, 1, smooth(b * .4, b, t)); };
+    return t >= (EATEN[id] ?? 1e9) ? 0 : t < b * .4 ? 0 : lerp(.3, 1, smooth(b * .4, b, t)) * wide(id, t); };
   for (const [id, host] of ids) if (id !== 'sun') {
-    const wide = id === 'moon' ? along(MOON, Math.max(0, NOW - t), 1) / MOON[0][1] : !host || host === 'sun' ? 1 / s.M : 1, size = there(id); if (AU[id]) au[id] = AU[id] / s.M; if (size !== 1 || Math.abs(wide - 1) > 1e-9) bodies[id] = [size, wide]; }
+    const far = id === 'moon' ? along(MOON, Math.max(0, NOW - t), 1) / MOON[0][1] : !host || host === 'sun' ? 1 / s.M : 1, size = there(id); if (AU[id]) au[id] = AU[id] / s.M; if (size !== 1 || Math.abs(far - 1) > 1e-9) bodies[id] = [size, far]; }
   const S = window.GenesisStar, w = S && S.linear(s.K), v = w ? (b => w.map((x, i) => x * b[i]))(S.balance(w)) : [1, 1, 1], y = .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
   // Discs live three million years on the average, few reach ten (Mamajek 2009); the hole in the middle opens last.
   return { t, today, ago: NOW - t, size: today ? 1 : s.R, kelvin: today ? 5772 : s.K, light: today ? [1, 1, 1] : v.map(q => q / y), lum: s.L, mass: s.M, dust: (1 - smooth(.002, .009, t)) + .10 * (1 - smooth(.01, .05, t)), hole: lerp(.05, 2.5, smooth(.003, .009, t)),
@@ -64,5 +68,5 @@ function other(story, t) {
 
 const SCALE = [[0, 0], [.01, .06], [.1, .13], [NOW, .5], [GIANT, .79], [12, .84], [12.165, .88], [TIP, .905], [AGB, .94], [12.31, .955], [END, 1]];
 const toX = t => along(SCALE, t, 1), toT = x => { let i = 0; while (i < SCALE.length - 2 && SCALE[i + 1][1] <= x) i++; const a = SCALE[i], b = SCALE[i + 1]; return clamp(lerp(a[0], b[0], (x - a[1]) / (b[1] - a[1])), 0, END); };
-window.GenesisEra = { NOW, END, TIP, GIANT, AGB, sun, solar, other, toX, toT, EATEN, BORN, STORIES, moon: ago => along(MOON, ago, 1) * 6378.137 };
+window.GenesisEra = { NOW, END, TIP, GIANT, AGB, sun, solar, other, toX, toT, EATEN, BORN, STORIES, wide, moon: ago => along(MOON, ago, 1) * 6378.137 };
 })();
