@@ -467,6 +467,14 @@ void main() {
         // Under deep water the bed is not to be seen from the air, only its height counts.
         const bool wet=(sea || out.layered) && within>=1e30;
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
+        // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
+        // sea around: everything was split down to millimetres. What is under water that hides it does not come near.
+        const auto away=[&](const Node& n) {
+            const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            if (!wet || n.low>-60 || n.high<-60) return d;
+            const Vec up=planet::normalize(n.centre); const double z=planet::dot(f.eye,up), beside=planet::length(f.eye-up*z)-n.tile.side(R)*.75;
+            return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
+        };
         const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.002; };
         // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
         // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
@@ -474,7 +482,7 @@ void main() {
             auto& n=nodes[k]; n.seen=now; double d;
             if (n.ready) {
                 if (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n)) return;
-                d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0); high=n.high;
+                d=away(n); high=n.high;
             } else {
                 want(k,weight); if (--blind<0) return;
                 const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*.75; const Vec dir=t.at(.5,.5);
@@ -515,7 +523,7 @@ void main() {
             if (!n.ready) return;
             if (n.stale && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e7});
             if (k.level>0 && (hidden(n,floor) || !side(n.centre,n.reach*1.05) || behind(n))) return;
-            const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            const double d=away(n);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
             bool all=deeper;
