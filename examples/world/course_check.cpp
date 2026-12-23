@@ -82,12 +82,14 @@ int main() {
     s.bodies[std::size_t(saturn)].rings[1]=1.4e8; add("titan",saturn,B::Globe,2575,1.2219e9,15.9,.5,4); add("dactyl",sun,B::Rock,.7,2.86*au,1768,.45,.2);
     add("bennu",sun,B::Rock,.245,1.126*au,436,.5,5); add("neptune",sun,B::Giant,24622,30*au,60190,.41,6); add("pluto",sun,B::Rock,1188,39.5*au,90560,.7,1); const int voyager=add("voyager",sun,B::Point,.009,165*au,1e6,.9,2);
     const int star=add("proxima",-1,B::Star,107000,4.02e16,0,1.2,0), other=add("proxima-b",star,B::Globe,7160,.0485*au,11.2,1,1), farStar=add("kepler",-1,B::Star,770000,1.7e19,0,.3,2), kepler=add("kepler-b",farStar,B::Globe,10400,1.05*au,385,.3,2);
+    // A cluster with a star of its own: light-years wide, nothing to stand on.
+    const int cluster=add("pleiades",-1,B::Place,3e11,0,0,0,0), alcyone=add("alcyone",cluster,B::Star,6e6,0,0,.2,1); s.bodies[std::size_t(cluster)].at=course::sky(56.6,24.1)*(135.*3.0857e16); s.bodies[std::size_t(cluster)].fit=400; s.bodies[std::size_t(alcyone)].at={1.1e16,-8e15,2e16};
     Test w(s); w.date=2461397; const int n=int(s.bodies.size()); constexpr double dt=1/60.; constexpr int H=900;
     const auto name=[&](int i) { return s.bodies[std::size_t(i)].id; };
 
     // Down, a look around, and out again: by the wheel and by itself.
     double ground=0;
-    for(int i=0;i<n;++i) for(int how=0;how<2;++how) {
+    for(int i=0;i<n;++i) for(int how=0;how<2;++how) if(!s.airy(i)) {
         Course c; c.layout(.62,.5,.37); c.start(w,i); Watch down, out;
         const auto run=[&](int frames, Watch& to) { for(int k=0;k<frames;++k) { w.date+=dt/86400; c.step(w,dt); to.see(w,c.view(),name(i)); } };
         run(5,down); for(int k=0;k<60;++k) { c.wheel(-.5); run(6,down); } run(60,down);
