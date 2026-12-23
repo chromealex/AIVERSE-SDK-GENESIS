@@ -221,7 +221,7 @@ class Sea {
     const kd = [0, 1, 2].map(i => mix(CLEAR.kd[i], GREEN.kd[i], m)), c = [0, 1, 2].map(i => mix(CLEAR.c[i], GREEN.c[i], m)); return { kd, c };
   }
   reading() {
-    const z = Math.max(0, -this.y), kd = this.kd || CLEAR.kd, layer = ZONES.filter(q => q[0] <= z).pop()[1], measured = !!this.sst;
+    const z = Math.max(0, -this.y), kd = this.kd || CLEAR.kd, layer = this.zones().filter(q => q[0] <= z).pop()[1], measured = !!this.sst;
     return { orbit: false, altitude: this.y, level: this.level, lat: latOf(this.dir), lon: lonOf(this.dir), heading: this.head * 180 / Math.PI, look: this.el * 180 / Math.PI, bed: this.bed, dive: { depthM: z, pressurePa: this.pressure(z), temperatureC: this.temperature(z), light: Math.exp(-kd[2] * z), layer: word(layer), basis: measured ? "measured surface temperature, computed with depth" : "computed", bedM: this.bed === undefined ? null : -this.bed, near: this.life ? this.life.near() : [] } };
   }
   get level() { return clamp(Math.asinh(-this.y / 5) / Math.asinh(Math.max(-(this.bed || -100) - .4, 1) / 5), 0, 1); }
@@ -277,6 +277,7 @@ class Sea {
     if (!this.see) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); v.use("snow"); this.common(); v.tex("uDepthT", v.sceneD); v.m4("uVP", v.VP); v.f("uK", v.K); v.f("uTime", now % 4096); v.f("uPx", v.focal); v.f("uExposure", this.exposure); v.v3("uWhite", this.white); v.f("uGlow", this.dark * (this.glows === undefined ? 1 : this.glows)); const m = x => x / SNOW - Math.floor(x / SNOW); v.f("uFl", m(-this.at[0]), m(-this.y), m(-this.at[1])); gl.drawArrays(gl.POINTS, 0, v.mobile ? 1100 : 3200); gl.disable(gl.BLEND); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); v.use("edge"); v.tex("uColor", v.lastC); gl.drawArrays(gl.TRIANGLES, 0, 3); v.frames++; this.instrument(); if (this.life) this.life.labels(); return true;
   }
+  zones() { return this.v.g.name === "Earth" ? ZONES : [[0, "Освещённая зона"], ...ZONES.slice(1)]; }      // at another star the light is not the Sun's
   /* ----- the instrument: a cut through the water from the surface to the bed, with a bead where you are ----- */
   instrument() {
     const v = this.v; if (v.o.bare || v.bare) { if (this.panel) this.panel.style.opacity = 0; return; } const el = this.panel || this.makePanel(), q = this.parts; el.style.opacity = 1; const bed = Math.max(4, -(this.bed || -100)), key = Math.round(Math.asinh(bed) * 14) + "|" + el.clientHeight + "|" + Math.round((this.murk || 0) * 8); if (this.cutOf !== key) { this.cutOf = key; this.section(bed); }
@@ -292,7 +293,7 @@ class Sea {
   section(bed) { // the colour the water has at each depth, and the bed under it
     const { canvas: c, names, strip } = this.parts, h = Math.max(100, strip.clientHeight), g = c.getContext("2d"), top = Math.asinh(Math.max(bed - .4, 1) / 5), kd = this.kd || CLEAR.kd; c.width = 1; c.height = h; const im = g.createImageData(1, h);
     for (let y = 0; y < h; y++) { const z = 5 * Math.sinh(top * y / (h - 1)), E = kd.map(k => Math.exp(-k * z)), f = Math.pow(Math.max(...E), .33), m = Math.max(...E); [0, 1, 2].forEach(i => im.data[y * 4 + i] = y > h - 7 ? [118, 98, 70][i] * (.35 + .65 * f) : 255 * Math.pow(E[i] / m, .5) * f * [.45, .78, .92][i] + 6); im.data[y * 4 + 3] = 240; } g.putImageData(im, 0, 0);
-    names.innerHTML = ""; const at = z => Math.asinh(z / 5) / top; let last = -1; ZONES.forEach(([z, n], i) => { if (z >= bed) return; const a = at(z), b = Math.min(1, at(ZONES[i + 1] ? ZONES[i + 1][0] : 2e4)), y = (a + b) / 2; if ((b - a) * h < 12 || (y - last) * h < 19) return; last = y; const s = document.createElement("span"), d = document.createElement("small"); s.textContent = word(n); s.dataset.k = word(n); d.textContent = z ? `${word("от")} ${num(z)} ${word("м")}` : ""; s.append(d); s.style.top = y * 100 + "%"; names.append(s); });
+    names.innerHTML = ""; const at = z => Math.asinh(z / 5) / top; let last = -1; this.zones().forEach(([z, n], i) => { if (z >= bed) return; const a = at(z), b = Math.min(1, at(ZONES[i + 1] ? ZONES[i + 1][0] : 2e4)), y = (a + b) / 2; if ((b - a) * h < 12 || (y - last) * h < 19) return; last = y; const s = document.createElement("span"), d = document.createElement("small"); s.textContent = word(n); s.dataset.k = word(n); d.textContent = z ? `${word("от")} ${num(z)} ${word("м")}` : ""; s.append(d); s.style.top = y * 100 + "%"; names.append(s); });
   }
 }
 window.GenesisSea = { Sea, LIT };

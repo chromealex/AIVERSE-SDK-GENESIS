@@ -36,7 +36,7 @@ public:
             for (int k=0;k<(l ? 5 : 9);++k) sheet(l ? 3 : 6,l ? 1 : 4,float(2+k)); } count_[l]=std::uint32_t(x.size())-first_[l]; }
         gfx::BufferDesc b; b.size=v.size()*4; b.data=v.data(); b.label="fallen"; vb_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=x.size()*2; b.data=x.data(); ib_=dev.createBuffer(b);
         const std::string vs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex, fs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+shade_+kFragment, cast="#define GENESIS_CAST\n"+vs;
-        gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="fallen"; shader_=dev.createShader(s);
+        gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="fallen"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=12; p.attrCount=1; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.label="fallen"; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; pipe_=dev.createPipeline(p);
         s.glslVertex=cast.c_str(); s.glslFragment="void main(){}"; s.label="fallen shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
@@ -52,7 +52,7 @@ public:
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        missing_.clear(); drawn_=0; now_=f.seconds; const Vec up=planet::normalize(f.eye);
+        missing_.clear(); cast_by_.clear(); drawn_=0; now_=f.seconds; const Vec up=planet::normalize(f.eye);
         if (f.altitude>far_*.8 || !planet::felled::near(up)) { if (now_-last_>30) lists(dev,false); return; }
         last_=now_; if (!lists(dev,true)) return;
         const int level=planet::felled::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
@@ -63,7 +63,7 @@ public:
             if (t.x<0 || t.y<0 || t.x>=int(k) || t.y>=int(k)) continue;
             const auto found=map_.find(key(t)); const auto c=view.transformPoint(f.toScene(found==map_.end() ? there*planet::length(f.eye) : found->second.middle)); const float r=float(side*.95/unit); const bool in=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r*1.6f;
             if (found==map_.end()) { missing_.push_back({f.body,t,(in ? 2 : 1)/(1+way*.1)}); continue; }
-            Patch& p=found->second; p.seen=now_; if (!in || p.row<0) continue;
+            Patch& p=found->second; p.seen=now_; if (!in || p.row<0) continue; if (f.kept && way<300) cast_by_.push_back({{p.middle,side*.95+30},key(t)});
             const auto o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; const Vec from=f.eye-p.middle;
             for (std::size_t n=0;n<p.logs.size();++n) { const auto& q=p.logs[n]; const float dx=(q.foot[0]+q.top[0])*.5f-float(from.x), dy=(q.foot[1]+q.top[1])*.5f-float(from.y), dz=(q.foot[2]+q.top[2])*.5f-float(from.z), d=std::max(1.f,std::sqrt(dx*dx+dy*dy+dz*dz)-6);
                 if (d>far_*(.62f+.38f*float(int(q.more)%97)/97.f) || q.radius/d<pixel*.18f) continue;
@@ -73,7 +73,8 @@ public:
         drawn_=at; if (!at) return;
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); dev.updateTexture(list_,0,0,kRow,std::max(1,int((at/4+kRow-1)/kRow)),rows_.data(),kRow*16);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.5) draw(dev,f,true); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.5 && f.column.still()) draw(dev,f,true); }
+    void casts(const Frame& f, Casts& out) override { if (f.body==body_ && drawn_) for (const auto& [b,k]:cast_by_) if (log_.tell(k,f.eye,30.)) out.changed.push_back(b); log_.sweep(); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
     int host() const override { return body_; }
     double ready() const override { double w=0; for (const auto& m:missing_) w+=m.weight; return missing_.empty() ? 1 : std::clamp(1-w/std::max(w+double(map_.size())*.1,1e-6),0.,.99); }
@@ -83,6 +84,7 @@ public:
     }
 
 private:
+    std::vector<std::pair<Casts::Ball,std::uint64_t>> cast_by_; CastLog log_;
     static constexpr int kPatches=512, kRow=256, kList=128;
     struct Patch { Vec middle; int row=-1; double seen=0; std::vector<planet::Log> logs; };
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }

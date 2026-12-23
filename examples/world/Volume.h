@@ -215,6 +215,7 @@ public:
         int steps=64;
         float soft=1;                   // how much the neighbours of a pixel smooth it
         bool reset=false;               // forget what was gathered
+        float most=.92f;                // share of the past that is kept at most: less while the light flickers
     };
     /// bind() sets the caller's textures from slot 1 and the block U1.
     template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& s, Bind&& bind) {
@@ -226,7 +227,7 @@ public:
         march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
         if (!openTargets(dev,{color_[std::size_t(out)]},false,false)) return false;
         gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]);
-        Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),.92f) : 0}};
+        Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),s.most) : 0}};
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p,sizeof(p)); dev.draw(3); dev.endPass();
         past_=v; ++calm_; ++frame_; now_=out;
         return true;

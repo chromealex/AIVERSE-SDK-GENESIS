@@ -219,7 +219,7 @@ float macroHash(uint seed,ivec2 cell,uint channel){ uint h=macroMix32(seed^macro
     inline static const std::string kSkin=
 #include "MacroSkin.inc"
     ;
-    inline static const std::string kGround=std::string("#ifdef MC_GRAINS\n")+kGrainGlsl+"#endif\n"+R"glsl(
+    inline static const std::string kGround=std::string("float mcSunny=1.;    // share of starlight that comes to this pixel at all, set before macroGround(): where grass shades the ground, leaves and grains need no shadows of their own\n#ifdef MC_GRAINS\n")+kGrainGlsl+"#endif\n"+R"glsl(
 #if MC_LEAN
 // A phone multiplies whole numbers slowly and keeps arrays that are read by a counted index in slow memory: the lean kind asks a shorter hash and has neither arrays nor loops.
 uint mcRoll(ivec2 c,uint k){ uint h=(uint(c.x)*0x9E3779B1u)^(uint(c.y)*0x85EBCA77u+(k<<20)+k); h^=h>>15; h*=0x2C1B3C6Du; return h^(h>>13); }
@@ -286,7 +286,7 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
   hit.t=level/w.z; float bare=hit.t; bool grain=false; float seen=0.,shade=1.,cast_=1.,e=D*.10; vec3 at,grit;
   // Five kinds of bodies on the ray from the eye, then four of them again on the way to the star: one place in the program walks every pile. Written out one after
   // another they made it many times longer, and a card pays for that in every pixel. The number of rounds is not known to the compiler, so it leaves them a loop.
-  McHit met=hit; vec3 o=vec3(p,0),ray=w; float from=-far; const mat2 T=mat2(.6,-.8,.8,.6); int rounds=(sun.z>.02?9:5)*mcBlock.w;
+  McHit met=hit; vec3 o=vec3(p,0),ray=w; float from=-far; const mat2 T=mat2(.6,-.8,.8,.6); bool sunny=sun.z>.02&&mcSunny>.004; int rounds=(sunny?9:5)*mcBlock.w;
   for(int j=0;j<=rounds;j++){
     if(j==5){      // the eye has met what it meets
       hit=met; grain=hit.t>bare; seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; at=vec3(p,0)+w*hit.t; grit=macroGrit(key+77u,block,at.xy,D*1.2,px); met=McHit(e,vec3(0),uvec2(0),0.,0.); ray=normalize(vec3(sun.xy,max(sun.z,.2))); o=at+hit.n*D*.03; from=e; }
@@ -298,7 +298,7 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
     // Turned by the angle of a triangle 3, 4, 5: see mcPileTurned.
     McHit one=met; mcPitch=turned?1.6:8.; mcPile(turned?ivec2(3*block.x+4*block.y,3*block.y-4*block.x):block,cell,keep,how.xy,how.zw,j<5?A.z*(k==0?.7:k==1?.8:1.)*smoothstep(1.,2.5,cell*how.y/px):-.97,A.w,key+11u+uint(k),turned?vec3(T*o.xy,o.z):o,turned?vec3(T*ray.xy,ray.z):ray,from,far,one);
     if(one.t!=met.t){ if(turned) one.n.xy=one.n.xy*T; met=one; } }
-  mcPitch=8.; if(sun.z>.02){ if(met.t>e&&met.id!=hit.id) cast_=0.; if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
+  mcPitch=8.; if(sunny){ if(met.t>e&&met.id!=hit.id) cast_=0.; if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
   float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.42,1.,deep);
   if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.70,.68,.66),vec3(.62),M.w),K2=mix(vec3(1.22,1.01,.86),vec3(1.16,1.12,1.04),M.w); const vec3 K3=vec3(1.50,1.45,1.36); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.1) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.86+.28*e.x;
     vec3 stone=alb*k*body*(1.+grit.z*.5); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.34,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
@@ -363,7 +363,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
     mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
-    bool lying=mcLeafA[i].x>2.5&&(ring<2||mcLeafA[i].x>4.5); float bare=lying?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=float(mcThrift.y); if(much>0.&&!bed&&!lying) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
+    bool lying=mcLeafA[i].x>2.5&&(ring<2||mcLeafA[i].x>4.5); float bare=lying?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; if(much>0.&&!bed&&!lying) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
     if(leafy&&(ring<2||lying)){ h=normalize(n*R); if(mcLeafA[i].x<2.5) mcLitter(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else if(mcLeafA[i].x<4.5) mcFallen(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcMoss(i,mcLeafA[i],mcLeafB[i],c,g,px,V,L,alb,h,rough,sky,lit); n=normalize(R*h); } }

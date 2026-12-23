@@ -160,8 +160,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             }
             if (!room) continue;
             const Vec d=tile.at(p.u,p.v);
-            const double h=close ? ground.height(d,std::max(side/n/8,.05)) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
-            if (h<=ground.sea()) continue;                                  // coarse cells reach over a shore
+            const double step=close ? std::max(side/n/8,.05) : side/n, h=close ? ground.height(d,step) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
+            if (h<ground.water(d,step)+kAshore) continue;                    // coarse cells reach over a shore
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };

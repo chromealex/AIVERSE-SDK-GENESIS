@@ -352,10 +352,20 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
-    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
+    # What falls from the sky of a planet, how fast and out of what cloud (examples/planet/Weather.h, docs/weather.md).
+    add_executable(planet_weather tests/PlanetWeather.cpp)
+    add_test(NAME planet_weather COMMAND planet_weather)
+    # Tornadoes and hurricanes on PHYSIS of the engine, in both numeric modes (examples/world/Vortex.h).
+    foreach(mode IN ITEMS 0 1)
+      add_executable(planet_vortex${mode} tests/PlanetVortex.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+      target_include_directories(planet_vortex${mode} PRIVATE examples)
+      target_link_libraries(planet_vortex${mode} PRIVATE host${mode})
+      add_test(NAME planet_vortex${mode} COMMAND planet_vortex${mode})
+    endforeach()
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
@@ -590,6 +600,7 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_weather COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/weather.py")
 add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 add_test(NAME site_address COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/address.py")
@@ -659,6 +670,10 @@ add_test(NAME world_neutron COMMAND world_neutron)
 # The zodiacal light of examples/world/Dust.h against the measured sky.
 add_executable(world_zodiac examples/world/zodiac_check.cpp)
 add_test(NAME world_zodiac COMMAND world_zodiac)
+# The tails of comets near the Sun (docs/guests.md).
+add_executable(world_glow examples/world/glow_test.cpp)
+target_include_directories(world_glow PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+add_test(NAME world_glow COMMAND world_glow)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
@@ -681,6 +696,8 @@ add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/wo
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
+    add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
     # Animals of the Earth's past: places of finds ride with the plates; the same rules as today's herds (docs/bygone.md).

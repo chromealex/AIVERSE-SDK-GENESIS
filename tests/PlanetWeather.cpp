@@ -1,0 +1,42 @@
+// The weather of planets (examples/planet/Weather.h): what falls where, how fast, and that nothing falls out of a clear sky.
+#include "../examples/planet/Weather.h"
+#include <cstdio>
+#include <cstdlib>
+using namespace genesis::planet;
+static void check(bool good, const char* what, double x=0) { if (!good) { std::fprintf(stderr,"%s: %g\n",what,x); std::exit(1); } }
+static bool near(double x, double want, double share) { return std::fabs(x/want-1)<share; }
+
+int main() {
+    using R=WeatherRules;
+    const auto earth=Clime::of("earth",101325,9.80665,990,-19,36,15), mars=Clime::of("mars",636,3.71,0,-120,0,-63), titan=Clime::of("titan",146700,1.352,0,0,1,-179), venus=Clime::of("venus",9.2e6,8.87,0,437,497,464);
+    check(earth.kind==Clime::Water,"Earth"); check(mars.kind==Clime::Dust,"Mars"); check(titan.kind==Clime::Methane,"Titan"); check(venus.kind==Clime::Acid,"Venus");
+    check(Clime::of("triton",1.4,.779,0,-236,-234,-235).kind==Clime::None,"Triton has no weather"); check(Clime::of("moon",0,1.62,0,-170,120,-20).kind==Clime::None,"nor the Moon");
+    check(Clime::of("kepler-x",2e5,12,900,-10,40,18).kind==Clime::Water,"a wet planet of the catalogue"); check(Clime::of("kepler-y",1e4,9,2,-10,60,18).kind==Clime::Dust,"a dry one");
+    check(near(earth.density,1.22,.03),"air of the Earth",earth.density); check(near(titan.density,5.4,.05),"air of Titan",titan.density); check(near(mars.density,.016,.1),"air of Mars",mars.density);
+    // Gunn and Kinzer (1949): 1, 2 and 5 mm fall at 4.03, 6.49 and 9.09 m/s. Titan's drops, up to 9.5 mm, at 1.6 (Lorenz 1993).
+    const auto drop=[](double mm) { return R::terminal(mm*1e-3,9.80665,1000,1.2,.073); };
+    check(near(drop(1),4.03,.08),"1 mm",drop(1)); check(near(drop(2),6.49,.08),"2 mm",drop(2)); check(near(drop(5),9.09,.10),"5 mm",drop(5));
+    const double slow=R::terminal(.0095,1.352,450,5.3,.017,6.2e-6); check(near(slow,1.6,.25),"methane",slow);
+    check(near(R::fallSpeed(earth,1),1.1,.02),"a flake",R::fallSpeed(earth,1));
+    // Nothing out of a clear sky, whatever is wished; a chosen rain waits for its cloud.
+    for (int w=0;w<=int(Wish::Tornado);++w) { check(R::at(earth,Wish(w),-.4,.6,15,0,0).fall==0,"a clear sky",w); check(R::at(earth,Wish(w),-9,0,15,0,0).fall==0,"an unknown sky",w); }
+    check(R::at(earth,Wish::Real,.28,.3,15,0,0).fall==0,"a thin cloud"); const auto wet=R::at(earth,Wish::Real,1.4,.8,15,0,0); check(wet.fall>.95 && wet.snow==0 && wet.mmh>30 && wet.storm>.1,"a tower",wet.storm);
+    const auto snow=R::at(earth,Wish::Fall,1,.4,-6,0,0); check(snow.snow==1 && snow.speed<1.5 && snow.storm==0,"snow below zero",snow.speed); check(R::at(earth,Wish::Fall,1,.4,8,0,0).snow==0,"rain above");
+    check(R::at(earth,Wish::Clear,1.5,.9,15,0,0).fall==0,"a chosen clear day");
+    const auto thunder=R::at(earth,Wish::Storm,1.6,.95,20,0,0); check(thunder.storm>.9 && thunder.wind>14,"thunder",thunder.wind);
+    check(R::at(mars,Wish::Storm,1,1,-60,0,0).fall==0,"no rain on Mars"); check(R::at(mars,Wish::Dust,0,0,-60,0,0).dust==1,"dust of Mars"); check(R::at(titan,Wish::Real,0,0,-179,0,0).fall==0,"years pass between the rains of Titan"); check(R::at(titan,Wish::Fall,-9,0,-179,0,0).fall>0,"methane");
+    // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
+    check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-9),"sight in fog"); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
+    check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
+    // The hurricane: calm in the eye, the fiercest wind under its wall, nothing of it far away.
+    check(R::gale(0,22000)<5 && near(R::gale(27500,22000),60,1e-6),"eye and wall",R::gale(27500,22000)); check(R::gale(1e5,22000)<R::gale(4e4,22000) && R::gale(1e5,22000)>18 && R::gale(7e5,22000)<=3.01,"gale far off",R::gale(1e5,22000));
+    // Fog: on some nights in some places, never at noon, never in a desert.
+    int foggy=0, noon=0, desert=0; auto dry=earth; dry.rainMm=60;
+    for (int d=0;d<4000;++d) { const Vec at=direction(-60+d%120,(d*37)%360-180); foggy+=R::fog(earth,at,2461000+d,-.05,true,0,8)>0; noon+=R::fog(earth,at,2461000+d,.8,true,0,8)>0; desert+=R::fog(dry,at,2461000+d,-.05,true,0,8)>0; }
+    check(foggy>350 && foggy<650,"one night in eight",foggy); check(noon==0,"at noon",noon); check(desert==0,"in a desert",desert);
+    // The ground gets wet within a quarter of a minute, dries, and comes to rest.
+    Soaked g; const auto pass=[&](const Weather& w, int seconds) { for (int i=0;i<seconds*30;++i) g.step(w,1/30.); };
+    pass(wet,15); check(g.wet>.8,"wet",g.wet); pass(Weather{},600); check(g.wet==0 && !g.step(Weather{},1/30.),"dry",g.wet);
+    pass(snow,60); check(g.white>.3 && g.wet<.01,"white",g.white);
+    std::puts("weather: rain only out of its cloud, drops at their measured speed, five kinds of air");
+}

@@ -341,10 +341,20 @@ public:
         for (const auto& t:people_.feet) street_.tread(t.at,t.ahead,t.up,t.size);
     }
 
+    /// Metres to the nearest houses of the last picture. The shaders of the streets have no room for the virtual maps of the sun, so near them the nested ones serve.
+    double streets(int body) const { return body!=body_ || !shown_ || draw_.empty() ? 1e300 : draw_.front().distance; }
+    void casts(const Frame& f, Casts& out) override {
+        if (shown_ && f.body==body_) for (const auto& d:draw_) {
+            if (d.distance>SunShade::kReach) break;
+            if (log_.tell(std::uint64_t(reinterpret_cast<std::uintptr_t>(d.part))<<24^std::uint64_t(d.from)<<2^d.count,f.eye)) out.changed.push_back({d.part->centre,double(d.part->reach)});
+        }
+        log_.sweep();
+    }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000) return;
+        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000 || f.column.moving) return;
         dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        for (const auto& d:draw_) { if (d.distance>(f.column.pages ? SunShade::kReach : std::max(f.altitude*8,1500.))) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        if (f.column.pages) return;     // nobody walks or drives there: streets() keeps the virtual maps away from them
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
 
@@ -464,6 +474,7 @@ private:
     struct Sheet6 { std::vector<std::uint8_t> share[3]; double used=0; bool asked=false, missing=false; };
     struct Block { gfx::TextureHandle color, light; double asked=-1; };        // 4 x 4 cells from above
     struct Main { Part part; };
+    CastLog log_;
     struct Shown { Part* part; double distance; std::uint32_t from=0, count=0; };
     struct HouseBlock { float turn[3][4], offset[4], up[4], clip[16]; };
     struct Shared { float4 up, more, look, car[24]; };        // up of the place, a pixel at one metre; night, lamps, seconds, radius; eye's height, haze
@@ -900,6 +911,7 @@ void main(){
   if(!wet&&!stone){ float lawn=smoothstep(55.,75.,kind)*step(kind,130.)*step(.001,A), woods=lawn*step(.5,cover)*(1.-smoothstep(.075,.11,a.g));      // Town.h: woods are darker than lawns; half of their trees shed
     vec3 leaf=mix(vec3(.24,.135,.028),vec3(.088,.075,.062),aSeason.z)*(.55+.9*grain(pm*.11+31.,256.)); base=mix(base,leaf,woods*max(aSeason.w,aSeason.z)*.5); lawn*=1.-woods;
     base=mix(base,vec3(.175,.140,.072)*(.7+.6*grain(pm*.9,256.)),lawn*max(aSeason.y,0.)*.75);
+    base=wetted(base);
     if(aSeason.x>0.){ float heap=mix(.5,grain(pm*.22+17.,256.)*.6+grain(pm*1.7+5.,512.)*.4,1.-smoothstep(.5,3.,foot)), share2=kind>60.||cover<.5?.95:kind>30.?.50:.16; float lies=clamp(aSeason.x*1.35*share2+(heap-.5)*(share2>.9?.35:1.1)*aSeason.x,0.,1.); lies*=smoothstep(.2,.7,dot(gn,up))*(1.-.4*woods); base=mix(base,mix(vec3(.46,.46,.47),vec3(.80,.83,.87),smoothstep(.2,.8,share2)),lies); pool*=1.-lies; rub=mix(rub,1.,lies); } }
 #ifdef THIN
   float shade=1., open=1.; vec4 sent=vec4(0.);
