@@ -17,13 +17,13 @@ const TINT = { mercury: [.14, .13, .12], venus: [.72, .66, .52], earth: [.16, .2
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
 
 // One body of bodies.json or moons.json as the module reads it; at: the numbers of the bodies by their names.
-function solid(b, orbits, at) {
+function solid(b, orbits, at, host_) {      // host_: the entry of the host, whose radius is the unit of an orbit where UNIT has none
   const host = b.kind === 'star' ? null : b.parent || 'sun', row = host && (orbits.hosts[host] || []).find(r => r[0] === b.id), v = b.view || {}, R = (v.type === 'giant' && v.radiusKm || b.facts.radiusKm) * 1000;      // giants are flat: the mean radius is not their equator's
   if (host && !row) console.warn('world: no orbit for ' + b.id);
   const pole = v.pole ? [...v.pole, 0, 24 / v.spinHours * 360] : POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
   const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
     flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id] && !v.pole, ...(v.type === 'rock' && b.facts.gravityMs2 ? { gravity: b.facts.gravityMs2 } : {}), color: TINT[b.id] || v.color || [.2, .19, .18] };
-  if (row) Object.assign(q, { a: row[2] * UNIT[host] * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
+  if (row) Object.assign(q, { a: row[2] * (UNIT[host] || host_.facts.radiusKm) * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
   if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.faintRings ? 0 : v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
   if (v.faintRings) q.fit = 1;      // the overview is that of the planet alone
   if (v.rings || v.faintRings) q.rings = (v.rings || v.faintRings).map(r => r * (UNIT[b.id] || b.facts.radiusKm) * 1000);
@@ -35,7 +35,7 @@ async function solar(o) {
   const [list, orbits] = await Promise.all([json(o.solar + 'bodies.json'), json(o.solar + 'orbits.json')]);
   const known = list.bodies.filter(b => b.facts && b.facts.radiusKm && !['craft', 'belt'].includes(b.kind)), at = {}, out = [];
   known.sort((a, b) => (a.kind === 'star' ? 0 : a.parent ? 2 : 1) - (b.kind === 'star' ? 0 : b.parent ? 2 : 1)); known.forEach((b, i) => at[b.id] = i);
-  for (const b of known) out.push(solid(b, orbits, at));
+  for (const b of known) out.push(solid(b, orbits, at, known.find(h => h.id === b.parent)));
   // A place in ring C, on the side of the rings that is lit until 2039, in the axes of the planet that turn with it: every tenth ray is stopped there, so the planet and
   // the stars show between the blocks; ring B is nearly closed. The viewer moves the place to the block that is there.
   if (at.saturn !== undefined) { const s = out[at.saturn], r = 1.42 * s.radius; out.push({ id: 'saturn-rings', parent: at.saturn, radius: 2, look: 'point', flat: 0, gain: 1, pole: s.pole, color: [.7, .65, .55], stand: [r * Math.cos(.7), -5, r * Math.sin(.7)] }); }
@@ -349,15 +349,19 @@ async function mount(canvas, o) {
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js'; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
-  // Four hundred small moons (solar/moons.json, tools/solar/moons.py) are points of the swarm until somebody goes to one: then it is a body, and stays.
+  // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
   let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });
   async function moon(id) {
-    const row = Object.keys(scene.orbits.hosts).some(h => h !== 'sun' && scene.orbits.hosts[h].some(r => r[0] === id)); if (!row) return false;
-    const b = (await smalls()).get(id); if (!b) return false; if (names.includes(id)) return true;
-    const host = names.indexOf(b.parent), q = { ...solid(b, scene.orbits, { [b.parent]: host }), host };
-    scene.files[id] = b; names.push(id); scenery([q]); scene.bodies.push(q);
-    for (const [n, l] of Object.entries(swarms)) { const i = l.ids ? l.ids.indexOf(id) : -1; if (i >= 0) M._world_swarm_drop(+n, i); }
-    return true;
+    const hosts = scene.orbits.hosts; if (!Object.keys(hosts).some(h => hosts[h].some(r => r[0] === id))) return false;
+    const all = await smalls(), b = all.get(id); if (!b) return false;
+    const enter = b => {
+      if (names.includes(b.id)) return; const parent = b.parent || 'sun'; if (!names.includes(parent)) enter(all.get(parent)); if (names.includes(b.id)) return;
+      const host = names.indexOf(parent), q = { ...solid(b, scene.orbits, { [parent]: host }, scene.files[parent]), host };
+      scene.files[b.id] = b; names.push(b.id); scenery([q]); scene.bodies.push(q);
+      for (const [n, l] of Object.entries(swarms)) { const i = l.ids ? l.ids.indexOf(b.id) : -1; if (i >= 0) M._world_swarm_drop(+n, i); }
+      if (b.kind === 'dwarf') for (const r of hosts[b.id] || []) enter(all.get(r[0]));      // a dwarf planet comes with its moons
+    };
+    enter(b); return true;
   }
   async function join(id) {
     if (names.includes(id) || await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
