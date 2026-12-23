@@ -145,7 +145,7 @@ async function city(body, kind, detail, x, y, task) {
   for (let i = 0; i < 9; i++) {
     if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; if (task.off) throw OFF; }
     const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean) : [];
-    if (list.length) { await Promise.allSettled(list.map(n => bring(body, n))); else if (g._world_town_known(x, y)) break;
+    if (list.length) { await Promise.allSettled(list.map(n => bring(body, n, task))); if (task.off) throw OFF; } else if (g._world_town_known(x, y)) break;
   }
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
