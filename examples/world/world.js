@@ -192,7 +192,7 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   if(uLost.w<.5&&uMore.x>0.&&dist>500.){ float w=clamp(fwidth(shore)*.6,.02,dist>3e4?8.:30.); cov=mix(1.,smoothstep(w,-w,shore),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
   float far=max(max(smoothstep(4e3,8e3,dist),1.-uMore.z),none?0.:smoothstep(.12,.35,dot(up,V))*smoothstep(80.,300.,dist)), dep=mix(vBed.x,-sheet.a,far), dc=mix(vBed.y,-sheet.a,far); vec2 open=mix(vOpen,vec2(1.),smoothstep(1e4,2e4,dist));
   float sand=0.; vec4 run=vec4(0.); if(uLost.w<.5&&uMore.x>0.&&uMore.z>0.&&!none&&vSand>0.&&shore>-.17){ float t=groundFar(uv,-V); vec2 g=seaQ(-V*t), slip; vec4 w=seaSwash(g,mix(shore,min(-vBed.x,2.),.8),vBed.zw,open.y,t*uB.w,slip); sand=smoothstep(-.17,.03,shore)*smoothstep(0.,.3,vSand);       // the last way of a wave, up the sand and back
-    if(sand>0.) run=beach(g-slip,vBed.zw,w,t*uB.w,V,up,mu,dist); if(sand>=1.){ if(run.a<=.002) discard; o=run; return; } }
+    if(sand>0.) run=beach(g-slip,vBed.zw,w,t*uB.w,V,up,mu,dist); run*=smoothstep(8.5,5.,dist*dist*uB.w/max(uUp.w,.3)); if(sand>=1.){ if(run.a<=.002) discard; o=run; return; } }
   float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam=0.; vec4 sl=seaSlope(q,max(dep,60.*smoothstep(20.,200.,pix)+.02),pix,open.x,foam), sf=vec4(0.);
   if(dc<14.&&dep<8.&&pix<6.){ sf=seaSurf(q,dc,dep)*open.y; float face=.12*8.98*sqrt(wNorth.w*max(dc,.02))*max(nu,.05)/pix, wide=smoothstep(1.5,4.,face);       // a front thinner than two pixels would be a dashed line
     sl.xy-=clamp(vBed.zw*sf.w,-.7,.7)*smoothstep(3.,.6,pix)*(1.-far)*wide; foam+=mix(.10*sf.z,sf.y,wide)*smoothstep(6.,1.5,pix)*(sheet.a<-3e3?1.:smoothstep(3.,1.5,-sheet.a/(max(dc,0.)+.5))); }
