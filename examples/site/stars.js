@@ -1,4 +1,5 @@
 // «Другие звёзды»: every known planet of the archive (catalog/planets.json) on the wheel of the main screen, with a search and a few filters.
+//   moons: {planet of the atlas: its invented moons}, those of hypothetical planets (world/systems.json, invented.js)
 //   dead: {stars: [...], dress, words} of neutrons.js: neutron stars, those without planets too
 //   deep: [{key, chip, stars, words, cells, more}, ...] of clusters.js and others: things that are neither stars nor planets, each with a chip of its own;
 //     more(text, only) => a promise of worlds that are not in `stars`: what the search finds in a catalogue too long to be read whole, '' and only: its best known
@@ -11,7 +12,7 @@
 // Nobody has seen these planets: catalog/view.js draws them from their numbers, and the page says so.
 // With `nested` the wheel holds the stars themselves, drawn by star.js from their temperature and radius; w.kids are the planets of a star, w.parent of a
 // planet is its star, w.system() says the same to the scene in the words of world/systems.json. What nobody has measured is estimated, and w.notes say so.
-window.GenesisStars=async function({sky,anchor,onFrame,atlas,open,nested,dead,deep=[]}){
+window.GenesisStars=async function({sky,anchor,onFrame,atlas,open,nested,dead,deep=[],moons={}}){
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,LY=3.26156,AU=149597870.7;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),two=x=>T.num(x,Math.max(0,2-Math.floor(Math.log10(Math.abs(x)||1))-1));
@@ -69,15 +70,15 @@ for(const p of all){
 }
 
 // ---- the stars: one for each host, with its planets inside --------------------------------------------
-const FIRST=['proxima-cen','trappist-1','koi-351','toi-700','51-peg','crab','pleiades','omega-centauri'],suns=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
+const FIRST=['proxima-cen','trappist-1','koi-351','toi-700','51-peg','crab','pleiades','omega-centauri'],suns=[],lunar=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
 const NAMES={'Proxima Cen':'Проксима Центавра','51 Peg':'51 Пегаса'},titleOf=h=>whole_(NAMES[h]?T(NAMES[h]):ALSO[h]||h.replace(/^\S+(?= )/,g=>GREEK[g]?GREEK[g][0].toUpperCase()+GREEK[g].slice(1):g)),whole_=s=>s.replace(/-(?=\w)/g,'-\u2060');      // a name never breaks after its hyphen
-function told(w){if(w.deep){w.deep.words(w);return;}if(w.neutron||w.beside){dead.words(w);if(!w.cats)return;for(const p of w.cats)byId.get(p.id).title=p.name.replace(/ (?=\S+$)/,'\u00a0');return;}const c=w.cls=GenesisStar.klass(w.starK,w.starR,w.spectrum,w.dead),n=w.kids.length;w.type=T(c.name);w.badge=c.letter;w.title=w.host?titleOf(w.host):T('Звезда класса {k}',{k:c.letter});w.sub=w.host?T.n(n,'планета'):T('гипотетическая');w.line=(w.dead?'':T('Класс {k}, {name}.',{k:c.text,name:w.type})+' ')+T(c.line);
+function told(w){if(w.deep){w.deep.words(w);return;}if(w.neutron||w.beside){dead.words(w);if(!w.cats)return;for(const p of w.cats)byId.get(p.id).title=p.name.replace(/ (?=\S+$)/,'\u00a0');return;}const c=w.cls=GenesisStar.klass(w.starK,w.starR,w.spectrum,w.dead),n=w.kids.filter(k=>!k.moonlet).length;w.type=T(c.name);w.badge=c.letter;w.title=w.host?titleOf(w.host):T('Звезда класса {k}',{k:c.letter});w.sub=w.host?T.n(n,'планета'):T('гипотетическая');w.line=(w.dead?'':T('Класс {k}, {name}.',{k:c.text,name:w.type})+' ')+T(c.line);
   for(const p of w.cats||[]){const k=byId.get(p.id);k.title=p.name.startsWith(w.host)?w.title+p.name.slice(w.host.length).replace(/^ /,'\u00a0'):whole_(p.name).replace(/ (?=\S+$)/,'\u00a0');}
   w.caption=w.host?w.ly?T('Звезда и расстояния измерены, поворот орбит условный'):T('Расстояние до звезды не измерено, её место условное'):T('Звезда придумана');
   const tag=k=>w.host?w.guessed.includes(k)?T('оценка'):T('измерено'):'';w.notes={heat:tag('t'),size:tag('r'),mass:tag('m'),light:tag('l')};}
 if(nested){
   const by=new Map();for(const p of all)by.set(p.host,[...(by.get(p.host)||[]),p]);const planets=new Set(all.map(p=>p.id));
-  const add=w=>{w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));for(const k of w.kids)k.parent=w.id;w.radiusKm=w.starR*SUN;w.meanC=w.starK-C0;w.moons=w.kids.length;
+  const add=w=>{w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));for(const k of w.kids)if(!k.moonlet)k.parent=w.id;w.radiusKm=w.starR*SUN;w.meanC=w.starK-C0;w.moons=w.kids.filter(k=>!k.moonlet).length;
     let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});told(w);suns.push(w);hosts.set(w.id,w);return w;};
   for(const [host,ps] of by){
     const get=k=>{const p=ps.find(p=>p[k]!=null);return p?p[k]:null;},dead=DEAD.test(host),m=get('mstar'),guessed=[];let k=get('teff'),r=get('rstar'),l=get('lum');
@@ -91,7 +92,8 @@ if(nested){
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
   for(const d of deep)for(const w of d.stars){suns.push(w);hosts.set(w.id,w);}
   // Hypothetical planets have a hypothetical star each, as in world/systems.json.
-  for(const p of atlas)if(!p.parent&&p.starK)add({id:'star-of-'+p.id,kids:[p],set:'far',kind:'star',parent:null,starK:p.starK,starL:p.starL||1,starR:Math.sqrt(p.starL||1)*(5772/p.starK)**2,massSun:p.starM||1,starM:p.starM,guessed:[],star:null});
+  const hung=p=>(moons[p.id]||[]).map(m=>{const w=GenesisInvented.world(m,p,'far');byId.set(w.id,w);lunar.push(w);return w;});
+  for(const p of atlas)if(!p.parent&&p.starK)add({id:'star-of-'+p.id,kids:[p,...hung(p)],set:'far',kind:'star',parent:null,starK:p.starK,starL:p.starL||1,starR:Math.sqrt(p.starL||1)*(5772/p.starK)**2,massSun:p.starM||1,starM:p.starM,guessed:[],star:null});
 }
 // Its face on the wheel: its own colour; a star ten times larger is drawn larger by a third, else the small ones would be points.
 function portrait(w){const n=176,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=w.dead?7:n/2*clamp(.6+.22*Math.log10(w.starR),.2,.84);GenesisStar.paint(g,n/2,n/2,r,w.starK,1);
@@ -218,5 +220,5 @@ function paper(el,w){
 <p class="fine" lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p></section>`;
   dress(el);
 }
-return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,take,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
+return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,take,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of lunar)GenesisInvented.words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
 };
