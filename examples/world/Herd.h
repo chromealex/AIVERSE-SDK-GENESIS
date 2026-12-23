@@ -103,7 +103,7 @@ public:
         if (!lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3})) { error_=lightDraw_.error(); return false; }
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock;
         vs_=head+kVertex; fs_=head+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast;
-        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=6; s.uniformSlots=2; s.label="herd"; skinShader_=dev.createShader(s);
+        gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="herd"; skinShader_=dev.createShader(s);
         s={}; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.textureSlots=6; s.uniformSlots=1; s.label="herd shadow"; castShader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=skinShader_; p.stride=sizeof(aiverse::render::ModelVertex); p.attrCount=7; p.indexType=gfx::IndexType::UInt32; p.label="herd";
         using gfx::VertexFormat; using V=aiverse::render::ModelVertex;
@@ -118,7 +118,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        rows_=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
+        rows_=0; stand_.clear(); for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
         drawn_=floor ? floor(f) : nullptr;
         // Which are in sight or may throw a shadow into it, and how detailed.
@@ -146,6 +146,7 @@ public:
         for (const auto& s:seen) {
             const Beast& b=all_[std::size_t(s.beast)]; Kind& k=*kinds_[std::size_t(b.kind)]; auto& l=k.levels[std::size_t(s.level)];
             if (!l.count++) l.first=int(rows_);
+            if (f.kept) stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),double(k.reach*b.size)});
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (!rows_) return;
@@ -157,8 +158,9 @@ public:
         // Places of animals that are gone.
         if (places_.size()>all_.size()*2+64) { for (auto i=places_.begin();i!=places_.end();) i=i->second.seen<f.seconds-5 ? places_.erase(i) : std::next(i); }
     }
+    void casts(const Frame& f, Casts& out) override { if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !rows_) return;
+        if (f.body!=body_ || !rows_ || !f.column.moves()) return;
         Uniform u=uniform(f); std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
         dev.setPipeline(castPipe_); dev.setTexture(4,bones_); draw(dev,u,[](const Part&) { return true; },false);
     }
@@ -180,6 +182,7 @@ public:
     }
 private:
     using Pose=aiverse::render::Pose; using quat=aiverse::render::quat;
+    std::vector<Casts::Ball> stand_;        // around every animal of this frame
     static constexpr int kMost=768, kCopies=4, kBeats=16, kJoints=64, kHead=2, kWide=kHead+kJoints*3;
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128;

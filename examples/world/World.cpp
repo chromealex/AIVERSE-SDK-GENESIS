@@ -449,6 +449,11 @@ public:
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
+    const char* pages(int on) {
+        if (on>=0) { shade.use=on>0; dirty=true; }
+        static char s[320]; const auto* q=shade.stats(); if (!q) return "{}";
+        std::snprintf(s,sizeof s,"{\"wanted\":%zu,\"there\":%zu,\"missing\":%zu,\"drawn\":%zu,\"calls\":%zu,\"moving\":%zu,\"coarser\":%.2f,\"mb\":%.0f,\"tell\":%.2f,\"draw\":%.2f,\"tiles\":%zu,\"changed\":%zu}",q->requests,q->resident,q->missing,q->drawn,q->regions+q->movingRegions,q->movingPages,double(q->coarser)+shade.blunt(),double(q->bytes)/1048576,tellMs_,keepMs_,throwers.size(),told.changed.size()); return s;
+    }
     /// Long shaders of the layers that have yet to draw for the first time (Layer::heavy).
     struct Part { Layer* layer; std::size_t k; std::uint32_t id; }; std::vector<Part> parts_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; std::uint64_t played_at_=0;
     bool untried(int body) {
@@ -595,12 +600,13 @@ public:
     }
 
     Blow blow_;                                 // a phone's smaller picture over the whole screen
+    Casts told; CastLog groundTold; std::vector<Ground::Shown> throwers; double tellMs_=0, keepMs_=0;     // for the virtual maps of the sun; what they cost the processor
     WetLens lens_;                              // the water on the glass after the camera came up
 
     bool init(gfx::Device& d) {
         dev=&d; lean=CloudAir::lean=pageLean();
         shade.wipe=[](int x, int y, int size) { return pageWipe(x,y,size)!=0; };
-        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean) || (lean && !blow_.init(d))) return false;
+        if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean,lean || EM_ASM_INT({ return new URLSearchParams(location.search).get('pages')!=='1'; }) ? 0 : EM_ASM_INT({ return (navigator.deviceMemory || 8) < 8; }) ? 384 : 1024) || (lean && !blow_.init(d))) return false;
         if (lean) tempo.aim(38,3);
         if (!beam.init(d,lean)) pageFail(beam.error().c_str());
         finish.set(prisma,{.lean=lean});
@@ -620,7 +626,7 @@ public:
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { known->side=512; known->finest=1; known->near=.5; }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
-        auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
+        auto trees=std::make_unique<Forest>(ForestLight{.shade=pagedShadowGlsl(std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"),.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) forest->felled=[] { pageFelled(); };
@@ -694,16 +700,16 @@ public:
         auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
         if (giant=j.get(); !add(std::move(j))) giant=nullptr;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
-            [this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
+            [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
-        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },std::string("#define SHADE_HARD\n")+kShadowGlsl,[this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); });
+        auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),[this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (cities && grass) grass->town(paving());
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);
-        auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl);
+        auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl());
         if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
         if (fallen && lean) fallen->quality(350,2.5f);
         return true;
@@ -1835,7 +1841,8 @@ public:
         // Both maps of the shadows and the sheets of the streets get their memory while a phone stands high above a planet, one in two and a half seconds; in a flight the first of each held it for half a second.
         const bool warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<3 && seconds>readiedAt_+2.5; if (warms) { readiedAt_=seconds; if (readied_==1) shade.warm(); if (readied_==2 && cities) cities->warm(*dev); ++readied_; dirty=true; }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
-        shade.look(front.frame,cz*-1.f,shadows && !searched);
+        shade.look(front.frame,cz*-1.f,shadows && !searched,near!=aged && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
+        views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
             const float3 f=cz*-1.f; if (f.y<-.05f || among || alive) { const float t=std::min(float(altitude/unit)/std::max(-f.y,1e-3f),float(reach*(among || alive ? .9 : .7)/unit)); mid=f*t; mid.y=float(-altitude/unit); }
@@ -1850,7 +1857,7 @@ public:
         for (auto& v:views) v.frame.mapCount=0; if (shadows) shade.tell(views[std::size_t(near)].frame);
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
-        if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
+        if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.paged() ? std::clamp(altitude*4,800.,SunShade::kReach) : 0.,std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.))) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         // What the clouds leave of the star's light, before anything that stands under them is drawn.
         if (clouds) for (const auto& i:items) if (const auto k=std::size_t(i.body); extra[k].airy) { const auto t=pulse.scope("roof","clouds"); clouds->roof(*dev,views[k].frame,Lens::of(views[k].frame),*extra[k].sheets,views[k].air.block); }
@@ -1913,6 +1920,16 @@ public:
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             const Patient patient(frames>20); const auto t=pulse.scope("shadows");
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
+            // The virtual maps keep their pieces, so they are told what came or changed since the last frame.
+            if (shade.paged()) {
+                const auto told0=std::chrono::steady_clock::now(); told.changed.clear(); told.moving.clear(); ground.casters(v.frame,pixel,SunShade::kReach*1.6,throwers);
+                for (const auto& t:throwers) if (const auto k=Ground::number(t); groundTold.tell(k,v.frame.eye,1e300,{t.ball.centre,t.ball.reach}) || t.u.misc[0]>0) { told.changed.push_back({t.ball.centre,t.ball.reach}); if (t.u.misc[0]>0) groundTold.again(k); }
+                groundTold.sweep(&told.changed); for (const auto& l:layers) if (shows(*l,near)) l->casts(v.frame,told);
+                const auto told1=std::chrono::steady_clock::now(); bool dressed=false;
+                shade.keep(d,v.frame,told,[&](Frame& f) { if (f.column.still() && !dressed) { dressed=true; ground.dress(f,pixel,throwers); } if (f.column.still()) ground.cast(d,f,throwers,f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) { const auto own=pulse.scope("shadows.pages",l->name()); l->shadow(d,f); } return !throwers.empty(); });
+                const auto ms=[](auto a, auto b) { return std::chrono::duration<double,std::milli>(b-a).count(); }; tellMs_+=(ms(told0,told1)-tellMs_)*.05; keepMs_+=(ms(told1,std::chrono::steady_clock::now())-keepMs_)*.05;
+                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); });
+            }
             shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
         });
         const bool zero=dev->info().clipDepthZeroToOne;
@@ -2104,6 +2121,8 @@ EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->di
 EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
+/// Virtual shadows of the sun: 1 on, 0 off, -1 as it is; only on a page opened with ?pages=1. Gives what they do now, for checks: pages asked for, there, missing, drawn in the last frame.
+EMSCRIPTEN_KEEPALIVE const char* world_pages(int on) { return app->pages(on); }
 EMSCRIPTEN_KEEPALIVE void world_coarse(double pixels, double stand, double rise) { app->coarse(pixels,stand,rise); }      // for measurements
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
