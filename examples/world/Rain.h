@@ -295,11 +295,12 @@ void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), S=aTo.xyz; float along
   vec3 L=vec3(0.); float T=1., tm=0., wm=0.;
   // Curtains under the clouds. Nearer than the haze of the rain round the eye reaches there is nothing to add.
   float far=min(end,7e4), ceil=uMore.w; if(ceil>0.&&rise>0.) far=min(far,ceil/rise); float from=uMore.z>.01?1200.:500.; if(ceil<0.) from=rise<0.?max(from,-ceil/-rise):1e9;
-  if(far>from){ vec3 D=turn*d; float e=log(far/from), jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), az=atan(dot(d,uEast.xyz),dot(d,uNorth.xyz));
+  if(far>from){ vec3 D=turn*d; float e=log(far/from), az=atan(dot(d,uEast.xyz),dot(d,uNorth.xyz));
     weatherFrom(normalize(cEye.xyz+D*min(far,2e4)));
-    for(int i=0;i<STEPS;i++){ float t0=from*exp(e*float(i)/float(STEPS)), t1=from*exp(e*float(i+1)/float(STEPS)), t=mix(t0,t1,jit); vec3 p=cEye.xyz+D*t; float h=length(p)-cGale.w, down=clamp(1.-h/cDeck.x,0.,1.); vec2 w=weatherAt(normalize(p),t*uMore.x*2.+200.); float f=pourOf(w); if(f<=.004||h>cDeck.x*1.15) continue;
+    // Shells looked at in their middles: a share of a step by the pixel would stand over the horizon as a net of dots, the streaks are that fine.
+    for(int i=0;i<STEPS;i++){ float t0=from*exp(e*float(i)/float(STEPS)), t1=from*exp(e*float(i+1)/float(STEPS)), t=sqrt(t0*t1); vec3 p=cEye.xyz+D*t; float h=length(p)-cGale.w, down=clamp(1.-h/cDeck.x,0.,1.); vec2 w=weatherAt(normalize(p),t*uMore.x*2.+200.); float f=pourOf(w)*smoothstep(-.15,.45,1.-h/cDeck.x); if(f<=.004) continue;
       // Streaks: heavier and lighter falls side by side, leaning with the wind; over a dry land they end in the air.
-      float x=az*t/420.+down*1.1; f*=.45+1.1*vN(vec2(x,h/2600.+uMore.y*.004+floor(log2(t))*7.)); f*=mix(1.,smoothstep(.75,.25,down),uFoot.w); float mm=40.*pow(f,2.2), k=mix(3.65e-4*pow(mm,.63),2.2e-3*pow(min(mm,6.),.7),uFoot.z), a=1.-exp(-k*(t1-t0)); tm+=T*a*t; wm+=T*a; T*=1.-a; if(T<.02) break; }
+      float x=az*t/420.+down*1.1; f*=.45+1.1*vN(vec2(x,h/2600.+uMore.y*.004+float(i)*7.)); f*=mix(1.,smoothstep(.75,.25,down),uFoot.w); float mm=40.*pow(f,2.2), k=mix(3.65e-4*pow(mm,.63),2.2e-3*pow(min(mm,6.),.7),uFoot.z), a=1.-exp(-k*(t1-t0)); tm+=T*a*t; wm+=T*a; T*=1.-a; if(T<.02) break; }
     if(wm>.001){ tm/=wm; vec3 q=normalize(cEye.xyz+D*tm), s=turn*S; vec3 g=normalize(q+s*(cDeck.x*1.6/cGale.w/max(mu,.08))); float od=mu>0.?cloudDepth(weatherAt(g,600.)):60., lit=exp(-od*.16)*smoothstep(-.02,.06,mu); vec3 sun=airSunAt(max(R,aSize.x),mu), sky=airSky(mu);
       L=(sky*.42+sun*(lit*(.10+.45*airPhM(dot(d,S)))+max(mu,0.)*.35/(1.+.04*od)))*.3183*1.6; if(mu>0.&&lit>.05) L+=sun*lit*bow(degrees(acos(clamp(-dot(d,S),-1.,1.))))*.055*smoothstep(0.,.25,wm)/max(wm,.25);
       vec3 hL,hT; airThrough(d,tm,hL,hT); L=L*hT*wm+hL*wm; } }

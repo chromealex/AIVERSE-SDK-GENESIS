@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Weather of the scene: a chosen storm has a torn rim from orbit instead of a round disc; far curtains of rain no longer lie over the horizon as a net of dots.
 - World viewer: the weather takes its numbers from PHYSIS of the engine: how fast drops and flakes fall, how far one sees through rain, snow, fog and dust, the wind of a hurricane as one storm of measured shape, and lightning, whose time, kind, ends and channel are those of the engine (`examples/world/Thunder.h`). Engine pin raised to `62fa405f` of branch 5.2.0, which holds them.
 - World viewer and site: 31 stars unlike the Sun in 19 real systems: red supergiants with a few huge cells (Betelgeuse, Antares), flattened stars (Achernar, Vega), white and brown dwarfs (Sirius B, Luhman 16), close pairs with gas flowing between them (Algol, SS Cygni), with cards in eight languages ([docs](docs/odd-stars.md)).
 - World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
