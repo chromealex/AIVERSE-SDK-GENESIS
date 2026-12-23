@@ -487,7 +487,7 @@ private:
             if(std::isnan(other)) other=length(eye+d*t)<(b.craft ? b.radius : b.gas) ? t : -1;
         } else if(b.level<=0 && b.span<=0 && !free_ && !gaze_ && spot_.distance<b.radius*kNear) {
             solid=meet(w,b,eye,d); if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
-            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
+            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.02); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
             for(int k=0;k<12;++k) { solid=ball(eye,d,R); if(solid<=0) break; const double next=b.radius+w.skin(on_,course::unit(eye+d*solid),clamp_(solid)); if(std::fabs(next-R)<1e-3) break; R+=(next-R)*(k<6 ? 1 : .5); }
@@ -520,20 +520,22 @@ private:
         const double s=length(point_-eye_), r=length(eye_), h=std::max(r-w.anchor(on_).radius-w.ground(on_,eye_*(1/r),clamp_(s)),.05);
         const double to=std::max(s+(f-1)*std::min(s,h*30),std::min(s,.25)); eye_=point_-ray_*to;
     }
+    /// What stays free under the eye t metres from the held point; never more than it has had already, or the first click at a far slope would throw it up.
+    double room(double t) const { return std::max(std::min(course::clamp(t*.1,.02,40.),keep_)*margin_,.005); }
     void hover(const Worlds& w, const Anchor& b, double dt) {
-        const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p), m=std::max(course::clamp(t*.1,.02,40.)*margin_,.005); return b.radius+w.ground(on_,p*(1/r),k)+m-r; };
+        const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p), m=room(t); return b.radius+w.ground(on_,p*(1/r),k)+m-r; };
         margin_=std::min(1.,margin_+dt*.6);
         // What the way of the next moments asks for, the nearer the more: the eye is up before the slope is there.
         double to=0; for(int i=0;i<=10;++i) { const double a=i*.1, q=need(s*std::exp(course::clamp(v*.12,-.9,.9)*a)); if(q>0) to=std::max(to,q*(1-.35*a)); }
         for(int i=1;i<=3;++i) { const double q=need(s*(1+.05*i)); if(q>0) to=std::max(to,q*(1-.2*i)); }
         if(dt>0) { constexpr double c=9; const double x=lift_-to, e=std::exp(-c*dt), q=(rise_+c*x)*dt; lift_=to+(x+q)*e; rise_=(rise_-c*q)*e; }
-        const double least=need(s)-std::max(course::clamp(s*.1,.02,40.)*margin_,.005)*.6; if(lift_<least) { lift_=least; rise_=std::max(rise_,0.); }
+        const double least=need(s)-room(s)*.6; if(lift_<least) { lift_=least; rise_=std::max(rise_,0.); }
         const Vec up=course::unit(eye_), eye=eye_+up*lift_; Axes a=own_;
         if(lift_>0) {        // the point stays at its height in the picture: the eyes turn down about the camera's own right
             const auto slope=[&](Vec q) { return std::atan2(dot(q,a.y),-dot(q,a.z)); }; nod_=slope(point_-eye)-slope(ray_); a.y=course::rotate(own_.y,own_.x,nod_); a.z=course::rotate(own_.z,own_.x,nod_);
         }
         View n=view_; n.body=on_; n.eye=b.axes.out(eye); n.axes={b.axes.out(a.x),b.axes.out(a.y),b.axes.out(a.z)}; const double r=length(eye), deep=std::max(dot(point_-eye,a.z)*-1,.01);
-        n.altitude=r-b.radius-w.ground(on_,eye*(1/r),k); n.focus=deep; n.galaxy=0; n.between=0; shift_+=(0-shift_)*(1-std::exp(-7.5*dt)); lens(n); view_=n;
+        n.altitude=r-b.radius-w.ground(on_,eye*(1/r),k); keep_=std::max(keep_,n.altitude); n.focus=deep; n.galaxy=0; n.between=0; shift_+=(0-shift_)*(1-std::exp(-7.5*dt)); lens(n); view_=n;
         // Where that is, for the page and for the detail that is loaded.
         const Vec q=eye-a.z*deep, z=a.z; const Vec on=course::unit(q), e=east(on); Vec f=on*dot(on,z)-z; if(length(f)<1e-7) f=a.y-on*dot(a.y,on); f=course::unit(f);
         spot_.direction=on; spot_.distance=deep; spot_.tilt=std::acos(course::clamp(dot(on,z),-1,1)); spot_.heading=std::atan2(dot(f,e),dot(f,cross(on,e)));

@@ -217,7 +217,7 @@ int main() {
     // nothing goes through the ground, and finer ground that comes on the way makes no jump. The held point stays under the pointer.
     { double worst=0, off=0; std::string where; int seen=0; constexpr double kPi=genesis::planet::kPi;
       for(double R:{3.39e6,1.737e6,6.371e6}) for(double tilt:{.3,.9,1.2,1.4}) for(double dist:{8.,60.,900.,9000.}) for(int how=0;how<6;++how) for(double lat:{14.505,-30.}) for(bool fresh:{false,true}) {
-          Space one; B b; b.id="hills"; b.look=B::Globe; b.radius=R; one.bodies.push_back(b); Hills h(one); h.date=w.date; h.finest=fresh ? dist*.2 : 0; const double heading=how%2 ? 2.6 : .3; const double py[]={-.5,0,.25};
+          Space one; B b; b.id="hills"; b.look=B::Globe; b.radius=R; one.bodies.push_back(b); Hills h(one); h.date=w.date; h.finest=fresh ? dist*.2 : 0; const double heading=how%2 ? 2.6 : .3; const double py[]={-.5,0,.38};
           const std::string what="hills, "+std::to_string(dist)+" m, tilt "+std::to_string(tilt)+", "+(how<3 ? "pointer at "+std::to_string(py[how]) : how==3 ? "wheel alone" : how==4 ? "hand" : "sticks")+(fresh ? ", finer ground comes" : "");
           Course c; Spot at; at.direction=genesis::planet::direction(lat,-130.514); at.distance=dist; at.tilt=tilt; at.heading=heading; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt); const Course::Aim aim{.2,how<3 ? py[how] : 0,Course::kLens*1.6,Course::kLens}; Vec e1, e2, z1, z2, p; double shake=0;
           for(int k=0;k<440;++k) { if(fresh && k==60) h.finest=0; const int f=k<100 ? -1 : k>=200 && k<300 ? 1 : 0; if(f && k%5==0) { if(how<3) c.wheel(f*.1,aim); else if(how==3) c.wheel(f*.1); } if(how==4 && k<300) c.pan(1.5,3,H); if(how==5) c.drive(0,k<300 ? .7 : 0,dt); c.step(h,dt);
@@ -227,6 +227,12 @@ int main() {
               if(how<3 && c.held(p) && !fresh) { ++seen; const Vec d=a.out(p)-v.eye; const double n=-dot(d,v.axes.z); off=std::max(off,std::hypot((dot(d,v.axes.x)/n/aim.wide+v.lens[0]-aim.x)*720,(dot(d,v.axes.y)/n/aim.tall+v.lens[1]-aim.y)*450)); }
               e2=e1; e1=e; z2=z1; z1=z; }
           if(shake>worst) { worst=shake; where=what; } if(shake>2) fail(what+": shakes, "+std::to_string(shake)); }
+      // From a ridge to a slope half a kilometre away: the first click must not throw the eye up.
+      { struct Ridge final : SpaceWorlds { using SpaceWorlds::SpaceWorlds; Vec at, on; double ground(int, Vec d, double) const override { const double x=dot(d-at,on)*6.371e6; return x>0 ? std::max(-x*.6,-400.) : 0; } };
+        Space one; B b; b.id="ridge"; b.look=B::Globe; b.radius=6.371e6; one.bodies.push_back(b); Ridge h(one); h.date=w.date; h.at=genesis::planet::direction(20,30); const Vec e=genesis::planet::normalize(cross(Vec{0,1,0},h.at)); h.on=cross(h.at,e);
+        Course c; Spot at; at.direction=h.at; at.distance=8; at.tilt=1.2; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt); const Course::Aim aim{.1,.2,Course::kLens*1.6,Course::kLens}; const auto high=[&] { return length(c.view().eye); }; double most=0, was=high(); Vec p; double far=0;
+        for(int k=0;k<200;++k) { if(k<60 && k%5==0) c.wheel(-.1,aim); c.step(h,dt); if(c.held(p)) far=std::max(far,length(h.anchor(0).axes.out(p)-c.view().eye)); most=std::max(most,high()-was); was=high(); }
+        if(far<200) fail("the ridge: no far point held, "+std::to_string(far)); if(most>.3) fail("the ridge: a click throws the eye up by "+std::to_string(most)+" m"); }
       if(!seen) fail("hills: nothing held"); if(off>8) fail("hills: the point leaves the pointer by "+std::to_string(off)+" pixels"); std::printf("hills: the worst knock %.2f (%s), the held point at most %.2f pixels off\n",worst,where.c_str(),off); }
     // Belts and clouds of comets have no ground. The way to them never goes by the Sun, there they stay, and the hand turns them as it turns a planet:
     // half the height of the picture is the same angle for everything that is met from its overview, and the horizon stays level.
