@@ -23,6 +23,7 @@ function solid(b, orbits, at, host_) {      // host_: the entry of the host, who
   const pole = v.pole ? [...v.pole, 0, 24 / v.spinHours * 360] : POLES[b.id] || (POLES[host] && b.kind === 'moon' ? [POLES[host][0], POLES[host][1], 0, 0] : [270, 66.56, 0, 24 / (b.facts.dayHours || 24) * 360]);
   const q = { id: b.id, parent: host ? at[host] : -1, radius: R, look: v.type === 'star' ? 'star' : v.type === 'giant' ? 'giant' : v.type === 'globe' ? 'globe' : v.type === 'rock' ? 'rock' : 'point',
     flat: v.flattening || 0, gain: 1, pole, faces: b.kind === 'moon' && !POLES[b.id] && !v.pole, ...(v.type === 'rock' && b.facts.gravityMs2 ? { gravity: b.facts.gravityMs2 } : {}), color: TINT[b.id] || v.color || [.2, .19, .18] };
+  if (v.coma) q.coma = v.coma;      // Glow.h: it wakes near the Sun
   if (row) Object.assign(q, { a: row[2] * (UNIT[host] || host_.facts.radiusKm) * 1000, e: row[3], m: row[4] * RAD, n: row[5] * RAD, p: row.slice(6, 9), q: row.slice(9, 12) });
   if (v.type === 'giant' && v.detail) Object.assign(q, { detail: v.detail, haze: v.haze || [.7, .7, .7], rim: v.air, mapGain: v.gain, ringGain: v.faintRings ? 0 : v.ringGain || 1 }, v.storm && { storm: v.storm }, v.tones && { tones: v.tones }, v.hexagon && { hexagon: v.hexagon }, v.hurricanes && { hurricanes: v.hurricanes }, v.ice && { ice: v.ice });
   if (v.faintRings) q.fit = 1;      // the overview is that of the planet alone
@@ -319,13 +320,21 @@ function ahead(gl) {
 const heatOf = k => { const S = window.GenesisStar, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]; return light.map(v => v / full); };
 function pit(q, epoch) {
   const ra = q.ra * RAD, dec = q.dec * RAD, s = q.star, out = [{ id: q.id, parent: -1, radius: 2 * 1476.625 * q.massSun, look: 'hole', flat: 0, gain: 1, pole: q.pole, color: [.3, .3, .3], at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC),
-    fit: { thin: 12, hot: 5 }[q.gas] || 4.5, gas: q.gas, watts: q.watts || 0, outer: q.outer || 0, crowd: q.crowd || 0 }];
+    fit: { thin: 12, hot: 5 }[q.gas] || 4.5, gas: q.gas, watts: q.watts || 0, outer: q.outer || 0, crowd: q.crowd || 0, ...(q.quasar ? { quasar: q.quasar } : {}) }];
   if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, s.days < 40 ? 0 : 4], faces: s.days < 40, color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
     a: s.au * AU, e: s.e, m: (s.phase + 360 / s.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / s.days, p: s.p, q: s.q });
   return out;
 }
 
 // Names of the rings and gaps by the distance from the axis, km (IAU, NASA PDS Ring-Moon Systems Node); a narrow ring answers for its surroundings.
+// A planet without a star, of rogues.json (tools/world/rogues.py). What is measured and what is drawn: docs/rogue-planets.md. One that is hot shines by
+// itself; the numbers of its light are set beside the little light there is (q.dim), so what it shines is the same whatever that is.
+function rogue(q, info) {
+  const ra = q.ra * RAD, dec = q.dec * RAD, b = { id: q.id, parent: -1, radius: q.radiusEarth * 6371e3, look: info ? 'globe' : 'point', flat: 0, gain: 1, color: [.16, .15, .14], pole: q.pole, dim: q.dim, info, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
+  if (q.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(q, { kelvin: 5772 }); Object.assign(b, look, { look: 'giant', sunlight: q.gas.fluxEarth * q.dim, map: { width: map.width, height: map.height, data: map.rgba } }); if (look.glow) { const [r, g, h] = look.glow; b.glow = [r * .34, g * .16, h, 2.6]; } }      // sodium in the air eats the yellow and the green: what is left is deep red
+
+  return b;
+}
 const RINGS = {
   saturn: [[74658, 'C'], [91975, 'B'], [117507, 'Cassini'], [122340, 'A'], [133423, 'Encke'], [133745, 'A'], [136770, '']],
   jupiter: [[100000, 'halo'], [122400, 'main'], [129100, 'Amalthea'], [181350, '']]
@@ -356,7 +365,7 @@ function crowd(q) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', clusters: HERE + 'clusters.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -744,6 +753,7 @@ async function mount(canvas, o) {
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
+  let lone = null; const rogues = () => lone = lone || json(o.rogues).then(s => { for (const q of s.rogues) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, gas: q.gas || null, rogue: q }; return s.rogues; }, e => { lone = null; throw e; });
   let crowds = null; const clusters = () => crowds = crowds || json(o.clusters).then(s => { for (const q of s.clusters) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, spread: true, cluster: q }; return s.clusters; }, e => { crowds = null; throw e; });
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
   // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
@@ -845,6 +855,13 @@ async function mount(canvas, o) {
       const list = pulsar(n, scene.epoch, infos), first = scene.bodies.length; for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
       scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
     })().catch(e => { delete coming[n.id]; throw e; });
+    const w = (await rogues()).find(q => q.id === id);
+    if (w) return coming[id] = coming[id] || (async () => {
+      let ground = null; if (w.gas) { if (!window.GenesisGas) await once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })); }
+      else ground = await imagine(w.numbers).catch(e => { console.warn('world: ' + id + ': ' + e.message); return null; });
+      const b = rogue(w, ground && ground.info); if (ground) { known(b, b.info); globes[names.length] = { ready: { relief: ground.relief, pictures: ground.pictures, clouds: ground.clouds } }; }
+      names.push(id); scenery([b]); scene.bodies.push(b);
+    })().catch(e => { delete coming[id]; throw e; });
     const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), own = view.others[id], q = list.find(q => own && q.star.id === own.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
     if (names.includes(id)) { const q = await sow(id); if (q) await (turns = turns.then(() => change(q)).catch(e => console.warn('world: ' + e.message))); return; }
     if (!coming[q.star.id]) await sow(id);
@@ -874,7 +891,7 @@ async function mount(canvas, o) {
     holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 26); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
-        sun: s[13] ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
+        starless: s[13] === 2, sun: s[13] === 1 ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
         // How many times faster than in truth the clouds move, null where there are none: the page has to say so.
         cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], bed: s[25] || null, near: !!s[24] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
@@ -957,6 +974,7 @@ async function mount(canvas, o) {
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id) || bare(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id.endsWith('-rings')) return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
+      if (near && near.dim) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: near.radius * 3.3, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.
     rings(id, fly = true) {
