@@ -6,6 +6,7 @@
 // Near by everything has its true size. The higher the camera, the more an airliner is enlarged, up to a sign of a few pixels that points along its course;
 // from 160 to 490 km up the signs fade away.
 #include "Air.h"
+#include "Bc7.h"
 #include "Flights.h"
 #include "Ground.h"
 #include "Layer.h"
@@ -116,7 +117,8 @@ public:
         for (auto& l:lists_) l.clear();
         marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
         const double now=clock(), dt=std::clamp(now-last_,0.,1.); const bool pause=now-last_>20; last_=now;
-        if (f.pixels<40 || f.altitude>kLow || !load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
+        if (f.pixels<40 || f.altitude>kLow || f.altitude<-20) { if (farColor_.valid() && now-low_>30) rest(dev,body_); return; }
+        low_=now; if (!load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
         // Of ten thousand planes most are behind the planet, and stay there for the next second unless the eye jumps.
@@ -175,6 +177,7 @@ public:
 
 private:
     static constexpr int kModels=24, kLevels=4, kRow=256, kSteps=16;
+    double low_=0;                                 // when the eye was last where planes are seen
     static constexpr double kLow=5e5;              // the eye higher than this: nothing at all
     static constexpr double kTrainTop=90000;        // the eye higher than this: no trains
     struct Point { float at[4], uv[2]; std::uint8_t normal[4]; };       // metres; material + openness
@@ -241,7 +244,7 @@ private:
         std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return false;
         std::vector<std::uint8_t> p=std::move(im.rgba); int w=im.width, h=im.height;
         for (;halves>0 && w>255;--halves) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; }
-        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); side=w; return to.valid();
+        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=w>=2048 ? Bc7::picture(dev,w,h,p.data(),"traffic") : dev.createTexture(t); side=w; return to.valid();
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {

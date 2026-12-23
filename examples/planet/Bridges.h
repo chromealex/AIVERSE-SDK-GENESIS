@@ -172,7 +172,7 @@ class Decks {
 public:
     /// One side of a deck at a knot: metres from the middle line to its edge, the height there, whether another deck begins at it, whether it has a walk, whether it lies on another deck, where roads meet, and by how many metres.
     struct Edge { double off=0, top=0; bool joined=false, walk=false, inside=false; double deep=-1e9; };
-    struct Deck { std::int32_t road=-1; std::vector<double> s, top, ground; std::vector<char> open; std::vector<std::array<double,2>> side; std::vector<std::array<Edge,2>> edge; };       // side: across the way to its left (y southwards), stretched at a bend; edge: left and right
+    struct Deck { std::int32_t road=-1; std::vector<double> s, top, ground; std::vector<char> open, air; std::vector<std::array<double,2>> side; std::vector<std::array<Edge,2>> edge; bool on[2]={false,false}; };       // side: across the way to its left (y southwards), stretched at a bend; edge: left and right air[i]: free below between point i-1 and i; on: at its first or last point another one goes on that is free below as well
 
     Decks(const Cell& c, const std::function<double(double,double)>& ground, bool edges=true) : c_(c), unit_(c.metres/kUnit) {
         using namespace detail; std::vector<char> in(c.roads.size(),0); bool any=false; for (std::size_t k=0;k<c.roads.size();++k) any|=(in[k]=raised(c.roads[k]))!=0; if (!any) return;
@@ -183,7 +183,7 @@ public:
         for (auto& n:web.knots) if (n.rim) n.still=false;
         const Banks banks(c); web.solve(ground,banks ? &banks : nullptr);
         for (const auto& s:web.spans) { Deck d; d.road=s.road; d.s=s.s; for (const int k:s.knots) { const auto& n=web.knots[std::size_t(k)]; d.top.push_back(web.top(k)); d.ground.push_back(n.ground); d.open.push_back(n.open); } of_[s.road]=int(decks_.size()); decks_.push_back(std::move(d)); }
-        if (edges) { shape(web); up_=web.up(); }
+        if (edges) { shape(web); up_=web.up(); lighten(); }
     }
     explicit operator bool() const { return !decks_.empty(); }
     const std::vector<Deck>& all() const { return decks_; }
@@ -193,12 +193,14 @@ public:
     static double at(const Deck& d, double s) { std::size_t i=1; while (i+1<d.s.size() && d.s[i]<s) ++i; return i<d.s.size() ? d.top[i-1]+(d.top[i]-d.top[i-1])*std::clamp((s-d.s[i-1])/std::max(d.s[i]-d.s[i-1],1e-9),0.,1.) : d.top[0]; }
     /// Half of what a deck is wide by itself: the carriageway and a hand's breadth; a walk comes on top of it.
     static double half(const Road& r) { return r.way>=Rail ? 2.1 : std::max(r.wide*.5,.9)+(r.way>=Pedestrian ? .15 : .3); }
+    /// A short bridge of a town, on arches.
+    static bool arched(const Road& r, double whole) { return r.way<Rail && r.way>Trunk && !r.link && !r.ramp && whole<62 && r.way!=Steps && (r.way<Pedestrian || r.wide>=2.4); }
     static bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link; }
     static constexpr double kWalk=2.3;
     /// What stands up along the edges, as mesh() of Town.h draws it: f(road, one end, other end, height of its foot at both, height of its top at both), the ends in units of the cell. The foot is on the ground unless somebody can pass below.
     template <class F> void fences(F&& f) const {
-        for (const auto& d:decks_) { const auto& r=c_.roads[std::size_t(d.road)]; const auto& l=r.line; const std::size_t n=l.size(); if (d.edge.size()!=n || d.side.size()!=n || n<2) continue; const double whole=d.s.back(); const bool foot=r.way>=Pedestrian && r.way<Rail, rail=r.way>=Rail, fast=r.way<=Trunk, old=!rail && !fast && !r.link && !r.ramp && whole<62 && r.way!=Steps && (!foot || r.wide>=2.4);
-            for (std::size_t i=1;i<n;++i) { const std::size_t j=i-1; if (d.edge[j][0].off+d.edge[j][1].off<.08 && d.edge[i][0].off+d.edge[i][1].off<.08) continue; const double t0=d.top[j]-d.ground[j], t1=d.top[i]-d.ground[i]; const bool air=!r.ramp && ((d.open[j] && d.open[i]) || (!old && std::min(t0,t1)>2.6));
+        for (const auto& d:decks_) { const auto& r=c_.roads[std::size_t(d.road)]; const auto& l=r.line; const std::size_t n=l.size(); if (d.edge.size()!=n || d.side.size()!=n || n<2) continue; const bool rail=r.way>=Rail, fast=r.way<=Trunk;
+            for (std::size_t i=1;i<n;++i) { const std::size_t j=i-1; if (d.edge[j][0].off+d.edge[j][1].off<.08 && d.edge[i][0].off+d.edge[i][1].off<.08) continue; const double t0=d.top[j]-d.ground[j], t1=d.top[i]-d.ground[i]; const bool air=d.air[i]!=0;
                 for (int k=0;k<2;++k) { const auto &a=d.edge[j][std::size_t(k)], &b=d.edge[i][std::size_t(k)]; const double out=k ? -1 : 1, cut=a.inside!=b.inside ? std::clamp(a.deep/(a.deep-b.deep),0.,1.) : 0, from=a.inside && !b.inside ? cut : 0, to=b.inside && !a.inside ? cut : 1; if ((a.joined && b.joined) || (a.inside && b.inside) || (a.joined!=b.joined && std::fabs(a.off-b.off)>1.5) || to-from<.02) continue;
                     const auto part=[&](double t) { const double z0=out*a.off/unit_, z1=out*b.off/unit_; return std::array{std::lerp(l[j].x+d.side[j][0]*z0,l[i].x+d.side[i][0]*z1,t),std::lerp(l[j].y+d.side[j][1]*z0,l[i].y+d.side[i][1]*z1,t)}; };
                     const double kerb=a.walk && b.walk ? .14 : 0, liftA=std::max(t0,d.open[j] ? 3. : 0.), liftB=std::max(t1,d.open[i] ? 3. : 0.); const auto tall=[&](double t) { return (fast || rail ? .9 : 1.05)*std::clamp((std::lerp(liftA,liftB,t)-.35)/.9,0.,1.); }; if (tall(from)<.02 && tall(to)<.02) continue;
@@ -207,6 +209,14 @@ public:
 private:
     const Cell& c_; double unit_; std::vector<Deck> decks_; std::unordered_map<std::int32_t,int> of_; detail::Near up_;
 
+    /// Open below only over what it crosses, if it is short; a viaduct wherever a man can walk under it. A ramp stands on a wall until a car has room below, then on piers: the wall would shut the street beside it.
+    void lighten() {
+        const auto key=[](Point p) { return (std::int64_t(p.x)<<32)^std::uint32_t(p.y); }; std::unordered_map<std::int64_t,int> free;
+        for (auto& d:decks_) { const auto& r=c_.roads[std::size_t(d.road)]; const std::size_t n=std::min(r.line.size(),d.top.size()); d.air.assign(d.top.size(),r.known); const bool old=arched(r,d.s.back()); const double room=!r.ramp ? 2.6 : r.way>=Pedestrian ? 3 : 3.6;
+            if (!r.known) for (std::size_t i=1;i<n;++i) d.air[i]=(!r.ramp && d.open[i-1] && d.open[i]) || (!old && !(r.ramp && r.way==Steps) && std::min(d.top[i-1]-d.ground[i-1],d.top[i]-d.ground[i])>room);
+            for (std::size_t i=0;i<n;++i) free[key(r.line[i])]+=(i && d.air[i]) || (i+1<n && d.air[i+1]); }
+        for (auto& d:decks_) { const auto& l=c_.roads[std::size_t(d.road)].line; const std::size_t n=std::min(l.size(),d.top.size()); if (n<2) continue; d.on[0]=d.air[1] && free[key(l[0])]>1; d.on[1]=d.air[n-1] && free[key(l[n-1])]>1; }
+    }
     /// Where two decks lie side by side or over each other at one height, the lesser one ends at the edge of the greater, and a narrow gap is closed.
     void shape(const detail::Web& web) {
         const auto& R=c_.roads; const auto rank=[&](std::int32_t k) { const auto& r=R[std::size_t(k)]; return (r.way>=Rail ? 0. : r.way>=Pedestrian ? 1000. : 2000.-r.way*50-(r.link ? 400 : 0))+r.wide+k*1e-6; };

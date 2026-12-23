@@ -45,10 +45,10 @@ out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; 
 void main() {
     vec3 up,s=knot(up);
     v_pos=s;v_up=up;v_sea=a_way.y-(g_misc.y<1.5?lifted:0.0);
-    int k=gl_VertexID,m=33;
+    int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
-    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
-    v_uv=(vec2(g)*4.0+0.5)/129.0;
+    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
+    v_uv=(vec2(g)*3.0+0.5)/121.0;
     float d=length(s)*g_offset.w,r=length(s*g_offset.w+aEye.xyz),mu=dot(up,aTo.xyz);
     airThrough(normalize(s),d,v_haze,v_left);
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
@@ -95,7 +95,7 @@ vec3 seen(vec3 base,vec3 up) {
 void main() {
     // Where a tile gives way to its parent, its smallest waves fade as the mesh does (knot): no line where two levels meet.
     float fade=g_misc.z>0.3?max(smoothstep(g_along.w*0.72,g_along.w*0.97,length(v_pos)),g_misc.x):0.0;
-    vec2 tx=dFdx(v_uv)*129.0,ty=dFdy(v_uv)*129.0;
+    vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0;
     float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
     if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
@@ -237,7 +237,7 @@ private:
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
     double split(int level, double radius, double pixel) const {
-        const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine;
+        const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine*town;
         return full*std::clamp(std::sqrt(over/full),.14+.41*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
     /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
@@ -286,6 +286,7 @@ public:
     /// How many points of the ground a pixel gets, at least, before a tile is split. At 1.25 the mean was over three a pixel:
     /// a thousand tiles on the screen, most of a minute for the workers, and no difference to the eye.
     int stride=1;                   // of the mesh: 2 draws every second knot, a quarter of the triangles. Set before init()
+    double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
     int wanted=0, have=0;
     struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; float ago=0; };   // layered: the sea layer draws its water
@@ -318,10 +319,10 @@ public:
 out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
 void main() {
     vec3 up,s=knot(up);v_up=up;v_pos=s;
-    int k=gl_VertexID,m=33;
+    int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
-    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
-    v_uv=(vec2(g)*4.0+0.5)/129.0;v_high=lifted-a_way.y;
+    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
+    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=lifted-a_way.y;
     gl_Position=g_clip*vec4(place(s),1.0);
 })";
         const char* bareF=R"(
@@ -398,6 +399,7 @@ void main() {
     }
     bool failed() const { return broken; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
+    static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
     /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
@@ -619,7 +621,7 @@ void main() {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
-                    else if (outside(q,n)) want(q,weight*(all && seenQuarter(n,c) ? 1 : 1e-3));        // for the next turn of the head
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || nodes.size()<800) want(q,weight*(stands ? 1 : 1e-3)); }        // for the next turn of the head, while there are few
                     else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;

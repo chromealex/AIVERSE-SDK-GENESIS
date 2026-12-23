@@ -45,7 +45,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2) return;
+        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+60) rest(dev,body_); return; }
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t all=0, have=0; bool wantStuffs=false;
         for (std::size_t i=0;i<one_.size();++i) {
             auto& o=one_[i]; const auto& w=town::kLandmarks[i]; const Vec up=planet::direction(w.lat,w.lon), at=up*(f.radius+(o.known ? o.high : planet::length(f.eye)-f.altitude-f.radius)); const Vec to=at-f.eye; const double flat=planet::length(to);

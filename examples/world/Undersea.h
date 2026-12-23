@@ -47,6 +47,8 @@ public:
     bool lit() const { return lamp_>4; }
     /// No day at all: whatever the sun lights in the picture is black, only the lamp's own passes show the ground.
     bool black() const { return shown_ && dark_>=1 && lit(); }
+    /// And the eye has closed to what the day lit above: the lamp's pass lays its picture over all that was drawn before it, and no other full-screen pass is needed.
+    bool blind() const { return black() && std::max({white_.x,white_.y,white_.z})<1e-4; }
     /// The lamp alone gives the picture its light: a camera at its highest gain, with grain. By day it needs none.
     bool night() const { return lit() && share_>.5; }
     SeaLife& life() { return life_; }
@@ -82,7 +84,7 @@ public:
         if (float deep=0;relief.rgba && size>=at+4) {       // the last number of the file: metres from the lowest to the highest of the skin
             std::memcpy(&deep,bytes+size-4,4); t.width=relief.w; t.height=relief.h; t.data=relief.rgba; m.relief=dev.createTexture(t); if (m.relief.valid() && std::isfinite(deep)) m.deep=std::clamp(deep/float(m.shape.half),0.f,.2f);
         }
-        m.state=m.skin.valid() ? Model::Ready : Model::Lost;
+        m.state=m.skin.valid() ? Model::Ready : Model::Lost; m.used=now_; m.bytes=(double(w)*h+(m.relief.valid() ? double(relief.w)*relief.h : 0))*4*4/3+double(size);
         free(dev,models_[file]); models_[file]=m;
         return m.state==Model::Ready;
     }
@@ -119,7 +121,7 @@ public:
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const bool ok=eyePass_.init(dev,"sea eye",{std::string(kBlock)+"layout(location=0) out vec4 o; in vec2 vUv; void main(){ vec2 c=vUv-.5; o=vec4(lGain.rgb*(1.-.45*dot(c,c)*lMisc.w),1.); }\n",0,4,scene,gfx::BlendMode::Multiply}) &&
-            lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define LOOKS 4\n" : "\n#define LOOKS 10\n")+Lamp::kGather+kCorners+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive}) &&
+            lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define FILL .05\n" : "\n#define FILL .02\n#define LOOKS 10\n")+Lamp::kGather+(phone_ ? kNoCorners : kCorners)+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive,false,false,false,true}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
         if (!ok) error_=siltPass_.error()+eyePass_.error()+lantern_.error()+lampPass_.error()+raysPass_.error();
         return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid();
@@ -127,20 +129,22 @@ public:
     const std::string& error() const { return error_; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
+        sea_.unseen(false);
         if (f.body!=body_) { if (f.body==sea_.body()) shown_=false; return; }
         const bool was=shown_; shown_=close_=false;
         const double level=f.radius+sea_.model().level, high=planet::length(f.eye)-level;
-        if (body_!=sea_.body() || high>kNearSea) { if (was) { lots_=nullptr; silt_.clear(); } return; }
+        now_=f.seconds; if (body_!=sea_.body() || high>kNearSea) { if (was) { lots_=nullptr; silt_.clear(); } if (now_-visit_>30) { shed(dev,0,30); if (visit_>0) lantern_.rest(dev); visit_=0; } return; }
+        visit_=now_;
         const Lens lens=Lens::of(f);
         SeaLife::View v; v.eye=f.eye; v.radius=level; v.look=lens.z*-1; v.bed=sea_.bed(f.eye); v.sst=surfaceC(planet::normalize(f.eye)); v.seconds=f.seconds; v.dt=f.dt; v.still=instant_; v.phone=phone_;
         if (sea_.model().locked) v.solarHigh=std::asin(std::clamp(planet::dot(planet::normalize(f.eye),f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)),-1.,1.))*180/planet::kPi;
-        v.pixels=f.height/(2*double(lens.wide[1]));
+        v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,phone_ ? 60e6 : 160e6,30);
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
         if (!sea_.under() || !sea_.shown()) { air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
-        light(f,lens,v);
+        light(f,lens,v); sea_.unseen(blind());
         const auto side=[&](Vec axis, double k) { return planet::normalize(axis+lens.z*(-k)); };
         v.sides={side(lens.x,lens.wide[0]),side(lens.x*-1,lens.wide[0]),side(lens.y,lens.wide[1]),side(lens.y*-1,lens.wide[1])};
         v.sight=sight_; v.dark=dark_;
@@ -160,7 +164,7 @@ public:
             lantern_.shadow(dev,f,at,to,up,stage,[&](const Frame& g) { beasts(dev,g); },survey_ ? .11 : .05);
             LampBounce::Lamp l; l.at=f.eye+at; l.to=to; l.half=kHalfLight; const Vec lost=sea_.lossAlong(); const double way=std::min(ahead_,12.);
             l.colour={float(lamp_*u_.tint.x*std::exp(-lost.x*way)),float(lamp_*u_.tint.y*std::exp(-lost.y*way)),float(lamp_*u_.tint.z*std::exp(-lost.z*way))};
-            if (!bounce_) lantern_.bounce.off(); else lantern_.bounce.follow(dev,f.eye+lens.z*(-std::min(ahead_,8.)),l,[&](Vec c, double reach, Solids& q) { bedAround(c,reach,q); if (stage.solids) stage.solids(c,reach,q); },f.dt,phone_ ? 1. : 2.,instant_);
+            if (!bounce_ || phone_) lantern_.bounce.off(); else lantern_.bounce.follow(dev,f.eye+lens.z*(-std::min(ahead_,8.)),l,[&](Vec c, double reach, Solids& q) { bedAround(c,reach,q); if (stage.solids) stage.solids(c,reach,q); },f.dt,2.,instant_);
             lantern_.set(f.eye);
             lantern_.glow(dev,f.width,f.height,[&] { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); lantern_.bind(dev); dev.setUniforms(3,&u_,sizeof(u_)); });
         } else lantern_.bounce.off();
@@ -176,12 +180,12 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_) return;
         const auto pass=[&](const Program& p) { p.use(dev); sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); };
-        pass(eyePass_);
+        const bool alone=blind(); if (!alone) pass(eyePass_);
         lantern_.bind(dev);
-        if (lamp_>0 || rayShare_>0) { lampPass_.use(dev); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
+        if (lamp_>0 || rayShare_>0) { lampPass_.use(dev,alone); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
         if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
         siltPass_.draw(dev);
-        dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
+        dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 600*6 : 3200*6);
         if (air_>=0) { dev.setPipeline(bubbles_); dev.draw(phone_ ? 1800*6 : 7000*6); }
     }
     int host() const override { return body_; }
@@ -212,7 +216,16 @@ public:
         const double cold=std::min(s,sst_.empty() ? std::clamp(coldC_*.2+1,-1.5,std::max(1.5,middleC_-12)) : 1.4), warm=z<50 ? 1 : .72*std::exp(-(z-50)/230)+.28*std::exp(-(z-50)/1050);
         return {z,bedM_,m.pressurePa+g*(1025*z+.0023*(g/9.80665)*z*z),cold+(s-cold)*warm+std::max(0.,z-4000)*1.5e-4*g/9.80665,std::exp(-sea_.lossDown().z*z),!sst_.empty()};
     }
-    void rest(gfx::Device& dev, int body) override { if (body==body_) lantern_.rest(dev); }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) { lantern_.rest(dev); shed(dev,0,-1); } }
+    /// All kinds together are half a gigabyte. Over `most` bytes those go that nobody has asked for in `idle` seconds, the longest unseen first.
+    void shed(gfx::Device& dev, double most, double idle) {
+        double all=0; for (const auto& [f,m]:models_) all+=m.bytes;
+        while (all>most) {
+            auto old=models_.end(); for (auto i=models_.begin();i!=models_.end();++i) if (i->second.state==Model::Ready && now_-i->second.used>idle && (old==models_.end() || i->second.used<old->second.used)) old=i;
+            if (old==models_.end()) return;
+            all-=old->second.bytes; free(dev,old->second); asked_.erase(old->first); models_.erase(old);
+        }
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
         models_.clear(); lantern_.shutdown(dev); siltPass_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
@@ -224,7 +237,7 @@ public:
 private:
     static constexpr int kRow=256, kRows=16, kRays=128;             // places of 4096 bodies; the sheet of rays
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
-    struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; };
+    struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; double used=0, bytes=0; };
     struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint; };
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
@@ -232,7 +245,7 @@ private:
     double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
-    std::set<std::string> asked_;
+    std::set<std::string> asked_; double now_=0, visit_=0;
     const std::vector<LifeLot>* lots_=nullptr;
     std::vector<float> rows_; std::vector<int> first_;
     Block u_{}; Vec white_{}, entered_{}, stirred_{}; std::size_t fish_=0;
@@ -247,14 +260,15 @@ private:
     }
     const LifeShape* shape(const std::string& file) {
         const auto [i,fresh]=models_.try_emplace(file);
-        if (fresh) { asked_.insert(file); if (askModel) askModel(file); }
+        i->second.used=now_; if (fresh) { asked_.insert(file); if (askModel) askModel(file); }
         return i->second.state==Model::Ready ? &i->second.shape : nullptr;
     }
     // Before the dive: models two at a time, then the bed under the eye.
     void load(const SeaLife::View& v, bool close) {
         if (askModel) {
             int busy=0; for (const auto& [f,m]:models_) busy+=m.state==Model::Asked;
-            if (busy<2 || instant_) for (const auto& f:life_.wanted(v)) if (!models_.contains(f)) { shape(f); if (++busy>=2 && !instant_) break; }
+            const auto wanted=life_.wanted(v); for (const auto& f:wanted) if (const auto i=models_.find(f); i!=models_.end()) i->second.used=now_;
+            if (busy<2 || instant_) for (const auto& f:wanted) if (!models_.contains(f)) { shape(f); if (++busy>=2 && !instant_) break; }
         }
         if ((close_=close)) life_.approach(v);
     }
@@ -452,11 +466,16 @@ float corners(vec3 p,vec3 N,float j){ float open=0., reach=clamp(length(p)*.13,.
     if(b<.1||any(lessThan(u,vec2(.002)))||any(greaterThan(u,vec2(.998)))){ open+=1.; continue; } float gap=length(q)-groundFar(u,lensRay(u)); if(gap<.012*R+.004||gap>R*1.6+.1) open+=1.; }
   return open/float(LOOKS); }
 )";
+    // A phone looks for no corners and traces no bounce: the bed throws back an even share.
+    static constexpr const char* kNoCorners=R"(
+in vec2 vUv;
+float corners(vec3 p,vec3 N,float j){ return .85; }
+)";
     // The lamp on the bed, its beam in the water, and the shafts of the sun.
     static constexpr const char* kLamp=R"(
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=fract(ign()+kMore.x);
   if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
-      if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+.02*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
+      if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+FILL*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
     L+=glowAt(vUv,t)*GLOWING+mix(vec3(.0006,.0014,.0052),vec3(.0040,.0016,.0007),lUnit.w); }      // black water is never quite black for a camera at its highest gain
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
