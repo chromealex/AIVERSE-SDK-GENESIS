@@ -91,6 +91,11 @@ void run(const std::string& name, const std::string& path, double speed, bool ra
             if (t>1) { jump=std::max(jump,least/leg); air+=!down[i]; downs+=1; if (!down[i] && !st.legs[(i+1)%n].down && going<.02 && n>2) ++pairs; } }
         if (t>1) still=std::max(still,planet::length(ax.root-root)-speed*going*dt); root=ax.root; before=feet; was=down;
     }
+    if (!raw) {     // finer ground arrives under a standing body: it is up there at once, not wading in it
+        const double lift=.6*leg, was=b.height; const auto raised=[&](Vec d, double& h, Vec* up) { const bool there=hills(d,h,up); h+=lift; return there; };
+        for (int i=1;i<=10;++i) { now=rest; worldMatrices(m,now,w); Tread::tread(m,rig,st,b,0,phase,10+legTime*4+i*dt,raised,now,w); }
+        check(std::fabs(b.height-was-lift)<.12*leg,name+": the body stays in ground that was drawn anew");
+    }
     std::sort(gaps.begin(),gaps.end()); std::sort(slips.begin(),slips.end()); const auto part=[](const std::vector<double>& v, double p) { return v.empty() ? 0 : v[std::size_t(p*double(v.size()-1))]; };
     slip=part(slips,.99); hang=part(gaps,.99); sink=part(gaps,.01);
     std::printf("%-46s %2zu legs %5.2f m  slip %.4f  hang %+.4f  sink %+.4f  jump %.3f  stretch %.3f  in the air %.2f  body %.4f  %.1f us\n",name.c_str(),rig.legs.size(),leg,slip,hang,sink,jump,stretch,air/std::max(1,downs),still/leg,spent/frames);

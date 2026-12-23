@@ -80,7 +80,7 @@ public:
         const auto flat=[&](Vec v) { return v-body.up*planet::dot(v,body.up); };
 
         // ---- where each foot is
-        int flying=0; for (const auto& s:st.legs) flying+=!s.down;
+        bool anew=fresh; int flying=0; for (const auto& s:st.legs) flying+=!s.down;
         std::vector<double>& far=scratch(n); double worst=0; std::size_t late=n;
         for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; }
             const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && going>.5) far[i]=std::max(far[i],kLate*1.6);
@@ -93,18 +93,21 @@ public:
                 const double span=s.own ? std::clamp(.42*std::sqrt(l.reach*size),.16,.9) : l.air/std::max(std::sqrt(size),.3)*.8; const double was=s.s; s.s=std::min(1.0,s.s+dt/span);
                 const double a=1-ease(was), b=1-ease(s.s); s.off=a>1e-6 ? s.off*(b/a) : Vec{}; s.hold=t+s.off; ask(s);
                 if (s.own ? s.s>=1 : !lifted) { s.down=true; s.own=false; }
-            } else if (now-s.asked>kAgain) ask(s);
+            } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s) && std::fabs(s.high-was)>.03*top) anew=true; }
             const Vec k=s.down ? s.normal : body.up; s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14)));
         }
+
+        // Finer ground was drawn under feet that stand: all of them and the trunk go there at once.
+        if (anew && !fresh) for (auto& s:st.legs) if (s.down) ask(s);
 
         // ---- the trunk: a plane through the ground under all feet, with a little pull to the level
         if (n>=3) {
             double uu=0, vv=0, uv=0, u1=0, v1=0, z1=0, uz=0, vz=0; const double k=1/double(n);
             for (const auto& s:st.legs) { const Vec d=s.hold-ax.root; const double u=planet::dot(d,body.way), v=planet::dot(d,body.flank), z=planet::length(s.hold)-body.radius; u1+=u*k; v1+=v*k; z1+=z*k; uu+=u*u*k; vv+=v*v*k; uv+=u*v*k; uz+=u*z*k; vz+=v*z*k; }
             uu-=u1*u1; vv-=v1*v1; uv-=u1*v1; uz-=u1*z1; vz-=v1*z1; const double pull=.05*(uu+vv)+1e-6; uu+=pull; vv+=pull; const double det=uu*vv-uv*uv;
-            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 ? 1 : .5), height=z1-slope*u1-lean*v1, e=fresh ? 1 : 1-std::exp(-dt*7);
+            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 ? 1 : .5), height=z1-slope*u1-lean*v1, e=anew ? 1 : 1-std::exp(-dt*7);
             st.slope+=(slope-st.slope)*e; st.lean+=(lean-st.lean)*e; st.rise+=(height-st.rise)*e;
-        } else { double z=0; for (const auto& s:st.legs) z+=planet::length(s.hold)-body.radius; if (n) st.rise+=(z/double(n)-st.rise)*(fresh ? 1 : 1-std::exp(-dt*9)); }
+        } else { double z=0; for (const auto& s:st.legs) z+=planet::length(s.hold)-body.radius; if (n) st.rise+=(z/double(n)-st.rise)*(anew ? 1 : 1-std::exp(-dt*9)); }
         body.slope=st.slope; body.lean=st.lean; body.height=st.rise; ax=axes(body);
 
         // ---- the goals, and how far the trunk has to come down for the longest of them
@@ -136,7 +139,7 @@ private:
     struct Goal { Vec to; quat shank, foot; };
     static Vec sole(const std::vector<mat4>& w, const Leg& l) { const float3 p=w[std::size_t(l.foot)].transformPoint(l.tip); return {p.x,p.y,p.z}; }
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
-    static constexpr double kStray=.10, kLate=.42, kAgain=.4, kStraight=.97, kSag=.22;   // shares of a leg; seconds; of a leg; of the height
+    static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22;   // shares of a leg; seconds; of a leg; of the height
     static double ease(double s) { return s*s*(3-2*s); }
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
     static std::vector<double>& scratch(std::size_t n) { static thread_local std::vector<double> v; v.assign(n,0); return v; }
