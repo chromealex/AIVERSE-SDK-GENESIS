@@ -182,6 +182,7 @@ public:
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
         Block b=l->block; clip(b,f); draw(dev,f,*l,b,l->runs,model_,card_,false);          // the camera trembles between prepare() and here
     }
+    double brush(int body, Vec eye, double seconds) const override { return beside_==body && close_.any() ? close_.nearest(eye-besideEye_,besideEye_,seconds) : 1e300; }
     double ready() const override { double s=1; for (const auto& [i,l]:lands_) if (l->at==now_) s=std::min(s,l->share); return s; }
     /// Among trees the sun's map covers the nearest ones, however low the eye is.
     void light(aiverse::render::Renderer3D& r, const Frame& f) override {
@@ -584,7 +585,7 @@ private:
     }
     /// The leaves and the bark within arm's reach: Closeup.h. A point of a tree goes where kModelVs puts it, less the wind.
     void near(gfx::Device& dev, Land& l, const Frame& f) {
-        close_.begin(); l.rinds.clear(); l.leaves=l.rind=0; if (q_.leaves<=0) return;
+        close_.begin(); beside_=f.body; besideEye_=f.eye; l.rinds.clear(); l.leaves=l.rind=0; if (q_.leaves<=0) return;
         struct Own { Vec foot, x, up, z; float H, W, a, tint, light, low, to; const Form* form; };
         struct Found { float d; int tree, piece; }; std::vector<Own> trees; std::vector<Found> twigs, faces;
         const float most=float(std::max(q_.leaves,q_.rind)); const Vec down=planet::normalize(f.eye); if (f.altitude>l.plan.wood.heightM*1.6+40) return;
@@ -741,7 +742,7 @@ private:
     ForestLight light_; ForestQuality q_; ForestTown town_; std::string error_;
     std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
     gfx::BufferHandle whole_, picked_[3]; std::size_t wholeRoom_=0; std::vector<std::uint32_t> sifted_, casting_; int turn_=0;
-    Closeup close_; Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
+    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;
     static constexpr double kRise[3]={8,36,66};
 

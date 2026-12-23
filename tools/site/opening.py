@@ -6,7 +6,9 @@ H=1000;R=.38*H;half=int(R*1.25)
 def mask(n,k,soft):
     m=Image.new('L',(n,n),0);d=ImageDraw.Draw(m);r=n/2*k;d.ellipse((n/2-r,n/2-r,n/2+r,n/2+r),fill=255);return m.filter(ImageFilter.GaussianBlur(n*soft))
 BIG={'saturn','sun','uranus'}
+SKIP={'eros','ida','itokawa','toutatis'}      # long ones, which the round cut would maim
 for f in sorted(glob.glob(S+'/*.json')):
+    if os.path.basename(f)[:-5] in SKIP: continue
     n=os.path.basename(f)[:-5];q=json.load(open(f));id=q['body']
     if n.split('-')[-1].isdigit() and n.startswith('earth-'): id='earth'
     im=Image.open(f'{S}/{n}.png').convert('RGB').crop((H//2-half,H//2-half,H//2+half,H//2+half))
