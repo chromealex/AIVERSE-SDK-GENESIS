@@ -210,19 +210,19 @@ const once={};function need(src){return once[src]=once[src]||GENESIS_LOAD(src,NA
 let shown='',what='',pace=0,level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
 // Below a kilometre metres, below ten metres metres and centimetres, below a metre centimetres. In orbit of a small craft metres go on to 2 km.
 const away=m=>{if(now.set==='holes'&&m>=1e10)return pits.large(m/1e3)+' '+T('км');const cm=Math.round(m*100);return cm<100?fmt(Math.max(cm,1))+' '+T('см'):cm<1000?fmt(Math.floor(cm/100))+' '+T('м')+(cm%100?' '+fmt(cm%100)+' '+T('см'):''):m<999.5||now.sizeM&&m<2e3?fmt(m)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');};
-// The words beside the picture follow it nine times a second, and once more when it comes to rest: a phone has no time for more.
-let heard=0,later=0;const hear=v=>{const t=performance.now();if(t-heard>=110){heard=t;clearTimeout(later);later=0;height(v);}else if(!later)later=setTimeout(()=>{later=0;heard=performance.now();if(active()===v)height(v);},110);};
+// The words beside the picture follow it nine times a second, on a phone four, and once more when it comes to rest: there is no time for more.
+let heard=0,later=0;const PACE=matchMedia('(pointer:coarse)').matches?250:110,hide=(e,x)=>{if(e.hidden!==x)e.hidden=x;},drop=(e,y)=>{const t=y.toFixed(1)+'%';if(e.style.top!==t)e.style.top=t;};const hear=v=>{const t=performance.now();if(t-heard>=PACE){heard=t;clearTimeout(later);later=0;height(v);}else if(!later)later=setTimeout(()=>{later=0;heard=performance.now();if(active()===v)height(v);},PACE);};
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
   const deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
   const on=ground(now),giant=on.kind==='planet'&&(on.gassy||on.radiusKm>20000&&!on.atlas&&!on.cat),craft=now.kind==='craft'&&!now.swarm&&!now.tiny,q=s.rings?'до колец':craft&&h>=0?'до аппарата':giant?(h<0?'глубина под облаками':'до облаков'):h<0?(v.view&&v.view.within?'глубина':'глубина под водой'):craft?'до аппарата':now.kind==='belt'?'до середины пояса':now.kind==='hole'?'до горизонта':'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);}
   const n=s.cloudPace>=10?+s.cloudPace.toPrecision(2):0;if(n!==pace){pace=n;$('#high .pace').textContent=n?T('облака ускорены в {n} раз',{n:fmt(n)}):'';}      // seen from orbit the wind of the clouds is hurried: say how much
-  level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;$('#rod i').style.top=100-100*level+'%';
-  for(const e of rodMarks)e.hidden=s.level!=null,e.style.top=100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1)+'%';
+  level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;drop($('#rod i'),100-100*level);
+  for(const e of rodMarks)hide(e,s.level!=null),drop(e,100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1));
   where(s,h);
-  const off=now.atlas&&now.set==='far';$('#how').hidden=!off||/hypothetical/.test(now.id);$('#guess').hidden=!(off&&!s.orbit&&h>-200&&h<3e3&&/plants|animals/.test(now.atlas.stage));      // nobody has seen life there
-  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within))||!s.orbit&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);box.classList.toggle('near',near);box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));$('#home').hidden=!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within));locate(s,near);
+  const off=now.atlas&&now.set==='far';hide($('#how'),!off||/hypothetical/.test(now.id));hide($('#guess'),!(off&&!s.orbit&&h>-200&&h<3e3&&/plants|animals/.test(now.atlas.stage)));      // nobody has seen life there
+  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within))||!s.orbit&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);box.classList.toggle('near',near);box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));hide($('#home'),!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within)));locate(s,near);
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead
 const clockBox=$('#clock');
@@ -574,6 +574,12 @@ $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');i
 // Over the planet the mouse wheel moves the article: there is nothing else to scroll in this tab.
 box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target)||e.defaultPrevented)return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
 addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
+// A tab stays open for days while the site goes on. When one comes back to it, or every half hour, the page asks which build is out; another one is offered, with the same view, and never taken by itself.
+{let asked=performance.now(),told=null;const ask=async()=>{if(told||document.hidden||!window.GENESIS_V||performance.now()-asked<6e5)return;asked=performance.now();
+    const t=await fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>''),v=(t.match(/GENESIS_V='([^']+)'/)||[])[1];if(!v||v===window.GENESIS_V||told)return;
+    told=document.createElement('button');told.type='button';told.className='renew';const say=()=>{told.textContent=T('Сайт обновился. Открыть новую версию');};say();T.onchange(say);
+    told.onclick=()=>{try{const s=active()&&active().state();if(s&&!s.orbit&&isFinite(s.lat))history.replaceState(null,'',new URL(link()).hash);}catch(e){}location.reload();};box.append(told);};
+  document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
   const h=decodeURIComponent(hash.replace(/^#/,'')),m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);

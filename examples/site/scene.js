@@ -21,27 +21,31 @@ window.GenesisScene = async (canvas, o) => {
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
   const overlook = (w, fly) => { whole = w; const R = w.radiusKm * 1e3, a = o.anchor2 ? o.anchor2() : o.anchor; view.go({ body: w.id, lat: 24, lon: 20, distance: Math.max(R * 4, w.span * AU * 1.65 / (a.radius * .98)), tilt: 0, heading: 0, fly }); };
-  let trip = 0, tags = [], hot = null, seen = [];
+  let trip = 0, tags = new Map(), hot = null, seen = [];
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);      // a drag or the wheel that starts on a word goes to the picture
   const glow = document.createElement('span'); glow.className = 'scene-glow'; glow.hidden = true; layer.append(glow);
-  const tag = i => tags[i] || (tags[i] = (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.append(document.createElement('i'), document.createElement('span'));
-    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
+  // A name keeps its button while it is on the screen, and nothing is written that is already there: on a phone every word written anew is painted anew.
+  const slow = matchMedia('(pointer:coarse)').matches, put = (b, k, v) => { if (b.was[k] === v) return false; b.was[k] = v; return true; };
+  const tag = id => tags.get(id) || (tags.set(id, (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.was = {}; b.append(document.createElement('i'), document.createElement('span'));
+    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })()), tags.get(id));
   let W = canvas.clientWidth, H = canvas.clientHeight; const sized = new ResizeObserver(() => { W = canvas.clientWidth; H = canvas.clientHeight; names.at = 0; }); sized.observe(canvas);      // read when it changes, not with every frame
   function names() {
-    const busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
-    if (!names.at || performance.now() - names.at > 700) { names.at = performance.now(); const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
+    const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
+    if (!names.at || now - names.at > (slow ? 2000 : 700)) { names.at = now; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
       const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
-      const b = tag(k++), wide = text.length * 7.6 + 22, r = n.radius > 6 ? n.radius : 0, left = x + r + wide > W, off = left ? x - r - wide < 0 ? 0 : -r : r, at = [left ? x + off - wide : x + off + 6, y - 11, left ? x + off - 6 : x + off + wide, y + 11];      // a word stands beside a disc, not across it
-      const word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (word) { busy.push(at); words++; }
-      b.row = n; b.hidden = false; b.className = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text; b.lastChild.style.translate = off ? off.toFixed(1) + 'px' : '';
-      b.style.opacity = n.id === hot ? 1 : clamp(n.strength, .25, .95); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      let b = tag(n.id || ''); for (let i = 2; b.pass === names.pass; i++) b = tag(n.id + ' ' + i); const wide = text.length * 7.6 + 22, r = n.radius > 6 ? n.radius : 0, fresh = sort || b.pass !== names.pass - 1; if (fresh) b.left = x + r + wide > W;
+      const left = b.left, off = left ? x - r - wide < 0 ? 0 : -r : r, at = [left ? x + off - wide : x + off + 6, y - 11, left ? x + off - 6 : x + off + wide, y + 11];      // a word stands beside a disc, not across it
+      if (fresh) b.word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (b.word) { busy.push(at); words++; }
+      b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''), aside = off ? off.toFixed(slow ? 0 : 1) + 'px' : '';
+      if (put(b, 'gone', false)) b.hidden = false; if (put(b, 'look', look)) b.className = look; if (put(b, 'text', text)) b.lastChild.textContent = text; if (put(b, 'aside', aside)) b.lastChild.style.translate = aside;
+      const faint = n.id === hot ? 1 : +clamp(n.strength, .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
     }
-    for (; k < tags.length; k++) tags[k].hidden = true;
+    for (const [id, b] of tags) if (b.pass !== names.pass) { if (put(b, 'gone', true)) b.hidden = true; if (tags.size > 160 && names.pass - b.pass > 600) { b.remove(); tags.delete(id); } }
     // From where the whole system is seen its star is a point: the glow keeps it the brightest thing there, in its own colour.
-    const s = whole && view.state().body === whole.id ? seen.find(n => n.id === whole.id) : null; glow.hidden = !s || s.radius > 40; if (glow.hidden) return;
+    const s = whole && view.state().body === whole.id ? seen.find(n => n.id === whole.id) : null; const dark = !s || s.radius > 40; if (glow.hidden !== dark) glow.hidden = dark; if (dark) return;
     const size = clamp(H * .16, 70, 130); glow.style.cssText = `width:${size}px;height:${size}px;opacity:${clamp((40 - s.radius) / 25, 0, 1).toFixed(2)};transform:translate(${(s.x * W - size / 2).toFixed(1)}px,${(s.y * H - size / 2).toFixed(1)}px);--c:${GenesisStar.colour(whole.starK).map(v => Math.round(v * 255))}`;
   }
   let last = 0, deep = null;      // the scale of layers in a giant (depths.js)

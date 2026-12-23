@@ -204,3 +204,4 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 #top.line .name{top:92px}#top.line.stars .seek{top:84px}#top.line.stars .wheel{top:262px}}
 /* The engine covers the whole page when the driver takes the picture away for good; the site says it itself, in the place of the picture (#halt). */
 #aiverse-context-lost{display:none!important}
+.renew{position:absolute;z-index:7;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100% - 32px);min-height:44px;padding:8px 20px;border-radius:99px;background:#fff;color:#04060a;font-weight:500;font-size:15px;box-shadow:0 6px 24px #000a}
