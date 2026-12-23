@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
     if (argc<3) {
         const auto kinds=faunaKinds(table,"earth"); int herds=0, mixed=0, males=0, others=0, calves=0; std::size_t lion=kinds.size();
         for (std::size_t i=0;i<kinds.size();++i) if (table.word("planets.earth.kinds."+std::to_string(i)+".file")=="lion") lion=i;
-        check(lion<kinds.size() && kinds[lion].forms.size()==3 && kinds[lion].forms[0].most==2,"the lion has no looks");
+        check(lion<kinds.size() && kinds[lion].forms.size()==3 && kinds[lion].forms[0].least==1,"the lion has no looks");
         auto own=kinds; for (std::size_t i=0;i<own.size();++i) { own[i].beast=int(i); for (std::size_t j=0;j<own[i].forms.size();++j) if (own[i].forms[j].own) own[i].forms[j].beast=int(i+100*(j+1)); }
         for (int at=0;at<160 && lion<kinds.size();++at) { const Vec p=planet::direction(-24+at%16*1.4,14+at/16*2.4); Fauna f; f.set(toy.radius(),7,own); for (int i=0;i<3;++i) { f.step(p,p,20,0,ground); answer(f,toy); }
             const auto& list=f.step(p,p,20,0,ground); for (const auto& b:list) if (b.kind%100==int(lion)) ++(b.kind<100 ? males : b.kind<300 ? others : calves);

@@ -131,6 +131,9 @@ public:
         block(*p,f);
         p->afar=quality_.sheet>0 && f.altitude>quality_.sheet*(p->afar ? .9 : 1.1);
         if (p->afar) { p->lens=lens; p->eye=f.eye; p->seen=p->drawn=true; return; }
+        // Deep in an air that closes the sky by itself the clouds are part of its light already (cMore.w): drawn again they
+        // were a second, darker sky whose march showed as a net.
+        if (p->block.more.w>=1 && f.altitude<p->sky.air.rayleighHeightM*2) { p->seen=false; return; }
         VolumePass::Shot s;
         s.lens=lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>std::max(f.altitude,50.0)*.6; s.most=p->flash.w>.004f ? .45f : p->pass.turns()>1 ? .95f : .92f;
         if (p->seen) s.move=s.move-blown*(1/(1+f.altitude/1e6));     // the past is looked up where the wind has taken it from; from orbit it blows many ways at once
@@ -176,7 +179,7 @@ public:
     void roof(gfx::Device& dev, const Frame& f, const Lens& lens, CloudAir& air, CloudAir::Block& scene) {
         CloudAir::Roof r; Planet* p=find(f); const Vec up=planet::normalize(f.eye), sun=planet::normalize(f.toBodyAxis(f.sun));
         const double high=planet::length(f.eye)-(p ? p->sky.radius : 0), far=p ? p->sky.radius*.05 : 0;        // from orbit a shadow lies under its own cloud
-        const bool wanted=p && through_ && quality_.roof>0 && high<far*1.1 && planet::dot(up,sun)>-.12;
+        const bool wanted=p && through_ && p->block.more.w<=0 && quality_.roof>0 && high<far*1.1 && planet::dot(up,sun)>-.12;
         if (p) p->light=nullptr;
         if (wanted && noise_.ready() && p->painted && lit(dev) && air.roofed(dev,quality_.roof,quality_.roofs)) {
             const int S=quality_.roof; const double want=std::max(high*4,quality_.roofs>1 ? 12e3 : 16e3), half=std::exp2(std::ceil(std::log2(want)-.25));
@@ -517,7 +520,7 @@ vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec4 turn=stormy(n)
     vec3 x=normalize(vec3(s.z,0.,-s.x)), y=cross(s.xyz,x); float h=atan(dot(d,y),dot(d,x))-g.z+g.w*2.3*log(r+.06)+e*.9, arm=.5+.32*cos(h)+.18*cos(2.*h+.8), rim=1.-smoothstep(.75,1.9,r), core=1.-smoothstep(.10,.34,r);
     c+=wet*g.x*rim*(vec2(.52,.45)*max(smoothstep(.42,.9,arm),core)-vec2(.20,.05)*(1.-core)*(1.-arm)); c.x-=wet*g.x*.8*(1.-smoothstep(.012,.05,r))*step(s.w,.1); }   // arms, the dry air between them, and an eye in the small strong ones
   float x=(c.x-.27)*1.25+e*1.25, w=.05+lost*.5; c.y=clamp(c.y*(1.+clamp(.85*up,-.5,.5)),0.,1.);
-  if(cWant.z>0.){ float k=cWant.z*(1.-smoothstep(.55,1.,length(n-cWish.xyz)/cWish.w)); x=mix(x,cWant.x+e*cWant.w,k); c.y=mix(c.y,clamp(cWant.y*(1.+clamp(.6*up,-.3,.3)),0.,1.),k); }
+  if(cWant.z>0.){ float away=length(n-cWish.xyz)/cWish.w, k=cWant.z*(1.-smoothstep(.50,1.15,away-clamp(e*1.6,-.5,.5)*smoothstep(.12,.5,away))); x=mix(x,cWant.x+e*mix(cWant.w,1.5,smoothstep(.2,.8,away)),k); c.y=mix(c.y,clamp(cWant.y*(1.+clamp(.6*up,-.3,.3)-.45*smoothstep(.35,1.,away)),0.,1.),k); }   // its rim is torn by the same noise as every cloud, or it is a disc from orbit
   // A hurricane: a clear eye, a wall round it that opens upwards like a stadium, a thick shield, and bands of towers with dry air between them.
   if(cGyre.x>0.){ vec3 s=cStorm[0].xyz, d=n-s, X=normalize(vec3(s.z,0.,-s.x)), Y=cross(s,X); float r=length(d)/cGyre.y, G=cStorm[1].w; if(r<27.){ float h=atan(dot(d,Y),dot(d,X))-cStorm[1].z+G*2.7*log(r+.35), arm=.5+.5*cos(2.*h+e*1.5), thin=.5+.5*cos(5.*h+1.+e*3.);
     float wall=smoothstep(.90,1.16,r+e*.10), ridge=.5+.5*cos(9.*h-6.*log(r+.35)*G+e*5.), core=1.-smoothstep(4.5,11.,r+e*4.-arm*4.), b=max(smoothstep(.34,.80,arm*.62+thin*.38+e*.75),.85*smoothstep(.62,.95,thin+e*.9))*(1.-.6*smoothstep(12.,25.,r)), a=mix(mix(-.22,1.2,b)+e*1.4,1.6+e*.7,core), t=mix(mix(.16,.78,b)*(.8+.3*ridge),.78+.21*ridge,core)*mix(.50,1.,smoothstep(1.,2.1,r));
@@ -626,7 +629,7 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
   vec2 v=weatherAt(n+(S-n*mu)*max(foot*1.5,9e3)/R,foot); float rise=cloudTop(w)-cloudTop(v), T=exp(-od*.13/c), day=smoothstep(-.13,-.02,mu), a=1.-T;
   vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(R,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62);
   vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
-  L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
+  L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; a*=k; if(a<=0.) discard; } gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
 )";
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
     static constexpr const char* kPlace=R"(
@@ -639,6 +642,7 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
     for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[j]*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=m[j]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
     ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
 #endif
+  if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; T=mix(1.,T,k); }      // deep in the air the clouds go over into its own light
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
   vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
   // Of a planet in a thick white air only faint streaks tell that its sky moves: drawn, leaning back from the equator like those of Venus.
