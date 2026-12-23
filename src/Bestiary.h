@@ -32,7 +32,8 @@ struct Species {
 namespace detail {
 inline V tone(V c, double hue, double rich, double light) {       // turned about the grey axis, richer, to a given lightness
     const double a=hue, co=std::cos(a), si=std::sin(a), k=(1-co)/3, q=std::sqrt(1./3)*si; const V r{c.x*(co+k)+c.y*(k-q)+c.z*(k+q),c.x*(k+q)+c.y*(co+k)+c.z*(k-q),c.x*(k-q)+c.y*(k+q)+c.z*(co+k)};
-    const double m=(r.x+r.y+r.z)/3; V o{std::max(.004,m+(r.x-m)*rich),std::max(.004,m+(r.y-m)*rich),std::max(.004,m+(r.z-m)*rich)}; const double l=.3*o.x+.6*o.y+.1*o.z; o=o*(light/std::max(l,1e-6)); const double top=std::max({o.x,o.y,o.z}); return top>.9 ? o*(.9/top) : o; }
+    const double m=(r.x+r.y+r.z)/3; V o{std::max(.004,m+(r.x-m)*rich),std::max(.004,m+(r.y-m)*rich),std::max(.004,m+(r.z-m)*rich)}; const double low=.17*std::max({o.x,o.y,o.z}); o={std::max(o.x,low),std::max(o.y,low*1.3),std::max(o.z,low)};      // no hide is a pure paint
+     const double l=.3*o.x+.6*o.y+.1*o.z; o=o*(light/std::max(l,1e-6)); const double top=std::max({o.x,o.y,o.z}); return top>.9 ? o*(.9/top) : o; }
 /// The kin all beasts of one kind of body come from.
 struct Line { Plan plan=Plan::walker; int legs=2, eyes=2; double sprawl=0, tail=1, hue=0; bool hard=false; V accent; Head heads[3]{Head::snout,Head::beak,Head::blunt}; };
 }
