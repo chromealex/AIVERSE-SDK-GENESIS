@@ -42,11 +42,15 @@ struct Wood {
             {.model="cocos",.share=.13,.tall=.75,.wide=.8,.from=23,.full=29,.open=-1},
             {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
             {.model="fever-tree",.share=.35,.tall=.75,.wide=.85,.tint=1.25,.hue=.35,.from=22,.full=27,.open=1},
+            {.model="baobab",.share=.07,.tall=.66,.wide=1.05,.tint=1.05,.from=20,.full=25,.open=1},      // one among many
             {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub};
         else if (heightM<3.5) { w.kinds={shrub}; w.kinds[0].share=w.kinds[0].tall=w.kinds[0].wide=w.kinds[0].tint=1; w.kinds[0].bush=false; }
         else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
         else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
+        // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
+        if (!earth && heightM>=3.5) for (const WoodKind& k:{WoodKind{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},WoodKind{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
+            WoodKind{.model="thorn-bush",.share=.35,.tall=.13,.wide=.5,.tint=.95,.from=16,.full=22,.open=1,.bush=true}}) w.kinds.push_back(k);
         return w;
     }
     /// The woods of another age, by what fossils tell of the time: conifers everywhere since the Carboniferous, short plants with a crown of fronds
