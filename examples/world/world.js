@@ -360,6 +360,13 @@ function pulsar(q, epoch, infos) {
   return out;
 }
 
+// A system of suns.json (tools/world/suns.py): stars unlike the Sun, one, two or three. What is measured and what is drawn: docs/odd-stars.md.
+function sun(q, epoch) {
+  const ra = q.ra * RAD, dec = q.dec * RAD;
+  return q.bodies.map(b => ({ id: b.id, parent: b.parent, radius: b.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: b.pole, faces: !!b.faces, color: [1, 1, 1], kelvin: b.kelvin, gravity: 1.32712440018e20 * b.massSun / (b.radiusSun * 695700e3) ** 2, light: heatOf(b.kelvin), ...(b.odd && { odd: b.odd }), ...(b.fit && { fit: b.fit }),
+    ...(b.parent < 0 ? { at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) } : { a: b.au * AU, e: b.e, m: (b.phase + 360 / b.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / b.days, p: b.p, q: b.q }) }));
+}
+
 // A cluster of stars of clusters.json (tools/world/clusters.py): a place one flies into. The wheel ends in its middle, the overview holds most of its stars.
 function crowd(q) {
   const ra = q.ra * RAD, dec = q.dec * RAD, core = Math.min(.02, q.half / 200);
@@ -379,7 +386,7 @@ function island(q) {
 
 async function mount(canvas, o) {
   o = Object.assign({ past: HERE + 'bygone/' }, o);
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -771,12 +778,13 @@ async function mount(canvas, o) {
     started() { page.ok(); }
   };
   let storm = null;
-  const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+  const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
+  let odd = null; const suns = () => odd = odd || json(o.suns).then(s => { for (const q of s.suns) for (const b of q.bodies) view.others[b.id] = { name: b.name, star: q.id, drawn: q.drawn, sun: q }; return s.suns; }, e => { odd = null; throw e; });
   let lone = null; const rogues = () => lone = lone || json(o.rogues).then(s => { for (const q of s.rogues) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, gas: q.gas || null, rogue: q }; return s.rogues; }, e => { lone = null; throw e; });
   let crowds = null; const clusters = () => crowds = crowds || json(o.clusters).then(s => { for (const q of s.clusters) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, spread: true, cluster: q }; return s.clusters; }, e => { crowds = null; throw e; });
   // Any galaxy of galaxies.bin by its address: 'galaxy-m33', 'galaxy-ngc-4565'. What is known of them: galaxies/book.js.
@@ -823,8 +831,11 @@ async function mount(canvas, o) {
   const bare = id => { const b = scene.bodies[names.indexOf(id)], v = view.others[id]; return !!b && b.look === 'point' && !!v && !!v.star && v.star !== id && !v.gas && !tried.has(id); };
   // The ground of another age (then.js): a body of its own that stands where the real one does, which is hidden meanwhile. REACH: how low the camera
   // goes before it is made, radii; from higher up age.js draws all.
-  const REACH = 1.2, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
-  const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return; const s = view.state(); if (!s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius) ground_(a); };
+  const REACH = 1.2, AHEAD = 3, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
+  const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return;
+    const s = view.state(), R = scene.bodies[names.indexOf(a.body)].radius; if (s.flying || s.body !== a.body) return; if (s.altitude < REACH * R) ground_(a);
+    // On the way down, or sent there: ahead of time. Not while the overview is looked at and the slider drawn: that is work for nothing.
+    else if (!a.failed && (s.altitude < AHEAD * R || s.altitude < ages.high * .98 || s.distance < REACH * R)) numbers_(a).catch(() => {}); ages.high = s.altitude; };
   const low_ = a => { const s = view.state(); return a.solid && !s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius; };
   const again_ = () => { if (ages.era) view.era(...ages.era); };
   function bury(i) {
@@ -840,14 +851,23 @@ async function mount(canvas, o) {
   function up_() {
     const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s); bury(w.now);
   }
+  /// Its maps and heights, seconds of work in a worker. Asked for ahead, on the way down (down_), they are ready when the camera is there; once for a moment.
+  function numbers_(a) {
+    const t = a.t; if (ages.made && ages.made.a === a && ages.made.t === t) return ages.made.done;
+    const made = ages.made = { a, t, done: draw_(a) }; made.done.catch(() => { if (ages.made === made) ages.made = null; }); return made.done;
+  }
+  async function draw_(a) {
+    if (a.plates) await bygones().catch(() => {});
+    const folk = a.plates && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
+    const finds = [...new Map(lands.map(l => [l.join(), [(l[0] + l[1]) / 2, (l[2] + l[3]) / 2, (l[1] - l[0]) / 2]])).values()];
+    const parts = { ...a.parts(), finds }, made = await new Promise((ok, no) => { const w = new Worker(HERE + 'then.js' + PAIR); w.onmessage = e => { w.terminate(); e.data.why ? no(new Error(e.data.why)) : ok(e.data); }; w.onerror = e => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ parts, width: o.lean ? 1024 : 2048 }); });
+    return { parts, ...made };
+  }
   async function ground_(a) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
     const t = a.t, held = () => a.t === t && (ages.now === a || ages.twin && ages.twin.maps === a); ages.busy = true; let n = -1;
     try {
-      if (a.plates) await bygones().catch(() => {});
-      const folk = a.plates && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
-      const finds = [...new Map(lands.map(l => [l.join(), [(l[0] + l[1]) / 2, (l[2] + l[3]) / 2, (l[1] - l[0]) / 2]])).values()];
-      const parts = { ...a.parts(), finds }, { info, ...ready } = await new Promise((ok, no) => { const w = new Worker(HERE + 'then.js' + PAIR); w.onmessage = e => { w.terminate(); e.data.why ? no(new Error(e.data.why)) : ok(e.data); }; w.onerror = e => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ parts, width: o.lean ? 1024 : 2048 }); });
+      const { parts, info, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
       // A dry old surface that has not been made anew since keeps its measured colours, as in age.js.
       const colour = !parts.drift && parts.photo > .5 ? a.base + 'globe/color.jpg' : null; if (colour) { ready.pictures[2] = (await pack('then', new Blob([]), [null, null, await (await fetch(colour)).blob()])).pictures[2]; info.color = 'measured'; }
       if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC']) delete q[k]; known(q, info);
@@ -913,6 +933,8 @@ async function mount(canvas, o) {
       const list = pulsar(n, scene.epoch, infos), first = scene.bodies.length; for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
       scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
     })().catch(e => { delete coming[n.id]; throw e; });
+    const u = (await suns()).find(q => q.bodies.some(b => b.id === id));
+    if (u) return coming[u.id] = coming[u.id] || (async () => { await starJs(); const list = sun(u, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[u.id]; throw e; });
     const w = (await rogues()).find(q => q.id === id);
     if (w) return coming[id] = coming[id] || (async () => {
       let ground = null; if (w.gas) { if (!window.GenesisGas) await gasJs(); }
@@ -960,6 +982,8 @@ async function mount(canvas, o) {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
       return { pressurePa: s[0] * 1e5, temperatureC: s[1] - 273.15, windMs: s[2], light: s[3], layer: l ? l.name : null, basis: s[5] ? 'measured' : 'computed', altitude: s[6], end: s[7] };
     },
+    /// Of a giant: its profile, clouds and what lies below them, an entry of giants.json or, for a planet nobody has seen, of gas.js; null: no giant. With its radius, m.
+    strata(id = this.state().body) { const a = airs(id), b = scene.bodies[names.indexOf(id)]; if (a && b && !a.radius) a.radius = b.radius; return a || null; },
     /// Under water: 0 the surface, 1 the bed. Into a giant: to a height over its level of 1 bar, metres, below zero in the depths; look: degrees from straight down.
     sink(to, look = 82, fly = true) { if (this.under) { M._world_sink(to); return this; } const s = this.state(); return this.go({ distance: M._world_reach(names.indexOf(s.body), to, look), tilt: look, fly }); },
     /// The great storms of a body (docs/hurricanes.md): {id, name {ru, en}, kind, lat, lon, km, year, gone: true when it is no more, seen: 'eye' | 'infrared' | 'radio', basis}.
@@ -1186,7 +1210,7 @@ async function mount(canvas, o) {
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
-      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = null; M._world_age(i, 0); return this; }
+      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = ages.made = null; M._world_age(i, 0); return this; }
       if (!ages.now || ages.now.base !== base) {
         const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
         ages.now = a; a.body = names[i]; ages.next = null; t = ages.want; a.go(t); a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
@@ -1221,7 +1245,7 @@ async function mount(canvas, o) {
       const t = typeof table === 'string' ? await json(table) : table; this.wild = { table: t, base }; herdsOf(names); return this;
     },
     /// Who lives on the body in the middle of the picture at the moment shown: {table, base} as animals() takes them, null: nobody that is known.
-    get living() { const id = this.state().body; if (this.aged !== id) return this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },
+    get living() { const id = this.state().body; if (this.aged !== id) return !this.past && this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
       if (this.aged) await bygones().catch(() => {});
@@ -1367,7 +1391,7 @@ async function mount(canvas, o) {
     if (Date.now() - last > 120000) setTimeout(() => location.reload(), 300);
   });
   scenery(scene.bodies);
-  view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); for (const f of [systems, holes, neutrons, clusters, nebulae]) f().catch(e => console.warn('world: ' + e.message));
+  view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); for (const f of [systems, holes, neutrons, suns, clusters, nebulae]) f().catch(e => console.warn('world: ' + e.message));
   // The first picture that may take the place of a still one: the ground of the body, its maps and all programs it is drawn with. A page waits for it,
   // 20 s at most, and while there is no ground at all a minute. It gives false if the wait ran out.
   view.first = new Promise(ok => {

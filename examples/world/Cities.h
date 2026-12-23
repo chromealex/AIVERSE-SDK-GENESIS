@@ -384,9 +384,11 @@ public:
         if (draw_.empty()) return;
         street_.draw(dev,f,Street::Clear,&shared_,sizeof shared_,[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,6,7); });
     }
+    /// lay() paints the whole picture by the depth of the bare ground and knows nothing of what stands on it: trees drawn before are painted over.
+    bool lays(int body) const { return shown_ && body==body_ && worldHas_==0x3ff; }
     /// The streets: after the bare ground, before anything stands on it.
     void lay(gfx::Device& dev, const Frame& f) {
-        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
+        if (!lays(f.body)) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.05 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }

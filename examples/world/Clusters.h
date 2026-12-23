@@ -96,7 +96,7 @@ public:
         using namespace course; if(!ready() || night<=.003) return;
         const float asp=float(width)/float(std::max(height,1)), th=std::tan(camera.fovY*.5f); const mat4 clip=camera.proj(asp,dev.info().clipDepthZeroToOne)*camera.view(), v=camera.view();
         Uniforms u{}; const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}}; for(int i=0;i<3;++i) { const auto c=clip*float4{float(dot(scene_[0],axis[i])),float(dot(scene_[1],axis[i])),float(dot(scene_[2],axis[i])),0}; u.turn[i][0]=c.x; u.turn[i][1]=c.y; u.turn[i][2]=c.z; u.turn[i][3]=c.w; }
-        const double large=std::max(1.,height/1080.), px=2*th/height; dev.setIndexBuffer(quad_);
+        const double large=Dot::size(height), px=2*th/height; dev.setIndexBuffer(quad_);
         // All of them as stars of the sky, until each opens into a patch.
         store(u.eye,eye_,float(large*2/height)); u.more[0]=float(night); u.more[2]=asp; u.more[3]=float(px*large);
         dev.setPipeline(pipes_[0]); dev.setTexture(0,dots_); u.grid[3]=2; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(6,0,0,std::uint32_t(all_.size()));
