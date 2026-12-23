@@ -25,6 +25,9 @@ inline aiverse::gfx::TextureHandle etcPicture(aiverse::gfx::Device& dev, int sid
     aiverse::gfx::TextureDesc d; d.width=d.height=side; d.format=aiverse::gfx::PixelFormat::ETC2_RGBA8; d.repeat=repeat; d.levelCount=d.mipLevels=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
 }
 
+/// Binds one of a pair of arrays: through its view and sampler, and a packed one as it is, for the engine's WebGL makes no view of a packed texture.
+inline void etcBind(aiverse::gfx::Device& dev, int slot, aiverse::gfx::TextureHandle sheet, aiverse::gfx::TextureViewHandle view, aiverse::gfx::SamplerHandle sampler) { if (view.valid()) dev.bindTextureView(slot,view,sampler); else dev.setTexture(slot,sheet); }
+
 class EtcStack {
 public:
     /// Forgets what came; the textures are the owner's.
@@ -37,8 +40,8 @@ public:
         part_[std::size_t(layer)].assign(bytes,bytes+size); fresh_=true; return true;
     }
     bool due(double now, bool whole) const { return fresh_ && (whole || now-built_>1.5); }
-    /// Both arrays anew; a layer that has not come is black.
-    bool build(aiverse::gfx::Device& dev, double now, aiverse::gfx::TextureHandle* sheet, aiverse::gfx::TextureViewHandle* view, const char* label) {
+    /// Both arrays anew; a layer that has not come is black. Views of the arrays before are the owner's to destroy first.
+    bool build(aiverse::gfx::Device& dev, double now, aiverse::gfx::TextureHandle* sheet, const char* label) {
         namespace gfx=aiverse::gfx; built_=now; fresh_=false; int levels=0; for (int n=side_;n;n/=2) ++levels;
         std::vector<std::uint8_t> all(etcSize(side_)*part_.size());
         for (int i=0;i<2;++i) {
@@ -50,8 +53,7 @@ public:
             }
             gfx::TextureDesc d; d.dimension=gfx::TextureDimension::Texture2DArray; d.width=d.height=side_; d.arrayLayers=int(part_.size()); d.format=gfx::PixelFormat::ETC2_RGBA8; d.repeat=true; d.levelCount=d.mipLevels=levels; d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label;
             const auto t=dev.createTexture(d); if (!t.valid()) return false;
-            gfx::TextureViewDesc v; v.dimension=d.dimension; v.mipLevelCount=levels; v.arrayLayerCount=d.arrayLayers; const auto w=dev.createTextureView(t,v); if (!w.valid()) { dev.destroyTexture(t); return false; }
-            if (view[i].valid()) dev.destroyTextureView(view[i]); if (sheet[i].valid()) dev.destroyTexture(sheet[i]); sheet[i]=t; view[i]=w;
+            if (sheet[i].valid()) dev.destroyTexture(sheet[i]); sheet[i]=t;
         }
         return true;
     }

@@ -64,8 +64,7 @@ public:
             if (!stack_.on()) stack_.start(side,kPictures);
             if (!stack_.put(layer,rgba,size)) return false;
             has_|=1u<<layer; const bool all=has_==(1u<<kPictures)-1; if (!stack_.due(seconds,all)) return true;
-            gfx::TextureHandle t[2]{look_,form_}; const bool good=stack_.build(dev,seconds,t,view_,"street, packed"); look_=t[0]; form_=t[1];
-            if (!sampler_.valid()) { gfx::SamplerDesc s; s.maxAnisotropy=8; sampler_=dev.createSampler(s); }
+            gfx::TextureHandle t[2]{look_,form_}; const bool good=stack_.build(dev,seconds,t,"street, packed"); look_=t[0]; form_=t[1];
             if (all) stack_.stop(); if (!good) error_="street: pictures"; return good;
         }
         if (size!=std::size_t(side)*std::size_t(side)*8) return false;
@@ -87,7 +86,7 @@ public:
 
     /// The pictures of names for the boards of the shops (layer 10), for the shader of the houses.
     bool named() const { return has_>>10&1; }
-    void names(gfx::Device& dev, int slot, gfx::TextureHandle other) const { if (view_[0].valid()) dev.bindTextureView(slot,view_[0],sampler_); else dev.setTexture(slot,other); }
+    void names(gfx::Device& dev, int slot, gfx::TextureHandle other) const { if (look_.valid()) etcBind(dev,slot,look_,view_[0],sampler_); else dev.setTexture(slot,other); }
 
     struct Eye {
         const Frame& f; aiverse::render::mat4 v; float th, as, k; double zoom;
@@ -156,8 +155,8 @@ public:
             return;
         }
         dev.setPipeline(pass==Cast ? castPipe_ : pass==Clear ? clearPipe_ : pipe_);
-        if (pass!=Cast) { bind(); for (int i=0;i<2;++i) if (view_[i].valid()) dev.bindTextureView(4+i,view_[i],sampler_); dev.setUniforms(3,shared,sharedSize); }
-        if (pass!=Cast && !view_[0].valid()) return;
+        if (pass!=Cast) { bind(); for (int i=0;i<2;++i) if (const auto t=i ? form_ : look_; t.valid()) etcBind(dev,4+i,t,view_[i],sampler_); dev.setUniforms(3,shared,sharedSize); }
+        if (pass!=Cast && !look_.valid()) return;
         dev.setVertexBuffer(points_); dev.setIndexBuffer(index_);
         const auto lot=[&](std::size_t kind, int l, std::size_t n) { if (!n) return; dev.setUniforms(0,&b,sizeof b); const auto& m=kinds_[kind].part[l]; if (m.count) dev.drawIndexed(m.count,m.first,m.base,std::uint32_t(n)); };
         for (std::size_t i=0;i<kinds_.size();++i) for (int l=0;l<(pass==Clear ? 1 : kDetails);++l) {

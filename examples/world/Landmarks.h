@@ -72,7 +72,7 @@ public:
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
         if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
             // Packed layers go into arrays made anew. Once all are in, their bytes are let go; for a new stuff the others come again, and until then the old arrays stay.
-            if (packed && side>1) { if (!stack_.on() && needs_&~has_) { stack_.start(side,room_); has_=0; } const bool whole=!(needs_&~has_); if (stack_.on() && stack_.due(now_,whole) && (whole || !dressed_)) { if (stack_.build(dev,now_,sheet_,view_,"stuffs, packed")) { if (whole) stack_.stop(), dressed_=true; bare_=false; } else { error_="landmarks: textures"; side=1; } } }
+            if (packed && side>1) { if (!stack_.on() && needs_&~has_) { stack_.start(side,room_); has_=0; } const bool whole=!(needs_&~has_); if (stack_.on() && stack_.due(now_,whole) && (whole || !dressed_)) { for (auto& v:view_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (stack_.build(dev,now_,sheet_,"stuffs, packed")) { if (whole) stack_.stop(), dressed_=true; bare_=false; } else { error_="landmarks: textures"; side=1; } } }
             for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,packed,i,side/256},25.}); } }
         else if (stuffSide_>1 && now_>usedStuffs_+20) stuffs(dev,1);
         share_=all ? double(have)/double(all) : 1;
@@ -100,7 +100,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
-        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
+        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) etcBind(dev,4+i,sheet_[i],view_[i],sampler_);
         for (const auto& d:draw_) if (inView(f,d)) put(dev,f,d,{});
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }

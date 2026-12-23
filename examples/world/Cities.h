@@ -159,8 +159,7 @@ public:
         if (packed) {      // no wall shows them before all are here
             if (!stack_.on()) stack_.start(side,kFronts); if (!stack_.put(layer,bytes,2*etcSize(side))) return;
             frontHas_|=1ull<<layer; if (frontHas_!=(1ull<<kFronts)-1) return;
-            gfx::TextureHandle t[2]{frontLook_,frontForm_}; if (!stack_.build(dev,now_,t,frontView_,"fronts, packed")) error_="cities: fronts"; frontLook_=t[0]; frontForm_=t[1]; stack_.stop();
-            if (!frontSampler_.valid()) { gfx::SamplerDesc s; s.addressU=s.addressV=gfx::SamplerAddressMode::Repeat; s.maxAnisotropy=8; frontSampler_=dev.createSampler(s); }
+            gfx::TextureHandle t[2]{frontLook_,frontForm_}; if (!stack_.build(dev,now_,t,"fronts, packed")) error_="cities: fronts"; frontLook_=t[0]; frontForm_=t[1]; stack_.stop();
             return;
         }
         if (!frontLook_.valid()) {
@@ -393,11 +392,11 @@ public:
     }
     /// What the shaders of the houses read.
     void looks(gfx::Device& dev, const Air& air) {
-        bindSun(renderer_); air.bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
+        bindSun(renderer_); air.bind(dev,1); for (int i=0;i<2;++i) if (const auto t=i ? frontForm_ : frontLook_; t.valid()) etcBind(dev,kFrontSlot+i,t,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
     }
     void sheets(gfx::Device& dev, const Frame& f, const Air& air) {
         bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);
-        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(11+i,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_); light_.bind(dev,13,14);
+        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (const auto t=i ? frontForm_ : frontLook_; t.valid()) etcBind(dev,11+i,t,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_); light_.bind(dev,13,14);
     }
     /// For the page: milliseconds of the light in the last frame, probes that wait, faces known to the rays.
     const TownLight& light() const { return light_; }
