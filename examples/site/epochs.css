@@ -29,6 +29,7 @@
 @media(min-width:821px){.explore:has(.epochs:not([hidden])):has(.daytime:not([hidden])) .galaxy{right:calc(var(--edge) + clamp(330px,27vw,430px) + 12px);bottom:36px}.explore:has(.epochs:not([hidden])) .galaxy button{width:68px}}
 /* No room for two on a line: the age, and under it how far from today; the name of the scale stays for the readers of screens. */
 @container (max-width:400px){.epochs .age small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.epochs .age div{display:block}.epochs .when{display:block}.epochs .age b{font-size:16.5px;letter-spacing:-.03em}}
+@container (max-width:290px){.epochs .age b{font-size:15px}.epochs .when{font-size:11px;letter-spacing:-.03em}.epochs .now{padding:0 7px;font-size:12px}.epochs .run{width:30px;height:30px}.epochs .head{gap:5px}}
 @container (max-width:330px){.epochs .say{min-height:82px}.epochs .say p{-webkit-line-clamp:5}.epochs .step{width:24px}}
 @media(min-width:821px) and (max-width:1100px){.explore:has(.epochs:not([hidden])) .galaxy button{width:40px}}
 /* Things of our days: their places, animals and verdicts have no meaning in another age. */

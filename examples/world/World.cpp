@@ -791,12 +791,12 @@ public:
             if (before>=0 && before!=era.sun) star->change(before,specOf(space.bodies[std::size_t(before)]));
             if (era.on) { StarSpec q=specOf(space.bodies[std::size_t(era.sun)]); if (!era.today) { q.spots=false; q.gilded=q.gilded && era.kelvin>5300 && era.kelvin<6300; } star->change(era.sun,q); }
         }
-        if (era.on && !era.today) { if (dive.on()) surfaced(); stand(); later.on=false; walkOver(); }
+        if (era.on && !era.today) { hold(); later.on=false; walkOver(); }
         dirty=true;
     }
     /// Cities, craft, animals and wrecks belong to our days; ice, stone, clouds and gas do not.
     bool ours_(const Layer& l) const {
-        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,traces,herd,fauna,grass,forest,vents,undersea};
+        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,herd,fauna,grass,forest,vents,undersea};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
 
