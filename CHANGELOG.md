@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [guests from other stars](docs/guests.md) as bodies on JPL's open orbits (ʻOumuamua, Borisov, 3I/ATLAS) with their tails near the Sun; [quasars](docs/quasars.md) 3C 273 and TON 618 with a blinding core and the jet; four [planets without a star](docs/rogue-planets.md), lit by their own heat or the searchlight (`Glow.h`, `tools/solar/guests.py`, `tools/world/rogues.py`).
 
 - Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
