@@ -909,14 +909,15 @@ public:
         return std::max(h,std::isfinite(wave) ? clampd(wave,0,25) : 0.0);
     }
     // ---- inside an icy moon (Inside.h): down the crack of a geyser to the bed of its ocean
-    inside::Way way; std::unique_ptr<InsideLayer> deep; bool deepBroken=false, warm_=false; int moonOf=-1; double veil_=0, taped_=-1e9;
+    inside::Way way; std::unique_ptr<InsideLayer> deep; bool deepBroken=false, warm_=false; int moonOf=-1; double veil_=0, taped_=-1e9, drawn_=0, part_=0;
     struct Entry { bool on=false; int body=0, stop=0; double waited=0; } entry;
     /// The mouth of the way in, body axes: up, along the crack, across it.
     struct Door { Vec up, along, across; };
+    static constexpr double kAside=900;         // metres along the crack from the jet: within it one sees nothing but light
     static Door door(const inside::Moon& m) {
         Vec up=planet::direction(m.lat,m.lon); const Vec east=planet::normalize(cross(Vec{0,1,0},up)), north=cross(up,east); const double a=m.azimuth*kPi/180; Vec along=north*std::cos(a)+east*std::sin(a);
 #ifdef GENESIS_PLUMES
-        if (m.jet>=0) { const auto& j=planet::jetsOfEnceladus()[std::size_t(m.jet)]; const auto& s=planet::Stripes::get(); up=j.at; along=s.mouth(j.crack,std::min(j.along+12,s.length_(j.crack)))-s.mouth(j.crack,std::max(j.along-12,0.)); }
+        if (m.jet>=0) { const auto& j=planet::jetsOfEnceladus()[std::size_t(m.jet)]; const auto& s=planet::Stripes::get(); const double on=clampd(j.along+kAside,20,s.length_(j.crack)-20); up=s.mouth(j.crack,on); along=s.mouth(j.crack,on+12)-s.mouth(j.crack,on-12); }
 #endif
         along=planet::normalize(along-up*dot(along,up)); return {up,along,cross(along,up)};
     }
@@ -938,21 +939,25 @@ public:
         const View before=course.view(); View look{}; look.body=moonOf; look.eye=a.out(at); look.axes={a.out(own(t.right)),a.out(own(t.up)),a.out(own(t.back))}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1]; return look;
     }
     void inwards(double dt) {
+        if (plumes) {      // the vapour parts before whoever goes in, and closes again behind them
+            const double to=way.on() ? 1 : entry.on && pose_.body==entry.body ? planet_smooth((16000-altitude)/13000) : 0; part_+=(to-part_)*(1-std::exp(-dt*(way.on() || entry.on ? 3 : .5))); if (part_<.002) part_=0; else dirty=true; plumes->part(1-.97*part_);
+        }
         // Its program is built while the camera is still on the way there.
         const int near=home_>=0 ? home_ : -1; const bool wanted=entry.on || (near>=0 && std::size_t(near)<space.bodies.size() && inside::moon(space.bodies[std::size_t(near)].id) && altitude<space.bodies[std::size_t(near)].radius*4);
         if (wanted && !deep && !deepBroken) { deep=std::make_unique<InsideLayer>(); if (!deep->init(*dev,lean,true)) { pageFail(deep->error().c_str()); deepBroken=true; deep.reset(); entry.on=false; } }
         if (entry.on && !course.flying() && course.body()==entry.body && frames>2 && pose_.body==entry.body) {
-            entry.waited+=std::min(dt,.5); dirty=true;
+            entry.waited+=std::min((emscripten_get_now()-drawn_)/1000,.5); dirty=true;
             if (deep && deep->broken()) { pageFail(deep->error().c_str()); deepBroken=true; entry.on=false; return; }
             if (deep && deep->ready(*dev) && (share>.9 || entry.waited>6)) {
                 const auto& m=*inside::moon(space.bodies[std::size_t(entry.body)].id); const Door d=door(m); const Vec over_=pose_.eye-d.up*(space.bodies[std::size_t(entry.body)].radius+brim(entry.body,d)), to=pose_.look.z*-1;
-                if (planet::length(over_)>400) { if (entry.waited>20) entry.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
+                if (planet::length(over_)>400) { if (course.moving()) entry.waited=0; else if (entry.waited>20) entry.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
                 if (!warm_) { warm_=true; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
                 moonOf=entry.body;
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
         }
         if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y)) taped_=seconds; }
+        drawn_=emscripten_get_now();
         if (!way.on()) { if (veil_>0) { veil_=std::max(0.,veil_-dt*1.4); dirty=true; } return; }
         way.step(std::min(dt,.1)); dirty=true;
         if (way.out()) { const Vec e=way.eye(); (void)e; const View v=inView(); const Axes a=space.axes(moonOf,jd); way.leave(); course.take(worlds,moonOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
