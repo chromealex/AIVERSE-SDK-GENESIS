@@ -27,6 +27,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -350,6 +351,7 @@ def build(a):
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
+    shutil.copytree(HERE / "site" / "alien", a.out / "alien")      # «Неземная жизнь»: invented systems (docs/alien-systems.md)
     if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
         shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
         for part in ("model-core", "surface-core"):
@@ -398,13 +400,65 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
+    lighten(a.out)
     stamp(a.out, a.engine)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
+
+
+def lighten(out):
+    """What stands between a first visit and the living planet, made lighter (docs/site.md). The server packs text and modules with gzip only.
+
+    * every height.bin packed tighter, the same bytes inside;
+    * <module>.wasm.br beside the modules of the viewer, for browsers that open brotli themselves;
+    * first-height.bin, first-life.jpg, first-ground.jpg: maps of half the size, for the first picture only;
+    * cloud-light.jpg and earth-small.webp: pictures for the screen of a phone."""
+    import io
+    from PIL import Image
+    from evolution import read_heights, write_heights
+
+    def tight(path):
+        old = path.read_bytes()
+        new = zlib.compress(zlib.decompress(old), 9)
+        if len(new) < len(old):
+            path.write_bytes(new)
+
+    def picture(src, dst, size, **how):
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            made = io.BytesIO()
+            (im.resize(size, Image.BOX) if size != im.size else im).save(made, **how)
+        dst.write_bytes(made.getvalue())
+
+    def globe(path):
+        maps, whole = path.parent, path.stat().st_size > 2e5
+        tight(path)
+        if whole and all((maps / f).exists() for f in ("life.jpg", "ground.jpg", "globe.json")):
+            z = read_heights(path)
+            h, w = z.shape
+            write_heights(maps / "first-height.bin", z.reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3)))
+            tight(maps / "first-height.bin")
+            for name in ("life", "ground"):        # three numbers a pixel, not colours: each channel keeps its size
+                picture(maps / f"{name}.jpg", maps / f"first-{name}.jpg", (w // 4, h // 4), format="JPEG", quality=90, subsampling=0, optimize=True)
+        else:
+            whole = False
+        if whole and (maps / "cloud-layer.jpg").exists():
+            picture(maps / "cloud-layer.jpg", maps / "cloud-light.jpg", (2048, 1024), format="JPEG", quality=78, subsampling=0, optimize=True, progressive=True)
+        return f"{maps.relative_to(out).as_posix()}/" if whole and maps.parent.parent.name in ("atlas", "solar") else None
+
+    with cf.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        first = [g for g in pool.map(globe, sorted(out.rglob("height.bin"))) if g]
+    globes = json.loads((out / "globes.json").read_text(encoding="utf-8"))
+    for g in first:
+        globes[g]["first"] = True
+    (out / "globes.json").write_text(json.dumps(globes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    picture(out / "world" / "earth-half.jpg", out / "world" / "earth-small.webp", (2048, 1024), format="WEBP", quality=88, method=6)
+    code = "const z=require('zlib'),f=require('fs');for(const p of process.argv.slice(1)){const b=f.readFileSync(p);f.writeFileSync(p+'.br',z.brotliCompressSync(b,{params:{[z.constants.BROTLI_PARAM_LGWIN]:24,[z.constants.BROTLI_PARAM_SIZE_HINT]:b.length}}))}"
+    subprocess.run(["node", "-e", code, *(str(out / "world" / f) for f in ("engine.wasm", "ground.wasm"))], check=True)
 
 
 def stamp(out, engine):
@@ -413,13 +467,15 @@ def stamp(out, engine):
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
     files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html"))
     v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    # The engine, its modules and the workers start only together: they carry a mark of their own, so that a build with the same engine is not fetched anew.
+    pair = "?e=" + hashlib.sha256(b"".join(f.read_bytes() for f in sorted((out / "world").glob("*")) if f.suffix in (".js", ".wasm"))).hexdigest()[:10]
     # Which build a screenshot shows: the commit and the time, small in the corner of every page.
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
     mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head} · {engine}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
-        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
+        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}';window.GENESIS_PAIR='{pair}';window.GENESIS_PACKED=true</script>", 1)
         text = re.sub(r'<a([^>]*)>(<img[^>]*genesis\.svg[^>]*>)</a>', POWERED, text, count=1)
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
