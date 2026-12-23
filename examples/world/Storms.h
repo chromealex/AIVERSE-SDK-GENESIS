@@ -129,6 +129,9 @@ vec3 stormTurn(vec3 u,vec3 q,inout vec4 dye,inout float curl,out float calm){
     else if(kind>5.5){ float o=1.-smoothstep(.45,1.1,r+rag*.35+streak*.2); dye=mix(dye,vec4(uStormTint[i].rgb*(1.+.45*streak),1.),uStormTint[i].a*o); curl-=o*(.6+.4*streak); }
     else { float o=smoothstep(.10,.95,1.-r+n1.x*.35+noised(vec3(s*vec2(3.,5.),4.),904u).x*.6+noised(vec3(s*vec2(9.,19.),6.),905u).x*.35); dye=mix(dye,vec4(uStormTint[i].rgb,1.),uStormTint[i].a*o); curl+=o*.8; } }
   return q; }
+// Where the clouds over u came from with the wind of a storm, as storm() has it. shut: 1 inside an oval, whose clouds are closed.
+vec3 stormCarry(vec3 u,out float shut){ shut=0.; for(int i=0;i<int(uStorm.w+.5);i++){ vec4 A=uStormAt[i],B=uStormShape[i]; if(B.w>3.5) continue; vec3 v=u-A.xyz,E,N; if(dot(v,v)>A.w*A.w*6.*max(B.x*B.x,1.)) continue; stormAxes(i,E,N);
+    vec2 a=vec2(dot(v,E)/B.x,dot(v,N)); float r=length(a)/A.w; if(r>1.5) continue; if(B.w>.5&&B.w<1.5) shut=1.-smoothstep(.85,1.1,r); float t=uStormMore[i].x*(1.-smoothstep(.85,1.5,r)),C=cos(t)-1.,S=sin(t); return u+E*(a.x*C+a.y*S)*B.x+N*(a.y*C-a.x*S); } return u; }
 // The jet with six corners round Saturn's north pole, about 2900 km wide. jet: sine of its latitude.
 void stormHex(vec3 u,inout vec3 q,inout vec4 dye,inout float curl,float jet){ if(jet<=0.||u.y<.85) return;
   float ro=length(u.xz),R=sqrt(1.-jet*jet),f=atan(u.z,u.x),k=abs(fract(f*.9549297)-.5)*1.0471976,g,on=smoothstep(.35,.85,ro/R)*(1.-smoothstep(1.25,1.9,ro/R)); g=mix(1.,mix(cos(k)/.9549,1.,.12),on);   // corners a little round
@@ -147,11 +150,11 @@ layout(std140) uniform U2 { vec4 wAt,wEast,wNorth,wWall,wMore,wTint,wSun; };   /
 vec2 stormXY(vec3 p){ vec3 v=p-wAt.xyz; return vec2(dot(v,wEast.xyz)/wEast.w,dot(v,wNorth.xyz))*wAt.w; }
 // Clouds drawn out along a wall in leaning sheets, with billows on them; what is finer than a pixel (foot, metres) is left out. x: 0..1, how far they stand out; y: the sheets alone.
 vec2 stormStreak(vec2 x,float r,float h,float foot){ float fine=max(log2(foot/180.),0.),wide=max(log2(foot/480.),0.); float a=atan(x.y,x.x)*.15915494,R=1./wAt.w,lean=wWall.z*(r*1.3+h/7e5); float long_=textureLod(tex0,vec3(a*11.+lean,r*R/2.4e5,h/6.2e4),wide).a,fold=textureLod(tex0,vec3(a*47.+lean*3.,r*R/8.5e4,h/2.3e4+.37),fine).a,puff=textureLod(tex0,vec3(a*floor(2.*3.14159*R/7e4+.5),r*R/7e4,h/6e4),wide).r; return vec2(long_*.42+fold*.23+puff*.35,long_*.55+fold*.45); }
-// What storm() found out besides, for the calls after it: how much the clouds are drawn out along the wind, the lane they lie in (turns, m, m), how dry it is, high clouds over the middle, how little the clouds heave by themselves.
-float stormBand=0.,stormDry=0.,stormCore=0.,stormCalm=0.; vec3 stormLane=vec3(0.);
+// What storm() found out besides, for the calls after it: how much the clouds are drawn out along the wind, the lane they lie in (turns, m, m), how dry it is, high clouds over the middle, how little the clouds heave by themselves, how closed they are.
+float stormBand=0.,stormDry=0.,stormCore=0.,stormCalm=0.,stormFull=0.; vec3 stormLane=vec3(0.);
 // p goes in as a place and comes out as where its gas is looked up. x: how much higher the clouds stand there, y: how much of the
 // eye's clear air there is, z: how much of a wall, w: the sheets in it.
-vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=stormCalm=0.; if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w,soft=wMore.z; vec4 o=vec4(0.,0.,0.,.5); bool jet=kind>4.5&&kind<5.5,dry=kind>5.5;
+vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=stormCalm=stormFull=0.; if(wAt.w<=0.) return vec4(0.); vec2 x=stormXY(p); float r=length(x),big=r/wMore.y; if(big>1.5&&r>3.) return vec4(0.); float in_=1.-smoothstep(.85,1.5,big),kind=wWall.w,soft=wMore.z; vec4 o=vec4(0.,0.,0.,.5); bool jet=kind>4.5&&kind<5.5,dry=kind>5.5;
   if(jet){ float f=atan(x.y,x.x),k=abs(fract(f*.9549297)-.5)*1.0471976; r*=mix(cos(k)/.9549,1.,.12); }      // as stormHex
   if(dry) soft=.22;
   if((kind<2.5||kind>3.5)&&wWall.x+wWall.y>0.){
@@ -167,6 +170,7 @@ vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=stormCalm=0.; if(
   if(kind<3.5||jet){ stormBand=jet?exp(-pow((r-1.)/.09,2.)):kind<.5?smoothstep(1.02,1.3,r)*(1.-smoothstep(.8,1.4,big)):smoothstep(.05,.30,r)*(1.-smoothstep(1.05,1.5,big));
     if(jet){ stormCalm=.85*stormBand; stormDry=max(stormDry,.42*exp(-pow((r-1.)/.022,2.))); }      // the jet keeps its lane clear
     stormLane=vec3((atan(x.y,x.x)-wNorth.w*in_)*.15915494+(jet?0.:wWall.z*.05*log(max(r,.02))),r/wAt.w,h); }
+  if(kind>.5&&kind<1.5) stormFull=1.-smoothstep(.85,1.1,big);      // an oval is a closed cover of clouds
   if(kind>1.5&&kind<3.5) stormCore=kind<2.5?wMore.w*(1.-smoothstep(.12,.50,r)):.9*(1.-smoothstep(.15,1.,r));
   if(in_>0.){ float t=wNorth.w*in_,C=cos(t)-1.,S=sin(t); vec2 a=x/wAt.w; p+=wEast.xyz*(a.x*C+a.y*S)*wEast.w+wNorth.xyz*(a.y*C-a.x*S); }
   return o; }
