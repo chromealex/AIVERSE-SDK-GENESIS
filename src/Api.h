@@ -21,7 +21,7 @@ inline constexpr int sdkMajor=0, sdkMinor=1, sdkPatch=0;
 inline constexpr const char* sdkVersion="0.1.0";
 inline constexpr const char* license="Apache-2.0";
 // Engine revision the SDK is built and tested against (AGENTS.md).
-inline constexpr const char* engineRevision="62fa405f35d4666ee1f0f1a718d8d4f060ef19ec";
+inline constexpr const char* engineRevision="b97916d2e9f093661e36513cbc83111b4c2f52f7";
 
 enum class Stability { Stable, Experimental, Legacy };
 
