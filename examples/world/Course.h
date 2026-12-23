@@ -328,7 +328,13 @@ public:
         if(near_ && (!aimed_ || climb_.on)) land(w);
         if(glide_.on) slide(dt);
         else {
-            if(std::fabs(speed_)>1e-3) { const double s=clamp(speed_*std::min(1.,dt*9),-6*dt,6*dt); speed_-=s; if(aimed_) grab(w); zoom(w,std::exp(s)); still_=.8; } else { speed_=0; if(aimed_ && (still_-=dt)<0) aimed_=false; }
+            // A click of a mouse's wheel is a step: its way is gone with a speed that grows and fades, or the picture would be knocked at every click.
+            if(!speed_) pull_=0;
+            if(std::fabs(speed_)>1e-3 || std::fabs(pull_)>2e-3) {
+                constexpr double c=12; const double was=speed_, e=std::exp(-c*dt), q=(c*was-pull_)*dt; double left=(was+q)*e; pull_=clamp((pull_+c*q)*e,-6,6);
+                if(left*was<0) left=pull_=0;      // turned back half way: it stops there and does not swing
+                const double s=clamp(was-left,-6*dt,6*dt); speed_=was-s; if(aimed_) grab(w); zoom(w,std::exp(s)); still_=.8;
+            } else { speed_=pull_=0; if(aimed_ && (still_-=dt)<0) aimed_=false; }
             sail(w,b,dt); settle(w,b,dt);
         }
         // Far out the pointer lets go of a point that was not the ground, and the body comes back to the middle.
@@ -353,7 +359,7 @@ public:
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
-    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || aimed_ || homing() || gap_<1 || margin_<1 || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
+    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
@@ -372,7 +378,7 @@ private:
     Spot spot_;
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true;
-    double slack_=0, shift_=-1, speed_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
+    double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     static constexpr double kAir=1.42, kPole=1.48;   // kPole: the overview may be dragged so near a pole
     // What the pointer holds while the wheel turns. Ground: a point of the body, which turns under the camera until the point is under the pointer again.
     // Loose: a point of something else; then the camera looks at `aside_`, from the centre of the body, and moves without turning.

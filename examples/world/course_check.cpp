@@ -309,6 +309,12 @@ int main() {
       }
       std::printf("to a star among its planets: %.2f degrees and %.2f of the distance a frame\n",turn,most); }
 
+    // Clicks of a mouse's wheel from the overview to the ground and back: the eye goes evenly, its speed does not leap at a click.
+    { double most=0; for(double every:{.16,.083}) for(double x:{0.,.2}) { Hills h{s}; h.date=w.date; Course c; c.start(h,earth); for(int k=0;k<60;++k) c.step(h,dt); const Course::Aim aim{x,-x*.7,Course::kLens*1.6,Course::kLens};
+      for(int f:{-1,1}) { double t=0, next=0; Vec a, b; bool there=false; for(int k=0;k<3600 && !there;++k) { t+=dt; while(t>=next) { c.wheel(f*.192,aim); next+=every; } c.step(h,dt); const Vec e=h.anchor(earth).axes.in(c.view().eye);
+          if(k>1) most=std::max(most,length(e-b*2+a)/dt/std::max(c.view().altitude,.1)); a=b; b=e; there=f<0 ? c.view().altitude<30 : c.view().altitude>5e6; } if(!there) fail("clicks of the wheel do not lead there"); } }
+      if(most>.8) fail("clicks of the wheel knock the camera: "+std::to_string(most)); std::printf("clicks of the wheel from orbit to 30 m and back: the speed changes by at most %.2f heights a second a frame\n",most); }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
