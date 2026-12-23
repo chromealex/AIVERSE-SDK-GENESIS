@@ -226,9 +226,9 @@ private:
             if (want&kGrains) want&=~kGrains; else return landPipe;
         }
     }
-    gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader;
+    gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader, darkShader;
     gfx::PipelineDesc landDesc;
-    gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe;
+    gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib; gfx::TextureHandle blank; std::uint32_t indices=0;
     double now=0;
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
@@ -295,7 +295,8 @@ public:
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
         d.glslFragment=w.c_str(); d.textureSlots=7; d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=cast.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="World ground depth"; depthShader=dev.createShader(d);
-        if (!landShader.valid() || !waterShader.valid() || !depthShader.valid()) return false;
+        d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
+        if (!landShader.valid() || !waterShader.valid() || !depthShader.valid() || !darkShader.valid()) return false;
         const std::string bare=std::string(block)+kPlaceGlsl+R"(
 out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
 void main() {
@@ -329,7 +330,7 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+kMudGlsl+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; };\n#define SHORE g_turn[0].w\n")+(stride>1 ? "#define MUD_FINE 4\n" : "")+kMudGlsl+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         if (!sheetShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
@@ -339,6 +340,7 @@ void main() {
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         kin[kWet]={landShader,landPipe,2};
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
+        q=p; q.shader=darkShader; darkPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
         std::vector<std::uint16_t> k; constexpr int M=kMesh, S=M+1; const int by=stride;
@@ -350,7 +352,7 @@ void main() {
             quad(f+i,f+i+by,rim(i),rim(i+by));
         }
         gfx::BufferDesc b; b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); ib=dev.createBuffer(b); indices=std::uint32_t(k.size());
-        return ib.valid() && landPipe.valid() && waterPipe.valid() && castPipe.valid() && sheetPipe.valid();
+        return ib.valid() && landPipe.valid() && waterPipe.valid() && castPipe.valid() && sheetPipe.valid() && darkPipe.valid();
     }
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
@@ -661,6 +663,11 @@ void main() {
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
             mesh(dev,t);
         }
+    }
+    /// Where no light of the day comes: black, and its depth.
+    void dark(gfx::Device& dev, const View& v) const {
+        dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);
+        for (const auto& t:v.tiles) { if (t.deep) continue; auto u=t.u; u.misc[3]=1; dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(t.node->vb); mesh(dev,t); }
     }
     void drawSea(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v) const {
         if (!v.sea) return;
