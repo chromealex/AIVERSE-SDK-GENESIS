@@ -87,7 +87,7 @@ function other(q, infos, epoch = 0) {
 // Its colour is the share of light a grain gives back at 680, 550 and 440 nm, .96 .83 .69 (Schneegans 2024, CGF 43), over .95 of the air's formula.
 // Without the dust shadows there are black. From space it stays as it was: the map was taken through this dust already.
 const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], dust: 1 };
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) b.coldC = g.warmC[0]; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; b.canopy = g.plants && g.plants.canopy || undefined; if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals' }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
@@ -433,6 +433,8 @@ async function mount(canvas, o) {
     grow(layer, body, face, level, x, y) { if (!there(body)) return false; const w = layer === 'cities' && face > 3 && face < 6 ? pool[face === 5 && !level ? ((x >> 2) * 31 + (y >> 2)) % pool.length : (x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); w.jobs++; jobs[body] = (jobs[body] || 0) + 1; w.postMessage({ grow: layer, body, face, level, x, y }); return true; },
     /// Soles in the dust: every worker presses the same walk.
     tread(body, lat, lon, begins) { tell({ tread: body, lat, lon, begins }); },
+    /// The ice of the sea changes with the season; a worker that comes later opens the body with it.
+    frozen(body, ice, wide) { const m = opens.get(body); if (m) m.cold = { ice, wide }; tell({ frozen: body, ice, wide }); },
     /// Models of the sea come one by one, long before the water is reached.
     async model(file) {
       const name = new TextEncoder().encode(file + '\0');
@@ -486,6 +488,7 @@ async function mount(canvas, o) {
           const u = globes[body], c = u.ready && u.ready.clouds; if (u.ready) { if (!c) return; const a = new Uint8Array(c.width * c.height * 4).fill(255); for (let i = 0, j = 0; i < c.data.length; i += 3, j += 4) { a[j] = c.data[i]; a[j + 1] = c.data[i + 1]; a[j + 2] = c.data[i + 2]; } heap(a, p => M._world_picture(body, 4, c.width, c.height, p)); return; }
           const p = await (sky || pixels(partOf(u, 'cloud-layer.jpg'), big)).catch(() => pixels(partOf(u, 'clouds.jpg'), big)); heap(p.data, a => M._world_picture(body, 4, p.width, p.height, a)); return;
         }
+        if (what === 512) { const r = await fetch(HERE + 'seasons/earth.bin'); if (!r.ok) throw new Error('seasons: ' + r.status); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); if (!heap(b, p => M._world_years(p, b.length))) throw new Error('seasons do not open'); return; }
         if (what === 128) { const p = await pixels(partOf(globes[body], 'color.jpg'), 1024); heap(p.data, a => M._world_picture(body, 128, p.width, p.height, a)); return; }
         if (what === 32) return void await photo(body, names[body] === 'earth' && typeof globes[body] === 'string' ? HERE + 'earth-half.jpg' : partOf(globes[body], 'photo.jpg'), true).catch(() => photo(body, partOf(globes[body], 'photo.jpg'), true)); if (what === 256) return void await photo(body, partOf(globes[body], 'photo.jpg'));
         const p = await (what === 1 ? scene.bodies[body].map || pixels(o.solar + names[body] + '/color.jpg', big) : scene.bodies[body].ringPicture || exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
@@ -682,7 +685,12 @@ async function mount(canvas, o) {
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
-    sunOver(lat, lon) { M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    sunOver(lat, lon) { if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;
+    /// real: that of the date; tilt of the axis, days in a year; snow 0..1, wither -1..1, bare and amber 0..1 (leaves) at the place under the eye.
+    get year() { if (this.past || this.aged) return null; const p = M._world_year() >> 3, s = M.HEAPF64.subarray(p, p + 9); return s[0] ? { ls: s[1], real: !!s[2], tilt: s[3], days: s[4], snow: s[5], wither: s[6], bare: s[7], amber: s[8] } : null; },
+    /// Another time of the year: the star stands as high as then, snow, leaves and ice follow. null: the true one, and the true hour with it.
+    season(ls) { if (ls === null) return this.sunOver(null); M._world_season((ls % 360 + 360) % 360); return this; },
     /// The searchlight: power 0..1 and where it points, shares of the picture.
     searchlight(power, x = .5, y = .5) { M._world_lamp(power, x, y); return this; },
     /// The box “Artificial satellites”: marks and orbits of what flies. Follows window.GENESIS_SATELLITES by itself.

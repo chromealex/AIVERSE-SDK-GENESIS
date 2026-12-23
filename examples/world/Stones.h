@@ -415,6 +415,7 @@ void main() {
     vec3 base=bare*(0.72+0.66*v_x.w)*mix(vec3(1.03,1.0,0.96),vec3(0.98,1.0,1.03),fract(v_x.w*7.3))*clamp(1.0+tone,0.45,1.7);
     float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=1.0-smoothstep(0.0,0.12,v_s.y);
     base=mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65));
+    base=snowed(base,N,up,1.0);
     float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*v_lies.y;
     // Next to the ground half of the sky is hidden, under an overhang all of it.
     open*=mix(smoothstep(-0.05,0.75,v_s.y-v_lies.x)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit

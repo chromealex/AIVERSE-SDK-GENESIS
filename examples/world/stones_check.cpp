@@ -2,12 +2,14 @@
 //   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
+// YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Macro.h"
 #include "Floes.h"
 #include "Pack.h"
 #include "Sea.h"
+#include "Year.h"
 #include "engine/data/Json.h"
 #include "engine/render/Prisma.h"
 #include "Worker.cpp"
@@ -90,6 +92,14 @@ int aiverseMain(int argc, char** argv) {
         at=world_open(json.data(),int(json.size()),w,w/2,packed(relief,p));
     }
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
+    pl::Season season; bool inYear=false, onMars=body.filename()=="mars"; const char* yearly=std::getenv("YEAR");
+    if (yearly) {
+        const double ls=std::atof(yearly); pl::YearOf y; double q[5]; const char* own=std::getenv("YEAR_OF");
+        if (own && std::sscanf(own,"%lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4)==5) y=pl::YearOf::of(q[0],q[1],q[2],q[3],1e5,1,q[4],false,false,false);
+        else { y=pl::YearOf::of(onMars ? 25.19 : 23.44,-40,28,900,1e5,1,365,false,!onMars,onMars); if (!onMars) { const auto raw=inflated(file("examples/world/seasons/earth.bin")); season.open({bytes(raw),raw.size()}); } }
+        inYear=season.at(y,ls); if (!inYear) { std::fprintf(stderr,"no season there\n"); return 1; }
+        if (!season.ice.empty()) world_frozen(at,season.ice.data(),int(season.ice.size()),pl::Season::W);
+    }
     const auto& surface=*bodies[std::size_t(at)];
     const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
     const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
@@ -132,6 +142,11 @@ int aiverseMain(int argc, char** argv) {
     v.air.sheets=&sheets; v.air.block=sheets.block(); auto& b=v.air.block;
     b.sun={f.sunColor.x*float(pl::kPi),f.sunColor.y*float(pl::kPi),f.sunColor.z*float(pl::kPi),0};
     if (!v.air.airy) b.size={float(R),float(R)+1,1,1};
+    if (inYear) {
+        aiverse::gfx::TextureDesc t; t.width=pl::Season::W; t.height=pl::Season::H; t.repeat=true; t.data=season.map.data(); t.label="season"; v.season=dev->createTexture(t);
+        v.year[0]=onMars ? 2.f : 1.f; v.year[1]=float(pl::Season::kLow); v.year[2]=float(pl::Season::kStep); v.year[3]=float(pl::Season::kDeep);
+        if (!onMars) { const auto h=season.here(up,floor); b.season={float(h.snow),float(h.wither),float(h.bare),float(h.amber)}; std::printf("snow %.2f, withered %.2f, bare %.2f, amber %.2f\n",h.snow,h.wither,h.bare,h.amber); }
+    }
     b.ozone.w=1; b.eye={0,float(R+floor+alt),0,float(floor+alt)}; b.to={f.sun.x,f.sun.y,f.sun.z,.0046f};
 
     render::float3 planes[4];
@@ -189,7 +204,7 @@ int aiverseMain(int argc, char** argv) {
     renderer.beginScene(f.camera,f.width,f.height);
     renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,0,nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();

@@ -23,6 +23,9 @@ near(D.height(46, -23.44, 12), 20.56, 1e-6, "noon"); near(D.height(46, -23.44, 1
 // The Sun over the Earth: June solstice of 2000 (01:48 UTC), March equinox of 2024 (03:06 UTC), and the equation of time, +16.4 min on 3 November.
 near(D.latOf(D.overEarth(Date.UTC(2000, 5, 21, 1, 48))), 23.44, .02, "solstice"); near(D.latOf(D.overEarth(Date.UTC(2024, 2, 20, 3, 6))), 0, .02, "equinox"); near(D.lonOf(D.overEarth(Date.UTC(2024, 10, 3, 12))), -4.11, .05, "equation of time");
 for (const [w, s] of [[{ id: "venus" }, -1], [{ id: "titania", parent: "uranus" }, -1], [{ id: "mars" }, 1]]) near(D.sense(w), s, 0, w.id);
+// The year: June begins at 70 degrees of the star's way, December at 249; it is winter in the south while it is summer in the north.
+near(D.monthOf(71), 5, 0, "June"); near(D.monthOf(69), 4, 0, "May"); near(D.monthOf(271), 11, 0, "December"); near(D.monthOf(281), 0, 0, "January"); near(D.monthOf(5), 2, 0, "March");
+near(D.partOf(100, 50), 1, 0, "summer"); near(D.partOf(100, -50), 3, 0, "winter of the south"); near(D.partOf(359, 10), 3, 0, "the last of winter");
 near(D.lonOf(D.dirOf(20, 135)), 135, 1e-9, "longitude"); near(D.latOf(D.dirOf(20, 135)), 20, 1e-9, "latitude");
 """
 

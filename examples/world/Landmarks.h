@@ -206,6 +206,7 @@ void main(){
   // Soot and rain: darker in the hollows, dust near the pavement.
   float dust=lMore.z>=0.?smoothstep(1.4,0.,v_z)*.35:0.;      // ruins count their heights from the middle of a square, not from the ground
   base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
+  if(aSeason.x>0.){ float lies=clamp(aSeason.x*1.3*smoothstep(.5,.85,dot(n,up)),0.,1.); base=snowed(base,n,up,1.); metal*=1.-lies; rough=mix(rough,.9,lies); }
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
   vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*(lMore.z<0.?.30:.21), light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(s==8?.11:.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);

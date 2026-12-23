@@ -143,7 +143,7 @@ int aiverseMain(int argc, char** argv) {
     const auto draw=[&](bool layer) {
         renderer.beginScene(f.camera,f.width,f.height);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); });
-        if (!ring) renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); });
+        if (!ring) renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,0,nullptr); });
         renderer.drawCustom([&](gfx::Device& d) { renderer.bindCustomSunFrame(); if (layer) plumes.blend(d,f); });
         gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass(); };

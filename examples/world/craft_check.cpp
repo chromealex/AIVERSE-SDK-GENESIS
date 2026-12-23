@@ -151,7 +151,7 @@ int aiverseMain(int argc, char** argv) {
         renderer.beginScene(camera,f.width,f.height);
         craft.submit(renderer,f);
         renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); });
-        renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); });
+        renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,0,nullptr); });
         gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=.05f;
         renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass(); f.camera=still;
         if (i==frames+2) dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[4],w,h,4,out.data(),93); });

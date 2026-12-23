@@ -1,7 +1,7 @@
 // One worker of the ground: keeps the maps of the bodies it was given and answers with sheets.
 'use strict';
 importScripts('ground.js');
-let ground = null; const bodies = {}, deeps = {};      // deeps: depths that came before the maps they belong to
+let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 const ready = GenesisGround().then(m => { ground = m; });
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
@@ -196,6 +196,8 @@ onmessage = async e => {
   }
   const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
   if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
+  const freeze = (body, ice, wide) => held([ice], p => g._world_frozen(bodies[body], p, ice.length, wide));
+  if (m.frozen !== undefined) { if (bodies[m.frozen] !== undefined) freeze(m.frozen, m.ice, m.wide); else colds[m.frozen] = m; return; }
   if (m.open !== undefined) {
     try {
       if (m.cities) CITIES = m.cities;
@@ -213,6 +215,7 @@ onmessage = async e => {
         }
       } catch (x) { console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
+      const cold = colds[m.open] || m.cold; delete colds[m.open]; if (cold) freeze(m.open, cold.ice, cold.wide);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }

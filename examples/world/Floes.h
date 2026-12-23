@@ -18,6 +18,8 @@ public:
     explicit Floes(Hooks h) : h_(std::move(h)) {}
     const char* name() const override { return "floes"; }
     /// The body with a sea that is loaded; -1: none.
+    /// The ice has become another: all of it is asked for anew.
+    void thaw(gfx::Device& dev) { const int b=body_; if (b<0) return; body_=-1; set(dev,b); }
     void set(gfx::Device& dev, int body) { if (body==body_) return; for (auto& [k,b]:beds_) free(dev,b); beds_.clear(); draw_.clear(); wish_.clear(); body_=body; }
     int parts() const { return int(draw_.size()); }
     const std::string& error() const { return error_; }

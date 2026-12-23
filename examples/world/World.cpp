@@ -3,6 +3,7 @@
 #include "Landmarks.h"
 #include "Traces.h"
 #include "Traffic.h"
+#include "Year.h"
 
 #include "Rings.h"
 #include "Beam.h"
@@ -73,6 +74,8 @@ EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, i
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
+/// The ice of the sea for this time of the year, a byte a cell, for the workers.
+EM_JS(void, pageFrozen, (int body, const void* ice, int w, int h), { Module['world'].frozen(body,HEAPU8.slice(ice,ice+w*h),w); });
 EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 /// The share of the page's pixels that is drawn; the engine reads it when the page changes its size.
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
@@ -108,7 +111,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -422,7 +425,7 @@ public:
                 holes.add(int(space.bodies.size()),h);
             }
             space.bodies.push_back(b);
-            Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.locked=q["locked"].boolean();
+            Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.hotC=q["hotC"].toDouble(36); e.rain=q["rain"].toDouble(); e.locked=q["locked"].boolean();
             e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : b.look==Body::Star ? 1.5 : 1.03; e.sea=q["sea"].boolean(); e.pictured=q["photo"].boolean(); e.mapped=q["mapped"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (plumes) { plumes->add(int(space.bodies.size())-1,b.id); if (plumes->has(int(space.bodies.size())-1)) e.uneven=Plumes::reach(b.id); }     // they stand out far beyond the ball
             if (q.has("air")) air(e,q["air"]);
@@ -952,6 +955,29 @@ public:
 
     // ---- another age of a body
     int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
+    // The time of the year (Year.h). chosenLs: the one somebody chose for one body, else that of the orbit.
+    float4 underEye{0,0,0,0};       // the season where the eye is
+    Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
+    planet::YearOf yearOf(int i, Years::Orbit& o) const {
+        const auto& x=extra[std::size_t(i)]; if (!x.globe || space.bodies[std::size_t(i)].look!=Body::Globe || !Years::orbit(space,i,jd,o)) return {};
+        return planet::YearOf::of(o.tilt,x.coldC,x.hotC,x.rain,x.pressure,x.gravity/9.80665,o.days,x.locked,x.id=="earth",x.id=="mars");
+    }
+    double seasonOf(int i, const Years::Orbit& o) const { return chosenOf==i ? chosenLs : o.ls; }
+    /// The star stands as high as on such a day, over the longitude it is over now; below 0: back to the true day.
+    void season(int i, double ls) {
+        Years::Orbit o; if (yearOf(i,o).kind==planet::YearOf::None) return;
+        dirty=true; if (ls<0) { chosenOf=-1; if (starOf==i) starOf=-1; return; }
+        const Vec now=space.axes(i,jd).in(starward(i,sunOf(i))); chosenOf=i; chosenLs=std::fmod(ls,360); sunOver(i,planet::direction(planet::Season::declination(o.tilt,chosenLs),planet::longitude(now)));
+    }
+    void seasons(int near) {
+        if (near<0 || near==aged || (era.on && !era.today)) return;
+        Years::Orbit o; const auto y=yearOf(near,o); if (y.kind==planet::YearOf::None) return;
+        if (years.lacks(y)) { if (share>=1 || seconds-near_.since>8) need(near,512); return; }      // after the first picture
+        if (years.follow(*dev,near,y,seasonOf(near,o),seconds)) dirty=true;
+        if (const auto* ice=years.ice(seconds)) { pageFrozen(near,ice->data(),planet::Season::W,planet::Season::H); iceDue=seconds+.3; }
+        if (iceDue>=0 && seconds>=iceDue) { iceDue=-1; if (floes) floes->thaw(*dev); if (pack) pack->thaw(*dev); dirty=true; }      // what was on its way has come: all of it anew
+    }
+    struct { int body=-1; double since=0; } near_;
     int aged=-1;                    // the body that stands at another age; -1: all are today's
     struct Today { AirModel model; bool airy=false, sea=false; double star=1; } today;
     /// Null: back to today.
@@ -1400,6 +1426,7 @@ public:
         if (beacon>=0 && length(to[std::size_t(pit)])>.3*length(space.from(pit,beacon,jd))) beacon=-1;
         struct Item { int body; double distance; };
         std::vector<Item> items;
+        if (near_.body!=near) near_={near,seconds}; seasons(near);
         for (std::size_t i=0;i<n;++i) {
             const Body& b=space.bodies[i]; Extra& x=extra[i]; auto& v=views[i]; if (era.gone(int(i))) { v.tiles.clear(); v.sea=x.seen=false; continue; }
             v.tiles.clear(); v.sea=false; x.seen=false;
@@ -1453,6 +1480,8 @@ public:
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
             a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)))};
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
+            const bool inYear=int(i)!=aged && !(era.on && !era.today); v.season=inYear ? years.map(int(i)) : gfx::TextureHandle{}; years.numbers(inYear ? int(i) : -1,v.year);
+            a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
             if (b.look==Body::Hole) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
@@ -1803,6 +1832,14 @@ EMSCRIPTEN_KEEPALIVE void world_sun(int on, double lat, double lon) { app->sunOv
 /// The same for any body, before the camera is there; and the place under its star now: a direction from its middle, unit.
 EMSCRIPTEN_KEEPALIVE void world_sun_of(int body, double lat, double lon) { app->sunOver(body,planet::direction(lat,lon)); }
 EMSCRIPTEN_KEEPALIVE const double* world_sunward(int body) { static double s[3]; const Vec v=app->space.axes(body,app->jd).in(app->starward(body,app->sunOf(body))); s[0]=v.x; s[1]=v.y; s[2]=v.z; return s; }
+/// The time of the year: the Earth's file out of zlib; a longitude of the star, degrees, for the body at hand, below 0 the true one; what it is there:
+/// 1 there are seasons, the longitude now, 1 it is the true one, tilt of the axis, days in a year, then snow, wither, bare, amber under the eye.
+EMSCRIPTEN_KEEPALIVE int world_years(const std::uint8_t* p, int size) { app->dirty=true; return app->years.open(p,std::size_t(size)); }
+EMSCRIPTEN_KEEPALIVE void world_season(double ls) { if (app->home_>=0) app->season(app->home_,ls); }
+EMSCRIPTEN_KEEPALIVE const double* world_year() {
+    static double s[9]; std::fill(s,s+9,0.); Years::Orbit o; const int i=app->home_; if (i<0 || app->yearOf(i,o).kind==planet::YearOf::None) return s;
+    s[0]=1; s[1]=app->seasonOf(i,o); s[2]=app->chosenOf!=i; s[3]=o.tilt; s[4]=o.days; const auto& q=app->underEye; s[5]=q.x; s[6]=q.y; s[7]=q.z; s[8]=q.w; return s;
+}
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
 /// For checks: what the light of craft costs.
 EMSCRIPTEN_KEEPALIVE void world_bounce(double ms, int corners) { app->tracing=ms; app->corners=corners!=0; app->dirty=true; }
