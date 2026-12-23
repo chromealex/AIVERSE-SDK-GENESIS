@@ -666,7 +666,8 @@ void main() {
         };
         for (const auto& t:v.tiles) {
             if (t.deep) continue;
-            const double away=planet::length(t.ball.centre-at)-t.ball.reach; close=away<within;
+            // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
+            const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
             if (&t==&v.tiles.front()) { const int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|(away<grains ? kGrains : 0) : 0));
