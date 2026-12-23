@@ -11,7 +11,7 @@
 .reading .article.in{animation:article .8s .15s cubic-bezier(.2,.8,.2,1) backwards}@keyframes article{from{opacity:0;transform:translateY(46px)}}
 .reading::before{z-index:-1;background:linear-gradient(90deg,#000d 14vw,#000a 30vw,transparent 62vw),linear-gradient(0deg,#000d,transparent 46%)}
 .reading::after{content:'';position:absolute;inset:0;z-index:-1;background:#000b;opacity:0;transition:opacity .6s;pointer-events:none}.reading.dense::after{opacity:1}
-.reading :is(.lift,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel,.here,.place-layer,.place-button,.place-panel,.small-bodies),.reading .name p{display:none!important}
+.reading :is(.lift,.lamp,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel,.here,.place-layer,.place-button,.place-panel,.small-bodies),.reading .name p{display:none!important}
 .reading .sky{pointer-events:none}
 .explore.reading.reading.reading :is(.dial,.name){opacity:1;visibility:visible}.explore.reading .dial{pointer-events:auto}.reading .arcs{display:none!important}
 .article .part{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:44px 0 26px}.article .part[hidden]{display:none}
