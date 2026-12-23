@@ -1,5 +1,6 @@
 #pragma once
 // The ground of the bodies: a tree of tiles over six faces of a cube. Workers of the page compute the sheets, see Worker.cpp.
+#include "Maria.h"
 #include "Air.h"
 #include "Forest.h"
 #include "Ice.h"
@@ -98,10 +99,6 @@ void main() {
     float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
     if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
-    // The mesh hangs a wall from a floe to its water; the ice has an edge there and the sea goes on under it.
-#ifdef FROST
-    if(iceCut(-v_sea,kind.g,v_pos*g_offset.w,normalize(v_up)))discard;
-#endif
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
@@ -121,6 +118,9 @@ void main() {
     n=normalize(turn*crowns);
 #endif
     vec3 base=seen(raw,up);
+#ifndef AIRY
+    if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age
+#endif
     float grain=1.0,open=1.0,sky=1.0;
     if(g_turn[1].w>0.5)sky=min(form.w*2.008,1.0);       // no sea: cracks and the feet of slabs see less of the sky
 #ifdef NEAR
@@ -198,8 +198,7 @@ void main() {
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
-        std::array<std::uint8_t,81> ice{};       // share of ice, 9 x 9 places of the tile
-        bool snow=false, floe=false;        // any at all
+        bool snow=false;        // snow or ice at all
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
     };
 public:
@@ -287,10 +286,10 @@ public:
     int stride=1;                   // of the mesh: 2 draws every second knot, a quarter of the triangles. Set before init()
     double fine=.9;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; };   // layered: the sea layer draws its water
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; float ago=0; };   // layered: the sea layer draws its water
 
     bool init(gfx::Device& dev) {
-        const auto v=vertex(), l=head()+"#define FROST 1\n#define WET 1\n"+kIceGlsl+Forest::groundGlsl(4)+land, w=head()+water;
+        const auto v=vertex(), l=head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=12;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
@@ -338,7 +337,7 @@ void main() {
         p.cull=gfx::CullMode::Back;
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
-        kin[kFrost|kWet]={landShader,landPipe,2};
+        kin[kWet]={landShader,landPipe,2};
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
@@ -362,7 +361,7 @@ void main() {
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=vertex(), f=head()+words(k)+(lean ? "#define ICE_LEAN 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+land;
+                const auto v=vertex(), f=head()+words(k)+(lean ? "#define ICE_LEAN 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? mariaGlsl() : std::string())+land;
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
@@ -392,8 +391,7 @@ void main() {
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
-        for (int j=0;j<9;++j) for (int i=0;i<9;++i) n.ice[std::size_t(j*9+i)]=s.kind[(j*(kGrid/8)*kTexels+i*(kGrid/8))*4+1];
-        n.snow=n.floe=false; for (int i=0;i<kTexels*kTexels;++i) { n.floe|=s.kind[i*4+1]>0; n.snow|=s.look[i*4+3]>1; }
+        n.snow=false; for (int i=0;i<kTexels*kTexels && !n.snow;++i) n.snow=s.kind[i*4+1]>0 || s.look[i*4+3]>1;
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=now; n.seen=now;
     }
     /// The ground changed within `metres` of a place: tiles of a step up to `coarsest` are asked again.
@@ -437,27 +435,11 @@ void main() {
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) best=l; }
         return best;
     }
-    /// Share of the sea under ice, from tiles so coarse that floes are a share and not a shape; 0 where nothing is loaded.
-    double ice(int body, Vec dir) const {
-        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; double out=0;
-        for (int l=0;l<6;++l) {
-            const double k=std::ldexp(1.0,l); const int x=int(std::clamp(std::floor(a*k),0.0,k-1)), y=int(std::clamp(std::floor(b*k),0.0,k-1)); const auto i=nodes.find({body,face,l,x,y});
-            if (i==nodes.end()) break;
-            if (i->second.ready) out=i->second.ice[std::size_t(std::lround(std::clamp(b*k-y,0.0,1.0)*8)*9+std::lround(std::clamp(a*k-x,0.0,1.0)*8))]/255.0;
-        }
-        return out;
-    }
-    /// The bed of the sea: a floe is a body of the ground on fine tiles, and its top is no bed. From tiles so coarse that floes are a share there.
-    bool bed(int body, Vec dir, double radius, double& out) const {
-        if (!height(body,dir,radius,out)) return false;
-        if (double deep=0; out>-3 && out<5 && ice(body,dir)>.01 && height(body,dir,radius,deep,6) && deep<-30) out=deep;
-        return true;
-    }
-    /// Height over the radius of the mesh that is loaded there, not finer than a level; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out, int finest=kFinest) const {
+    /// Height over the radius of the mesh that is loaded there; false when there is none.
+    bool height(int body, Vec dir, double radius, double& out) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
-        for (int l=0;l<=finest;++l) {
+        for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l);
             const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))});
             if (i==nodes.end()) break;
@@ -561,16 +543,16 @@ void main() {
             ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},reach(k,high)/std::max(d,1e-3),high,blind);
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
-            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|(sea && n.low<3 ? kWet : 0)|(n.floe ? kFrost : 0)};
+            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|(sea && n.low<3 ? kWet : 0)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
-            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),0);
+            put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); put(s.u.turn[2],col({0,0,1}),out.ago);
             put(s.u.offset,f.toScene(n.centre),float(f.unit));
             put(s.u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
             put(s.u.across,f.toSceneAxis(n.across),float(n.slope));
             const double step=n.tile.side(R)/kGrid;
             put(s.u.along,f.toSceneAxis(n.along),float(k.level ? split(k.level-1,R,pixel)/f.unit : 1e30));
-            s.u.turn[1][3]=sea ? 0.f : 1.f;
+            s.u.turn[1][3]=sea || out.layered ? 0.f : 1.f;      // with a sea the fourth number of a texel is the water, zero on land: read as open sky it made every shadow there black
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;

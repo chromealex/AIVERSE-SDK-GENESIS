@@ -121,6 +121,7 @@ public:
         if (f.body==body_) all(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1e30,true);
     }
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) all(dev,f,cast_,f.sunClip,4000,false); }
+    int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
         for (auto& [k,b]:all_) free(dev,b);

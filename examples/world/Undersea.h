@@ -182,6 +182,7 @@ public:
         dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
         if (air_>=0) { dev.setPipeline(bubbles_); dev.draw(phone_ ? 1800*6 : 7000*6); }
     }
+    int host() const override { return body_; }
     double ready() const override {
         if (asked_.empty() && !shown_) return 1;
         int have=0, all=0; for (const auto& f:asked_) { const auto i=models_.find(f); have+=i!=models_.end() && i->second.state!=Model::Asked; ++all; }

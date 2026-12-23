@@ -7,5 +7,5 @@ for(const [n,x,y] of [['on the track',308,120],['outside it',308,30],['over the 
 const cdp=await p.context().newCDPSession(p);
 await drag(308,120);await cdp.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:400,y:120,buttons:0});await p.waitForTimeout(50);ok('release never heard: let go',!await s()&&await v()===200);ok(' told',(await h()).includes('pointercancel'));await m.up();
 await drag(308,120);await p.evaluate(()=>dispatchEvent(new Event('blur')));ok('another window',!await s());await m.up();
-await m.click(308,120);ok('click on a place',await v()===200);await p.keyboard.press('ArrowRight');ok('keys',await v()===201);
+await h();await m.click(308,120);ok('click on a place',await v()===200&&(await h()).includes('click'));await p.keyboard.press('ArrowRight');ok('keys',await v()===201);
 await b.close();process.exit(bad?1:0);})();
