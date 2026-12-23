@@ -1458,7 +1458,7 @@ public:
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
             groundPass(w,h,order);
             fed.clear();
-            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) { l->prepare(*dev,views[std::size_t(i.body)].frame); fed.insert(l.get()); }
+            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) { l->prepare(*dev,views[std::size_t(i.body)].frame); if (l->host()<0 || l->host()==i.body) fed.insert(l.get()); }
             grow();
         }
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->light(renderer,views[i].frame);
@@ -1577,7 +1577,7 @@ public:
     // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
     std::unordered_set<const Layer*> fed;
     bool counts(const Layer& l) const {
-        if (fed.contains(&l)) return true;
+        if (fed.contains(&l) || l.host()>=0) return fed.contains(&l);
         for (std::size_t i=0;i<space.bodies.size();++i) if (l.roams(int(i))) return true;
         return false;
     }

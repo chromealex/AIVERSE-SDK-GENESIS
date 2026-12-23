@@ -146,6 +146,7 @@ public:
         haze_.use(dev); water_.bind(dev,f); const int n=water_.textures(); dev.setTexture(n,behind); dev.setTexture(n+1,noise_.body()); dev.setUniforms(4,&u_,sizeof(u_)); dev.draw(3);
     }
     void hazeOff(gfx::Device& dev) { drop(dev,scene_); w_=0; }
+    int host() const override { return body_; }
     double ready() const override {
         if (around_.empty()) return 1;
         int have=0; for (const auto& t:around_) have+=tiles_.contains(key(t));

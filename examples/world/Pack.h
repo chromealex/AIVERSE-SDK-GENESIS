@@ -72,6 +72,7 @@ public:
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk()) all(dev,f,bare_,clip,1); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk()) all(dev,f,lit_,view(dev,f),1); }
     void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !sunk()) all(dev,f,over_,view(dev,f),0); }
+    int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
         set(dev,-1); for (auto* p:{&over_,&lit_,&bare_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
