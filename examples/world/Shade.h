@@ -198,7 +198,12 @@ public:
         return live_=lamp_=true;
     }
     /// After look() and lamp(): the sheet, up to 67 megabytes, goes when nothing has thrown a shadow for ten seconds.
-    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && !held_ && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    /// A phone's card takes a quarter of a second to give a new sheet its memory, at the first clearing: done while the eye rests high above, the sheet then stays.
+    void warm() {
+        if (!lean_ || sheet_.valid() || !open()) return; held_=true;
+        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev_->beginPass(p); dev_->endPass();
+    }
     double within() const { return within_; }
     bool live() const { return live_; }
     double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
@@ -254,7 +259,7 @@ private:
         gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
         sheet_=dev_->createTexture(t); return sheet_.valid();
     }
-    double used_=0;
+    double used_=0; bool held_=false;
     static constexpr std::size_t kLight=64, kFarMatrix=384, kFar=448;     // u_lightViewProj, u_sunFarViewProj, u_sunFar in AIVERSE_GLSL_FRAME; the engine's far map is not used here
     static std::vector<SunShade*>& all() { static std::vector<SunShade*> v; return v; }
     void row(int r, float3 v, float w) { base_.at(r,0)=v.x; base_.at(r,1)=v.y; base_.at(r,2)=v.z; base_.at(r,3)=w; }
