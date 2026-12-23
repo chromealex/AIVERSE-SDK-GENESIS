@@ -1,5 +1,5 @@
 // How much memory the common scene takes on a long journey, what holds it, and whether it comes back.
-//   node tools/bench/world_memory.mjs URL|DIR OUT.jsonl [--flights 30] [--limit 2000] [--growth 150] [--soft] [--size 2200x1250] [--jump] [--wait 25] [--only earth,mars] [--webkit] [--near]
+//   node tools/bench/world_memory.mjs URL|DIR OUT.jsonl [--flights 30] [--limit 2000] [--growth 150] [--soft] [--size 2200x1250] [--jump] [--wait 25] [--only earth,mars] [--webkit] [--near] [--stand 60]
 // URL: the site (?scene=new); DIR: what examples/world/build.sh made, with solar/, atlas/ and craft/ in it, served by the script itself.
 // After every flight one line of JSON, megabytes: `renderer` and `gpu` are the two processes as the system counts them (footprint on a Mac,
 // private pages on Linux), `engine` and `workers` the heaps of WebAssembly, `textures`, `buffers` and `targets` what the page asked the driver for.
@@ -8,7 +8,7 @@
 // --webkit: in Safari's engine, on a Mac only (webkit_host.swift); there the peak of the page's process is known too.
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import os from 'node:os'; import readline from 'node:readline';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const flights = +opt('--flights', 30), limit = +opt('--limit', 2000), growth = +opt('--growth', 150), wait = +opt('--wait', 25) * 1000, soft = flag('--soft'), webkit = flag('--webkit'), jump = flag('--jump'), near = flag('--near'), only = opt('--only', null), [W, H] = opt('--size', soft ? '480x300' : '2200x1250').split('x').map(Number), [where, out = 'memory.jsonl'] = args;
+const flights = +opt('--flights', 30), limit = +opt('--limit', 2000), growth = +opt('--growth', 150), wait = +opt('--wait', 25) * 1000, soft = flag('--soft'), webkit = flag('--webkit'), jump = flag('--jump'), near = flag('--near'), stand = +opt('--stand', 0), only = opt('--only', null), [W, H] = opt('--size', soft ? '480x300' : '2200x1250').split('x').map(Number), [where, out = 'memory.jsonl'] = args;
 // Fifteen places, each with something of its own; then the same again. What is let go comes back, what leaks adds up.
 let ROUTE = [['earth', {}], ['earth', { lat: 47, lon: 8.5, distance: 14e3, tilt: 45 }], ['earth', { lat: -3, lon: -62, distance: 60, tilt: 75 }], ['moon', { lat: 26.13, lon: 3.63, distance: 200, tilt: 60 }], ['mars', { lat: 43.732, lon: 40.863, distance: 90, tilt: 60 }], ['earth', { craft: 'hubble' }],
   ['earth', { lat: 48.8566, lon: 2.3535, distance: 400, tilt: 65 }], ['saturn', {}], ['titan', { lat: -10, lon: 168, distance: 3e3, tilt: 60 }], ['jupiter', { lat: 10, lon: 30, distance: 1e6, tilt: 60 }], ['europa', { lat: 12.08, lon: 14.107, distance: 3, tilt: 70 }], ['earth', { lat: -16.6, lon: 145.9, distance: 30, tilt: 78 }],
@@ -64,6 +64,8 @@ process.on('SIGTERM', async () => { await close(); process.exit(1); });
 try {
   const V = '((window.GenesisWorld&&GenesisWorld.view)||window.view)', t0 = Date.now(); while (!await ev(`!!(${V}||{}).state`)) { if (Date.now() - t0 > 90000) throw new Error('the scene did not start'); await new Promise(r => setTimeout(r, 300)); }
   fs.writeFileSync(out, '');
+  // --stand: the page as it opens, seconds later, before anybody touches it. Not counted among the flights.
+  if (stand) { await new Promise(r => setTimeout(r, stand * 1000)); const row = { flight: 0, at: 'opened', s: stand, share: +(await ev(`${V}.state().share`)).toFixed(2), ...await weighs(), ...await ev('__memory(24)') }; row.sum = row.renderer + row.gpu; console.log(JSON.stringify(row)); fs.appendFileSync(out, JSON.stringify(row) + '\n'); }
   for (let i = 0; i < flights; i++) {
     const [body, q] = ROUTE[i % ROUTE.length], t0 = Date.now(); let made = true;
     if (q.craft) made = await ev(`!!${V}.craft(${JSON.stringify(q.craft)},undefined,${!jump})`); else if (!q.distance) await ev(`void ${V}.show('${body}',${!jump})`); else await ev(`void ${V}.go(${JSON.stringify({ body, ...q, fly: !jump })})`);

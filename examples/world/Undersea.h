@@ -209,6 +209,7 @@ public:
         const double cold=std::min(s,sst_.empty() ? std::clamp(coldC_*.2+1,-1.5,std::max(1.5,middleC_-12)) : 1.4), warm=z<50 ? 1 : .72*std::exp(-(z-50)/230)+.28*std::exp(-(z-50)/1050);
         return {z,bedM_,m.pressurePa+g*(1025*z+.0023*(g/9.80665)*z*z),cold+(s-cold)*warm+std::max(0.,z-4000)*1.5e-4*g/9.80665,std::exp(-sea_.lossDown().z*z),!sst_.empty()};
     }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) lantern_.rest(dev); }
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
         models_.clear(); lantern_.shutdown(dev); siltPass_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
