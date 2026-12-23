@@ -1,0 +1,49 @@
+"""«Неземная жизнь» (docs/alien-systems.md): every invented planet has its numbers, its bodies and pictures, and its words in every language."""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALIEN = ROOT / "examples" / "site" / "alien"
+
+
+def main():
+    text = (ALIEN / "alien.js").read_text(encoding="utf-8")
+    life = {planet: re.findall(r"\['(\w+\.\w+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\] \})", text, re.M | re.S)}
+    systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
+    fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
+    ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems]
+    assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
+    assert len(life) == len(systems) == 6, (len(life), len(systems))
+    forms = set()
+    for s in systems:
+        living = [p for p in s["planets"] if p["id"] in life]
+        assert len(living) == 1, s["star"]["id"]
+        p = living[0]
+        m, here = p["numbers"], fauna[p["id"]]
+        # Water stays liquid under this air, and the model itself allows animals there.
+        assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
+        assert here["invented"] and not here["real"], p["id"]
+        assert {(k["file"], k["name"]) for k in here["kinds"]} == set(life[p["id"]]), p["id"]
+        assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
+        for file, _ in life[p["id"]]:
+            assert file not in forms, file
+            forms.add(file)
+            for end in (".glb.gz", ".webp", ".n.webp", ".m.webp"):
+                assert (ROOT / "examples/world/animals" / (file + end)).exists(), file + end
+            assert (ALIEN / "pictures" / f"{file}.webp").stat().st_size < 120000, file
+        for q in s["planets"]:
+            assert ("numbers" in q) != ("gas" in q), q["id"]
+            # Kepler's third law holds for every orbit.
+            assert abs((q["days"] / 365.25) ** 2 * s["star"]["massSun"] / q["au"] ** 3 - 1) < .01, q["id"]
+    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"//[^\n]*", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
+    assert len(said) > 55, len(said)
+    for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
+        have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
+        assert not said - have, f"{lang.name} has no words for {sorted(said - have)}"
+    print(len(systems), "systems,", len(forms), "bodies,", len(said), "words")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -351,6 +351,7 @@ def build(a):
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
+    shutil.copytree(HERE / "site" / "alien", a.out / "alien")      # «Неземная жизнь»: invented systems (docs/alien-systems.md)
     if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
         shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
         for part in ("model-core", "surface-core"):
@@ -399,7 +400,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -466,13 +467,15 @@ def stamp(out, engine):
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
     files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html"))
     v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]
+    # The engine, its modules and the workers start only together: they carry a mark of their own, so that a build with the same engine is not fetched anew.
+    pair = "?e=" + hashlib.sha256(b"".join(f.read_bytes() for f in sorted((out / "world").glob("*")) if f.suffix in (".js", ".wasm"))).hexdigest()[:10]
     # Which build a screenshot shows: the commit and the time, small in the corner of every page.
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
     mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head} · {engine}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
-        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}';window.GENESIS_PACKED=true</script>", 1)
+        text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}';window.GENESIS_PAIR='{pair}';window.GENESIS_PACKED=true</script>", 1)
         text = re.sub(r'<a([^>]*)>(<img[^>]*genesis\.svg[^>]*>)</a>', POWERED, text, count=1)
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 

@@ -19,7 +19,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="stylesheet" href="alive.css">
 <link rel="stylesheet" href="stars.css">
 <link rel="stylesheet" href="epochs.css">
-<link rel="stylesheet" href="forge/forge.css">
+<link rel="stylesheet" href="forge/forge.css"><link rel="stylesheet" href="alien/alien.css">
 <link rel="stylesheet" href="phone.css">
 <script>/* Phones and tablets open the scene on AIVERSE at the plain address (the owner's choice of Dec 23 2026); a computer keeps the old viewer until the new one has passed its checks there: ?scene=new opens it and the browser remembers that, a copy on the own computer opens it at once. ?scene=old: the old one, also on a phone, for this visit. An iPad with a keyboard calls itself a Mac with a fine pointer. */
 window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
@@ -27,22 +27,26 @@ const touch=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator
 return q==='new'||q!=='old'&&(touch||kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
 /* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
 if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
-for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'])add(f,'script');
+for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'+(window.GENESIS_PAIR||'')])add(f,'script');
 /* A built site has lighter files for a first visit (lighten() of examples/site.py): the names are chosen as world.js does. */
 const light=window.GENESIS_PACKED,g='atlas/earth/globe/'+(light?'first-':'');let br='';if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}
 const lean=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
 for(const f of ['globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v])add(f,'fetch',true);
 /* The scripts of the ground workers and their lists of heights: a worker's own requests are the last in the queue and stood behind all the megabytes. They wait for the workers in the browser's cache. */
-const warm=l=>{for(const f of l)fetch(f).then(r=>r.arrayBuffer()).catch(()=>{});};warm(['world/ground-worker.js','world/ground.js']);
+const pair=window.GENESIS_PAIR||'';const warm=l=>{for(const f of l)fetch(f).then(r=>r.arrayBuffer()).catch(()=>{});};warm(['world/ground-worker.js'+pair,'world/ground.js'+pair]);
 /* The megabytes wait for the still picture (opening.js), a second and a half at most: it is what a visitor sees first. The scripts of the page say fetchpriority="high": over HTTP/2 the megabytes would go ahead of them, twenty seconds on a slow line. */
-let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br,'world/ground.wasm'+br,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
+let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
 setTimeout(heavy,1500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
 /* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
 window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
 s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
+/* Starts anew with files from the server, not from the cache: an engine and a module of two builds do not fit each other. once: by itself, and not again within two minutes; then it answers false. */
+window.GENESIS_FRESH=async once=>{if(once)try{const was=+sessionStorage.getItem('genesis-fresh')||0;if(Date.now()-was<12e4)return false;sessionStorage.setItem('genesis-fresh',Date.now());}catch(_){return false;}
+const p=window.GENESIS_PAIR||'',v=window.GENESIS_V||'',files=[location.pathname+location.search,'explore.js'+v,'scene.js'+v,'world/world.js'+v,...['engine.js','engine.wasm','ground.js','ground.wasm','ground-worker.js',...(window.GENESIS_PACKED?['engine.wasm.br','ground.wasm.br']:[])].map(f=>'world/'+f+p)];
+await Promise.race([Promise.all(files.map(f=>fetch(f,{cache:'reload'}).then(r=>r.arrayBuffer()).catch(()=>0))),new Promise(ok=>setTimeout(ok,2e4))]);location.reload();return true;};
 window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');if(!box)return;why=String(why&&why.message||why).slice(0,300);
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
-if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>{d.lastChild.disabled=true;GENESIS_FRESH();};box.append(d);}
 d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
 if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
