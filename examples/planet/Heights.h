@@ -438,10 +438,13 @@ private:
     }
     // One height by the line of the map; sea, inland: metres to it. `deep`: the coarse floor of the open sea.
     static double ashore(double v,double sea,double inland,double deep,double reach,bool finely) {
-        const auto bed=[](double m) { return -.25-.045*std::min(m,60.)-.03*std::max(m-60,0.); };      // a beach, then the slope waves come up
+        const auto bed=[](double m) { return -.03-.22*std::min(m/6,1.)-.045*std::min(m,60.)-.03*std::max(m-60,0.); };      // a beach, then the slope waves come up
         if (sea>0) return finely && v<-.5 ? v : bed(sea)+(std::min(deep,bed(reach))-bed(sea))*smooth(.2*reach,reach,sea);
         if (inland>0) { const double b=bed(std::min(inland,60.)); return b+std::max(v-b,0.)*smooth(2,4,v); }      // the tide goes up the rivers; higher they are the map's own water
-        return std::max(v,std::min(.3-std::max(sea,inland)*.03,1.2));
+        // Radar and trees left low coasts a step of metres right at the water. Sand comes up to its shore: seven in a hundred over fourteen metres. What is measured
+        // higher than a beach (cliffs, houses taken for ground) and what lidar has seen stays.
+        const double dry=-sea; if (!finely && sea>-reach && dry<20) v+=(std::min(v,.02+.07*std::min(dry,14.)+.6*std::max(dry-14,0.))-v)*(1-smooth(3,6.5,v));
+        return std::max(v,inland>-20 ? std::min(.3-std::max(sea,inland)*.03,1.2) : std::min(.02+.05*dry,1.2));
     }
     static std::uint64_t reference(std::uint64_t k) { const int d=zOf(k)-9; return key(9,xOf(k)>>d,yOf(k)>>d); }
     static double latitudeOf(double y) { return std::atan(std::sinh(kPi*(1-2*y)))*180/kPi; }
