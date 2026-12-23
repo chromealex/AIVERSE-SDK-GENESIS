@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Every rocky planet of the catalogue has a surface to come down to ([docs/globe.md](docs/globe.md#планета-из-одних-чисел)): the page makes its maps itself from one line of numbers (`examples/planet/Imagine.h`, `examples/world/worlds.json`, `genesis_globe --numbers`), the same world from orbit to the ground. Where its lands and craters lie is drawn, not known.
 - World viewer on AIVERSE: [streets close up](docs/macro-materials.md#материалы-улиц) (`examples/world/Pave.h`): asphalt of single stones in bitumen, granite, concrete, slabs, road paint, brick and plaster down to a fraction of a millimetre, not on phones.
 - World viewer on AIVERSE: [fallen leaves are single bodies](docs/macro-materials.md#опавшие-листья-как-тела) (`examples/world/Leaves.h`), curled, with veins, torn ends and shadows; under palms lie dry strips of their fronds.
 - Site: panels whose numbers run stand still ([docs/site.md](docs/site.md)): the panel of the day keeps room for the longest line of the whole day in every language and paints its sky once, the thermometer, the manometer and the plate of the place do the same. `tools/site/steady.html` checks it in any browser.
