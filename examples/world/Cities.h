@@ -808,6 +808,11 @@ void main(){
     if(pv>0&&foot<.004){ vec3 X=normalize(uEast.xyz), Y=-normalize(uNorth.xyz), h=vec3(dot(gn,X),dot(gn,Y),max(dot(gn,up),.05)); vec2 b=floor(pm/8.); paveMacro(pv,pm-b*8.,ivec2(b),foot,vec3(-dot(d,X),-dot(d,Y),-dot(d,up)),vec3(dot(aTo.xyz,X),dot(aTo.xyz,Y),mu),pool,base,h,pvRough,pvSky,pvLit); gn=normalize(X*h.x+Y*h.y+up*h.z); }
 #endif
   }
+  // The time of the year: lawns dry up, and snow lies whole on them, trodden on the pavements, ploughed to the edges of the streets.
+  if(!wet&&!stone){ float lawn=smoothstep(55.,75.,kind)*step(kind,130.)*step(.001,A), woods=lawn*step(.5,cover)*(1.-smoothstep(.075,.11,a.g));      // Town.h: woods are darker than lawns; half of their trees shed
+    vec3 leaf=mix(vec3(.24,.135,.028),vec3(.088,.075,.062),aSeason.z)*(.55+.9*grain(pm*.11+31.,256.)); base=mix(base,leaf,woods*max(aSeason.w,aSeason.z)*.5); lawn*=1.-woods;
+    base=mix(base,vec3(.175,.140,.072)*(.7+.6*grain(pm*.9,256.)),lawn*max(aSeason.y,0.)*.75);
+    if(aSeason.x>0.){ float heap=mix(.5,grain(pm*.22+17.,256.)*.6+grain(pm*1.7+5.,512.)*.4,1.-smoothstep(.5,3.,foot)), share2=kind>60.||cover<.5?.95:kind>30.?.50:.16; float lies=clamp(aSeason.x*1.35*share2+(heap-.5)*(share2>.9?.35:1.1)*aSeason.x,0.,1.); lies*=smoothstep(.2,.7,dot(gn,up))*(1.-.4*woods); base=mix(base,mix(vec3(.46,.46,.47),vec3(.80,.83,.87),smoothstep(.2,.8,share2)),lies); pool*=1.-lies; rub=mix(rub,1.,lies); } }
   float shade=sunShade(P/uClip.w,up); vec3 spot=townAt(P), wn=townWay(gn); float near2=townKnown(spot), jit=townNoise(gl_FragCoord.xy), open=mix(1.,.72,smoothstep(3.,.2,foot)*cover); vec4 sent=vec4(0.); shade*=pvLit; open*=pvSky;
   if(near2>0.&&!wet){ if(mu>0.) shade*=mix(1.,townFree(spot,townWay(aTo.xyz),jit,260.),near2); open=mix(open,townSky(spot,wn,jit),near2); sent=townBounce(spot,wn); } vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*6.;                   // light of the lamps on the ground
@@ -822,7 +827,9 @@ void main(){
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
     if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
       if(mu>.05){ vec2 to=vec2(dot(aTo.xyz,uEast.xyz)/length(uEast.xyz),-dot(aTo.xyz,uNorth.xyz)/length(uNorth.xyz)); if(bank(lev,low,to*deep/mu*uAt.w,8.)<1.5) shade=0.; } }
-    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6; }
+    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6;
+    // Where snow lies for good, lakes, ponds and canals are under ice: snow on it in drifts, the dark ice bare between them.
+    float ice=smoothstep(.55,.8,aSeason.x); if(ice>0.){ float lies=smoothstep(.30,.52,grain(q*.055+23.,256.)*.6+grain(q*.4+7.,512.)*.4); r=mix(r,mix(vec3(.17,.21,.23),vec3(.74,.78,.83),mix(lies,.85,smoothstep(1.,8.,foot)))*(sun*max(mu,0.)*shade+sky+e),ice); } }
 #ifdef KERB
   r*=ao;
 #endif
@@ -1076,6 +1083,9 @@ void main(){
 #ifndef LEAN
   if(use==10&&(kind==0||kind==1)){ vec2 m=kind==0?v_way*vec2(max(v_form.x,.3),3.1):v_way; float a=grain(m*.35+seed*23.,4096.), b=grain(m*1.9+seed*5.,4096.), run=grain(vec2(m.x*1.4,m.y*.09)+seed*41.,4096.); base*=mix(.62,1.05,a)*mix(1.,.55,smoothstep(.5,.85,run)*(kind==0?1.:0.)); vec3 moss=mix(vec3(.050,.062,.026),vec3(.10,.10,.045),b); float wet=kind==1?smoothstep(.42,.62,a*.6+b*.4):smoothstep(3.2,0.,v_tall)*smoothstep(.35,.6,a*.5+b*.5); base=mix(base,moss,wet*.8); }
 #endif
+  // Snow on roofs and ledges; it slides off what is steep and off sheet iron first.
+  if(aSeason.x>0.&&!(kind==3&&v_form.x*40.<79.5)){ vec3 bare=base; base=snowed(base,relief?normalize(mix(normalize(v_n),n,.6)):n,up,kind==2?.95:kind==7?.45:1.); mirror*=1.-clamp(length(base-bare)*1.4,0.,1.); }
+  else if(aSeason.x>0.) base=snowed(base,n,up,abs(v_way.x)>v_form.w?.5:.12);
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 wn=townWay(n), wall=townWay(normalize(v_n)); float sunny=dot(normalize(v_n),aTo.xyz)>0.&&mu>0.?(known>0.?mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known):1.):0.; if(known>0.) shade*=sunny;
   sees*=mix(1.,(.56+.44*dot(n,up))/max(over,.12),relief?.6:1.); vec4 back=townBounce(stead,relief?normalize(wn+wall):wn);      // what hangs over a wall has light from the wall

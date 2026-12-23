@@ -123,6 +123,8 @@ public:
     /// The ice of the sea is no part of the ground: fill() and height() give the bed under it, and deck() and underside() the floes.
     /// Otherwise a mesh has to run from every floe down to the bed, kilometres of it.
     void afloat() { if (!look.sea || floating) return; closeness=packed(); floating=true; }
+    /// The ice of the sea at another time of the year, a byte a cell, w x w/2. Instead of the ice of the map; to be set between two calls of fill().
+    void frozen(std::vector<std::uint8_t> ice,int w) { if (!floating || ice.size()!=std::size_t(w)*std::size_t(w/2)) return; closeness=std::move(ice); packWidth=w; }
     double radius() const override { return R; }
     double warmth(Vec direction) const override {
         const int w=maps.width/2, h=w/2;
@@ -281,6 +283,7 @@ private:
     std::function<double(Vec)> built_;
     int largest, larger=0;
     bool floating=false;
+    int packWidth=0;                                 // of closeness, 0: that of the map
     std::vector<std::uint8_t> closeness;             // the share of ice on the sea alone, as large as the map of life
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
@@ -369,7 +372,7 @@ private:
         return o;
     }
     double packAt(double u,double v) const {
-        const int w=maps.width/2;
+        const int w=packWidth ? packWidth : maps.width/2;
         const Window q=window(u,v,w);
         double o=0;
         for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o+=closeness[std::size_t(q.y[j])*std::size_t(w)+std::size_t(q.x[i])]*q.wx[i]*q.wy[j];
